@@ -6,6 +6,7 @@ import { FileInput } from "@/components/ui/Input";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ImagePlus, X } from "@/components/icons";
+import { useAuth } from "@/auth/AuthContext";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { SafetyStartingLine } from "@/components/ui/SafetyStartingLine";
@@ -13,7 +14,12 @@ import { Switch } from "@/components/ui/Switch";
 import { usePressKit } from "@/controllers/use-trade";
 import { useT } from "@/i18n/I18nProvider";
 import type { PressKit } from "@/models/entities/trade";
-import { PaneError, PaneHeader, RowsSkeleton } from "./PaneParts";
+import {
+  DesignerOnlyState,
+  PaneError,
+  PaneHeader,
+  RowsSkeleton,
+} from "./PaneParts";
 import { GroupTitle, SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 import { TextLine } from "./TradeParts";
@@ -196,7 +202,7 @@ export function KitForm({
   );
 }
 
-export function PressKitPane() {
+function DesignerPressKit() {
   const t = useT();
   const router = useRouter();
   const kit = usePressKit();
@@ -218,6 +224,34 @@ export function PressKitPane() {
       ) : (
         <KitForm initial={kit.kit} kit={kit} />
       )}
+    </section>
+  );
+}
+
+/** A press kit belongs to a designer; a shopper reads where it starts. */
+export function PressKitPane() {
+  const t = useT();
+  const router = useRouter();
+  const { account } = useAuth();
+  if (account?.designer.enabled === true) return <DesignerPressKit />;
+  return (
+    <section
+      aria-label={t("pressKitTitle")}
+      className="flex min-w-0 flex-1 flex-col"
+      data-testid="press-kit-pane"
+    >
+      <PaneHeader
+        title={t("pressKitTitle")}
+        onBack={() => router.push(SETTINGS_HOME)}
+        hideBackOnWide
+      />
+      <DesignerOnlyState
+        icon={ImagePlus}
+        line={t(
+          "Press kits are for designer profiles. Become a designer to publish one.",
+        )}
+        onBecome={() => router.push("/dashboard/settings/designer")}
+      />
     </section>
   );
 }

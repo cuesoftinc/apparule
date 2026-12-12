@@ -43,14 +43,17 @@ export const ACCOUNT_DATA_HREF = "/dashboard/settings/account";
 /** The phone header: back arrow, title and Help, above the summary card. */
 export function MeasurementsHeader({
   onBack,
+  title,
   className,
 }: {
   onBack: () => void;
+  /** The page's own name, as the page header from 744 reads it. */
+  title?: string;
   className: string;
 }) {
   const t = useT();
   return (
-    <header className={clsx("-mb-3 h-[54px] items-center", className)}>
+    <header className={clsx("-mb-3 h-top-bar items-center", className)}>
       <IconButton
         size="sm"
         type="button"
@@ -61,7 +64,7 @@ export function MeasurementsHeader({
         <ChevronLeft size={24} aria-hidden />
       </IconButton>
       <h1 className="flex-1 text-center text-body-lg font-semibold text-text">
-        {t("Your Measurements")}
+        {title ?? t("Your Measurements")}
       </h1>
       <VaultHelpLink className="max-sm:invisible" />
     </header>

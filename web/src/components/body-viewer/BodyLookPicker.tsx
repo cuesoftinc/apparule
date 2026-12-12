@@ -82,7 +82,7 @@ export function BodyLookPicker({
       aria-label={t("Your body's look")}
       aria-busy={busy}
       data-testid="body-look"
-      className={clsx("flex flex-col gap-4", className)}
+      className={clsx("flex scroll-mt-20 flex-col gap-4", className)}
     >
       <div className="flex flex-col gap-2">
         <h3 className="text-caption font-semibold text-text-2">

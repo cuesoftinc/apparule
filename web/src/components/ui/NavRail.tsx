@@ -158,10 +158,14 @@ export function NavRail({
   const panelBox = useRef<DOMRect | null>(null);
   const navRef = useRef<HTMLElement>(null);
   // A touch screen has no pointer to leave, so the rail never opens for the menu there.
-  const hovers = useMediaQuery("(hover: hover)");
+  const hovers = useMediaQuery("(hover: hover) and (pointer: fine)");
+  // A tap on the rail (a touch screen that reports hover, or a tablet with a
+  // trackpad) keeps the rail at 72 px while its menu is up.
+  const [touched, setTouched] = useState(false);
   const expanded =
     pinned ||
-    (hoverExpand && (pointerInside || focusInside || (hold && hovers)));
+    (hoverExpand &&
+      (pointerInside || focusInside || (hold && hovers && !touched)));
   // Escape dismisses the open panel (WCAG 1.4.13), hovered or focused.
   const open = hoverExpand && (pointerInside || focusInside);
   useEffect(() => {
@@ -220,6 +224,11 @@ export function NavRail({
       onPointerEnter={hoverExpand ? onPointerEnter : undefined}
       onPointerMove={hoverExpand ? onPointerEnter : undefined}
       onPointerLeave={hoverExpand ? () => setPointerInside(false) : undefined}
+      onPointerDownCapture={
+        hoverExpand
+          ? (event) => setTouched(event.pointerType === "touch")
+          : undefined
+      }
       onFocus={hoverExpand ? onFocus : undefined}
       onBlur={hoverExpand ? onBlur : undefined}
       className={clsx(

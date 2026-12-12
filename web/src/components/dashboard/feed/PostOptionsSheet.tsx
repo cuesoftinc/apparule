@@ -3,10 +3,12 @@
 // PostCard ⋯ overflow — copy link (MI-9 share target /p/{id}) + report
 // (SOC-009). Secondary flows live in sheets (design.md §3); Report Post opens
 // the centred Report dialog of Figma Web 12.
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { Post } from "@/models";
 import { useAuth } from "@/auth/AuthContext";
+import * as RadixPopover from "@radix-ui/react-popover";
 import { MenuItem } from "@/components/ui/Popover";
+import { useMediaQuery } from "@/components/reels/use-media-query";
 import { Sheet } from "@/components/ui/Sheet";
 import { TagModelsDialog } from "@/components/models/TagModelsDialog";
 import { announceModelTags } from "@/controllers/model-tag-events";
@@ -41,6 +43,8 @@ export function summaryOfTag(
 
 export interface PostOptionsSheetProps {
   post: Post | null;
+  /** The control that opened it: from 744 the menu opens beside it, not centred. */
+  anchor?: HTMLElement | null;
   onOpenChange: (open: boolean) => void;
   /** MI-9: the view flashes the card's gradient border on copy. */
   onCopied?: (postId: string) => void;
@@ -57,6 +61,7 @@ export interface PostOptionsSheetProps {
 
 export function PostOptionsSheet({
   post,
+  anchor = null,
   onOpenChange,
   onCopied,
   onSend,
@@ -66,6 +71,8 @@ export function PostOptionsSheet({
   const t = useT();
   const { showToast } = useToasts();
   const { account } = useAuth();
+  const wide = useMediaQuery("(min-width: 744px)");
+  const anchorRef = useMemo(() => ({ current: anchor }), [anchor]);
   const [reportPost, setReportPost] = useState<Post | null>(null);
   const [tagPost, setTagPost] = useState<Post | null>(null);
   const [deletePost, setDeletePost] = useState<Post | null>(null);
@@ -107,58 +114,85 @@ export function PostOptionsSheet({
   // Edit Tags and Delete are the author's; the same test gates both.
   const canDelete = canEditTags;
 
+  // role="menu": MenuItem renders role="menuitem", which ARIA requires to be
+  // owned by a menu container (system QA a11y fix).
+  const menu = (
+    <div role="menu" aria-label={t("Post options")}>
+      {onSend ? (
+        <MenuItem
+          label={t("Send in Message")}
+          onSelect={() => {
+            onOpenChange(false);
+            onSend(post!);
+          }}
+        />
+      ) : null}
+      {canEditTags ? (
+        <MenuItem
+          label={t("Edit Tags")}
+          onSelect={() => {
+            setTagPost(post);
+            onOpenChange(false);
+          }}
+        />
+      ) : null}
+      <MenuItem label={t("Copy Link")} onSelect={() => void copyLink()} />
+      {canReport ? (
+        <MenuItem
+          label={t("Report Post")}
+          destructive
+          onSelect={() => {
+            setReportPost(post);
+            onOpenChange(false);
+          }}
+        />
+      ) : null}
+      {canDelete ? (
+        <MenuItem
+          label={t("Delete Post")}
+          destructive
+          onSelect={() => {
+            setDeletePost(post);
+            onOpenChange(false);
+          }}
+        />
+      ) : null}
+    </div>
+  );
+  const beside = wide && anchor !== null;
+
   return (
     <>
-      <Sheet
-        open={post !== null}
-        onOpenChange={onOpenChange}
-        title={t("Post Options")}
-        size="compact"
-      >
-        {/* role="menu": MenuItem renders role="menuitem", which ARIA
-            requires to be owned by a menu container (system QA a11y fix). */}
-        <div role="menu" aria-label={t("Post options")}>
-          {onSend ? (
-            <MenuItem
-              label={t("Send in Message")}
-              onSelect={() => {
-                onOpenChange(false);
-                onSend(post!);
+      {beside ? (
+        <RadixPopover.Root open={post !== null} onOpenChange={onOpenChange}>
+          <RadixPopover.Anchor virtualRef={anchorRef} />
+          <RadixPopover.Portal>
+            <RadixPopover.Content
+              side="bottom"
+              align="end"
+              sideOffset={4}
+              collisionPadding={12}
+              onCloseAutoFocus={(event) => {
+                event.preventDefault();
+                if (anchor.isConnected) anchor.focus();
               }}
-            />
-          ) : null}
-          {canEditTags ? (
-            <MenuItem
-              label={t("Edit Tags")}
-              onSelect={() => {
-                setTagPost(post);
-                onOpenChange(false);
-              }}
-            />
-          ) : null}
-          <MenuItem label={t("Copy Link")} onSelect={() => void copyLink()} />
-          {canReport ? (
-            <MenuItem
-              label={t("Report Post")}
-              destructive
-              onSelect={() => {
-                setReportPost(post);
-                onOpenChange(false);
-              }}
-            />
-          ) : null}
-          {canDelete ? (
-            <MenuItem
-              label={t("Delete Post")}
-              destructive
-              onSelect={() => {
-                setDeletePost(post);
-                onOpenChange(false);
-              }}
-            />
-          ) : null}
-        </div>
-      </Sheet>
+              aria-label={t("Post Options")}
+              className="z-40 w-[min(240px,calc(100vw-24px))] overflow-hidden rounded-2xl border border-border bg-bg-elev py-1 shadow-lg outline-none"
+            >
+              {menu}
+            </RadixPopover.Content>
+          </RadixPopover.Portal>
+        </RadixPopover.Root>
+      ) : (
+        <Sheet
+          open={post !== null}
+          onOpenChange={onOpenChange}
+          title={t("Post Options")}
+          size="compact"
+        >
+          {menu}
+        </Sheet>
+      )}
       <DeletePostDialog
         post={deletePost}
         onOpenChange={(open) => {

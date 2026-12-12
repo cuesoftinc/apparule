@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Tag } from "@/components/icons";
+import { useAuth } from "@/auth/AuthContext";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { Switch } from "@/components/ui/Switch";
@@ -12,7 +13,12 @@ import { useWholesaleSettings } from "@/controllers/use-trade";
 import { useT } from "@/i18n/I18nProvider";
 import type { WholesaleTerms } from "@/models/entities/trade";
 import { WholesaleLooks } from "./WholesaleLooks";
-import { PaneError, PaneHeader, RowsSkeleton } from "./PaneParts";
+import {
+  DesignerOnlyState,
+  PaneError,
+  PaneHeader,
+  RowsSkeleton,
+} from "./PaneParts";
 import { SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 import { TextLine } from "./TradeParts";
@@ -103,7 +109,7 @@ function TermsForm({ initial }: { initial: WholesaleTerms }) {
   );
 }
 
-export function WholesalePane() {
+function DesignerWholesale() {
   const t = useT();
   const router = useRouter();
   const settings = useWholesaleSettings();
@@ -131,6 +137,34 @@ export function WholesalePane() {
           <WholesaleLooks />
         </>
       )}
+    </section>
+  );
+}
+
+/** Wholesale terms belong to a designer; a shopper reads where they start. */
+export function WholesalePane() {
+  const t = useT();
+  const router = useRouter();
+  const { account } = useAuth();
+  if (account?.designer.enabled === true) return <DesignerWholesale />;
+  return (
+    <section
+      aria-label={t("wholesaleSettingsTitle")}
+      className="flex min-w-0 flex-1 flex-col"
+      data-testid="wholesale-pane"
+    >
+      <PaneHeader
+        title={t("wholesaleSettingsTitle")}
+        onBack={() => router.push(SETTINGS_HOME)}
+        hideBackOnWide
+      />
+      <DesignerOnlyState
+        icon={Tag}
+        line={t(
+          "Wholesale terms are for designer profiles. Become a designer to set what buyers see.",
+        )}
+        onBecome={() => router.push("/dashboard/settings/designer")}
+      />
     </section>
   );
 }

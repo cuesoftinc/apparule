@@ -14,6 +14,14 @@ export const CHILD_SAFETY_PATH = "/child-safety";
 // The Apparule Terms' contact line (terms.cuesoft.io/apparule/#contact).
 export const SUPPORT_EMAIL = "hello@cuesoft.io";
 export const SUPPORT_PHONES = ["+1 302 670 7551", "+234 915 880 1821"] as const;
+/** The region each printed number belongs to, so two Call Us rows read apart. */
+export const SUPPORT_PHONE_REGIONS: Record<
+  (typeof SUPPORT_PHONES)[number],
+  string
+> = {
+  "+1 302 670 7551": "US",
+  "+234 915 880 1821": "NG",
+};
 
 // The privacy section: what Apparule collects, who sees a snapshot, the 30-day photo retention and the rights links.
 export const PRIVACY_PATH = "/privacy";

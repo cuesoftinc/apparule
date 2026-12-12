@@ -27,6 +27,7 @@ function PostBody({ postId, signedIn }: { postId: string; signedIn: boolean }) {
   const router = useRouter();
   const [requestPost, setRequestPost] = useState<Post | null>(null);
   const [optionsPost, setOptionsPost] = useState<Post | null>(null);
+  const [optionsAnchor, setOptionsAnchor] = useState<HTMLElement | null>(null);
   return (
     <>
       <h1 className="sr-only">{t("Post")}</h1>
@@ -39,7 +40,14 @@ function PostBody({ postId, signedIn }: { postId: string; signedIn: boolean }) {
           window.history.length > 1 ? router.back() : router.push("/dashboard")
         }
         onRequest={signedIn ? (post) => setRequestPost(post) : undefined}
-        onOverflow={signedIn ? (post) => setOptionsPost(post) : undefined}
+        onOverflow={
+          signedIn
+            ? (post, anchor) => {
+                setOptionsAnchor(anchor ?? null);
+                setOptionsPost(post);
+              }
+            : undefined
+        }
       />
       <RequestStepperSheet
         post={requestPost}
@@ -49,6 +57,7 @@ function PostBody({ postId, signedIn }: { postId: string; signedIn: boolean }) {
       />
       <PostOptionsSheet
         post={optionsPost}
+        anchor={optionsAnchor}
         onOpenChange={(open) => {
           if (!open) setOptionsPost(null);
         }}

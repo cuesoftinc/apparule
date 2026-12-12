@@ -154,7 +154,7 @@ describe("NavRail (§8.2b)", () => {
       const original = window.matchMedia;
       window.matchMedia = ((query: string) => ({
         ...original(query),
-        matches: query === "(hover: hover)",
+        matches: query === "(hover: hover) and (pointer: fine)",
       })) as typeof window.matchMedia;
       const { rerender } = renderHoverRail({ hold: true });
       expect(nav()).toHaveAttribute("data-expanded", "true");
@@ -164,6 +164,23 @@ describe("NavRail (§8.2b)", () => {
           <NavRail activeKey="home" hoverExpand hold={false} />
         </ThemeProvider>,
       );
+      expect(nav()).toHaveAttribute("data-expanded", "false");
+    });
+
+    it("hold never opens it after a tap, whatever the screen reports", async () => {
+      const original = window.matchMedia;
+      window.matchMedia = ((query: string) => ({
+        ...original(query),
+        matches: query === "(hover: hover) and (pointer: fine)",
+      })) as typeof window.matchMedia;
+      const { rerender } = renderHoverRail({ hold: false });
+      fireEvent.pointerDown(nav(), { pointerType: "touch" });
+      rerender(
+        <ThemeProvider>
+          <NavRail activeKey="home" hoverExpand hold />
+        </ThemeProvider>,
+      );
+      window.matchMedia = original;
       expect(nav()).toHaveAttribute("data-expanded", "false");
     });
 

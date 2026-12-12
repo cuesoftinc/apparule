@@ -57,9 +57,10 @@ export function UploadPhotosDialog({
       onOpenChange={onOpenChange}
       title={t("Upload Two Photos")}
       size="lg"
+      fullOnPhone
       testId="upload-photos-dialog"
     >
-      <div className="flex flex-col gap-4 p-4">
+      <div className="flex min-h-full flex-col gap-4 p-4">
         {rows.length === 0 ? (
           <p className="text-body text-text-2">
             {clientName
@@ -124,7 +125,7 @@ export function UploadPhotosDialog({
             ))}
           </ul>
         ) : null}
-        <div className="grid grid-cols-2 gap-4">
+        <div className="mt-auto grid grid-cols-2 gap-4 max-md:pb-[env(safe-area-inset-bottom)]">
           <Button kind="secondary" onClick={() => onOpenChange(false)}>
             {t("Cancel")}
           </Button>

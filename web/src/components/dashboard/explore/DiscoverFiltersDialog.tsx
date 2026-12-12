@@ -57,11 +57,10 @@ function BalancedRow({
       row.style.maxWidth = "";
       const kids = [...row.children] as HTMLElement[];
       const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
-      const widths = kids.map((k) => k.offsetWidth);
+      const widths = kids.map((k) => k.getBoundingClientRect().width);
       const total = widths.reduce((a, b) => a + b, 0) + gap * (kids.length - 1);
       const room = row.clientWidth;
       if (total <= room) return;
-      const lines = Math.ceil(total / room);
       // The narrowest width that still wraps into the same number of lines.
       const linesAt = (width: number) => {
         let count = 1;
@@ -76,13 +75,19 @@ function BalancedRow({
         }
         return count;
       };
+      // The lines the row takes at its full width: the rows are balanced inside that count.
+      const lines = linesAt(room);
       let width = Math.max(...widths, total / lines);
       while (width < room && linesAt(width) > lines) width += 1;
-      row.style.maxWidth = `${Math.min(room, width)}px`;
+      // A pixel over, so chips with fractional widths still fit the counted lines.
+      row.style.maxWidth = `${Math.min(room, Math.ceil(width) + 1)}px`;
     };
     fit();
     const observer = new ResizeObserver(fit);
     observer.observe(parent);
+    // A chip widens when the web font replaces the fallback: fit again, or the last line is a lone chip.
+    for (const kid of row.children) observer.observe(kid);
+    void document.fonts?.ready.then(fit);
     return () => observer.disconnect();
   }, [children]);
   return (

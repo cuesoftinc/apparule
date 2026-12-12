@@ -75,7 +75,8 @@ export interface PostDetailViewProps {
   onClose?: () => void;
   onBack?: () => void;
   onRequest?: (post: Post) => void;
-  onOverflow?: (post: Post) => void;
+  /** The header's More options control is passed, so a menu can open beside it. */
+  onOverflow?: (post: Post, anchor?: HTMLElement) => void;
 }
 
 /**
@@ -167,7 +168,28 @@ function DialogBar({
   );
 }
 
-function MediaPane({ post, className }: { post: Post; className?: string }) {
+/**
+ * One column (under 1024): the picture stops short of the screen's height so
+ * the action row, the price and Request This Outfit rest above the docked
+ * comment bars at first paint; the dialog leaves its own margin besides.
+ */
+const MEDIA_CAP = {
+  page: "md:max-h-[calc(100svh-23rem)] lg:max-h-full",
+  dialog: "md:max-h-[calc(100dvh-30rem)] lg:max-h-full",
+} as const;
+
+function MediaPane({
+  post,
+  variant,
+  capped,
+  className,
+}: {
+  post: Post;
+  variant: PostDetailVariant;
+  /** The docked comment bars are drawn: the picture leaves room above them. */
+  capped: boolean;
+  className?: string;
+}) {
   const t = useT();
   const [slide, setSlide] = useState(0);
   const media = post.media;
@@ -176,7 +198,10 @@ function MediaPane({ post, className }: { post: Post; className?: string }) {
     <div className={clsx("relative min-h-0", className)}>
       <div
         data-testid="post-detail-media"
-        className="relative aspect-[4/5] w-full overflow-hidden rounded-card bg-border/30 md:max-h-full"
+        className={clsx(
+          "relative aspect-[4/5] w-full overflow-hidden rounded-card bg-border/30",
+          capped ? MEDIA_CAP[variant] : "md:max-h-full",
+        )}
       >
         <Image
           src={media[index]?.url ?? ""}
@@ -184,7 +209,7 @@ function MediaPane({ post, className }: { post: Post; className?: string }) {
           fill
           priority
           sizes="(max-width: 743px) 100vw, 660px"
-          className="object-cover"
+          className="object-cover object-[50%_20%]"
         />
         {media.length > 1 ? (
           <>
@@ -323,6 +348,9 @@ export function PostDetailView({
   const { account } = useAuth();
   const { showToast } = useToasts();
   const wide = useMediaQuery("(min-width: 744px)");
+  // From 1024 the reactions and composer are one solid block at the panel's
+  // foot and the thread ends at its top edge; under it they dock to the scroller.
+  const split = useMediaQuery("(min-width: 1024px)");
   const viewerCurrency = useViewerCurrency(!signedOut);
   const rates = useFxRates();
   const me: CommentAuthorSeed | null = account
@@ -569,7 +597,7 @@ export function PostDetailView({
           <Pressable
             type="button"
             aria-label={t("More options")}
-            onClick={() => onOverflow(post)}
+            onClick={(event) => onOverflow(post, event.currentTarget)}
             className={ICON_BTN}
           >
             <MenuGlyph />
@@ -579,6 +607,8 @@ export function PostDetailView({
 
       <MediaPane
         post={post}
+        variant={variant}
+        capped={!signedOut}
         className={clsx(
           PLACE[variant].media,
           variant === "page" && !signedOut && "lg:flex lg:items-center",
@@ -732,8 +762,19 @@ export function PostDetailView({
         </div>
 
         {wide ? list : null}
-        {wide && !signedOut ? composer(true) : null}
+        {wide && !split && !signedOut ? composer(true) : null}
       </div>
+      {split && !signedOut ? (
+        <div
+          className={clsx(
+            "flow-root",
+            PLACE[variant].foot,
+            variant === "dialog" ? "bg-bg-elev" : "bg-bg",
+          )}
+        >
+          {composer(false)}
+        </div>
+      ) : null}
       {wide && signedOut ? (
         <div
           className={clsx(

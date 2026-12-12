@@ -113,6 +113,7 @@ export function SettingsList({
         icon={item.icon}
         title={t(item.title)}
         subtitle={item.subtitle ? t(item.subtitle) : undefined}
+        wrapSubtitle
         href={item.href}
         selected={active === item.pane}
         testId={`settings-row-${item.pane}`}

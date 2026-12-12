@@ -226,7 +226,14 @@ export function LiveEventTile({ source }: { source: TileSource }) {
 
 /** One stream tile while it loads: the tile's own shape. */
 export function LiveTileSkeleton() {
-  return <SkeletonBlock className={clsx(TILE_ASPECT, "w-full rounded-2xl")} />;
+  return (
+    <SkeletonBlock
+      className={clsx(
+        TILE_ASPECT,
+        "w-full rounded-2xl md:max-[879px]:aspect-[3/2]",
+      )}
+    />
+  );
 }
 
 /** The tile grid while it loads: the same grid, a first screen of tile shapes. */
@@ -304,7 +311,12 @@ export function EventCardSkeleton() {
       data-testid="event-card-skeleton"
       className="flex flex-col"
     >
-      <SkeletonBlock className={clsx(TILE_ASPECT, "w-full rounded-2xl")} />
+      <SkeletonBlock
+        className={clsx(
+          TILE_ASPECT,
+          "w-full rounded-2xl md:max-[879px]:aspect-[3/2]",
+        )}
+      />
       <div className="-mx-1 -mb-1 mt-2 px-1 py-1">
         <span className="flex h-[22px] items-center">
           <SkeletonBlock className="h-3 w-[180px] rounded-pill" />
@@ -349,7 +361,7 @@ export function EventCard({
         href={href}
         className={clsx(
           TILE_ASPECT,
-          "group relative block w-full cursor-pointer overflow-hidden rounded-2xl bg-raised transition-opacity duration-120 ease-standard active:opacity-90 motion-reduce:transition-none",
+          "group relative block w-full cursor-pointer overflow-hidden rounded-2xl bg-raised md:max-[879px]:aspect-[3/2] transition-opacity duration-120 ease-standard active:opacity-90 motion-reduce:transition-none",
         )}
         aria-hidden
         tabIndex={-1}

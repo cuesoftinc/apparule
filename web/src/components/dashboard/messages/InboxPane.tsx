@@ -54,7 +54,7 @@ export function MessagesHeader({ onCompose }: { onCompose: () => void }) {
     <header
       data-messages-bar=""
       className={clsx(
-        "flex h-11 shrink-0 items-center justify-between px-5 md:gap-3 md:px-8 min-[880px]:px-page",
+        "flex h-top-bar shrink-0 items-center justify-between px-5 md:gap-3 md:px-8 min-[880px]:px-page",
         MESSAGES_FRAME.bar,
       )}
     >
@@ -161,10 +161,7 @@ export function InboxPane({
     <section
       aria-label={t("Conversations")}
       data-testid="inbox-pane"
-      className={clsx(
-        "flex min-h-0 flex-1 flex-col pt-6",
-        MESSAGES_FRAME.paneTop,
-      )}
+      className={clsx("flex min-h-0 flex-1 flex-col", MESSAGES_FRAME.paneTop)}
     >
       <MessagesHeader onCompose={onCompose} />
       {bare ? (

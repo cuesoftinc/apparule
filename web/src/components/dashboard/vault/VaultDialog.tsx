@@ -23,11 +23,21 @@ const WIDTH: Record<VaultDialogSize, string> = {
   lg: "w-[min(640px,calc(100vw-32px))]",
 };
 
+/** The same widths from 744, for a dialog that is the whole screen on a phone. */
+const WIDTH_FROM_MD: Record<VaultDialogSize, string> = {
+  sm: "md:w-[min(480px,calc(100vw-32px))]",
+  report: "md:w-[min(520px,calc(100vw-32px))]",
+  md: "md:w-[min(560px,calc(100vw-32px))]",
+  lg: "md:w-[min(640px,calc(100vw-32px))]",
+};
+
 export interface VaultDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
   size?: VaultDialogSize;
+  /** A form with a foot: under 744 the card is the whole screen. */
+  fullOnPhone?: boolean;
   /** Stepped cards swap the title row for a back arrow and a centred title. */
   onBack?: () => void;
   children: ReactNode;
@@ -39,6 +49,7 @@ export function VaultDialog({
   onOpenChange,
   title,
   size = "md",
+  fullOnPhone = false,
   onBack,
   children,
   testId,
@@ -65,8 +76,17 @@ export function VaultDialog({
             if (opener?.isConnected) opener.focus();
           }}
           className={clsx(
-            "fixed start-[calc(50%+var(--rail-half))] top-1/2 z-40 flex max-h-[calc(100dvh-32px)] -translate-x-1/2 rtl:translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-3xl bg-bg-elev shadow-lg",
-            WIDTH[size],
+            "fixed z-40 flex flex-col overflow-hidden bg-bg-elev",
+            fullOnPhone
+              ? [
+                  "inset-0 h-dvh w-full",
+                  "md:inset-auto md:start-[calc(50%+var(--rail-half))] md:top-1/2 md:h-auto md:max-h-[calc(100dvh-32px)] md:-translate-x-1/2 md:rtl:translate-x-1/2 md:-translate-y-1/2 md:rounded-3xl md:shadow-lg",
+                  WIDTH_FROM_MD[size],
+                ]
+              : [
+                  "start-[calc(50%+var(--rail-half))] top-1/2 max-h-[calc(100dvh-32px)] -translate-x-1/2 rtl:translate-x-1/2 -translate-y-1/2 rounded-3xl shadow-lg",
+                  WIDTH[size],
+                ],
           )}
         >
           {onBack ? (
@@ -84,7 +104,13 @@ export function VaultDialog({
               </RadixDialog.Title>
             </header>
           ) : (
-            <header className="flex items-center gap-3 border-b border-border px-page py-3 ps-4">
+            <header
+              className={clsx(
+                "flex items-center gap-3 border-b border-border px-page py-3 ps-4",
+                fullOnPhone &&
+                  "max-md:pt-[max(0.75rem,env(safe-area-inset-top))]",
+              )}
+            >
               <RadixDialog.Title className="flex-1 truncate text-body-lg font-semibold text-text">
                 {title}
               </RadixDialog.Title>
@@ -96,7 +122,11 @@ export function VaultDialog({
               </RadixDialog.Close>
             </header>
           )}
-          <div className="overflow-y-auto">{children}</div>
+          <div
+            className={clsx("overflow-y-auto", fullOnPhone && "min-h-0 flex-1")}
+          >
+            {children}
+          </div>
         </RadixDialog.Content>
       </RadixDialog.Portal>
     </RadixDialog.Root>
