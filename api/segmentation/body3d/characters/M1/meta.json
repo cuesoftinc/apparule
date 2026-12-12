@@ -4,9 +4,9 @@
   2048
  ],
  "skin_gain": [
-  0.5885587930679321,
-  0.42079171538352966,
-  0.38785213232040405
+  0.603015124797821,
+  0.43348804116249084,
+  0.40768638253211975
  ],
  "bake_size": 4096,
  "views": [
@@ -17,12 +17,12 @@
   "side_mirror"
  ],
  "device": "mps",
- "seconds": 52,
+ "seconds": 141,
  "hair": {
-  "min_length_m": 0.005,
-  "card_m": 0.03,
-  "cards_per_layer": 320,
-  "coil_radius_px": 28,
+  "min_length_m": 0.012,
+  "card_m": 0.026,
+  "cards_per_layer": 330,
+  "coil_radius_px": 26,
   "strands": 70,
   "atlas_seed": 9,
   "rgb": [
@@ -30,6 +30,6 @@
    9,
    8
   ],
-  "length_scale": 1.35
+  "length_scale": 0.8
  }
 }

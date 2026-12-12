@@ -107,7 +107,7 @@ def build_cards(geom: BodyGeometry, ch: Character, seed: int = 11) -> HairCards 
     centroid = tri.mean(axis=1)
     d = centroid - centre
     d /= np.linalg.norm(d, axis=1, keepdims=True)
-    length = np.clip(_lookup(hull, d) - _lookup(skull, d), 0, None) * np.clip((np.arcsin(d[:, 1]) + 0.21) / 0.3, 0, 1)
+    length = np.clip(_lookup(hull, d) - _lookup(skull, d), 0, None) * np.clip((np.arcsin(d[:, 1]) + 0.21) / 0.3, 0, 1) * spec.get("length_scale", 1.0)
     # hair coverage from the photos, looked up at the face's head-atlas position
     from .headuv import corner_uv
 

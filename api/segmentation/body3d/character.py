@@ -122,5 +122,12 @@ def match_skin(albedo: np.ndarray, ch: Character) -> np.ndarray:
         inside |= seg[label]
     keep = ndimage.gaussian_filter(inside.astype(np.float32), 1.5)[..., None]
     lin = srgb_to_linear(albedo.astype(np.float32) / 255.0)
-    out = lin * (1.0 - keep) * ch.skin_gain + lin * keep * ch.skin_gain**0.6  # eye and mouth cavities follow the skin's tone, more gently
+    out = lin * (1.0 - keep) * ch.skin_gain + lin * keep * ch.skin_gain**0.6  # mouth cavities follow the skin's tone, more gently
+    # the sockets round the eyes take the surrounding skin's own tone, darker, so no pink rim shows at the lids
+    eyes = np.zeros((size, size), dtype=bool)
+    for label in ("eye_cavity.L", "eye_cavity.R", "eye_back.L", "eye_back.R", "eye_front.L", "eye_front.R"):
+        eyes |= seg[label]
+    skin_mean = out[~inside & (lin.sum(axis=2) > 0.02)].mean(axis=0)
+    soft = ndimage.gaussian_filter(eyes.astype(np.float32), 1.5)[..., None]
+    out = out * (1.0 - soft) + skin_mean * 0.55 * soft
     return (linear_to_srgb(out) * 255.0 + 0.5).astype(np.uint8)

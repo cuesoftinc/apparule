@@ -57,6 +57,28 @@ def fit_affine(pts3: np.ndarray, pts2: np.ndarray, iterations: int = 4) -> np.nd
     return p
 
 
+def fit_pose(pts3: np.ndarray, pts2: np.ndarray, size: tuple[int, int]) -> Camera:
+    """A weak-perspective camera with a true rotation (so depth is not sheared) from the head's landmarks: solvePnP at a long focal length."""
+    w, h = size
+    f = 12.0 * max(w, h)
+    k = np.array([[f, 0, w / 2], [0, f, h / 2], [0, 0, 1.0]])
+    use = np.ones(len(pts3), dtype=bool)
+    rvec = tvec = None
+    for _ in range(3):
+        ok, rvec, tvec = cv2.solvePnP(pts3[use].astype(np.float64), pts2[use].astype(np.float64), k, None, flags=cv2.SOLVEPNP_ITERATIVE)
+        proj, _ = cv2.projectPoints(pts3.astype(np.float64), rvec, tvec, k, None)
+        err = np.linalg.norm(proj[:, 0] - pts2, axis=1)
+        use = err < max(2.5 * np.median(err[use]), 3.0)
+    r, _ = cv2.Rodrigues(rvec)
+    z0 = float(tvec[2, 0])
+    scale = f / z0
+    p = np.zeros((2, 4))
+    p[:, :3] = scale * r[:2]
+    p[:, 3] = scale * tvec[:2, 0] + np.array([w / 2, h / 2])
+    d = np.concatenate([-r[2], [-z0]])
+    return Camera(p, d, size)
+
+
 def camera_from_affine(p: np.ndarray, size: tuple[int, int], toward_hint: np.ndarray) -> Camera:
     d = np.cross(p[0, :3], p[1, :3])
     d /= np.linalg.norm(d)
@@ -98,7 +120,9 @@ def delight(photo: np.ndarray, seg: np.ndarray) -> tuple[np.ndarray, np.ndarray]
     flat = np.clip((mean / np.maximum(low, 1e-3)) ** 0.75, 0.7, 1.4)
     flat = np.where(den > 0.02, flat, 1.0)
     out = lin * flat[..., None]
-    out = np.where((seg == 1)[..., None], np.minimum(out, 0.035), out)  # hair: the gaps between curls show the grey backdrop, so hair texels are held dark
+    out = np.where(
+        (seg == 1)[..., None], np.minimum(out, 0.035) * np.array([1.0, 0.7, 0.55], dtype=np.float32), out
+    )  # hair: the gaps between curls show the grey backdrop, so hair texels are held dark
     luma2 = out @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
     ratio = luma2 / np.maximum(low * flat, 1e-3)
     over = np.clip(ratio - 1.12, 0, None)
@@ -148,7 +172,7 @@ def inpaint(c: np.ndarray, valid: np.ndarray) -> np.ndarray:
 
 
 def project_views(
-    maps, geom, cams: list[tuple[str, Camera, np.ndarray, np.ndarray, bool, np.ndarray]], t0: float
+    maps, geom, cams: list[tuple[str, Camera, np.ndarray, np.ndarray, bool, np.ndarray]], t0: float, near_ear: np.ndarray
 ) -> tuple[list[torch.Tensor], list[torch.Tensor], list[torch.Tensor]]:
     """Colour, weight and hair label (on the GPU) from every view for every texel."""
     height, width = maps.albedo.shape[:2]
@@ -175,7 +199,9 @@ def project_views(
         dmax = cv2.dilate(np.where(np.isfinite(depth), depth, -1e9).astype(np.float32), np.ones((5, 5), np.uint8))
         visible = inside & (z >= dmax[yi, xi] - 0.004) & (facing > 0.28) & covered
         skin_ok = skin[yi, xi] > 0
-        wt = np.where(visible & skin_ok, np.clip(facing, 0, 1) ** 2, 0.0)
+        # the reference ears sit further back than the stock head's, so skin pixels near the ear would paint a second ear: not used there
+        ear_keep = 1.0 - near_ear * (1.0 - hair[yi, xi].astype(np.float64))
+        wt = np.where(visible & skin_ok, np.clip(facing, 0, 1) ** 2, 0.0) * ear_keep
         # feather towards the edge of the usable skin in the photo
         dist = cv2.distanceTransform(skin.astype(np.uint8), cv2.DIST_L2, 3)
         wt *= np.clip((dist[yi, xi] - 7.0) / 14.0, 0, 1)
@@ -205,8 +231,10 @@ def build_cameras(
         if key == "side":
             cam = side_camera(lms, pred, (w, h))
         else:
-            p = fit_affine(pred[valid], lms[f"{key}_lm"][valid, :2])
-            cam = camera_from_affine(p, (w, h), np.array([np.sin(np.radians(25.0 if key == "three_quarter" else 0.0)), 0, 1.0]))
+            cam = fit_pose(pred[valid], lms[f"{key}_lm"][valid, :2], (w, h))
+            xy, _ = cam.project(pred[valid])
+            err = np.linalg.norm(xy - lms[f"{key}_lm"][valid, :2], axis=1)
+            print(f"  camera {key}: median reprojection {np.median(err):.1f}px, yaw {np.degrees(np.arctan2(cam.dvec[0], cam.dvec[2])):.1f} deg", flush=True)
         cams.append((key, cam, lin, usable, False, hair))
         if key != "front":
             cams.append((key + "_mirror", cam, lin, usable, True, hair))
@@ -235,7 +263,20 @@ def bake(character: str, preset: str, height_cm: float, lms_path: Path, fit_dir:
     ids, wts, valid = dbg["ids"], dbg["wts"], dbg["valid"]
     pred = np.einsum("ij,ijk->ik", wts, geom.vertices[ids])
     cams = build_cameras(character, lms, pred, valid, ref_dir)
-    colours, weights, hairs = project_views(maps, geom, cams, t0)
+    from scipy.spatial import cKDTree
+
+    from ..textures import _load_mask
+
+    ear_mask = _load_mask("mpfb_ears.jpg", 2048)
+    ear_px = cv2.remap(ear_mask, grid_x, grid_y, cv2.INTER_LINEAR) > 0.5
+    ear_pts = maps.position[ear_px & maps.coverage]
+    near_ear = np.zeros(maps.position.shape[:2], dtype=np.float32)
+    if len(ear_pts):
+        dist, _ = cKDTree(ear_pts[:: max(1, len(ear_pts) // 20000)]).query(maps.position.reshape(-1, 3))
+        ramp_e = np.clip((0.05 - dist) / 0.02, 0, 1)
+        near_ear = (ramp_e * ramp_e * (3 - 2 * ramp_e)).reshape(near_ear.shape).astype(np.float32)
+    colours, weights, hairs = project_views(maps, geom, cams, t0, near_ear.reshape(-1))
+    view_names = [c[0] for c in cams]
     # photos fade out down the neck so the head's texture meets the body's own skin without a step
     chin_y = origin[1] + float(fit["chin_y_local"]) * unit
     ramp = np.clip((maps.position[..., 1] - (chin_y - 0.035)) / 0.03, 0, 1)
@@ -247,7 +288,7 @@ def bake(character: str, preset: str, height_cm: float, lms_path: Path, fit_dir:
         arr = c.permute(1, 2, 0).cpu().numpy()
         ok = (w[0] > 0).cpu().numpy()
         stacked.append(torch.tensor(inpaint(arr, ok).transpose(2, 0, 1), device=DEVICE))
-    sharp = [w**1.5 for w in weights]
+    sharp = [w**3 * (2.0 if n.startswith("front") else 1.0) for n, w in zip(view_names, weights, strict=True)]
     photo_lin = pyramid_blend(stacked, sharp)
     wtot = sum(weights).clamp(0, 1)
     # tone match: the body's procedural skin takes the photo's mean on the face
@@ -263,9 +304,11 @@ def bake(character: str, preset: str, height_cm: float, lms_path: Path, fit_dir:
     # mask: where photos see, with a soft edge; low-frequency colour offset eased across it so no step shows
     m = torch.clamp(gblur(torch.clamp(wtot * 2.2, 0, 1), 6.0), 0, 1)
     inner = gblur((wtot > 0.6).float(), 40.0)
+    skin_lum = (photo_lin * torch.tensor([0.2126, 0.7152, 0.0722], device=DEVICE).view(3, 1, 1)).sum(0, keepdim=True) > 0.045
+    ms = m * skin_lum.float()  # dark hair texels take no colour offset: it would turn them grey
     diff = proc - photo_lin
-    low = gblur(diff * m, 50.0) / gblur(m, 50.0).clamp_min(1e-3)
-    photo_adj = photo_lin + low * (1.0 - inner)
+    low = gblur(diff * ms, 50.0) / gblur(ms, 50.0).clamp_min(1e-3)
+    photo_adj = photo_lin + low * (1.0 - inner) * skin_lum.float()
     final = (m * photo_adj + (1 - m) * proc * 1.0) * tone.view(3, 1, 1)
     hair_cov = sum(h * w for h, w in zip(hairs, weights, strict=True)) / sum(weights).clamp_min(1e-6)
     hair_cov = np.clip(hair_cov[0].cpu().numpy() * 255, 0, 255).astype(np.uint8)
@@ -275,6 +318,11 @@ def bake(character: str, preset: str, height_cm: float, lms_path: Path, fit_dir:
     from ..uvbake import dilate
 
     covered = maps.coverage
+    # hair and fade texels are matte: shiny dark skin would read as a grey veil
+    cov = (hair_cov.astype(np.float32) / 255.0)[..., None]
+    orm = maps.orm.astype(np.float32)
+    orm[..., 1:2] += (255.0 - orm[..., 1:2]) * cov * 0.9
+    maps.orm = orm.astype(np.uint8)
     albedo = dilate(albedo, covered)
     maps.orm = dilate(maps.orm, covered)
     maps.normal = dilate(maps.normal, covered)

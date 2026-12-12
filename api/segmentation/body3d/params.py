@@ -41,7 +41,7 @@ WRAP_COLOURS: tuple[str, ...] = ("ivory", "black", "navy", "sage", "terracotta",
 # Headwear is cloth, not hair: BodyParams.hair names one of these and hair_colour then names a fabric from WRAP_COLOURS.
 WRAPS: tuple[str, ...] = ("hijab", "head_wrap")
 
-EYE_COLOURS = ("brown", "brownlight", "green", "bluegreen", "blue", "grey")
+EYE_COLOURS = ("brown", "darkbrown", "brownlight", "green", "bluegreen", "blue", "grey")
 
 
 def hair_styles() -> tuple[str, ...]:
@@ -321,6 +321,6 @@ PRESETS["chosen_man"] = replace(PRESETS["chidi"], name="chosen_man", hair="low_c
 
 # The baseline characters (R154, R155): F1 (oval face, soft jaw, cropped natural hair) and M1 (square jaw, short fade, light stubble). The head is the
 # character's; everything else follows the measurements.
-_CHARACTER = {"face": {}, "expression": {}, "hair": None, "eyebrows": None, "eye_colour": "brown"}
+_CHARACTER = {"face": {}, "expression": {}, "hair": None, "eyebrows": None, "eye_colour": "darkbrown"}
 PRESETS["f1"] = replace(PRESETS["chosen"], name="f1", character="F1", **_CHARACTER)
 PRESETS["m1"] = replace(PRESETS["chosen_man"], name="m1", character="M1", **_CHARACTER)

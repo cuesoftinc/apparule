@@ -136,10 +136,12 @@ def main() -> None:
     body_h = top_z - floor_z
 
     # materials
-    pm.build_skin(bpy.data.materials["skin"], tone, deep)
     head_mat = bpy.data.materials.get("skin_head")
+    pm.build_skin(
+        bpy.data.materials["skin"], tone, deep, gloss=0.5 if head_mat is not None else 1.0, ior=1.1 if head_mat is not None else 1.4, sheen=0.0 if head_mat is not None else 1.0
+    )
     if head_mat is not None:
-        pm.build_skin(head_mat, tone, deep, prefix="skin_head_")
+        pm.build_skin(head_mat, tone, deep, prefix="skin_head_", gloss=0.5, ior=1.1, sheen=0.0)
     # eyes: replace the proxy mesh with a modelled eye
     eye_obj = bpy.data.objects.get("eyes")
     if eye_obj is not None:

@@ -268,8 +268,10 @@ def build_glb(
 
     # --- eyes ---
     eye_proxy = load_proxy(makehuman_dir("eyes", "high-poly"), "high-poly")
-    eye_rgba = Image.open(makehuman_dir("eyes", "materials") / f"{params.eye_colour}_eye.png").convert("RGBA")
+    eye_rgba = Image.open(makehuman_dir("eyes", "materials") / f"{params.eye_colour.removeprefix('dark')}_eye.png").convert("RGBA")
     eye_img = eye_rgba.convert("RGB")
+    if params.eye_colour.startswith("dark"):
+        eye_img = Image.fromarray((np.asarray(eye_img).astype(np.float32) * 0.5).astype(np.uint8))
     if params.eye_colour.startswith("brown"):
         hsv = np.asarray(eye_img.convert("HSV")).astype(np.float32)
         hsv[..., 1] *= 0.62
@@ -335,8 +337,8 @@ def build_glb(
         mat = gltf.add_material(
             {
                 "name": "hair",
-                "pbrMetallicRoughness": {"baseColorTexture": {"index": tex}, "metallicFactor": HAIR_MATERIAL["metallic"], "roughnessFactor": HAIR_MATERIAL["roughness"]},
-                "extensions": {"KHR_materials_specular": {"specularFactor": 0.18}, "KHR_materials_sheen": HAIR_MATERIAL["extensions"]["KHR_materials_sheen"]},
+                "pbrMetallicRoughness": {"baseColorTexture": {"index": tex}, "metallicFactor": 0.0, "roughnessFactor": 0.85},
+                "extensions": {"KHR_materials_specular": {"specularFactor": 0.06}},
                 "alphaMode": "MASK",
                 "alphaCutoff": 0.45,
                 "doubleSided": True,
