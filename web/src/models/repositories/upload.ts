@@ -3,7 +3,7 @@
 // (POST /api/v1/uploads, through the web's /api proxy) with the ticket as
 // their only credential, and the client polls common for the result.
 import { ApiError, apiFetch } from "@/lib/api";
-import { N_ } from "@/i18n/marker";
+import { N_, tNow } from "@/i18n/marker";
 
 /** The ticket api/common returns with a session or a media batch. */
 export interface UploadTicket {
@@ -15,12 +15,27 @@ export interface UploadTicket {
   expires_at: string;
 }
 
-/** The gateway's 503 when the safety check did not answer (it fails closed). */
+/**
+ * The safety check did not answer in time (it fails closed): the gateway's own
+ * 503 moderation_unavailable, or the answer of a proxy in front of an instance
+ * that is still starting (502, 503 or 504 with no error envelope), or a try
+ * that gave no answer at all (UPLOAD_TRY_MS passed).
+ */
 export function isSafetyCheckUnavailable(error: unknown): boolean {
+  if (error instanceof ApiError) {
+    if (
+      error.status === 503 &&
+      error.details?.reason === "moderation_unavailable"
+    )
+      return true;
+    return (
+      [502, 503, 504].includes(error.status) &&
+      (error.code === "unknown_error" || error.code === "backend_unavailable")
+    );
+  }
   return (
-    error instanceof ApiError &&
-    error.status === 503 &&
-    error.details?.reason === "moderation_unavailable"
+    error instanceof DOMException &&
+    (error.name === "TimeoutError" || error.name === "AbortError")
   );
 }
 
@@ -33,6 +48,8 @@ export function isSafetyCheckUnavailable(error: unknown): boolean {
  */
 export const SAFETY_WAIT_MS = 120_000;
 export const SAFETY_RETRY_MS = 15_000;
+/** One try gives up after this long, so a silent gateway never holds a spinner. */
+export const UPLOAD_TRY_MS = 75_000;
 
 const wait = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -42,7 +59,7 @@ export const SAFETY_STARTING_LINE = N_(
   "Starting the safety check, up to two minutes",
 );
 
-/** Sends again while the safety check starts, up to SAFETY_WAIT_MS; then the 503 stands. */
+/** Sends again while the safety check starts, up to SAFETY_WAIT_MS; then it fails with a 503 that says so. */
 export async function throughColdStart<T>(
   send: () => Promise<T>,
   onSafetyCheckStarting?: () => void,
@@ -54,11 +71,23 @@ export async function throughColdStart<T>(
     } catch (error) {
       if (!isSafetyCheckUnavailable(error)) throw error;
       deadline ??= Date.now() + SAFETY_WAIT_MS;
-      if (Date.now() + SAFETY_RETRY_MS > deadline) throw error;
+      if (Date.now() + SAFETY_RETRY_MS > deadline) {
+        throw error instanceof ApiError ? error : safetyCheckSilent();
+      }
       onSafetyCheckStarting?.();
       await wait(SAFETY_RETRY_MS);
     }
   }
+}
+
+/** What an upload throws when the safety check never answered. */
+function safetyCheckSilent(): ApiError {
+  return new ApiError(
+    "service_unavailable",
+    "The safety check isn't answering",
+    503,
+    { reason: "moderation_unavailable" },
+  );
 }
 
 /** The browser always posts through this site's /api/v1/uploads relay; the ticket's absolute URL is for the apps. */
@@ -80,6 +109,7 @@ export function uploadWithTicket(
     method: "POST",
     body: form,
     headers: { "Upload-Ticket": upload.ticket },
+    signal: AbortSignal.timeout(UPLOAD_TRY_MS),
     onUploadProgress,
   });
 }
@@ -100,4 +130,24 @@ export async function pollUntil<T>(
     value = await read();
   }
   return value;
+}
+
+/**
+ * The sentence an upload that failed shows: the safety check not answering
+ * says so and that nothing was stored; a refusal shows the gateway's own
+ * sentence; anything else is the plain failure.
+ */
+export function uploadProblem(error: unknown): string {
+  if (isSafetyCheckUnavailable(error)) {
+    return tNow(
+      "The safety check isn’t answering, so nothing was stored. Try again in a few minutes.",
+    );
+  }
+  if (
+    error instanceof ApiError &&
+    (error.status === 422 || error.code.startsWith("refused_"))
+  ) {
+    return error.message;
+  }
+  return tNow("Couldn’t upload your photo. Try again.");
 }

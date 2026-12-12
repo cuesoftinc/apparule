@@ -9,10 +9,14 @@ import clsx from "clsx";
 import { Check, ChevronDown } from "@/components/icons";
 import { useSyncExternalStore } from "react";
 import { N_ } from "@/i18n/marker";
+import { SearchSelect } from "./SearchSelect";
+import { selectTriggerClass } from "./select-style";
 
 export interface SelectOption {
   value: string;
   label: string;
+  /** Other texts a searchable Select finds the option by. */
+  keywords?: string;
 }
 
 export interface SelectProps {
@@ -27,6 +31,10 @@ export interface SelectProps {
   className?: string;
   /** `compact` is the footer's 32 px trigger in caption type. */
   size?: "default" | "compact";
+  /** A long list (countries): a search field over the list, arrow keys and Enter pick. */
+  searchable?: boolean;
+  /** The search field's name and placeholder. */
+  searchLabel?: string;
 }
 
 const subscribe = () => () => {};
@@ -40,7 +48,20 @@ function useHydrated(): boolean {
   );
 }
 
-export function Select({
+export function Select({ searchable, ...props }: SelectProps) {
+  if (searchable) {
+    return (
+      <SearchSelect
+        {...props}
+        placeholder={props.placeholder ?? N_("Select…")}
+      />
+    );
+  }
+  return <PlainSelect {...props} />;
+}
+
+/* eslint-disable @typescript-eslint/no-unused-vars -- searchLabel only matters when searchable */
+function PlainSelect({
   options,
   value,
   onValueChange,
@@ -49,21 +70,12 @@ export function Select({
   disabled,
   className,
   size = "default",
+  searchLabel: _searchLabel,
   ...rest
-}: SelectProps) {
+}: Omit<SelectProps, "searchable">) {
+  /* eslint-enable @typescript-eslint/no-unused-vars */
   const hydrated = useHydrated();
-  const triggerClass = clsx(
-    // Figma form-kit frame (74:801): 14px value, 1.5px error border,
-    // 2px accent focus, 40% disabled.
-    "flex items-center justify-between gap-2 rounded-card bg-bg-elev text-text",
-    size === "compact" ? "h-8 px-2 text-caption" : "h-11 px-3 text-body",
-    "cursor-pointer disabled:cursor-not-allowed",
-    "transition-colors duration-120 ease-standard motion-reduce:transition-none",
-    "data-[placeholder]:text-text-2 disabled:opacity-40",
-    error
-      ? "border-[1.5px] border-error"
-      : "border border-border focus:border-2 focus:border-accent-start",
-  );
+  const triggerClass = selectTriggerClass(size, !!error);
   const iconSize = size === "compact" ? 14 : 18;
   const selected = options.find((option) => option.value === value);
 

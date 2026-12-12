@@ -23,6 +23,7 @@ import {
   wholesaleRepo,
 } from "@/models/repositories/trade-repo";
 import { useLoad } from "./use-load";
+import { useSafetyCheckLine } from "./use-safety-check-line";
 
 /** What a business role's save answers with when an account is under 18. */
 export const isAgeRefusal = (error: unknown) =>
@@ -262,9 +263,11 @@ export function usePressKit(target: PressKitTarget = { kind: "me" }) {
     return pressRepo.myKit();
   }, kitKey(target));
   const saver = useSaver();
+  const safety = useSafetyCheckLine();
   const kit: PressKit | null = state.status === "ready" ? state.data : null;
   return {
     state,
+    safetyStarting: safety.starting,
     reload,
     kit,
     busy: saver.busy,
@@ -285,10 +288,12 @@ export function usePressKit(target: PressKitTarget = { kind: "me" }) {
     ) => {
       if (!kit?.id) return false;
       const kitId = kit.id;
-      const done = await saver.run(async () => {
-        const media = await pressRepo.uploadPicture(file);
-        return pressRepo.addKitImage(kitId, media.id, caption, kind);
-      });
+      const done = await saver
+        .run(async () => {
+          const media = await pressRepo.uploadPicture(file, safety.onStarting);
+          return pressRepo.addKitImage(kitId, media.id, caption, kind);
+        })
+        .finally(safety.clear);
       if (done) reload();
       return done !== null;
     },
