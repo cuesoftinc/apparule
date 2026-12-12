@@ -240,7 +240,7 @@ export function BecomeDesignerPane() {
           <div className="mt-auto pt-6 md:mt-0 md:pt-0">
             <Button
               type="submit"
-              kind={canSubmit || submitting ? "primary" : "secondary"}
+              kind="primary"
               disabled={!canSubmit}
               loading={submitting}
               className="w-full"

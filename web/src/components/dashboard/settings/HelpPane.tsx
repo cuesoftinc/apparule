@@ -19,6 +19,7 @@ import {
   DELETE_ACCOUNT_SCREEN,
   SUPPORT_EMAIL,
   SUPPORT_PHONES,
+  SUPPORT_PHONE_REGIONS,
   telHref,
 } from "@/lib/support";
 import { SUPPORT_PAGE } from "@/components/landing/public-pages-content";
@@ -34,6 +35,15 @@ const LINK_ICON: Record<string, IconComponent> = {
   "Privacy Notice": Lock,
   "Terms of Use": FileText,
 };
+
+/** A region's English name from the browser's own data, else its code. */
+function regionName(code: string): string {
+  try {
+    return new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
 
 export function HelpPane() {
   const t = useT();
@@ -67,7 +77,7 @@ export function HelpPane() {
             key={phone}
             icon={Phone}
             title={t(SUPPORT_PAGE.phone.title)}
-            subtitle={phone}
+            subtitle={`${phone} · ${regionName(SUPPORT_PHONE_REGIONS[phone])}`}
             wrapSubtitle
             href={telHref(phone)}
             external

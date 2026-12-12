@@ -394,19 +394,27 @@ export function VaultView({
                     size="sm"
                     data-testid="vault-share"
                     onClick={() => {
-                      if (typeof navigator.share === "function") {
-                        void navigator
-                          .share({ text: swavesText })
+                      const copy = () => {
+                        void navigator.clipboard
+                          .writeText(swavesText)
                           .catch(() => {});
-                        return;
-                      }
-                      void navigator.clipboard
-                        .writeText(swavesText)
-                        .catch(() => {});
-                      showToast({
-                        kind: "success",
-                        message: N_("Measurements copied"),
-                      });
+                        showToast({
+                          kind: "success",
+                          message: N_("Measurements copied"),
+                        });
+                      };
+                      if (typeof navigator.share !== "function") return copy();
+                      // The share sheet is its own feedback; a share that fails copies instead.
+                      void navigator
+                        .share({ text: swavesText })
+                        .catch((error: unknown) => {
+                          if (
+                            !(error instanceof DOMException) ||
+                            error.name !== "AbortError"
+                          ) {
+                            copy();
+                          }
+                        });
                     }}
                   >
                     {t("Share Measurements")}
