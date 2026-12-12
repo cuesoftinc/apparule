@@ -9,17 +9,26 @@ part of 'public_profile_view_model.dart';
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
 /// `/profile/{username}`: a family over the username; follow morphs route
-/// through `FollowGraphController`, which invalidates this family.
+/// through `FollowGraphController`, which invalidates this family. The
+/// grids below the header load a page at a time on their own
+/// (`profileTilesProvider`); saved looks stay viewer-private and are never
+/// listed.
 
 @ProviderFor(PublicProfileViewModel)
 final publicProfileViewModelProvider = PublicProfileViewModelFamily._();
 
 /// `/profile/{username}`: a family over the username; follow morphs route
-/// through `FollowGraphController`, which invalidates this family.
+/// through `FollowGraphController`, which invalidates this family. The
+/// grids below the header load a page at a time on their own
+/// (`profileTilesProvider`); saved looks stay viewer-private and are never
+/// listed.
 final class PublicProfileViewModelProvider
     extends $AsyncNotifierProvider<PublicProfileViewModel, PublicProfile> {
   /// `/profile/{username}`: a family over the username; follow morphs route
-  /// through `FollowGraphController`, which invalidates this family.
+  /// through `FollowGraphController`, which invalidates this family. The
+  /// grids below the header load a page at a time on their own
+  /// (`profileTilesProvider`); saved looks stay viewer-private and are never
+  /// listed.
   PublicProfileViewModelProvider._({
     required PublicProfileViewModelFamily super.from,
     required String super.argument,
@@ -58,10 +67,13 @@ final class PublicProfileViewModelProvider
 }
 
 String _$publicProfileViewModelHash() =>
-    r'90cbb840322303a8e967bdf1592ffdac4e644023';
+    r'43e2423e8e7a3e5be923cb61dc1f9d7ddc818248';
 
 /// `/profile/{username}`: a family over the username; follow morphs route
-/// through `FollowGraphController`, which invalidates this family.
+/// through `FollowGraphController`, which invalidates this family. The
+/// grids below the header load a page at a time on their own
+/// (`profileTilesProvider`); saved looks stay viewer-private and are never
+/// listed.
 
 final class PublicProfileViewModelFamily extends $Family
     with
@@ -82,7 +94,10 @@ final class PublicProfileViewModelFamily extends $Family
       );
 
   /// `/profile/{username}`: a family over the username; follow morphs route
-  /// through `FollowGraphController`, which invalidates this family.
+  /// through `FollowGraphController`, which invalidates this family. The
+  /// grids below the header load a page at a time on their own
+  /// (`profileTilesProvider`); saved looks stay viewer-private and are never
+  /// listed.
 
   PublicProfileViewModelProvider call(String username) =>
       PublicProfileViewModelProvider._(argument: username, from: this);
@@ -92,7 +107,10 @@ final class PublicProfileViewModelFamily extends $Family
 }
 
 /// `/profile/{username}`: a family over the username; follow morphs route
-/// through `FollowGraphController`, which invalidates this family.
+/// through `FollowGraphController`, which invalidates this family. The
+/// grids below the header load a page at a time on their own
+/// (`profileTilesProvider`); saved looks stay viewer-private and are never
+/// listed.
 
 abstract class _$PublicProfileViewModel extends $AsyncNotifier<PublicProfile> {
   late final _$args = ref.$arg as String;

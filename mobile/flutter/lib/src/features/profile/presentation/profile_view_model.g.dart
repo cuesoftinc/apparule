@@ -39,7 +39,7 @@ final class ProfileViewModelProvider
   ProfileViewModel create() => ProfileViewModel();
 }
 
-String _$profileViewModelHash() => r'cf134c6a5d1a8086a34a627d6ae09bcf02211a60';
+String _$profileViewModelHash() => r'0cacb4adfa015d763481774ee54328436791e3ac';
 
 /// The signed-in account's profile; null when signed out (the router
 /// redirect owns that case).
