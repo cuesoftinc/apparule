@@ -953,6 +953,8 @@
   "reelsFindDesigners": "ابحث عن مصممين",
   "reelsEmptyTitle": "تابع مصممين لترى ريلز الخاص بهم",
   "reelsEmptyBody": "تظهر هنا ريلز المصممين الذين تتابعهم.",
+  "reelsForYouEmptyTitle": "لا توجد ريلز بعد",
+  "reelsForYouEmptyBody": "تظهر هنا ريلز المصممين الجديدة. عد قريبًا.",
   "reelsErrorTitle": "تعذّر تحميل ريلز",
   "reelsErrorBody": "تحقق من اتصالك وحاول مرة أخرى.",
   "reelsVideoPlay": "تشغيل",

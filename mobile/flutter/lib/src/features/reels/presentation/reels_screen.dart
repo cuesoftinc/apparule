@@ -635,14 +635,21 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
       child: Padding(
         padding: EdgeInsets.only(top: wide ? 0 : (ios ? 256 : 287.5)),
         child: empty
-            ? StateMessage(
-                kind: StateMessageKind.empty,
-                icon: AppIcons.video,
-                title: l10n.reelsEmptyTitle,
-                body: l10n.reelsEmptyBody,
-                actionLabel: l10n.reelsFindDesigners,
-                onAction: () => const ExploreRoute().go(context),
-              )
+            ? (_tab == ReelsTab.following
+                  ? StateMessage(
+                      kind: StateMessageKind.empty,
+                      icon: AppIcons.video,
+                      title: l10n.reelsEmptyTitle,
+                      body: l10n.reelsEmptyBody,
+                      actionLabel: l10n.reelsFindDesigners,
+                      onAction: () => const ExploreRoute().go(context),
+                    )
+                  : StateMessage(
+                      kind: StateMessageKind.empty,
+                      icon: AppIcons.video,
+                      title: l10n.reelsForYouEmptyTitle,
+                      body: l10n.reelsForYouEmptyBody,
+                    ))
             : StateMessage(
                 kind: StateMessageKind.error,
                 icon: AppIcons.alertCircle,

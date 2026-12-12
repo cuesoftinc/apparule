@@ -953,6 +953,8 @@
   "reelsFindDesigners": "Tafuta wabunifu",
   "reelsEmptyTitle": "Fuata wabunifu ili uone Reels zao",
   "reelsEmptyBody": "Reels za wabunifu unaowafuata huonekana hapa.",
+  "reelsForYouEmptyTitle": "Hakuna Reels bado",
+  "reelsForYouEmptyBody": "Reels mpya za wabunifu huonekana hapa. Angalia tena hivi karibuni.",
   "reelsErrorTitle": "Imeshindwa kupakia Reels",
   "reelsErrorBody": "Angalia muunganisho wako kisha ujaribu tena.",
   "reelsVideoPlay": "Cheza",
