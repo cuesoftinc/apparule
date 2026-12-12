@@ -178,34 +178,22 @@ class ConversationRepositoryApi implements ConversationRepository {
     ], page.nextCursor);
   });
 
-  /// An order thread's messages: the API lists them oldest first by offset
-  /// and has no `before`, so the newest page is only reached by reading the
-  /// thread through. The first page reads it again, holds it newest first,
-  /// and every later page is cut from what is held.
-  final Map<String, List<Message>> _orderHeld = <String, List<Message>>{};
-
+  /// An order thread's messages, newest first by offset (`order=desc`).
   Future<PagedPage<Message>> _orderPage(
     String id,
     AccountRef me,
     String? cursor,
   ) async {
-    if (cursor == null || !_orderHeld.containsKey(id)) {
-      final oldestFirst = <Message>[];
-      String? next;
-      do {
-        final page = await fetchPage(
-          _dio,
-          '/api/v1/requests/$id/messages',
-          cursor: next,
-        );
-        oldestFirst.addAll(<Message>[
-          for (final json in page.items) threadMessageFromJson(json, me: me),
-        ]);
-        next = page.nextCursor;
-      } while (next != null);
-      _orderHeld[id] = oldestFirst.reversed.toList();
-    }
-    return pageOfList(_orderHeld[id]!, cursor);
+    final page = await fetchPage(
+      _dio,
+      '/api/v1/requests/$id/messages',
+      query: const <String, Object?>{'order': 'desc'},
+      cursor: cursor,
+      limit: _pageSize,
+    );
+    return PagedPage<Message>(<Message>[
+      for (final json in page.items) threadMessageFromJson(json, me: me),
+    ], page.nextCursor);
   }
 
   /// Remembers the reaction the API holds for the viewer on [message].

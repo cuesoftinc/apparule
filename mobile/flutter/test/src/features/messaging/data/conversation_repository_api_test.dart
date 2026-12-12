@@ -238,13 +238,6 @@ ResponseBody _handle(RequestOptions o, String body) {
     return jsonReply(200, {
       'items': [
         {
-          'id': 'om1',
-          'request_id': 'req-1',
-          'author_id': 'id-maison',
-          'body': 'Here is the quote',
-          'created_at': '2026-12-05T09:00:00Z',
-        },
-        {
           'id': 'om3',
           'request_id': 'req-1',
           'author_id': 'id-viewer',
@@ -263,6 +256,13 @@ ResponseBody _handle(RequestOptions o, String body) {
             'sender': _account('maison'),
           },
           'created_at': '2026-12-05T09:30:00Z',
+        },
+        {
+          'id': 'om1',
+          'request_id': 'req-1',
+          'author_id': 'id-maison',
+          'body': 'Here is the quote',
+          'created_at': '2026-12-05T09:00:00Z',
         },
       ],
       'next_cursor': null,
@@ -526,10 +526,10 @@ void main() {
   });
 
   test(
-    'an order thread pages newest first from the thread it read through',
+    'an order thread pages newest first with order=desc',
     () async {
-      // The API lists a request's messages oldest first by offset: 45 messages
-      // in pages of 20, 20 and 5.
+      // order=desc lists a request's messages newest first by offset: 45
+      // messages in pages of 20, 20 and 5.
       final server = RecordingDio((o, body) {
         if (o.path == '/api/v1/me') {
           return jsonReply(200, {'id': 'id-viewer', 'username': 'viewer'});
@@ -543,22 +543,23 @@ void main() {
             },
           });
         }
+        expect(o.queryParameters['order'], 'desc');
         final start = int.tryParse('${o.queryParameters['cursor'] ?? 0}') ?? 0;
         final end = (start + 20).clamp(0, 45);
         return jsonReply(200, {
           'items': [
             for (var i = start; i < end; i++)
               {
-                'id': 'om$i',
+                'id': 'om${44 - i}',
                 'request_id': 'req-9',
                 'author_id': 'id-maison',
-                'body': 'order message $i',
+                'body': 'order message ${44 - i}',
                 'created_at': DateTime.utc(
                   2026,
                   12,
                   5,
                   10,
-                  i,
+                  44 - i,
                 ).toIso8601String(),
               },
           ],
