@@ -61,7 +61,8 @@ class AppTabBar extends StatelessWidget {
     super.key,
   });
 
-  final AppTab active;
+  /// The lit tab; null lights none (another account's profile).
+  final AppTab? active;
 
   /// The tabs drawn, in [AppTab] order: Reels leaves while the deployment
   /// runs no Reels, and the pill closes up around the rest.
