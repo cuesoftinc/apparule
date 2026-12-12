@@ -417,35 +417,38 @@ class _TierSummary extends ConsumerWidget {
     return Padding(
       key: const Key('go-live-tiers'),
       padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: AppSpaceTokens.s4,
+      child: Row(
+        spacing: AppSpaceTokens.s8,
         children: <Widget>[
-          if (none)
-            Text(
-              l10n.goLiveNoTiersYet,
-              style: type.caption.copyWith(color: colors.textPrimary),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppSpaceTokens.s4,
+              children: <Widget>[
+                if (none)
+                  Text(
+                    l10n.goLiveNoTiersYet,
+                    style: type.caption.copyWith(color: colors.textPrimary),
+                  ),
+                for (final t in tiers ?? const <TicketTier>[])
+                  Text(
+                    l10n.goLiveTierLine(
+                      t.name,
+                      t.priceMinor == 0
+                          ? l10n.ticketFree
+                          : formatMoney(t.priceMinor, currency: t.currency),
+                      t.remaining,
+                    ),
+                    style: type.caption.copyWith(color: colors.textPrimary),
+                  ),
+              ],
             ),
-          for (final t in tiers ?? const <TicketTier>[])
-            Text(
-              l10n.goLiveTierLine(
-                t.name,
-                t.priceMinor == 0
-                    ? l10n.ticketFree
-                    : formatMoney(t.priceMinor, currency: t.currency),
-                t.remaining,
-              ),
-              style: type.caption.copyWith(color: colors.textPrimary),
-            ),
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: AppIconButton(
-              icon: none ? AppIcons.plus : AppIcons.edit,
-              semanticLabel: none ? l10n.goLiveAddTiers : l10n.goLiveEditTiers,
-              onPressed: () => unawaited(
-                EventTicketsRoute(id: event.id).push<void>(context),
-              ),
-            ),
+          ),
+          AppIconButton(
+            icon: none ? AppIcons.plus : AppIcons.edit,
+            semanticLabel: none ? l10n.goLiveAddTiers : l10n.goLiveEditTiers,
+            onPressed: () =>
+                unawaited(EventTicketsRoute(id: event.id).push<void>(context)),
           ),
         ],
       ),

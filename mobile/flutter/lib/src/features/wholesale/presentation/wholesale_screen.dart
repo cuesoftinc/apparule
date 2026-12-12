@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/banner.dart';
@@ -320,18 +321,22 @@ class _CollectionState extends ConsumerState<_Collection> {
           expand: true,
           onPressed: () => unawaited(_ask(context)),
         ),
-        if (open && ref.capabilityOn(Capability.pressBuyers)) ...<Widget>[
-          const SizedBox(height: AppSpaceTokens.s8),
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: AppIconButton(
-              icon: AppIcons.download,
-              semanticLabel: l10n.wholesaleExportLineSheet,
-              onPressed: () => unawaited(_exportLineSheet()),
-            ),
-          ),
-        ],
-        AppSectionHead(l10n.wholesaleLooks),
+        Row(
+          children: <Widget>[
+            Expanded(child: AppSectionHead(l10n.wholesaleLooks)),
+            if (open && ref.capabilityOn(Capability.pressBuyers))
+              Padding(
+                padding: const EdgeInsetsDirectional.only(
+                  end: AppLayoutTokens.pageMargin,
+                ),
+                child: AppIconButton(
+                  icon: AppIcons.download,
+                  semanticLabel: l10n.wholesaleExportLineSheet,
+                  onPressed: () => unawaited(_exportLineSheet()),
+                ),
+              ),
+          ],
+        ),
         if (collection.pricesLocked) ...<Widget>[
           AppBanner(message: l10n.wholesalePricesLocked),
           const SizedBox(height: AppSpaceTokens.s8),
