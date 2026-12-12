@@ -251,18 +251,21 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             ),
             children: const <Widget>[
               SkeletonForm(gap: AppLayoutTokens.blockGap),
+              AppScreenTail(),
             ],
           ),
         },
       ),
-      // An iPad window: Save directly under the fields at its designed size
-      // (pinned only while the form loads); a phone pins it at the foot.
-      actions: youActions(context, <Widget>[
-        if (profile == null && state.isLoading)
-          const SkeletonButton()
-        else if (save != null && !(inline && state is AsyncData))
-          save,
-      ]),
+      // An iPad window: Save directly under the fields at its designed size;
+      // a phone puts it in the top bar as the check.
+      actions: state.hasError
+          ? const <Widget>[]
+          : youActions(context, <Widget>[
+              if (profile == null && state.isLoading)
+                const SkeletonButton()
+              else if (save != null && !(inline && state is AsyncData))
+                save,
+            ]),
     );
     // An iPad window (C84): the phone page itself, its fields in columns
     // across the page, on the region's margins (the Settings pane already
@@ -374,6 +377,7 @@ class _EditForm extends StatelessWidget {
           stateField,
           gap,
           countryField,
+          const AppScreenTail(),
         ],
       );
     }
@@ -425,6 +429,7 @@ class _EditForm extends StatelessWidget {
           },
         ),
         ?save,
+        const AppScreenTail(),
       ],
     );
   }

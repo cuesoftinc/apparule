@@ -1,6 +1,6 @@
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
-import 'package:apparule/src/core/ui/docked_footer.dart';
 import 'package:apparule/src/core/ui/manual_measure_row.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/measurements/presentation/manual_entry_view_model.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_screen.dart';
@@ -11,6 +11,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../helpers/boot_app.dart';
+import '../../../../helpers/top_bar_action.dart';
 
 /// MI-13 manual entry: the A-10 tailor templates select the field set
 /// (seeded profile = women; a null template interposes the one-time
@@ -40,16 +41,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> scrollToSave(WidgetTester tester) async {
-    await tester.scrollUntilVisible(
-      find.text('Save to Vault'),
-      120,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.ensureVisible(find.text('Save to Vault'));
-    await tester.pump();
-  }
-
   testWidgets('renders the seeded women template and disables save until '
       'a value exists', (tester) async {
     await bootToManualEntry(tester);
@@ -65,9 +56,9 @@ void main() {
     // Every women row exists in the virtualized list (18 measures).
     expect(kManualTemplates[MeasurementTemplate.women], hasLength(18));
 
-    // No value yet → the save CTA is the disabled Button state.
-    await scrollToSave(tester);
-    await tester.tap(find.text('Save to Vault'));
+    // No value yet → the save check in the top bar is disabled.
+    expect(topBarActionEnabled(tester, 'Save to Vault'), isFalse);
+    await tester.tap(topBarAction('Save to Vault'));
     await tester.pumpAndSettle();
     expect(find.byType(VaultScreen), findsNothing);
   });
@@ -80,8 +71,8 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
 
-    await scrollToSave(tester);
-    await tester.tap(find.text('Save to Vault'));
+    expect(topBarActionEnabled(tester, 'Save to Vault'), isTrue);
+    await tester.tap(topBarAction('Save to Vault'));
     await tester.pumpAndSettle();
 
     expect(find.byType(VaultScreen), findsOneWidget);
@@ -112,8 +103,8 @@ void main() {
     );
 
     // Advisory only: the save still goes through (bodies vary).
-    await scrollToSave(tester);
-    await tester.tap(find.text('Save to Vault'));
+    expect(topBarActionEnabled(tester, 'Save to Vault'), isTrue);
+    await tester.tap(topBarAction('Save to Vault'));
     await tester.pumpAndSettle();
     expect(find.byType(VaultScreen), findsOneWidget);
     expect(find.text('90.0 in'), findsOneWidget);
@@ -124,8 +115,8 @@ void main() {
     final profileRepository = _NoTemplateProfileFake();
     await bootToManualEntry(tester, profileRepository: profileRepository);
 
-    // Chooser replaces the rows — no measure inputs, no save CTA yet.
-    expect(find.text('Save to Vault'), findsNothing);
+    // Chooser replaces the rows — no measure inputs, no save check yet.
+    expect(topBarAction('Save to Vault'), findsNothing);
     expect(find.text('Shoulder'), findsNothing);
 
     await tester.tap(find.text('Men’s Measurements'));
@@ -142,17 +133,11 @@ void main() {
     expect(me?.measurementTemplate, MeasurementTemplate.men);
   });
 
-  testWidgets('Save floats in the shared action bar, the cards pad 20 and sit '
-      '12 apart, and the last card rests clear of the bar', (tester) async {
+  testWidgets('Save is the top bar check, the cards pad 20 and sit 12 apart, '
+      'and the camera link ends the list after the last card', (tester) async {
     await bootToManualEntry(tester, size: const Size(390, 844));
 
-    expect(
-      find.descendant(
-        of: find.byType(DockedActionBar),
-        matching: find.text('Save to Vault'),
-      ),
-      findsOneWidget,
-    );
+    expect(topBarAction('Save to Vault'), findsOneWidget);
     final first = tester.getRect(find.byType(ManualMeasureRow).first);
     expect(first.left, AppLayoutTokens.pageMargin);
     expect(
@@ -162,11 +147,29 @@ void main() {
     final second = tester.getRect(find.byType(ManualMeasureRow).at(1));
     expect(second.top - first.bottom, AppLayoutTokens.itemGap);
 
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, -20000));
+    await tester.scrollUntilVisible(
+      find.text('Use the Camera Instead'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
-    final bar = tester.getRect(find.byType(DockedActionBar));
+    final tail = tester.getRect(find.byType(AppScreenTail));
     final last = tester.getRect(find.byType(ManualMeasureRow).last);
-    expect(last.bottom, lessThanOrEqualTo(bar.top));
+    expect(last.bottom, lessThanOrEqualTo(tail.top));
+    expect(
+      find.descendant(
+        of: find.byType(AppScreenTail),
+        matching: find.text('Use the Camera Instead'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(AppScreenTail),
+        matching: find.text('Save to Vault'),
+      ),
+      findsNothing,
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -183,7 +186,7 @@ void main() {
     expect(unit.height, greaterThanOrEqualTo(44));
   });
 
-  testWidgets('an iPad lays the rows in columns, the actions at the end', (
+  testWidgets('an iPad lays the rows in columns, the actions end the content', (
     tester,
   ) async {
     await bootToManualEntry(tester, size: const Size(1366, 1024));
@@ -192,8 +195,21 @@ void main() {
     final bust = tester.getRect(find.byType(ManualMeasureRow).at(2));
     expect(bust.top, closeTo(shoulder.top, 1), reason: 'side by side');
     expect(shoulder.width, lessThan(600));
-    final save = tester.getRect(find.text('Save to Vault'));
-    expect(save.right, greaterThan(1366 / 2), reason: 'at the end');
+    final save = tester.getRect(topBarAction('Save to Vault'));
+    expect(save.right, greaterThan(1366 / 2), reason: 'top bar, trailing');
+    await tester.scrollUntilVisible(
+      find.text('Use the Camera Instead'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    final tail = tester.getRect(find.byType(AppScreenTail));
+    expect(
+      tail.top,
+      greaterThanOrEqualTo(
+        tester.getRect(find.byType(ManualMeasureRow).last).bottom,
+      ),
+      reason: 'the camera link ends the rows',
+    );
     expect(tester.takeException(), isNull);
   });
 }

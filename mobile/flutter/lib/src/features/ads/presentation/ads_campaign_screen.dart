@@ -87,7 +87,8 @@ class AdsCampaignScreen extends ConsumerWidget {
               onPressed: () => AdEndRoute(id: id).push<void>(context),
             )
           : null,
-      actions: campaign == null || inline
+      actionPlacement: AppActionPlacement.endOfContent,
+      actions: campaign == null || inline || state is! AsyncData
           ? const <Widget>[]
           : youActions(context, _actions(context, ref, campaign)),
       body: switch (state) {
@@ -512,6 +513,7 @@ class _Body extends ConsumerWidget {
           const SizedBox(height: AppSpaceTokens.s20),
           ...details,
         ],
+        const AppScreenTail(),
       ],
     );
     if (actions.isEmpty) return list;

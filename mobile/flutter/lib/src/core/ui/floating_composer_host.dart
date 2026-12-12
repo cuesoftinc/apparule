@@ -3,31 +3,47 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/floating_glass.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// MediaBarHost — for full-bleed media only (a live stream): the composer
-/// floats over the video, which runs the full height under it. A page, sheet
-/// or list never uses it: those dock their footer (`DockedFooterHost`). The
-/// body runs the full height under the bar and its `MediaQuery` bottom
-/// padding grows by the bar's height, so a
-/// scroller that pads with `appScrollPadding` or a `SafeArea` stops its last
-/// item clear of the bar. With the keyboard up the bar rides on top of it.
+/// ComposerFloatScope — tells a composer it floats (inside a
+/// [FloatingComposerHost]): its pill, strips and chip draw as glass.
+class ComposerFloatScope extends InheritedWidget {
+  const ComposerFloatScope({required super.child, super.key});
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ComposerFloatScope>() != null;
+
+  @override
+  bool updateShouldNotify(ComposerFloatScope oldWidget) => false;
+}
+
+/// FloatingComposerHost — a body with a composer that floats over its bottom
+/// edge, as iPhone Instagram's DM thread does: a glass pill with a gap under
+/// it, the messages running the full height behind it. Used for the iOS chat
+/// and order thread, and the composer over a live stream. The body's
+/// `MediaQuery` bottom padding grows by the bar's height, so the list's last
+/// message rests above the pill; with the keyboard up the bar rides on it.
+/// Android chats dock their composer instead (`DockedFooterHost`).
 ///
 /// The host owns no Scaffold: place it in a Scaffold with
 /// `resizeToAvoidBottomInset: false`.
-class MediaBarHost extends StatefulWidget {
-  const MediaBarHost({required this.body, required this.bar, super.key});
+class FloatingComposerHost extends StatefulWidget {
+  const FloatingComposerHost({
+    required this.body,
+    required this.bar,
+    super.key,
+  });
 
   final Widget body;
 
-  /// The floating bar (a `FloatingGlass` composition). Its width is the
+  /// The floating bar (a composer with its strips). Its width is the
   /// host's width less [AppLayoutTokens.barMargin] each side unless it sizes
   /// itself narrower, in which case it is centred.
   final Widget bar;
 
   @override
-  State<MediaBarHost> createState() => _MediaBarHostState();
+  State<FloatingComposerHost> createState() => _FloatingComposerHostState();
 }
 
-class _MediaBarHostState extends State<MediaBarHost> {
+class _FloatingComposerHostState extends State<FloatingComposerHost> {
   final GlobalKey _barKey = GlobalKey();
   double _barHeight = 0;
 
@@ -62,7 +78,10 @@ class _MediaBarHostState extends State<MediaBarHost> {
           bottom: offset,
           child: Center(
             heightFactor: 1,
-            child: KeyedSubtree(key: _barKey, child: widget.bar),
+            child: KeyedSubtree(
+              key: _barKey,
+              child: ComposerFloatScope(child: widget.bar),
+            ),
           ),
         ),
       ],

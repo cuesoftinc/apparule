@@ -146,7 +146,10 @@ class _DeleteConfirmScreenState extends ConsumerState<DeleteConfirmScreen> {
                   ...form,
                   // An iPad window: the buttons directly under the field,
                   // Delete My Account first, as Delete Account (1005:15781).
-                  if (wide) youInlineActions(actions),
+                  if (wide)
+                    youInlineActions(actions)
+                  else
+                    const AppScreenTail(),
                 ],
               ),
             ),
@@ -154,6 +157,7 @@ class _DeleteConfirmScreenState extends ConsumerState<DeleteConfirmScreen> {
         ),
       ),
       actions: wide ? const <Widget>[] : actions,
+      actionPlacement: AppActionPlacement.endOfContent,
     );
     return wide ? YouInset(child: page) : page;
   }

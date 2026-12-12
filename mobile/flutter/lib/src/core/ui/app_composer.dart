@@ -5,6 +5,7 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/type_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
+import 'package:apparule/src/core/ui/floating_composer_host.dart';
 import 'package:apparule/src/core/ui/floating_glass.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/quick_reactions.dart';
@@ -635,7 +636,8 @@ class AppComposerReactions extends StatelessWidget {
 }
 
 /// The surface behind a composer pill, strip or chip: floating dark glass over
-/// media ([AppComposerVariant.onMedia]); flat on the docked footer everywhere
+/// media ([AppComposerVariant.onMedia]); native Liquid Glass inside a
+/// `FloatingComposerHost` (the iOS chat); flat on the docked footer everywhere
 /// else, with nothing to blur behind it.
 class _ComposerSurface extends StatelessWidget {
   const _ComposerSurface({
@@ -659,6 +661,16 @@ class _ComposerSurface extends StatelessWidget {
     if (variant.glass) {
       return FloatingGlass(
         media: true,
+        platform: platform,
+        radius: radius,
+        child: child,
+      );
+    }
+    if (variant == AppComposerVariant.surface &&
+        ComposerFloatScope.of(context)) {
+      // iPhone Instagram's DM pill: native Liquid Glass over the thread.
+      return FloatingGlass(
+        native: true,
         platform: platform,
         radius: radius,
         child: child,

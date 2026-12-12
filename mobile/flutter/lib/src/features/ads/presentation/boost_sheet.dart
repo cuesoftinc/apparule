@@ -288,21 +288,28 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
         title: context.l10n.copy053,
         onBack: () => Navigator.of(context).pop(),
         backLabel: context.l10n.screenBackLabel,
+        actionPlacement: AppActionPlacement.endOfContent,
         actions: youActions(context, actions),
         body: Builder(
           builder: (context) => SingleChildScrollView(
             padding: appScrollPadding(
               context,
-              const EdgeInsets.fromLTRB(
-                AppSpaceTokens.s20,
-                AppSpaceTokens.s8,
-                AppSpaceTokens.s20,
-                AppSpaceTokens.s24,
-              ),
+              const EdgeInsets.only(top: AppSpaceTokens.s8),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: parts,
+              children: <Widget>[
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpaceTokens.s20,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: parts,
+                  ),
+                ),
+                const AppScreenTail(),
+              ],
             ),
           ),
         ),

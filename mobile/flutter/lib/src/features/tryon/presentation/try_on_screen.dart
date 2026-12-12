@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
@@ -14,11 +15,11 @@ import 'package:apparule/src/core/ui/app_surface.dart';
 import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/body_viewer.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/docked_footer.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/fit_readout.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/swatch.dart';
@@ -592,8 +593,7 @@ class TryOnStageSkeleton extends StatelessWidget {
 /// The page of Try On on a medium or expanded window: [header] across the
 /// top, then the [stage] beside the [details] and [bottom] (landscape) or
 /// above them (portrait), or a [state] centred in place of all three. The
-/// [bottom] order row floats over the foot of the page in a
-/// `DockedActionBar`.
+/// [bottom] order row ends the content.
 class _WideTryOnFrame extends StatelessWidget {
   const _WideTryOnFrame({
     required this.header,
@@ -615,7 +615,7 @@ class _WideTryOnFrame extends StatelessWidget {
   final Widget? bottom;
   final Widget? state;
 
-  /// The floating order bar's width.
+  /// The order row's width.
   static const double _orderWidth = 480;
 
   /// The most the stage grows in portrait.
@@ -643,23 +643,9 @@ class _WideTryOnFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bar = bottom;
-    final content = Builder(builder: _content);
     return Scaffold(
       backgroundColor: context.pageGround,
-      resizeToAvoidBottomInset: bar == null,
-      body: SafeArea(
-        bottom: false,
-        child: bar == null
-            ? content
-            : DockedFooterHost(
-                body: content,
-                footer: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: _orderWidth),
-                  child: DockedActionBar(actions: <Widget>[bar]),
-                ),
-              ),
-      ),
+      body: SafeArea(child: Builder(builder: _content)),
     );
   }
 
@@ -672,22 +658,20 @@ class _WideTryOnFrame extends StatelessWidget {
       padding: EdgeInsets.symmetric(horizontal: margin - AppSpaceTokens.s16),
       child: header,
     );
-    // The floating order bar's room at the foot (the system inset alone
-    // where there is no bar).
-    final bottomRoom = MediaQuery.paddingOf(
-      context,
-    ).bottom.clamp(AppSpaceTokens.s24, double.infinity);
+    // The order row ends the content, never pinned.
+    final bar = bottom;
+    final order = bar == null
+        ? null
+        : AppEndAction(maxWidth: _orderWidth, child: bar);
     if (state != null) {
       return AdaptiveStateArea(
         header: top,
         child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(
-            AppSpaceTokens.s16,
-            AppSpaceTokens.s16,
-            AppSpaceTokens.s16,
-            AppSpaceTokens.s16 + (bottom == null ? 0 : bottomRoom),
+          padding: const EdgeInsets.all(AppSpaceTokens.s16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[?state, ?order],
           ),
-          child: state,
         ),
       );
     }
@@ -708,7 +692,7 @@ class _WideTryOnFrame extends StatelessWidget {
     if (landscape) {
       // The stage fills the height at the left; the pane beside it reads
       // from the top: the options and the fit read on their cards, the
-      // order bar floats over the foot.
+      // order row ends them.
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -720,10 +704,7 @@ class _WideTryOnFrame extends StatelessWidget {
                 children: <Widget>[
                   Expanded(
                     child: Padding(
-                      padding: EdgeInsets.only(
-                        top: AppSpaceTokens.s8,
-                        bottom: bottomRoom,
-                      ),
+                      padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
                       child: stageBox,
                     ),
                   ),
@@ -731,9 +712,9 @@ class _WideTryOnFrame extends StatelessWidget {
                   SizedBox(
                     width: _paneWidth(window.width),
                     child: SingleChildScrollView(
-                      padding: EdgeInsets.only(
+                      padding: const EdgeInsets.only(
                         top: AppSpaceTokens.s8,
-                        bottom: bottomRoom,
+                        bottom: AppSpaceTokens.s24,
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -743,6 +724,7 @@ class _WideTryOnFrame extends StatelessWidget {
                             const SizedBox(height: AppSpaceTokens.s24),
                             _card(paneExtra),
                           ],
+                          ?order,
                         ],
                       ),
                     ),
@@ -755,7 +737,7 @@ class _WideTryOnFrame extends StatelessWidget {
       );
     }
     // Portrait: the stage across the page, as large as the room left by
-    // the options under it and the floating order bar.
+    // the options and the order row under it.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -775,7 +757,8 @@ class _WideTryOnFrame extends StatelessWidget {
           padding: EdgeInsets.symmetric(horizontal: inset),
           child: options,
         ),
-        SizedBox(height: bottomRoom),
+        ?order,
+        const SizedBox(height: AppSpaceTokens.s8),
       ],
     );
   }
@@ -1007,17 +990,23 @@ class _OrderBar extends StatelessWidget {
     final colors = theme.extension<AppColors>()!;
     final typography = theme.extension<AppTypography>()!;
     final l10n = context.l10n;
+    // The bar is the window's width (at most 480) less the 20 px sides, read
+    // from the window, not measured: it sits in a sliver that asks for its
+    // intrinsic height.
+    final barWidth =
+        math.min(context.windowSize.width, FitScreenFrame.wideBarWidth) -
+        2 * AppSpaceTokens.s20;
     // The lead time and price take at most half the bar, so a large text
     // scale ellipsises them before it pushes the order button out; the bar
     // grows with them past its 48 minimum.
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: AppLayoutTokens.touchTarget),
-      child: LayoutBuilder(
-        builder: (context, box) => Row(
+      child: Builder(
+        builder: (context) => Row(
           children: <Widget>[
             ConstrainedBox(
               constraints: BoxConstraints(
-                maxWidth: (box.maxWidth - AppSpaceTokens.s16) / 2,
+                maxWidth: (barWidth - AppSpaceTokens.s16) / 2,
               ),
               child: Padding(
                 padding: const EdgeInsetsDirectional.only(

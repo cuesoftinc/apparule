@@ -1,20 +1,19 @@
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/action_group.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
-import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// DockedFooterHost — a body with a footer docked under it, as Instagram
-/// docks the comment field, the message composer and a form's Next: the body
-/// ends where the footer starts (nothing scrolls behind it), the footer is an
+/// docks the comment field in its comments sheet: the body ends where the
+/// footer starts (nothing scrolls behind it), the footer is an
 /// opaque surface the colour of the page with a hairline on its top edge, and
 /// it fills the home-indicator inset below. With the keyboard up the footer
 /// rides on top of it.
 ///
 /// The host owns no Scaffold: place it in a Scaffold with
-/// `resizeToAvoidBottomInset: false`. Only the tab bar and the top bar float.
+/// `resizeToAvoidBottomInset: false`. Only comment inputs (and the Android
+/// chat composer) dock; pages end with their actions instead.
 class DockedFooterHost extends StatelessWidget {
   const DockedFooterHost({
     required this.body,
@@ -29,7 +28,7 @@ class DockedFooterHost extends StatelessWidget {
 
   final Widget body;
 
-  /// The footer's content (an action bar, a composer with its strips).
+  /// The footer's content (a composer with its strips).
   final Widget footer;
 
   /// The footer's surface; the page ground when null. Pass the sheet's own
@@ -101,49 +100,6 @@ class DockedFooter extends StatelessWidget {
         padding: padding.add(EdgeInsets.only(bottom: safeBottom)),
         child: Center(heightFactor: 1, child: child),
       ),
-    );
-  }
-}
-
-/// DockedActionBar — the one bar of a screen's primary actions (Try On,
-/// Order, Save, Continue): the existing [Button]s in a docked footer. Place it
-/// as the `footer` of a `DockedFooterHost` (`AppScreen` does this for its
-/// `actions`).
-///
-/// [DockedActionBar.new] takes the actions in reading order, stacked;
-/// [DockedActionBar.group] lays them out by the [ActionGroup] rules (the
-/// filled primary, the outline secondaries side by side under it; one line
-/// at the end on a tablet window). Every button in the bar is a 48 dp target.
-class DockedActionBar extends StatelessWidget {
-  const DockedActionBar({required List<Widget> this.actions, super.key})
-    : primary = null,
-      secondaries = const <Button>[];
-
-  const DockedActionBar.group({
-    required Widget this.primary,
-    this.secondaries = const <Button>[],
-    super.key,
-  }) : actions = null;
-
-  final List<Widget>? actions;
-  final Widget? primary;
-  final List<Button> secondaries;
-
-  @override
-  Widget build(BuildContext context) {
-    final content = actions != null
-        ? Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpaceTokens.s8,
-            children: actions!,
-          )
-        : ActionGroup(primary: primary!, secondaries: secondaries);
-    return Padding(
-      // The footer's 16 and these 4 make the button the page's 362 px
-      // between its 20 px margins.
-      padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s4),
-      child: ButtonTouchTarget(child: content),
     );
   }
 }

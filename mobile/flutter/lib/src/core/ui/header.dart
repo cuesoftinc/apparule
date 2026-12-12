@@ -5,9 +5,11 @@ import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
+import 'package:apparule/src/core/ui/floating_glass.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/page_lead.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Figma `Header` style axis (18:223): an inline title between back and
@@ -131,12 +133,16 @@ class AppHeader extends StatelessWidget {
               spacing: AppSpaceTokens.s4,
               children: <Widget>[
                 if (onBack != null)
-                  AppIconButton(
-                    icon: ios ? AppIcons.chevronLeft : AppIcons.arrowBack,
-                    plain: true,
-                    size: AppIconButtonSize.l,
-                    onPressed: onBack,
-                    semanticLabel: backLabel!,
+                  _glassRound(
+                    context,
+                    platform,
+                    AppIconButton(
+                      icon: ios ? AppIcons.chevronLeft : AppIcons.arrowBack,
+                      plain: true,
+                      size: AppIconButtonSize.l,
+                      onPressed: onBack,
+                      semanticLabel: backLabel!,
+                    ),
                   )
                 else
                   const SizedBox(width: AppSpaceTokens.s8),
@@ -168,13 +174,18 @@ class AppHeader extends StatelessWidget {
     final ink = onMedia ? colors.textOnMedia : colors.textPrimary;
     final back = onBack == null
         ? null
-        : AppIconButton(
-            icon: ios ? AppIcons.chevronLeft : AppIcons.arrowBack,
-            plain: true,
-            size: AppIconButtonSize.l,
-            iconColor: ink,
-            onPressed: onBack,
-            semanticLabel: backLabel!,
+        : _glassRound(
+            context,
+            platform,
+            onMedia: onMedia,
+            AppIconButton(
+              icon: ios ? AppIcons.chevronLeft : AppIcons.arrowBack,
+              plain: true,
+              size: AppIconButtonSize.l,
+              iconColor: ink,
+              onPressed: onBack,
+              semanticLabel: backLabel!,
+            ),
           );
     final lead = leading ?? back;
     final mid =
@@ -297,12 +308,16 @@ class AppHeader extends StatelessWidget {
       resolved,
       back: onBack == null
           ? null
-          : AppIconButton(
-              icon: ios ? AppIcons.chevronLeft : AppIcons.arrowBack,
-              plain: true,
-              size: AppIconButtonSize.l,
-              onPressed: onBack,
-              semanticLabel: backLabel!,
+          : _glassRound(
+              context,
+              platform,
+              AppIconButton(
+                icon: ios ? AppIcons.chevronLeft : AppIcons.arrowBack,
+                plain: true,
+                size: AppIconButtonSize.l,
+                onPressed: onBack,
+                semanticLabel: backLabel!,
+              ),
             ),
     );
     if (style == AppHeaderStyle.inline ||
@@ -338,7 +353,9 @@ extension on AppHeader {
     final typography = theme.extension<AppTypography>()!;
     final ios = resolved.isIos;
     const slotHeight = AppLayoutTokens.topBarHeight;
-    final fullSlot = trailingWidth > 80 ? trailingWidth : 80.0;
+    final fullSlot = trailingWidth < AppLayoutTokens.touchTarget
+        ? AppLayoutTokens.touchTarget
+        : trailingWidth;
     final inset = ios ? AppSpaceTokens.s20 : AppSpaceTokens.s12;
     final text =
         (style == AppHeaderStyle.largeTitle ? heading : null) ?? title ?? '';
@@ -619,3 +636,76 @@ Widget _dimWhenTappable({
   required AppControlState state,
   required Widget child,
 }) => enabled ? appDim(state, child) : child;
+
+/// On iOS a header button is a round chip of native Liquid Glass, as iPhone
+/// Instagram draws its back button (captures 04, 05, 114); Android keeps the
+/// bare glyph. Not over media, where the glyph sits on the picture.
+Widget _glassRound(
+  BuildContext context,
+  AppPlatform? platform,
+  Widget button, {
+  bool onMedia = false,
+}) {
+  if (onMedia || !AppPlatform.resolve(context, platform).isIos) return button;
+  return FloatingGlass(
+    native: true,
+    shadow: false,
+    platform: platform,
+    child: SizedBox.square(
+      dimension: AppLayoutTokens.touchTarget,
+      child: button,
+    ),
+  );
+}
+
+/// The top-bar action of a form: a check in the header's trailing slot (a
+/// round glass chip on iOS), labelled for the screen reader with the action's
+/// name. The form's primary action moves here from a pinned bottom button.
+class AppTopBarAction extends StatelessWidget {
+  const AppTopBarAction({
+    required this.label,
+    required this.onPressed,
+    this.loading = false,
+    this.platform,
+    super.key,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final bool loading;
+  final AppPlatform? platform;
+
+  @override
+  Widget build(BuildContext context) {
+    final button = loading
+        ? Semantics(
+            label: label,
+            child: SizedBox.square(
+              dimension: AppLayoutTokens.touchTarget,
+              child: Center(
+                child: SizedBox.square(
+                  dimension: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: context.appColors.accentDefault,
+                  ),
+                ),
+              ),
+            ),
+          )
+        : AppIconButton(
+            icon: AppIcons.check,
+            plain: true,
+            size: AppIconButtonSize.l,
+            iconColor: onPressed == null
+                ? context.appColors.textSecondary.withValues(alpha: 0.5)
+                : context.appColors.accentDefault,
+            onPressed: onPressed,
+            semanticLabel: label,
+          );
+    return Align(
+      alignment: AlignmentDirectional.centerEnd,
+      child: _glassRound(context, platform, button),
+    );
+  }
+}

@@ -16,7 +16,6 @@ import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/choice_row.dart';
 import 'package:apparule/src/core/ui/confetti_burst.dart';
-import 'package:apparule/src/core/ui/docked_footer.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/list_group.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
@@ -469,6 +468,7 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
       },
       backLabel: l10n.screenBackLabel,
       actions: <Widget>[?step?.cta],
+      actionPlacement: AppActionPlacement.endOfContent,
       body: switch (state) {
         AsyncData() => step!.body,
         AsyncError() => AppLoadFailed(
@@ -883,6 +883,7 @@ class _SnapshotStep extends ConsumerWidget {
           l10n.requestSnapshotFrozen,
           style: typography.caption.copyWith(color: colors.textSecondary),
         ),
+        const AppScreenTail(),
       ],
     );
   }
@@ -1054,6 +1055,7 @@ class _DetailsStep extends StatelessWidget {
             ),
           ],
         ),
+        const AppScreenTail(),
       ],
     );
   }
@@ -1337,6 +1339,7 @@ class _ReviewStepState extends State<_ReviewStep> {
             ],
           ),
         ),
+        const AppScreenTail(),
       ],
     );
   }
@@ -1368,22 +1371,21 @@ class _SuccessView extends StatelessWidget {
     final typography = theme.extension<AppTypography>()!;
 
     return AppScreen(
-      bottomBar: DockedActionBar.group(
-        primary: Button(
+      actions: <Widget>[
+        Button(
           label: l10n.requestViewOrder,
           expand: true,
           onPressed: () =>
               OrderDetailRoute(id: order.id).pushReplacement(context),
         ),
-        secondaries: <Button>[
-          Button(
-            label: l10n.requestBackToFeed,
-            kind: ButtonKind.secondary,
-            expand: true,
-            onPressed: () => const HomeRoute().go(context),
-          ),
-        ],
-      ),
+        Button(
+          label: l10n.requestBackToFeed,
+          kind: ButtonKind.secondary,
+          expand: true,
+          onPressed: () => const HomeRoute().go(context),
+        ),
+      ],
+      actionPlacement: AppActionPlacement.endOfContent,
       body: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: AppLayoutTokens.pageMargin,
@@ -1425,6 +1427,7 @@ class _SuccessView extends StatelessWidget {
               style: typography.body.copyWith(color: colors.textSecondary),
             ),
             const Spacer(),
+            const AppScreenTail(),
           ],
         ),
       ),

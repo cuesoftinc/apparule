@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/boot_app.dart';
+import '../../../../helpers/top_bar_action.dart';
 
 /// Payouts follow the profile's own country, as the server reads it.
 class _ByProfile extends EarningsRepositoryFake {
@@ -69,7 +70,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Nigeria').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Save Changes'));
+    await tester.tap(topBarAction('Save Changes'));
     await tester.pumpAndSettle();
 
     expect(find.text('Add your country to set up payouts'), findsNothing);

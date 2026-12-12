@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/ui/app_switch.dart';
-import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
@@ -21,8 +21,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/boot_app.dart';
-import '../../../../helpers/button_state.dart';
 import '../../../../helpers/capabilities_override.dart';
+import '../../../../helpers/top_bar_action.dart';
 
 /// C15 — the designer post composer (canvas 551:2866 / 551:4152 / 552:2):
 /// the empty state disarms Post and voices the media contract; adding
@@ -90,7 +90,7 @@ void main() {
     expect(find.text('Attach Measurement Snapshot'), findsOneWidget);
     // The differentiator toggle is ON by default.
     expect(tester.widget<AppSwitch>(find.byType(AppSwitch)).value, isTrue);
-    expect(buttonEnabled(tester, 'Post'), isFalse);
+    expect(topBarActionEnabled(tester, 'Post'), isFalse);
   });
 
   testWidgets('photos alone do not arm Post — the caption is required; '
@@ -102,16 +102,16 @@ void main() {
 
     // The fake picker serves the canvas ready-frame's 3 samples.
     expect(find.text('Photos (3/10)'), findsOneWidget);
-    expect(buttonEnabled(tester, 'Post'), isFalse);
+    expect(topBarActionEnabled(tester, 'Post'), isFalse);
 
     await tester.enterText(find.byType(TextField), caption);
     await tester.pump();
-    expect(buttonEnabled(tester, 'Post'), isTrue);
+    expect(topBarActionEnabled(tester, 'Post'), isTrue);
 
     // Caption cleared → Post disarms again (the gate re-evaluates).
     await tester.enterText(find.byType(TextField), '   ');
     await tester.pump();
-    expect(buttonEnabled(tester, 'Post'), isFalse);
+    expect(topBarActionEnabled(tester, 'Post'), isFalse);
   });
 
   testWidgets('a remove dot drops its tile and the count follows', (
@@ -133,15 +133,18 @@ void main() {
     await bootToComposer(tester);
     await addPhotosAndCaption(tester);
 
-    await tester.tap(find.text('Post'));
+    await tester.tap(topBarAction('Post'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    // Canvas 552:2 — every tile carries the strip, the CTA spins (the
-    // loading Button swaps its label for the spinner, so assert the
-    // widget's loading cell directly).
+    // Canvas 552:2 — every tile carries the strip, the top bar check spins
+    // (it swaps its icon for the spinner, so assert the widget's loading
+    // cell directly).
     expect(find.text('Uploading…'), findsNWidgets(3));
-    expect(tester.widget<Button>(find.byType(Button)).loading, isTrue);
+    expect(
+      tester.widget<AppTopBarAction>(topBarAction('Post')).loading,
+      isTrue,
+    );
     // Null-handler locks: the remove dot ignores taps mid-flight…
     await tester.tap(find.bySemanticsLabel('Remove photo 1'));
     await tester.pump();
@@ -163,7 +166,7 @@ void main() {
     await addPhotosAndCaption(tester);
 
     postRepository.failNext = Exception('server 500');
-    await tester.tap(find.text('Post'));
+    await tester.tap(topBarAction('Post'));
     await tester.pumpAndSettle();
 
     expect(find.text('Something went wrong — try again.'), findsOneWidget);
@@ -172,7 +175,7 @@ void main() {
     expect(find.text(caption), findsOneWidget);
     // The seam disarmed — the retry is armed and would succeed.
     expect(postRepository.failNext, isNull);
-    expect(buttonEnabled(tester, 'Post'), isTrue);
+    expect(topBarActionEnabled(tester, 'Post'), isTrue);
   });
 
   // The fake picker's first three samples are w16, w17 and w18.
@@ -191,7 +194,7 @@ void main() {
     await bootToComposer(tester, postRepository: postRepository);
     await addPhotosAndCaption(tester);
 
-    await tester.tap(find.text('Post'));
+    await tester.tap(topBarAction('Post'));
     await tester.pumpAndSettle();
 
     expect(find.byType(ComposerScreen), findsOneWidget);
@@ -204,7 +207,7 @@ void main() {
     expect(find.text(caption), findsOneWidget);
     // Not fashion and unsafe photos cannot be appealed.
     expect(find.text('Ask for Review'), findsNothing);
-    expect(buttonEnabled(tester, 'Post'), isFalse);
+    expect(topBarActionEnabled(tester, 'Post'), isFalse);
     final feed = await postRepository.homeFeed();
     expect(feed.where((post) => post.caption == caption), isEmpty);
   });
@@ -220,7 +223,7 @@ void main() {
     await bootToComposer(tester, postRepository: postRepository);
     await addPhotosAndCaption(tester);
 
-    await tester.tap(find.text('Post'));
+    await tester.tap(topBarAction('Post'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
@@ -248,12 +251,12 @@ void main() {
     );
     await addPhotosAndCaption(tester);
 
-    await tester.tap(find.text('Post'));
+    await tester.tap(topBarAction('Post'));
     await tester.pumpAndSettle();
 
     expect(find.text('Not accepted'), findsOneWidget);
     expect(find.text('Photo 1'), findsOneWidget);
-    expect(buttonEnabled(tester, 'Post'), isFalse);
+    expect(topBarActionEnabled(tester, 'Post'), isFalse);
   });
 
   testWidgets('removing the refused photo re-arms Post and the next '
@@ -265,9 +268,9 @@ void main() {
       );
     await bootToComposer(tester, postRepository: postRepository);
     await addPhotosAndCaption(tester);
-    await tester.tap(find.text('Post'));
+    await tester.tap(topBarAction('Post'));
     await tester.pumpAndSettle();
-    expect(buttonEnabled(tester, 'Post'), isFalse);
+    expect(topBarActionEnabled(tester, 'Post'), isFalse);
 
     await tester.tap(find.bySemanticsLabel('Remove photo 2'));
     await tester.pump();
@@ -275,9 +278,9 @@ void main() {
     expect(find.text('Not accepted'), findsNothing);
     expect(find.text('This photo is not allowed.'), findsNothing);
     expect(find.text('Photos (2/10)'), findsOneWidget);
-    expect(buttonEnabled(tester, 'Post'), isTrue);
+    expect(topBarActionEnabled(tester, 'Post'), isTrue);
 
-    await tester.tap(find.text('Post'));
+    await tester.tap(topBarAction('Post'));
     await tester.pumpAndSettle();
     expect(find.byType(HomeScreen), findsOneWidget);
   });
@@ -292,7 +295,7 @@ void main() {
       );
     await bootToComposer(tester, postRepository: postRepository);
     await addPhotosAndCaption(tester);
-    await tester.tap(find.text('Post'));
+    await tester.tap(topBarAction('Post'));
     await tester.pumpAndSettle();
 
     expect(find.text(unsureSentence), findsOneWidget);
@@ -310,7 +313,7 @@ void main() {
     expect(find.text('Ask for Review'), findsNothing);
     // Asking does not clear the refusal: Post stays disarmed.
     expect(find.text('Not accepted'), findsOneWidget);
-    expect(buttonEnabled(tester, 'Post'), isFalse);
+    expect(topBarActionEnabled(tester, 'Post'), isFalse);
   });
 
   testWidgets('a failed Ask for Review says so in place and can be tried '
@@ -323,7 +326,7 @@ void main() {
       );
     await bootToComposer(tester, postRepository: postRepository);
     await addPhotosAndCaption(tester);
-    await tester.tap(find.text('Post'));
+    await tester.tap(topBarAction('Post'));
     await tester.pumpAndSettle();
 
     postRepository.failNext = Exception('network down');
@@ -420,7 +423,7 @@ void main() {
     });
 
     await addPhotosAndCaption(tester);
-    await tester.tap(find.text('Post'));
+    await tester.tap(topBarAction('Post'));
     await tester.pumpAndSettle();
     expect(find.byType(HomeScreen), findsOneWidget);
 
@@ -435,7 +438,7 @@ void main() {
     await addPhotosAndCaption(tester);
     await tester.tap(find.byType(AppSwitch));
     await tester.pump();
-    await tester.tap(find.text('Post'));
+    await tester.tap(topBarAction('Post'));
     await tester.pumpAndSettle();
 
     feed = await tester.runAsync(postRepository.homeFeed);
@@ -456,7 +459,7 @@ void main() {
 
     // The seeded vault has sessions, yet nothing is attached.
     await addPhotosAndCaption(tester);
-    await tester.tap(find.text('Post'));
+    await tester.tap(topBarAction('Post'));
     await tester.pumpAndSettle();
     expect(find.byType(HomeScreen), findsOneWidget);
     final feed = await tester.runAsync(postRepository.homeFeed);
@@ -481,7 +484,7 @@ void main() {
       profileRepository: _NoProfile(),
     );
     await addPhotosAndCaption(tester);
-    await tester.tap(find.text('Post'));
+    await tester.tap(topBarAction('Post'));
     await tester.pumpAndSettle();
 
     final feed = await tester.runAsync(postRepository.homeFeed);
@@ -508,7 +511,7 @@ void main() {
 
     expect(find.text('Attach Measurement Snapshot'), findsOneWidget);
     await addPhotosAndCaption(tester);
-    await tester.tap(find.text('Post'));
+    await tester.tap(topBarAction('Post'));
     await tester.pumpAndSettle();
 
     final feed = await tester.runAsync(postRepository.homeFeed);

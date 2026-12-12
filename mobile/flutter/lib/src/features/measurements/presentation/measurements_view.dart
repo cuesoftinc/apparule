@@ -2,15 +2,12 @@ import 'dart:async';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/accuracy_disclaimer.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
-import 'package:apparule/src/core/ui/docked_footer.dart';
 import 'package:apparule/src/core/ui/fit_readout.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/measurement_row.dart';
-import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
@@ -60,8 +57,8 @@ AppFitReadout measurementsStatus(
 /// Measurements layout of Figma `Measurements` (27:293, 37:516): the inline
 /// header with its trailing action and the page lead, the confidence
 /// read-out, the Women and Men switch with the in and cm switch, the scrolling
-/// list of Measurement Rows (a value and a chevron each) and the pinned
-/// action. The capture result and the vault are this one layout.
+/// list of Measurement Rows (a value and a chevron each) and the action
+/// ending the list. The capture result and the vault are this one layout.
 class MeasurementsView extends StatefulWidget {
   const MeasurementsView({
     required this.title,
@@ -83,7 +80,6 @@ class MeasurementsView extends StatefulWidget {
     this.stage,
     this.footerBuilder,
     this.animate = false,
-    this.floatActions = false,
     super.key,
   });
 
@@ -93,7 +89,7 @@ class MeasurementsView extends StatefulWidget {
 
   /// On a phone, the body fills the room under a compact header and the
   /// readout, switches, rows and [footerBuilder] ride in a sheet pulled up
-  /// over it; the actions stay pinned in one row under both.
+  /// over it; the actions end the sheet's content.
   final Widget? stage;
 
   /// Like [footer], drawn for the unit the rows show now; wins over it.
@@ -129,17 +125,12 @@ class MeasurementsView extends StatefulWidget {
   /// Scrolls with the list, after the last row.
   final Widget? footer;
 
-  /// Pinned under the list.
+  /// Ending the list.
   final Widget? actions;
 
-  /// Pinned under the list, drawn for the unit the rows show now; wins over
+  /// Ending the list, drawn for the unit the rows show now; wins over
   /// [actions].
   final Widget Function(MeasureUnit unit)? actionsBuilder;
-
-  /// Float [actions] in a `DockedActionBar` over the foot of the list on a
-  /// phone, instead of pinning them under it; a screen with no tab bar under
-  /// it sets this.
-  final bool floatActions;
 
   /// Rows rise in one after another (the capture result).
   final bool animate;
@@ -227,7 +218,6 @@ class _MeasurementsViewState extends State<MeasurementsView> {
 
     final actions = widget.actionsBuilder?.call(_unit) ?? widget.actions;
     final inline = actions != null && isYouWide(context);
-    final floating = widget.floatActions && actions != null && !inline;
     final footer = widget.footerBuilder?.call(_unit) ?? widget.footer;
     final stage = widget.stage;
     if (stage != null && !isYouWide(context)) {
@@ -247,8 +237,17 @@ class _MeasurementsViewState extends State<MeasurementsView> {
             _side(footer),
             const SizedBox(height: AppSpaceTokens.s12),
           ],
+          if (actions != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpaceTokens.s20,
+                AppSpaceTokens.s8,
+                AppSpaceTokens.s20,
+                AppSpaceTokens.s24,
+              ),
+              child: actions,
+            ),
         ],
-        actions: actions,
       );
     }
     final column = Column(
@@ -302,7 +301,7 @@ class _MeasurementsViewState extends State<MeasurementsView> {
               shrinkWrap: inline,
               // With [top] the read-out and the switches scroll too, at their
               // own sides; the other parts keep the list's 20.
-              padding: _listPadding(context, top, floating),
+              padding: _listPadding(context, top),
               children: <Widget>[
                 if (top != null) ...<Widget>[
                   if (stage != null) top else _side(top),
@@ -324,52 +323,42 @@ class _MeasurementsViewState extends State<MeasurementsView> {
                   _side(footer, when: top != null),
                   const SizedBox(height: AppSpaceTokens.s12),
                 ],
+                // The actions end the list, never pinned under it.
+                if (actions != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpaceTokens.s20,
+                      AppSpaceTokens.s8,
+                      AppSpaceTokens.s20,
+                      AppSpaceTokens.s24,
+                    ),
+                    child: actions,
+                  ),
               ],
             ),
           ),
         ),
-        if (actions != null && !floating)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpaceTokens.s20,
-              AppSpaceTokens.s8,
-              AppSpaceTokens.s20,
-              AppSpaceTokens.s4,
-            ),
-            child: actions,
-          ),
       ],
     );
-    return floating
-        ? DockedFooterHost(
-            body: column,
-            footer: DockedActionBar(actions: <Widget>[actions]),
-          )
-        : column;
+    return column;
   }
 
-  EdgeInsetsGeometry _listPadding(
-    BuildContext context,
-    Widget? top,
-    bool floating,
-  ) {
-    final base = top == null
+  EdgeInsetsGeometry _listPadding(BuildContext context, Widget? top) {
+    return top == null
         ? const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20)
         : EdgeInsets.zero;
-    return floating ? appScrollPadding(context, base) : base;
   }
 }
 
 /// Phone Measure layout: compact header, the body filling the room, a sheet
-/// peeking at the foot (handle and heading) that pulls up over the body, and
-/// one compact row of actions under it.
+/// peeking at the foot (handle and heading) that pulls up over the body; the
+/// actions end the sheet's content.
 class _StageLayout extends StatelessWidget {
   const _StageLayout({
     required this.title,
     required this.heading,
     required this.stage,
     required this.sheetChildren,
-    required this.actions,
     this.eyebrow,
   });
 
@@ -378,7 +367,6 @@ class _StageLayout extends StatelessWidget {
   final String heading;
   final Widget stage;
   final List<Widget> sheetChildren;
-  final Widget? actions;
 
   static const double _peek = 64;
 
@@ -471,16 +459,6 @@ class _StageLayout extends StatelessWidget {
             },
           ),
         ),
-        if (actions != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppLayoutTokens.pageMargin,
-              AppSpaceTokens.s8,
-              AppLayoutTokens.pageMargin,
-              AppSpaceTokens.s8,
-            ),
-            child: actions,
-          ),
       ],
     );
   }

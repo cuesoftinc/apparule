@@ -10,20 +10,24 @@ import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/bar_scroll.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/docked_footer.dart';
+import 'package:apparule/src/core/ui/floating_composer_host.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// Where an `AppScreen` puts its actions.
+enum AppActionPlacement { topBar, endOfContent }
+
 /// AppScreen — the one screen frame: the ground (or [surface], or a
 /// [background] of its own), the [AppHeader] (large title with eyebrow,
-/// heading and subtitle, or inline), the [body] and a docked footer.
-///
-/// [actions] become a `DockedActionBar` and [bottomBar] (a composer) is
-/// drawn as given; both dock under the body in an opaque footer through a
-/// `DockedFooterHost`, as Instagram docks its Next and its comment field:
-/// the body ends above the footer and nothing scrolls behind it.
+/// heading and subtitle, or inline) and the [body]. Nothing is pinned to the
+/// bottom but a [bottomBar] composer, which docks in an opaque footer (a
+/// comment field, as Instagram docks it). [actions] follow Instagram's forms:
+/// the primary one is the check in the top bar and the rest, or all of them
+/// for a flow ([actionPlacement]), end the content, where the body places an
+/// `AppScreenTail`.
 ///
 /// When the body is one vertical scroller that pads for the header
 /// (`appScrollPadding`), starts at its edge and has more to show than fits,
@@ -45,7 +49,9 @@ class AppScreen extends StatefulWidget {
     this.headerAction,
     this.headerActionWidth = 80,
     this.actions = const <Widget>[],
+    this.actionPlacement = AppActionPlacement.topBar,
     this.bottomBar,
+    this.floatBottomBar = false,
     this.surface = false,
     this.background,
     this.hideHeaderOnScroll = true,
@@ -78,8 +84,19 @@ class AppScreen extends StatefulWidget {
   /// Buttons in a `DockedActionBar` over the foot of the body.
   final List<Widget> actions;
 
+  /// Where [actions] go: the first [Button] as the check in the top bar, the
+  /// rest at the end of the content ([AppActionPlacement.topBar], a form's
+  /// Save), or all of them at the end of the content (`endOfContent`, a
+  /// flow's Continue). Nothing is pinned to the bottom.
+  final AppActionPlacement actionPlacement;
+
   /// A custom docked footer (for example a composer) instead of [actions].
   final Widget? bottomBar;
+
+  /// Float [bottomBar] as a glass pill over the content on iOS, as iPhone
+  /// Instagram floats its DM composer; Android docks it. Only a chat-like
+  /// composer sets this.
+  final bool floatBottomBar;
 
   /// The Settings frames draw on the Surface fill, not the Ground.
   final bool surface;
@@ -183,7 +200,14 @@ class _AppScreenState extends State<AppScreen> with TickerProviderStateMixin {
     final ground =
         widget.background ??
         (widget.surface ? colors.bgSurface : context.pageGround);
-    final bars = widget.bottomBar != null || widget.actions.isNotEmpty;
+    final bars = widget.bottomBar != null;
+    final topBar =
+        widget.actionPlacement == AppActionPlacement.topBar &&
+        widget.headerAction == null &&
+        widget.actions.isNotEmpty &&
+        widget.actions.first is Button;
+    final primary = topBar ? widget.actions.first as Button : null;
+    final tail = topBar ? widget.actions.skip(1).toList() : widget.actions;
     final top = _floating ? _headerHeight : 0.0;
 
     Widget header = ColoredBox(
@@ -198,8 +222,17 @@ class _AppScreenState extends State<AppScreen> with TickerProviderStateMixin {
         subtitle: widget.subtitle,
         onBack: PaneBack.inPane(context) ? null : widget.onBack,
         backLabel: widget.backLabel,
-        trailing: widget.headerAction,
-        trailingWidth: widget.headerActionWidth,
+        trailing: primary == null
+            ? widget.headerAction
+            : AppTopBarAction(
+                label: primary.label,
+                loading: primary.loading,
+                onPressed: primary.onPressed,
+                platform: widget.platform,
+              ),
+        trailingWidth: primary == null
+            ? widget.headerActionWidth
+            : AppLayoutTokens.touchTarget,
         platform: widget.platform,
       ),
     );
@@ -214,7 +247,14 @@ class _AppScreenState extends State<AppScreen> with TickerProviderStateMixin {
     Widget body = AppScreenInset(
       top: top,
       onRead: _readByScroller,
-      child: _TopInset(top: top, child: widget.body),
+      child: _TopInset(
+        top: top,
+        child: AppScreenActions(
+          actions: tail,
+          onRead: () {},
+          child: widget.body,
+        ),
+      ),
     );
     body = KeyedSubtree(
       key: _bodyKey,
@@ -232,11 +272,15 @@ class _AppScreenState extends State<AppScreen> with TickerProviderStateMixin {
       ],
     );
     if (bars) {
-      frame = DockedFooterHost(
-        body: frame,
-        ground: ground,
-        footer: widget.bottomBar ?? DockedActionBar(actions: widget.actions),
-      );
+      frame =
+          widget.floatBottomBar &&
+              AppPlatform.resolve(context, widget.platform).isIos
+          ? FloatingComposerHost(body: frame, bar: widget.bottomBar!)
+          : DockedFooterHost(
+              body: frame,
+              ground: ground,
+              footer: widget.bottomBar!,
+            );
     }
     return Scaffold(
       backgroundColor: ground,

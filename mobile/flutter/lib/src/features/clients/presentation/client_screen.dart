@@ -292,7 +292,6 @@ class _ClientBody extends ConsumerWidget {
       body: SafeArea(
         child: YouInset(
           child: MeasurementsView(
-            floatActions: true,
             title: client.name,
             heading: client.name,
             onBack: onBack,

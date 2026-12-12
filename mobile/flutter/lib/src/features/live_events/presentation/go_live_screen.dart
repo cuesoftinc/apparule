@@ -155,14 +155,6 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
       return LivePage(
         title: l10n.goLiveTitle,
         body: const _SetupSkeleton(),
-        actions: <Widget>[
-          Button(
-            label: l10n.goLiveStart,
-            kind: ButtonKind.secondary,
-            expand: true,
-            onPressed: null,
-          ),
-        ],
       );
     }
     // A ticketed show waits for a tier; the server never refuses first.
@@ -288,6 +280,7 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
             preview,
             const SizedBox(height: AppSpaceTokens.s12),
             ...fields,
+            const AppScreenTail(),
           ],
         ),
       ),

@@ -1291,7 +1291,7 @@ class _UnavailableStep extends StatelessWidget {
 /// Results step — Figma `Measurements`: the Women and Men and in and cm
 /// switches, one Measurement Row per measure (a value and a chevron that opens
 /// the measure to correct it) with the Verify dot on every low-confidence read
-/// (capture-qc.md §4), and "Save to Vault" pinned under the list. "Retake
+/// (capture-qc.md §4), and "Save to Vault" ending the list. "Retake
 /// Photos" sits after the last row and discards the session; the header's
 /// trailing action is Help on iOS and History on Android.
 class _ResultsStep extends StatelessWidget {

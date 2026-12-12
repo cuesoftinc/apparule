@@ -4,7 +4,6 @@ import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/docked_footer.dart';
 import 'package:apparule/src/core/ui/height_field.dart';
 import 'package:apparule/src/core/ui/manual_measure_row.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
@@ -112,28 +111,25 @@ class ManualEntryScreen extends ConsumerWidget {
         }
       },
       backLabel: l10n.captureBack,
-      // The save floats over the foot of the list, with the way back to the
-      // camera path under it (the canvas 267:2 escape hatch, the mirror of
+      // Save to Vault is the check in the top bar; the way back to the camera
+      // path ends the content (the canvas 267:2 escape hatch, the mirror of
       // the viewfinder's "Enter Manually Instead").
-      bottomBar: specs == null
-          ? null
-          : DockedActionBar.group(
-              primary: Button(
-                label: l10n.manualEntrySave,
-                expand: true,
-                loading: state.saving,
-                onPressed: state.canSave ? viewModel.save : null,
-              ),
-              secondaries: <Button>[
-                Button(
-                  label: l10n.manualEntryUseCamera,
-                  kind: ButtonKind.secondary,
-                  expand: true,
-                  onPressed: () =>
-                      const CaptureRoute().pushReplacement(context),
-                ),
-              ],
-            ),
+      actions: <Widget>[
+        if (specs != null) ...<Widget>[
+          Button(
+            label: l10n.manualEntrySave,
+            expand: true,
+            loading: state.saving,
+            onPressed: state.canSave ? viewModel.save : null,
+          ),
+          Button(
+            label: l10n.manualEntryUseCamera,
+            kind: ButtonKind.secondary,
+            expand: true,
+            onPressed: () => const CaptureRoute().pushReplacement(context),
+          ),
+        ],
+      ],
       body: Builder(
         builder: (context) => specs == null
             // A-10 one-time chooser (flows/vault.md §2): the pick persists to
@@ -201,6 +197,7 @@ class ManualEntryScreen extends ConsumerWidget {
                       const SizedBox(height: AppLayoutTokens.itemGap),
                     row(spec),
                   ],
+                  const AppScreenTail(),
                 ],
               ),
       ),
@@ -230,7 +227,7 @@ class ManualEntryScreen extends ConsumerWidget {
 
 /// Manual entry on a medium or expanded window (C84): the measurement rows
 /// in as many columns as fit at [minRowWidth] each and the intro at a
-/// readable measure above them; the actions float at the foot.
+/// readable measure above them; the actions end the content.
 class _WideRows extends StatelessWidget {
   const _WideRows({required this.intro, required this.rows});
 
@@ -275,6 +272,7 @@ class _WideRows extends StatelessWidget {
                 for (final row in rows) SizedBox(width: width, child: row),
               ],
             ),
+            const AppScreenTail(),
           ],
         );
       },

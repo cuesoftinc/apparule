@@ -8,6 +8,7 @@ import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/accuracy_disclaimer.dart';
+import 'package:apparule/src/core/ui/action_group.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_composer.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -15,7 +16,6 @@ import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/app_surface.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/docked_footer.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/list_group.dart';
@@ -94,12 +94,10 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
       // order sits inside that window. The state's actions and the
       // composer float as one stack.
       bottomBar: switch (state) {
-        AsyncData(:final value) => _OrderBar(
-          state: value,
-          shippingOff: _shippingOff,
-        ),
+        AsyncData(:final value) => _Composer(order: value.order),
         _ => null,
       },
+      floatBottomBar: true,
       body: switch (state) {
         AsyncData(:final value) => _OrderDetailBody(
           state: value,
@@ -125,11 +123,10 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
   }
 }
 
-/// The one floating stack of the detail: the state's primary action (with its
-/// outline and quiet-danger companions) over the order's composer. A state
-/// with no action floats the composer alone.
-class _OrderBar extends ConsumerWidget {
-  const _OrderBar({required this.state, required this.shippingOff});
+/// The state's primary action (with its outline and quiet-danger companions),
+/// the end of the detail's content. A state with no action draws nothing.
+class _OrderActionBar extends ConsumerWidget {
+  const _OrderActionBar({required this.state, required this.shippingOff});
 
   final OrderDetailState state;
   final bool shippingOff;
@@ -171,14 +168,10 @@ class _OrderBar extends ConsumerWidget {
             )
           : null,
     );
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSpaceTokens.s8,
-      children: <Widget>[
-        ?actions,
-        _Composer(order: order),
-      ],
+    if (actions == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: AppLayoutTokens.sectionGap),
+      child: actions,
     );
   }
 }
@@ -460,7 +453,7 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
                 state.justPaid &&
                 paymentState == PaymentBoxState.escrowHeld &&
                 order.viewerRole == OrderRole.customer,
-            // The pay action floats in the bar, with the composer.
+            // The pay action ends the page.
             onAction: (_) => unawaited(_onPaymentAction(paymentState)),
           ),
         ],
@@ -516,6 +509,7 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
               child: TypingBubble(),
             ),
           ),
+        _OrderActionBar(state: state, shippingOff: widget.shippingOff),
       ],
     );
   }
@@ -1168,7 +1162,7 @@ class _Actions extends StatelessWidget {
       (action) => action.kind == ButtonKind.primary,
       orElse: () => actions.first,
     );
-    return DockedActionBar.group(
+    return ActionGroup(
       primary: button(primary),
       secondaries: <Button>[
         for (final action in actions)
