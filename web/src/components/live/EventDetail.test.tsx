@@ -2,7 +2,6 @@ import { expectGlyph } from "@/components/ui/test-glyph";
 import { Calendar } from "@/components/icons";
 import { describe, expect, it, vi } from "vitest";
 import {
-  cleanup,
   fireEvent,
   render,
   screen,
@@ -67,11 +66,13 @@ function setup(state: Load<EventItem | null>, handlers = {}) {
 const BEFORE = "2000-01-01T00:00:00Z";
 
 describe("EventDetail", () => {
-  it("shows a visitor the Press Kit only once the host published it", () => {
+  it("hides the Press Kit from a visitor while the host has not published it", () => {
     kitState.kit = { published: false };
     setup(ready(event({ starts_at: "2099-12-05T18:00:00Z", is_host: false })));
     expect(screen.queryByRole("link", { name: "Press Kit" })).toBeNull();
-    cleanup();
+  });
+
+  it("shows a visitor the Press Kit once the host published it", () => {
     kitState.kit = { published: true };
     setup(ready(event({ starts_at: "2099-12-05T18:00:00Z", is_host: false })));
     expect(screen.getByRole("link", { name: "Press Kit" })).toBeVisible();

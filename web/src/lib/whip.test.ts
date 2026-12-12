@@ -75,7 +75,9 @@ describe("whipPublish", () => {
     expect(pc.addTransceiver).toHaveBeenCalledTimes(2);
     await publisher.stop();
     expect(pc.close).toHaveBeenCalled();
-    expect(fetchMock.mock.calls[1][1]).toMatchObject({ method: "DELETE" });
+    expect((fetchMock.mock.calls as unknown[][])[1][1]).toMatchObject({
+      method: "DELETE",
+    });
   });
 
   it("hangs up and rejects when the provider refuses", async () => {

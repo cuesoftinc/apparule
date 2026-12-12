@@ -137,9 +137,9 @@ test("1440 x 900: the event's primary action is not pinned over the pane's conte
   const foot = pane.getByTestId("event-foot");
   await expect(foot.getByRole("button")).toBeAttached();
   await foot.getByRole("button").scrollIntoViewIfNeeded();
-  expect(
-    await foot.evaluate((el) => getComputedStyle(el).position),
-  ).not.toBe("sticky");
+  expect(await foot.evaluate((el) => getComputedStyle(el).position)).not.toBe(
+    "sticky",
+  );
   const p = (await pane.boundingBox())!;
   const f = (await foot.getByRole("button").boundingBox())!;
   expect(f.y).toBeGreaterThanOrEqual(p.y);
