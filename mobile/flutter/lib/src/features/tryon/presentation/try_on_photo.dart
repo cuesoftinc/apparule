@@ -63,6 +63,8 @@ class TryOnPhotoStage extends StatelessWidget {
     required this.imageUrl,
     required this.semanticLabel,
     required this.onTryAgain,
+    this.onChooseLook,
+    this.onAddMeasurements,
     this.onImageFailed,
     this.height,
     this.fit = BoxFit.cover,
@@ -74,6 +76,11 @@ class TryOnPhotoStage extends StatelessWidget {
   final String? imageUrl;
   final String semanticLabel;
   final VoidCallback onTryAgain;
+
+  /// The next step of [TryOnPhotoPhase.needsLook] and
+  /// [TryOnPhotoPhase.needsPerson]; no button while null.
+  final VoidCallback? onChooseLook;
+  final VoidCallback? onAddMeasurements;
 
   /// The picture's URL did not load (it may have expired): the screen asks
   /// for the picture again through Try Again.
@@ -104,6 +111,19 @@ class TryOnPhotoStage extends StatelessWidget {
         TryOnPhotoPhase.failed => _Message(
           line: l10n.tryOnPhotoFailedLine,
           onTryAgain: onTryAgain,
+          platform: platform,
+        ),
+        TryOnPhotoPhase.needsLook => _Message(
+          line: l10n.tryOnNeedsLookLine,
+          title: l10n.tryOnNeedsLookTitle,
+          actionLabel: l10n.tryOnNeedsLookCta,
+          onAction: onChooseLook,
+          platform: platform,
+        ),
+        TryOnPhotoPhase.needsPerson => _Message(
+          line: l10n.tryOnNeedsPersonLine,
+          actionLabel: l10n.createChooserMeasureTitle,
+          onAction: onAddMeasurements,
           platform: platform,
         ),
         TryOnPhotoPhase.rateLimited => _Message(
@@ -179,18 +199,28 @@ class _Rendering extends StatelessWidget {
 class _Message extends StatelessWidget {
   const _Message({
     required this.line,
-    required this.onTryAgain,
     required this.platform,
+    this.title,
+    this.actionLabel,
+    this.onAction,
+    this.onTryAgain,
   });
 
   final String line;
-  final VoidCallback onTryAgain;
+  final String? title;
   final AppPlatform? platform;
+
+  /// A next step (its own label); Try Again when only [onTryAgain] is given.
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  final VoidCallback? onTryAgain;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final type = context.appType;
+    final action = onAction ?? onTryAgain;
+    final heading = title;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(AppSpaceTokens.s24),
@@ -198,16 +228,23 @@ class _Message extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           spacing: AppSpaceTokens.s16,
           children: <Widget>[
+            if (heading != null)
+              Text(
+                heading,
+                textAlign: TextAlign.center,
+                style: type.bodyStrong.copyWith(color: colors.textPrimary),
+              ),
             Text(
               line,
               textAlign: TextAlign.center,
               style: type.body.copyWith(color: colors.textSecondary),
             ),
-            Button(
-              label: context.l10n.tryOnErrorCta,
-              onPressed: onTryAgain,
-              platform: platform,
-            ),
+            if (action != null)
+              Button(
+                label: actionLabel ?? context.l10n.tryOnErrorCta,
+                onPressed: action,
+                platform: platform,
+              ),
           ],
         ),
       ),

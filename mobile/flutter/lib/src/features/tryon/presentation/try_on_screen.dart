@@ -128,6 +128,11 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen> {
     }
   }
 
+  Future<void> _chooseLook() async {
+    await const BodySettingsRoute().push<void>(context);
+    if (mounted) _vm.retryPhoto();
+  }
+
   Future<void> _save(TryOnState state) async {
     final saved = await runAction(
       context,
@@ -227,6 +232,8 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen> {
     imageUrl: state.photoUrl,
     semanticLabel: context.l10n.tryOnPhotoAlt,
     onTryAgain: _vm.retryPhoto,
+    onChooseLook: () => unawaited(_chooseLook()),
+    onAddMeasurements: () => unawaited(_takeMeasurements()),
     onImageFailed: _vm.photoImageFailed,
     platform: widget.platform,
   );

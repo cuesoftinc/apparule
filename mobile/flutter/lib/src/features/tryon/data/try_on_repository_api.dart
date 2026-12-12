@@ -82,7 +82,11 @@ class TryOnRepositoryApi implements TryOnRepository {
     } on Object catch (error) {
       if (error is ApiFailure) {
         if (error.status == 409 && error.code == 'no_person') {
-          throw const NoPersonError();
+          throw NoPersonError(
+            next: error.details?['next'] == NoPersonError.chooseLook
+                ? NoPersonError.chooseLook
+                : NoPersonError.capturePhoto,
+          );
         }
         if (error.status == 409 && error.code == 'consent_required') {
           throw const ConsentRequiredError();

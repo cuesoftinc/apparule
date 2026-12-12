@@ -62,7 +62,15 @@ enum TryOnPhotoPhase {
   /// The server asked the app to slow down.
   rateLimited,
 
-  /// Not offered: switched off, no person to show, or the shopper's photo
+  /// Measurements are saved but no body look is chosen: the Photo tab sends
+  /// the shopper to choose it.
+  needsLook,
+
+  /// No photo and no measurements: the Photo tab sends the shopper to add
+  /// them.
+  needsPerson,
+
+  /// Not offered: switched off, or the shopper's photo
   /// was declined and the server has no body picture to give instead. Try On
   /// is the 3D view alone.
   off,
@@ -438,9 +446,13 @@ class TryOnViewModel extends _$TryOnViewModel {
           } else {
             state = state.copyWith(photo: TryOnPhotoPhase.consentNeeded);
           }
-        } else if (error is NoPersonError ||
-            error is RenderUnavailableError ||
-            isNotFound(error)) {
+        } else if (error is NoPersonError) {
+          state = state.copyWith(
+            photo: error.next == NoPersonError.chooseLook
+                ? TryOnPhotoPhase.needsLook
+                : TryOnPhotoPhase.needsPerson,
+          );
+        } else if (error is RenderUnavailableError || isNotFound(error)) {
           _photoOff();
         } else if (!silent) {
           state = state.copyWith(
