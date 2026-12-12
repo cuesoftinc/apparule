@@ -5446,5 +5446,8 @@
   "webText1717": "Votre portrait est supprimé de nos serveurs. Vous pouvez en créer un nouveau à tout moment.",
   "webParentNameRule": "Saisissez le nom de votre parent ou tuteur (2 à 80 caractères).",
   "webParentNameChars": "Utilisez des lettres, des espaces, des apostrophes et des traits d’union dans le nom de votre parent ou tuteur.",
-  "webParentOrGuardian": "Parent ou tuteur"
+  "webParentOrGuardian": "Parent ou tuteur",
+  "webAdsContinueHeadline": "Ajoutez un titre pour continuer.",
+  "webAdsContinueLook": "Choisissez une création pour continuer.",
+  "webStudioSketchSub": "Transformez un croquis en vêtement 3D pour l’essayage"
 }

@@ -16350,5 +16350,26 @@
     "pt": "Pai ou encarregado de educação",
     "sw": "Mzazi au mlezi",
     "ar": "الوالد أو الوصي"
+  },
+  "webAdsContinueHeadline": {
+    "en": "Add a headline to continue.",
+    "fr": "Ajoutez un titre pour continuer.",
+    "pt": "Adicione um título para continuar.",
+    "sw": "Ongeza kichwa cha habari ili uendelee.",
+    "ar": "أضف عنوانًا للمتابعة."
+  },
+  "webAdsContinueLook": {
+    "en": "Choose a look to continue.",
+    "fr": "Choisissez une création pour continuer.",
+    "pt": "Escolha um look para continuar.",
+    "sw": "Chagua vazi ili uendelee.",
+    "ar": "اختر تصميمًا للمتابعة."
+  },
+  "webStudioSketchSub": {
+    "en": "Turn a sketch into a 3D garment for Try On",
+    "fr": "Transformez un croquis en vêtement 3D pour l’essayage",
+    "pt": "Transforme um esboço numa peça 3D para a prova",
+    "sw": "Geuza mchoro kuwa vazi la 3D la Kujaribu",
+    "ar": "حوّل رسمًا تخطيطيًا إلى قطعة ثلاثية الأبعاد للتجربة"
   }
 }
