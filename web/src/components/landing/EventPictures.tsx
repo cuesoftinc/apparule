@@ -147,6 +147,7 @@ function Viewer({
           if (node?.complete && node.naturalWidth > 0) setLoaded(true);
         }}
         onLoad={() => setLoaded(true)}
+        onError={() => setLoaded(true)}
         src={eventPictureFull(event.art, picture.kind)}
         width={1600}
         height={1067}
