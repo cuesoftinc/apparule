@@ -70,7 +70,9 @@ void main() {
         final on = name == 'on';
         final off = name == 'off';
         final failed = name.startsWith('read failed');
-        expect(find.text('New Campaign'), on ? findsOneWidget : findsNothing);
+        // With no campaign the empty state's own Boost a Look is the way in;
+        // the page's New Campaign action waits for the first campaign.
+        expect(find.text('New Campaign'), findsNothing);
         expect(find.text('Boost a Look'), on ? findsOneWidget : findsNothing);
         expect(
           find.text('Boosting posts isn’t available yet.'),
@@ -102,9 +104,40 @@ void main() {
       source.reads.last.complete(Capabilities.all);
       await tester.pump();
       await tester.pump();
-      expect(find.text('New Campaign'), findsOneWidget);
+      expect(find.text('New Campaign'), findsNothing);
       expect(find.text('Boost a Look'), findsOneWidget);
     });
+  });
+
+  group('the Ads Manager with campaigns', () {
+    for (final MapEntry(key: name, value: report) in reports.entries) {
+      testWidgets(name, (tester) async {
+        useWindow(tester);
+        await tester.pumpApp(
+          const AdsManagerScreen(),
+          adsRepository: AdsRepositoryFake(),
+          overrides: <Override>[report],
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        if (name == 'on') {
+          // New Campaign ends the list, not pinned: scroll to it.
+          await tester.scrollUntilVisible(
+            find.text('New Campaign'),
+            300,
+            scrollable: find.byType(Scrollable).first,
+          );
+          expect(find.text('New Campaign'), findsOneWidget);
+        } else {
+          await tester.drag(
+            find.byType(Scrollable).first,
+            const Offset(0, -3000),
+          );
+          await tester.pump();
+          expect(find.text('New Campaign'), findsNothing);
+        }
+      });
+    }
   });
 
   group('the Boost Sheet', () {

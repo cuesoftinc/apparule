@@ -456,7 +456,6 @@ class _VaultBody extends ConsumerWidget {
     final window = context.windowClass;
     final bodyBand = !window.isCompact && !window.isExpanded;
     return MeasurementsView(
-      floatActions: true,
       top: bodyBand
           ? const Padding(
               padding: EdgeInsets.only(

@@ -166,7 +166,7 @@ class _ReelDetailsState extends ConsumerState<_ReelDetails> {
     final draft = ref.watch(reelDraftProvider);
     final looks = ref.watch(reelLookOptionsProvider);
 
-    // The phone pins the note and Post Reel under the form.
+    // The phone ends the form with the note and Post Reel.
     final compact = context.windowClass.isCompact;
     Widget screen(Widget body, {List<Widget> actions = const <Widget>[]}) =>
         AppScreen(
@@ -174,6 +174,7 @@ class _ReelDetailsState extends ConsumerState<_ReelDetails> {
           backLabel: l10n.storyBackLabel,
           onBack: _back,
           actions: actions,
+          actionPlacement: AppActionPlacement.endOfContent,
           body: body,
         );
     final note = Text(
@@ -431,6 +432,7 @@ class _ReelDetailsState extends ConsumerState<_ReelDetails> {
                   children: <Widget>[note, post],
                 ),
               ),
+            if (compact) const AppScreenTail(),
           ],
         ),
       ),

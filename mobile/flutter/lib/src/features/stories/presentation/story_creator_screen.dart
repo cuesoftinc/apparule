@@ -1283,6 +1283,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
       backLabel: l10n.storyBackLabel,
       onBack: () => setState(_backToEdit),
       actions: <Widget>[action],
+      actionPlacement: AppActionPlacement.endOfContent,
       body: Builder(
         builder: (context) => SingleChildScrollView(
           padding: appScrollPadding(
@@ -1309,6 +1310,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
               card,
               const SizedBox(height: AppSpaceTokens.s16),
               note(TextAlign.center),
+              const AppScreenTail(),
             ],
           ),
         ),

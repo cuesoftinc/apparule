@@ -1,6 +1,5 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
-import 'package:apparule/src/core/ui/floating_bar_host.dart';
 import 'package:apparule/src/core/ui/floating_glass.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -88,10 +87,7 @@ void main() {
           await pump(tester, AppTab.home);
           final context = tester.element(find.byType(AppTabBar));
           final rect = tester.getRect(find.byType(FloatingGlass));
-          expect(
-            852 - rect.bottom,
-            floatingBarRestOffset(context),
-          );
+          expect(852 - rect.bottom, floatingBarRestOffset(context));
           expect(rect.center.dx, closeTo(393 / 2, 0.5));
         });
 

@@ -4,7 +4,6 @@ import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/app_shell.dart';
 import 'package:apparule/src/core/ui/bar_scroll.dart';
-import 'package:apparule/src/core/ui/floating_bar_host.dart';
 import 'package:apparule/src/core/ui/floating_glass.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
 import 'package:flutter_test/flutter_test.dart';

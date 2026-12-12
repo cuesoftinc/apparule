@@ -79,7 +79,10 @@ class _AdEndScreenState extends ConsumerState<AdEndScreen> {
             ? context.pop()
             : AdsCampaignRoute(id: widget.id).go(context),
         backLabel: context.l10n.screenBackLabel,
-        actions: inline ? const <Widget>[] : youActions(context, buttons),
+        actionPlacement: AppActionPlacement.endOfContent,
+        actions: inline || state is AsyncError
+            ? const <Widget>[]
+            : youActions(context, buttons),
         body: switch (state) {
           AsyncData(:final value) => _Body(
             campaign: value,
@@ -161,6 +164,7 @@ class _Body extends StatelessWidget {
             tone: BannerTone.warn,
           ),
         ),
+        const AppScreenTail(),
       ],
     );
     if (actions.isEmpty) return list;

@@ -85,6 +85,7 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
             ? context.pop()
             : CampaignReviewRoute(id: widget.id).go(context),
         backLabel: context.l10n.screenBackLabel,
+        actionPlacement: AppActionPlacement.endOfContent,
         actions: youActions(
           context,
           c != null && _state == CheckoutState.paid
@@ -150,6 +151,7 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
                       ..._summary(context, c),
                       ..._payment(context, c, amount),
                     ],
+                    const AppScreenTail(),
                   ],
                 ),
         ),

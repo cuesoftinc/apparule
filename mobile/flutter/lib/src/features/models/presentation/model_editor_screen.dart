@@ -346,6 +346,7 @@ class _ModelEditorFormState extends ConsumerState<ModelEditorForm> {
                     ),
                 ],
               ),
+            const AppScreenTail(),
           ],
         ),
       ),

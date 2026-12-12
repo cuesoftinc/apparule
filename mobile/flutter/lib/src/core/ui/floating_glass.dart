@@ -1,6 +1,8 @@
+import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:cupertino_native_better/cupertino_native_better.dart'
@@ -8,10 +10,19 @@ import 'package:cupertino_native_better/cupertino_native_better.dart'
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
 
-/// FloatingGlass — the one surface of every bar that floats at an edge: the
-/// tab bar, the message and comment composers, the action bar and the top
-/// bar chips. Content shows through and around it; nothing is drawn under
-/// it (no fade, slab or scrim).
+/// How far above the screen's bottom edge a resting floating bar sits: the
+/// safe-area inset less the dip [AppLayoutTokens.barSafeOverlap] the bar
+/// makes into it, never under [AppLayoutTokens.barBottom].
+double floatingBarRestOffset(BuildContext context) => math.max(
+  AppLayoutTokens.barBottom,
+  MediaQuery.viewPaddingOf(context).bottom - AppLayoutTokens.barSafeOverlap,
+);
+
+/// FloatingGlass — the surface of the bars that float at an edge: the tab
+/// bar, the top bar chips and the composers over full-bleed media. Content
+/// shows through and around it; nothing is drawn under it (no fade, slab or
+/// scrim). Footers, action bars and composers on a page are docked, never
+/// glass (`DockedFooterHost`).
 ///
 /// iOS 26: the system's Liquid Glass when [native] (a bar of fixed size);
 /// older iOS and every [native] false bar: a backdrop blur with the glass

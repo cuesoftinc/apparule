@@ -6,7 +6,7 @@ import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/boost_sheet.dart';
 import 'package:flutter/widgets.dart' show EditableText;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' show Scaffold;
+import 'package:material_ui/material_ui.dart' show Scaffold, Scrollable;
 
 import 'ads_screens_test.dart' show open;
 
@@ -94,14 +94,34 @@ void main() {
       expect(find.text('Edit Ad'), findsOneWidget);
       await tester.enterText(find.byType(EditableText).first, 'Aso Oke week');
       await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Continue'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
       expect(find.text('Who Should See It'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Continue'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
       await tester.pump(const Duration(milliseconds: 600));
+      await tester.scrollUntilVisible(
+        find.text('Continue'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Submit for Review'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.tap(find.text('Submit for Review'));
       await tester.pumpAndSettle();
       final sent = await ads.campaign(made.id);

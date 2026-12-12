@@ -16,7 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/boot_app.dart';
-import '../../../../helpers/button_state.dart';
+import '../../../../helpers/top_bar_action.dart';
 
 /// R120: the composer's Category and Tags. The fake picker serves an
 /// agbada, a lace and a kaftan look, which the fake model reads as Men with
@@ -166,7 +166,7 @@ void main() {
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Post'));
+    await tester.tap(topBarAction('Post'));
     await tester.pumpAndSettle();
 
     expect(posts.published, <String>[
@@ -195,10 +195,10 @@ void main() {
     }
     expect(find.widgetWithText(AppChip, 'Add Tag'), findsOneWidget);
     expect(find.byType(Skeleton), findsNothing);
-    expect(buttonEnabled(tester, 'Post'), isTrue);
+    expect(topBarActionEnabled(tester, 'Post'), isTrue);
 
     await tapChip(tester, 'Unisex');
-    await tester.tap(find.text('Post'));
+    await tester.tap(topBarAction('Post'));
     await tester.pumpAndSettle();
 
     expect(posts.published, <String>['unisex']);
@@ -216,7 +216,7 @@ void main() {
     expect(find.byType(Skeleton), findsNWidgets(7));
     expect(find.widgetWithText(AppChip, 'Women'), findsNothing);
     expect(find.widgetWithText(AppChip, 'Add Tag'), findsNothing);
-    expect(buttonEnabled(tester, 'Post'), isTrue);
+    expect(topBarActionEnabled(tester, 'Post'), isTrue);
 
     gate.complete();
     await tester.pumpAndSettle();

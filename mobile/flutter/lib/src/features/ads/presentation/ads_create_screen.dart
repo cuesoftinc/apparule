@@ -680,7 +680,10 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
       title: title,
       onBack: _back,
       backLabel: context.l10n.screenBackLabel,
-      actions: denied || noPosts ? const <Widget>[] : <Widget>[next],
+      actionPlacement: AppActionPlacement.endOfContent,
+      actions: denied || noPosts || _editFailed || _loadingEdit
+          ? const <Widget>[]
+          : <Widget>[next],
       body: Builder(
         builder: (context) => denied
             ? (minor
@@ -735,6 +738,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
                   indicator,
                   const SizedBox(height: AppSpaceTokens.s16),
                   ..._stepBody(context, posts),
+                  const AppScreenTail(),
                 ],
               ),
       ),

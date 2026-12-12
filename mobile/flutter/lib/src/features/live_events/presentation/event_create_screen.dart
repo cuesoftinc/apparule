@@ -188,14 +188,6 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
       return LivePage(
         title: title,
         body: const _CreateSkeleton(),
-        actions: <Widget>[
-          Button(
-            label: mainLabel,
-            kind: ButtonKind.secondary,
-            expand: true,
-            onPressed: null,
-          ),
-        ],
       );
     }
     final weeks = ref.watch(_weeksProvider).value ?? const <FashionWeek>[];
@@ -350,6 +342,7 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
                 ),
               ),
             ...fields,
+            const AppScreenTail(),
           ],
         ),
       ),

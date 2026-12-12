@@ -13,8 +13,8 @@ import 'package:apparule/src/core/ui/app_composer.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/comment_row.dart';
+import 'package:apparule/src/core/ui/docked_footer.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
-import 'package:apparule/src/core/ui/floating_bar_host.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/sheet.dart' show kModalDim, sheetCardWidth;
 import 'package:apparule/src/core/ui/skeleton.dart';
@@ -468,9 +468,10 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
         ],
       );
     }
-    return FloatingBarHost(
+    return DockedFooterHost(
       body: content,
-      bar: Column(
+      ground: context.appColors.bgSurface,
+      footer: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppLayoutTokens.itemGap,

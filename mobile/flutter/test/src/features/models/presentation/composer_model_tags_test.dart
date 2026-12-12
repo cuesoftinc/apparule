@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/boot_app.dart';
+import '../../../../helpers/top_bar_action.dart';
 
 /// The Tag Models step of the post composer: pick models, publish, and the
 /// tags are saved on the new post (PUT /posts/{id}/model-tags).
@@ -71,7 +72,7 @@ void main() {
 
     expect(find.text('Tag Models'), findsOneWidget);
     await tagInes(tester);
-    await tester.tap(find.text('Post'));
+    await tester.tap(topBarAction('Post'));
     await tester.pumpAndSettle();
 
     expect(models.saved, hasLength(1));
@@ -87,7 +88,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Gown');
     await tester.pump();
-    await tester.tap(find.text('Post'));
+    await tester.tap(topBarAction('Post'));
     await tester.pumpAndSettle();
 
     expect(models.saved, isEmpty);
@@ -100,7 +101,7 @@ void main() {
     await boot(tester, models);
 
     await tagInes(tester);
-    await tester.tap(find.text('Post'));
+    await tester.tap(topBarAction('Post'));
     await tester.pumpAndSettle();
 
     expect(

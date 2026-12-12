@@ -8,7 +8,8 @@ import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' show EditableText, ListView;
+import 'package:material_ui/material_ui.dart'
+    show EditableText, ListView, Scrollable;
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../../helpers/boot_app.dart';
@@ -134,7 +135,12 @@ void main() {
       expect(find.text('If You End It'), findsOneWidget);
       expect(find.textContaining('Unspent ₦4,100 is refunded'), findsOneWidget);
       expect(find.text('You cannot restart an ended campaign'), findsOneWidget);
-      await tester.tap(find.text('End Campaign').last);
+      await tester.scrollUntilVisible(
+        find.text('End Campaign').first,
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('End Campaign').first);
       await tester.pumpAndSettle();
       expect(
         (await ads.campaign('cmp-adaora-mermaid')).status,
