@@ -27,6 +27,8 @@ export interface AccountPatch {
   measurement_template?: MeasurementTemplate;
   /** R118: the body the 3D models show; Woman, Man or the unisex body. */
   body_choice?: BodyChoice;
+  /** The length unit the person picked; the measurements PDF is written in it when an export names none. */
+  measurement_unit?: "cm" | "in";
 }
 
 /** The API's defaults: a switch an older API leaves out reads as these, never as undefined. */

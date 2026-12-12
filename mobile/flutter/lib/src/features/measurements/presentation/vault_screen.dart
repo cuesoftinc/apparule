@@ -40,6 +40,7 @@ import 'package:apparule/src/features/measurements/presentation/measurement_edit
 import 'package:apparule/src/features/measurements/presentation/measurements_view.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_actions.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_view_model.dart';
+import 'package:apparule/src/features/profile/data/measurement_unit_provider.dart';
 import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/services.dart';
@@ -457,6 +458,9 @@ class _VaultBody extends ConsumerWidget {
     final window = context.windowClass;
     final bodyBand = !window.isCompact && !window.isExpanded;
     return MeasurementsView(
+      initialUnit: ref.watch(measurementUnitProvider),
+      onUnitChanged: (unit) =>
+          unawaited(ref.read(measurementUnitProvider.notifier).pick(unit)),
       top: bodyBand
           ? const Padding(
               padding: EdgeInsets.only(
@@ -578,6 +582,7 @@ class _VaultBody extends ConsumerWidget {
                       newest: newest,
                       latestValues: latestValues,
                       swavesText: swavesText,
+                      unit: unit,
                     ),
                   ),
                 ),
@@ -617,6 +622,7 @@ Future<void> shareMeasurements(
   required MeasurementSession newest,
   required List<Measurement> latestValues,
   required String swavesText,
+  required MeasureUnit unit,
 }) async {
   final l10n = context.l10n;
   final format = await Sheet.show<_ShareFormat>(
@@ -651,7 +657,10 @@ Future<void> shareMeasurements(
     case _ShareFormat.pdf:
       final fileName = 'apparule-session-$dateStr.pdf';
       try {
-        final bytes = await repository.exportSessionPdf(newest.id);
+        final bytes = await repository.exportSessionPdf(
+          newest.id,
+          unit: unit,
+        );
         final file = XFile.fromData(
           bytes,
           mimeType: 'application/pdf',

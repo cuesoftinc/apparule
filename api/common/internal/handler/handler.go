@@ -60,6 +60,8 @@ func (h *Handlers) UpdateMe(w http.ResponseWriter, r *http.Request) {
 		case "measurement_template":
 			in.TemplateSet = true
 			err = json.Unmarshal(v, &in.MeasurementTemplate)
+		case "measurement_unit":
+			err = json.Unmarshal(v, &in.MeasurementUnit)
 		case "body_choice":
 			err = json.Unmarshal(v, &in.BodyChoice)
 		case "avatar_media_id":
@@ -234,14 +236,14 @@ func (h *Handlers) Corrections(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) ExportSession(w http.ResponseWriter, r *http.Request) {
-	var in struct{ Format string }
+	var in struct{ Format, Unit string }
 	if !decode(w, r, &in) {
 		return
 	}
 	if in.Format == "" {
 		in.Format = "csv"
 	}
-	out, err := h.S.ExportSession(r.Context(), principal(r), r.PathValue("id"), in.Format)
+	out, err := h.S.ExportSession(r.Context(), principal(r), r.PathValue("id"), in.Format, in.Unit)
 	h.respond(w, r, http.StatusCreated, out, err)
 }
 

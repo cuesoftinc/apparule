@@ -41,6 +41,13 @@ abstract class ProfileRepository {
   /// onboarding and changeable in Settings.
   Future<Profile> setBodyChoice(BodyChoice choice);
 
+  /// The length unit the person picked, `cm` or `in`: the one the measurements
+  /// PDF is written in when an export names none.
+  Future<void> setMeasurementUnit(String unit);
+
+  /// The length unit saved on the account (`cm` or `in`); null until one is.
+  Future<String?> measurementUnit();
+
   /// Saves the interface language (`en`, `fr`, `pt`, `sw` or `ar`) on the
   /// account, so its notifications, push and emails are written in it. A
   /// signed-out call is refused by the API and ignored.
