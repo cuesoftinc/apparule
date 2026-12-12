@@ -2,14 +2,14 @@ import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
-import 'package:apparule/src/core/ui/chip.dart';
+import 'package:apparule/src/core/ui/follow_chip.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/user_text.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// PersonRow — the Figma `Person Row` (527:4010): a 64 px row with a 44 px
 /// avatar, the name in the Name style over a Caption line, and a Follow
-/// Chip that reads Follow and turns accent as Following. The row opens the
+/// Chip: the filled Follow, the tinted Following. The row opens the
 /// profile; the chip carries the follow change.
 class PersonRow extends StatelessWidget {
   const PersonRow({
@@ -98,10 +98,9 @@ class PersonRow extends StatelessWidget {
               ),
               if (following != null) ...<Widget>[
                 const SizedBox(width: AppSpaceTokens.s12),
-                AppChip(
+                FollowChip(
                   label: following! ? followingLabel : followLabel,
-                  selected: following!,
-                  platform: platform,
+                  following: following!,
                   onPressed: onFollowTap,
                 ),
               ],

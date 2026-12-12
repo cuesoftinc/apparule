@@ -12,6 +12,7 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/event_header.dart';
+import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/person_row.dart';
 import 'package:apparule/src/core/ui/rsvp_control.dart' hide Rsvp;
@@ -738,12 +739,9 @@ class _Plain extends StatelessWidget {
               height: 44,
               child: PaneBack.inPane(context)
                   ? null
-                  : AppIconButton(
+                  : AppBackButton(
                       semanticLabel: context.l10n.liveBack,
                       onPressed: () => leaveScreen(context),
-                      icon: AppIcons.chevronLeft,
-                      style: AppIconButtonStyle.bare,
-                      size: AppIconButtonSize.l,
                     ),
             ),
             Expanded(
