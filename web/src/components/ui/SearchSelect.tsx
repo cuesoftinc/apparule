@@ -46,7 +46,11 @@ export function SearchSelect({
     if (next) {
       const field = triggerRef.current;
       // A field near the screen's foot rises to the middle of its scroller first, so the list can open under it.
-      if (field && window.innerHeight - field.getBoundingClientRect().bottom < MIN_ROOM_BELOW) {
+      if (
+        field &&
+        window.innerHeight - field.getBoundingClientRect().bottom <
+          MIN_ROOM_BELOW
+      ) {
         field.scrollIntoView({ block: "center" });
       }
       const box = field?.getBoundingClientRect();
