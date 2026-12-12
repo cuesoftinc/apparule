@@ -3,7 +3,7 @@ import 'dart:ui' show Size;
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/orders/presentation/order_detail_screen.dart';
 import 'package:apparule/src/features/profile/presentation/notifications_screen.dart';
-import 'package:apparule/src/features/push/data/device_repository.dart';
+import 'package:apparule/src/features/push/data/device_repository_fake.dart';
 import 'package:apparule/src/features/push/data/push_service.dart';
 import 'package:apparule/src/features/push/data/push_service_fake.dart';
 import 'package:flutter_test/flutter_test.dart';

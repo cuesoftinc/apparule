@@ -73,6 +73,7 @@ import 'package:apparule/src/features/profile/data/roles_repository_api.dart';
 import 'package:apparule/src/features/profile/data/roles_repository_fake.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/push/data/device_repository.dart';
+import 'package:apparule/src/features/push/data/device_repository_fake.dart';
 import 'package:apparule/src/features/push/data/push_registrar.dart';
 import 'package:apparule/src/features/push/data/push_service.dart';
 import 'package:apparule/src/features/push/data/push_service_fake.dart';
