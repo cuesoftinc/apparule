@@ -121,7 +121,7 @@ STYLES: dict[str, HairStyle] = {
         coil_wave_mm=2.4,
         clumps=3000,
         clump_pull=0.15,
-        params={"top_cm": 0.9, "side_cm": 0.25},
+        params={"top_cm": 1.3, "side_cm": 0.2},
         shell_depth_cm=1.0,
         shell_layers=3,
     ),

@@ -69,3 +69,12 @@ def test_a_head_wrap_covers_the_crown_and_leaves_ears_and_neck_bare(geom) -> Non
 
 def test_the_headwear_is_not_a_style_of_hair() -> None:
     assert set(WRAPS).isdisjoint(hair_mod.ids())
+
+
+def test_the_chosen_pair_share_one_look() -> None:
+    woman, man = PRESETS["chosen"], PRESETS["chosen_man"]
+    for preset in (woman, man):
+        preset.validate()
+    assert (woman.skin_tone, woman.hair, woman.hair_colour, woman.eye_colour) == (man.skin_tone, man.hair, man.hair_colour, man.eye_colour)
+    assert woman.skin_tone == "very_deep" and woman.hair_colour == "black"
+    assert woman.gender > 0.9 > 0.1 > man.gender

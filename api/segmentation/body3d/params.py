@@ -217,7 +217,7 @@ PRESETS: dict[str, BodyParams] = {
         asian=0.0,
         caucasian=0.0,
         skin_tone="deep",
-        hair="short02",
+        hair="low_cut",
         hair_colour="black",
         eyebrows="eyebrow002",
         eyelashes=None,
@@ -310,8 +310,82 @@ PRESETS: dict[str, BodyParams] = {
     ),
 }
 
-# The one chosen model (R108): the Live tile woman, short cropped black hair and deep brown skin, shown by every sample, demo and landing scene.
-PRESETS["chosen"] = replace(PRESETS["amara"], name="chosen", hair="low_cut", hair_colour="black", skin_tone="deep")
+# The one chosen model (R108, R150): the Step 4 "Try Looks On" woman, short cropped black hair, deep brown skin, an oval face with high cheekbones and a slim, tall build.
+PRESETS["chosen"] = replace(
+    PRESETS["amara"],
+    name="chosen",
+    hair="low_cut",
+    hair_colour="black",
+    skin_tone="very_deep",
+    height=0.68,
+    weight=0.4,
+    cupsize=0.42,
+    proportions=0.6,
+    face={
+        "nose-flaring-incr": -0.05,
+        "nose-nostrils-width-incr": -0.1,
+        "nose-width1-incr": -0.3,
+        "nose-point-width-incr": -0.2,
+        "mouth-upperlip-volume-incr": 0.0,
+        "mouth-lowerlip-volume-incr": 0.1,
+        "mouth-cupidsbow-incr": 0.25,
+        "mouth-scale-horiz-incr": -0.25,
+        "l-cheek-bones-incr": 0.45,
+        "r-cheek-bones-incr": 0.45,
+        "chin-width-incr": -0.5,
+        "chin-prominent-incr": 0.1,
+        "l-eye-scale-incr": 0.2,
+        "r-eye-scale-incr": 0.2,
+        "eyebrows-trans-up": 0.1,
+        "head-fat-incr": -0.6,
+    },
+    expression={
+        "mouthPressLeft": 0.08,
+        "mouthPressRight": 0.08,
+        "mouthSmileLeft": 0.1,
+        "mouthSmileRight": 0.1,
+        "browInnerUp": 0.15,
+        "browOuterUpLeft": 0.05,
+        "browOuterUpRight": 0.05,
+    },
+)
 
-# The male model shown beside the chosen woman on the landing (R118): chidi's build and face with the chosen woman's short cropped black hair, deep brown skin.
-PRESETS["chosen_man"] = replace(PRESETS["chidi"], name="chosen_man", hair="low_cut", hair_colour="black", skin_tone="deep")
+# Her male counterpart (R150): chidi's build with her skin, hair, eye and brow styling and the same face family (oval, high cheekbones, narrow nose, soft lips).
+PRESETS["chosen_man"] = replace(
+    PRESETS["chidi"],
+    name="chosen_man",
+    hair="low_cut",
+    hair_colour="black",
+    eyebrows="eyebrow001",
+    eye_colour="brown",
+    skin_tone="very_deep",
+    face={
+        "chin-jaw-drop-incr": 0.05,
+        "chin-prominent-incr": 0.15,
+        "chin-width-incr": -0.05,
+        "head-fat-incr": -0.4,
+        "l-cheek-bones-incr": 0.3,
+        "r-cheek-bones-incr": 0.3,
+        "l-cheek-volume-incr": -0.25,
+        "r-cheek-volume-incr": -0.25,
+        "nose-width1-incr": 0.05,
+        "nose-flaring-incr": 0.05,
+        "mouth-lowerlip-volume-incr": 0.1,
+        "mouth-upperlip-volume-incr": 0.0,
+        "mouth-scale-horiz-incr": -0.05,
+        "eyebrows-trans-up": 0.1,
+        "l-eye-scale-incr": 0.2,
+        "r-eye-scale-incr": 0.2,
+        "l-eye-height1-incr": 0.2,
+        "r-eye-height1-incr": 0.2,
+    },
+    expression={
+        "mouthPressLeft": 0.08,
+        "mouthPressRight": 0.08,
+        "mouthSmileLeft": 0.08,
+        "mouthSmileRight": 0.08,
+        "browInnerUp": 0.15,
+        "browOuterUpLeft": 0.05,
+        "browOuterUpRight": 0.05,
+    },
+)
