@@ -13,4 +13,5 @@ abstract final class AppDurationTokens {
   static const Duration bar = Duration(milliseconds: 240);
   static const Duration sheet = Duration(milliseconds: 320);
   static const Duration snap = Duration(milliseconds: 310);
+  static const Duration shrinkMemory = Duration(milliseconds: 600);
 }

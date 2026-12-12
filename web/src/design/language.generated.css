@@ -61,6 +61,7 @@
   --ap-duration-bar: 240ms;
   --ap-duration-sheet: 320ms;
   --ap-duration-snap: 310ms;
+  --ap-duration-shrink-memory: 600ms;
   --ap-ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ap-ease-decelerate: cubic-bezier(0, 0, 0, 1);
   --ap-ease-exit: cubic-bezier(0.4, 0, 1, 1);

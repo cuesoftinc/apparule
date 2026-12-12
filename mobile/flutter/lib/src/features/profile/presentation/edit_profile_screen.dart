@@ -199,6 +199,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             onPressed: canSave ? _save : null,
           );
     final page = AppScreen(
+      surface: true,
       heading: l10n.profileEditProfile,
       backLabel: l10n.settingsBack,
       onBack: () {

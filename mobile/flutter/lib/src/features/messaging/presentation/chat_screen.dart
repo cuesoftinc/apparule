@@ -22,6 +22,7 @@ import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/ui/user_text.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
@@ -998,12 +999,12 @@ class _Intro extends StatelessWidget {
               image: seedMediaImageOrNull(summary.avatarAssets.firstOrNull),
             ),
             const SizedBox(height: AppLayoutTokens.itemGap),
-            Text(
+            UserText(
               summary.title,
               style: type.heading.copyWith(color: colors.textPrimary),
             ),
             const SizedBox(height: AppSpaceTokens.s4),
-            Text(
+            UserText(
               city.isEmpty
                   ? '@$username'
                   : l10n.chatIntroHandle(username, city),
