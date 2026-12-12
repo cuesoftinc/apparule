@@ -230,6 +230,8 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
           ],
         ),
         actions: methods,
+        centredStack: true,
+        portraitMediaShare: 0.4,
       );
     }
 

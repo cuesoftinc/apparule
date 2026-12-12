@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -32,6 +34,7 @@ class AdaptiveMediaPage extends StatelessWidget {
     this.controller,
     this.onPageChanged,
     this.actionsPlacement = MediaPageActions.withCopy,
+    this.centredStack = false,
     this.portraitMediaShare = 0.62,
     this.ground,
     super.key,
@@ -65,6 +68,10 @@ class AdaptiveMediaPage extends StatelessWidget {
   final PageController? controller;
   final ValueChanged<int>? onPageChanged;
   final MediaPageActions actionsPlacement;
+
+  /// In portrait the copy and the actions stand in one centred column under
+  /// the media, never side by side.
+  final bool centredStack;
 
   /// The share of the window height the media takes in portrait.
   final double portraitMediaShare;
@@ -155,7 +162,8 @@ class AdaptiveMediaPage extends StatelessWidget {
     // in a narrower window (a route leaving for a column) they go under it.
     final stacked =
         !_atEnd &&
-        content - actionsWidth - AdaptiveMetrics.columnGap < minCopyWidth;
+        (centredStack ||
+            content - actionsWidth - AdaptiveMetrics.columnGap < minCopyWidth);
     final copyWidth = _atEnd || stacked
         ? content.clamp(0.0, AdaptiveMetrics.readableWidth)
         : (content - actionsWidth - AdaptiveMetrics.columnGap).clamp(
@@ -208,11 +216,18 @@ class AdaptiveMediaPage extends StatelessWidget {
                         )
                       : stacked
                       ? Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                          crossAxisAlignment: centredStack
+                              ? CrossAxisAlignment.center
+                              : CrossAxisAlignment.start,
                           spacing: AppSpaceTokens.s24,
                           children: <Widget>[
                             copy,
-                            SizedBox(width: copyWidth, child: _actions()),
+                            SizedBox(
+                              width: centredStack
+                                  ? math.min(copyWidth, 440)
+                                  : copyWidth,
+                              child: _actions(),
+                            ),
                           ],
                         )
                       // The copy and the grouped actions stand centred, side
