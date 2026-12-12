@@ -56,7 +56,9 @@ class AppPageLead extends StatelessWidget {
                 child: Text(
                   subtitle!,
                   maxLines: subtitleMaxLines,
-                  overflow: TextOverflow.ellipsis,
+                  overflow: subtitleMaxLines == null
+                      ? TextOverflow.clip
+                      : TextOverflow.ellipsis,
                   style: typography.body.copyWith(color: colors.textSecondary),
                 ),
               ),
