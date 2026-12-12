@@ -131,11 +131,23 @@ async function signIn(page: Page) {
 
 test("the error page's Try Again and Back Home", async ({ page }) => {
   await signIn(page);
-  // a list the page cannot draw throws while rendering, so the branded
-  // error boundary (app/error.tsx) takes the screen, in dev and in a build
-  await page.route("**/api/mock/v1/notifications", (route) =>
+  // a row the page cannot draw (no text) throws while rendering, so the
+  // branded error boundary (app/error.tsx) takes the screen, in dev and in a build
+  await page.route(/\/api\/mock\/v1\/notifications(\?|$)/, (route) =>
     route.request().method() === "GET"
-      ? route.fulfill({ json: { items: null, next_cursor: null } })
+      ? route.fulfill({
+          json: {
+            items: [
+              {
+                id: "n1",
+                kind: "like",
+                read_at: null,
+                actor: { username: "x" },
+              },
+            ],
+            next_cursor: null,
+          },
+        })
       : route.continue(),
   );
   await page.goto("/dashboard/notifications");
