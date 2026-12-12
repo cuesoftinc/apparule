@@ -2001,6 +2001,7 @@
   "inquirySentToast": "Maulizo yametumwa",
   "inquirySendFailed": "Imeshindwa kutuma — jaribu tena.",
   "inquiriesTitle": "Maulizo ya jumla",
+  "inquiriesRowMeta": "Maswali ya wanunuzi wa jumla",
   "inquiriesEmpty": "Bado hakuna maulizo",
   "inquiriesLoadFailedTitle": "Imeshindwa kupakia maulizo yako",
   "inquiryClosed": "Imefungwa",

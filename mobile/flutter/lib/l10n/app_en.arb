@@ -5322,6 +5322,10 @@
   "inquirySentToast": "Inquiry sent",
   "inquirySendFailed": "Couldn’t send this — try again.",
   "inquiriesTitle": "Wholesale Inquiries",
+  "inquiriesRowMeta": "Questions from wholesale buyers",
+  "@inquiriesRowMeta": {
+    "description": "Roles screen, Wholesale Inquiries row."
+  },
   "inquiriesEmpty": "No inquiries yet",
   "inquiriesLoadFailedTitle": "Couldn’t load your inquiries",
   "inquiryClosed": "Closed",

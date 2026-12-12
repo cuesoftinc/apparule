@@ -2001,6 +2001,7 @@
   "inquirySentToast": "تم إرسال الاستفسار",
   "inquirySendFailed": "تعذّر الإرسال — حاول مرة أخرى.",
   "inquiriesTitle": "استفسارات الجملة",
+  "inquiriesRowMeta": "أسئلة من مشتري الجملة",
   "inquiriesEmpty": "لا توجد استفسارات بعد",
   "inquiriesLoadFailedTitle": "تعذّر تحميل استفساراتك",
   "inquiryClosed": "مغلق",

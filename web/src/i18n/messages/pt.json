@@ -2000,6 +2000,7 @@
   "inquirySentToast": "Pedido enviado",
   "inquirySendFailed": "Não foi possível enviar — tenta novamente.",
   "inquiriesTitle": "Pedidos grossistas",
+  "inquiriesRowMeta": "Perguntas de compradores por grosso",
   "inquiriesEmpty": "Ainda sem pedidos",
   "inquiriesLoadFailedTitle": "Não foi possível carregar os teus pedidos",
   "inquiryClosed": "Fechado",

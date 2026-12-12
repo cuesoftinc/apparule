@@ -2000,6 +2000,7 @@
   "inquirySentToast": "Demande envoyée",
   "inquirySendFailed": "Envoi impossible — réessayez.",
   "inquiriesTitle": "Demandes de gros",
+  "inquiriesRowMeta": "Questions des acheteurs en gros",
   "inquiriesEmpty": "Aucune demande pour l’instant",
   "inquiriesLoadFailedTitle": "Impossible de charger vos demandes",
   "inquiryClosed": "Clôturée",
