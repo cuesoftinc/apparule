@@ -6,9 +6,8 @@ import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/accuracy_disclaimer.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/docked_footer.dart';
 import 'package:apparule/src/core/ui/fit_readout.dart';
-import 'package:apparule/src/core/ui/floating_action_bar.dart';
-import 'package:apparule/src/core/ui/floating_bar_host.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/measurement_row.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
@@ -137,7 +136,7 @@ class MeasurementsView extends StatefulWidget {
   /// [actions].
   final Widget Function(MeasureUnit unit)? actionsBuilder;
 
-  /// Float [actions] in a `FloatingActionBar` over the foot of the list on a
+  /// Float [actions] in a `DockedActionBar` over the foot of the list on a
   /// phone, instead of pinning them under it; a screen with no tab bar under
   /// it sets this.
   final bool floatActions;
@@ -342,9 +341,9 @@ class _MeasurementsViewState extends State<MeasurementsView> {
       ],
     );
     return floating
-        ? FloatingBarHost(
+        ? DockedFooterHost(
             body: column,
-            bar: FloatingActionBar(actions: <Widget>[actions]),
+            footer: DockedActionBar(actions: <Widget>[actions]),
           )
         : column;
   }

@@ -1,7 +1,7 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/ui/docked_footer.dart';
 import 'package:apparule/src/core/ui/fit_readout.dart';
-import 'package:apparule/src/core/ui/floating_action_bar.dart';
 import 'package:apparule/src/core/ui/swatch.dart';
 import 'package:apparule/src/features/body/data/body_repository.dart';
 import 'package:apparule/src/features/body/data/body_repository_fake.dart';
@@ -183,19 +183,19 @@ void main() {
           expect(tester.takeException(), isNull);
           expect(
             find.descendant(
-              of: find.byType(FloatingActionBar),
+              of: find.byType(DockedActionBar),
               matching: find.text('Order This'),
             ),
             findsOneWidget,
           );
           expect(
             find.descendant(
-              of: find.byType(FloatingActionBar),
+              of: find.byType(DockedActionBar),
               matching: find.text('₦148,000'),
             ),
             findsOneWidget,
           );
-          final bar = tester.getRect(find.byType(FloatingActionBar));
+          final bar = tester.getRect(find.byType(DockedActionBar));
           expect(
             tester.getRect(find.text('Original')).bottom,
             lessThan(bar.top),
@@ -296,10 +296,11 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Save'));
     await _settle(tester);
-    expect(
-      (repo as TryOnRepositoryFake).saved.single,
-      (postId: 'p1', fabricId: 'lace', colourId: 'rose'),
-    );
+    expect((repo as TryOnRepositoryFake).saved.single, (
+      postId: 'p1',
+      fabricId: 'lace',
+      colourId: 'rose',
+    ));
   });
 
   group('loading', () {
@@ -411,7 +412,7 @@ void main() {
   ) async {
     await _pump(tester, size: const Size(1194, 834));
     final stage = tester.getRect(find.byType(TryOnBodyStage));
-    final bar = tester.getRect(find.byType(FloatingActionBar));
+    final bar = tester.getRect(find.byType(DockedActionBar));
     final fabric = tester.getRect(find.text('Satin'));
     expect(stage.bottom, lessThanOrEqualTo(bar.top));
     expect(stage.right, lessThanOrEqualTo(fabric.left));

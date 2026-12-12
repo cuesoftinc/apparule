@@ -8,7 +8,7 @@ import 'package:apparule/src/core/ui/app_composer.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/date_divider.dart';
-import 'package:apparule/src/core/ui/floating_bar_host.dart';
+import 'package:apparule/src/core/ui/docked_footer.dart';
 import 'package:apparule/src/core/ui/message_bubble.dart';
 import 'package:apparule/src/core/ui/photo_viewer.dart';
 import 'package:apparule/src/core/ui/typing_bubble.dart';
@@ -310,9 +310,9 @@ class _ChatThreadViewState extends State<ChatThreadView> {
     }
     final l10n = context.l10n;
     final off = widget.composerState == AppComposerState.disabled;
-    return FloatingBarHost(
+    return DockedFooterHost(
       body: body,
-      bar: Column(
+      footer: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppLayoutTokens.itemGap,

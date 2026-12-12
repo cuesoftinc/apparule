@@ -16,8 +16,8 @@ import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/choice_row.dart';
 import 'package:apparule/src/core/ui/confetti_burst.dart';
+import 'package:apparule/src/core/ui/docked_footer.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
-import 'package:apparule/src/core/ui/floating_action_bar.dart';
 import 'package:apparule/src/core/ui/list_group.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
@@ -1368,7 +1368,7 @@ class _SuccessView extends StatelessWidget {
     final typography = theme.extension<AppTypography>()!;
 
     return AppScreen(
-      bottomBar: FloatingActionBar.group(
+      bottomBar: DockedActionBar.group(
         primary: Button(
           label: l10n.requestViewOrder,
           expand: true,

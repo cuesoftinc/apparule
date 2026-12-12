@@ -17,18 +17,30 @@ import 'package:material_ui/material_ui.dart';
 /// the field (a story reply that went out).
 enum AppComposerState { empty, typing, sending, disabled, sent }
 
-/// Where the composer sits: the glass of a page, or the dark glass over
-/// photos and video (reels, stories, live).
-enum AppComposerVariant { surface, onMedia }
+/// Where the composer sits: docked on a page, docked on a dark sheet
+/// ([onImmersive], the reels comments), or floating as dark glass over photos
+/// and video (stories, live).
+enum AppComposerVariant {
+  surface,
+  onMedia,
+  onImmersive;
 
-/// AppComposer — the one floating composer every message, comment and reply
-/// bar draws, as Instagram's: a large field-grey pill (glass on iOS) at least
+  /// Light ink on a dark ground.
+  bool get lightInk => this != surface;
+
+  /// Floating glass over media; the others are flat on their footer.
+  bool get glass => this == onMedia;
+}
+
+/// AppComposer — the one composer every message, comment and reply bar
+/// draws, as Instagram's: a large field-grey pill (flat, on a docked footer;
+/// glass only over media) at least
 /// [AppLayoutTokens.composerHeight] tall that grows to [AppLayoutTokens
 /// .composerMaxLines] lines, with the [leading] slot (a chat's solid camera
 /// disc), the field, the [trailing] actions (plain 24 glyphs: photos, a heart)
 /// and a Send that shows once there is text or an attachment: an accent disc,
 /// or the word [sendText] ("Post") in a comment, whose [outside] slot holds the
-/// viewer's avatar. Place it in a `FloatingBarHost` (or
+/// viewer's avatar. Place it in a `DockedFooterHost` (or
 /// `AppScreen.bottomBar`) so it floats above the keyboard and the bottom edge
 /// with the list's last item clear of it.
 class AppComposer extends StatefulWidget {
@@ -113,7 +125,7 @@ class _AppComposerState extends State<AppComposer> {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final media = widget.variant == AppComposerVariant.onMedia;
+    final media = widget.variant.lightInk;
     final disabled = widget.state == AppComposerState.disabled;
     final sending = widget.state == AppComposerState.sending;
     final sent = widget.state == AppComposerState.sent;
@@ -140,11 +152,10 @@ class _AppComposerState extends State<AppComposer> {
                 child: item,
               ),
             Expanded(
-              child: FloatingGlass(
-                media: media,
+              child: _ComposerSurface(
+                variant: widget.variant,
                 platform: widget.platform,
-                shadow: media,
-                fill: media ? null : (dark ? colors.bgRaised : colors.bgGround),
+                fill: dark ? colors.bgRaised : colors.bgGround,
                 child: DecoratedBox(
                   position: DecorationPosition.foreground,
                   decoration: BoxDecoration(
@@ -435,7 +446,7 @@ class AppComposerAvatar extends StatelessWidget {
   }
 }
 
-/// AppComposerReplyChip — the "Replying to" line above a composer: a glass
+/// AppComposerReplyChip — the "Replying to" line above a composer: a flat
 /// chip with the label, an optional [detail] line (the quoted message) and a
 /// cancel button, drawn on the composer's variant.
 class AppComposerReplyChip extends StatelessWidget {
@@ -460,13 +471,14 @@ class AppComposerReplyChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final type = context.appType;
-    final media = variant == AppComposerVariant.onMedia;
+    final media = variant.lightInk;
     final soft = media ? colors.textOnMediaSoft : colors.textSecondary;
     final ink = media ? colors.textOnMedia : colors.textPrimary;
     return Align(
       alignment: AlignmentDirectional.centerStart,
-      child: FloatingGlass(
-        media: media,
+      child: _ComposerSurface(
+        variant: variant,
+        fill: colors.bgRaised,
         child: Padding(
           padding: const EdgeInsetsDirectional.only(
             start: AppSpaceTokens.s16,
@@ -519,10 +531,9 @@ class AppComposerReplyChip extends StatelessWidget {
   }
 }
 
-/// AppComposerStrip — a rounded glass card in the composer's bar, over the
-/// pill: photos waiting to go, the look attached to the next message, a
-/// restricted notice. It floats with the composer (same bar, same width), so
-/// the thread shows through and around it and nothing docks to the screen.
+/// AppComposerStrip — a rounded card in the composer's footer, over the pill:
+/// photos waiting to go, the look attached to the next message, a restricted
+/// notice. It is part of the docked footer (same width), flat on it.
 class AppComposerStrip extends StatelessWidget {
   const AppComposerStrip({
     required this.child,
@@ -536,8 +547,9 @@ class AppComposerStrip extends StatelessWidget {
   final EdgeInsetsGeometry padding;
 
   @override
-  Widget build(BuildContext context) => FloatingGlass(
-    media: variant == AppComposerVariant.onMedia,
+  Widget build(BuildContext context) => _ComposerSurface(
+    variant: variant,
+    fill: context.appColors.bgRaised,
     radius: BorderRadius.circular(context.appRadii.xl),
     child: Padding(padding: padding, child: child),
   );
@@ -597,8 +609,8 @@ class AppComposerPhotos extends StatelessWidget {
 }
 
 /// AppComposerReactions — the quick reaction emoji above a comment composer
-/// (Instagram's row of seven or eight, spread across the full width), on a
-/// glass pill of the composer's variant.
+/// (Instagram's row of seven or eight, spread across the full width), flat on
+/// the docked footer.
 class AppComposerReactions extends StatelessWidget {
   const AppComposerReactions({
     required this.reactions,
@@ -612,19 +624,53 @@ class AppComposerReactions extends StatelessWidget {
   final AppComposerVariant variant;
 
   @override
-  Widget build(BuildContext context) => FloatingGlass(
-    media: variant == AppComposerVariant.onMedia,
-    shadow: false,
-    fill: variant == AppComposerVariant.onMedia
-        ? null
-        : context.appColors.bgSurface,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s8),
-      child: QuickReactions(
-        reactions: reactions,
-        emojiSize: 26,
-        onReact: onReact,
-      ),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s8),
+    child: QuickReactions(
+      reactions: reactions,
+      emojiSize: 26,
+      onReact: onReact,
     ),
   );
+}
+
+/// The surface behind a composer pill, strip or chip: floating dark glass over
+/// media ([AppComposerVariant.onMedia]); flat on the docked footer everywhere
+/// else, with nothing to blur behind it.
+class _ComposerSurface extends StatelessWidget {
+  const _ComposerSurface({
+    required this.variant,
+    required this.fill,
+    required this.child,
+    this.radius,
+    this.platform,
+  });
+
+  final AppComposerVariant variant;
+  final Color fill;
+  final BorderRadius? radius;
+  final AppPlatform? platform;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final shape = radius ?? BorderRadius.circular(context.appRadii.full);
+    if (variant.glass) {
+      return FloatingGlass(
+        media: true,
+        platform: platform,
+        radius: radius,
+        child: child,
+      );
+    }
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: variant.lightInk ? colors.mediaPill : fill,
+        borderRadius: shape,
+        border: variant.lightInk ? Border.all(color: colors.glassRim) : null,
+      ),
+      child: child,
+    );
+  }
 }

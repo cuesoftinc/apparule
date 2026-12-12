@@ -1,5 +1,5 @@
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
-import 'package:apparule/src/core/ui/floating_action_bar.dart';
+import 'package:apparule/src/core/ui/docked_footer.dart';
 import 'package:apparule/src/core/ui/guide_page.dart';
 import 'package:apparule/src/core/ui/page_dots.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
@@ -65,27 +65,27 @@ void main() {
     });
   }
 
-  testWidgets('Next floats in the shared action bar under the page dots, and '
+  testWidgets('Next docks in the shared action bar under the page dots, and '
       'the illustration card keeps the 20 margin', (tester) async {
     await bootToGuide(tester);
 
     expect(
       find.descendant(
-        of: find.byType(FloatingActionBar),
+        of: find.byType(DockedActionBar),
         matching: find.text('Next'),
       ),
       findsOneWidget,
     );
-    final bar = tester.getRect(find.byType(FloatingActionBar));
+    final bar = tester.getRect(find.byType(DockedActionBar));
     final dots = tester.getRect(find.byType(AppPageDots));
     expect(dots.bottom, lessThanOrEqualTo(bar.top));
     expect(bar.bottom, lessThan(844));
     final card = tester.getRect(find.byType(GuideIllustration).first);
     expect(card.left - AppLayoutTokens.pageMargin, closeTo(1, 1.5));
-    expect(844 - bar.bottom, greaterThanOrEqualTo(AppLayoutTokens.barBottom));
+    expect(tester.getRect(find.byType(DockedFooter)).bottom, 844);
     expect(tester.getSize(find.text('Next')).height, greaterThan(0));
     expect(
-      tester.getSize(find.byType(FloatingActionBar)).height,
+      tester.getSize(find.byType(DockedActionBar)).height,
       greaterThanOrEqualTo(AppLayoutTokens.touchTarget),
     );
   });

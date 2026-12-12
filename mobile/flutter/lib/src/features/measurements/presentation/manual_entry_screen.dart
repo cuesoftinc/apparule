@@ -4,7 +4,7 @@ import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/floating_action_bar.dart';
+import 'package:apparule/src/core/ui/docked_footer.dart';
 import 'package:apparule/src/core/ui/height_field.dart';
 import 'package:apparule/src/core/ui/manual_measure_row.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
@@ -117,7 +117,7 @@ class ManualEntryScreen extends ConsumerWidget {
       // the viewfinder's "Enter Manually Instead").
       bottomBar: specs == null
           ? null
-          : FloatingActionBar.group(
+          : DockedActionBar.group(
               primary: Button(
                 label: l10n.manualEntrySave,
                 expand: true,

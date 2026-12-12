@@ -13,7 +13,6 @@ import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/creator_layouts.dart';
-import 'package:apparule/src/core/ui/floating_bar_host.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/reel_grid_tile.dart'
@@ -391,7 +390,6 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
       bool expands = false,
     }) => Builder(
       builder: (context) => TextField(
-        scrollPadding: FloatingBarClearance.scrollPaddingOf(context),
         controller: _caption,
         readOnly: _posting,
         minLines: expands ? null : minLines,

@@ -14,10 +14,9 @@ import 'package:apparule/src/core/ui/app_surface.dart';
 import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/body_viewer.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/docked_footer.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/fit_readout.dart';
-import 'package:apparule/src/core/ui/floating_action_bar.dart';
-import 'package:apparule/src/core/ui/floating_bar_host.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
@@ -594,7 +593,7 @@ class TryOnStageSkeleton extends StatelessWidget {
 /// top, then the [stage] beside the [details] and [bottom] (landscape) or
 /// above them (portrait), or a [state] centred in place of all three. The
 /// [bottom] order row floats over the foot of the page in a
-/// `FloatingActionBar`.
+/// `DockedActionBar`.
 class _WideTryOnFrame extends StatelessWidget {
   const _WideTryOnFrame({
     required this.header,
@@ -653,11 +652,11 @@ class _WideTryOnFrame extends StatelessWidget {
         bottom: false,
         child: bar == null
             ? content
-            : FloatingBarHost(
+            : DockedFooterHost(
                 body: content,
-                bar: ConstrainedBox(
+                footer: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: _orderWidth),
-                  child: FloatingActionBar(actions: <Widget>[bar]),
+                  child: DockedActionBar(actions: <Widget>[bar]),
                 ),
               ),
       ),

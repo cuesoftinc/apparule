@@ -9,8 +9,7 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/bar_scroll.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/floating_action_bar.dart';
-import 'package:apparule/src/core/ui/floating_bar_host.dart';
+import 'package:apparule/src/core/ui/docked_footer.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
@@ -19,14 +18,12 @@ import 'package:material_ui/material_ui.dart';
 
 /// AppScreen — the one screen frame: the ground (or [surface], or a
 /// [background] of its own), the [AppHeader] (large title with eyebrow,
-/// heading and subtitle, or inline), the [body] and the floating bars.
+/// heading and subtitle, or inline), the [body] and a docked footer.
 ///
-/// [actions] become a `FloatingActionBar` and [bottomBar] (a composer) is
-/// drawn as given; both float over the bottom edge through a
-/// `FloatingBarHost`. A body whose scrollers pad with `appScrollPadding`
-/// read inside the body (a `Builder` under [body]) runs the full height
-/// under the bar and stops its last row clear of it; any other body ends
-/// above the bar.
+/// [actions] become a `DockedActionBar` and [bottomBar] (a composer) is
+/// drawn as given; both dock under the body in an opaque footer through a
+/// `DockedFooterHost`, as Instagram docks its Next and its comment field:
+/// the body ends above the footer and nothing scrolls behind it.
 ///
 /// When the body is one vertical scroller that pads for the header
 /// (`appScrollPadding`), starts at its edge and has more to show than fits,
@@ -78,10 +75,10 @@ class AppScreen extends StatefulWidget {
   /// than 80 px.
   final double headerActionWidth;
 
-  /// Buttons in a `FloatingActionBar` over the foot of the body.
+  /// Buttons in a `DockedActionBar` over the foot of the body.
   final List<Widget> actions;
 
-  /// A custom floating bar (for example a composer) instead of [actions].
+  /// A custom docked footer (for example a composer) instead of [actions].
   final Widget? bottomBar;
 
   /// The Settings frames draw on the Surface fill, not the Ground.
@@ -217,12 +214,8 @@ class _AppScreenState extends State<AppScreen> with TickerProviderStateMixin {
     Widget body = AppScreenInset(
       top: top,
       onRead: _readByScroller,
-      child: _TopInset(
-        top: top,
-        child: _BottomDock(docked: bars && !_scrollerPads, child: widget.body),
-      ),
+      child: _TopInset(top: top, child: widget.body),
     );
-    if (bars) body = KeyboardFit(child: body);
     body = KeyedSubtree(
       key: _bodyKey,
       child: NotificationListener<ScrollMetricsNotification>(
@@ -239,9 +232,10 @@ class _AppScreenState extends State<AppScreen> with TickerProviderStateMixin {
       ],
     );
     if (bars) {
-      frame = FloatingBarHost(
+      frame = DockedFooterHost(
         body: frame,
-        bar: widget.bottomBar ?? FloatingActionBar(actions: widget.actions),
+        ground: ground,
+        footer: widget.bottomBar ?? DockedActionBar(actions: widget.actions),
       );
     }
     return Scaffold(
@@ -282,30 +276,6 @@ class _FrameLayout extends MultiChildLayoutDelegate {
 
   @override
   bool shouldRelayout(_FrameLayout oldDelegate) => oldDelegate.docked != docked;
-}
-
-/// A body whose scrollers do not pad for the floating bar (they read no
-/// `AppScreenInset`) ends above the bar, as a pinned bar would; one that pads
-/// runs under it.
-class _BottomDock extends StatelessWidget {
-  const _BottomDock({required this.docked, required this.child});
-
-  final bool docked;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final media = MediaQuery.of(context);
-    return Padding(
-      padding: EdgeInsets.only(bottom: docked ? media.padding.bottom : 0),
-      child: MediaQuery(
-        data: docked
-            ? media.copyWith(padding: media.padding.copyWith(bottom: 0))
-            : media,
-        child: child,
-      ),
-    );
-  }
 }
 
 /// Hands the body the header's height as its top padding while the header

@@ -29,8 +29,8 @@ class AppScreenInset extends InheritedWidget {
 }
 
 /// [base] with the bottom system inset (home indicator, gesture bar, or the
-/// floating bar and its gap, which `FloatingBarHost` adds to it) and the top
-/// inset of an `AppScreen` header floating over the body added, for a
+/// floating tab bar; a `DockedFooterHost` body has none) and the top inset
+/// of an `AppScreen` header floating over the body added, for a
 /// scroller that runs to the edges of its screen: its first and last rows
 /// rest clear of the bars while the list still scrolls behind them.
 EdgeInsetsGeometry appScrollPadding(

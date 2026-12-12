@@ -1,5 +1,5 @@
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
-import 'package:apparule/src/core/ui/floating_action_bar.dart';
+import 'package:apparule/src/core/ui/docked_footer.dart';
 import 'package:apparule/src/core/ui/manual_measure_row.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/measurements/presentation/manual_entry_view_model.dart';
@@ -148,7 +148,7 @@ void main() {
 
     expect(
       find.descendant(
-        of: find.byType(FloatingActionBar),
+        of: find.byType(DockedActionBar),
         matching: find.text('Save to Vault'),
       ),
       findsOneWidget,
@@ -164,7 +164,7 @@ void main() {
 
     await tester.drag(find.byType(Scrollable).first, const Offset(0, -20000));
     await tester.pumpAndSettle();
-    final bar = tester.getRect(find.byType(FloatingActionBar));
+    final bar = tester.getRect(find.byType(DockedActionBar));
     final last = tester.getRect(find.byType(ManualMeasureRow).last);
     expect(last.bottom, lessThanOrEqualTo(bar.top));
     expect(tester.takeException(), isNull);

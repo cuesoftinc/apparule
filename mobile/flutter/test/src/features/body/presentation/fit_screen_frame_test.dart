@@ -1,5 +1,5 @@
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/floating_action_bar.dart';
+import 'package:apparule/src/core/ui/docked_footer.dart';
 import 'package:apparule/src/features/body/presentation/fit_screen_frame.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -41,7 +41,7 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(
         find.descendant(
-          of: find.byType(FloatingActionBar),
+          of: find.byType(DockedActionBar),
           matching: find.text('Order'),
         ),
         findsOneWidget,
@@ -49,7 +49,7 @@ void main() {
 
       await tester.drag(find.byType(Scrollable).first, const Offset(0, -5000));
       await tester.pumpAndSettle();
-      final bar = tester.getRect(find.byType(FloatingActionBar));
+      final bar = tester.getRect(find.byType(DockedActionBar));
       final last = tester.getRect(find.byKey(_last));
       expect(last.bottom, lessThanOrEqualTo(bar.top));
       expect(bar.bottom, lessThan(tester.view.physicalSize.height));
@@ -65,7 +65,7 @@ void main() {
       platform: TargetPlatform.iOS,
     );
     expect(tester.takeException(), isNull);
-    final bar = tester.getRect(find.byType(FloatingActionBar));
+    final bar = tester.getRect(find.byType(DockedActionBar));
     expect(tester.getRect(find.byKey(_last)).bottom, lessThan(bar.top));
   });
 
@@ -76,7 +76,7 @@ void main() {
       brightness: Brightness.light,
       platform: TargetPlatform.iOS,
     );
-    expect(find.byType(FloatingActionBar), findsNothing);
+    expect(find.byType(DockedActionBar), findsNothing);
   });
 
   testWidgets('a wide window keeps the bar at its own width, centred', (
@@ -89,7 +89,7 @@ void main() {
       platform: TargetPlatform.iOS,
       size: const Size(834, 1112),
     );
-    final bar = tester.getRect(find.byType(FloatingActionBar));
+    final bar = tester.getRect(find.byType(DockedActionBar));
     expect(bar.width, lessThanOrEqualTo(FitScreenFrame.wideBarWidth));
     expect(bar.center.dx, closeTo(834 / 2, 1));
   });

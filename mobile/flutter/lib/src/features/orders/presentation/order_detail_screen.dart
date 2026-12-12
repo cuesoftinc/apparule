@@ -15,8 +15,8 @@ import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/app_surface.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/docked_footer.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
-import 'package:apparule/src/core/ui/floating_action_bar.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/list_group.dart';
 import 'package:apparule/src/core/ui/payment_box.dart';
@@ -191,10 +191,7 @@ class _OrderDetailSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListView(
       physics: const NeverScrollableScrollPhysics(),
-      padding: appScrollPadding(
-        context,
-        _bodyPadding,
-      ),
+      padding: appScrollPadding(context, _bodyPadding),
       children: const <Widget>[
         AppBone(height: 112),
         SizedBox(height: AppLayoutTokens.sectionGap),
@@ -1081,7 +1078,7 @@ class _Actions extends StatelessWidget {
     }
   }
 
-  /// The state's actions as one `FloatingActionBar`: the first filled action
+  /// The state's actions as one `DockedActionBar`: the first filled action
   /// is the primary, the rest sit under it as outline (or quiet-danger)
   /// buttons side by side. Null when the state has none.
   Widget? bar(
@@ -1171,7 +1168,7 @@ class _Actions extends StatelessWidget {
       (action) => action.kind == ButtonKind.primary,
       orElse: () => actions.first,
     );
-    return FloatingActionBar.group(
+    return DockedActionBar.group(
       primary: button(primary),
       secondaries: <Button>[
         for (final action in actions)
@@ -1360,9 +1357,7 @@ class _ThreadPhotos extends StatelessWidget {
                 child: Center(
                   child: Text(
                     '+$extra',
-                    style: typography.heading.copyWith(
-                      color: colors.bgSurface,
-                    ),
+                    style: typography.heading.copyWith(color: colors.bgSurface),
                   ),
                 ),
               ),

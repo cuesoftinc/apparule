@@ -2,8 +2,7 @@ import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/floating_action_bar.dart';
-import 'package:apparule/src/core/ui/floating_bar_host.dart';
+import 'package:apparule/src/core/ui/docked_footer.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:flutter/rendering.dart' show RenderFittedBox;
@@ -11,7 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// The page both fit screens (Your Body, Try On) draw on: the ground colour,
 /// the header, the content, and the bottom action ([bottom]: the order row or
-/// a button) in a [FloatingActionBar] that floats over the foot of the page.
+/// a button) in a [DockedActionBar] that floats over the foot of the page.
 /// The content scrolls under the bar and its last row rests clear of it; short
 /// content scrolls. On a wide window the bar stays [wideBarWidth] across,
 /// centred.
@@ -66,15 +65,15 @@ class FitScreenFrame extends StatelessWidget {
         bottom: bar == null,
         child: bar == null
             ? body
-            : FloatingBarHost(
+            : DockedFooterHost(
                 body: body,
-                bar: context.windowClass.isCompact
-                    ? FloatingActionBar(actions: <Widget>[bar])
+                footer: context.windowClass.isCompact
+                    ? DockedActionBar(actions: <Widget>[bar])
                     : ConstrainedBox(
                         constraints: const BoxConstraints(
                           maxWidth: wideBarWidth,
                         ),
-                        child: FloatingActionBar(actions: <Widget>[bar]),
+                        child: DockedActionBar(actions: <Widget>[bar]),
                       ),
               ),
       ),

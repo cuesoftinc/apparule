@@ -1,7 +1,8 @@
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/floating_action_bar.dart';
+import 'package:apparule/src/core/ui/docked_footer.dart';
+import 'package:apparule/src/core/ui/floating_glass.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -40,8 +41,9 @@ Widget _screen({VoidCallback? onSave, int rows = 40}) => AppScreen(
   ),
 );
 
-Rect _bar(WidgetTester tester) =>
-    tester.getRect(find.byType(FloatingActionBar));
+Rect _bar(WidgetTester tester) => tester.getRect(find.byType(DockedActionBar));
+
+Rect _footer(WidgetTester tester) => tester.getRect(find.byType(DockedFooter));
 
 void main() {
   for (final platform in <TargetPlatform>[
@@ -49,7 +51,7 @@ void main() {
     TargetPlatform.android,
   ]) {
     group(platform.name, () {
-      testWidgets('the bar floats over the body, which runs full height', (
+      testWidgets('the footer docks under the body on an opaque ground', (
         tester,
       ) async {
         await pumpComponent(
@@ -60,21 +62,32 @@ void main() {
         );
         await tester.pumpAndSettle();
         final list = tester.getRect(find.byKey(_rows));
+        final footer = _footer(tester);
         final bar = _bar(tester);
-        expect(list.bottom, _phone.height, reason: 'body runs to the edge');
-        expect(bar.top, lessThan(list.bottom), reason: 'bar is over the body');
-        expect(
-          _phone.height - bar.bottom,
-          greaterThanOrEqualTo(AppLayoutTokens.barBottom),
-          reason: 'bar sits above the bottom edge',
-        );
+        expect(footer.bottom, _phone.height, reason: 'footer fills the edge');
+        expect(list.bottom, footer.top, reason: 'body ends where it starts');
+        expect(footer.left, 0);
+        expect(footer.right, _phone.width);
         expect(bar.left, AppLayoutTokens.barMargin);
         expect(bar.right, _phone.width - AppLayoutTokens.barMargin);
-        expect(find.text('row 0'), findsOneWidget);
+        final decoration =
+            tester
+                    .widget<DecoratedBox>(
+                      find
+                          .descendant(
+                            of: find.byType(DockedFooter),
+                            matching: find.byType(DecoratedBox),
+                          )
+                          .first,
+                    )
+                    .decoration
+                as BoxDecoration;
+        expect(decoration.color?.a, 1, reason: 'opaque, nothing behind');
+        expect(decoration.border, isNotNull, reason: 'hairline on top');
+        expect(find.byType(FloatingGlass), findsNothing);
       });
 
-      testWidgets('the bottom inset reaches the body and the last row clears '
-          'the bar', (tester) async {
+      testWidgets('the last row rests above the footer', (tester) async {
         await pumpComponent(
           tester,
           _screen(rows: 12),
@@ -82,18 +95,14 @@ void main() {
           platform: platform,
         );
         await tester.pumpAndSettle();
-        final bar = _bar(tester);
-        expect(
-          _bodyBottomInset,
-          greaterThanOrEqualTo(bar.height + AppLayoutTokens.barBottom),
-        );
+        expect(_bodyBottomInset, 0);
         await tester.drag(find.byKey(_rows), const Offset(0, -3000));
         await tester.pumpAndSettle();
         final last = tester.getRect(find.text('row 11'));
-        expect(last.bottom, lessThanOrEqualTo(bar.top));
+        expect(last.bottom, lessThanOrEqualTo(_footer(tester).top));
       });
 
-      testWidgets('the bar rides on the keyboard', (tester) async {
+      testWidgets('the footer rides on the keyboard', (tester) async {
         await pumpComponent(
           tester,
           _screen(),
@@ -104,14 +113,10 @@ void main() {
         addTearDown(tester.view.resetViewInsets);
         await tester.pump();
         await tester.pump();
-        final bar = _bar(tester);
-        expect(
-          _phone.height - 300 - bar.bottom,
-          AppLayoutTokens.barBottom,
-          reason: 'the bar rests barBottom above the keyboard',
-        );
+        final footer = _footer(tester);
+        expect(footer.bottom, _phone.height - 300);
         final list = tester.getRect(find.byKey(_rows));
-        expect(list.bottom, _phone.height - 300, reason: 'body ends at it');
+        expect(list.bottom, footer.top, reason: 'body ends at the footer');
       });
 
       testWidgets('every button is a 48 dp target, in reading order', (
@@ -177,7 +182,7 @@ void main() {
         title: 'Order',
         backLabel: 'Back',
         onBack: () {},
-        bottomBar: FloatingActionBar.group(
+        bottomBar: DockedActionBar.group(
           primary: Button(label: 'Order', expand: true, onPressed: () {}),
           secondaries: <Button>[
             Button(

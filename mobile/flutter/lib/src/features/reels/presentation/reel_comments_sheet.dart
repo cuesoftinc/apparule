@@ -12,9 +12,8 @@ import 'package:apparule/src/core/ui/app_composer.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/comment_row.dart';
+import 'package:apparule/src/core/ui/docked_footer.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
-import 'package:apparule/src/core/ui/floating_bar_host.dart';
-import 'package:apparule/src/core/ui/floating_glass.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/quick_reactions.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
@@ -318,7 +317,7 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
                           viewPadding: media.viewPadding.copyWith(bottom: 0),
                         )
                       : media,
-                  child: FloatingBarHost(
+                  child: DockedFooterHost(
                     body: Builder(
                       builder: (context) => switch (state) {
                         AsyncValue(hasValue: true) when comments.isEmpty =>
@@ -352,14 +351,15 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
                         _ => const _CommentsLoading(),
                       },
                     ),
-                    bar: Column(
+                    ground: colors.bgImmersive,
+                    footer: Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       spacing: AppSpaceTokens.s8,
                       children: <Widget>[
                         if (_replyTo case final replyTo?)
                           AppComposerReplyChip(
-                            variant: AppComposerVariant.onMedia,
+                            variant: AppComposerVariant.onImmersive,
                             label: l10n.commentsReplyingTo(
                               replyTo.author.username,
                             ),
@@ -367,28 +367,23 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
                             onCancel: () => setState(() => _replyTo = null),
                           ),
                         if (state.hasValue && comments.isNotEmpty)
-                          Align(
-                            child: FloatingGlass(
-                              media: true,
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: AppSpaceTokens.s8,
-                                ),
-                                child: QuickReactions(
-                                  reactions: _reactions,
-                                  emojiSize: AppIconTokens.sm,
-                                  onReact: (emoji) {
-                                    _text.text = '${_text.text}$emoji';
-                                    _text.selection = TextSelection.collapsed(
-                                      offset: _text.text.length,
-                                    );
-                                  },
-                                ),
-                              ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpaceTokens.s8,
+                            ),
+                            child: QuickReactions(
+                              reactions: _reactions,
+                              emojiSize: AppIconTokens.sm,
+                              onReact: (emoji) {
+                                _text.text = '${_text.text}$emoji';
+                                _text.selection = TextSelection.collapsed(
+                                  offset: _text.text.length,
+                                );
+                              },
                             ),
                           ),
                         AppComposer(
-                          variant: AppComposerVariant.onMedia,
+                          variant: AppComposerVariant.onImmersive,
                           controller: _text,
                           focusNode: _focus,
                           hint: l10n.reelsCommentsPlaceholder,
