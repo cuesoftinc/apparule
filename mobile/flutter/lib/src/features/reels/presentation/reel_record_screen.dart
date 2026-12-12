@@ -5,6 +5,7 @@ import 'package:apparule/src/core/app_settings.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/camera_card.dart';
 import 'package:apparule/src/core/ui/camera_chrome.dart';
@@ -219,6 +220,11 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
 
   Future<void> _openSettings() => openAppSettings();
 
+  /// A wide window in landscape keeps the 9:16 card; a portrait window is
+  /// the viewfinder edge to edge, as on the phone (M-041).
+  bool _wide(BuildContext context) =>
+      AdaptiveMetrics.isLandscape(MediaQuery.sizeOf(context));
+
   static String _clock(Duration d) =>
       '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
 
@@ -231,6 +237,7 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
       resizeToAvoidBottomInset: false,
       backgroundColor: AppFixedColors.mediaBlack,
       body: StoryGround(
+        dark: !_wide(context),
         child: Builder(
           builder: (context) {
             final m = StoryMetrics(context);
@@ -306,7 +313,9 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
               );
               // The camera keeps its window layout: the gallery and the
               // Story mode still work without the camera.
-              if (card != null) return _window(context, message: message);
+              if (card != null && _wide(context)) {
+                return _window(context, message: message);
+              }
               return _takeover(
                 m,
                 message,
@@ -318,7 +327,7 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
                 ),
               );
             }
-            if (card == null) {
+            if (card == null || !_wide(context)) {
               return _stack(
                 context,
                 MediaQuery.sizeOf(context),
@@ -380,12 +389,7 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
             child: ColoredBox(
               color: colors.overlayScrim,
               child: message != null
-                  ? Center(
-                      child: StoryStateCard(
-                        maxWidth: layout.card.width - 32,
-                        child: message,
-                      ),
-                    )
+                  ? Center(child: message)
                   // Landscape (Figma 1024:40666): the phone's chrome
                   // inside the card, never around it at the window edges.
                   : layout.landscape

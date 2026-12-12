@@ -200,6 +200,7 @@ class _RolesBody extends ConsumerWidget {
             AppFlatRow(
               icon: AppIcons.messages,
               title: l10n.inquiriesTitle,
+              detail: l10n.inquiriesRowMeta,
               onPressed: () =>
                   unawaited(const InquiriesRoute().push<void>(context)),
             ),

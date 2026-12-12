@@ -2361,6 +2361,10 @@
       }
     }
   },
+  "homeRepostedByYou": "Reposted by you",
+  "@homeRepostedByYou": {
+    "description": "Feed post: the repost row when the viewer reposted it."
+  },
   "homeAgoNow": "Just now",
   "@homeAgoNow": {
     "description": "Feed post age under a minute."
@@ -5322,6 +5326,10 @@
   "inquirySentToast": "Inquiry sent",
   "inquirySendFailed": "Couldn’t send this — try again.",
   "inquiriesTitle": "Wholesale Inquiries",
+  "inquiriesRowMeta": "Questions from wholesale buyers",
+  "@inquiriesRowMeta": {
+    "description": "Roles screen, Wholesale Inquiries row."
+  },
   "inquiriesEmpty": "No inquiries yet",
   "inquiriesLoadFailedTitle": "Couldn’t load your inquiries",
   "inquiryClosed": "Closed",

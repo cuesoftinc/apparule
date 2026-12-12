@@ -332,8 +332,7 @@ class ProfileMenuEntry {
 }
 
 /// The tab bar a profile screen draws under itself where it sits outside the
-/// shell (another account's profile): the You tab lit, the others go to
-/// their tab.
+/// shell (another account's profile): no tab lit, each goes to its tab.
 class ProfileShellBar extends ConsumerWidget {
   const ProfileShellBar({
     required this.youImage,
@@ -348,7 +347,7 @@ class ProfileShellBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => AppTabBar(
-    active: AppTab.you,
+    active: null,
     tabs: ref.watch(shellTabsProvider),
     youImage: youImage,
     youName: youName,

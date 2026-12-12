@@ -358,7 +358,7 @@ void main() {
         _expectCopyBelowPicture(tester);
         final skip = tester.getRect(find.widgetWithText(Button, 'Skip'));
         expect(skip.height, 48);
-        expect(skip.right, _iosPhone.width - 12);
+        expect(skip.right, _iosPhone.width);
       },
     );
 
@@ -376,7 +376,7 @@ void main() {
       _expectCopyBelowPicture(tester);
       final skip = tester.getRect(find.widgetWithText(Button, 'Skip'));
       expect(skip.height, 48);
-      expect(skip.right, _androidPhone.width - 12);
+      expect(skip.right, _androidPhone.width - 8);
     });
   });
 }

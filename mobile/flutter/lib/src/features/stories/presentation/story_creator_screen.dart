@@ -398,6 +398,11 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
 
   // Capture ---------------------------------------------------------------
 
+  /// A wide window in landscape keeps the 9:16 card; a portrait window is
+  /// the viewfinder edge to edge, as on the phone (M-041).
+  bool _wide(BuildContext context) =>
+      AdaptiveMetrics.isLandscape(MediaQuery.sizeOf(context));
+
   Widget _capture(BuildContext context) {
     final l10n = context.l10n;
     final m = StoryMetrics(context);
@@ -406,6 +411,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
       resizeToAvoidBottomInset: false,
       backgroundColor: AppFixedColors.mediaBlack,
       body: StoryGround(
+        dark: !_wide(context),
         child: Builder(
           builder: (context) {
             if (_camera == _CameraState.failed ||
@@ -429,7 +435,9 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
               );
               // The camera keeps its window layout: the gallery and the
               // Reel mode still work without the camera.
-              if (story != null) return _captureCard(context, message: message);
+              if (story != null && _wide(context)) {
+                return _captureCard(context, message: message);
+              }
               return Stack(
                 children: <Widget>[
                   PositionedDirectional(
@@ -449,16 +457,17 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                 ],
               );
             }
-            if (story != null) {
-              final window = CameraWindowLayout.of(
-                MediaQuery.sizeOf(context),
-                MediaQuery.paddingOf(context),
-              );
+            if (story != null && _wide(context)) {
               // Landscape (Figma 1024:40666): the camera's own chrome inside
               // the 9:16 card, as on the phone, never around it at the far
               // window edges.
-              if (window.landscape) return _captureCardInside(context, window);
-              return _captureCard(context);
+              return _captureCardInside(
+                context,
+                CameraWindowLayout.of(
+                  MediaQuery.sizeOf(context),
+                  MediaQuery.paddingOf(context),
+                ),
+              );
             }
             return _captureStack(
               context,
@@ -502,12 +511,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
             child: ColoredBox(
               color: context.appColors.overlayScrim,
               child: message != null
-                  ? Center(
-                      child: StoryStateCard(
-                        maxWidth: layout.card.width - 32,
-                        child: message,
-                      ),
-                    )
+                  ? Center(child: message)
                   : _captureStack(
                       context,
                       layout.card.size,

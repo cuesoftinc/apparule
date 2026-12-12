@@ -1,5 +1,4 @@
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/story_ring.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -84,16 +83,10 @@ class StoryTray extends StatelessWidget {
     );
   }
 
-  /// The iPad frames centre a tray that fits its column; a phone's tray
-  /// always starts at the page margin and scrolls.
-  double _startPad(BuildContext context, double width, int count) {
-    if (context.windowClass.isCompact || _showHint || count == 0) {
-      return AppSpaceTokens.s16;
-    }
-    final content = count * 72.0 + (count - 1) * AppSpaceTokens.s12;
-    final pad = (width - content) / 2;
-    return pad > AppSpaceTokens.s16 ? pad : AppSpaceTokens.s16;
-  }
+  /// The tray starts on the posts' 16 px edge at every width, so the story
+  /// row, the wordmark and the feed share one left edge.
+  double _startPad(BuildContext context, double width, int count) =>
+      AppSpaceTokens.s16;
 
   Widget _row(
     BuildContext context, {

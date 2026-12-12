@@ -340,7 +340,7 @@ class _PublicBody extends ConsumerWidget {
       image: seedMediaImageOrNull(profile.avatarUrl),
       bio: profile.bio,
       meta: meta,
-      metaIcon: profile.isDesigner ? AppIcons.link : AppIcons.mapPin,
+      metaIcon: AppIcons.mapPin,
       hasStory: profile.isDesigner,
       onAvatar: hasStory
           ? () => unawaited(

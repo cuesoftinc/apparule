@@ -279,10 +279,10 @@ class _FeedPostState extends State<FeedPost> {
     final type = context.appType;
     return Padding(
       padding: const EdgeInsetsDirectional.only(
-        start: FeedPost.sideMargin,
+        start: FeedPost.sideMargin - AppSpaceTokens.s2,
         end: AppSpaceTokens.s4,
-        top: AppSpaceTokens.s6,
-        bottom: AppSpaceTokens.s6,
+        top: AppSpaceTokens.s4,
+        bottom: AppSpaceTokens.s4,
       ),
       child: Row(
         children: <Widget>[
@@ -293,7 +293,7 @@ class _FeedPostState extends State<FeedPost> {
             size: StoryRingSize.post,
             onPressed: widget.onAuthor,
           ),
-          const SizedBox(width: AppSpaceTokens.s10),
+          const SizedBox(width: AppSpaceTokens.s8),
           Expanded(
             child: Align(
               alignment: AlignmentDirectional.centerStart,

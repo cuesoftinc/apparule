@@ -205,19 +205,18 @@ class AppBannerRow extends StatelessWidget {
     };
     if (title != null) {
       return Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppLayoutTokens.pageMargin,
-          vertical: AppSpaceTokens.s4,
-        ),
+        padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s4),
         child: DecoratedBox(
           decoration: BoxDecoration(
             border: Border(bottom: BorderSide(color: colors.lineHairline)),
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(
+              horizontal: AppLayoutTokens.pageMargin,
               vertical: AppLayoutTokens.itemGap,
             ),
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Icon(icon ?? glyph, size: 24, color: ink),
                 const SizedBox(width: AppSpaceTokens.s12),
@@ -238,30 +237,34 @@ class AppBannerRow extends StatelessWidget {
                           color: colors.textSecondary,
                         ),
                       ),
+                      // The action sits under the text, so the title and
+                      // message keep the whole row.
+                      if (actionLabel != null)
+                        AppPressable(
+                          onPressed: onAction,
+                          semanticLabel: actionLabel,
+                          excludeSemantics: true,
+                          builder: (context, state) => appDim(
+                            state,
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                minHeight: 44,
+                                minWidth: 44,
+                              ),
+                              child: Align(
+                                alignment: AlignmentDirectional.centerStart,
+                                widthFactor: 1,
+                                child: Text(
+                                  actionLabel!,
+                                  style: typography.label.copyWith(color: ink),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),
-                if (actionLabel != null)
-                  AppPressable(
-                    onPressed: onAction,
-                    semanticLabel: actionLabel,
-                    excludeSemantics: true,
-                    builder: (context, state) => appDim(
-                      state,
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          minHeight: 44,
-                          minWidth: 44,
-                        ),
-                        child: Center(
-                          child: Text(
-                            actionLabel!,
-                            style: typography.label.copyWith(color: ink),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
               ],
             ),
           ),

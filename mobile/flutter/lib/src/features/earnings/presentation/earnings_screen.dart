@@ -18,6 +18,7 @@ import 'package:apparule/src/core/ui/transaction_row.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/money.dart';
+import 'package:apparule/src/core/utils/price_conversion.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
 import 'package:apparule/src/features/earnings/domain/earnings.dart';
 import 'package:apparule/src/features/earnings/domain/payout.dart';
@@ -162,8 +163,12 @@ class _EarningsBody extends ConsumerWidget {
     final connect = viaStripe ? ref.watch(connectStatusProvider).value : null;
     final now = ref.watch(clockProvider)();
     // Two currencies sharing a symbol on this screen read US$ and CA$ (C60).
+    // An account with no payments yet carries no currency: the viewer's own.
+    final currency = earnings.currency.isNotEmpty
+        ? earnings.currency
+        : (ref.watch(viewerCurrencyProvider) ?? '');
     final disambiguate = currenciesClash(<String>[
-      earnings.currency,
+      currency,
       for (final entry in earnings.transactions) entry.currency,
     ]);
 
@@ -201,7 +206,7 @@ class _EarningsBody extends ConsumerWidget {
                 EarningsSummary(
                   balanceCents: earnings.availableCents,
                   pendingCents: earnings.pendingCents,
-                  currency: earnings.currency,
+                  currency: currency,
                   disambiguate: disambiguate,
                 ),
                 if (earnings.frozenCents > 0) ...<Widget>[
@@ -210,7 +215,7 @@ class _EarningsBody extends ConsumerWidget {
                     l10n.earningsFrozenNote(
                       formatMoney(
                         earnings.frozenCents,
-                        currency: earnings.currency,
+                        currency: currency,
                         disambiguate: disambiguate,
                       ),
                     ),

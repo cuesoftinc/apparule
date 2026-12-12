@@ -24,7 +24,6 @@ import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/story_ring.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/whole_picture.dart';
-import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/presentation/comments_screen.dart';
 import 'package:apparule/src/features/feed/presentation/engagement_actions.dart';
@@ -578,14 +577,22 @@ class _PostPanes extends ConsumerWidget {
               height: double.infinity,
               radius: 0,
             )
-          : WholePicture(
-              image: seedMediaImage(post.media.first.url),
-              aspect: 0.8,
-              child: PostFeedCard(
-                opensDetail: false,
-                post: post,
-                ring: ring,
-                part: FeedPostPart.media,
+          // The picture on the page's own ground: no blurred mat running
+          // under the rail.
+          : ColoredBox(
+              color: colors.bgSurface,
+              child: LayoutBuilder(
+                builder: (context, box) => Center(
+                  child: SizedBox.fromSize(
+                    size: WholePicture.fit(box.biggest, 0.8),
+                    child: PostFeedCard(
+                      opensDetail: false,
+                      post: post,
+                      ring: ring,
+                      part: FeedPostPart.media,
+                    ),
+                  ),
+                ),
               ),
             ),
       details: post == null

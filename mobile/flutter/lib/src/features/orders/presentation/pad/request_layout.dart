@@ -79,14 +79,8 @@ class RequestPadLayout extends StatelessWidget {
       backgroundColor: context.appColors.bgGround,
       body: Row(
         children: <Widget>[
-          // A portrait window's picture box is narrow and tall: the look shows
-          // whole there; landscape keeps edge to edge.
-          Expanded(
-            child: _media(
-              context,
-              fit: window.height > window.width ? BoxFit.contain : BoxFit.cover,
-            ),
-          ),
+          // The look fills its side of the window, edge to edge.
+          Expanded(child: _media(context, fit: BoxFit.cover)),
           SizedBox(
             width: paneWidth(window),
             child: SafeArea(

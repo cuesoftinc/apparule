@@ -188,15 +188,19 @@ class StoryMetrics {
 
 /// The dark ground every story frame sits on, in Light and Dark.
 class StoryGround extends StatelessWidget {
-  const StoryGround({required this.child, super.key});
+  const StoryGround({required this.child, this.dark = false, super.key});
 
   final Widget child;
+
+  /// Draws the window in the dark theme as the phone does, for a camera
+  /// that fills a medium or expanded window edge to edge.
+  final bool dark;
 
   @override
   Widget build(BuildContext context) {
     // A medium or expanded window keeps the app's own mode: the ground and
     // the card follow Light and Dark as the iPad frames do.
-    if (!WindowClass.of(context.windowSize).isCompact) {
+    if (!dark && !WindowClass.of(context.windowSize).isCompact) {
       return AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.light,
         child: ColoredBox(color: context.appColors.bgImmersive, child: child),

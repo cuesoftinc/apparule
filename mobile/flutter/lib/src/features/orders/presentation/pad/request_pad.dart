@@ -4,9 +4,11 @@ import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
+import 'package:apparule/src/core/ui/app_select.dart';
 import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/choice_row.dart';
+import 'package:apparule/src/core/ui/list_group.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/status_pill.dart';
@@ -139,10 +141,6 @@ class PadSnapshotStep extends StatelessWidget {
     return StatusPillValue.stale;
   }
 
-  static String _trim(double value) => value == value.truncateToDouble()
-      ? value.truncate().toString()
-      : value.toString();
-
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -155,7 +153,11 @@ class PadSnapshotStep extends StatelessWidget {
     String detailOf(MeasurementSession session) {
       final preview = session.measurements
           .take(2)
-          .map((m) => '${m.name.split('_').first} ${_trim(m.valueCm)}')
+          .map(
+            (m) =>
+                '${humanizeMeasureName(m.name, l10n).toLowerCase()} '
+                '${formatCm(m.valueCm)}',
+          )
           .join(' · ');
       final method = session.isManual
           ? l10n.vaultSessionManual
@@ -261,6 +263,7 @@ class PadDetailsStep extends StatelessWidget {
       String? hint,
       String? helper,
       String? unit,
+      bool unitLeading = false,
       String? error,
       TextInputType? keyboardType,
       int maxLines = 1,
@@ -274,6 +277,7 @@ class PadDetailsStep extends StatelessWidget {
         errorText: error,
         invalid: error != null,
         unit: unit,
+        unitLeading: unitLeading,
         keyboardType: keyboardType,
         minLines: maxLines > 1 ? 1 : null,
         maxLines: maxLines,
@@ -284,8 +288,47 @@ class PadDetailsStep extends StatelessWidget {
     return ListView(
       padding: _stepPadding,
       children: <Widget>[
-        _StepHeading(l10n.padRequestStep2Heading),
         ...choices,
+        field(
+          l10n.requestNotesLabel,
+          notes,
+          hint: l10n.padRequestHintNotes,
+          maxLines: 3,
+        ),
+        field(
+          l10n.requestBudgetLabel,
+          budget,
+          hint: formatMoney(
+            majorToMinor(45000, currency: currency),
+            currency: currency,
+          ).replaceFirst(currencySymbol(currency), '').trim(),
+          unit: currencySymbol(currency),
+          unitLeading: true,
+          keyboardType: TextInputType.number,
+          helper: budgetBelowBase ? l10n.padRequestBudgetBelow : null,
+        ),
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppLayoutTokens.blockGap),
+          child: Builder(
+            builder: (field) => AppSelectField(
+              label: l10n.requestNeedByLabel,
+              icon: AppIcons.calendar,
+              value: needBy == null ? null : formatMonthDayYear(needBy!),
+              hintText: l10n.requestNeedByHint,
+              onPressed: () => onPickNeedBy(field),
+            ),
+          ),
+        ),
+        if (turnaroundDays case final days?)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppLayoutTokens.blockGap),
+            child: AppBanner(
+              message: l10n.requestTurnaroundWarning(days),
+              tone: BannerTone.warn,
+            ),
+          ),
+        AppSectionLabel(l10n.requestDeliveryHeading),
+        const SizedBox(height: AppLayoutTokens.itemGap),
         field(
           l10n.requestRecipientName,
           recipient,
@@ -293,7 +336,7 @@ class PadDetailsStep extends StatelessWidget {
           error: errors['name'],
         ),
         field(
-          l10n.padRequestAddress,
+          l10n.requestAddressLine1,
           line1,
           hint: l10n.padRequestHintAddress,
           error: errors['line1'],
@@ -312,7 +355,6 @@ class PadDetailsStep extends StatelessWidget {
             label: l10n.requestCountry,
             errorText: errors['country'],
             onChanged: onFieldChanged,
-            pad: true,
           ),
         ),
         field(l10n.shippingPostalCode, postal, error: errors['postal_code']),
@@ -321,42 +363,6 @@ class PadDetailsStep extends StatelessWidget {
           phone,
           keyboardType: TextInputType.phone,
           error: errors['phone'],
-        ),
-        field(
-          l10n.requestBudgetLabel,
-          budget,
-          hint: '0',
-          unit: currencySymbol(currency),
-          keyboardType: TextInputType.number,
-          helper: budgetBelowBase
-              ? l10n.padRequestBudgetBelow
-              : l10n.padRequestOptional,
-        ),
-        Padding(
-          padding: const EdgeInsets.only(bottom: AppLayoutTokens.blockGap),
-          child: Builder(
-            builder: (field) => PadSelectField(
-              label: l10n.requestNeedByLabel,
-              icon: AppIcons.calendar,
-              value: needBy == null ? null : formatMonthDayYear(needBy!),
-              hintText: l10n.requestNeedByHint,
-              onPressed: () => onPickNeedBy(field),
-            ),
-          ),
-        ),
-        if (turnaroundDays case final days?)
-          Padding(
-            padding: const EdgeInsets.only(bottom: AppLayoutTokens.blockGap),
-            child: AppBanner(
-              message: l10n.requestTurnaroundWarning(days),
-              tone: BannerTone.warn,
-            ),
-          ),
-        field(
-          l10n.padDetailsNotes,
-          notes,
-          hint: l10n.padRequestHintNotes,
-          maxLines: 3,
         ),
         const SizedBox(height: AppLayoutTokens.itemGap),
         if (cta != null) PadCta(child: cta!),

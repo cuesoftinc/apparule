@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
 
@@ -13,7 +14,10 @@ import 'package:flutter/services.dart';
 /// lands a served URL) — so screens never branch on the source.
 ImageProvider<Object> seedMediaImage(String url) {
   if (url.startsWith('http://') || url.startsWith('https://')) {
-    return NetworkImage(url);
+    // A signed link changes on every read; the picture it names does not, so
+    // the file is kept under the link without its signature.
+    if (!url.contains('X-Goog-Signature=')) return NetworkImage(url);
+    return CachedNetworkImageProvider(url, cacheKey: url.split('?').first);
   }
   if (url.startsWith('/demo/') || url.startsWith('/social/')) {
     return AssetImage('assets/seed/dev$url');

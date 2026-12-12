@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/person_row.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/domain/designer_summary.dart';
@@ -28,6 +29,7 @@ class DesignerRow extends ConsumerWidget {
     return PersonRow(
       name: designer.displayName,
       meta: designer.locality,
+      metaLines: context.windowClass.isCompact ? 1 : 2,
       image: image,
       verified: designer.verified,
       following: follows,

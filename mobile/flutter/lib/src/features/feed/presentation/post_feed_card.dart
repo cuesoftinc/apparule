@@ -219,9 +219,9 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
           : l10n.homeAuthorSubtitle(city),
       authorImage: seedMediaImageOrNull(post.designer.avatarUrl),
       ring: widget.ring,
-      repostedBy: widget.repostedBy == null
-          ? null
-          : l10n.homeRepostedBy(widget.repostedBy!),
+      repostedBy: widget.repostedBy != null
+          ? l10n.homeRepostedBy(widget.repostedBy!)
+          : (post.reposted ? l10n.homeRepostedByYou : null),
       media: PostCarousel(
         media: post.media,
         onPage: (page) => setState(() => _page = page),

@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/color_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/ui/adaptive/adaptive_spec.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -68,7 +69,9 @@ class AdaptiveFrame extends StatelessWidget {
     final ground = !framed
         ? null
         : spec.immersive
-        ? colors.bgImmersive
+        // The immersive ground is the dark theme's in Light too, so the
+        // strip under the rail is the shade of the player beside it.
+        ? AppColorTokensDark.bgImmersive
         : spec.grey
         ? colors.bgGround
         : colors.bgSurface;

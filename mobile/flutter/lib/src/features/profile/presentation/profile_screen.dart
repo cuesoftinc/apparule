@@ -69,11 +69,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
     final appHeader = AppHeader(
       style: AppHeaderStyle.profile,
-      leading: AppIconButton(
-        icon: AppIcons.plus,
-        style: AppIconButtonStyle.bare,
-        semanticLabel: l10n.homeCreateLabel,
-        onPressed: () => unawaited(showCreateChooser(context)),
+      leading: Builder(
+        builder: (trigger) => AppIconButton(
+          icon: AppIcons.plus,
+          style: AppIconButtonStyle.bare,
+          semanticLabel: l10n.homeCreateLabel,
+          onPressed: () =>
+              unawaited(showCreateChooser(context, anchor: trigger)),
+        ),
       ),
       center: own == null
           ? null

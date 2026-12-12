@@ -97,7 +97,7 @@ class ProviderAuthButton extends StatelessWidget {
                     ? null
                     : Border.all(
                         color: state.enabled || loading
-                            ? colors.googleStroke
+                            ? colors.lineStrong
                             : colors.googleText.withValues(alpha: 0.12),
                       ),
               ),

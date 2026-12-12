@@ -337,8 +337,12 @@ class _Chevron extends StatelessWidget {
   final Color color;
 
   @override
-  Widget build(BuildContext context) =>
-      Icon(AppIcons.chevronRight, size: 20, color: color);
+  Widget build(BuildContext context) => Transform.translate(
+    // The glyph's ink ends 4 px inside its box; the box ends where a switch
+    // ends, so the two trailing edges line up.
+    offset: const Offset(4, 0),
+    child: Icon(AppIcons.chevronRight, size: 20, color: color),
+  );
 }
 
 /// AppFlatSkeleton — the Figma Loading list (605:23530): [rows] 68 px
