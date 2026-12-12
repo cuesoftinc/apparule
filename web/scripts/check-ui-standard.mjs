@@ -38,6 +38,7 @@ const RAW_OK = {
     "Switch",
     "Input",
     "Select",
+    "SearchSelect",
   ],
   input: ["Input", "FileInput", "BareInput", "Switch"],
   select: [],

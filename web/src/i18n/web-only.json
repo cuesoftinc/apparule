@@ -2533,13 +2533,6 @@
     "sw": "Imeshindwa kupakia mahali pako",
     "ar": "تعذّر تحميل موقعك"
   },
-  "webText0357": {
-    "en": "Optional. Used to recommend designers near you; it is never shown on your profile.",
-    "fr": "Facultatif. Sert à recommander des stylistes près de chez vous ; jamais affiché sur votre profil.",
-    "pt": "Opcional. Usado para recomendar estilistas perto de ti; nunca é mostrado no teu perfil.",
-    "sw": "Si lazima. Hutumika kupendekeza wabunifu walio karibu nawe; haionyeshwi kamwe kwenye wasifu wako.",
-    "ar": "اختياري. يُستخدم للتوصية بمصممين قريبين منك؛ ولا يظهر أبدًا في ملفك الشخصي."
-  },
   "webText0358": {
     "en": "Couldn't save your location. Try again.",
     "fr": "Impossible d’enregistrer votre localisation. Réessayez.",
@@ -14719,5 +14712,33 @@
     "pt": "Escolhe uma foto do teu dispositivo",
     "sw": "Chagua picha kutoka kwenye kifaa chako",
     "ar": "اختر صورة من جهازك"
+  },
+  "webSketchHint": {
+    "en": "Draw here, or upload a sketch",
+    "fr": "Dessinez ici ou importez un croquis",
+    "pt": "Desenha aqui ou carrega um esboço",
+    "sw": "Chora hapa, au pakia mchoro",
+    "ar": "ارسم هنا، أو ارفع رسمًا"
+  },
+  "webDesignerProfile": {
+    "en": "Designer Profile",
+    "fr": "Profil de créateur",
+    "pt": "Perfil de designer",
+    "sw": "Wasifu wa Mbunifu",
+    "ar": "ملف المصمم"
+  },
+  "webDesignerProfileSubtitle": {
+    "en": "Your brand details and payouts",
+    "fr": "Votre marque et vos paiements",
+    "pt": "A tua marca e os pagamentos",
+    "sw": "Chapa yako na malipo",
+    "ar": "علامتك والمدفوعات"
+  },
+  "webLocationIntro": {
+    "en": "Your country is needed for payouts and pricing. City and state are optional and help recommend designers near you. None of it is shown on your profile.",
+    "fr": "Votre pays est nécessaire pour les paiements et les prix. La ville et la région sont facultatives et aident à recommander des créateurs près de chez vous. Rien de cela n’apparaît sur votre profil.",
+    "pt": "O teu país é necessário para os pagamentos e os preços. A cidade e o estado são opcionais e ajudam a recomendar designers perto de ti. Nada disto aparece no teu perfil.",
+    "sw": "Nchi yako inahitajika kwa malipo na bei. Jiji na jimbo ni hiari na husaidia kupendekeza wabunifu walio karibu nawe. Hakuna kati ya haya kinachoonyeshwa kwenye wasifu wako.",
+    "ar": "بلدك مطلوب للمدفوعات والأسعار. المدينة والولاية اختياريتان وتساعدان في اقتراح مصممين قريبين منك. لا شيء من ذلك يظهر في ملفك."
   }
 }

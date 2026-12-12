@@ -3396,7 +3396,6 @@
   "webText0354": "Ainda sem ganhos",
   "webText0355": "Não foi possível carregar o teu perfil",
   "webText0356": "Não foi possível carregar a tua localização",
-  "webText0357": "Opcional. Usado para recomendar estilistas perto de ti; nunca é mostrado no teu perfil.",
   "webText0358": "Não foi possível guardar a tua localização. Tenta novamente.",
   "webText0359": "Guardar localização",
   "webText0360": "Nome de utilizador do estilista",
@@ -5136,5 +5135,9 @@
   "webRoleTurnOn": "Ativar {role}",
   "webBuyerAdultsOnly": "As contas de comprador são para pessoas com 18 anos ou mais",
   "webPressAdultsOnly": "As contas de imprensa são para pessoas com 18 anos ou mais",
-  "webComposerChoosePhoto": "Escolhe uma foto do teu dispositivo"
+  "webComposerChoosePhoto": "Escolhe uma foto do teu dispositivo",
+  "webSketchHint": "Desenha aqui ou carrega um esboço",
+  "webDesignerProfile": "Perfil de designer",
+  "webDesignerProfileSubtitle": "A tua marca e os pagamentos",
+  "webLocationIntro": "O teu país é necessário para os pagamentos e os preços. A cidade e o estado são opcionais e ajudam a recomendar designers perto de ti. Nada disto aparece no teu perfil."
 }

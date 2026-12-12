@@ -18,10 +18,12 @@ import {
 } from "@/components/dashboard/messages/ChatBubble";
 import { PhotoLightbox } from "@/components/dashboard/messages/PhotoLightbox";
 import { useSwipeToReply } from "./use-swipe-to-reply";
+import { SafetyStartingLine } from "./SafetyStartingLine";
 import { useT } from "@/i18n/I18nProvider";
 
 export type ThreadBubbleContent = "text" | "image" | "typing";
-export type ThreadBubbleState = "sending" | "sent" | "failed";
+/** `starting`: the photos wait for the safety check to start. */
+export type ThreadBubbleState = "sending" | "starting" | "sent" | "failed";
 
 export interface ThreadBubbleProps {
   side: "sent" | "received";
@@ -113,7 +115,7 @@ export function ThreadBubble({
             className={clsx(
               "flex max-w-[75%] flex-col gap-1",
               sent ? "items-end" : "items-start",
-              state === "sending" && "opacity-60",
+              (state === "sending" || state === "starting") && "opacity-60",
             )}
           >
             <PhotoGrid
@@ -143,7 +145,9 @@ export function ThreadBubble({
               sent ? "bg-accent text-on-accent" : "bg-border text-text",
               content === "image" &&
                 (sent ? "border-4 border-accent" : "border-4 border-border"),
-              state === "sending" && content !== "typing" && "opacity-60",
+              (state === "sending" || state === "starting") &&
+                content !== "typing" &&
+                "opacity-60",
             )}
           >
             {content === "typing" ? (
@@ -207,6 +211,9 @@ export function ThreadBubble({
             ? formatTimeUtc(timestamp!)
             : formatDateTimeUtc(timestamp!)}
         </time>
+      ) : null}
+      {state === "starting" ? (
+        <SafetyStartingLine className="mt-1 text-micro text-text-2" />
       ) : null}
       {state === "failed" && content !== "typing" ? (
         <Pressable

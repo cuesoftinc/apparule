@@ -11,12 +11,14 @@ describe("Avatar (§8.2)", () => {
     );
   });
 
-  it("keeps the initials under the photo while it loads", () => {
-    const { container } = render(<Avatar name="Kiki Adeyemi" src="/a.jpg" />);
-    expect(screen.getByRole("img", { name: "Kiki Adeyemi" }).tagName).toBe(
-      "IMG",
+  it("keeps the initials under the picture, so a slow or missing one is never a blank disc", () => {
+    const { container } = render(
+      <Avatar name="Kiki Adeyemi" src="/missing.jpg" />,
     );
-    expect(container.querySelector('[data-initials="KA"]')).not.toBeNull();
+    expect(
+      container.querySelector('[data-initials="KA"][aria-hidden]'),
+    ).not.toBeNull();
+    expect(screen.getByAltText("Kiki Adeyemi")).toBeInTheDocument();
   });
 
   it("shows the designer-verified badge", () => {

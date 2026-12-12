@@ -130,7 +130,15 @@ export function InviteInboxScreen() {
                   <article data-testid="invite" className="min-w-0">
                     <EventTile
                       event={invite.event}
-                      line={`${invite.event.host.display_name} · ${formatDayYear(invite.event.starts_at, invite.event.timezone)}`}
+                      line={[
+                        invite.event.host?.display_name,
+                        formatDayYear(
+                          invite.event.starts_at,
+                          invite.event.timezone,
+                        ),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                       href={`${HOME}/${invite.event.id}`}
                     />
                     <p

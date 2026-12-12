@@ -3396,7 +3396,6 @@
   "webText0354": "Bado hakuna mapato",
   "webText0355": "Imeshindwa kupakia wasifu wako",
   "webText0356": "Imeshindwa kupakia mahali pako",
-  "webText0357": "Si lazima. Hutumika kupendekeza wabunifu walio karibu nawe; haionyeshwi kamwe kwenye wasifu wako.",
   "webText0358": "Imeshindwa kuhifadhi mahali pako. Jaribu tena.",
   "webText0359": "Hifadhi mahali",
   "webText0360": "Jina la mtumiaji la mbunifu",
@@ -5136,5 +5135,9 @@
   "webRoleTurnOn": "Washa {role}",
   "webBuyerAdultsOnly": "Akaunti za wanunuzi ni za watu wenye umri wa miaka 18 na zaidi",
   "webPressAdultsOnly": "Akaunti za vyombo vya habari ni za watu wenye umri wa miaka 18 na zaidi",
-  "webComposerChoosePhoto": "Chagua picha kutoka kwenye kifaa chako"
+  "webComposerChoosePhoto": "Chagua picha kutoka kwenye kifaa chako",
+  "webSketchHint": "Chora hapa, au pakia mchoro",
+  "webDesignerProfile": "Wasifu wa Mbunifu",
+  "webDesignerProfileSubtitle": "Chapa yako na malipo",
+  "webLocationIntro": "Nchi yako inahitajika kwa malipo na bei. Jiji na jimbo ni hiari na husaidia kupendekeza wabunifu walio karibu nawe. Hakuna kati ya haya kinachoonyeshwa kwenye wasifu wako."
 }

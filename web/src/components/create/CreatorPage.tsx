@@ -23,6 +23,10 @@ import { useT } from "@/i18n/I18nProvider";
 export const CREATOR_FORM_GRID =
   "grid items-start gap-x-8 min-[900px]:grid-cols-[minmax(0,1fr)_minmax(0,440px)] xl:grid-cols-[minmax(0,1fr)_minmax(0,520px)] xl:gap-x-12";
 
+/** A cover or camera preview beside its fields (New Event, Go Live): one full-width column on a phone, then both columns centred at fixed widths from 744, so no void opens between them. */
+export const CREATOR_PICTURE_FORM_GRID =
+  "mx-auto grid w-full max-w-[480px] items-start gap-x-6 md:max-w-[640px] md:grid-cols-[minmax(0,230px)_minmax(0,1fr)] min-[900px]:max-w-none min-[900px]:grid-cols-[minmax(0,340px)_minmax(0,440px)] min-[900px]:justify-center min-[900px]:gap-x-8 xl:grid-cols-[minmax(0,380px)_minmax(0,480px)] xl:gap-x-12";
+
 /** The row of the fields column a toggle sits on: icon on the field edge. */
 export const CREATOR_TOGGLE_ROW = "flex items-center gap-3 py-3";
 

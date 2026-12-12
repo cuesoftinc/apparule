@@ -3396,7 +3396,6 @@
   "webText0354": "No earnings yet",
   "webText0355": "Couldn't load your profile",
   "webText0356": "Couldn't load your location",
-  "webText0357": "Optional. Used to recommend designers near you; it is never shown on your profile.",
   "webText0358": "Couldn't save your location. Try again.",
   "webText0359": "Save Location",
   "webText0360": "Designer username",
@@ -5136,5 +5135,9 @@
   "webRoleTurnOn": "Turn On {role}",
   "webBuyerAdultsOnly": "Buyer accounts are for people aged 18 and over",
   "webPressAdultsOnly": "Press accounts are for people aged 18 and over",
-  "webComposerChoosePhoto": "Choose a photo from your device"
+  "webComposerChoosePhoto": "Choose a photo from your device",
+  "webSketchHint": "Draw here, or upload a sketch",
+  "webDesignerProfile": "Designer Profile",
+  "webDesignerProfileSubtitle": "Your brand details and payouts",
+  "webLocationIntro": "Your country is needed for payouts and pricing. City and state are optional and help recommend designers near you. None of it is shown on your profile."
 }

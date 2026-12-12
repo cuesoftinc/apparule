@@ -3396,7 +3396,6 @@
   "webText0354": "Aucun gain pour l’instant",
   "webText0355": "Impossible de charger votre profil",
   "webText0356": "Impossible de charger votre localisation",
-  "webText0357": "Facultatif. Sert à recommander des stylistes près de chez vous ; jamais affiché sur votre profil.",
   "webText0358": "Impossible d’enregistrer votre localisation. Réessayez.",
   "webText0359": "Enregistrer la localisation",
   "webText0360": "Nom d’utilisateur du styliste",
@@ -5136,5 +5135,9 @@
   "webRoleTurnOn": "Activer {role}",
   "webBuyerAdultsOnly": "Les comptes acheteur sont réservés aux personnes de 18 ans et plus",
   "webPressAdultsOnly": "Les comptes presse sont réservés aux personnes de 18 ans et plus",
-  "webComposerChoosePhoto": "Choisissez une photo sur votre appareil"
+  "webComposerChoosePhoto": "Choisissez une photo sur votre appareil",
+  "webSketchHint": "Dessinez ici ou importez un croquis",
+  "webDesignerProfile": "Profil de créateur",
+  "webDesignerProfileSubtitle": "Votre marque et vos paiements",
+  "webLocationIntro": "Votre pays est nécessaire pour les paiements et les prix. La ville et la région sont facultatives et aident à recommander des créateurs près de chez vous. Rien de cela n’apparaît sur votre profil."
 }

@@ -60,7 +60,7 @@ import { UnderReviewBanner } from "./UnderReviewBanner";
 import { PausedBanner } from "../safety/PausedBanner";
 import { YouShortcuts, YouShortcutsSkeleton } from "./YouShortcuts";
 import { ProfileGrid, type ProfileGridState } from "./ProfileGrid";
-import { ProfileMenuSheet, type ProfileMenuEntry } from "./ProfileMenuSheet";
+import { ProfileMenu, type ProfileMenuEntry } from "./ProfileMenu";
 import { BlockDialog, type BlockTarget } from "../safety/BlockDialog";
 import { ReportDialog } from "../safety/ReportDialog";
 import { copyText } from "@/lib/copy-text";
@@ -88,7 +88,6 @@ export function ProfileView({ username }: { username: string }) {
   } = usePublicProfile(username, account?.username === username);
   const [tab, setTab] = useState<ProfileTab>("looks");
   const [dialog, setDialog] = useState<FollowListKind | null>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
   const [openPostId, setOpenPostId] = useState<string | null>(null);
   const [requestPost, setRequestPost] = useState<Post | null>(null);
   const [unfollowTarget, setUnfollowTarget] = useState<UnfollowTarget | null>(
@@ -278,7 +277,14 @@ export function ProfileView({ username }: { username: string }) {
         onBack={() =>
           window.history.length > 1 ? router.back() : router.push("/dashboard")
         }
-        onMore={profile ? () => setMenuOpen(true) : undefined}
+        more={
+          profile ? (
+            <ProfileMenu
+              title={self ? t("Your Profile") : `@${username}`}
+              entries={menu}
+            />
+          ) : undefined
+        }
       />
       {children}
     </AppPage>
@@ -462,12 +468,6 @@ export function ProfileView({ username }: { username: string }) {
         onClose={() => setDialog(null)}
         onUnfollow={setUnfollowTarget}
         onFollowChanged={() => void refresh()}
-      />
-      <ProfileMenuSheet
-        open={menuOpen}
-        title={self ? t("Your Profile") : `@${username}`}
-        entries={menu}
-        onClose={() => setMenuOpen(false)}
       />
       <PostDialog
         postId={openPostId}

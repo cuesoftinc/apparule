@@ -13,7 +13,7 @@ import { ordersRepo } from "@/models/repositories/orders-repo";
 const TYPING_MS = 1600;
 
 export interface OutgoingMessage extends ThreadMessage {
-  state: "sending" | "sent" | "failed";
+  state: "sending" | "starting" | "sent" | "failed";
 }
 
 /** What a send was made of, kept so a failed one can be sent again whole. */
@@ -106,7 +106,12 @@ export function useThread(orderId: string, viewerPartyId: string | null) {
             ? await messagesRepo.uploadPhotos(
                 orderId,
                 photos,
-                undefined,
+                () =>
+                  setMessages((prev) =>
+                    prev.map((m) =>
+                      m.id === optimistic.id ? { ...m, state: "starting" } : m,
+                    ),
+                  ),
                 "requests",
               )
             : [];

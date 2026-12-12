@@ -5,6 +5,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ApiError } from "@/lib/api";
 import { ToastProvider } from "@/components/dashboard/toast-context";
+import { resetCountriesForTest } from "@/controllers/use-countries";
 import { event, week } from "./fixtures";
 
 const create = vi.fn();
@@ -19,6 +20,15 @@ vi.mock("@/models/repositories/live-repo", () => ({
     get: (...a: unknown[]) => get(...a),
   },
   fashionWeeksRepo: { list: (...a: unknown[]) => weeks(...a) },
+}));
+vi.mock("@/models/repositories/reference-repo", () => ({
+  referenceRepo: {
+    countries: () =>
+      Promise.resolve([
+        { code: "GH", name: "Ghana", currency: "GHS" },
+        { code: "NG", name: "Nigeria", currency: "NGN" },
+      ]),
+  },
 }));
 vi.mock("@/models/repositories/posts-repo", () => ({
   postsRepo: { uploadMedia: (...a: unknown[]) => upload(...a) },
@@ -44,6 +54,7 @@ const renderScreen = (props: { editId?: string } = {}) =>
   );
 
 beforeEach(() => {
+  resetCountriesForTest();
   account.current = { designer: { enabled: true } };
   create.mockReset();
   update.mockReset();
@@ -109,9 +120,11 @@ describe("EventCreateScreen", () => {
     await user.type(within(place).getByLabelText("Venue"), "Landmark Centre");
     await user.type(within(place).getByLabelText("City"), "Lagos");
     // No country is assumed: Done waits until one is named.
-    expect(within(place).getByLabelText("Country")).toHaveValue("");
+    const country = within(place).getByRole("combobox", { name: "Country" });
+    expect(country).toHaveTextContent("Select your country");
     expect(within(place).getByRole("button", { name: "Done" })).toBeDisabled();
-    await user.type(within(place).getByLabelText("Country"), "Nigeria");
+    await user.click(country);
+    await user.click(await screen.findByRole("option", { name: "Nigeria" }));
     await user.click(within(place).getByRole("button", { name: "Done" }));
     await user.click(screen.getByRole("button", { name: /^Fashion Week/ }));
     await user.click(
@@ -126,7 +139,7 @@ describe("EventCreateScreen", () => {
       title: "Studio Night",
       timezone: "Africa/Lagos",
       online: false,
-      venue: { name: "Landmark Centre", city: "Lagos", country: "Nigeria" },
+      venue: { name: "Landmark Centre", city: "Lagos", country: "NG" },
       fashion_week: "africa-fashion-week-nigeria",
       guest_list_visible: false,
     });

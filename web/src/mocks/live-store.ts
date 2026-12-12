@@ -146,7 +146,7 @@ interface StoredStream {
 }
 
 interface StoredEvent {
-  event: EventItem;
+  event: EventItem & { host: AccountRef };
   rsvps: Map<string, RsvpState>;
   guests: Attendee[];
   followed_by: Set<string>;
@@ -894,7 +894,7 @@ export class LiveStore {
   }
 
   private eventView(viewer: string, e: StoredEvent): EventItem {
-    const copy = JSON.parse(JSON.stringify(e.event)) as EventItem;
+    const copy = JSON.parse(JSON.stringify(e.event)) as StoredEvent["event"];
     const mine = e.rsvps.get(viewer);
     const live = this.streams.find(
       (s) => s.stream.event_id === e.event.id && s.stream.status === "live",

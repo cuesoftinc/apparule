@@ -1,9 +1,9 @@
 "use client";
 
-// Profile Location (B7, X-10 tier 1): optional city, state and country used
-// to recommend nearby designers; never shown on the profile. No country is
-// assumed: a city or state waits for one, and a country alone is a location
-// (payouts need only it). The countries are the API's (GET /countries).
+// Profile Location (B7, X-10 tier 1): city and state (optional) recommend
+// nearby designers, the country is needed for payouts and pricing; none of it
+// is shown on the profile. No country is assumed: a city or state waits for
+// one, and a country alone is a location (payouts need only it). The countries are the API's (GET /countries).
 import { Field } from "@/components/ui/FormRow";
 import { Input } from "@/components/ui/Input";
 import clsx from "clsx";
@@ -102,7 +102,7 @@ export function LocationPane() {
         >
           <p className="text-body-lg text-text-2">
             {t(
-              "Optional. Used to recommend designers near you; it is never shown on your profile.",
+              "Your country is needed for payouts and pricing. City and state are optional and help recommend designers near you. None of it is shown on your profile.",
             )}
           </p>
           <Field label={t("City")}>

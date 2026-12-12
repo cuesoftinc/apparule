@@ -9,7 +9,8 @@
 // Create and More sit at the right. One element at every width, so the page
 // carries one h1 and one of each control.
 import clsx from "clsx";
-import { ChevronDown, ChevronLeft, Ellipsis, Plus } from "@/components/icons";
+import type { ReactNode } from "react";
+import { ChevronDown, ChevronLeft, Plus } from "@/components/icons";
 import { PHONE_TOP_BAR } from "@/components/ui/FloatingBar";
 import { BLEED_GUTTER } from "@/components/dashboard/page-scaffold";
 import { IconButton } from "@/components/ui/IconButton";
@@ -21,7 +22,8 @@ export interface ProfileBarProps {
   own: boolean;
   onCreate: () => void;
   onBack: () => void;
-  onMore?: () => void;
+  /** The More control: the page's ProfileMenu. */
+  more?: ReactNode;
 }
 
 export function ProfileBar({
@@ -29,7 +31,7 @@ export function ProfileBar({
   own,
   onCreate,
   onBack,
-  onMore,
+  more,
 }: ProfileBarProps) {
   const t = useT();
   const { barProps } = useHideOnScroll({ below: 744 });
@@ -68,11 +70,7 @@ export function ProfileBar({
         ) : null}
       </h1>
       <div className="flex h-11 w-11 items-center justify-end md:order-4 md:w-auto">
-        {onMore ? (
-          <IconButton aria-label={t("More")} onClick={onMore}>
-            <Ellipsis size={24} aria-hidden />
-          </IconButton>
-        ) : null}
+        {more}
       </div>
     </header>
   );

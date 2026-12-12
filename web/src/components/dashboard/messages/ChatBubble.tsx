@@ -17,6 +17,7 @@ import { useSwipeToReply } from "@/components/ui/use-swipe-to-reply";
 import { PhotoLightbox } from "./PhotoLightbox";
 import { Face } from "./parts";
 import { SharedLookCard } from "./SharedLookCard";
+import { SAFETY_STARTING_LINE } from "@/models/repositories/upload";
 import { useT } from "@/i18n/I18nProvider";
 import { tNow } from "@/i18n/marker";
 
@@ -193,7 +194,8 @@ export function ChatBubble({
         ? [{ id: `${message.id}-0`, url: message.image_url }]
         : [];
   const quote = message.deleted ? null : quoteOf(message, replyTo);
-  const actionable = state !== "failed" && state !== "sending";
+  const actionable =
+    state !== "failed" && state !== "sending" && state !== "starting";
   const replyable = Boolean(onReply) && actionable && !message.deleted;
   const swipe = useSwipeToReply({
     enabled: replyable,
@@ -246,7 +248,7 @@ export function ChatBubble({
         className={clsx(
           "flex flex-col gap-1",
           mine ? "items-end" : "items-start",
-          state === "sending" && "opacity-70",
+          (state === "sending" || state === "starting") && "opacity-70",
         )}
       >
         <PhotoGrid
@@ -277,7 +279,7 @@ export function ChatBubble({
           mine
             ? `${SENT_SHAPE} bg-accent text-on-accent`
             : `${RECEIVED_SHAPE} bg-border text-text`,
-          state === "sending" && "opacity-70",
+          (state === "sending" || state === "starting") && "opacity-70",
         )}
       >
         <Body entry={entry} />
@@ -411,7 +413,11 @@ export function ChatBubble({
           </Pressable>
         ) : (
           <span className="text-micro text-text-2">
-            {state === "sending" ? t("Sending…") : t("Sent")}
+            {state === "starting"
+              ? t(SAFETY_STARTING_LINE)
+              : state === "sending"
+                ? t("Sending…")
+                : t("Sent")}
           </span>
         )
       ) : null}

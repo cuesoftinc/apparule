@@ -77,7 +77,7 @@ describe("useThread", () => {
     expect(uploadPhotos).toHaveBeenCalledWith(
       "req-1",
       files,
-      undefined,
+      expect.any(Function),
       "requests",
     );
     expect(sendMessage).toHaveBeenCalledWith("req-1", {

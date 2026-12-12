@@ -74,7 +74,8 @@ export function SearchSelect({
     } else if (event.key === "End") {
       event.preventDefault();
       setActive(Math.max(last, 0));
-    } else if (event.key === "Enter") {
+    } else if (event.key === "Enter" || (event.key === " " && query === "")) {
+      // A space only picks while nothing is typed; after that it is part of the name.
       event.preventDefault();
       const option = shown[active];
       if (option) pick(option.value);
