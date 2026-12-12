@@ -139,7 +139,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Waist'), findsOneWidget);
       expect(find.text('29.3 in'), findsOneWidget);
-      expect(find.text('Copy for Swaves'), findsOneWidget);
+      expect(find.text('Copy Measurements'), findsOneWidget);
       expect(find.text('Measure Again'), findsOneWidget);
     });
 
@@ -169,7 +169,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Take Measurements'), findsOneWidget);
-      expect(find.text('Copy for Swaves'), findsNothing);
+      expect(find.text('Copy Measurements'), findsNothing);
     });
 
     testWidgets('loading draws skeletons before the client', (tester) async {

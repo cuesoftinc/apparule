@@ -410,7 +410,7 @@ export function VaultView({
                   <MoreMenu
                     items={[
                       {
-                        label: t("Copy for Swaves"),
+                        label: t("Copy Measurements"),
                         testId: "vault-copy-swaves",
                         onSelect: () => {
                           void navigator.clipboard
