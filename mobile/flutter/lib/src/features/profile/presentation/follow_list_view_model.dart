@@ -45,7 +45,7 @@ Future<List<UserSummary>> followList(
 ///   · [followListProvider] (C12 lists, whole family),
 ///   · [publicProfileViewModelProvider] (C9 public headers),
 ///   · [profileViewModelProvider] (C9 own counts),
-///   · [exploreViewModelProvider] (C3 sections),
+///   · [exploreViewModelProvider] and [exploreDesignersProvider] (C3 sections),
 ///   · [viewerFollowingSetProvider] (C10 rows),
 ///   · [homeFeedListProvider] and [storyTrayProvider] (D02: the
 ///     mounted Home branch must re-derive — new follows' posts and rings
@@ -80,6 +80,7 @@ class FollowGraphController extends _$FollowGraphController {
       ..invalidate(publicProfileViewModelProvider)
       ..invalidate(profileViewModelProvider)
       ..invalidate(exploreViewModelProvider)
+      ..invalidate(exploreDesignersProvider)
       ..invalidate(viewerFollowingSetProvider)
       ..invalidate(homeFeedListProvider)
       ..invalidate(storyTrayProvider);

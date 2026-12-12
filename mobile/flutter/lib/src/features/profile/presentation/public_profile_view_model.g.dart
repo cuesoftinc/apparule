@@ -17,7 +17,7 @@ final publicProfileViewModelProvider = PublicProfileViewModelFamily._();
 /// `/profile/{username}`: a family over the username; follow morphs route
 /// through `FollowGraphController`, which invalidates this family.
 final class PublicProfileViewModelProvider
-    extends $AsyncNotifierProvider<PublicProfileViewModel, PublicProfileState> {
+    extends $AsyncNotifierProvider<PublicProfileViewModel, PublicProfile> {
   /// `/profile/{username}`: a family over the username; follow morphs route
   /// through `FollowGraphController`, which invalidates this family.
   PublicProfileViewModelProvider._({
@@ -67,9 +67,9 @@ final class PublicProfileViewModelFamily extends $Family
     with
         $ClassFamilyOverride<
           PublicProfileViewModel,
-          AsyncValue<PublicProfileState>,
-          PublicProfileState,
-          FutureOr<PublicProfileState>,
+          AsyncValue<PublicProfile>,
+          PublicProfile,
+          FutureOr<PublicProfile>,
           String
         > {
   PublicProfileViewModelFamily._()
@@ -94,22 +94,20 @@ final class PublicProfileViewModelFamily extends $Family
 /// `/profile/{username}`: a family over the username; follow morphs route
 /// through `FollowGraphController`, which invalidates this family.
 
-abstract class _$PublicProfileViewModel
-    extends $AsyncNotifier<PublicProfileState> {
+abstract class _$PublicProfileViewModel extends $AsyncNotifier<PublicProfile> {
   late final _$args = ref.$arg as String;
   String get username => _$args;
 
-  FutureOr<PublicProfileState> build(String username);
+  FutureOr<PublicProfile> build(String username);
   @$mustCallSuper
   @override
   WhenComplete runBuild() {
-    final ref =
-        this.ref as $Ref<AsyncValue<PublicProfileState>, PublicProfileState>;
+    final ref = this.ref as $Ref<AsyncValue<PublicProfile>, PublicProfile>;
     final element =
         ref.element
             as $ClassProviderElement<
-              AnyNotifier<AsyncValue<PublicProfileState>, PublicProfileState>,
-              AsyncValue<PublicProfileState>,
+              AnyNotifier<AsyncValue<PublicProfile>, PublicProfile>,
+              AsyncValue<PublicProfile>,
               Object?,
               Object?
             >;
