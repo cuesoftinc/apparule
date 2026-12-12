@@ -66,24 +66,19 @@ class PadStepFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            kPadInset,
-            AppSpaceTokens.s32,
-            kPadInset,
-            0,
-          ),
-          child: AppStepIndicator(
-            step: step,
-            steps: steps,
-            label: context.l10n.requestStepTitle(step, steps),
-          ),
-        ),
-        Expanded(child: child),
-      ],
+    return AppStepFrame(
+      padding: const EdgeInsets.fromLTRB(
+        kPadInset,
+        AppSpaceTokens.s32,
+        kPadInset,
+        0,
+      ),
+      indicator: AppStepIndicator(
+        step: step,
+        steps: steps,
+        label: context.l10n.requestStepTitle(step, steps),
+      ),
+      child: child,
     );
   }
 }
