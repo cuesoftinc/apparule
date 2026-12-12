@@ -159,7 +159,7 @@ def test_a_busy_quota_is_answered_busy_by_the_remote_garment(tmp_path):
     assert remote.process({"job_id": "j1"}, [], tmp_path / "o")["status"] == "busy"
 
 
-def test_a_garment_waits_out_a_taken_quota_and_is_never_failed_for_it(contract, tmp_path):
+def test_a_garment_waits_out_a_taken_quota_and_is_never_failed_for_it(contract, tmp_path):  # noqa: F811
     rig = Rig(contract, tmp_path, FakeProcessor("busy", "busy", "ok"), quota_wait=(0.0,))
     rig.deliver(rig.request())
     [(_, _, result)] = rig.results()
