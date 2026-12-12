@@ -65,6 +65,7 @@ export default function BodyViewerCanvas({
   controls = true,
   showRings = false,
   garment = null,
+  skin = null,
   className,
   onLoadingChange,
 }: BodyViewerCanvasProps) {
@@ -84,7 +85,12 @@ export default function BodyViewerCanvas({
   const tone = current?.tone ?? "deep";
   const loading = supported && status === "loading";
   // What a rebuilt scene starts with: the viewer's view and rings choice, not the props.
-  const latest = useRef({ view: initialView, rings: showRings, garment });
+  const latest = useRef({
+    view: initialView,
+    rings: showRings,
+    garment,
+    skin,
+  });
 
   useEffect(() => {
     const container = host.current;
@@ -104,6 +110,7 @@ export default function BodyViewerCanvas({
       view: latest.current.view,
       showRings: latest.current.rings,
       garment: latest.current.garment,
+      skin: latest.current.skin,
       onViewChange: (next) => {
         latest.current.view = next;
         setView(next);

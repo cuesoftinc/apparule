@@ -20,6 +20,7 @@ import {
 } from "@/components/dashboard/page-scaffold";
 import { useTryOn } from "@/controllers/use-try-on";
 import { useTryOnPhoto } from "@/controllers/use-try-on-photo";
+import { useBodySkin } from "@/controllers/use-body-skin";
 import type { TryOnState } from "@/controllers/try-on-state";
 import { formatMoney } from "@/lib/format";
 import { ColourPicker, FabricPicker } from "./TryOnPickers";
@@ -113,6 +114,7 @@ export function TryOnView({ postId }: { postId: string }) {
   const t = useTryOn(postId);
   const [ordering, setOrdering] = useState(false);
   const [tab, setTab] = useState<"first" | "second">("first");
+  const wearer = useBodySkin();
   const photo = useTryOnPhoto(postId, t.look, t.savedChoice, tab === "first");
   const postHref = `/p/${postId}`;
   const { state } = t;
@@ -172,10 +174,14 @@ export function TryOnView({ postId }: { postId: string }) {
 
   const stage3d = (): ReactNode => {
     if (state.kind === "ready" && t.look) {
+      if (!wearer.ready) {
+        return <TryOnStageSkeleton message={tNow("Fitting to your body")} />;
+      }
       return (
         <TryOnBodyStage
           glbUrl={state.glbUrl}
           garment={t.garmentLook}
+          skin={wearer.skin}
           fallbackSrc={t.look.garment_3d?.preview_url ?? t.post?.media[0]?.url}
         />
       );

@@ -32,6 +32,8 @@ export interface BodyViewerProps {
   showRings?: boolean;
   /** Retints the glb's "garment" material live; changing it never reloads the model. */
   garment?: GarmentLook | null;
+  /** The wearer's skin colour (sRGB hex), read when the model loads: a body with plain skin takes it. */
+  skin?: string | null;
   className?: string;
 }
 

@@ -14,6 +14,8 @@ export interface TryOnBodyStageProps {
   glbUrl: string;
   /** Material look for the glb's "garment" material; changing it retints live, never reloads. */
   garment?: GarmentLook | null;
+  /** The wearer's skin colour (sRGB hex): the fitted body is plain, so it takes it. */
+  skin?: string | null;
   /** Equirectangular .hdr for the light; defaults to the app's studio. */
   hdriUrl?: string;
   /** Static picture shown when WebGL or the model is unavailable. */
@@ -24,6 +26,7 @@ export interface TryOnBodyStageProps {
 export function TryOnBodyStage({
   glbUrl,
   garment = null,
+  skin = null,
   hdriUrl = DEFAULT_HDRI_URL,
   fallbackSrc,
   className,
@@ -47,6 +50,7 @@ export function TryOnBodyStage({
         hdriUrl={hdriUrl}
         fallbackSrc={fallbackSrc}
         garment={look}
+        skin={skin}
         initialView="front"
       />
     </div>
