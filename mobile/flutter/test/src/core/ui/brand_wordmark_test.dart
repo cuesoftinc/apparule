@@ -9,7 +9,7 @@ import '../../../helpers/pump_component.dart';
 void main() {
   group('BrandWordmark app kind', () {
     for (final brightness in Brightness.values) {
-      testWidgets('is the 99 x 26 lockup with a regular 22 pt name '
+      testWidgets('is the 99 x 26 lockup with a medium 22 pt name '
           '(${brightness.name})', (tester) async {
         await pumpComponent(
           tester,
@@ -31,7 +31,7 @@ void main() {
 
         final letters = tester.widget<Text>(find.text('pparule'));
         expect(letters.style?.fontFamily, 'Space Grotesk');
-        expect(letters.style?.fontWeight, FontWeight.w400);
+        expect(letters.style?.fontWeight, FontWeight.w500);
         expect(letters.style?.fontSize, 22);
         expect(letters.style?.letterSpacing, -0.3);
         expect(
