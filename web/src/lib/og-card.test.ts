@@ -1,4 +1,4 @@
-// The link cards are rendered by the Cuesoft design system (web/tools/og-card), never drawn by hand: the committed image must be the one its manifest records.
+// The link cards are rendered by web/tools/og-card in the landing's own fonts and button, never drawn by hand: the committed image must be the one its manifest records.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -8,8 +8,6 @@ import { HERO } from "@/components/landing/landing-content";
 const read = (path: string) => readFileSync(resolve(path));
 const manifestOf = (name: string) =>
   JSON.parse(read(`tools/og-card/${name}.manifest.json`).toString()) as {
-    package: string;
-    version: string;
     image: string;
     generator: string;
     html: string;
@@ -38,21 +36,17 @@ describe.each([
 });
 
 describe.each(["commercial", "open-source"])("the %s card config", (name) => {
-  it("is on the Apparule product set with a look photo that exists", async () => {
+  it("names the landing's round button, its lockup and a look photo that exists", async () => {
     const config = (await import(`../../tools/og-card/${name}.config.mjs`))
       .default as {
-      set: string;
-      tokens: Record<string, string>;
+      cta: string;
       lockup: string;
       photo: { src: string };
     };
-    expect(config.set).toBe("product");
-    expect(config.tokens).toEqual({
-      deep: "--apparule-brand",
-      lift: "--brand-white",
-      brand: "--apparule-ink",
-    });
-    expect(config.lockup).toBe("apparule-horizontal-white-trim.png");
+    expect(config.cta.length).toBeGreaterThan(0);
+    expect(
+      read(`tools/og-card/assets/${config.lockup}`).length,
+    ).toBeGreaterThan(0);
     expect(read(`tools/og-card/${config.photo.src}`).length).toBeGreaterThan(0);
   });
 });

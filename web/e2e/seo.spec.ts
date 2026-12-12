@@ -119,7 +119,7 @@ test("home carries its canonical and the og/twitter card contract", async ({
     new RegExp(`^${escapeRe(product.base)}/?$`),
   );
 
-  // og:image: the 1200×628 card rendered by the design system, and the asset actually resolves.
+  // og:image: the 1200×628 card rendered by web/tools/og-card, and the asset actually resolves.
   const ogImage = await page
     .locator('meta[property="og:image"]')
     .getAttribute("content");

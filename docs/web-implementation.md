@@ -684,13 +684,13 @@ Discoverability layer (per-product values only):
   canonical URL; the landing, `/signin` and `/docs/api` set theirs from
   `pageMetadata` (`src/data/seo.ts`).
 - **og/twitter card** — `public/og-image.png` (commercial) and
-  `public/og-image-open-source.png`, 1200×628, rendered by the Cuesoft design
-  system's `cuesoft-og-card` from `web/tools/og-card` (`make og`; the version
-  pin and both manifests live there, kept apart from the web app's own
-  `node_modules` so installing the web app needs no package token), on the
-  design system's Apparule product set: the violet field, the white wordmark,
-  an ink button and a look photo off the right edge (top right, the open-source
-  card carries the CueLABS lockup and the commercial card the Cuesoft mark). The copy is the landing hero's. `twitter:card = summary_large_image`, its image
+  `public/og-image-open-source.png`, 1200×628, rendered by `web/tools/og-card/render.mjs` (`make og`; its fonts, logos and
+  both manifests live there, kept apart from the web app's own `node_modules`),
+  in the landing's own type (Space Grotesk headline, Plus Jakarta Sans eyebrow,
+  lead and button): the violet field, the white wordmark, the landing's round
+  white Get the App button with the violet label and a look photo off the right
+  edge (top right, the open-source card carries the CueLABS lockup and the
+  commercial card the Cuesoft mark). The copy is the landing hero's. `twitter:card = summary_large_image`, its image
   mirrored from `openGraph.images`; `/p/{post_id}` keeps the post's own image.
 - **`/llms.txt`** — `src/app/llms.txt/route.ts`, text from `src/lib/llms.ts`
   in the landing's words: the product summary, the pages (the open-source
