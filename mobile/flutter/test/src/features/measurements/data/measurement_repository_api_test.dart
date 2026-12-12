@@ -810,7 +810,7 @@ void main() {
     expect(paths, contains('DELETE /api/v1/sessions/s-1'));
   });
 
-  test('the pdf export names the unit picked, else leaves it to the saved one', () async {
+  test('the pdf export names the unit picked, else the saved one', () async {
     final repository = build();
 
     await repository.exportSessionPdf('s-1', unit: MeasureUnit.cm);

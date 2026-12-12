@@ -4,7 +4,7 @@
 // or cm. It starts from the region, then remembers the last pick. The height
 // the next capture starts from is remembered the same way (changing it never
 // rewrites a saved session).
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import {
   HEIGHT_MAX_CM,
   HEIGHT_MIN_CM,
@@ -12,14 +12,46 @@ import {
   type UnitSystem,
 } from "@/lib/height";
 import { accountRepo } from "@/models/repositories/account-repo";
-import { useLocalPref } from "./use-local-pref";
+import { readPref, useLocalPref, writePref } from "./use-local-pref";
 
 const SYSTEM_KEY = "apparule.unit_system";
 const HEIGHT_KEY = "apparule.height_cm";
 
+let accountSync: Promise<void> | null = null;
+
+/**
+ * The account holds the pick: a saved unit replaces the browser's copy, and a
+ * pick made before it was saved goes up once. Runs once per page load.
+ */
+function syncWithAccount(): Promise<void> {
+  accountSync ??= Promise.resolve()
+    .then(() => accountRepo.me())
+    .then((account) => {
+      const saved = account.measurement_unit;
+      if (saved === "cm" || saved === "in") {
+        writePref(SYSTEM_KEY, saved === "cm" ? "metric" : "imperial");
+        return;
+      }
+      const local = readPref(SYSTEM_KEY);
+      if (local === "metric" || local === "imperial") {
+        return Promise.resolve(
+          accountRepo.updateMe({
+            measurement_unit: local === "metric" ? "cm" : "in",
+          }),
+        ).then(() => undefined);
+      }
+    })
+    .catch(() => undefined);
+  return accountSync;
+}
+
 export function useUnits() {
   const [stored, setStored] = useLocalPref(SYSTEM_KEY);
   const [storedHeight, setStoredHeight] = useLocalPref(HEIGHT_KEY);
+
+  useEffect(() => {
+    void syncWithAccount();
+  }, []);
 
   const system: UnitSystem = useMemo(() => {
     if (stored === "imperial" || stored === "metric") return stored;
@@ -40,8 +72,12 @@ export function useUnits() {
     setSystem: (next: UnitSystem) => {
       setStored(next);
       // The pick also lives on the account, so every export is written in it.
-      void accountRepo
-        .updateMe({ measurement_unit: next === "metric" ? "cm" : "in" })
+      void Promise.resolve()
+        .then(() =>
+          accountRepo.updateMe({
+            measurement_unit: next === "metric" ? "cm" : "in",
+          }),
+        )
         .catch(() => undefined);
     },
     heightCm,

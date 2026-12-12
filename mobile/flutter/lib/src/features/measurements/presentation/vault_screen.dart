@@ -39,7 +39,7 @@ import 'package:apparule/src/features/measurements/presentation/measurement_edit
 import 'package:apparule/src/features/measurements/presentation/measurements_view.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_actions.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_view_model.dart';
-import 'package:apparule/src/features/profile/data/profile_repository.dart';
+import 'package:apparule/src/features/profile/data/measurement_unit_provider.dart';
 import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/services.dart';
@@ -457,9 +457,9 @@ class _VaultBody extends ConsumerWidget {
     final window = context.windowClass;
     final bodyBand = !window.isCompact && !window.isExpanded;
     return MeasurementsView(
-      onUnitChanged: (unit) => unawaited(
-        saveMeasurementUnit(ref, unit),
-      ),
+      initialUnit: ref.watch(measurementUnitProvider),
+      onUnitChanged: (unit) =>
+          unawaited(ref.read(measurementUnitProvider.notifier).pick(unit)),
       top: bodyBand
           ? const Padding(
               padding: EdgeInsets.only(
@@ -976,17 +976,5 @@ class _RightsLink extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-/// Keeps the unit the person picked on the account, so every export is written
-/// in it; a failed save leaves the pick on screen.
-Future<void> saveMeasurementUnit(WidgetRef ref, MeasureUnit unit) async {
-  try {
-    await ref
-        .read(profileRepositoryProvider)
-        .setMeasurementUnit(unit == MeasureUnit.cm ? 'cm' : 'in');
-  } on Object {
-    return;
   }
 }

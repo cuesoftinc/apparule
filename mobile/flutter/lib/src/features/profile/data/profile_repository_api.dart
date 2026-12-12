@@ -89,6 +89,13 @@ class ProfileRepositoryApi implements ProfileRepository {
       _patch(<String, Object?>{'body_choice': choice.name});
 
   @override
+  Future<String?> measurementUnit() async {
+    final response = await _dio.get<Map<String, dynamic>>('/api/v1/me');
+    final unit = response.data?['measurement_unit'];
+    return unit == 'cm' || unit == 'in' ? unit as String : null;
+  }
+
+  @override
   Future<void> setMeasurementUnit(String unit) async {
     await _patch(<String, Object?>{'measurement_unit': unit});
   }

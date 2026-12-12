@@ -21,6 +21,7 @@ import 'package:apparule/src/features/measurements/presentation/measure_body_pan
 import 'package:apparule/src/features/measurements/presentation/measurements_view.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_view_model.dart';
+import 'package:apparule/src/features/profile/data/measurement_unit_provider.dart';
 import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -144,9 +145,9 @@ class _MeasureBody extends ConsumerWidget {
     final wide = isYouWide(context);
 
     return MeasurementsView(
-      onUnitChanged: (unit) => unawaited(
-        saveMeasurementUnit(ref, unit),
-      ),
+      initialUnit: ref.watch(measurementUnitProvider),
+      onUnitChanged: (unit) =>
+          unawaited(ref.read(measurementUnitProvider.notifier).pick(unit)),
       title: l10n.measureTabTitle,
       eyebrow: days < 1 ? l10n.vaultEyebrowToday : l10n.vaultEyebrowDays(days),
       heading: l10n.vaultHeading,

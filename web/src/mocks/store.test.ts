@@ -1631,7 +1631,9 @@ describe("measurement PDF export", () => {
 
   it("carries no confidence or technical fields", () => {
     for (const unit of ["cm", "in"] as const) {
-      expect(pdfText(unit)).not.toMatch(/confidence|method|session|\bsource\b/i);
+      expect(pdfText(unit)).not.toMatch(
+        /confidence|method|session|\bsource\b/i,
+      );
     }
   });
 });

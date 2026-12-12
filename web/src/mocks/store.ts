@@ -730,6 +730,7 @@ export class MockStore {
         | "profile_location"
         | "measurement_template"
         | "body_choice"
+        | "measurement_unit"
       >
     > & {
       /** An uploaded square picture's media id, or null for the default silhouette. */
@@ -943,6 +944,9 @@ export class MockStore {
     }
     if (patch.measurement_template !== undefined) {
       account.measurement_template = patch.measurement_template;
+    }
+    if (patch.measurement_unit !== undefined) {
+      account.measurement_unit = patch.measurement_unit;
     }
     if (patch.body_choice !== undefined) {
       account.body_choice = patch.body_choice;

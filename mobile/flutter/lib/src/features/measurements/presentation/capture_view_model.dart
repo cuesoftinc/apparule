@@ -16,6 +16,7 @@ import 'package:apparule/src/features/measurements/domain/measurement_exception.
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
 import 'package:apparule/src/features/measurements/presentation/manual_entry_view_model.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_actions.dart';
+import 'package:apparule/src/features/profile/data/measurement_unit_provider.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -181,7 +182,7 @@ class CaptureViewModel extends _$CaptureViewModel {
     // sequence opens on the front viewfinder), and assigning state while
     // build() is still running is forbidden.
     unawaited(Future<void>.microtask(_start));
-    return const CaptureState();
+    return CaptureState(unit: ref.read(measurementUnitProvider));
   }
 
   /// Acquires the camera for Pose 1 and pre-fills the account height
@@ -276,6 +277,7 @@ class CaptureViewModel extends _$CaptureViewModel {
 
   void setUnit(MeasureUnit unit) {
     state = state.copyWith(unit: unit);
+    unawaited(ref.read(measurementUnitProvider.notifier).pick(unit));
   }
 
   /// Arms the auto-capture: after the [kCaptureAlignDelay] searching
