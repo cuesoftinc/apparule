@@ -55,11 +55,31 @@ type renderPerson struct {
 	Wearer string
 }
 
-// noPerson is the refusal for a shopper there is nobody to draw: the app asks for a capture photo first.
-func noPerson() *Error {
-	e := conflict("no_person", "Take your photo in Measure so the look can be shown on you")
-	e.Details = map[string]any{"next": "capture_photo"}
+// noPerson is the refusal for a shopper there is nobody to draw. next is what is missing:
+// "capture_photo" (no photo and no measurements) or "choose_look" (measurements, but no body look).
+func noPerson(next string) *Error {
+	msg := "Take your photo in Measure so the look can be shown on you"
+	if next == "choose_look" {
+		msg = "Choose your body look so the look can be shown on you"
+	}
+	e := conflict("no_person", msg)
+	e.Details = map[string]any{"next": next}
 	return e
+}
+
+// noPersonNext names what a shopper with nobody to draw still lacks: the body look when
+// their latest session already carries the measurements, else a photo or measurements.
+func (s *Services) noPersonNext(ctx context.Context, tx pgx.Tx, p *Principal) (string, error) {
+	session, _, err := latestFront(ctx, tx, p)
+	if err != nil {
+		return "", err
+	}
+	if session != nil {
+		if girths, ok := bodyGirthsOf(session); ok && len(girths) == 3 {
+			return "choose_look", nil
+		}
+	}
+	return "capture_photo", nil
 }
 
 // renderVariantHash names one picture: the person source and its version,
@@ -333,7 +353,11 @@ func (s *Services) RenderTryOn(ctx context.Context, p *Principal, postID string,
 			return err
 		}
 		if person == nil {
-			return noPerson()
+			next, err := s.noPersonNext(ctx, tx, p)
+			if err != nil {
+				return err
+			}
+			return noPerson(next)
 		}
 		hash := renderVariantHash(person, postID, *garment.GLBKey, in.FabricID, in.ColourID)
 		row, err = s.queueRender(ctx, tx, p, postID, hash, person, in, func(jobID string) map[string]any {
@@ -552,7 +576,7 @@ func (s *Services) portraitSource(ctx context.Context, tx pgx.Tx, p *Principal) 
 		return nil, err
 	}
 	if session == nil || front == nil {
-		return nil, noPerson()
+		return nil, noPerson("capture_photo")
 	}
 	template, row, err := repository.CustomerBodyLook(ctx, tx, p.SelfCustomerID)
 	if err != nil {
