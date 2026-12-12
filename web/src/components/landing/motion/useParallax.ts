@@ -1,6 +1,7 @@
 import { useEffect, type RefObject } from "react";
 import { motionMode } from "./env";
 import { watch } from "./reveal-observer";
+import { stableViewportHeight } from "./viewport";
 import { subscribeScroll } from "./scroll-loop";
 
 export interface ParallaxOptions {
@@ -26,7 +27,7 @@ export function useParallax(
 
     const write = () => {
       const box = host.getBoundingClientRect();
-      const vh = window.innerHeight;
+      const vh = stableViewportHeight();
       const progress =
         origin === "top"
           ? -window.scrollY / Math.max(box.height, 1)

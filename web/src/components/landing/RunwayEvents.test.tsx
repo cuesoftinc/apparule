@@ -44,10 +44,10 @@ describe("RunwayEvents", () => {
     const months = RUNWAY_EVENTS.map((e) => MONTHS.indexOf(e.month));
     expect(months.every((m) => m >= 0)).toBe(true);
     expect(months).toEqual([...months].sort((x, y) => x - y));
-    // 60svh of scroll per show and 60svh more
+    // 60lvh of scroll per show and 60lvh more
     const track = container.querySelector<HTMLElement>("[data-track]")!;
     expect(track.style.height).toBe(
-      `calc(${RUNWAY_EVENTS.length * 60 + 60}svh)`,
+      `calc(${RUNWAY_EVENTS.length * 60 + 60}lvh)`,
     );
   });
 
@@ -115,8 +115,9 @@ describe("RunwayEvents", () => {
         ]),
         ...[true, false].flatMap((webm) => [
           ...[400, 700, 1000].map((px) => scrubSrc(event.clip, px, webm)),
+          ...[400, 1170].map((px) => scrubSrc(event.clip, px, webm)),
           ...[400, 1170].map((px) =>
-            portraitSrc(event.clip, event.wide, px, webm),
+            portraitSrc(event.clip, event.wide, px, 0.78, webm),
           ),
           ...[1000, 2000].map((px) => wideSrc(event.wide, px, webm)),
         ]),
@@ -159,16 +160,16 @@ describe("RunwayEvents", () => {
     expect(licence).toContain("Generated");
   });
 
-  it("plays a 1080p walk on a phone or portrait iPad, and never names a portrait 1080 file, which is not built", () => {
+  it("plays the most pixels of a native 1080p walk: the 1080 crop on a phone, the wide 1080 walk on a portrait iPad", () => {
     for (const event of RUNWAY_EVENTS) {
       for (const webm of [true, false]) {
-        const phone = portraitSrc(event.clip, event.wide, 1170, webm);
-        expect(phone).toContain(`${event.wide.id}-1080.`);
-        expect(portraitSrc(event.clip, event.wide, 1488, webm)).toBe(phone);
-        expect(portraitSrc(event.clip, event.wide, 600, webm)).toContain(
+        const phone = portraitSrc(event.clip, event.wide, 1170, 0.52, webm);
+        expect(phone).toContain(`${event.clip.id}-1080.`);
+        const ipad = portraitSrc(event.clip, event.wide, 1640, 0.78, webm);
+        expect(ipad).toContain(`${event.wide.id}-1080.`);
+        expect(portraitSrc(event.clip, event.wide, 600, 0.52, webm)).toContain(
           `${event.clip.id}-720.`,
         );
-        expect(scrubSrc(event.clip, 5000, webm)).not.toContain("-1080.");
       }
     }
   });

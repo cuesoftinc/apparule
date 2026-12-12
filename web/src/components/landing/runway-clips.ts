@@ -22,7 +22,7 @@ export interface RunwayClip {
   native1080?: boolean;
 }
 
-/** Portrait files by width: at or under 480 device pixels takes the 480 files, wider the 720 files (the portrait crops are built at 480 and 720 wide only). */
+/** Portrait files by width: at or under 480 device pixels takes the 480 files, up to 720 the 720 files, wider the 1080 crops (606 by 1080, a keyframe every 6th frame) of a show with a native 1080p master. */
 export const SCRUB_SMALL_PX = 480;
 export const SCRUB_MEDIUM_PX = 720;
 
@@ -32,7 +32,9 @@ function file(clip: RunwayClip, size: number, webm: boolean): string {
 
 /** The portrait clip's file for the video's width in device pixels and a container: WebM where the browser plays it, else MP4. */
 export function scrubSrc(clip: RunwayClip, px: number, webm: boolean): string {
-  return file(clip, px <= SCRUB_SMALL_PX ? 480 : 720, webm);
+  if (px <= SCRUB_SMALL_PX) return file(clip, 480, webm);
+  if (px <= SCRUB_MEDIUM_PX || !clip.native1080) return file(clip, 720, webm);
+  return file(clip, 1080, webm);
 }
 
 /** A wide walk at or under this many device pixels across takes the 720p files (the masters are 1280 wide), a wider one the 1080p files. */
@@ -43,18 +45,24 @@ export function wideSrc(clip: RunwayClip, px: number, webm: boolean): string {
   return file(clip, px > WIDE_SMALL_PX && clip.native1080 ? 1080 : 720, webm);
 }
 
+/** The 1080 portrait crops are 606 by 1080: a stage wider than that shape (a portrait iPad) shows more of the picture's own pixels from the wide 1080p walk, centre-cropped by `object-fit: cover`. */
+export const CROP_1080_ASPECT = 606 / 1080;
+
 /**
- * The file a portrait stage plays. Past 720 device pixels across, a show with a native 1080p master plays its
- * wide 1080p walk, centre-cropped by `object-fit: cover` to the same 9:16 picture the portrait crop is; the
- * portrait crops themselves stop at 720 wide.
+ * The file a portrait stage plays, by its width in device pixels and its shape (width over height): up to 720 the
+ * portrait crops; wider, the file of a native 1080p show that holds the most pixels across the stage.
  */
 export function portraitSrc(
   clip: RunwayClip,
   wide: RunwayClip,
   px: number,
+  aspect: number,
   webm: boolean,
 ): string {
-  return px > SCRUB_MEDIUM_PX && clip.native1080 && wide.native1080
+  return px > SCRUB_MEDIUM_PX &&
+    aspect > CROP_1080_ASPECT &&
+    clip.native1080 &&
+    wide.native1080
     ? file(wide, 1080, webm)
     : scrubSrc(clip, px, webm);
 }

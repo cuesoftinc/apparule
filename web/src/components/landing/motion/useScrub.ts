@@ -1,5 +1,6 @@
 import { useLayoutEffect, type RefObject } from "react";
 import { motionMode } from "./env";
+import { stableViewportHeight } from "./viewport";
 import { requestScrollFrame, subscribeScroll } from "./scroll-loop";
 
 // A scrubbed element is driven by where it sits on the screen, never by time:
@@ -134,7 +135,7 @@ export function useScrub(
       : [];
     const read: Reader = () => {
       const box = el.getBoundingClientRect();
-      const vh = window.innerHeight;
+      const vh = stableViewportHeight();
       const scrollY = window.scrollY;
       // where the box comes to rest when the page is scrolled to its end: an element near the foot cannot rise as far as a full arrival asks, so its arrival completes there
       const pageHeight = document.documentElement.scrollHeight;
