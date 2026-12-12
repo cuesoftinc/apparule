@@ -68,22 +68,31 @@ func tryOnLook(ctx context.Context, tx pgx.Tx, p *Principal, post *model.Post, f
 	if loc != nil {
 		city = loc.City
 	}
+	designer, err := repository.DesignerByID(ctx, tx, post.Designer.ID)
+	if err != nil {
+		return nil, err
+	}
+	paused, err := repository.DesignerPausedAt(ctx, tx, designer.ID)
+	if err != nil {
+		return nil, err
+	}
 	g := model.TryOnGarment{}
 	if facts.Garment != nil {
 		g = *facts.Garment
 	}
 	look := &model.TryOnLook{
-		PostID:    post.ID,
-		Title:     strings.TrimSpace(g.Title),
-		Designer:  post.Designer,
-		City:      city,
-		Fabrics:   emptyIfNil(g.Fabrics),
-		Colours:   emptyIfNil(g.Colours),
-		FitPoints: emptyIfNil(g.FitPoints),
-		SizeLabel: g.SizeLabel,
-		SizeNote:  g.SizeNote,
-		LeadDays:  post.TurnaroundDays,
-		Choice:    facts.Choice,
+		PostID:        post.ID,
+		Title:         strings.TrimSpace(g.Title),
+		Designer:      post.Designer,
+		TakesRequests: facts.DesignerAccountID != p.AccountID && designer.PayoutAccount.KYCState == "verified" && paused == nil,
+		City:          city,
+		Fabrics:       emptyIfNil(g.Fabrics),
+		Colours:       emptyIfNil(g.Colours),
+		FitPoints:     emptyIfNil(g.FitPoints),
+		SizeLabel:     g.SizeLabel,
+		SizeNote:      g.SizeNote,
+		LeadDays:      post.TurnaroundDays,
+		Choice:        facts.Choice,
 	}
 	if look.Title == "" {
 		look.Title = captionTitle(post.Caption)

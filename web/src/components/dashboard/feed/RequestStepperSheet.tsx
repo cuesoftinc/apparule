@@ -42,6 +42,7 @@ import { humanizeMeasureName } from "@/components/ui/ManualMeasureRow";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import type { LookOptions } from "@/models/repositories/orders-repo";
+import { parseYmd, ymd } from "@/components/ads/calendar-days";
 import { DateInput } from "@/components/ui/DateInput";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { NoticeRow } from "@/components/ui/NoticeRow";
@@ -102,12 +103,18 @@ export function RequestStepperSheet({
   const unit = useUnits().system === "metric" ? "cm" : "in";
   const { account } = useAuth();
   const location = account?.profile_location;
+  // A display name that is only the email's first part is not a name to deliver to.
+  const emailName = account?.email?.split("@")[0]?.toLowerCase();
+  const recipient =
+    account && account.display_name.trim().toLowerCase() !== emailName
+      ? account.display_name
+      : null;
   // The country starts on the account's own, else the browser's region; never a fixed one.
   const region = browserRegion();
   const stepper = useRequestStepper(
     post,
     {
-      ...(account ? { recipient_name: account.display_name } : {}),
+      ...(recipient ? { recipient_name: recipient } : {}),
       ...(location
         ? {
             city: location.city,
@@ -162,6 +169,7 @@ export function RequestStepperSheet({
     budgetWarning,
     turnaroundWarning,
     canContinue,
+    missingDelivery,
     next,
     back,
     submit,
@@ -184,14 +192,26 @@ export function RequestStepperSheet({
       {t("View Orders")}
     </Button>
   ) : step < 2 ? (
-    <Button
-      kind={canContinue ? "primary" : "secondary"}
-      className="w-full"
-      disabled={!canContinue}
-      onClick={next}
-    >
-      {t("Continue")}
-    </Button>
+    <>
+      {step === 1 && missingDelivery.length > 0 ? (
+        <p
+          className="pb-2 text-center text-caption text-text-2"
+          data-testid="stepper-missing"
+        >
+          {t("Still needed: {fields}", {
+            fields: missingDelivery.map((label) => t(label)).join(", "),
+          })}
+        </p>
+      ) : null}
+      <Button
+        kind={canContinue ? "primary" : "secondary"}
+        className="w-full"
+        disabled={!canContinue}
+        onClick={next}
+      >
+        {t("Continue")}
+      </Button>
+    </>
   ) : (
     <Button
       kind={submitting ? "secondary" : "primary"}
@@ -287,6 +307,15 @@ export function RequestStepperSheet({
                   {t("Choose the measurements the designer will use.")}
                 </span>
               </legend>
+              {!look.takesRequests ? (
+                <NoticeRow
+                  icon="alert"
+                  tone="warn"
+                  title={t("This designer isn't taking requests yet")}
+                  className="-mx-4"
+                  testId="stepper-unavailable"
+                />
+              ) : null}
               {staleWarning ? (
                 <NoticeRow
                   icon="alert"
@@ -603,12 +632,9 @@ function DeliveryStep({
         {() => (
           <DateInput
             aria-label={t("Target date")}
-            value={details.targetDate ? new Date(details.targetDate) : null}
+            value={details.targetDate ? parseYmd(details.targetDate) : null}
             onChange={(date) =>
-              setDetail(
-                "targetDate",
-                date ? date.toISOString().slice(0, 10) : null,
-              )
+              setDetail("targetDate", date ? ymd(date) : null)
             }
             minDate={new Date()}
           />

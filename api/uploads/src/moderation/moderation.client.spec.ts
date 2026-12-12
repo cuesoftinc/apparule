@@ -21,6 +21,8 @@ describe("ModerationClient", () => {
   let server: Server;
   let base = "";
   let answer: { status: number; body: string; delayMs: number };
+  // Answers handed out first, one per call, before `answer` takes over.
+  let queued: (typeof answer)[] = [];
   const calls: { url?: string; type?: string; auth?: string; body: string }[] =
     [];
 
@@ -35,12 +37,13 @@ describe("ModerationClient", () => {
           auth: req.headers.authorization,
           body: Buffer.concat(chunks).toString("latin1"),
         });
+        const reply = queued.shift() ?? answer;
         setTimeout(
           () =>
             res
-              .writeHead(answer.status, { "Content-Type": "application/json" })
-              .end(answer.body),
-          answer.delayMs,
+              .writeHead(reply.status, { "Content-Type": "application/json" })
+              .end(reply.body),
+          reply.delayMs,
         );
       });
     });
@@ -50,6 +53,7 @@ describe("ModerationClient", () => {
   afterAll(() => new Promise<void>((r) => server.close(() => r())));
   beforeEach(() => {
     calls.length = 0;
+    queued = [];
     answer = {
       status: 200,
       body: JSON.stringify(example("moderation.verdict")),
@@ -111,6 +115,29 @@ describe("ModerationClient", () => {
       },
     });
   };
+
+  it("tries a gate that answers 503 while it starts once more, and returns its verdict", async () => {
+    queued = [{ status: 503, body: "{}", delayMs: 0 }];
+    await expect(client().check("post", files)).resolves.toEqual(
+      example("moderation.verdict"),
+    );
+    expect(calls).toHaveLength(2);
+  });
+
+  it("tries only once more, and not when the wait has run out", async () => {
+    answer = { status: 503, body: "{}", delayMs: 0 };
+    await rejects(client().check("post", files));
+    expect(calls).toHaveLength(2);
+    calls.length = 0;
+    await rejects(client().check("post", files, "image", 2000));
+    expect(calls).toHaveLength(1);
+  });
+
+  it("does not try a plain 500 again", async () => {
+    answer = { status: 500, body: "{}", delayMs: 0 };
+    await rejects(client().check("post", files));
+    expect(calls).toHaveLength(1);
+  });
 
   it("fails closed on a 5xx", async () => {
     answer = { status: 500, body: "{}", delayMs: 0 };
