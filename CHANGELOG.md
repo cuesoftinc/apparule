@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Feeds, grids, inboxes, threads and lists load 20 at a time as you scroll.
+- Pull to refresh uses the iOS and Android native control on every list.
+- Older messages load as you scroll up, keeping your place.
+- Web lists refresh when you return to the tab.
 - Likes, saves, reposts, follows and comments show at once and settle behind.
 - Rapid taps on a like or follow end on the last one.
 - Measurements PDF uses the Apparule email branding and your chosen unit.
