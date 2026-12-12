@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/api_json.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/press/data/press_repository.dart';
 import 'package:apparule/src/features/press/domain/press_models.dart';
 import 'package:apparule/src/features/reels/data/media_upload.dart';
@@ -65,13 +66,31 @@ class PressRepositoryApi implements PressRepository {
     () async => _dio.delete<Object?>('/api/v1/me/press-profile'),
   );
 
+  Future<PagedPage<T>> _page<T>(
+    String path,
+    T Function(Map<String, dynamic> json) from, {
+    Map<String, Object?> query = const <String, Object?>{},
+    String? cursor,
+  }) => mapApiErrors(() async {
+    final page = await fetchPage(
+      _dio,
+      path,
+      query: query,
+      cursor: cursor,
+      limit: 20,
+    );
+    return PagedPage<T>(<T>[
+      for (final json in page.items) from(json),
+    ], page.nextCursor);
+  });
+
   @override
-  Future<List<Accreditation>> myAccreditations() => mapApiErrors(
-    () async => <Accreditation>[
-      for (final json in await fetchAll(_dio, '/api/v1/me/accreditations'))
-        Accreditation.fromJson(json),
-    ],
-  );
+  Future<PagedPage<Accreditation>> myAccreditationsPage({String? cursor}) =>
+      _page<Accreditation>(
+        '/api/v1/me/accreditations',
+        Accreditation.fromJson,
+        cursor: cursor,
+      );
 
   @override
   Future<Accreditation> requestAccreditation(
@@ -94,16 +113,14 @@ class PressRepositoryApi implements PressRepository {
   );
 
   @override
-  Future<List<Accreditation>> eventAccreditations(String eventId) =>
-      mapApiErrors(
-        () async => <Accreditation>[
-          for (final json in await fetchAll(
-            _dio,
-            '/api/v1/events/$eventId/accreditations',
-          ))
-            Accreditation.fromJson(json),
-        ],
-      );
+  Future<PagedPage<Accreditation>> eventAccreditationsPage(
+    String eventId, {
+    String? cursor,
+  }) => _page<Accreditation>(
+    '/api/v1/events/$eventId/accreditations',
+    Accreditation.fromJson,
+    cursor: cursor,
+  );
 
   @override
   Future<Accreditation> decideAccreditation(
@@ -191,12 +208,12 @@ class PressRepositoryApi implements PressRepository {
   });
 
   @override
-  Future<List<PressReplay>> replays() => mapApiErrors(
-    () async => <PressReplay>[
-      for (final json in await fetchAll(_dio, '/api/v1/press/replays'))
-        PressReplay.fromJson(json),
-    ],
-  );
+  Future<PagedPage<PressReplay>> replaysPage({String? cursor}) =>
+      _page<PressReplay>(
+        '/api/v1/press/replays',
+        PressReplay.fromJson,
+        cursor: cursor,
+      );
 
   @override
   Future<KitDownloads> kitDownloads(String kitId) => mapApiErrors(() async {
@@ -232,18 +249,15 @@ class PressRepositoryApi implements PressRepository {
   });
 
   @override
-  Future<List<StaffVerification>> staffQueue({
+  Future<PagedPage<StaffVerification>> staffQueuePage({
     required VerificationKind kind,
     VerificationStatus state = VerificationStatus.pending,
-  }) => mapApiErrors(
-    () async => <StaffVerification>[
-      for (final json in await fetchAll(
-        _dio,
-        '/api/v1/staff/verifications',
-        query: <String, Object?>{'kind': kind.name, 'state': state.name},
-      ))
-        StaffVerification.fromJson(json),
-    ],
+    String? cursor,
+  }) => _page<StaffVerification>(
+    '/api/v1/staff/verifications',
+    StaffVerification.fromJson,
+    query: <String, Object?>{'kind': kind.name, 'state': state.name},
+    cursor: cursor,
   );
 
   @override

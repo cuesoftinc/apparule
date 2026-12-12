@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/sample/sample_world.dart';
 import 'package:apparule/src/core/ui/audience_selector.dart' show AdAudience;
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
@@ -49,6 +50,12 @@ class AdsRepositoryFake implements AdsRepository {
         for (final c in _mine)
           if (status == null || c.status == status) c,
       ]..sort((a, b) => b.paidAt.compareTo(a.paidAt));
+
+  @override
+  Future<PagedPage<Campaign>> campaignsPage({
+    CampaignStatus? status,
+    String? cursor,
+  }) async => pageOfList(await campaigns(status: status), cursor);
 
   @override
   Future<Campaign> campaign(String id) async =>
@@ -277,7 +284,7 @@ class AdsRepositoryFake implements AdsRepository {
 
   @override
   Future<Receipt> receipt(String id) async =>
-      (await receipts()).firstWhere((r) => r.campaignId == id || r.id == id);
+      _receipts().firstWhere((r) => r.campaignId == id || r.id == id);
 
   @override
   Future<List<String>> why(String serveId) async => const <String>[
@@ -344,7 +351,10 @@ class AdsRepositoryFake implements AdsRepository {
   }
 
   @override
-  Future<List<Receipt>> receipts() async => <Receipt>[
+  Future<PagedPage<Receipt>> receiptsPage({String? cursor}) async =>
+      pageOfList(_receipts(), cursor);
+
+  List<Receipt> _receipts() => <Receipt>[
     for (final c in _mine)
       if (c.status != CampaignStatus.draft &&
           c.status != CampaignStatus.rejected)

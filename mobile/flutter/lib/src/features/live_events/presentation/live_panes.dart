@@ -81,7 +81,7 @@ class _EventsHubState extends ConsumerState<EventsHub> {
     final list = events.value;
     final open = _shown.open(
       wanted: _picked ?? id,
-      all: <String>[...?list?.map((e) => e.id)],
+      all: <String>[...?list?.items.map((e) => e.id)],
     );
     if (open == null && events.isLoading && !events.hasError) {
       // Loading keeps the page's shape: the list pane beside a detail.
@@ -149,7 +149,7 @@ class _FashionWeeksHubState extends ConsumerState<FashionWeeksHub> {
     final list = weeks.value;
     final open = _shown.open(
       wanted: _picked ?? id,
-      all: <String>[...?list?.map((w) => w.id)],
+      all: <String>[...?list?.items.map((w) => w.id)],
     );
     if (open == null && weeks.isLoading && !weeks.hasError) {
       return _ListBeside(

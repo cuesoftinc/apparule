@@ -37,6 +37,39 @@ class ModelsRepositoryApi implements ModelsRepository {
         ],
       );
 
+  Future<PagedPage<T>> _page<T>(
+    String path,
+    T Function(Map<String, dynamic> json) from, {
+    Map<String, Object?> query = const <String, Object?>{},
+    String? cursor,
+  }) => mapApiErrors(() async {
+    final page = await fetchPage(
+      _dio,
+      path,
+      query: query,
+      cursor: cursor,
+      limit: 20,
+    );
+    return PagedPage<T>(<T>[
+      for (final json in page.items) from(json),
+    ], page.nextCursor);
+  });
+
+  @override
+  Future<PagedPage<ModelSummary>> modelsPage({
+    String? city,
+    String? query,
+    String? cursor,
+  }) => _page<ModelSummary>(
+    '/api/v1/models',
+    modelSummaryFromJson,
+    query: <String, Object?>{
+      if (city != null && city.isNotEmpty) 'city': city,
+      if (query != null && query.isNotEmpty) 'q': query,
+    },
+    cursor: cursor,
+  );
+
   @override
   Future<ModelProfile> model(String username) => mapApiErrors(() async {
     final response = await _dio.get<Map<String, dynamic>>(
@@ -49,17 +82,11 @@ class ModelsRepositoryApi implements ModelsRepository {
   Future<PagedPage<TaggedLook>> taggedLooksPage(
     String username, {
     String? cursor,
-  }) => mapApiErrors(() async {
-    final page = await fetchPage(
-      _dio,
-      '/api/v1/models/${Uri.encodeComponent(username)}/tagged-posts',
-      cursor: cursor,
-      limit: 20,
-    );
-    return PagedPage<TaggedLook>(<TaggedLook>[
-      for (final json in page.items) taggedLookFromJson(json),
-    ], page.nextCursor);
-  });
+  }) => _page<TaggedLook>(
+    '/api/v1/models/${Uri.encodeComponent(username)}/tagged-posts',
+    taggedLookFromJson,
+    cursor: cursor,
+  );
 
   @override
   Future<MyModelProfile> myProfile() => mapApiErrors(() async {
@@ -155,17 +182,15 @@ class ModelsRepositoryApi implements ModelsRepository {
   }
 
   @override
-  Future<List<ModelBooking>> bookings(
+  Future<PagedPage<ModelBooking>> bookingsPage(
     BookingSide side, {
     BookingState? state,
-  }) => mapApiErrors(
-    () async => <ModelBooking>[
-      for (final json in await _all(
-        '/api/v1/me/bookings',
-        query: <String, Object?>{'as': side.name, 'state': ?state?.name},
-      ))
-        bookingFromJson(json),
-    ],
+    String? cursor,
+  }) => _page<ModelBooking>(
+    '/api/v1/me/bookings',
+    bookingFromJson,
+    query: <String, Object?>{'as': side.name, 'state': ?state?.name},
+    cursor: cursor,
   );
 
   Future<ModelBooking> _act(String id, String action) async {

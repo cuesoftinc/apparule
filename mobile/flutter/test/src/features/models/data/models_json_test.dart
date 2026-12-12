@@ -213,7 +213,10 @@ void main() {
         });
       });
 
-      expect(await api(recorder).bookings(BookingSide.model), isEmpty);
+      expect(
+        (await api(recorder).bookingsPage(BookingSide.model)).items,
+        isEmpty,
+      );
       final declined = await api(recorder).decline('b1');
 
       expect(declined.state, BookingState.declined);

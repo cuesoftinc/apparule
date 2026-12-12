@@ -1,10 +1,8 @@
 import 'dart:async';
 
-import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/paging/app_refresh_scroll_view.dart';
-import 'package:apparule/src/core/paging/paged_views.dart' show PagedFooter;
+import 'package:apparule/src/core/paging/paged_children_view.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -85,10 +83,7 @@ class _ProfileBody extends ConsumerWidget {
     final l10n = context.l10n;
     final colors = context.appColors;
     final type = context.appType;
-    final username = profile.person.username;
-    final tagged = ref.watch(modelTaggedLooksProvider(username));
-    final taggedList = ref.read(modelTaggedLooksProvider(username).notifier);
-    final taggedState = tagged.value;
+    final tagged = ref.watch(modelTaggedLooksProvider(profile.person.username));
     final sizes = profile.sizes;
     final sizeStats = <(String, String)>[
       if (sizes.bustCm != null)
@@ -102,218 +97,201 @@ class _ProfileBody extends ConsumerWidget {
       if (sizes.dress != null && sizes.dress!.isNotEmpty)
         (l10n.modelDress, sizes.dress!),
     ];
-    return AppRefreshScrollView(
-      padding: const EdgeInsets.only(bottom: AppSpaceTokens.s24),
-      onRefresh: () => runAction(context, () async {
-        ref.invalidate(modelProfileProvider(username));
-        await Future.wait<void>(<Future<void>>[
-          ref.read(modelProfileProvider(username).future),
-          taggedList.refresh(),
-        ]);
-      }),
-      onNearEnd:
-          taggedState != null &&
-              taggedState.hasMore &&
-              !taggedState.loadingMore &&
-              taggedState.loadMoreError == null
-          ? () => unawaited(taggedList.loadMore())
-          : null,
-      slivers: <Widget>[
-        SliverList(
-          delegate: SliverChildListDelegate(<Widget>[
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpaceTokens.s16,
-              ),
-              child: Row(
-                spacing: AppSpaceTokens.s16,
+    final children = <Widget>[
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+        child: Row(
+          spacing: AppSpaceTokens.s16,
+          children: <Widget>[
+            Avatar(
+              name: profile.person.displayName,
+              size: AvatarSize.s64,
+              image: seedMediaImageOrNull(profile.person.avatarUrl),
+              hairline: true,
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Avatar(
-                    name: profile.person.displayName,
-                    size: AvatarSize.s64,
-                    image: seedMediaImageOrNull(profile.person.avatarUrl),
-                    hairline: true,
-                  ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          profile.person.displayName,
-                          style: type.title.copyWith(color: colors.textPrimary),
-                        ),
-                        if (profile.headline.isNotEmpty)
-                          Text(
-                            profile.headline,
-                            style: type.body.copyWith(
-                              color: colors.textSecondary,
-                            ),
-                          ),
-                        if (profile.city case final city? when city.isNotEmpty)
-                          Text(
-                            city,
-                            style: type.caption.copyWith(
-                              color: colors.textSecondary,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: AppSpaceTokens.s16),
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpaceTokens.s16,
-              ),
-              child: Wrap(
-                spacing: AppSpaceTokens.s24,
-                runSpacing: AppSpaceTokens.s12,
-                children: <Widget>[
-                  AppStat(
-                    label: l10n.modelWalks,
-                    value: formatCount(profile.walksCount),
-                  ),
-                  AppStat(
-                    label: l10n.modelShoots,
-                    value: formatCount(profile.shootsCount),
-                  ),
-                  if (profile.heightCm != null)
-                    AppStat(
-                      label: l10n.modelHeight,
-                      value: l10n.modelHeightValue('${profile.heightCm}'),
-                    ),
-                ],
-              ),
-            ),
-            if (profile.bio.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpaceTokens.s16,
-                  AppSpaceTokens.s16,
-                  AppSpaceTokens.s16,
-                  0,
-                ),
-                child: Text(
-                  profile.bio,
-                  style: type.body.copyWith(color: colors.textPrimary),
-                ),
-              ),
-            if (sizeStats.isNotEmpty) ...<Widget>[
-              AppSectionHead(l10n.modelSizesTitle),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpaceTokens.s16,
-                ),
-                child: Wrap(
-                  spacing: AppSpaceTokens.s24,
-                  runSpacing: AppSpaceTokens.s12,
-                  children: <Widget>[
-                    for (final (label, value) in sizeStats)
-                      AppStat(label: label, value: value),
-                  ],
-                ),
-              ),
-            ],
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpaceTokens.s16,
-                AppSpaceTokens.s16,
-                AppSpaceTokens.s16,
-                0,
-              ),
-              child: canBook
-                  ? Button(
-                      label: l10n.modelBook,
-                      expand: true,
-                      onPressed: () => unawaited(
-                        showBookingSheet(context, profile: profile),
-                      ),
-                    )
-                  : Text(
-                      profile.bookable ? '' : l10n.modelNotBookable,
-                      style: type.caption.copyWith(color: colors.textSecondary),
-                    ),
-            ),
-            AppSectionHead(l10n.modelPortfolio),
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpaceTokens.s16,
-              ),
-              child: profile.portfolio.isEmpty
-                  ? Text(
-                      l10n.modelPortfolioEmpty,
-                      style: type.body.copyWith(color: colors.textSecondary),
-                    )
-                  : ModelTiles(
-                      shrinkWrap: true,
-                      tiles: <ModelTileData>[
-                        for (final (index, item) in profile.portfolio.indexed)
-                          ModelTileData(
-                            title: item.title,
-                            meta: item.kind == PortfolioKind.walk
-                                ? l10n.modelPortfolioKindWalk
-                                : l10n.modelPortfolioKindShoot,
-                            imageUrl: item.mediaUrl,
-                            onPressed: () => unawaited(
-                              showPortfolioViewer(
-                                context,
-                                initial: index,
-                                pictures: <ViewerPicture>[
-                                  for (final picture in profile.portfolio)
-                                    ViewerPicture(
-                                      title: picture.title,
-                                      imageUrl: picture.mediaUrl,
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-            ),
-            AppSectionHead(l10n.modelTaggedLooks),
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpaceTokens.s16,
-              ),
-              child: switch (tagged) {
-                AsyncValue(:final value?)
-                    when value.items.isEmpty && !value.hasMore =>
                   Text(
-                    l10n.modelTaggedEmpty,
-                    style: type.body.copyWith(color: colors.textSecondary),
+                    profile.person.displayName,
+                    style: type.title.copyWith(color: colors.textPrimary),
                   ),
-                AsyncValue(:final value?) => ModelTiles(
-                  shrinkWrap: true,
-                  tiles: <ModelTileData>[
-                    for (final look in value.items)
-                      ModelTileData(
-                        title: look.caption,
-                        meta: look.designer,
-                        imageUrl: look.imageUrl,
-                        onPressed: () => unawaited(
-                          PostDetailRoute(id: look.id).push<void>(context),
+                  if (profile.headline.isNotEmpty)
+                    Text(
+                      profile.headline,
+                      style: type.body.copyWith(color: colors.textSecondary),
+                    ),
+                  if (profile.city case final city? when city.isNotEmpty)
+                    Text(
+                      city,
+                      style: type.caption.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: AppSpaceTokens.s16),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+        child: Wrap(
+          spacing: AppSpaceTokens.s24,
+          runSpacing: AppSpaceTokens.s12,
+          children: <Widget>[
+            AppStat(
+              label: l10n.modelWalks,
+              value: formatCount(profile.walksCount),
+            ),
+            AppStat(
+              label: l10n.modelShoots,
+              value: formatCount(profile.shootsCount),
+            ),
+            if (profile.heightCm != null)
+              AppStat(
+                label: l10n.modelHeight,
+                value: l10n.modelHeightValue('${profile.heightCm}'),
+              ),
+          ],
+        ),
+      ),
+      if (profile.bio.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s16,
+            0,
+          ),
+          child: Text(
+            profile.bio,
+            style: type.body.copyWith(color: colors.textPrimary),
+          ),
+        ),
+      if (sizeStats.isNotEmpty) ...<Widget>[
+        AppSectionHead(l10n.modelSizesTitle),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+          child: Wrap(
+            spacing: AppSpaceTokens.s24,
+            runSpacing: AppSpaceTokens.s12,
+            children: <Widget>[
+              for (final (label, value) in sizeStats)
+                AppStat(label: label, value: value),
+            ],
+          ),
+        ),
+      ],
+      Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpaceTokens.s16,
+          AppSpaceTokens.s16,
+          AppSpaceTokens.s16,
+          0,
+        ),
+        child: canBook
+            ? Button(
+                label: l10n.modelBook,
+                expand: true,
+                onPressed: () =>
+                    unawaited(showBookingSheet(context, profile: profile)),
+              )
+            : Text(
+                profile.bookable ? '' : l10n.modelNotBookable,
+                style: type.caption.copyWith(color: colors.textSecondary),
+              ),
+      ),
+      AppSectionHead(l10n.modelPortfolio),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+        child: profile.portfolio.isEmpty
+            ? Text(
+                l10n.modelPortfolioEmpty,
+                style: type.body.copyWith(color: colors.textSecondary),
+              )
+            : ModelTiles(
+                shrinkWrap: true,
+                tiles: <ModelTileData>[
+                  for (final (index, item) in profile.portfolio.indexed)
+                    ModelTileData(
+                      title: item.title,
+                      meta: item.kind == PortfolioKind.walk
+                          ? l10n.modelPortfolioKindWalk
+                          : l10n.modelPortfolioKindShoot,
+                      imageUrl: item.mediaUrl,
+                      onPressed: () => unawaited(
+                        showPortfolioViewer(
+                          context,
+                          initial: index,
+                          pictures: <ViewerPicture>[
+                            for (final picture in profile.portfolio)
+                              ViewerPicture(
+                                title: picture.title,
+                                imageUrl: picture.mediaUrl,
+                              ),
+                          ],
                         ),
                       ),
-                  ],
-                ),
-                AsyncError() => Text(
-                  l10n.modelLoadFailedTitle,
-                  style: type.body.copyWith(color: colors.textSecondary),
-                ),
-                _ => const ModelGridSkeleton(count: 2),
-              },
+                    ),
+                ],
+              ),
+      ),
+      AppSectionHead(l10n.modelTaggedLooks),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+        child: switch (tagged) {
+          AsyncValue(:final value?)
+              when value.items.isEmpty && !value.hasMore =>
+            Text(
+              l10n.modelTaggedEmpty,
+              style: type.body.copyWith(color: colors.textSecondary),
             ),
-          ]),
-        ),
-        if (taggedState != null)
-          PagedFooter<TaggedLook>(
-            state: taggedState,
-            onRetry: () => unawaited(taggedList.retry()),
+          AsyncValue(:final value?) => ModelTiles(
+            shrinkWrap: true,
+            tiles: <ModelTileData>[
+              for (final look in value.items)
+                ModelTileData(
+                  title: look.caption,
+                  meta: look.designer,
+                  imageUrl: look.imageUrl,
+                  onPressed: () => unawaited(
+                    PostDetailRoute(id: look.id).push<void>(context),
+                  ),
+                ),
+            ],
           ),
-      ],
+          AsyncError() => Text(
+            l10n.modelLoadFailedTitle,
+            style: type.body.copyWith(color: colors.textSecondary),
+          ),
+          _ => const ModelGridSkeleton(count: 2),
+        },
+      ),
+    ];
+    final loaded = tagged.value;
+    if (loaded == null) {
+      return ListView(
+        padding: appScrollPadding(
+          context,
+          const EdgeInsets.only(bottom: AppSpaceTokens.s24),
+        ),
+        children: children,
+      );
+    }
+    final notifier = ref.read(
+      modelTaggedLooksProvider(profile.person.username).notifier,
+    );
+    return PagedChildrenView<TaggedLook>(
+      state: loaded,
+      notifier: notifier,
+      onRefresh: () async {
+        ref.invalidate(modelProfileProvider(profile.person.username));
+        await notifier.refresh();
+      },
+      children: children,
     );
   }
 }

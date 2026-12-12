@@ -57,7 +57,7 @@ void main() {
     await tester.tap(find.widgetWithText(Button, 'Send Request'));
     await tester.pumpAndSettle();
 
-    final passes = await _repo(tester).myAccreditations();
+    final passes = (await _repo(tester).myAccreditationsPage()).items;
     expect(passes.single.eventId, 'event-live-1');
     expect(passes.single.note, 'Covering the show');
     expect(find.text('Press Access Requested'), findsOneWidget);

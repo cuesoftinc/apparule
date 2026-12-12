@@ -93,15 +93,14 @@ class AppRefreshScrollView extends StatelessWidget {
           )
         : view;
     final ask = onNearEnd;
-    if (ask == null) return shell;
     return NotificationListener<ScrollNotification>(
       onNotification: (n) {
-        if (n.depth == 0 && nearEnd(n.metrics)) ask();
+        if (ask != null && n.depth == 0 && nearEnd(n.metrics)) ask();
         return false;
       },
       child: NotificationListener<ScrollMetricsNotification>(
         onNotification: (n) {
-          if (n.depth == 0 && nearEnd(n.metrics)) ask();
+          if (ask != null && n.depth == 0 && nearEnd(n.metrics)) ask();
           return false;
         },
         child: shell,

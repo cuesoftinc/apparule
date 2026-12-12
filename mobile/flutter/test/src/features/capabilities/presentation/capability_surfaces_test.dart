@@ -166,9 +166,9 @@ void main() {
         isFalse,
       );
       final runwaysOn = await on.read(runwaysProvider.future);
-      expect(runwaysOn.streams.any((s) => liveOrUpcoming(s.state)), isTrue);
+      expect(runwaysOn.items.any((s) => liveOrUpcoming(s.state)), isTrue);
       final runwaysOff = await off.read(runwaysProvider.future);
-      expect(runwaysOff.streams.any((s) => liveOrUpcoming(s.state)), isFalse);
+      expect(runwaysOff.items.any((s) => liveOrUpcoming(s.state)), isFalse);
     });
 
     test('no live-start notification, and it never dots the bell', () async {

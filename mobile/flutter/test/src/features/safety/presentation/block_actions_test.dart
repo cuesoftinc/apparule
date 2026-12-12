@@ -91,17 +91,17 @@ void main() {
     container
       ..listen(eventsListProvider, (_, _) {})
       ..listen(runwaysProvider, (_, _) {});
-    final events = await container.read(eventsListProvider.future);
+    final events = (await container.read(eventsListProvider.future)).items;
     final host = events.first.host;
     final hosted = <String>{
       for (final e in events)
         if (e.host == host) e.id,
     };
-    final runways = await container.read(runwaysProvider.future);
-    final streamHost = runways.streams.first.host;
+    final runways = (await container.read(runwaysProvider.future)).items;
+    final streamHost = runways.first.host;
     // Read before the block: both lists show the hosts.
     expect(hosted, isNotEmpty);
-    expect(runways.streams.map((s) => s.host), contains(streamHost));
+    expect(runways.map((s) => s.host), contains(streamHost));
 
     final actions = container.read(blockActionsProvider.notifier);
     await actions.block(host);
@@ -110,12 +110,12 @@ void main() {
     expect(
       (await container.read(
         eventsListProvider.future,
-      )).map((e) => e.id).toSet().intersection(hosted),
+      )).items.map((e) => e.id).toSet().intersection(hosted),
       isEmpty,
       reason: "the blocked host's events still list",
     );
     expect(
-      (await container.read(runwaysProvider.future)).streams.map((s) => s.host),
+      (await container.read(runwaysProvider.future)).items.map((s) => s.host),
       isNot(contains(streamHost)),
     );
     expect(
@@ -126,7 +126,7 @@ void main() {
     await actions.unblock(host);
     await _settle();
     expect(
-      (await container.read(eventsListProvider.future)).map((e) => e.id),
+      (await container.read(eventsListProvider.future)).items.map((e) => e.id),
       containsAll(hosted),
     );
   });
@@ -491,6 +491,7 @@ void main() {
       'event page': eventDetailProvider(event),
       'guest list': guestListProvider((id: event, going: true)),
       'fashion week': fashionWeekDetailProvider(event),
+      'fashion week events': weekEventsProvider(event),
       'live look': lookProvider(post.id),
       'Blocked Accounts': blockedAccountsProvider,
     };

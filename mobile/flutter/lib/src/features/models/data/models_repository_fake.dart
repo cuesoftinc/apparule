@@ -224,6 +224,13 @@ class ModelsRepositoryFake with FailNextSeam implements ModelsRepository {
   }
 
   @override
+  Future<PagedPage<ModelSummary>> modelsPage({
+    String? city,
+    String? query,
+    String? cursor,
+  }) async => pageOfList(await models(city: city, query: query), cursor);
+
+  @override
   Future<ModelProfile> model(String username) async {
     final seed = _seed(username);
     if (seed == null || seed.minor) {
@@ -363,17 +370,18 @@ class ModelsRepositoryFake with FailNextSeam implements ModelsRepository {
   }
 
   @override
-  Future<List<ModelBooking>> bookings(
+  Future<PagedPage<ModelBooking>> bookingsPage(
     BookingSide side, {
     BookingState? state,
-  }) async => <ModelBooking>[
+    String? cursor,
+  }) async => pageOfList(<ModelBooking>[
     for (final booking in _bookings)
       if ((side == BookingSide.model
               ? booking.model.username == viewer
               : booking.requester.username == viewer) &&
           (state == null || booking.state == state))
         booking,
-  ];
+  ], cursor);
 
   Future<ModelBooking> _update(
     String id,

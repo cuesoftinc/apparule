@@ -5,10 +5,27 @@ import 'package:apparule/src/features/models/domain/model_models.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show FutureProviderFamily;
 
-/// The discovery list for a search query (name or city); empty lists all.
-final FutureProviderFamily<List<ModelSummary>, String> modelsListProvider =
-    FutureProvider.autoDispose.family<List<ModelSummary>, String>(
-      (ref, query) => ref.watch(modelsRepositoryProvider).models(query: query),
+/// The discovery list for a search query (name or city), in pages; empty
+/// lists all.
+class ModelsListNotifier extends PagedNotifier<ModelSummary> {
+  ModelsListNotifier(this.query);
+
+  final String query;
+
+  @override
+  Future<PagedPage<ModelSummary>> fetchPage(String? cursor) => ref
+      .read(modelsRepositoryProvider)
+      .modelsPage(query: query, cursor: cursor);
+
+  @override
+  Object keyOf(ModelSummary item) => item.person.username;
+}
+
+// A family provider has no writable declared type.
+// ignore: specify_nonobvious_property_types
+final modelsListProvider = AsyncNotifierProvider.autoDispose
+    .family<ModelsListNotifier, PagedState<ModelSummary>, String>(
+      ModelsListNotifier.new,
     );
 
 final FutureProviderFamily<ModelProfile, String> modelProfileProvider =
@@ -16,14 +33,7 @@ final FutureProviderFamily<ModelProfile, String> modelProfileProvider =
       (ref, username) => ref.watch(modelsRepositoryProvider).model(username),
     );
 
-/// The looks that tag a model, a page at a time.
-// The family provider type has no public name.
-// ignore: specify_nonobvious_property_types
-final modelTaggedLooksProvider = AsyncNotifierProvider.autoDispose
-    .family<ModelTaggedLooksNotifier, PagedState<TaggedLook>, String>(
-      ModelTaggedLooksNotifier.new,
-    );
-
+/// The looks a model is tagged in, in pages.
 class ModelTaggedLooksNotifier extends PagedNotifier<TaggedLook> {
   ModelTaggedLooksNotifier(this.username);
 
@@ -38,14 +48,37 @@ class ModelTaggedLooksNotifier extends PagedNotifier<TaggedLook> {
   Object keyOf(TaggedLook item) => item.id;
 }
 
+// A family provider has no writable declared type.
+// ignore: specify_nonobvious_property_types
+final modelTaggedLooksProvider = AsyncNotifierProvider.autoDispose
+    .family<ModelTaggedLooksNotifier, PagedState<TaggedLook>, String>(
+      ModelTaggedLooksNotifier.new,
+    );
+
 final FutureProvider<MyModelProfile> myModelProfileProvider =
     FutureProvider.autoDispose<MyModelProfile>(
       (ref) => ref.watch(modelsRepositoryProvider).myProfile(),
     );
 
-final FutureProviderFamily<List<ModelBooking>, BookingSide> bookingsProvider =
-    FutureProvider.autoDispose.family<List<ModelBooking>, BookingSide>(
-      (ref, side) => ref.watch(modelsRepositoryProvider).bookings(side),
+/// One side of the viewer's bookings, in pages.
+class BookingsNotifier extends PagedNotifier<ModelBooking> {
+  BookingsNotifier(this.side);
+
+  final BookingSide side;
+
+  @override
+  Future<PagedPage<ModelBooking>> fetchPage(String? cursor) =>
+      ref.read(modelsRepositoryProvider).bookingsPage(side, cursor: cursor);
+
+  @override
+  Object keyOf(ModelBooking item) => item.id;
+}
+
+// A family provider has no writable declared type.
+// ignore: specify_nonobvious_property_types
+final bookingsProvider = AsyncNotifierProvider.autoDispose
+    .family<BookingsNotifier, PagedState<ModelBooking>, BookingSide>(
+      BookingsNotifier.new,
     );
 
 /// The models tagged in a post after the viewer changed them, by post id;

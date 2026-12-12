@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/api_json.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/ads/data/ads_json.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
@@ -62,6 +63,23 @@ class AdsRepositoryApi implements AdsRepository {
         );
         return <Campaign>[for (final row in rows) campaignFromJson(row)];
       });
+
+  @override
+  Future<PagedPage<Campaign>> campaignsPage({
+    CampaignStatus? status,
+    String? cursor,
+  }) => mapApiErrors(() async {
+    final page = await fetchPage(
+      _dio,
+      '$_ads/campaigns',
+      query: <String, Object?>{'status': ?status?.wireName},
+      cursor: cursor,
+      limit: 20,
+    );
+    return PagedPage<Campaign>(<Campaign>[
+      for (final row in page.items) campaignFromJson(row),
+    ], page.nextCursor);
+  });
 
   @override
   Future<Campaign> campaign(String id) => mapApiErrors(() async {
@@ -301,10 +319,18 @@ class AdsRepositoryApi implements AdsRepository {
   });
 
   @override
-  Future<List<Receipt>> receipts() => mapApiErrors(() async {
-    final rows = await fetchAll(_dio, '$_ads/receipts');
-    return <Receipt>[for (final row in rows) receiptFromJson(row)];
-  });
+  Future<PagedPage<Receipt>> receiptsPage({String? cursor}) =>
+      mapApiErrors(() async {
+        final page = await fetchPage(
+          _dio,
+          '$_ads/receipts',
+          cursor: cursor,
+          limit: 20,
+        );
+        return PagedPage<Receipt>(<Receipt>[
+          for (final row in page.items) receiptFromJson(row),
+        ], page.nextCursor);
+      });
 
   @override
   Future<Receipt> receipt(String id) => mapApiErrors(() async {

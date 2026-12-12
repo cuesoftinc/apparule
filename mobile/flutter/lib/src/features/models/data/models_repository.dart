@@ -9,10 +9,16 @@ abstract class ModelsRepository {
   /// (name or username) narrow the list.
   Future<List<ModelSummary>> models({String? city, String? query});
 
+  /// One page of [models].
+  Future<PagedPage<ModelSummary>> modelsPage({
+    String? city,
+    String? query,
+    String? cursor,
+  });
+
   Future<ModelProfile> model(String username);
 
-  /// One page of the looks that tag [username]; [cursor] is the previous
-  /// page's `nextCursor`, null opens the first.
+  /// One page of the looks [username] is tagged in.
   Future<PagedPage<TaggedLook>> taggedLooksPage(
     String username, {
     String? cursor,
@@ -36,7 +42,11 @@ abstract class ModelsRepository {
   /// accepted booking over those days.
   Future<ModelBooking> requestBooking(String username, BookingRequest request);
 
-  Future<List<ModelBooking>> bookings(BookingSide side, {BookingState? state});
+  Future<PagedPage<ModelBooking>> bookingsPage(
+    BookingSide side, {
+    BookingState? state,
+    String? cursor,
+  });
 
   Future<ModelBooking> accept(String id);
 

@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:apparule/src/core/paging/app_refresh_scroll_view.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/ui/skeleton.dart' show SkeletonFill;
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/features/models/data/models_repository.dart';
@@ -74,12 +74,13 @@ class _GatedModels extends ModelsRepositoryFake {
   }
 
   @override
-  Future<List<ModelBooking>> bookings(
+  Future<PagedPage<ModelBooking>> bookingsPage(
     BookingSide side, {
     BookingState? state,
+    String? cursor,
   }) async {
     await gate.future;
-    return super.bookings(side, state: state);
+    return super.bookingsPage(side, state: state, cursor: cursor);
   }
 }
 
@@ -247,9 +248,8 @@ void main() {
         find.text('Walks'),
         200,
         scrollable: find
-            .descendant(
-              of: find.byType(AppRefreshScrollView),
-              matching: find.byType(Scrollable),
+            .byWidgetPredicate(
+              (w) => w is Scrollable && w.axis == Axis.vertical,
             )
             .first,
       );
@@ -351,9 +351,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Book Inès Benali'), findsNothing);
-      final sent = (await repo.bookings(
+      final sent = (await repo.bookingsPage(
         BookingSide.requester,
-      )).firstWhere((b) => b.startsOn == DateTime(2026, 12, 15));
+      )).items.firstWhere((b) => b.startsOn == DateTime(2026, 12, 15));
       expect(sent.state, BookingState.pending);
       expect(sent.note, 'Lookbook day');
     });

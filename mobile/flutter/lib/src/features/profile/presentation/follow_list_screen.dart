@@ -67,8 +67,7 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
     // The tabs count everyone, not the pages loaded so far.
     final profile = ref
         .watch(publicProfileViewModelProvider(widget.username))
-        .value
-        ?.profile;
+        .value;
     final followersCount =
         profile?.followersCount ?? followers.value?.items.length ?? 0;
     final followingCount =

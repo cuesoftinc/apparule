@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/paged_children_view.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -40,88 +41,96 @@ class EventPressScreen extends ConsumerWidget {
       if (ok) ref.invalidate(eventAccreditationsProvider(eventId));
     }
 
-    return LivePage(
-      title: l10n.pressAccreditationsTitle,
-      body: ListView(
-        children: <Widget>[
-          AppFlatRow(
-            icon: AppIcons.image,
-            title: l10n.pressKitTitle,
-            onPressed: () =>
-                unawaited(EventPressKitRoute(id: eventId).push<void>(context)),
-          ),
-          AppSectionHead(l10n.pressAccreditationsTitle),
-          switch (requests) {
-            AsyncValue(:final value?) when value.isEmpty => Padding(
-              padding: const EdgeInsets.all(AppSpaceTokens.s16),
-              child: Text(
-                l10n.pressAccreditationsEmpty,
-                style: context.appType.body.copyWith(
-                  color: context.appColors.textSecondary,
-                ),
+    final children = <Widget>[
+      AppFlatRow(
+        icon: AppIcons.image,
+        title: l10n.pressKitTitle,
+        onPressed: () =>
+            unawaited(EventPressKitRoute(id: eventId).push<void>(context)),
+      ),
+      AppSectionHead(l10n.pressAccreditationsTitle),
+      switch (requests) {
+        AsyncValue(:final value?) when value.items.isEmpty && !value.hasMore =>
+          Padding(
+            padding: const EdgeInsets.all(AppSpaceTokens.s16),
+            child: Text(
+              l10n.pressAccreditationsEmpty,
+              style: context.appType.body.copyWith(
+                color: context.appColors.textSecondary,
               ),
             ),
-            AsyncValue(:final value?) => Column(
-              children: <Widget>[
-                for (final request in value)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpaceTokens.s16,
-                      vertical: AppSpaceTokens.s8,
+          ),
+        AsyncValue(:final value?) => Column(
+          children: <Widget>[
+            for (final request in value.items)
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpaceTokens.s16,
+                  vertical: AppSpaceTokens.s8,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: AppSpaceTokens.s8,
+                  children: <Widget>[
+                    Text(
+                      '${request.pressName} · ${request.outlet}',
+                      style: context.appType.bodyStrong,
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: AppSpaceTokens.s8,
-                      children: <Widget>[
-                        Text(
-                          '${request.pressName} · ${request.outlet}',
-                          style: context.appType.bodyStrong,
-                        ),
-                        Text(
-                          request.pressBadge
-                              ? l10n.verificationVerified
-                              : l10n.verificationUnverified,
-                          style: context.appType.caption,
-                        ),
-                        if (request.note.isNotEmpty) Text(request.note),
-                        if (request.state == AccreditationState.requested)
-                          Row(
-                            spacing: AppSpaceTokens.s8,
-                            children: <Widget>[
-                              Button(
-                                label: l10n.pressApprove,
-                                size: ButtonSize.sm,
-                                onPressed: () =>
-                                    unawaited(decide(request, approve: true)),
-                              ),
-                              Button(
-                                label: l10n.pressDecline,
-                                kind: ButtonKind.secondary,
-                                size: ButtonSize.sm,
-                                onPressed: () =>
-                                    unawaited(decide(request, approve: false)),
-                              ),
-                            ],
-                          )
-                        else
-                          Text(
-                            accreditationLabel(context, request.state),
-                            style: context.appType.caption,
+                    Text(
+                      request.pressBadge
+                          ? l10n.verificationVerified
+                          : l10n.verificationUnverified,
+                      style: context.appType.caption,
+                    ),
+                    if (request.note.isNotEmpty) Text(request.note),
+                    if (request.state == AccreditationState.requested)
+                      Row(
+                        spacing: AppSpaceTokens.s8,
+                        children: <Widget>[
+                          Button(
+                            label: l10n.pressApprove,
+                            size: ButtonSize.sm,
+                            onPressed: () =>
+                                unawaited(decide(request, approve: true)),
                           ),
-                      ],
-                    ),
-                  ),
-              ],
+                          Button(
+                            label: l10n.pressDecline,
+                            kind: ButtonKind.secondary,
+                            size: ButtonSize.sm,
+                            onPressed: () =>
+                                unawaited(decide(request, approve: false)),
+                          ),
+                        ],
+                      )
+                    else
+                      Text(
+                        accreditationLabel(context, request.state),
+                        style: context.appType.caption,
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+        AsyncError() => LiveLoadFailed(
+          title: l10n.pressLoadFailedTitle,
+          onRetry: () => ref.invalidate(eventAccreditationsProvider(eventId)),
+        ),
+        _ => const LiveRowsSkeleton(),
+      },
+    ];
+    final loaded = requests.value;
+    return LivePage(
+      title: l10n.pressAccreditationsTitle,
+      body: loaded == null
+          ? ListView(children: children)
+          : PagedChildrenView<Accreditation>(
+              state: loaded,
+              notifier: ref.read(eventAccreditationsProvider(eventId).notifier),
+              padding: EdgeInsets.zero,
+              screenInsets: false,
+              children: children,
             ),
-            AsyncError() => LiveLoadFailed(
-              title: l10n.pressLoadFailedTitle,
-              onRetry: () =>
-                  ref.invalidate(eventAccreditationsProvider(eventId)),
-            ),
-            _ => const LiveRowsSkeleton(),
-          },
-        ],
-      ),
     );
   }
 }
