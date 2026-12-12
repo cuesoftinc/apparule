@@ -2,6 +2,7 @@ import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -73,24 +74,26 @@ class GroupInfoScreen extends ConsumerWidget {
                   info: value,
                   onBack: () => _back(context),
                 ),
-                AsyncError(:final error) when isNoAccess(error) => Center(
-                  child: SingleChildScrollView(
-                    child: StateMessage(
-                      kind: StateMessageKind.empty,
-                      icon: AppIcons.lock,
-                      title: l10n.groupGoneTitle,
-                      body: l10n.groupGoneBody,
-                      actionLabel: l10n.groupGoneAction,
-                      onAction: () {
-                        ref
-                            .read(selectedConversationProvider.notifier)
-                            .select(null);
-                        ref.read(openGroupInfoProvider.notifier).open(null);
-                        const MessagesRoute().go(context);
-                      },
+                AsyncError(:final error)
+                    when isNoAccess(error) || isNotFound(error) =>
+                  Center(
+                    child: SingleChildScrollView(
+                      child: StateMessage(
+                        kind: StateMessageKind.empty,
+                        icon: AppIcons.lock,
+                        title: l10n.groupGoneTitle,
+                        body: l10n.groupGoneBody,
+                        actionLabel: l10n.groupGoneAction,
+                        onAction: () {
+                          ref
+                              .read(selectedConversationProvider.notifier)
+                              .select(null);
+                          ref.read(openGroupInfoProvider.notifier).open(null);
+                          const MessagesRoute().go(context);
+                        },
+                      ),
                     ),
                   ),
-                ),
                 AsyncError() => Center(
                   child: SingleChildScrollView(
                     child: StateMessage(

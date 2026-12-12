@@ -27,6 +27,7 @@ import {
   OrderPaneError,
   OrderPaneLoading,
   OrderPaneNoAccess,
+  OrderPaneNotFound,
   PaneSection,
 } from "./OrderPane";
 import { useViewerRole } from "./order-pane-data";
@@ -119,6 +120,9 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
 
   const toIndex = () => router.push("/dashboard/orders");
   if (detail.loading) return <OrderPaneLoading onBack={toIndex} />;
+  if (detail.notFound) {
+    return <OrderPaneNotFound title={t("Order")} onBack={toIndex} />;
+  }
   if (detail.noAccess) {
     return <OrderPaneNoAccess title={t("Order")} onBack={toIndex} />;
   }

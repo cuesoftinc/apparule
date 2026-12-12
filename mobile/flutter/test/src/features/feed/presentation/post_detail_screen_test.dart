@@ -52,7 +52,7 @@ void main() {
   ) async {
     await bootToPost(tester, postRepository: _Closed());
 
-    expect(find.text('This post is not available'), findsOneWidget);
+    expect(find.text('This post isn’t available'), findsOneWidget);
     expect(
       find.text('It may have been removed or made private.'),
       findsOneWidget,
