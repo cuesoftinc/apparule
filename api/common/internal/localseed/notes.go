@@ -86,7 +86,7 @@ func (r *run) orderNotes(tx pgx.Tx, customer string, plan orderPlan, st *postSta
 	case "shipped":
 		text, unread = fmt.Sprintf("%s shipped your order #%s", designer, o.OrderNumber), true
 	case "delivered":
-		text = fmt.Sprintf("Order #%s was delivered — payout released to %s", o.OrderNumber, designer)
+		text = fmt.Sprintf("Order #%s was delivered", o.OrderNumber)
 	case "declined":
 		text = fmt.Sprintf("%s declined request #%s", designer, o.OrderNumber)
 	case "disputed":
