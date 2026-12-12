@@ -19,7 +19,6 @@ import 'package:apparule/src/core/ui/app_haptics.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/camera_chrome.dart';
 import 'package:apparule/src/core/ui/capture_outline_paths.dart'
     show CaptureBody;
 import 'package:apparule/src/core/ui/capture_overlay.dart';
@@ -402,6 +401,39 @@ class _ResultsSignalState extends ConsumerState<_ResultsSignal> {
   Widget build(BuildContext context) => widget.child;
 }
 
+/// The flip control: a 44 pt round media chip (the fill the mode strip and
+/// hints use over the camera) so the glyph reads on light and dark previews.
+class _FlipChip extends StatelessWidget {
+  const _FlipChip({required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return SizedBox.square(
+      dimension: 44,
+      child: AppTapArea(
+        onPressed: onPressed,
+        radius: BorderRadius.circular(context.appRadii.full),
+        semanticLabel: label,
+        builder: (context, state) => DecoratedBox(
+          decoration: BoxDecoration(
+            color: colors.mediaPill,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            AppIcons.flip,
+            size: AppIconTokens.md,
+            color: colors.textOnMedia,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Viewfinder step (Figma `Capture · Front`, 27:291 and 37:439): inline
 /// header with Help, the step indicator, the camera card with the Capture
 /// Kit outline and guide pill, four numbered tips and the capture controls
@@ -496,16 +528,13 @@ class _CameraStep extends StatelessWidget {
           PositionedDirectional(
             bottom: AppSpaceTokens.s4,
             end: AppSpaceTokens.s32,
-            child: CreatorTool(
-              spec: CreatorToolSpec(
-                icon: AppIcons.flip,
-                label: state.facing == CameraFacing.back
-                    ? l10n.captureFlipToFront
-                    : l10n.captureFlipToBack,
-                onPressed: counting
-                    ? null
-                    : () => unawaited(viewModel.flipCamera()),
-              ),
+            child: _FlipChip(
+              label: state.facing == CameraFacing.back
+                  ? l10n.captureFlipToFront
+                  : l10n.captureFlipToBack,
+              onPressed: counting
+                  ? null
+                  : () => unawaited(viewModel.flipCamera()),
             ),
           ),
       ],
