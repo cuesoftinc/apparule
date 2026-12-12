@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.4] - 2026-12-12
+
+### Fixed
+
+- Landing sections hand off colour with long, smooth blends.
+- Scenes renders run their scene's full height and meet edge to edge.
+
 ## [1.2.3] - 2026-12-12
 
 ### Added
