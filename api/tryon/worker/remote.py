@@ -62,8 +62,9 @@ class RemoteGarments:
         per_minute: int = 0,
         now: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], None] = time.sleep,
+        job_env: dict[str, str] | None = None,
     ):
-        self._blobs, self._jobs, self._reader = blobs, jobs, reader
+        self._blobs, self._jobs, self._reader, self._job_env = blobs, jobs, reader, dict(job_env or {})
         self._root, self._job, self._limit = jobs_root(prefix), job, limit
         self._per_minute, self._now, self._sleep = per_minute, now, sleep
         self._starts: deque[float] = deque()
@@ -130,7 +131,7 @@ class RemoteGarments:
             put_new(self._blobs, f"{base}/request.json", json.dumps({"job": job, "reading": reading}).encode(), "application/json")
             try:
                 self._wait_for_start(cancelled)
-                execution = self._jobs.start(self._job, {"TRYON_JOB_REQUEST": f"{base}/request.json"}, self._limit)
+                execution = self._jobs.start(self._job, {**self._job_env, "TRYON_JOB_REQUEST": f"{base}/request.json"}, self._limit)
                 log.info("drape job started", extra={"job_id": job_id, "execution": execution.short})
                 self._jobs.wait(execution, self._limit + 60, cancelled)
             except QuotaBusy as exc:
