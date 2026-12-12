@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { CommissionRequest } from "@/models";
-import { fixtureOrder } from "@/components/ui/fixtures";
+import { fixtureOrder, noMorePages } from "@/components/ui/fixtures";
 
 const useOrdersMock = vi.fn();
 const push = vi.fn();
@@ -50,6 +50,7 @@ function show(
     loading: state.loading ?? false,
     error: state.error ?? null,
     reload,
+    more: noMorePages,
   });
   render(
     <OrdersFrame>

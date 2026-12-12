@@ -31,6 +31,8 @@ export function useReelComments(
   const [items, setItems] = useState<ReelComment[]>([]);
   const [status, setStatus] = useState<CommentStatus>("loading");
   const [cursor, setCursor] = useState<string | null>(null);
+  const [more, setMore] = useState<"idle" | "loading" | "failed">("idle");
+  const moreBusy = useRef(false);
   const [posting, setPosting] = useState<Set<string>>(new Set());
   const [sendFailed, setSendFailed] = useState(false);
   const [boundId, setBoundId] = useState(reelId);
@@ -42,6 +44,7 @@ export function useReelComments(
     setItems([]);
     setStatus("loading");
     setCursor(null);
+    setMore("idle");
     setSendFailed(false);
   }
 
@@ -75,14 +78,24 @@ export function useReelComments(
   useOnBlockChange(() => void load());
 
   const loadMore = useCallback(() => {
-    if (!reelId || !cursor) return;
-    void reelsRepo.comments(reelId, cursor).then((page) => {
-      setItems((prev) => [
-        ...prev,
-        ...page.items.filter((c) => !prev.some((p) => p.id === c.id)),
-      ]);
-      setCursor(page.next_cursor);
-    });
+    if (!reelId || !cursor || moreBusy.current) return;
+    moreBusy.current = true;
+    setMore("loading");
+    void reelsRepo.comments(reelId, cursor).then(
+      (page) => {
+        moreBusy.current = false;
+        setItems((prev) => [
+          ...prev,
+          ...page.items.filter((c) => !prev.some((p) => p.id === c.id)),
+        ]);
+        setCursor(page.next_cursor ?? null);
+        setMore("idle");
+      },
+      () => {
+        moreBusy.current = false;
+        setMore("failed");
+      },
+    );
   }, [reelId, cursor]);
 
   const send = useCallback(
@@ -171,6 +184,8 @@ export function useReelComments(
     threads,
     empty: status === "ready" && items.length === 0,
     hasMore: cursor !== null,
+    loadingMore: more === "loading",
+    loadMoreFailed: more === "failed",
     posting,
     sendFailed,
     retry,

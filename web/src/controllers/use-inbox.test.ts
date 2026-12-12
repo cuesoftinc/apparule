@@ -95,6 +95,42 @@ describe("useInbox", () => {
     expect(repo.inbox).toHaveBeenLastCalledWith("primary", "n1");
   });
 
+  it("a refresh reads page one again and keeps the pages loaded after it", async () => {
+    repo.inbox
+      .mockResolvedValueOnce({ items: [row("a"), row("b")], next_cursor: "n1" })
+      .mockResolvedValueOnce({ items: [row("c")], next_cursor: null });
+    const { result } = renderHook(() => useInbox("primary"));
+    await waitFor(() => expect(result.current.hasMore).toBe(true));
+    await act(() => result.current.loadMore());
+    expect(result.current.items.map((i) => i.id)).toEqual(["a", "b", "c"]);
+
+    repo.inbox.mockResolvedValue({
+      items: [row("b"), row("a")],
+      next_cursor: "n1",
+    });
+    await act(async () => {
+      window.dispatchEvent(new Event(INBOX_REFRESH_EVENT));
+    });
+    await waitFor(() =>
+      expect(result.current.items.map((i) => i.id)).toEqual(["b", "a", "c"]),
+    );
+    expect(result.current.hasMore).toBe(false);
+  });
+
+  it("a failed next page is flagged and loadMore retries it", async () => {
+    repo.inbox
+      .mockResolvedValueOnce({ items: [row("a")], next_cursor: "n1" })
+      .mockRejectedValueOnce(new Error("down"))
+      .mockResolvedValue({ items: [row("b")], next_cursor: null });
+    const { result } = renderHook(() => useInbox("primary"));
+    await waitFor(() => expect(result.current.hasMore).toBe(true));
+    await act(() => result.current.loadMore());
+    expect(result.current.loadMoreFailed).toBe(true);
+    await act(() => result.current.loadMore());
+    expect(result.current.loadMoreFailed).toBe(false);
+    expect(result.current.items.map((i) => i.id)).toEqual(["a", "b"]);
+  });
+
   it("an answer for the folder left behind never replaces the one shown", async () => {
     let lateRequests: (v: unknown) => void = () => undefined;
     const { result, rerender } = renderHook(({ f }) => useInbox(f), {

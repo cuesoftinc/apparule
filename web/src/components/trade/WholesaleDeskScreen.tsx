@@ -5,7 +5,7 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/Button";
+import { PagedFooter } from "@/components/ui/PagedFooter";
 import { Chip } from "@/components/ui/Chip";
 import {
   PaneError,
@@ -115,17 +115,14 @@ function List<T extends { id: string }>({
   ) : (
     <>
       <ul aria-label={label}>{items.map(row)}</ul>
-      {list.hasMore ? (
-        <div className="flex justify-center px-4 py-4">
-          <Button
-            kind="secondary"
-            loading={list.loadingMore}
-            onClick={() => void list.more()}
-          >
-            {t("Load More")}
-          </Button>
-        </div>
-      ) : null}
+      <PagedFooter
+        hasMore={list.hasMore}
+        loading={list.loadingMore}
+        failed={list.moreFailed}
+        onLoadMore={() => void list.more()}
+        count={items.length}
+        testId="wholesale-footer"
+      />
     </>
   );
 }

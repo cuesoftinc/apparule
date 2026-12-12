@@ -70,6 +70,8 @@ export function MessagesLayout({ children }: { children: ReactNode }) {
       loading={inbox.loading}
       error={inbox.error}
       hasMore={inbox.hasMore}
+      loadingMore={inbox.loadingMore}
+      loadMoreFailed={inbox.loadMoreFailed}
       requestsUnread={inbox.unread.requests > 0}
       query={query}
       onQuery={setQuery}

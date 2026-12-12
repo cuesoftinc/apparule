@@ -59,7 +59,10 @@ export const ticketsRepo = {
     ),
 
   /** GET /me/tickets */
-  mine: () => apiFetch<Page<MyTicket>>("/v1/me/tickets"),
+  mine: (cursor?: string) =>
+    apiFetch<Page<MyTicket>>(
+      `/v1/me/tickets${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
+    ),
 };
 
 export const invitesRepo = {

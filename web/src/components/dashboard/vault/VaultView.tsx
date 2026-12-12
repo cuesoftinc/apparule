@@ -253,6 +253,7 @@ export function VaultView({
         open={card === "history"}
         onOpenChange={(open) => setCard(open ? "history" : null)}
         sessions={complete}
+        more={vault.more}
         loading={vault.refreshing}
         system={units.system}
         activeId={complete[0]?.id ?? null}

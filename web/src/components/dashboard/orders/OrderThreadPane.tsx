@@ -38,6 +38,7 @@ import { Composer } from "@/components/ui/Composer";
 import { PaneError } from "@/components/dashboard/settings/PaneParts";
 import { OrderPaneNoAccess, OrderPaneNotFound } from "./OrderPane";
 import { Bone } from "@/components/ui/Skeleton";
+import { PagedFooter } from "@/components/ui/PagedFooter";
 import { TrackingTimeline, TrackingTimelineSkeleton } from "./TrackingTimeline";
 import { useViewerRole } from "./order-pane-data";
 import { canOpenDispute } from "./orders-copy";
@@ -352,6 +353,14 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
                 </Fragment>
               );
             })}
+            <PagedFooter
+              hasMore={thread.more.hasMore}
+              loading={thread.more.loadingMore}
+              failed={thread.more.loadMoreFailed}
+              onLoadMore={thread.more.loadMore}
+              count={thread.messages.length}
+              testId="order-thread-footer"
+            />
             {order?.shipping?.tracking_number ? (
               <div className="flex flex-col gap-3 rounded-2xl bg-raised py-4 md:px-page">
                 <Pill>{tNow("Tracking")}</Pill>

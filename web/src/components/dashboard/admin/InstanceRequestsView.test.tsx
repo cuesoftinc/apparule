@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   fireEvent,
   render,
@@ -8,6 +8,9 @@ import {
 } from "@testing-library/react";
 import type { InstanceRequestStatus, StaffInstanceRequest } from "@/models";
 import { InstanceRequestsView } from "./InstanceRequestsView";
+import { stubIntersection } from "@/components/ui/test-intersection";
+
+afterEach(() => vi.unstubAllGlobals());
 
 const showToast = vi.fn();
 const reload = vi.fn();
@@ -19,6 +22,7 @@ let queue: {
   hasMore: boolean;
   loading: boolean;
   loadingMore: boolean;
+  moreFailed: boolean;
   error: boolean;
   forbidden: boolean;
 };
@@ -72,6 +76,7 @@ beforeEach(() => {
     hasMore: false,
     loading: false,
     loadingMore: false,
+    moreFailed: false,
     error: false,
     forbidden: false,
   };
@@ -131,10 +136,19 @@ describe("InstanceRequestsView list", () => {
     ).toHaveLength(0);
   });
 
-  it("Load More reads the next page", () => {
+  it("reads the next page as the end of the list scrolls in", async () => {
+    const watch = stubIntersection();
     queue = { ...queue, hasMore: true };
     render(<InstanceRequestsView />);
-    fireEvent.click(screen.getByRole("button", { name: "Load More" }));
+    await watch.enter();
+    expect(more).toHaveBeenCalledTimes(1);
+  });
+
+  it("a failed next page shows Try Again, which reads it again", () => {
+    stubIntersection();
+    queue = { ...queue, hasMore: true, moreFailed: true };
+    render(<InstanceRequestsView />);
+    fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
     expect(more).toHaveBeenCalledTimes(1);
   });
 

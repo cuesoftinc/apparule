@@ -87,8 +87,10 @@ export const modelsRepo = {
     ),
 
   /** GET /me/bookings?as=&state= */
-  bookings: (as: BookingSide, state?: BookingState) =>
-    apiFetch<Page<ModelBooking>>(`/v1/me/bookings${query({ as, state })}`),
+  bookings: (as: BookingSide, state?: BookingState, cursor?: string) =>
+    apiFetch<Page<ModelBooking>>(
+      `/v1/me/bookings${query({ as, state, cursor })}`,
+    ),
 
   accept: (id: string) =>
     apiFetch<ModelBooking>(`/v1/bookings/${id}/accept`, { method: "POST" }),

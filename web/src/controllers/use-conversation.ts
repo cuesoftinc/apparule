@@ -78,6 +78,8 @@ export function useConversation(
   const [latest, setLatest] = useState<ChatMessage[]>([]);
   const [older, setOlder] = useState<ChatMessage[]>([]);
   const [before, setBefore] = useState<string | null>(null);
+  const [earlier, setEarlier] = useState<"idle" | "loading" | "failed">("idle");
+  const earlierBusy = useRef(false);
   const [loaded, setLoaded] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [gone, setGone] = useState(false);
@@ -208,13 +210,23 @@ export function useConversation(
   }, [load]);
 
   const loadEarlier = useCallback(async () => {
-    if (!before) return;
+    if (!before || earlierBusy.current) return;
+    earlierBusy.current = true;
+    setEarlier("loading");
     try {
       const page = await messagesRepo.messages(id, { before });
-      setOlder((prev) => [...[...page.items].reverse(), ...prev]);
+      setOlder((prev) => [
+        ...[...page.items]
+          .reverse()
+          .filter((m) => !prev.some((p) => p.id === m.id)),
+        ...prev,
+      ]);
       setBefore(page.next_cursor);
+      setEarlier("idle");
     } catch {
-      setStale(true);
+      setEarlier("failed");
+    } finally {
+      earlierBusy.current = false;
     }
   }, [id, before]);
 
@@ -448,6 +460,7 @@ export function useConversation(
     notifyTyping,
     reactions,
     hasEarlier: before !== null,
+    earlier,
     reload,
     loadEarlier,
     send,

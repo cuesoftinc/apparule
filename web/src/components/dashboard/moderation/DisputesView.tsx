@@ -11,6 +11,7 @@ import { useDisputes } from "@/controllers/use-disputes";
 import type { DisputeOutcome, StaffDispute } from "@/models";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { PagedFooter } from "@/components/ui/PagedFooter";
 import { Sheet } from "@/components/ui/Sheet";
 import { formatAgoPhrase, formatMoney, inputToMinor } from "@/lib/format";
 import {
@@ -313,7 +314,8 @@ function DisputesSkeleton() {
 
 export function DisputesView() {
   const t = useT();
-  const { disputes, loading, error, forbidden, reload, settle } = useDisputes();
+  const { disputes, loading, error, forbidden, reload, settle, more } =
+    useDisputes();
   const { showToast } = useToasts();
   const router = useRouter();
   const [settling, setSettling] = useState<StaffDispute | null>(null);
@@ -387,6 +389,16 @@ export function DisputesView() {
                 />
               ))}
             </ul>
+          )}
+          {loading ? null : (
+            <PagedFooter
+              hasMore={more.hasMore}
+              loading={more.loadingMore}
+              failed={more.loadMoreFailed}
+              onLoadMore={more.loadMore}
+              count={disputes.length}
+              testId="disputes-footer"
+            />
           )}
         </PageBody>
       )}

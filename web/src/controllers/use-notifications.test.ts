@@ -143,3 +143,71 @@ describe("useNotifications dismiss", () => {
     );
   });
 });
+
+describe("useNotifications paging", () => {
+  it("loads page one, then the next page with no duplicate, and retries a failed one", async () => {
+    list
+      .mockResolvedValueOnce({
+        items: [notice("n1", "like", null), notice("n2", "like", null)],
+        next_cursor: "c2",
+      })
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce({
+        items: [notice("n2", "like", null), notice("n3", "follow", null)],
+        next_cursor: null,
+      });
+    const { result } = renderHook(() => useNotifications());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(list).toHaveBeenCalledWith();
+    expect(result.current.hasMore).toBe(true);
+
+    act(() => result.current.loadMore());
+    await waitFor(() => expect(result.current.loadMoreFailed).toBe(true));
+
+    act(() => result.current.loadMore());
+    await waitFor(() => expect(result.current.hasMore).toBe(false));
+    expect(list).toHaveBeenLastCalledWith("c2");
+    expect(result.current.notifications.map((n) => n.id)).toEqual([
+      "n1",
+      "n2",
+      "n3",
+    ]);
+  });
+
+  it("a return to the tab reads page one again and keeps the loaded pages", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      list
+        .mockResolvedValueOnce({
+          items: [notice("n1", "like", null)],
+          next_cursor: "c2",
+        })
+        .mockResolvedValueOnce({
+          items: [notice("n2", "follow", null)],
+          next_cursor: null,
+        });
+      const { result } = renderHook(() => useNotifications());
+      await waitFor(() => expect(result.current.loading).toBe(false));
+      act(() => result.current.loadMore());
+      await waitFor(() => expect(result.current.notifications).toHaveLength(2));
+
+      list.mockResolvedValueOnce({
+        items: [notice("n0", "like", null), notice("n1", "like", null)],
+        next_cursor: "c2",
+      });
+      vi.setSystemTime(Date.now() + 60_000);
+      await act(async () => {
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      await waitFor(() =>
+        expect(result.current.notifications.map((n) => n.id)).toEqual([
+          "n0",
+          "n1",
+          "n2",
+        ]),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

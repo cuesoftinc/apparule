@@ -16,6 +16,7 @@ import type {
   VerificationQueueState,
 } from "@/models/entities/trade";
 import { Button } from "@/components/ui/Button";
+import { PagedFooter } from "@/components/ui/PagedFooter";
 import { Chip } from "@/components/ui/Chip";
 import { Input } from "@/components/ui/Input";
 import { Sheet } from "@/components/ui/Sheet";
@@ -392,17 +393,14 @@ export function VerificationsView() {
                 ))}
               </ul>
             )}
-            {queue.hasMore && !queue.loading ? (
-              <div className="flex justify-center px-4 py-4 md:px-0">
-                <Button
-                  kind="secondary"
-                  loading={queue.loadingMore}
-                  onClick={() => void queue.more()}
-                >
-                  {t("Load More")}
-                </Button>
-              </div>
-            ) : null}
+            <PagedFooter
+              hasMore={queue.hasMore && !queue.loading}
+              loading={queue.loadingMore}
+              failed={queue.moreFailed}
+              onLoadMore={() => void queue.more()}
+              count={queue.items.length}
+              testId="verifications-footer"
+            />
           </PageBody>
         </>
       )}

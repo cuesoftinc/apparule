@@ -9,6 +9,7 @@ import type { ThreadMessage } from "@/models";
 import { quoteFor } from "@/lib/thread-quote";
 import { messagesRepo } from "@/models/repositories/messages-repo";
 import { ordersRepo } from "@/models/repositories/orders-repo";
+import { useMorePages } from "./use-more-pages";
 
 const TYPING_MS = 1600;
 
@@ -38,6 +39,20 @@ export function useThread(
   // `send` diffs against it to spot the scripted counterparty reply.
   const knownIds = useRef<Set<string>>(new Set());
   const messagesRef = useRef<OutgoingMessage[]>([]);
+  // The thread answers oldest first, so the next pages follow the last message.
+  const more = useMorePages<ThreadMessage>(
+    (cursor) => ordersRepo.messages(orderId, cursor),
+    (page) => {
+      for (const m of page) knownIds.current.add(m.id);
+      setMessages((prev) => [
+        ...prev,
+        ...page
+          .filter((m) => !prev.some((p) => p.id === m.id))
+          .map((m) => ({ ...m, state: "sent" as const })),
+      ]);
+    },
+  );
+  const { start: startMore } = more;
   const refused = useRef(onSendRefused);
   useEffect(() => {
     refused.current = onSendRefused;
@@ -53,6 +68,7 @@ export function useThread(
         if (cancelled) return;
         knownIds.current = new Set(page.items.map((m) => m.id));
         setMessages(page.items.map((m) => ({ ...m, state: "sent" })));
+        startMore(page.next_cursor);
         setError(false);
         setLoading(false);
       },
@@ -66,7 +82,7 @@ export function useThread(
       cancelled = true;
       if (typingTimer.current) clearTimeout(typingTimer.current);
     };
-  }, [orderId, attempt]);
+  }, [orderId, attempt, startMore]);
 
   /** Read the thread again after a failed first read. */
   const reload = useCallback(() => {
@@ -182,5 +198,5 @@ export function useThread(
     [send],
   );
 
-  return { messages, loading, error, reload, typing, send, retry };
+  return { messages, loading, error, reload, typing, send, retry, more };
 }

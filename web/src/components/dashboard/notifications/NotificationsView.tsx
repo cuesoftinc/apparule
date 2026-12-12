@@ -24,6 +24,7 @@ import { usePost } from "@/controllers/use-post";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { NotificationRow } from "@/components/ui/NotificationRow";
+import { PagedFooter } from "@/components/ui/PagedFooter";
 import { PostCard } from "@/components/ui/PostCard";
 import { useMediaQuery } from "@/components/reels/use-media-query";
 import { ListSkeleton } from "@/components/dashboard/settings/PaneParts";
@@ -100,6 +101,10 @@ export function NotificationsView() {
     markVisited,
     dismiss,
     followBack,
+    hasMore,
+    loadingMore,
+    loadMoreFailed,
+    loadMore,
   } = useNotifications();
   const [chosen, setChosen] = useState<string | null>(null);
   const [dialogPost, setDialogPost] = useState<string | null>(null);
@@ -244,6 +249,14 @@ export function NotificationsView() {
                     <ul className="flex flex-col">{earlier.map(row)}</ul>
                   </>
                 ) : null}
+                <PagedFooter
+                  hasMore={hasMore}
+                  loading={loadingMore}
+                  failed={loadMoreFailed}
+                  onLoadMore={loadMore}
+                  count={notifications.length}
+                  testId="notifications-footer"
+                />
               </>
             )}
           </section>

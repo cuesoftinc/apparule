@@ -99,11 +99,13 @@ function usePaged<T>(
 ) {
   const { state, update, reload } = useLoad(() => read(), key);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [moreFailed, setMoreFailed] = useState(false);
   const page = state.status === "ready" ? state.data : null;
   const next = page?.next_cursor ?? null;
   const more = useCallback(async () => {
-    if (!next) return;
+    if (!next || loadingMore) return;
     setLoadingMore(true);
+    setMoreFailed(false);
     try {
       const more = await read(next);
       update((current) => ({
@@ -111,13 +113,13 @@ function usePaged<T>(
         next_cursor: more.next_cursor,
       }));
     } catch {
-      // the button stays; the person may try again
+      setMoreFailed(true);
     } finally {
       setLoadingMore(false);
     }
     // read is a fresh closure each render and always asks for the same list
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [next, update]);
+  }, [next, update, loadingMore]);
   return {
     items: page?.items ?? [],
     status: (state.status === "loading"
@@ -127,6 +129,7 @@ function usePaged<T>(
         : "error") as "loading" | "ready" | "error",
     hasMore: next !== null,
     loadingMore,
+    moreFailed,
     more,
     reload,
   };

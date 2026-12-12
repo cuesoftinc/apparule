@@ -1,8 +1,11 @@
 // Inbox pane: the rows, Requests banner, and every state of DM1 and DM2.
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { InboxItem } from "@/models";
+import { stubIntersection } from "@/components/ui/test-intersection";
+
+afterEach(() => vi.unstubAllGlobals());
 
 const push = vi.fn();
 vi.mock("next/navigation", () => ({
@@ -134,10 +137,21 @@ describe("InboxPane", () => {
     ).toBeInTheDocument();
   });
 
-  it("offers Show More when there is a next page", async () => {
+  it("asks for the next page as the end of the list scrolls in", async () => {
+    const watch = stubIntersection();
     const onLoadMore = vi.fn();
     render(<InboxPane {...base} hasMore onLoadMore={onLoadMore} />);
-    await userEvent.click(screen.getByRole("button", { name: "Show More" }));
+    await watch.enter();
+    expect(onLoadMore).toHaveBeenCalledOnce();
+  });
+
+  it("a failed next page shows Try Again, which asks again", async () => {
+    stubIntersection();
+    const onLoadMore = vi.fn();
+    render(
+      <InboxPane {...base} hasMore loadMoreFailed onLoadMore={onLoadMore} />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
     expect(onLoadMore).toHaveBeenCalledOnce();
   });
 });
