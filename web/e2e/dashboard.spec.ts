@@ -338,7 +338,7 @@ test("B5/B8: creator upsell → Become a Designer → payout account with Paysta
     .getByRole("checkbox", { name: "I agree to the Designer terms" })
     .click();
   await page.getByRole("button", { name: "Submit Application" }).click();
-  await expect(page.getByText("Application sent")).toBeVisible();
+  await expect(page.getByText("Welcome, designer")).toBeVisible();
 
   // Payout Account: mismatch fixture (00…) → error; then the resolved name.
   await page.goto("/dashboard/settings/payout");
