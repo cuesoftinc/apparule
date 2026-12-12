@@ -1,14 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
 // Phosphor glyphs by code point from the bundled Phosphor fonts (MIT,
-// assets/fonts/PhosphorBold.ttf and PhosphorFill.ttf, v2.1). The
+// assets/fonts/PhosphorRound.ttf and PhosphorFill.ttf, v2.1). The
 // phosphor_flutter Dart classes extend the final IconData and do not compile
 // on Flutter 3.44, and they mirror every glyph in right-to-left layouts. The
 // comment after each entry is the Phosphor glyph name.
-const String _regular = 'PhosphorBold';
+const String _regular = 'PhosphorRound';
 const String _fill = 'PhosphorFill';
 
-/// The app's one icon vocabulary: Phosphor Bold (2.25 px stroke on the 24
+/// The app's one icon vocabulary: Phosphor Round (1.5 px stroke on the 24
 /// grid, round caps, joins and corners), named by meaning, sized by
 /// `AppIconTokens`. `<name>Filled` is the Phosphor Fill twin of a
 /// glyph that toggles an active or selected state. iOS back is

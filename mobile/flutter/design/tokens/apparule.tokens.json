@@ -166,13 +166,13 @@
     "tiny": 14,
     "small": 16,
     "compact": 18,
-    "sm": 22,
-    "md": 26,
-    "lg": 30,
-    "xl": 34,
+    "sm": 20,
+    "md": 24,
+    "lg": 28,
+    "xl": 32,
     "xxl": 40,
     "hero": 48,
-    "tab-ios": 26
+    "tab-ios": 24
   },
   "scroll": {
     "hide-distance": 56,

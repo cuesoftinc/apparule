@@ -132,7 +132,7 @@ Every redesigned screen is judged next to the current Instagram and TikTok scree
 | Motion durations | `fast 120ms · base 200ms · slow 300ms · entrance 250ms` — MI specs quote exact values, these are the defaults                       |
 | Motion easing    | standard `cubic-bezier(0.2, 0, 0, 1)`; exit `cubic-bezier(0.4, 0, 1, 1)`; springs only where an MI names one                        |
 | Z-index layers   | `base 0 · sticky 10 · dropdown 20 · overlay 30 · sheet/modal 40 · toast 50` — nothing outside these six                             |
-| Iconography      | **Lucide** (24px stroke default) on the web, **Phosphor** (Bold, Fill for active states) in the Flutter app; product-specific icons only as approved additions in the Figma Style Guide |
+| Iconography      | **Lucide** (24px stroke default) on the web, **Phosphor** (Regular with rounded inner corners, Fill for active states) in the Flutter app; product-specific icons only as approved additions in the Figma Style Guide |
 | Focus states     | 2px accent ring, 2px offset, `:focus-visible` only — identical rule all products                                                    |
 | Radii (product)  | 8px cards/sheets, full-round avatars/pills                                                                                          |
 | Product note     | haptics per MI-20                                                                                                                   |
