@@ -17,6 +17,7 @@ import {
 import { moderationRepo } from "@/models/repositories/moderation-repo";
 import { postsRepo } from "@/models/repositories/posts-repo";
 import { useOnBlockChange } from "./block-events";
+import { useOnPostEdited, withEdit } from "./post-events";
 import { useOnModelTags, withModelTags } from "./model-tag-events";
 
 export function usePost(id: string | null) {
@@ -68,6 +69,7 @@ export function usePost(id: string | null) {
   useOnModelTags((change) =>
     setPost((p) => (p ? withModelTags(p, change) : p)),
   );
+  useOnPostEdited((edited) => setPost((p) => (p ? withEdit(p, edited) : p)));
 
   /** Optimistic like (MI-1/2 + MI-18 rollback). */
   const toggleLike = useCallback(async () => {
