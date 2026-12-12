@@ -2,6 +2,7 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/motion_tokens.dart';
 import 'package:apparule/src/core/ui/bar_scroll.dart';
 import 'package:apparule/src/core/ui/floating_glass.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
@@ -246,6 +247,7 @@ void main() {
     expect(controller.shrunk, greaterThan(0));
     expect(controller.shrunk, lessThan(AppScrollTokens.shrinkPreroll + 0.001));
     await gesture.up();
+    await tester.pump(AppDurationTokens.shrinkMemory);
     await tester.pumpAndSettle();
     expect(controller.shrunk, 0);
   });
