@@ -17,6 +17,7 @@ class PersonRow extends StatelessWidget {
     required this.followLabel,
     required this.followingLabel,
     this.meta,
+    this.metaLines = 1,
     this.image,
     this.verified = false,
     this.following,
@@ -28,6 +29,9 @@ class PersonRow extends StatelessWidget {
 
   final String name;
   final String? meta;
+
+  /// The lines the caption may take before it ends in an ellipsis.
+  final int metaLines;
   final ImageProvider<Object>? image;
   final bool verified;
 
@@ -82,7 +86,7 @@ class PersonRow extends StatelessWidget {
                       const SizedBox(height: AppSpaceTokens.s2),
                       Text(
                         meta,
-                        maxLines: 1,
+                        maxLines: metaLines,
                         overflow: TextOverflow.ellipsis,
                         style: type.caption.copyWith(
                           color: colors.textSecondary,
