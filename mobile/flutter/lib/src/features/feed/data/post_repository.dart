@@ -41,15 +41,15 @@ abstract class PostRepository {
   /// One post by id (C4).
   Future<Post> post(String id);
 
-  /// MI-1/MI-2 like toggle — mutates the like set + count, returns the
-  /// updated post.
-  Future<Post> toggleLike(String id);
+  /// MI-1/MI-2: sets the viewer's like to [on], idempotently (a repeat
+  /// moves nothing), and returns the post as the server now has it.
+  Future<Post> setLiked(String id, {required bool on});
 
-  /// MI-3 save toggle.
-  Future<Post> toggleSave(String id);
+  /// MI-3: sets the viewer's save to [on], idempotently.
+  Future<Post> setSaved(String id, {required bool on});
 
-  /// Repost toggle — returns the updated post.
-  Future<Post> toggleRepost(String id);
+  /// Sets the viewer's repost to [on], idempotently.
+  Future<Post> setReposted(String id, {required bool on});
 
   /// Counts one share of a post (the share sheet's send or copy) and returns
   /// the new total.
@@ -64,14 +64,17 @@ abstract class PostRepository {
   /// MI-18 composer — appends and bumps the post's comment count (the
   /// web store's unit-gated count==list invariant). [parentId] marks the
   /// row a reply to an existing comment (C11 reply-indent).
+  /// A repeat of the same [clientKey] returns the comment already made, so
+  /// a retried send never posts twice.
   Future<PostComment> addComment(
     String postId,
     String body, {
     String? parentId,
+    String? clientKey,
   });
 
-  /// C11 comment heart toggle.
-  Future<PostComment> toggleCommentLike(String commentId);
+  /// C11 comment heart: sets it to [on], idempotently.
+  Future<PostComment> setCommentLiked(String commentId, {required bool on});
 
   /// The C9 `/profile/{username}` header — counts derive from the same
   /// follow graph the feed re-derives from (the web store's P1 realism

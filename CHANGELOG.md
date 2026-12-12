@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Likes, saves, reposts, follows and comments show at once and settle behind.
+- Rapid taps on a like or follow end on the last one.
+
+### Fixed
+
+- A retried comment send no longer posts twice.
+
 ## [1.2.6] - 2026-12-12
 
 ### Added

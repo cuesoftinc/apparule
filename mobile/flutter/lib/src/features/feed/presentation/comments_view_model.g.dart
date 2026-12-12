@@ -8,24 +8,27 @@ part of 'comments_view_model.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// C11's ViewModel — a post's comments; posting appends through the
-/// `EngagementActions` façade (which keeps count == list at the
-/// repository and fans out to C2/C4/C9 — D33), echoing the returned row
-/// locally so the sheet never refetches under the composer.
+/// C11's ViewModel — a post's comments. Posting appends the viewer's row
+/// at once and sends in the background through the `EngagementActions`
+/// façade (count ticks up everywhere, a failed send removes the row and
+/// the count again); the comment heart flips at once and sends only the
+/// wanted state, so rapid taps settle on the last one.
 
 @ProviderFor(CommentsViewModel)
 final commentsViewModelProvider = CommentsViewModelFamily._();
 
-/// C11's ViewModel — a post's comments; posting appends through the
-/// `EngagementActions` façade (which keeps count == list at the
-/// repository and fans out to C2/C4/C9 — D33), echoing the returned row
-/// locally so the sheet never refetches under the composer.
+/// C11's ViewModel — a post's comments. Posting appends the viewer's row
+/// at once and sends in the background through the `EngagementActions`
+/// façade (count ticks up everywhere, a failed send removes the row and
+/// the count again); the comment heart flips at once and sends only the
+/// wanted state, so rapid taps settle on the last one.
 final class CommentsViewModelProvider
     extends $AsyncNotifierProvider<CommentsViewModel, List<PostComment>> {
-  /// C11's ViewModel — a post's comments; posting appends through the
-  /// `EngagementActions` façade (which keeps count == list at the
-  /// repository and fans out to C2/C4/C9 — D33), echoing the returned row
-  /// locally so the sheet never refetches under the composer.
+  /// C11's ViewModel — a post's comments. Posting appends the viewer's row
+  /// at once and sends in the background through the `EngagementActions`
+  /// façade (count ticks up everywhere, a failed send removes the row and
+  /// the count again); the comment heart flips at once and sends only the
+  /// wanted state, so rapid taps settle on the last one.
   CommentsViewModelProvider._({
     required CommentsViewModelFamily super.from,
     required String super.argument,
@@ -62,12 +65,13 @@ final class CommentsViewModelProvider
   }
 }
 
-String _$commentsViewModelHash() => r'c774e2b3a3f976953cd6c51546741db3d4527ec4';
+String _$commentsViewModelHash() => r'efb772afcb17893a88feccf0dcd5df75d9ba978b';
 
-/// C11's ViewModel — a post's comments; posting appends through the
-/// `EngagementActions` façade (which keeps count == list at the
-/// repository and fans out to C2/C4/C9 — D33), echoing the returned row
-/// locally so the sheet never refetches under the composer.
+/// C11's ViewModel — a post's comments. Posting appends the viewer's row
+/// at once and sends in the background through the `EngagementActions`
+/// façade (count ticks up everywhere, a failed send removes the row and
+/// the count again); the comment heart flips at once and sends only the
+/// wanted state, so rapid taps settle on the last one.
 
 final class CommentsViewModelFamily extends $Family
     with
@@ -87,10 +91,11 @@ final class CommentsViewModelFamily extends $Family
         isAutoDispose: true,
       );
 
-  /// C11's ViewModel — a post's comments; posting appends through the
-  /// `EngagementActions` façade (which keeps count == list at the
-  /// repository and fans out to C2/C4/C9 — D33), echoing the returned row
-  /// locally so the sheet never refetches under the composer.
+  /// C11's ViewModel — a post's comments. Posting appends the viewer's row
+  /// at once and sends in the background through the `EngagementActions`
+  /// façade (count ticks up everywhere, a failed send removes the row and
+  /// the count again); the comment heart flips at once and sends only the
+  /// wanted state, so rapid taps settle on the last one.
 
   CommentsViewModelProvider call(String postId) =>
       CommentsViewModelProvider._(argument: postId, from: this);
@@ -99,10 +104,11 @@ final class CommentsViewModelFamily extends $Family
   String toString() => r'commentsViewModelProvider';
 }
 
-/// C11's ViewModel — a post's comments; posting appends through the
-/// `EngagementActions` façade (which keeps count == list at the
-/// repository and fans out to C2/C4/C9 — D33), echoing the returned row
-/// locally so the sheet never refetches under the composer.
+/// C11's ViewModel — a post's comments. Posting appends the viewer's row
+/// at once and sends in the background through the `EngagementActions`
+/// façade (count ticks up everywhere, a failed send removes the row and
+/// the count again); the comment heart flips at once and sends only the
+/// wanted state, so rapid taps settle on the last one.
 
 abstract class _$CommentsViewModel extends $AsyncNotifier<List<PostComment>> {
   late final _$args = ref.$arg as String;

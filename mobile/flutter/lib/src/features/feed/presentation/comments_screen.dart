@@ -290,14 +290,14 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
     final body = _composer.text;
     // Replies to replies thread under the top-level parent.
     final parentId = _replyTo?.parentId ?? _replyTo?.id;
-    // The composer clears only after a successful post.
-    final ok = await runAction(
+    // The row shows and the composer clears at once; the text returns if
+    // the send fails.
+    final sending = runAction(
       context,
       () => ref
           .read(commentsViewModelProvider(widget.postId).notifier)
           .addComment(body, parentId: parentId),
     );
-    if (!ok || !mounted) return;
     _composer.clear();
     setState(() => _replyTo = null);
     // Show the row that was just posted.
@@ -312,6 +312,8 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
         );
       }
     });
+    final ok = await sending;
+    if (!ok && mounted && _composer.text.isEmpty) _composer.text = body;
   }
 
   /// Opens a commenter's profile; the card on the modal host closes first so

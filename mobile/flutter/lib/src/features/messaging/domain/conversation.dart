@@ -165,6 +165,21 @@ class ConversationThread {
   /// Usernames besides the viewer.
   final List<String> members;
   final List<Message> messages;
+
+  /// This thread with [change] applied to the message [id].
+  ConversationThread withMessage(String id, Message Function(Message) change) =>
+      ConversationThread(
+        summary: summary,
+        members: members,
+        messages: <Message>[
+          for (final m in messages) m.id == id ? change(m) : m,
+        ],
+        canSend: canSend,
+        requestSent: requestSent,
+        memberAvatars: memberAvatars,
+        memberNames: memberNames,
+        memberCities: memberCities,
+      );
 }
 
 /// One person the New Message screen offers.

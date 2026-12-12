@@ -16,11 +16,12 @@ abstract class ReelRepository {
 
   Future<Reel> reel(String id);
 
-  Future<Reel> toggleLike(String id);
+  /// Sets the viewer's like to [on], idempotently, and reads the Reel back.
+  Future<Reel> setLiked(String id, {required bool on});
 
-  Future<Reel> toggleRepost(String id);
+  Future<Reel> setReposted(String id, {required bool on});
 
-  Future<Reel> toggleSave(String id);
+  Future<Reel> setSaved(String id, {required bool on});
 
   /// Counts the viewer's share of a Reel (once per account) and reads the
   /// Reel back with its new total.
