@@ -166,7 +166,7 @@ class _EarningsBody extends ConsumerWidget {
     // An account with no payments yet carries no currency: the viewer's own.
     final currency = earnings.currency.isNotEmpty
         ? earnings.currency
-        : (ref.watch(viewerCurrencyProvider) ?? 'USD');
+        : (ref.watch(viewerCurrencyProvider) ?? '');
     final disambiguate = currenciesClash(<String>[
       currency,
       for (final entry in earnings.transactions) entry.currency,

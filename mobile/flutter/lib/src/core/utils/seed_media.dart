@@ -16,11 +16,8 @@ ImageProvider<Object> seedMediaImage(String url) {
   if (url.startsWith('http://') || url.startsWith('https://')) {
     // A signed link changes on every read; the picture it names does not, so
     // the file is kept under the link without its signature.
-    final signed = url.contains('X-Goog-Signature=');
-    return CachedNetworkImageProvider(
-      url,
-      cacheKey: signed ? url.split('?').first : null,
-    );
+    if (!url.contains('X-Goog-Signature=')) return NetworkImage(url);
+    return CachedNetworkImageProvider(url, cacheKey: url.split('?').first);
   }
   if (url.startsWith('/demo/') || url.startsWith('/social/')) {
     return AssetImage('assets/seed/dev$url');

@@ -25,18 +25,21 @@ void main() {
         size: const Size(390, 900),
       );
 
-  testWidgets('the header is a 32 photo in a 40 ring on the 16 margin', (
-    tester,
-  ) async {
-    await pumpPost(tester);
-    final ring = tester.getRect(find.byType(StoryRing));
-    expect(ring.size, const Size.square(40));
-    expect(ring.left, FeedPost.sideMargin);
-    expect(
-      tester.widget<StoryRing>(find.byType(StoryRing)).size,
-      StoryRingSize.post,
-    );
-  });
+  testWidgets(
+    'the header is a 32 photo in a 40 ring in a 44 target on the 16 margin',
+    (
+      tester,
+    ) async {
+      await pumpPost(tester);
+      final ring = tester.getRect(find.byType(StoryRing));
+      expect(ring.size, const Size.square(44));
+      expect(ring.left, FeedPost.sideMargin - 2);
+      expect(
+        tester.widget<StoryRing>(find.byType(StoryRing)).size,
+        StoryRingSize.post,
+      );
+    },
+  );
 
   testWidgets('the liked line shows only when given', (tester) async {
     await pumpPost(tester);
