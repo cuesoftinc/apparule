@@ -15,6 +15,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { RoleBadges } from "@/components/ui/VerifiedBadge";
 import { ReportDialog } from "@/components/dashboard/safety/ReportDialog";
 import { Button } from "@/components/ui/Button";
+import { PagedFooter } from "@/components/ui/PagedFooter";
 import { formatAgo } from "@/lib/format";
 import {
   COMMENT_MAX,
@@ -329,13 +330,14 @@ export function ReelCommentsPanel({
             ))}
           </ul>
         ) : null}
-        {comments.hasMore ? (
-          <div className="flex justify-center py-3">
-            <Button kind="secondary" size="sm" onClick={comments.loadMore}>
-              {t("Show More Comments")}
-            </Button>
-          </div>
-        ) : null}
+        <PagedFooter
+          hasMore={comments.hasMore}
+          loading={comments.loadingMore}
+          failed={comments.loadMoreFailed}
+          onLoadMore={comments.loadMore}
+          count={threadCount}
+          testId="reel-comments-footer"
+        />
         {reporting ? (
           <ReportDialog
             open

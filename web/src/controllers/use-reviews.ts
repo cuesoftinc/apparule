@@ -19,6 +19,7 @@ export function useReviews(scope: ReviewScope | null) {
   const [loading, setLoading] = useState(scope !== null);
   const [failed, setFailed] = useState(false);
   const [moreBusy, setMoreBusy] = useState(false);
+  const [moreFailed, setMoreFailed] = useState(false);
   const latest = useRef(0);
   const key = scope === null ? "" : JSON.stringify(scope);
 
@@ -51,15 +52,18 @@ export function useReviews(scope: ReviewScope | null) {
   }, [load]);
 
   const more = useCallback(async () => {
-    if (!scope || !page?.next_cursor) return;
+    if (!scope || !page?.next_cursor || moreBusy) return;
     setMoreBusy(true);
+    setMoreFailed(false);
     try {
       const next = await read(scope, page.next_cursor);
       setPage({ ...next, items: [...page.items, ...next.items] });
+    } catch {
+      setMoreFailed(true);
     } finally {
       setMoreBusy(false);
     }
-  }, [scope, page]);
+  }, [scope, page, moreBusy]);
 
   /** The designer's reply, shown at once. */
   const reply = useCallback(async (reviewId: string, body: string) => {
@@ -75,5 +79,5 @@ export function useReviews(scope: ReviewScope | null) {
     return updated;
   }, []);
 
-  return { page, loading, failed, moreBusy, reload, more, reply };
+  return { page, loading, failed, moreBusy, moreFailed, reload, more, reply };
 }

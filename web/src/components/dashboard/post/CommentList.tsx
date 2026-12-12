@@ -12,6 +12,7 @@ import { CircleAlert, Heart, MessageCircle } from "@/components/icons";
 import { Avatar } from "@/components/ui/Avatar";
 import { RoleBadges } from "@/components/ui/VerifiedBadge";
 import { Button } from "@/components/ui/Button";
+import { PagedFooter } from "@/components/ui/PagedFooter";
 import { formatAgo, formatCount } from "@/lib/format";
 import type {
   CommentStatus,
@@ -188,6 +189,8 @@ export interface CommentListProps {
   /** The signed-in viewer; Report shows on everyone else's comments. */
   viewerUsername?: string | null;
   hasMore: boolean;
+  loadingMore?: boolean;
+  loadMoreFailed?: boolean;
   onLike: (commentId: string) => void;
   onReply: (comment: ReelComment) => void;
   onRetry: () => void;
@@ -202,6 +205,8 @@ export function CommentList({
   designerUsername,
   viewerUsername,
   hasMore,
+  loadingMore = false,
+  loadMoreFailed = false,
   onLike,
   onReply,
   onRetry,
@@ -285,13 +290,14 @@ export function CommentList({
           ))}
         </ul>
       ) : null}
-      {hasMore ? (
-        <div className="flex justify-center py-3">
-          <Button kind="secondary" size="sm" onClick={onLoadMore}>
-            {t("Show More Comments")}
-          </Button>
-        </div>
-      ) : null}
+      <PagedFooter
+        hasMore={hasMore}
+        loading={loadingMore}
+        failed={loadMoreFailed}
+        onLoadMore={onLoadMore}
+        count={threads.length}
+        testId="comments-footer"
+      />
       {reporting ? (
         <ReportDialog
           open

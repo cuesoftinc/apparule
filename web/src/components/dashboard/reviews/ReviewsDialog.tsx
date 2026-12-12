@@ -9,7 +9,7 @@ import { useState } from "react";
 import { Star } from "@/components/icons";
 import type { Review } from "@/models";
 import { useReviews, type ReviewScope } from "@/controllers/use-reviews";
-import { Button } from "@/components/ui/Button";
+import { PagedFooter } from "@/components/ui/PagedFooter";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Sheet } from "@/components/ui/Sheet";
@@ -88,15 +88,14 @@ export function ReviewsDialog({
                   />
                 ))}
               </div>
-              {page.next_cursor ? (
-                <Button
-                  kind="secondary"
-                  loading={reviews.moreBusy}
-                  onClick={() => void reviews.more()}
-                >
-                  {t("Show More")}
-                </Button>
-              ) : null}
+              <PagedFooter
+                hasMore={Boolean(page.next_cursor)}
+                loading={reviews.moreBusy}
+                failed={reviews.moreFailed}
+                onLoadMore={() => void reviews.more()}
+                count={page.items.length}
+                testId="reviews-footer"
+              />
             </>
           )}
         </div>

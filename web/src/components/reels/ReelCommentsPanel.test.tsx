@@ -1,7 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { fixtureComment, fixtureReel } from "./fixtures";
+import { stubIntersection } from "@/components/ui/test-intersection";
+
+afterEach(() => vi.unstubAllGlobals());
 
 const comments = vi.fn();
 const addComment = vi.fn();
@@ -280,12 +283,32 @@ describe("ReelCommentsPanel", () => {
       items: [fixtureComment("c2")],
       next_cursor: null,
     });
+    const watch = stubIntersection();
     setup();
     await screen.findByText("body c1");
-    await userEvent.click(
-      screen.getByRole("button", { name: "Show More Comments" }),
-    );
+    await watch.enter();
     expect(await screen.findByText("body c2")).toBeInTheDocument();
     expect(comments).toHaveBeenLastCalledWith(fixtureReel.id, "n");
+    expect(screen.getAllByText(/^body c/)).toHaveLength(2);
+  });
+
+  it("a failed next page shows Try Again and the retry loads it", async () => {
+    comments.mockResolvedValueOnce({
+      items: [fixtureComment("c1")],
+      next_cursor: "n",
+    });
+    comments.mockRejectedValueOnce(new Error("offline"));
+    comments.mockResolvedValueOnce({
+      items: [fixtureComment("c2")],
+      next_cursor: null,
+    });
+    const watch = stubIntersection();
+    setup();
+    await screen.findByText("body c1");
+    await watch.enter();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Try Again" }),
+    );
+    expect(await screen.findByText("body c2")).toBeInTheDocument();
   });
 });
