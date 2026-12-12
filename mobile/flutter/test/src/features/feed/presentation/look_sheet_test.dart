@@ -252,7 +252,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final posts = _SlowPosts();
-    final reels = await ReelRepositoryFake().reels();
+    final reels = (await ReelRepositoryFake().reelsPage()).items;
     await tester.pumpApp(
       const ReelsScreen(),
       reelRepository: ReelRepositoryFake(),

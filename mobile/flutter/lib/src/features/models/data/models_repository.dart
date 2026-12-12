@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/models/data/models_repository_fake.dart';
 import 'package:apparule/src/features/models/domain/model_models.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,7 +11,12 @@ abstract class ModelsRepository {
 
   Future<ModelProfile> model(String username);
 
-  Future<List<TaggedLook>> taggedLooks(String username);
+  /// One page of the looks that tag [username]; [cursor] is the previous
+  /// page's `nextCursor`, null opens the first.
+  Future<PagedPage<TaggedLook>> taggedLooksPage(
+    String username, {
+    String? cursor,
+  });
 
   Future<MyModelProfile> myProfile();
 

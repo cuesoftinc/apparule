@@ -385,7 +385,7 @@ void main() {
           ('offers Boost Reel on Android', _android, findsWidgets),
         ]) {
       testWidgets(label, (tester) async {
-        final first = (await ReelRepositoryFake().reels()).first;
+        final first = (await ReelRepositoryFake().reelsPage()).items.first;
         useWindow(tester, _phone);
         await tester.pumpApp(
           const ReelsScreen(),

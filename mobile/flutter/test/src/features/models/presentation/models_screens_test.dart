@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/paging/app_refresh_scroll_view.dart';
 import 'package:apparule/src/core/ui/skeleton.dart' show SkeletonFill;
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/features/models/data/models_repository.dart';
@@ -247,7 +248,7 @@ void main() {
         200,
         scrollable: find
             .descendant(
-              of: find.byType(ListView),
+              of: find.byType(AppRefreshScrollView),
               matching: find.byType(Scrollable),
             )
             .first,

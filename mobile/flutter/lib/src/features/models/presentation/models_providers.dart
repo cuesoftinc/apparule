@@ -1,3 +1,5 @@
+import 'package:apparule/src/core/paging/paged_notifier.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/models/data/models_repository.dart';
 import 'package:apparule/src/features/models/domain/model_models.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,11 +16,27 @@ final FutureProviderFamily<ModelProfile, String> modelProfileProvider =
       (ref, username) => ref.watch(modelsRepositoryProvider).model(username),
     );
 
-final FutureProviderFamily<List<TaggedLook>, String> modelTaggedLooksProvider =
-    FutureProvider.autoDispose.family<List<TaggedLook>, String>(
-      (ref, username) =>
-          ref.watch(modelsRepositoryProvider).taggedLooks(username),
+/// The looks that tag a model, a page at a time.
+// The family provider type has no public name.
+// ignore: specify_nonobvious_property_types
+final modelTaggedLooksProvider = AsyncNotifierProvider.autoDispose
+    .family<ModelTaggedLooksNotifier, PagedState<TaggedLook>, String>(
+      ModelTaggedLooksNotifier.new,
     );
+
+class ModelTaggedLooksNotifier extends PagedNotifier<TaggedLook> {
+  ModelTaggedLooksNotifier(this.username);
+
+  final String username;
+
+  @override
+  Future<PagedPage<TaggedLook>> fetchPage(String? cursor) => ref
+      .read(modelsRepositoryProvider)
+      .taggedLooksPage(username, cursor: cursor);
+
+  @override
+  Object keyOf(TaggedLook item) => item.id;
+}
 
 final FutureProvider<MyModelProfile> myModelProfileProvider =
     FutureProvider.autoDispose<MyModelProfile>(

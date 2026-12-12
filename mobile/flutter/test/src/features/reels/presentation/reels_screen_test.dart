@@ -31,7 +31,7 @@ SignedInViewer _designer(String username, {bool adult = true}) =>
 
 void main() {
   testWidgets('draws the first Reel, toggles sound and likes', (tester) async {
-    final reels = await ReelRepositoryFake().reels();
+    final reels = (await ReelRepositoryFake().reelsPage()).items;
     final first = reels.first;
     await _pump(tester, ReelRepositoryFake());
 
@@ -52,7 +52,7 @@ void main() {
   testWidgets("the ⋯ of a designer's own Reel offers Boost Reel", (
     tester,
   ) async {
-    final first = (await ReelRepositoryFake().reels()).first;
+    final first = (await ReelRepositoryFake().reelsPage()).items.first;
     tester.view.physicalSize = const Size(393, 852);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -79,7 +79,7 @@ void main() {
   testWidgets('a designer under 18 gets no Boost Reel on their own Reel', (
     tester,
   ) async {
-    final first = (await ReelRepositoryFake().reels()).first;
+    final first = (await ReelRepositoryFake().reelsPage()).items.first;
     tester.view.physicalSize = const Size(393, 852);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -121,7 +121,7 @@ void main() {
   });
 
   testWidgets('a swipe up snaps to the next Reel', (tester) async {
-    final reels = await ReelRepositoryFake().reels();
+    final reels = (await ReelRepositoryFake().reelsPage()).items;
     await _pump(tester, ReelRepositoryFake());
 
     await tester.fling(find.byType(PageView), const Offset(0, -600), 1500);

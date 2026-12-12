@@ -22,7 +22,7 @@ class _Feed implements FeedRepository {
   @override
   Future<List<FeedItem>> forYou({int page = 0}) async {
     if (page > 0) return const <FeedItem>[];
-    final reel = (await ReelRepositoryFake().reels()).first;
+    final reel = (await ReelRepositoryFake().reelsPage()).items.first;
     return <FeedItem>[
       FeedSponsoredItem(
         campaignId: 'serve-reel',

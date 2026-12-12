@@ -1,6 +1,9 @@
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/paged_notifier.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
+import 'package:apparule/src/core/paging/paged_views.dart' show PagedFooter;
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/profile_tabs.dart';
@@ -12,12 +15,13 @@ import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
+import 'package:apparule/src/features/profile/presentation/profile_view_model.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/shop/data/shop_repository.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:apparule/src/routing/share_link_routes.dart' show reelLocation;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/misc.dart' show FutureProviderFamily;
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -32,6 +36,7 @@ class ProfileTileData {
     this.reel = false,
     this.views,
     this.reposted = false,
+    this.turnaroundDays = 0,
   });
 
   final String id;
@@ -42,6 +47,9 @@ class ProfileTileData {
   /// A Reel's view count, formatted.
   final String? views;
   final bool reposted;
+
+  /// A look's turnaround in days; 0 where it states none.
+  final int turnaroundDays;
 }
 
 ProfileTileData _postTile(Post post, {bool reposted = false}) =>
@@ -50,62 +58,158 @@ ProfileTileData _postTile(Post post, {bool reposted = false}) =>
       image: post.media.isEmpty ? null : seedMediaImage(post.media.first.url),
       label: post.media.isEmpty ? post.caption : post.media.first.altText,
       reposted: reposted,
+      turnaroundDays: post.turnaroundDays,
     );
-
-/// The tiles of a posts list (the Looks tab).
-List<ProfileTileData> profileLookTiles(List<Post> posts) => <ProfileTileData>[
-  for (final post in posts) _postTile(post),
-];
 
 /// Which list a tab loads: the account and the tab.
 typedef ProfileTilesKey = ({String username, ProfileTab tab});
 
-/// The Reels, Reposts and Tagged tabs, each loaded on its own so a failed
-/// tab shows its own error under a header that already drew.
-final FutureProviderFamily<List<ProfileTileData>, ProfileTilesKey>
-profileTilesProvider = FutureProvider.autoDispose
-    .family<List<ProfileTileData>, ProfileTilesKey>((ref, key) async {
-      final posts = ref.watch(postRepositoryProvider);
-      switch (key.tab) {
-        case ProfileTab.reels:
-          final reels = await ref
-              .watch(reelRepositoryProvider)
-              .viewsFor(key.username);
-          return <ProfileTileData>[
-            for (final reel in reels)
-              ProfileTileData(
-                id: reel.id,
-                image: seedMediaImageOrNull(reel.posterAsset),
-                label: reel.caption,
-                reel: true,
-                views: formatCount(reel.views),
-              ),
-          ];
-        case ProfileTab.reposts:
-          return <ProfileTileData>[
-            for (final post in await posts.repostsOf(key.username))
-              _postTile(post, reposted: true),
-          ];
-        case ProfileTab.tagged:
-          return profileLookTiles(await posts.taggedIn(key.username));
-        case ProfileTab.looks:
-        case ProfileTab.shop:
-          return const <ProfileTileData>[];
+/// The shortest turnaround across the [looks] loaded, for "Ready in N days";
+/// null when no look states one.
+int? shortestTurnaround(List<ProfileTileData> looks) {
+  final days = <int>[
+    for (final look in looks)
+      if (look.turnaroundDays > 0) look.turnaroundDays,
+  ];
+  return days.isEmpty ? null : days.reduce((a, b) => a < b ? a : b);
+}
+
+/// The tabs' grids, each loaded on its own a page at a time so a failed tab
+/// shows its own error under a header that already drew.
+// The family provider type has no public name.
+// ignore: specify_nonobvious_property_types
+final profileTilesProvider = AsyncNotifierProvider.autoDispose
+    .family<ProfileTilesNotifier, PagedState<ProfileTileData>, ProfileTilesKey>(
+      ProfileTilesNotifier.new,
+    );
+
+class ProfileTilesNotifier extends PagedNotifier<ProfileTileData> {
+  ProfileTilesNotifier(this.key);
+
+  final ProfileTilesKey key;
+
+  /// The Looks tab of a shopper's own profile lists the saved looks.
+  bool _saved = false;
+
+  @override
+  Future<PagedState<ProfileTileData>> build() async {
+    if (key.tab == ProfileTab.looks) {
+      SignedInViewer? viewer;
+      try {
+        viewer = await ref.watch(signedInViewerProvider.future);
+      } on Object {
+        viewer = null;
       }
-    });
+      if (viewer != null && viewer.owns(key.username)) {
+        // The own header's re-read (a save, a follow) re-reads the looks.
+        await ref.watch(profileViewModelProvider.future);
+        _saved = !viewer.isDesigner;
+      }
+    }
+    return super.build();
+  }
+
+  @override
+  Future<PagedPage<ProfileTileData>> fetchPage(String? cursor) async {
+    final posts = ref.read(postRepositoryProvider);
+    switch (key.tab) {
+      case ProfileTab.reels:
+        final page = await ref
+            .read(reelRepositoryProvider)
+            .viewsPage(key.username, cursor: cursor);
+        return PagedPage<ProfileTileData>(<ProfileTileData>[
+          for (final reel in page.items)
+            ProfileTileData(
+              id: reel.id,
+              image: seedMediaImageOrNull(reel.posterAsset),
+              label: reel.caption,
+              reel: true,
+              views: formatCount(reel.views),
+            ),
+        ], page.nextCursor);
+      case ProfileTab.reposts:
+        return _tiles(
+          await posts.repostsPage(key.username, cursor: cursor),
+          reposted: true,
+        );
+      case ProfileTab.tagged:
+        return _tiles(await posts.taggedPage(key.username, cursor: cursor));
+      case ProfileTab.looks:
+        return _tiles(
+          _saved
+              ? await posts.savedPostsPage(cursor: cursor)
+              : await posts.postsPage(key.username, cursor: cursor),
+        );
+      case ProfileTab.shop:
+        return const PagedPage<ProfileTileData>(<ProfileTileData>[]);
+    }
+  }
+
+  PagedPage<ProfileTileData> _tiles(
+    PagedPage<Post> page, {
+    bool reposted = false,
+  }) => PagedPage<ProfileTileData>(<ProfileTileData>[
+    for (final post in page.items) _postTile(post, reposted: reposted),
+  ], page.nextCursor);
+
+  @override
+  Object keyOf(ProfileTileData item) => item.id;
+}
+
+/// The next-page call of the tab's grid for the page's scroller; null while
+/// nothing more is asked (loading, failed, at the end, or a tab with no
+/// grid).
+VoidCallback? profileTabNearEnd(
+  WidgetRef ref,
+  String username,
+  ProfileTab tab,
+) {
+  if (tab == ProfileTab.shop) return null;
+  final key = (username: username, tab: tab);
+  final state = ref.watch(profileTilesProvider(key)).value;
+  if (state == null ||
+      !state.hasMore ||
+      state.loadingMore ||
+      state.loadMoreError != null) {
+    return null;
+  }
+  return () =>
+      unawaited(ref.read(profileTilesProvider(key).notifier).loadMore());
+}
+
+/// Pull to refresh of a profile page: [header] re-reads the header, and the
+/// tab's grid reads its first page again beside it. A grid that follows the
+/// header's re-read ([headerRereadsLooks]: the own Looks tab) is only awaited.
+Future<void> refreshProfileTab(
+  WidgetRef ref,
+  String username,
+  ProfileTab tab, {
+  required Future<void> Function() header,
+  required bool headerRereadsLooks,
+}) async {
+  final key = (username: username, tab: tab);
+  final follows = tab == ProfileTab.looks && headerRereadsLooks;
+  await Future.wait<void>(<Future<void>>[
+    header(),
+    if (tab == ProfileTab.shop)
+      ref.refresh(shopProvider(username).future)
+    else if (!follows)
+      ref.read(profileTilesProvider(key).notifier).refresh(),
+  ]);
+  if (follows) await ref.read(profileTilesProvider(key).future);
+}
 
 /// The profile grids' columns on every window size (Figma `Profile ·
 /// Designer Looks`): the tile and gap are the picture grid standard.
 const int _columns = 3;
 
-/// The content sliver of the selected tab: the grid, six skeleton tiles
-/// while the list loads, the tab's empty state, its error with Try Again, or
-/// the private-account message. [looks] feeds the Looks tab.
+/// The content sliver of the selected tab: the grid with its paging foot, six
+/// skeleton tiles while the first page loads, the tab's empty state, its
+/// error with Try Again, or the private-account message.
 class ProfileTabSliver extends ConsumerWidget {
   const ProfileTabSliver({
     required this.username,
     required this.tab,
-    required this.looks,
     required this.own,
     required this.shopperLooksAreSaved,
     this.isPrivate = false,
@@ -115,7 +219,6 @@ class ProfileTabSliver extends ConsumerWidget {
 
   final String username;
   final ProfileTab tab;
-  final List<Post> looks;
 
   /// The viewer's own profile: copy speaks to "you".
   final bool own;
@@ -138,13 +241,10 @@ class ProfileTabSliver extends ConsumerWidget {
         aboveTabBar: aboveTabBar,
       );
     }
-    if (tab == ProfileTab.looks) {
-      return _loaded(context, profileLookTiles(looks));
-    }
     if (tab == ProfileTab.shop) return _shop(context, ref);
     final key = (username: username, tab: tab);
     return switch (ref.watch(profileTilesProvider(key))) {
-      AsyncData(:final value) => _loaded(context, value),
+      AsyncValue(:final value?) => _loaded(context, ref, key, value),
       AsyncError() => _Centered(
         aboveTabBar: aboveTabBar,
         StateMessage(
@@ -215,30 +315,45 @@ class ProfileTabSliver extends ConsumerWidget {
     };
   }
 
-  Widget _loaded(BuildContext context, List<ProfileTileData> tiles) {
-    if (tiles.isEmpty) {
+  Widget _loaded(
+    BuildContext context,
+    WidgetRef ref,
+    ProfileTilesKey key,
+    PagedState<ProfileTileData> state,
+  ) {
+    final tiles = state.items;
+    if (tiles.isEmpty && !state.hasMore) {
       return _Centered(_empty(context), aboveTabBar: aboveTabBar);
     }
     return SliverPadding(
       padding: appScrollPadding(context, EdgeInsets.zero),
-      sliver: SliverGrid(
-        gridDelegate: photoGridDelegate(columns: _columns),
-        delegate: SliverChildBuilderDelegate(childCount: tiles.length, (
-          context,
-          index,
-        ) {
-          final tile = tiles[index];
-          return ReelGridTile(
-            image: tile.image,
-            semanticLabel: tile.label,
-            kind: tile.reel ? ReelGridKind.reel : ReelGridKind.post,
-            views: tile.views,
-            reposted: tile.reposted,
-            onPressed: () => tile.reel
-                ? context.push<void>(reelLocation(tile.id))
-                : PostDetailRoute(id: tile.id).push<void>(context),
-          );
-        }),
+      sliver: SliverMainAxisGroup(
+        slivers: <Widget>[
+          SliverGrid(
+            gridDelegate: photoGridDelegate(columns: _columns),
+            delegate: SliverChildBuilderDelegate(childCount: tiles.length, (
+              context,
+              index,
+            ) {
+              final tile = tiles[index];
+              return ReelGridTile(
+                image: tile.image,
+                semanticLabel: tile.label,
+                kind: tile.reel ? ReelGridKind.reel : ReelGridKind.post,
+                views: tile.views,
+                reposted: tile.reposted,
+                onPressed: () => tile.reel
+                    ? context.push<void>(reelLocation(tile.id))
+                    : PostDetailRoute(id: tile.id).push<void>(context),
+              );
+            }),
+          ),
+          PagedFooter<ProfileTileData>(
+            state: state,
+            onRetry: () =>
+                unawaited(ref.read(profileTilesProvider(key).notifier).retry()),
+          ),
+        ],
       ),
     );
   }

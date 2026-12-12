@@ -41,7 +41,7 @@ class FeedRepositoryFake implements FeedRepository {
     final start = page * pageSize;
     if (start >= source.length) return const <FeedItem>[];
     final slice = source.skip(start).take(pageSize).toList();
-    final reelList = await reels.reels(following: true);
+    final reelList = (await reels.reelsPage(following: true)).items;
     final ad = await ads.servedFor(AdPlacement.feed);
     final out = <FeedItem>[];
     for (var i = 0; i < slice.length; i++) {
@@ -77,7 +77,7 @@ class FeedRepositoryFake implements FeedRepository {
 
   @override
   Future<List<FeedItem>> forYou({int page = 0}) async {
-    final results = await posts.explore(query: '', nearMe: false);
-    return _page(results.posts, page);
+    final results = await posts.explorePage(query: '', nearMe: false);
+    return _page(results.items, page);
   }
 }

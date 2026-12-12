@@ -1,8 +1,10 @@
 import 'dart:async' show unawaited;
 
+import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/app_refresh_scroll_view.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/banner.dart';
@@ -176,7 +178,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             hides: context.windowClass.isCompact,
             bar: appHeader,
             body: switch (state) {
-              AsyncData(:final value?) => _OwnBody(
+              // Value-preserving: a re-read of the header keeps the page.
+              AsyncValue(:final value?) => _OwnBody(
                 state: value,
                 tab: tab,
                 onTab: (tab) => setState(() => _tab = tab),
@@ -228,7 +231,10 @@ class _OwnBody extends ConsumerWidget {
     final paused =
         state.designerEnabled &&
         ref.watch(designerStatusProvider).value?.pausedAt != null;
-    return CustomScrollView(
+    return AppRefreshScrollView(
+      screenInsets: false,
+      onRefresh: () => _refresh(context, ref, profile.username, tab),
+      onNearEnd: profileTabNearEnd(ref, profile.username, tab),
       slivers: <Widget>[
         SliverPadding(
           padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
@@ -262,7 +268,6 @@ class _OwnBody extends ConsumerWidget {
         ProfileTabSliver(
           username: profile.username,
           tab: tab,
-          looks: state.looks,
           own: true,
           shopperLooksAreSaved: !state.designerEnabled,
           aboveTabBar: true,
@@ -312,18 +317,44 @@ class _OwnPanes extends ConsumerWidget {
         onSelect: onTab,
         tabs: ref.watch(profileTabsForProvider(own?.profile.username ?? '')),
       ),
+      onRefresh: own == null
+          ? null
+          : () => _refresh(context, ref, own.profile.username, tab),
+      onNearEnd: own == null
+          ? null
+          : profileTabNearEnd(ref, own.profile.username, tab),
       grid: own == null
           ? null
           : ProfileTabSliver(
               username: own.profile.username,
               tab: tab,
-              looks: own.looks,
               own: true,
               shopperLooksAreSaved: !own.designerEnabled,
             ),
     );
   }
 }
+
+/// Pull to refresh of the own profile: the header and counts read again, and
+/// so does the grid of the tab on screen.
+Future<void> _refresh(
+  BuildContext context,
+  WidgetRef ref,
+  String username,
+  ProfileTab tab,
+) => runAction(
+  context,
+  () => refreshProfileTab(
+    ref,
+    username,
+    tab,
+    header: () async {
+      ref.invalidate(profileViewModelProvider);
+      await ref.read(profileViewModelProvider.future);
+    },
+    headerRereadsLooks: true,
+  ),
+);
 
 /// The warning row for items held back for a person to check: it opens the
 /// first. Null when none is held.
@@ -355,6 +386,21 @@ Widget _ownHeader(
   // be made; otherwise it opens the story that is up, if one is.
   final addStory = ref.capabilityAllows(Capability.uploadsImages);
   final storyUp = !addStory && (ref.watch(ownStoryUpProvider).value ?? false);
+  // A designer's count is the server's; a shopper's Looks are the saved looks,
+  // counted as far as they are loaded.
+  final looks = state.designerEnabled
+      ? state.postsCount
+      : ref
+                .watch(
+                  profileTilesProvider((
+                    username: profile.username,
+                    tab: ProfileTab.looks,
+                  )),
+                )
+                .value
+                ?.items
+                .length ??
+            0;
   return ProfileHeader(
     kind: ProfileHeaderKind.own,
     layout: layout,
@@ -363,7 +409,7 @@ Widget _ownHeader(
     bio: profile.bio,
     stats: <ProfileStat>[
       ProfileStat(
-        figure: formatCount(state.looks.length),
+        figure: formatCount(looks),
         label: context.l10n.discoverChipLooks,
       ),
       ProfileStat(

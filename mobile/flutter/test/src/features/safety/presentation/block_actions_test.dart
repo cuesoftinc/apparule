@@ -176,7 +176,7 @@ void main() {
     final reels = await container.read(
       reelsListProvider(ReelsTab.reels).future,
     );
-    final reelAuthor = reels.first.designer;
+    final reelAuthor = reels.items.first.designer;
     final tray = await container.read(homeStoryTrayProvider.future);
     final storyAuthor = tray
         .firstWhere((e) => e.ad == null && e.liveStreamId == null)
@@ -221,7 +221,7 @@ void main() {
     expect(
       (await container.read(
         reelsListProvider(ReelsTab.reels).future,
-      )).map((r) => r.designer),
+      )).items.map((r) => r.designer),
       isNot(contains(reelAuthor)),
     );
     expect(
@@ -295,7 +295,7 @@ void main() {
   test("the For You feed, Explore, a look's comments, the profile, the "
       'following set and the inbox drop the blocked person', () async {
     final forYou = homeFeedListProvider(FeedTab.forYou);
-    final explore = exploreViewModelProvider();
+    final explore = exploreViewModelProvider(const ExploreArgs());
     container
       ..listen(forYou, (_, _) {})
       ..listen(explore, (_, _) {})
@@ -307,7 +307,7 @@ void main() {
     // A look with a comment by someone other than its designer.
     String? postId;
     String? commenter;
-    for (final p in (await container.read(explore.future)).posts) {
+    for (final p in (await container.read(explore.future)).items) {
       final cs = await container.read(commentsViewModelProvider(p.id).future);
       final other = cs
           .where((c) => c.author.username != p.designer.username)
@@ -335,14 +335,14 @@ void main() {
     expect(
       (await container.read(
         explore.future,
-      )).posts.map((p) => p.designer.username),
+      )).items.map((p) => p.designer.username),
       contains(designer),
     );
     expect(
       (await container.read(comments.future)).map((c) => c.author.username),
       contains(commenter),
     );
-    expect((await container.read(profile.future)).profile.username, designer);
+    expect((await container.read(profile.future)).username, designer);
     expect(following, contains(followed));
     expect(
       (await container.read(inboxProvider.future)).map((c) => c.id),
@@ -362,7 +362,7 @@ void main() {
     expect(
       (await container.read(
         explore.future,
-      )).posts.map((p) => p.designer.username),
+      )).items.map((p) => p.designer.username),
       isNot(contains(designer)),
     );
     expect(
@@ -399,9 +399,9 @@ void main() {
         if (p.designer.username == designer) p.id,
     };
     Future<Set<String>> ids(ProfileTab tab) async => <String>{
-      for (final t in await container.read(
+      for (final t in (await container.read(
         profileTilesProvider(key(tab)).future,
-      ))
+      )).items)
         t.id,
     };
     const reposts = ProfileTab.reposts;
@@ -439,7 +439,7 @@ void main() {
       'Home list tab': homeFeedListProvider(FeedTab.following),
       'story tray': homeStoryTrayProvider,
       'For You tab': homeFeedListProvider(FeedTab.forYou),
-      'Explore': exploreViewModelProvider(),
+      'Explore': exploreViewModelProvider(const ExploreArgs()),
       'Discover Reels': discoverReelsProvider(''),
       'Reels': reelsListProvider(ReelsTab.reels),
       'Reel author tag': reelDesignerProvider(post.id),

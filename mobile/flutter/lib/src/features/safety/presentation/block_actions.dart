@@ -82,6 +82,7 @@ class BlockActions extends Notifier<void> {
       ..invalidate(storyTrayProvider)
       ..invalidate(suggestedDesignersProvider)
       ..invalidate(exploreViewModelProvider)
+      ..invalidate(exploreDesignersProvider)
       ..invalidate(discoverReelsProvider)
       ..invalidate(reelsListProvider)
       ..invalidate(reelByIdProvider)

@@ -4,6 +4,7 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/app_refresh_scroll_view.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -93,7 +94,16 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
     final l10n = context.l10n;
     final state = ref.watch(publicProfileViewModelProvider(widget.username));
     final viewer = ref.watch(signedInViewerProvider).value;
-    final profile = state.value?.profile;
+    final profile = state.value;
+    final looks = ref
+        .watch(
+          profileTilesProvider((
+            username: widget.username,
+            tab: ProfileTab.looks,
+          )),
+        )
+        .value
+        ?.items;
 
     final appHeader = AppHeader(
       style: AppHeaderStyle.profile,
@@ -116,8 +126,7 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
                   context.l10n.miscShareProfile,
                   () => unawaited(shareProfile(context, profile.username)),
                 ),
-                if (profile.isDesigner &&
-                    (state.value?.posts.isNotEmpty ?? false))
+                if (profile.isDesigner && (looks?.isNotEmpty ?? false))
                   ProfileMenuEntry(
                     AppIcons.tryOn,
                     l10n.profileRequestOutfit,
@@ -125,9 +134,9 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
                       context,
                       ref,
                       () => unawaited(
-                        RequestRoute(
-                          postId: state.value!.posts.first.id,
-                        ).push<void>(context),
+                        RequestRoute(postId: looks!.first.id).push<void>(
+                          context,
+                        ),
                       ),
                     ),
                   ),
@@ -194,7 +203,7 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
                 grid: null,
               )
             : _PublicBody(
-                state: value,
+                profile: value,
                 tab: _tab,
                 onTab: (tab) => setState(() => _tab = tab),
                 header: appHeader,
@@ -224,7 +233,7 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
               Expanded(
                 child: switch (state) {
                   AsyncValue(:final value?) => _PublicBody(
-                    state: value,
+                    profile: value,
                     tab: tab,
                     onTab: (tab) => setState(() => _tab = tab),
                   ),
@@ -254,13 +263,13 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
 
 class _PublicBody extends ConsumerWidget {
   const _PublicBody({
-    required this.state,
+    required this.profile,
     required this.tab,
     required this.onTab,
     this.header,
   });
 
-  final PublicProfileState state;
+  final PublicProfile profile;
   final ProfileTab tab;
   final ValueChanged<ProfileTab> onTab;
 
@@ -270,7 +279,15 @@ class _PublicBody extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final profile = state.profile;
+    final lookTiles = ref
+        .watch(
+          profileTilesProvider((
+            username: profile.username,
+            tab: ProfileTab.looks,
+          )),
+        )
+        .value
+        ?.items;
     // The optimistic overlay morphs the button THIS frame (D18); the
     // reconciled profile (follower count tick) lands behind it.
     final viewerFollows =
@@ -311,7 +328,8 @@ class _PublicBody extends ConsumerWidget {
         ? <String?>[
             profile.locality,
             context.l10n.feedMadeToMeasure,
-            if (state.leadDays case final days?)
+            if (shortestTurnaround(lookTiles ?? const <ProfileTileData>[])
+                case final days?)
               context.l10n.tryOnReadyIn(days),
           ].whereType<String>().join(' · ')
         : profile.locality;
@@ -349,7 +367,7 @@ class _PublicBody extends ConsumerWidget {
           : null,
       following: viewerFollows,
       loading:
-          tab != ProfileTab.looks &&
+          tab != ProfileTab.shop &&
           ref
               .watch(
                 profileTilesProvider((username: profile.username, tab: tab)),
@@ -388,7 +406,6 @@ class _PublicBody extends ConsumerWidget {
     final grid = ProfileTabSliver(
       username: profile.username,
       tab: tab,
-      looks: state.posts,
       own: false,
       shopperLooksAreSaved: false,
       isPrivate: profile.isPrivate,
@@ -412,11 +429,36 @@ class _PublicBody extends ConsumerWidget {
             ],
           )
         : profileHeader;
+    Future<void> refresh() => runAction(
+      context,
+      () => refreshProfileTab(
+        ref,
+        profile.username,
+        tab,
+        header: () async {
+          final header = publicProfileViewModelProvider(profile.username);
+          ref.invalidate(header);
+          await ref.read(header.future);
+        },
+        headerRereadsLooks: false,
+      ),
+    );
+    final nearEnd = profileTabNearEnd(ref, profile.username, tab);
     final header = this.header;
     if (header != null) {
-      return ProfilePanes(header: header, block: block, tabs: tabs, grid: grid);
+      return ProfilePanes(
+        header: header,
+        block: block,
+        tabs: tabs,
+        grid: grid,
+        onRefresh: refresh,
+        onNearEnd: nearEnd,
+      );
     }
-    return CustomScrollView(
+    return AppRefreshScrollView(
+      screenInsets: false,
+      onRefresh: refresh,
+      onNearEnd: nearEnd,
       slivers: <Widget>[
         SliverToBoxAdapter(child: block),
         SliverToBoxAdapter(child: tabs),
