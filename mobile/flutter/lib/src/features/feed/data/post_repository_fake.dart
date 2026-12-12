@@ -5,6 +5,7 @@ import 'package:apparule/src/core/data/fail_next_seam.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/data/persistence_service.dart';
 import 'package:apparule/src/core/data/seed_json.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/sample/sample_media.dart'
     show sampleAvatarAsset;
 import 'package:apparule/src/core/sample/sample_posts.dart'
@@ -589,13 +590,17 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
   }
 
   @override
-  Future<List<PostComment>> comments(String postId) async {
+  Future<PagedPage<PostComment>> commentsPage(
+    String postId, {
+    String? cursor,
+  }) async {
     await _ensureLoaded();
-    return <PostComment>[
+    final all = <PostComment>[
       for (final comment in _comments)
         if (comment.postId == postId)
           comment.copyWith(liked: _likedCommentIds.contains(comment.id)),
     ]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    return pageOfList(all, cursor);
   }
 
   @override
@@ -760,6 +765,18 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
         if (edge.$1 == username) _summaryOf(edge.$2),
     ];
   }
+
+  @override
+  Future<PagedPage<UserSummary>> followersPage(
+    String username, {
+    String? cursor,
+  }) async => pageOfList(await followersOf(username), cursor);
+
+  @override
+  Future<PagedPage<UserSummary>> followingPage(
+    String username, {
+    String? cursor,
+  }) async => pageOfList(await followingOf(username), cursor);
 
   // -- C15 composer (web store `createPost` parity) --------------------------
 

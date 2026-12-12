@@ -5,6 +5,9 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/embedded_paged_list.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
+import 'package:apparule/src/core/paging/paged_views.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/modal_host.dart';
@@ -15,7 +18,6 @@ import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/comment_row.dart';
 import 'package:apparule/src/core/ui/docked_footer.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
-import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/sheet.dart' show kModalDim, sheetCardWidth;
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
@@ -342,16 +344,71 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
     );
   }
 
+  CommentRow _row(
+    BuildContext context,
+    PostComment comment,
+    DateTime now,
+    String? authorUsername,
+  ) {
+    final l10n = context.l10n;
+    return CommentRow(
+      key: ValueKey<String>(comment.id),
+      name: comment.author.username,
+      image: seedMediaImageOrNull(comment.author.avatarUrl),
+      text: comment.body,
+      age: formatAgo(comment.createdAt, now: now),
+      kind: comment.author.username == authorUsername
+          ? CommentKind.author
+          : comment.parentId != null
+          ? CommentKind.reply
+          : CommentKind.comment,
+      indent: comment.parentId != null,
+      authorLabel: l10n.commentsAuthorTag,
+      replyText: l10n.commentsReply,
+      replyLabel: l10n.commentsReplyLabel(comment.author.username),
+      profileLabel: l10n.feedViewProfile(comment.author.username),
+      pressVerified: comment.author.pressVerified,
+      buyerVerified: comment.author.buyerVerified,
+      onPressVerified: () => unawaited(
+        PressProfileRoute(
+          username: comment.author.username,
+        ).push<void>(context),
+      ),
+      liked: comment.liked,
+      likeCount: comment.likeCount > 0 ? formatCount(comment.likeCount) : null,
+      onAuthor: () => _openProfile(comment.author.username),
+      onLongPress: () => unawaited(
+        reportComment(
+          context,
+          id: comment.id,
+          author: comment.author.username,
+        ),
+      ),
+      onReply: () => widget.showComposer
+          ? _armReply(comment)
+          : unawaited(showPostComments(context, widget.postId)),
+      onLike: () => unawaited(
+        runAction(
+          context,
+          () => ref
+              .read(commentsViewModelProvider(widget.postId).notifier)
+              .toggleCommentLike(comment.id),
+        ),
+      ),
+    );
+  }
+
   Widget _content(
     BuildContext context,
-    AsyncValue<List<PostComment>> state,
-    List<PostComment> comments,
+    AsyncValue<PagedState<PostComment>> state,
+    PagedState<PostComment>? pages,
     String? authorUsername,
   ) {
     final l10n = context.l10n;
     final now = ref.watch(clockProvider)();
+    final notifier = commentsViewModelProvider(widget.postId).notifier;
     return switch (state) {
-      AsyncValue(hasValue: true) when comments.isEmpty => Center(
+      AsyncValue(hasValue: true) when pages!.items.isEmpty => Center(
         child: StateMessage(
           kind: StateMessageKind.empty,
           icon: AppIcons.comment,
@@ -359,64 +416,23 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
           body: l10n.commentsEmptyBody,
         ),
       ),
-      AsyncValue(hasValue: true) => ListView.builder(
-        controller: widget.inScroll ? null : _scroll,
-        shrinkWrap: widget.inScroll,
-        physics: widget.inScroll ? const NeverScrollableScrollPhysics() : null,
-        padding: widget.showComposer
-            ? appScrollPadding(context, EdgeInsets.zero)
-            : EdgeInsets.zero,
-        itemCount: comments.length,
-        itemBuilder: (context, index) {
-          final comment = comments[index];
-          return CommentRow(
-            key: ValueKey<String>(comment.id),
-            name: comment.author.username,
-            image: seedMediaImageOrNull(comment.author.avatarUrl),
-            text: comment.body,
-            age: formatAgo(comment.createdAt, now: now),
-            kind: comment.author.username == authorUsername
-                ? CommentKind.author
-                : comment.parentId != null
-                ? CommentKind.reply
-                : CommentKind.comment,
-            indent: comment.parentId != null,
-            authorLabel: l10n.commentsAuthorTag,
-            replyText: l10n.commentsReply,
-            replyLabel: l10n.commentsReplyLabel(comment.author.username),
-            profileLabel: l10n.feedViewProfile(comment.author.username),
-            pressVerified: comment.author.pressVerified,
-            buyerVerified: comment.author.buyerVerified,
-            onPressVerified: () => unawaited(
-              PressProfileRoute(
-                username: comment.author.username,
-              ).push<void>(context),
-            ),
-            liked: comment.liked,
-            likeCount: comment.likeCount > 0
-                ? formatCount(comment.likeCount)
-                : null,
-            onAuthor: () => _openProfile(comment.author.username),
-            onLongPress: () => unawaited(
-              reportComment(
-                context,
-                id: comment.id,
-                author: comment.author.username,
-              ),
-            ),
-            onReply: () => widget.showComposer
-                ? _armReply(comment)
-                : unawaited(showPostComments(context, widget.postId)),
-            onLike: () => unawaited(
-              runAction(
-                context,
-                () => ref
-                    .read(commentsViewModelProvider(widget.postId).notifier)
-                    .toggleCommentLike(comment.id),
-              ),
-            ),
-          );
-        },
+      AsyncValue(hasValue: true) when widget.inScroll =>
+        EmbeddedPagedList<PostComment>(
+          state: pages!,
+          onLoadMore: () => unawaited(ref.read(notifier).loadMore()),
+          onRetry: () => unawaited(ref.read(notifier).retry()),
+          itemBuilder: (context, comment) =>
+              _row(context, comment, now, authorUsername),
+        ),
+      AsyncValue(hasValue: true) => PagedListView<PostComment>(
+        state: pages!,
+        controller: _scroll,
+        screenInsets: widget.showComposer,
+        onRefresh: () => runAction(context, ref.read(notifier).refresh),
+        onLoadMore: () => unawaited(ref.read(notifier).loadMore()),
+        onRetry: () => unawaited(ref.read(notifier).retry()),
+        itemBuilder: (context, comment, index) =>
+            _row(context, comment, now, authorUsername),
       ),
       AsyncError(:final error) when isNotFound(error) || isNoAccess(error) =>
         Center(
@@ -443,19 +459,20 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final state = withoutBlocked<List<PostComment>>(
+    final state = commentPagesWithoutBlocked(
       ref.watch(commentsViewModelProvider(widget.postId)),
       ref.watch(blockedAuthorsProvider),
-      withoutBlockedComments,
     );
-    final comments = threadComments(state.value ?? const <PostComment>[]);
+    final loaded = state.value;
+    final pages = loaded?.copyWith(items: threadComments(loaded.items));
+    final comments = pages?.items ?? const <PostComment>[];
     final authorUsername = ref
         .watch(postDetailViewModelProvider(widget.postId))
         .value
         ?.designer
         .username;
     final content = Builder(
-      builder: (context) => _content(context, state, comments, authorUsername),
+      builder: (context) => _content(context, state, pages, authorUsername),
     );
     if (!widget.showComposer) {
       return Column(

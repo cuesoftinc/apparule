@@ -65,7 +65,10 @@ void main() {
         if (next.hasValue) trayRebuilds++;
       })
       ..listen(
-        followListProvider(username: designer, kind: FollowListKind.followers),
+        followListProvider((
+          username: designer,
+          kind: FollowListKind.followers,
+        )),
         (previous, next) {},
       )
       ..listen(publicProfileViewModelProvider(designer), (previous, next) {})
@@ -76,10 +79,10 @@ void main() {
     await container.read(homeFeedListProvider(FeedTab.following).future);
     await container.read(homeStoryTrayProvider.future);
     await container.read(
-      followListProvider(
+      followListProvider((
         username: designer,
         kind: FollowListKind.followers,
-      ).future,
+      )).future,
     );
     await container.read(publicProfileViewModelProvider(designer).future);
     await container.read(profileViewModelProvider.future);
@@ -115,12 +118,15 @@ void main() {
 
     // C12: the designer's followers list gains the viewer.
     final followers = await container.read(
-      followListProvider(
+      followListProvider((
         username: designer,
         kind: FollowListKind.followers,
-      ).future,
+      )).future,
     );
-    expect(followers.map((user) => user.username), contains('temi.adeyemi'));
+    expect(
+      followers.items.map((user) => user.username),
+      contains('temi.adeyemi'),
+    );
 
     // C9 public header morph + count.
     final publicProfile = await container.read(

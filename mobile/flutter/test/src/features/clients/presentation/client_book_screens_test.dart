@@ -120,13 +120,13 @@ void main() {
       await tester.tap(find.text('Add Client').last);
       await tester.pumpAndSettle();
       expect(find.text('Add the client’s name'), findsOneWidget);
-      expect(await book.clients(), hasLength(5));
+      expect((await book.clientsPage()).items, hasLength(5));
     });
   });
 
   group('one client', () {
     Future<String> idOf(ClientBookRepository book, String name) async =>
-        (await book.clients(query: name)).single.id;
+        (await book.clientsPage(query: name)).items.single.id;
 
     testWidgets('a client that cannot be found shows the not-found state', (
       tester,
@@ -235,7 +235,9 @@ void main() {
       await tester.tap(find.text('Stop Sharing').first);
       await tester.pumpAndSettle();
       expect(
-        (await book.myShares()).where((s) => s.status == ShareStatus.active),
+        (await book.mySharesPage()).items.where(
+          (s) => s.status == ShareStatus.active,
+        ),
         hasLength(1),
       );
     });
@@ -252,7 +254,9 @@ void main() {
       await tester.tap(find.text('Decline'));
       await tester.pumpAndSettle();
       expect(
-        (await book.myShares()).any((s) => s.status == ShareStatus.declined),
+        (await book.mySharesPage()).items.any(
+          (s) => s.status == ShareStatus.declined,
+        ),
         isTrue,
       );
     });

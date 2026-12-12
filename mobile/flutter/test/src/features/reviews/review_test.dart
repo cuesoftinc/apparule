@@ -33,6 +33,11 @@ Review review(
   postId: postId,
 );
 
+/// Every seeded order of both roles.
+Future<List<Order>> _allOrders(OrderRepositoryFake repo) async => <Order>[
+  for (final role in OrderRole.values) ...(await repo.ordersPage(role)).items,
+];
+
 void main() {
   group('ReviewRepositoryFake follows the API rules', () {
     test('once per order, one reply, three photos, 1 to 5 stars', () async {
@@ -217,7 +222,7 @@ void main() {
   group('order review section', () {
     Future<Order> delivered(OrderRole role) async {
       final repo = OrderRepositoryFake();
-      final order = (await repo.orders()).firstWhere(
+      final order = (await _allOrders(repo)).firstWhere(
         (o) => o.status == OrderStatus.delivered,
       );
       return order.copyWith(viewerRole: role);
@@ -272,7 +277,7 @@ void main() {
 
     testWidgets('an order not yet delivered shows nothing', (tester) async {
       final repo = OrderRepositoryFake();
-      final order = (await repo.orders()).firstWhere(
+      final order = (await _allOrders(repo)).firstWhere(
         (o) =>
             o.status == OrderStatus.shipped ||
             o.status == OrderStatus.inProgress,

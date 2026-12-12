@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/embedded_paged_list.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -23,6 +24,7 @@ import 'package:apparule/src/core/ui/share_origin.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_form.dart';
+import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/clock.dart';
@@ -711,25 +713,46 @@ class _SessionsSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final sessions =
-        ref.watch(vaultViewModelProvider).value ?? const <MeasurementSession>[];
-
-    if (sessions.isEmpty) return const _ClosingSheet();
+    final history = ref.watch(vaultHistoryProvider);
+    final pages = history.value;
+    if (pages == null) {
+      return history.hasError
+          ? Padding(
+              padding: const EdgeInsets.all(AppSpaceTokens.s16),
+              child: Center(
+                child: Button(
+                  label: l10n.homeTryAgain,
+                  kind: ButtonKind.secondary,
+                  size: ButtonSize.sm,
+                  onPressed: () => ref.invalidate(vaultHistoryProvider),
+                ),
+              ),
+            )
+          : const Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                SkeletonRow(kind: SkeletonRowKind.person),
+                SkeletonRow(kind: SkeletonRowKind.person),
+                SkeletonRow(kind: SkeletonRowKind.person),
+              ],
+            );
+    }
+    if (pages.items.isEmpty && !pages.hasMore) return const _ClosingSheet();
 
     String method(MeasurementSession s) =>
         s.isManual ? l10n.vaultSessionManual : l10n.vaultSessionScan;
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        for (final session in sessions)
-          _SessionRow(
-            session: session,
-            subtitle:
-                '${method(session)} · '
-                '${l10n.vaultSessionCount(session.measurements.length)}',
-          ),
-      ],
+    final notifier = ref.read(vaultHistoryProvider.notifier);
+    return EmbeddedPagedList<MeasurementSession>(
+      state: pages,
+      onLoadMore: () => unawaited(notifier.loadMore()),
+      onRetry: () => unawaited(notifier.retry()),
+      itemBuilder: (context, session) => _SessionRow(
+        session: session,
+        subtitle:
+            '${method(session)} · '
+            '${l10n.vaultSessionCount(session.measurements.length)}',
+      ),
     );
   }
 }

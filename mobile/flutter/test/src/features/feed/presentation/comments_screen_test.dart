@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
@@ -64,9 +65,9 @@ void main() {
     final safety = SafetyRepositoryFake();
     final repository = PostRepositoryFake();
     await bootToComments(tester, postRepository: repository, safety: safety);
-    final id = (await repository.comments(
+    final id = (await repository.commentsPage(
       'post-adaora-ivory-mermaid',
-    )).firstWhere((c) => c.body.contains('Beautiful work as always')).id;
+    )).items.firstWhere((c) => c.body.contains('Beautiful work as always')).id;
 
     await tester.longPress(find.textContaining('Beautiful work as always'));
     await tester.pumpAndSettle();
@@ -102,7 +103,9 @@ void main() {
     expect(find.textContaining('Gorgeous work!'), findsOneWidget);
 
     final post = await repository.post('post-adaora-ivory-mermaid');
-    final comments = await repository.comments('post-adaora-ivory-mermaid');
+    final comments = (await repository.commentsPage(
+      'post-adaora-ivory-mermaid',
+    )).items;
     expect(post.commentCount, 4);
     expect(comments, hasLength(4));
   });
@@ -128,7 +131,9 @@ void main() {
     await tester.pumpAndSettle();
 
     // The reply landed threaded under its parent at the repository.
-    final comments = await repository.comments('post-adaora-ivory-mermaid');
+    final comments = (await repository.commentsPage(
+      'post-adaora-ivory-mermaid',
+    )).items;
     final reply = comments.singleWhere(
       (comment) => comment.body == '@yabathreadclub so good right?',
     );
@@ -282,12 +287,16 @@ void main() {
 
 class _Loading extends PostRepositoryFake {
   @override
-  Future<List<PostComment>> comments(String postId) =>
-      Completer<List<PostComment>>().future;
+  Future<PagedPage<PostComment>> commentsPage(
+    String postId, {
+    String? cursor,
+  }) => Completer<PagedPage<PostComment>>().future;
 }
 
 class _NoComments extends PostRepositoryFake {
   @override
-  Future<List<PostComment>> comments(String postId) async =>
-      const <PostComment>[];
+  Future<PagedPage<PostComment>> commentsPage(
+    String postId, {
+    String? cursor,
+  }) async => const PagedPage<PostComment>(<PostComment>[]);
 }

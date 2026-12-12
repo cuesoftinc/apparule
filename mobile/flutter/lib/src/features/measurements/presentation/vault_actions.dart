@@ -12,6 +12,7 @@ part 'vault_actions.g.dart';
 ///
 /// DECLARED invalidation fan-out — save/delete ⇒
 ///   · [vaultViewModelProvider] (C7 list),
+///   · [vaultHistoryProvider] (the History sheet's paged list),
 ///   · [profileViewModelProvider] (C9 header's MI-11 freshness ring —
 ///     D16: the ring must re-derive after every capture/delete).
 /// The two-surface contract test pins this list; extending the fan-out
@@ -68,6 +69,7 @@ class VaultActions extends _$VaultActions {
   void _fanOut() {
     ref
       ..invalidate(vaultViewModelProvider)
+      ..invalidate(vaultHistoryProvider)
       ..invalidate(profileViewModelProvider);
   }
 }

@@ -1,7 +1,8 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/data/api_errors.dart';
-import 'package:apparule/src/core/data/api_json.dart' show listOf;
+import 'package:apparule/src/core/data/api_json.dart' show fetchPage, listOf;
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/comment.dart';
 import 'package:apparule/src/features/feed/domain/designer_summary.dart';
@@ -184,10 +185,21 @@ class PostRepositoryApi implements PostRepository {
   }
 
   @override
-  Future<List<PostComment>> comments(String postId) async => <PostComment>[
-    for (final json in await _items('/api/v1/posts/$postId/comments'))
-      if (json['hidden_by_moderation'] != true) _remember(_comment(json)),
-  ];
+  Future<PagedPage<PostComment>> commentsPage(
+    String postId, {
+    String? cursor,
+  }) async {
+    final page = await fetchPage(
+      _dio,
+      '/api/v1/posts/$postId/comments',
+      cursor: cursor,
+      limit: 20,
+    );
+    return PagedPage<PostComment>(<PostComment>[
+      for (final json in page.items)
+        if (json['hidden_by_moderation'] != true) _remember(_comment(json)),
+    ], page.nextCursor);
+  }
 
   @override
   Future<PostComment> addComment(
@@ -246,6 +258,28 @@ class PostRepositoryApi implements PostRepository {
     for (final json in await _items('/api/v1/profiles/$username/following'))
       _user(json),
   ];
+
+  @override
+  Future<PagedPage<UserSummary>> followersPage(
+    String username, {
+    String? cursor,
+  }) => _peoplePage('/api/v1/profiles/$username/followers', cursor);
+
+  @override
+  Future<PagedPage<UserSummary>> followingPage(
+    String username, {
+    String? cursor,
+  }) => _peoplePage('/api/v1/profiles/$username/following', cursor);
+
+  Future<PagedPage<UserSummary>> _peoplePage(
+    String path,
+    String? cursor,
+  ) async {
+    final page = await fetchPage(_dio, path, cursor: cursor, limit: 20);
+    return PagedPage<UserSummary>(<UserSummary>[
+      for (final json in page.items) _user(json),
+    ], page.nextCursor);
+  }
 
   @override
   Future<PublicProfile> publicProfile(String username) async {

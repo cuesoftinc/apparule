@@ -1,7 +1,10 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/app_refresh_scroll_view.dart';
+import 'package:apparule/src/core/paging/paged_views.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -9,7 +12,6 @@ import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/error_state.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
-import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
@@ -97,15 +99,16 @@ class _MeasurementSharingScreenState
     final repo = ref.read(clientBookRepositoryProvider);
 
     Widget body() {
-      final items = shares.value;
-      if (shares.hasError && items == null) {
+      final pages = shares.value;
+      final items = pages?.items;
+      if (shares.hasError && pages == null) {
         return ErrorState(
           message: l10n.sharingLoadError,
           retryLabel: l10n.screenRetry,
           onRetry: () => ref.invalidate(measurementSharesProvider),
         );
       }
-      if (items == null) {
+      if (pages == null || items == null) {
         return ListView(
           physics: const NeverScrollableScrollPhysics(),
           children: const <Widget>[
@@ -129,108 +132,124 @@ class _MeasurementSharingScreenState
               s.status == ShareStatus.declined)
             s,
       ];
-      return ListView(
-        padding: appScrollPadding(context, EdgeInsets.zero),
-        children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpaceTokens.s16,
-              AppSpaceTokens.s8,
-              AppSpaceTokens.s16,
-              0,
-            ),
-            child: Text(
-              l10n.sharingBody,
-              style: type.body.copyWith(color: colors.textSecondary),
-            ),
-          ),
-          if (requests.isNotEmpty) AppSectionHead(l10n.sharingRequestsSection),
-          for (final share in requests)
-            AppFlatRow.trailing(
-              icon: AppIcons.ruler,
-              title: share.title,
-              detail: _line(share),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: AppSpaceTokens.s8,
-                children: <Widget>[
-                  Button(
-                    label: l10n.sharingDecline,
+      final notifier = ref.read(measurementSharesProvider.notifier);
+      return AppRefreshScrollView(
+        onRefresh: () => runAction(context, notifier.refresh),
+        onNearEnd:
+            pages.hasMore && !pages.loadingMore && pages.loadMoreError == null
+            ? () => unawaited(notifier.loadMore())
+            : null,
+        slivers: <Widget>[
+          SliverList(
+            delegate: SliverChildListDelegate(<Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpaceTokens.s16,
+                  AppSpaceTokens.s8,
+                  AppSpaceTokens.s16,
+                  0,
+                ),
+                child: Text(
+                  l10n.sharingBody,
+                  style: type.body.copyWith(color: colors.textSecondary),
+                ),
+              ),
+              if (requests.isNotEmpty)
+                AppSectionHead(l10n.sharingRequestsSection),
+              for (final share in requests)
+                AppFlatRow.trailing(
+                  icon: AppIcons.ruler,
+                  title: share.title,
+                  detail: _line(share),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: AppSpaceTokens.s8,
+                    children: <Widget>[
+                      Button(
+                        label: l10n.sharingDecline,
+                        kind: ButtonKind.ghost,
+                        size: ButtonSize.sm,
+                        onPressed: () =>
+                            unawaited(_run(() => repo.revokeShare(share.id))),
+                      ),
+                      Button(
+                        label: l10n.sharingShare,
+                        size: ButtonSize.sm,
+                        onPressed: () =>
+                            unawaited(_run(() => repo.acceptShare(share.id))),
+                      ),
+                    ],
+                  ),
+                ),
+              AppSectionHead(l10n.sharingWithSection),
+              if (active.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpaceTokens.s16,
+                    vertical: AppSpaceTokens.s8,
+                  ),
+                  child: Text(
+                    l10n.sharingNone,
+                    style: type.body.copyWith(color: colors.textSecondary),
+                  ),
+                ),
+              for (final share in active)
+                AppFlatRow.trailing(
+                  icon: AppIcons.ruler,
+                  title: share.title,
+                  detail: _line(share),
+                  trailing: Button(
+                    label: l10n.sharingStop,
                     kind: ButtonKind.ghost,
                     size: ButtonSize.sm,
                     onPressed: () =>
                         unawaited(_run(() => repo.revokeShare(share.id))),
                   ),
-                  Button(
-                    label: l10n.sharingShare,
-                    size: ButtonSize.sm,
-                    onPressed: () =>
-                        unawaited(_run(() => repo.acceptShare(share.id))),
-                  ),
-                ],
-              ),
-            ),
-          AppSectionHead(l10n.sharingWithSection),
-          if (active.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpaceTokens.s16,
-                vertical: AppSpaceTokens.s8,
-              ),
-              child: Text(
-                l10n.sharingNone,
-                style: type.body.copyWith(color: colors.textSecondary),
-              ),
-            ),
-          for (final share in active)
-            AppFlatRow.trailing(
-              icon: AppIcons.ruler,
-              title: share.title,
-              detail: _line(share),
-              trailing: Button(
-                label: l10n.sharingStop,
-                kind: ButtonKind.ghost,
-                size: ButtonSize.sm,
-                onPressed: () =>
-                    unawaited(_run(() => repo.revokeShare(share.id))),
-              ),
-            ),
-          AppSectionHead(l10n.sharingShareSection),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: AppSpaceTokens.s12,
-              children: <Widget>[
-                Expanded(
-                  child: AppTextField(
-                    controller: _designer,
-                    hintText: l10n.sharingDesignerHint,
-                    errorText: _error,
-                    textInputAction: TextInputAction.send,
-                    onChanged: (_) => setState(() => _error = null),
-                    onSubmitted: (_) => unawaited(_shareFirst()),
-                  ),
                 ),
-                Button(
-                  label: l10n.sharingShare,
-                  matchField: true,
-                  loading: _busy,
-                  onPressed: _designer.text.trim().isEmpty
-                      ? null
-                      : () => unawaited(_shareFirst()),
+              AppSectionHead(l10n.sharingShareSection),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpaceTokens.s16,
                 ),
-              ],
-            ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: AppSpaceTokens.s12,
+                  children: <Widget>[
+                    Expanded(
+                      child: AppTextField(
+                        controller: _designer,
+                        hintText: l10n.sharingDesignerHint,
+                        errorText: _error,
+                        textInputAction: TextInputAction.send,
+                        onChanged: (_) => setState(() => _error = null),
+                        onSubmitted: (_) => unawaited(_shareFirst()),
+                      ),
+                    ),
+                    Button(
+                      label: l10n.sharingShare,
+                      matchField: true,
+                      loading: _busy,
+                      onPressed: _designer.text.trim().isEmpty
+                          ? null
+                          : () => unawaited(_shareFirst()),
+                    ),
+                  ],
+                ),
+              ),
+              if (ended.isNotEmpty) AppSectionHead(l10n.sharingStoppedSection),
+              for (final share in ended)
+                AppFlatRow(
+                  icon: AppIcons.ruler,
+                  title: share.title,
+                  detail: _line(share),
+                  chevron: false,
+                ),
+            ]),
           ),
-          if (ended.isNotEmpty) AppSectionHead(l10n.sharingStoppedSection),
-          for (final share in ended)
-            AppFlatRow(
-              icon: AppIcons.ruler,
-              title: share.title,
-              detail: _line(share),
-              chevron: false,
-            ),
+          PagedFooter<MeasurementShare>(
+            state: pages,
+            onRetry: () => unawaited(notifier.retry()),
+          ),
         ],
       );
     }

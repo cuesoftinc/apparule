@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/data/not_found.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/sample/sample_conversations.dart';
 import 'package:apparule/src/features/ads/data/ads_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/feed_repository_fake.dart';
@@ -89,10 +90,16 @@ class BlockingPosts extends PostRepositoryFake {
   Future<List<Post>> taggedIn(String username) => _othersLooks(username);
 
   @override
-  Future<List<PostComment>> comments(String postId) async =>
-      (await super.comments(
-        postId,
-      )).where((c) => !server.hides(c.author.username)).toList();
+  Future<PagedPage<PostComment>> commentsPage(
+    String postId, {
+    String? cursor,
+  }) async {
+    final page = await super.commentsPage(postId, cursor: cursor);
+    return PagedPage<PostComment>(<PostComment>[
+      for (final c in page.items)
+        if (!server.hides(c.author.username)) c,
+    ], page.nextCursor);
+  }
 
   @override
   Future<PublicProfile> publicProfile(String username) async {

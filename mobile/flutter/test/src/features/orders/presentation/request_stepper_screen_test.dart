@@ -135,9 +135,10 @@ void main() {
     expect(find.text('Request Sent'), findsOneWidget);
     expect(find.textContaining('maisonadaora usually replies'), findsOneWidget);
 
-    final created = (await orders.orders()).singleWhere(
-      (order) => order.orderNumber == 'APR-1059',
-    );
+    final created = (await orders.ordersPage(OrderRole.customer)).items
+        .singleWhere(
+          (order) => order.orderNumber == 'APR-1059',
+        );
     expect(created.status, OrderStatus.requested);
     expect(created.snapshot.method, 'mediapipe_2d_v2');
     expect(created.snapshot.measurements.first.valueCm, 42.5);

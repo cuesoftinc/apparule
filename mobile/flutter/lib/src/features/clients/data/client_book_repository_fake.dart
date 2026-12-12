@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/clients/data/client_book_repository.dart';
 import 'package:apparule/src/features/clients/domain/client_book.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
@@ -198,9 +199,10 @@ class ClientBookRepositoryFake implements ClientBookRepository {
   }
 
   @override
-  Future<List<Client>> clients({
+  Future<PagedPage<Client>> clientsPage({
     String query = '',
     ClientSort sort = ClientSort.name,
+    String? cursor,
   }) async {
     final q = query.trim().toLowerCase();
     final rows = <Client>[
@@ -228,7 +230,7 @@ class ClientBookRepositoryFake implements ClientBookRepository {
             : byName(a, b),
       ClientSort.added => (a, b) => b.createdAt.compareTo(a.createdAt),
     });
-    return rows;
+    return pageOfList(rows, cursor);
   }
 
   @override
@@ -358,8 +360,8 @@ class ClientBookRepositoryFake implements ClientBookRepository {
   }
 
   @override
-  Future<List<MeasurementShare>> myShares() async =>
-      List<MeasurementShare>.of(_mine);
+  Future<PagedPage<MeasurementShare>> mySharesPage({String? cursor}) async =>
+      pageOfList(List<MeasurementShare>.of(_mine), cursor);
 
   MeasurementShare _set(MeasurementShare s, ShareStatus status) =>
       MeasurementShare(

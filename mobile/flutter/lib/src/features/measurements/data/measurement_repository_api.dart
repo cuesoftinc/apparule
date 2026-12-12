@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:apparule/src/core/data/api_json.dart' show fetchPage;
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/ui/qc_hint_chip.dart';
 import 'package:apparule/src/core/utils/capture_pose.dart';
 import 'package:apparule/src/features/measurements/data/capture_draft_store.dart';
@@ -231,6 +233,24 @@ class MeasurementRepositoryApi implements MeasurementRepository {
       cursor = data['next_cursor'] as String?;
     } while (cursor != null);
     return sessions..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  }
+
+  @override
+  Future<PagedPage<MeasurementSession>> vaultSessionsPage({
+    String? cursor,
+  }) async {
+    final page = await fetchPage(
+      _dio,
+      _sessionsPath,
+      cursor: cursor,
+      limit: 20,
+    );
+    return PagedPage<MeasurementSession>(<MeasurementSession>[
+      for (final json in page.items)
+        if (_session(json) case final session
+            when session.status == SessionStatus.complete)
+          session,
+    ], page.nextCursor);
   }
 
   @override

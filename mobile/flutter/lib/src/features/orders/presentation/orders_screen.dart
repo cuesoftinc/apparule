@@ -1,4 +1,9 @@
+import 'dart:async' show unawaited;
+
+import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
+import 'package:apparule/src/core/paging/paged_views.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -79,7 +84,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
       backLabel: l10n.screenBackLabel,
       body: switch (state) {
         AsyncData(:final value) => _OrdersBody(
-          orders: value,
+          pages: value,
           role: _role,
           onRole: (role) => setState(() => _role = role),
         ),
@@ -176,12 +181,12 @@ const double _filterRowHeight = 60;
 
 class _OrdersBody extends ConsumerWidget {
   const _OrdersBody({
-    required this.orders,
+    required this.pages,
     required this.role,
     required this.onRole,
   });
 
-  final List<Order> orders;
+  final PagedState<Order> pages;
   final OrderRole role;
   final ValueChanged<OrderRole> onRole;
 
@@ -190,9 +195,10 @@ class _OrdersBody extends ConsumerWidget {
     final l10n = context.l10n;
     // The role switch renders only when a designer side exists: a
     // customer-only viewer sees the plain list.
-    final hasDesignerSide = orders.any(
-      (order) => order.viewerRole == OrderRole.designer,
-    );
+    final orders = pages.items;
+    final hasDesignerSide =
+        ref.read(ordersViewModelProvider.notifier).hasDesignerBook ||
+        orders.any((order) => order.viewerRole == OrderRole.designer);
     final visible = <Order>[
       for (final order in orders)
         if (!hasDesignerSide || order.viewerRole == role) order,
@@ -266,7 +272,7 @@ class _OrdersBody extends ConsumerWidget {
             ),
           ),
         Expanded(
-          child: visible.isEmpty
+          child: visible.isEmpty && !pages.hasMore
               ? EmptyStateBody(
                   kind: EmptyStateKind.orders,
                   onCta: () => const ExploreRoute().go(context),
@@ -275,18 +281,23 @@ class _OrdersBody extends ConsumerWidget {
                   padding: const EdgeInsets.only(top: _filterRowHeight),
                   aboveTabBar: true,
                 )
-              : RefreshIndicator(
-                  onRefresh: ref.read(ordersViewModelProvider.notifier).refresh,
-                  child: ListView.separated(
-                    padding: appScrollPadding(context, _listPadding),
-                    itemCount: visible.length,
-                    separatorBuilder: (context, index) =>
-                        const SizedBox(height: _cardGap),
-                    itemBuilder: (context, index) => _OrderCard(
-                      order: visible[index],
-                      disambiguate: disambiguate,
-                    ),
+              : PagedListView<Order>(
+                  state: pages.copyWith(items: visible),
+                  padding: _listPadding,
+                  separatorBuilder: (context, index) =>
+                      const SizedBox(height: _cardGap),
+                  onRefresh: () => runAction(
+                    context,
+                    ref.read(ordersViewModelProvider.notifier).refresh,
                   ),
+                  onLoadMore: () => unawaited(
+                    ref.read(ordersViewModelProvider.notifier).loadMore(),
+                  ),
+                  onRetry: () => unawaited(
+                    ref.read(ordersViewModelProvider.notifier).retry(),
+                  ),
+                  itemBuilder: (context, order, index) =>
+                      _OrderCard(order: order, disambiguate: disambiguate),
                 ),
         ),
       ],

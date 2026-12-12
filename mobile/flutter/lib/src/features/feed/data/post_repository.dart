@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/feed/domain/comment.dart';
 import 'package:apparule/src/features/feed/domain/designer_summary.dart';
 import 'package:apparule/src/features/feed/domain/explore_results.dart';
@@ -58,8 +59,9 @@ abstract class PostRepository {
   /// MI-7 follow morph — feed and story rail re-derive from the graph.
   Future<void> setFollow(String username, {required bool follow});
 
-  /// A post's visible comments, oldest first (C11).
-  Future<List<PostComment>> comments(String postId);
+  /// One page of a post's visible comments, oldest first (C11). Replies are
+  /// rows of the same list, each after the comment it answers.
+  Future<PagedPage<PostComment>> commentsPage(String postId, {String? cursor});
 
   /// MI-18 composer — appends and bumps the post's comment count (the
   /// web store's unit-gated count==list invariant). [parentId] marks the
@@ -98,8 +100,20 @@ abstract class PostRepository {
   /// renders its empty copy instead of an error state.
   Future<List<UserSummary>> followersOf(String username);
 
+  /// One page of [followersOf], for the followers list (C12).
+  Future<PagedPage<UserSummary>> followersPage(
+    String username, {
+    String? cursor,
+  });
+
   /// Designers [username] follows (C12; web `followingOf`).
   Future<List<UserSummary>> followingOf(String username);
+
+  /// One page of [followingOf], for the following list (C12).
+  Future<PagedPage<UserSummary>> followingPage(
+    String username, {
+    String? cursor,
+  });
 
   /// The composer's suggested audience and tags for the photos picked so
   /// far (`POST /posts/tag-suggestions`, R120), read from their first four

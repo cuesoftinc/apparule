@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/api_json.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/feed/domain/report_reason.dart';
 import 'package:apparule/src/features/safety/data/safety_repository.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
@@ -68,18 +69,23 @@ class SafetyRepositoryApi implements SafetyRepository {
     );
   });
 
-  // Every page: an account past a capped read could never be unblocked.
   @override
-  Future<List<BlockedAccount>> blocked() => mapApiErrors(() async {
-    final rows = await fetchAll(_dio, '/api/v1/blocks', maxPages: 1000);
-    return <BlockedAccount>[
-      for (final row in rows)
-        _blockedAccount(
-          AccountRef.fromJson(mapOf(row['account'])),
-          row['blocked_at'],
-        ),
-    ];
-  });
+  Future<PagedPage<BlockedAccount>> blockedPage({String? cursor}) =>
+      mapApiErrors(() async {
+        final page = await fetchPage(
+          _dio,
+          '/api/v1/blocks',
+          cursor: cursor,
+          limit: 20,
+        );
+        return PagedPage<BlockedAccount>(<BlockedAccount>[
+          for (final row in page.items)
+            _blockedAccount(
+              AccountRef.fromJson(mapOf(row['account'])),
+              row['blocked_at'],
+            ),
+        ], page.nextCursor);
+      });
 
   BlockedAccount _blockedAccount(AccountRef account, Object? at) =>
       BlockedAccount(

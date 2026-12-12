@@ -2,6 +2,7 @@ import 'package:apparule/src/core/data/fail_next_seam.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/data/reference_repository_fake.dart';
 import 'package:apparule/src/core/data/seed_json.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/orders/data/order_repository.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:apparule/src/features/orders/domain/order_exception.dart';
@@ -280,14 +281,15 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
   }
 
   @override
-  Future<List<Order>> orders() async {
+  Future<PagedPage<Order>> ordersPage(OrderRole role, {String? cursor}) async {
     await _ensureLoaded();
     final visible =
         _orders
             .where(
               (order) =>
-                  order.customer.username == viewer ||
-                  order.designer.username == viewer,
+                  order.viewerRole == role &&
+                  (order.customer.username == viewer ||
+                      order.designer.username == viewer),
             )
             .toList()
           // Newest activity first — the C8 list leads with what moved.
@@ -295,7 +297,7 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
             (a, b) =>
                 b.events.last.createdAt.compareTo(a.events.last.createdAt),
           );
-    return List<Order>.unmodifiable(visible);
+    return pageOfList(visible, cursor);
   }
 
   @override
