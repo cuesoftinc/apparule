@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Age question refuses anyone under 13 and stores nothing.
+- Parent or guardian name is asked with their email.
+- Teens cannot switch on photo use for model training.
+
+### Removed
+
+- The separate photo processing switch in Privacy settings.
+
 ## [1.2.6] - 2026-12-12
 
 ### Added
