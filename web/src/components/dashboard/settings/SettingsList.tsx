@@ -74,7 +74,7 @@ function HeightUnitSwitch() {
       ))}
       {/* Keeps the switch's right edge on the chevron column of the rows
           above and below. */}
-      <span aria-hidden className="w-5 shrink-0" />
+      <span aria-hidden className="w-4 shrink-0" />
     </div>
   );
 }
