@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-12
+
+### Fixed
+
+- Every page shows the chosen language on the live site, not only titles.
+- Try On pictures show the whole person, head to feet.
+- Choose Body Look scrolls straight to the look picker.
+- The app's push device store keeps its test double out of store builds.
+
 ## [1.2.1] - 2026-12-12
 
 ### Fixed
