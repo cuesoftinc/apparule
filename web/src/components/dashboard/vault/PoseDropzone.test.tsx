@@ -96,7 +96,7 @@ describe("PoseDropzone", () => {
   it("too dark: names the reason and offers Use another photo", () => {
     render(<PoseDropzone {...base} failed tooDark />);
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "Too dark — move to brighter light",
+      "Too dark — add more light",
     );
     expect(screen.queryByText(IMAGE_RULE)).toBeNull();
     expect(

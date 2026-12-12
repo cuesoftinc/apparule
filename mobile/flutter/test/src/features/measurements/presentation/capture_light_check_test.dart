@@ -44,7 +44,7 @@ void main() {
     await tester.pump();
   }
 
-  const dark = 'Too dark — move to brighter light';
+  const dark = 'Too dark — add more light';
   Finder shutter() => find.bySemanticsLabel('Take Photo');
   Finder darkShutter() => find.bySemanticsLabel(
     'Take Photo. Unavailable because it is too dark. Move to brighter light.',

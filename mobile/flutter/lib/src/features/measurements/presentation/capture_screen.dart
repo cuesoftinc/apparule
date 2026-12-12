@@ -120,7 +120,7 @@ class CaptureScreen extends ConsumerWidget {
         unawaited(
           SemanticsService.sendAnnouncement(
             View.of(context),
-            l10n.measureLightTooDark,
+            l10n.measureLightTooDarkA11y,
             Directionality.of(context),
           ),
         );

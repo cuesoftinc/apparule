@@ -46,7 +46,7 @@ describe("CaptureFlow brightness", () => {
     setup();
     pick("front");
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Too dark — move to brighter light",
+      "Too dark — add more light",
     );
     expect(
       screen.getByRole("button", { name: "Use another photo" }),

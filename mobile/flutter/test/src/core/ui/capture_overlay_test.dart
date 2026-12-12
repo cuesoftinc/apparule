@@ -43,7 +43,7 @@ void main() {
         tester,
         const CaptureOverlay(guide: CaptureGuide.ready, tooDark: true),
       );
-      expect(find.text('Too dark — move to brighter light'), findsOneWidget);
+      expect(find.text('Too dark — add more light'), findsOneWidget);
       expect(find.text('Ready to Capture'), findsNothing);
     });
 
