@@ -673,6 +673,16 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
                 line1: _line1.text,
                 city: _city.text,
                 state: _state.text,
+                postal: _postal.text,
+                country:
+                    countryByCode(
+                      ref.watch(countriesProvider).value,
+                      isoCountryCode(
+                        _country.text,
+                        ref.watch(countriesProvider).value,
+                      ),
+                    )?.name ??
+                    _country.text,
                 failure: _failure,
               );
     }
@@ -974,8 +984,9 @@ class _DetailsStep extends StatelessWidget {
           hintText: formatMoney(
             majorToMinor(45000, currency: currency),
             currency: currency,
-          ),
+          ).replaceFirst(currencySymbol(currency), '').trim(),
           unit: currencySymbol(currency),
+          unitLeading: true,
         ),
         if (budgetBelowBase) ...<Widget>[
           const SizedBox(height: AppLayoutTokens.itemGap),
@@ -1001,53 +1012,50 @@ class _DetailsStep extends StatelessWidget {
         const SizedBox(height: AppLayoutTokens.sectionGap),
         AppSectionLabel(l10n.requestDeliveryHeading),
         const SizedBox(height: AppLayoutTokens.itemGap),
-        AppSurface(
-          padding: _cardPadding,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppLayoutTokens.blockGap,
-            children: <Widget>[
-              // D15: recipient name is part of the web REQUIRED_DELIVERY
-              // set — an order must never ship addressed to a hardcoded
-              // persona.
-              for (final (key, fieldLabel, controller)
-                  in <(String, String, TextEditingController)>[
-                    ('name', l10n.requestRecipientName, recipient),
-                    ('line1', l10n.requestAddressLine1, line1),
-                    ('city', l10n.requestCity, city),
-                    ('state', l10n.requestState, state),
-                    ('country', l10n.requestCountry, country),
-                    ('postal_code', l10n.shippingPostalCode, postal),
-                    ('phone', l10n.requestPhone, phone),
-                  ])
-                if (key == 'country')
-                  CountryField(
-                    controller: controller,
-                    label: fieldLabel,
-                    errorText: errors[key],
-                    onChanged: onFieldChanged,
-                  )
-                else
-                  AppTextField(
-                    label: fieldLabel,
-                    controller: controller,
-                    errorText: errors[key],
-                    invalid: errors.containsKey(key),
-                    onChanged: (_) => onFieldChanged(),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppLayoutTokens.blockGap,
+          children: <Widget>[
+            // D15: recipient name is part of the web REQUIRED_DELIVERY
+            // set — an order must never ship addressed to a hardcoded
+            // persona.
+            for (final (key, fieldLabel, controller)
+                in <(String, String, TextEditingController)>[
+                  ('name', l10n.requestRecipientName, recipient),
+                  ('line1', l10n.requestAddressLine1, line1),
+                  ('city', l10n.requestCity, city),
+                  ('state', l10n.requestState, state),
+                  ('country', l10n.requestCountry, country),
+                  ('postal_code', l10n.shippingPostalCode, postal),
+                  ('phone', l10n.requestPhone, phone),
+                ])
+              if (key == 'country')
+                CountryField(
+                  controller: controller,
+                  label: fieldLabel,
+                  errorText: errors[key],
+                  onChanged: onFieldChanged,
+                )
+              else
+                AppTextField(
+                  label: fieldLabel,
+                  controller: controller,
+                  errorText: errors[key],
+                  invalid: errors.containsKey(key),
+                  onChanged: (_) => onFieldChanged(),
+                ),
+            Text(
+              l10n.requestDeliveryFooter,
+              style: Theme.of(context)
+                  .extension<AppTypography>()!
+                  .caption
+                  .copyWith(
+                    color: Theme.of(
+                      context,
+                    ).extension<AppColors>()!.textSecondary,
                   ),
-              Text(
-                l10n.requestDeliveryFooter,
-                style: Theme.of(context)
-                    .extension<AppTypography>()!
-                    .caption
-                    .copyWith(
-                      color: Theme.of(
-                        context,
-                      ).extension<AppColors>()!.textSecondary,
-                    ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ],
     );
@@ -1066,6 +1074,8 @@ class _ReviewStep extends StatefulWidget {
     required this.line1,
     required this.city,
     required this.state,
+    required this.postal,
+    required this.country,
     required this.failure,
   });
 
@@ -1077,6 +1087,8 @@ class _ReviewStep extends StatefulWidget {
   final String line1;
   final String city;
   final String state;
+  final String postal;
+  final String country;
   final OrderErrorCode? failure;
 
   @override
@@ -1099,7 +1111,7 @@ class _ReviewStepState extends State<_ReviewStep> {
     final notes = widget.notes;
     final budgetKobo = parseAmountMinor(widget.budget, currency: post.currency);
 
-    Widget reviewRow(String label, String value) => Row(
+    Widget reviewRow(String label, String value, {Widget? child}) => Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         SizedBox(
@@ -1110,10 +1122,12 @@ class _ReviewStepState extends State<_ReviewStep> {
           ),
         ),
         Expanded(
-          child: Text(
-            value,
-            style: typography.body.copyWith(color: colors.textPrimary),
-          ),
+          child:
+              child ??
+              Text(
+                value,
+                style: typography.body.copyWith(color: colors.textPrimary),
+              ),
         ),
       ],
     );
@@ -1160,9 +1174,25 @@ class _ReviewStepState extends State<_ReviewStep> {
             children: <Widget>[
               reviewRow(
                 l10n.requestReviewOutfit,
-                l10n.requestOutfitByDesigner(
-                  post.caption.split(' — ').first,
-                  post.designer.username,
+                '',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      post.caption.split(' — ').first,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: typography.body.copyWith(
+                        color: colors.textPrimary,
+                      ),
+                    ),
+                    Text(
+                      post.designer.username,
+                      style: typography.caption.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               if (session case final session?)
@@ -1179,10 +1209,16 @@ class _ReviewStepState extends State<_ReviewStep> {
               reviewRow(
                 l10n.requestReviewDelivery,
                 <String>[
-                  widget.line1,
-                  widget.city,
-                  widget.state,
-                ].where((part) => part.trim().isNotEmpty).join(', '),
+                  widget.line1.trim(),
+                  <String>[
+                    widget.city.trim(),
+                    <String>[
+                      widget.state.trim(),
+                      widget.postal.trim(),
+                    ].where((part) => part.isNotEmpty).join(' '),
+                  ].where((part) => part.isNotEmpty).join(', '),
+                  widget.country.trim(),
+                ].where((part) => part.isNotEmpty).join('\n'),
               ),
               reviewRow(
                 l10n.requestReviewNeedBy,

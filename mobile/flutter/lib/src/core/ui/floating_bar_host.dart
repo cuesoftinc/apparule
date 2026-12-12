@@ -85,7 +85,7 @@ class _FloatingBarHostState extends State<FloatingBarHost> {
               padding: media.padding.copyWith(bottom: inset),
             ),
             child: FloatingBarClearance(
-              height: _barHeight + AppSpaceTokens.s8,
+              height: _barHeight + AppSpaceTokens.s8 + AppLayoutTokens.barBottom,
               child: widget.body,
             ),
           ),

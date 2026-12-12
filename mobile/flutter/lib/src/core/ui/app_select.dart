@@ -256,7 +256,7 @@ class _SearchSelectBodyState<T> extends State<_SearchSelectBody<T>> {
   final TextEditingController _query = TextEditingController();
   late final ScrollController _scroll;
 
-  static const double _row = 52;
+  static const double _row = 61;
 
   @override
   void initState() {
