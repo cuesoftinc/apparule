@@ -11,10 +11,9 @@ describe("YouShortcuts (R15)", () => {
       "href",
       "/dashboard/orders",
     );
-    expect(screen.getByRole("link", { name: "Measurement Vault" })).toHaveAttribute(
-      "href",
-      "/dashboard/vault",
-    );
+    expect(
+      screen.getByRole("link", { name: "Measurement Vault" }),
+    ).toHaveAttribute("href", "/dashboard/vault");
     expect(screen.queryByRole("link", { name: "Studio" })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Saved" }));
     expect(onSaved).toHaveBeenCalled();
