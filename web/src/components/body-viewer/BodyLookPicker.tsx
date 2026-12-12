@@ -3,6 +3,7 @@
 // The 3D body's look: hairstyle, hair (or head wrap) colour and skin tone. Each choice is saved on the profile and the body is built again.
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
+import { useEffect, useRef } from "react";
 import { Chip } from "@/components/ui/Chip";
 import type { BodyLook, BodyLookInput } from "@/models/entities/body-model";
 import {
@@ -67,8 +68,16 @@ export function BodyLookPicker({
 }: BodyLookPickerProps) {
   const t = useT();
   const wrap = isWrap(look.hair);
+  const ref = useRef<HTMLElement>(null);
+  // A link to #body-look lands here: the section mounts after the page, so the browser's own jump misses it.
+  useEffect(() => {
+    if (window.location.hash === "#body-look") {
+      ref.current?.scrollIntoView({ block: "start" });
+    }
+  }, []);
   return (
     <section
+      ref={ref}
       id="body-look"
       aria-label={t("Your body's look")}
       aria-busy={busy}
