@@ -3103,7 +3103,7 @@ components:
   parameters:
     Id: { name: id, in: path, required: true, schema: { type: string } }
     Cursor: { name: cursor, in: query, schema: { type: string } }
-    Limit: { name: limit, in: query, schema: { type: integer, default: 50, maximum: 100 } }
+    Limit: { name: limit, in: query, schema: { type: integer, default: 20, maximum: 50 } }
     IdempotencyKey:
       name: Idempotency-Key
       in: header
