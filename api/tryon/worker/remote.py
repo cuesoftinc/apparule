@@ -21,7 +21,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from .blobs import Blobs, put_new
-from .cloudrun import RunJobs
+from .cloudrun import QuotaBusy, RunJobs
 from .config import Config
 from .handler import OUTPUTS
 from .ports import ObjectMissing
@@ -133,6 +133,8 @@ class RemoteGarments:
                 execution = self._jobs.start(self._job, {"TRYON_JOB_REQUEST": f"{base}/request.json"}, self._limit)
                 log.info("drape job started", extra={"job_id": job_id, "execution": execution.short})
                 self._jobs.wait(execution, self._limit + 60, cancelled)
+            except QuotaBusy as exc:
+                return {"job_id": job_id, "status": "busy", "reason": str(exc)}  # not a failure: the handler asks again later
             except StageError as exc:
                 return {"job_id": job_id, "status": "failed", "reason": f"StageError: {exc}"}
             result = _json(self._blobs, f"{base}/result.json")
