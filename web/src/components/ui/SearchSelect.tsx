@@ -14,6 +14,8 @@ import { Input } from "./Input";
 import { selectTriggerClass } from "./select-style";
 import type { SelectProps } from "./Select";
 
+const MIN_ROOM_BELOW = 200;
+
 export function SearchSelect({
   options,
   value,
@@ -32,6 +34,9 @@ export function SearchSelect({
   const [active, setActive] = useState(0);
   const listId = useId();
   const listRef = useRef<HTMLUListElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  // The list stays under its field while the room below holds a usable list: it never flips up over the field above.
+  const [below, setBelow] = useState(false);
   const shown = useMemo(() => filterOptions(options, query), [options, query]);
   const selected = options.find((option) => option.value === value);
   const optionId = (i: number) => `${listId}-${i}`;
@@ -39,6 +44,8 @@ export function SearchSelect({
   const change = (next: boolean) => {
     setOpen(next);
     if (next) {
+      const box = triggerRef.current?.getBoundingClientRect();
+      setBelow(box ? window.innerHeight - box.bottom >= MIN_ROOM_BELOW : false);
       setQuery("");
       const at = options.findIndex((option) => option.value === value);
       setActive(Math.max(at, 0));
@@ -87,6 +94,7 @@ export function SearchSelect({
       <RadixPopover.Root open={open} onOpenChange={change}>
         <RadixPopover.Trigger asChild>
           <button
+            ref={triggerRef}
             type="button"
             role="combobox"
             aria-label={ariaLabel}
@@ -113,6 +121,7 @@ export function SearchSelect({
             align="start"
             sideOffset={4}
             collisionPadding={8}
+            avoidCollisions={!below}
             onOpenAutoFocus={(event) => {
               event.preventDefault();
               (event.currentTarget as HTMLElement)
