@@ -1,6 +1,6 @@
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/feed/domain/comment.dart';
 import 'package:apparule/src/features/feed/domain/designer_summary.dart';
-import 'package:apparule/src/features/feed/domain/explore_results.dart';
 import 'package:apparule/src/features/feed/domain/media_refusal.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/domain/public_profile.dart';
@@ -19,18 +19,26 @@ abstract class PostRepository {
   /// (web store `feed()` parity).
   Future<List<Post>> homeFeed();
 
-  /// C3 explore: the recency-ordered browse grid, sectioned search
-  /// results when [query] is non-empty, an optional [tag] chip filter,
-  /// and the near-me proximity RE-RANKING — city > state > country
-  /// tiers, never a hard gate (pages.md B2 [Revised 2026-07-19]).
-  /// [category] is the server's (`women`, `men`, `ankara`, `aso_oke` or
-  /// `lagos`; null for All): the server filters, so a page is full of the
-  /// category (R120).
-  Future<ExploreResults> explore({
+  /// One page of C3 explore: the recency-ordered browse grid, matches of
+  /// [query] when it is non-empty, an optional [tag] chip filter, and the
+  /// near-me proximity RE-RANKING — city > state > country tiers, never a
+  /// hard gate (pages.md B2 [Revised 2026-07-19]). [category] is the
+  /// server's (`women`, `men`, `ankara`, `aso_oke` or `lagos`; null for All):
+  /// the server filters, so a page is full of the category (R120). [cursor]
+  /// is the previous page's `nextCursor`; null opens the first.
+  Future<PagedPage<Post>> explorePage({
     String query,
     String? tag,
     String? category,
     bool nearMe,
+    String? cursor,
+  });
+
+  /// One page of the designers [query] finds (the search's Designers
+  /// section).
+  Future<PagedPage<DesignerSummary>> designersPage(
+    String query, {
+    String? cursor,
   });
 
   /// The designers Home's side column suggests (`GET
@@ -58,8 +66,9 @@ abstract class PostRepository {
   /// MI-7 follow morph — feed and story rail re-derive from the graph.
   Future<void> setFollow(String username, {required bool follow});
 
-  /// A post's visible comments, oldest first (C11).
-  Future<List<PostComment>> comments(String postId);
+  /// One page of a post's visible comments, oldest first (C11). Replies are
+  /// rows of the same list, each after the comment it answers.
+  Future<PagedPage<PostComment>> commentsPage(String postId, {String? cursor});
 
   /// MI-18 composer — appends and bumps the post's comment count (the
   /// web store's unit-gated count==list invariant). [parentId] marks the
@@ -81,28 +90,45 @@ abstract class PostRepository {
   /// invariant: the header and the followers sheet never disagree).
   Future<PublicProfile> publicProfile(String username);
 
-  /// A designer's published grid, newest first (C9 other; web `postsBy`).
+  /// Every look of a designer's published grid, newest first, for the
+  /// pickers that need the whole list (C9 other; web `postsBy`).
   Future<List<Post>> postsBy(String username);
 
-  /// The viewer's saved grid — viewer-private (pages.md B6 [Decided
-  /// 2026-07-20]; web `savedPosts`).
-  Future<List<Post>> savedPosts();
+  /// One page of a designer's published grid, newest first (the profile's
+  /// Looks tab).
+  Future<PagedPage<Post>> postsPage(String username, {String? cursor});
 
-  /// The posts [username] reposted, newest repost first (the profile's
-  /// Reposts tab). Empty when the account reposted nothing.
-  Future<List<Post>> repostsOf(String username);
+  /// One page of the viewer's saved grid — viewer-private (pages.md B6
+  /// [Decided 2026-07-20]; web `savedPosts`).
+  Future<PagedPage<Post>> savedPostsPage({String? cursor});
 
-  /// The looks that tag [username] (the profile's Tagged tab). Empty until a
-  /// designer tags the account.
-  Future<List<Post>> taggedIn(String username);
+  /// One page of the posts [username] reposted, newest repost first (the
+  /// profile's Reposts tab). Empty when the account reposted nothing.
+  Future<PagedPage<Post>> repostsPage(String username, {String? cursor});
+
+  /// One page of the looks that tag [username] (the profile's Tagged tab).
+  /// Empty until a designer tags the account.
+  Future<PagedPage<Post>> taggedPage(String username, {String? cursor});
 
   /// Accounts following [username], seed-graph order (C12; web
   /// `followersOf`). Empty for non-designers — nothing throws, so C12
   /// renders its empty copy instead of an error state.
   Future<List<UserSummary>> followersOf(String username);
 
+  /// One page of [followersOf], for the followers list (C12).
+  Future<PagedPage<UserSummary>> followersPage(
+    String username, {
+    String? cursor,
+  });
+
   /// Designers [username] follows (C12; web `followingOf`).
   Future<List<UserSummary>> followingOf(String username);
+
+  /// One page of [followingOf], for the following list (C12).
+  Future<PagedPage<UserSummary>> followingPage(
+    String username, {
+    String? cursor,
+  });
 
   /// The composer's suggested audience and tags for the photos picked so
   /// far (`POST /posts/tag-suggestions`, R120), read from their first four

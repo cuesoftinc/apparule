@@ -1,8 +1,9 @@
 // Chat pane: every state of DM3 and what the footer is for each kind of chat.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ApiError } from "@/lib/api";
+import { stubIntersection } from "@/components/ui/test-intersection";
 import type { ChatMessage, Conversation } from "@/models";
 import type { ChatEntry } from "@/controllers/use-conversation";
 
@@ -120,6 +121,30 @@ beforeEach(() => {
   useConversationMock.mockReset();
   push.mockReset();
   showToast.mockReset();
+});
+
+describe("ChatPane earlier messages", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("loads the earlier page as the top of the thread scrolls in", async () => {
+    const watch = stubIntersection();
+    const c = show({ hasEarlier: true, earlier: "idle" });
+    await watch.enter();
+    expect(c.loadEarlier).toHaveBeenCalledTimes(1);
+  });
+
+  it("a failed earlier page shows Try Again, which asks again", async () => {
+    stubIntersection();
+    const c = show({ hasEarlier: true, earlier: "failed" });
+    await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
+    expect(c.loadEarlier).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows nothing above the first message of a short thread", () => {
+    stubIntersection();
+    show({ hasEarlier: false });
+    expect(screen.queryByTestId("chat-earlier")).toBeNull();
+  });
 });
 
 describe("ChatPane", () => {

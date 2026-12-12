@@ -12,6 +12,7 @@ import { ApiError } from "@/lib/api";
 import type { StaffMoneyOutcome } from "@/models";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { PagedFooter } from "@/components/ui/PagedFooter";
 import { Sheet } from "@/components/ui/Sheet";
 import { Bone } from "@/components/ui/Skeleton";
 import { formatAgoPhrase, formatMoney } from "@/lib/format";
@@ -193,7 +194,7 @@ function MoneyRow({
 
 export function MoneyOutcomesView() {
   const t = useT();
-  const { outcomes, loading, error, forbidden, reload, resolve, drop } =
+  const { outcomes, loading, error, forbidden, reload, resolve, drop, more } =
     useMoneyOutcomes();
   const { showToast } = useToasts();
   const router = useRouter();
@@ -308,6 +309,16 @@ export function MoneyOutcomesView() {
                 </tbody>
               </table>
             </div>
+          )}
+          {loading ? null : (
+            <PagedFooter
+              hasMore={more.hasMore}
+              loading={more.loadingMore}
+              failed={more.loadMoreFailed}
+              onLoadMore={more.loadMore}
+              count={outcomes.length}
+              testId="money-footer"
+            />
           )}
         </PageBody>
       )}

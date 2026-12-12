@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/feed/domain/comment.dart';
 import 'package:apparule/src/features/feed/domain/feed_item.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
@@ -88,12 +89,12 @@ void main() {
   });
 
   test('the Home list drops the blocked account at once', () {
-    final pages = (
+    final pages = PagedState<FeedItem>(
       items: <FeedItem>[
         FeedPostItem(_post('p1', 'apparule')),
         FeedPostItem(_post('p2', 'ada')),
       ],
-      hasMore: true,
+      nextCursor: '1',
     );
     final cut = homeFeedWithoutBlocked(AsyncData(pages), {'apparule'}).value!;
     expect(

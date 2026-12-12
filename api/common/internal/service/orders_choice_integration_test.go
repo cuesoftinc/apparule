@@ -105,7 +105,7 @@ func TestOrderThreadOpensWithTheChoiceAndMeasurements(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, who := range []*service.Principal{r.customer, r.designer} {
-		got, err := e.s.Messages(ctx, who, order.ID, service.Paging{Limit: 20})
+		got, err := e.s.Messages(ctx, who, order.ID, service.Paging{Limit: 20}, false)
 		if err != nil {
 			t.Fatal(err)
 		}

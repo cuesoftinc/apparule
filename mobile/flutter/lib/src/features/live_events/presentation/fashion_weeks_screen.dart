@@ -1,6 +1,9 @@
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/paged_children_view.dart';
+import 'package:apparule/src/core/paging/paged_notifier.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/chip_row.dart';
@@ -17,11 +20,22 @@ import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The fashion weeks, read once for the list and its pane.
-final FutureProvider<List<FashionWeek>> fashionWeeksListProvider =
-    FutureProvider.autoDispose<List<FashionWeek>>(
-      (ref) => ref.watch(eventRepositoryProvider).fashionWeeks(),
-    );
+/// The fashion weeks in pages, shared by the list and its pane.
+class FashionWeeksNotifier extends PagedNotifier<FashionWeek> {
+  @override
+  Future<PagedPage<FashionWeek>> fetchPage(String? cursor) =>
+      ref.read(eventRepositoryProvider).fashionWeeksPage(cursor: cursor);
+
+  @override
+  Object keyOf(FashionWeek item) => item.id;
+}
+
+final AsyncNotifierProvider<FashionWeeksNotifier, PagedState<FashionWeek>>
+fashionWeeksListProvider =
+    AsyncNotifierProvider.autoDispose<
+      FashionWeeksNotifier,
+      PagedState<FashionWeek>
+    >(FashionWeeksNotifier.new);
 
 /// Fashion Weeks (Figma 419:11231): All, Upcoming and one chip per country,
 /// then a card per week and the line saying where the dates come from.
@@ -43,13 +57,14 @@ class _FashionWeeksScreenState extends ConsumerState<FashionWeeksScreen> {
     return LivePage(
       title: l10n.fashionWeeksTitle,
       body: switch (weeks) {
-        AsyncValue(:final value?) when value.isEmpty => LiveStateView.empty(
-          icon: AppIcons.calendar,
-          title: l10n.fashionWeeksEmptyTitle,
-          body: l10n.fashionWeeksEmptyBody,
-          actionLabel: l10n.fashionWeeksEmptyAction,
-          onAction: () => unawaited(const EventsRoute().push<void>(context)),
-        ),
+        AsyncValue(:final value?) when value.items.isEmpty && !value.hasMore =>
+          LiveStateView.empty(
+            icon: AppIcons.calendar,
+            title: l10n.fashionWeeksEmptyTitle,
+            body: l10n.fashionWeeksEmptyBody,
+            actionLabel: l10n.fashionWeeksEmptyAction,
+            onAction: () => unawaited(const EventsRoute().push<void>(context)),
+          ),
         AsyncValue(:final value?) => _list(context, value),
         AsyncError() => LiveLoadFailed(
           title: l10n.fashionWeeksErrorTitle,
@@ -60,8 +75,9 @@ class _FashionWeeksScreenState extends ConsumerState<FashionWeeksScreen> {
     );
   }
 
-  Widget _list(BuildContext context, List<FashionWeek> weeks) {
+  Widget _list(BuildContext context, PagedState<FashionWeek> page) {
     final l10n = context.l10n;
+    final weeks = page.items;
     final countries = <String>{
       for (final w in weeks)
         if (w.country.isNotEmpty) w.country,
@@ -80,11 +96,10 @@ class _FashionWeeksScreenState extends ConsumerState<FashionWeeksScreen> {
     ];
     // The detail beside the list follows the filter.
     LiveListShown.report(context, <String>[for (final w in shown) w.id]);
-    return ListView(
-      padding: appScrollPadding(
-        context,
-        const EdgeInsets.only(bottom: AppSpaceTokens.s24),
-      ),
+    final notifier = ref.read(fashionWeeksListProvider.notifier);
+    return PagedChildrenView<FashionWeek>(
+      state: page,
+      notifier: notifier,
       children: <Widget>[
         Padding(
           padding: const EdgeInsets.only(bottom: AppSpaceTokens.s12),

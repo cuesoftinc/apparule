@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/data/api_errors.dart';
-import 'package:apparule/src/core/data/api_json.dart' show listOf;
+import 'package:apparule/src/core/data/api_json.dart' show fetchPage, listOf;
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/comment.dart';
 import 'package:apparule/src/features/feed/domain/designer_summary.dart';
-import 'package:apparule/src/features/feed/domain/explore_results.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/domain/public_profile.dart';
 import 'package:apparule/src/features/feed/domain/tag_suggestion.dart';
@@ -26,6 +26,7 @@ class PostRepositoryApi implements PostRepository {
       _uploader = uploader ?? MediaUploader(dio);
 
   static const int _pageLimit = 100;
+  static const int _pageSize = 20;
   static const int _maxPages = 5;
 
   final Dio _dio;
@@ -64,15 +65,36 @@ class PostRepositoryApi implements PostRepository {
     for (final json in await _items('/api/v1/feed')) _post(json),
   ];
 
+  /// One page of [path] as posts; [keep] drops the items a list leaves out.
+  Future<PagedPage<Post>> _postsPage(
+    String path, {
+    Map<String, Object?> query = const <String, Object?>{},
+    String? cursor,
+    bool Function(Map<String, dynamic> json)? keep,
+  }) async {
+    final page = await fetchPage(
+      _dio,
+      path,
+      query: query,
+      cursor: cursor,
+      limit: _pageSize,
+    );
+    return PagedPage<Post>(<Post>[
+      for (final json in page.items)
+        if (keep?.call(json) ?? true) _post(json),
+    ], page.nextCursor);
+  }
+
   @override
-  Future<ExploreResults> explore({
+  Future<PagedPage<Post>> explorePage({
     String query = '',
     String? tag,
     String? category,
     bool nearMe = false,
-  }) async {
+    String? cursor,
+  }) {
     final needle = query.trim();
-    final posts = await _items(
+    return _postsPage(
       '/api/v1/explore',
       query: <String, Object?>{
         if (needle.isNotEmpty) 'q': needle,
@@ -80,19 +102,25 @@ class PostRepositoryApi implements PostRepository {
         'category': ?category,
         if (nearMe) 'near_me': '1',
       },
+      cursor: cursor,
     );
-    final designers = needle.isEmpty
-        ? const <Map<String, dynamic>>[]
-        : await _items(
-            '/api/v1/designers',
-            query: <String, Object?>{'q': needle},
-          );
-    return ExploreResults(
-      posts: <Post>[for (final json in posts) _post(json)],
-      designers: <DesignerSummary>[
-        for (final json in designers) _designer(json),
-      ],
+  }
+
+  @override
+  Future<PagedPage<DesignerSummary>> designersPage(
+    String query, {
+    String? cursor,
+  }) async {
+    final page = await fetchPage(
+      _dio,
+      '/api/v1/designers',
+      query: <String, Object?>{'q': query.trim()},
+      cursor: cursor,
+      limit: _pageSize,
     );
+    return PagedPage<DesignerSummary>(<DesignerSummary>[
+      for (final json in page.items) _designer(json),
+    ], page.nextCursor);
   }
 
   @override
@@ -172,10 +200,21 @@ class PostRepositoryApi implements PostRepository {
   }
 
   @override
-  Future<List<PostComment>> comments(String postId) async => <PostComment>[
-    for (final json in await _items('/api/v1/posts/$postId/comments'))
-      if (json['hidden_by_moderation'] != true) _comment(json),
-  ];
+  Future<PagedPage<PostComment>> commentsPage(
+    String postId, {
+    String? cursor,
+  }) async {
+    final page = await fetchPage(
+      _dio,
+      '/api/v1/posts/$postId/comments',
+      cursor: cursor,
+      limit: 20,
+    );
+    return PagedPage<PostComment>(<PostComment>[
+      for (final json in page.items)
+        if (json['hidden_by_moderation'] != true) _comment(json),
+    ], page.nextCursor);
+  }
 
   @override
   Future<PostComment> addComment(
@@ -207,9 +246,8 @@ class PostRepositoryApi implements PostRepository {
   }
 
   @override
-  Future<List<Post>> savedPosts() async => <Post>[
-    for (final json in await _items('/api/v1/me/saved')) _post(json),
-  ];
+  Future<PagedPage<Post>> savedPostsPage({String? cursor}) =>
+      _postsPage('/api/v1/me/saved', cursor: cursor);
 
   @override
   Future<List<Post>> postsBy(String username) async => <Post>[
@@ -218,16 +256,24 @@ class PostRepositoryApi implements PostRepository {
   ];
 
   @override
-  Future<List<Post>> repostsOf(String username) async => <Post>[
-    for (final json in await _items('/api/v1/profiles/$username/reposts'))
-      if (json['kind'] != 'reel') _post(json),
-  ];
+  Future<PagedPage<Post>> postsPage(String username, {String? cursor}) =>
+      _postsPage('/api/v1/profiles/$username/posts', cursor: cursor);
 
   @override
-  Future<List<Post>> taggedIn(String username) async => <Post>[
-    for (final json in await _items('/api/v1/profiles/$username/tagged'))
-      if (json['kind'] != 'reel') _post(json),
-  ];
+  Future<PagedPage<Post>> repostsPage(String username, {String? cursor}) =>
+      _postsPage(
+        '/api/v1/profiles/$username/reposts',
+        cursor: cursor,
+        keep: (json) => json['kind'] != 'reel',
+      );
+
+  @override
+  Future<PagedPage<Post>> taggedPage(String username, {String? cursor}) =>
+      _postsPage(
+        '/api/v1/profiles/$username/tagged',
+        cursor: cursor,
+        keep: (json) => json['kind'] != 'reel',
+      );
 
   @override
   Future<List<UserSummary>> followersOf(String username) async => <UserSummary>[
@@ -240,6 +286,28 @@ class PostRepositoryApi implements PostRepository {
     for (final json in await _items('/api/v1/profiles/$username/following'))
       _user(json),
   ];
+
+  @override
+  Future<PagedPage<UserSummary>> followersPage(
+    String username, {
+    String? cursor,
+  }) => _peoplePage('/api/v1/profiles/$username/followers', cursor);
+
+  @override
+  Future<PagedPage<UserSummary>> followingPage(
+    String username, {
+    String? cursor,
+  }) => _peoplePage('/api/v1/profiles/$username/following', cursor);
+
+  Future<PagedPage<UserSummary>> _peoplePage(
+    String path,
+    String? cursor,
+  ) async {
+    final page = await fetchPage(_dio, path, cursor: cursor, limit: 20);
+    return PagedPage<UserSummary>(<UserSummary>[
+      for (final json in page.items) _user(json),
+    ], page.nextCursor);
+  }
 
   @override
   Future<PublicProfile> publicProfile(String username) async {

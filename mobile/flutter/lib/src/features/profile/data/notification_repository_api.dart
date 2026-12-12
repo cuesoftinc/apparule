@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/profile/data/notification_repository.dart';
 import 'package:apparule/src/features/profile/domain/app_notification.dart';
@@ -20,31 +21,49 @@ class NotificationRepositoryApi implements NotificationRepository {
   final String? store;
 
   static const String _path = '/api/v1/notifications';
+  static const int _pageSize = 20;
   static const String _systemActor = 'Apparule';
 
   final Dio _dio;
 
   @override
-  Future<List<AppNotification>> notifications() async {
+  Future<PagedPage<AppNotification>> notificationsPage({String? cursor}) async {
+    final page = await _read(cursor: cursor, limit: _pageSize);
+    return PagedPage<AppNotification>(page.rows, page.next);
+  }
+
+  /// Every notification: the unread counts and the order-kind mark need rows
+  /// no screen has loaded.
+  Future<List<AppNotification>> _all() async {
     final out = <AppNotification>[];
     String? cursor;
     do {
-      final response = await _dio.get<Map<String, dynamic>>(
-        _path,
-        queryParameters: <String, Object?>{'limit': 100, 'cursor': ?cursor},
-        options: store == null
-            ? null
-            : Options(headers: <String, String>{storeHeader: store!}),
-      );
-      final page = response.data!;
-      for (final item in page['items'] as List<dynamic>? ?? <dynamic>[]) {
-        if (_notification(item as Map<String, dynamic>) case final note?) {
-          out.add(note);
-        }
-      }
-      cursor = page['next_cursor'] as String?;
+      final page = await _read(cursor: cursor, limit: 100);
+      out.addAll(page.rows);
+      cursor = page.next;
     } while (cursor != null);
     return out;
+  }
+
+  Future<({List<AppNotification> rows, String? next})> _read({
+    required int limit,
+    String? cursor,
+  }) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      _path,
+      queryParameters: <String, Object?>{'limit': limit, 'cursor': ?cursor},
+      options: store == null
+          ? null
+          : Options(headers: <String, String>{storeHeader: store!}),
+    );
+    final page = response.data!;
+    return (
+      rows: <AppNotification>[
+        for (final item in page['items'] as List<dynamic>? ?? <dynamic>[])
+          ?_notification(item as Map<String, dynamic>),
+      ],
+      next: page['next_cursor'] as String?,
+    );
   }
 
   @override
@@ -55,7 +74,7 @@ class NotificationRepositoryApi implements NotificationRepository {
   @override
   Future<void> markOrderKindsRead() async {
     final ids = <String>[
-      for (final note in await notifications())
+      for (final note in await _all())
         if (note.unread && note.kind.isOrderKind) note.id,
     ];
     if (ids.isEmpty) return;
@@ -68,7 +87,7 @@ class NotificationRepositoryApi implements NotificationRepository {
   }
 
   @override
-  Future<int> unreadOrderCount() async => (await notifications())
+  Future<int> unreadOrderCount() async => (await _all())
       .where((note) => note.unread && note.kind.isOrderKind)
       .length;
 

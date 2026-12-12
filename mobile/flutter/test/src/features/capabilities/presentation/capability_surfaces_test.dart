@@ -1,4 +1,5 @@
 import 'package:apparule/src/app/di.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/sample/sample_viewer.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -53,7 +54,9 @@ ProviderContainer _container(
 
 class _WithLiveStart extends NotificationRepositoryFake {
   @override
-  Future<List<AppNotification>> notifications() async => <AppNotification>[
+  Future<PagedPage<AppNotification>> notificationsPage({
+    String? cursor,
+  }) async => PagedPage<AppNotification>(<AppNotification>[
     AppNotification(
       id: 'n-live',
       kind: NotificationKind.liveStarted,
@@ -71,7 +74,7 @@ class _WithLiveStart extends NotificationRepositoryFake {
       createdAt: DateTime(2026, 12, 7),
       readAt: DateTime(2026, 12, 7),
     ),
-  ];
+  ]);
 }
 
 void main() {
@@ -163,9 +166,9 @@ void main() {
         isFalse,
       );
       final runwaysOn = await on.read(runwaysProvider.future);
-      expect(runwaysOn.streams.any((s) => liveOrUpcoming(s.state)), isTrue);
+      expect(runwaysOn.items.any((s) => liveOrUpcoming(s.state)), isTrue);
       final runwaysOff = await off.read(runwaysProvider.future);
-      expect(runwaysOff.streams.any((s) => liveOrUpcoming(s.state)), isFalse);
+      expect(runwaysOff.items.any((s) => liveOrUpcoming(s.state)), isFalse);
     });
 
     test('no live-start notification, and it never dots the bell', () async {
@@ -173,7 +176,7 @@ void main() {
       expect(
         (await on.read(
           notificationsViewModelProvider.future,
-        )).map((n) => n.kind),
+        )).items.map((n) => n.kind),
         contains(NotificationKind.liveStarted),
       );
       expect(await on.read(homeUnreadNotificationsProvider.future), isTrue);
@@ -181,7 +184,7 @@ void main() {
       expect(
         (await off.read(
           notificationsViewModelProvider.future,
-        )).map((n) => n.kind),
+        )).items.map((n) => n.kind),
         <NotificationKind>[NotificationKind.follow],
       );
       expect(await off.read(homeUnreadNotificationsProvider.future), isFalse);

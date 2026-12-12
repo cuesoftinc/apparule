@@ -80,7 +80,10 @@ export const pressRepo = {
     }),
   saveKit: (body: PressKitWrite) =>
     apiFetch<PressKit>("/v1/me/press-kit", { method: "PUT", json: body }),
-  replays: () => apiFetch<Page<PressReplay>>("/v1/press/replays"),
+  replays: (cursor?: string) =>
+    apiFetch<Page<PressReplay>>(
+      `/v1/press/replays${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
+    ),
   addKitImage: (
     kitId: string,
     mediaId: string,
@@ -225,7 +228,10 @@ export const wholesaleRepo = {
       method: "POST",
       json: body,
     }),
-  inquiries: () => apiFetch<Page<Inquiry>>("/v1/me/wholesale-inquiries"),
+  inquiries: (cursor?: string) =>
+    apiFetch<Page<Inquiry>>(
+      `/v1/me/wholesale-inquiries${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
+    ),
   inquiry: (id: string) => apiFetch<Inquiry>(`/v1/wholesale-inquiries/${id}`),
   reply: (id: string, body: string, quote?: WholesaleQuote) =>
     apiFetch<unknown>(`/v1/wholesale-inquiries/${id}/messages`, {

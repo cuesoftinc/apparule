@@ -26,6 +26,7 @@ import { Chip } from "@/components/ui/Chip";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { FeedTabs } from "@/components/ui/FeedTabs";
+import { PagedFooter } from "@/components/ui/PagedFooter";
 import { RequestCard } from "@/components/ui/RequestCard";
 import {
   AppPage,
@@ -125,7 +126,7 @@ function FrameBody({ children }: { children: ReactNode }) {
   const [pickedRole, setRole] = useState<OrdersRole>("customer");
   const [filter, setFilter] = useState<OrdersFilter>("all");
   const role: OrdersRole = designerEnabled ? pickedRole : "customer";
-  const { orders, loading, error, reload } = useOrders(role);
+  const { orders, loading, error, reload, more } = useOrders(role);
   const visible = useMemo(
     () => orders.filter((o) => matchesFilter(o.status, filter)),
     [orders, filter],
@@ -264,12 +265,22 @@ function FrameBody({ children }: { children: ReactNode }) {
                 {loading ? (
                   <OrdersListSkeleton />
                 ) : (
-                  <OrdersList
-                    role={role}
-                    all={orders}
-                    visible={visible}
-                    selectedId={openId}
-                  />
+                  <>
+                    <OrdersList
+                      role={role}
+                      all={orders}
+                      visible={visible}
+                      selectedId={openId}
+                    />
+                    <PagedFooter
+                      hasMore={more.hasMore}
+                      loading={more.loadingMore}
+                      failed={more.loadMoreFailed}
+                      onLoadMore={more.loadMore}
+                      count={orders.length}
+                      testId="orders-footer"
+                    />
+                  </>
                 )}
               </div>
             </section>

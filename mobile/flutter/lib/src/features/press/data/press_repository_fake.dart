@@ -2,6 +2,7 @@ import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/api_json.dart';
 import 'package:apparule/src/core/data/fail_next_seam.dart';
 import 'package:apparule/src/core/data/not_found.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/press/data/press_repository.dart';
 import 'package:apparule/src/features/press/domain/press_models.dart';
 
@@ -190,9 +191,9 @@ class PressRepositoryFake with FailNextSeam implements PressRepository {
   }
 
   @override
-  Future<List<Accreditation>> myAccreditations() async => <Accreditation>[
-    ..._accreditations,
-  ];
+  Future<PagedPage<Accreditation>> myAccreditationsPage({
+    String? cursor,
+  }) async => pageOfList(<Accreditation>[..._accreditations], cursor);
 
   @override
   Future<Accreditation> requestAccreditation(
@@ -225,11 +226,13 @@ class PressRepositoryFake with FailNextSeam implements PressRepository {
   }
 
   @override
-  Future<List<Accreditation>> eventAccreditations(String eventId) async =>
-      <Accreditation>[
-        for (final a in _accreditations)
-          if (a.eventId == eventId) a,
-      ];
+  Future<PagedPage<Accreditation>> eventAccreditationsPage(
+    String eventId, {
+    String? cursor,
+  }) async => pageOfList(<Accreditation>[
+    for (final a in _accreditations)
+      if (a.eventId == eventId) a,
+  ], cursor);
 
   @override
   Future<Accreditation> decideAccreditation(
@@ -345,7 +348,8 @@ class PressRepositoryFake with FailNextSeam implements PressRepository {
   }
 
   @override
-  Future<List<PressReplay>> replays() async => const <PressReplay>[];
+  Future<PagedPage<PressReplay>> replaysPage({String? cursor}) async =>
+      const PagedPage<PressReplay>(<PressReplay>[]);
 
   PressKit? _kitById(String kitId) {
     for (final kit in _kits.values) {
@@ -478,13 +482,14 @@ class PressRepositoryFake with FailNextSeam implements PressRepository {
   }
 
   @override
-  Future<List<StaffVerification>> staffQueue({
+  Future<PagedPage<StaffVerification>> staffQueuePage({
     required VerificationKind kind,
     VerificationStatus state = VerificationStatus.pending,
-  }) async => <StaffVerification>[
+    String? cursor,
+  }) async => pageOfList(<StaffVerification>[
     for (final item in _queue)
       if (item.kind == kind && item.verification.status == state) item,
-  ];
+  ], cursor);
 
   @override
   Future<StaffVerification> decideVerification(

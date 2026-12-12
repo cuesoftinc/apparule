@@ -11,11 +11,22 @@ import {
   type ExportUnit,
 } from "@/models/repositories/vault-repo";
 import { uuid } from "@/lib/uuid";
+import { useMorePages } from "./use-more-pages";
 
 export function useVault() {
   const [sessions, setSessions] = useState<MeasurementSession[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // The history reads older sessions as its end scrolls in.
+  const more = useMorePages<MeasurementSession>(
+    (cursor) => vaultRepo.sessions(cursor),
+    (items) =>
+      setSessions((prev) => [
+        ...prev,
+        ...items.filter((s) => !prev.some((p) => p.id === s.id)),
+      ]),
+  );
+  const { start: startMore } = more;
 
   // Effect-safe fetch (react-hooks/set-state-in-effect): setState only in
   // promise callbacks; reload() re-arms loading from event handlers.
@@ -24,6 +35,7 @@ export function useVault() {
       vaultRepo.sessions().then(
         (page) => {
           setSessions(page.items);
+          startMore(page.next_cursor);
           setError(null);
           setLoading(false);
         },
@@ -32,7 +44,7 @@ export function useVault() {
           setLoading(false);
         },
       ),
-    [],
+    [startMore],
   );
 
   useEffect(() => {
@@ -119,6 +131,7 @@ export function useVault() {
 
   return {
     sessions,
+    more,
     latest,
     freshness,
     loading,

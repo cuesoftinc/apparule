@@ -79,9 +79,9 @@ class ParentClearedAccount extends AsyncNotifier<String?> {
 final FutureProvider<List<AppNotification>> parentConsentNoticeListProvider =
     FutureProvider<List<AppNotification>>((ref) async {
       ref.watch(authSessionProvider);
-      final all = await ref
-          .watch(notificationRepositoryProvider)
-          .notifications();
+      final all =
+          (await ref.watch(notificationRepositoryProvider).notificationsPage())
+              .items;
       final notices = <AppNotification>[
         for (final note in all)
           if (note.kind.isParentConsentKind) note,

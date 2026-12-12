@@ -819,7 +819,9 @@ func (s *Services) threadQuotes(ctx context.Context, tx pgx.Tx, requestID string
 	return out, nil
 }
 
-func (s *Services) Messages(ctx context.Context, p *Principal, id string, pg Paging) (any, error) {
+// Messages is GET /requests/{id}/messages: oldest first, or newest first when
+// newestFirst is set (a thread read from the bottom up pages older rows).
+func (s *Services) Messages(ctx context.Context, p *Principal, id string, pg Paging, newestFirst bool) (any, error) {
 	var rows []repository.MessageRow
 	var quotes map[string]*model.ReplyQuote
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
@@ -827,7 +829,7 @@ func (s *Services) Messages(ctx context.Context, p *Principal, id string, pg Pag
 			return err // party check (RLS)
 		}
 		var err error
-		rows, err = repository.ListMessages(ctx, tx, id, pg.Offset, pg.Limit+1)
+		rows, err = repository.ListMessages(ctx, tx, id, pg.Offset, pg.Limit+1, newestFirst)
 		if err != nil {
 			return err
 		}

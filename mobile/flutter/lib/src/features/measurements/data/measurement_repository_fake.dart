@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:apparule/src/core/data/fail_next_seam.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/utils/capture_pose.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/measurements/data/capture_qc.dart';
@@ -174,6 +175,11 @@ class MeasurementRepositoryFake
       vault.toList()..sort((a, b) => b.createdAt.compareTo(a.createdAt)),
     );
   }
+
+  @override
+  Future<PagedPage<MeasurementSession>> vaultSessionsPage({
+    String? cursor,
+  }) async => pageOfList(await vaultSessions(), cursor);
 
   @override
   Future<double?> lastInputHeightCm() async {

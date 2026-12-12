@@ -22,6 +22,7 @@ import { useRouter } from "next/navigation";
 import type { InboxItem } from "@/models";
 import type { InboxFolder } from "@/models/repositories/messages-repo";
 import { Button } from "@/components/ui/Button";
+import { PagedFooter } from "@/components/ui/PagedFooter";
 import { SearchClearButton } from "@/components/ui/SearchClearButton";
 import { ConversationRow, ConversationRowSkeleton } from "./ConversationRow";
 import { MESSAGES_FRAME } from "./messages-frame";
@@ -35,6 +36,8 @@ export interface InboxPaneProps {
   loading: boolean;
   error: boolean;
   hasMore: boolean;
+  loadingMore?: boolean;
+  loadMoreFailed?: boolean;
   requestsUnread: boolean;
   query: string;
   onQuery: (q: string) => void;
@@ -133,6 +136,8 @@ export function InboxPane({
   loading,
   error,
   hasMore,
+  loadingMore = false,
+  loadMoreFailed = false,
   requestsUnread,
   query,
   onQuery,
@@ -329,13 +334,14 @@ export function InboxPane({
                     ))}
                   </ul>
                 )}
-                {hasMore ? (
-                  <div className="flex justify-center p-3">
-                    <Button kind="secondary" size="sm" onClick={onLoadMore}>
-                      {t("Show More")}
-                    </Button>
-                  </div>
-                ) : null}
+                <PagedFooter
+                  hasMore={hasMore}
+                  loading={loadingMore}
+                  failed={loadMoreFailed}
+                  onLoadMore={onLoadMore}
+                  count={items.length}
+                  testId="inbox-footer"
+                />
               </>
             )}
           </div>

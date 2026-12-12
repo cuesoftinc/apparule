@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -286,11 +287,36 @@ func Idempotent[T any](ctx context.Context, s *Services, p *Principal, scope, ke
 	return out, nil
 }
 
-// paging reads ?cursor= and ?limit= (api.md §4: default 50, max 100). The
-// cursor is an opaque offset for unranked lists.
+// Page sizes (api.md §4): default 20, max 50.
+const (
+	DefaultPageLimit = 20
+	MaxPageLimit     = 50
+)
+
+// ClampN returns the default for a missing or non-positive size and the
+// maximum for an oversized one.
+func ClampN(n int) int {
+	if n <= 0 {
+		return DefaultPageLimit
+	}
+	return min(n, MaxPageLimit)
+}
+
+// ClampLimit reads a ?limit= value through ClampN.
+func ClampLimit(raw string) int {
+	n, _ := strconv.Atoi(raw)
+	return ClampN(n)
+}
+
+// Paging reads ?cursor= and ?limit=. The cursor is an opaque offset for
+// unranked lists.
 type Paging struct {
 	Offset int
 	Limit  int
+	// Anchor is when the scroll began: a newest-first list drops rows made
+	// after it, so an insert mid-scroll never shifts a later page. Zero
+	// means no bound.
+	Anchor time.Time
 }
 
 func page[T any](items []T, p Paging) (out struct {
@@ -302,7 +328,7 @@ func page[T any](items []T, p Paging) (out struct {
 	}
 	if len(items) > p.Limit {
 		items = items[:p.Limit]
-		next := encodeOffset(p.Offset + p.Limit)
+		next := encodeCursor(p.Offset+p.Limit, p.Anchor)
 		out.NextCursor = &next
 	}
 	out.Items = items

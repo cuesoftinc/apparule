@@ -143,69 +143,74 @@ void main() {
     expect(adapter.requests.last.options.queryParameters['cursor'], 'c2');
   });
 
-  test('explore sends the tag and near_me; a query adds designers', () async {
-    arrange((options, _) {
-      if (options.path == '/api/v1/designers') {
-        return _json(200, {
-          'items': [
-            {
-              'username': 'maisonadaora',
-              'display_name': 'Maison Adaora',
-              'avatar_url': null,
-              'verified': true,
-              'is_designer': true,
-              'meta': 'Lagos, Nigeria',
-              'viewer_follows': true,
-            },
-          ],
-          'next_cursor': null,
-        });
-      }
-      return _json(200, {
+  test('explorePage sends the tag, near_me and one page at a time', () async {
+    arrange(
+      (_, _) => _json(200, {
         'items': [_post()],
-        'next_cursor': null,
-      });
-    });
+        'next_cursor': 'c2',
+      }),
+    );
 
-    final results = await repository.explore(
+    final page = await repository.explorePage(
       query: ' agbada ',
       tag: 'runway',
       nearMe: true,
+      cursor: 'c1',
     );
 
-    final explore = adapter.requests.first.options;
+    final explore = adapter.requests.single.options;
     expect(explore.path, '/api/v1/explore');
     expect(explore.queryParameters['q'], 'agbada');
     expect(explore.queryParameters['tags'], 'runway');
     expect(explore.queryParameters['near_me'], '1');
-    expect(results.posts, hasLength(1));
-    expect(results.designers.single.locality, 'Lagos, Nigeria');
-    expect(results.designers.single.viewerFollows, isTrue);
+    expect(explore.queryParameters['cursor'], 'c1');
+    expect(explore.queryParameters['limit'], 20);
+    expect(page.items, hasLength(1));
+    expect(page.nextCursor, 'c2');
   });
 
-  test('explore sends the category the server filters by, and no other '
+  test('designersPage reads the designer search a page at a time', () async {
+    arrange(
+      (_, _) => _json(200, {
+        'items': [
+          {
+            'username': 'maisonadaora',
+            'display_name': 'Maison Adaora',
+            'avatar_url': null,
+            'verified': true,
+            'is_designer': true,
+            'meta': 'Lagos, Nigeria',
+            'viewer_follows': true,
+          },
+        ],
+        'next_cursor': 'c2',
+      }),
+    );
+
+    final page = await repository.designersPage(' agbada ');
+
+    final request = adapter.requests.single.options;
+    expect(request.path, '/api/v1/designers');
+    expect(request.queryParameters['q'], 'agbada');
+    expect(page.items.single.locality, 'Lagos, Nigeria');
+    expect(page.items.single.viewerFollows, isTrue);
+    expect(page.nextCursor, 'c2');
+  });
+
+  test('explorePage sends the category the server filters by, and no other '
       'category value without one', () async {
     arrange((_, _) => _json(200, {'items': <Object?>[], 'next_cursor': null}));
 
-    await repository.explore(category: 'men');
+    await repository.explorePage(category: 'men');
     expect(adapter.requests.last.options.queryParameters['category'], 'men');
 
-    await repository.explore();
+    await repository.explorePage();
     expect(
       adapter.requests.last.options.queryParameters.containsKey('category'),
       isFalse,
     );
-  });
-
-  test('an empty query skips the designer search', () async {
-    arrange((_, _) => _json(200, {'items': <Object?>[], 'next_cursor': null}));
-
-    final results = await repository.explore();
-
-    expect(adapter.requests.map((r) => r.options.path), ['/api/v1/explore']);
-    expect(results.posts, isEmpty);
     expect(
-      adapter.requests.single.options.queryParameters.containsKey('q'),
+      adapter.requests.last.options.queryParameters.containsKey('cursor'),
       isFalse,
     );
   });
@@ -301,7 +306,7 @@ void main() {
       });
     });
 
-    final list = await repository.comments('post-1');
+    final list = (await repository.commentsPage('post-1')).items;
     final added = await repository.addComment('post-1', 'Thanks');
 
     expect(list.map((c) => c.id), ['c1']);
@@ -385,7 +390,7 @@ void main() {
       }),
     );
 
-    final list = await repository.comments('post-1');
+    final list = (await repository.commentsPage('post-1')).items;
 
     expect(list.map((c) => c.author.pressVerified), [true, false, false]);
     expect(list.map((c) => c.author.buyerVerified), [false, true, false]);
@@ -411,7 +416,7 @@ void main() {
     expect(profile.buyerVerified, isTrue);
   });
 
-  test('savedPosts and postsBy read their own endpoints', () async {
+  test('the saved, posts and postsBy reads use their own endpoints', () async {
     arrange(
       (_, _) => _json(200, {
         'items': [_post()],
@@ -419,16 +424,20 @@ void main() {
       }),
     );
 
-    await repository.savedPosts();
+    await repository.savedPostsPage();
+    await repository.postsPage('maisonadaora');
     await repository.postsBy('maisonadaora');
 
     expect(adapter.requests.map((r) => r.options.path), <String>[
       '/api/v1/me/saved',
       '/api/v1/profiles/maisonadaora/posts',
+      '/api/v1/profiles/maisonadaora/posts',
     ]);
+    expect(adapter.requests[0].options.queryParameters['limit'], 20);
+    expect(adapter.requests[2].options.queryParameters['limit'], 100);
   });
 
-  test('repostsOf reads the reposts endpoint and drops Reels', () async {
+  test('repostsPage reads the reposts endpoint and drops Reels', () async {
     arrange(
       (_, _) => _json(200, {
         'items': [
@@ -439,16 +448,16 @@ void main() {
       }),
     );
 
-    final posts = await repository.repostsOf('maisonadaora');
+    final page = await repository.repostsPage('maisonadaora');
 
     expect(
       adapter.requests.single.options.path,
       '/api/v1/profiles/maisonadaora/reposts',
     );
-    expect(posts.map((p) => p.id), <String>['post-1']);
+    expect(page.items.map((p) => p.id), <String>['post-1']);
   });
 
-  test('taggedIn reads the tagged endpoint', () async {
+  test('taggedPage reads the tagged endpoint', () async {
     arrange(
       (_, _) => _json(200, {
         'items': [
@@ -459,13 +468,13 @@ void main() {
       }),
     );
 
-    final posts = await repository.taggedIn('ibukun');
+    final page = await repository.taggedPage('ibukun');
 
     expect(
       adapter.requests.single.options.path,
       '/api/v1/profiles/ibukun/tagged',
     );
-    expect(posts.map((p) => p.id), <String>['post-7']);
+    expect(page.items.map((p) => p.id), <String>['post-7']);
   });
 
   group('createPost (C15)', () {

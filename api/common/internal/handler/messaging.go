@@ -3,7 +3,6 @@ package handler
 import (
 	"encoding/json"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
@@ -12,13 +11,7 @@ import (
 
 // Messages (api.md §2.8): thin handlers over the messaging service.
 
-func queryLimit(r *http.Request) int {
-	n, err := strconv.Atoi(r.URL.Query().Get("limit"))
-	if err != nil || n <= 0 {
-		return 50
-	}
-	return min(n, 100)
-}
+func queryLimit(r *http.Request) int { return pageLimit(r) }
 
 func idempotencyKey(r *http.Request) string {
 	k := strings.TrimSpace(r.Header.Get("Idempotency-Key"))

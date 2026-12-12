@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/sample/sample_world.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository.dart';
 import 'package:apparule/src/features/messaging/domain/conversation.dart';
@@ -111,19 +112,20 @@ class ConversationRepositoryFake implements ConversationRepository {
         ..sort((a, b) => b.lastAt.compareTo(a.lastAt));
 
   @override
-  Future<List<ConversationSummary>> inbox() async {
-    if (states) await Future<void>.delayed(_stateWait);
-    return _sortedSummaries(_primaryIds);
+  Future<PagedPage<ConversationSummary>> inboxPage({String? cursor}) async {
+    if (states && cursor == null) await Future<void>.delayed(_stateWait);
+    return pageOfList(_sortedSummaries(_primaryIds), cursor);
   }
 
   @override
-  Future<List<ConversationSummary>> requests() async {
-    if (states && _requestCalls++ == 0) {
+  Future<PagedPage<ConversationSummary>> requestsPage({String? cursor}) async {
+    if (states && cursor == null && _requestCalls++ == 0) {
       throw StateError('Requests unavailable');
     }
-    return states
-        ? const <ConversationSummary>[]
-        : _sortedSummaries(_requestIds);
+    return pageOfList(
+      states ? const <ConversationSummary>[] : _sortedSummaries(_requestIds),
+      cursor,
+    );
   }
 
   @override
@@ -133,12 +135,10 @@ class ConversationRepositoryFake implements ConversationRepository {
       if (call == 0) throw StateError('Thread unavailable');
       if (call == 1) await Future<void>.delayed(_stateWait);
     }
-    _unread.remove(id);
     return ConversationThread(
       canSend: !_removed(id),
       summary: _summary(id),
       members: _members[id]!,
-      messages: List<Message>.unmodifiable(_threads[id]!),
       memberAvatars: <String, String>{
         for (final u in <String>[viewer, ..._members[id]!])
           u: sampleAvatarAsset(u),
@@ -151,6 +151,15 @@ class ConversationRepositoryFake implements ConversationRepository {
           u: sampleOf(u).displayName,
       },
     );
+  }
+
+  @override
+  Future<PagedPage<Message>> messagesPage(
+    String conversationId, {
+    String? cursor,
+  }) async {
+    if (cursor == null) _unread.remove(conversationId);
+    return pageOfList(_threads[conversationId]!.reversed.toList(), cursor);
   }
 
   @override

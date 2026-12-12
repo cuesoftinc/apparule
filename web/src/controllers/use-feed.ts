@@ -22,6 +22,7 @@ import { postsRepo } from "@/models/repositories/posts-repo";
 import { useOnBlockChange } from "./block-events";
 import { useOnModelTags, withModelTags } from "./model-tag-events";
 import { useOnPostDeleted } from "./post-events";
+import { useRefreshOnFocus } from "./use-refresh-on-focus";
 
 export interface FeedState {
   posts: Post[];
@@ -38,12 +39,8 @@ export interface FeedState {
   caughtUp: boolean;
 }
 
-/**
- * MI-6 feed page size: small enough that the seeded 7-post feed exercises
- * cursor pagination from boot (prefetch at 3 cards from the end, skeleton
- * ×2 during the fetch). Explore keeps the api.md §4 default (50).
- */
-export const FEED_PAGE_SIZE = 4;
+/** Feed page size: the API's default page (api.md §4); more load a screen before the end. */
+export const FEED_PAGE_SIZE = 20;
 
 export function useFeed(
   mode: "feed" | "explore" = "feed",
@@ -61,6 +58,8 @@ export function useFeed(
   });
   const cursorRef = useRef<string | null>(null);
   const loadingMoreRef = useRef(false);
+  const failedRef = useRef(false);
+  const firstIdsRef = useRef<Set<string>>(new Set());
   const filtersKey = JSON.stringify(filters ?? {});
 
   // Effect-safe fetch (react-hooks/set-state-in-effect): setState only in
@@ -75,6 +74,8 @@ export function useFeed(
       (page) => {
         seedEngagement(page.items);
         cursorRef.current = page.next_cursor;
+        firstIdsRef.current = new Set(page.items.map((p) => p.id));
+        failedRef.current = false;
         setState({
           posts: page.items,
           loading: false,
@@ -121,35 +122,73 @@ export function useFeed(
     setState((s) => ({ ...s, posts: s.posts.filter((p) => p.id !== postId) })),
   );
 
-  const loadMore = useCallback(async () => {
-    const cursor = cursorRef.current;
-    // The MI-6 intersection prefetch can re-fire while a page is in
-    // flight — the ref gate keeps one request per cursor.
-    if (!cursor || loadingMoreRef.current) return;
-    loadingMoreRef.current = true;
-    setState((s) => ({ ...s, loadingMore: true, loadMoreError: false }));
+  /** The scroll asks for the next page; only the retry control asks again after a failure. */
+  const loadMore = useCallback(
+    async (retry = false) => {
+      if (failedRef.current && !retry) return;
+      const cursor = cursorRef.current;
+      // The MI-6 intersection prefetch can re-fire while a page is in
+      // flight — the ref gate keeps one request per cursor.
+      if (!cursor || loadingMoreRef.current) return;
+      loadingMoreRef.current = true;
+      failedRef.current = false;
+      setState((s) => ({ ...s, loadingMore: true, loadMoreError: false }));
+      try {
+        const page =
+          mode === "feed"
+            ? await feedRepo.feed(cursor, FEED_PAGE_SIZE, tab)
+            : await feedRepo.explore(JSON.parse(filtersKey), cursor);
+        seedEngagement(page.items);
+        cursorRef.current = page.next_cursor;
+        setState((s) => ({
+          ...s,
+          posts: [
+            ...s.posts,
+            ...page.items.filter((p) => !s.posts.some((x) => x.id === p.id)),
+          ],
+          loadingMore: false,
+          caughtUp: page.next_cursor === null,
+        }));
+      } catch {
+        // The failed page stays reachable through the view's retry control
+        // — the observer alone won't re-fire while the same cards remain
+        // intersecting (PR #103 review).
+        failedRef.current = true;
+        setState((s) => ({ ...s, loadingMore: false, loadMoreError: true }));
+      } finally {
+        loadingMoreRef.current = false;
+      }
+    },
+    [mode, filtersKey, tab],
+  );
+
+  /** Reads page one again without a loading state (tab return); the loaded pages stay. */
+  const refresh = useCallback(async () => {
+    if (loadingMoreRef.current) return;
     try {
       const page =
         mode === "feed"
-          ? await feedRepo.feed(cursor, FEED_PAGE_SIZE, tab)
-          : await feedRepo.explore(JSON.parse(filtersKey), cursor);
-      seedEngagement(page.items);
-      cursorRef.current = page.next_cursor;
-      setState((s) => ({
-        ...s,
-        posts: [...s.posts, ...page.items],
-        loadingMore: false,
-        caughtUp: page.next_cursor === null,
-      }));
+          ? await feedRepo.feed(undefined, FEED_PAGE_SIZE, tab)
+          : await feedRepo.explore(JSON.parse(filtersKey));
+      const heldFirst = firstIdsRef.current;
+      firstIdsRef.current = new Set(page.items.map((p) => p.id));
+      setState((s) => {
+        if (s.loading || s.error) return s;
+        const tail = s.posts.filter(
+          (p) => !heldFirst.has(p.id) && !page.items.some((x) => x.id === p.id),
+        );
+        if (tail.length === 0) cursorRef.current = page.next_cursor;
+        return {
+          ...s,
+          posts: [...page.items, ...tail],
+          caughtUp: tail.length === 0 ? page.next_cursor === null : s.caughtUp,
+        };
+      });
     } catch {
-      // The failed page stays reachable through the view's retry control
-      // — the observer alone won't re-fire while the same cards remain
-      // intersecting (PR #103 review).
-      setState((s) => ({ ...s, loadingMore: false, loadMoreError: true }));
-    } finally {
-      loadingMoreRef.current = false;
+      // keep the rendered posts; the next return converges them
     }
   }, [mode, filtersKey, tab]);
+  useRefreshOnFocus(refresh, enabled && mode === "feed");
 
   /**
    * Re-sync one rendered item from the server — the in-app post modal
@@ -221,6 +260,7 @@ export function useFeed(
     ...state,
     posts,
     reload,
+    refresh,
     loadMore,
     syncPost,
     toggleLike,

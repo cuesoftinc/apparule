@@ -85,6 +85,8 @@ export function ProfileView({ username }: { username: string }) {
     refresh,
     toggleFollow,
     syncPost,
+    looksMore,
+    savedMore,
   } = usePublicProfile(username, account?.username === username);
   const [tab, setTab] = useState<ProfileTab>("looks");
   const [dialog, setDialog] = useState<FollowListKind | null>(null);
@@ -457,6 +459,13 @@ export function ProfileView({ username }: { username: string }) {
             looksAreSaved={looksAreSaved}
             onOpen={openTile}
             onRetry={tab === "looks" ? retry : tiles.retry}
+            more={
+              tab !== "looks"
+                ? tiles.more
+                : looksAreSaved
+                  ? savedMore
+                  : looksMore
+            }
           />
         </>,
       )}

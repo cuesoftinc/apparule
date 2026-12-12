@@ -3,6 +3,8 @@ import 'dart:math' as math;
 
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
+import 'package:apparule/src/core/paging/paged_views.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
@@ -16,7 +18,6 @@ import 'package:apparule/src/core/ui/docked_footer.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/quick_reactions.dart';
-import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
@@ -200,12 +201,13 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
     final l10n = context.l10n;
     final ios = AppPlatform.resolve(context, widget.platform).isIos;
     final media = MediaQuery.of(context);
-    final state = withoutBlocked<List<PostComment>>(
+    final state = commentPagesWithoutBlocked(
       ref.watch(commentsViewModelProvider(widget.reelId)),
       ref.watch(blockedAuthorsProvider),
-      withoutBlockedComments,
     );
-    final comments = threadComments(state.value ?? const <PostComment>[]);
+    final loaded = state.value;
+    final pages = loaded?.copyWith(items: threadComments(loaded.items));
+    final comments = pages?.items ?? const <PostComment>[];
     final author = ref.watch(reelDesignerProvider(widget.reelId)).value;
     final height = media.size.height * 0.85 < 605
         ? media.size.height * 0.85
@@ -339,7 +341,7 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
                           ),
                         AsyncValue(hasValue: true) => _list(
                           context,
-                          comments,
+                          pages!,
                           author,
                         ),
                         AsyncError() => Center(
@@ -412,15 +414,17 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
 
   Widget _list(
     BuildContext context,
-    List<PostComment> comments,
+    PagedState<PostComment> pages,
     String? author,
   ) {
     final l10n = context.l10n;
-    return ListView.builder(
-      padding: appScrollPadding(context, EdgeInsets.zero),
-      itemCount: comments.length,
-      itemBuilder: (context, i) {
-        final comment = comments[i];
+    final notifier = commentsViewModelProvider(widget.reelId).notifier;
+    return PagedListView<PostComment>(
+      state: pages,
+      onRefresh: () => runAction(context, ref.read(notifier).refresh),
+      onLoadMore: () => unawaited(ref.read(notifier).loadMore()),
+      onRetry: () => unawaited(ref.read(notifier).retry()),
+      itemBuilder: (context, comment, i) {
         final username = comment.author.username;
         return CommentRow(
           key: ValueKey<String>(comment.id),
@@ -456,9 +460,7 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
           onLike: () => unawaited(
             runAction(
               context,
-              () => ref
-                  .read(commentsViewModelProvider(widget.reelId).notifier)
-                  .toggleCommentLike(comment.id),
+              () => ref.read(notifier).toggleCommentLike(comment.id),
             ),
           ),
         );

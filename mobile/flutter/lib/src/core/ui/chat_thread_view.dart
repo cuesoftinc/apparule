@@ -2,6 +2,9 @@ import 'dart:async' show unawaited;
 import 'dart:math' as math;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/app_refresh_scroll_view.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
+import 'package:apparule/src/core/paging/paged_views.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_composer.dart';
@@ -94,10 +97,20 @@ class ChatThreadView extends StatefulWidget {
     this.todayLabel,
     this.yesterdayLabel,
     this.platform,
+    this.older,
+    this.onLoadOlder,
+    this.onRetryOlder,
     super.key,
   });
 
   final List<ChatThreadItem> items;
+
+  /// The paging of the messages above [items]: the older pages load as the
+  /// thread is scrolled up, with the spinner or Try Again at its top. Null
+  /// for a thread that is all there.
+  final PagedState<Object?>? older;
+  final VoidCallback? onLoadOlder;
+  final VoidCallback? onRetryOlder;
   final DateTime now;
   final TextEditingController controller;
   final ValueChanged<String> onSend;
@@ -150,12 +163,33 @@ class ChatThreadView extends StatefulWidget {
 class _ChatThreadViewState extends State<ChatThreadView> {
   final Map<String, GlobalKey> _keys = <String, GlobalKey>{};
 
+  /// A quoted message above the loaded pages: older pages load until it is
+  /// there, then the thread scrolls to it.
+  String? _seeking;
+
   GlobalKey _keyOf(String id) => _keys.putIfAbsent(id, GlobalKey.new);
+
+  @override
+  void didUpdateWidget(ChatThreadView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final id = _seeking;
+    if (id == null || oldWidget.items.length == widget.items.length) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _seeking == id) _scrollTo(id);
+    });
+  }
 
   /// Brings the message [id] to the middle of the list.
   void _scrollTo(String id) {
     final target = _keys[id]?.currentContext;
-    if (target == null) return;
+    if (target == null) {
+      final older = widget.older;
+      final canLoad = older != null && older.hasMore;
+      _seeking = canLoad ? id : null;
+      if (canLoad && !older.loadingMore) widget.onLoadOlder?.call();
+      return;
+    }
+    _seeking = null;
     unawaited(
       Scrollable.ensureVisible(
         target,
@@ -280,18 +314,40 @@ class _ChatThreadViewState extends State<ChatThreadView> {
                     final bottom = widget.showComposer
                         ? MediaQuery.paddingOf(context).bottom
                         : AppSpaceTokens.s8;
-                    return SingleChildScrollView(
+                    final older = widget.older;
+                    // The view reads from the bottom up, so the scroll's
+                    // first sliver is the bottom gap and the pages above the
+                    // loaded ones come last; the reading place holds as they
+                    // are added. No pull to refresh in a thread.
+                    return AppRefreshScrollView(
                       reverse: true,
-                      padding: EdgeInsets.only(bottom: bottom),
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          minHeight: math.max(0, box.maxHeight - bottom),
+                      screenInsets: false,
+                      padding: EdgeInsets.only(top: bottom),
+                      onNearEnd:
+                          older != null &&
+                              older.hasMore &&
+                              !older.loadingMore &&
+                              older.loadMoreError == null
+                          ? widget.onLoadOlder
+                          : null,
+                      slivers: <Widget>[
+                        SliverToBoxAdapter(
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              minHeight: math.max(0, box.maxHeight - bottom),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: rows,
+                            ),
+                          ),
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: rows,
-                        ),
-                      ),
+                        if (older != null)
+                          PagedFooter<Object?>(
+                            state: older,
+                            onRetry: widget.onRetryOlder ?? () {},
+                          ),
+                      ],
                     );
                   },
                 ),

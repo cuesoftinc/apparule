@@ -105,6 +105,7 @@ class BlockActions extends Notifier<void> {
       ..invalidate(storyTrayProvider)
       ..invalidate(suggestedDesignersProvider)
       ..invalidate(exploreViewModelProvider)
+      ..invalidate(exploreDesignersProvider)
       ..invalidate(discoverReelsProvider)
       ..invalidate(reelsListProvider)
       ..invalidate(reelByIdProvider)
@@ -139,6 +140,8 @@ class BlockActions extends Notifier<void> {
       ..invalidate(designerSearchProvider)
       ..invalidate(fashionWeeksListProvider)
       ..invalidate(fashionWeekDetailProvider)
+      ..invalidate(weekEventsProvider)
+      ..invalidate(runwayWeeksProvider)
       ..invalidate(lookProvider)
       ..invalidate(blockedAccountsProvider);
   }

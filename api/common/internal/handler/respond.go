@@ -60,13 +60,18 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 	return true
 }
 
-// paging reads ?cursor= and ?limit= (api.md §4: default 50, max 100).
+// pageLimit reads ?limit= (api.md §4: default 20, max 50).
+func pageLimit(r *http.Request) int {
+	return service.ClampLimit(r.URL.Query().Get("limit"))
+}
+
+// paging reads ?cursor= and ?limit=.
 func paging(r *http.Request) service.Paging {
-	limit, err := strconv.Atoi(r.URL.Query().Get("limit"))
-	if err != nil || limit <= 0 {
-		limit = 50
+	offset, anchor := service.DecodeCursor(r.URL.Query().Get("cursor"))
+	if anchor.IsZero() {
+		anchor = time.Now().UTC()
 	}
-	return service.Paging{Offset: service.DecodeOffset(r.URL.Query().Get("cursor")), Limit: min(limit, 100)}
+	return service.Paging{Offset: offset, Limit: pageLimit(r), Anchor: anchor}
 }
 
 // respond writes a service result, signing every avatar key in it first.

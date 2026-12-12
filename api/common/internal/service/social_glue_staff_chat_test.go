@@ -49,7 +49,7 @@ func (g *glue) chatShared(t *testing.T, conv string, sender *service.Principal, 
 // chatLine is one message as a member reads it.
 func (g *glue) chatLine(t *testing.T, who *service.Principal, conv, id string) map[string]any {
 	t.Helper()
-	st, b := g.call(t, who, "GET", "/conversations/"+conv+"/messages?limit=100", nil)
+	st, b := g.call(t, who, "GET", "/conversations/"+conv+"/messages?limit=50", nil)
 	if st != 200 {
 		t.Fatalf("read messages: %d %v", st, b)
 	}
@@ -77,7 +77,7 @@ func heldLine(t *testing.T, row map[string]any, id string) map[string]any {
 
 func queueRow(t *testing.T, g *glue, staff *service.Principal, kind, report string) map[string]any {
 	t.Helper()
-	_, q := g.call(t, staff, "GET", "/moderation/queue?subject_kind="+kind+"&limit=100", nil)
+	_, q := g.call(t, staff, "GET", "/moderation/queue?subject_kind="+kind+"&limit=50", nil)
 	for _, it := range glueItems(t, q) {
 		if it["id"] == report {
 			return it

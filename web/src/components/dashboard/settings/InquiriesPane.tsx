@@ -9,6 +9,7 @@ import { MessageSquare } from "@/components/icons";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { useInquiries, useInquiry } from "@/controllers/use-trade";
+import { PagedFooter } from "@/components/ui/PagedFooter";
 import { formatAgo, formatMoney, formatTimeUtc } from "@/lib/format";
 import { useT } from "@/i18n/I18nProvider";
 import type { Inquiry } from "@/models/entities/trade";
@@ -207,20 +208,30 @@ export function InquiriesPane() {
               />
             </div>
           ) : (
-            inquiries.state.data.map((inquiry) => (
-              <SettingsRow
-                key={inquiry.id}
-                icon={MessageSquare}
-                title={inquiry.subject}
-                subtitle={inquiry.last_message}
-                value={
-                  inquiry.state === "open"
-                    ? formatAgo(inquiry.last_message_at)
-                    : t("inquiryClosed")
-                }
-                onClick={() => setSelected(inquiry)}
+            <>
+              {inquiries.state.data.map((inquiry) => (
+                <SettingsRow
+                  key={inquiry.id}
+                  icon={MessageSquare}
+                  title={inquiry.subject}
+                  subtitle={inquiry.last_message}
+                  value={
+                    inquiry.state === "open"
+                      ? formatAgo(inquiry.last_message_at)
+                      : t("inquiryClosed")
+                  }
+                  onClick={() => setSelected(inquiry)}
+                />
+              ))}
+              <PagedFooter
+                hasMore={inquiries.more.hasMore}
+                loading={inquiries.more.loadingMore}
+                failed={inquiries.more.loadMoreFailed}
+                onLoadMore={inquiries.more.loadMore}
+                count={inquiries.state.data.length}
+                testId="inquiries-footer"
               />
-            ))
+            </>
           )}
         </>
       )}

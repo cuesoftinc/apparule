@@ -205,7 +205,7 @@ void main() {
     for (final MapEntry(key: name, value: report) in reports.entries) {
       testWidgets(name, (tester) async {
         useWindow(tester);
-        final first = (await ReelRepositoryFake().reels()).first;
+        final first = (await ReelRepositoryFake().reelsPage()).items.first;
         await tester.pumpApp(
           const ReelsScreen(),
           reelRepository: ReelRepositoryFake(),
@@ -233,7 +233,7 @@ void main() {
       WidgetTester tester,
     ) async {
       useWindow(tester);
-      final first = (await ReelRepositoryFake().reels()).first;
+      final first = (await ReelRepositoryFake().reelsPage()).items.first;
       final who = Completer<SignedInViewer>();
       await tester.pumpApp(
         ProviderScope(
@@ -298,7 +298,7 @@ void main() {
       tester,
     ) async {
       useWindow(tester);
-      final first = (await ReelRepositoryFake().reels()).first;
+      final first = (await ReelRepositoryFake().reelsPage()).items.first;
       final server = ChangingCapabilities(CapabilityReport.everything);
       await tester.pumpApp(
         const ReelsScreen(),

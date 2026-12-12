@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/reviews/data/review_repository.dart';
 import 'package:apparule/src/features/reviews/domain/review.dart';
 
@@ -22,7 +23,11 @@ class ReviewRepositoryFake implements ReviewRepository {
   final List<Review> _reviews;
 
   @override
-  Future<ReviewPage> page(ReviewScope scope) async {
+  Future<ReviewPage> page(
+    ReviewScope scope, {
+    String? cursor,
+    int limit = 20,
+  }) async {
     final shown = <Review>[
       for (final review in _reviews)
         if (switch (scope) {
@@ -37,13 +42,15 @@ class ReviewRepositoryFake implements ReviewRepository {
       stars[review.rating - 1] += 1;
       sum += review.rating;
     }
+    final paged = pageOfList(shown, cursor, limit: limit);
     return ReviewPage(
       summary: RatingSummary(
         average: shown.isEmpty ? 0 : (sum / shown.length * 10).round() / 10,
         count: shown.length,
         stars: stars,
       ),
-      items: shown,
+      items: paged.items,
+      nextCursor: paged.nextCursor,
     );
   }
 

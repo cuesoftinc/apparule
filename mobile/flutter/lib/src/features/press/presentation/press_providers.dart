@@ -1,3 +1,5 @@
+import 'package:apparule/src/core/paging/paged_notifier.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/press/data/press_repository.dart';
 import 'package:apparule/src/features/press/domain/press_models.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,15 +12,39 @@ final FutureProvider<PressProfile?> myPressProvider =
       (ref) => ref.watch(pressRepositoryProvider).myProfile(),
     );
 
-final FutureProvider<List<Accreditation>> myAccreditationsProvider =
-    FutureProvider.autoDispose<List<Accreditation>>(
-      (ref) => ref.watch(pressRepositoryProvider).myAccreditations(),
-    );
+/// The journalist's own passes, in pages.
+class MyAccreditationsNotifier extends PagedNotifier<Accreditation> {
+  @override
+  Future<PagedPage<Accreditation>> fetchPage(String? cursor) =>
+      ref.read(pressRepositoryProvider).myAccreditationsPage(cursor: cursor);
 
-final FutureProvider<List<PressReplay>> pressReplaysProvider =
-    FutureProvider.autoDispose<List<PressReplay>>(
-      (ref) => ref.watch(pressRepositoryProvider).replays(),
-    );
+  @override
+  Object keyOf(Accreditation item) => item.id;
+}
+
+final AsyncNotifierProvider<MyAccreditationsNotifier, PagedState<Accreditation>>
+myAccreditationsProvider =
+    AsyncNotifierProvider.autoDispose<
+      MyAccreditationsNotifier,
+      PagedState<Accreditation>
+    >(MyAccreditationsNotifier.new);
+
+/// The replays held for verified press, in pages.
+class PressReplaysNotifier extends PagedNotifier<PressReplay> {
+  @override
+  Future<PagedPage<PressReplay>> fetchPage(String? cursor) =>
+      ref.read(pressRepositoryProvider).replaysPage(cursor: cursor);
+
+  @override
+  Object keyOf(PressReplay item) => item.id;
+}
+
+final AsyncNotifierProvider<PressReplaysNotifier, PagedState<PressReplay>>
+pressReplaysProvider =
+    AsyncNotifierProvider.autoDispose<
+      PressReplaysNotifier,
+      PagedState<PressReplay>
+    >(PressReplaysNotifier.new);
 
 /// A press kit by owner: `designer:<username>` or `event:<id>`.
 final FutureProviderFamily<PressKit, String> pressKitProvider = FutureProvider
@@ -29,24 +55,52 @@ final FutureProviderFamily<PressKit, String> pressKitProvider = FutureProvider
       return kind == 'event' ? repo.eventKit(id) : repo.designerKit(id);
     });
 
-final FutureProviderFamily<List<Accreditation>, String>
-eventAccreditationsProvider = FutureProvider.autoDispose
-    .family<List<Accreditation>, String>(
-      (ref, eventId) =>
-          ref.watch(pressRepositoryProvider).eventAccreditations(eventId),
+/// The requests for a pass to one event, in pages.
+class EventAccreditationsNotifier extends PagedNotifier<Accreditation> {
+  EventAccreditationsNotifier(this.eventId);
+
+  final String eventId;
+
+  @override
+  Future<PagedPage<Accreditation>> fetchPage(String? cursor) => ref
+      .read(pressRepositoryProvider)
+      .eventAccreditationsPage(eventId, cursor: cursor);
+
+  @override
+  Object keyOf(Accreditation item) => item.id;
+}
+
+// A family provider has no writable declared type.
+// ignore: specify_nonobvious_property_types
+final eventAccreditationsProvider = AsyncNotifierProvider.autoDispose
+    .family<EventAccreditationsNotifier, PagedState<Accreditation>, String>(
+      EventAccreditationsNotifier.new,
     );
 
-/// The staff verification queue of one kind and state.
-final FutureProviderFamily<
-  List<StaffVerification>,
-  (VerificationKind, VerificationStatus)
->
-staffQueueProvider = FutureProvider.autoDispose
-    .family<List<StaffVerification>, (VerificationKind, VerificationStatus)>(
-      (ref, key) => ref
-          .watch(pressRepositoryProvider)
-          .staffQueue(kind: key.$1, state: key.$2),
-    );
+/// The staff verification queue of one kind and state, in pages.
+class StaffQueueNotifier extends PagedNotifier<StaffVerification> {
+  StaffQueueNotifier(this.key);
+
+  final (VerificationKind, VerificationStatus) key;
+
+  @override
+  Future<PagedPage<StaffVerification>> fetchPage(String? cursor) => ref
+      .read(pressRepositoryProvider)
+      .staffQueuePage(kind: key.$1, state: key.$2, cursor: cursor);
+
+  @override
+  Object keyOf(StaffVerification item) =>
+      '${item.kind.name}:${item.person.username}';
+}
+
+// A family provider has no writable declared type.
+// ignore: specify_nonobvious_property_types
+final staffQueueProvider = AsyncNotifierProvider.autoDispose
+    .family<
+      StaffQueueNotifier,
+      PagedState<StaffVerification>,
+      (VerificationKind, VerificationStatus)
+    >(StaffQueueNotifier.new);
 
 /// A press account's public profile by username.
 final FutureProviderFamily<PressProfile, String> pressPublicProfileProvider =

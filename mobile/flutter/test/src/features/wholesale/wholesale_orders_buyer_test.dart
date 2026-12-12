@@ -104,7 +104,7 @@ void main() {
     await tester.tap(send);
     await tester.pumpAndSettle();
 
-    final orders = await _repo(tester, WholesaleScreen).orders();
+    final orders = (await _repo(tester, WholesaleScreen).ordersPage()).items;
     final placed = orders.firstWhere((o) => !o.asDesigner);
     expect(placed.state, OrderState.requested);
     expect(placed.note, 'Pack by size');
@@ -150,7 +150,7 @@ void main() {
     await tester.tap(find.widgetWithText(Button, 'Request Sample').last);
     await tester.pumpAndSettle();
 
-    final samples = await _repo(tester, WholesaleScreen).samples();
+    final samples = (await _repo(tester, WholesaleScreen).samplesPage()).items;
     final made = samples.firstWhere((s) => !s.asDesigner);
     expect(made.sizeLabel, 'L');
     expect(made.note, 'For the window');

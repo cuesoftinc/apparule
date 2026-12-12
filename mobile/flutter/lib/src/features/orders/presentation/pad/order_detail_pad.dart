@@ -74,7 +74,8 @@ class _OrderDetailPadState extends ConsumerState<OrderDetailPad> {
     final listed = ref
         .watch(ordersViewModelProvider)
         .value
-        ?.where((order) => order.id == widget.orderId)
+        ?.items
+        .where((order) => order.id == widget.orderId)
         .firstOrNull;
     final number = state.value?.order.orderNumber ?? listed?.orderNumber;
     final title = number == null

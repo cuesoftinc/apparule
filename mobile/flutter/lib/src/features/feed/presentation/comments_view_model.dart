@@ -1,23 +1,31 @@
 import 'package:apparule/src/core/async/intent_queue.dart';
+import 'package:apparule/src/core/paging/paged_notifier.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/comment.dart';
 import 'package:apparule/src/features/feed/presentation/engagement_actions.dart';
 import 'package:apparule/src/features/measurements/data/capture_draft_store.dart'
     show newIdempotencyKey;
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
-import 'package:riverpod_annotation/riverpod_annotation.dart';
-
-part 'comments_view_model.g.dart';
+import 'package:apparule/src/features/safety/data/blocked_authors.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Top-level comments oldest first, each followed by its replies: the order
 /// the post and Reel comment lists draw.
 List<PostComment> threadComments(List<PostComment> comments) {
+  // The API's own order, so a comment posted from this phone sits where the
+  // server will list it once the pages around it load.
+  final ordered = <PostComment>[...comments]
+    ..sort((a, b) {
+      final byTime = a.createdAt.compareTo(b.createdAt);
+      return byTime != 0 ? byTime : a.id.compareTo(b.id);
+    });
   final topLevel = <PostComment>[
-    for (final comment in comments)
+    for (final comment in ordered)
       if (comment.parentId == null) comment,
   ];
   final byParent = <String, List<PostComment>>{};
-  for (final comment in comments) {
+  for (final comment in ordered) {
     if (comment.parentId case final parent?) {
       byParent.putIfAbsent(parent, () => <PostComment>[]).add(comment);
     }
@@ -46,6 +54,18 @@ List<PostComment> withoutBlockedComments(
   ];
 }
 
+/// [pages] without the comments the blocked accounts wrote and the replies
+/// under them, at once, whatever the re-read has reached.
+AsyncValue<PagedState<PostComment>> commentPagesWithoutBlocked(
+  AsyncValue<PagedState<PostComment>> pages,
+  Set<String> hidden,
+) => withoutBlocked<PagedState<PostComment>>(
+  pages,
+  hidden,
+  (data, blocked) =>
+      data.copyWith(items: withoutBlockedComments(data.items, blocked)),
+);
+
 /// A comment still being sent shows at once under this id prefix.
 const String pendingCommentPrefix = 'pending-';
 
@@ -53,13 +73,29 @@ const String pendingCommentPrefix = 'pending-';
 bool isPendingComment(PostComment comment) =>
     comment.id.startsWith(pendingCommentPrefix);
 
-/// C11's ViewModel — a post's comments. Posting appends the viewer's row
-/// at once and sends in the background through the `EngagementActions`
-/// façade (count ticks up everywhere, a failed send removes the row and
-/// the count again); the comment heart flips at once and sends only the
-/// wanted state, so rapid taps settle on the last one.
-@riverpod
-class CommentsViewModel extends _$CommentsViewModel {
+/// C11's ViewModel: a post's (or Reel's) comments, oldest first, a page at a
+/// time. Posting appends through the `EngagementActions` façade (which keeps
+/// count == list at the repository and fans out to C2/C4/C9 — D33), echoing
+/// the returned row at the end of what is loaded so the sheet never
+/// refetches under the composer; the rows around it sort in as pages load.
+// ignore: specify_nonobvious_property_types, the family type is not exported.
+final commentsViewModelProvider = AsyncNotifierProvider.autoDispose
+    .family<CommentsViewModel, PagedState<PostComment>, String>(
+      CommentsViewModel.new,
+    );
+
+class CommentsViewModel extends PagedNotifier<PostComment> {
+  CommentsViewModel(this.postId);
+
+  final String postId;
+
+  @override
+  Future<PagedPage<PostComment>> fetchPage(String? cursor) =>
+      ref.read(postRepositoryProvider).commentsPage(postId, cursor: cursor);
+
+  @override
+  Object keyOf(PostComment item) => item.id;
+
   int _sequence = 0;
 
   late final IntentQueue<bool, PostComment> _likes =
@@ -77,9 +113,12 @@ class CommentsViewModel extends _$CommentsViewModel {
         },
       );
 
+  /// A refresh keeps the comments still being sent.
   @override
-  Future<List<PostComment>> build(String postId) =>
-      ref.watch(postRepositoryProvider).comments(postId);
+  List<PostComment> reconcile(
+    List<PostComment> fresh,
+    List<PostComment> current,
+  ) => <PostComment>[...fresh, ...current.where(isPendingComment)];
 
   /// MI-18 composer post: the row is on screen before the server answers.
   /// Throws when the send failed, after the row is gone again.
@@ -87,7 +126,6 @@ class CommentsViewModel extends _$CommentsViewModel {
     final trimmed = body.trim();
     if (trimmed.isEmpty) return;
     final viewer = ref.read(signedInViewerProvider).value;
-    final current = state.value;
     final local = PostComment(
       id: '$pendingCommentPrefix${++_sequence}',
       postId: postId,
@@ -100,7 +138,7 @@ class CommentsViewModel extends _$CommentsViewModel {
       createdAt: DateTime.now().toUtc(),
       parentId: parentId,
     );
-    if (current != null) state = AsyncData(<PostComment>[...current, local]);
+    mutate((items) => <PostComment>[...items, local]);
     try {
       final saved = await ref
           .read(engagementActionsProvider.notifier)
@@ -110,9 +148,16 @@ class CommentsViewModel extends _$CommentsViewModel {
             parentId: parentId,
             clientKey: newIdempotencyKey(),
           );
-      if (ref.mounted) _swap(local.id, saved);
+      if (ref.mounted) _replace(local.id, (_) => saved);
     } on Object {
-      if (ref.mounted) _drop(local.id);
+      if (ref.mounted) {
+        mutate(
+          (items) => <PostComment>[
+            for (final c in items)
+              if (c.id != local.id) c,
+          ],
+        );
+      }
       rethrow;
     }
   }
@@ -120,7 +165,7 @@ class CommentsViewModel extends _$CommentsViewModel {
   /// The comment heart: flips now, sends the wanted state, and returns once
   /// the server has settled (throwing only when the newest tap failed).
   Future<void> toggleCommentLike(String commentId) {
-    final row = state.value?.where((c) => c.id == commentId).firstOrNull;
+    final row = state.value?.items.where((c) => c.id == commentId).firstOrNull;
     if (row == null || isPendingComment(row)) return Future<void>.value();
     final on = !row.liked;
     _replace(commentId, (r) => _withLiked(r, on));
@@ -134,28 +179,9 @@ class CommentsViewModel extends _$CommentsViewModel {
           likeCount: (row.likeCount + (on ? 1 : -1)).clamp(0, 1 << 31),
         );
 
-  void _replace(String id, PostComment Function(PostComment) change) {
-    final current = state.value;
-    if (current == null) return;
-    state = AsyncData(<PostComment>[
-      for (final c in current) c.id == id ? change(c) : c,
-    ]);
-  }
-
-  void _swap(String pendingId, PostComment saved) {
-    final current = state.value;
-    if (current == null) return;
-    state = AsyncData(<PostComment>[
-      for (final c in current) c.id == pendingId ? saved : c,
-    ]);
-  }
-
-  void _drop(String id) {
-    final current = state.value;
-    if (current == null) return;
-    state = AsyncData(<PostComment>[
-      for (final c in current)
-        if (c.id != id) c,
-    ]);
-  }
+  void _replace(String id, PostComment Function(PostComment) change) => mutate(
+    (items) => <PostComment>[
+      for (final c in items) c.id == id ? change(c) : c,
+    ],
+  );
 }

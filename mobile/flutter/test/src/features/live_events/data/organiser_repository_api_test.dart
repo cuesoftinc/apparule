@@ -283,7 +283,10 @@ void main() {
       );
       expect(verified.order.status, TicketOrderStatus.paid);
       expect(verified.tickets.map((t) => t.code), <String>['APP-1', 'APP-2']);
-      expect((await repo.myTickets()).single.event.title, 'Night Market');
+      expect(
+        (await repo.myTicketsPage()).items.single.event.title,
+        'Night Market',
+      );
     });
 
     test('invite calls', () async {
@@ -294,11 +297,13 @@ void main() {
       );
       expect(sent.invitee?.username, 'aisha');
       expect(
-        (await repo.eventInvites('e1')).single.state,
+        (await repo.eventInvitesPage('e1')).items.single.state,
         InviteState.declined,
       );
       await repo.withdrawInvite('i1');
-      final inbox = await repo.myInvites(state: InviteState.pending);
+      final inbox = (await repo.myInvitesPage(
+        state: InviteState.pending,
+      )).items;
       expect(inbox.single.event?.host?.username, 'kola');
       expect(
         rig.requests.last.options.queryParameters['state'],

@@ -49,18 +49,28 @@ void main() {
     });
   });
 
-  test('lists every page and skips kinds the app has no row for', () async {
-    final server = rig();
-    final list = await NotificationRepositoryApi(
-      dio: server.dio,
-    ).notifications();
+  test(
+    'reads a page at a time and skips kinds the app has no row for',
+    () async {
+      final server = rig();
+      final repository = NotificationRepositoryApi(dio: server.dio);
+      final first = await repository.notificationsPage();
+      expect(server.requests.last.options.queryParameters['limit'], 20);
+      expect(first.nextCursor, 'next');
+      final second = await repository.notificationsPage(
+        cursor: first.nextCursor,
+      );
+      expect(server.requests.last.options.queryParameters['cursor'], 'next');
+      expect(second.nextCursor, isNull);
+      final list = <AppNotification>[...first.items, ...second.items];
 
-    expect(list.map((note) => note.id), <String>['n1', 'n2', 'n3']);
-    expect(list.first.actorUsername, 'iyabo.asooke');
-    expect(list[1].actorUsername, 'Apparule');
-    expect(list.first.kind, NotificationKind.follow);
-    expect(list.first.unread, isTrue);
-  });
+      expect(list.map((note) => note.id), <String>['n1', 'n2', 'n3']);
+      expect(list.first.actorUsername, 'iyabo.asooke');
+      expect(list[1].actorUsername, 'Apparule');
+      expect(list.first.kind, NotificationKind.follow);
+      expect(list.first.unread, isTrue);
+    },
+  );
 
   test(
     'mark all read posts an empty body; order kinds post their ids',
@@ -94,9 +104,9 @@ void main() {
         'next_cursor': null,
       }),
     );
-    final list = await NotificationRepositoryApi(
+    final list = (await NotificationRepositoryApi(
       dio: server.dio,
-    ).notifications();
+    ).notificationsPage()).items;
 
     expect(list.map((note) => note.kind), <NotificationKind>[
       NotificationKind.parentConsentApproved,
@@ -125,9 +135,10 @@ void main() {
         .where((request) => request.options.method == 'DELETE')
         .toList();
     expect(deletes.single.options.path, '/api/v1/notifications/n1');
-    expect((await repository.notifications()).map((note) => note.id), <String>[
-      'n2',
-    ]);
+    expect(
+      (await repository.notificationsPage()).items.map((note) => note.id),
+      <String>['n2'],
+    );
   });
 
   test('a delete the server refuses is thrown, not hidden', () async {
@@ -150,9 +161,9 @@ void main() {
         'next_cursor': null,
       }),
     );
-    final list = await NotificationRepositoryApi(
+    final list = (await NotificationRepositoryApi(
       dio: server.dio,
-    ).notifications();
+    ).notificationsPage()).items;
 
     expect(list.single.kind, NotificationKind.reportUpdate);
     expect(list.single.actorUsername, 'Apparule');

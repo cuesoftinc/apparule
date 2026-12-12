@@ -62,8 +62,8 @@ void main() {
       }),
     );
     final repo = ReelRepositoryApi(dio: rig.dio);
-    final forYou = await repo.reels();
-    await repo.reels(following: true);
+    final forYou = (await repo.reelsPage()).items;
+    await repo.reelsPage(following: true);
     expect(rig.requests.map((r) => r.options.path), <String>[
       '/api/v1/reels',
       '/api/v1/reels/following',
@@ -262,10 +262,10 @@ void main() {
         'next_cursor': null,
       }),
     );
-    final reels = await ReelRepositoryApi(
+    final page = await ReelRepositoryApi(
       dio: rig.dio,
-    ).viewsFor('maisonadaora');
-    expect(reels, hasLength(2));
+    ).viewsPage('maisonadaora');
+    expect(page.items, hasLength(2));
     expect(
       rig.requests.single.options.path,
       '/api/v1/profiles/maisonadaora/reels',

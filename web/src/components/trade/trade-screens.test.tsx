@@ -1,4 +1,5 @@
 // The event press, collection and replay screens draw what their hooks load.
+import { noMorePages } from "@/components/ui/fixtures";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CollectionScreen } from "./CollectionScreen";
@@ -130,6 +131,7 @@ describe("ReplaysScreen", () => {
     hooks.usePressReplays.mockReturnValue({
       state: ready([replay("processing")]),
       reload: vi.fn(),
+      more: noMorePages,
     });
     render(<ReplaysScreen />);
     fireEvent.click(screen.getByText("Opening Night"));
@@ -140,6 +142,7 @@ describe("ReplaysScreen", () => {
     hooks.usePressReplays.mockReturnValue({
       state: ready([replay("ready")]),
       reload: vi.fn(),
+      more: noMorePages,
     });
     render(<ReplaysScreen />);
     fireEvent.click(screen.getByText("Opening Night"));
@@ -151,6 +154,7 @@ describe("ReplaysScreen", () => {
     hooks.usePressReplays.mockReturnValue({
       state: { status: "denied", reason: "designer_required" },
       reload: vi.fn(),
+      more: noMorePages,
     });
     render(<ReplaysScreen />);
     expect(

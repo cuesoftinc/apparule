@@ -1,6 +1,7 @@
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/app_refresh_scroll_view.dart';
 import 'package:apparule/src/core/share_links.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -365,8 +366,16 @@ class ProfilePanes extends StatelessWidget {
     required this.grid,
     this.shortcuts = false,
     this.banner,
+    this.onRefresh,
+    this.onNearEnd,
     super.key,
   });
+
+  /// Pull to refresh of the grid's pane: re-reads the header and the tab.
+  final Future<void> Function()? onRefresh;
+
+  /// Asks for the grid's next page one screen before its end; null stops it.
+  final VoidCallback? onNearEnd;
 
   /// The own profile's loading drawing also holds the You shortcuts row.
   final bool shortcuts;
@@ -414,7 +423,10 @@ class ProfilePanes extends StatelessWidget {
           children: <Widget>[
             tabs,
             Expanded(
-              child: CustomScrollView(
+              child: AppRefreshScrollView(
+                screenInsets: false,
+                onRefresh: onRefresh,
+                onNearEnd: onNearEnd,
                 slivers: <Widget>[grid ?? const ProfileTilesSkeleton()],
               ),
             ),

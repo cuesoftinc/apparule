@@ -81,10 +81,10 @@ void main() {
     expect(find.text('Account approved'), findsOneWidget);
     expect(find.text('Lagos Style Weekly'), findsNothing);
     expect(find.text('No accounts in this list'), findsOneWidget);
-    final done = await _repo(tester).staffQueue(
+    final done = (await _repo(tester).staffQueuePage(
       kind: VerificationKind.press,
       state: VerificationStatus.verified,
-    );
+    )).items;
     expect(done.map((i) => i.person.username), contains('amara.okafor'));
     expect(
       done
@@ -110,10 +110,10 @@ void main() {
     await tester.tap(send);
     await tester.pumpAndSettle();
     expect(find.text('Account rejected'), findsOneWidget);
-    final rejected = await _repo(tester).staffQueue(
+    final rejected = (await _repo(tester).staffQueuePage(
       kind: VerificationKind.press,
       state: VerificationStatus.rejected,
-    );
+    )).items;
     expect(rejected.single.verification.decisionNote, 'Masthead page missing');
   });
 

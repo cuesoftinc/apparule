@@ -8,13 +8,7 @@
 // dialog. Render-only over useExplore and useLiveBoard.
 import { ButtonLink } from "@/components/ui/Button";
 import { Pressable } from "@/components/ui/Pressable";
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-} from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronRight } from "@/components/icons";
@@ -49,6 +43,8 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { GridTile, PICTURE_GRID } from "@/components/ui/GridTile";
 import { LiveTile } from "@/components/ui/LiveTile";
+import { PagedFooter } from "@/components/ui/PagedFooter";
+import type { MorePagesView } from "@/controllers/use-more-pages";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { UserRow } from "@/components/ui/UserRow";
 import { PostDialog } from "../post/PostDialog";
@@ -169,6 +165,7 @@ function ReelResults({
   onRetry,
   onOpen,
   onClear,
+  more,
 }: {
   loading: boolean;
   error: boolean;
@@ -177,6 +174,7 @@ function ReelResults({
   onRetry: () => void;
   onOpen: (id: string) => void;
   onClear: () => void;
+  more?: MorePagesView;
 }) {
   const t = useT();
   if (error) {
@@ -192,7 +190,7 @@ function ReelResults({
     );
   }
   if (loading) return <LooksSkeleton testId="reels-loading" />;
-  if (reels.length === 0) {
+  if (reels.length === 0 && !more?.hasMore) {
     return (
       <PageState className={PHONE_EMPTY}>
         <EmptyState
@@ -220,6 +218,16 @@ function ReelResults({
           </li>
         ))}
       </ul>
+      {more ? (
+        <PagedFooter
+          hasMore={more.hasMore}
+          loading={more.loadingMore}
+          failed={more.loadMoreFailed}
+          onLoadMore={more.loadMore}
+          count={reels.length}
+          testId="reel-results-footer"
+        />
+      ) : null}
     </>
   );
 }
@@ -312,7 +320,6 @@ export function ExploreView() {
   const [unfollowTarget, setUnfollowTarget] = useState<UnfollowTarget | null>(
     null,
   );
-  const sentinel = useRef<HTMLDivElement>(null);
 
   const viewerCity = account?.profile_location?.city || null;
   const viewerCurrency = useViewerCurrency();
@@ -329,7 +336,7 @@ export function ExploreView() {
     explore.submitted ?? "",
     searching && scope === "reels",
   );
-  const { loadMore, caughtUp, loading, loadingMore } = explore;
+  const { loadMore, caughtUp, loading } = explore;
 
   // Cities of the designers in the loaded results (the Filters City chips).
   const cities = useMemo(() => {
@@ -342,17 +349,6 @@ export function ExploreView() {
       .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
       .map(([city]) => city);
   }, [explore.posts]);
-
-  // The next page loads when the end of the grid scrolls into view.
-  useEffect(() => {
-    const el = sentinel.current;
-    if (!el || loading || caughtUp || loadingMore) return;
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((e) => e.isIntersecting)) void loadMore();
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [loadMore, loading, caughtUp, loadingMore, explore.posts.length]);
 
   const tiles = live.tiles;
   const offline = typeof navigator !== "undefined" && !navigator.onLine;
@@ -511,6 +507,7 @@ export function ExploreView() {
               onOpen={(id) => router.push(`/reels/${encodeURIComponent(id)}`)}
               onClear={explore.clearSearch}
               query={explore.submitted ?? ""}
+              more={reelResults.more}
             />
           ) : searching && scope === "live" ? (
             <LiveResults
@@ -699,7 +696,14 @@ export function ExploreView() {
           ) : (
             <>
               {grid}
-              <div ref={sentinel} aria-hidden className="h-px" />
+              <PagedFooter
+                hasMore={!caughtUp}
+                loading={false}
+                failed={explore.loadMoreError}
+                onLoadMore={() => void loadMore()}
+                count={explore.posts.length}
+                testId="explore-footer"
+              />
               {explore.loadingMore ? (
                 <LooksSkeleton className="pt-0.5" />
               ) : null}

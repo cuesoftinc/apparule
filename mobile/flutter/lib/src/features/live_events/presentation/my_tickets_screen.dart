@@ -1,6 +1,7 @@
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/paged_children_view.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/event_card.dart';
@@ -29,20 +30,21 @@ class MyTicketsScreen extends ConsumerWidget {
       title: l10n.ticketMineTitle,
       body: Builder(
         builder: (context) => switch (tickets) {
-          AsyncValue(:final value?) when value.isEmpty => LiveStateView.empty(
-            icon: AppIcons.calendar,
-            title: l10n.ticketMineEmptyTitle,
-            body: l10n.ticketMineEmptyBody,
-            actionLabel: l10n.ticketMineEmptyAction,
-            onAction: () => unawaited(const EventsRoute().push<void>(context)),
-          ),
-          AsyncValue(:final value?) => ListView(
-            padding: appScrollPadding(
-              context,
-              const EdgeInsets.only(bottom: AppSpaceTokens.s24),
+          AsyncValue(:final value?)
+              when value.items.isEmpty && !value.hasMore =>
+            LiveStateView.empty(
+              icon: AppIcons.calendar,
+              title: l10n.ticketMineEmptyTitle,
+              body: l10n.ticketMineEmptyBody,
+              actionLabel: l10n.ticketMineEmptyAction,
+              onAction: () =>
+                  unawaited(const EventsRoute().push<void>(context)),
             ),
+          AsyncValue(:final value?) => PagedChildrenView<MyTicket>(
+            state: value,
+            notifier: ref.read(myTicketsProvider.notifier),
             children: eventRowsLayout(context, <Widget>[
-              for (final t in value) TicketRow(ticket: t),
+              for (final t in value.items) TicketRow(ticket: t),
             ], grid: eventGrid(context)),
           ),
           AsyncError() => LiveLoadFailed(

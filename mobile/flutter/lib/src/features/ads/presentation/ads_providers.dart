@@ -1,4 +1,6 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/paged_notifier.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
@@ -8,21 +10,46 @@ import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show FutureProviderFamily;
 
-/// The viewer's campaigns, newest first. A store build that may not sell
-/// promotion leaves drafts out: one cannot be sent from it, and a draft is
-/// not a campaign the designer has (Settings lists Ads only for those).
-final FutureProvider<List<Campaign>> adsCampaignsProvider =
-    FutureProvider.autoDispose<List<Campaign>>((ref) async {
-      // Unknown (loading, unreachable, cached) reads as no buying.
-      final buy = ref.watch(capabilityAllowedProvider(Capability.buyPromotion));
-      final all = await ref.watch(adsRepositoryProvider).campaigns();
-      return buy
-          ? all
+/// The viewer's campaigns, newest first, in pages. A store build that may not
+/// sell promotion leaves drafts out: one cannot be sent from it, and a draft
+/// is not a campaign the designer has (Settings lists Ads only for those).
+class AdsCampaignsNotifier extends PagedNotifier<Campaign> {
+  @override
+  Future<PagedState<Campaign>> build() {
+    // Unknown (loading, unreachable, cached) reads as no buying.
+    ref.watch(capabilityAllowedProvider(Capability.buyPromotion));
+    return super.build();
+  }
+
+  @override
+  Future<PagedPage<Campaign>> fetchPage(String? cursor) async {
+    final buy = ref.read(capabilityAllowedProvider(Capability.buyPromotion));
+    final page = await ref
+        .read(adsRepositoryProvider)
+        .campaignsPage(cursor: cursor);
+    return PagedPage<Campaign>(
+      buy
+          ? page.items
           : <Campaign>[
-              for (final c in all)
+              for (final c in page.items)
                 if (c.status != CampaignStatus.draft) c,
-            ];
-    });
+            ],
+      page.nextCursor,
+    );
+  }
+
+  @override
+  Object keyOf(Campaign item) => item.id;
+}
+
+final AsyncNotifierProvider<AdsCampaignsNotifier, PagedState<Campaign>>
+adsCampaignsProvider =
+    AsyncNotifierProvider.autoDispose<
+      AdsCampaignsNotifier,
+      PagedState<Campaign>
+    >(
+      AdsCampaignsNotifier.new,
+    );
 
 /// One campaign.
 final FutureProviderFamily<Campaign, String> adsCampaignProvider =
@@ -36,10 +63,21 @@ final FutureProviderFamily<CampaignReport, String> adsReportProvider =
       (ref, id) => ref.watch(adsRepositoryProvider).report(id),
     );
 
-/// The viewer's receipts, newest first.
-final FutureProvider<List<Receipt>> adsReceiptsProvider =
-    FutureProvider.autoDispose<List<Receipt>>(
-      (ref) => ref.watch(adsRepositoryProvider).receipts(),
+/// The viewer's receipts, newest first, in pages.
+class AdsReceiptsNotifier extends PagedNotifier<Receipt> {
+  @override
+  Future<PagedPage<Receipt>> fetchPage(String? cursor) =>
+      ref.read(adsRepositoryProvider).receiptsPage(cursor: cursor);
+
+  @override
+  Object keyOf(Receipt item) =>
+      item.id ?? '${item.campaignId}:${item.paidAt.toIso8601String()}';
+}
+
+final AsyncNotifierProvider<AdsReceiptsNotifier, PagedState<Receipt>>
+adsReceiptsProvider =
+    AsyncNotifierProvider.autoDispose<AdsReceiptsNotifier, PagedState<Receipt>>(
+      AdsReceiptsNotifier.new,
     );
 
 /// The rate card in one currency (null asks for the viewer's default).

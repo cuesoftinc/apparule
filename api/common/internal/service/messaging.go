@@ -624,9 +624,7 @@ func (s *Services) Inbox(ctx context.Context, p *Principal, folder, cursor strin
 	if !ok {
 		return out, invalid("That cursor is not valid")
 	}
-	if limit <= 0 || limit > 100 {
-		limit = 50
-	}
+	limit = ClampN(limit)
 	var thumbs = map[string]string{}
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		entries, err := repository.InboxEntries(ctx, tx, p.AccountID, folder, at, afterID, limit+1)
@@ -814,9 +812,7 @@ func (s *Services) InboxUnread(ctx context.Context, p *Principal) (model.UnreadC
 func (s *Services) Recipients(ctx context.Context, p *Principal, q string, cursor string, limit int) (model.Page[model.Recipient], error) {
 	out := model.Page[model.Recipient]{Items: []model.Recipient{}}
 	q = strings.TrimSpace(q)
-	if limit <= 0 || limit > 100 {
-		limit = 50
-	}
+	limit = ClampN(limit)
 	offset := DecodeOffset(cursor)
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		me, err := s.peer(ctx, tx, p.AccountID)

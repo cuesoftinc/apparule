@@ -1,6 +1,10 @@
 import 'dart:async' show unawaited;
 
+import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/app_refresh_scroll_view.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
+import 'package:apparule/src/core/paging/paged_views.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/grounded_stream.dart';
@@ -64,9 +68,9 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
     _link = RealtimeLink(
       client: ref.read(realtimeClientProvider),
       onFrame: (frame) {
-        if (frame.type == 'inbox.updated') _retry();
+        if (frame.type == 'inbox.updated') _catchUp();
       },
-      onPoll: _retry,
+      onPoll: _catchUp,
       pollEvery: inboxPollEvery,
     )..start();
   }
@@ -76,6 +80,12 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
     _link?.dispose();
     _search.dispose();
     super.dispose();
+  }
+
+  /// A ping or a poll: the loaded pages stay, the first page is read again.
+  void _catchUp() {
+    ref.invalidate(messagesUnreadCountProvider);
+    catchUpInbox(ref);
   }
 
   void _retry() {
@@ -115,9 +125,11 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
         key: const ValueKey<String>('rows'),
         inPanes: widget.inPanes,
         controls: controls,
-        rows: _filtered(value),
+        paged: value,
+        rows: _filtered(value.items),
+        filtering: _unreadOnly || _search.text.trim().isNotEmpty,
         requests: requests,
-        nothingYet: value.isEmpty,
+        nothingYet: value.items.isEmpty,
       ),
       AsyncError() => KeyedSubtree(
         key: const ValueKey<String>('error'),
@@ -258,7 +270,9 @@ class _Rows extends ConsumerWidget {
   const _Rows({
     required this.inPanes,
     required this.controls,
+    required this.paged,
     required this.rows,
+    required this.filtering,
     required this.requests,
     required this.nothingYet,
     super.key,
@@ -268,13 +282,32 @@ class _Rows extends ConsumerWidget {
 
   /// The search field and folder switch, the first rows of the list.
   final Widget controls;
+
+  /// The folder as loaded, and [rows] the part of it the search and the
+  /// unread filter keep.
+  final PagedState<ConversationSummary> paged;
   final List<ConversationSummary> rows;
+
+  /// A search or the unread filter is on: the pages not yet loaded are read
+  /// on, so what it finds is not limited to the first ones.
+  final bool filtering;
   final bool requests;
   final bool nothingYet;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
+    final model = ref.read(
+      requests ? requestsProvider.notifier : inboxProvider.notifier,
+    );
+    if (filtering &&
+        paged.hasMore &&
+        !paged.loadingMore &&
+        paged.loadMoreError == null) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => unawaited(model.loadMore()),
+      );
+    }
     if (rows.isEmpty) {
       final empty = nothingYet;
       return Column(
@@ -310,12 +343,23 @@ class _Rows extends ConsumerWidget {
     }
     final now = ref.watch(clockProvider)();
     final open = inPanes ? ref.watch(selectedConversationProvider) : null;
-    return ListView(
-      padding: appScrollPadding(context, EdgeInsets.zero),
-      children: <Widget>[
-        controls,
-        if (requests) _RequestsBanner(),
-        for (final c in rows) _row(context, ref, c, now, open),
+    final more =
+        paged.hasMore && !paged.loadingMore && paged.loadMoreError == null;
+    return AppRefreshScrollView(
+      onRefresh: () => runAction(context, model.refresh),
+      onNearEnd: more ? () => unawaited(model.loadMore()) : null,
+      slivers: <Widget>[
+        SliverToBoxAdapter(child: controls),
+        if (requests) SliverToBoxAdapter(child: _RequestsBanner()),
+        SliverList(
+          delegate: SliverChildListDelegate(<Widget>[
+            for (final c in rows) _row(context, ref, c, now, open),
+          ]),
+        ),
+        PagedFooter<ConversationSummary>(
+          state: paged,
+          onRetry: () => unawaited(model.retry()),
+        ),
       ],
     );
   }

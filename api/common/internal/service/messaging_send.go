@@ -842,10 +842,7 @@ func (s *Services) signed(ctx context.Context, m *model.ChatMessage, keys []stri
 // first), after catches up (oldest first), neither starts at the newest.
 func (s *Services) ListMessages(ctx context.Context, p *Principal, convID, before, after string, limit int) (model.Page[model.ChatMessage], error) {
 	out := model.Page[model.ChatMessage]{Items: []model.ChatMessage{}}
-	if limit <= 0 {
-		limit = 50
-	}
-	limit = min(limit, 100)
+	limit = ClampN(limit)
 	before, after = strings.ToLower(strings.TrimSpace(before)), strings.ToLower(strings.TrimSpace(after))
 	if (before != "" && after != "") || (before != "" && !validID(before)) || (after != "" && !validID(after)) {
 		return out, invalid("Use before or after with a message id")

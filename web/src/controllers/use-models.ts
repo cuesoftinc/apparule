@@ -16,17 +16,19 @@ import { MAX_MODEL_TAGS } from "@/models/entities/modelling";
 import type { Post } from "@/models/entities/post";
 import { modelsRepo } from "@/models/repositories/models-repo";
 import { useLoad } from "./use-load";
+import { usePagedLoad } from "./use-paged-load";
 import { N_ } from "@/i18n/marker";
 import { tNow } from "@/i18n/marker";
 
 /** Discovery: the grid, narrowed by a search typed in the field. */
 export function useModels(q: string) {
   const term = q.trim();
-  const { state, reload } = useLoad<ModelSummary[]>(
-    async () => (await modelsRepo.list({ q: term })).items,
+  const { state, reload, more } = usePagedLoad<ModelSummary>(
+    (cursor) => modelsRepo.list(cursor ? { q: term, cursor } : { q: term }),
     term,
+    (model) => model.person.username,
   );
-  return { state, reload };
+  return { state, reload, more };
 }
 
 /** One model's portfolio profile. */
@@ -40,12 +42,16 @@ export function useModelProfile(username: string | null) {
 
 /** The looks a model is tagged in. */
 export function useTaggedLooks(username: string | null) {
-  const { state, reload } = useLoad<Post[]>(
-    async () =>
-      username ? (await modelsRepo.taggedPosts(username)).items : [],
+  const { state, reload, more } = usePagedLoad<Post>(
+    async (cursor) =>
+      username
+        ? cursor
+          ? modelsRepo.taggedPosts(username, cursor)
+          : modelsRepo.taggedPosts(username)
+        : { items: [], next_cursor: null },
     username ?? "",
   );
-  return { state, reload };
+  return { state, reload, more };
 }
 
 export interface ModelEditorFailure {

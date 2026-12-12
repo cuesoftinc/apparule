@@ -7,6 +7,7 @@ import clsx from "clsx";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { AppPage } from "@/components/dashboard/page-scaffold";
 import { useToasts } from "@/components/dashboard/toast-context";
+import { PagedFooter } from "@/components/ui/PagedFooter";
 import { SkeletonBlock } from "@/components/ui/Skeleton";
 import { TILE_ASPECT } from "@/components/ui/tile-shape";
 import { useMyTickets } from "@/controllers/use-tickets";
@@ -128,6 +129,16 @@ export function MyTicketsScreen() {
                 </div>
               ))}
             </TileGrid>
+          ) : null}
+          {status === "ready" ? (
+            <PagedFooter
+              hasMore={tickets.more.hasMore}
+              loading={tickets.more.loadingMore}
+              failed={tickets.more.loadMoreFailed}
+              onLoadMore={tickets.more.loadMore}
+              count={rows.length}
+              testId="tickets-footer"
+            />
           ) : null}
         </div>
       </div>

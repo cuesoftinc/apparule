@@ -13,6 +13,7 @@ import type { UserSummary } from "@/models";
 import { useFollowList } from "@/controllers/use-public-profile";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { PagedFooter } from "@/components/ui/PagedFooter";
 import { Sheet } from "@/components/ui/Sheet";
 import { SkeletonBlock } from "@/components/ui/Skeleton";
 import { UserRow } from "@/components/ui/UserRow";
@@ -195,42 +196,54 @@ export function FollowListDialog({
             }
           />
         ) : (
-          <ul
-            data-testid={`${active}-list`}
-            className="flex flex-col pb-3 pt-2"
-          >
-            {list.rows.map((row) => (
-              <li key={row.username}>
-                <UserRow
-                  className="min-h-16 px-page"
-                  username={row.username}
-                  name={row.display_name}
-                  meta={rowMeta(row)}
-                  avatarUrl={row.avatar_url}
-                  verified={row.verified}
-                  trailing={
-                    row.is_designer
-                      ? row.viewer_follows
-                        ? "following"
-                        : "follow"
-                      : "none"
-                  }
-                  onFollow={() => followToggle(row)}
-                  onFollowingTap={() =>
-                    onUnfollow({
-                      username: row.username,
-                      unfollow: () =>
-                        list.toggleFollow(row).then(() => onFollowChanged?.()),
-                    })
-                  }
-                  onOpen={() => {
-                    onClose();
-                    router.push(`/dashboard/${row.username}`);
-                  }}
-                />
-              </li>
-            ))}
-          </ul>
+          <>
+            <ul
+              data-testid={`${active}-list`}
+              className="flex flex-col pb-3 pt-2"
+            >
+              {list.rows.map((row) => (
+                <li key={row.username}>
+                  <UserRow
+                    className="min-h-16 px-page"
+                    username={row.username}
+                    name={row.display_name}
+                    meta={rowMeta(row)}
+                    avatarUrl={row.avatar_url}
+                    verified={row.verified}
+                    trailing={
+                      row.is_designer
+                        ? row.viewer_follows
+                          ? "following"
+                          : "follow"
+                        : "none"
+                    }
+                    onFollow={() => followToggle(row)}
+                    onFollowingTap={() =>
+                      onUnfollow({
+                        username: row.username,
+                        unfollow: () =>
+                          list
+                            .toggleFollow(row)
+                            .then(() => onFollowChanged?.()),
+                      })
+                    }
+                    onOpen={() => {
+                      onClose();
+                      router.push(`/dashboard/${row.username}`);
+                    }}
+                  />
+                </li>
+              ))}
+            </ul>
+            <PagedFooter
+              hasMore={list.more.hasMore}
+              loading={list.more.loadingMore}
+              failed={list.more.loadMoreFailed}
+              onLoadMore={list.more.loadMore}
+              count={list.rows.length}
+              testId="follow-footer"
+            />
+          </>
         )}
       </div>
     </Sheet>

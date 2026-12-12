@@ -185,8 +185,8 @@ void main() {
   });
 
   group('comments', () {
-    Future<List<PostComment>> comments() =>
-        container.read(commentsViewModelProvider(_postId).future);
+    Future<List<PostComment>> comments() async =>
+        (await container.read(commentsViewModelProvider(_postId).future)).items;
 
     test('the row and the count appear before the send lands', () async {
       final before = await comments();
@@ -198,7 +198,10 @@ void main() {
           .read(commentsViewModelProvider(_postId).notifier)
           .addComment('Beautiful drape!');
 
-      final during = container.read(commentsViewModelProvider(_postId)).value!;
+      final during = container
+          .read(commentsViewModelProvider(_postId))
+          .value!
+          .items;
       expect(during.length, before.length + 1);
       expect(during.last.body, 'Beautiful drape!');
       expect(isPendingComment(during.last), isTrue);
@@ -206,7 +209,10 @@ void main() {
 
       repository.open();
       await sending;
-      final after = container.read(commentsViewModelProvider(_postId)).value!;
+      final after = container
+          .read(commentsViewModelProvider(_postId))
+          .value!
+          .items;
       expect(after.length, before.length + 1);
       expect(isPendingComment(after.last), isFalse);
       expect(after.last.body, 'Beautiful drape!');
@@ -227,7 +233,10 @@ void main() {
       repository.open();
       await expectLater(sending, throwsException);
 
-      final after = container.read(commentsViewModelProvider(_postId)).value!;
+      final after = container
+          .read(commentsViewModelProvider(_postId))
+          .value!
+          .items;
       expect(after.length, before.length);
       expect(shown().commentCount, raw.commentCount);
     });
@@ -245,6 +254,7 @@ void main() {
       final during = container
           .read(commentsViewModelProvider(_postId))
           .value!
+          .items
           .firstWhere((c) => c.id == target.id);
       expect(during.liked, isTrue);
       expect(during.likeCount, target.likeCount + 1);

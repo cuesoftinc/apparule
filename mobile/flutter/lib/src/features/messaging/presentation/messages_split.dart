@@ -60,7 +60,7 @@ class _MessagesSplitState extends ConsumerState<MessagesSplit> {
     var request = false;
     try {
       final rows = await ref.read(requestsProvider.future);
-      request = rows.any((c) => c.id == id);
+      request = rows.items.any((c) => c.id == id);
     } on Object {
       request = false;
     }
@@ -77,7 +77,7 @@ class _MessagesSplitState extends ConsumerState<MessagesSplit> {
     final folder = ref.watch(messagesFolderProvider);
     final requests = folder == MessagesFolder.requests;
     final list = ref.watch(requests ? requestsProvider : inboxProvider);
-    final rows = list.value;
+    final rows = list.value?.items;
     // Nothing opens by itself: opening a thread marks it read, so the pane
     // shows the prompt until a row is chosen.
     final open = ref.watch(selectedConversationProvider);

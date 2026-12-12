@@ -3,12 +3,13 @@ import 'dart:async' show unawaited;
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/paged_children_view.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/person_row.dart';
-import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/search_field.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
@@ -82,17 +83,16 @@ class _EventInvitesScreenState extends ConsumerState<EventInvitesScreen> {
     );
   }
 
-  Widget _body(BuildContext context, List<EventInvite> invites) {
+  Widget _body(BuildContext context, PagedState<EventInvite> page) {
+    final invites = page.items;
     final l10n = context.l10n;
     final colors = context.appColors;
     final type = context.appType;
     final results = ref.watch(designerSearchProvider(_query));
     final picked = _picked;
-    return ListView(
-      padding: appScrollPadding(
-        context,
-        const EdgeInsets.only(bottom: AppSpaceTokens.s24),
-      ),
+    return PagedChildrenView<EventInvite>(
+      state: page,
+      notifier: ref.read(eventInvitesProvider(widget.eventId).notifier),
       children: <Widget>[
         SearchField(
           controller: _search,
@@ -175,7 +175,7 @@ class _EventInvitesScreenState extends ConsumerState<EventInvitesScreen> {
             style: type.bodyStrong.copyWith(color: colors.textPrimary),
           ),
         ),
-        if (invites.isEmpty)
+        if (invites.isEmpty && !page.hasMore)
           Padding(
             padding: const EdgeInsets.all(AppSpaceTokens.s16),
             child: Text(

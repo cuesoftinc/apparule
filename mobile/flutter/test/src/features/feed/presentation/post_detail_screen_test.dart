@@ -122,7 +122,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('View all 5 comments'), findsOneWidget);
-    final comments = await repository.comments('post-iyabo-agbada-royal');
+    final comments = (await repository.commentsPage(
+      'post-iyabo-agbada-royal',
+    )).items;
     expect(comments.last.body, 'Beautiful work');
   });
 

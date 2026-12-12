@@ -242,13 +242,13 @@ void main() {
     });
 
     test('the guest list asks for going or interested', () async {
-      final going = await repo.guests('e1', going: true);
+      final going = (await repo.guestsPage('e1', going: true)).items;
       expect(going.map((g) => g.username), <String>['nneka', 'chidi']);
       expect(going.every((g) => g.going), isTrue);
       expect(going.first.following, isTrue);
       expect(going.first.isDesigner, isTrue);
       expect(going.last.isDesigner, isFalse);
-      final interested = await repo.guests('e1', going: false);
+      final interested = (await repo.guestsPage('e1', going: false)).items;
       expect(interested.any((g) => g.going), isFalse);
       expect(
         rig.requests.last.options.queryParameters['state'],

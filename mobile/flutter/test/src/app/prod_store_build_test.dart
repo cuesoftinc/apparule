@@ -153,7 +153,9 @@ void main() {
           ],
         );
         addTearDown(container.dispose);
-        await container.read(notificationRepositoryProvider).notifications();
+        await container
+            .read(notificationRepositoryProvider)
+            .notificationsPage();
         expect(sent, <String, Object?>{
           '/api/v1/notifications': store,
         }, reason: '$platform');

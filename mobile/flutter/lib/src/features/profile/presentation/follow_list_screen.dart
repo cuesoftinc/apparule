@@ -4,6 +4,8 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
+import 'package:apparule/src/core/paging/paged_views.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
@@ -16,6 +18,7 @@ import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/domain/user_summary.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
+import 'package:apparule/src/features/profile/presentation/public_profile_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/unfollow_confirm_sheet.dart';
 import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/leave_screen.dart';
@@ -49,18 +52,26 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final followers = ref.watch(
-      followListProvider(
+      followListProvider((
         username: widget.username,
         kind: FollowListKind.followers,
-      ),
+      )),
     );
     final following = ref.watch(
-      followListProvider(
+      followListProvider((
         username: widget.username,
         kind: FollowListKind.following,
-      ),
+      )),
     );
     final active = _kind == FollowListKind.followers ? followers : following;
+    // The tabs count everyone, not the pages loaded so far.
+    final profile = ref
+        .watch(publicProfileViewModelProvider(widget.username))
+        .value;
+    final followersCount =
+        profile?.followersCount ?? followers.value?.items.length ?? 0;
+    final followingCount =
+        profile?.followingCount ?? following.value?.items.length ?? 0;
 
     return YouInset(
       child: AppScreen(
@@ -80,14 +91,10 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
             children: <Widget>[
               AppTabs(
                 first: AppTabItem.text(
-                  l10n.followListFollowersTab(
-                    formatCount(followers.value?.length ?? 0),
-                  ),
+                  l10n.followListFollowersTab(formatCount(followersCount)),
                 ),
                 second: AppTabItem.text(
-                  l10n.followListFollowingTab(
-                    formatCount(following.value?.length ?? 0),
-                  ),
+                  l10n.followListFollowingTab(formatCount(followingCount)),
                 ),
                 active: _kind == FollowListKind.followers
                     ? AppTabsActive.first
@@ -105,7 +112,8 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
                 // (D19).
                 child: switch (active) {
                   AsyncValue(:final value?) => _FollowList(
-                    rows: value,
+                    pages: value,
+                    username: widget.username,
                     kind: _kind,
                   ),
                   AsyncError(:final error)
@@ -118,10 +126,10 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
                     message: l10n.screenLoadFailed,
                     retryLabel: l10n.screenRetry,
                     onRetry: () => ref.invalidate(
-                      followListProvider(
+                      followListProvider((
                         username: widget.username,
                         kind: _kind,
-                      ),
+                      )),
                     ),
                   ),
                   _ => ListView(
@@ -150,14 +158,24 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
 }
 
 class _FollowList extends ConsumerWidget {
-  const _FollowList({required this.rows, required this.kind});
+  const _FollowList({
+    required this.pages,
+    required this.username,
+    required this.kind,
+  });
 
-  final List<UserSummary> rows;
+  final PagedState<UserSummary> pages;
+  final String username;
   final FollowListKind kind;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
+    final rows = pages.items;
+    final notifier = followListProvider((
+      username: username,
+      kind: kind,
+    )).notifier;
 
     if (rows.isEmpty) {
       return EmptyStateBody(
@@ -219,15 +237,18 @@ class _FollowList extends ConsumerWidget {
       );
     }
 
-    final padding = appScrollPadding(
-      context,
-      const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
-    );
+    const padding = EdgeInsets.symmetric(vertical: AppSpaceTokens.s8);
+    Future<void> refresh() => runAction(context, ref.read(notifier).refresh);
+    void loadMore() => unawaited(ref.read(notifier).loadMore());
+    void retry() => unawaited(ref.read(notifier).retry());
     if (!isYouWide(context)) {
-      return ListView.builder(
+      return PagedListView<UserSummary>(
+        state: pages,
         padding: padding,
-        itemCount: rows.length,
-        itemBuilder: person,
+        onRefresh: refresh,
+        onLoadMore: loadMore,
+        onRetry: retry,
+        itemBuilder: (context, row, index) => person(context, index),
       );
     }
     // An iPad window (C84): the people in columns of at least 340, so a
@@ -239,10 +260,19 @@ class _FollowList extends ConsumerWidget {
           box.maxWidth,
           min: YouMetrics.scaledMin(context, 340),
         );
-        return ListView.builder(
+        final lines = PagedState<int>(
+          items: List<int>.generate((rows.length / columns).ceil(), (i) => i),
+          nextCursor: pages.nextCursor,
+          loadingMore: pages.loadingMore,
+          loadMoreError: pages.loadMoreError,
+        );
+        return PagedListView<int>(
+          state: lines,
           padding: padding,
-          itemCount: (rows.length / columns).ceil(),
-          itemBuilder: (context, line) => Row(
+          onRefresh: refresh,
+          onLoadMore: loadMore,
+          onRetry: retry,
+          itemBuilder: (context, line, index) => Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: AppSpaceTokens.s24,
             children: <Widget>[

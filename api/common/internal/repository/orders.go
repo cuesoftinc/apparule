@@ -292,7 +292,11 @@ type MessageRow struct {
 	AuthorAccountID string
 }
 
-func ListMessages(ctx context.Context, tx pgx.Tx, requestID string, offset, limit int) ([]MessageRow, error) {
+func ListMessages(ctx context.Context, tx pgx.Tx, requestID string, offset, limit int, newestFirst bool) ([]MessageRow, error) {
+	order := "t.created_at, t.id"
+	if newestFirst {
+		order = "t.created_at DESC, t.id DESC"
+	}
 	rows, err := tx.Query(ctx, `SELECT t.id, t.request_id,
 			CASE WHEN t.author_is_staff THEN 'support' WHEN t.author_is_designer THEN r.designer_id::text ELSE t.author_account_id::text END,
 			t.body, m.object_key, t.created_at, t.reply_to_id::text, t.author_account_id::text, t.author_is_staff,
@@ -300,7 +304,7 @@ func ListMessages(ctx context.Context, tx pgx.Tx, requestID string, offset, limi
 			coalesce((SELECT array_agg(am.object_key ORDER BY a.position) FROM thread_message_attachment a JOIN media am ON am.id = a.media_id
 				WHERE a.message_id = t.id), '{}')
 		FROM thread_message t JOIN request r ON r.id = t.request_id LEFT JOIN media m ON m.id = t.media_id
-		WHERE t.request_id = $1 ORDER BY t.created_at, t.id OFFSET $2 LIMIT $3`, requestID, offset, limit)
+		WHERE t.request_id = $1 ORDER BY `+order+` OFFSET $2 LIMIT $3`, requestID, offset, limit)
 	if err != nil {
 		return nil, err
 	}

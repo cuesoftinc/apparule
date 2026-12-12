@@ -526,6 +526,8 @@ export function PostDetailView({
       designerUsername={post.designer.username}
       viewerUsername={account?.username ?? null}
       hasMore={thread.hasMore}
+      loadingMore={thread.loadingMore}
+      loadMoreFailed={thread.loadMoreFailed}
       onLike={gate ? () => gate() : thread.toggleLike}
       onReply={startReply}
       onRetry={thread.retry}

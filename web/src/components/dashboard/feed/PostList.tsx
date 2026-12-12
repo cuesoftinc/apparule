@@ -19,6 +19,7 @@ import { AdMenuSheet, type AdTarget } from "./AdMenuSheet";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { prefetchOptions } from "@/lib/scroll-parent";
 
 export type FeedController = ReturnType<typeof useFeed>;
 
@@ -81,15 +82,15 @@ export function PostList({
   const postCount = feed.posts.length;
 
   // MI-6 infinite scroll: prefetch the next ranked page when any of the last
-  // 3 cards enters the viewport; loadMore self-gates (cursor + in-flight ref).
+  // 3 cards comes within a screen of the viewport; loadMore self-gates (cursor + in-flight ref).
   useEffect(() => {
     const list = listRef.current;
     if (!list || caughtUp || postCount === 0) return;
     const cards = [...list.querySelectorAll(":scope > li")].slice(-3);
     if (cards.length === 0) return;
     const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) void loadMore();
-    });
+      if (entries.some((entry) => entry.isIntersecting)) void loadMore(false);
+    }, prefetchOptions(list));
     for (const card of cards) observer.observe(card);
     return () => observer.disconnect();
   }, [loadMore, caughtUp, postCount]);
@@ -246,7 +247,7 @@ export function PostList({
             kind="secondary"
             size="sm"
             data-testid={`${testId}-load-more-retry`}
-            onClick={() => void feed.loadMore()}
+            onClick={() => void feed.loadMore(true)}
           >
             {t("Retry")}
           </Button>

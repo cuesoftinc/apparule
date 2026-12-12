@@ -1,4 +1,6 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/paged_children_view.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_divider.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -50,11 +52,13 @@ class _AdReceiptsScreenState extends ConsumerState<AdReceiptsScreen> {
             : const AdsManagerRoute().go(context),
         backLabel: context.l10n.screenBackLabel,
         body: switch (state) {
-          AsyncData(:final value) when value.isEmpty => const YouStatePicture(
-            picture: YouStatePictures.looks,
-            child: EmptyStateBody(kind: EmptyStateKind.adReceipts),
-          ),
-          AsyncData(:final value) => _list(context, value),
+          AsyncValue(:final value?)
+              when value.items.isEmpty && !value.hasMore =>
+            const YouStatePicture(
+              picture: YouStatePictures.looks,
+              child: EmptyStateBody(kind: EmptyStateKind.adReceipts),
+            ),
+          AsyncValue(:final value?) => _list(context, value),
           AsyncError() => YouLoadFailed(
             picture: YouStatePictures.looks,
             message: context.l10n.copy056,
@@ -137,7 +141,8 @@ class _AdReceiptsScreenState extends ConsumerState<AdReceiptsScreen> {
     },
   );
 
-  Widget _list(BuildContext context, List<Receipt> all) {
+  Widget _list(BuildContext context, PagedState<Receipt> page) {
+    final all = page.items;
     final currencies = <String>{for (final r in all) r.currency}.toList();
     final shown = <Receipt>[
       for (final r in all)
@@ -148,11 +153,9 @@ class _AdReceiptsScreenState extends ConsumerState<AdReceiptsScreen> {
     final open = shown.contains(_open)
         ? _open
         : (shown.isEmpty ? null : shown.first);
-    final list = ListView(
-      padding: appScrollPadding(
-        context,
-        const EdgeInsets.only(bottom: AppSpaceTokens.s24),
-      ),
+    final list = PagedChildrenView<Receipt>(
+      state: page,
+      notifier: ref.read(adsReceiptsProvider.notifier),
       children: <Widget>[
         SizedBox(
           height: 40,

@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/wholesale/data/wholesale_repository_fake.dart';
 import 'package:apparule/src/features/wholesale/domain/wholesale_models.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -48,7 +49,7 @@ abstract class WholesaleRepository {
     required String message,
   });
 
-  Future<List<Inquiry>> inquiries();
+  Future<PagedPage<Inquiry>> inquiriesPage({String? cursor});
 
   Future<Inquiry> inquiry(String id);
 
@@ -67,7 +68,10 @@ abstract class WholesaleRepository {
   });
 
   /// The orders the account is a party to, as buyer or as designer.
-  Future<List<WholesaleOrder>> orders({OrderState? state});
+  Future<PagedPage<WholesaleOrder>> ordersPage({
+    OrderState? state,
+    String? cursor,
+  });
 
   Future<WholesaleOrder> order(String id);
 
@@ -95,7 +99,10 @@ abstract class WholesaleRepository {
     String note = '',
   });
 
-  Future<List<SampleRequest>> samples({SampleState? state});
+  Future<PagedPage<SampleRequest>> samplesPage({
+    SampleState? state,
+    String? cursor,
+  });
 
   Future<SampleRequest> sample(String id);
 

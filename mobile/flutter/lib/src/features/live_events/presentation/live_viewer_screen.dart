@@ -1053,7 +1053,7 @@ class _EndedPane extends ConsumerWidget {
     final next = <LiveStream>[
       if (data != null)
         for (final state in <LiveState>[LiveState.live, LiveState.upcoming])
-          for (final s in data.of(state))
+          for (final s in data.items.of(state))
             if (s.id != current) s,
     ];
     if (next.isEmpty) return Center(child: copy);

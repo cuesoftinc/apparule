@@ -18,6 +18,7 @@ import type {
   RsvpState,
 } from "@/models/entities/live";
 import { useLoad } from "./use-load";
+import { usePagedLoad } from "./use-paged-load";
 import { useOnBlockChange } from "./block-events";
 import { N_ } from "@/i18n/marker";
 import { tNow } from "@/i18n/marker";
@@ -54,10 +55,10 @@ export function useEvents(filter: EventFilter) {
       : filter.kind === "fashionWeek"
         ? `week:${filter.slug}`
         : filter.kind;
-  const { state, update, reload } = useLoad<EventItem[]>(async () => {
+  const { state, update, reload, more } = usePagedLoad<EventItem>((cursor) => {
     const now = Date.now();
-    const page = await eventsRepo.list(
-      filter.kind === "city"
+    return eventsRepo.list({
+      ...(filter.kind === "city"
         ? { city: filter.city }
         : filter.kind === "fashionWeek"
           ? { fashionWeek: filter.slug }
@@ -66,9 +67,9 @@ export function useEvents(filter: EventFilter) {
                 from: new Date(now).toISOString(),
                 to: new Date(now + WEEK_MS).toISOString(),
               }
-            : {},
-    );
-    return page.items;
+            : {}),
+      ...(cursor ? { cursor } : {}),
+    });
   }, key);
   // The post-block step: a blocked host's events leave the list at once.
   useOnBlockChange(() => reload());
@@ -78,7 +79,7 @@ export function useEvents(filter: EventFilter) {
       update((rows) => rows.map((e) => (e.id === event.id ? event : e))),
     [update],
   );
-  return { state, reload, patch };
+  return { state, reload, patch, more };
 }
 
 /** LV6: one event. */
@@ -147,9 +148,13 @@ export function useEventActions(apply: (event: EventItem) => void) {
 
 /** LV8: the host's guest list for Going or Interested. */
 export function useAttendees(id: string, tab: RsvpState) {
-  const { state, update, reload } = useLoad<Attendee[]>(
-    async () => (await eventsRepo.attendees(id, tab)).items,
+  const { state, update, reload, more } = usePagedLoad<Attendee>(
+    (cursor) =>
+      cursor
+        ? eventsRepo.attendees(id, tab, cursor)
+        : eventsRepo.attendees(id, tab),
     `${id}:${tab}`,
+    (a) => a.account.id,
   );
   const follow = useCallback(
     async (username: string) => {
@@ -168,7 +173,7 @@ export function useAttendees(id: string, tab: RsvpState) {
     },
     [update],
   );
-  return { state, reload, follow };
+  return { state, reload, follow, more };
 }
 
 export interface CreateEventFailure {

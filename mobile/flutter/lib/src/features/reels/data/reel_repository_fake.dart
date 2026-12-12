@@ -2,6 +2,7 @@ import 'dart:async' show Completer;
 import 'dart:math';
 
 import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/sample/sample_world.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/reels/data/media_upload.dart';
@@ -79,18 +80,24 @@ class ReelRepositoryFake implements ReelRepository {
       List<Reel>.of(_reels)..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
   @override
-  Future<List<Reel>> reels({bool following = false}) async {
+  Future<PagedPage<Reel>> reelsPage({
+    bool following = false,
+    String? cursor,
+  }) async {
     if (states) {
-      if (!following) return Completer<List<Reel>>().future;
+      if (!following) return Completer<PagedPage<Reel>>().future;
       if (!_failed) {
         _failed = true;
         throw StateError('Reels unavailable');
       }
-      return const <Reel>[];
+      return const PagedPage<Reel>(<Reel>[]);
     }
-    return following
-        ? _sorted.where((r) => followed.contains(r.designer)).toList()
-        : _sorted;
+    return pageOfList(
+      following
+          ? _sorted.where((r) => followed.contains(r.designer)).toList()
+          : _sorted,
+      cursor,
+    );
   }
 
   @override
@@ -190,6 +197,9 @@ class ReelRepositoryFake implements ReelRepository {
       _reels.removeWhere((r) => r.id == id && r.designer == viewer);
 
   @override
-  Future<List<Reel>> viewsFor(String username) async =>
-      _sorted.where((r) => r.designer == username).toList();
+  Future<PagedPage<Reel>> viewsPage(String username, {String? cursor}) async =>
+      pageOfList(
+        _sorted.where((r) => r.designer == username).toList(),
+        cursor,
+      );
 }

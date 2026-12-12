@@ -1,3 +1,5 @@
+import 'package:apparule/src/core/paging/paged_notifier.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/stories/data/story_repository.dart';
 import 'package:apparule/src/features/stories/domain/story.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,11 +12,25 @@ final storyGroupProvider = FutureProvider.autoDispose
       (ref, username) => ref.watch(storyRepositoryProvider).group(username),
     );
 
-/// Who saw one own item, newest first.
+/// Who saw one own item, newest first, in pages.
+class StoryViewersNotifier extends PagedNotifier<StoryViewer> {
+  StoryViewersNotifier(this.itemId);
+
+  final String itemId;
+
+  @override
+  Future<PagedPage<StoryViewer>> fetchPage(String? cursor) =>
+      ref.read(storyRepositoryProvider).viewersPage(itemId, cursor: cursor);
+
+  @override
+  Object keyOf(StoryViewer item) => item.username;
+}
+
+// A family provider has no writable declared type.
 // ignore: specify_nonobvious_property_types
-final storyViewersProvider = FutureProvider.autoDispose
-    .family<List<StoryViewer>, String>(
-      (ref, itemId) => ref.watch(storyRepositoryProvider).viewers(itemId),
+final storyViewersProvider = AsyncNotifierProvider.autoDispose
+    .family<StoryViewersNotifier, PagedState<StoryViewer>, String>(
+      StoryViewersNotifier.new,
     );
 
 /// The story tray as the server has it: Home's tray, the own ring, whether
