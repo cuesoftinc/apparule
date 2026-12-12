@@ -63,8 +63,8 @@ def storage_env(config: Config) -> dict[str, str]:
 
 
 def build(config: Config):
-    """With TRYON_DRAPE_JOB the drape is a Cloud Run job (worker/remote.py); with DRAPE_HOST the GPU host over ssh; with neither, None: no garment processor."""
-    if not (config.jobs.drape or config.drape.host):
+    """With TRYON_DRAPE_JOB the drape is a Cloud Run job (worker/remote.py); with DRAPE_HOST the GPU host over ssh; with DRAPE_LOCAL the GPU of this machine; with none, None: no garment processor."""
+    if not (config.jobs.drape or config.drape.host or config.drape.local):
         log.warning("no drape configured (TRYON_DRAPE_JOB or DRAPE_HOST): garment requests are not consumed, renders and fits still run")
         return None
     if not config.drape.garmentcode_dir:
@@ -76,6 +76,22 @@ def build(config: Config):
         from .remote import RemoteGarments
 
         blobs = open_blobs(config.storage_driver, config.storage_bucket, config.storage_local_dir)
-        return RemoteGarments(blobs, RunJobs(config.jobs.drape_project or config.jobs.project, config.jobs.drape_region or config.jobs.region), reader, config.storage_prefix, config.jobs.drape, config.jobs.drape_timeout, storage_env(config))
+        return RemoteGarments(
+            blobs,
+            RunJobs(config.jobs.drape_project or config.jobs.project, config.jobs.drape_region or config.jobs.region),
+            reader,
+            config.storage_prefix,
+            config.jobs.drape,
+            config.jobs.drape_timeout,
+            config.jobs.drape_per_minute,
+            job_env=storage_env(config),
+        )
     runner = Runner()
+    if config.drape.local:
+        from .drape import LocalDrapeStage
+        from .gpu_job import prepare_root
+
+        root = Path(config.drape.g3d_root)
+        prepare_root(root, config.drape.garmentcode_dir)
+        return GarmentProcessor(reader, LocalDrapeStage(config.drape, runner, root), runner)
     return GarmentProcessor(reader, DrapeStage(config.drape, runner), runner)

@@ -1,14 +1,7 @@
-// The landing hero's eyebrow, headline and lead (src/components/landing/landing-content.ts HERO) and the Get the App action, for the commercial edition, on the Apparule product set: violet field, white wordmark, ink button, a look photo off the right edge.
+// The landing hero's eyebrow, headline and lead (src/components/landing/landing-content.ts HERO) and the Get the App action, for the commercial edition: violet field, white wordmark, the landing's round button, a look photo off the right edge and the Cuesoft mark top right.
 const CARD = {
   output: "../../public/og-image.png",
   manifest: "commercial.manifest.json",
-  set: "product",
-  ground: "rings",
-  tokens: {
-    deep: "--apparule-brand",
-    lift: "--brand-white",
-    brand: "--apparule-ink",
-  },
   lockup: "apparule-horizontal-white-trim.png",
   photo: {
     src: "../../public/landing/gele-portrait.w960.webp",

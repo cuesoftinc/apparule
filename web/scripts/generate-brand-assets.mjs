@@ -11,7 +11,7 @@
  * Apparule first rewrites the ring and the a of src/app/icon.svg from
  * public/brand/mark.svg, then draws the Story mark from icon.svg (the ring-a
  * from 32 px up, the a alone at 24 px and below); its link cards are
- * rendered by the Cuesoft design system (tools/og-card), so it has no `og`
+ * rendered by tools/og-card in the landing's own fonts, so it has no `og`
  * entry here. Every other product renders type in Inter. Font resolution: $INTER_WOFF2 (path to
  * any Inter variable woff2 — e.g. the `.p.` latin file under
  * web/.next/static/media after a build) or, when unset, the official
