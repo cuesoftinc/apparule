@@ -1671,3 +1671,32 @@ describe("age band and parent consent", () => {
     ).toThrow(expect.objectContaining({ code: "validation_failed" }));
   });
 });
+
+describe("measurement PDF export", () => {
+  const pdfText = (unit: "cm" | "in") => {
+    const { url } = store.sessionExport(
+      "sess-recent-scan",
+      "kiki.adeyemi",
+      "pdf",
+      unit,
+    );
+    return Buffer.from(url.split(",")[1], "base64").toString("latin1");
+  };
+
+  it("writes every value in the unit picked", () => {
+    const cm = pdfText("cm");
+    const inches = pdfText("in");
+    expect(cm).toMatch(/\d+\.\d cm\) Tj/);
+    expect(cm).not.toMatch(/\d in\) Tj/);
+    expect(inches).toMatch(/\d+\.\d in\) Tj/);
+    expect(inches).not.toMatch(/\d cm\) Tj/);
+  });
+
+  it("carries no confidence or technical fields", () => {
+    for (const unit of ["cm", "in"] as const) {
+      expect(pdfText(unit)).not.toMatch(
+        /confidence|method|session|\bsource\b/i,
+      );
+    }
+  });
+});

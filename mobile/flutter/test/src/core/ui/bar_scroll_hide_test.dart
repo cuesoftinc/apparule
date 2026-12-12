@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/motion_tokens.dart';
 import 'package:apparule/src/core/ui/bar_scroll.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -62,7 +63,8 @@ void main() {
       controller.handle(_update(context, pixels: px, delta: delta));
     }
 
-    scroll(AppScrollTokens.shrinkTrigger - 1);
+    scroll(1);
+    scroll(AppScrollTokens.shrinkTrigger - 2);
     await tester.pumpAndSettle();
     expect(controller.shrunk, closeTo(AppScrollTokens.shrinkPreroll, 0.01));
     expect(controller.shrunk, lessThan(0.2));
@@ -149,5 +151,66 @@ void main() {
       ),
     );
     expect(controller.hidden, 0);
+  });
+
+  testWidgets('short strokes add up, and a pause lets the nudge go', (
+    tester,
+  ) async {
+    final (controller, context) = await _setUp(tester);
+    double px = 100;
+    void scroll(double delta) {
+      px += delta;
+      controller.handle(_update(context, pixels: px, delta: delta));
+    }
+
+    void lift() => controller.handle(
+      ScrollEndNotification(
+        metrics: FixedScrollMetrics(
+          minScrollExtent: 0,
+          maxScrollExtent: 5000,
+          pixels: px,
+          viewportDimension: 800,
+          axisDirection: AxisDirection.down,
+          devicePixelRatio: 1,
+        ),
+        context: context,
+      ),
+    );
+    // Three 12 dp strokes with the finger lifted between them.
+    for (var i = 0; i < 2; i++) {
+      scroll(12);
+      lift();
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(controller.shrunk, greaterThan(0));
+    scroll(12);
+    await tester.pumpAndSettle();
+    expect(controller.shrunk, 1);
+
+    // After a pause with a half stroke, the bar goes back to rest.
+    controller.reset();
+    scroll(14);
+    lift();
+    await tester.pump(AppDurationTokens.shrinkMemory);
+    await tester.pumpAndSettle();
+    expect(controller.shrunk, 0);
+  });
+
+  testWidgets('a small step back does not restart the distance', (
+    tester,
+  ) async {
+    final (controller, context) = await _setUp(tester);
+    double px = 100;
+    void scroll(double delta) {
+      px += delta;
+      controller.handle(_update(context, pixels: px, delta: delta));
+    }
+
+    for (var i = 0; i < 6; i++) {
+      scroll(8);
+      scroll(-2);
+    }
+    await tester.pumpAndSettle();
+    expect(controller.shrunk, greaterThan(0.95));
   });
 }

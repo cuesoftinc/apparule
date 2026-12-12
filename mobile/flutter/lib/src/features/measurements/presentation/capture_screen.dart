@@ -116,6 +116,15 @@ class CaptureScreen extends ConsumerWidget {
           ),
         );
       }
+      if (next.tooDark && !previous!.tooDark) {
+        unawaited(
+          SemanticsService.sendAnnouncement(
+            View.of(context),
+            l10n.measureLightTooDarkA11y,
+            Directionality.of(context),
+          ),
+        );
+      }
       // The pose advance (front → side) — the step caption swaps; announce
       // it for everyone else.
       if (previous?.pose == CapturePose.front &&
@@ -193,12 +202,7 @@ class CaptureScreen extends ConsumerWidget {
         ground: colors.bgGround,
         topRow: Row(
           children: <Widget>[
-            AppIconButton(
-              icon: AppIcons.chevronLeft,
-              style: AppIconButtonStyle.bare,
-              semanticLabel: l10n.captureBack,
-              onPressed: back,
-            ),
+            AppBackButton(semanticLabel: l10n.captureBack, onPressed: back),
           ],
         ),
         mediaBuilder: (context, _) => Image(
@@ -507,6 +511,7 @@ class _CameraStep extends StatelessWidget {
                   BodyChoice.men => CaptureBody.men,
                   BodyChoice.neutral => CaptureBody.neutral,
                 },
+                tooDark: state.tooDark,
                 guide: counting
                     ? CaptureGuide.countdown
                     : state.cameraReady
@@ -555,9 +560,11 @@ class _CameraStep extends StatelessWidget {
       ),
     );
     final shutter = AppShutterButton(
-      semanticLabel: l10n.captureShutterLabel,
+      semanticLabel: state.tooDark
+          ? l10n.captureShutterDarkA11y
+          : l10n.captureShutterLabel,
       onMedia: true,
-      onPressed: state.cameraReady
+      onPressed: state.cameraReady && !state.tooDark
           ? () => unawaited(viewModel.captureNow())
           : null,
     );

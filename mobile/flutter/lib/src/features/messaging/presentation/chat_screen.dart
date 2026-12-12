@@ -1,5 +1,6 @@
 import 'dart:async' show Timer, unawaited;
 
+import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
@@ -22,6 +23,7 @@ import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/ui/user_text.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
@@ -201,6 +203,28 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     }
   }
 
+  /// Shows [change] on the message at once, sends it, and puts the thread
+  /// back with a short toast when the send fails; the thread is re-read
+  /// when it lands.
+  Future<void> _applyToMessage(
+    String id,
+    Message Function(Message) change,
+    Future<void> Function() send,
+  ) async {
+    final before = _thread;
+    if (before != null) {
+      setState(() => _thread = before.withMessage(id, change));
+    }
+    final ok = await runAction(
+      context,
+      send,
+      rollback: () {
+        if (mounted) setState(() => _thread = before);
+      },
+    );
+    if (ok && mounted) await _load();
+  }
+
   Future<void> _load() async {
     try {
       final thread = await _repo.thread(widget.id);
@@ -291,8 +315,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       await _repo.send(widget.id, trimmed, replyToId: replyId);
       _pending.removeWhere((m) => m.id == pending.id);
       await _load();
-    } on Object {
+    } on Object catch (error) {
       if (!mounted) return;
+      if (isRateLimited(error)) {
+        showAppToast(
+          context,
+          context.l10n.slowDownMessages,
+          kind: ToastKind.error,
+        );
+      }
       setState(() {
         final i = _pending.indexWhere((m) => m.id == pending.id);
         if (i >= 0) _pending[i] = pending.copyWith(state: MessageState.failed);
@@ -933,8 +964,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     if (!mounted || result == null) return;
     switch (result.action) {
       case MessageAction.react:
-        await _repo.react(widget.id, message.id, result.emoji ?? '');
-        await _load();
+        final emoji = result.emoji ?? '';
+        await _applyToMessage(
+          message.id,
+          (m) => emoji.isEmpty
+              ? m.copyWith(clearReaction: true)
+              : m.copyWith(reaction: emoji),
+          () => _repo.react(widget.id, message.id, emoji),
+        );
       case MessageAction.reply:
         _replyTo_(message);
       case MessageAction.copy:
@@ -956,8 +993,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         );
         if (blocked && mounted) _leave();
       case MessageAction.delete:
-        await _repo.deleteMessage(widget.id, message.id);
-        await _load();
+        await _applyToMessage(
+          message.id,
+          (m) => m.copyWith(kind: MessageKind.deleted),
+          () => _repo.deleteMessage(widget.id, message.id),
+        );
     }
   }
 }
@@ -991,12 +1031,12 @@ class _Intro extends StatelessWidget {
               image: seedMediaImageOrNull(summary.avatarAssets.firstOrNull),
             ),
             const SizedBox(height: AppLayoutTokens.itemGap),
-            Text(
+            UserText(
               summary.title,
               style: type.heading.copyWith(color: colors.textPrimary),
             ),
             const SizedBox(height: AppSpaceTokens.s4),
-            Text(
+            UserText(
               city.isEmpty
                   ? '@$username'
                   : l10n.chatIntroHandle(username, city),

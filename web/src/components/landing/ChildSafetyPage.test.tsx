@@ -752,12 +752,13 @@ describe("Apparule Child Safety Standards", () => {
     expect(way("A Post, Story or Reel")?.body).toBe(
       "On a post in the feed, a story, or a Reel in the Reels tab:",
     );
-    // A block takes the blocked person's content off every screen the moment
-    // it succeeds (the declared fan-out), and Unblock brings it back.
+    // A block takes the blocked person's content off every screen at once (the
+    // local set flips first), and the declared fan-out follows the send.
     const actions = APP(`${lib}/safety/presentation/block_actions.dart`);
     expect(actions).toMatch(
-      /Future<void> block\(String username, \{ReportSubject\? from\}\) async \{\s+await ref\.read\(safetyRepositoryProvider\)\.block\(username, from: from\);\s+ref\.read\(blockedAuthorsProvider\.notifier\)\.block\(username\);\s+_fanOut\(\);/,
+      /Future<void> block\(String username, \{ReportSubject\? from\}\) \{\s+_sources\[username\] = from;\s+_local\(username, true\);\s+return _queue\.request\(username, true, confirmed: false\);/,
     );
+    expect(actions).toMatch(/onIdle: \(username\) \{[\s\S]*?_fanOut\(\);/);
     for (const provider of [
       "homeFeedListProvider",
       "storyTrayProvider",

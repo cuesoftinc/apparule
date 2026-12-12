@@ -1,5 +1,5 @@
 import 'package:apparule/src/core/ui/avatar.dart';
-import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/follow_chip.dart';
 import 'package:apparule/src/core/ui/user_row.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -73,7 +73,7 @@ void main() {
       final row = tester.getRect(find.byType(UserRow));
       final avatar = tester.getRect(find.byType(Avatar).first);
       expect(avatar.left - row.left, 20);
-      final button = tester.getRect(find.byType(Button));
+      final button = tester.getRect(find.byType(FollowChip));
       expect(row.right - button.right, 20);
       expect(button.height, greaterThanOrEqualTo(44));
     });

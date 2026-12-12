@@ -6,7 +6,8 @@
 // Front, Side and Back views, and the Height, Shoulder and Trouser Length
 // figures. Height opens Edit Height.
 import { Pressable } from "@/components/ui/Pressable";
-import { Button } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
+import { Camera } from "@/components/icons";
 import { Chip } from "@/components/ui/Chip";
 import { ButtonGroup } from "@/components/ui/ButtonGroup";
 import clsx from "clsx";
@@ -235,9 +236,14 @@ export function BodyPanel({
         </div>
       </div>
       <ButtonGroup>
-        <Button size="sm" onClick={onRetake} data-testid="vault-retake">
-          {retakeLabel}
-        </Button>
+        <IconButton
+          onClick={onRetake}
+          data-testid="vault-retake"
+          aria-label={retakeLabel}
+          tone="raised"
+        >
+          <Camera size={24} aria-hidden />
+        </IconButton>
         {actions}
       </ButtonGroup>
 

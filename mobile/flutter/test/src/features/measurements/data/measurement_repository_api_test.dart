@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:apparule/src/core/utils/capture_pose.dart';
+import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository_api.dart';
 import 'package:apparule/src/features/measurements/domain/capture_photo.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_exception.dart';
@@ -793,6 +794,22 @@ void main() {
     expect(paths, contains('POST /api/v1/sessions/s-1/save'));
     expect(paths, contains('POST /api/v1/sessions/s-1/exports'));
     expect(paths, contains('DELETE /api/v1/sessions/s-1'));
+  });
+
+  test('the pdf export names the unit picked, else the saved one', () async {
+    final repository = build();
+
+    await repository.exportSessionPdf('s-1', unit: MeasureUnit.cm);
+    await repository.exportSessionPdf('s-1');
+
+    final bodies = [
+      for (final r in api.requests)
+        if (r.options.path.endsWith('/exports')) jsonDecode(r.body),
+    ];
+    expect(bodies, [
+      {'format': 'pdf', 'unit': 'cm'},
+      {'format': 'pdf'},
+    ]);
   });
 
   group('a lost connection (flows/vault.md §1: three tries, one key)', () {

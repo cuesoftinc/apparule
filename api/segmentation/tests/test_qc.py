@@ -42,6 +42,16 @@ def test_poor_lighting_on_the_person(mean):
     assert image_qc.quality(flat, _person_mask(800, 600), QC).code == "poor_lighting"
 
 
+def test_the_refusal_line_is_the_one_the_clients_check_before_sending():
+    """The app's live light check and the web upload check use 40 (kDarkBelowLuma, MIN_PHOTO_LUMA)."""
+    assert QC.min_luma == 40
+    mask = _person_mask(800, 600)
+    just_under = np.full((800, 600, 3), 39, dtype=np.uint8)
+    just_over = np.full((800, 600, 3), 41, dtype=np.uint8)
+    assert image_qc.quality(just_under, mask, QC).code == "poor_lighting"
+    assert image_qc.quality(just_over, mask, QC).code != "poor_lighting"
+
+
 def test_a_well_lit_person_on_a_white_wall_passes():
     """The whole frame averages ~230 (overexposed by the old rule); the
     person is mid-grey and sharp."""

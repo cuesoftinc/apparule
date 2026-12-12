@@ -39,6 +39,8 @@ export interface PoseDropzoneProps {
   failed: boolean;
   /** The failure is the file itself (type or size), so the tile names the rule; a retake asked for by the check does not. */
   fileRejected?: boolean;
+  /** The picked photo is too dark to measure, so the tile asks for another. */
+  tooDark?: boolean;
   disabled?: boolean;
   onFile: (file: File) => void;
   onRemove: () => void;
@@ -51,6 +53,7 @@ export function PoseDropzone({
   previewUrl,
   failed,
   fileRejected = failed,
+  tooDark = false,
   disabled = false,
   onFile,
   onRemove,
@@ -143,7 +146,11 @@ export function PoseDropzone({
         <span className="text-caption text-text-2">{t("Drop to upload")}</span>
       ) : (
         <>
-          {failed && fileRejected ? (
+          {failed && tooDark ? (
+            <span role="alert" className="text-caption text-error">
+              {t("Too dark — move to brighter light")}
+            </span>
+          ) : failed && fileRejected ? (
             <span role="alert" className="text-caption text-error">
               {IMAGE_RULE}
             </span>
@@ -160,7 +167,7 @@ export function PoseDropzone({
             onClick={() => inputRef.current?.click()}
             className="mt-2"
           >
-            {t("Choose File")}
+            {tooDark ? t("Use another photo") : t("Choose File")}
           </Button>
         </>
       )}

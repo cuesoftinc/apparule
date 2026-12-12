@@ -40,6 +40,12 @@ func glueSetup(t *testing.T) *glue {
 // call sends a request as who (nil: no session) and decodes the JSON answer.
 func (g *glue) call(t *testing.T, who *service.Principal, method, path string, body any) (int, map[string]any) {
 	t.Helper()
+	return g.callWith(t, who, method, path, body, nil)
+}
+
+// callWith is call with extra request headers.
+func (g *glue) callWith(t *testing.T, who *service.Principal, method, path string, body any, headers map[string]string) (int, map[string]any) {
+	t.Helper()
 	var rd *bytes.Reader
 	if body != nil {
 		raw, _ := json.Marshal(body)
@@ -49,6 +55,9 @@ func (g *glue) call(t *testing.T, who *service.Principal, method, path string, b
 	}
 	req, _ := http.NewRequest(method, g.srv.URL+"/api/v1"+path, rd)
 	req.Header.Set("Content-Type", "application/json")
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
 	if who != nil {
 		tok, ok := g.tokens[who.AccountID]
 		if !ok {

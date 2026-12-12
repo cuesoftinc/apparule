@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
+import '../../../../helpers/icon_action.dart';
 import '../../../../helpers/pump_app.dart';
 import '../../../../helpers/screen_variants.dart';
 
@@ -59,7 +60,7 @@ void main() {
     expect(find.text('GTBank ••• 4521'), findsOneWidget);
     expect(find.text('ADAORA OKAFOR'), findsOneWidget);
     expect(find.text('Verified'), findsOneWidget);
-    expect(find.text('Change →'), findsOneWidget);
+    expect(iconAction('Change →'), findsOneWidget);
     expect(find.text('Recent Activity'), findsOneWidget);
     // Canvas rows: payouts negative, escrow positive, the fee line.
     expect(find.text('Payout to GTBank ••• 4521'), findsNWidgets(2));
@@ -232,7 +233,7 @@ void main() {
     expect(find.text('Needs info'), findsOneWidget);
     expect(find.text('Update Details'), findsOneWidget);
     expect(find.text('Add Account →'), findsNothing);
-    expect(find.text('Change →'), findsNothing);
+    expect(iconAction('Change →'), findsNothing);
   });
 }
 

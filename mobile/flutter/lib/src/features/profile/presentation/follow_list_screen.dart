@@ -64,6 +64,7 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
 
     return YouInset(
       child: AppScreen(
+        surface: true,
         heading: widget.username,
         backLabel: l10n.settingsBack,
         onBack: () {

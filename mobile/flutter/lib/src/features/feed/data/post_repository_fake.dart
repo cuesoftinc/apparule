@@ -119,6 +119,7 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
   String _viewerUsername = 'temi.adeyemi';
   String _viewerId = 'acc-temi';
   int _commentSequence = 0;
+  final Map<String, PostComment> _commentsByKey = <String, PostComment>{};
   int _postSequence = 0;
 
   Future<void> _ensureLoaded() {
@@ -516,49 +517,43 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
   }
 
   @override
-  Future<Post> toggleLike(String id) async {
+  Future<Post> setLiked(String id, {required bool on}) async {
     await _ensureLoaded();
     maybeFailNext();
     final post = _postById(id);
-    // Idempotent set semantics with a moving count (web `setEngagement`).
-    final int delta;
-    if (_likedPostIds.add(id)) {
-      delta = 1;
-    } else {
-      _likedPostIds.remove(id);
-      delta = -1;
-    }
-    final updated = post.copyWith(likeCount: post.likeCount + delta);
+    // Idempotent set semantics: the count moves only when the set does.
+    final changed = on ? _likedPostIds.add(id) : _likedPostIds.remove(id);
+    final updated = changed
+        ? post.copyWith(likeCount: max(0, post.likeCount + (on ? 1 : -1)))
+        : post;
     _posts[_posts.indexOf(post)] = updated;
     await _persist((p) => p.writeFakeLikedPostIds(_likedPostIds.toList()));
     return _view(updated);
   }
 
   @override
-  Future<Post> toggleSave(String id) async {
+  Future<Post> setSaved(String id, {required bool on}) async {
     await _ensureLoaded();
     maybeFailNext();
     final post = _postById(id);
-    final on = _savedPostIds.add(id);
-    if (!on) _savedPostIds.remove(id);
-    final updated = post.copyWith(
-      saveCount: on ? post.saveCount + 1 : max(0, post.saveCount - 1),
-    );
+    final changed = on ? _savedPostIds.add(id) : _savedPostIds.remove(id);
+    final updated = changed
+        ? post.copyWith(saveCount: max(0, post.saveCount + (on ? 1 : -1)))
+        : post;
     _posts[_posts.indexOf(post)] = updated;
     await _persist((p) => p.writeFakeSavedPostIds(_savedPostIds.toList()));
     return _view(updated);
   }
 
   @override
-  Future<Post> toggleRepost(String id) async {
+  Future<Post> setReposted(String id, {required bool on}) async {
     await _ensureLoaded();
     maybeFailNext();
     final post = _postById(id);
-    final on = _repostedPostIds.add(id);
-    if (!on) _repostedPostIds.remove(id);
-    final updated = post.copyWith(
-      repostCount: post.repostCount + (on ? 1 : -1),
-    );
+    final changed = on ? _repostedPostIds.add(id) : _repostedPostIds.remove(id);
+    final updated = changed
+        ? post.copyWith(repostCount: max(0, post.repostCount + (on ? 1 : -1)))
+        : post;
     _posts[_posts.indexOf(post)] = updated;
     return _view(updated);
   }
@@ -603,9 +598,12 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
     String postId,
     String body, {
     String? parentId,
+    String? clientKey,
   }) async {
     await _ensureLoaded();
     maybeFailNext();
+    final sent = clientKey == null ? null : _commentsByKey[clientKey];
+    if (sent != null) return sent;
     final post = _reelIds.contains(postId) ? null : _postById(postId);
     final comment = PostComment(
       id: 'cmt-local-${++_commentSequence}',
@@ -617,6 +615,7 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
       parentId: parentId,
     );
     _comments.add(comment);
+    if (clientKey != null) _commentsByKey[clientKey] = comment;
     // The web store's unit-gated invariant: count mirrors the list.
     if (post != null) {
       _posts[_posts.indexOf(post)] = post.copyWith(
@@ -627,19 +626,23 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
   }
 
   @override
-  Future<PostComment> toggleCommentLike(String commentId) async {
+  Future<PostComment> setCommentLiked(
+    String commentId, {
+    required bool on,
+  }) async {
     await _ensureLoaded();
     maybeFailNext();
     final index = _comments.indexWhere((comment) => comment.id == commentId);
     if (index < 0) throw StateError('Comment not found: $commentId');
     final comment = _comments[index];
-    final liked = _likedCommentIds.add(commentId);
-    if (!liked) _likedCommentIds.remove(commentId);
-    final updated = comment.copyWith(
-      likeCount: comment.likeCount + (liked ? 1 : -1),
-    );
+    final changed = on
+        ? _likedCommentIds.add(commentId)
+        : _likedCommentIds.remove(commentId);
+    final updated = changed
+        ? comment.copyWith(likeCount: max(0, comment.likeCount + (on ? 1 : -1)))
+        : comment;
     _comments[index] = updated;
-    return updated.copyWith(liked: liked);
+    return updated.copyWith(liked: on);
   }
 
   // -- profiles & social lists (C9/C12 — web store parity) ------------------

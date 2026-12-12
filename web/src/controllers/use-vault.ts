@@ -8,6 +8,7 @@ import { freshnessOf } from "@/models";
 import {
   latestMeasurements,
   vaultRepo,
+  type ExportUnit,
 } from "@/models/repositories/vault-repo";
 import { uuid } from "@/lib/uuid";
 
@@ -111,7 +112,8 @@ export function useVault() {
    * (an inline data URL in TEST_MODE) the view hands to the browser.
    */
   const exportSession = useCallback(
-    (id: string, format: "csv" | "pdf") => vaultRepo.exportSession(id, format),
+    (id: string, format: "csv" | "pdf", unit: ExportUnit) =>
+      vaultRepo.exportSession(id, format, unit),
     [],
   );
 

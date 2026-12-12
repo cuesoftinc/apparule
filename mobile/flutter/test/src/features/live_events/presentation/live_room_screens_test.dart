@@ -36,6 +36,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
+import '../../../../helpers/icon_action.dart';
 import '../../../../helpers/in_memory_persistence.dart';
 import '../../../../helpers/reduced_motion.dart';
 import '../../../../helpers/stub_dio.dart';
@@ -800,7 +801,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byKey(const Key('go-live-tiers')), findsOneWidget);
         expect(find.textContaining('General'), findsOneWidget);
-        expect(find.text('Edit Ticket Tiers'), findsOneWidget);
+        expect(iconAction('Edit Ticket Tiers'), findsOneWidget);
         await tester.enterText(
           find.byType(EditableText).first,
           'Opening Night',
@@ -834,7 +835,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Ticketed · Night Market e1'));
         await tester.pumpAndSettle();
-        expect(find.text('Add Ticket Tiers'), findsOneWidget);
+        expect(iconAction('Add Ticket Tiers'), findsOneWidget);
         expect(find.text('Add ticket tiers first'), findsOneWidget);
         await tester.enterText(
           find.byType(EditableText).first,

@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/features/clients/data/client_book_repository.dart';
 import 'package:apparule/src/features/clients/data/client_book_repository_fake.dart';
@@ -11,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../helpers/icon_action.dart';
 import '../../../../helpers/pump_app.dart';
 
 const SignedInViewer _designer = SignedInViewer(
@@ -126,6 +128,22 @@ void main() {
     Future<String> idOf(ClientBookRepository book, String name) async =>
         (await book.clients(query: name)).single.id;
 
+    testWidgets('a client that cannot be found shows the not-found state', (
+      tester,
+    ) async {
+      await tester.pumpApp(
+        _routed(const ClientScreen(clientId: 'nobody')),
+        signedInViewer: _designer,
+        clientBookRepository: ClientBookRepositoryFake(),
+        reducedMotion: true,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(NotFoundState), findsOneWidget);
+      expect(find.text('This client isn’t available'), findsOneWidget);
+      expect(find.text('Back to Clients'), findsOneWidget);
+      expect(find.text('Retry'), findsNothing);
+    });
+
     testWidgets('shows their measurements and the Swaves actions', (
       tester,
     ) async {
@@ -141,12 +159,12 @@ void main() {
       expect(find.text('29.3 in'), findsOneWidget);
       // The actions end the list, below the rows and the history.
       await tester.scrollUntilVisible(
-        find.text('Copy Measurements'),
+        iconAction('Copy Measurements'),
         300,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text('Copy Measurements'), findsOneWidget);
-      expect(find.text('Measure Again'), findsOneWidget);
+      expect(iconAction('Copy Measurements'), findsOneWidget);
+      expect(iconAction('Measure Again'), findsOneWidget);
     });
 
     testWidgets('cm shows the values in centimetres', (tester) async {
@@ -175,12 +193,12 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
-        find.text('Take Measurements'),
+        iconAction('Take Measurements'),
         300,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text('Take Measurements'), findsOneWidget);
-      expect(find.text('Copy Measurements'), findsNothing);
+      expect(iconAction('Take Measurements'), findsOneWidget);
+      expect(iconAction('Copy Measurements'), findsNothing);
     });
 
     testWidgets('loading draws skeletons before the client', (tester) async {

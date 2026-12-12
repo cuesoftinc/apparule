@@ -49,12 +49,24 @@ class _Repo extends ConversationRepositoryFake {
   bool emptyThread = false;
   int failThreadAfter = -1;
   int _threadReads = 0;
+  Error? sendError;
 
   @override
   Future<List<ConversationSummary>> inbox() async {
     await hold?.future;
     if (failInbox) throw StateError('inbox');
     return emptyInbox ? <ConversationSummary>[] : super.inbox();
+  }
+
+  @override
+  Future<Message> send(
+    String conversationId,
+    String text, {
+    String? replyToId,
+  }) async {
+    final error = sendError;
+    if (error != null) throw error;
+    return super.send(conversationId, text, replyToId: replyToId);
   }
 
   @override
@@ -263,6 +275,24 @@ void main() {
         expect(find.text('Keep payments in Apparule'), findsNothing);
       });
 
+      testWidgets('a 429 on a message says to slow down', (tester) async {
+        await pump(
+          tester,
+          const ChatScreen(id: 'conv-obi'),
+          repo: _Repo()..sendError = RateLimitedError('too many'),
+          variant: variant,
+        );
+        await tester.enterText(find.byType(TextField), 'ok');
+        await tester.testTextInput.receiveAction(TextInputAction.send);
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            'You’re sending messages too fast. Wait a moment and try again.',
+          ),
+          findsOneWidget,
+        );
+      });
+
       testWidgets('chat follows the Figma Chat frame', (tester) async {
         await pump(
           tester,
@@ -400,7 +430,7 @@ void main() {
           repo: _Repo()..gone = true,
           variant: variant,
         );
-        expect(find.text('This chat is not available'), findsOneWidget);
+        expect(find.text('This chat isn’t available'), findsOneWidget);
         expect(find.text('Back to Messages'), findsOneWidget);
         expect(find.text('Couldn’t load this chat'), findsNothing);
       });

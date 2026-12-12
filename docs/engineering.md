@@ -134,15 +134,16 @@ Routes that need more than a signed-in account:
 | `POST sessions` (capture) | 10/min, 100/day |
 | Likes/saves/follows | 60/min combined (anti-spam), silent absorb over-limit for idempotent toggles |
 | Comments | 10/min |
-| Order thread messages | 30/min |
-| Reports | 20/hour |
-| Session exports | 20/day |
+| Order thread messages (`AddMessage`) | 30/min |
+| Direct and group messages (`SendMessage`, `SendDirect`) | 30/min |
+| Reports (`FileReport`) | 10/hour |
+| Session exports (`ExportSession`) | 20/day |
 | Requests | 10 open total (flows/request.md), 20 created/day |
 | Posts (designer) | 20/day |
 | Auth attempts | sign-in starts limited per source and overall (Redis, in-memory fallback) |
 | Media upload bandwidth | 100 MB/day/account |
 
-429 + `Retry-After`; limits enforced in api/common (shared Redis, X-5).
+429 + `Retry-After`; limits enforced in api/common (shared Redis, X-5). Web and mobile answer a 429 on a message, a report or an export with a "slow down" line instead of the generic failure.
 
 ## 4. Testing strategy
 

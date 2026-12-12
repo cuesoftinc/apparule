@@ -3,6 +3,7 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/features/feed/data/first_save_flag.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
+import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/presentation/engagement_actions.dart';
 import 'package:apparule/src/features/feed/presentation/post_options_sheet.dart';
 import 'package:apparule/src/features/feed/presentation/send_to_sheet.dart';
@@ -18,12 +19,14 @@ import 'package:material_ui/material_ui.dart';
 Future<void> toggleSaveWithFirstSaveToast(
   BuildContext context,
   WidgetRef ref, {
-  required String postId,
+  required Post post,
   required bool wasSaved,
 }) async {
   final ok = await runAction(
     context,
-    () => ref.read(engagementActionsProvider.notifier).toggleSave(postId),
+    () => ref
+        .read(engagementActionsProvider.notifier)
+        .setSaved(post, on: !wasSaved),
   );
   if (ok && context.mounted) {
     await maybeShowFirstSaveToast(context, ref, wasSaved: wasSaved);

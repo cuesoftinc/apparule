@@ -2,7 +2,9 @@ import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// AppMediaPill — the Figma `Media Pill` (544:4440): a dark glass pill on a
@@ -77,7 +79,7 @@ class AppMediaPill extends StatelessWidget {
           )
         : tappable;
 
-    return Container(
+    final pill = Container(
       padding: EdgeInsetsDirectional.fromSTEB(
         AppSpaceTokens.s10,
         hasTrailing ? 0 : AppSpaceTokens.s6,
@@ -97,6 +99,35 @@ class AppMediaPill extends StatelessWidget {
           if (hasTrailing) SizedBox(height: 28, child: trailing),
         ],
       ),
+    );
+    return onPressed == null ? pill : _HitExpand(child: pill);
+  }
+}
+
+/// Lets a tap just above or below its child, up to a 44 pt target, land on
+/// whatever the child has at that x on its middle line. Layout and paint are
+/// untouched, so the highlight stays at the pill's own size.
+class _HitExpand extends SingleChildRenderObjectWidget {
+  const _HitExpand({required super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderHitExpand();
+}
+
+class _RenderHitExpand extends RenderProxyBox {
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    final reach = (AppIconButton.touchTarget - size.height) / 2;
+    final nearEdge =
+        position.dx >= 0 &&
+        position.dx <= size.width &&
+        position.dy >= -reach &&
+        position.dy <= size.height + reach;
+    if (!nearEdge) return false;
+    final inside = position.dy >= 0 && position.dy <= size.height;
+    return super.hitTest(
+      result,
+      position: inside ? position : Offset(position.dx, size.height / 2),
     );
   }
 }

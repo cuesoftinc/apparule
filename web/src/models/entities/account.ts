@@ -134,6 +134,8 @@ export interface Account {
    * on older mocks, which read as that too.
    */
   body_choice?: BodyChoice;
+  /** The length unit the account picked (cm or in); absent or null until it picks one. */
+  measurement_unit?: "cm" | "in" | null;
   /** False until the account picks a body; the body step asks an adult one. Absent on older mocks. */
   body_chosen?: boolean;
   /**

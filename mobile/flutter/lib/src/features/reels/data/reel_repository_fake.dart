@@ -1,4 +1,5 @@
 import 'dart:async' show Completer;
+import 'dart:math';
 
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/sample/sample_world.dart';
@@ -101,24 +102,27 @@ class ReelRepositoryFake implements ReelRepository {
   }
 
   @override
-  Future<Reel> toggleLike(String id) async => _replace(
+  Future<Reel> setLiked(String id, {required bool on}) async => _replace(
     id,
-    (r) => r.copyWith(liked: !r.liked, likes: r.likes + (r.liked ? -1 : 1)),
+    (r) => r.liked == on
+        ? r
+        : r.copyWith(liked: on, likes: max(0, r.likes + (on ? 1 : -1))),
   );
 
   @override
-  Future<Reel> toggleRepost(String id) async => _replace(
+  Future<Reel> setReposted(String id, {required bool on}) async => _replace(
     id,
-    (r) => r.copyWith(
-      reposted: !r.reposted,
-      reposts: r.reposts + (r.reposted ? -1 : 1),
-    ),
+    (r) => r.reposted == on
+        ? r
+        : r.copyWith(reposted: on, reposts: max(0, r.reposts + (on ? 1 : -1))),
   );
 
   @override
-  Future<Reel> toggleSave(String id) async => _replace(
+  Future<Reel> setSaved(String id, {required bool on}) async => _replace(
     id,
-    (r) => r.copyWith(saved: !r.saved, saves: r.saves + (r.saved ? -1 : 1)),
+    (r) => r.saved == on
+        ? r
+        : r.copyWith(saved: on, saves: max(0, r.saves + (on ? 1 : -1))),
   );
 
   @override

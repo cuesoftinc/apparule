@@ -3,6 +3,7 @@ import 'package:apparule/src/features/orders/presentation/shipping_widgets.dart'
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../helpers/icon_action.dart';
 import '../../../../helpers/pump_app.dart';
 
 OrderShipping _shipping({
@@ -80,7 +81,7 @@ void main() {
         reducedMotion: true,
       );
       expect(find.text('Shipping Label'), findsOneWidget);
-      expect(find.text('Download Label · PDF'), findsOneWidget);
+      expect(iconAction('Download Label · PDF'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey<String>('label-download')));
       await tester.tap(find.byKey(const ValueKey<String>('invoice-download')));
       await tester.pump();

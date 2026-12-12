@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
+import '../../../../helpers/icon_action.dart';
 import '../../../../helpers/pump_app.dart';
 
 const GarmentSketch _ready = GarmentSketch(
@@ -148,9 +149,9 @@ void main() {
     await _open(tester, SketchRepositoryFake());
     await _scribble(tester);
     await _scribble(tester);
-    await tester.tap(find.text('Undo'));
+    await tester.tap(iconAction('Undo'));
     await tester.pump();
-    await tester.tap(find.text('Clear'));
+    await tester.tap(iconAction('Clear'));
     await tester.pump();
     await tester.tap(find.text('Make 3D Garment'));
     await tester.pump();

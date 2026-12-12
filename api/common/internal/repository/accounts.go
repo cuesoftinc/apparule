@@ -387,7 +387,7 @@ func ReadAccount(ctx context.Context, db *DB, accountID string) (*model.Account,
 const accountSQL = `SELECT a.id, coalesce(a.google_sub, ''), coalesce(a.email, ''), a.username, coalesce(d.display_name, a.display_name), a.avatar_url,
 			a.profile_location, a.deletion_state, a.is_staff, c.measurement_template, a.notification_prefs, a.created_at,
 			d.id, d.kyc_state, a.apple_sub IS NOT NULL, a.age_band, coalesce(d.bio, a.bio), a.privacy_prefs,
-			CASE WHEN a.messaging_restricted_until > now() THEN a.messaging_restricted_until END, a.review_account, coalesce(a.body_choice, c.measurement_template, 'neutral'), a.body_choice IS NOT NULL, a.language
+			CASE WHEN a.messaging_restricted_until > now() THEN a.messaging_restricted_until END, a.review_account, coalesce(a.body_choice, c.measurement_template, 'neutral'), a.body_choice IS NOT NULL, a.language, a.measurement_unit
 		FROM account a
 		JOIN customer c ON c.account_id = a.id AND c.kind = 'self'
 		LEFT JOIN designer_profile d ON d.account_id = a.id AND d.kind = 'designer'
@@ -405,7 +405,7 @@ func scanAccount(row pgx.Row) (*readAccount, error) {
 	var kyc *string
 	var hasApple, review bool
 	err := row.Scan(&a.ID, &a.GoogleSub, &a.Email, &a.Username, &a.DisplayName, &a.AvatarURL, &location, &a.DeletionState,
-		&a.IsStaff, &a.MeasurementTemplate, &prefs, &a.CreatedAt, &a.designerID, &kyc, &hasApple, &a.AgeBand, &a.Bio, &privacy, &a.MessagingRestrictedUntil, &review, &a.BodyChoice, &a.BodyChosen, &a.Language)
+		&a.IsStaff, &a.MeasurementTemplate, &prefs, &a.CreatedAt, &a.designerID, &kyc, &hasApple, &a.AgeBand, &a.Bio, &privacy, &a.MessagingRestrictedUntil, &review, &a.BodyChoice, &a.BodyChosen, &a.Language, &a.MeasurementUnit)
 	if err != nil {
 		return nil, translate(err)
 	}
@@ -599,6 +599,7 @@ type AccountPatch struct {
 	MeasurementTemplate *string
 	BodyChoice          *string
 	Language            *string
+	MeasurementUnit     *string
 	// AvatarKey is the stored photo's object key; a pointer to nil clears it.
 	AvatarKey **string
 }
@@ -657,6 +658,11 @@ func UpdateAccount(ctx context.Context, tx pgx.Tx, accountID string, p AccountPa
 	}
 	if p.Language != nil {
 		if _, err := tx.Exec(ctx, `UPDATE account SET language = $2 WHERE id = $1`, accountID, *p.Language); err != nil {
+			return err
+		}
+	}
+	if p.MeasurementUnit != nil {
+		if _, err := tx.Exec(ctx, `UPDATE account SET measurement_unit = $2 WHERE id = $1`, accountID, *p.MeasurementUnit); err != nil {
 			return err
 		}
 	}

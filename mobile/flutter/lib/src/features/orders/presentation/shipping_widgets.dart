@@ -3,11 +3,13 @@ import 'dart:async' show unawaited;
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/app_surface.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/choice_row.dart';
+import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/list_group.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
@@ -191,25 +193,28 @@ class ShippingDocuments extends StatelessWidget {
       children: <Widget>[
         AppSectionLabel(l10n.shippingLabelHeading),
         const SizedBox(height: AppSpaceTokens.s12),
-        Button(
-          key: const ValueKey<String>('label-download'),
-          label: format == null || format.isEmpty
-              ? l10n.shippingLabelDownload
-              : '${l10n.shippingLabelDownload} · $format',
-          kind: ButtonKind.secondary,
-          expand: true,
-          onPressed: () => unawaited(_openLink(open, label)),
+        Row(
+          spacing: AppSpaceTokens.s16,
+          children: <Widget>[
+            AppIconButton(
+              key: const ValueKey<String>('label-download'),
+              icon: AppIcons.download,
+              semanticLabel: format == null || format.isEmpty
+                  ? l10n.shippingLabelDownload
+                  : '${l10n.shippingLabelDownload} · $format',
+              size: AppIconButtonSize.l,
+              onPressed: () => unawaited(_openLink(open, label)),
+            ),
+            if (invoice != null && invoice.isNotEmpty)
+              AppIconButton(
+                key: const ValueKey<String>('invoice-download'),
+                icon: AppIcons.fileText,
+                semanticLabel: l10n.shippingInvoiceDownload,
+                size: AppIconButtonSize.l,
+                onPressed: () => unawaited(_openLink(open, invoice)),
+              ),
+          ],
         ),
-        if (invoice != null && invoice.isNotEmpty) ...<Widget>[
-          const SizedBox(height: AppSpaceTokens.s8),
-          Button(
-            key: const ValueKey<String>('invoice-download'),
-            label: l10n.shippingInvoiceDownload,
-            kind: ButtonKind.secondary,
-            expand: true,
-            onPressed: () => unawaited(_openLink(open, invoice)),
-          ),
-        ],
       ],
     );
   }
@@ -588,12 +593,14 @@ class ShippingDetails extends StatelessWidget {
                   ),
                 ),
               if (onEditParcel != null)
-                Button(
-                  key: const ValueKey<String>('edit-parcel'),
-                  label: l10n.shippingEditParcel,
-                  kind: ButtonKind.secondary,
-                  expand: true,
-                  onPressed: onEditParcel,
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: AppIconButton(
+                    key: const ValueKey<String>('edit-parcel'),
+                    icon: AppIcons.edit,
+                    semanticLabel: l10n.shippingEditParcel,
+                    onPressed: onEditParcel,
+                  ),
                 ),
               if (shipping.international)
                 for (final item in shipping.customs) ...<Widget>[
@@ -614,12 +621,14 @@ class ShippingDetails extends StatelessWidget {
                   ),
                 ],
               if (onEditCustoms != null && shipping.international)
-                Button(
-                  key: const ValueKey<String>('edit-customs'),
-                  label: l10n.shippingEditCustoms,
-                  kind: ButtonKind.secondary,
-                  expand: true,
-                  onPressed: onEditCustoms,
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: AppIconButton(
+                    key: const ValueKey<String>('edit-customs'),
+                    icon: AppIcons.edit,
+                    semanticLabel: l10n.shippingEditCustoms,
+                    onPressed: onEditCustoms,
+                  ),
                 ),
               if (shipping.dutiesNote.isNotEmpty) ...<Widget>[
                 Text(

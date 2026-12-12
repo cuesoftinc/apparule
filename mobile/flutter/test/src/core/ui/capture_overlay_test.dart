@@ -36,6 +36,17 @@ void main() {
       expect(find.text('Fit your whole body in the outline'), findsNothing);
     });
 
+    testWidgets('too dark asks for better light in place of Ready', (
+      tester,
+    ) async {
+      await pumpGuide(
+        tester,
+        const CaptureOverlay(guide: CaptureGuide.ready, tooDark: true),
+      );
+      expect(find.text('Too dark'), findsOneWidget);
+      expect(find.text('Ready to Capture'), findsNothing);
+    });
+
     testWidgets('countdown guide hosts the CountdownRing', (tester) async {
       await pumpGuide(
         tester,

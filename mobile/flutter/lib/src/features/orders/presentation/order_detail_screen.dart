@@ -109,7 +109,9 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
         ),
         AsyncError(:final error) when isNotFound(error) || isNoAccess(error) =>
           EmptyStateBody(
-            kind: EmptyStateKind.orderUnavailable,
+            kind: isNotFound(error)
+                ? EmptyStateKind.orderNotFound
+                : EmptyStateKind.orderUnavailable,
             onCta: () => const OrdersRoute().go(context),
             padding: const EdgeInsets.only(bottom: kHomeIndicatorZone),
           ),
@@ -497,7 +499,12 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
           _MessageBubble(
             entry: entry,
             onRetry: entry.sendState == ThreadSendState.failed
-                ? () => unawaited(_viewModel.retryMessage(entry.message.id))
+                ? () => unawaited(
+                    _slowDownIfLimited(
+                      context,
+                      _viewModel.retryMessage(entry.message.id),
+                    ),
+                  )
                 : null,
           ),
         // MI-17 (D13): the counterparty "responding…" pulse while
@@ -1423,7 +1430,10 @@ class _ComposerState extends ConsumerState<_Composer> {
     // nothing is ever silently lost).
     _controller.clear();
     setState(_staged.clear);
-    await _viewModel.sendMessage(body, photoPaths: photos);
+    await _slowDownIfLimited(
+      context,
+      _viewModel.sendMessage(body, photoPaths: photos),
+    );
   }
 
   Future<void> _pickPhotos() async {
@@ -1516,5 +1526,13 @@ class _ComposerState extends ConsumerState<_Composer> {
         ),
       ],
     );
+  }
+}
+
+/// Tells the sender to slow down when [sent] says the API refused the message
+/// for rate (a 429); the failed bubble and its retry stay as they are.
+Future<void> _slowDownIfLimited(BuildContext context, Future<bool> sent) async {
+  if (await sent && context.mounted) {
+    showAppToast(context, context.l10n.slowDownMessages, kind: ToastKind.error);
   }
 }
