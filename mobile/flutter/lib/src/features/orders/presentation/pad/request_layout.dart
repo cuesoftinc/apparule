@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -162,7 +163,7 @@ class RequestSentPad extends StatelessWidget {
                     padding: const EdgeInsets.all(AppSpaceTokens.s12),
                     child: Icon(
                       AppIcons.check,
-                      size: 24,
+                      size: AppIconTokens.md,
                       color: colors.accentDefault,
                     ),
                   ),

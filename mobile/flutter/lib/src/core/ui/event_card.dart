@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -298,7 +299,7 @@ class FashionWeekCard extends StatelessWidget {
                             const SizedBox(width: AppSpaceTokens.s4),
                             Icon(
                               AppIcons.chevronRight,
-                              size: 16,
+                              size: AppIconTokens.small,
                               color: colors.textPrimary,
                             ),
                           ],

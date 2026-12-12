@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -44,7 +45,7 @@ class SoundToggle extends StatelessWidget {
             ),
             child: Icon(
               muted ? AppIcons.volumeOff : AppIcons.volumeOn,
-              size: 20,
+              size: AppIconTokens.sm,
               color: colors.textOnMedia,
             ),
           ),

@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -128,7 +129,7 @@ class EventCover extends StatelessWidget {
                     height: 44,
                     child: Icon(
                       AppIcons.chevronLeft,
-                      size: 22,
+                      size: AppIconTokens.md,
                       color: colors.textOnMedia,
                     ),
                   ),
@@ -152,7 +153,7 @@ class EventCover extends StatelessWidget {
                   height: 44,
                   child: Icon(
                     AppIcons.more,
-                    size: 22,
+                    size: AppIconTokens.md,
                     color: colors.textOnMedia,
                   ),
                 ),
@@ -194,7 +195,7 @@ class EventHeaderInfo extends StatelessWidget {
       padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
       child: Row(
         children: <Widget>[
-          Icon(icon, size: 16, color: colors.textSecondary),
+          Icon(icon, size: AppIconTokens.small, color: colors.textSecondary),
           const SizedBox(width: AppSpaceTokens.s8),
           Expanded(
             child: Text(

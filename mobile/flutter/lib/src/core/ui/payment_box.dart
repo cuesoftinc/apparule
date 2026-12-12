@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -106,7 +107,11 @@ class PaymentBox extends StatelessWidget {
                     padding: const EdgeInsetsDirectional.only(
                       end: AppSpaceTokens.s8,
                     ),
-                    child: Icon(shape.icon, size: 18, color: iconColor),
+                    child: Icon(
+                      shape.icon,
+                      size: AppIconTokens.compact,
+                      color: iconColor,
+                    ),
                   ),
                 Expanded(
                   child: Text(
@@ -194,7 +199,7 @@ class PaymentBox extends StatelessWidget {
                   ),
                   child: Icon(
                     AppIcons.info,
-                    size: 16,
+                    size: AppIconTokens.small,
                     color: colors.textSecondary,
                   ),
                 ),

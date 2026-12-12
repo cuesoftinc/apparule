@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -65,7 +66,11 @@ class LookTagChip extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 if (look) ...<Widget>[
-                  Icon(AppIcons.tryOn, size: 16, color: colors.textOnMedia),
+                  Icon(
+                    AppIcons.tryOn,
+                    size: AppIconTokens.small,
+                    color: colors.textOnMedia,
+                  ),
                   const SizedBox(width: AppSpaceTokens.s8),
                 ],
                 Flexible(
@@ -83,7 +88,7 @@ class LookTagChip extends StatelessWidget {
                   const SizedBox(width: AppSpaceTokens.s8),
                   Icon(
                     AppIcons.chevronRight,
-                    size: 14,
+                    size: AppIconTokens.tiny,
                     color: colors.textOnMedia,
                   ),
                 ],

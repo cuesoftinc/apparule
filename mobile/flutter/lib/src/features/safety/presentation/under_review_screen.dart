@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/support_link.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/media_page.dart';
@@ -404,7 +405,7 @@ class _Ready extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: AppSpaceTokens.s12,
       children: <Widget>[
-        Icon(icon, size: 20, color: colors.textPrimary),
+        Icon(icon, size: AppIconTokens.sm, color: colors.textPrimary),
         Expanded(
           child: Text(
             text,

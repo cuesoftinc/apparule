@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -86,17 +87,9 @@ Future<void> _hide(
   try {
     await container.read(adsRepositoryProvider).hide(serveId);
     onHidden?.call();
-    showAppToastOn(
-      messenger,
-      l10n.adsHidden,
-      kind: ToastKind.success,
-    );
+    showAppToastOn(messenger, l10n.adsHidden, kind: ToastKind.success);
   } on Object {
-    showAppToastOn(
-      messenger,
-      l10n.adsHideFailed,
-      kind: ToastKind.error,
-    );
+    showAppToastOn(messenger, l10n.adsHideFailed, kind: ToastKind.error);
   }
 }
 
@@ -141,17 +134,9 @@ Future<void> showAdReport(
     await container
         .read(adsRepositoryProvider)
         .reportAd(serveId, reason: reason);
-    showAppToastOn(
-      messenger,
-      l10n.adsReportThanks,
-      kind: ToastKind.success,
-    );
+    showAppToastOn(messenger, l10n.adsReportThanks, kind: ToastKind.success);
   } on Object {
-    showAppToastOn(
-      messenger,
-      l10n.adsReportFailed,
-      kind: ToastKind.error,
-    );
+    showAppToastOn(messenger, l10n.adsReportFailed, kind: ToastKind.error);
   }
 }
 
@@ -453,7 +438,7 @@ class _ReasonRow extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          Icon(icon, size: 20, color: colors.textPrimary),
+          Icon(icon, size: AppIconTokens.sm, color: colors.textPrimary),
           const SizedBox(width: AppSpaceTokens.s12),
           Expanded(
             child: Text(
@@ -494,7 +479,7 @@ class _ControlRow extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          Icon(icon, size: 20, color: colors.textPrimary),
+          Icon(icon, size: AppIconTokens.sm, color: colors.textPrimary),
           const SizedBox(width: AppSpaceTokens.s12),
           Expanded(
             child: Column(

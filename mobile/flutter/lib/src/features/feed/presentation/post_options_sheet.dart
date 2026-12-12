@@ -1,6 +1,7 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/share_links.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
@@ -185,7 +186,7 @@ class _MenuRow extends StatelessWidget {
           ),
           child: Row(
             children: <Widget>[
-              Icon(icon, size: 20, color: tint),
+              Icon(icon, size: AppIconTokens.sm, color: tint),
               const SizedBox(width: AppSpaceTokens.s12),
               Expanded(
                 child: Text(

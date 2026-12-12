@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -85,7 +86,11 @@ class ReelGridTile extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    Icon(AppIcons.play, size: 14, color: colors.textOnMedia),
+                    Icon(
+                      AppIcons.play,
+                      size: AppIconTokens.tiny,
+                      color: colors.textOnMedia,
+                    ),
                     const SizedBox(width: AppSpaceTokens.s2),
                     Text(
                       views!,
@@ -102,7 +107,7 @@ class ReelGridTile extends StatelessWidget {
                 end: AppSpaceTokens.s6,
                 child: Icon(
                   AppIcons.repost,
-                  size: 16,
+                  size: AppIconTokens.small,
                   color: colors.textOnMedia,
                 ),
               ),

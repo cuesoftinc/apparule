@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -56,7 +57,11 @@ class SnapshotRow extends StatelessWidget {
                 ),
               ),
               child: selected
-                  ? Icon(AppIcons.check, size: 14, color: colors.textOnAccent)
+                  ? Icon(
+                      AppIcons.check,
+                      size: AppIconTokens.tiny,
+                      color: colors.textOnAccent,
+                    )
                   : null,
             ),
             const SizedBox(width: AppSpaceTokens.s12),

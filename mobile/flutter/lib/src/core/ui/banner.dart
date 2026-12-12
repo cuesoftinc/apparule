@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -101,7 +102,7 @@ class _AppBannerState extends State<AppBanner> {
                 top: AppSpaceTokens.s2,
                 end: AppSpaceTokens.s12,
               ),
-              child: Icon(icon, size: 20, color: hue),
+              child: Icon(icon, size: AppIconTokens.sm, color: hue),
             ),
             Expanded(
               child: Text(
@@ -142,7 +143,11 @@ class _AppBannerState extends State<AppBanner> {
                       widget.onDismiss?.call();
                     },
                     radius: 16,
-                    child: Icon(AppIcons.close, size: 16, color: colors.text2),
+                    child: Icon(
+                      AppIcons.close,
+                      size: AppIconTokens.small,
+                      color: colors.text2,
+                    ),
                   ),
                 ),
               ),
@@ -218,7 +223,7 @@ class AppBannerRow extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Icon(icon ?? glyph, size: 24, color: ink),
+                Icon(icon ?? glyph, size: AppIconTokens.md, color: ink),
                 const SizedBox(width: AppSpaceTokens.s12),
                 Expanded(
                   child: Column(
@@ -280,7 +285,7 @@ class AppBannerRow extends StatelessWidget {
       color: tint,
       child: Row(
         children: <Widget>[
-          Icon(glyph, size: 18, color: ink),
+          Icon(glyph, size: AppIconTokens.compact, color: ink),
           const SizedBox(width: AppSpaceTokens.s8),
           Expanded(
             child: Text(

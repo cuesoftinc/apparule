@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/ui/app_haptics.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/utils/formats.dart';
@@ -103,7 +104,7 @@ class _ActionRowState extends State<ActionRow> with TickerProviderStateMixin {
             scale: _likeScale,
             child: Icon(
               widget.liked ? AppIcons.heartFilled : AppIcons.heart,
-              size: 24,
+              size: AppIconTokens.md,
               color: widget.liked ? colors.like : colors.text,
             ),
           ),
@@ -111,12 +112,20 @@ class _ActionRowState extends State<ActionRow> with TickerProviderStateMixin {
         _ActionButton(
           semanticLabel: context.l10n.commentsSheetTitle,
           onTap: widget.onComment,
-          child: Icon(AppIcons.comment, size: 24, color: colors.text),
+          child: Icon(
+            AppIcons.comment,
+            size: AppIconTokens.md,
+            color: colors.text,
+          ),
         ),
         _ActionButton(
           semanticLabel: context.l10n.vaultShare,
           onTap: widget.onShare,
-          child: Icon(AppIcons.messages, size: 24, color: colors.text),
+          child: Icon(
+            AppIcons.messages,
+            size: AppIconTokens.md,
+            color: colors.text,
+          ),
         ),
         // Live region mirrors the web sibling's aria-live like announcement.
         Semantics(
@@ -147,7 +156,7 @@ class _ActionRowState extends State<ActionRow> with TickerProviderStateMixin {
             ),
             child: Icon(
               widget.saved ? AppIcons.bookmarkFilled : AppIcons.bookmark,
-              size: 24,
+              size: AppIconTokens.md,
               color: colors.text,
             ),
           ),

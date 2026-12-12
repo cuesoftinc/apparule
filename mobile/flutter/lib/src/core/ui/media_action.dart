@@ -39,12 +39,8 @@ const String _hangerPath =
     '3.85129C14.1671 3.40514 13.948 2.99532 13.6263 2.67365C13.3047 2.35199 '
     '12.8949 2.13294 12.4487 2.04419C12.0026 1.95545 11.5401 2.001 11.1198 '
     '2.17508C10.6996 2.34916 10.3403 2.64396 10.0876 3.02219C9.83489 3.40042 '
-    '9.7 3.8451 9.7 4.3M12 8L20.4 14.2C20.6248 14.3764 20.7903 14.6173 '
-    '20.8742 14.8905C20.9581 15.1637 20.9563 15.456 20.8692 15.7282C20.7821 '
-    '16.0003 20.6139 16.2393 20.387 16.413C20.1601 16.5868 19.8855 16.6869 '
-    '19.6 16.7H4.4C4.11454 16.6869 3.83992 16.5868 3.61303 16.413C3.38615 '
-    '16.2393 3.21785 16.0003 3.13076 15.7282C3.04367 15.456 3.04195 15.1637 '
-    '3.12583 14.8905C3.20971 14.6173 3.37517 14.3764 3.6 14.2L12 8Z';
+    '9.7 3.8451 9.7 4.3M12 8L20.6 14.4A1.6 1.6 0 0 1 19.6 17.3H4.4A1.6 1.6 '
+    '0 0 1 3.4 14.4L12 8Z';
 
 /// MediaAction — the Figma `Media Action` set (465:5079): one control for
 /// like, comment, repost, share, save, menu and close, in the Inline and
@@ -80,7 +76,7 @@ class MediaAction extends StatelessWidget {
         ? colors.violetSoft
         : colors.accentDefault;
     final glyphColor = active ? activeInk : ink;
-    // Instagram draws every action glyph at 24 on both layouts.
+    // Instagram draws action glyphs in a 24 to 26 box, stroke 2 to 2.5.
     const art = AppIconTokens.md;
     final glyph = switch (kind) {
       MediaActionKind.like => Icon(
@@ -90,20 +86,20 @@ class MediaAction extends StatelessWidget {
       ),
       MediaActionKind.save => SvgPicture.string(
         _glyph(_hangerPath, glyphColor, filled: active, drop: _hangerDrop),
-        width: 24,
-        height: 24,
+        width: art,
+        height: art,
       ),
       MediaActionKind.menu => SvgPicture.string(
         _glyph(_menuPath, glyphColor),
-        width: 24,
-        height: 24,
+        width: art,
+        height: art,
       ),
       MediaActionKind.comment ||
       MediaActionKind.share => Icon(kind.icon, size: art, color: glyphColor),
-      _ => Icon(kind.icon, size: 24, color: glyphColor),
+      _ => Icon(kind.icon, size: AppIconTokens.md, color: glyphColor),
     };
     final shown = SizedBox.square(
-      dimension: 24,
+      dimension: art,
       child: Center(
         child: kind == MediaActionKind.like
             ? _LikePop(active: active, child: glyph)
@@ -161,7 +157,7 @@ class MediaAction extends StatelessWidget {
             ),
           );
         }
-        // Inline glyphs: 8 each side of a 24 glyph, at least a 44 wide and
+        // Inline glyphs: 8 each side of the glyph, at least a 44 wide and
         // 48 high target.
         return ConstrainedBox(
           constraints: const BoxConstraints(
@@ -196,7 +192,7 @@ class MediaAction extends StatelessWidget {
     final hex =
         '#${color.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}';
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" '
-        'fill="${filled ? hex : 'none'}" stroke="$hex" stroke-width="1.5" '
+        'fill="${filled ? hex : 'none'}" stroke="$hex" stroke-width="2.25" '
         'stroke-linecap="round" stroke-linejoin="round">'
         ' <g transform="translate(0 $drop)"><path d="$path"/></g></svg>';
   }

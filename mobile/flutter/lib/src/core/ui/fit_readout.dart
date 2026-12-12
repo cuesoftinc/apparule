@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -59,7 +60,7 @@ class AppFitReadout extends StatelessWidget {
               ),
               child: Icon(
                 tight ? AppIcons.alertCircle : AppIcons.check,
-                size: 16,
+                size: AppIconTokens.small,
                 color: tight ? colors.stateTight : colors.stateFits,
               ),
             ),

@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
@@ -85,7 +86,11 @@ class ViewerRow extends StatelessWidget {
                 const SizedBox(width: AppSpaceTokens.s8),
               ],
               if (reaction != null)
-                Icon(AppIcons.heart, size: 20, color: colors.accentDefault),
+                Icon(
+                  AppIcons.heart,
+                  size: AppIconTokens.sm,
+                  color: colors.accentDefault,
+                ),
             ],
           ),
         ),

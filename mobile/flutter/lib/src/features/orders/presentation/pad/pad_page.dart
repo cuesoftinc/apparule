@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -167,7 +168,11 @@ class PadNotice extends StatelessWidget {
         child: Row(
           spacing: AppLayoutTokens.itemGap,
           children: <Widget>[
-            Icon(icon, size: 24, color: tone ?? colors.accentDefault),
+            Icon(
+              icon,
+              size: AppIconTokens.md,
+              color: tone ?? colors.accentDefault,
+            ),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -250,7 +255,11 @@ class PadSelectField extends StatelessWidget {
                         ),
                       ),
                     ),
-                    Icon(icon, size: 20, color: colors.textSecondary),
+                    Icon(
+                      icon,
+                      size: AppIconTokens.sm,
+                      color: colors.textSecondary,
+                    ),
                   ],
                 ),
               ),
@@ -264,10 +273,7 @@ class PadSelectField extends StatelessWidget {
         ),
         if (errorText != null) ...<Widget>[
           const SizedBox(height: AppSpaceTokens.s6),
-          Text(
-            errorText!,
-            style: type.caption.copyWith(color: colors.error),
-          ),
+          Text(errorText!, style: type.caption.copyWith(color: colors.error)),
         ],
       ],
     );

@@ -1,6 +1,7 @@
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/campaign_row.dart';
 import 'package:apparule/src/core/ui/currency_picker.dart';
@@ -31,14 +32,12 @@ String adCurrencyName(AppLocalizations l10n, String code) => switch (code) {
 };
 
 /// The rate card's payable currencies as currency picker rows.
-List<CurrencyChoice> adCurrencyChoices(
-  AppLocalizations l10n,
-  RateCard? card,
-) => <CurrencyChoice>[
-  for (final c
-      in card?.currencies.where((c) => c.available) ?? const <AdCurrency>[])
-    CurrencyChoice(currency: c.code, name: adCurrencyName(l10n, c.code)),
-];
+List<CurrencyChoice> adCurrencyChoices(AppLocalizations l10n, RateCard? card) =>
+    <CurrencyChoice>[
+      for (final c
+          in card?.currencies.where((c) => c.available) ?? const <AdCurrency>[])
+        CurrencyChoice(currency: c.code, name: adCurrencyName(l10n, c.code)),
+    ];
 
 /// The campaign's creative picture as an image provider, from the engine's
 /// URL or the sample asset.
@@ -82,7 +81,7 @@ class AdListRow extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          Icon(icon, size: 20, color: colors.textPrimary),
+          Icon(icon, size: AppIconTokens.sm, color: colors.textPrimary),
           const SizedBox(width: AppSpaceTokens.s12),
           Expanded(
             child: Text(

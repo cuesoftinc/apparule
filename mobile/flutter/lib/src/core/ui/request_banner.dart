@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
@@ -95,7 +96,11 @@ class RequestBanner extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: AppSpaceTokens.s8,
                   children: <Widget>[
-                    Icon(AppIcons.lock, size: 16, color: colors.textSecondary),
+                    Icon(
+                      AppIcons.lock,
+                      size: AppIconTokens.small,
+                      color: colors.textSecondary,
+                    ),
                     Expanded(
                       child: Text(
                         held ?? context.l10n.chatRequestHeld,

@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/camera_card.dart';
@@ -298,7 +299,11 @@ class CameraChrome extends StatelessWidget {
         builder: (context, state) => SizedBox.square(
           dimension: 48,
           child: galleryImage == null
-              ? Icon(AppIcons.image, size: 22, color: colors.textOnMedia)
+              ? Icon(
+                  AppIcons.image,
+                  size: AppIconTokens.md,
+                  color: colors.textOnMedia,
+                )
               : ClipOval(
                   child: Image(image: galleryImage!, fit: BoxFit.cover),
                 ),
@@ -317,7 +322,11 @@ class CameraChrome extends StatelessWidget {
         semanticLabel: context.l10n.goLiveFlip,
         builder: (context, state) => SizedBox.square(
           dimension: 48,
-          child: Icon(AppIcons.flip, size: 22, color: colors.textOnMedia),
+          child: Icon(
+            AppIcons.flip,
+            size: AppIconTokens.md,
+            color: colors.textOnMedia,
+          ),
         ),
       ),
     );

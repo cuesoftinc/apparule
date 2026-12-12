@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_composer.dart';
@@ -165,7 +166,11 @@ class _Unavailable extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: AppSpaceTokens.s8,
         children: <Widget>[
-          Icon(AppIcons.block, size: 16, color: colors.textSecondary),
+          Icon(
+            AppIcons.block,
+            size: AppIconTokens.small,
+            color: colors.textSecondary,
+          ),
           Flexible(
             child: Text(
               label,

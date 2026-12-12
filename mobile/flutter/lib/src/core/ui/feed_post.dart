@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -173,7 +174,11 @@ class _FeedPostState extends State<FeedPost> {
               ),
               child: Row(
                 children: <Widget>[
-                  Icon(AppIcons.repost, size: 16, color: colors.textSecondary),
+                  Icon(
+                    AppIcons.repost,
+                    size: AppIconTokens.small,
+                    color: colors.textSecondary,
+                  ),
                   const SizedBox(width: AppSpaceTokens.s8),
                   Flexible(
                     child: Text(
@@ -387,7 +392,11 @@ class _FeedPostState extends State<FeedPost> {
                 ),
               ),
             ),
-            Icon(AppIcons.chevronRight, size: 20, color: colors.accentPressed),
+            Icon(
+              AppIcons.chevronRight,
+              size: AppIconTokens.sm,
+              color: colors.accentPressed,
+            ),
           ],
         ),
       ),
@@ -510,7 +519,7 @@ class _FeedPostState extends State<FeedPost> {
           dimension: AppLayoutTokens.touchTarget,
           child: Icon(
             AppIcons.tryOn,
-            size: 24,
+            size: AppIconTokens.md,
             color: context.appColors.textPrimary,
           ),
         ),

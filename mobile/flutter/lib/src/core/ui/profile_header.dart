@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -165,7 +166,11 @@ class ProfileHeader extends StatelessWidget {
           const SizedBox(height: AppSpaceTokens.s4),
           Row(
             children: <Widget>[
-              Icon(metaIcon, size: 16, color: colors.textSecondary),
+              Icon(
+                metaIcon,
+                size: AppIconTokens.small,
+                color: colors.textSecondary,
+              ),
               const SizedBox(width: AppSpaceTokens.s6),
               Expanded(
                 child: Text(

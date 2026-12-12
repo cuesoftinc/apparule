@@ -1,6 +1,7 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/utils/capture_pose.dart';
@@ -125,7 +126,7 @@ class QCHintChip extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Icon(code.icon, size: 16, color: colors.bg),
+            Icon(code.icon, size: AppIconTokens.small, color: colors.bg),
             const SizedBox(width: AppSpaceTokens.s8),
             Flexible(
               child: Text(

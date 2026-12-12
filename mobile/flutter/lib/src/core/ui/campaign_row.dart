@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/badge.dart';
@@ -122,7 +123,7 @@ class CampaignRow extends StatelessWidget {
             if (chevron)
               Icon(
                 AppIcons.chevronRight,
-                size: 20,
+                size: AppIconTokens.sm,
                 color: colors.textSecondary,
               ),
           ],

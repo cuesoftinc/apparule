@@ -519,12 +519,7 @@ class _PostPanes extends ConsumerWidget {
               ),
             ),
           )
-        : Expanded(
-            child: CommentsPanel(
-              postId: post.id,
-              showComposer: false,
-            ),
-          );
+        : Expanded(child: CommentsPanel(postId: post.id, showComposer: false));
 
     if (landscape) {
       final room = page.height - safe.vertical - 2 * AppSpaceTokens.s16;

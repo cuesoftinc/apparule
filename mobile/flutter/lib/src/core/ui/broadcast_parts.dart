@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -45,7 +46,7 @@ class BroadcastControlBar extends StatelessWidget {
       selected: on,
       builder: (context, state) => SizedBox.square(
         dimension: 48,
-        child: Icon(glyph, size: 24, color: colors.textOnMedia),
+        child: Icon(glyph, size: AppIconTokens.md, color: colors.textOnMedia),
       ),
     );
     return SizedBox(
@@ -130,7 +131,11 @@ class StreamStatusBanner extends StatelessWidget {
                 ),
               )
             else
-              Icon(AppIcons.circleCheck, size: 16, color: colors.textOnMedia),
+              Icon(
+                AppIcons.circleCheck,
+                size: AppIconTokens.small,
+                color: colors.textOnMedia,
+              ),
             const SizedBox(width: AppSpaceTokens.s8),
             Expanded(
               child: Text(

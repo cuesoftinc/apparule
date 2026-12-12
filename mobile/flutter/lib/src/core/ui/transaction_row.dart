@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/utils/money.dart';
@@ -108,7 +109,11 @@ class TransactionRow extends StatelessWidget {
                 color: colors.accentTint,
                 borderRadius: BorderRadius.circular(radii.full),
               ),
-              child: Icon(kind.icon, size: 18, color: colors.accentPressed),
+              child: Icon(
+                kind.icon,
+                size: AppIconTokens.compact,
+                color: colors.accentPressed,
+              ),
             ),
             const SizedBox(width: AppSpaceTokens.s12),
             Expanded(

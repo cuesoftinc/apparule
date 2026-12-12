@@ -1,6 +1,7 @@
 import 'dart:ui' show ImageFilter;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/adaptive_spec.dart';
@@ -272,7 +273,11 @@ class _RailItem extends StatelessWidget {
               image: rail.youImage,
             ),
           )
-        : Icon(selected ? item.iconFilled : item.icon, size: 24, color: ink);
+        : Icon(
+            selected ? item.iconFilled : item.icon,
+            size: AppIconTokens.md,
+            color: ink,
+          );
     return Semantics(
       label: item.label(context.l10n),
       value: dot ? context.l10n.uiANavUnread : null,
@@ -358,7 +363,11 @@ class _AndroidRailItem extends StatelessWidget {
               image: rail.youImage,
             ),
           )
-        : Icon(selected ? item.iconFilled : item.icon, size: 24, color: ink);
+        : Icon(
+            selected ? item.iconFilled : item.icon,
+            size: AppIconTokens.md,
+            color: ink,
+          );
     return Semantics(
       label: item.label(context.l10n),
       value: dot ? context.l10n.uiANavUnread : null,

@@ -5,6 +5,7 @@ import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/height_unit_controller.dart';
 import 'package:apparule/src/core/data/reference_repository.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/form_page.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -758,7 +759,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
       return Center(
         child: Icon(
           AppIcons.megaphone,
-          size: 40,
+          size: AppIconTokens.xxl,
           color: context.appColors.textSecondary,
         ),
       );
@@ -1051,7 +1052,11 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
         : context.l10n.adsAudienceAbout(formatCount(size.about!));
     return Row(
       children: <Widget>[
-        Icon(AppIcons.users, size: 18, color: colors.textSecondary),
+        Icon(
+          AppIcons.users,
+          size: AppIconTokens.compact,
+          color: colors.textSecondary,
+        ),
         const SizedBox(width: AppSpaceTokens.s8),
         Expanded(
           child: Text(

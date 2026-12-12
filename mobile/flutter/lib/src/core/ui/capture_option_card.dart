@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -67,7 +68,11 @@ class CaptureOptionCard extends StatelessWidget {
                   color: colors.accentStart.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(radii.pill),
                 ),
-                child: Icon(mode.icon, size: 20, color: colors.accentStart),
+                child: Icon(
+                  mode.icon,
+                  size: AppIconTokens.sm,
+                  color: colors.accentStart,
+                ),
               ),
               const SizedBox(width: AppSpaceTokens.s16),
               Expanded(
@@ -90,7 +95,11 @@ class CaptureOptionCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: AppSpaceTokens.s8),
-              Icon(AppIcons.chevronRight, size: 16, color: colors.text2),
+              Icon(
+                AppIcons.chevronRight,
+                size: AppIconTokens.small,
+                color: colors.text2,
+              ),
             ],
           ),
         ),

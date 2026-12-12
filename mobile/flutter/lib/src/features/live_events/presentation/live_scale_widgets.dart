@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
@@ -113,7 +114,11 @@ class LiveLoadNotice extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: AppSpaceTokens.s8,
         children: <Widget>[
-          Icon(AppIcons.users, size: 16, color: colors.textOnMedia),
+          Icon(
+            AppIcons.users,
+            size: AppIconTokens.small,
+            color: colors.textOnMedia,
+          ),
           Flexible(
             child: Text(
               text,

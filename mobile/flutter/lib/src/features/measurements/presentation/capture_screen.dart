@@ -7,6 +7,7 @@ import 'package:apparule/src/core/app_settings.dart';
 import 'package:apparule/src/core/data/height_unit_controller.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/capture_results_signal.dart';
@@ -220,7 +221,11 @@ class CaptureScreen extends ConsumerWidget {
                   color: colors.accentTint,
                   shape: BoxShape.circle,
                 ),
-                child: Icon(kind.icon, size: 22, color: colors.accentDefault),
+                child: Icon(
+                  kind.icon,
+                  size: AppIconTokens.md,
+                  color: colors.accentDefault,
+                ),
               ),
               const SizedBox(height: AppSpaceTokens.s4),
               Text(
@@ -1481,7 +1486,7 @@ class _DevScenarioList extends ConsumerWidget {
                               : fake?.sideSampleId))
                         Icon(
                           AppIcons.check,
-                          size: 16,
+                          size: AppIconTokens.small,
                           color: colors.accentStart,
                         ),
                     ],

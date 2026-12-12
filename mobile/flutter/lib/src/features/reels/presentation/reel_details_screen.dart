@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -447,7 +448,11 @@ class _CheckFailed extends StatelessWidget {
       child: Row(
         spacing: AppSpaceTokens.s12,
         children: <Widget>[
-          Icon(AppIcons.alertCircle, size: 20, color: colors.stateDanger),
+          Icon(
+            AppIcons.alertCircle,
+            size: AppIconTokens.sm,
+            color: colors.stateDanger,
+          ),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

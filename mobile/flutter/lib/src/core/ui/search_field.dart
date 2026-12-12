@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -78,7 +79,7 @@ class _SearchFieldState extends State<SearchField> {
                   children: <Widget>[
                     Icon(
                       AppIcons.search,
-                      size: 22,
+                      size: AppIconTokens.md,
                       color: colors.textSecondary,
                     ),
                     const SizedBox(width: AppSpaceTokens.s12),
@@ -118,7 +119,7 @@ class _SearchFieldState extends State<SearchField> {
                           dimension: AppLayoutTokens.touchTarget,
                           child: Icon(
                             AppIcons.close,
-                            size: 18,
+                            size: AppIconTokens.compact,
                             color: colors.textSecondary,
                           ),
                         ),
@@ -134,7 +135,7 @@ class _SearchFieldState extends State<SearchField> {
                           dimension: AppLayoutTokens.touchTarget,
                           child: Icon(
                             AppIcons.filter,
-                            size: 20,
+                            size: AppIconTokens.sm,
                             color: colors.textPrimary,
                           ),
                         ),

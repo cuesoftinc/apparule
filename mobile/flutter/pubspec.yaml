@@ -189,9 +189,9 @@ flutter:
   # brand face has Arabic glyphs), so Latin keeps the brand faces.
   # License: assets/fonts/OFL.txt.
   fonts:
-    - family: PhosphorRegular
+    - family: PhosphorBold
       fonts:
-        - asset: assets/fonts/PhosphorRegular.ttf
+        - asset: assets/fonts/PhosphorBold.ttf
     - family: PhosphorFill
       fonts:
         - asset: assets/fonts/PhosphorFill.ttf

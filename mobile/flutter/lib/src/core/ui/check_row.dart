@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -52,7 +53,7 @@ class AppCheckRow extends StatelessWidget {
               ),
               child: Icon(
                 fix ? AppIcons.alertCircle : AppIcons.check,
-                size: 14,
+                size: AppIconTokens.tiny,
                 color: fix ? colors.stateTight : colors.stateFits,
               ),
             ),

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -108,7 +109,11 @@ class AppSelectField extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: AppSpaceTokens.s8),
-                      Icon(icon, size: 20, color: colors.textSecondary),
+                      Icon(
+                        icon,
+                        size: AppIconTokens.sm,
+                        color: colors.textSecondary,
+                      ),
                     ],
                   ),
                 ),

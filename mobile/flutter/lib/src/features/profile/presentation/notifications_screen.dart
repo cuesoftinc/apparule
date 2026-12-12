@@ -119,10 +119,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     // One column at the stream width on a medium window; the panes and the
     // alone list draw their own widths.
     if (widget.inPanes || widget.alone) return page;
-    return GroundedStream(
-      ground: context.appColors.bgSurface,
-      child: page,
-    );
+    return GroundedStream(ground: context.appColors.bgSurface, child: page);
   }
 }
 

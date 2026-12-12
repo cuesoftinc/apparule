@@ -1,7 +1,7 @@
 import type { Icon as PhosphorGlyph } from "@phosphor-icons/react";
 import type { ComponentType, CSSProperties } from "react";
 
-/** Props every icon takes; `size` is px (tokens --ap-icon-sm 20, md 24, lg 28, xl 32). */
+/** Props every icon takes; `size` is px (see the --ap-icon-* tokens). */
 export interface IconProps {
   size?: number;
   /** Fill weight, the filled state of a toggling glyph (home, heart, bookmark). */

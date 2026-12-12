@@ -4,6 +4,7 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_composer.dart';
@@ -455,9 +456,7 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
                 const Spacer(),
                 if (_loading || connecting || _playerFailed || ended)
                   Padding(
-                    padding: const EdgeInsets.only(
-                      bottom: AppSpaceTokens.s12,
-                    ),
+                    padding: const EdgeInsets.only(bottom: AppSpaceTokens.s12),
                     child: StreamStatusBanner(
                       kind: ended
                           ? StreamStatusKind.ended
@@ -829,7 +828,7 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
       dimension: 44,
       child: Icon(
         AppIcons.more,
-        size: 24,
+        size: AppIconTokens.md,
         color: context.appColors.textOnMedia,
       ),
     ),
@@ -843,7 +842,7 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
       dimension: 44,
       child: Icon(
         AppIcons.close,
-        size: 24,
+        size: AppIconTokens.md,
         color: context.appColors.textOnMedia,
       ),
     ),

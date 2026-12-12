@@ -1,6 +1,7 @@
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -181,7 +182,11 @@ class MessageBubble extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.end,
       children: <Widget>[
         if (sent && delivery == MessageDelivery.sending) ...<Widget>[
-          Icon(AppIcons.clock, size: 16, color: colors.textSecondary),
+          Icon(
+            AppIcons.clock,
+            size: AppIconTokens.small,
+            color: colors.textSecondary,
+          ),
           const SizedBox(width: AppSpaceTokens.s8),
         ],
         if (!sent) ...<Widget>[
@@ -248,7 +253,7 @@ class MessageBubble extends StatelessWidget {
                   children: <Widget>[
                     Icon(
                       AppIcons.alertCircle,
-                      size: 12,
+                      size: AppIconTokens.micro,
                       color: colors.stateDanger,
                     ),
                     Text(
@@ -348,7 +353,7 @@ class _SwipeToReplyState extends State<_SwipeToReply> {
                   ),
                   child: Icon(
                     AppIcons.reply,
-                    size: 16,
+                    size: AppIconTokens.small,
                     color: colors.accentPressed,
                   ),
                 ),
@@ -525,7 +530,11 @@ class _DeletedBubble extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: AppSpaceTokens.s8,
         children: <Widget>[
-          Icon(AppIcons.block, size: 16, color: colors.textSecondary),
+          Icon(
+            AppIcons.block,
+            size: AppIconTokens.small,
+            color: colors.textSecondary,
+          ),
           Flexible(
             child: Text(
               text,

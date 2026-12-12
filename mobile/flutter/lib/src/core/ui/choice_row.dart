@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:material_ui/material_ui.dart';
@@ -176,7 +177,11 @@ class _Control extends StatelessWidget {
                 : Border.all(color: colors.lineStrong, width: 1.5),
           ),
           child: selected
-              ? Icon(Icons.check, size: 18, color: colors.textOnAccent)
+              ? Icon(
+                  Icons.check,
+                  size: AppIconTokens.compact,
+                  color: colors.textOnAccent,
+                )
               : null,
         ),
       ),

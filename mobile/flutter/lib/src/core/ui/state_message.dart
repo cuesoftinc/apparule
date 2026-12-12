@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -62,7 +63,7 @@ class StateMessage extends StatelessWidget {
             ),
             child: Icon(
               icon,
-              size: 28,
+              size: AppIconTokens.lg,
               color: empty ? colors.accentDefault : colors.stateDanger,
             ),
           ),

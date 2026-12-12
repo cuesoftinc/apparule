@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/media_page.dart';
@@ -279,7 +280,7 @@ class CaptureStatePage extends StatelessWidget {
               ),
               child: Icon(
                 icon,
-                size: 22,
+                size: AppIconTokens.md,
                 color: error ? colors.stateDanger : colors.accentDefault,
               ),
             ),

@@ -27,11 +27,17 @@ abstract final class AppElevationTokens {
 
 /// Icon sizes.
 abstract final class AppIconTokens {
-  static const double sm = 20;
-  static const double md = 24;
-  static const double lg = 28;
-  static const double xl = 32;
-  static const double tabIos = 22;
+  static const double micro = 12;
+  static const double tiny = 14;
+  static const double small = 16;
+  static const double compact = 18;
+  static const double sm = 22;
+  static const double md = 26;
+  static const double lg = 30;
+  static const double xl = 34;
+  static const double xxl = 40;
+  static const double hero = 48;
+  static const double tabIos = 26;
 }
 
 /// Bar scroll: distances in dp, scale a ratio, velocity in dp per second.

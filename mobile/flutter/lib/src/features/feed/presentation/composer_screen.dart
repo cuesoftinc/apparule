@@ -5,6 +5,7 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -625,7 +626,11 @@ class _AddZone extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: <Widget>[
-                  Icon(AppIcons.plus, size: 24, color: colors.textPrimary),
+                  Icon(
+                    AppIcons.plus,
+                    size: AppIconTokens.md,
+                    color: colors.textPrimary,
+                  ),
                   const SizedBox(height: AppSpaceTokens.s14),
                   Text(
                     label,
@@ -670,7 +675,11 @@ class _AddTile extends StatelessWidget {
           CustomPaint(
             painter: _DashedBorderPainter(color: colors.lineStrong, radius: 0),
             child: SizedBox.expand(
-              child: Icon(AppIcons.plus, size: 24, color: colors.textPrimary),
+              child: Icon(
+                AppIcons.plus,
+                size: AppIconTokens.md,
+                color: colors.textPrimary,
+              ),
             ),
           ),
           ...appControlOverlays(context, state, radius: BorderRadius.zero),
@@ -771,7 +780,7 @@ class _MediaTile extends StatelessWidget {
                             child: SizedBox.expand(
                               child: Icon(
                                 AppIcons.close,
-                                size: 12,
+                                size: AppIconTokens.micro,
                                 color: colors.textOnMedia,
                               ),
                             ),
@@ -911,7 +920,7 @@ class _SnapshotToggleCard extends StatelessWidget {
                   padding: const EdgeInsets.only(top: AppSpaceTokens.s2),
                   child: Icon(
                     AppIcons.ruler,
-                    size: 24,
+                    size: AppIconTokens.md,
                     color: colors.textPrimary,
                   ),
                 ),

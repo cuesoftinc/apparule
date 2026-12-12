@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -81,7 +82,7 @@ class StarPicker extends StatelessWidget {
                     n <= value
                         ? Icons.star_rounded
                         : Icons.star_outline_rounded,
-                    size: 30,
+                    size: AppIconTokens.lg,
                     color: n <= value
                         ? colors.stateTight
                         : colors.textSecondary.withValues(alpha: 0.6),
@@ -136,7 +137,11 @@ class ReviewCard extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               spacing: AppSpaceTokens.s6,
               children: <Widget>[
-                Icon(icon, size: 16, color: colors.textSecondary),
+                Icon(
+                  icon,
+                  size: AppIconTokens.small,
+                  color: colors.textSecondary,
+                ),
                 Text(
                   label,
                   style: type.caption.copyWith(color: colors.textSecondary),

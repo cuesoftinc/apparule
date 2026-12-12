@@ -2,6 +2,7 @@ import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/banner.dart';
@@ -212,7 +213,11 @@ class _TierRow extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(AppIcons.chevronRight, size: 20, color: colors.textSecondary),
+            Icon(
+              AppIcons.chevronRight,
+              size: AppIconTokens.sm,
+              color: colors.textSecondary,
+            ),
           ],
         ),
       ),
