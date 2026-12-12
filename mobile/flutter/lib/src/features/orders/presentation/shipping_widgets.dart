@@ -191,18 +191,15 @@ class ShippingDocuments extends StatelessWidget {
       key: const ValueKey<String>('shipping-documents'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        AppSectionLabel(l10n.shippingLabelHeading),
-        const SizedBox(height: AppSpaceTokens.s12),
         Row(
-          spacing: AppSpaceTokens.s16,
           children: <Widget>[
+            Expanded(child: AppSectionLabel(l10n.shippingLabelHeading)),
             AppIconButton(
               key: const ValueKey<String>('label-download'),
               icon: AppIcons.download,
               semanticLabel: format == null || format.isEmpty
                   ? l10n.shippingLabelDownload
                   : '${l10n.shippingLabelDownload} · $format',
-              size: AppIconButtonSize.l,
               onPressed: () => unawaited(_openLink(open, label)),
             ),
             if (invoice != null && invoice.isNotEmpty)
@@ -210,7 +207,6 @@ class ShippingDocuments extends StatelessWidget {
                 key: const ValueKey<String>('invoice-download'),
                 icon: AppIcons.fileText,
                 semanticLabel: l10n.shippingInvoiceDownload,
-                size: AppIconButtonSize.l,
                 onPressed: () => unawaited(_openLink(open, invoice)),
               ),
           ],
@@ -579,55 +575,59 @@ class ShippingDetails extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: AppLayoutTokens.itemGap,
             children: <Widget>[
-              if (parcel != null)
-                Text(
-                  l10n.shippingParcelLine(
-                    parcel.garmentType,
-                    (parcel.weightG / 1000).toStringAsFixed(1),
-                    parcel.lengthCm,
-                    parcel.widthCm,
-                    parcel.heightCm,
-                  ),
-                  style: context.appType.body.copyWith(
-                    color: context.appColors.textPrimary,
-                  ),
-                ),
-              if (onEditParcel != null)
-                Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: AppIconButton(
-                    key: const ValueKey<String>('edit-parcel'),
-                    icon: AppIcons.edit,
-                    semanticLabel: l10n.shippingEditParcel,
-                    onPressed: onEditParcel,
-                  ),
+              if (parcel != null || onEditParcel != null)
+                _TrailingEdit(
+                  editKey: const ValueKey<String>('edit-parcel'),
+                  label: l10n.shippingEditParcel,
+                  onEdit: onEditParcel,
+                  child: parcel == null
+                      ? const SizedBox.shrink()
+                      : Text(
+                          l10n.shippingParcelLine(
+                            parcel.garmentType,
+                            (parcel.weightG / 1000).toStringAsFixed(1),
+                            parcel.lengthCm,
+                            parcel.widthCm,
+                            parcel.heightCm,
+                          ),
+                          style: context.appType.body.copyWith(
+                            color: context.appColors.textPrimary,
+                          ),
+                        ),
                 ),
               if (shipping.international)
-                for (final item in shipping.customs) ...<Widget>[
-                  Text(
-                    l10n.shippingCustomsLine(item.description, item.hsCode),
-                    style: context.appType.body.copyWith(
-                      color: context.appColors.textPrimary,
-                    ),
-                  ),
-                  Text(
-                    l10n.shippingCustomsDeclared(
-                      formatMoney(item.declaredCents, currency: order.currency),
-                      item.originCountry,
-                    ),
-                    style: context.appType.caption.copyWith(
-                      color: context.appColors.textSecondary,
-                    ),
-                  ),
-                ],
-              if (onEditCustoms != null && shipping.international)
-                Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: AppIconButton(
-                    key: const ValueKey<String>('edit-customs'),
-                    icon: AppIcons.edit,
-                    semanticLabel: l10n.shippingEditCustoms,
-                    onPressed: onEditCustoms,
+                _TrailingEdit(
+                  editKey: const ValueKey<String>('edit-customs'),
+                  label: l10n.shippingEditCustoms,
+                  onEdit: onEditCustoms,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: AppLayoutTokens.itemGap,
+                    children: <Widget>[
+                      for (final item in shipping.customs) ...<Widget>[
+                        Text(
+                          l10n.shippingCustomsLine(
+                            item.description,
+                            item.hsCode,
+                          ),
+                          style: context.appType.body.copyWith(
+                            color: context.appColors.textPrimary,
+                          ),
+                        ),
+                        Text(
+                          l10n.shippingCustomsDeclared(
+                            formatMoney(
+                              item.declaredCents,
+                              currency: order.currency,
+                            ),
+                            item.originCountry,
+                          ),
+                          style: context.appType.caption.copyWith(
+                            color: context.appColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
               if (shipping.dutiesNote.isNotEmpty) ...<Widget>[
@@ -916,6 +916,46 @@ class _AddressFormState extends ConsumerState<_AddressForm> {
             color: context.appColors.textSecondary,
           ),
         ),
+      ],
+    );
+  }
+}
+
+/// A section's content with its edit pencil at the trailing end, centred on
+/// the content's first line; no pencil when [onEdit] is null.
+class _TrailingEdit extends StatelessWidget {
+  const _TrailingEdit({
+    required this.editKey,
+    required this.label,
+    required this.onEdit,
+    required this.child,
+  });
+
+  final Key editKey;
+  final String label;
+  final VoidCallback? onEdit;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    // The 44 pencil centres on the first 24 line of the content.
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: AppSpaceTokens.s8,
+      children: <Widget>[
+        Expanded(
+          child: Padding(
+            padding: EdgeInsets.only(top: onEdit == null ? 0 : 10),
+            child: child,
+          ),
+        ),
+        if (onEdit != null)
+          AppIconButton(
+            key: editKey,
+            icon: AppIcons.edit,
+            semanticLabel: label,
+            onPressed: onEdit,
+          ),
       ],
     );
   }

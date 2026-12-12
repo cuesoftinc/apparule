@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/event_card.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/features/live_events/data/live_repository_fake.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
@@ -17,7 +18,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
-import '../../../../helpers/icon_action.dart';
 import '../../../../helpers/pump_app.dart';
 import 'live_stubs.dart';
 
@@ -76,6 +76,10 @@ Event _host(String id, EventStatus status, {DateTime? startsAt}) => event(
   status: status,
   isHost: true,
   startsAt: startsAt,
+);
+
+final Finder editEventControl = find.byWidgetPredicate(
+  (w) => w is AppTapArea && w.semanticLabel == 'Edit Event',
 );
 
 void main() {
@@ -162,7 +166,7 @@ void main() {
         ..list = <Event>[_host('dr', EventStatus.draft)];
       await _pump(tester, const EventScreen(id: 'dr'), events);
       expect(find.text('This event is a draft'), findsOneWidget);
-      expect(iconAction('Edit Event'), findsOneWidget);
+      expect(editEventControl, findsOneWidget);
       expect(find.text('Tickets'), findsOneWidget);
       expect(find.text('Invite Designers'), findsOneWidget);
       expect(find.text('Delete Draft'), findsOneWidget);
@@ -190,7 +194,7 @@ void main() {
     testWidgets('a guest sees no host tools', (tester) async {
       final events = StubEvents()..list = <Event>[event('g')];
       await _pump(tester, const EventScreen(id: 'g'), events, viewer: _shopper);
-      expect(iconAction('Edit Event'), findsNothing);
+      expect(editEventControl, findsNothing);
       expect(find.text('Cancel Event'), findsNothing);
       expect(find.text('Get Tickets'), findsNothing);
     });
