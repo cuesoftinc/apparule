@@ -41,7 +41,6 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.appleText,
     required this.appleStateLayer,
     required this.googleFill,
-    required this.googleStroke,
     required this.googleText,
     required this.googleStateLayer,
     required this.garmentIndigo,
@@ -90,7 +89,6 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color appleText;
   final Color appleStateLayer;
   final Color googleFill;
-  final Color googleStroke;
   final Color googleText;
   final Color googleStateLayer;
   final Color garmentIndigo;
@@ -139,7 +137,6 @@ class AppColors extends ThemeExtension<AppColors> {
     appleText: AppColorTokensLight.appleText,
     appleStateLayer: AppColorTokensLight.appleStateLayer,
     googleFill: AppColorTokensLight.googleFill,
-    googleStroke: AppColorTokensLight.googleStroke,
     googleText: AppColorTokensLight.googleText,
     googleStateLayer: AppColorTokensLight.googleStateLayer,
     garmentIndigo: AppColorTokensLight.garmentIndigo,
@@ -189,7 +186,6 @@ class AppColors extends ThemeExtension<AppColors> {
     appleText: AppColorTokensDark.appleText,
     appleStateLayer: AppColorTokensDark.appleStateLayer,
     googleFill: AppColorTokensDark.googleFill,
-    googleStroke: AppColorTokensDark.googleStroke,
     googleText: AppColorTokensDark.googleText,
     googleStateLayer: AppColorTokensDark.googleStateLayer,
     garmentIndigo: AppColorTokensDark.garmentIndigo,
@@ -270,7 +266,6 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? appleText,
     Color? appleStateLayer,
     Color? googleFill,
-    Color? googleStroke,
     Color? googleText,
     Color? googleStateLayer,
     Color? garmentIndigo,
@@ -319,7 +314,6 @@ class AppColors extends ThemeExtension<AppColors> {
       appleText: appleText ?? this.appleText,
       appleStateLayer: appleStateLayer ?? this.appleStateLayer,
       googleFill: googleFill ?? this.googleFill,
-      googleStroke: googleStroke ?? this.googleStroke,
       googleText: googleText ?? this.googleText,
       googleStateLayer: googleStateLayer ?? this.googleStateLayer,
       garmentIndigo: garmentIndigo ?? this.garmentIndigo,
@@ -373,7 +367,6 @@ class AppColors extends ThemeExtension<AppColors> {
       appleText: Color.lerp(appleText, other.appleText, t)!,
       appleStateLayer: Color.lerp(appleStateLayer, other.appleStateLayer, t)!,
       googleFill: Color.lerp(googleFill, other.googleFill, t)!,
-      googleStroke: Color.lerp(googleStroke, other.googleStroke, t)!,
       googleText: Color.lerp(googleText, other.googleText, t)!,
       googleStateLayer: Color.lerp(
         googleStateLayer,

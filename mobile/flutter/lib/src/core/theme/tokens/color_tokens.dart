@@ -31,7 +31,6 @@ abstract final class AppColorTokensLight {
   static const Color appleText = Color(0xFFFFFFFF);
   static const Color appleStateLayer = Color(0xFFFFFFFF);
   static const Color googleFill = Color(0xFFFFFFFF);
-  static const Color googleStroke = Color(0xFF747775);
   static const Color googleText = Color(0xFF1F1F1F);
   static const Color googleStateLayer = Color(0xFF303030);
   static const Color garmentIndigo = Color(0xFF8E9AB5);
@@ -82,7 +81,6 @@ abstract final class AppColorTokensDark {
   static const Color appleText = Color(0xFF000000);
   static const Color appleStateLayer = Color(0xFF000000);
   static const Color googleFill = Color(0xFF131314);
-  static const Color googleStroke = Color(0xFF8E918F);
   static const Color googleText = Color(0xFFE3E3E3);
   static const Color googleStateLayer = Color(0xFFE3E3E3);
   static const Color garmentIndigo = Color(0xFF8E9AB5);

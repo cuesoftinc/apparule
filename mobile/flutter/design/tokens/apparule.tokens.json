@@ -36,7 +36,6 @@
     "apple-text": { "light": "#FFFFFF", "dark": "#000000" },
     "apple-state-layer": { "light": "#FFFFFF", "dark": "#000000" },
     "google-fill": { "light": "#FFFFFF", "dark": "#131314" },
-    "google-stroke": { "light": "#747775", "dark": "#8E918F" },
     "google-text": { "light": "#1F1F1F", "dark": "#E3E3E3" },
     "google-state-layer": { "light": "#303030", "dark": "#E3E3E3" },
     "garment-indigo": { "light": "#8E9AB5", "dark": "#8E9AB5" },
