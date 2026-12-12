@@ -611,7 +611,7 @@ func (h *Handlers) ResolveDispute(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) Messages(w http.ResponseWriter, r *http.Request) {
-	out, err := h.S.Messages(r.Context(), principal(r), r.PathValue("id"), paging(r))
+	out, err := h.S.Messages(r.Context(), principal(r), r.PathValue("id"), paging(r), r.URL.Query().Get("order") == "desc")
 	h.respond(w, r, http.StatusOK, out, err)
 }
 

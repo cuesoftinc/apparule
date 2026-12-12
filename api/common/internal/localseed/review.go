@@ -549,7 +549,7 @@ func CheckReviewReadBack(ctx context.Context, db *repository.DB, store storage.S
 			return
 		}
 		for _, id := range ids {
-			v, err := svc.Messages(ctx, p, id, service.Paging{Limit: 50})
+			v, err := svc.Messages(ctx, p, id, service.Paging{Limit: 50}, false)
 			if n, perr := pageItems(v); err == nil && perr == nil {
 				*dst += n
 			}

@@ -785,10 +785,41 @@ func TestCommissionMoneyFlow(t *testing.T) {
 	if _, ok := e.store.objects[attKey]; ok {
 		t.Fatal("the tmp attachment should be gone after the message is posted")
 	}
-	thread, err := e.s.Messages(ctx, designer, order.ID, service.Paging{Limit: 50})
+	thread, err := e.s.Messages(ctx, designer, order.ID, service.Paging{Limit: 50}, false)
 	threadJSON, _ := json.Marshal(thread)
 	if err != nil || !strings.Contains(string(threadJSON), "https://signed.test/apparule/test/attachments/") {
 		t.Fatalf("thread: %v %s", err, threadJSON)
+	}
+	// Newest first pages older rows with no repeat and no gap.
+	for i := 0; i < 24; i++ {
+		if _, err := e.s.AddMessage(ctx, customer, order.ID, service.ThreadInput{Body: fmt.Sprintf("paged %02d", i)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var walked []string
+	for pg := (service.Paging{Limit: 10}); ; {
+		out, err := e.s.Messages(ctx, designer, order.ID, pg, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, _ := json.Marshal(out)
+		var list struct {
+			Items []struct {
+				Body string `json:"body"`
+			} `json:"items"`
+			NextCursor *string `json:"next_cursor"`
+		}
+		_ = json.Unmarshal(raw, &list)
+		for _, m := range list.Items {
+			walked = append(walked, m.Body)
+		}
+		if list.NextCursor == nil {
+			break
+		}
+		pg.Offset = service.DecodeOffset(*list.NextCursor)
+	}
+	if len(walked) < 25 || walked[0] != "paged 23" || walked[23] != "paged 00" {
+		t.Fatalf("newest-first walk: %d %v", len(walked), walked[:min(len(walked), 26)])
 	}
 
 	// A message whose second transaction fails (the upload row vanished while
