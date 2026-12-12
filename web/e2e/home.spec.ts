@@ -165,7 +165,7 @@ test.describe("Landing: fashion weeks and runways", () => {
     }
     // inside the window the next show is part-way up over the one leaving, which stays whole; read before the settle
     for (let i = 0; i < N - 1; i++) {
-      await scrollToShows(page, i + 0.985);
+      await scrollToShows(page, i + 0.982);
       const [coming, leaving] = await page.evaluate(
         async ([from, to]) => {
           for (let f = 0; f < 3; f++)
