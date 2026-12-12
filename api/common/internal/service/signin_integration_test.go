@@ -1784,6 +1784,33 @@ func TestRevokeSessionTokenEndsOnlyThatSession(t *testing.T) {
 	}
 }
 
+func TestRevokedTokenStaysRefusedThroughTheLeewayAndCannotSignOutEverywhere(t *testing.T) {
+	e := signinSetup(t)
+	ctx := context.Background()
+	accountID, err := e.s.SignInApple(ctx, e.appleIdentity(t, appletest.User{Sub: "rev-3", Email: "rev3@example.com"}, "Rev"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tok, _ := e.s.IssueSession(ctx, accountID)
+	claims, _ := auth.ParseToken("test-jwt-secret", tok)
+	if err := e.s.RevokeSessionToken(ctx, claims); err != nil {
+		t.Fatal(err)
+	}
+	// Just past expiry, inside the parser's leeway: another logout prunes lapsed rows.
+	e.clock.advance(e.s.Config.Auth.JWTAccessTTL + auth.TokenLeeway/2)
+	other, _ := e.s.IssueSession(ctx, accountID)
+	otherClaims, _ := auth.ParseToken("test-jwt-secret", other)
+	if err := e.s.RevokeSessionToken(ctx, otherClaims); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.s.ResolveSession(ctx, claims); !errors.Is(err, auth.ErrSessionInvalid) {
+		t.Fatalf("a revoked token resolves in the leeway window after pruning: %v", err)
+	}
+	if ended, err := e.s.RevokeSession(ctx, claims); err != nil || ended {
+		t.Fatalf("a revoked token signed out everywhere: %v, %v", ended, err)
+	}
+}
+
 func TestRevokeSessionIgnoresATokenOfAnEarlierEpoch(t *testing.T) {
 	e := signinSetup(t)
 	ctx := context.Background()
@@ -1793,13 +1820,13 @@ func TestRevokeSessionIgnoresATokenOfAnEarlierEpoch(t *testing.T) {
 	}
 	first, _ := e.s.IssueSession(ctx, accountID)
 	oldClaims, _ := auth.ParseToken("test-jwt-secret", first)
-	if ended, err := e.s.RevokeSession(ctx, accountID, oldClaims.SessionEpoch); err != nil || !ended {
+	if ended, err := e.s.RevokeSession(ctx, oldClaims); err != nil || !ended {
 		t.Fatalf("logout with the current token = %v, %v", ended, err)
 	}
 
 	second, _ := e.s.IssueSession(ctx, accountID)
 	newClaims, _ := auth.ParseToken("test-jwt-secret", second)
-	if ended, err := e.s.RevokeSession(ctx, accountID, oldClaims.SessionEpoch); err != nil || ended {
+	if ended, err := e.s.RevokeSession(ctx, oldClaims); err != nil || ended {
 		t.Fatalf("logout with the revoked token = %v, %v, want nothing ended", ended, err)
 	}
 	if _, err := e.s.ResolveSession(ctx, newClaims); err != nil {

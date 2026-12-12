@@ -140,4 +140,31 @@ void main() {
     );
     expect(cleared, AuthRepositoryFake.seedSession.uid);
   });
+
+  testWidgets('a new sign-in waits on its first read, not on Parent Approval', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 1400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final consent = _SlowConsent();
+    await pumpBootedApp(
+      tester,
+      reducedMotion: true,
+      ageConsentRepository: consent,
+    );
+
+    await tester.tap(find.text('Continue with Google'));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    expect(consent.reads, greaterThan(0));
+    expect(find.byType(ParentConsentScreen), findsNothing);
+    expect(find.byType(HomeScreen), findsNothing);
+
+    consent.answer(null);
+    await tester.pumpAndSettle();
+    expect(find.byType(ParentConsentScreen), findsNothing);
+  });
 }

@@ -7,6 +7,7 @@ import 'package:apparule/src/features/profile/presentation/notifications_view_mo
 import 'package:apparule/src/features/push/data/push_registrar.dart';
 import 'package:apparule/src/features/push/data/push_service.dart';
 import 'package:apparule/src/features/push/presentation/push_route.dart';
+import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -52,7 +53,39 @@ class _PushHostState extends ConsumerState<PushHost> {
     }, fireImmediately: true);
   }
 
+  /// The steps before the app (sign-in, age, body, parent approval): the
+  /// notification prompt waits until the person is past them.
+  late final Set<String> _beforeApp = <String>{
+    const SignInRoute().location,
+    const EmailCodeRoute().location,
+    const AgeConsentRoute().location,
+    const BodyChoiceRoute().location,
+    const ParentHoldRoute().location,
+    const OnboardingRoute().location,
+  };
+
+  bool get _inApp => !_beforeApp.contains(
+    widget.router.routerDelegate.currentConfiguration.uri.path,
+  );
+
+  Future<void> _untilInApp() {
+    if (_inApp) return Future<void>.value();
+    final done = Completer<void>();
+    void listener() {
+      if (!_inApp || !mounted || _uid == null) {
+        widget.router.routerDelegate.removeListener(listener);
+        if (!done.isCompleted) done.complete();
+      }
+    }
+
+    widget.router.routerDelegate.addListener(listener);
+    return done.future;
+  }
+
   Future<void> _signedIn() async {
+    final uid = _uid;
+    await _untilInApp();
+    if (!mounted || _uid != uid || uid == null) return;
     await ref.read(pushRegistrarProvider).start();
     final initial = await ref.read(pushServiceProvider).initialMessage();
     if (initial != null && mounted) _open(initial);

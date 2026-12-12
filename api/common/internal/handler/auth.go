@@ -70,7 +70,7 @@ type AuthService interface {
 	DropAppleToken(ctx context.Context, token string)
 	CreateSSOHandoff(ctx context.Context, accountID, challenge string) (bodyCode, cookieCode string, err error)
 	RedeemSSOHandoff(ctx context.Context, code, channel, verifier string) (string, error)
-	RevokeSession(ctx context.Context, accountID string, epoch int64) (bool, error)
+	RevokeSession(ctx context.Context, claims *auth.Claims) (bool, error)
 	RevokeSessionToken(ctx context.Context, claims *auth.Claims) error
 	IssueSession(ctx context.Context, accountID string) (string, error)
 }
@@ -397,7 +397,11 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 		if err == nil {
 			var err error
 			if r.URL.Query().Get("scope") == "all" {
-				_, err = h.svc.RevokeSession(r.Context(), claims.Subject, claims.SessionEpoch)
+				var ended bool
+				if ended, err = h.svc.RevokeSession(r.Context(), claims); err == nil && !ended {
+					writeError(w, http.StatusUnauthorized, "session_invalid", "This session has already ended.", nil)
+					return
+				}
 			} else {
 				err = h.svc.RevokeSessionToken(r.Context(), claims)
 			}

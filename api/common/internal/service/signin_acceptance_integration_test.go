@@ -233,7 +233,7 @@ func TestAMintedSessionIsAcceptedLikeASignIn(t *testing.T) {
 	}
 
 	// A revoke ends a minted session like any other.
-	if _, err := e.s.RevokeSession(ctx, ada.AccountID, claims0(t, cfg, ada.Token).SessionEpoch); err != nil {
+	if _, err := e.s.RevokeSession(ctx, claims0(t, cfg, ada.Token)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.s.ResolveSession(ctx, claims0(t, cfg, ada.Token)); !errors.Is(err, auth.ErrSessionInvalid) {

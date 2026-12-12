@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -99,11 +100,11 @@ func (f *fakeAuthService) RedeemSSOHandoff(context.Context, string, string, stri
 	return "session-token", nil
 }
 
-func (f *fakeAuthService) RevokeSession(_ context.Context, id string, epoch int64) (bool, error) {
-	if epoch != f.epoch {
+func (f *fakeAuthService) RevokeSession(_ context.Context, c *auth.Claims) (bool, error) {
+	if c.SessionEpoch != f.epoch || slices.Contains(f.tokens, c.ID) {
 		return false, nil
 	}
-	f.revoked = append(f.revoked, id)
+	f.revoked = append(f.revoked, c.Subject)
 	f.epoch++
 	return true, nil
 }
@@ -436,7 +437,7 @@ func TestLogoutEverywhereEndsEverySession(t *testing.T) {
 	newer, _ := auth.IssueToken("secret", time.Hour, id, "a@example.com", 1, time.Now())
 
 	rec := logout(old)
-	if rec.Code != http.StatusNoContent || svc.epoch != 1 || len(svc.revoked) != 1 {
+	if rec.Code != http.StatusUnauthorized || svc.epoch != 1 || len(svc.revoked) != 1 {
 		t.Fatalf("stale token logout: status = %d revoked = %v epoch = %d, want the newer session kept", rec.Code, svc.revoked, svc.epoch)
 	}
 	if c := cookieNamed(rec, "sess"); c == nil || c.MaxAge >= 0 {
@@ -444,6 +445,21 @@ func TestLogoutEverywhereEndsEverySession(t *testing.T) {
 	}
 	if rec := logout(newer); rec.Code != http.StatusNoContent || svc.epoch != 2 {
 		t.Fatalf("newer token logout: status = %d epoch = %d", rec.Code, svc.epoch)
+	}
+}
+
+func TestLogoutEverywhereRefusesAnAlreadyLoggedOutToken(t *testing.T) {
+	svc := &fakeAuthService{}
+	h := testAuthHandler(svc)
+	token, _ := auth.IssueToken("secret", time.Hour, uuid.NewString(), "a@example.com", 0, time.Now())
+	claims, _ := auth.ParseToken("secret", token)
+	svc.tokens = append(svc.tokens, claims.ID)
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/logout?scope=all", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	rec := httptest.NewRecorder()
+	h.Logout(rec, req)
+	if rec.Code != http.StatusUnauthorized || svc.epoch != 0 {
+		t.Fatalf("status = %d epoch = %d, want 401 and no sessions ended", rec.Code, svc.epoch)
 	}
 }
 

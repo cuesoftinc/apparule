@@ -205,8 +205,15 @@ func BumpSessionEpoch(ctx context.Context, tx pgx.Tx, accountID string) error {
 	return translate(err)
 }
 
+// SessionTokenRevoked reports whether the token id was logged out.
+func SessionTokenRevoked(ctx context.Context, tx pgx.Tx, jti string) (bool, error) {
+	var gone bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM revoked_session WHERE jti = $1)`, jti).Scan(&gone)
+	return gone, translate(err)
+}
+
 // RevokeSessionToken ends one session: the token id is refused until the token
-// would have expired anyway. Lapsed rows are dropped on the way.
+// can no longer parse (expires is its expiry plus the parser's leeway). Lapsed rows are dropped on the way.
 func RevokeSessionToken(ctx context.Context, tx pgx.Tx, jti string, expires, now time.Time) error {
 	if _, err := tx.Exec(ctx, `DELETE FROM revoked_session WHERE expires_at < $1`, now); err != nil {
 		return translate(err)
