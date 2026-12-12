@@ -1755,12 +1755,23 @@ export class MockStore {
     return author === undefined || this.discoverable(viewer, author);
   }
 
+  /** The account's photo, else the designer's, else the first look they published (the seed's own photography). */
+  private avatarOf(account: Account): string | null {
+    return (
+      account.avatar_url ??
+      this.designerByUsername(account.username)?.avatar_url ??
+      this.posts.find((p) => p.designer.username === account.username)?.designer
+        .avatar_url ??
+      null
+    );
+  }
+
   private summaryOf(account: Account, viewer: Account): UserSummary {
     const designer = this.designerByUsername(account.username);
     return {
       username: account.username,
       display_name: account.display_name,
-      avatar_url: account.avatar_url,
+      avatar_url: this.avatarOf(account),
       verified: designer?.verified ?? false,
       is_designer: designer !== undefined,
       meta: designer ? designer.bio.split(/[.·]/)[0].trim() : null,
