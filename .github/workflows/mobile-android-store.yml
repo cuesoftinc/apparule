@@ -1,12 +1,11 @@
 # Android store release: a manual run from main builds the upload-key-signed prod app bundle and releases it to a Google Play track.
 # It calls the repo's own make targets (docs/mobile-release.md); nothing here signs or uploads by itself.
 #
-# Needs these repository secrets and variables (the owner creates them; none is created here):
+# Runs in the Production environment, where cuesoft-iac publishes the secrets PLAY_WORKLOAD_IDENTITY_PROVIDER and PLAY_SERVICE_ACCOUNT
+# (the shared cueprise-mobile-play account, keyless through Workload Identity Federation). The owner creates the rest; none is created here:
 #   secrets   APPARULE_ANDROID_KEYSTORE_BASE64  the Android upload keystore, base64
 #             APPARULE_ANDROID_KEYSTORE_PASSWORD, APPARULE_ANDROID_KEY_ALIAS, APPARULE_ANDROID_KEY_PASSWORD
-#   variables PLAY_WORKLOAD_IDENTITY_PROVIDER   a pool provider that trusts this repository
-#             PLAY_SERVICE_ACCOUNT              the service account (invited in the Play Console) the provider may impersonate
-#             DD_APPLICATION_ID, DD_CLIENT_TOKEN  optional, public Datadog RUM values; RUM stays off without both
+#   variables DD_APPLICATION_ID, DD_CLIENT_TOKEN  optional, public Datadog RUM values; RUM stays off without both
 # Blocked on the owner: a Play Console account with the app created, the upload keystore and its SHA-256 fingerprint registered, the service account invited.
 name: mobile-android-store
 
@@ -36,6 +35,7 @@ jobs:
     name: mobile · Android bundle to Google Play
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    environment: Production
     timeout-minutes: 60
     permissions:
       contents: read
@@ -45,6 +45,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
+          ref: main
           fetch-depth: 0
 
       - name: Setup Java
@@ -74,8 +75,8 @@ jobs:
         id: auth
         uses: google-github-actions/auth@v3
         with:
-          workload_identity_provider: ${{ vars.PLAY_WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ vars.PLAY_SERVICE_ACCOUNT }}
+          workload_identity_provider: ${{ secrets.PLAY_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.PLAY_SERVICE_ACCOUNT }}
           token_format: access_token
           access_token_scopes: https://www.googleapis.com/auth/androidpublisher
 
