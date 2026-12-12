@@ -41,7 +41,7 @@ class FeedPost extends StatefulWidget {
     this.part = FeedPostPart.full,
     this.authorSubtitle,
     this.authorImage,
-    this.ring = StoryRingKind.seen,
+    this.ring = StoryRingKind.none,
     this.repostedBy,
     this.following = true,
     this.mediaCount = 1,

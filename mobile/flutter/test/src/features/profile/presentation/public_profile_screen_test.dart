@@ -53,7 +53,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('renders the designer header: ringed avatar, graph counts, '
+  testWidgets('renders the designer header: bare avatar, graph counts, '
       'bio, the designer line, the grid', (tester) async {
     await pump(tester, 'maisonadaora');
 
@@ -76,7 +76,7 @@ void main() {
     expect(find.text('2'), findsOneWidget);
     expect(
       tester.widget<StoryRing>(find.byType(StoryRing)).kind,
-      StoryRingKind.unseen,
+      StoryRingKind.none,
     );
     // The published looks render beneath.
     expect(find.byType(ReelGridTile), findsNWidgets(3));

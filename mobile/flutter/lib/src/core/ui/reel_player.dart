@@ -357,6 +357,7 @@ class ReelPlayer extends StatelessWidget {
                       StoryRing(
                         name: authorName,
                         image: authorImage,
+                        kind: StoryRingKind.none,
                         size: StoryRingSize.s,
                         onPressed: onAuthor,
                       ),
