@@ -26,6 +26,22 @@ List<PostComment> threadComments(List<PostComment> comments) {
   ];
 }
 
+/// [comments] without the ones the blocked accounts wrote and the replies
+/// under them.
+List<PostComment> withoutBlockedComments(
+  List<PostComment> comments,
+  bool Function(String username) blocked,
+) {
+  final gone = <String>{
+    for (final c in comments)
+      if (blocked(c.author.username)) c.id,
+  };
+  return <PostComment>[
+    for (final c in comments)
+      if (!gone.contains(c.id) && !gone.contains(c.parentId)) c,
+  ];
+}
+
 /// C11's ViewModel — a post's comments; posting appends through the
 /// `EngagementActions` façade (which keeps count == list at the
 /// repository and fans out to C2/C4/C9 — D33), echoing the returned row

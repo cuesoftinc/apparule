@@ -26,6 +26,7 @@ import 'package:apparule/src/features/profile/presentation/profile_view_model.da
 import 'package:apparule/src/features/profile/presentation/public_profile_view_model.dart';
 import 'package:apparule/src/features/reels/presentation/reel_comments_sheet.dart';
 import 'package:apparule/src/features/reels/presentation/reels_screen.dart';
+import 'package:apparule/src/features/safety/data/blocked_authors.dart';
 import 'package:apparule/src/features/safety/data/safety_repository.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/features/safety/presentation/block_actions.dart';
@@ -127,6 +128,35 @@ void main() {
     expect(
       (await container.read(eventsListProvider.future)).map((e) => e.id),
       containsAll(hosted),
+    );
+  });
+
+  test('a block cuts the person from the cards already on screen before any '
+      'reload, and an unblock lets them back', () async {
+    container.listen(homeFeedListProvider(FeedTab.forYou), (_, _) {});
+    final pages = await container.read(
+      homeFeedListProvider(FeedTab.forYou).future,
+    );
+    final author = _feedAuthors(pages).first;
+
+    final actions = container.read(blockActionsProvider.notifier);
+    await actions.block(author);
+    expect(container.read(blockedAuthorsProvider), contains(author));
+    // Read at once, with the reload the block started still in flight.
+    final shown = homeFeedWithoutBlocked(
+      container.read(homeFeedListProvider(FeedTab.forYou)),
+      container.read(blockedAuthorsProvider),
+    );
+    expect(_feedAuthors(shown.value!), isNot(contains(author)));
+
+    await actions.unblock(author);
+    expect(container.read(blockedAuthorsProvider), isEmpty);
+    await _settle();
+    expect(
+      _feedAuthors(
+        await container.read(homeFeedListProvider(FeedTab.forYou).future),
+      ),
+      contains(author),
     );
   });
 

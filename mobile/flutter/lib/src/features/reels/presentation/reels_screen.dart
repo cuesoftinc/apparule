@@ -37,6 +37,7 @@ import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
 import 'package:apparule/src/features/reels/presentation/reel_comments_sheet.dart';
+import 'package:apparule/src/features/safety/data/blocked_authors.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
 import 'package:apparule/src/routing/leave_screen.dart';
@@ -343,7 +344,14 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     final ground = context.windowClass.hasRail
         ? context.appColors.bgImmersive
         : dark.extension<AppColors>()!.bgImmersive;
-    final listed = ref.watch(reelsListProvider(_tab));
+    final listed = withoutBlocked<List<Reel>>(
+      ref.watch(reelsListProvider(_tab)),
+      ref.watch(blockedAuthorsProvider),
+      (reels, blocked) => <Reel>[
+        for (final r in reels)
+          if (!blocked(r.designer)) r,
+      ],
+    );
     final firstId = widget.initialReelId;
     final first = firstId == null || _tab != ReelsTab.reels
         ? null

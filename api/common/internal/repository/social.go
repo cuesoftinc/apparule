@@ -689,7 +689,7 @@ func scanSummaries(rows pgx.Rows) ([]model.UserSummary, error) {
 func FollowersOf(ctx context.Context, tx pgx.Tx, viewerID, designerID string, offset, limit int) ([]model.UserSummary, error) {
 	rows, err := tx.Query(ctx, `SELECT `+summaryCols+` FROM follow fo JOIN account a ON a.id = fo.follower_id
 		LEFT JOIN designer_profile d ON d.account_id = a.id
-		WHERE fo.designer_id = $2 AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE
+		WHERE fo.designer_id = $2 AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND NOT app_blocked($1::uuid, a.id)
 			AND (EXISTS (SELECT 1 FROM designer_profile od WHERE od.id = $2 AND od.account_id = $1::uuid) OR`+discoverable+`)
 		ORDER BY fo.created_at DESC OFFSET $3 LIMIT $4`, viewerID, designerID, offset, limit)
 	if err != nil {
@@ -701,7 +701,7 @@ func FollowersOf(ctx context.Context, tx pgx.Tx, viewerID, designerID string, of
 func FollowingOf(ctx context.Context, tx pgx.Tx, viewerID, accountID string, offset, limit int) ([]model.UserSummary, error) {
 	rows, err := tx.Query(ctx, `SELECT `+summaryCols+` FROM follow fo JOIN designer_profile d ON d.id = fo.designer_id
 		JOIN account a ON a.id = d.account_id
-		WHERE fo.follower_id = $2 AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND ($2::uuid = $1::uuid OR`+discoverable+`)
+		WHERE fo.follower_id = $2 AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND NOT app_blocked($1::uuid, a.id) AND ($2::uuid = $1::uuid OR`+discoverable+`)
 		ORDER BY fo.created_at DESC OFFSET $3 LIMIT $4`, viewerID, accountID, offset, limit)
 	if err != nil {
 		return nil, err

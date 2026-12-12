@@ -43,6 +43,7 @@ import 'package:apparule/src/features/messaging/data/messages_unread.dart';
 import 'package:apparule/src/features/profile/presentation/notifications_view_model.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
+import 'package:apparule/src/features/safety/data/blocked_authors.dart';
 import 'package:apparule/src/features/stories/domain/story.dart';
 import 'package:apparule/src/features/stories/presentation/story_providers.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -172,7 +173,10 @@ class _HomeList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final feed = ref.watch(homeFeedListProvider(tab));
+    final feed = homeFeedWithoutBlocked(
+      ref.watch(homeFeedListProvider(tab)),
+      ref.watch(blockedAuthorsProvider),
+    );
     final trayEntries = ref.watch(homeStoryTrayProvider).value;
     final hiddenAds = ref.watch(hiddenStoryAdsProvider);
     final tray = <StoryTrayEntry>[
