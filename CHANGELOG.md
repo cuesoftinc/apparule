@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-12
+
+### Added
+
+- Landing has a colour per section, scrubbed motion and clay objects.
+- Fashion week shows play their walks at 1080p and follow the scroll.
+- Arabic pages use an Arabic typeface and announce every language to search.
+- Capture guides trace the 3D body's own outline.
+- Designers' published looks are converted to 3D garments for Try On.
+- Reels and live video play through HLS on the web.
+- Choose Body Look takes a shopper from Try On to the look picker.
+
+### Changed
+
+- Try On keeps waiting while a fit is made instead of giving up.
+- Try On names the real next step: choose a body look or add a photo.
+- Settings, post detail and events keep one edge and one width.
+- Event covers keep faces in the frame.
+
 ### Fixed
 
 - Feed, Explore and profile media run edge to edge on iPad.
@@ -28,6 +47,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Messages a worker cannot handle are kept as identifiers, not dropped.
 - Outbox rows that can never be sent are parked, not retried.
 - Daily retention stops starting account purges once its time budget passes.
+- 3D garments keep their colour, floor length and a hem above the floor.
+- Try On's worker drains its queue before shutting down.
+- Orders on iOS load, and the iPad home keeps one left edge.
+- Signed-out pages fit every width, including French and Arabic navigation.
+- Uploads from the web post through the site, not the ticket address.
 
 ## [1.1.7] - 2026-12-11
 
