@@ -45,7 +45,6 @@ function ScenePoster({ scene }: { scene: Scene }) {
               media="(min-width: 744px)"
               srcSet={`/landing/scenes/${scene.id}-start-${theme}-tablet.avif`}
             />
-            {/* eslint-disable-next-line @next/next/no-img-element -- a static first frame */}
             <img
               src={`/landing/scenes/${scene.id}-start-${theme}-phone.avif`}
               alt=""
