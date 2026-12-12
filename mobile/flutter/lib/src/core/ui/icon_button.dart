@@ -11,7 +11,7 @@ import 'package:material_ui/material_ui.dart';
 enum AppIconButtonSize {
   s(40, AppIconTokens.sm),
   m(44, AppIconTokens.md),
-  l(48, AppIconTokens.md);
+  l(48, AppIconTokens.lg);
 
   const AppIconButtonSize(this.box, this.glyph);
 

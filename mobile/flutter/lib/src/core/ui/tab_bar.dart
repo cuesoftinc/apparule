@@ -100,8 +100,8 @@ class AppTabBar extends StatelessWidget {
   }
 
   /// The pill at [shrunk] 0 (full) to 1 (tightened). iOS: 358 x 60 on a 402
-  /// window, 22 from the sides and the bottom, 24 icons; tightened it is 0.84
-  /// as wide, 0.825 as high, with 20 icons, about the same centre line. Android
+  /// window, 22 from the sides and the bottom, 26 icons; tightened it is 0.84
+  /// as wide, 0.825 as high, with 21 icons, about the same centre line. Android
   /// keeps its size.
   Widget _pill(BuildContext context, double shrunk) {
     final ios = AppPlatform.resolve(context, platform).isIos;

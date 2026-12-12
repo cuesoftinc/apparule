@@ -1,7 +1,8 @@
-"""Builds assets/fonts/PhosphorRound.ttf: Phosphor Regular v2.1 outlines with
-every inside corner rounded (a morphological closing, radius CLOSE font units,
-1024 per em), cut to the code points in a file. The 1.5 px stroke, round caps
-and outer corners are unchanged. Needs fonttools and skia-pathops.
+"""Builds assets/fonts/PhosphorRound.ttf: Phosphor Regular v2.1 outlines grown
+GROW font units on every side (1024 per em; the 64 unit stroke becomes 76, about
+1.9 pt at 26 pt) with round caps and joins, then every inside corner rounded by
+a morphological closing of radius CLOSE, cut to the code points in a file.
+Needs fonttools and skia-pathops.
 
   python3 tool/phosphor_round.py PhosphorRegular.ttf PhosphorRound.ttf codepoints.txt
 """
@@ -13,7 +14,8 @@ from fontTools.pens.cu2quPen import Cu2QuPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import TTFont
 
-CLOSE = 40
+GROW = 6
+CLOSE = 30
 
 
 def stroked(path, width):
@@ -39,10 +41,13 @@ for name in font.getGlyphOrder():
     path = pathops.Path()
     glyphs[name].draw(path.getPen(glyphSet=glyphs))
     grown = pathops.op(
-        path, stroked(path, 2 * CLOSE), pathops.PathOp.UNION, fix_winding=True
+        path, stroked(path, 2 * GROW), pathops.PathOp.UNION, fix_winding=True
+    )
+    wide = pathops.op(
+        grown, stroked(grown, 2 * CLOSE), pathops.PathOp.UNION, fix_winding=True
     )
     closed = pathops.op(
-        grown, stroked(grown, 2 * CLOSE), pathops.PathOp.DIFFERENCE, fix_winding=True
+        wide, stroked(wide, 2 * CLOSE), pathops.PathOp.DIFFERENCE, fix_winding=True
     )
     pen = TTGlyphPen(glyphs)
     closed.draw(Cu2QuPen(pen, 1.0))

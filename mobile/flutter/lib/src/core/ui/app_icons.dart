@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 const String _regular = 'PhosphorRound';
 const String _fill = 'PhosphorFill';
 
-/// The app's one icon vocabulary: Phosphor Round (1.5 px stroke on the 24
+/// The app's one icon vocabulary: Phosphor Round (about 1.8 px stroke on the 24
 /// grid, round caps, joins and corners), named by meaning, sized by
 /// `AppIconTokens`. `<name>Filled` is the Phosphor Fill twin of a
 /// glyph that toggles an active or selected state. iOS back is

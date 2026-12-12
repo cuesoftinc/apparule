@@ -244,10 +244,17 @@ class AppFlatRow extends StatelessWidget {
             spacing: AppSpaceTokens.s16,
             children: <Widget>[
               if (icon != null)
-                Icon(
-                  icon,
-                  size: AppIconTokens.md,
-                  color: plainIcon ? colors.textPrimary : ink,
+                SizedBox.square(
+                  dimension: 24,
+                  child: OverflowBox(
+                    maxWidth: AppIconTokens.md,
+                    maxHeight: AppIconTokens.md,
+                    child: Icon(
+                      icon,
+                      size: AppIconTokens.md,
+                      color: plainIcon ? colors.textPrimary : ink,
+                    ),
+                  ),
                 ),
               Expanded(
                 child: Column(
