@@ -414,7 +414,7 @@ export function ProfileView({ username }: { username: string }) {
             <ReviewsLink
               scope={{ kind: "designer", username }}
               designerName={profile.designer.username}
-              className="mx-4 mb-1 w-fit"
+              className="mx-1 mb-1 w-fit"
             />
           ) : null}
           {self ? <PausedBanner className="mx-4 mt-3" /> : null}
