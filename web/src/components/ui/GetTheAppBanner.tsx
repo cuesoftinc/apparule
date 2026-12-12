@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { ButtonLink } from "@/components/ui/Button";
 import { useT } from "@/i18n/I18nProvider";
 
 /** The strip a shared link shows to someone with no session: open it in the app. */
@@ -12,12 +12,7 @@ export function GetTheAppBanner() {
       <span className="text-body text-text-1">
         {t("See more looks and try them on.")}
       </span>
-      <Link
-        href="/#get-the-app"
-        className="inline-flex min-h-11 cursor-pointer items-center rounded-card bg-accent px-4 text-body font-semibold text-white"
-      >
-        {t("Get the App")}
-      </Link>
+      <ButtonLink href="/#get-the-app">{t("Get the App")}</ButtonLink>
     </aside>
   );
 }
