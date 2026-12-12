@@ -69,10 +69,13 @@ export function BodyLookPicker({
   const t = useT();
   const wrap = isWrap(look.hair);
   const ref = useRef<HTMLElement>(null);
-  // A link to #body-look lands here: the section mounts after the page, so the browser's own jump misses it.
+  // A link to #body-look or #skin-tone lands here: the section mounts after the page, so the browser's own jump misses it.
   useEffect(() => {
-    if (window.location.hash === "#body-look") {
+    const hash = window.location.hash;
+    if (hash === "#body-look") {
       ref.current?.scrollIntoView({ block: "start" });
+    } else if (hash === "#skin-tone") {
+      document.getElementById("skin-tone")?.scrollIntoView({ block: "center" });
     }
   }, []);
   return (
@@ -116,7 +119,7 @@ export function BodyLookPicker({
           />
         </div>
       )}
-      <div className="flex flex-col gap-2">
+      <div id="skin-tone" className="flex flex-col gap-2">
         <h3 className="text-caption font-semibold text-text-2">
           {t("Skin Tone")}
         </h3>
