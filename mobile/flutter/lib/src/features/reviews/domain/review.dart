@@ -135,7 +135,11 @@ class RatingSummary {
 /// A page of reviews with the rating over all of them.
 @immutable
 class ReviewPage {
-  const ReviewPage({required this.summary, required this.items});
+  const ReviewPage({
+    required this.summary,
+    required this.items,
+    this.nextCursor,
+  });
 
   factory ReviewPage.fromJson(Map<String, dynamic> json) => ReviewPage(
     summary: RatingSummary.fromJson(json['summary'] as Map<String, dynamic>),
@@ -144,10 +148,14 @@ class ReviewPage {
           in (json['items'] as List<dynamic>).cast<Map<String, dynamic>>())
         Review.fromJson(item),
     ],
+    nextCursor: json['next_cursor'] as String?,
   );
 
   final RatingSummary summary;
   final List<Review> items;
+
+  /// The cursor of the next page, null on the last.
+  final String? nextCursor;
 }
 
 /// Where reviews are read: one designer's profile or one look.

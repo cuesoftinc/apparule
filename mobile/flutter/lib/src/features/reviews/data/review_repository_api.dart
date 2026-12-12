@@ -15,7 +15,11 @@ class ReviewRepositoryApi implements ReviewRepository {
   final MediaUploader _uploader;
 
   @override
-  Future<ReviewPage> page(ReviewScope scope) async {
+  Future<ReviewPage> page(
+    ReviewScope scope, {
+    String? cursor,
+    int limit = 20,
+  }) async {
     final path = switch (scope) {
       DesignerReviews(:final username) =>
         '/api/v1/profiles/${Uri.encodeComponent(username)}/reviews',
@@ -24,7 +28,7 @@ class ReviewRepositoryApi implements ReviewRepository {
     };
     final response = await _dio.get<Map<String, dynamic>>(
       path,
-      queryParameters: const <String, Object?>{'limit': 100},
+      queryParameters: <String, Object?>{'limit': limit, 'cursor': ?cursor},
     );
     return ReviewPage.fromJson(response.data!);
   }
