@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/choice_card.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
@@ -20,7 +21,19 @@ import 'package:material_ui/material_ui.dart';
 /// outfit" is designer-gated: designers see the fit-data subtitle and
 /// route to the C15 composer; non-designers route to C13
 /// become-a-designer ("Become a designer to post").
-Future<void> showCreateChooser(BuildContext context) {
+///
+/// On a wide window a trigger's [anchor] opens it as a popover beside that
+/// control, not a card centred over the page.
+Future<void> showCreateChooser(BuildContext context, {BuildContext? anchor}) {
+  if (anchor != null && !context.windowClass.isCompact) {
+    return Sheet.showAnchored<void>(
+      context,
+      anchor: anchor,
+      title: context.l10n.createChooserTitle,
+      width: 400,
+      child: _CreateChooserBody(host: context),
+    );
+  }
   return Sheet.show<void>(
     context,
     title: context.l10n.createChooserTitle,
