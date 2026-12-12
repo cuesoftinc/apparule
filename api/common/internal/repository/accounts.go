@@ -776,6 +776,12 @@ func DeleteDeviceToken(ctx context.Context, tx pgx.Tx, accountID, token string) 
 	return err
 }
 
+// DeleteDeviceTokens drops every push token of the account.
+func DeleteDeviceTokens(ctx context.Context, tx pgx.Tx, accountID string) error {
+	_, err := tx.Exec(ctx, `DELETE FROM device_token WHERE account_id = $1`, accountID)
+	return err
+}
+
 func DeviceTokens(ctx context.Context, tx pgx.Tx, accountID string) ([]string, error) {
 	rows, err := tx.Query(ctx, `SELECT token FROM device_token WHERE account_id = $1 ORDER BY updated_at DESC LIMIT 10`, accountID)
 	if err != nil {

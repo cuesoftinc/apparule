@@ -78,11 +78,18 @@ export function DeleteAccountView({
     setFailed(false);
     try {
       await requestDeletion();
-      await auth.signOut();
-      router.replace("/signin");
     } catch {
       setFailed(true);
+      return;
     }
+    // The API ended every session with the request: the app leaves whatever
+    // the sign-out call answers.
+    try {
+      await auth.signOut();
+    } catch {
+      // the local session is cleared first; the page still leaves
+    }
+    router.replace("/signin");
   };
 
   return (

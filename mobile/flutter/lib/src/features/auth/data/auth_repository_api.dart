@@ -367,20 +367,23 @@ class AuthRepositoryApi implements AuthRepository {
   @override
   Future<void> signOut() async {
     try {
-      // While the session still speaks for the account (this phone's push
-      // token goes first).
-      await _beforeSignOut?.call();
-    } on Object {
-      // Sign-out never waits on it.
+      try {
+        // While the session still speaks for the account (this phone's push
+        // token goes first).
+        await _beforeSignOut?.call();
+      } on Object {
+        // Sign-out never waits on it.
+      }
+      try {
+        await _dio.post<void>(_logoutPath);
+      } on Object {
+        // Local sign-out never depends on the network; the token below is
+        // the credential and it is purged regardless.
+      }
+    } finally {
+      await _persistenceService.clearSessionToken();
+      _changes.add(null);
     }
-    try {
-      await _dio.post<void>(_logoutPath);
-    } on DioException {
-      // Local sign-out never depends on the network; the token below is
-      // the credential and it is purged regardless.
-    }
-    await _persistenceService.clearSessionToken();
-    _changes.add(null);
   }
 
   Future<String> _authenticate(String startPath, String challenge) async {

@@ -93,11 +93,18 @@ class SettingsViewModel extends _$SettingsViewModel {
 
   /// The armed rung of the danger ladder — only the typed-confirm sheet
   /// calls this.
+  ///
+  /// The API ends every session with the request ("You will be signed out
+  /// everywhere"), so the app signs out here too, whatever else the request
+  /// touched; the router then lands on the sign-in screen.
   Future<void> requestDeletion() async {
-    state = AsyncData(
-      await ref.read(profileRepositoryProvider).requestDeletion(),
-    );
-    ref.invalidate(profileViewModelProvider);
+    final profile = await ref.read(profileRepositoryProvider).requestDeletion();
+    try {
+      state = AsyncData(profile);
+      ref.invalidate(profileViewModelProvider);
+    } finally {
+      await signOut();
+    }
   }
 
   /// B7 Account & data "Log out" — the router redirect owns navigation

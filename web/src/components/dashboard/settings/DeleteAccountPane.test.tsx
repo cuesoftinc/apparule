@@ -104,6 +104,22 @@ describe("DeleteAccountPane", () => {
     expect(signOut).toHaveBeenCalledTimes(1);
   });
 
+  it("leaves for sign-in even when the sign-out call fails", async () => {
+    signOut.mockRejectedValue(new Error("offline"));
+    render(<DeleteAccountPane />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Delete My Account" }),
+    );
+    await userEvent.type(screen.getByLabelText("Confirmation"), "DELETE");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Delete My Account" }),
+    );
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/signin"));
+    expect(
+      screen.queryByText("Couldn't delete your account. Try again."),
+    ).not.toBeInTheDocument();
+  });
+
   it("shows the failure on the field and stays signed in", async () => {
     data = settingsData({
       requestDeletion: vi.fn().mockRejectedValue(new Error("boom")),
