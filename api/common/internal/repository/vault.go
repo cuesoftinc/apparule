@@ -360,3 +360,27 @@ func nilIfEmpty(raw json.RawMessage) []byte {
 	}
 	return raw
 }
+
+// CustomerName is a customer's display name; empty when it has none.
+func CustomerName(ctx context.Context, tx pgx.Tx, customerID string) (string, error) {
+	var name *string
+	if err := tx.QueryRow(ctx, `SELECT display_name FROM customer WHERE id = $1`, customerID).Scan(&name); err != nil {
+		return "", translate(err)
+	}
+	if name == nil {
+		return "", nil
+	}
+	return *name, nil
+}
+
+// AccountMeasurementUnit is the length unit the account picked (cm or in); empty until it picks one.
+func AccountMeasurementUnit(ctx context.Context, tx pgx.Tx, accountID string) (string, error) {
+	var unit *string
+	if err := tx.QueryRow(ctx, `SELECT measurement_unit FROM account WHERE id = $1`, accountID).Scan(&unit); err != nil {
+		return "", translate(err)
+	}
+	if unit == nil {
+		return "", nil
+	}
+	return *unit, nil
+}

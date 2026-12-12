@@ -100,7 +100,7 @@ type ClientCopyMeasure struct {
 func ClientCopySlots(lang, designer, link string, measures []ClientCopyMeasure) email.Slots {
 	rows := make([]email.Row, len(measures))
 	for i, m := range measures {
-		rows[i] = email.Row{Label: measureLabel(m.Name), Value: fmt.Sprintf("%.1f cm / %.1f in", m.ValueCM, m.ValueCM/2.54)}
+		rows[i] = email.Row{Label: MeasureLabel(m.Name), Value: fmt.Sprintf("%.1f cm / %.1f in", m.ValueCM, m.ValueCM/2.54)}
 	}
 	return chrome(lang, email.Slots{
 		Title:      i18n.T(lang, "mail.client_copy.headline", "designer", designer),
@@ -120,8 +120,8 @@ func ClientCopy(to, lang, designer, link string, measures []ClientCopyMeasure) M
 	return Designed(to, i18n.T(lang, "mail.client_copy.subject", "designer", designer), ClientCopySlots(lang, designer, link, measures))
 }
 
-// measureLabel writes a measure's name as a row label: "shoulder_width" is "Shoulder width".
-func measureLabel(name string) string {
+// MeasureLabel writes a measure's name as a row label: "shoulder_width" is "Shoulder width".
+func MeasureLabel(name string) string {
 	label := strings.ReplaceAll(strings.TrimSpace(name), "_", " ")
 	if label == "" {
 		return label

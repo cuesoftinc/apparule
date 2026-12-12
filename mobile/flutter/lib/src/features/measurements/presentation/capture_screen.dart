@@ -202,12 +202,7 @@ class CaptureScreen extends ConsumerWidget {
         ground: colors.bgGround,
         topRow: Row(
           children: <Widget>[
-            AppIconButton(
-              icon: AppIcons.chevronLeft,
-              style: AppIconButtonStyle.bare,
-              semanticLabel: l10n.captureBack,
-              onPressed: back,
-            ),
+            AppBackButton(semanticLabel: l10n.captureBack, onPressed: back),
           ],
         ),
         mediaBuilder: (context, _) => Image(

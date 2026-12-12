@@ -69,7 +69,7 @@ account-scoped with row-level security behind it; cross-account access is
 | `POST /sessions/{id}/save` | `pending_save` → `complete`; images move to `captures/` with a 30-day clock |
 | `PATCH /sessions/{id}/measurements` | append `manual_correction` rows |
 | `DELETE /sessions/{id}` | delete a session and its images ("Retake" discards unsaved results this way) |
-| `POST /sessions/{id}/exports` | `{format: pdf \| csv}` → `{url}` (signed, 15 minutes) |
+| `POST /sessions/{id}/exports` | `{format: pdf \| csv, unit: in \| cm}` → `{url}` (signed, 15 minutes); the PDF uses the email branding and writes every value in `unit` (default `in`), with no confidence or other technical fields |
 
 ### 2.3 Social
 

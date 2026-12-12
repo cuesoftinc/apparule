@@ -184,6 +184,9 @@ export interface ManualSessionCreate {
   input_weight_kg?: number;
 }
 
+/** The length unit an export is written in. */
+export type ExportUnit = "cm" | "in";
+
 export const vaultRepo = {
   /** GET /api/v1/me/body — the 3D body fitted to the newest saved measurements. */
   body: () => apiFetch<BodyModel>("/v1/me/body"),
@@ -296,11 +299,18 @@ export const vaultRepo = {
       method: "POST",
     }),
 
-  /** POST /api/v1/sessions/{id}/exports — pdf/csv → signed URL (PLAT-004). */
-  exportSession: (id: string, format: "csv" | "pdf" = "csv") =>
+  /**
+   * POST /api/v1/sessions/{id}/exports — pdf/csv → signed URL (PLAT-004).
+   * The PDF writes every value in `unit`, the length unit the person picked.
+   */
+  exportSession: (
+    id: string,
+    format: "csv" | "pdf" = "csv",
+    unit: ExportUnit = "in",
+  ) =>
     apiFetch<{ url: string; format: string }>(`/v1/sessions/${id}/exports`, {
       method: "POST",
-      json: { format },
+      json: { format, unit },
     }),
 };
 

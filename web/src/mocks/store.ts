@@ -730,6 +730,7 @@ export class MockStore {
         | "profile_location"
         | "measurement_template"
         | "body_choice"
+        | "measurement_unit"
       >
     > & {
       /** An uploaded square picture's media id, or null for the default silhouette. */
@@ -943,6 +944,9 @@ export class MockStore {
     }
     if (patch.measurement_template !== undefined) {
       account.measurement_template = patch.measurement_template;
+    }
+    if (patch.measurement_unit !== undefined) {
+      account.measurement_unit = patch.measurement_unit;
     }
     if (patch.body_choice !== undefined) {
       account.body_choice = patch.body_choice;
@@ -2128,18 +2132,21 @@ export class MockStore {
     sessionId: string,
     username: string,
     format: "csv" | "pdf",
+    unit: "cm" | "in" = "in",
   ): { url: string; format: string } {
     const session = this.session(sessionId, username);
     if (format === "pdf") {
+      const inches = unit === "in";
+      const length = (cm: number) =>
+        inches ? `${(cm / 2.54).toFixed(1)} in` : `${cm.toFixed(1)} cm`;
+      const height = session.input_height_cm;
       const pdf = minimalPdf([
-        "Apparule — measurement session export",
-        `Session ${session.id} · method ${session.method}`,
+        "Apparule — measurements",
         `Captured ${new Date(session.created_at).toDateString()}`,
+        ...(height === null ? [] : [`Height ${length(height)}`]),
         "",
         ...session.measurements.map(
-          (m) =>
-            `${m.name}: ${m.value_cm} cm (${m.source}` +
-            `${m.confidence !== null ? `, confidence ${m.confidence}` : ""})`,
+          (m) => `${m.name.replace(/_/g, " ")}: ${length(m.value_cm)}`,
         ),
       ]);
       return {
