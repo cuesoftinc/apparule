@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api";
 import type { FitAnswer } from "@/models";
-import { FIT_POLL_MS, FIT_TIMEOUT_MS, runFit } from "./try-on-fit";
+import { FIT_POLL_MS, FIT_TIMEOUT_MS, fitPauseMs, runFit } from "./try-on-fit";
 
 const ready: FitAnswer = {
   status: "ready",
@@ -50,11 +50,24 @@ describe("runFit", () => {
     expect(waits).toEqual([FIT_POLL_MS, FIT_POLL_MS]);
   });
 
-  it("gives up after 90 s of 202", async () => {
+  it("backs off from 3 s to 12 s", () => {
+    expect([1, 9, 10, 20, 30, 99].map((n) => fitPauseMs(n))).toEqual([
+      3_000, 3_000, 6_000, 9_000, 12_000, 12_000,
+    ]);
+  });
+
+  it("keeps asking through the fit job's whole window, then gives up", async () => {
     const c = clock();
     const fit = vi.fn().mockResolvedValue(processing);
     expect(await runFit(fit, c)).toEqual({ kind: "timeout" });
-    expect(fit).toHaveBeenCalledTimes(FIT_TIMEOUT_MS / FIT_POLL_MS + 1);
+    expect(c.now()).toBeGreaterThan(600_000);
+    expect(c.now()).toBeLessThanOrEqual(FIT_TIMEOUT_MS);
+  });
+
+  it("still answers a fit that lands after two minutes", async () => {
+    const c = clock();
+    const fit = vi.fn(async () => (c.now() < 130_000 ? processing : ready));
+    expect((await runFit(fit, c)).kind).toBe("ready");
   });
 
   it("sorts a 409 no_measurements, a 404 and a failure", async () => {
