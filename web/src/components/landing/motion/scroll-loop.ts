@@ -37,6 +37,11 @@ export function subscribeScroll(tick: Tick): () => void {
   };
 }
 
+/** Ask for one frame of every subscriber, for a reader that joined after the scroll that put its element on screen. */
+export function requestScrollFrame() {
+  if (attached) schedule();
+}
+
 export function scrollSubscribers(): number {
   return ticks.size;
 }
