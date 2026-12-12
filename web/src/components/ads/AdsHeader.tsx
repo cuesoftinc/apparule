@@ -40,18 +40,22 @@ export function AdsHeader({
   backHref,
   backLabel = N_("Back"),
   action,
+  bar = false,
   className,
 }: {
   title: string;
   backHref: string;
   backLabel?: string;
   action?: ReactNode;
+  /** The phone top bar's height, as the scaffold's header draws it. */
+  bar?: boolean;
   className?: string;
 }) {
   return (
     <header
       className={clsx(
-        "grid h-[76px] grid-cols-[1fr_auto_1fr] items-center pt-4",
+        "grid grid-cols-[1fr_auto_1fr] items-center",
+        bar ? "h-top-bar" : "h-[76px] pt-4",
         className,
       )}
     >

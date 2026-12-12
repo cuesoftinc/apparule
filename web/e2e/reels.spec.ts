@@ -249,7 +249,7 @@ test.describe("desktop 1440", () => {
     );
     await page.getByRole("tab", { name: "Following" }).click();
     await expect(
-      page.getByText("Follow designers to see their Reels"),
+      page.getByText("Nothing new from designers you follow"),
     ).toBeVisible();
     await page.getByRole("link", { name: "Find Designers" }).click();
     await page.waitForURL("**/dashboard/explore");

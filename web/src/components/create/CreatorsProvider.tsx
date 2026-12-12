@@ -132,6 +132,7 @@ export function CreatorsProvider({ children }: { children: ReactNode }) {
           }}
           title={title}
           testId="creator-dialog"
+          fullOnPhone
         >
           <CreatorState
             kind="locked"
@@ -153,6 +154,7 @@ export function CreatorsProvider({ children }: { children: ReactNode }) {
           }}
           title={t("New Reel")}
           testId="creator-dialog"
+          fullOnPhone
         >
           <CreatorState
             kind="locked"
@@ -175,6 +177,7 @@ export function CreatorsProvider({ children }: { children: ReactNode }) {
           }}
           title={title}
           testId="creator-dialog"
+          fullOnPhone
         >
           <CameraAccessState
             status={camera.status}

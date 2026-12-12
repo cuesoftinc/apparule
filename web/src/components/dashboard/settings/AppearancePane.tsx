@@ -106,7 +106,7 @@ export function AppearancePane() {
       <div
         role="radiogroup"
         aria-label={t("webThemeSection")}
-        className="flex flex-col px-page pt-4"
+        className="flex flex-col px-page pt-2"
       >
         {OPTIONS.map((option, index) => (
           <ChoiceRow
@@ -136,7 +136,7 @@ export function AppearancePane() {
         data-testid="language-group"
         className="flex flex-col px-page pt-6"
       >
-        <h3 className="px-3 pb-1 text-caption font-semibold text-text-2">
+        <h3 className="pb-1 text-caption font-semibold text-text-2">
           {t("webLanguageSection")}
         </h3>
         <ChoiceRow

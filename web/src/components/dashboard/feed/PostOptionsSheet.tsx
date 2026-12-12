@@ -113,6 +113,7 @@ export function PostOptionsSheet({
         open={post !== null}
         onOpenChange={onOpenChange}
         title={t("Post Options")}
+        size="compact"
       >
         {/* role="menu": MenuItem renders role="menuitem", which ARIA
             requires to be owned by a menu container (system QA a11y fix). */}

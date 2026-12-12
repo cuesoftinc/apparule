@@ -118,3 +118,32 @@ describe("round trip fixtures (Swaves' own reader, recorded)", () => {
     },
   );
 });
+
+// The line and header patterns of Swaves' reader (swaves-website src/lib/measurement-paste.ts).
+const SWAVES_LINE =
+  /^\s*[-*•]?\s*([A-Za-z][A-Za-z _/&-]*?)\s*[:=\-–]?\s*(\d+(?:[.,]\d+)?)\s*(cm|centimet\w*|in|inch\w*|")?\s*$/i;
+const SWAVES_HEADER = /^\s*(template|fit|unit)s?\s*[:=]\s*(.+?)\s*$/i;
+
+describe("the text against Swaves' reader patterns", () => {
+  it.each(["cm", "in"] as const)(
+    "every %s line is read as a labelled value with its own unit",
+    (unit) => {
+      const text = swavesPasteText(
+        measures({ shoulder: 42.5, bust: 92, waist: 74, trouser_length: 100 }),
+        unit,
+        "women",
+      );
+      const [header, ...lines] = text.split("\n");
+      expect(SWAVES_HEADER.exec(header!)?.slice(1, 3)).toEqual([
+        "Template",
+        "Women",
+      ]);
+      expect(lines).toHaveLength(4);
+      for (const line of lines) {
+        const read = SWAVES_LINE.exec(line);
+        expect(read?.[3]).toBe(unit);
+        expect(read?.[1]).toMatch(/^[A-Za-z ]+$/);
+      }
+    },
+  );
+});

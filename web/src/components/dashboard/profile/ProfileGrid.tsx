@@ -38,6 +38,20 @@ const TAB_NAME: Record<ProfileTab, string> = {
 /** One tile shape at every width; only the column count changes (C86). */
 const GRID = `${PICTURE_GRID} grid-cols-3 lg:grid-cols-4 xl:grid-cols-5`;
 
+/** From 744 a short grid takes as many columns as tiles (a pair is centred from 1024), so it is never stranded left; the phone keeps 3. */
+function gridFor(count: number): string {
+  if (count === 2) {
+    return `${PICTURE_GRID} grid-cols-3 md:grid-cols-2 lg:grid-cols-[repeat(2,minmax(0,360px))] lg:justify-center`;
+  }
+  if (count === 3) {
+    return `${PICTURE_GRID} grid-cols-3 lg:grid-cols-3 xl:grid-cols-3`;
+  }
+  if (count === 4) {
+    return `${PICTURE_GRID} grid-cols-3 lg:grid-cols-4 xl:grid-cols-4`;
+  }
+  return GRID;
+}
+
 export interface ProfileGridProps {
   tab: ProfileTab;
   state: ProfileGridState;
@@ -71,7 +85,11 @@ function Empty({
         context="profile"
         icon={Play}
         title={t("No Reels yet")}
-        line={t("Reels this designer posts show up here.")}
+        line={
+          own
+            ? t("Reels you post show up here.")
+            : t("Reels this designer posts show up here.")
+        }
       />
     );
   }
@@ -95,7 +113,11 @@ function Empty({
         context="profile"
         icon={ShoppingBag}
         title={t("No items yet")}
-        line={t("Ready-made items from their store show up here.")}
+        line={
+          own
+            ? t("Ready-made items from your store show up here.")
+            : t("Ready-made items from their store show up here.")
+        }
       />
     );
   }
@@ -187,7 +209,7 @@ export function ProfileGrid({
           <Empty tab={tab} own={own} looksAreSaved={looksAreSaved} />
         </div>
       ) : (
-        <ul className={GRID} data-testid="profile-grid">
+        <ul className={gridFor(state.tiles.length)} data-testid="profile-grid">
           {state.tiles.map((tile) => (
             <li key={`${tile.kind}-${tile.id}`}>
               <GridTile

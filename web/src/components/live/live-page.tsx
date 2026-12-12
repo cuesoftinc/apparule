@@ -45,7 +45,8 @@ export function LivePageHeader({
         backHref={back.href}
         backLabel={back.label}
         action={action}
-        className="px-page md:hidden"
+        bar
+        className="px-3 md:hidden"
       />
       <PageHeader
         title={title}

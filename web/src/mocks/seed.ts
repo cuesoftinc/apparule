@@ -2080,7 +2080,7 @@ export const seedNotifications: Notification[] = [
     account_id: "acc-kiki",
     kind: "status_change",
     payload_ref: "req-apr-1058",
-    text: "Order #APR-1058 was delivered — payout released to maisonbisi",
+    text: "Order #APR-1058 was delivered",
     actor: { username: "maisonbisi", avatar_url: null },
     thumb_url: "/demo/outfit-w13.jpg",
     read_at: daysAgo(6),

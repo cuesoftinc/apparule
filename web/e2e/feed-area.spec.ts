@@ -147,7 +147,7 @@ test.describe("desktop 1440", () => {
       page.getByText("Follow designers to fill your feed"),
     ).toBeVisible();
     await expect(
-      page.getByText("Follow designers to see their stories here"),
+      page.getByText("Stories from designers you follow show up here"),
     ).toBeVisible();
     await page.getByRole("button", { name: "Find Designers" }).click();
     await page.waitForURL("**/dashboard/explore");

@@ -249,7 +249,9 @@ function ShellFrame({ children }: { children: ReactNode }) {
   const { account } = useAuth();
   const creators = useCreators();
   const pathname = usePathname();
-  const { ordersBadge, unreadCount, markOrderKindsRead } = useNotifications();
+  const { ordersBadge, unreadCount, markOrderKindsRead } = useNotifications({
+    deferLoad: true,
+  });
   const reelsOn = useCapability("reels");
 
   // MI-16: the Orders badge clears on tab visit. Marking flips the badge to

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act } from "react";
 import { render, screen } from "@testing-library/react";
 import type { SignInProviders } from "@/lib/sign-in-providers";
 import { OPEN_DELETE_HREF } from "@/components/landing/public-pages-content";
@@ -59,7 +60,15 @@ vi.mock("@/components/ui/IdentifierCodeForm", () => ({
 
 const renderPage = async (
   query: Record<string, string | string[] | undefined> = {},
-) => render(await SignInPage({ searchParams: Promise.resolve(query) }));
+) => {
+  const page = await SignInPage({ searchParams: Promise.resolve(query) });
+  let view!: ReturnType<typeof render>;
+  // eslint-disable-next-line testing-library/no-unnecessary-act -- the page suspends on its providers promise until the act settles
+  await act(async () => {
+    view = render(page);
+  });
+  return view;
+};
 
 // Where the gate and each sign-in part send a person once signed in.
 const landings = (container: HTMLElement) =>

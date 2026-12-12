@@ -9,6 +9,12 @@ import { Button } from "@/components/ui/Button";
 import { useT } from "@/i18n/I18nProvider";
 import type { Verification } from "@/models/entities/trade";
 import { GroupTitle } from "./SettingsRow";
+import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
+import { CapabilityState } from "@/components/ui/CapabilityState";
+import { useCapability } from "@/controllers/use-capabilities";
+import { useAuth } from "@/auth/AuthContext";
+import { SETTINGS_HOME } from "./settings-nav";
+import { N_ } from "@/i18n/marker";
 
 const STATUS_KEY = {
   unverified: "verificationUnverified",
@@ -120,4 +126,49 @@ export function VerificationBlock({
       </div>
     </section>
   );
+}
+
+/** The role is off for this account: saving the details below turns it on. */
+export function RoleOffNotice({ role }: { role: string }) {
+  const t = useT();
+  return (
+    <div className="px-page pt-2" data-testid="role-off">
+      <Banner tone="info">
+        {t("{role} is off. Saving these details turns it on.", { role })}
+      </Banner>
+    </div>
+  );
+}
+
+/**
+ * What a press or buyer pane shows when the account cannot hold the role:
+ * the deployment runs no press and buyer accounts, or the account is under 18.
+ * It is `null` when the form should show.
+ */
+export function useRoleNoAccess(title: string, hasProfile: boolean) {
+  const { account } = useAuth();
+  const pressBuyers = useCapability("press_buyers");
+  if (!pressBuyers) {
+    return (
+      <CapabilityState
+        name="press_buyers"
+        actionHref={SETTINGS_HOME}
+        actionLabel={N_("Back to Settings")}
+        className="flex-1 justify-center py-16"
+      />
+    );
+  }
+  if (account?.age_band === "13_17" && !hasProfile) {
+    return (
+      <AdsStateMessage
+        kind="denied"
+        title={title}
+        body={N_("For accounts aged 18 and over")}
+        actionLabel={N_("Back to Settings")}
+        actionHref={SETTINGS_HOME}
+        className="flex-1 justify-center py-16"
+      />
+    );
+  }
+  return null;
 }

@@ -28,6 +28,7 @@ import type { Post } from "@/models";
 import { useFxRates } from "@/controllers/use-fx-rates";
 import { ModelChips } from "@/components/models/ModelChips";
 import { useViewerCurrency } from "@/controllers/use-viewer-currency";
+import { useMediaQuery } from "@/components/reels/use-media-query";
 import { approxIn, formatAgoPhrase, formatMoney } from "@/lib/format";
 import { MenuGlyph } from "@/components/icons/MenuGlyph";
 import { ActionRow } from "./ActionRow";
@@ -65,6 +66,8 @@ export interface PostCardProps {
   onOverflow?: () => void;
   /** A single tap or click on the picture (opens the post). */
   onOpen?: () => void;
+  /** From 1024 the text shares the media's left and right edge, as in a feed column. */
+  flush?: boolean;
   className?: string;
 }
 
@@ -72,7 +75,7 @@ export function PostCard({
   post,
   skeleton = false,
   mediaPriority = false,
-  mediaSizes = "(max-width: 743px) 100vw, 630px",
+  mediaSizes = "(max-width: 1023px) 100vw, 630px",
   authorHref,
   storyRing = false,
   onToggleLike,
@@ -84,9 +87,13 @@ export function PostCard({
   onShare,
   onOverflow,
   onOpen,
+  flush = false,
   className,
 }: PostCardProps) {
   const t = useT();
+  const touch = useMediaQuery("(pointer: coarse)");
+  const buttonSize = touch ? "md" : "sm";
+  const gutter = flush ? "px-4 lg:px-0" : "px-4";
   const [slide, setSlide] = useState(0);
   const [bigHeart, setBigHeart] = useState(false);
   const [captionOpen, setCaptionOpen] = useState(false);
@@ -140,7 +147,7 @@ export function PostCard({
   };
 
   const avatar = (
-    <span className="grid size-10 shrink-0 place-items-center">
+    <span className="grid size-8 shrink-0 place-items-center">
       <Avatar
         size={32}
         name={name}
@@ -153,12 +160,19 @@ export function PostCard({
   return (
     <article
       data-testid="post-card"
-      className={clsx("flex w-full max-w-[630px] flex-col bg-bg", className)}
+      className={clsx(
+        "flex w-full max-w-[630px] flex-col bg-bg",
+        flush && "max-lg:max-w-none",
+        className,
+      )}
     >
       {post.reposted_by ? (
         <p
           data-testid="reposted-by"
-          className="flex items-center gap-1.5 px-card pb-1 pt-3 text-micro text-text-2"
+          className={clsx(
+            "flex items-center gap-1.5 pb-1 pt-3 text-micro text-text-2",
+            flush ? "px-card lg:px-0" : "px-card",
+          )}
         >
           <Repeat2 size={14} aria-hidden />
           {t("Reposted by")} {post.reposted_by.account.display_name}
@@ -172,7 +186,12 @@ export function PostCard({
             : ""}
         </p>
       ) : null}
-      <header className="flex items-center gap-2.5 py-1.5 ps-4 pe-1">
+      <header
+        className={clsx(
+          "flex items-center gap-2.5 py-1.5 ps-4 pe-0.5",
+          flush && "lg:ps-0 lg:-me-4",
+        )}
+      >
         {authorHref ? (
           <Link
             href={authorHref}
@@ -211,7 +230,10 @@ export function PostCard({
       {/* The onClick is the MI-1 double-tap GESTURE zone, not a control: the
           accessible like path is the ActionRow heart. */}
       <div
-        className="relative aspect-[4/5] w-full select-none overflow-hidden rounded-card bg-border/30 max-md:rounded-none"
+        className={clsx(
+          "relative aspect-[4/5] w-full select-none overflow-hidden rounded-card bg-border/30",
+          flush ? "max-lg:rounded-none" : "max-md:rounded-none",
+        )}
         onClick={handleMediaTap}
         data-testid="post-media"
       >
@@ -313,17 +335,25 @@ export function PostCard({
         onToggleRepost={onToggleRepost}
         onComment={onComment}
         onShare={onShare}
-        className="px-1"
+        className={flush ? "px-2 lg:-mx-4" : "px-2"}
       />
 
       <p
         data-testid="liked-line"
-        className="px-4 pt-0.5 font-display text-body font-semibold text-text"
+        className={clsx(
+          gutter,
+          "pt-0.5 font-display text-body font-semibold text-text",
+        )}
       >
         {t("{likeCount} likes", { likeCount: post.like_count })}
       </p>
 
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pb-3 pt-2">
+      <div
+        className={clsx(
+          "flex flex-wrap items-center gap-x-3 gap-y-2 pb-3 pt-2",
+          gutter,
+        )}
+      >
         <span className="tnum font-display text-body-lg font-semibold text-text">
           {post.base_price_cents !== null
             ? formatMoney(post.base_price_cents, post.currency)
@@ -345,7 +375,7 @@ export function PostCard({
         {post.try_on_ready && tryOnHref ? (
           <ButtonLink
             kind="secondary"
-            size="sm"
+            size={buttonSize}
             href={tryOnHref}
             data-testid="try-on-action"
             className="ms-auto gap-1.5"
@@ -358,7 +388,7 @@ export function PostCard({
         {onRequest ? (
           <Button
             kind="secondary"
-            size="sm"
+            size={buttonSize}
             type="button"
             onClick={onRequest}
             className={clsx(post.try_on_ready && tryOnHref ? "" : "ms-auto")}
@@ -368,7 +398,7 @@ export function PostCard({
         ) : null}
       </div>
 
-      <div className="px-4">
+      <div className={gutter}>
         <p
           className={clsx(
             "text-body text-text",
@@ -391,9 +421,9 @@ export function PostCard({
           ) : null}
         </p>
       </div>
-      <ModelChips models={post.model_tags} className="px-4 pt-2" />
+      <ModelChips models={post.model_tags} className={clsx(gutter, "pt-2")} />
       {post.comment_count > 0 ? (
-        <div className="flex min-h-11 items-center px-4">
+        <div className={clsx("flex min-h-11 items-center", gutter)}>
           <Pressable
             type="button"
             onClick={onComment}
@@ -403,7 +433,7 @@ export function PostCard({
           </Pressable>
         </div>
       ) : null}
-      <div className="px-4 pb-7">
+      <div className={clsx("pb-7", gutter)}>
         {/* relative timestamps are computed at render time and may differ
             between server and client by design */}
         <time

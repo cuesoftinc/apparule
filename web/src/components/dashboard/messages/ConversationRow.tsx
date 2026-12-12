@@ -103,7 +103,7 @@ export function ConversationRow({
       data-unread={unread || undefined}
       data-selected={selected || undefined}
       className={clsx(
-        "flex h-[72px] w-full items-center gap-3 rounded-card px-page py-2 text-start",
+        "flex h-[72px] w-full items-center gap-3 rounded-card px-page py-2 text-start md:px-8 min-[880px]:px-page",
         "transition-colors duration-120 ease-standard motion-reduce:transition-none",
         selected ? "bg-accent-tint" : "hover:bg-hover active:bg-pressed",
       )}
@@ -116,6 +116,12 @@ export function ConversationRow({
           </span>
           {tag ? (
             <span className="shrink-0 text-micro text-text-2">{tag}</span>
+          ) : null}
+          {unread ? (
+            <>
+              <UnreadDot className="ms-auto" />
+              <span className="sr-only">{t("Unread")}</span>
+            </>
           ) : null}
         </span>
         <span className="flex items-center gap-1.5">
@@ -139,12 +145,6 @@ export function ConversationRow({
           ) : null}
         </span>
       </span>
-      {unread ? (
-        <>
-          <UnreadDot />
-          <span className="sr-only">{t("Unread")}</span>
-        </>
-      ) : null}
     </Link>
   );
 }
@@ -155,7 +155,7 @@ export function ConversationRowSkeleton() {
     <div
       aria-hidden="true"
       data-testid="conversation-skeleton"
-      className="flex h-[72px] w-full items-center gap-3 px-page py-2"
+      className="flex h-[72px] w-full items-center gap-3 px-page py-2 md:px-8 min-[880px]:px-page"
     >
       <span className="size-14 shrink-0 rounded-pill bg-border" />
       <span className="flex min-w-0 flex-1 flex-col gap-2">

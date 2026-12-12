@@ -8,6 +8,7 @@ package repository
 import (
 	"context"
 	"errors"
+	"regexp"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -42,16 +43,24 @@ func (db *DB) Close() { db.Pool.Close() }
 
 func (db *DB) Ping(ctx context.Context) error { return db.Pool.Ping(ctx) }
 
+// accountIDPattern is the shape of an account id that may be written into a begin statement.
+var accountIDPattern = regexp.MustCompile(`^[0-9a-fA-F-]{1,64}$`)
+
 // AsAccount runs fn in a transaction where row-level security sees only
 // accountID's private rows (its vault, its orders, its notifications).
 // Public social tables (posts, follows, comments) have no policies.
+// The transaction opens and sets the account in one round trip.
 func (db *DB) AsAccount(ctx context.Context, accountID string, fn func(pgx.Tx) error) error {
-	return pgx.BeginFunc(ctx, db.Pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `SELECT set_config('app.account_id', $1, true)`, accountID); err != nil {
-			return err
-		}
-		return fn(tx)
-	})
+	if !accountIDPattern.MatchString(accountID) {
+		return pgx.BeginFunc(ctx, db.Pool, func(tx pgx.Tx) error {
+			if _, err := tx.Exec(ctx, `SELECT set_config('app.account_id', $1, true)`, accountID); err != nil {
+				return err
+			}
+			return fn(tx)
+		})
+	}
+	opts := pgx.TxOptions{BeginQuery: `BEGIN; SELECT set_config('app.account_id', '` + accountID + `', true)`}
+	return pgx.BeginTxFunc(ctx, db.Pool, opts, fn)
 }
 
 // Pipelined runs the statements queue adds as one round trip and one transaction, after setting the row-level-security
@@ -95,14 +104,10 @@ func (db *DB) AsAnonymous(ctx context.Context, fn func(pgx.Tx) error) error {
 }
 
 // AsSystem runs fn with row-level security bypassed: sign-in, consumers,
-// sweeps, webhooks and staff moderation.
+// sweeps, webhooks and staff moderation. The transaction opens and sets the bypass in one round trip.
 func (db *DB) AsSystem(ctx context.Context, fn func(pgx.Tx) error) error {
-	return pgx.BeginFunc(ctx, db.Pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `SELECT set_config('app.bypass_rls', 'on', true)`); err != nil {
-			return err
-		}
-		return fn(tx)
-	})
+	opts := pgx.TxOptions{BeginQuery: `BEGIN; SELECT set_config('app.bypass_rls', 'on', true)`}
+	return pgx.BeginTxFunc(ctx, db.Pool, opts, fn)
 }
 
 // translate maps driver errors onto the package's sentinel errors.

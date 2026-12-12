@@ -10,6 +10,7 @@ import {
   postPhoneCode,
   postPhoneVerify,
 } from "./email-code";
+import { rateLimitedMessage } from "./rate-limit-copy";
 import { startAppleSso, startGoogleSso } from "./sso";
 import type {
   AuthProviderAdapter,
@@ -76,7 +77,11 @@ export class SsoAuthProvider implements AuthProviderAdapter {
       };
     } catch (error) {
       if (error instanceof ApiError && error.status === 429) {
-        return { ok: false, code: "rate_limited", message: error.message };
+        return {
+          ok: false,
+          code: "rate_limited",
+          message: rateLimitedMessage(error, "request"),
+        };
       }
       if (error instanceof ApiError && error.code === "human_proof_required") {
         return {
@@ -122,7 +127,11 @@ export class SsoAuthProvider implements AuthProviderAdapter {
           };
         }
         if (error.status === 429) {
-          return { ok: false, code: "rate_limited", message: error.message };
+          return {
+            ok: false,
+            code: "rate_limited",
+            message: rateLimitedMessage(error, "verify"),
+          };
         }
         if ([400, 401, 422].includes(error.status)) {
           return {
@@ -155,7 +164,11 @@ export class SsoAuthProvider implements AuthProviderAdapter {
       };
     } catch (error) {
       if (error instanceof ApiError && error.status === 429) {
-        return { ok: false, code: "rate_limited", message: error.message };
+        return {
+          ok: false,
+          code: "rate_limited",
+          message: rateLimitedMessage(error, "request"),
+        };
       }
       if (error instanceof ApiError && error.code === "human_proof_required") {
         return {
@@ -201,7 +214,11 @@ export class SsoAuthProvider implements AuthProviderAdapter {
           };
         }
         if (error.status === 429) {
-          return { ok: false, code: "rate_limited", message: error.message };
+          return {
+            ok: false,
+            code: "rate_limited",
+            message: rateLimitedMessage(error, "verify"),
+          };
         }
         if ([400, 401, 422].includes(error.status)) {
           return {

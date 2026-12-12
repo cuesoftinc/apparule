@@ -74,7 +74,7 @@ export function RequestCard({
         </span>
         <span className="flex items-center justify-between gap-2 @md:shrink-0 @md:justify-end @md:gap-4">
           {price !== null ? (
-            <span className="tnum font-display text-body-lg font-bold text-text">
+            <span className="tnum font-display text-body-lg font-bold text-text @md:min-w-28 @md:text-end">
               {price}
             </span>
           ) : (

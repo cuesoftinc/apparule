@@ -35,6 +35,7 @@ import { ShareSheet } from "./ShareSheet";
 import { MeasureNudge } from "./MeasureNudge";
 import { RequestStepperSheet } from "./RequestStepperSheet";
 import { useVault } from "@/controllers/use-vault";
+import { useMediaQuery } from "@/components/reels/use-media-query";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 
@@ -52,14 +53,21 @@ export function FeedView({
   const t = useT();
   const [tab, setTab] = useState<FeedTab>("following");
   const feed = useFeed("feed", undefined, tab);
-  // Suggested Looks (below the caught-up divider): the For You ranking.
-  const suggested = useFeed("feed", undefined, "for_you", tab === "following");
+  // Suggested Looks (below the caught-up divider): the For You ranking, asked for once the first Following page is in.
+  const suggested = useFeed(
+    "feed",
+    undefined,
+    "for_you",
+    tab === "following" && !feed.loading,
+  );
   // A look already in Following never repeats under Suggested Looks.
   const listed = new Set(feed.posts.map((p) => p.id));
   const suggestedLooks = {
     ...suggested,
     posts: suggested.posts.filter((p) => !listed.has(p.id)),
   };
+  // The side column is not drawn under 1024, so it asks for nothing there.
+  const wide = useMediaQuery("(min-width: 1024px)");
   const tray = useStoryTray();
   const { account } = useAuth();
   const router = useRouter();
@@ -139,7 +147,7 @@ export function FeedView({
   const caughtUp = (
     <>
       <CaughtUpDivider />
-      <h2 className="px-card pb-3 pt-2 font-display text-body font-semibold text-text">
+      <h2 className="px-card pb-3 pt-2 font-display text-body font-semibold text-text lg:px-0">
         {t("Suggested Looks")}
       </h2>
       <PostList
@@ -160,9 +168,9 @@ export function FeedView({
     // in the scaffold's content column. The side column shows from 1024
     // (lg), where the feed narrows to 520 beside it with a 32 px gap; under
     // 1024 the feed column stands alone, as on Instagram.
-    <AppPage>
+    <AppPage bleed>
       <div className="flex w-full flex-1 justify-center gap-16 pb-6 md:pb-0 lg:gap-8 xl:gap-16">
-        <div className="flex w-full min-w-0 max-w-[630px] flex-col gap-4 md:gap-5">
+        <div className="flex w-full min-w-0 max-w-[630px] flex-col gap-4 max-lg:max-w-none md:gap-5">
           <h1 className="sr-only">{t("Home feed")}</h1>
           <PhoneHomeHeader
             onCreate={chrome.openCreate}
@@ -238,13 +246,18 @@ export function FeedView({
           />
         </div>
 
-        <div data-testid="feed-sidebar" className="hidden shrink-0 lg:block">
-          <FeedSidebar
-            hideFreshness={feed.error !== null}
-            onUnfollow={(username, unfollow) =>
-              setUnfollowTarget({ username, unfollow })
-            }
-          />
+        <div
+          data-testid="feed-sidebar"
+          className="hidden shrink-0 lg:block lg:w-80"
+        >
+          {wide ? (
+            <FeedSidebar
+              hideFreshness={feed.error !== null}
+              onUnfollow={(username, unfollow) =>
+                setUnfollowTarget({ username, unfollow })
+              }
+            />
+          ) : null}
         </div>
       </div>
 

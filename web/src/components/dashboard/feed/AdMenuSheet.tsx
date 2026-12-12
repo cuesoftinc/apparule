@@ -133,6 +133,7 @@ export function AdMenuSheet({
           if (!open) close();
         }}
         title={step === "why" ? t("Why You See This Ad") : t("Ad")}
+        size="compact"
       >
         {step === "why" && target ? (
           <div>

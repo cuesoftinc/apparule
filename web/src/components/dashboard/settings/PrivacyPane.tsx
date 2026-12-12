@@ -4,7 +4,14 @@
 // blocked accounts with Unblock, the consent history and the capture-data
 // retention note.
 import { useRouter } from "next/navigation";
-import { User } from "@/components/icons";
+import {
+  Camera,
+  FileText,
+  Link2,
+  MapPin,
+  Ruler,
+  type IconComponent,
+} from "@/components/icons";
 import type { ConsentRecord, PrivacyPrefs } from "@/models";
 import { Switch } from "@/components/ui/Switch";
 import { useToasts } from "../toast-context";
@@ -25,6 +32,12 @@ const DAY = () =>
     year: "numeric",
     timeZone: "UTC",
   });
+
+const HISTORY_ICON: Record<string, IconComponent> = {
+  "Terms and Privacy Policy": FileText,
+  "Measurement Capture": Camera,
+  "Help Improve Measurements": Ruler,
+};
 
 /** Terms and privacy are one line; capture consent and model training are their own. */
 export function historyRows(
@@ -95,7 +108,7 @@ export function PrivacyPane() {
         <div className="flex flex-col">
           <GroupTitle>{t("Consent")}</GroupTitle>
           <SettingsRow
-            icon={User}
+            icon={Camera}
             title={t("privacyAiToggle")}
             subtitle={t("privacyAiHelper")}
             trailing={
@@ -107,7 +120,7 @@ export function PrivacyPane() {
             }
           />
           <SettingsRow
-            icon={User}
+            icon={MapPin}
             title={t("privacyNearbyToggle")}
             subtitle={t("privacyNearbyHelper")}
             trailing={
@@ -119,7 +132,7 @@ export function PrivacyPane() {
             }
           />
           <SettingsRow
-            icon={User}
+            icon={Ruler}
             title={t("Help Improve Measurements")}
             subtitle={t(
               account.age_band === "13_17"
@@ -139,7 +152,7 @@ export function PrivacyPane() {
             }
           />
           <SettingsRow
-            icon={User}
+            icon={Link2}
             title={t("Share Links")}
             subtitle={t("Let people open looks you share by link")}
             trailing={
@@ -161,7 +174,7 @@ export function PrivacyPane() {
               {history.map((row) => (
                 <li key={row.title}>
                   <SettingsRow
-                    icon={User}
+                    icon={HISTORY_ICON[row.title] ?? FileText}
                     title={row.title}
                     subtitle={t(
                       row.withdrawn ? "Withdrawn {value}" : "Accepted {value}",

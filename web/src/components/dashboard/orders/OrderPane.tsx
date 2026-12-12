@@ -94,7 +94,7 @@ export function OrderPane({
         >
           <ChevronLeft size={24} aria-hidden />
         </Pressable>
-        <h2 className="truncate text-body-lg font-semibold text-text md:min-w-0 md:flex-1 md:font-display md:text-title-lg min-[880px]:text-title">
+        <h2 className="truncate text-body-lg font-semibold text-text md:min-w-0 md:flex-1 md:font-display md:text-title-lg">
           {title}
         </h2>
       </header>
@@ -113,10 +113,7 @@ export function OrderPane({
 /** The pane title's place while the order loads. */
 export function PaneTitleBone() {
   return (
-    <span
-      className="flex h-[26px] items-center md:h-[30px] min-[880px]:h-[26px]"
-      aria-hidden
-    >
+    <span className="flex h-[26px] items-center md:h-[30px]" aria-hidden>
       <Bone className="h-4 w-40 rounded-pill" />
     </span>
   );

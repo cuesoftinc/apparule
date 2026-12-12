@@ -30,7 +30,7 @@ import {
   HELP_ICON,
   PARENT_APPROVAL_HREF,
   PRESS_BUYER_PANES,
-  SUPPORT_HREF,
+  HELP_HREF,
   type SettingsNavItem,
   type SettingsPane,
 } from "./settings-nav";
@@ -39,7 +39,7 @@ import { N_ } from "@/i18n/marker";
 const BODY_LABEL = {
   women: N_("Woman"),
   men: N_("Man"),
-  neutral: N_("Unisex Body"),
+  neutral: N_("Unisex"),
 } as const;
 
 const THEME_LABEL = {
@@ -128,7 +128,10 @@ export function SettingsList({
   };
 
   return (
-    <nav aria-label={t("Settings")} className="flex min-w-0 flex-col">
+    <nav
+      aria-label={t("Settings")}
+      className="flex min-w-0 flex-col min-[880px]:min-h-0 min-[880px]:flex-1"
+    >
       {header ? (
         <PaneHeader
           title={t("Settings")}
@@ -136,7 +139,7 @@ export function SettingsList({
           backLabel={t("Back to profile")}
         />
       ) : null}
-      <div className="flex flex-col pb-6">
+      <div className="flex flex-col min-[880px]:min-h-0 min-[880px]:flex-1 min-[880px]:overflow-y-auto min-[880px]:pb-2">
         {waitingForParent(parentConsent) ? (
           <div className="px-page pb-2">
             <Banner tone="warn">
@@ -185,13 +188,15 @@ export function SettingsList({
           title={t("Height Unit")}
           subtitle={t("Enter and show your height")}
           trailing={<HeightUnitSwitch />}
+          wrap={false}
           chevron={false}
         />
         <SettingsRow
           icon={HELP_ICON}
           title={t("Help and Support")}
-          href={SUPPORT_HREF}
-          external
+          href={HELP_HREF}
+          selected={active === "help"}
+          testId="settings-row-help"
         />
         <GroupTitle>{t(DESIGNER_SECTION.title)}</GroupTitle>
         {payoutsAvailable(auth.account)
@@ -207,20 +212,19 @@ export function SettingsList({
                     })
                   : row(item),
               )}
-        {/* From 880 the list scrolls inside a viewport-tall column, so on a
-            short window Log Out rests at the column's foot, whole and in
-            view, while the rows above it scroll. */}
-        <div className="min-[880px]:sticky min-[880px]:bottom-0 min-[880px]:bg-bg">
-          <SettingsRow
-            icon={ArrowLeft}
-            title={t("Log Out")}
-            chevron={false}
-            testId="settings-log-out"
-            onClick={() => {
-              void auth.signOut().then(() => router.replace("/signin"));
-            }}
-          />
-        </div>
+      </div>
+      {/* From 880 the rows scroll above Log Out, which rests whole at the
+          column's foot. */}
+      <div className="pb-6 min-[880px]:shrink-0 min-[880px]:border-t min-[880px]:border-border min-[880px]:pb-0">
+        <SettingsRow
+          icon={ArrowLeft}
+          title={t("Log Out")}
+          chevron={false}
+          testId="settings-log-out"
+          onClick={() => {
+            void auth.signOut().then(() => router.replace("/signin"));
+          }}
+        />
       </div>
     </nav>
   );

@@ -172,7 +172,7 @@ export function PostList({
             (post) =>
               !post.sponsored || !hiddenAds.has(post.sponsored.serve_id),
           )
-          .map((post) => {
+          .map((post, index) => {
             const ad = post.sponsored;
             const click = () => reportAdClick(ad?.serve_id);
             return (
@@ -188,6 +188,8 @@ export function PostList({
                 <div className="bg-bg">
                   <PostCard
                     post={post}
+                    flush
+                    mediaPriority={index === 0 && testId === "feed"}
                     authorHref={`/dashboard/${post.designer.username}`}
                     storyRing={hasStoryRing(post.designer.username)}
                     onToggleLike={() => void like(post)}

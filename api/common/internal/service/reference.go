@@ -32,6 +32,13 @@ var (
 	countryByName map[string]model.Country
 )
 
+// notACountry holds the codes CLDR names that no address can be in: the UN, the
+// EU and the Eurozone, and ISO's reserved codes for islands within a country.
+var notACountry = map[string]bool{
+	"UN": true, "EU": true, "EZ": true,
+	"AC": true, "CP": true, "DG": true, "EA": true, "IC": true, "TA": true,
+}
+
 // Countries lists every ISO 3166 country CLDR knows, by name, with the
 // currency each uses: the ads audience picker and the app's own currency.
 func Countries() []model.Country {
@@ -41,6 +48,9 @@ func Countries() []model.Country {
 		for a := 'A'; a <= 'Z'; a++ {
 			for b := 'A'; b <= 'Z'; b++ {
 				code := string([]rune{a, b})
+				if notACountry[code] {
+					continue
+				}
 				r, err := language.ParseRegion(code)
 				// A retired code (UK, DD, BU) is its successor's alias, never a second entry.
 				if err != nil || !r.IsCountry() || r.String() != code || r.Canonicalize().String() != code {

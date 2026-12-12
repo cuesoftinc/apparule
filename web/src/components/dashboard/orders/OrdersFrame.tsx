@@ -161,28 +161,30 @@ function FrameBody({ children }: { children: ReactNode }) {
   // whatever the toolbar holds.
   const toolbar = (
     <PageToolbar className={clsx(!listless && "min-[880px]:mt-0")}>
-      {designerEnabled ? (
-        <FeedTabs
-          tabs={ROLE_TABS}
-          value={role}
-          onChange={setRole}
-          label={t("Orders")}
-          className="gap-6 py-1 md:justify-start md:py-0"
-        />
-      ) : null}
-      <div
-        role="group"
-        aria-label={t("Filter orders")}
-        className="flex gap-2 px-page py-4 md:p-0"
-      >
-        {FILTERS.map((f) => (
-          <Chip
-            key={f.key}
-            label={f.label}
-            kind={filter === f.key ? "selected" : "default"}
-            onClick={() => setFilter(f.key)}
+      <div className="flex w-full flex-col md:gap-3">
+        {designerEnabled ? (
+          <FeedTabs
+            tabs={ROLE_TABS}
+            value={role}
+            onChange={setRole}
+            label={t("Orders")}
+            className="gap-6 py-1 md:-ms-1 md:justify-start md:py-0"
           />
-        ))}
+        ) : null}
+        <div
+          role="group"
+          aria-label={t("Filter orders")}
+          className="flex gap-2 px-page py-4 md:p-0"
+        >
+          {FILTERS.map((f) => (
+            <Chip
+              key={f.key}
+              label={f.label}
+              kind={filter === f.key ? "selected" : "default"}
+              onClick={() => setFilter(f.key)}
+            />
+          ))}
+        </div>
       </div>
     </PageToolbar>
   );

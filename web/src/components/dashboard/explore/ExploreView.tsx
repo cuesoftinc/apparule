@@ -31,6 +31,7 @@ import {
   priceCurrencies,
   chipLabel,
   chipSelection,
+  CHIP_LABELS,
   CHIP_ORDER,
   DEFAULT_FILTERS,
   sheetActive,
@@ -64,10 +65,14 @@ import {
 import { useT } from "@/i18n/I18nProvider";
 import { tNow } from "@/i18n/marker";
 
-/** Side padding of every section: 16 on a phone; from 744 the scaffold's content column. */
-const PAD = "px-page md:px-0";
+/** Side padding of a section in the body: 16 on a phone, 32 from 744 to 1023 (the page bleeds), none from 1024. */
+const PAD = "px-page md:max-lg:px-8 lg:px-0";
+/** The toolbar rows: the toolbar keeps its own gutter from 744. */
+const TOOLBAR_PAD = "px-page md:px-0";
 const GRID = `${PICTURE_GRID} grid-cols-3 md:grid-cols-4`;
 const DESIGNERS_SHOWN = 3;
+/** Fewer looks than the widest grid has columns. */
+const SHORT_SET = 4;
 
 /** Whole rows of the looks grid at 3 and at 4 columns: the grid's own list and tile shape. */
 const SKELETON_TILES = 12;
@@ -347,13 +352,21 @@ export function ExploreView() {
   const offline = typeof navigator !== "undefined" && !navigator.onLine;
   const failed = explore.error !== null && !loading;
 
+  const { category } = explore.filters;
   const looksTitle = searching
     ? tNow("Looks")
     : explore.filters.nearMe
       ? viewerCity
         ? tNow("Looks Near You · {viewerCity}", { viewerCity: viewerCity })
         : tNow("Looks Near You")
-      : t("Looks for You");
+      : category
+        ? t(CHIP_LABELS[category])
+        : lit.has("all")
+          ? t("All Looks")
+          : t("Looks for You");
+  // A few looks sit in the middle of the grid's width, never in its left corner.
+  const shortSet = explore.caughtUp && explore.posts.length < SHORT_SET;
+  const noLooks = searching && !loading && explore.posts.length === 0;
 
   const designers =
     allDesigners || scope === "designers"
@@ -364,9 +377,19 @@ export function ExploreView() {
   );
 
   const grid = (
-    <ul className={GRID} data-testid="looks-grid">
+    <ul
+      className={shortSet ? "flex flex-wrap justify-center gap-0.5" : GRID}
+      data-testid="looks-grid"
+    >
       {explore.posts.map((post) => (
-        <li key={post.id}>
+        <li
+          key={post.id}
+          className={
+            shortSet
+              ? "w-[calc((100%-4px)/3)] md:w-[calc((100%-6px)/4)]"
+              : undefined
+          }
+        >
           <GridTile
             src={post.media[0]?.url ?? ""}
             alt={
@@ -386,13 +409,13 @@ export function ExploreView() {
   );
 
   return (
-    <AppPage className="pb-6 pt-6 md:pt-6 lg:pt-8">
+    <AppPage bleed className="pb-6 pt-6 md:pt-6 lg:pt-8">
       {/* A phone keeps the search at the top; from 744 the page has its title. */}
       <PageHeader title={t("Discover")} hideOnPhone actions={<ModelsLink />} />
       <h1 className="sr-only md:hidden">{t("Discover")}</h1>
       <PageToolbar>
         {/* the search takes the whole row; the chips wrap under it */}
-        <div className={`pb-1 pt-2 md:w-full md:p-0 ${PAD}`}>
+        <div className={`pb-1 pt-2 md:w-full md:p-0 ${TOOLBAR_PAD}`}>
           <DiscoverSearch
             query={explore.query}
             onQueryChange={explore.setQuery}
@@ -409,7 +432,7 @@ export function ExploreView() {
             role="group"
             aria-label={t("Search results")}
             data-testid="scope-chips"
-            className={`no-scrollbar flex gap-2 overflow-x-auto py-4 md:py-0 ${PAD}`}
+            className={`no-scrollbar flex gap-2 overflow-x-auto py-4 md:py-0 ${TOOLBAR_PAD}`}
           >
             {scopes.map((key) => (
               <Chip
@@ -424,7 +447,7 @@ export function ExploreView() {
           <div
             role="group"
             aria-label={t("Filters")}
-            className={`no-scrollbar flex gap-2 overflow-x-auto py-4 md:py-0 ${PAD}`}
+            className={`no-scrollbar flex gap-2 overflow-x-auto py-4 md:py-0 ${TOOLBAR_PAD}`}
           >
             {CHIP_ORDER.map((key) => (
               <Chip
@@ -442,7 +465,7 @@ export function ExploreView() {
           <Link
             href="/dashboard/models"
             data-testid="models-link-phone"
-            className={`flex h-11 cursor-pointer items-center justify-between text-body font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed md:hidden ${PAD}`}
+            className={`flex h-11 cursor-pointer items-center justify-between text-body font-semibold text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed md:hidden ${TOOLBAR_PAD}`}
           >
             {t("Models")}
             <ChevronRight size={18} aria-hidden className="text-text-2" />
@@ -570,7 +593,7 @@ export function ExploreView() {
                   </div>
                 </>
               )}
-              {scope === "designers" ? null : (
+              {scope === "designers" || noLooks ? null : (
                 <SectionHead title={looksTitle} />
               )}
             </>

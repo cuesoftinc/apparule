@@ -113,12 +113,12 @@ describe("SsoAuthProvider", () => {
     it("maps a rate limit, a bad address and a network failure", async () => {
       const provider = new SsoAuthProvider();
       postEmailCode.mockRejectedValue(
-        new ApiError("rate_limited", "Wait", 429),
+        new ApiError("rate_limited", "Wait", 429, undefined, undefined, 3600),
       );
       expect(await provider.requestEmailCode("a@b.co")).toMatchObject({
         ok: false,
         code: "rate_limited",
-        message: "Wait",
+        message: expect.stringContaining("Try again in"),
       });
       postEmailCode.mockRejectedValue(
         new ApiError("validation_failed", "Bad", 422),

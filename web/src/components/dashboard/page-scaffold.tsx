@@ -30,40 +30,51 @@
 import { Pressable } from "@/components/ui/Pressable";
 import { PHONE_TOP_BAR } from "@/components/ui/FloatingBar";
 import { useHideOnScroll } from "@/components/ui/useHideOnScroll";
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import clsx from "clsx";
 import { ChevronLeft } from "@/components/icons";
+
+const BleedContext = createContext(false);
+
+/** Gutter the header and toolbar keep on a page whose body bleeds at md. */
+export const BLEED_GUTTER = "max-lg:md:px-8";
 
 export function AppPage({
   children,
   fill = false,
+  bleed = false,
   className,
 }: {
   children: ReactNode;
   /** Exactly the viewport tall from 880: split panes scroll inside. */
   fill?: boolean;
+  /** Media and grids run to the rail and the screen edge from 744 to 1023, as on the phone. */
+  bleed?: boolean;
   className?: string;
 }) {
   return (
-    <div
-      data-page=""
-      className={clsx(
-        "flex w-full flex-col",
-        "min-h-[calc(100dvh-6rem)] md:min-h-dvh md:px-8 md:pb-12 md:pt-6 lg:px-10 lg:pt-8 xl:px-12",
-        fill && "min-[880px]:h-dvh min-[880px]:min-h-0 min-[880px]:pb-6",
-        className,
-      )}
-    >
+    <BleedContext.Provider value={bleed}>
       <div
-        data-page-content=""
+        data-page=""
         className={clsx(
-          "flex w-full flex-1 flex-col md:mx-auto md:max-w-[1200px]",
-          fill && "min-[880px]:min-h-0",
+          "flex w-full flex-col",
+          "min-h-[calc(100dvh-6rem)] md:min-h-dvh md:pb-12 md:pt-6 lg:px-10 lg:pt-8 xl:px-12",
+          bleed ? "md:px-0" : "md:px-8",
+          fill && "min-[880px]:h-dvh min-[880px]:min-h-0 min-[880px]:pb-6",
+          className,
         )}
       >
-        {children}
+        <div
+          data-page-content=""
+          className={clsx(
+            "flex w-full flex-1 flex-col md:mx-auto md:max-w-[1200px]",
+            fill && "min-[880px]:min-h-0",
+          )}
+        >
+          {children}
+        </div>
       </div>
-    </div>
+    </BleedContext.Provider>
   );
 }
 
@@ -96,6 +107,7 @@ export function PageHeader({
   // Under 744 the header is a glass bar that slides away on scroll down and
   // returns on scroll up; from 744 it is the page's plain title row.
   const { barProps } = useHideOnScroll({ below: 744 });
+  const bleed = useContext(BleedContext);
   // One header: the phone's centred title under 744, the page's left title
   // from 744, so the page carries one h1 and one back button.
   return (
@@ -105,7 +117,8 @@ export function PageHeader({
       className={clsx(
         PHONE_TOP_BAR,
         "flex h-top-bar shrink-0 items-center justify-center px-page",
-        "md:h-auto md:min-h-10 md:justify-start md:gap-3 md:p-0",
+        "md:h-auto md:min-h-10 md:justify-start md:gap-3",
+        bleed ? ["md:py-0", BLEED_GUTTER, "lg:px-0"] : "md:p-0",
         hideOnPhone && "max-md:hidden",
       )}
     >
@@ -145,6 +158,7 @@ export function PageToolbar({
   label?: string;
   className?: string;
 }) {
+  const bleed = useContext(BleedContext);
   return (
     <div
       role={label ? "group" : undefined}
@@ -152,6 +166,7 @@ export function PageToolbar({
       data-page-toolbar=""
       className={clsx(
         "flex shrink-0 flex-col md:mt-4 md:flex-row md:flex-wrap md:items-center md:gap-x-6 md:gap-y-3",
+        bleed && BLEED_GUTTER,
         className,
       )}
     >

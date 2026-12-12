@@ -79,16 +79,16 @@ export interface PostDetailViewProps {
 }
 
 /**
- * Where each part sits on the two-column grid: the pages split from 744,
- * the dialog from 1024 (one column under it).
+ * Where each part sits on the two-column grid: the page and the dialog
+ * split from 1024 (one column under it, the picture the full width).
  */
 const PLACE = {
   page: {
-    bar: "md:col-start-2 md:row-start-1",
-    head: "md:col-start-2 md:row-start-2",
-    media: "md:col-start-1 md:row-start-1 md:row-span-4",
-    body: "md:col-start-2 md:row-start-3",
-    foot: "md:col-start-2 md:row-start-4",
+    bar: "lg:col-start-2 lg:row-start-1",
+    head: "lg:col-start-2 lg:row-start-2",
+    media: "lg:col-start-1 lg:row-start-1 lg:row-span-4",
+    body: "lg:col-start-2 lg:row-start-3",
+    foot: "lg:col-start-2 lg:row-start-4",
   },
   dialog: {
     bar: "lg:col-start-2 lg:row-start-1",
@@ -266,7 +266,7 @@ function PostSkeleton({
           className={clsx(
             "aspect-[4/5] w-full",
             variant === "page"
-              ? "md:h-full md:max-h-full"
+              ? "lg:h-full lg:max-h-full"
               : "lg:h-full lg:max-h-full",
           )}
         >
@@ -297,12 +297,15 @@ function layoutClasses(variant: PostDetailVariant, signedOut: boolean): string {
   if (variant === "dialog") {
     // One column on a tablet (744 to 1023): the picture the dialog's width,
     // the thread under it; from 1024 the picture beside a 420 thread.
-    return "grid h-full min-h-0 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_420px] lg:grid-rows-[auto_auto_minmax(0,1fr)_auto]";
+    return "grid min-h-0 grid-cols-1 lg:h-full lg:grid-cols-[minmax(0,1fr)_420px] lg:grid-rows-[auto_auto_minmax(0,1fr)_auto]";
   }
   if (signedOut) {
-    return "mx-auto grid w-full max-w-[1080px] grid-cols-1 gap-y-0 pb-10 md:max-[1023px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] min-[1024px]:max-[1263px]:grid-cols-[minmax(0,540px)_minmax(0,1fr)] md:max-[1263px]:px-8 min-[1264px]:grid-cols-[660px_420px] min-[1264px]:px-0";
+    return "mx-auto grid w-full max-w-[1080px] grid-cols-1 gap-y-0 pb-10 min-[1024px]:max-[1263px]:grid-cols-[minmax(0,540px)_minmax(0,1fr)] min-[1024px]:max-[1263px]:px-8 min-[1264px]:grid-cols-[660px_420px] min-[1264px]:px-0";
   }
-  return "grid min-h-[calc(100vh-6rem)] grid-cols-1 md:h-screen md:min-h-0 md:max-[1023px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] min-[1024px]:grid-cols-[579px_minmax(0,1fr)] md:grid-rows-[auto_auto_minmax(0,1fr)_auto]";
+  // One column to 1023 (the body takes the room left, the composer rests at
+  // its foot); from 1024 the picture beside the thread, centred with equal
+  // margins.
+  return "grid min-h-[calc(100vh-6rem)] grid-cols-1 grid-rows-[auto_auto_auto_1fr] lg:mx-auto lg:h-screen lg:min-h-0 lg:max-w-[1296px] lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:grid-rows-[auto_auto_minmax(0,1fr)_auto] lg:gap-x-8 lg:px-10 xl:grid-cols-[579px_minmax(0,1fr)] xl:px-12";
 }
 
 export function PostDetailView({
@@ -453,9 +456,11 @@ export function PostDetailView({
     else showToast({ kind: "error", message: N_("Couldn't open the chat") });
   };
 
-  const composer = (
+  const composer = (docked: boolean) => (
     <Composer
       variant="comment"
+      placement={docked ? "sticky" : "inline"}
+      className={docked ? "mt-auto" : undefined}
       value={draft}
       onValueChange={setDraft}
       onSend={() => void sendComment()}
@@ -501,7 +506,7 @@ export function PostDetailView({
   );
 
   const signedOutBlock: ReactNode = signedOut ? (
-    <div className="flex flex-col gap-3 px-card pb-4 pt-6 md:col-start-2 md:row-start-1 md:pt-11">
+    <div className="flex flex-col gap-3 px-card pb-4 pt-6 lg:col-start-2 lg:row-start-1 lg:pt-11">
       <p className="text-body text-text-2">
         {t("Sign in to request this outfit made to your measurements.")}
       </p>
@@ -576,7 +581,7 @@ export function PostDetailView({
         post={post}
         className={clsx(
           PLACE[variant].media,
-          variant === "page" && !signedOut && "md:flex md:items-center",
+          variant === "page" && !signedOut && "lg:flex lg:items-center",
           // the picture sits on the middle of its pane, never top-pinned
           // over an empty band
           variant === "dialog" &&
@@ -586,12 +591,12 @@ export function PostDetailView({
 
       <div
         className={clsx(
-          "min-h-0",
+          "flex min-h-0 flex-col",
           variant === "dialog"
             ? clsx(PLACE.dialog.body, "lg:overflow-y-auto")
             : signedOut
-              ? "md:col-start-2 md:row-start-3 md:row-span-2"
-              : clsx(PLACE.page.body, "md:overflow-y-auto"),
+              ? "lg:col-start-2 lg:row-start-3 lg:row-span-2"
+              : clsx(PLACE.page.body, "lg:overflow-y-auto"),
         )}
       >
         <ActionRow
@@ -660,12 +665,14 @@ export function PostDetailView({
           ) : null}
           {onRequest && !signedOut ? (
             <Button
-              kind="secondary"
-              size="sm"
+              kind="primary"
               type="button"
               data-testid="detail-request-cta"
               onClick={() => onRequest(post)}
-              className={clsx(post.try_on_ready ? "" : "ms-auto", "")}
+              className={clsx(
+                "max-md:w-full",
+                !post.try_on_ready && "md:ms-auto",
+              )}
             >
               {t("Request This Outfit")}
             </Button>
@@ -676,7 +683,7 @@ export function PostDetailView({
           <ReviewsLink
             scope={{ kind: "post", id: post.id }}
             designerName={post.designer.username}
-            className="mx-[calc(var(--spacing-card)-0.75rem)] w-fit"
+            className="ms-2 w-fit"
           />
         )}
 
@@ -686,7 +693,7 @@ export function PostDetailView({
             data-testid="message-designer"
             disabled={chat.status === "working"}
             onClick={() => void messageDesigner()}
-            className="mx-[calc(var(--spacing-card)-0.75rem)] mb-2 flex h-9 w-fit cursor-pointer items-center gap-2 rounded-pill px-3 text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
+            className="mb-2 ms-2 flex h-9 w-fit cursor-pointer items-center gap-2 rounded-pill px-3 text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
           >
             <Send size={18} aria-hidden />
 
@@ -725,23 +732,8 @@ export function PostDetailView({
         </div>
 
         {wide ? list : null}
+        {wide && !signedOut ? composer(true) : null}
       </div>
-
-      {wide && !signedOut ? (
-        <div
-          className={clsx(
-            // the reaction bar and composer are one solid block in the
-            // panel's own surface at its foot; the thread ends at its top edge
-            "flow-root",
-            PLACE[variant].foot,
-            variant === "dialog"
-              ? "bg-bg-elev md:max-lg:sticky md:max-lg:bottom-0 md:max-lg:z-10"
-              : "bg-bg",
-          )}
-        >
-          {composer}
-        </div>
-      ) : null}
       {wide && signedOut ? (
         <div
           className={clsx(
@@ -764,7 +756,7 @@ export function PostDetailView({
         >
           <div className="-mx-4 -mb-4 flex max-h-[60vh] flex-col">
             <div className="min-h-0 flex-1 overflow-y-auto">{list}</div>
-            {signedOut ? null : composer}
+            {signedOut ? null : composer(false)}
           </div>
         </Sheet>
       ) : null}

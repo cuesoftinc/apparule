@@ -79,11 +79,11 @@ describe("Body3D", () => {
     expect(onMeasure).toHaveBeenCalled();
   });
 
-  it("on an error offers Retry, which reads again", async () => {
+  it("on an error offers Try Again, which reads again", async () => {
     body.mockRejectedValueOnce(new Error("down"));
     body.mockResolvedValueOnce({ status: "no_measurements" });
     render(<Body3D />);
-    fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Try Again" }));
     expect(await screen.findByTestId("body3d-empty")).toBeInTheDocument();
     expect(body).toHaveBeenCalledTimes(2);
   });
@@ -181,11 +181,26 @@ describe("Body3D", () => {
     expect(screen.getByTestId("viewer")).toBeInTheDocument();
   });
 
-  it("a failed build offers Retry, which reads again", async () => {
+  it("a body still building after two minutes stops waiting and offers Try Again", async () => {
+    vi.useFakeTimers();
+    body.mockResolvedValue({ status: "building" });
+    render(<Body3D />);
+    await act(() => vi.advanceTimersByTimeAsync(150_000));
+    expect(screen.queryByTestId("body3d-loading")).not.toBeInTheDocument();
+    expect(screen.getByTestId("body3d-error")).toHaveTextContent(
+      "Taking Longer Than Usual",
+    );
+    const calls = body.mock.calls.length;
+    fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(body.mock.calls.length).toBe(calls + 1);
+  });
+
+  it("a failed build offers Try Again, which reads again", async () => {
     body.mockResolvedValueOnce({ status: "failed", reason: "unavailable" });
     body.mockResolvedValueOnce({ status: "no_measurements" });
     render(<Body3D />);
-    fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Try Again" }));
     expect(await screen.findByTestId("body3d-empty")).toBeInTheDocument();
   });
 });

@@ -12,6 +12,7 @@ import { useCallback, useEffect, useState } from "react";
 import clsx from "clsx";
 import { useRouter } from "next/navigation";
 import { CircleAlert, Check, CreditCard } from "@/components/icons";
+import { Banner } from "@/components/ui/Banner";
 import { useAuth } from "@/auth/AuthContext";
 import { payoutsAvailable } from "@/models";
 import {
@@ -210,18 +211,10 @@ export function PayoutAccountPane() {
           onBecome={() => router.push("/dashboard/settings/designer")}
         />
       ) : neverPaid ? (
-        <div
-          role="status"
-          data-testid="payouts-unavailable"
-          className="flex items-start gap-3 border-b border-border px-page py-3 text-body-lg text-text"
-        >
-          <CircleAlert
-            size={20}
-            aria-hidden
-            className="mt-0.5 shrink-0 text-text-2"
-          />
-
-          {t("Payout details can't be added to this account.")}
+        <div data-testid="payouts-unavailable" className="px-page pt-2">
+          <Banner tone="info">
+            {t("Payout details can't be added to this account.")}
+          </Banner>
         </div>
       ) : where.phase === "loading" ? (
         <PaneFormSkeleton intro={2} fields={["line", "helper"]} />

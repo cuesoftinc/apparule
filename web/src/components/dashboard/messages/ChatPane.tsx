@@ -238,7 +238,11 @@ export function ChatPane({ id }: { id: string }) {
           </span>
         </header>
         <ChatSkeleton />
-        <Composer onSend={() => undefined} lockedReason={t("Message")} />
+        <Composer
+          className="[&>*]:max-w-none"
+          onSend={() => undefined}
+          lockedReason={t("Message")}
+        />
       </>
     );
   } else if (chat.failed || !conversation) {
@@ -287,7 +291,7 @@ export function ChatPane({ id }: { id: string }) {
             aria-label={t("Messages")}
             aria-live="polite"
             className={clsx(
-              "flex min-h-0 flex-1 flex-col overflow-y-auto pe-2 pb-bar-inset",
+              "flex min-h-0 flex-1 flex-col overflow-y-auto pb-bar-inset",
               conversation.request_sent && "justify-end",
             )}
           >
@@ -378,6 +382,7 @@ export function ChatPane({ id }: { id: string }) {
           <Composer
             key={id}
             placement="absolute"
+            className="[&>*]:max-w-none"
             lockedReason={lockedReason}
             replyingTo={
               replyTarget

@@ -11,8 +11,12 @@ import type { CameraStatus } from "@/controllers/use-creator-camera";
 import type { CapturedMedia } from "@/controllers/use-creator-camera";
 import { pickerAccept, readPicked } from "@/lib/picked-media";
 import { useT } from "@/i18n/I18nProvider";
+import clsx from "clsx";
 import { useRef } from "react";
 import { CreatorState } from "./CreatorState";
+
+/** The two buttons stack at one width. */
+const STACKED = "w-full max-w-[290px]";
 
 type NoCamera = Exclude<CameraStatus, "starting" | "ready">;
 
@@ -81,12 +85,13 @@ export function CameraAccessState({
       actionLabel={shown.action}
       onAction={onRequest}
       actionTestId="camera-request"
+      actionClassName={STACKED}
       primary={status !== "denied"}
     >
       <Button
         kind={shown.action ? "secondary" : "primary"}
         size="sm"
-        className="mt-2 min-w-40"
+        className={clsx("mt-2 min-w-40", STACKED)}
         data-testid="camera-upload"
         onClick={() => input.current?.click()}
       >

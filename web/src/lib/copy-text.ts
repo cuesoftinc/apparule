@@ -1,8 +1,12 @@
 // navigator.clipboard exists only in secure contexts; fall back to a hidden textarea on plain http.
 export async function copyText(text: string): Promise<void> {
   if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-    await navigator.clipboard.writeText(text);
-    return;
+    try {
+      await navigator.clipboard.writeText(text);
+      return;
+    } catch {
+      // permission denied: fall through to the textarea copy
+    }
   }
   const area = document.createElement("textarea");
   area.value = text;

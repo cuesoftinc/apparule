@@ -6,7 +6,7 @@ import {
   Cloud,
   CreditCard,
   Eye,
-  Lock,
+  FileDown,
   MapPin,
   MessageSquare,
   Newspaper,
@@ -42,6 +42,7 @@ export type SettingsPane =
   | "inquiries"
   | "orders"
   | "appearance"
+  | "help"
   | "body"
   | "designer"
   | "payout"
@@ -64,6 +65,7 @@ export interface SettingsNavSection {
 export const PARENT_APPROVAL_HREF = "/dashboard/settings/parent-approval";
 export const SETTINGS_HOME = "/dashboard/settings";
 export const SUPPORT_HREF = SUPPORT_PATH;
+export const HELP_HREF = "/dashboard/settings/help";
 
 /** The rows that need the deployment's press and buyer accounts (capability press_buyers). */
 export const PRESS_BUYER_PANES: readonly SettingsPane[] = [
@@ -87,7 +89,7 @@ export const ACCOUNT_SECTION: SettingsNavSection = {
       title: N_("Account and Data"),
       subtitle: N_("Download, connections and deletion"),
       href: "/dashboard/settings/account",
-      icon: Lock,
+      icon: FileDown,
     },
     {
       pane: "notifications",
@@ -256,6 +258,7 @@ export function paneForPath(pathname: string, designer = false): SettingsPane {
     "press-kit",
     "inquiries",
     "appearance",
+    "help",
     "body",
     "designer",
     "payout",

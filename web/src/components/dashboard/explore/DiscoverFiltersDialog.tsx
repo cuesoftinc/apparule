@@ -6,7 +6,7 @@
 // chips from the designers in the results, Sort By chips; Reset and Show
 // Results at the foot. Edits stay a draft until Show Results.
 import { Pressable } from "@/components/ui/Pressable";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { User } from "@/components/icons";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
@@ -41,6 +41,56 @@ function currencyName(code: string): string {
   }
 }
 const BANDS: PriceBand[] = ["budget", "mid", "premium"];
+
+/** Wraps a row of chips into equal lines, so the last line is never a lone chip. */
+function BalancedRow({
+  className,
+  children,
+  ...rest
+}: React.HTMLAttributes<HTMLDivElement>) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const row = ref.current;
+    const parent = row?.parentElement;
+    if (!row || !parent) return;
+    const fit = () => {
+      row.style.maxWidth = "";
+      const kids = [...row.children] as HTMLElement[];
+      const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
+      const widths = kids.map((k) => k.offsetWidth);
+      const total = widths.reduce((a, b) => a + b, 0) + gap * (kids.length - 1);
+      const room = row.clientWidth;
+      if (total <= room) return;
+      const lines = Math.ceil(total / room);
+      // The narrowest width that still wraps into the same number of lines.
+      const linesAt = (width: number) => {
+        let count = 1;
+        let used = 0;
+        for (const w of widths) {
+          if (used > 0 && used + gap + w > width) {
+            count += 1;
+            used = w;
+          } else {
+            used += (used > 0 ? gap : 0) + w;
+          }
+        }
+        return count;
+      };
+      let width = Math.max(...widths, total / lines);
+      while (width < room && linesAt(width) > lines) width += 1;
+      row.style.maxWidth = `${Math.min(room, width)}px`;
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(parent);
+    return () => observer.disconnect();
+  }, [children]);
+  return (
+    <div ref={ref} className={className} {...rest}>
+      {children}
+    </div>
+  );
+}
 const SORTS = Object.keys(SORT_LABELS) as ExploreSort[];
 
 function Section({
@@ -95,6 +145,7 @@ export function DiscoverFiltersDialog({
       onOpenChange={onOpenChange}
       title={t("Filters")}
       centered
+      fullOnPhone
       size="filters"
     >
       {open ? (
@@ -160,7 +211,7 @@ function FiltersBody({
       </div>
 
       <Section title={t("Category")}>
-        <div className="flex flex-wrap gap-x-2 gap-y-5">
+        <BalancedRow className="flex flex-wrap gap-x-2 gap-y-5">
           {CATEGORIES.map((key) => (
             <Chip
               key={key}
@@ -176,12 +227,12 @@ function FiltersBody({
             kind={draft.nearMe ? "selected" : "default"}
             onClick={() => set({ nearMe: !draft.nearMe })}
           />
-        </div>
+        </BalancedRow>
       </Section>
 
       {currencies.length > 0 ? (
         <Section title={t("Price")}>
-          <div
+          <BalancedRow
             role="group"
             aria-label={t("Currency")}
             className="flex flex-wrap gap-x-2 gap-y-5"
@@ -202,9 +253,9 @@ function FiltersBody({
                 <span aria-hidden>{currencySymbol(code)}</span>
               </Pressable>
             ))}
-          </div>
+          </BalancedRow>
           {draft.currency ? (
-            <div className="flex flex-wrap gap-x-2 gap-y-5">
+            <BalancedRow className="flex flex-wrap gap-x-2 gap-y-5">
               {BANDS.map((band) => {
                 const label = draft.currency
                   ? bandLabel(band, draft.currency, formatMoney, rates)
@@ -220,14 +271,14 @@ function FiltersBody({
                   />
                 ) : null;
               })}
-            </div>
+            </BalancedRow>
           ) : null}
         </Section>
       ) : null}
 
       {cities.length > 0 ? (
         <Section title={t("City")}>
-          <div className="flex flex-wrap gap-x-2 gap-y-5">
+          <BalancedRow className="flex flex-wrap gap-x-2 gap-y-5">
             {cities.map((city) => (
               <Chip
                 key={city}
@@ -236,12 +287,12 @@ function FiltersBody({
                 onClick={() => set({ city: draft.city === city ? null : city })}
               />
             ))}
-          </div>
+          </BalancedRow>
         </Section>
       ) : null}
 
       <Section title={t("Sort By")}>
-        <div className="flex flex-wrap gap-x-2 gap-y-5">
+        <BalancedRow className="flex flex-wrap gap-x-2 gap-y-5">
           {SORTS.map((sort) => (
             <Chip
               key={sort}
@@ -250,7 +301,7 @@ function FiltersBody({
               onClick={() => set({ sort })}
             />
           ))}
-        </div>
+        </BalancedRow>
       </Section>
 
       <div className="sticky -bottom-5 -mx-5 mt-8 grid grid-cols-2 gap-3 bg-bg-elev px-5 pb-5 pt-1">

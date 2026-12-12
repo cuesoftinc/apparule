@@ -14573,6 +14573,146 @@
     "sw": "Tuambie kuhusu chapa yako. Wasifu wako wa mbunifu unawashwa mara tu unapotuma.",
     "ar": "أخبرنا عن علامتك. يصبح ملفك كمصمم نشطًا فور الإرسال."
   },
+  "webText1690": {
+    "en": "Reels you post show up here.",
+    "fr": "Les Reels que vous publiez apparaissent ici.",
+    "pt": "Os Reels que publicas aparecem aqui.",
+    "sw": "Reels unazochapisha huonekana hapa.",
+    "ar": "تظهر هنا الريلز التي تنشرها."
+  },
+  "webText1691": {
+    "en": "Ready-made items from your store show up here.",
+    "fr": "Les articles prêts à porter de votre boutique apparaissent ici.",
+    "pt": "Os artigos prontos da tua loja aparecem aqui.",
+    "sw": "Bidhaa zilizo tayari kutoka duka lako huonekana hapa.",
+    "ar": "تظهر هنا القطع الجاهزة من متجرك."
+  },
+  "webText1692": {
+    "en": "Stories from designers you follow show up here",
+    "fr": "Les stories des stylistes que vous suivez apparaissent ici",
+    "pt": "As stories dos estilistas que segues aparecem aqui",
+    "sw": "Hadithi za wabunifu unaowafuata huonekana hapa",
+    "ar": "تظهر هنا قصص المصممين الذين تتابعهم"
+  },
+  "webText1693": {
+    "en": "Nothing new from designers you follow",
+    "fr": "Rien de nouveau chez les stylistes que vous suivez",
+    "pt": "Nada de novo dos estilistas que segues",
+    "sw": "Hakuna kipya kutoka kwa wabunifu unaowafuata",
+    "ar": "لا جديد من المصممين الذين تتابعهم"
+  },
+  "bodyViewerSlowTitle": {
+    "en": "Taking Longer Than Usual",
+    "fr": "Plus long que d’habitude",
+    "pt": "Está a demorar mais do que o normal",
+    "sw": "Inachukua Muda Mrefu Kuliko Kawaida",
+    "ar": "يستغرق وقتًا أطول من المعتاد"
+  },
+  "bodyViewerSlowBody": {
+    "en": "Your 3D body is still being built. Try again in a moment.",
+    "fr": "Votre corps en 3D est encore en cours de création. Réessayez dans un instant.",
+    "pt": "O teu corpo em 3D ainda está a ser criado. Tenta novamente daqui a pouco.",
+    "sw": "Mwili wako wa 3D bado unajengwa. Jaribu tena baada ya muda mfupi.",
+    "ar": "ما زال جسمك ثلاثي الأبعاد قيد الإنشاء. حاول مجددًا بعد قليل."
+  },
+  "bodyViewerLoadTitle": {
+    "en": "Couldn’t Load Your 3D Body",
+    "fr": "Impossible de charger votre corps en 3D",
+    "pt": "Não foi possível carregar o teu corpo em 3D",
+    "sw": "Mwili Wako wa 3D Haukupakiwa",
+    "ar": "تعذّر تحميل جسمك ثلاثي الأبعاد"
+  },
+  "bodyViewerBuildHint": {
+    "en": "This can take a minute.",
+    "fr": "Cela peut prendre une minute.",
+    "pt": "Isto pode demorar um minuto.",
+    "sw": "Hii inaweza kuchukua dakika moja.",
+    "ar": "قد يستغرق هذا دقيقة."
+  },
+  "bodyViewerShowTitle": {
+    "en": "Couldn’t Show Your 3D Body",
+    "fr": "Impossible d’afficher votre corps en 3D",
+    "pt": "Não foi possível mostrar o teu corpo em 3D",
+    "sw": "Mwili Wako wa 3D Haukuonyeshwa",
+    "ar": "تعذّر عرض جسمك ثلاثي الأبعاد"
+  },
+  "bodyViewerStuckBody": {
+    "en": "The 3D body is taking too long to load. Try again.",
+    "fr": "Le corps en 3D met trop de temps à se charger. Réessayez.",
+    "pt": "O corpo em 3D está a demorar demasiado a carregar. Tenta novamente.",
+    "sw": "Mwili wa 3D unachukua muda mrefu sana kupakia. Jaribu tena.",
+    "ar": "يستغرق تحميل الجسم ثلاثي الأبعاد وقتًا طويلًا. حاول مجددًا."
+  },
+  "signInCodesRateLimited": {
+    "en": "Too many codes requested. Try again in {minutes, plural, =1{1 minute} other{{minutes} minutes}}.",
+    "fr": "Trop de codes demandés. Réessayez dans {minutes, plural, one{{minutes} minute} other{{minutes} minutes}}.",
+    "pt": "Pediste demasiados códigos. Tenta novamente dentro de {minutes, plural, one{{minutes} minuto} other{{minutes} minutos}}.",
+    "sw": "Umeomba misimbo mingi mno. Jaribu tena baada ya {minutes, plural, =1{dakika 1} other{dakika {minutes}}}.",
+    "ar": "تم طلب عدد كبير جدًا من الرموز. حاول مجددًا بعد {minutes, plural, =1{دقيقة واحدة} =2{دقيقتين} few{{minutes} دقائق} many{{minutes} دقيقة} other{{minutes} دقيقة}}."
+  },
+  "signInCodeResendWait": {
+    "en": "Wait {seconds, plural, =1{1 second} other{{seconds} seconds}} before asking for another code.",
+    "fr": "Attendez {seconds, plural, one{{seconds} seconde} other{{seconds} secondes}} avant de demander un autre code.",
+    "pt": "Aguarda {seconds, plural, one{{seconds} segundo} other{{seconds} segundos}} antes de pedir outro código.",
+    "sw": "Subiri {seconds, plural, =1{sekunde 1} other{sekunde {seconds}}} kabla ya kuomba msimbo mwingine.",
+    "ar": "انتظر {seconds, plural, =1{ثانية واحدة} =2{ثانيتين} few{{seconds} ثوانٍ} many{{seconds} ثانية} other{{seconds} ثانية}} قبل طلب رمز آخر."
+  },
+  "signInAttemptsRateLimited": {
+    "en": "Too many sign-in attempts. Try again in {minutes, plural, =1{1 minute} other{{minutes} minutes}}.",
+    "fr": "Trop de tentatives de connexion. Réessayez dans {minutes, plural, one{{minutes} minute} other{{minutes} minutes}}.",
+    "pt": "Demasiadas tentativas de início de sessão. Tenta novamente dentro de {minutes, plural, one{{minutes} minuto} other{{minutes} minutos}}.",
+    "sw": "Majaribio mengi mno ya kuingia. Jaribu tena baada ya {minutes, plural, =1{dakika 1} other{dakika {minutes}}}.",
+    "ar": "محاولات تسجيل دخول كثيرة جدًا. حاول مجددًا بعد {minutes, plural, =1{دقيقة واحدة} =2{دقيقتين} few{{minutes} دقائق} many{{minutes} دقيقة} other{{minutes} دقيقة}}."
+  },
+  "webText1694": {
+    "en": "All Looks",
+    "fr": "Toutes les tenues",
+    "pt": "Todos os looks",
+    "sw": "Mavazi Yote",
+    "ar": "كل الإطلالات"
+  },
+  "webSettingsDesignerProfile": {
+    "en": "Designer Profile",
+    "fr": "Profil de styliste",
+    "pt": "Perfil de estilista",
+    "sw": "Wasifu wa Mbunifu",
+    "ar": "ملف المصمم"
+  },
+  "webRoleOff": {
+    "en": "{role} is off. Saving these details turns it on.",
+    "fr": "{role} est désactivé. Enregistrer ces informations l’active.",
+    "pt": "{role} está desativada. Guardar estes dados ativa-a.",
+    "sw": "{role} imezimwa. Kuhifadhi maelezo haya kunaiwasha.",
+    "ar": "{role} غير مفعّل. حفظ هذه التفاصيل يفعّله."
+  },
+  "webRoleTurnOn": {
+    "en": "Turn On {role}",
+    "fr": "Activer {role}",
+    "pt": "Ativar {role}",
+    "sw": "Washa {role}",
+    "ar": "تفعيل {role}"
+  },
+  "webBuyerAdultsOnly": {
+    "en": "Buyer accounts are for people aged 18 and over",
+    "fr": "Les comptes acheteur sont réservés aux personnes de 18 ans et plus",
+    "pt": "As contas de comprador são para pessoas com 18 anos ou mais",
+    "sw": "Akaunti za wanunuzi ni za watu wenye umri wa miaka 18 na zaidi",
+    "ar": "حسابات المشترين لمن هم بعمر 18 عامًا فأكثر"
+  },
+  "webPressAdultsOnly": {
+    "en": "Press accounts are for people aged 18 and over",
+    "fr": "Les comptes presse sont réservés aux personnes de 18 ans et plus",
+    "pt": "As contas de imprensa são para pessoas com 18 anos ou mais",
+    "sw": "Akaunti za vyombo vya habari ni za watu wenye umri wa miaka 18 na zaidi",
+    "ar": "حسابات الصحافة لمن هم بعمر 18 عامًا فأكثر"
+  },
+  "webComposerChoosePhoto": {
+    "en": "Choose a photo from your device",
+    "fr": "Choisissez une photo sur votre appareil",
+    "pt": "Escolhe uma foto do teu dispositivo",
+    "sw": "Chagua picha kutoka kwenye kifaa chako",
+    "ar": "اختر صورة من جهازك"
+  },
   "webSketchHint": {
     "en": "Draw here, or upload a sketch",
     "fr": "Dessinez ici ou importez un croquis",

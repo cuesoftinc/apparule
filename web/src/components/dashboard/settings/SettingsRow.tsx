@@ -17,6 +17,8 @@ export interface SettingsRowProps {
   subtitle?: string;
   /** The subtitle wraps at any character instead of truncating. */
   wrapSubtitle?: boolean;
+  /** The title and subtitle wrap to lines instead of truncating; on by default beside a switch or control. */
+  wrap?: boolean;
   /** A second detail line under the subtitle. */
   note?: string;
   value?: string;
@@ -37,6 +39,7 @@ export function SettingsRow({
   title,
   subtitle,
   wrapSubtitle = false,
+  wrap,
   note,
   value,
   href,
@@ -51,6 +54,7 @@ export function SettingsRow({
 }: SettingsRowProps) {
   const interactive = Boolean(href || onClick);
   const showChevron = chevron ?? interactive;
+  const wrapped = wrap ?? Boolean(trailing);
   const body = (
     <>
       {Icon ? (
@@ -63,7 +67,8 @@ export function SettingsRow({
       <span className="flex min-w-0 flex-1 flex-col">
         <span
           className={clsx(
-            "truncate text-body-lg",
+            "text-body-lg",
+            wrapped ? "[overflow-wrap:anywhere]" : "truncate",
             danger ? "text-error" : "text-text",
           )}
         >
@@ -73,14 +78,21 @@ export function SettingsRow({
           <span
             className={clsx(
               "text-micro text-text-2",
-              wrapSubtitle ? "[overflow-wrap:anywhere]" : "truncate",
+              wrapSubtitle || wrapped ? "[overflow-wrap:anywhere]" : "truncate",
             )}
           >
             {subtitle}
           </span>
         ) : null}
         {note ? (
-          <span className="truncate text-micro text-text-2">{note}</span>
+          <span
+            className={clsx(
+              "text-micro text-text-2",
+              wrapped ? "[overflow-wrap:anywhere]" : "truncate",
+            )}
+          >
+            {note}
+          </span>
         ) : null}
       </span>
       {value ? (
@@ -105,7 +117,7 @@ export function SettingsRow({
     return external ? (
       <a
         href={href}
-        target="_blank"
+        target={/^(mailto|tel):/.test(href) ? undefined : "_blank"}
         rel="noreferrer"
         className={classes}
         data-testid={testId}

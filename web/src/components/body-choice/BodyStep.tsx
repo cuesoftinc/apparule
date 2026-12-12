@@ -49,7 +49,7 @@ export function BodyStep() {
             <p className="text-caption font-semibold uppercase tracking-wide text-accent-text">
               {t("bodyChoiceEyebrow")}
             </p>
-            <h1 className="text-title-lg font-bold text-text">
+            <h1 className="text-balance text-title-lg font-bold text-text">
               {t("bodyChoiceHeading")}
             </h1>
             <p className="text-body text-text-2">{t("bodyChoiceSubtitle")}</p>
@@ -68,9 +68,14 @@ export function BodyStep() {
             onChange={setChoice}
             disabled={busy}
           />
-          <div className="flex flex-col gap-2 pt-3">
-            <ButtonGroup fill>
-              <Button type="submit" loading={busy} disabled={!choice}>
+          <div className="pt-3">
+            <ButtonGroup className="flex-col">
+              <Button
+                type="submit"
+                loading={busy}
+                disabled={!choice}
+                className="w-full"
+              >
                 {t("bodyChoiceContinue")}
               </Button>
               <Button kind="ghost" disabled={busy} onClick={() => void skip()}>

@@ -1,6 +1,6 @@
 // Stories repository — api.md §2.6: tray, an account's stories, views,
 // viewers (author only), delete, reply.
-import { apiFetch, type Page } from "@/lib/api";
+import { ApiError, apiFetch, type Page } from "@/lib/api";
 import type { Story, StoryTrayItem, StoryViewers } from "../entities/story";
 import { uuid } from "@/lib/uuid";
 
@@ -8,11 +8,16 @@ export const storiesRepo = {
   /** GET /v1/stories/tray — own ring first, then unseen and live. */
   tray: () => apiFetch<Page<StoryTrayItem>>("/v1/stories/tray"),
 
-  /** GET /v1/profiles/{username}/stories — 404 when none or not allowed. */
+  /** GET /v1/profiles/{username}/stories — 404 when none or not allowed reads as an empty list. */
   forAccount: (username: string) =>
     apiFetch<Page<Story>>(
       `/v1/profiles/${encodeURIComponent(username)}/stories`,
-    ),
+    ).catch((e: unknown): Page<Story> => {
+      if (e instanceof ApiError && (e.status === 404 || e.status === 410)) {
+        return { items: [], next_cursor: null };
+      }
+      throw e;
+    }),
 
   /** POST /v1/stories — one story from an uploaded item (api.md §2.6). */
   create: (input: {

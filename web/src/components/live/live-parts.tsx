@@ -305,7 +305,7 @@ export function EventCardSkeleton() {
       className="flex flex-col"
     >
       <SkeletonBlock className={clsx(TILE_ASPECT, "w-full rounded-2xl")} />
-      <div className="-mb-1 mt-2 px-1 py-1">
+      <div className="-mx-1 -mb-1 mt-2 px-1 py-1">
         <span className="flex h-[22px] items-center">
           <SkeletonBlock className="h-3 w-[180px] rounded-pill" />
         </span>
@@ -313,7 +313,7 @@ export function EventCardSkeleton() {
           <SkeletonBlock className="h-2.5 w-[140px] rounded-pill" />
         </span>
       </div>
-      <div className="mt-3 flex items-center justify-between gap-2 px-1">
+      <div className="mt-3 flex items-center justify-between gap-2">
         <span className="flex h-[18px] items-center">
           <SkeletonBlock className="h-2.5 w-[72px] rounded-pill" />
         </span>
@@ -372,7 +372,7 @@ export function EventCard({
       </Link>
       <Link
         href={href}
-        className="-mb-1 mt-2 block cursor-pointer rounded-card px-1 py-1 transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+        className="-mx-1 -mb-1 mt-2 block cursor-pointer rounded-card px-1 py-1 transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
       >
         <h3 className="font-display text-body-lg font-medium text-text">
           {event.title}
@@ -381,7 +381,7 @@ export function EventCard({
           {eventCardLine(event)}
         </p>
       </Link>
-      <div className="mt-3 flex items-center justify-between gap-2 px-1">
+      <div className="mt-3 flex items-center justify-between gap-2">
         <span className="tnum text-caption text-text-2">
           {formatCount(event.going_count)} {t("going")}
         </span>
@@ -443,7 +443,7 @@ export function EventRow({
   );
 }
 
-const WEEK_CARD = "block rounded-2xl px-1 py-1 md:-mx-1 md:-my-1";
+const WEEK_CARD = "-mx-1 block rounded-2xl px-1 py-1 md:-my-1";
 
 /** A fashion week card while it loads: the card's wrapper, its tile-shaped cover, name, line and counts. */
 export function FashionWeekCardSkeleton({ tall = false }: { tall?: boolean }) {
@@ -460,7 +460,7 @@ export function FashionWeekCardSkeleton({ tall = false }: { tall?: boolean }) {
           tall && "max-w-[420px]",
         )}
       />
-      <span className="mt-3 block px-1">
+      <span className="mt-3 block">
         <span className="flex h-[22px] items-center">
           <SkeletonBlock className="h-2.5 w-[120px] rounded-pill" />
         </span>
@@ -468,7 +468,7 @@ export function FashionWeekCardSkeleton({ tall = false }: { tall?: boolean }) {
           <SkeletonBlock className="h-2 w-[86px] rounded-pill" />
         </span>
       </span>
-      <span className="mt-3 flex h-[22px] items-center px-1">
+      <span className="mt-3 flex h-[22px] items-center">
         <SkeletonBlock className="h-2 w-[110px] rounded-pill" />
       </span>
     </div>
@@ -526,7 +526,7 @@ export function FashionWeekCard({
           />
         ) : null}
       </span>
-      <span className="mt-3 block px-1">
+      <span className="mt-3 block">
         <span className="block font-display text-body-lg font-medium text-text">
           {week.name}
         </span>
@@ -534,7 +534,7 @@ export function FashionWeekCard({
           {weekLine(week)}
         </span>
       </span>
-      <span className="mt-3 flex items-center justify-between px-1">
+      <span className="mt-3 flex items-center justify-between">
         <span className="tnum text-micro text-text-2">{weekCounts(week)}</span>
         {!weekHasShows(week) ? null : href ? (
           <span className="inline-flex items-center gap-0.5 text-caption font-semibold text-text">

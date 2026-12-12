@@ -3,7 +3,7 @@
 import { Button } from "@/components/ui/Button";
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
-import { Banner } from "@/components/ui/Banner";
+import { TryOnNoticeCard } from "@/components/dashboard/try-on/TryOnNotice";
 import { Chip } from "@/components/ui/Chip";
 import { Skeleton } from "@/components/ui/Skeleton";
 import {
@@ -16,7 +16,6 @@ import type { BodyViewerProps } from "./BodyViewer";
 import { webglAvailable } from "./webgl";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
-import { tNow } from "@/i18n/marker";
 
 type Status = "loading" | "ready" | "error";
 interface Outcome {
@@ -51,6 +50,11 @@ const PRESETS: { view: Exclude<BodyView, "free">; label: string }[] = [
   { view: "back", label: N_("Back") },
 ];
 
+export type BodyViewerCanvasProps = BodyViewerProps & {
+  /** Tells the wrapper whether the stage is still loading, so a load that never ends can be called off. */
+  onLoadingChange?: (loading: boolean) => void;
+};
+
 export default function BodyViewerCanvas({
   modelUrl,
   hdriUrl,
@@ -62,7 +66,8 @@ export default function BodyViewerCanvas({
   showRings = false,
   garment = null,
   className,
-}: BodyViewerProps) {
+  onLoadingChange,
+}: BodyViewerCanvasProps) {
   const t = useT();
   const host = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<BodyScene | null>(null);
@@ -75,12 +80,9 @@ export default function BodyViewerCanvas({
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const current = outcome?.key === loadKey ? outcome : null;
   const status: Status = current?.status ?? "loading";
-  const failure = current?.failure ?? "";
   const hasRings = current?.hasRings ?? false;
   const tone = current?.tone ?? "deep";
-  const message = supported
-    ? failure
-    : tNow("3D preview needs WebGL, which this browser does not offer.");
+  const loading = supported && status === "loading";
   // What a rebuilt scene starts with: the viewer's view and rings choice, not the props.
   const latest = useRef({ view: initialView, rings: showRings, garment });
 
@@ -155,6 +157,10 @@ export default function BodyViewerCanvas({
     };
   }, [modelUrl, hdriUrl, supported, loadKey]);
 
+  useEffect(() => {
+    onLoadingChange?.(loading);
+  }, [loading, onLoadingChange]);
+
   // A new garment look reaches the loaded scene; a scene built later starts from it.
   useEffect(() => {
     latest.current.garment = garment;
@@ -178,14 +184,24 @@ export default function BodyViewerCanvas({
   if (!supported || status === "error") {
     return (
       <div className={clsx("flex flex-col gap-3", className)}>
-        <Banner
-          tone="warn"
-          actionLabel={supported ? t("Retry") : undefined}
-          onAction={supported ? () => setAttempt((n) => n + 1) : undefined}
-        >
-          {t("The 3D body could not be shown")}
-          {message ? `: ${message}` : "."}
-        </Banner>
+        <TryOnNoticeCard
+          testId="body-viewer-error"
+          boxClassName={clsx("w-full", stageClassName)}
+          title={t("Couldn’t Show Your 3D Body")}
+          body={
+            supported
+              ? t("Something went wrong. Try again.")
+              : t("3D preview needs WebGL, which this browser does not offer.")
+          }
+          action={
+            supported
+              ? {
+                  label: t("Try Again"),
+                  onClick: () => setAttempt((n) => n + 1),
+                }
+              : undefined
+          }
+        />
         {fallbackSrc ? (
           // eslint-disable-next-line @next/next/no-img-element -- static fallback picture
           <img

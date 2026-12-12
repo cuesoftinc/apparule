@@ -27,7 +27,7 @@ const read = (page: Page, root: string) =>
     return {
       summary: box(panel.querySelector("[data-summary-card]")),
       card: box(row.children[0]),
-      figures: box(row.children[1]),
+      figures: box(panel.querySelector('[data-testid="body-stats"]')),
     } as Reading;
   }, root);
 
@@ -37,8 +37,10 @@ function faults(r: Reading): string[] {
     out.push(
       `the preview card ends ${r.summary.right - r.card.right} px short of the summary card`,
     );
-  if (r.figures.top < r.card.bottom)
-    out.push("the figures do not sit under the card");
+  if (r.figures.top < r.card.top || r.figures.bottom > r.card.bottom)
+    out.push(
+      "the Height, Shoulder and Trouser Length stats sit outside the card",
+    );
   return out;
 }
 
@@ -86,7 +88,7 @@ const readEdges = (page: Page) =>
   page.evaluate(() => {
     const box = (el: Element | null) => el?.getBoundingClientRect() ?? null;
     const panel = document.querySelector('[data-testid="body-panel"]')!;
-    const figures = panel.querySelector("[data-preview-row]")!.children[1]!;
+    const figures = panel.querySelector('[data-testid="body-stats"]')!;
     const firstText = [...figures.querySelectorAll("span")].find(
       (s) => s.getBoundingClientRect().width > 0,
     )!;
@@ -110,7 +112,7 @@ test(`${width} the vault columns start on one line and keep one edge`, async ({
   await expect(page.getByTestId("confidence-summary")).toBeVisible();
   const r = await readEdges(page);
   expect(Math.abs(r.summary.top - r.banner!.top)).toBeLessThanOrEqual(1);
-  expect(Math.abs(r.figures.left - r.summary.left)).toBeLessThanOrEqual(1);
+  expect(r.figures.left).toBeGreaterThanOrEqual(r.previewLeft);
 });
 
 // The loading frame mirrors the loaded one (7 Dec 2026 review: an empty
@@ -313,7 +315,7 @@ test(`${width} the measurements column keeps one edge and shows every row`, asyn
       title: textLeft(panel.querySelector("h2")),
       names: rows.map((row) => textLeft(row.querySelector("span"))),
       download: textLeft(download ?? null),
-      // Retake leads the 3D Body column's one action row (Share Measurements beside it, Copy Measurements in its More menu): the row starts on that column's edge, the content's left edge
+      // Retake leads the 3D Body column's one action row (Share Measurements beside it, Copy for Swaves in its More menu): the row starts on that column's edge, the content's left edge
       share:
         document
           .querySelector('[data-testid="vault-retake"]')

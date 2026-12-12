@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { SignInGate } from "@/auth/SignInGate";
 import { SignInFailureNotice } from "@/auth/SignInFailureNotice";
 import { AuthFrame } from "@/components/auth/AuthFrame";
-import { AppleAuthButton } from "@/components/ui/AppleAuthButton";
-import { IdentifierCodeForm } from "@/components/ui/IdentifierCodeForm";
+import { SignInMethods } from "@/components/auth/SignInMethods";
 import { BrandWordmark } from "@/components/ui/BrandWordmark";
-import { GoogleAuthButton } from "@/components/ui/GoogleAuthButton";
 import { pageMetadata } from "@/data/seo";
 import { safeReturnPath } from "@/lib/return-path";
 import { signInProviders } from "@/lib/sign-in-providers";
@@ -49,7 +48,7 @@ export default async function SignInPage({
   // visitors to the Delete Account pane); only a same-site path is followed.
   // ?next= is the same, as an ended session sends it.
   const redirectTo = safeReturnPath(query.redirectTo ?? query.next);
-  const providers = await signInProviders();
+  const providers = signInProviders();
   return (
     <AuthFrame>
       <SignInGate redirectTo={redirectTo}>
@@ -65,27 +64,9 @@ export default async function SignInPage({
 
           <SignInFailureNotice query={failureQuery} />
 
-          <div className="flex flex-col items-stretch gap-3">
-            {providers.apple ? (
-              <AppleAuthButton redirectTo={redirectTo} />
-            ) : null}
-            <GoogleAuthButton redirectTo={redirectTo} />
-          </div>
-
-          <div
-            role="separator"
-            className="flex items-center gap-3 text-micro text-text-2"
-          >
-            <span className="h-px flex-1 bg-border" />
-
-            {t("or")}
-            <span className="h-px flex-1 bg-border" />
-          </div>
-
-          <IdentifierCodeForm
-            redirectTo={redirectTo}
-            phoneEnabled={providers.phone}
-          />
+          <Suspense fallback={null}>
+            <SignInMethods providers={providers} redirectTo={redirectTo} />
+          </Suspense>
 
           {/* Inline links in a text block carry a persistent underline —
             color alone can't distinguish them (WCAG 1.4.1; axe

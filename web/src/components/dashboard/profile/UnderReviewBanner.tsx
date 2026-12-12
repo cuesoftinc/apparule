@@ -14,7 +14,7 @@ export function UnderReviewBanner({ items }: { items: UnderReviewItem[] }) {
     <Link
       href={`/dashboard/review/${encodeURIComponent(first.id)}`}
       data-testid="profile-review-banner"
-      className="mx-4 mt-3 block cursor-pointer rounded-card transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none"
+      className="mx-4 mt-3 block cursor-pointer rounded-card md:mx-0 transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none"
     >
       <BannerRow
         tone="warn"

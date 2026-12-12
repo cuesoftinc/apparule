@@ -400,7 +400,7 @@ export function VaultView({
                         .writeText(swavesText)
                         .catch(() => {});
                       showToast({
-                        kind: "neutral",
+                        kind: "success",
                         message: N_("Measurements copied"),
                       });
                     }}

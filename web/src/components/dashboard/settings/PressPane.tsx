@@ -13,7 +13,12 @@ import type { AccreditationState, PressProfile } from "@/models/entities/trade";
 import { PaneError, PaneHeader, RowsSkeleton } from "./PaneParts";
 import { GroupTitle, SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
-import { TextLine, VerificationBlock } from "./TradeParts";
+import {
+  RoleOffNotice,
+  TextLine,
+  VerificationBlock,
+  useRoleNoAccess,
+} from "./TradeParts";
 
 const STATE_KEY: Record<AccreditationState, string> = {
   requested: "accreditationRequested",
@@ -35,6 +40,7 @@ function PressForm({ initial }: { initial: PressProfile | null }) {
   const profile = press.profile ?? initial;
   return (
     <div className="flex flex-col pb-6">
+      {profile ? null : <RoleOffNotice role={t("pressTitle")} />}
       <p className="px-page pt-2 text-body text-text-2">{t("pressIntro")}</p>
       {press.failure ? (
         <div className="px-page pt-2">
@@ -93,7 +99,9 @@ function PressForm({ initial }: { initial: PressProfile | null }) {
             });
           }}
         >
-          {t("pressSave")}
+          {profile
+            ? t("pressSave")
+            : t("Turn On {role}", { role: t("pressTitle") })}
         </Button>
       </div>
       {profile ? (
@@ -148,6 +156,10 @@ export function PressPane() {
   const t = useT();
   const router = useRouter();
   const press = usePress();
+  const noAccess = useRoleNoAccess(
+    t("Press accounts are for people aged 18 and over"),
+    press.profile !== null,
+  );
   return (
     <section
       aria-label={t("pressTitle")}
@@ -159,7 +171,9 @@ export function PressPane() {
         onBack={() => router.push(SETTINGS_HOME)}
         hideBackOnWide
       />
-      {press.state.status === "loading" ? (
+      {noAccess ? (
+        noAccess
+      ) : press.state.status === "loading" ? (
         <RowsSkeleton sections={[3]} />
       ) : press.state.status !== "ready" ? (
         <PaneError title={t("pressLoadFailedTitle")} onRetry={press.reload} />

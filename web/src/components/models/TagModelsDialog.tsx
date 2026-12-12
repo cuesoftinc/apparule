@@ -172,8 +172,10 @@ export function TaggedModelsField({
 }) {
   const t = useT();
   return (
-    <div className="flex flex-col gap-1.5" data-testid="tag-models-field">
-      <h2 className="text-micro font-semibold text-text">{t("Tag Models")}</h2>
+    <div className="flex flex-col gap-2" data-testid="tag-models-field">
+      <h2 data-field-label="" className="text-body font-semibold text-text">
+        {t("Tag Models")}
+      </h2>
       <div className="flex flex-wrap items-center gap-2">
         {value.map((m) => (
           <Chip

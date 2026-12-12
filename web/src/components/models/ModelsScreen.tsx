@@ -24,7 +24,7 @@ import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 
 const ACTION =
-  "inline-flex h-10 cursor-pointer items-center rounded-card px-page text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none";
+  "inline-flex h-10 cursor-pointer items-center rounded-card px-3 text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none";
 
 export function ModelsScreen() {
   const t = useT();
@@ -47,7 +47,7 @@ export function ModelsScreen() {
           onBack: () => router.push("/dashboard/explore"),
         }}
         actions={
-          <>
+          <div className="-me-3 flex items-center gap-2">
             <Link href="/dashboard/bookings" className={ACTION}>
               {t("Bookings")}
             </Link>
@@ -59,7 +59,7 @@ export function ModelsScreen() {
             >
               {isModel ? t("My Portfolio") : t("Become a Model")}
             </Link>
-          </>
+          </div>
         }
       />
       <PageToolbar className="px-page pt-2 md:px-0 md:pt-0">
@@ -69,7 +69,7 @@ export function ModelsScreen() {
           placeholder={t("Search models by name, city or style")}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          className="w-full md:max-w-[420px]"
+          className="w-full"
         />
       </PageToolbar>
       {state.status === "loading" ? (

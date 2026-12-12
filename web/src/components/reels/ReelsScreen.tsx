@@ -112,8 +112,8 @@ export function ReelsScreen() {
   const [reportingReel, setReportingReel] = useState<string | null>(null);
   const commentButtonFocus = useRef<HTMLElement | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
-  // The reel's own box: from 744 the comments sheet covers the reel it
-  // belongs to, never the window's centre (the room beside the rail).
+  // The stage box: from 744 the comments sheet covers the reel it belongs
+  // to, never the window's centre (the room beside the rail).
   const reelBoxRef = useRef<HTMLDivElement>(null);
   const [sheetBox, setSheetBox] = useState<{
     left: number;
@@ -121,6 +121,7 @@ export function ReelsScreen() {
   } | null>(null);
   const wheelLock = useRef(0);
   const phone = useMediaQuery("(max-width: 743px)");
+  const bleed = useMediaQuery("(max-width: 1023px)");
   const sheetComments = useMediaQuery("(max-width: 959px)");
 
   const reels = useReels(tab, { onNotice: setNotice });
@@ -274,7 +275,7 @@ export function ReelsScreen() {
     const actions = (
       <ReelSideActions
         reel={current}
-        tone={phone ? "media" : "ground"}
+        tone={bleed ? "media" : "ground"}
         commentsOpen={commentsOpen}
         onLike={() => reels.toggleLike(current.id)}
         onComment={toggleComments}
@@ -295,7 +296,7 @@ export function ReelsScreen() {
         muted={muted}
         direction={direction}
         header={header}
-        rail={phone ? actions : undefined}
+        rail={bleed ? actions : undefined}
         notice={noticeNode}
         onToggleMuted={() => setMuted((m) => !m)}
         onLike={() => reels.toggleLike(current.id)}
@@ -304,12 +305,10 @@ export function ReelsScreen() {
         onSwipe={move}
       />
     );
-    if (!phone) {
+    if (!bleed) {
       stage = (
         <>
-          <div ref={reelBoxRef} className="h-full min-w-0 shrink aspect-[9/16]">
-            {stage}
-          </div>
+          <div className="h-full min-w-0 shrink aspect-[9/16]">{stage}</div>
           <div className="flex h-full shrink-0 flex-col justify-end">
             {actions}
           </div>
@@ -317,13 +316,13 @@ export function ReelsScreen() {
       );
     }
   }
-  if (phone && (reels.loading || reels.error || !current)) {
+  if (bleed && (reels.loading || reels.error || !current)) {
     stage = (
       <div className="relative size-full overflow-hidden bg-immersive">
         {stage}
       </div>
     );
-  } else if (!phone && (reels.loading || reels.error || !current)) {
+  } else if (reels.loading || reels.error || !current) {
     stage = (
       <div className="relative h-full min-w-0 shrink aspect-[9/16] overflow-hidden rounded-2xl bg-immersive">
         {stage}
@@ -355,14 +354,16 @@ export function ReelsScreen() {
         "relative flex h-dvh items-center justify-center overflow-hidden bg-bg",
         // The shell leaves room for the floating tab bar below 744 px; the
         // stage runs under it, as in the phone frame.
-        phone ? "-mb-24 p-0" : "px-6 py-6",
+        bleed ? "p-0" : "px-6 py-6",
+        phone && "-mb-24",
       )}
     >
       <h1 className="sr-only">{t("Reels")}</h1>
       <div
+        ref={reelBoxRef}
         className={clsx(
           "flex min-w-0 items-stretch",
-          phone
+          bleed
             ? "size-full"
             : "h-[min(1000px,calc(100dvh-48px))] max-w-full gap-5",
         )}
@@ -371,7 +372,7 @@ export function ReelsScreen() {
         {panel && !sheetComments ? panel : null}
       </div>
 
-      {!phone && !(commentsOpen && !sheetComments) && current ? (
+      {!bleed && !(commentsOpen && !sheetComments) && current ? (
         <ReelNavigation
           className="absolute end-6 top-1/2 -translate-y-1/2"
           canPrev={index > 0}

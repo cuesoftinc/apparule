@@ -56,7 +56,7 @@ function isReel(item: Reel | Post): item is Reel {
   return "playback" in item;
 }
 
-export function usePublicProfile(username: string) {
+export function usePublicProfile(username: string, expectSelf = false) {
   const [profile, setProfile] = useState<PublicProfile | null>(null);
   const [posts, setPosts] = useState<Post[]>([]);
   const [saved, setSaved] = useState<Post[]>([]);
@@ -66,23 +66,29 @@ export function usePublicProfile(username: string) {
   const [attempt, setAttempt] = useState(0);
 
   // Views mount one instance per username (page keys by the route param) —
-  // loading starts true; state settles only in promise callbacks.
+  // loading starts true; state settles only in promise callbacks. The Looks
+  // and the saved grid are asked for with the header, not after it.
   useEffect(() => {
     let cancelled = false;
+    const looks = profilesRepo.posts(username);
+    const savedLooks = expectSelf ? profilesRepo.saved() : null;
+    looks.catch(() => undefined);
+    savedLooks?.catch(() => undefined);
     profilesRepo.get(username).then(
       async (fetched) => {
         if (cancelled) return;
         setProfile(fetched);
         setError(null);
         try {
-          if (fetched.kind === "designer") {
-            const page = await profilesRepo.posts(username);
-            if (!cancelled) setPosts(page.items);
-          }
-          if (fetched.viewer_is_self) {
-            const savedPage = await profilesRepo.saved();
-            if (!cancelled) setSaved(savedPage.items);
-          }
+          const [page, savedPage] = await Promise.all([
+            fetched.kind === "designer" ? looks : null,
+            fetched.viewer_is_self
+              ? (savedLooks ?? profilesRepo.saved())
+              : null,
+          ]);
+          if (cancelled) return;
+          if (page) setPosts(page.items);
+          if (savedPage) setSaved(savedPage.items);
         } catch {
           // the header drew; the Looks tab shows its own error
           if (!cancelled) setLooksFailed(true);
@@ -101,7 +107,7 @@ export function usePublicProfile(username: string) {
     return () => {
       cancelled = true;
     };
-  }, [username, attempt]);
+  }, [username, attempt, expectSelf]);
 
   /** Try Again on a failed profile load. */
   const retry = useCallback(() => {

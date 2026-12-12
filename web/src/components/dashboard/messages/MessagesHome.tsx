@@ -67,7 +67,11 @@ export function MessagesHome() {
           </span>
         </header>
         <ChatSkeleton />
-        <Composer onSend={() => undefined} lockedReason={t("Message")} />
+        <Composer
+          className="[&>*]:max-w-none"
+          onSend={() => undefined}
+          lockedReason={t("Message")}
+        />
       </div>
     );
   }

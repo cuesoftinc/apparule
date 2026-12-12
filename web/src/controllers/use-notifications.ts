@@ -23,7 +23,10 @@ export const ORDER_NOTIFICATION_KINDS: readonly NotificationKind[] = [
   "payout",
 ];
 
-export function useNotifications() {
+/** The shell's badge reads after the screen's own data has started, not beside it. */
+const BADGE_READ_DELAY_MS = 2500;
+
+export function useNotifications({ deferLoad = false } = {}) {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -76,8 +79,13 @@ export function useNotifications() {
   );
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (!deferLoad) {
+      void load();
+      return;
+    }
+    const timer = window.setTimeout(() => void load(), BADGE_READ_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [load, deferLoad]);
 
   const reload = useCallback(() => {
     setLoading(true);

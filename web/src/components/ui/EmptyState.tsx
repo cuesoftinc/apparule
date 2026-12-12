@@ -154,6 +154,7 @@ export function EmptyState({
       <p
         className={clsx(
           master ? "w-[280px] max-w-full leading-[21px]" : "max-w-80",
+          "text-balance",
           title
             ? "text-body text-text-2"
             : "font-display text-body-lg font-bold text-text",
