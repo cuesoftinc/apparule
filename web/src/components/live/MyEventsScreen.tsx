@@ -8,6 +8,7 @@ import { useMemo, useState } from "react";
 import { AdsHeaderAction } from "@/components/ads/AdsHeader";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { Chip } from "@/components/ui/Chip";
+import { PagedFooter } from "@/components/ui/PagedFooter";
 import { useAuth } from "@/auth/AuthContext";
 import { AppPage, PageToolbar } from "@/components/dashboard/page-scaffold";
 import { hostingAccess } from "@/controllers/use-events";
@@ -257,6 +258,16 @@ export function MyEventsScreen() {
                 </div>
               ))}
             </TileGrid>
+          ) : null}
+          {status === "ready" ? (
+            <PagedFooter
+              hasMore={mine.more.hasMore}
+              loading={mine.more.loadingMore}
+              failed={mine.more.loadMoreFailed}
+              onLoadMore={mine.more.loadMore}
+              count={rows.length}
+              testId="my-events-footer"
+            />
           ) : null}
           {mine.failure ? (
             <p role="alert" className="mt-4 text-caption text-error">

@@ -14,6 +14,7 @@ import { AdsHeaderAction } from "@/components/ads/AdsHeader";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { AppPage, PageToolbar } from "@/components/dashboard/page-scaffold";
 import { Chip } from "@/components/ui/Chip";
+import { PagedFooter } from "@/components/ui/PagedFooter";
 import { SkeletonBlock } from "@/components/ui/Skeleton";
 import {
   EVENT_CITIES,
@@ -342,6 +343,14 @@ export function EventsScreen({
                       </li>
                     ))}
                   </ul>
+                  <PagedFooter
+                    hasMore={list.more.hasMore}
+                    loading={list.more.loadingMore}
+                    failed={list.more.loadMoreFailed}
+                    onLoadMore={list.more.loadMore}
+                    count={ready.length}
+                    testId="events-footer"
+                  />
                 </>
               ) : null}
             </section>

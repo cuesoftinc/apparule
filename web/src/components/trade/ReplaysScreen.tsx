@@ -13,6 +13,7 @@ import { SettingsRow } from "@/components/dashboard/settings/SettingsRow";
 import { HlsVideo } from "@/components/media/HlsVideo";
 import { useHlsSupported } from "@/components/media/use-hls";
 import { usePressReplays } from "@/controllers/use-trade";
+import { PagedFooter } from "@/components/ui/PagedFooter";
 import { useT } from "@/i18n/I18nProvider";
 import type { PressReplay } from "@/models/entities/trade";
 
@@ -93,6 +94,14 @@ export function ReplaysScreen() {
               {open === replay.id ? <Player replay={replay} /> : null}
             </div>
           ))}
+          <PagedFooter
+            hasMore={replays.more.hasMore}
+            loading={replays.more.loadingMore}
+            failed={replays.more.loadMoreFailed}
+            onLoadMore={replays.more.loadMore}
+            count={state.data.length}
+            testId="replays-footer"
+          />
         </div>
       )}
     </section>

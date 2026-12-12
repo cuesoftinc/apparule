@@ -10,6 +10,7 @@ import { useMemo, useState } from "react";
 import { AdsHeader } from "@/components/ads/AdsHeader";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { Chip } from "@/components/ui/Chip";
+import { PagedFooter } from "@/components/ui/PagedFooter";
 import { useToasts } from "@/components/dashboard/toast-context";
 import { Avatar } from "@/components/ui/Avatar";
 import { Skeleton, SkeletonBlock } from "@/components/ui/Skeleton";
@@ -257,6 +258,16 @@ export function AttendeesScreen({ id }: { id: string }) {
                 ))}
               </ul>
             )
+          ) : null}
+          {state.status === "ready" ? (
+            <PagedFooter
+              hasMore={list.more.hasMore}
+              loading={list.more.loadingMore}
+              failed={list.more.loadMoreFailed}
+              onLoadMore={list.more.loadMore}
+              count={state.data.length}
+              testId="attendees-footer"
+            />
           ) : null}
         </>
       )}

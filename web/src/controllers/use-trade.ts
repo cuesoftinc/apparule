@@ -23,6 +23,7 @@ import {
   wholesaleRepo,
 } from "@/models/repositories/trade-repo";
 import { useLoad } from "./use-load";
+import { usePagedLoad } from "./use-paged-load";
 import { useSafetyCheckLine } from "./use-safety-check-line";
 
 /** What a business role's save answers with when an account is under 18. */
@@ -177,11 +178,12 @@ export function useWholesaleLooks() {
 }
 
 export function useInquiries() {
-  const { state, reload } = useLoad(
-    async () => (await wholesaleRepo.inquiries()).items,
+  const { state, reload, more } = usePagedLoad<Inquiry>(
+    (cursor) =>
+      cursor ? wholesaleRepo.inquiries(cursor) : wholesaleRepo.inquiries(),
     "inquiries",
   );
-  return { state, reload };
+  return { state, reload, more };
 }
 
 export function useInquiry(id: string) {
@@ -359,9 +361,9 @@ export function usePressPublicProfile(username: string) {
 
 /** Replays held for verified press. */
 export function usePressReplays() {
-  const { state, reload } = useLoad(
-    async () => (await pressRepo.replays()).items as PressReplay[],
+  const { state, reload, more } = usePagedLoad<PressReplay>(
+    (cursor) => (cursor ? pressRepo.replays(cursor) : pressRepo.replays()),
     "press-replays",
   );
-  return { state, reload };
+  return { state, reload, more };
 }

@@ -19,6 +19,7 @@ import { useToasts } from "@/components/dashboard/toast-context";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { GridTile } from "@/components/ui/GridTile";
+import { PagedFooter } from "@/components/ui/PagedFooter";
 import {
   ProfileHeader,
   ProfileHeaderSkeleton,
@@ -243,23 +244,33 @@ export function ModelProfileScreen({ username }: { username: string }) {
                 line={t("Looks a designer tags them in show up here.")}
               />
             ) : (
-              <ul className={MODEL_GRID} aria-label={t("Tagged looks")}>
-                {tagged.state.data.map((post) => {
-                  const tile = postTile(post);
-                  return (
-                    <li key={post.id}>
-                      <GridTile
-                        src={tile.src ?? undefined}
-                        alt={tile.alt}
-                        likeCount={tile.likeCount}
-                        commentCount={tile.commentCount}
-                        carousel={tile.carousel}
-                        onClick={() => setOpenPost(post.id)}
-                      />
-                    </li>
-                  );
-                })}
-              </ul>
+              <>
+                <ul className={MODEL_GRID} aria-label={t("Tagged looks")}>
+                  {tagged.state.data.map((post) => {
+                    const tile = postTile(post);
+                    return (
+                      <li key={post.id}>
+                        <GridTile
+                          src={tile.src ?? undefined}
+                          alt={tile.alt}
+                          likeCount={tile.likeCount}
+                          commentCount={tile.commentCount}
+                          carousel={tile.carousel}
+                          onClick={() => setOpenPost(post.id)}
+                        />
+                      </li>
+                    );
+                  })}
+                </ul>
+                <PagedFooter
+                  hasMore={tagged.more.hasMore}
+                  loading={tagged.more.loadingMore}
+                  failed={tagged.more.loadMoreFailed}
+                  onLoadMore={tagged.more.loadMore}
+                  count={tagged.state.data.length}
+                  testId="tagged-footer"
+                />
+              </>
             )
           ) : (
             <ErrorState

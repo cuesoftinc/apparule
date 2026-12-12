@@ -10,6 +10,8 @@ import { Play, Trash2 } from "@/components/icons";
 import type { UnitSystem } from "@/lib/height";
 import type { MeasurementSession } from "@/models";
 import type { MeasurementTemplate } from "@/models/entities/measurement";
+import { PagedFooter } from "@/components/ui/PagedFooter";
+import type { MorePagesView } from "@/controllers/use-more-pages";
 import { HistoryValues, type HistoryValuesProps } from "./HistoryValues";
 import { currentMeasurements, valueText } from "./vault-data";
 import { VaultDialog } from "./VaultDialog";
@@ -51,6 +53,8 @@ export interface HistoryDialogProps {
   template?: MeasurementTemplate;
   /** Appends a tape value for one measure; the values section shows when given. */
   onCorrect?: HistoryValuesProps["onCorrect"];
+  /** Older sessions: they load as the end of the list scrolls in. */
+  more?: MorePagesView;
 }
 
 const LINK_ROW =
@@ -69,6 +73,7 @@ export function HistoryDialog({
   onExport,
   template = "women",
   onCorrect,
+  more,
 }: HistoryDialogProps) {
   const t = useT();
   const selected = sessions.find((s) => s.id === selectedId) ?? null;
@@ -157,6 +162,16 @@ export function HistoryDialog({
               );
             })}
           </ul>
+          {more ? (
+            <PagedFooter
+              hasMore={more.hasMore}
+              loading={more.loadingMore}
+              failed={more.loadMoreFailed}
+              onLoadMore={more.loadMore}
+              count={sessions.length}
+              testId="history-footer"
+            />
+          ) : null}
           {selected && onCorrect ? (
             <HistoryValues
               session={selected}
