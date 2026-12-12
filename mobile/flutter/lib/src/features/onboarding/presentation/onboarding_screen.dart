@@ -136,6 +136,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         child: Column(
           children: <Widget>[
             _TopRow(
+              ios: platform.isIos,
               skip: page.isLast
                   ? null
                   : Button(
@@ -185,18 +186,21 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
 /// The ring-a mark at the left, Skip at the right, in a 48 px row.
 class _TopRow extends StatelessWidget {
-  const _TopRow({required this.skip});
+  const _TopRow({required this.skip, required this.ios});
 
   final Widget? skip;
+  final bool ios;
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
       height: AppLayoutTokens.touchTarget,
       child: Padding(
-        padding: const EdgeInsetsDirectional.only(
+        // Skip's label ends on the page margin the mark starts on: the
+        // ghost button keeps 20 (iOS) or 12 inside its own edge.
+        padding: EdgeInsetsDirectional.only(
           start: AppLayoutTokens.pageMargin,
-          end: AppSpaceTokens.s12,
+          end: ios ? 0 : AppSpaceTokens.s8,
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
