@@ -23,6 +23,7 @@ from ..body import build_geometry, vertex_normals
 from ..character import head_frame
 from ..params import PRESETS
 from ..refine import refine_head
+from .gpuraster import rasterise as gpu_rasterise
 from .raster import Camera, rasterise
 
 EYE_CORNERS = (33, 133, 362, 263)
@@ -61,7 +62,8 @@ def surface_points(geom, lm_px: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.
     origin = eye_centre_of(geom)
     cam = cg_camera(origin)
     keep = np.nonzero(geom.part != 2)[0]
-    tid, bary, _ = rasterise(cam, geom.vertices, geom.faces[keep])
+    xy_m, z_m = cam.project(geom.vertices)
+    tid, bary, _ = gpu_rasterise(xy_m, z_m, geom.faces[keep], (CG_SIZE, CG_SIZE), stage="CG landmark correspondence")
     ids = np.zeros((len(lm_px), 3), dtype=np.int64)
     wts = np.zeros((len(lm_px), 3))
     valid = np.zeros(len(lm_px), dtype=bool)

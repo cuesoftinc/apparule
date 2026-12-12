@@ -107,6 +107,7 @@ def main() -> None:
     parser.add_argument("--preview", action="store_true", help="fewer samples, no denoise detail")
     parser.add_argument("--keep-card-hair", action="store_true")
     parser.add_argument("--no-vellus", action="store_true")
+    parser.add_argument("--neutral", action="store_true", help="a flat white world, no studio lights, standard colour: for measuring skin colour against a photo")
     parser.add_argument("--save-blend", default=None)
     args = parser.parse_args(argv)
     width, height = (int(x) for x in args.size.split("x"))
@@ -115,6 +116,8 @@ def main() -> None:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     ps.configure_render(args.samples, width, height, args.exposure)
     ps.add_world(args.hdri, args.hdri_rotation, args.hdri_strength)
+    if args.neutral:
+        ps.make_world_neutral()
     bpy.ops.import_scene.gltf(filepath=args.glb)
     root = bpy.data.objects["apparule_body"]
     # RINGS_KEEP=bust,waist keeps only those measurement rings (the rest of
@@ -141,7 +144,7 @@ def main() -> None:
         bpy.data.materials["skin"], tone, deep, gloss=0.5 if head_mat is not None else 1.0, ior=1.1 if head_mat is not None else 1.4, sheen=0.0 if head_mat is not None else 1.0
     )
     if head_mat is not None:
-        pm.build_skin(head_mat, tone, deep, prefix="skin_head_", gloss=0.5, ior=1.1, sheen=0.0)
+        pm.build_skin(head_mat, tone, deep, prefix="skin_head_", gloss=0.5, ior=1.1, sheen=0.0, soft_sss=True)
     # eyes: replace the proxy mesh with a modelled eye
     eye_obj = bpy.data.objects.get("eyes")
     if eye_obj is not None:
@@ -209,9 +212,9 @@ def main() -> None:
         scene = bpy.context.scene
         portrait = view.startswith("face")
         for light in lights:
-            light.hide_render = portrait
+            light.hide_render = portrait or args.neutral
         for light in portrait_lights:
-            light.hide_render = not portrait
+            light.hide_render = not portrait or args.neutral
         if portrait:
             scene.render.resolution_x, scene.render.resolution_y = fw, fh
             root.rotation_euler = (0, 0, {"face": 0.0, "face_eyes": 0.0, "face_three_quarter": math.radians(-30), "face_side": math.radians(-90), "face_back": math.pi}[view])

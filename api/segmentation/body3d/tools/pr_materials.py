@@ -56,7 +56,9 @@ def find_image(name_part: str) -> bpy.types.Image | None:
     return None
 
 
-def build_skin(mat: bpy.types.Material, tone: str, deep: float, pores: float = 1.0, prefix: str = "skin_", gloss: float = 1.0, ior: float = 1.4, sheen: float = 1.0) -> None:
+def build_skin(
+    mat: bpy.types.Material, tone: str, deep: float, pores: float = 1.0, prefix: str = "skin_", gloss: float = 1.0, ior: float = 1.4, sheen: float = 1.0, soft_sss: bool = False
+) -> None:
     """Skin: baked albedo, roughness and normal from the exporter, random-walk subsurface at skin depths, micro pores and fine lines."""
     albedo, orm, normal = find_image(f"{prefix}albedo"), find_image(f"{prefix}occlusion_roughness"), find_image(f"{prefix}normal")
     nt, nodes, links = _nodes(mat)
@@ -215,10 +217,10 @@ def build_skin(mat: bpy.types.Material, tone: str, deep: float, pores: float = 1
     links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
 
     bsdf.subsurface_method = "RANDOM_WALK_SKIN"
-    bsdf.inputs["Subsurface Weight"].default_value = 0.6
+    bsdf.inputs["Subsurface Weight"].default_value = 0.35 if soft_sss else 0.6
     scale = SSS_SCALE.get(tone, 0.003)
     bsdf.inputs["Subsurface Scale"].default_value = scale
-    bsdf.inputs["Subsurface Radius"].default_value = (1.0, 0.36, 0.22)
+    bsdf.inputs["Subsurface Radius"].default_value = (1.0, 0.55, 0.4) if soft_sss else (1.0, 0.36, 0.22)  # a milder, less red scatter keeps deep skin from reading orange
     bsdf.inputs["IOR"].default_value = ior  # a lower value keeps the grazing reflection of the studio backdrop from veiling the head
     bsdf.inputs["Specular IOR Level"].default_value = 0.42 * gloss
     bsdf.inputs["Sheen Weight"].default_value = (0.05 + 0.05 * deep) * sheen
@@ -485,7 +487,7 @@ def build_eye_materials(colour: str, deep: float, radius: float = 0.012) -> tupl
     o2.location = (900, 0)
     glossy = n2.new("ShaderNodeBsdfGlossy")
     glossy.inputs["Roughness"].default_value = 0.02
-    glossy.inputs["Color"].default_value = (0.16, 0.16, 0.16, 1.0)  # a small catchlight, not a grey veil over the iris
+    glossy.inputs["Color"].default_value = (0.05, 0.05, 0.05, 1.0)  # a small catchlight, not a grey veil over the iris
     glossy.location = (100, 100)
     transp = n2.new("ShaderNodeBsdfTransparent")
     transp.location = (100, -80)

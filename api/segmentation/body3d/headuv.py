@@ -10,7 +10,6 @@ from __future__ import annotations
 import numpy as np
 
 from .body import BodyGeometry
-from .uvbake import triangle_id_map
 
 AXIS_Z = -0.45  # axis position behind the eye line, in head units (eyes to crown)
 V_RANGE = (-1.3, 1.02)  # head-frame y (eyes = 0, crown = 1) mapped to v in [0, 1]
@@ -36,50 +35,40 @@ def head_corner_uv(geom: BodyGeometry, origin: np.ndarray, unit: float) -> tuple
     return face_ids, corner_uv(geom.vertices, geom.faces[face_ids], origin, unit)
 
 
-def _ids(uv: np.ndarray, width: int, height: int) -> tuple[np.ndarray, np.ndarray]:
-    """Triangle id and turn per texel for (n, 3, 2) corner UVs on a width x height atlas.
-
-    Each triangle is drawn at u, u - 1 and u + 1 so the ones across the seam land on both sides."""
-    n = len(uv)
-    ids = np.full((height, width), -1, dtype=np.int64)
-    turns = np.zeros((height, width), dtype=np.int8)
-    faces = np.arange(n * 3).reshape(n, 3)
-    for turn in (0, 1, -1):
-        flat = uv.reshape(-1, 2).copy()
-        flat[:, 0] -= turn
-        flat[:, 1] *= height / width  # the canvas is square, of side `width`: v spans height / width of it
-        canvas = triangle_id_map(flat, faces, width)[width - height :]
-        take = (canvas >= 0) & (ids < 0)
-        ids[take] = canvas[take]
-        turns[take] = turn
-    return ids, turns
-
-
 def bake_head(geom: BodyGeometry, face_ids: np.ndarray, uv: np.ndarray, width: int, height: int) -> dict[str, np.ndarray]:
-    """Per texel: position, normal, the body-chart UV (for the procedural maps) and a coverage mask, over the head faces."""
-    from .body import vertex_normals
+    """Per texel: position, normal, the body-chart UV (for the procedural maps) and a coverage mask, over the head faces. Rasterised and interpolated on the GPU."""
+    import torch
 
-    ids, turns = _ids(uv, width, height)
-    covered = ids >= 0
-    ys, xs = np.nonzero(covered)
-    tri = ids[ys, xs]
-    p = np.stack([(xs + 0.5) / width + turns[ys, xs], 1.0 - (ys + 0.5) / height], axis=1)
-    a, b, c = uv[tri, 0], uv[tri, 1], uv[tri, 2]
-    v0, v1, v2 = b - a, c - a, p - a
-    d00, d01, d11 = np.einsum("ij,ij->i", v0, v0), np.einsum("ij,ij->i", v0, v1), np.einsum("ij,ij->i", v1, v1)
-    d20, d21 = np.einsum("ij,ij->i", v2, v0), np.einsum("ij,ij->i", v2, v1)
-    den = d00 * d11 - d01 * d01
-    den = np.where(np.abs(den) < 1e-18, 1e-18, den)
-    wb = (d11 * d20 - d01 * d21) / den
-    wc = (d00 * d21 - d01 * d20) / den
-    w = np.clip(np.stack([1.0 - wb - wc, wb, wc], axis=1), -0.2, 1.2)
+    from .body import vertex_normals
+    from .tools.gpuraster import rasterise, require_gpu
+
+    dev = require_gpu("head UV bake")
+    n = len(uv)
+    tid_all = np.full((height, width), -1, dtype=np.int64)
+    bary_all = np.zeros((height, width, 3), dtype=np.float32)
+    faces_c = np.arange(n * 3).reshape(n, 3)
+    zc = np.repeat(np.arange(n, dtype=np.float32), 3)  # later triangles win, as in a painter's pass
+    for turn in (0, 1, -1):
+        flat = uv.reshape(-1, 2)
+        xy = np.stack([(flat[:, 0] - turn) * width, (1.0 - flat[:, 1]) * height], axis=1)
+        tid, bary, _ = rasterise(xy, zc, faces_c, (width, height), stage=f"head UV bake (turn {turn})")
+        take = (tid >= 0) & (tid_all < 0)
+        tid_all[take] = tid[take]
+        bary_all[take] = bary[take]
+    covered = tid_all >= 0
     faces = geom.faces[face_ids]
     normals = vertex_normals(geom.vertices, geom.faces[geom.part != 1])
-    out = {k: np.zeros((height, width, n), dtype=np.float32) for k, n in (("position", 3), ("normal", 3), ("body_uv", 2))}
-    out["position"][ys, xs] = np.einsum("ij,ijk->ik", w, geom.vertices[faces[tri]])
-    nrm = np.einsum("ij,ijk->ik", w, normals[faces[tri]])
-    out["normal"][ys, xs] = nrm / np.maximum(np.linalg.norm(nrm, axis=1, keepdims=True), 1e-9)
-    out["body_uv"][ys, xs] = np.einsum("ij,ijk->ik", w, geom.uv[geom.face_uv_index[face_ids]][tri])
+    t = torch.tensor(np.where(covered, tid_all, 0), device=dev)
+    w = torch.tensor(bary_all, device=dev)
+    mask = torch.tensor(covered, device=dev)[..., None]
+
+    def mix(table: np.ndarray, per_face_idx: np.ndarray) -> np.ndarray:
+        corner = torch.tensor(table[per_face_idx], dtype=torch.float32, device=dev)[t]  # (H, W, 3, C)
+        return (torch.einsum("hwk,hwkc->hwc", w, corner) * mask).cpu().numpy()
+
+    out = {"position": mix(geom.vertices, faces), "body_uv": mix(geom.uv, geom.face_uv_index[face_ids])}
+    nrm = mix(normals, faces)
+    out["normal"] = (nrm / np.maximum(np.linalg.norm(nrm, axis=-1, keepdims=True), 1e-9)).astype(np.float32)
     out["covered"] = covered
     return out
 

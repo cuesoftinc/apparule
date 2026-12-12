@@ -28,7 +28,8 @@ from ..headuv import ASPECT, bake_head, head_corner_uv
 from ..params import PRESETS
 from ..textures import linear_to_srgb, make_skin_maps, srgb_to_linear
 from .character_fit import CHIN, EYE_CORNERS, MIDLINE
-from .raster import Camera, rasterise
+from .gpuraster import rasterise as gpu_rasterise
+from .raster import Camera
 
 DEVICE = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
 if DEVICE.type != "mps":
@@ -163,56 +164,76 @@ def pyramid_blend(colours: list[torch.Tensor], weights: list[torch.Tensor], leve
     return out
 
 
-def inpaint(c: np.ndarray, valid: np.ndarray) -> np.ndarray:
-    """Fill texels without data with the nearest valid colour so band filters do not pull in black."""
-    from scipy import ndimage
+def chebyshev_edge_distance(mask: torch.Tensor, limit: int) -> torch.Tensor:
+    """Distance (in pixels, capped at `limit`) of every pixel of a (H, W) 0/1 mask from its edge, by repeated erosion on the GPU."""
+    m = mask[None, None].float()
+    total = torch.zeros_like(m)
+    for _ in range(limit):
+        total += m
+        m = -tf.max_pool2d(-m, 3, 1, 1)
+    return total[0, 0]
 
-    _, (iy, ix) = ndimage.distance_transform_edt(~valid, return_indices=True)
-    return c[iy, ix]
+
+def fill_from_nearest(image: torch.Tensor, covered: torch.Tensor, iterations: int = 160) -> torch.Tensor:
+    """(C, H, W) image: texels outside `covered` take the average of their already-filled neighbours, ring by ring (the GPU form of a nearest-texel fill)."""
+    have = covered[None, None].float()
+    img = image[None] * have
+    for _ in range(iterations):
+        k = torch.ones(1, 1, 3, 3, device=image.device)
+        n = tf.conv2d(have, k, padding=1)
+        acc = tf.conv2d(img, k.expand(image.shape[0], 1, 3, 3).contiguous(), padding=1, groups=image.shape[0])
+        new = (have == 0) & (n > 0)
+        img = torch.where(new, acc / n.clamp_min(1), img)
+        have = torch.where(new, torch.ones_like(have), have)
+        if bool(have.min() > 0):
+            break
+    return img[0]
 
 
 def project_views(
     maps, geom, cams: list[tuple[str, Camera, np.ndarray, np.ndarray, bool, np.ndarray]], t0: float, near_ear: np.ndarray
 ) -> tuple[list[torch.Tensor], list[torch.Tensor], list[torch.Tensor]]:
-    """Colour, weight and hair label (on the GPU) from every view for every texel."""
+    """Colour, weight and hair label from every view for every texel. Visibility (z-buffer), projection, feathering and sampling all run on the GPU."""
     height, width = maps.albedo.shape[:2]
-    pos = maps.position.reshape(-1, 3).astype(np.float64)
-    nrm = maps.surface_normal.reshape(-1, 3).astype(np.float64)
-    covered = maps.coverage.reshape(-1)
+    pos = torch.tensor(maps.position.reshape(-1, 3), dtype=torch.float32, device=DEVICE)
+    nrm = torch.tensor(maps.surface_normal.reshape(-1, 3), dtype=torch.float32, device=DEVICE)
+    covered = torch.tensor(maps.coverage.reshape(-1), device=DEVICE)
+    near = torch.tensor(near_ear, dtype=torch.float32, device=DEVICE)
     keep = np.nonzero(geom.part != 2)[0]
     faces = geom.faces[keep]
     colours, weights, hairs = [], [], []
     for name, cam, lin, skin, mirror, hair in cams:
         h, w = lin.shape[:2]
-        tid, bary, depth = rasterise(cam, geom.vertices, faces)
-        p = pos.copy()
-        n = nrm.copy()
+        xy_m, z_m = cam.project(geom.vertices)
+        _, _, depth = gpu_rasterise(xy_m, z_m, faces, (w, h), stage=f"visibility z-buffer ({name})")
+        depth_t = torch.tensor(np.where(depth > -1e29, depth, -1e9), dtype=torch.float32, device=DEVICE)[None, None]
+        dmax = tf.max_pool2d(depth_t, 5, 1, 2)[0, 0]
+        p, n = pos.clone(), nrm.clone()
         if mirror:
             p[:, 0] *= -1
             n[:, 0] *= -1
-        xy, z = cam.project(p)
-        facing = n @ cam.dvec[:3]
-        xi = np.clip(np.round(xy[:, 0]).astype(int), 0, w - 1)
-        yi = np.clip(np.round(xy[:, 1]).astype(int), 0, h - 1)
+        pm = torch.tensor(cam.P, dtype=torch.float32, device=DEVICE)
+        dv = torch.tensor(cam.dvec, dtype=torch.float32, device=DEVICE)
+        xyz1 = torch.cat([p, torch.ones(len(p), 1, device=DEVICE)], dim=1)
+        xy = xyz1 @ pm.T
+        z = xyz1 @ dv
+        facing = n @ dv[:3]
+        xi = xy[:, 0].round().long().clamp(0, w - 1)
+        yi = xy[:, 1].round().long().clamp(0, h - 1)
         inside = (xy[:, 0] > 2) & (xy[:, 0] < w - 3) & (xy[:, 1] > 2) & (xy[:, 1] < h - 3)
-        # nearest nonempty depth in a 5x5 window guards against holes between triangles
-        dmax = cv2.dilate(np.where(np.isfinite(depth), depth, -1e9).astype(np.float32), np.ones((5, 5), np.uint8))
         visible = inside & (z >= dmax[yi, xi] - 0.004) & (facing > 0.28) & covered
-        skin_ok = skin[yi, xi] > 0
-        # the reference ears sit further back than the stock head's, so skin pixels near the ear would paint a second ear: not used there
-        ear_keep = 1.0 - near_ear * (1.0 - hair[yi, xi].astype(np.float64))
-        wt = np.where(visible & skin_ok, np.clip(facing, 0, 1) ** 2, 0.0) * ear_keep
-        # feather towards the edge of the usable skin in the photo
-        dist = cv2.distanceTransform(skin.astype(np.uint8), cv2.DIST_L2, 3)
-        wt *= np.clip((dist[yi, xi] - 7.0) / 14.0, 0, 1)
-        grid = torch.tensor(np.stack([xy[:, 0] / (w - 1) * 2 - 1, xy[:, 1] / (h - 1) * 2 - 1], axis=1).reshape(1, height, width, 2), dtype=torch.float32, device=DEVICE)
+        skin_t = torch.tensor(skin, device=DEVICE)
+        hair_t = torch.tensor(hair, dtype=torch.float32, device=DEVICE)
+        ear_keep = 1.0 - near * (1.0 - hair_t[yi, xi])
+        wt = torch.where(visible & (skin_t[yi, xi] > 0), facing.clamp(0, 1) ** 2, torch.zeros_like(facing)) * ear_keep
+        dist = chebyshev_edge_distance(skin_t > 0, 22)
+        wt = wt * ((dist[yi, xi] - 7.0) / 14.0).clamp(0, 1)
+        grid = torch.stack([xy[:, 0] / (w - 1) * 2 - 1, xy[:, 1] / (h - 1) * 2 - 1], dim=1).reshape(1, height, width, 2)
         img = torch.tensor(lin.transpose(2, 0, 1)[None], device=DEVICE)
-        col = tf.grid_sample(img, grid, mode="bilinear", padding_mode="border", align_corners=True)[0]
-        colours.append(col)
-        hmask = torch.tensor(hair[None, None].astype(np.float32), device=DEVICE)
-        hairs.append(tf.grid_sample(hmask, grid, mode="bilinear", padding_mode="border", align_corners=True)[0])
-        weights.append(torch.tensor(wt.reshape(1, height, width), dtype=torch.float32, device=DEVICE))
-        print(f"  view {name}: {float((wt > 0).mean() * 100):.1f}% of texels, {time.time() - t0:.0f}s", flush=True)
+        colours.append(tf.grid_sample(img, grid, mode="bilinear", padding_mode="border", align_corners=True)[0])
+        hairs.append(tf.grid_sample(hair_t[None, None], grid, mode="bilinear", padding_mode="border", align_corners=True)[0])
+        weights.append(wt.reshape(1, height, width))
+        print(f"  view {name}: {float((wt > 0).float().mean() * 100):.1f}% of texels, {time.time() - t0:.0f}s", flush=True)
     return colours, weights, hairs
 
 
@@ -263,8 +284,6 @@ def bake(character: str, preset: str, height_cm: float, lms_path: Path, fit_dir:
     ids, wts, valid = dbg["ids"], dbg["wts"], dbg["valid"]
     pred = np.einsum("ij,ijk->ik", wts, geom.vertices[ids])
     cams = build_cameras(character, lms, pred, valid, ref_dir)
-    from scipy.spatial import cKDTree
-
     from ..textures import _load_mask
 
     ear_mask = _load_mask("mpfb_ears.jpg", 2048)
@@ -272,9 +291,11 @@ def bake(character: str, preset: str, height_cm: float, lms_path: Path, fit_dir:
     ear_pts = maps.position[ear_px & maps.coverage]
     near_ear = np.zeros(maps.position.shape[:2], dtype=np.float32)
     if len(ear_pts):
-        dist, _ = cKDTree(ear_pts[:: max(1, len(ear_pts) // 20000)]).query(maps.position.reshape(-1, 3))
-        ramp_e = np.clip((0.05 - dist) / 0.02, 0, 1)
-        near_ear = (ramp_e * ramp_e * (3 - 2 * ramp_e)).reshape(near_ear.shape).astype(np.float32)
+        ep = torch.tensor(ear_pts[:: max(1, len(ear_pts) // 3000)], dtype=torch.float32, device=DEVICE)
+        allp = torch.tensor(maps.position.reshape(-1, 3), dtype=torch.float32, device=DEVICE)
+        dist = torch.cat([torch.cdist(allp[a : a + 100000], ep).min(dim=1).values for a in range(0, len(allp), 100000)])
+        r = ((0.05 - dist) / 0.02).clamp(0, 1)
+        near_ear = (r * r * (3 - 2 * r)).reshape(near_ear.shape).cpu().numpy()
     colours, weights, hairs = project_views(maps, geom, cams, t0, near_ear.reshape(-1))
     view_names = [c[0] for c in cams]
     # photos fade out down the neck so the head's texture meets the body's own skin without a step
@@ -283,13 +304,11 @@ def bake(character: str, preset: str, height_cm: float, lms_path: Path, fit_dir:
     ramp = torch.tensor((ramp * ramp * (3 - 2 * ramp))[None], dtype=torch.float32, device=DEVICE)
     weights = [w * ramp for w in weights]
     # photo colour per view -> blended albedo (linear)
-    stacked = []
-    for c, w in zip(colours, weights, strict=True):
-        arr = c.permute(1, 2, 0).cpu().numpy()
-        ok = (w[0] > 0).cpu().numpy()
-        stacked.append(torch.tensor(inpaint(arr, ok).transpose(2, 0, 1), device=DEVICE))
+    stacked = [fill_from_nearest(c, w[0] > 0, 48) for c, w in zip(colours, weights, strict=True)]
     sharp = [w**3 * (2.0 if n.startswith("front") else 1.0) for n, w in zip(view_names, weights, strict=True)]
     photo_lin = pyramid_blend(stacked, sharp)
+    # the photos are upsampled about 2.5 times: put the pore-scale detail back
+    photo_lin = photo_lin + 1.1 * (photo_lin - gblur(photo_lin, 2.5))
     wtot = sum(weights).clamp(0, 1)
     # tone match: the body's procedural skin takes the photo's mean on the face
     proc = torch.tensor(srgb_to_linear(maps.albedo.astype(np.float32) / 255.0).transpose(2, 0, 1), device=DEVICE)
@@ -315,17 +334,33 @@ def bake(character: str, preset: str, height_cm: float, lms_path: Path, fit_dir:
     Image.fromarray(hair_cov).resize((1024, 512), Image.BILINEAR).save(out_dir / "hair_coverage.png")
     albedo = np.clip(linear_to_srgb(final.permute(1, 2, 0).cpu().numpy()) * 255 + 0.5, 0, 255).astype(np.uint8)
     # texels outside the head's UV islands take the nearest covered texel, so filtering never pulls in a wrong colour
-    from ..uvbake import dilate
-
     covered = maps.coverage
     # hair and fade texels are matte: shiny dark skin would read as a grey veil
     cov = (hair_cov.astype(np.float32) / 255.0)[..., None]
     orm = maps.orm.astype(np.float32)
     orm[..., 1:2] += (255.0 - orm[..., 1:2]) * cov * 0.9
     maps.orm = orm.astype(np.uint8)
-    albedo = dilate(albedo, covered)
-    maps.orm = dilate(maps.orm, covered)
-    maps.normal = dilate(maps.normal, covered)
+    # pores and fine lines of the photo become a relief on the normal map, where a photo sees the skin
+    luma_t = (photo_lin * torch.tensor([0.2126, 0.7152, 0.0722], device=DEVICE).view(3, 1, 1)).sum(0, keepdim=True)
+    base_l = gblur(luma_t, 2.0)
+    detail = (luma_t - base_l) / gblur(luma_t, 12.0).clamp_min(0.02)
+    gx = torch.gradient(detail[0], dim=1)[0]
+    gy = torch.gradient(detail[0], dim=0)[0]
+    nv = torch.tensor(maps.normal.astype(np.float32).transpose(2, 0, 1) / 255.0 * 2 - 1, device=DEVICE)
+    gain_n = 6.0 * (m[0] * skin_lum[0].float())
+    nv[0] = nv[0] - gx * gain_n
+    nv[1] = nv[1] + gy * gain_n
+    nv = nv / nv.norm(dim=0, keepdim=True).clamp_min(1e-6)
+    maps.normal = ((nv * 0.5 + 0.5).clamp(0, 1) * 255).round().permute(1, 2, 0).cpu().numpy().astype(np.uint8)
+    cov_t = torch.tensor(covered, device=DEVICE)
+
+    def fill_u8(a: np.ndarray) -> np.ndarray:
+        t = torch.tensor(a.astype(np.float32).transpose(2, 0, 1), device=DEVICE)
+        return fill_from_nearest(t, cov_t, 200).permute(1, 2, 0).clamp(0, 255).round().cpu().numpy().astype(np.uint8)
+
+    albedo = fill_u8(albedo)
+    maps.orm = fill_u8(maps.orm)
+    maps.normal = fill_u8(maps.normal)
     for name, arr, q in (("head_albedo", albedo, 95), ("head_orm", maps.orm, 92), ("head_normal", maps.normal, 95)):
         Image.fromarray(arr).save(out_dir / f"{name}.jpg", quality=q, subsampling=0)
     Image.fromarray(np.clip(m.permute(1, 2, 0).repeat(1, 1, 3).cpu().numpy() * 255, 0, 255).astype(np.uint8)).resize((1024, 512)).save(out_dir / "debug_mask.png")

@@ -205,3 +205,16 @@ def finish_image(path: str, vignette: float = 0.18, grain: float = 0.012, seed: 
     image.filepath_raw = path
     image.save()
     bpy.data.images.remove(image)
+
+
+def make_world_neutral() -> None:
+    """A uniform white world and the plain sRGB transform: the render then shows albedo times one even light, which is what a photo's skin colour is compared with."""
+    world = bpy.context.scene.world
+    nodes, links = world.node_tree.nodes, world.node_tree.links
+    background = next(n for n in nodes if n.type == "BACKGROUND")
+    for link in list(background.inputs["Color"].links):
+        links.remove(link)
+    background.inputs["Color"].default_value = (1.0, 1.0, 1.0, 1.0)
+    background.inputs["Strength"].default_value = 1.0
+    bpy.context.scene.view_settings.view_transform = "Standard"
+    bpy.context.scene.view_settings.look = "None"
