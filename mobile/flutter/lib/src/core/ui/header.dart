@@ -107,6 +107,17 @@ class AppHeader extends StatelessWidget {
   /// A row under the bar (Home draws its Following / For You tabs here).
   final Widget? bottom;
 
+  /// [trailing], a round glass chip on iOS when it is an icon button (the
+  /// chat's more, the inbox's compose), as iPhone Instagram draws every
+  /// header action (captures 05, 06). Not over media.
+  Widget? _chipped(BuildContext context) {
+    final action = trailing;
+    if (action is! AppIconButton || style == AppHeaderStyle.reels) {
+      return action;
+    }
+    return _glassRound(context, platform, action);
+  }
+
   bool get _social =>
       style != AppHeaderStyle.largeTitle && style != AppHeaderStyle.inline;
 
@@ -152,7 +163,7 @@ class AppHeader extends StatelessWidget {
                     child: center,
                   ),
                 ),
-                ?trailing,
+                ?_chipped(context),
               ],
             ),
           ),
@@ -229,7 +240,7 @@ class AppHeader extends StatelessWidget {
                   width: 44,
                   child: Align(
                     alignment: AlignmentDirectional.centerEnd,
-                    child: trailing,
+                    child: _chipped(context),
                   ),
                 ),
               ],
@@ -259,7 +270,7 @@ class AppHeader extends StatelessWidget {
                 ),
                 const Spacer(),
                 ?lead,
-                ?trailing,
+                ?_chipped(context),
               ],
             )
           : Row(
@@ -270,7 +281,7 @@ class AppHeader extends StatelessWidget {
                   width: sideSlot,
                   child: Align(
                     alignment: AlignmentDirectional.centerEnd,
-                    child: trailing,
+                    child: _chipped(context),
                   ),
                 ),
               ],
@@ -380,7 +391,7 @@ extension on AppHeader {
           child: ClipRect(
             child: Align(
               alignment: AlignmentDirectional.centerEnd,
-              child: trailing,
+              child: _chipped(context),
             ),
           ),
         ),
@@ -658,9 +669,12 @@ Widget _glassRound(
   );
 }
 
-/// The top-bar action of a form: a check in the header's trailing slot (a
-/// round glass chip on iOS), labelled for the screen reader with the action's
-/// name. The form's primary action moves here from a pinned bottom button.
+/// The top-bar action of a form: a check in the header's trailing slot,
+/// labelled for the screen reader with the action's name. The form's primary
+/// action moves here from a pinned bottom button. Disabled it is a quiet
+/// glass chip (a round glass chip on iOS) with a readable grey check; once the
+/// form is valid it is a filled accent disc with a white check, as Instagram's
+/// Done turns blue.
 class AppTopBarAction extends StatelessWidget {
   const AppTopBarAction({
     required this.label,
@@ -675,37 +689,75 @@ class AppTopBarAction extends StatelessWidget {
   final bool loading;
   final AppPlatform? platform;
 
+  static const double _disc = 36;
+
   @override
   Widget build(BuildContext context) {
-    final button = loading
-        ? Semantics(
-            label: label,
+    final colors = context.appColors;
+    final enabled = onPressed != null && !loading;
+    final Widget button;
+    if (loading) {
+      button = Semantics(
+        label: label,
+        child: SizedBox.square(
+          dimension: AppLayoutTokens.touchTarget,
+          child: Center(
             child: SizedBox.square(
-              dimension: AppLayoutTokens.touchTarget,
-              child: Center(
+              dimension: 20,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: colors.accentDefault,
+              ),
+            ),
+          ),
+        ),
+      );
+    } else if (enabled) {
+      button = AppPressable(
+        onPressed: onPressed,
+        semanticLabel: label,
+        excludeSemantics: true,
+        builder: (context, state) => appDim(
+          state,
+          SizedBox.square(
+            dimension: AppLayoutTokens.touchTarget,
+            child: Center(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: colors.accentDefault,
+                  shape: BoxShape.circle,
+                ),
                 child: SizedBox.square(
-                  dimension: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: context.appColors.accentDefault,
+                  dimension: _disc,
+                  child: Icon(
+                    AppIcons.check,
+                    size: 20,
+                    color: colors.textOnAccent,
                   ),
                 ),
               ),
             ),
-          )
-        : AppIconButton(
-            icon: AppIcons.check,
-            plain: true,
-            size: AppIconButtonSize.l,
-            iconColor: onPressed == null
-                ? context.appColors.textSecondary.withValues(alpha: 0.5)
-                : context.appColors.accentDefault,
-            onPressed: onPressed,
-            semanticLabel: label,
-          );
+          ),
+        ),
+      );
+    } else {
+      button = Semantics(
+        label: label,
+        button: true,
+        enabled: false,
+        child: ExcludeSemantics(
+          child: SizedBox.square(
+            dimension: AppLayoutTokens.touchTarget,
+            child: Icon(AppIcons.check, size: 22, color: colors.textSecondary),
+          ),
+        ),
+      );
+    }
     return Align(
       alignment: AlignmentDirectional.centerEnd,
-      child: _glassRound(context, platform, button),
+      child: enabled || loading
+          ? button
+          : _glassRound(context, platform, button),
     );
   }
 }
