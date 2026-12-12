@@ -166,9 +166,9 @@ test.describe("desktop 1440", () => {
       .getByRole("checkbox", { name: "I agree to the Designer terms" })
       .click();
     await submit.click();
-    await expect(page.getByText("Application sent")).toBeVisible();
-    await page.getByRole("button", { name: "Back to Settings" }).click();
-    await page.waitForURL("**/dashboard/settings");
+    await expect(page.getByText("Welcome, designer")).toBeVisible();
+    await page.getByRole("button", { name: "Add Payout Account" }).click();
+    await page.waitForURL("**/dashboard/settings/payout");
 
     await page.goto("/dashboard/designer/onboarding");
     await expect(page.getByTestId("payout-pane")).toBeVisible();
