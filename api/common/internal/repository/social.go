@@ -434,6 +434,30 @@ func InsertPost(ctx context.Context, tx pgx.Tx, p NewPost, media []NewPostMedia)
 	return id, nil
 }
 
+// PostEdit holds the fields a designer can change after publishing; nil leaves
+// a field as it is.
+type PostEdit struct {
+	Caption        *string
+	BasePriceCents *int64
+	Currency       string
+	ClearPrice     bool
+	TurnaroundDays *int
+}
+
+// UpdatePost changes the editable fields of a post.
+func UpdatePost(ctx context.Context, tx pgx.Tx, postID string, e PostEdit) error {
+	if e.BasePriceCents != nil && e.Currency == "" {
+		return ErrPriceWithoutCurrency
+	}
+	_, err := tx.Exec(ctx, `UPDATE post SET
+		caption = coalesce($2, caption),
+		turnaround_days = coalesce($3, turnaround_days),
+		base_price_cents = CASE WHEN $6 THEN NULL WHEN $4::bigint IS NOT NULL THEN $4 ELSE base_price_cents END,
+		currency = CASE WHEN $6 THEN NULL WHEN $4::bigint IS NOT NULL THEN $5 ELSE currency END
+		WHERE id = $1`, postID, e.Caption, e.TurnaroundDays, e.BasePriceCents, e.Currency, e.ClearPrice)
+	return translate(err)
+}
+
 // PostOwner returns a post's designer and its media keys.
 func PostOwner(ctx context.Context, tx pgx.Tx, postID string) (designerID string, keys []string, err error) {
 	if err = tx.QueryRow(ctx, `SELECT designer_id FROM post WHERE id = $1`, postID).Scan(&designerID); err != nil {
@@ -664,6 +688,25 @@ func SetCommentLike(ctx context.Context, tx pgx.Tx, commentID, accountID string,
 	}
 	c, err := scanComment(tx.QueryRow(ctx, `SELECT `+commentCols+` FROM comment c JOIN account a ON a.id = c.author_id WHERE c.id = $2`, accountID, commentID))
 	return c, translate(err)
+}
+
+// CommentAuthors returns who wrote a comment and who owns its post.
+func CommentAuthors(ctx context.Context, tx pgx.Tx, commentID string) (postID, authorID, postOwnerAccountID string, err error) {
+	err = tx.QueryRow(ctx, `SELECT c.post_id::text, c.author_id::text, d.account_id::text
+		FROM comment c JOIN post p ON p.id = c.post_id JOIN designer_profile d ON d.id = p.designer_id
+		WHERE c.id = $1`, commentID).Scan(&postID, &authorID, &postOwnerAccountID)
+	return postID, authorID, postOwnerAccountID, translate(err)
+}
+
+// DeleteComment removes a comment with its replies and takes them off the
+// post's comment count.
+func DeleteComment(ctx context.Context, tx pgx.Tx, postID, commentID string) error {
+	tag, err := tx.Exec(ctx, `DELETE FROM comment WHERE id = $1 OR parent_id = $1`, commentID)
+	if err != nil {
+		return translate(err)
+	}
+	_, err = tx.Exec(ctx, `UPDATE post SET comment_count = greatest(comment_count - $2, 0) WHERE id = $1`, postID, tag.RowsAffected())
+	return err
 }
 
 // AddShare records the account's share of a post once and returns the new
