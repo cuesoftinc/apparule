@@ -1085,6 +1085,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
       const SizedBox(height: AppSpaceTokens.s16),
       MoneyInput(
         label: context.l10n.copy032,
+        hintText: context.l10n.fieldHintAmount,
         controller: _budget,
         currency: _currency,
         leading: true,

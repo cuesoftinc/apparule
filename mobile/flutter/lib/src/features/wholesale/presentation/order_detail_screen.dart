@@ -332,6 +332,7 @@ class _AcceptFormState extends State<_AcceptForm> {
                 l10n.wholesaleQtySize(line.sizeLabel),
                 '${line.quantity}',
               ].join(' · '),
+              hintText: l10n.fieldHintAmount,
               controller: _prices[line.id],
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
@@ -339,6 +340,7 @@ class _AcceptFormState extends State<_AcceptForm> {
             ),
           AppTextField(
             label: l10n.wholesaleLeadField,
+            hintText: l10n.fieldHintLeadDays,
             controller: _lead,
             keyboardType: TextInputType.number,
             inputFormatters: <TextInputFormatter>[
@@ -347,6 +349,7 @@ class _AcceptFormState extends State<_AcceptForm> {
           ),
           AppTextField(
             label: l10n.orderAcceptNote,
+            hintText: l10n.fieldHintNoteBuyer,
             controller: _note,
             minLines: 2,
             maxLines: 4,

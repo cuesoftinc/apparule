@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -63,6 +64,49 @@ class AppStepIndicator extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// AppStepFrame — a step indicator pinned above a step's body: the indicator
+/// keeps its own band with a gap under it, and the body (a scrolling form)
+/// is clipped to the room below, so rows scroll under the band and never
+/// into the indicator's label.
+class AppStepFrame extends StatelessWidget {
+  const AppStepFrame({
+    required this.indicator,
+    required this.child,
+    this.padding = const EdgeInsets.fromLTRB(
+      AppLayoutTokens.pageMargin,
+      AppSpaceTokens.s12,
+      AppLayoutTokens.pageMargin,
+      0,
+    ),
+    super.key,
+  });
+
+  /// The [AppStepIndicator].
+  final Widget indicator;
+
+  /// The step body; it fills the room under the indicator.
+  final Widget child;
+
+  /// The room around the indicator; the gap under it is added.
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Padding(
+          padding: padding.add(
+            const EdgeInsets.only(bottom: AppSpaceTokens.s12),
+          ),
+          child: indicator,
+        ),
+        Expanded(child: ClipRect(child: child)),
+      ],
     );
   }
 }

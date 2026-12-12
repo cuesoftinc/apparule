@@ -203,6 +203,7 @@ class _AppCodeInputState extends State<AppCodeInput> {
                 child: Opacity(
                   opacity: 0,
                   child: TextField(
+                    // hint-exempt: the cells above show the code
                     controller: _controller,
                     focusNode: _focus,
                     enabled: widget.enabled,

@@ -84,12 +84,14 @@ class _VerificationCardState extends State<VerificationCard> {
               if (v.canRequest) ...<Widget>[
                 AppTextField(
                   label: l10n.verificationEvidenceUrl,
+                  hintText: l10n.fieldHintUrl,
                   controller: _url,
                   keyboardType: TextInputType.url,
                   enabled: !_sending,
                 ),
                 AppTextField(
                   label: l10n.verificationNote,
+                  hintText: l10n.fieldHintNoteStaff,
                   controller: _note,
                   minLines: 2,
                   maxLines: 4,

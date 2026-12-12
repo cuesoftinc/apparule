@@ -170,6 +170,7 @@ class _HeightFieldState extends State<HeightField> {
                     label: l10n.heightFeetA11y,
                     controller: _feet,
                     suffix: l10n.heightFeetSuffix,
+                    hint: l10n.fieldHintHeightFeet,
                     invalid: widget.invalid,
                     keyboardType: TextInputType.number,
                     pattern: RegExp(r'^\d{0,1}$'),
@@ -182,6 +183,7 @@ class _HeightFieldState extends State<HeightField> {
                     label: l10n.heightInchesA11y,
                     controller: _inches,
                     suffix: l10n.heightInchesSuffix,
+                    hint: l10n.fieldHintHeightInches,
                     invalid: widget.invalid || inchesBad,
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
@@ -198,6 +200,7 @@ class _HeightFieldState extends State<HeightField> {
               label: l10n.heightCmA11y,
               controller: _cm,
               suffix: l10n.heightUnitCm,
+              hint: l10n.fieldHintHeightCm,
               invalid: widget.invalid,
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
@@ -222,6 +225,7 @@ class _HeightFieldState extends State<HeightField> {
     required String label,
     required TextEditingController controller,
     required String suffix,
+    required String hint,
     required bool invalid,
     required TextInputType keyboardType,
     required RegExp pattern,
@@ -234,6 +238,7 @@ class _HeightFieldState extends State<HeightField> {
       child: AppTextField(
         controller: controller,
         unit: suffix,
+        hintText: hint,
         invalid: invalid,
         enabled: widget.enabled,
         keyboardType: keyboardType,

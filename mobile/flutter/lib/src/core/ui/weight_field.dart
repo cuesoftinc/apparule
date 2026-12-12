@@ -96,6 +96,7 @@ class _WeightFieldState extends State<WeightField> {
           child: AppTextField(
             controller: _box,
             unit: _pounds ? l10n.weightUnitLb : l10n.weightUnitKg,
+            hintText: _pounds ? l10n.fieldHintWeightLb : l10n.fieldHintWeightKg,
             invalid: _outOfRange,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             textInputAction: TextInputAction.done,

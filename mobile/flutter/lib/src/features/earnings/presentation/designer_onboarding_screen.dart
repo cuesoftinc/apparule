@@ -102,12 +102,14 @@ class _DesignerOnboardingScreenState
       children: <Widget>[
         AppTextField(
           label: l10n.designerOnboardingDisplayName,
+          hintText: l10n.fieldHintBrandName,
           controller: _displayName,
           textCapitalization: TextCapitalization.words,
           onChanged: (_) => setState(() {}),
         ),
         AppTextField(
           label: l10n.designerOnboardingUsername,
+          hintText: l10n.fieldHintUsername,
           controller: _username,
           helperText: l10n.designerOnboardingUsernameHelper(_username.text),
           autofillHints: const <String>[AutofillHints.username],

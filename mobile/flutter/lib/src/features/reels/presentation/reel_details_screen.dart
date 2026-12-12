@@ -287,6 +287,7 @@ class _ReelDetailsState extends ConsumerState<_ReelDetails> {
     );
     final caption = AppTextField(
       label: l10n.reelCaptionLabel,
+      hintText: l10n.fieldHintReelCaption,
       controller: _caption,
       maxLength: _maxCaption,
       textCapitalization: TextCapitalization.sentences,
@@ -316,6 +317,7 @@ class _ReelDetailsState extends ConsumerState<_ReelDetails> {
       controller: _price,
       currency: currency,
       label: l10n.reelPriceLabel,
+      hintText: l10n.fieldHintAmount,
       helperText: l10n.reelPriceHelper,
       readOnly: true,
       leading: true,
@@ -392,6 +394,7 @@ class _ReelDetailsState extends ConsumerState<_ReelDetails> {
             ),
             AppTextField(
               label: l10n.reelCaptionLabel,
+              hintText: l10n.fieldHintReelCaption,
               controller: _caption,
               maxLength: _maxCaption,
               textCapitalization: TextCapitalization.sentences,
@@ -413,6 +416,7 @@ class _ReelDetailsState extends ConsumerState<_ReelDetails> {
               controller: _price,
               currency: currency,
               label: l10n.reelPriceLabel,
+              hintText: l10n.fieldHintAmount,
               helperText: l10n.reelPriceHelper,
               readOnly: true,
               leading: true,

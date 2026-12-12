@@ -136,6 +136,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     );
     final identifierField = AppTextField(
       label: phoneEnabled ? l10n.signInIdentifierLabel : l10n.signInEmailLabel,
+      hintText: l10n.fieldHintEmail,
       controller: _identifier,
       errorText: fieldError,
       keyboardType: TextInputType.emailAddress,

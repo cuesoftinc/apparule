@@ -385,6 +385,7 @@ class _CollectionState extends ConsumerState<_Collection> {
           const SizedBox(height: AppSpaceTokens.s12),
           AppTextField(
             label: l10n.wholesaleOrderNote,
+            hintText: l10n.padRequestHintNotes,
             controller: _note,
             minLines: 2,
             maxLines: 4,
@@ -550,6 +551,7 @@ class _SampleFormState extends State<_SampleForm> {
         ),
         AppTextField(
           label: l10n.wholesaleSampleNote,
+          hintText: l10n.padRequestHintNotes,
           controller: _note,
           minLines: 2,
           maxLines: 4,
@@ -595,6 +597,7 @@ class _InquiryFormState extends State<InquiryForm> {
       children: <Widget>[
         AppTextField(
           label: l10n.inquirySubject,
+          hintText: l10n.fieldHintSubject,
           controller: _subject,
           maxLength: 120,
         ),

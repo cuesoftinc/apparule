@@ -320,6 +320,7 @@ class _EditForm extends StatelessWidget {
     const gap = SizedBox(height: AppLayoutTokens.blockGap);
     final name = AppTextField(
       label: l10n.editProfileDisplayName,
+      hintText: l10n.fieldHintDisplayName,
       controller: displayName,
       helperText: l10n.editProfileDisplayNameHelper,
       textInputAction: TextInputAction.next,
@@ -333,11 +334,13 @@ class _EditForm extends StatelessWidget {
     );
     final cityField = AppTextField(
       label: l10n.editProfileCity,
+      hintText: l10n.padRequestHintCity,
       controller: city,
       textInputAction: TextInputAction.next,
     );
     final stateField = AppTextField(
       label: l10n.editProfileState,
+      hintText: l10n.fieldHintState,
       controller: state,
       textInputAction: TextInputAction.done,
     );

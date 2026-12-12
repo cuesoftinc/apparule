@@ -193,6 +193,7 @@ class _AdAddBudgetScreenState extends ConsumerState<AdAddBudgetScreen> {
                       ),
                       child: MoneyInput(
                         label: context.l10n.copy037,
+                        hintText: context.l10n.fieldHintAmount,
                         controller: _amount,
                         currency: c.currency,
                         leading: true,

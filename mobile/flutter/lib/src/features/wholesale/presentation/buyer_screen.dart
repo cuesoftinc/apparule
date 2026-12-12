@@ -173,6 +173,7 @@ class _BuyerBodyState extends ConsumerState<_BuyerBody> {
               ),
               AppTextField(
                 label: l10n.buyerStoreName,
+                hintText: l10n.fieldHintStoreName,
                 controller: _name,
                 errorText: _error,
                 maxLength: 120,
@@ -189,22 +190,26 @@ class _BuyerBodyState extends ConsumerState<_BuyerBody> {
               ),
               AppTextField(
                 label: l10n.buyerCity,
+                hintText: l10n.padRequestHintCity,
                 controller: _city,
                 enabled: !_saving,
               ),
               AppTextField(
                 label: l10n.buyerCountry,
+                hintText: l10n.fieldHintCountryName,
                 controller: _country,
                 enabled: !_saving,
               ),
               AppTextField(
                 label: l10n.buyerWebsite,
+                hintText: l10n.fieldHintUrl,
                 controller: _website,
                 keyboardType: TextInputType.url,
                 enabled: !_saving,
               ),
               AppTextField(
                 label: l10n.buyerAbout,
+                hintText: l10n.fieldHintStoreAbout,
                 controller: _about,
                 minLines: 3,
                 maxLines: 6,

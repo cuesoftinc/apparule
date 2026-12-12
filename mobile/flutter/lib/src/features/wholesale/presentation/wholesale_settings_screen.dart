@@ -136,6 +136,7 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
         const SizedBox(height: AppSpaceTokens.s12),
         AppTextField(
           label: l10n.wholesaleMinOrderField,
+          hintText: l10n.fieldHintCount,
           controller: _units,
           keyboardType: TextInputType.number,
           inputFormatters: digits,
@@ -144,6 +145,7 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
         const SizedBox(height: AppSpaceTokens.s12),
         AppTextField(
           label: l10n.wholesaleLeadField,
+          hintText: l10n.fieldHintLeadDays,
           controller: _lead,
           keyboardType: TextInputType.number,
           inputFormatters: digits,
@@ -152,6 +154,7 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
         const SizedBox(height: AppSpaceTokens.s12),
         AppTextField(
           label: l10n.wholesaleTermsField,
+          hintText: l10n.fieldHintTerms,
           controller: _terms,
           minLines: 3,
           maxLines: 6,
@@ -316,18 +319,21 @@ class _LookFormState extends ConsumerState<_LookForm> {
       children: <Widget>[
         AppTextField(
           label: l10n.wholesaleLookPrice,
+          hintText: l10n.fieldHintAmount,
           controller: _price,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           enabled: !_saving,
         ),
         AppTextField(
           label: l10n.wholesaleLookCurrency,
+          hintText: l10n.fieldHintCurrencyCode,
           controller: _currency,
           maxLength: 3,
           enabled: !_saving,
         ),
         AppTextField(
           label: l10n.wholesaleLookMinUnits,
+          hintText: l10n.fieldHintCount,
           controller: _units,
           keyboardType: TextInputType.number,
           inputFormatters: <TextInputFormatter>[

@@ -94,14 +94,16 @@ class _ParcelFormState extends State<_ParcelForm> {
     final garment = widget.garments
         .where((g) => g.type == _garment)
         .firstOrNull;
-    Widget field(String key, String label, String help) => AppTextField(
-      label: label,
-      helperText: help,
-      controller: _c[key],
-      errorText: _errors[key],
-      invalid: _errors.containsKey(key),
-      keyboardType: TextInputType.number,
-    );
+    Widget field(String key, String label, String help, String hint) =>
+        AppTextField(
+          label: label,
+          hintText: hint,
+          helperText: help,
+          controller: _c[key],
+          errorText: _errors[key],
+          invalid: _errors.containsKey(key),
+          keyboardType: TextInputType.number,
+        );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -131,10 +133,30 @@ class _ParcelFormState extends State<_ParcelForm> {
             if (picked != null) setState(() => _garment = picked);
           },
         ),
-        field('weight_g', l10n.parcelWeight, l10n.parcelWeightHelp),
-        field('length_cm', l10n.parcelLength, l10n.parcelLengthHelp),
-        field('width_cm', l10n.parcelWidth, l10n.parcelWidthHelp),
-        field('height_cm', l10n.parcelHeight, l10n.parcelHeightHelp),
+        field(
+          'weight_g',
+          l10n.parcelWeight,
+          l10n.parcelWeightHelp,
+          l10n.fieldHintParcelWeight,
+        ),
+        field(
+          'length_cm',
+          l10n.parcelLength,
+          l10n.parcelLengthHelp,
+          l10n.fieldHintParcelSize,
+        ),
+        field(
+          'width_cm',
+          l10n.parcelWidth,
+          l10n.parcelWidthHelp,
+          l10n.fieldHintParcelSize,
+        ),
+        field(
+          'height_cm',
+          l10n.parcelHeight,
+          l10n.parcelHeightHelp,
+          l10n.fieldHintParcelSize,
+        ),
         Button(
           label: l10n.parcelSave,
           expand: true,
@@ -249,10 +271,12 @@ class _CustomsFormState extends State<_CustomsForm> {
       String key,
       String errorKey,
       String label,
-      String help, {
+      String help,
+      String hint, {
       TextInputType? type,
     }) => AppTextField(
       label: label,
+      hintText: hint,
       helperText: help,
       controller: _rows[i][key],
       errorText: _errors['customs[$i].$errorKey'],
@@ -277,6 +301,7 @@ class _CustomsFormState extends State<_CustomsForm> {
             'description',
             l10n.customsContents,
             l10n.customsContentsHelp,
+            l10n.fieldHintCustomsContents,
           ),
           AppSelectField(
             key: ValueKey<String>('hs-picker-$i'),
@@ -311,6 +336,7 @@ class _CustomsFormState extends State<_CustomsForm> {
             'hs_code',
             l10n.customsHsCode,
             l10n.customsHsHelp,
+            l10n.fieldHintHsCode,
             type: TextInputType.number,
           ),
           field(
@@ -319,6 +345,7 @@ class _CustomsFormState extends State<_CustomsForm> {
             'quantity',
             l10n.customsQuantity,
             l10n.customsQuantityHelp,
+            l10n.fieldHintCount,
             type: TextInputType.number,
           ),
           field(
@@ -327,6 +354,7 @@ class _CustomsFormState extends State<_CustomsForm> {
             'declared_cents',
             l10n.customsDeclared(currencySymbol(widget.currency)),
             l10n.customsDeclaredHelp,
+            l10n.fieldHintAmount,
             type: const TextInputType.numberWithOptions(decimal: true),
           ),
           field(
@@ -335,6 +363,7 @@ class _CustomsFormState extends State<_CustomsForm> {
             'origin_country',
             l10n.customsMadeIn,
             l10n.customsMadeInHelp,
+            l10n.fieldHintMadeIn,
           ),
         ],
         if (_errors['customs'] case final message?)

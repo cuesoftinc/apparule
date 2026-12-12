@@ -79,6 +79,7 @@ class _ClientFormState extends State<_ClientForm> {
         children: <Widget>[
           AppTextField(
             label: l10n.clientNameLabel,
+            hintText: l10n.padRequestHintName,
             controller: _name,
             maxLength: 80,
             textCapitalization: TextCapitalization.words,
@@ -90,6 +91,7 @@ class _ClientFormState extends State<_ClientForm> {
           ),
           AppTextField(
             label: l10n.clientContactLabel,
+            hintText: l10n.fieldHintPhoneOrEmail,
             controller: _contact,
             maxLength: 80,
             keyboardType: TextInputType.emailAddress,
@@ -97,6 +99,7 @@ class _ClientFormState extends State<_ClientForm> {
           ),
           AppTextField(
             label: l10n.clientNotesLabel,
+            hintText: l10n.fieldHintClientNotes,
             controller: _notes,
             maxLines: 3,
             minLines: 3,

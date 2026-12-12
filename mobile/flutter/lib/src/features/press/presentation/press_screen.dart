@@ -170,6 +170,7 @@ class _PressBodyState extends ConsumerState<_PressBody> {
               ),
               AppTextField(
                 label: l10n.pressOutlet,
+                hintText: l10n.fieldHintOutlet,
                 controller: _outlet,
                 errorText: _error,
                 maxLength: 120,
@@ -177,23 +178,27 @@ class _PressBodyState extends ConsumerState<_PressBody> {
               ),
               AppTextField(
                 label: l10n.pressOutletUrl,
+                hintText: l10n.fieldHintUrl,
                 controller: _url,
                 keyboardType: TextInputType.url,
                 enabled: !_saving,
               ),
               AppTextField(
                 label: l10n.pressJobTitle,
+                hintText: l10n.fieldHintRole,
                 controller: _role,
                 maxLength: 80,
                 enabled: !_saving,
               ),
               AppTextField(
                 label: l10n.pressCountry,
+                hintText: l10n.fieldHintCountryName,
                 controller: _country,
                 enabled: !_saving,
               ),
               AppTextField(
                 label: l10n.pressBio,
+                hintText: l10n.fieldHintPressBio,
                 controller: _bio,
                 minLines: 3,
                 maxLines: 6,

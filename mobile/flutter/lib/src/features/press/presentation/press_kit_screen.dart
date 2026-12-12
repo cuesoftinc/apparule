@@ -355,6 +355,7 @@ class _KitEditorState extends ConsumerState<_KitEditor> {
       children: <Widget>[
         AppTextField(
           label: l10n.pressKitBio,
+          hintText: l10n.fieldHintPressKitBio,
           controller: _bio,
           minLines: 4,
           maxLines: 8,
@@ -364,12 +365,14 @@ class _KitEditorState extends ConsumerState<_KitEditor> {
         const SizedBox(height: AppSpaceTokens.s12),
         AppTextField(
           label: l10n.pressKitContactName,
+          hintText: l10n.padRequestHintName,
           controller: _name,
           enabled: !_saving,
         ),
         const SizedBox(height: AppSpaceTokens.s12),
         AppTextField(
           label: l10n.pressKitContactEmail,
+          hintText: l10n.fieldHintEmail,
           controller: _email,
           keyboardType: TextInputType.emailAddress,
           enabled: !_saving,
@@ -377,6 +380,7 @@ class _KitEditorState extends ConsumerState<_KitEditor> {
         const SizedBox(height: AppSpaceTokens.s12),
         AppTextField(
           label: l10n.pressKitContactPhone,
+          hintText: l10n.fieldHintPhone,
           controller: _phone,
           keyboardType: TextInputType.phone,
           enabled: !_saving,
