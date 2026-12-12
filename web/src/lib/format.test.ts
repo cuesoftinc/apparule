@@ -228,7 +228,11 @@ describe("event and age phrases (Discover, post detail)", () => {
 
 describe("joinPlace", () => {
   it("drops empty parts and repeats", () => {
-    expect(joinPlace(["Lagos", "lagos", null, "Nigeria"])).toBe("Lagos, Nigeria");
-    expect(joinPlace(["Landmark Centre", "Lagos"])).toBe("Landmark Centre, Lagos");
+    expect(joinPlace(["Lagos", "lagos", null, "Nigeria"])).toBe(
+      "Lagos, Nigeria",
+    );
+    expect(joinPlace(["Landmark Centre", "Lagos"])).toBe(
+      "Landmark Centre, Lagos",
+    );
   });
 });
