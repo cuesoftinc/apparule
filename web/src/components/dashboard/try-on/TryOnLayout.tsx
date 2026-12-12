@@ -25,7 +25,10 @@ export function TryOnLayout({
   className?: string;
 }) {
   return (
-    <div data-testid="try-on-layout" className={clsx(TRY_ON_GRID, className)}>
+    <div
+      data-testid="try-on-layout"
+      className={clsx(TRY_ON_GRID, "max-md:px-page", className)}
+    >
       <div data-slot="stage" className="min-w-0">
         {stage}
       </div>

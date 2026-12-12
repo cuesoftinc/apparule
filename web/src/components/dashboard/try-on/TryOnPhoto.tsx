@@ -67,13 +67,13 @@ function noticeFor(
     case "no_person":
       if (state.next === "choose_look") {
         return {
-          title: N_("Choose Your Body Look"),
+          title: N_("Pick Your Skin Tone"),
           body: N_(
-            "Your measurements are saved. Choose your body look so this look can be shown on you.",
+            "Your body is built from your measurements. Pick the skin tone closest to yours so this look can be shown on you.",
           ),
           action: {
-            label: N_("Choose Body Look"),
-            href: "/dashboard/measure#body-look",
+            label: N_("Pick Skin Tone"),
+            href: "/dashboard/measure#skin-tone",
           },
         };
       }

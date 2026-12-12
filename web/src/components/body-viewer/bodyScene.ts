@@ -53,6 +53,8 @@ export interface BodySceneOptions {
   view?: BodyView;
   /** The garment material's look when the model loads (see setGarmentLook). */
   garment?: GarmentLook | null;
+  /** The wearer's skin (sRGB hex): a body with plain skin and no skin picture takes it; a textured body keeps its own. */
+  skin?: string | null;
   /** Called once when the model and lighting are ready. */
   onReady?: () => void;
   onError?: (error: Error) => void;
@@ -68,10 +70,44 @@ export type FigureTone = "deep" | "light";
 /** Relative luminance at or above which skin is read as light; the exporter writes `apparule.skin_luminance` on the scene. */
 export const LIGHT_SKIN_LUMINANCE = 0.2;
 
-export function figureTone(userData: Record<string, unknown>): FigureTone {
-  const luminance = (
+/** Relative luminance of an sRGB hex colour (#rrggbb). */
+export function colourLuminance(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+}
+
+/** Gives every plain "skin" material (no picture on it) the wearer's colour; returns how many were set. */
+export function applySkinColour(root: Object3D, hex: string): number {
+  let set = 0;
+  root.traverse((o) => {
+    const mesh = o as Mesh;
+    if (!mesh.isMesh) return;
+    for (const m of Array.isArray(mesh.material)
+      ? mesh.material
+      : [mesh.material]) {
+      const skin = m as MeshPhysicalMaterial;
+      if (skin.name !== "skin" || skin.map) continue;
+      skin.color.set(hex);
+      skin.needsUpdate = true;
+      set += 1;
+    }
+  });
+  return set;
+}
+
+/** The tone of the body: the exporter's own skin luminance, else the wearer's skin colour, else deep. */
+export function figureTone(
+  userData: Record<string, unknown>,
+  skin?: string | null,
+): FigureTone {
+  const written = (
     userData.apparule as { skin_luminance?: unknown } | undefined
   )?.skin_luminance;
+  const luminance =
+    typeof written === "number" ? written : skin ? colourLuminance(skin) : null;
   return typeof luminance === "number" && luminance >= LIGHT_SKIN_LUMINANCE
     ? "light"
     : "deep";
@@ -476,6 +512,7 @@ export async function createBodyScene(
       });
       mesh.material = next.length === 1 ? next[0] : next;
     });
+    if (options.skin) applySkinColour(model, options.skin);
     if (options.garment) applyGarmentLook(model, options.garment);
     scene.add(model);
 
@@ -540,8 +577,10 @@ export async function createBodyScene(
       (contact?.material as MeshBasicMaterial).opacity = look.contact;
       if (rim) {
         rim.intensity =
-          figureTone((body?.userData ?? {}) as Record<string, unknown>) ===
-          "deep"
+          figureTone(
+            (body?.userData ?? {}) as Record<string, unknown>,
+            options.skin,
+          ) === "deep"
             ? look.rimDeep
             : look.rim;
       }
@@ -626,7 +665,10 @@ export async function createBodyScene(
   options.onReady?.();
 
   return {
-    tone: figureTone((body?.userData ?? {}) as Record<string, unknown>),
+    tone: figureTone(
+      (body?.userData ?? {}) as Record<string, unknown>,
+      options.skin,
+    ),
     setView,
     setGarmentLook(look: GarmentLook) {
       return body ? applyGarmentLook(body, look) : 0;

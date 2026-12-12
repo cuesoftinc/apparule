@@ -1,6 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
-import { ShaderChunk } from "three";
 import {
+  Group,
+  Mesh,
+  MeshPhysicalMaterial,
+  PlaneGeometry,
+  ShaderChunk,
+  Texture,
+} from "three";
+import {
+  applySkinColour,
   DIRECT_DIFFUSE,
   figureTone,
   LIGHT_SKIN_LUMINANCE,
@@ -62,5 +70,35 @@ describe("theme look", () => {
     style.mockReturnValue({ colorScheme: "" } as CSSStyleDeclaration);
     expect(sceneTheme(el)).toBe("light");
     style.mockRestore();
+  });
+});
+
+describe("the wearer's skin on a plain body", () => {
+  const meshOf = (name: string, map?: Texture) => {
+    const material = new MeshPhysicalMaterial({ map });
+    material.name = name;
+    return new Mesh(new PlaneGeometry(), material);
+  };
+
+  it("colours a plain skin material and leaves a textured one and the garment alone", () => {
+    const root = new Group();
+    const plain = meshOf("skin");
+    const textured = meshOf("skin", new Texture());
+    const garment = meshOf("garment");
+    root.add(plain, textured, garment);
+    const before = garment.material.color.getHex();
+    expect(applySkinColour(root, "#68462e")).toBe(1);
+    expect(plain.material.color.getHexString()).not.toBe(
+      textured.material.color.getHexString(),
+    );
+    expect(garment.material.color.getHex()).toBe(before);
+  });
+
+  it("takes the tone from the wearer's skin when the model has no luminance", () => {
+    expect(figureTone({}, "#68462e")).toBe("deep");
+    expect(figureTone({}, "#ebc5b0")).toBe("light");
+    expect(figureTone({ apparule: { skin_luminance: 0.05 } }, "#ebc5b0")).toBe(
+      "deep",
+    );
   });
 });

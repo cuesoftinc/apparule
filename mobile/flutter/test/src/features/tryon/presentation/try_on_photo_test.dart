@@ -341,8 +341,8 @@ void main() {
           ..noPerson = true
           ..noPersonNext = NoPersonError.chooseLook,
       );
-      expect(find.text('Choose Your Body Look'), findsOneWidget);
-      expect(find.text('Choose Body Look'), findsOneWidget);
+      expect(find.text('Pick Your Skin Tone'), findsOneWidget);
+      expect(find.text('Pick Skin Tone'), findsOneWidget);
       expect(find.text('Take Measurements'), findsNothing);
     });
 

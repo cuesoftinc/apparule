@@ -2141,9 +2141,9 @@
     "description": "Under the picture: it is generated and the fit is read in the 3D view."
   },
   "tryOnPhotoFailedLine": "Your picture could not be shown.",
-  "tryOnNeedsLookTitle": "Choose Your Body Look",
-  "tryOnNeedsLookLine": "Your measurements are saved. Choose your body look so this look can be shown on you.",
-  "tryOnNeedsLookCta": "Choose Body Look",
+  "tryOnNeedsLookTitle": "Pick Your Skin Tone",
+  "tryOnNeedsLookLine": "Your body is built from your measurements. Pick the skin tone closest to yours so this look can be shown on you.",
+  "tryOnNeedsLookCta": "Pick Skin Tone",
   "tryOnNeedsPersonLine": "Add your photo or measurements to see this look on you.",
   "tryOnPhotoRateLimitedLine": "Try again in a few minutes",
   "@tryOnPhotoRateLimitedLine": {

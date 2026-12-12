@@ -26,4 +26,13 @@ describe("lookName", () => {
     expect([...name]).toHaveLength(60);
     expect(name.endsWith("…")).toBe(true);
   });
+
+  it("cuts a long caption without a full stop at its first comma", () => {
+    expect(
+      lookName(
+        "Aso-ebi for a London-Lagos wedding, 8 bridesmaids across 4 fabrics",
+      ),
+    ).toBe("Aso-ebi for a London-Lagos wedding");
+    expect(lookName("Red, bold")).toBe("Red, bold");
+  });
 });

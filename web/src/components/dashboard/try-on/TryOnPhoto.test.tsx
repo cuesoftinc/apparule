@@ -98,8 +98,8 @@ describe("TryOnPhoto", () => {
     setup({ kind: "no_person", next: "choose_look" });
     expect(screen.queryByText("Add Your Measurements")).toBeNull();
     expect(
-      screen.getByRole("link", { name: "Choose Body Look" }),
-    ).toHaveAttribute("href", "/dashboard/measure#body-look");
+      screen.getByRole("link", { name: "Pick Skin Tone" }),
+    ).toHaveAttribute("href", "/dashboard/measure#skin-tone");
   });
 
   it("Delete This Picture asks to confirm before it deletes", async () => {
