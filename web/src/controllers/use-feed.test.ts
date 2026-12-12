@@ -168,8 +168,11 @@ describe("useFeed", () => {
     expect(result.current.caughtUp).toBe(false);
 
     // the retry control calls loadMore again: error clears, page appends
-    feed.mockResolvedValueOnce({ items: [post("p2")], next_cursor: null });
+    // scrolling alone does not ask again
     await act(() => result.current.loadMore());
+    expect(result.current.loadMoreError).toBe(true);
+    feed.mockResolvedValueOnce({ items: [post("p2")], next_cursor: null });
+    await act(() => result.current.loadMore(true));
     expect(result.current.loadMoreError).toBe(false);
     expect(result.current.posts.map((p) => p.id)).toEqual(["p1", "p2"]);
     expect(result.current.caughtUp).toBe(true);

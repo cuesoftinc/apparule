@@ -89,7 +89,7 @@ export function PostList({
     const cards = [...list.querySelectorAll(":scope > li")].slice(-3);
     if (cards.length === 0) return;
     const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) void loadMore();
+      if (entries.some((entry) => entry.isIntersecting)) void loadMore(false);
     }, prefetchOptions(list));
     for (const card of cards) observer.observe(card);
     return () => observer.disconnect();
@@ -247,7 +247,7 @@ export function PostList({
             kind="secondary"
             size="sm"
             data-testid={`${testId}-load-more-retry`}
-            onClick={() => void feed.loadMore()}
+            onClick={() => void feed.loadMore(true)}
           >
             {t("Retry")}
           </Button>
