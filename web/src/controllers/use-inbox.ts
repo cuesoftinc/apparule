@@ -8,6 +8,7 @@
 // page draws its layout once). A folder's answer that lands after the person
 // has switched folders is dropped.
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { Page } from "@/lib/api";
 import type { InboxItem, UnreadCounts } from "@/models";
 import {
   messagesRepo,
@@ -15,6 +16,7 @@ import {
 } from "@/models/repositories/messages-repo";
 import { hiddenConversations } from "@/lib/hidden-conversations";
 import { useOnBlockChange } from "./block-events";
+import { useRefreshOnFocus } from "./use-refresh-on-focus";
 import {
   pollEvery,
   useRealtimeConnected,
@@ -30,6 +32,39 @@ interface InboxState {
   items: InboxItem[];
   failed: boolean;
   next: string | null;
+  /** The rows page one answered with; a refresh swaps these and keeps the pages after them. */
+  firstIds: Set<string>;
+  more: "idle" | "loading" | "failed";
+}
+
+/** Page one read again: it replaces the first page and keeps the pages loaded after it. */
+function withFirstPage(
+  prev: InboxState | null,
+  folder: InboxFolder,
+  page: Page<InboxItem>,
+): InboxState {
+  const firstIds = new Set(page.items.map((i) => i.id));
+  if (!prev || prev.folder !== folder || prev.failed) {
+    return {
+      folder,
+      items: page.items,
+      failed: false,
+      next: page.next_cursor ?? null,
+      firstIds,
+      more: "idle",
+    };
+  }
+  const tail = prev.items.filter(
+    (i) => !prev.firstIds.has(i.id) && !firstIds.has(i.id),
+  );
+  return {
+    folder,
+    items: [...page.items, ...tail],
+    failed: false,
+    next: tail.length === 0 ? (page.next_cursor ?? null) : prev.next,
+    firstIds,
+    more: prev.more,
+  };
 }
 
 export function useInbox(folder: InboxFolder) {
@@ -51,12 +86,7 @@ export function useInbox(folder: InboxFolder) {
           if (!current()) return;
           const commit = () => {
             if (!current()) return;
-            setState({
-              folder,
-              items: page.items,
-              failed: false,
-              next: page.next_cursor,
-            });
+            setState((prev) => withFirstPage(prev, folder, page));
           };
           if (folder === "requests") {
             setHasRequests(page.items.length > 0);
@@ -88,7 +118,14 @@ export function useInbox(folder: InboxFolder) {
           setState((prev) =>
             prev && prev.folder === folder && prev.items.length > 0
               ? prev
-              : { folder, items: [], failed: true, next: null },
+              : {
+                  folder,
+                  items: [],
+                  failed: true,
+                  next: null,
+                  firstIds: new Set(),
+                  more: "idle",
+                },
           );
         },
       ),
@@ -124,21 +161,42 @@ export function useInbox(folder: InboxFolder) {
   // The post-block step: a blocked person's direct chat leaves the inbox.
   useOnBlockChange(() => void load());
 
+  // A return to the tab reads page one again; the pages below stay.
+  useRefreshOnFocus(() => void load());
+
+  const moreBusy = useRef(false);
   const loadMore = useCallback(() => {
     const cursor = state?.folder === folder ? state.next : null;
-    if (!cursor) return Promise.resolve();
+    if (!cursor || moreBusy.current) return Promise.resolve();
+    moreBusy.current = true;
+    setState((prev) =>
+      prev && prev.folder === folder ? { ...prev, more: "loading" } : prev,
+    );
     return messagesRepo.inbox(folder, cursor).then(
-      (page) =>
+      (page) => {
+        moreBusy.current = false;
         setState((prev) =>
           shown.current === folder && prev && prev.folder === folder
             ? {
                 ...prev,
-                items: [...prev.items, ...page.items],
-                next: page.next_cursor,
+                items: [
+                  ...prev.items,
+                  ...page.items.filter(
+                    (i) => !prev.items.some((p) => p.id === i.id),
+                  ),
+                ],
+                next: page.next_cursor ?? null,
+                more: "idle",
               }
             : prev,
-        ),
-      () => undefined,
+        );
+      },
+      () => {
+        moreBusy.current = false;
+        setState((prev) =>
+          prev && prev.folder === folder ? { ...prev, more: "failed" } : prev,
+        );
+      },
     );
   }, [folder, state]);
 
@@ -149,6 +207,8 @@ export function useInbox(folder: InboxFolder) {
     loading: current === null,
     error: current?.failed === true,
     hasMore: Boolean(current?.next),
+    loadingMore: current?.more === "loading",
+    loadMoreFailed: current?.more === "failed",
     unread,
     /** Requests holds a conversation (read or not); null until known. */
     hasRequests,
