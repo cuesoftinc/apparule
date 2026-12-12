@@ -12,6 +12,8 @@ import { PARENT_CONSENT_NOTICES } from "@/models/entities/notification";
 import { notificationsRepo } from "@/models/repositories/notifications-repo";
 import { postsRepo } from "@/models/repositories/posts-repo";
 import { onBlockChange } from "./block-events";
+import { usePagedList } from "./use-paged-list";
+import { useRefreshOnFocus } from "./use-refresh-on-focus";
 
 /** Window event: the Notifications page marked everything read. */
 const READ_EVENT = "apparule:notifications-read";
@@ -26,13 +28,31 @@ export const ORDER_NOTIFICATION_KINDS: readonly NotificationKind[] = [
 /** The shell's badge reads after the screen's own data has started, not beside it. */
 const BADGE_READ_DELAY_MS = 2500;
 
+/** What `error` holds when the list failed; the screen shows its own words. */
+const FAILURE = "failed";
+
 export function useNotifications({ deferLoad = false } = {}) {
-  const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [waited, setWaited] = useState(false);
+  const armed = !deferLoad || waited;
+  // Once this instance marked everything read, a refresh keeps its rows' read
+  // marks so the visit still shows which were new.
+  const visited = useRef(false);
+  const list = usePagedList<Notification>({
+    key: "notifications",
+    enabled: armed,
+    fetchPage: (cursor) =>
+      cursor ? notificationsRepo.list(cursor) : notificationsRepo.list(),
+    keep: (fresh, held) =>
+      visited.current ? { ...fresh, read_at: held.read_at } : fresh,
+  });
+  const notifications = list.items;
+  const { setItems: setNotifications, reload, refresh } = list;
+  const loading = list.loading;
+  const failure = list.error ? FAILURE : null;
   const { refreshAccount } = useAuth();
   const lastNotice = useRef<string | null>(null);
   const self = useRef({});
+  useRefreshOnFocus(refresh, armed);
 
   // Another instance marked everything read: clear this one's unread rows.
   useEffect(() => {
@@ -45,7 +65,7 @@ export function useNotifications({ deferLoad = false } = {}) {
     };
     window.addEventListener(READ_EVENT, onRead);
     return () => window.removeEventListener(READ_EVENT, onRead);
-  }, []);
+  }, [setNotifications]);
 
   // A new parent approval notice reads the account again, so Settings and
   // the hold show the answer.
@@ -58,61 +78,15 @@ export function useNotifications({ deferLoad = false } = {}) {
     lastNotice.current = newest.id;
   }, [notifications, refreshAccount]);
 
-  // Effect-safe fetch (react-hooks/set-state-in-effect): setState only in
-  // promise callbacks; reload() re-arms loading from event handlers.
-  const load = useCallback(
-    () =>
-      notificationsRepo.list().then(
-        (page) => {
-          setNotifications(page.items);
-          setError(null);
-          setLoading(false);
-        },
-        (e: unknown) => {
-          setError(
-            e instanceof Error ? e.message : "Failed to load notifications",
-          );
-          setLoading(false);
-        },
-      ),
-    [],
-  );
-
   useEffect(() => {
-    if (!deferLoad) {
-      void load();
-      return;
-    }
-    const timer = window.setTimeout(() => void load(), BADGE_READ_DELAY_MS);
+    if (!deferLoad) return;
+    const timer = window.setTimeout(() => setWaited(true), BADGE_READ_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [load, deferLoad]);
-
-  const reload = useCallback(() => {
-    setLoading(true);
-    setError(null);
-    return load();
-  }, [load]);
+  }, [deferLoad]);
 
   // The post-block step: the blocked person's activity leaves at once, and
   // the rows still listed keep this visit's read state.
-  useEffect(
-    () =>
-      onBlockChange(() => {
-        notificationsRepo.list().then(
-          (page) =>
-            setNotifications((prev) => {
-              const seen = new Map(prev.map((n) => [n.id, n.read_at]));
-              return page.items.map((n) =>
-                seen.has(n.id) ? { ...n, read_at: seen.get(n.id) ?? null } : n,
-              );
-            }),
-          () => {
-            // keep the list; the next load converges it
-          },
-        );
-      }),
-    [],
-  );
+  useEffect(() => onBlockChange(() => void refresh()), [refresh]);
 
   const unreadCount = useMemo(
     () => notifications.filter((n) => n.read_at === null).length,
@@ -145,7 +119,7 @@ export function useNotifications({ deferLoad = false } = {}) {
     } catch {
       // non-fatal: badge re-derives on next load
     }
-  }, [notifications]);
+  }, [notifications, setNotifications]);
 
   const markAllRead = useCallback(async () => {
     const now = new Date().toISOString();
@@ -157,13 +131,14 @@ export function useNotifications({ deferLoad = false } = {}) {
     } catch {
       // non-fatal: badge re-derives on next load
     }
-  }, []);
+  }, [setNotifications]);
 
   /**
    * The page opened: everything is read on the server and on every other
    * instance; this instance keeps its snapshot (the new rows stay marked).
    */
   const markVisited = useCallback(async () => {
+    visited.current = true;
     try {
       await notificationsRepo.markRead();
     } catch {
@@ -179,11 +154,11 @@ export function useNotifications({ deferLoad = false } = {}) {
       try {
         await notificationsRepo.dismiss(id);
       } catch (e) {
-        void load();
+        void refresh();
         throw e;
       }
     },
-    [load],
+    [setNotifications, refresh],
   );
 
   /** A follow row's Follow Back (MI-7). */
@@ -197,8 +172,13 @@ export function useNotifications({ deferLoad = false } = {}) {
     unreadCount,
     ordersBadge,
     loading,
-    error,
+    error: failure,
     reload,
+    refresh,
+    hasMore: list.hasMore,
+    loadingMore: list.loadingMore,
+    loadMoreFailed: list.loadMoreFailed,
+    loadMore: list.loadMore,
     markAllRead,
     markOrderKindsRead,
     markVisited,
