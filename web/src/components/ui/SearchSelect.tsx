@@ -44,7 +44,12 @@ export function SearchSelect({
   const change = (next: boolean) => {
     setOpen(next);
     if (next) {
-      const box = triggerRef.current?.getBoundingClientRect();
+      const field = triggerRef.current;
+      // A field near the screen's foot rises to the middle of its scroller first, so the list can open under it.
+      if (field && window.innerHeight - field.getBoundingClientRect().bottom < MIN_ROOM_BELOW) {
+        field.scrollIntoView({ block: "center" });
+      }
+      const box = field?.getBoundingClientRect();
       setBelow(box ? window.innerHeight - box.bottom >= MIN_ROOM_BELOW : false);
       setQuery("");
       const at = options.findIndex((option) => option.value === value);
