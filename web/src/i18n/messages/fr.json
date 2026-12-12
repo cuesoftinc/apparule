@@ -2533,7 +2533,7 @@
   "measureOptionManualBody": "Mesurez vos dimensions clés au mètre ruban",
   "measureOverlayFitBody": "Placez tout votre corps dans le contour",
   "measureOverlayReady": "Prêt à Capturer",
-  "measureLightTooDark": "Trop sombre — éclairez",
+  "measureLightTooDark": "Trop sombre",
   "measureLightTooDarkA11y": "Trop sombre — allez vers une lumière plus vive",
   "measureLightUseAnother": "Utiliser une autre photo",
   "captureShutterDarkA11y": "Prendre la photo. Indisponible car il fait trop sombre. Allez vers une lumière plus vive.",
