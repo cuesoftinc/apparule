@@ -152,9 +152,9 @@ export function createGarmentScene(kit: SceneKit): LandingScene {
       // Camera: on the sketch, back to the body, across to the cloths, in on the dress.
       const toBody = ease(p, 0.2, 0.44);
       const toCloths = ease(p, 0.5, 0.6) * (1 - ease(p, 0.76, 0.84));
-      const sketchX = -0.95;
+      const sketchX = -0.66;
       const centreX = lerp(lerp(sketchX, 0, toBody), 0.5, toCloths);
-      const halfW = lerp(lerp(0.95, 0.85, toBody), 1.5, toCloths);
+      const halfW = lerp(lerp(1.4, 0.85, toBody), 1.5, toCloths);
       const halfH = lerp(lerp(1.0, 0.98, toBody), 1.1, toCloths);
       const cy = lerp(lerp(0.8, 0.87, toBody), 0.8, toCloths);
       const distance = fitDistance(FOV, aspect, halfW, halfH);

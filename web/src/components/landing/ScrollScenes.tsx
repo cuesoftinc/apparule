@@ -6,25 +6,23 @@ import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { SCENES, SECTION_COPY, type Scene } from "./landing-content";
 import { ty } from "./landing-type";
-import { Section, SectionHeader } from "./parts";
+import { Container, Section, SectionHeader } from "./parts";
 import { registerSurface, type SurfaceStatus } from "./scenes/sceneManager";
 import { OBJECTS } from "./landing-objects";
 
-// The card stacks photo over text below 1024; from 1024 the photo takes 58% of the card with the text beside it.
-// The photo keeps the master's 520:512 ratio and never outgrows the room under the pinned stage.
-export const SCENE_CARD_CLASS =
-  "grid w-full grid-cols-1 gap-5 rounded-[20px] border border-ln-line bg-ln-raised p-[17px] max-[743px]:-mx-5 max-[743px]:w-[calc(100%+2.5rem)] max-[743px]:rounded-none max-[743px]:border-x-0 max-[743px]:p-0 max-[743px]:pb-5 min-[744px]:gap-6 min-[744px]:p-6 min-[1024px]:items-center min-[1024px]:justify-center min-[1024px]:gap-12 min-[1024px]:[--scene-photo:min(58%,calc((100svh-var(--landing-nav-h)-6rem)*520/512))]";
-export const SCENE_CARD_COLS_CLASS =
-  "min-[1024px]:grid-cols-[var(--scene-photo)_minmax(0,28rem)]";
-export const SCENE_CARD_COLS_FLIP_CLASS =
-  "min-[1024px]:grid-cols-[minmax(0,28rem)_var(--scene-photo)]";
+// No card and no frame: under 1024 the render fills the stage's width above the text; from 1024 it fills its
+// half of the screen to the edge, top to bottom, with the text on the other half and the section's padding on the text side only.
+export const SCENE_ROW_CLASS =
+  "grid h-full w-full grid-cols-1 grid-rows-[minmax(0,1fr)_auto] min-[1024px]:grid-cols-2 min-[1024px]:grid-rows-1 min-[1024px]:items-stretch";
 export const SCENE_PHOTO_CLASS =
-  "relative aspect-[327/360] overflow-hidden rounded-[14px] max-[743px]:aspect-[390/430] max-[743px]:rounded-none min-[744px]:mx-auto min-[744px]:aspect-[520/512] min-[744px]:w-[min(100%,calc((100svh-var(--landing-nav-h)-16rem)*520/512))] min-[1024px]:mx-0 min-[1024px]:w-full";
+  "relative min-h-[24rem] overflow-hidden min-[1024px]:min-h-0 motion-reduce:min-[1024px]:min-h-[48rem]";
 export const SCENE_PHOTO_FLIP_CLASS = "min-[1024px]:order-2";
 export const SCENE_TEXT_CLASS =
-  "flex min-w-0 flex-col gap-3 max-[743px]:px-5 min-[744px]:gap-4 min-[1024px]:gap-5";
+  "flex min-w-0 flex-col justify-center gap-3 px-5 py-6 min-[744px]:gap-4 min-[744px]:px-8 min-[1024px]:gap-5 min-[1024px]:py-0 min-[1024px]:pl-12 min-[1024px]:pr-[max(2rem,calc((100vw-1264px)/2+2rem))]";
+export const SCENE_TEXT_FLIP_CLASS =
+  "min-[1024px]:pl-[max(2rem,calc((100vw-1264px)/2+2rem))] min-[1024px]:pr-12";
 export const SCENE_STAGE_CLASS =
-  "sticky top-0 flex h-screen items-center pt-(--landing-nav-h) pb-3 supports-[height:100svh]:h-svh motion-reduce:static motion-reduce:h-auto motion-reduce:pt-0 motion-reduce:pb-0";
+  "sticky top-0 flex h-screen items-stretch pt-(--landing-nav-h) supports-[height:100svh]:h-svh motion-reduce:static motion-reduce:h-auto motion-reduce:pt-0";
 export const SCENE_SCRUB_CLASS =
   "h-[140svh] min-[744px]:h-[200svh] motion-reduce:hidden";
 
@@ -61,8 +59,8 @@ function ScenePoster({ scene }: { scene: Scene }) {
 
 // One scene: a tall track whose scroll position plays a three.js scene in a
 // sticky canvas. The stage is pinned one screen tall (100svh, 100vh where svh
-// is not supported) with the glass nav floating over it and the card centred
-// in the room under the nav, as Apple pins its product stages; only the title
+// is not supported) with the glass nav floating over it and the render and text
+// filling the room under the nav, as Apple pins its product stages; only the title
 // and the caption of the moment show.
 function SceneStage({ scene, flip }: { scene: Scene; flip: boolean }) {
   const track = useRef<HTMLElement>(null);
@@ -94,12 +92,7 @@ function SceneStage({ scene, flip }: { scene: Scene; flip: boolean }) {
       className="relative"
     >
       <div ref={stage} className={SCENE_STAGE_CLASS}>
-        <div
-          className={clsx(
-            SCENE_CARD_CLASS,
-            flip ? SCENE_CARD_COLS_FLIP_CLASS : SCENE_CARD_COLS_CLASS,
-          )}
-        >
+        <div className={SCENE_ROW_CLASS}>
           <div
             className={clsx(SCENE_PHOTO_CLASS, flip && SCENE_PHOTO_FLIP_CLASS)}
           >
@@ -125,7 +118,9 @@ function SceneStage({ scene, flip }: { scene: Scene; flip: boolean }) {
               </div>
             ) : null}
           </div>
-          <div className={SCENE_TEXT_CLASS}>
+          <div
+            className={clsx(SCENE_TEXT_CLASS, flip && SCENE_TEXT_FLIP_CLASS)}
+          >
             <h3 className={ty("section")}>{scene.title}</h3>
             <p className={ty("lead")}>{scene.description}</p>
           </div>
@@ -148,10 +143,13 @@ export function ScrollScenes() {
       ground="soft"
       objects={OBJECTS.scenes}
       screen
+      bare
       labelledBy="scenes-heading"
     >
       <div className="flex flex-col gap-10">
-        <SectionHeader {...copy} titleId="scenes-heading" pattern="centred" />
+        <Container>
+          <SectionHeader {...copy} titleId="scenes-heading" pattern="centred" />
+        </Container>
         {SCENES.map((scene, index) => (
           <SceneStage key={scene.id} scene={scene} flip={index === 1} />
         ))}
