@@ -2533,7 +2533,7 @@
   "measureOptionManualBody": "Tape-measure your key metrics",
   "measureOverlayFitBody": "Fit your whole body in the outline",
   "measureOverlayReady": "Ready to Capture",
-  "measureLightTooDark": "Too dark — add more light",
+  "measureLightTooDark": "Too dark",
   "measureLightTooDarkA11y": "Too dark — move to brighter light",
   "measureLightUseAnother": "Use another photo",
   "captureShutterDarkA11y": "Take Photo. Unavailable because it is too dark. Move to brighter light.",

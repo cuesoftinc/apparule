@@ -2534,7 +2534,7 @@
   "measureOptionManualBody": "قِس مقاساتك الرئيسية بشريط القياس",
   "measureOverlayFitBody": "ضع جسمك بالكامل داخل المخطط",
   "measureOverlayReady": "جاهز للالتقاط",
-  "measureLightTooDark": "مظلم جدًا — أضف إضاءة",
+  "measureLightTooDark": "مظلم جدًا",
   "measureLightTooDarkA11y": "مظلم جدًا — انتقل إلى إضاءة أفضل",
   "measureLightUseAnother": "استخدم صورة أخرى",
   "captureShutterDarkA11y": "التقاط صورة. غير متاح لأن المكان مظلم جدًا. انتقل إلى إضاءة أفضل.",
