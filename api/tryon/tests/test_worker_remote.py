@@ -541,6 +541,55 @@ def test_caught_up_means_joined_idle_and_committed_to_the_end():
         assert not check(Group({"p0"}, {"p0": 5}, {"p0": 5}))
 
 
+def test_the_worker_does_not_leave_while_the_group_has_lag():
+    import asyncio
+
+    from worker.idle import Activity, has_lag, leave_when_idle
+
+    class Group:
+        def __init__(self, committed, ends, parts=("p0",), begin=0, fail=False):
+            self._c, self._e, self._p, self._b, self._fail = committed, ends, set(parts), begin, fail
+
+        def assignment(self):
+            return self._p
+
+        async def end_offsets(self, parts):
+            if self._fail:
+                raise RuntimeError("broker down")
+            return {p: self._e[p] for p in parts}
+
+        async def beginning_offsets(self, parts):
+            return {p: self._b for p in parts}
+
+        async def committed(self, part):
+            return self._c.get(part)
+
+    lag = lambda group: asyncio.run(has_lag(group))  # noqa: E731
+    assert lag(Group({"p0": 4}, {"p0": 5}))
+    assert lag(Group({}, {"p0": 3}))  # nothing committed, records waiting
+    assert not lag(Group({}, {"p0": 0}))  # nothing committed, nothing waiting
+    assert not lag(Group({}, {"p0": 7}, begin=7))  # retention trimmed it all
+    assert not lag(Group({"p0": 5}, {"p0": 5}))
+    assert not lag(Group({}, {}, parts=()))
+    assert lag(Group({"p0": 5}, {"p0": 5}, fail=True))  # unreadable counts as lag
+
+    now = [0.0]
+    activity = Activity(lambda: now[0])
+    stop = asyncio.Event()
+    lagging = [True, True, False]
+    reads = []
+
+    async def behind():
+        reads.append(1)
+        return lagging.pop(0) if lagging else False
+
+    async def tick(_):
+        now[0] += 100
+
+    asyncio.run(leave_when_idle(activity, 250, stop, sleep=tick, lagging=behind))
+    assert stop.is_set() and len(reads) == 3  # stayed up through two lagging checks, left on the first clear one
+
+
 def test_settle_wakes_the_worker_for_a_verified_caller_and_answers_whether_it_caught_up():
     import urllib.request
 

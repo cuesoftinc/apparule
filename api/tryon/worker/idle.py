@@ -69,15 +69,42 @@ async def committed_everything(consumer, activity: Activity) -> bool:
     return True
 
 
-async def leave_when_idle(activity: Activity, idle_exit: float, stop, poll: float = 5.0, sleep: Callable[[float], Awaitable[None]] | None = None) -> None:
-    """Sets `stop` once the worker has had nothing to do for `idle_exit` seconds; 0 never leaves."""
+async def has_lag(consumer) -> bool:
+    """True when any assigned partition has records past its committed offset; a failed read counts as lag so the worker keeps consuming."""
+    try:
+        assigned = consumer.assignment()
+        if not assigned:
+            return False
+        ends = await consumer.end_offsets(assigned)
+        starts = None
+        for partition in assigned:
+            done = await consumer.committed(partition)
+            if done is None:
+                starts = starts or await consumer.beginning_offsets(assigned)
+                done = starts[partition]
+            if done < ends[partition]:
+                return True
+        return False
+    except Exception:  # noqa: BLE001  an unreadable group is not known to be empty
+        return True
+
+
+async def leave_when_idle(
+    activity: Activity,
+    idle_exit: float,
+    stop,
+    poll: float = 5.0,
+    sleep: Callable[[float], Awaitable[None]] | None = None,
+    lagging: Callable[[], Awaitable[bool]] | None = None,
+) -> None:
+    """Sets `stop` once the worker has had nothing to do for `idle_exit` seconds and the group has no lag left; 0 never leaves."""
     import asyncio
 
     if idle_exit <= 0:
         return
     pause = sleep or asyncio.sleep
     while not stop.is_set():
-        if activity.idle_for() >= idle_exit:
+        if activity.idle_for() >= idle_exit and not (lagging and await lagging()):
             stop.set()
             return
         await pause(poll)

@@ -122,7 +122,7 @@ async def run(config: Config) -> None:
         loop.add_signal_handler(sig, stop.set)
     restore_connects = await start_bus(config, sender, consumer)
     log.info("tryon worker started", extra={"group": config.kafka_group, "port": config.port})
-    leaver = asyncio.create_task(leave_when_idle(activity, config.idle_exit, stop))
+    leaver = asyncio.create_task(leave_when_idle(activity, config.idle_exit, stop, lagging=consumer.has_lag))
     try:
         await stop.wait()
     finally:
