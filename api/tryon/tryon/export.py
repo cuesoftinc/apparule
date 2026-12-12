@@ -36,7 +36,7 @@ from .body import Body
 from .materials import Fabric
 from .mesh import GarmentMesh
 
-FLOAT, UINT = 5126, 5125
+FLOAT, UINT, UBYTE = 5126, 5125, 5121
 
 
 def to_gltf(a: np.ndarray) -> np.ndarray:
@@ -64,9 +64,9 @@ class _Builder:
         self.blob += data
         return len(self.g.bufferViews) - 1
 
-    def accessor(self, arr: np.ndarray, comp: int, typ: str, target: int, minmax: bool = False) -> int:
+    def accessor(self, arr: np.ndarray, comp: int, typ: str, target: int, minmax: bool = False, normalized: bool = False) -> int:
         bv = self.view(arr.tobytes(), target)
-        acc = Accessor(bufferView=bv, componentType=comp, count=len(arr), type=typ)
+        acc = Accessor(bufferView=bv, componentType=comp, count=len(arr), type=typ, normalized=normalized or None)
         if minmax:
             acc.min, acc.max = arr.min(0).tolist(), arr.max(0).tolist()
         self.g.accessors.append(acc)
@@ -110,13 +110,15 @@ class _Builder:
         )
         return len(self.g.materials) - 1
 
-    def mesh(self, name: str, pos, nrm, uv, idx, material: int) -> None:
+    def mesh(self, name: str, pos, nrm, uv, idx, material: int, colours=None) -> None:
         attrs = Attributes(
             POSITION=self.accessor(pos.astype(np.float32), FLOAT, "VEC3", ARRAY_BUFFER, True),
             NORMAL=self.accessor(nrm.astype(np.float32), FLOAT, "VEC3", ARRAY_BUFFER),
         )
         if uv is not None:
             attrs.TEXCOORD_0 = self.accessor(uv.astype(np.float32), FLOAT, "VEC2", ARRAY_BUFFER)
+        if colours is not None:
+            attrs.COLOR_0 = self.accessor(np.ascontiguousarray(colours, dtype=np.uint8), UBYTE, "VEC4", ARRAY_BUFFER, normalized=True)
         ia = self.accessor(idx.astype(np.uint32).reshape(-1), UINT, "SCALAR", ELEMENT_ARRAY_BUFFER)
         self.g.meshes.append(Mesh(name=name, primitives=[Primitive(attributes=attrs, indices=ia, material=material)]))
         self.g.nodes.append(Node(name=name, mesh=len(self.g.meshes) - 1))

@@ -22,7 +22,15 @@ type FitRequest struct {
 	GarmentGLBKey string             `json:"garment_glb_key"`
 	Wearer        string             `json:"wearer"`
 	Measures      map[string]float64 `json:"measures"`
+	Look          *Look              `json:"look,omitempty"`
 	MeasuresHash  string             `json:"measures_hash"`
+}
+
+// Look is the hair the fitted body wears: a style id and a hair colour (a fabric
+// colour for a hijab or head wrap), as the shopper's Measure body has them.
+type Look struct {
+	Hair       string `json:"hair"`
+	HairColour string `json:"hair_colour"`
 }
 
 // FitResult is the worker's answer: Status is ready (GLBKey names the body

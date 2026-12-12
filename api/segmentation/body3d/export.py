@@ -14,6 +14,7 @@ from .assets import makehuman_dir
 from .body import BodyGeometry, build_geometry, compute_tangents, split_uv_vertices, vertex_normals
 from .garments import build_garments, knit_tile
 from .gltf import GltfBuilder
+from .headcover import HAIR_MATERIAL, LINING_EXTENSIONS, WRAP_EXTENSIONS, build_hair, build_wrap, hijab_under_cloth
 from .params import CLOTHING_COLOURS, HAIR_COLOURS, SKIN_TONES, WRAPS, BodyParams, hair_rgb
 from .proxies import Proxy, fit_proxy, load_proxy
 from .rings import RING_LABELS, measure_rings, ribbon_mesh, worn_ring
@@ -119,12 +120,7 @@ def build_glb(
     # --- body mesh (skin and tongue; the low-poly helper eyes are replaced by the eye proxies) ---
     keep = geom.part != 1
     if params.hair == "hijab":
-        from .hair import head_frame
-
-        frame = head_frame(geom)
-        centroid = geom.vertices[geom.faces].mean(axis=1)
-        under_cloth = (np.abs(centroid[:, 1] - frame.eye_y) < 0.05) & (np.abs(centroid[:, 0]) > 0.06 * frame.scale) & (centroid[:, 2] < frame.centre[2] + 0.03)
-        keep = keep & ~under_cloth  # the ears are under the cloth: the cloth is cut round a smooth head, so they stay out of the mesh
+        keep = keep & ~hijab_under_cloth(geom)
     faces = geom.faces[keep]
     face_uv = geom.face_uv_index[keep]
     faces_oriented = _orient_outward(geom.vertices, faces)
@@ -173,12 +169,10 @@ def build_glb(
         )
         cloth_pieces = build_garments(geom, ring_map, params)
         if params.hair in WRAPS:
-            from .headwear import build_headwear
-
-            head_fab = knit_tile(colour_srgb=CLOTHING_COLOURS[params.hair_colour], seed=11)
+            wrap = build_wrap(geom, params.hair, params.hair_colour)
             head_images = [
                 gltf.add_texture(gltf.add_image(_png(Image.fromarray(a)), "image/png", f"{n}"))
-                for a, n in zip(head_fab, ("wrap_albedo", "wrap_normal", "wrap_occlusion_roughness"), strict=True)
+                for a, n in zip(wrap.fabric, ("wrap_albedo", "wrap_normal", "wrap_occlusion_roughness"), strict=True)
             ]
             head_cloth = gltf.add_material(
                 {
@@ -191,11 +185,11 @@ def build_glb(
                     },
                     "normalTexture": {"index": head_images[1], "scale": 0.8},
                     "occlusionTexture": {"index": head_images[2], "strength": 1.0},
-                    "extensions": {"KHR_materials_sheen": {"sheenColorFactor": [0.22, 0.21, 0.2], "sheenRoughnessFactor": 0.6}},
+                    "extensions": WRAP_EXTENSIONS,
                     "doubleSided": True,
                 }
             )
-            wear = build_headwear(geom, params.hair)
+            wear = wrap.piece
             cloth_pieces = [*cloth_pieces, wear]
             materials_by_piece = {wear.name: head_cloth}
         else:
@@ -281,25 +275,20 @@ def build_glb(
         pos = fit_proxy(lash, geom.full_vertices_native)
         children.append(gltf.add_node("eyelashes", mesh=gltf.add_mesh("eyelashes", [_proxy_primitive(lash, pos, mat)])))
     if hair and params.hair and params.hair not in WRAPS and params.hair != "bald":
-        from . import hair as hair_mod
-        from .hair_shells import ALPHA_CUTOFF, build_shells, hair_texture
-
-        style = hair_mod.resolve(params.hair)
-        strands = hair_mod.generate(geom, style)
+        grown = build_hair(geom, params.hair, params.hair_colour)
+        strands, shells, lining = grown.strands, grown.shells, grown.lining
         if hair_npz:
             from .vellus import build_vellus
 
             np.savez_compressed(hair_npz, points=strands.points, radius=strands.radius, clump=strands.clump, **build_vellus(geom, params))
-        shells, lining = build_shells(strands, style, hair_mod.head_frame(geom))
-        atlas = hair_texture(style.kind, HAIR_COLOURS[params.hair_colour])
-        tex = gltf.add_texture(gltf.add_image(_png(Image.fromarray(atlas, "RGBA")), "image/png", f"hair_{params.hair}"))
+        tex = gltf.add_texture(gltf.add_image(_png(Image.fromarray(grown.atlas, "RGBA")), "image/png", f"hair_{params.hair}"))
         mat = gltf.add_material(
             {
                 "name": "hair",
-                "pbrMetallicRoughness": {"baseColorTexture": {"index": tex}, "metallicFactor": 0.0, "roughnessFactor": 0.6},
-                "extensions": {"KHR_materials_specular": {"specularFactor": 0.35}, "KHR_materials_sheen": {"sheenColorFactor": [0.05, 0.04, 0.035], "sheenRoughnessFactor": 0.5}},
+                "pbrMetallicRoughness": {"baseColorTexture": {"index": tex}, "metallicFactor": HAIR_MATERIAL["metallic"], "roughnessFactor": HAIR_MATERIAL["roughness"]},
+                "extensions": HAIR_MATERIAL["extensions"],
                 "alphaMode": "MASK",
-                "alphaCutoff": ALPHA_CUTOFF,
+                "alphaCutoff": grown.alpha_cutoff,
                 "doubleSided": False,
             }
         )
@@ -311,9 +300,9 @@ def build_glb(
                     "metallicFactor": 0.0,
                     "roughnessFactor": 1.0,
                 },
-                "extensions": {"KHR_materials_specular": {"specularFactor": 0.0}},
+                "extensions": LINING_EXTENSIONS,
                 "alphaMode": "MASK",
-                "alphaCutoff": ALPHA_CUTOFF,
+                "alphaCutoff": grown.alpha_cutoff,
                 "doubleSided": False,
             }
         )

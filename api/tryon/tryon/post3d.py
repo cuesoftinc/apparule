@@ -197,14 +197,20 @@ def write_glb(
     meta: dict | None = None,
     fabric: str = "plain-cotton",
     texture: tuple[np.ndarray, bytes] | None = None,
+    worn=None,
 ) -> dict:
-    """Garment (material named "garment") and optionally a body, y up, metres, floor at 0, facing +z."""
+    """Garment (material named "garment") and optionally a body, y up, metres, floor at 0, facing +z; `worn` is the hair or head wrap of head.wear."""
     floor = float((body_v if body_v is not None else garment_v)[:, 1].min())
     b = _Builder()
     if body_v is not None and body_f is not None:
         b.g.materials.append(Material(name="skin", pbrMetallicRoughness=PbrMetallicRoughness(baseColorFactor=[0.55, 0.38, 0.28, 1.0], metallicFactor=0.0, roughnessFactor=0.55)))
         bv = _frame(body_v, floor)
-        b.mesh("body", bv, vertex_normals(bv, body_f), None, body_f, len(b.g.materials) - 1)
+        faces = body_f if worn is None else worn.body_faces
+        b.mesh("body", bv, vertex_normals(bv, faces), None, faces, len(b.g.materials) - 1)
+        if worn is not None:
+            from .head import add_cover
+
+            add_cover(b, worn.cover)
     rgb = srgb_to_linear([int(base_colour[i : i + 2], 16) / 255 for i in (1, 3, 5)])
     b.g.materials.append(
         Material(name=GARMENT_MATERIAL, doubleSided=True, pbrMetallicRoughness=PbrMetallicRoughness(baseColorFactor=[*rgb, 1.0], metallicFactor=0.0, roughnessFactor=0.8))
@@ -269,11 +275,11 @@ def run_job(job: dict, images: list[Path], out_dir: Path, ad: Adapters) -> dict:
         }
 
 
-def refit(cloth_npz: Path, new_body_v: np.ndarray, new_body_f: np.ndarray, base_colour: str, out: Path) -> dict:
-    """The saved drape moved onto the shopper's body, written as one glb with their body in it."""
+def refit(cloth_npz: Path, new_body_v: np.ndarray, new_body_f: np.ndarray, base_colour: str, out: Path, worn=None) -> dict:
+    """The saved drape moved onto the shopper's body, written as one glb with their body (and their hair, when `worn`) in it."""
     z = np.load(cloth_npz)
     v = transfer(z["v"].astype(float), z["f"], z["ref"].astype(float), new_body_v, new_body_f)
-    return write_glb(out, v, z["f"], new_body_v, new_body_f, base_colour, {"refit": True})
+    return write_glb(out, v, z["f"], new_body_v, new_body_f, base_colour, {"refit": True}, worn=worn)
 
 
 SKIN_RGB = (140, 97, 71)

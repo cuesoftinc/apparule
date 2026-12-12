@@ -31,6 +31,7 @@ log = logging.getLogger("tryon.worker")
 
 NO_ANSWER = "The garment job ended without an answer"
 SAFE = re.compile(r"^[A-Za-z0-9_-]{1,80}$")  # as tryon.service.SAFE, which needs numpy
+LOOK_NAME = re.compile(r"^[a-z_]{1,24}$")  # as tryon.head.NAME
 MEASURE_KEYS = ("height", "bust", "waist", "hips")  # as tryon.post3d.MEASURE_KEYS
 FIT_WINDOW = 600  # seconds: a fit job that has left neither a fit nor a failure by then is started again
 
@@ -106,9 +107,18 @@ class RemoteBody:
         return self._blobs.get(f"{base}/body.jpg")
 
 
-def fit_hash(measures: dict, wearer: str) -> str:
-    """Names a body: the four measures to a tenth of a centimetre and the wearer."""
-    text = json.dumps([wearer, *(round(float(measures[k]), 1) for k in MEASURE_KEYS)])
+def fit_look(raw: object) -> dict | None:
+    """The hairstyle and hair colour of a fit request, or None when it names none; a malformed look is the caller's error."""
+    if not raw:
+        return None
+    if not isinstance(raw, dict) or not all(isinstance(raw.get(k), str) and LOOK_NAME.match(raw[k]) for k in ("hair", "hair_colour")):
+        raise ValueError("look needs a hair style and a hair colour")
+    return {"hair": raw["hair"], "hair_colour": raw["hair_colour"]}
+
+
+def fit_hash(measures: dict, wearer: str, look: dict | None = None) -> str:
+    """Names a body: the four measures to a tenth of a centimetre, the wearer and the hair it wears, so a new hairstyle is a new fit."""
+    text = json.dumps([wearer, *(round(float(measures[k]), 1) for k in MEASURE_KEYS), *([look["hair"], look["hair_colour"]] if look else [])])
     return hashlib.sha256(text.encode()).hexdigest()[:16]
 
 
@@ -136,7 +146,11 @@ class FitFront:
         if any(not isinstance(measures.get(k), (int, float)) or isinstance(measures.get(k), bool) or not 0 < measures[k] < 1000 for k in MEASURE_KEYS):
             return 422, {"status": "failed", "reason": "measures need height, bust, waist and hips in cm"}
         wearer = "male" if req.get("wearer") == "male" else "female"
-        digest = fit_hash(measures, wearer)  # never the caller's: a hash it picks could name another body's fit
+        try:
+            look = fit_look(req.get("look"))
+        except ValueError as exc:
+            return 422, {"status": "failed", "reason": str(exc)}
+        digest = fit_hash(measures, wearer, look)  # never the caller's: a hash it picks could name another body's fit
         done = GcsFitStore.fit_key(post, digest, key)
         if self._blobs.exists(done):
             return 200, {"status": "ready", "glb_key": done}
@@ -154,7 +168,9 @@ class FitFront:
         put_new(
             self._blobs,
             f"{base}.request.json",
-            json.dumps({"post_id": post, "garment_glb_key": key, "wearer": wearer, "measures": {k: float(measures[k]) for k in MEASURE_KEYS}, "measures_hash": digest}).encode(),
+            json.dumps(
+                {"post_id": post, "garment_glb_key": key, "wearer": wearer, "measures": {k: float(measures[k]) for k in MEASURE_KEYS}, "look": look, "measures_hash": digest}
+            ).encode(),
             "application/json",
         )
         put_new(self._blobs, f"{base}.pending-{window}", b"", "text/plain")

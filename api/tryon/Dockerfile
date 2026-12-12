@@ -31,6 +31,8 @@ RUN python3 -m venv /opt/venv && /opt/venv/bin/pip install -r requirements-worke
 COPY --from=sources /src/GarmentCode /opt/garment-drape/src/GarmentCode
 COPY api/tryon/tryon ./tryon
 COPY api/tryon/worker ./worker
+# The shopper's hair on the fitted body is the 3D body's own (api/segmentation/body3d: hair, hair_shells, headwear, garments, body, params, noise).
+COPY api/segmentation/body3d/*.py ./body3d/
 COPY api/tryon/tools/garment_box.py api/tryon/tools/drape_open.py ./tools/
 COPY api/tryon/assets/base-clothing ./assets/base-clothing
 COPY api/tryon/assets/g3d ./assets/g3d
