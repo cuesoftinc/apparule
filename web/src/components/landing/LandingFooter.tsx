@@ -43,7 +43,7 @@ export function LandingFooter({
           </Reveal>
           <div
             style={{ "--cols": columns.length } as CSSProperties}
-            className="-ms-2 grid grid-cols-2 gap-x-8 gap-y-6 min-[744px]:grid-cols-3 lg:ms-0 lg:w-full lg:max-w-[760px] lg:[grid-template-columns:repeat(var(--cols),minmax(0,1fr))]"
+            className="-ms-2 grid grid-cols-2 gap-x-8 gap-y-6 min-[744px]:[grid-template-columns:repeat(var(--cols),minmax(0,1fr))] lg:ms-0 lg:w-full lg:max-w-[760px]"
           >
             {columns.map((column) => (
               <Reveal

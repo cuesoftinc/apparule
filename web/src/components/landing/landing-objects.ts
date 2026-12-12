@@ -19,7 +19,7 @@ export const OBJECTS = {
       from: { x: 40, y: -60, turn: -40 },
       depth: 150,
       angle: 8,
-      onPhone: { right: "3vw", top: "20%", width: "76px" },
+      onPhone: { right: "3vw", top: "calc(20% - 36px)", width: "76px" },
     },
     {
       kind: "hero-scissors",

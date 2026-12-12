@@ -27,11 +27,11 @@ function read(): Promise<Country[]> {
 /** The longest pause between two reads of a failing list. */
 const MAX_PAUSE_MS = 30_000;
 
-/** The API's countries, or null until they are read. */
-export function useCountries(): Country[] | null {
+/** The API's countries, or null until they are read; `enabled` false (a signed-out visitor, the list is for signed-in callers) never asks. */
+export function useCountries(enabled = true): Country[] | null {
   const [countries, setCountries] = useState<Country[] | null>(cached);
   useEffect(() => {
-    if (countries) return;
+    if (countries || !enabled) return;
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const attempt = (pause: number) => {
@@ -51,7 +51,7 @@ export function useCountries(): Country[] | null {
       alive = false;
       clearTimeout(timer);
     };
-  }, [countries]);
+  }, [countries, enabled]);
   return countries;
 }
 

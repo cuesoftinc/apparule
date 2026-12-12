@@ -55,7 +55,10 @@ export default async function SignInPage({
         <div className="flex w-full flex-col items-stretch gap-8">
           <header className="flex flex-col items-center gap-2 text-center">
             <h1>
-              <BrandWordmark className="block h-10 w-auto" />
+              <span className="sr-only">{t("Sign In")}</span>
+              <span aria-hidden="true">
+                <BrandWordmark className="block h-10 w-auto" />
+              </span>
             </h1>
             <p className="text-body text-text-2">
               {t("Precision measurement meets social fashion")}

@@ -59,6 +59,47 @@ function deliver(entries: IntersectionObserverEntry[]) {
   }
 }
 
+// Fail safe: a sighting the observer never reported (a jump, an anchor link,
+// a touch scroll the engine reports late) is made up when a scroll ends or the
+// page returns: every watched element on screen is delivered as seen.
+const SWEEP_EVENTS = ["scrollend", "hashchange", "pageshow", "resize"] as const;
+let sweepTimer: ReturnType<typeof setTimeout> | undefined;
+let sweepAttached = false;
+
+function sweep() {
+  const seen: IntersectionObserverEntry[] = [];
+  for (const el of watches.keys()) {
+    const box = el.getBoundingClientRect();
+    if (box.bottom > 0 && box.top < window.innerHeight)
+      seen.push({
+        target: el,
+        isIntersecting: true,
+        boundingClientRect: box,
+      } as IntersectionObserverEntry);
+  }
+  if (seen.length) deliver(seen);
+}
+
+function sweepSoon() {
+  clearTimeout(sweepTimer);
+  sweepTimer = setTimeout(sweep, 120);
+}
+
+function attachSweep() {
+  if (sweepAttached) return;
+  sweepAttached = true;
+  for (const type of SWEEP_EVENTS) window.addEventListener(type, sweepSoon);
+  window.addEventListener("scroll", sweepSoon, { passive: true });
+  sweepSoon();
+}
+
+function detachSweep() {
+  sweepAttached = false;
+  clearTimeout(sweepTimer);
+  for (const type of SWEEP_EVENTS) window.removeEventListener(type, sweepSoon);
+  window.removeEventListener("scroll", sweepSoon);
+}
+
 export function watch(
   el: Element,
   handler: Watch["handler"],
@@ -77,6 +118,7 @@ export function watch(
     observer.observe(el);
   }
   set.add(entry);
+  attachSweep();
   return () => release(el, entry);
 }
 
@@ -90,6 +132,7 @@ function release(el: Element, entry: Watch) {
   if (watches.size === 0) {
     observer?.disconnect();
     observer = null;
+    detachSweep();
   }
 }
 

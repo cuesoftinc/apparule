@@ -98,20 +98,20 @@ export function HowWalk() {
       const vw = window.innerWidth / 100;
       const u = -trackEl.getBoundingClientRect().top / vh;
       const arrive = seg(u, -95, -15);
-      const lift = seg(u, 40, 78);
+      const lift = seg(u, 28, 56);
       put(head.current, {
         o: arrive * (1 - lift),
         y: vh * (24 * (1 - arrive) - 16 * lift),
         s: 0.96 + 0.04 * arrive - 0.04 * lift,
       });
-      const phoneIn = seg(u, 30, 84);
+      const phoneIn = seg(u, 44, 88);
       const phoneOut = seg(u, 536, 620);
       put(phone.current, {
         o: phoneIn * (1 - phoneOut),
         y: vh * (62 * (1 - phoneIn) - 40 * phoneOut),
         s: 0.84 + 0.16 * phoneIn - 0.1 * phoneOut,
       });
-      const railIn = seg(u, 50, 80) * (1 - seg(u, 520, 560));
+      const railIn = seg(u, 56, 84) * (1 - seg(u, 520, 560));
       if (rail.current) rail.current.style.opacity = railIn.toFixed(3);
       if (fill.current)
         fill.current.style.transform = `scaleY(${seg(u, STEP_AT, STEP_AT + 5 * STEP_LEN - 8).toFixed(3)})`;
@@ -125,7 +125,7 @@ export function HowWalk() {
           o: arrives * (1 - leaves),
           y: vh * (9 * (1 - arrives) - 8 * leaves),
         });
-        const shotIn = i === 0 ? seg(u, 36, 84) : seg(u, a + 4, a + 18);
+        const shotIn = i === 0 ? seg(u, 50, 88) : seg(u, a + 4, a + 18);
         const shotOut = last ? 0 : seg(u, b - 16, b - 4);
         const shot = shots.current[i];
         if (shot) {
