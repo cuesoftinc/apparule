@@ -67,7 +67,10 @@ class AppChip extends StatelessWidget {
       excludeSemantics: true,
       builder: (context, state) => ConstrainedBox(
         // The face is 36; the tap area is 44.
-        constraints: const BoxConstraints(minHeight: AppIconButton.touchTarget),
+        constraints: const BoxConstraints(
+          minHeight: AppIconButton.touchTarget,
+          minWidth: AppIconButton.touchTarget,
+        ),
         child: Align(
           widthFactor: 1,
           heightFactor: 1,
