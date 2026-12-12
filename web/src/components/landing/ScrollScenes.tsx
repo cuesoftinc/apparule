@@ -19,13 +19,13 @@ export const SCENE_PHOTO_CLASS =
   "relative min-h-[24rem] overflow-hidden min-[1024px]:min-h-0 motion-reduce:min-[1024px]:min-h-[48rem]";
 export const SCENE_PHOTO_FLIP_CLASS = "min-[1024px]:order-2";
 export const SCENE_TEXT_CLASS =
-  "flex min-w-0 flex-col justify-center gap-3 px-5 py-6 min-[744px]:gap-4 min-[744px]:px-8 min-[1024px]:gap-5 min-[1024px]:py-0 min-[1024px]:pl-12 min-[1024px]:pr-[max(2rem,calc((100vw-1264px)/2+2rem))]";
+  "flex min-w-0 flex-col justify-center gap-3 px-5 pt-6 pb-[calc(1.5rem_+_100lvh_-_100svh)] min-[744px]:gap-4 min-[744px]:px-8 min-[1024px]:gap-5 min-[1024px]:py-0 min-[1024px]:pb-0 min-[1024px]:pl-12 min-[1024px]:pr-[max(2rem,calc((100vw-1264px)/2+2rem))]";
 export const SCENE_TEXT_FLIP_CLASS =
   "min-[1024px]:pl-[max(2rem,calc((100vw-1264px)/2+2rem))] min-[1024px]:pr-12";
 export const SCENE_STAGE_CLASS =
-  "sticky top-0 flex h-screen items-stretch supports-[height:100svh]:h-svh motion-reduce:static motion-reduce:h-auto";
+  "sticky top-0 flex h-screen items-stretch supports-[height:100lvh]:h-lvh motion-reduce:static motion-reduce:h-auto";
 export const SCENE_SCRUB_CLASS =
-  "h-[140svh] min-[744px]:h-[200svh] motion-reduce:hidden";
+  "h-[140lvh] min-[744px]:h-[200lvh] motion-reduce:hidden";
 
 const POSTER_THEMES = ["light", "dark"] as const;
 
@@ -59,8 +59,8 @@ function ScenePoster({ scene }: { scene: Scene }) {
 }
 
 // One scene: a tall track whose scroll position plays a three.js scene in a
-// sticky canvas. The stage is pinned one screen tall (100svh, 100vh where svh
-// is not supported) with the glass nav floating over it and the render and text
+// sticky canvas. The stage is pinned one screen tall (100lvh, 100vh where lvh
+// is not supported, so the bars never change its height) with the glass nav floating over it and the render and text
 // filling the room under the nav, as Apple pins its product stages; only the title
 // and the caption of the moment show.
 function SceneStage({ scene, flip }: { scene: Scene; flip: boolean }) {

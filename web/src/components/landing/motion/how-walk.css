@@ -1,5 +1,5 @@
 /*
- * How It Works, pinned: one sticky stage of 100svh in a long track. Landscape
+ * How It Works, pinned: one sticky stage of 100lvh in a long track. Landscape
  * desktop lays the steps on the left and the phone on the right, on the
  * content's 7vw edges; everywhere else the step sits centred on top and the
  * phone stands centred under it, the two clay objects beside the phone, clear
@@ -9,16 +9,16 @@
   position: relative;
 }
 .landing .hw-stage {
-  --hw-w: calc(50svh * 411 / 869);
+  --hw-w: calc(50lvh * 411 / 869);
   position: sticky;
   top: 0;
-  height: 100svh;
+  height: 100lvh;
   overflow: hidden;
 }
 .landing .hw-head {
   position: absolute;
   inset-inline: 0;
-  top: 22svh;
+  top: 22lvh;
   padding-inline: 8vw;
   text-align: center;
 }
@@ -37,7 +37,7 @@
 .landing .hw-step {
   position: absolute;
   inset-inline: 0;
-  top: 11svh;
+  top: 11lvh;
   opacity: 0;
   text-align: center;
 }
@@ -51,7 +51,7 @@
   position: absolute;
   width: var(--hw-w);
   inset-inline-start: calc(50% - var(--hw-w) / 2);
-  top: 42svh;
+  top: 42lvh;
   opacity: 0;
 }
 .landing .hw-shots {
@@ -89,26 +89,26 @@
 }
 .landing .hw-obj[data-i="0"] {
   inset-inline-start: calc(50% + var(--hw-w) / 2 + 1.5vw);
-  top: 50svh;
+  top: 50lvh;
 }
 .landing .hw-obj[data-i="1"] {
   inset-inline-start: calc(50% - var(--hw-w) / 2 - 1.5vw - var(--hw-ow));
-  top: 68svh;
+  top: 68lvh;
 }
 
 @media (min-width: 1024px) and (orientation: landscape) {
   .landing .hw-stage {
-    --hw-w: calc(78svh * 411 / 869);
+    --hw-w: calc(78lvh * 411 / 869);
   }
   .landing .hw-head {
-    top: 27svh;
+    top: 27lvh;
   }
   .landing .hw-rail {
     display: block;
     position: absolute;
     inset-inline-start: 7vw;
-    top: 30svh;
-    height: 40svh;
+    top: 30lvh;
+    height: 40lvh;
     width: 2px;
     border-radius: 2px;
     background: var(--ln-line);
@@ -128,7 +128,7 @@
     width: 30vw;
   }
   .landing .hw-step {
-    top: 31svh;
+    top: 31lvh;
     text-align: start;
   }
   .landing .hw-step > * {
@@ -136,17 +136,17 @@
   }
   .landing .hw-phone {
     inset-inline-start: calc(68vw - var(--hw-w) / 2);
-    top: 11svh;
+    top: 11lvh;
   }
   .landing .hw-obj {
     width: 8vw;
   }
   .landing .hw-obj[data-i="0"] {
     inset-inline-start: calc(68vw - var(--hw-w) / 2 - 11vw);
-    top: 14svh;
+    top: 14lvh;
   }
   .landing .hw-obj[data-i="1"] {
     inset-inline-start: calc(68vw + var(--hw-w) / 2 + 2vw);
-    top: 70svh;
+    top: 70lvh;
   }
 }

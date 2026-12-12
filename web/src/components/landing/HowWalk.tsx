@@ -13,6 +13,7 @@ import { SplitWords } from "./motion/SplitWords";
 import { OBJECT_FILES } from "./object-files";
 import { ease } from "./motion/useScrub";
 import { motionMode } from "./motion/env";
+import { stableViewportHeight } from "./motion/viewport";
 import { subscribeScroll } from "./motion/scroll-loop";
 import "./motion/how-walk.css";
 
@@ -97,7 +98,7 @@ export function HowWalk() {
     const trackEl = track.current;
     if (!trackEl || motionMode() !== "on") return;
     const write = () => {
-      const vh = window.innerHeight / 100;
+      const vh = stableViewportHeight() / 100;
       const vw = window.innerWidth / 100;
       const u = -trackEl.getBoundingClientRect().top / vh;
       const arrive = seg(u, -95, -15);
@@ -188,7 +189,7 @@ export function HowWalk() {
       ref={track}
       data-track="how-it-works"
       className="hw-track motion-reduce:hidden"
-      style={{ height: `${WALK_TRACK_SVH}svh` }}
+      style={{ height: `${WALK_TRACK_SVH}lvh` }}
     >
       <div data-stage="how-it-works" className="hw-stage">
         <div ref={head} className="hw-head" data-walk="head">

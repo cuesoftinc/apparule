@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { motionMode, watchReducedMotion } from "./env";
+import { stableViewportHeight } from "./viewport";
 import { subscribeScroll } from "./scroll-loop";
 import "./motion.css";
 
@@ -75,7 +76,8 @@ export function LandingMotion() {
     )
       return;
     const write = () => {
-      const max = document.documentElement.scrollHeight - window.innerHeight;
+      const max =
+        document.documentElement.scrollHeight - stableViewportHeight();
       const p = max > 0 ? Math.min(window.scrollY / max, 1) : 0;
       el.style.transform = `scaleX(${p.toFixed(4)})`;
     };

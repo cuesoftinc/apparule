@@ -117,10 +117,10 @@ describe("LandingPage", () => {
       expect(scrub.className).toBe(SCENE_SCRUB_CLASS);
       expect(scrub.getAttribute("aria-hidden")).toBe("true");
     });
-    // one screen tall: 100svh, 100vh where svh is not supported
+    // one screen tall: 100lvh, 100vh where lvh is not supported
     expect(SCENE_STAGE_CLASS).toContain("sticky top-0");
     expect(SCENE_STAGE_CLASS).toContain("h-screen");
-    expect(SCENE_STAGE_CLASS).toContain("supports-[height:100svh]:h-svh");
+    expect(SCENE_STAGE_CLASS).toContain("supports-[height:100lvh]:h-lvh");
     expect(SCENE_STAGE_CLASS).not.toContain("pt-");
     expect(SCENE_STAGE_CLASS).toContain("motion-reduce:static");
     expect(SCENE_STAGE_CLASS).toContain("motion-reduce:h-auto");

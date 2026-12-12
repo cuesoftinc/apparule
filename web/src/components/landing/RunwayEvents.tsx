@@ -28,7 +28,12 @@ import {
   type RunwayEvent,
   monthName,
 } from "./runway-events";
-import { portraitSrc, scrubSrc, wideSrc } from "./runway-clips";
+import {
+  SCRUB_MEDIUM_PX,
+  portraitSrc,
+  scrubSrc,
+  wideSrc,
+} from "./runway-clips";
 import { RUNWAY_PLACEHOLDERS } from "./runway-placeholders";
 import { damp, sceneProgress } from "./scenes/sceneManager";
 import { CONTROL, INK, ty } from "./landing-type";
@@ -40,7 +45,7 @@ import { CONTROL, INK, ty } from "./landing-type";
 // 16:9 where the screen is wider than tall and portrait on phones and portrait
 // tablets (each show has a wide walk and a portrait walk of the same look).
 // The name, city and month sit bottom left with the streaming line and Remind
-// Me, the counter bottom right. The stage is at least one screen tall (100svh, 100dvh where supported so it follows a phone's collapsing toolbar) and has no fixed height, so no strip of the section shows under it. The track is 60svh of scroll per show plus
+// Me, the counter bottom right. The stage is at least one screen tall (100lvh: the largest viewport, so it fills behind a phone's floating or collapsing toolbar and never changes height while scrolling) and has no fixed height, so no strip of the section shows under it. The track is 60svh of scroll per show plus
 // 60svh; a show holds whole for the first 0.96 of its scroll and the next one
 // takes over in the last 0.04 (about 20 px), scrubbed directly by the scroll (no glide). A
 // scroll that stops inside that window eases to the nearer show in 300 ms, so
@@ -131,9 +136,15 @@ function WalkVideo({
     const duration = () =>
       Number.isFinite(el.duration) && el.duration > 0 ? el.duration : seconds;
     const wanted = () => target * Math.max(0, duration() - 0.001);
+    let primedAt = 0;
     const tick = (now: number) => {
       raf = 0;
       if (!ready) return;
+      // a walk that still holds no picture (a play the browser refused) is primed again, at most once a second
+      if (el.readyState < 2 && el.paused && now - primedAt > 1000) {
+        primedAt = now;
+        prime();
+      }
       const dt = Math.min(0.1, (now - last) / 1000 || 0.016);
       last = now;
       const goal = wanted();
@@ -150,7 +161,11 @@ function WalkVideo({
       }
       if (!el.seeking && Math.abs(el.currentTime - current) > SEEK_EPSILON)
         el.currentTime = current;
-      if (!settled || Math.abs(el.currentTime - current) > SEEK_EPSILON)
+      if (
+        !settled ||
+        Math.abs(el.currentTime - current) > SEEK_EPSILON ||
+        el.readyState < 2
+      )
         schedule();
     };
     const schedule = () => {
@@ -303,30 +318,20 @@ function Stage() {
   const walkers = useRef(new Map<number, Walker>());
   const counter = useRef<HTMLSpanElement>(null);
   const [active, setActive] = useState(0);
-  // the shows whose walks are loaded: the active show and its neighbours, kept until they are two shows away so a scroll back and forth never fetches a file again
-  const [keptAt, setKeptAt] = useState<{
-    active: number;
-    shows: ReadonlySet<number>;
-  }>({ active: 0, shows: new Set([0, 1]) });
-  let kept = keptAt;
-  if (keptAt.active !== active) {
-    const shows = new Set<number>();
-    for (let i = active - 2; i <= active + 2; i++)
-      if (
-        i >= 0 &&
-        i < RUNWAY_EVENTS.length &&
-        (Math.abs(i - active) <= 1 || keptAt.shows.has(i))
-      )
-        shows.add(i);
-    kept = { active, shows };
-    setKeptAt(kept);
-  }
+  // the shows whose walks are loaded: the active show and its neighbours only, since a phone holds a few video decoders at once and a show two away would take one from the show on screen
+  const kept = {
+    shows: new Set(
+      [active - 1, active, active + 1].filter(
+        (i) => i >= 0 && i < RUNWAY_EVENTS.length,
+      ),
+    ),
+  };
   const [live, setLive] = useState(false);
   const [inView, setInView] = useState(false);
   // far ahead of the pin: the pictures of the first shows start loading while the visitor is still several screens away
   const [warm, setWarm] = useState(false);
   const [portrait, setPortrait] = useState(false);
-  const [sizes, setSizes] = useState({ width: 0 });
+  const [sizes, setSizes] = useState({ width: 0, aspect: 0 });
   const total = RUNWAY_EVENTS.length;
 
   useEffect(() => {
@@ -340,9 +345,11 @@ function Stage() {
     const query = window.matchMedia("(orientation: portrait)");
     const read = () => {
       setPortrait(query.matches);
+      const box = stage.current;
       setSizes({
-        width:
-          (stage.current?.clientWidth ?? 0) * (window.devicePixelRatio || 1),
+        width: (box?.clientWidth ?? 0) * (window.devicePixelRatio || 1),
+        aspect:
+          box && box.clientHeight > 0 ? box.clientWidth / box.clientHeight : 0,
       });
     };
     read();
@@ -437,9 +444,20 @@ function Stage() {
     if (!trackEl || !supportsMotion()) return;
     let raf = 0;
     let near = false;
+    let lastY = -1;
+    let movedAt = 0;
+    // a flick coasts on iOS without a scroll event for every frame, so the stage is read every frame until the page has stood still for half a second
     const run = () => {
       raf = 0;
-      if (near) apply();
+      if (!near) return;
+      apply();
+      const y = window.scrollY;
+      const now = performance.now();
+      if (y !== lastY) {
+        lastY = y;
+        movedAt = now;
+      }
+      if (now - movedAt < 500) schedule();
     };
     const schedule = () => {
       if (!raf) raf = requestAnimationFrame(run);
@@ -458,14 +476,22 @@ function Stage() {
       { rootMargin: "500% 0px 500% 0px" },
     );
     ahead.observe(trackEl);
-    window.addEventListener("scroll", schedule, { passive: true });
+    const touched = () => {
+      movedAt = performance.now();
+      schedule();
+    };
+    window.addEventListener("scroll", touched, { passive: true });
+    window.addEventListener("touchmove", touched, { passive: true });
+    window.addEventListener("touchend", touched, { passive: true });
     window.addEventListener("resize", schedule);
     schedule();
     return () => {
       cancelAnimationFrame(raf);
+      window.removeEventListener("touchmove", touched);
+      window.removeEventListener("touchend", touched);
       seen.disconnect();
       ahead.disconnect();
-      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("scroll", touched);
       window.removeEventListener("resize", schedule);
     };
   }, [apply]);
@@ -488,10 +514,10 @@ function Stage() {
     event: RunwayEvent,
   ): { src: string; fallback?: string; seconds: number } => {
     const own = portrait
-      ? portraitSrc(event.clip, event.wide, sizes.width, webm)
+      ? portraitSrc(event.clip, event.wide, sizes.width, sizes.aspect, webm)
       : wideSrc(event.wide, sizes.width, webm);
     const small = portrait
-      ? scrubSrc(event.clip, sizes.width, webm)
+      ? scrubSrc(event.clip, SCRUB_MEDIUM_PX, webm)
       : wideSrc(event.wide, 0, webm);
     return {
       src: own,
@@ -508,7 +534,7 @@ function Stage() {
       data-events=""
       className="relative motion-reduce:hidden"
       style={{
-        height: `calc(${total} * ${PER_EVENT_SVH}svh + ${TRACK_EXTRA_SVH}svh)`,
+        height: `calc(${total} * ${PER_EVENT_SVH}lvh + ${TRACK_EXTRA_SVH}lvh)`,
       }}
     >
       <div
@@ -540,7 +566,7 @@ function Stage() {
         }}
         aria-roledescription={tNow("carousel")}
         aria-label={N_("Fashion weeks and runways")}
-        className="sticky top-0 isolate min-h-screen overflow-hidden bg-black supports-[height:100svh]:min-h-svh supports-[height:100dvh]:min-h-dvh"
+        className="sticky top-0 isolate min-h-screen overflow-hidden bg-black supports-[height:100lvh]:min-h-lvh"
       >
         {RUNWAY_EVENTS.map((event, i) => {
           const near = live && inView && kept.shows.has(i);
@@ -604,7 +630,7 @@ function Stage() {
                   captions.current[i] = node;
                 }}
                 data-caption=""
-                className="absolute inset-x-5 bottom-5 flex flex-col text-white will-change-[opacity,transform] min-[744px]:inset-x-10 min-[744px]:bottom-10 min-[1180px]:max-w-[min(640px,52vw)] pe-24 min-[1180px]:pe-0"
+                className="absolute inset-x-5 bottom-[calc(1.25rem_+_100lvh_-_100svh)] flex flex-col text-white will-change-[opacity,transform] min-[744px]:inset-x-10 min-[744px]:bottom-[calc(2.5rem_+_100lvh_-_100svh)] min-[1180px]:max-w-[min(640px,52vw)] pe-24 min-[1180px]:pe-0"
                 style={{ opacity: i === 0 ? 1 : 0 }}
               >
                 <h3
@@ -630,7 +656,7 @@ function Stage() {
         <div
           aria-live="polite"
           className={clsx(
-            "pointer-events-none absolute bottom-5 end-5 flex items-center rounded-full bg-black/55 px-3 py-1.5 min-[744px]:bottom-10 min-[744px]:end-10",
+            "pointer-events-none absolute bottom-[calc(1.25rem_+_100lvh_-_100svh)] end-5 flex items-center rounded-full bg-black/55 px-3 py-1.5 min-[744px]:bottom-[calc(2.5rem_+_100lvh_-_100svh)] min-[744px]:end-10",
           )}
         >
           <span
