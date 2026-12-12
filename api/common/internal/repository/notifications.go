@@ -59,11 +59,12 @@ func actorAccount(a *model.Actor) any {
 }
 
 // ListNotifications lists the account's rows of kinds, newest first.
-func ListNotifications(ctx context.Context, tx pgx.Tx, accountID string, kinds []string, offset, limit int) ([]model.Notification, error) {
+func ListNotifications(ctx context.Context, tx pgx.Tx, accountID string, kinds []string, offset, limit int, upTo time.Time) ([]model.Notification, error) {
 	rows, err := tx.Query(ctx, `SELECT id, account_id, kind, payload_ref, text, params, actor, thumb_key, read_at, created_at
 		FROM notification WHERE account_id = $1 AND kind = ANY($2)
 			AND (actor_account_id IS NULL OR NOT app_blocked($1::uuid, actor_account_id))
-		ORDER BY created_at DESC, id OFFSET $3 LIMIT $4`, accountID, kinds, offset, limit)
+			AND ($5::timestamptz IS NULL OR created_at <= $5)
+		ORDER BY created_at DESC, id OFFSET $3 LIMIT $4`, accountID, kinds, offset, limit, nullTime(upTo))
 	if err != nil {
 		return nil, err
 	}
@@ -105,4 +106,12 @@ func DeleteNotification(ctx context.Context, tx pgx.Tx, accountID, id string) er
 func PruneNotifications(ctx context.Context, tx pgx.Tx, olderThan time.Duration) (int64, error) {
 	tag, err := tx.Exec(ctx, `DELETE FROM notification WHERE created_at < now() - make_interval(secs => $1)`, olderThan.Seconds())
 	return tag.RowsAffected(), err
+}
+
+// nullTime is a bound for a query: the zero time means no bound.
+func nullTime(t time.Time) *time.Time {
+	if t.IsZero() {
+		return nil
+	}
+	return &t
 }

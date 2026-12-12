@@ -1,0 +1,192 @@
+import 'dart:async';
+
+import 'package:apparule/src/core/paging/paged_state.dart';
+import 'package:apparule/src/core/paging/paged_views.dart';
+import 'package:flutter/cupertino.dart' show CupertinoSliverRefreshControl;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../helpers/pump_component.dart';
+
+void main() {
+  Widget list(
+    PagedState<int> state, {
+    required VoidCallback onLoadMore,
+    VoidCallback? onRetry,
+    Future<void> Function()? onRefresh,
+  }) => PagedListView<int>(
+    state: state,
+    screenInsets: false,
+    itemBuilder: (context, item, index) =>
+        SizedBox(height: 100, child: Text('row $item')),
+    onLoadMore: onLoadMore,
+    onRetry: onRetry ?? () {},
+    onRefresh: onRefresh,
+  );
+
+  PagedState<int> ids(
+    int n, {
+    String? next,
+    bool loading = false,
+    Object? error,
+  }) => PagedState<int>(
+    items: List<int>.generate(n, (i) => i),
+    nextCursor: next,
+    loadingMore: loading,
+    loadMoreError: error,
+  );
+
+  testWidgets('asks for the next page one screen before the end, not before', (
+    tester,
+  ) async {
+    var asked = 0;
+    await pumpComponent(
+      tester,
+      list(ids(40, next: '40'), onLoadMore: () => asked++),
+    );
+    expect(
+      asked,
+      0,
+      reason: '4000 px of rows, 800 px screen: far from the end',
+    );
+
+    await tester.drag(find.byType(Scrollable), const Offset(0, -2000));
+    await tester.pump();
+    expect(asked, 0, reason: '1200 px left is more than a screen');
+
+    await tester.drag(find.byType(Scrollable), const Offset(0, -600));
+    await tester.pump();
+    expect(asked, greaterThan(0));
+  });
+
+  testWidgets('a short first page that does not fill the screen asks at once', (
+    tester,
+  ) async {
+    var asked = 0;
+    await pumpComponent(
+      tester,
+      list(ids(3, next: '3'), onLoadMore: () => asked++),
+    );
+    await tester.pump();
+    expect(asked, greaterThan(0));
+  });
+
+  testWidgets('the last page asks for nothing and shows no end line', (
+    tester,
+  ) async {
+    var asked = 0;
+    await pumpComponent(tester, list(ids(3), onLoadMore: () => asked++));
+    await tester.drag(find.byType(Scrollable), const Offset(0, -300));
+    await tester.pump();
+    expect(asked, 0);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.textContaining('end'), findsNothing);
+  });
+
+  testWidgets('shows a spinner at the foot while the next page loads', (
+    tester,
+  ) async {
+    await pumpComponent(
+      tester,
+      list(ids(3, next: '3', loading: true), onLoadMore: () {}),
+    );
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+  });
+
+  testWidgets('a failed page shows Try Again, stops asking and retries', (
+    tester,
+  ) async {
+    var asked = 0;
+    var retried = 0;
+    await pumpComponent(
+      tester,
+      list(
+        ids(3, next: '3', error: StateError('x')),
+        onLoadMore: () => asked++,
+        onRetry: () => retried++,
+      ),
+    );
+    await tester.pump();
+    expect(asked, 0);
+    await tester.tap(find.text('Try Again'));
+    expect(retried, 1);
+  });
+
+  testWidgets('iOS pulls with the Cupertino control and refreshes', (
+    tester,
+  ) async {
+    final done = Completer<void>();
+    var refreshed = 0;
+    await pumpComponent(
+      tester,
+      list(
+        ids(10),
+        onLoadMore: () {},
+        onRefresh: () {
+          refreshed++;
+          return done.future;
+        },
+      ),
+      platform: TargetPlatform.iOS,
+    );
+    expect(
+      find.byType(CupertinoSliverRefreshControl, skipOffstage: false),
+      findsOneWidget,
+    );
+    expect(find.byType(RefreshIndicator), findsNothing);
+    await tester.drag(find.byType(Scrollable), const Offset(0, 600));
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(refreshed, 1);
+    done.complete();
+    await tester.pump(const Duration(seconds: 2));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Android pulls with the Material indicator and refreshes', (
+    tester,
+  ) async {
+    var refreshed = 0;
+    await pumpComponent(
+      tester,
+      list(
+        ids(10),
+        onLoadMore: () {},
+        onRefresh: () async => refreshed++,
+      ),
+      platform: TargetPlatform.android,
+    );
+    expect(find.byType(RefreshIndicator), findsOneWidget);
+    expect(
+      find.byType(CupertinoSliverRefreshControl, skipOffstage: false),
+      findsNothing,
+    );
+    await tester.fling(find.byType(Scrollable), const Offset(0, 300), 1000);
+    await tester.pumpAndSettle();
+    expect(refreshed, 1);
+  });
+
+  testWidgets('a thread (reverse) asks for older rows when scrolled up', (
+    tester,
+  ) async {
+    var asked = 0;
+    await pumpComponent(
+      tester,
+      PagedListView<int>(
+        state: ids(40, next: 'older'),
+        reverse: true,
+        screenInsets: false,
+        itemBuilder: (context, item, index) =>
+            SizedBox(height: 100, child: Text('msg $item')),
+        onLoadMore: () => asked++,
+        onRetry: () {},
+      ),
+    );
+    expect(asked, 0);
+    expect(find.text('msg 0'), findsOneWidget, reason: 'newest at the bottom');
+    await tester.drag(find.byType(Scrollable), const Offset(0, 3300));
+    await tester.pump();
+    expect(asked, greaterThan(0));
+  });
+}

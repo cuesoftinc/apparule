@@ -2,7 +2,6 @@ package handler
 
 import (
 	"net/http"
-	"strconv"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
 )
@@ -92,11 +91,7 @@ func (h *Handlers) Repost(on bool) http.HandlerFunc {
 }
 
 func (h *Handlers) Reposts(w http.ResponseWriter, r *http.Request) {
-	limit, err := strconv.Atoi(r.URL.Query().Get("limit"))
-	if err != nil || limit <= 0 {
-		limit = 50
-	}
-	out, err := h.S.Reposts(r.Context(), principal(r), r.PathValue("username"), r.URL.Query().Get("cursor"), min(limit, 100))
+	out, err := h.S.Reposts(r.Context(), principal(r), r.PathValue("username"), r.URL.Query().Get("cursor"), pageLimit(r))
 	h.respond(w, r, http.StatusOK, out, err)
 }
 
@@ -116,11 +111,7 @@ func (h *Handlers) AskRestrictionReview(w http.ResponseWriter, r *http.Request) 
 }
 
 func (h *Handlers) Tagged(w http.ResponseWriter, r *http.Request) {
-	limit, err := strconv.Atoi(r.URL.Query().Get("limit"))
-	if err != nil || limit <= 0 {
-		limit = 50
-	}
-	out, err := h.S.Tagged(r.Context(), principal(r), r.PathValue("username"), r.URL.Query().Get("cursor"), min(limit, 100))
+	out, err := h.S.Tagged(r.Context(), principal(r), r.PathValue("username"), r.URL.Query().Get("cursor"), pageLimit(r))
 	h.respond(w, r, http.StatusOK, out, err)
 }
 

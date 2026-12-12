@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/ticket"
@@ -19,15 +20,37 @@ var nameRe = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 func encodeOffset(n int) string { return base64.RawURLEncoding.EncodeToString([]byte(strconv.Itoa(n))) }
 
 func DecodeOffset(cursor string) int {
+	n, _ := DecodeCursor(cursor)
+	return n
+}
+
+// encodeCursor is an offset, with the scroll's anchor when it has one.
+func encodeCursor(offset int, anchor time.Time) string {
+	if anchor.IsZero() {
+		return encodeOffset(offset)
+	}
+	return base64.RawURLEncoding.EncodeToString([]byte(strconv.Itoa(offset) + "@" + strconv.FormatInt(anchor.UnixMicro(), 10)))
+}
+
+// DecodeCursor reads an offset cursor; a malformed one starts over.
+func DecodeCursor(cursor string) (int, time.Time) {
 	raw, err := base64.RawURLEncoding.DecodeString(strings.TrimRight(cursor, "="))
 	if err != nil {
-		return 0
+		return 0, time.Time{}
 	}
-	n, err := strconv.Atoi(string(raw))
+	off, at, hasAnchor := strings.Cut(string(raw), "@")
+	n, err := strconv.Atoi(off)
 	if err != nil || n < 0 {
-		return 0
+		return 0, time.Time{}
 	}
-	return n
+	if !hasAnchor {
+		return n, time.Time{}
+	}
+	micro, err := strconv.ParseInt(at, 10, 64)
+	if err != nil {
+		return n, time.Time{}
+	}
+	return n, time.UnixMicro(micro)
 }
 
 // minimalPDF writes text lines as a plain PDF: Helvetica, uncompressed

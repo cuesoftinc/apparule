@@ -574,7 +574,7 @@ func profilePosts(ctx context.Context, tx pgx.Tx, viewer, username string, pg Pa
 	if err != nil || d == nil { // a regular user has no posts, but exists
 		return nil, err
 	}
-	return repository.PostsByDesigner(ctx, tx, viewer, d.ID, pg.Offset, pg.Limit+1, nil)
+	return repository.PostsByDesigner(ctx, tx, viewer, d.ID, pg.Offset, pg.Limit+1, pg.Anchor, nil)
 }
 
 // visibleProfile applies the rule of GET /profiles/{username}: a missing,
@@ -627,7 +627,7 @@ func (s *Services) SavedPosts(ctx context.Context, p *Principal, pg Paging) (any
 	var list []model.Post
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		var err error
-		list, err = repository.SavedPosts(ctx, tx, p.AccountID, pg.Offset, pg.Limit+1, nil)
+		list, err = repository.SavedPosts(ctx, tx, p.AccountID, pg.Offset, pg.Limit+1, pg.Anchor, nil)
 		return err
 	})
 	s.signPosts(ctx, list)

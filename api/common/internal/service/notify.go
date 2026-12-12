@@ -142,7 +142,7 @@ func (s *Services) Notifications(ctx context.Context, p *Principal, pg Paging, s
 	var list []model.Notification
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		var err error
-		list, err = repository.ListNotifications(ctx, tx, p.AccountID, kinds, pg.Offset, pg.Limit+1)
+		list, err = repository.ListNotifications(ctx, tx, p.AccountID, kinds, pg.Offset, pg.Limit+1, pg.Anchor)
 		return err
 	})
 	buy := s.CapabilityReportFor(store).Has(capability.BuyPromotion)

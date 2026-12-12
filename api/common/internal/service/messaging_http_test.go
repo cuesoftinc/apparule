@@ -584,7 +584,7 @@ func TestMessagesPageBothWaysAndHonorTheKey(t *testing.T) {
 	if status, _ := send(nneka, "key-1", "once"); status != 201 {
 		t.Fatalf("another sender's key is its own: %d", status)
 	}
-	_, all := c.do(t, kiki, "GET", "/conversations/"+conv+"/messages?limit=100", nil)
+	_, all := c.do(t, kiki, "GET", "/conversations/"+conv+"/messages?limit=50", nil)
 	count := 0
 	for _, m := range items(t, all) {
 		if str(m, "body") == "once" {

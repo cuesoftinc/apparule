@@ -2,6 +2,7 @@ import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/paged_views.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/state_area.dart';
@@ -12,12 +13,10 @@ import 'package:apparule/src/core/ui/brand_wordmark.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/feed_post.dart';
 import 'package:apparule/src/core/ui/feed_tabs.dart';
-import 'package:apparule/src/core/ui/gradient_refresh_spinner.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/reel_card.dart';
 import 'package:apparule/src/core/ui/reel_video.dart';
-import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/story_ring.dart';
@@ -251,25 +250,20 @@ class _HomeList extends ConsumerWidget {
           ),
         ],
       ),
-      AsyncValue(:final value?) => GradientRefreshSpinner(
+      AsyncValue(:final value?) => PagedListView<FeedItem>(
+        state: value,
+        screenInsets: false,
+        header: trayWidget(StoryTrayState.defaultState),
         onRefresh: () => runAction(
           context,
           ref.read(homeFeedListProvider(tab).notifier).refresh,
         ),
-        child: ListView.builder(
-          physics: const AlwaysScrollableScrollPhysics(),
-          itemCount: value.items.length + 1,
-          itemBuilder: (context, index) {
-            if (index == 0) return trayWidget(StoryTrayState.defaultState);
-            final entry = index - 1;
-            if (entry >= value.items.length - 2 && value.hasMore) {
-              unawaited(
-                ref.read(homeFeedListProvider(tab).notifier).loadMore(),
-              );
-            }
-            return _FeedCard(item: value.items[entry], tray: tray);
-          },
-        ),
+        onLoadMore: () =>
+            unawaited(ref.read(homeFeedListProvider(tab).notifier).loadMore()),
+        onRetry: () =>
+            unawaited(ref.read(homeFeedListProvider(tab).notifier).retry()),
+        itemBuilder: (context, item, index) =>
+            _FeedCard(item: item, tray: tray),
       ),
       AsyncError() => ListView(
         children: <Widget>[
@@ -384,29 +378,22 @@ class _WideHomeList extends ConsumerWidget {
                 ),
               ),
             ),
-          AsyncValue(:final value?) => GradientRefreshSpinner(
+          AsyncValue(:final value?) => PagedListView<FeedItem>(
+            state: value,
+            padding: const EdgeInsets.only(bottom: AppSpaceTokens.s24),
+            header: trayRow(StoryTrayState.defaultState),
             onRefresh: () => runAction(
               context,
               ref.read(homeFeedListProvider(tab).notifier).refresh,
             ),
-            child: ListView.builder(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: appScrollPadding(
-                context,
-                const EdgeInsets.only(bottom: AppSpaceTokens.s24),
-              ),
-              itemCount: value.items.length + 1,
-              itemBuilder: (context, index) {
-                if (index == 0) return trayRow(StoryTrayState.defaultState);
-                final at = index - 1;
-                if (at >= value.items.length - 2 && value.hasMore) {
-                  unawaited(
-                    ref.read(homeFeedListProvider(tab).notifier).loadMore(),
-                  );
-                }
-                return row(feedCard(value.items[at]), first: index == 1);
-              },
+            onLoadMore: () => unawaited(
+              ref.read(homeFeedListProvider(tab).notifier).loadMore(),
             ),
+            onRetry: () => unawaited(
+              ref.read(homeFeedListProvider(tab).notifier).retry(),
+            ),
+            itemBuilder: (context, item, index) =>
+                row(feedCard(item), first: index == 0),
           ),
           AsyncError() => AdaptiveStateArea(
             child: centred(

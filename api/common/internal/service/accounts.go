@@ -434,7 +434,7 @@ func (s *Services) ExportData(ctx context.Context, p *Principal) (map[string]any
 		if err != nil {
 			return err
 		}
-		saved, err := repository.SavedPosts(ctx, tx, p.AccountID, 0, 10_000, nil) // ids only; no image is signed
+		saved, err := repository.SavedPosts(ctx, tx, p.AccountID, 0, 10_000, time.Time{}, nil) // ids only; no image is signed
 		if err != nil {
 			return err
 		}

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -371,18 +372,20 @@ func ExploreIDs(ctx context.Context, tx pgx.Tx, viewerID string, f ExploreFilter
 		` ORDER BY `+order+` LIMIT $2`, args...)
 }
 
-func PostsByDesigner(ctx context.Context, tx pgx.Tx, viewerID, designerID string, offset, limit int, url MediaURL) ([]model.Post, error) {
+func PostsByDesigner(ctx context.Context, tx pgx.Tx, viewerID, designerID string, offset, limit int, upTo time.Time, url MediaURL) ([]model.Post, error) {
 	rows, err := tx.Query(ctx, `SELECT `+postCols+postFrom+` WHERE d.id = $2 AND p.hidden_at IS NULL AND p.kind = 'image'`+notBlocked+`
-		ORDER BY p.created_at DESC, p.id OFFSET $3 LIMIT $4`, viewerID, designerID, offset, limit)
+		AND ($5::timestamptz IS NULL OR p.created_at <= $5)
+		ORDER BY p.created_at DESC, p.id OFFSET $3 LIMIT $4`, viewerID, designerID, offset, limit, nullTime(upTo))
 	if err != nil {
 		return nil, err
 	}
 	return scanPosts(ctx, tx, rows, url)
 }
 
-func SavedPosts(ctx context.Context, tx pgx.Tx, viewerID string, offset, limit int, url MediaURL) ([]model.Post, error) {
+func SavedPosts(ctx context.Context, tx pgx.Tx, viewerID string, offset, limit int, upTo time.Time, url MediaURL) ([]model.Post, error) {
 	rows, err := tx.Query(ctx, `SELECT `+postCols+postFrom+` JOIN post_save sv ON sv.post_id = p.id AND sv.account_id = $1
-		WHERE p.hidden_at IS NULL AND p.kind = 'image'`+notBlocked+` ORDER BY sv.created_at DESC, p.id OFFSET $2 LIMIT $3`, viewerID, offset, limit)
+		WHERE p.hidden_at IS NULL AND p.kind = 'image'`+notBlocked+` AND ($4::timestamptz IS NULL OR sv.created_at <= $4)
+		ORDER BY sv.created_at DESC, p.id OFFSET $2 LIMIT $3`, viewerID, offset, limit, nullTime(upTo))
 	if err != nil {
 		return nil, err
 	}

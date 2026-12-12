@@ -519,14 +519,15 @@ func canShare(p *Principal) error {
 
 // MyShares is GET /me/measurement-shares: the designers the caller has been
 // asked by, shares with or has stopped sharing with.
-func (s *Services) MyShares(ctx context.Context, p *Principal) (any, error) {
+func (s *Services) MyShares(ctx context.Context, p *Principal, pg Paging) (any, error) {
 	var list []model.MeasurementShare
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		var err error
 		list, err = repository.ClientShares(ctx, tx, p.AccountID)
 		return err
 	})
-	return page(list, Paging{Limit: 100}), err
+	list = list[min(pg.Offset, len(list)):]
+	return page(list[:min(len(list), pg.Limit+1)], pg), err
 }
 
 func (s *Services) myShare(ctx context.Context, p *Principal, id string) (*model.MeasurementShare, error) {
