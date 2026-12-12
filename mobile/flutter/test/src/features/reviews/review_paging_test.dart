@@ -47,8 +47,6 @@ void main() {
               body: 'Review $i',
               reviewer: 'tunde.o',
               createdAt: DateTime(2026, 12).subtract(Duration(minutes: i)),
-              mine: false,
-              canReply: false,
             ),
         ]),
         reducedMotion: true,
