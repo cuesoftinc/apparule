@@ -23,6 +23,7 @@ class DrapeConfig:
     """The slow stages: GarmentCode box meshes here, the Warp cloth drape over ssh on the GPU host."""
 
     host: str = ""  # ssh name of the GPU host (DRAPE_HOST)
+    local: bool = False  # DRAPE_LOCAL: this machine has the GPU; the drape runs in this worker as the Cloud Run drape job does (tools/drape_open.py)
     remote_dir: str = "tryon-g3d"  # on the host: holds box/ (inputs), sim/ (outputs) and root/ (bodies)
     remote_env: str = ""  # a file on the host to source first: the CUDA setup (env.sh)
     remote_python: str = "python"
@@ -150,6 +151,7 @@ class Config:
             raise ConfigError("missing settings: " + ", ".join(missing))
         drape = DrapeConfig(
             host=get("DRAPE_HOST"),
+            local=_flag(get("DRAPE_LOCAL")),
             remote_dir=get("DRAPE_REMOTE_DIR", "tryon-g3d"),
             remote_env=get("DRAPE_ENV"),
             remote_python=get("DRAPE_PYTHON", "python"),
