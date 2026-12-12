@@ -61,7 +61,6 @@ function BalancedRow({
       const total = widths.reduce((a, b) => a + b, 0) + gap * (kids.length - 1);
       const room = row.clientWidth;
       if (total <= room) return;
-      const lines = Math.ceil(total / room);
       // The narrowest width that still wraps into the same number of lines.
       const linesAt = (width: number) => {
         let count = 1;
@@ -76,6 +75,8 @@ function BalancedRow({
         }
         return count;
       };
+      // The lines the row takes at its full width: the rows are balanced inside that count.
+      const lines = linesAt(room);
       let width = Math.max(...widths, total / lines);
       while (width < room && linesAt(width) > lines) width += 1;
       row.style.maxWidth = `${Math.min(room, width)}px`;
