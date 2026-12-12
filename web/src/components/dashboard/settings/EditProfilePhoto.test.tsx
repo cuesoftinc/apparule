@@ -113,10 +113,10 @@ afterEach(() => {
 });
 
 describe("the photo on Edit Profile", () => {
-  it("shows the initials and a Change Photo action when there is no photo", () => {
+  it("shows the default silhouette and a Change Photo action when there is no photo", () => {
     const { container } = render(<EditProfilePane />);
     expect(screen.getByRole("button", { name: "Change Photo" })).toBeEnabled();
-    expect(container.querySelector('[data-initials="KA"]')).not.toBeNull();
+    expect(container.querySelector("[data-default-avatar]")).not.toBeNull();
     expect(hasPictureAvatar(container)).toBe(false);
   });
 
@@ -301,7 +301,7 @@ describe("the photo on Edit Profile", () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:photo");
   });
 
-  it("removes the photo with null and goes back to the initials", async () => {
+  it("removes the photo with null and goes back to the default silhouette", async () => {
     data = settingsData({ account: withPhoto() });
     const { container, rerender } = render(<EditProfilePane />);
     expect(hasPictureAvatar(container)).toBe(true);
@@ -317,7 +317,7 @@ describe("the photo on Edit Profile", () => {
     data = settingsData({ account: baseAccount({ avatar_url: null }) });
     rerender(<EditProfilePane />);
     expect(hasPictureAvatar(container)).toBe(false);
-    expect(container.querySelector('[data-initials="KA"]')).not.toBeNull();
+    expect(container.querySelector("[data-default-avatar]")).not.toBeNull();
   });
 
   it("reports a photo that could not be removed and tries again on Retry", async () => {

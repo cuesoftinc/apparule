@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
+import 'package:apparule/src/core/ui/default_avatar.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
@@ -353,7 +354,7 @@ void main() {
     expect(find.text('Retry'), findsOneWidget);
   });
 
-  testWidgets('Remove Photo sends null and the initials come back', (
+  testWidgets('Remove Photo sends null and the default silhouette comes back', (
     tester,
   ) async {
     final repository = await boot(tester);
@@ -364,7 +365,7 @@ void main() {
     expect(repository.removals, 1);
     expect((await repository.me())!.avatarUrl, isNull);
     expect(avatar(tester).image, isNull);
-    expect(find.text('TA'), findsOneWidget);
+    expect(find.byType(DefaultAvatarArt), findsOneWidget);
     expect(find.text('Profile photo removed'), findsOneWidget);
     final container = ProviderScope.containerOf(
       tester.element(find.byType(EditProfileScreen)),

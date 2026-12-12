@@ -1,15 +1,15 @@
 "use client";
 
-// One client of the book (R21): initials, name, contact, when they were last
-// measured and the order count; a Shared chip when their own Apparule
+// One client of the book (R21): the default avatar, name, contact, when they
+// were last measured and the order count; a Shared chip when their own Apparule
 // measurements are linked. The skeleton below draws the same row (R35).
 import Link from "next/link";
 import clsx from "clsx";
 import { ChevronRight } from "@/components/icons";
 import type { Client } from "@/models/entities/client-book";
+import { DefaultAvatarArt } from "@/components/ui/DefaultAvatarArt";
 import { SkeletonBlock } from "@/components/ui/Skeleton";
 import {
-  clientInitials,
   contactLine,
   measuredLine,
   ordersLine,
@@ -31,11 +31,8 @@ export function ClientRow({ client }: { client: Client }) {
         "cursor-pointer text-start transition-colors duration-120 ease-standard hover:bg-text/5 active:bg-text/10 motion-reduce:transition-none",
       )}
     >
-      <span
-        aria-hidden
-        className="grid size-11 shrink-0 place-items-center rounded-pill bg-accent-tint text-body font-semibold text-accent"
-      >
-        {clientInitials(client.name)}
+      <span aria-hidden className="size-11 shrink-0">
+        <DefaultAvatarArt />
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-body font-semibold text-text">

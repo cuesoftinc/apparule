@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/ui/default_avatar.dart';
 import 'package:apparule/src/core/ui/role_badge.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -23,8 +24,9 @@ enum AvatarSize {
   final double dimension;
 }
 
-/// The photo layer over an avatar's initials: nothing until the first frame
-/// is ready, and nothing when the picture fails, so the initials show.
+/// The photo layer over an avatar's default silhouette: nothing until the
+/// first frame is ready, and nothing when the picture fails, so the
+/// silhouette shows.
 class AvatarPhoto extends StatelessWidget {
   const AvatarPhoto({required this.image, super.key});
 
@@ -54,9 +56,9 @@ enum AvatarBadge { none, designerVerified }
 /// Avatar — the Figma `Avatar` set (42:189); web sibling `Avatar.tsx`.
 /// Ring geometry ([Decided 2026-07-19]): the photo is a circle inside a
 /// SEPARATE ring stroke (2px; 3px at 96) with a consistent 2px clear gap —
-/// 32 → 24 photo · 56 → 48 · 64 → 56 · 96 → 86. Initials render when no
-/// image is provided. Freshness rings appear on the C9 own header + C7
-/// only; other profiles stay plain.
+/// 32 → 24 photo · 56 → 48 · 64 → 56 · 96 → 86. The default silhouette
+/// ([DefaultAvatarArt]) renders when no image is provided. Freshness rings
+/// appear on the C9 own header + C7 only; other profiles stay plain.
 class Avatar extends StatelessWidget {
   const Avatar({
     required this.name,
@@ -68,14 +70,14 @@ class Avatar extends StatelessWidget {
     super.key,
   });
 
-  /// Display or user name — drives the semantics label + initials fallback.
+  /// Display or user name — is the semantics label.
   final String name;
 
   final AvatarSize size;
   final AvatarRing ring;
   final AvatarBadge badge;
 
-  /// Avatar photo; `null` renders the initials fallback.
+  /// Avatar photo; `null` renders the default silhouette.
   final ImageProvider<Object>? image;
 
   /// Draws the 1 px line/hairline stroke the Figma Avatar carries inside
@@ -92,42 +94,18 @@ class Avatar extends StatelessWidget {
     };
   }
 
-  static String _initials(String name) {
-    final parts = name
-        .split(RegExp(r'[\s._-]+'))
-        .where((part) => part.isNotEmpty)
-        .take(2);
-    return parts.map((part) => part[0].toUpperCase()).join();
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
-    final typography = theme.extension<AppTypography>()!;
 
     final dimension = size.dimension;
     final stroke = dimension >= 96 ? 3.0 : 2.0;
     final ringed = ring != AvatarRing.none;
     final photoDimension = ringed ? dimension - 2 * stroke - 4 : dimension;
 
-    // Figma master: solid border-token fill, text-2 initials
-    // (12px at 32 → 28px at 96).
-    final initialsStyle = switch (size) {
-      AvatarSize.s96 => typography.title.copyWith(fontSize: 28),
-      AvatarSize.s64 || AvatarSize.s56 => typography.bodyStrong,
-      AvatarSize.s44 => typography.bodyStrong,
-      AvatarSize.s32 => typography.caption.copyWith(
-        fontWeight: FontWeight.w600,
-      ),
-      AvatarSize.xs => typography.caption.copyWith(
-        fontSize: 9,
-        fontWeight: FontWeight.w600,
-      ),
-    };
-
-    // Initials sit under the photo, so a photo that is slow or fails to load
-    // leaves the person's initials, never a blank circle.
+    // The silhouette sits under the photo, so a photo that is slow or fails
+    // to load leaves the default avatar, never a blank circle.
     Widget photo = Container(
       width: photoDimension,
       height: photoDimension,
@@ -148,14 +126,7 @@ class Avatar extends StatelessWidget {
         fit: StackFit.expand,
         alignment: Alignment.center,
         children: <Widget>[
-          Center(
-            child: ExcludeSemantics(
-              child: Text(
-                _initials(name),
-                style: initialsStyle.copyWith(color: colors.textSecondary),
-              ),
-            ),
-          ),
+          const DefaultAvatarArt(),
           if (image != null) AvatarPhoto(image: image!),
         ],
       ),

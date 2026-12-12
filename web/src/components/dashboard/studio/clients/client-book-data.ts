@@ -19,14 +19,6 @@ export const SORT_OPTIONS: { value: ClientSort; label: string }[] = [
   { value: "added", label: N_("Recently Added") },
 ];
 
-export function clientInitials(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return "?";
-  const first = words[0]![0]!;
-  const last = words.length > 1 ? words[words.length - 1]![0]! : "";
-  return (first + last).toUpperCase();
-}
-
 /** "Measured 3 days ago", or that nothing has been taken yet. */
 export function measuredLine(
   client: Pick<Client, "measured_at">,

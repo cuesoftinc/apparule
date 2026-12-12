@@ -732,7 +732,7 @@ export class MockStore {
         | "body_choice"
       >
     > & {
-      /** An uploaded square picture's media id, or null for the initials. */
+      /** An uploaded square picture's media id, or null for the default silhouette. */
       avatar_media_id?: string | null;
       /** Partial per-event toggles — merged over the existing prefs. */
       notification_prefs?: Partial<NotificationPrefs>;
@@ -830,7 +830,7 @@ export class MockStore {
     }
 
     // The profile photo: an avatar-kind upload of the caller's own that no one
-    // else wears, or null for the initials.
+    // else wears, or null for the default silhouette.
     let avatarUrl: string | null | undefined;
     if (patch.avatar_media_id !== undefined) {
       const mediaId = patch.avatar_media_id;

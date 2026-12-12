@@ -35,8 +35,8 @@ describe("dayLabel", () => {
 });
 
 describe("Face", () => {
-  it("falls back to initials without a photo", () => {
-    render(<Face name="Nneka Obi" size={56} />);
-    expect(screen.getByText("NO")).toBeInTheDocument();
+  it("falls back to the default silhouette without a photo", () => {
+    const { container } = render(<Face name="Nneka Obi" size={56} />);
+    expect(container.querySelector("[data-default-avatar]")).not.toBeNull();
   });
 });

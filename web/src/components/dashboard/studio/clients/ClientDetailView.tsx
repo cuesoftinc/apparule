@@ -23,6 +23,7 @@ import type {
 import { MANUAL_TEMPLATES } from "@/models/entities/measurement";
 import { vaultRepo } from "@/models/repositories/vault-repo";
 import { Button } from "@/components/ui/Button";
+import { DefaultAvatarArt } from "@/components/ui/DefaultAvatarArt";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { humanizeMeasureName } from "@/components/ui/ManualMeasureRow";
 import { SkeletonBlock } from "@/components/ui/Skeleton";
@@ -47,7 +48,6 @@ import { ShareRequestDialog } from "./ShareRequestDialog";
 import {
   accuracyNote,
   bodyLine,
-  clientInitials,
   contactLine,
   measuredLine,
   ordersLine,
@@ -555,11 +555,8 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
               className="flex flex-col gap-3 rounded-card border border-border bg-bg-elev p-4 max-[899px]:order-1"
             >
               <div className="flex items-center gap-4">
-                <span
-                  aria-hidden
-                  className="grid size-14 shrink-0 place-items-center rounded-pill bg-accent-tint text-body-lg font-semibold text-accent"
-                >
-                  {clientInitials(detail.name)}
+                <span aria-hidden className="size-14 shrink-0">
+                  <DefaultAvatarArt />
                 </span>
                 <span className="flex min-w-0 flex-col">
                   <span className="truncate text-body-lg font-semibold text-text">
