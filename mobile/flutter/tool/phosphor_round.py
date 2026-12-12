@@ -47,4 +47,7 @@ for name in font.getGlyphOrder():
     pen = TTGlyphPen(glyphs)
     closed.draw(Cu2QuPen(pen, 1.0))
     glyf[name] = pen.glyph()
+    glyf[name].recalcBounds(glyf)
+    advance, _ = font["hmtx"][name]
+    font["hmtx"][name] = (advance, glyf[name].xMin)
 font.save(out)
