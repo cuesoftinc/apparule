@@ -2,12 +2,12 @@ import 'dart:async';
 
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/paged_children_view.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/toast.dart';
@@ -68,7 +68,8 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
               ),
             Expanded(
               child: switch (bookings) {
-                AsyncValue(:final value?) when value.isEmpty =>
+                AsyncValue(:final value?)
+                    when value.items.isEmpty && !value.hasMore =>
                   LiveStateView.empty(
                     icon: AppIcons.calendar,
                     title: l10n.bookingEmptyTitle,
@@ -76,18 +77,17 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
                         ? l10n.bookingEmptyModel
                         : l10n.bookingEmptyRequester,
                   ),
-                AsyncValue(:final value?) => ListView(
-                  padding: appScrollPadding(
-                    context,
-                    const EdgeInsets.fromLTRB(
-                      AppSpaceTokens.s16,
-                      0,
-                      AppSpaceTokens.s16,
-                      AppSpaceTokens.s24,
-                    ),
+                AsyncValue(:final value?) => PagedChildrenView<ModelBooking>(
+                  state: value,
+                  notifier: ref.read(bookingsProvider(side).notifier),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpaceTokens.s16,
+                    0,
+                    AppSpaceTokens.s16,
+                    AppSpaceTokens.s24,
                   ),
                   children: <Widget>[
-                    for (final booking in value)
+                    for (final booking in value.items)
                       Padding(
                         padding: const EdgeInsets.only(
                           bottom: AppSpaceTokens.s12,

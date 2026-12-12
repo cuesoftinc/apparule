@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/models/data/models_repository_fake.dart';
 import 'package:apparule/src/features/models/domain/model_models.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,9 +9,20 @@ abstract class ModelsRepository {
   /// (name or username) narrow the list.
   Future<List<ModelSummary>> models({String? city, String? query});
 
+  /// One page of [models].
+  Future<PagedPage<ModelSummary>> modelsPage({
+    String? city,
+    String? query,
+    String? cursor,
+  });
+
   Future<ModelProfile> model(String username);
 
-  Future<List<TaggedLook>> taggedLooks(String username);
+  /// One page of the looks [username] is tagged in.
+  Future<PagedPage<TaggedLook>> taggedLooksPage(
+    String username, {
+    String? cursor,
+  });
 
   Future<MyModelProfile> myProfile();
 
@@ -30,7 +42,11 @@ abstract class ModelsRepository {
   /// accepted booking over those days.
   Future<ModelBooking> requestBooking(String username, BookingRequest request);
 
-  Future<List<ModelBooking>> bookings(BookingSide side, {BookingState? state});
+  Future<PagedPage<ModelBooking>> bookingsPage(
+    BookingSide side, {
+    BookingState? state,
+    String? cursor,
+  });
 
   Future<ModelBooking> accept(String id);
 

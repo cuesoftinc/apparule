@@ -8,15 +8,49 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/progress.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// A page's content that pages: [children] (the chips, cards and rows the
+/// A page's content that pages: [slivers] (the chips, cards, rows or tiles the
 /// page draws, built from the items loaded so far) in the platform's pull to
 /// refresh, the next page asked for one screen before the end, the footer
-/// under the last row.
+/// under the last one.
 ///
 /// The near-end ask is always handed over ([PagedNotifier.loadMore] ignores
 /// it while a page loads, after the last and while a failed one waits):
 /// [AppRefreshScrollView] changes its widget tree when the ask goes null, and
 /// that would drop the scroll position each time a page starts loading.
+class PagedSliversView<T> extends StatelessWidget {
+  const PagedSliversView({
+    required this.state,
+    required this.notifier,
+    required this.slivers,
+    this.onRefresh,
+    this.padding = const EdgeInsets.only(bottom: AppSpaceTokens.s24),
+    this.screenInsets = true,
+    super.key,
+  });
+
+  final PagedState<T> state;
+  final PagedNotifier<T> notifier;
+  final List<Widget> slivers;
+
+  /// What a pull re-reads when it is more than the list itself.
+  final Future<void> Function()? onRefresh;
+  final EdgeInsetsGeometry padding;
+  final bool screenInsets;
+
+  @override
+  Widget build(BuildContext context) => AppRefreshScrollView(
+    padding: padding,
+    screenInsets: screenInsets,
+    onRefresh: onRefresh ?? notifier.refresh,
+    onNearEnd: notifier.loadMore,
+    slivers: <Widget>[
+      ...slivers,
+      PagedFooter<T>(state: state, onRetry: notifier.retry),
+    ],
+  );
+}
+
+/// [PagedSliversView] over [children] laid out as one list.
 class PagedChildrenView<T> extends StatelessWidget {
   const PagedChildrenView({
     required this.state,
@@ -31,21 +65,19 @@ class PagedChildrenView<T> extends StatelessWidget {
   final PagedState<T> state;
   final PagedNotifier<T> notifier;
   final List<Widget> children;
-
-  /// What a pull re-reads when it is more than the list itself.
   final Future<void> Function()? onRefresh;
   final EdgeInsetsGeometry padding;
   final bool screenInsets;
 
   @override
-  Widget build(BuildContext context) => AppRefreshScrollView(
+  Widget build(BuildContext context) => PagedSliversView<T>(
+    state: state,
+    notifier: notifier,
+    onRefresh: onRefresh,
     padding: padding,
     screenInsets: screenInsets,
-    onRefresh: onRefresh ?? notifier.refresh,
-    onNearEnd: notifier.loadMore,
     slivers: <Widget>[
       SliverList(delegate: SliverChildListDelegate(children)),
-      PagedFooter<T>(state: state, onRetry: notifier.retry),
     ],
   );
 }

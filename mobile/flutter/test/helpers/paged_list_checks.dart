@@ -64,14 +64,15 @@ void pagedListTests(
       final probe = await open(tester);
       probe.failNext = true;
       await _scrollTo(tester, find.text('Try Again'));
-      expect(probe.cursors, containsAllInOrder(<String?>[null, '20']));
-      expect(probe.cursors, isNot(contains('40')));
+      final failed = probe.cursors.last;
+      expect(failed, isNotNull);
       probe.failNext = false;
       await tester.tap(find.text('Try Again'));
       await tester.pump();
-      await _scrollTo(tester, find.text(row(25)));
-      expect(probe.cursors.where((c) => c == '20'), hasLength(2));
-      expect(find.text(row(25)), findsOneWidget);
+      await _scrollTo(tester, find.text(row(total - 1)));
+      expect(probe.cursors.where((c) => c == failed), hasLength(2));
+      expect(find.text(row(total - 1)), findsOneWidget);
+      expect(find.text('Try Again'), findsNothing);
     });
 
     testWidgets('a pull to refresh reads page one again', (tester) async {
