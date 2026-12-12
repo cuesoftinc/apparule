@@ -102,7 +102,7 @@ export function LocationPane() {
         >
           <p className="text-body-lg text-text-2">
             {t(
-              "Your country is needed for payouts and pricing. City and state are optional and help recommend designers near you. None of it is shown on your profile.",
+              "Your country is used for prices and payouts and is never shown publicly. City and state are optional and only help recommend designers near you.",
             )}
           </p>
           <Field label={t("City")}>

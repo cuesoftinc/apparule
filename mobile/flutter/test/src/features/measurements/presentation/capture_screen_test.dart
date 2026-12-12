@@ -123,9 +123,9 @@ void main() {
         tester.widget<AppStepIndicator>(find.byType(AppStepIndicator)).step,
         1,
       );
-      expect(find.text('Arms at your sides'), findsOneWidget);
+      expect(find.text('Arms slightly forward'), findsOneWidget);
       expect(find.text('Turn your right side to the camera'), findsOneWidget);
-      expect(find.text('Fit Your Whole Body in the Outline'), findsNothing);
+      expect(find.text('Fit your whole body in the outline'), findsNothing);
     });
 
     testWidgets('countdown → countdown → processing → results with §4 '
@@ -442,7 +442,7 @@ void main() {
       expect(find.bySemanticsLabel('Capturing in 3'), findsOneWidget);
       // The Ready Chip rides under the ring; the guide pill steps aside.
       expect(find.text('Ready to Capture'), findsOneWidget);
-      expect(find.text('Fit Your Whole Body in the Outline'), findsNothing);
+      expect(find.text('Fit your whole body in the outline'), findsNothing);
     });
 
     testWidgets('the shutter captures at once, skipping the countdown', (
@@ -870,7 +870,7 @@ void main() {
 
       expect(find.byType(PhotoCheckView), findsNothing);
       expect(find.text('Step 1 of 2 · Front Photo'), findsOneWidget);
-      expect(find.text('Fit Your Whole Body in the Outline'), findsOneWidget);
+      expect(find.text('Fit your whole body in the outline'), findsOneWidget);
     });
 
     testWidgets('a failing SIDE frame lists the passed checks and the arms '

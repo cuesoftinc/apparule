@@ -603,7 +603,7 @@
   "captureStepCheck": "Step 2 of 2 · Quality Check",
   "captureTip1": "Stand 2–3 m away",
   "captureTip2": "Arms slightly out",
-  "captureTip2Side": "Arms at your sides",
+  "captureTip2Side": "Arms slightly forward",
   "captureTip3": "Wear fitted clothes",
   "captureTip4": "Use a plain wall",
   "captureHeightLabel": "Your Height",
@@ -5078,7 +5078,7 @@
       }
     }
   },
-  "clientCaptureTip2Side": "Arms at their sides",
+  "clientCaptureTip2Side": "Arms slightly forward",
   "clientCaptureHeightLabel": "{name}’s Height",
   "@clientCaptureHeightLabel": {
     "placeholders": {
@@ -5806,7 +5806,7 @@
   "measureOptionCameraBody": "Two photos — we measure automatically",
   "measureOptionManualTitle": "Enter manually",
   "measureOptionManualBody": "Tape-measure your key metrics",
-  "measureOverlayFitBody": "Fit Your Whole Body in the Outline",
+  "measureOverlayFitBody": "Fit your whole body in the outline",
   "measureOverlayReady": "Ready to Capture",
   "measureCountdownLabel": "Capturing in {count}",
   "@measureCountdownLabel": {

@@ -112,7 +112,7 @@ export const ACCOUNT_SECTION: SettingsNavSection = {
     {
       pane: "location",
       title: N_("Profile Location"),
-      subtitle: N_("Used to recommend nearby designers"),
+      subtitle: N_("Country for prices and payouts, city for nearby designers"),
       href: "/dashboard/settings/location",
       icon: MapPin,
     },

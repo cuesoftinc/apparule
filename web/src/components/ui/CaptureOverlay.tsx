@@ -95,12 +95,16 @@ export function CaptureOverlay({
         </g>
       </svg>
 
-      {/* instruction line — 16px semibold white, top-centered */}
-      <p className="absolute inset-x-4 top-[9%] text-center text-body-lg font-semibold text-white">
-        {guide === "aligned"
-          ? t("Perfect — hold still")
-          : t("Stand inside the outline")}
-      </p>
+      {/* instruction line — 16px semibold white, centred in the band above the
+          outline (the outline starts at CAPTURE_OUTLINE_TOP, 8% of the height)
+          and between the corner marks, so it never touches the head. */}
+      <div className="absolute inset-x-14 top-0 flex h-[7%] items-center justify-center">
+        <p className="min-w-0 truncate text-center text-body-lg font-semibold text-white">
+          {guide === "aligned"
+            ? t("Perfect — hold still")
+            : t("Stand inside the outline")}
+        </p>
+      </div>
 
       {/* The guide: the outline traced a constant gap outside the model of the
           person's body choice (head to feet), placed by the viewport's height
