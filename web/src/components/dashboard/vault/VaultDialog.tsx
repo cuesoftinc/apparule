@@ -104,9 +104,11 @@ export function VaultDialog({
               </RadixDialog.Title>
             </header>
           ) : (
-            <header className={clsx(
+            <header
+              className={clsx(
                 "flex items-center gap-3 border-b border-border px-page py-3 ps-4",
-                fullOnPhone && "max-md:pt-[max(0.75rem,env(safe-area-inset-top))]",
+                fullOnPhone &&
+                  "max-md:pt-[max(0.75rem,env(safe-area-inset-top))]",
               )}
             >
               <RadixDialog.Title className="flex-1 truncate text-body-lg font-semibold text-text">
@@ -120,7 +122,9 @@ export function VaultDialog({
               </RadixDialog.Close>
             </header>
           )}
-          <div className={clsx("overflow-y-auto", fullOnPhone && "min-h-0 flex-1")}>
+          <div
+            className={clsx("overflow-y-auto", fullOnPhone && "min-h-0 flex-1")}
+          >
             {children}
           </div>
         </RadixDialog.Content>

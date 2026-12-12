@@ -226,12 +226,14 @@ export function LiveEventTile({ source }: { source: TileSource }) {
 
 /** One stream tile while it loads: the tile's own shape. */
 export function LiveTileSkeleton() {
-  return <SkeletonBlock
-        className={clsx(
-          TILE_ASPECT,
-          "w-full rounded-2xl md:max-[879px]:aspect-[3/2]",
-        )}
-      />;
+  return (
+    <SkeletonBlock
+      className={clsx(
+        TILE_ASPECT,
+        "w-full rounded-2xl md:max-[879px]:aspect-[3/2]",
+      )}
+    />
+  );
 }
 
 /** The tile grid while it loads: the same grid, a first screen of tile shapes. */

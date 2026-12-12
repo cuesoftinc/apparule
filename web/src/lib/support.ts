@@ -15,7 +15,10 @@ export const CHILD_SAFETY_PATH = "/child-safety";
 export const SUPPORT_EMAIL = "hello@cuesoft.io";
 export const SUPPORT_PHONES = ["+1 302 670 7551", "+234 915 880 1821"] as const;
 /** The region each printed number belongs to, so two Call Us rows read apart. */
-export const SUPPORT_PHONE_REGIONS: Record<(typeof SUPPORT_PHONES)[number], string> = {
+export const SUPPORT_PHONE_REGIONS: Record<
+  (typeof SUPPORT_PHONES)[number],
+  string
+> = {
   "+1 302 670 7551": "US",
   "+234 915 880 1821": "NG",
 };
