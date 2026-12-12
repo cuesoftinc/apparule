@@ -148,9 +148,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       onChanged: _onChanged,
       onSubmitted: (_) => _continue(phoneEnabled: phoneEnabled),
       // Continue sits under the field: both scroll clear of the keyboard.
-      scrollPadding: context.windowClass.isCompact
-          ? const EdgeInsets.fromLTRB(20, 20, 20, 96)
-          : null,
+      scrollPadding: const EdgeInsets.fromLTRB(20, 20, 20, 96),
     );
     final continueButton = Button(
       label: l10n.signInContinue,
