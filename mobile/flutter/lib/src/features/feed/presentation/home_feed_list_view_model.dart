@@ -170,6 +170,8 @@ Future<Campaign> feedAdCampaign(Ref ref, String id) =>
 @riverpod
 Future<bool> homeUnreadNotifications(Ref ref) async {
   final live = ref.watch(capabilityShownProvider(Capability.live));
-  final all = await ref.watch(notificationRepositoryProvider).notifications();
+  final all =
+      (await ref.watch(notificationRepositoryProvider).notificationsPage())
+          .items;
   return all.any((n) => n.unread && notificationShown(n.kind, live: live));
 }

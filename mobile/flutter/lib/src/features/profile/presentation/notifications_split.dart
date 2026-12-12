@@ -33,7 +33,7 @@ class SelectedNotificationPost extends Notifier<String?> {
 final Provider<String?> openNotificationPostProvider = Provider<String?>((ref) {
   final chosen = ref.watch(selectedNotificationPostProvider);
   if (chosen != null) return chosen;
-  final notifications = ref.watch(notificationsViewModelProvider).value;
+  final notifications = ref.watch(notificationsViewModelProvider).value?.items;
   if (notifications == null) return null;
   for (final unread in <bool>[true, false]) {
     for (final n in notifications) {

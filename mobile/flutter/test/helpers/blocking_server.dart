@@ -207,8 +207,13 @@ class BlockingConversations extends ConversationRepositoryFake {
   }
 
   @override
-  Future<List<ConversationSummary>> inbox() async =>
-      (await super.inbox()).where(_shown).toList();
+  Future<PagedPage<ConversationSummary>> inboxPage({String? cursor}) async {
+    final page = await super.inboxPage(cursor: cursor);
+    return PagedPage<ConversationSummary>(
+      page.items.where(_shown).toList(),
+      page.nextCursor,
+    );
+  }
 }
 
 /// The fake set wired to one [BlockingServer]: what the block tests and the

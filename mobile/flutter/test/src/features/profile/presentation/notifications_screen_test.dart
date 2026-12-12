@@ -107,7 +107,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(row, findsNothing);
-    final remaining = await repository.notifications();
+    final remaining = (await repository.notificationsPage()).items;
     expect(remaining.map((n) => n.id), isNot(contains('ntf-4')));
   });
 
@@ -125,7 +125,7 @@ void main() {
 
     expect(row, findsOneWidget);
     expect(find.text('Something went wrong — try again.'), findsOneWidget);
-    final remaining = await repository.notifications();
+    final remaining = (await repository.notificationsPage()).items;
     expect(remaining.map((n) => n.id), contains('ntf-4'));
   });
 

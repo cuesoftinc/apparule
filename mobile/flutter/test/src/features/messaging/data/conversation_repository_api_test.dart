@@ -152,6 +152,20 @@ ResponseBody _handle(RequestOptions o, String body) {
     });
   }
   if (path == '/api/v1/conversations/c1/messages' && o.method == 'GET') {
+    if (o.queryParameters['before'] == 'm1') {
+      return jsonReply(200, {
+        'items': [
+          _message(
+            'm0',
+            'obi',
+            'gone',
+            deleted: true,
+            at: '2026-12-05T07:00:00Z',
+          ),
+        ],
+        'next_cursor': null,
+      });
+    }
     return jsonReply(200, {
       'items': [
         _message('m3', 'obi', 'Lunch after?', myReaction: _savedReaction),
@@ -164,15 +178,8 @@ ResponseBody _handle(RequestOptions o, String body) {
           shared: {'type': 'post', 'id': 'post-5'},
         ),
         _message('m1', 'viewer', 'Saturday works', at: '2026-12-05T08:00:00Z'),
-        _message(
-          'm0',
-          'obi',
-          'gone',
-          deleted: true,
-          at: '2026-12-05T07:00:00Z',
-        ),
       ],
-      'next_cursor': null,
+      'next_cursor': 'm1',
     });
   }
   if (path == '/api/v1/conversations/c1/read') {
@@ -274,51 +281,76 @@ void main() {
     repo = ConversationRepositoryApi(dio: rig.dio, viewer: ApiViewer(rig.dio));
   });
 
-  test('the inbox lists direct, group and order rows newest first', () async {
-    final inbox = await repo.inbox();
-    expect(inbox.map((c) => c.id), <String>['g1', 'c1', 'req-1']);
-    final direct = inbox.firstWhere((c) => c.id == 'c1');
-    expect(direct.kind, ConversationKind.direct);
-    expect(direct.unread, isTrue);
-    expect(direct.lastLine, 'Lunch after?');
-    expect(direct.avatarAssets, <String>['https://cdn.example.com/obi.jpg']);
-    final group = inbox.firstWhere((c) => c.id == 'g1');
-    expect(group.kind, ConversationKind.group);
-    expect(group.lastAuthor, 'Noor');
-    expect(group.avatarAssets, hasLength(2));
-    final order = inbox.firstWhere((c) => c.id == 'req-1');
-    expect(order.kind, ConversationKind.order);
-    expect(order.orderId, 'req-1');
-    expect(order.orderLine, 'Quote sent · £85');
-    expect(order.avatarAssets, <String>['https://cdn.example.com/look.jpg']);
-  });
+  test(
+    'the inbox lists direct, group and order rows as the API pages them',
+    () async {
+      final page = await repo.inboxPage();
+      final inbox = page.items;
+      expect(page.nextCursor, isNull);
+      expect(rig.requests.last.options.queryParameters['limit'], 20);
+      expect(inbox.map((c) => c.id), <String>['c1', 'g1', 'req-1']);
+      final direct = inbox.firstWhere((c) => c.id == 'c1');
+      expect(direct.kind, ConversationKind.direct);
+      expect(direct.unread, isTrue);
+      expect(direct.lastLine, 'Lunch after?');
+      expect(direct.avatarAssets, <String>['https://cdn.example.com/obi.jpg']);
+      final group = inbox.firstWhere((c) => c.id == 'g1');
+      expect(group.kind, ConversationKind.group);
+      expect(group.lastAuthor, 'Noor');
+      expect(group.avatarAssets, hasLength(2));
+      final order = inbox.firstWhere((c) => c.id == 'req-1');
+      expect(order.kind, ConversationKind.order);
+      expect(order.orderId, 'req-1');
+      expect(order.orderLine, 'Quote sent · £85');
+      expect(order.avatarAssets, <String>['https://cdn.example.com/look.jpg']);
+    },
+  );
 
   test('the Requests folder rows are requests', () async {
-    final requests = await repo.requests();
+    final requests = (await repo.requestsPage()).items;
     expect(requests.single.kind, ConversationKind.request);
     expect(rig.requests.single.options.queryParameters['folder'], 'requests');
   });
 
   test(
-    'a thread reads oldest first, marks mine, and moves the read marker',
+    'a thread opens on its newest page and pages older with before',
     () async {
       final thread = await repo.thread('c1');
-      expect(thread.messages.map((m) => m.id), <String>[
-        'm0',
-        'm1',
-        'm2',
-        'm3',
-      ]);
-      expect(thread.messages[0].kind, MessageKind.deleted);
-      expect(thread.messages[1].mine, isTrue);
-      expect(thread.messages[2].kind, MessageKind.sharedLook);
-      expect(thread.messages[2].refId, 'post-5');
       expect(thread.members, <String>['obi']);
       expect(thread.canSend, isTrue);
+
+      final first = await repo.messagesPage('c1');
+      expect(first.items.map((m) => m.id), <String>['m3', 'm2', 'm1']);
+      expect(first.nextCursor, 'm1');
+      expect(first.items[0].mine, isFalse);
+      expect(first.items[1].kind, MessageKind.sharedLook);
+      expect(first.items[1].refId, 'post-5');
+      expect(first.items[2].mine, isTrue);
       final read = rig.requests.firstWhere(
         (r) => r.options.path == '/api/v1/conversations/c1/read',
       );
       expect(read.body, contains('"message_id":"m3"'));
+
+      final older = await repo.messagesPage('c1', cursor: first.nextCursor);
+      expect(older.items.map((m) => m.id), <String>['m0']);
+      expect(older.items.single.kind, MessageKind.deleted);
+      expect(older.nextCursor, isNull);
+      final asked = rig.requests
+          .where((r) => r.options.path == '/api/v1/conversations/c1/messages')
+          .toList();
+      expect(asked.first.options.queryParameters['limit'], 20);
+      expect(
+        asked.first.options.queryParameters.containsKey('before'),
+        isFalse,
+      );
+      expect(asked.last.options.queryParameters['before'], 'm1');
+      expect(
+        rig.requests
+            .where((r) => r.options.path == '/api/v1/conversations/c1/read')
+            .length,
+        1,
+        reason: 'an older page does not move the read marker',
+      );
     },
   );
 
@@ -410,16 +442,15 @@ void main() {
         '/api/v1/conversations/c1/messages/m3/reaction',
       );
       expect(rig.requests.last.body, contains('❤️'));
-      final thread = await repo.thread('c1');
-      expect(thread.messages.last.reaction, '❤️');
+      expect((await repo.messagesPage('c1')).items.first.reaction, '❤️');
 
       // Another reaction replaces it; the same one again takes it back.
       await repo.react('c1', 'm3', '🔥');
       expect(rig.requests.last.options.method, 'PUT');
-      expect((await repo.thread('c1')).messages.last.reaction, '🔥');
+      expect((await repo.messagesPage('c1')).items.first.reaction, '🔥');
       await repo.react('c1', 'm3', '🔥');
       expect(rig.requests.last.options.method, 'DELETE');
-      expect((await repo.thread('c1')).messages.last.reaction, isNull);
+      expect((await repo.messagesPage('c1')).items.first.reaction, isNull);
     },
   );
 
@@ -462,20 +493,20 @@ void main() {
   });
 
   test('an order row opens the request thread and sends there', () async {
-    await repo.inbox();
+    await repo.inboxPage();
     final thread = await repo.thread('req-1');
     expect(thread.summary.kind, ConversationKind.order);
-    expect(thread.messages.first.text, 'Here is the quote');
-    expect(thread.messages.first.mine, isFalse);
+    final messages = (await repo.messagesPage('req-1')).items;
+    expect(messages.last.text, 'Here is the quote');
+    expect(messages.last.mine, isFalse);
     final sent = await repo.send('req-1', 'Thanks');
     expect(sent.mine, isTrue);
     expect(rig.requests.last.options.path, '/api/v1/requests/req-1/messages');
   });
 
   test('an order thread reads photos and the quote of a reply', () async {
-    await repo.inbox();
-    final thread = await repo.thread('req-1');
-    final photos = thread.messages.last;
+    await repo.inboxPage();
+    final photos = (await repo.messagesPage('req-1')).items.first;
     expect(photos.kind, MessageKind.photo);
     expect(photos.photos, <String>[
       'https://cdn.example.com/a.jpg',
@@ -487,10 +518,80 @@ void main() {
   });
 
   test('a reply in an order thread names the message it answers', () async {
-    await repo.inbox();
+    await repo.inboxPage();
     await repo.thread('req-1');
     await repo.send('req-1', 'Thanks', replyToId: 'om1');
     expect(rig.requests.last.options.path, '/api/v1/requests/req-1/messages');
     expect(rig.requests.last.body, contains('"reply_to_id":"om1"'));
   });
+
+  test(
+    'an order thread pages newest first from the thread it read through',
+    () async {
+      // The API lists a request's messages oldest first by offset: 45 messages
+      // in pages of 20, 20 and 5.
+      final server = RecordingDio((o, body) {
+        if (o.path == '/api/v1/me') {
+          return jsonReply(200, {'id': 'id-viewer', 'username': 'viewer'});
+        }
+        if (o.path == '/api/v1/conversations/req-9') {
+          return jsonReply(404, {
+            'error': {
+              'code': 'not_found',
+              'message': 'no',
+              'details': <String, Object?>{},
+            },
+          });
+        }
+        final start = int.tryParse('${o.queryParameters['cursor'] ?? 0}') ?? 0;
+        final end = (start + 20).clamp(0, 45);
+        return jsonReply(200, {
+          'items': [
+            for (var i = start; i < end; i++)
+              {
+                'id': 'om$i',
+                'request_id': 'req-9',
+                'author_id': 'id-maison',
+                'body': 'order message $i',
+                'created_at': DateTime.utc(
+                  2026,
+                  12,
+                  5,
+                  10,
+                  i,
+                ).toIso8601String(),
+              },
+          ],
+          'next_cursor': end < 45 ? '$end' : null,
+        });
+      });
+      final orders = ConversationRepositoryApi(
+        dio: server.dio,
+        viewer: ApiViewer(server.dio),
+      );
+      // A 404 on the conversation marks the id as an order thread.
+      expect(
+        (await orders.thread('req-9')).summary.kind,
+        ConversationKind.order,
+      );
+      final first = await orders.messagesPage('req-9');
+      expect(first.items.map((m) => m.id).first, 'om44');
+      expect(first.items, hasLength(20));
+      final second = await orders.messagesPage(
+        'req-9',
+        cursor: first.nextCursor,
+      );
+      final third = await orders.messagesPage(
+        'req-9',
+        cursor: second.nextCursor,
+      );
+      final ids = <String>[
+        ...first.items.map((m) => m.id),
+        ...second.items.map((m) => m.id),
+        ...third.items.map((m) => m.id),
+      ];
+      expect(ids, <String>[for (var i = 44; i >= 0; i--) 'om$i']);
+      expect(third.nextCursor, isNull);
+    },
+  );
 }

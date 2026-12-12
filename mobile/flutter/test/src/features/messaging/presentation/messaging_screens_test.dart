@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/type_tokens.dart';
@@ -52,10 +53,12 @@ class _Repo extends ConversationRepositoryFake {
   Error? sendError;
 
   @override
-  Future<List<ConversationSummary>> inbox() async {
+  Future<PagedPage<ConversationSummary>> inboxPage({String? cursor}) async {
     await hold?.future;
     if (failInbox) throw StateError('inbox');
-    return emptyInbox ? <ConversationSummary>[] : super.inbox();
+    return emptyInbox
+        ? const PagedPage<ConversationSummary>(<ConversationSummary>[])
+        : super.inboxPage(cursor: cursor);
   }
 
   @override
@@ -70,8 +73,18 @@ class _Repo extends ConversationRepositoryFake {
   }
 
   @override
-  Future<List<ConversationSummary>> requests() async =>
-      emptyRequests ? <ConversationSummary>[] : super.requests();
+  Future<PagedPage<ConversationSummary>> requestsPage({String? cursor}) async =>
+      emptyRequests
+      ? const PagedPage<ConversationSummary>(<ConversationSummary>[])
+      : super.requestsPage(cursor: cursor);
+
+  @override
+  Future<PagedPage<Message>> messagesPage(
+    String conversationId, {
+    String? cursor,
+  }) async => emptyThread
+      ? const PagedPage<Message>(<Message>[])
+      : super.messagesPage(conversationId, cursor: cursor);
 
   @override
   Future<List<MessagePerson>> people(String query) async {
@@ -91,7 +104,6 @@ class _Repo extends ConversationRepositoryFake {
     return ConversationThread(
       summary: t.summary,
       members: t.members,
-      messages: emptyThread ? <Message>[] : t.messages,
       memberAvatars: t.memberAvatars,
       memberNames: t.memberNames,
       memberCities: t.memberCities,
@@ -370,8 +382,10 @@ void main() {
           repo: repo,
           variant: variant,
         );
-        await tester.enterText(find.byType(TextField), 'ok');
-        await tester.testTextInput.receiveAction(TextInputAction.send);
+        // Coming back to the app reads the thread again; this read fails.
+        tester.binding
+          ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+          ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
         await tester.pumpAndSettle();
         expect(find.text('Couldn’t load new messages'), findsOneWidget);
         expect(find.text('Showing the messages we saved.'), findsOneWidget);
@@ -461,7 +475,7 @@ void main() {
         await tester.tap(find.text('Accept'));
         await tester.pumpAndSettle();
         expect(
-          (await repo.inbox()).map((c) => c.id),
+          (await repo.inboxPage()).items.map((c) => c.id),
           contains('conv-request-akosua'),
         );
       });
