@@ -217,7 +217,7 @@ Likes, saves, comments, shares, requests ("Request this look") and reports are t
 | `POST /conversations` | `{members: [account_id,...], title?, message?}`: one other member is direct (idempotent by pair: the existing conversation is returned with `200`), two to thirty-one others is a group (`201`); `409 messaging_unavailable`; `409 conversation_full`; `429 rate_limited` |
 | `GET /conversations/{id}` | members, title, mute state, `request {from, state}` when the caller is the recipient of a request |
 | `PATCH /conversations/{id}` | `{title?, muted_until?}` (title: group owner) |
-| `GET /conversations/{id}/messages?before=\|after=&limit` | `before` pages older (newest first), `after` catches up (oldest first); default 50, max 100 |
+| `GET /conversations/{id}/messages?before=\|after=&limit` | `before` pages older (newest first), `after` catches up (oldest first); default 20, max 50 |
 | `POST /conversations/{id}/messages` | `{kind, body?, media_id? or media_ids? (up to 10 photos), shared_ref?, reply_to_id?}`; the message carries `attachments [{id, url}]` and, for a reply, `reply_to {id, sender, kind, preview, deleted}`; `Idempotency-Key` is the client's message id: the same key and payload returns the same message; `409 messaging_unavailable` · `409 request_pending` · `413`/`422` from the gate for an image; `429 rate_limited` |
 | `DELETE /conversations/{id}/messages/{message_id}` | sender: delete for everyone (tombstone); `204` |
 | `PUT /conversations/{id}/messages/{message_id}/reaction` · `DELETE …/reaction` **[Built 2026-12-06]** | one reaction per member on a message: `{emoji}` is one of `❤️ 😂 😮 😍 👏 🔥 😢 🙌` (`422` otherwise), `204`; a message carries `reactions [{emoji, count}]` and the reader's own `my_reaction`; `404` for a stranger, a deleted message or a system line |
@@ -366,7 +366,7 @@ Services never call each other over HTTP except where a stateless check cannot w
 - Errors: `{"error": {"code", "message", "details"}}` with the stable codes of
   engineering.md §1; QC failures carry `pose` (and `guidance`) in `details`
   or the session's `qc`.
-- Lists paginate with `?cursor=` + `limit` (default 50, max 100) and answer
+- Lists paginate with `?cursor=` + `limit` (default 20, max 50) and answer
   `{items, next_cursor}`.
 - `Idempotency-Key` (UUID) on session creation, request submission and pay:
   scope = account + endpoint; same key + same payload replays; a different
