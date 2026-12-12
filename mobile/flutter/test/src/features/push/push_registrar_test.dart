@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:apparule/src/features/push/data/device_repository.dart';
+import 'package:apparule/src/features/push/data/device_repository_fake.dart';
 import 'package:apparule/src/features/push/data/push_registrar.dart';
 import 'package:apparule/src/features/push/data/push_service.dart';
 import 'package:apparule/src/features/push/data/push_service_fake.dart';

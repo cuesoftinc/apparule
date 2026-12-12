@@ -33,21 +33,16 @@ class DeviceRepositoryApi implements DeviceRepository {
   }
 }
 
-/// Dev and CI: remembers the tokens it was given.
-class DeviceRepositoryFake implements DeviceRepository {
-  /// Token to platform, as registered.
-  final Map<String, String> registered = <String, String>{};
+/// No push on this build: nothing is registered.
+class DeviceRepositoryOff implements DeviceRepository {
+  const DeviceRepositoryOff();
 
   @override
-  Future<void> register(String token, {required String platform}) async {
-    registered[token] = platform;
-  }
+  Future<void> register(String token, {required String platform}) async {}
 
   @override
-  Future<void> unregister(String token) async {
-    registered.remove(token);
-  }
+  Future<void> unregister(String token) async {}
 }
 
 final Provider<DeviceRepository> deviceRepositoryProvider =
-    Provider<DeviceRepository>((ref) => DeviceRepositoryFake());
+    Provider<DeviceRepository>((ref) => const DeviceRepositoryOff());
