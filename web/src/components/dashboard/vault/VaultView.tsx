@@ -294,7 +294,11 @@ export function VaultView({
   // The phone header below 744, the page header from 744.
   const header = (
     <>
-      <MeasurementsHeader onBack={back} className="flex md:hidden" />
+      <MeasurementsHeader
+        onBack={back}
+        title={measure ? t("Measure") : t("Vault")}
+        className="flex md:hidden"
+      />
       <PageHeader
         title={measure ? t("Measure") : t("Vault")}
         hideOnPhone
