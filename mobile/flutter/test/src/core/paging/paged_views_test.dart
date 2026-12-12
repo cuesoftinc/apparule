@@ -188,4 +188,28 @@ void main() {
     await tester.pump();
     expect(asked, greaterThan(0));
   });
+
+  testWidgets(
+    'the scroll position survives the list going from asking to not',
+    (tester) async {
+      await pumpComponent(
+        tester,
+        list(ids(40, next: '40'), onLoadMore: () {}),
+      );
+      await tester.drag(find.byType(Scrollable), const Offset(0, -1500));
+      await tester.pump();
+      final before = tester
+          .state<ScrollableState>(find.byType(Scrollable))
+          .position
+          .pixels;
+      await pumpComponent(
+        tester,
+        list(ids(40, next: '40', loading: true), onLoadMore: () {}),
+      );
+      expect(
+        tester.state<ScrollableState>(find.byType(Scrollable)).position.pixels,
+        before,
+      );
+    },
+  );
 }
