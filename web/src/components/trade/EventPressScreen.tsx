@@ -68,7 +68,15 @@ export function EventPressScreen({ id }: { id: string }) {
                     pass.press?.person.display_name ??
                     pass.id
                   }
-                  subtitle={pass.note || t(STATE_KEY[pass.state])}
+                  subtitle={[
+                    pass.press?.person.display_name,
+                    pass.press?.verification?.status === "verified"
+                      ? t("verificationVerified")
+                      : t("verificationUnverified"),
+                    pass.note,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                   value={t(STATE_KEY[pass.state])}
                   wrapSubtitle
                   chevron={false}

@@ -2,6 +2,7 @@ import { expectGlyph } from "@/components/ui/test-glyph";
 import { Calendar } from "@/components/icons";
 import { describe, expect, it, vi } from "vitest";
 import {
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -27,6 +28,13 @@ vi.mock("@/models/repositories/moderation-repo", () => ({
     fileReport: (...a: unknown[]) => fileReport(...a),
     block: (...a: unknown[]) => block(...a),
   },
+}));
+
+const kitState = vi.hoisted(() => ({
+  kit: null as { published: boolean } | null,
+}));
+vi.mock("@/controllers/use-trade", () => ({
+  usePressKit: () => ({ kit: kitState.kit }),
 }));
 
 const tiers = vi.fn();
@@ -59,6 +67,22 @@ function setup(state: Load<EventItem | null>, handlers = {}) {
 const BEFORE = "2000-01-01T00:00:00Z";
 
 describe("EventDetail", () => {
+  it("shows a visitor the Press Kit only once the host published it", () => {
+    kitState.kit = { published: false };
+    setup(ready(event({ starts_at: "2099-12-05T18:00:00Z", is_host: false })));
+    expect(screen.queryByRole("link", { name: "Press Kit" })).toBeNull();
+    cleanup();
+    kitState.kit = { published: true };
+    setup(ready(event({ starts_at: "2099-12-05T18:00:00Z", is_host: false })));
+    expect(screen.getByRole("link", { name: "Press Kit" })).toBeVisible();
+  });
+
+  it("always gives the host the Press Kit", () => {
+    kitState.kit = null;
+    setup(ready(event({ starts_at: "2099-12-05T18:00:00Z", is_host: true })));
+    expect(screen.getByRole("link", { name: "Press Kit" })).toBeVisible();
+  });
+
   it("draws the upcoming event with its lines, the answer chips and Add to Calendar", () => {
     setup(ready(event({ starts_at: "2099-12-05T18:00:00Z" })));
     expect(
