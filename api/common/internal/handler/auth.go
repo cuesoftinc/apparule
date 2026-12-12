@@ -71,6 +71,7 @@ type AuthService interface {
 	CreateSSOHandoff(ctx context.Context, accountID, challenge string) (bodyCode, cookieCode string, err error)
 	RedeemSSOHandoff(ctx context.Context, code, channel, verifier string) (string, error)
 	RevokeSession(ctx context.Context, accountID string, epoch int64) (bool, error)
+	RevokeSessionToken(ctx context.Context, claims *auth.Claims) error
 	IssueSession(ctx context.Context, accountID string) (string, error)
 }
 
@@ -373,8 +374,8 @@ func (h *AuthHandler) ExchangeSSOHandoff(w http.ResponseWriter, r *http.Request)
 	writeJSON(w, http.StatusOK, loginResponse{AccessToken: token, ExpiresIn: int(ttl / time.Second)})
 }
 
-// Logout revokes the caller's sessions and clears the cookies:
-// POST /api/v1/auth/logout.
+// Logout ends the caller's own session and clears the cookies; ?scope=all ends
+// every session of the account: POST /api/v1/auth/logout.
 func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 
@@ -394,7 +395,13 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 	if token != "" {
 		claims, err := auth.ParseToken(h.cfg.Auth.JWTSecret, token)
 		if err == nil {
-			if _, err := h.svc.RevokeSession(r.Context(), claims.Subject, claims.SessionEpoch); err != nil {
+			var err error
+			if r.URL.Query().Get("scope") == "all" {
+				_, err = h.svc.RevokeSession(r.Context(), claims.Subject, claims.SessionEpoch)
+			} else {
+				err = h.svc.RevokeSessionToken(r.Context(), claims)
+			}
+			if err != nil {
 				slog.ErrorContext(r.Context(), "logout: revoke session", "error", err)
 				writeError(w, http.StatusServiceUnavailable, "logout_unavailable", "Logout is temporarily unavailable.", nil)
 				return

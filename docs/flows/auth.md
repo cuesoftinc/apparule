@@ -156,7 +156,7 @@ resend_after}` for any address. A code is six digits, valid 10 minutes,
   request for a code never ends one already sent. Limits: one per
   `EMAIL_CODE_RESEND_SECONDS` per address and source, per address and source
   per hour (`EMAIL_CODE_REQUESTER_HOURLY_LIMIT`) and per day
-  (`EMAIL_CODE_REQUESTER_DAILY_LIMIT`, 4), per address per hour
+  (`EMAIL_CODE_REQUESTER_DAILY_LIMIT`, 6), per address per hour
   (`EMAIL_CODE_EMAIL_HOURLY_LIMIT`) and per day (`EMAIL_CODE_EMAIL_DAILY_LIMIT`),
   per source per hour and overall per hour (`429 rate_limited` with
   `Retry-After`); the limits live in Postgres and fail closed. Callers whose
@@ -223,15 +223,10 @@ resend_after}` for any address. A code is six digits, valid 10 minutes,
   account is needed to do this; a code already sent still works while it lives,
   and Google or Apple sign-in is unaffected). One source cannot do it alone: it
   gets `EMAIL_CODE_REQUESTER_HOURLY_LIMIT` (3) requests per address an hour and
-  `EMAIL_CODE_REQUESTER_DAILY_LIMIT` (4) a day. The hourly cap is the cheap one:
+  `EMAIL_CODE_REQUESTER_DAILY_LIMIT` (6) a day. The hourly cap is the cheap one:
   the address takes 10 codes an hour, so 4 independent sources (3 + 3 + 3 + 1
   in under ten minutes) answer the person `429` for about an hour, at a time
-  they choose, and 3 sources cannot. Each source has 4 requests a day, so 7
-  sources (28 codes) can hold two such hours a day and not a third (the service
-  tests keep both runs). Holding the address for the whole day, past its 30 a
-  day, takes at least 8 independent sources asking all the time (measured with
-  a simulated attacker over 72 hours: 7 sources still leave the person 4 tries
-  in 48, 8 leave none). The address's owner is also sent up to 30 emails a day
+  they choose, and 3 sources cannot. Each source has 6 requests a day, so holding the address for the whole day, past its 30 a day, takes at least 5 independent sources asking all the time. The address's owner is also sent up to 30 emails a day
   while it lasts; a code from one of those emails typed into the owner's own
   client is a wrong guess of theirs (see above).
   The fix is a proof the caller is a person (a challenge or app attestation),

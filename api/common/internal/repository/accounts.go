@@ -147,6 +147,7 @@ type SessionState struct {
 	Epoch           int64
 	Suspended       bool
 	DeletionPending bool
+	Revoked         bool // the token's own session was logged out (ReadSession only)
 }
 
 // GetSessionState reads the account's session epoch and suspension. A seeded
@@ -171,13 +172,14 @@ func scanSessionState(row pgx.Row) (SessionState, error) {
 
 // ReadSession is GetSessionState and LoadPrincipal in one round trip, for the check every request makes: the account's session
 // state and the principal it signs in as; ErrNotFound when the account is gone.
-func ReadSession(ctx context.Context, db *DB, accountID string) (SessionState, *Principal, error) {
+func ReadSession(ctx context.Context, db *DB, accountID, jti string) (SessionState, *Principal, error) {
 	var state SessionState
 	var p *Principal
 	err := db.AsSystemPipelined(ctx, func(b *pgx.Batch) {
 		b.Queue(sessionStateSQL, accountID)
 		b.Queue(principalSQL, accountID)
 		b.Queue(rolesSQL, accountID)
+		b.Queue(`SELECT EXISTS (SELECT 1 FROM revoked_session WHERE jti = $1)`, jti)
 	}, func(br pgx.BatchResults) (err error) {
 		if state, err = scanSessionState(br.QueryRow()); err != nil {
 			return err
@@ -189,8 +191,10 @@ func ReadSession(ctx context.Context, db *DB, accountID string) (SessionState, *
 		if err != nil {
 			return err
 		}
-		p.Roles, err = scanIDs(rows)
-		return err
+		if p.Roles, err = scanIDs(rows); err != nil {
+			return err
+		}
+		return translate(br.QueryRow().Scan(&state.Revoked))
 	})
 	return state, p, err
 }
@@ -198,6 +202,16 @@ func ReadSession(ctx context.Context, db *DB, accountID string) (SessionState, *
 // BumpSessionEpoch invalidates every session token issued for the account.
 func BumpSessionEpoch(ctx context.Context, tx pgx.Tx, accountID string) error {
 	_, err := tx.Exec(ctx, `UPDATE account SET session_epoch = session_epoch + 1 WHERE id = $1`, accountID)
+	return translate(err)
+}
+
+// RevokeSessionToken ends one session: the token id is refused until the token
+// would have expired anyway. Lapsed rows are dropped on the way.
+func RevokeSessionToken(ctx context.Context, tx pgx.Tx, jti string, expires, now time.Time) error {
+	if _, err := tx.Exec(ctx, `DELETE FROM revoked_session WHERE expires_at < $1`, now); err != nil {
+		return translate(err)
+	}
+	_, err := tx.Exec(ctx, `INSERT INTO revoked_session (jti, expires_at) VALUES ($1, $2) ON CONFLICT DO NOTHING`, jti, expires)
 	return translate(err)
 }
 

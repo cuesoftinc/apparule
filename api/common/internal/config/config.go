@@ -571,7 +571,7 @@ func Load() (*Config, error) {
 		EmailCodePerEmailHour:     atoi(os.Getenv("EMAIL_CODE_EMAIL_HOURLY_LIMIT"), 10),
 		EmailCodePerEmailDay:      atoi(os.Getenv("EMAIL_CODE_EMAIL_DAILY_LIMIT"), 30),
 		EmailCodePerRequesterHour: atoi(os.Getenv("EMAIL_CODE_REQUESTER_HOURLY_LIMIT"), 3),
-		EmailCodePerRequesterDay:  atoi(os.Getenv("EMAIL_CODE_REQUESTER_DAILY_LIMIT"), 4),
+		EmailCodePerRequesterDay:  atoi(os.Getenv("EMAIL_CODE_REQUESTER_DAILY_LIMIT"), 6),
 		EmailCodePerSourceHour:    atoi(os.Getenv("EMAIL_CODE_SOURCE_HOURLY_LIMIT"), 20),
 		EmailCodeGlobalHour:       atoi(os.Getenv("EMAIL_CODE_GLOBAL_HOURLY_LIMIT"), 1000),
 		EmailCodeResendGap:        time.Duration(atoi(os.Getenv("EMAIL_CODE_RESEND_SECONDS"), 30)) * time.Second,

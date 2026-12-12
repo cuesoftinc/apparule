@@ -22,7 +22,8 @@ const testWeb = "https://app.example.com"
 type fakeAuthService struct {
 	handoffErr error
 	revoked    []string
-	epoch      int64 // the account's current session epoch
+	epoch      int64    // the account's current session epoch
+	tokens     []string // token ids logged out one by one
 	challenge  string
 
 	appleIdentity *auth.AppleIdentity
@@ -105,6 +106,11 @@ func (f *fakeAuthService) RevokeSession(_ context.Context, id string, epoch int6
 	f.revoked = append(f.revoked, id)
 	f.epoch++
 	return true, nil
+}
+
+func (f *fakeAuthService) RevokeSessionToken(_ context.Context, c *auth.Claims) error {
+	f.tokens = append(f.tokens, c.ID)
+	return nil
 }
 
 type fakeGoogle struct {
@@ -395,8 +401,8 @@ func TestLogout(t *testing.T) {
 	req.Header.Set("Authorization", "Bearer "+token)
 	rec := httptest.NewRecorder()
 	h.Logout(rec, req)
-	if rec.Code != http.StatusNoContent || len(svc.revoked) != 1 || svc.revoked[0] != id {
-		t.Fatalf("bearer logout: status = %d revoked = %v", rec.Code, svc.revoked)
+	if rec.Code != http.StatusNoContent || len(svc.tokens) != 1 || len(svc.revoked) != 0 || svc.epoch != 0 {
+		t.Fatalf("bearer logout: status = %d tokens = %v revoked = %v epoch = %d, want only this session ended", rec.Code, svc.tokens, svc.revoked, svc.epoch)
 	}
 	if c := cookieNamed(rec, "sess"); c == nil || c.MaxAge >= 0 {
 		t.Fatalf("session cookie not cleared: %+v", c)
@@ -407,17 +413,17 @@ func TestLogout(t *testing.T) {
 	cross.Header.Set("Origin", "https://evil.example.com")
 	rec = httptest.NewRecorder()
 	h.Logout(rec, cross)
-	if rec.Code != http.StatusForbidden || len(svc.revoked) != 1 {
-		t.Fatalf("cross-site logout: status = %d revoked = %v", rec.Code, svc.revoked)
+	if rec.Code != http.StatusForbidden || len(svc.tokens) != 1 {
+		t.Fatalf("cross-site logout: status = %d tokens = %v", rec.Code, svc.tokens)
 	}
 }
 
-func TestLogoutWithARevokedTokenLeavesTheNewerSessionAlone(t *testing.T) {
+func TestLogoutEverywhereEndsEverySession(t *testing.T) {
 	svc := &fakeAuthService{}
 	h := testAuthHandler(svc)
 	id := uuid.NewString()
 	logout := func(token string) *httptest.ResponseRecorder {
-		req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/logout", nil)
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/logout?scope=all", nil)
 		req.Header.Set("Authorization", "Bearer "+token)
 		rec := httptest.NewRecorder()
 		h.Logout(rec, req)

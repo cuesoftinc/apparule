@@ -1762,6 +1762,28 @@ func TestEmailCodeRequesterDailyLimit(t *testing.T) {
 	}
 }
 
+func TestRevokeSessionTokenEndsOnlyThatSession(t *testing.T) {
+	e := signinSetup(t)
+	ctx := context.Background()
+	accountID, err := e.s.SignInApple(ctx, e.appleIdentity(t, appletest.User{Sub: "rev-2", Email: "rev2@example.com"}, "Rev"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	phone, _ := e.s.IssueSession(ctx, accountID)
+	tablet, _ := e.s.IssueSession(ctx, accountID)
+	phoneClaims, _ := auth.ParseToken("test-jwt-secret", phone)
+	tabletClaims, _ := auth.ParseToken("test-jwt-secret", tablet)
+	if err := e.s.RevokeSessionToken(ctx, phoneClaims); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.s.ResolveSession(ctx, phoneClaims); !errors.Is(err, auth.ErrSessionInvalid) {
+		t.Fatalf("the logged-out session resolves: %v", err)
+	}
+	if _, err := e.s.ResolveSession(ctx, tabletClaims); err != nil {
+		t.Fatalf("logging out one device ended another: %v", err)
+	}
+}
+
 func TestRevokeSessionIgnoresATokenOfAnEarlierEpoch(t *testing.T) {
 	e := signinSetup(t)
 	ctx := context.Background()
