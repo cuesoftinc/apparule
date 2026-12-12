@@ -26,6 +26,7 @@ from .render_handler import RenderHandler, make_provider
 from .startup import BUDGET_SECONDS, BrokerGate, connect_with_retry
 from .store import from_config
 from .topics import GARMENT_REQUESTED, RENDER_REQUESTED
+from .wake import CommonWaker, WakingProducer
 
 log = logging.getLogger("tryon.worker")
 
@@ -96,7 +97,9 @@ async def run(config: Config) -> None:
     contract = Contract(config.contract_dir)
     store = from_config(config)
     sender = KafkaSender(config)
-    producer = EnvelopeProducer(sender, contract, store, config.storage_prefix, config.dlq_topic)
+    producer = WakingProducer(
+        EnvelopeProducer(sender, contract, store, config.storage_prefix, config.dlq_topic), CommonWaker(config.wake_common_url, bool(config.k_service))
+    )
     blobs, jobs = (None, None)
     if config.jobs.drape or config.jobs.body:
         blobs = open_blobs(config.storage_driver, config.storage_bucket, config.storage_local_dir)

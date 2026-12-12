@@ -19,8 +19,8 @@ enum CaptureGuide { searching, ready, aligned, countdown, qcHint }
 /// CaptureOverlay — the guide drawn over the camera viewport, after the
 /// Figma `Art · Camera View` (27:331): an unscrimmed viewport on a rounded
 /// hairline card, four 24 px corner marks in the secondary text colour, a
-/// dashed accent body outline and a neutral Guide Pill at the top ("Fit Your
-/// Whole Body in the Outline"). Ready, aligned and the countdown add the green
+/// dashed accent body outline and a neutral Guide Pill at the top ("Fit your
+/// whole body in the outline"). Ready, aligned and the countdown add the green
 /// "Ready to Capture" Ready Chip at the bottom (aligned and the countdown
 /// drop the pill); aligned turns the outline solid green and the countdown
 /// shows the ring.

@@ -464,6 +464,12 @@ describe("profiles & social lists", () => {
     ).toEqual(["tunde.o", "eniola.stitches"]);
   });
 
+  it("every suggested designer carries a photo", () => {
+    const rows = store.suggestedDesigners("kiki.adeyemi");
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) expect(row.avatar_url).toBeTruthy();
+  });
+
   it("a save moves the post's save_count once each way", () => {
     const before = store.post("post-agbada", "kiki.adeyemi");
     const baseline = before.saved
