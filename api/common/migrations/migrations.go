@@ -65,6 +65,11 @@ func Apply(ctx context.Context, pool *pgxpool.Pool) error {
 		if err != nil {
 			return err
 		}
+		// A migration is the system's own write: row level security must not refuse its data moves.
+		if _, err := tx.Exec(ctx, `SELECT set_config('app.bypass_rls', 'on', true)`); err != nil {
+			tx.Rollback(ctx) //nolint:errcheck // the Exec error is the one to report
+			return err
+		}
 		if _, err := tx.Exec(ctx, string(sql)); err != nil {
 			tx.Rollback(ctx) //nolint:errcheck // the Exec error is the one to report
 			return fmt.Errorf("migration %s: %w", name, err)
