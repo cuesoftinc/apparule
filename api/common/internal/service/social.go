@@ -543,6 +543,9 @@ func readProfile(ctx context.Context, tx pgx.Tx, viewer, username string) (*mode
 	if id != viewer {
 		acc.Location = nil
 	}
+	if !anonymous {
+		acc.ID = id
+	}
 	return &model.PublicProfile{Kind: "user", Account: &acc, ViewerIsSelf: id == viewer}, nil
 }
 
