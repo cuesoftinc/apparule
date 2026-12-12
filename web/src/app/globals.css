@@ -677,7 +677,7 @@
 
 /* The API reference's own icon buttons (its Open Menu) reach 44 px on a touch screen. */
 @media (pointer: coarse) {
-  main .scalar-icon-button {
+  main .scalar-app button.scalar-icon-button {
     width: 44px;
     height: 44px;
     margin: 0;
