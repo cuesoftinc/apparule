@@ -57,7 +57,7 @@ function BalancedRow({
       row.style.maxWidth = "";
       const kids = [...row.children] as HTMLElement[];
       const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
-      const widths = kids.map((k) => k.offsetWidth);
+      const widths = kids.map((k) => k.getBoundingClientRect().width);
       const total = widths.reduce((a, b) => a + b, 0) + gap * (kids.length - 1);
       const room = row.clientWidth;
       if (total <= room) return;
@@ -79,7 +79,8 @@ function BalancedRow({
       const lines = linesAt(room);
       let width = Math.max(...widths, total / lines);
       while (width < room && linesAt(width) > lines) width += 1;
-      row.style.maxWidth = `${Math.min(room, width)}px`;
+      // A pixel over, so chips with fractional widths still fit the counted lines.
+      row.style.maxWidth = `${Math.min(room, Math.ceil(width) + 1)}px`;
     };
     fit();
     const observer = new ResizeObserver(fit);
