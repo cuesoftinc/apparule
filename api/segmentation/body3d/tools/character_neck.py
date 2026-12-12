@@ -2,7 +2,7 @@
 
     python -m body3d.tools.character_neck CHARACTER PRESET HEIGHT_CM LMS.npz FIT_DIR
 
-At each height under the chin the side photo gives the neck's front and back edge and the front photo its half width; the ears' rear edge comes from the side photo's face-skin mask.
+At each height under the chin the side photo gives the neck's front and back edge and the front photo its half width; the ears' rear edge comes from the side photo's face skin.
 All are stored in the head frame (`neck.npz` next to `fit.npz`) and applied by `character.place_neck_and_ears` to any body.
 """
 

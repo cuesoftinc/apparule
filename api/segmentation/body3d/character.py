@@ -127,7 +127,7 @@ def _smooth(a: np.ndarray) -> np.ndarray:
 
 
 def place_neck_and_ears(geom: BodyGeometry, ch: Character, origin: np.ndarray, unit: float) -> None:
-    """Move the ears and the neck to where the side photo has them: the neck's front and back edges and half width at each height, and the ears' rear edge, all stored in the head frame."""
+    """Move the ears and the neck to where the side photo has them (edges and half width of the neck at each height, rear edge of the ears; head frame)."""
     nk = ch.neck
     v = geom.vertices
     chin = origin[1] + ch.chin_y_local * unit
@@ -141,7 +141,6 @@ def place_neck_and_ears(geom: BodyGeometry, ch: Character, origin: np.ndarray, u
     ys = origin[1] + nk["ys_local"] * unit
     skin_v = np.zeros(len(v), dtype=bool)
     skin_v[np.unique(geom.faces[geom.part == 0])] = True
-    order = np.argsort(ys)
     cur = np.full((len(ys), 3), np.nan)
     for i, y in enumerate(ys):
         sel = (np.abs(v[:, 1] - y) < 0.005) & (np.abs(v[:, 0]) < 0.1) & skin_v
