@@ -25,7 +25,7 @@ export function PrivacyPage() {
             titleId="privacy-heading"
             headingLevel="h1"
           />
-          <LandingButton href={page.notice.href} className="self-start">
+          <LandingButton href={page.notice.href} className="self-center">
             {page.notice.title}
           </LandingButton>
         </div>
