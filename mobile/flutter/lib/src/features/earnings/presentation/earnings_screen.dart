@@ -258,10 +258,10 @@ class _EarningsBody extends ConsumerWidget {
                                   : AppBadgeKind.tight,
                             ),
                             const Spacer(),
-                            Button(
-                              label: l10n.earningsChangeAccount,
-                              kind: ButtonKind.ghost,
-                              size: ButtonSize.sm,
+                            AppIconButton(
+                              icon: AppIcons.edit,
+                              semanticLabel: l10n.earningsChangeAccount,
+                              size: AppIconButtonSize.s,
                               onPressed: () => const PayoutAccountRoute()
                                   .push<void>(context),
                             ),

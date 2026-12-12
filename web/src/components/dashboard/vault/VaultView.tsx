@@ -20,7 +20,8 @@ import { freshnessOf } from "@/models";
 import type { MeasurementTemplate } from "@/models/entities/measurement";
 import { Body3D } from "@/components/body-viewer/Body3D";
 import { MoreMenu } from "@/components/ui/MoreMenu";
-import { Button } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
+import { Share2 } from "@/components/icons";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import {
@@ -389,10 +390,10 @@ export function VaultView({
             actions={
               swavesText ? (
                 <>
-                  <Button
-                    kind="secondary"
-                    size="sm"
+                  <IconButton
+                    tone="raised"
                     data-testid="vault-share"
+                    aria-label={t("Share Measurements")}
                     onClick={() => {
                       const copy = () => {
                         void navigator.clipboard
@@ -417,8 +418,8 @@ export function VaultView({
                         });
                     }}
                   >
-                    {t("Share Measurements")}
-                  </Button>
+                    <Share2 size={24} aria-hidden />
+                  </IconButton>
                   <MoreMenu
                     items={[
                       {

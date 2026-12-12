@@ -18,6 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../../../helpers/boot_app.dart';
+import '../../../../helpers/icon_action.dart';
 
 /// R6, R7 and R13: the Measure tab, measuring when needed and the Home nudge.
 void main() {
@@ -64,7 +65,7 @@ void main() {
 
   Future<void> reveal(WidgetTester tester, String text) =>
       tester.scrollUntilVisible(
-        find.text(text),
+        text == 'History' ? find.text(text) : iconAction(text),
         200,
         scrollable: find.descendant(
           of: find.byType(DraggableScrollableSheet),
@@ -81,17 +82,12 @@ void main() {
       expect(find.byType(MeasureTabScreen), findsOneWidget);
       expect(find.text('Your Measurements'), findsOneWidget);
       // The actions end the sheet's content, so they are not on the peek.
-      expect(find.text('Measure Again').hitTestable(), findsNothing);
+      expect(iconAction('Measure Again').hitTestable(), findsNothing);
       await pullUp(tester);
       await reveal(tester, 'Measure Again');
-      expect(find.text('Measure Again'), findsOneWidget);
-      expect(find.text('Share'), findsOneWidget);
-      // The two actions are one compact row of standard-height buttons.
-      final again = tester.getRect(find.text('Measure Again'));
-      final share = tester.getRect(find.text('Share'));
-      expect((again.center.dy - share.center.dy).abs(), lessThan(1));
-      await reveal(tester, 'Copy Measurements');
-      expect(find.text('Copy Measurements'), findsOneWidget);
+      expect(iconAction('Measure Again'), findsOneWidget);
+      expect(iconAction('Share'), findsOneWidget);
+      expect(iconAction('Copy Measurements'), findsOneWidget);
       expect(find.text('Shoulder'), findsOneWidget);
       // At the end of the sheet the actions rest above the tab bar.
       final inSheet = find.descendant(
@@ -101,7 +97,7 @@ void main() {
       await tester.drag(inSheet, const Offset(0, -5000));
       await tester.pumpAndSettle();
       expect(
-        tester.getRect(find.text('Share')).bottom,
+        tester.getRect(iconAction('Share')).bottom,
         lessThanOrEqualTo(tester.getRect(find.byType(AppTabBar)).top),
       );
 
@@ -140,7 +136,7 @@ void main() {
       await boot(tester);
       await pullUp(tester);
       await reveal(tester, 'Copy Measurements');
-      await tester.tap(find.text('Copy Measurements'));
+      await tester.tap(iconAction('Copy Measurements'));
       await tester.pumpAndSettle();
       expect(copied, contains('Template:'));
       expect(copied, contains('Shoulder:'));
@@ -150,9 +146,9 @@ void main() {
       await boot(tester);
       await pullUp(tester);
       await reveal(tester, 'Measure Again');
-      await tester.ensureVisible(find.text('Measure Again'));
+      await tester.ensureVisible(iconAction('Measure Again'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Measure Again'));
+      await tester.tap(iconAction('Measure Again'));
       await tester.pumpAndSettle();
       expect(find.text('Enter manually'), findsOneWidget);
     });
@@ -191,7 +187,7 @@ void main() {
     ) async {
       await boot(tester, empty: true);
       expect(find.byType(EmptyState), findsOneWidget);
-      expect(find.text('Measure Again'), findsNothing);
+      expect(iconAction('Measure Again'), findsNothing);
     });
   });
 
