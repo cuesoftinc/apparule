@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.3] - 2026-12-12
+
+### Added
+
+- Garments drape in parallel, waiting their turn when GPU quota is busy.
+- The drape job can run in its own project and region.
+- A worker can drape on its own machine's GPU.
+
+### Fixed
+
+- Fashion Weeks walks follow touch scrolling and fill phone and iPad screens.
+- Scenes renders run edge to edge with the text beside them.
+- Link cards use the site's own fonts and pill button.
+- Every landing section fills the screen and never clips.
+- How It Works step 1 shows the front photo, then the side.
+- Phone hero cards show whole in a swipe strip.
+- Labels inside copy objects are translated.
+- The fitted body wears the shopper's hair.
+- Try On body look matches Measure, and 3D shows your own body.
+- Signed-in and signed-out layouts are fixed on iPad, phone and Dark.
+- Landing reveals fail safe on touch and after jumps.
+
 ## [1.2.2] - 2026-12-12
 
 ### Fixed
