@@ -4,7 +4,7 @@ import { fireEvent, render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { RunwayEvents } from "./RunwayEvents";
 import { EVENTS_DIR } from "./media";
-import { scrubSrc, wideSrc } from "./runway-clips";
+import { portraitSrc, scrubSrc, wideSrc } from "./runway-clips";
 import {
   EVENT_PICTURES,
   RUNWAY_EVENTS,
@@ -115,6 +115,9 @@ describe("RunwayEvents", () => {
         ]),
         ...[true, false].flatMap((webm) => [
           ...[400, 700, 1000].map((px) => scrubSrc(event.clip, px, webm)),
+          ...[400, 1170].map((px) =>
+            portraitSrc(event.clip, event.wide, px, webm),
+          ),
           ...[1000, 2000].map((px) => wideSrc(event.wide, px, webm)),
         ]),
       ];
@@ -154,5 +157,19 @@ describe("RunwayEvents", () => {
       }
     }
     expect(licence).toContain("Generated");
+  });
+
+  it("plays a 1080p walk on a phone or portrait iPad, and never names a portrait 1080 file, which is not built", () => {
+    for (const event of RUNWAY_EVENTS) {
+      for (const webm of [true, false]) {
+        const phone = portraitSrc(event.clip, event.wide, 1170, webm);
+        expect(phone).toContain(`${event.wide.id}-1080.`);
+        expect(portraitSrc(event.clip, event.wide, 1488, webm)).toBe(phone);
+        expect(portraitSrc(event.clip, event.wide, 600, webm)).toContain(
+          `${event.clip.id}-720.`,
+        );
+        expect(scrubSrc(event.clip, 5000, webm)).not.toContain("-1080.");
+      }
+    }
   });
 });
