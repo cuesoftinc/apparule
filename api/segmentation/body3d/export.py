@@ -337,8 +337,8 @@ def build_glb(
         mat = gltf.add_material(
             {
                 "name": "hair",
-                "pbrMetallicRoughness": {"baseColorTexture": {"index": tex}, "metallicFactor": 0.0, "roughnessFactor": 0.85},
-                "extensions": {"KHR_materials_specular": {"specularFactor": 0.06}},
+                "pbrMetallicRoughness": {"baseColorTexture": {"index": tex}, "metallicFactor": 0.0, "roughnessFactor": 1.0},
+                "extensions": {"KHR_materials_specular": {"specularFactor": 0.0}},
                 "alphaMode": "MASK",
                 "alphaCutoff": 0.45,
                 "doubleSided": True,

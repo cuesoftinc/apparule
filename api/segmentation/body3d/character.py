@@ -24,6 +24,8 @@ from .refine import refine_head
 
 CHARACTERS_DIR = Path(__file__).parent / "characters"
 IDS = ("F1", "M1")
+LID_DROP_UP = 0.0007  # metres: the upper lids come down and the lower lids up, so the eyes are a little less wide open
+LID_RISE_LOW = 0.0004
 EYE_SETBACK = 0.0012  # metres: the eyeballs sit this much deeper than the eyelids' average, so the lids cover the top of the iris like a relaxed eye
 
 
@@ -92,10 +94,17 @@ def sculpt(geom: BodyGeometry, ch: Character) -> BodyGeometry:
     if len(refined.vertices) != len(ch.target_local):
         raise ValueError("the character was fitted to a different head topology")
     origin, unit = head_frame(refined)
+    orig = refined.vertices.copy()
     target = origin + unit * ch.target_local.astype(np.float64)
-    disp = ch.blend[:, None].astype(np.float64) * (target - refined.vertices)
-    moving = np.nonzero(ch.blend > 1e-3)[0]
-    tree = cKDTree(refined.vertices[moving])
+    refined.vertices = refined.vertices + ch.blend[:, None].astype(np.float64) * (target - refined.vertices)
+    refine_features(refined)
+    if ch.neck is not None:
+        place_neck_and_ears(refined, ch, origin, unit)
+    smooth_neck_surface(refined, origin[1] + ch.chin_y_local * unit)
+    # the eye, brow and lash proxies follow the skin through everything above (fit, lids, pose, neck): nearest-vertex displacement
+    disp = refined.vertices - orig
+    moving = np.nonzero(np.linalg.norm(disp, axis=1) > 1e-7)[0]
+    tree = cKDTree(orig[moving])
     full = refined.full_vertices_native / 10.0
     dist, idx = tree.query(full, k=4)
     w = 1.0 / np.maximum(dist, 1e-4) ** 2
@@ -104,21 +113,66 @@ def sculpt(geom: BodyGeometry, ch: Character) -> BodyGeometry:
     field = np.einsum("ij,ijk->ik", w, disp[moving][idx]) * near[:, None]
     # each eyeball moves rigidly with the eyelids around it, so it keeps its seat in the socket
     skin_ids = np.unique(refined.faces[refined.part == 0])
-    skin_pts = refined.vertices[skin_ids]
+    skin_pts = orig[skin_ids]
     for side in (1.0, -1.0):
-        idx = np.arange(EYE_RANGE[0], EYE_RANGE[1] + 1)
-        eye = refined.full_vertices_native[idx] / 10.0
-        sel = idx[eye[:, 0] * side > 0]
+        ids = np.arange(EYE_RANGE[0], EYE_RANGE[1] + 1)
+        eye = refined.full_vertices_native[ids] / 10.0
+        sel = ids[eye[:, 0] * side > 0]
         centre = (refined.full_vertices_native[sel] / 10.0).mean(axis=0)
-        near = np.linalg.norm(skin_pts - centre, axis=1) < 0.022
-        shift = np.median(disp[skin_ids[near]], axis=0) if near.any() else np.zeros(3)
+        close = np.linalg.norm(skin_pts - centre, axis=1) < 0.022
+        shift = np.median(disp[skin_ids[close]], axis=0) if close.any() else np.zeros(3)
         field[sel] = shift + np.array([0.0, 0.0, -EYE_SETBACK])
-    refined.vertices = refined.vertices + disp
-    if ch.neck is not None:
-        place_neck_and_ears(refined, ch, origin, unit)
     refined.full_vertices_native = refined.full_vertices_native + field * 10.0
     refined.character = ch.id
     return refined
+
+
+def refine_features(geom: BodyGeometry) -> None:
+    """Settle the lids a little (the fit leaves the eyes a touch wide) and relax the ears' coarse triangles."""
+    v = geom.vertices
+    skin = np.zeros(len(v), dtype=bool)
+    skin[np.unique(geom.faces[geom.part == 0])] = True
+    eye_ids = np.unique(geom.faces[geom.part == 1])
+    for side in (1.0, -1.0):
+        pts = v[eye_ids]
+        pts = pts[pts[:, 0] * side > 0]
+        c = pts.mean(axis=0)
+        near = skin & (np.linalg.norm((v - c) * np.array([1.0, 1.0, 0.5]), axis=1) < 0.017)
+        up = near & (v[:, 1] > c[1] + 0.0015)
+        low = near & (v[:, 1] < c[1] - 0.0015)
+        v[up, 1] -= LID_DROP_UP
+        v[low, 1] += LID_RISE_LOW
+    origin, _ = head_frame(geom)
+    ear = skin & (np.abs(v[:, 0]) > 0.066) & (np.abs(v[:, 1] - (origin[1] - 0.02)) < 0.045) & (v[:, 2] < origin[2] + 0.02)
+    avg = _mesh_average(geom)
+    w = ear.astype(float)
+    for _ in range(8):
+        v += (0.5 * w)[:, None] * (avg @ v - v)
+        v += (-0.53 * w)[:, None] * (avg @ v - v)
+
+
+def _mesh_average(geom: BodyGeometry):
+    import scipy.sparse as sp
+
+    f = geom.faces[geom.part != 1]
+    n = len(geom.vertices)
+    e = np.unique(np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), axis=1), axis=0)
+    adj = sp.coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(n, n))
+    adj = (adj + adj.T).tocsr()
+    return sp.diags(1.0 / np.maximum(np.asarray(adj.sum(axis=1)).ravel(), 1)) @ adj
+
+
+def smooth_neck_surface(geom: BodyGeometry, chin: float, rounds: int = 14) -> None:
+    """Relax the neck surface (Taubin: shrink then inflate) so the refined mesh leaves no ribs or strings down the neck where the new triangles meet the old."""
+    y = geom.vertices[:, 1]
+    w = _smooth((y - (chin - 0.2)) / 0.04) * (1.0 - _smooth((y - (chin - 0.012)) / 0.02))
+    if not w.any():
+        return
+    avg = _mesh_average(geom)
+    v = geom.vertices
+    for _ in range(rounds):
+        v += (0.5 * w)[:, None] * (avg @ v - v)
+        v += (-0.53 * w)[:, None] * (avg @ v - v)
 
 
 def _smooth(a: np.ndarray) -> np.ndarray:
@@ -131,6 +185,13 @@ def place_neck_and_ears(geom: BodyGeometry, ch: Character, origin: np.ndarray, u
     nk = ch.neck
     v = geom.vertices
     chin = origin[1] + ch.chin_y_local * unit
+    pitch = float(nk.get("pose_pitch_deg", 0.0))
+    if abs(pitch) > 1e-3:
+        pivot = origin + np.array([0.0, -1.5, -0.75]) * unit
+        phi = np.radians(pitch) * _smooth((v[:, 1] - (chin - 0.16)) / 0.14)
+        dy, dz0 = v[:, 1] - pivot[1], v[:, 2] - pivot[2]
+        v[:, 1] = pivot[1] + dy * np.cos(phi) - dz0 * np.sin(phi)
+        v[:, 2] = pivot[2] + dy * np.sin(phi) + dz0 * np.cos(phi)
     ear = nk["ear_dz_local"] * unit
     if abs(ear) > 1e-5:
         centre = origin + nk["ear_centre_local"] * unit
@@ -138,6 +199,22 @@ def place_neck_and_ears(geom: BodyGeometry, ch: Character, origin: np.ndarray, u
             c = centre * np.array([side, 1.0, 1.0])
             d = np.linalg.norm(v - c, axis=1)
             v[:, 2] += ear * np.exp(-((d / 0.055) ** 2))
+    if "jaw_ys_local" in nk and len(nk["jaw_ys_local"]) > 2:
+        jy = origin[1] + nk["jaw_ys_local"] * unit
+        skin_pre = np.zeros(len(v), dtype=bool)
+        skin_pre[np.unique(geom.faces[geom.part == 0])] = True
+        face = skin_pre & (v[:, 2] > origin[2] - 0.03)
+        cur_j = np.array([np.abs(v[face & (np.abs(v[:, 1] - y) < 0.004), 0]).max() if (face & (np.abs(v[:, 1] - y) < 0.004)).any() else np.nan for y in jy])
+        okj = ~np.isnan(cur_j)
+        if okj.sum() >= 3:
+            order_j = np.argsort(jy[okj])
+            y = v[:, 1]
+            cur = np.interp(y, jy[okj][order_j], cur_j[okj][order_j])
+            tgt = np.interp(y, jy[okj][order_j], (nk["jaw_hw_local"] * unit)[okj][order_j])
+            win = _smooth((y - (chin - 0.004)) / 0.012) * (1.0 - _smooth((y - (chin + 0.03)) / 0.015))
+            lat = np.exp(-((np.abs(v[:, 0]) / (1.4 * cur + 1e-6)) ** 4))
+            ratio = np.clip(tgt / np.maximum(cur, 1e-4), 0.88, 1.12)
+            v[:, 0] += win * lat * (v[:, 0] * ratio - v[:, 0])
     ys = origin[1] + nk["ys_local"] * unit
     skin_v = np.zeros(len(v), dtype=bool)
     skin_v[np.unique(geom.faces[geom.part == 0])] = True

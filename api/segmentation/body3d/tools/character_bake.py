@@ -229,7 +229,9 @@ def project_views(
         dist = chebyshev_edge_distance(skin_t > 0, 22)
         wt = wt * ((dist[yi, xi] - 7.0) / 14.0).clamp(0, 1)
         # under and around the jaw only a view that looks straight at the skin may paint it: a grazing view smears the photo down the neck
-        wt = wt * torch.where(p[:, 1] < chin_y + 0.01, ((facing - 0.35) / 0.4).clamp(0, 1), torch.ones_like(facing))
+        below = p[:, 1] < chin_y + 0.01
+        wt = wt * torch.where(below, ((facing - 0.35) / 0.4).clamp(0, 1), torch.ones_like(facing))
+        wt = wt * torch.where(below, 1.0 - hair_t[yi, xi], torch.ones_like(facing))  # no beard or hair colour onto the neck
         grid = torch.stack([xy[:, 0] / (w - 1) * 2 - 1, xy[:, 1] / (h - 1) * 2 - 1], dim=1).reshape(1, height, width, 2)
         img = torch.tensor(lin.transpose(2, 0, 1)[None], device=DEVICE)
         colours.append(tf.grid_sample(img, grid, mode="bilinear", padding_mode="border", align_corners=True)[0])
@@ -313,7 +315,9 @@ def bake(character: str, preset: str, height_cm: float, lms_path: Path, fit_dir:
     sharp = [w**3 * (2.0 if n.startswith("front") else 1.0) for n, w in zip(view_names, weights, strict=True)]
     photo_lin = pyramid_blend(stacked, sharp)
     # the photos are upsampled about 2.5 times: put the pore-scale detail back
-    photo_lin = photo_lin + 1.1 * (photo_lin - gblur(photo_lin, 2.5))
+    import os
+
+    photo_lin = photo_lin + float(os.environ.get("DETAIL", "1.1")) * (photo_lin - gblur(photo_lin, 2.5))
     wtot = sum(weights).clamp(0, 1)
     # tone match: the body's procedural skin takes the photo's mean on the face
     proc = torch.tensor(srgb_to_linear(maps.albedo.astype(np.float32) / 255.0).transpose(2, 0, 1), device=DEVICE)

@@ -17,7 +17,7 @@ def configure_render(samples: int, width: int, height: int, exposure: float) -> 
     cycles = scene.cycles
     cycles.samples = samples
     cycles.use_adaptive_sampling = True
-    cycles.adaptive_threshold = 0.01
+    cycles.adaptive_threshold = 0.005
     cycles.use_denoising = True
     cycles.denoiser = "OPENIMAGEDENOISE"
     cycles.max_bounces = 12

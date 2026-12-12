@@ -23,6 +23,21 @@ def row_of(cam, y: float) -> int:
     return int(round(float(cam.project(np.array([[0.0, y, 0.0]]))[0][0, 1])))
 
 
+def search_pose(ch, character: str, preset: str, height_cm: float, lms_path: Path, fit_dir: Path, payload: dict) -> tuple[float, dict[float, float]]:
+    """Pitch the head and neck as one about the neck's base and keep the angle that fills the side photo's silhouette best."""
+    from dataclasses import replace
+
+    from .character_iou import measure
+
+    scores = {}
+    for pitch in (-24.0, -20.0, -16.0, -12.0, -8.0, -4.0, 0.0, 4.0):
+        nk = {k: np.array(v) for k, v in payload.items()}
+        nk["pose_pitch_deg"] = np.array(pitch)
+        scores[pitch] = measure(character, preset, height_cm, lms_path, fit_dir, ch=replace(ch, neck=nk))["iou_lower_head_neck"]
+    best = max(scores, key=scores.get)
+    return best, scores
+
+
 def build_neck(character: str, preset: str, height_cm: float, lms_path: Path, fit_dir: Path) -> dict[str, float]:
     lms = load_lms(lms_path)
     fit = np.load(fit_dir / "fit.npz")
@@ -70,21 +85,32 @@ def build_neck(character: str, preset: str, height_cm: float, lms_path: Path, fi
         z_photo = (px_back - cam_s.P[0, 3]) / cam_s.P[0, 2]
         dz = float(np.clip(z_photo - v[ear_sel, 2].min(), -0.04, 0.04))
         centre = np.abs(v[ear_sel]).mean(axis=0) * np.array([1, 0, 0]) + np.array([0, v[ear_sel, 1].mean(), v[ear_sel, 2].mean()])
-    np.savez_compressed(
-        fit_dir / "neck.npz",
+    # the jaw: the front photo's face half width at each height from the chin up to the mouth
+    jaw_ys = chin + 0.005 + 0.005 * np.arange(8)
+    jaw_rows = [row_of(cam_f, y) for y in jaw_ys]
+    jaw_hw = []
+    for r in jaw_rows:
+        xf = np.nonzero(front_seg[r] == 3)[0] if 0 <= r < fh else []
+        jaw_hw.append((xf.max() - xf.min()) / 2 / np.linalg.norm(cam_f.P[0, :3]) if len(xf) > 5 else np.nan)
+    jaw_hw = np.array(jaw_hw)
+    jok = ~np.isnan(jaw_hw)
+    payload = dict(
         ys_local=((ys[ok] - origin[1]) / unit).astype(np.float32),
         zf_local=((rec[ok, 0] - origin[2]) / unit).astype(np.float32),
         zb_local=((rec[ok, 1] - origin[2]) / unit).astype(np.float32),
         hw_local=(rec[ok, 2] / unit).astype(np.float32),
         ear_dz_local=np.array(dz / unit, dtype=np.float32),
         ear_centre_local=((centre - origin) / unit).astype(np.float32),
+        jaw_ys_local=((jaw_ys[jok] - origin[1]) / unit).astype(np.float32),
+        jaw_hw_local=(jaw_hw[jok] / unit).astype(np.float32),
+        pose_pitch_deg=np.array(0.0, dtype=np.float32),
     )
+    np.savez_compressed(fit_dir / "neck.npz", **payload)
+    best, scores = search_pose(ch, character, preset, height_cm, lms_path, fit_dir, payload)
+    payload["pose_pitch_deg"] = np.array(best, dtype=np.float32)
+    np.savez_compressed(fit_dir / "neck.npz", **payload)
     assert load_neck(fit_dir / "neck.npz") is not None
-    return {
-        "heights": int(ok.sum()),
-        "ear_shift_mm": round(dz * 1000, 1),
-        "neck_front_shift_mm_at_chin_minus_6cm": round(float((rec[ok][5, 0] - 0) * 1000), 1) if ok.sum() > 5 else 0.0,
-    }
+    return {"pitch_deg": best, "iou_by_pitch": {str(k): round(v, 3) for k, v in scores.items()}, "heights": int(ok.sum()), "ear_shift_mm": round(dz * 1000, 1)}
 
 
 def main() -> None:

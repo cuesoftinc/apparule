@@ -16,7 +16,7 @@ from ..body import build_geometry
 from ..character import head_frame, load, sculpt
 from ..haircards import build_cards
 from ..params import PRESETS
-from .character_bake import load_lms, side_camera
+from .character_bake import fit_pose, load_lms, side_camera
 from .gpuraster import rasterise
 
 
@@ -25,10 +25,10 @@ def iou(a: np.ndarray, b: np.ndarray) -> float:
     return float((a & b).sum() / union) if union else 0.0
 
 
-def measure(character: str, preset: str, height_cm: float, lms_path: Path, fit_dir: Path, directory: str | None = None, overlay: Path | None = None) -> dict[str, float]:
+def measure(character: str, preset: str, height_cm: float, lms_path: Path, fit_dir: Path, directory: str | None = None, overlay: Path | None = None, ch=None) -> dict[str, float]:
     lms = load_lms(lms_path)
     dbg = np.load(fit_dir / "fit_debug.npz")
-    ch = load(character, directory)
+    ch = ch if ch is not None else load(character, directory)
     geom = sculpt(build_geometry(PRESETS[preset], height_cm), ch)
     pred = np.einsum("ij,ijk->ik", dbg["wts"], geom.vertices[dbg["ids"]])
     seg = lms["side_seg"]
@@ -60,6 +60,8 @@ def measure(character: str, preset: str, height_cm: float, lms_path: Path, fit_d
     person = np.isin(seg, (1, 2, 3))
     skin_photo = np.isin(seg, (2, 3))
     band = (np.arange(h)[:, None] >= r_chin) & rows
+    r_eye = row(origin[1])
+    lower = (np.arange(h)[:, None] >= r_eye) & rows
     if overlay is not None:
         import cv2
 
@@ -68,9 +70,19 @@ def measure(character: str, preset: str, height_cm: float, lms_path: Path, fit_d
         pic[both & rows] = (255, 0, 0)  # render only: blue
         pic[person & both & rows] = (255, 255, 255)  # both: white
         cv2.imwrite(str(overlay), pic)
+    # the same measure in the front photo's view
+    fseg = lms["front_seg"]
+    fh, fw = fseg.shape
+    cam_f = fit_pose(pred[dbg["valid"]], lms["front_lm"][dbg["valid"], :2], (fw, fh))
+    fxy, fz = cam_f.project(geom.vertices)
+    ftid, _, _ = rasterise(fxy, fz, faces, (fw, fh), stage="front silhouette")
+    f_rows = np.arange(fh)[:, None] <= int(round(float(cam_f.project(np.array([[0.0, y_cut, 0.0]]))[0][0, 1])))
+    front_iou = iou((ftid >= 0) & f_rows, np.isin(fseg, (2, 3)) & f_rows)
     return {
+        "iou_front_skin": front_iou,
         "iou_head_hair_neck": iou(both & rows, person & rows),
         "iou_skin_above_shoulders": iou(skin & rows, skin_photo & rows),
+        "iou_lower_head_neck": iou(skin & lower, skin_photo & lower),
         "iou_neck_band": iou(skin & band, skin_photo & band),
     }
 

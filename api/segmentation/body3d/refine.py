@@ -24,9 +24,24 @@ def head_face_mask(geom: BodyGeometry, labels: tuple[str, ...] = HEAD_LABELS) ->
     return mask[py, px] & (geom.part != 1)
 
 
-def refine_head(geom: BodyGeometry) -> BodyGeometry:
+def refine_head(geom: BodyGeometry, levels: int = 2) -> BodyGeometry:
+    """One level over the whole head region, a second over the face only (front of the head, brow to chin), where the nose, lips and lids need the triangles."""
+    out = _refine_once(geom, None)
+    for _ in range(levels - 1):
+        out = _refine_once(out, face_region(out))
+    return out
+
+
+def face_region(geom: BodyGeometry) -> np.ndarray:
+    eye = geom.vertices[np.unique(geom.faces[geom.part == 1])].mean(axis=0)
+    c = geom.vertices[geom.faces].mean(axis=1)
+    return geom.head_face & (c[:, 2] > eye[2] - 0.035) & (c[:, 1] > eye[1] - 0.14) & (c[:, 1] < eye[1] + 0.07) & (np.abs(c[:, 0]) < 0.085)
+
+
+def _refine_once(geom: BodyGeometry, only: np.ndarray | None) -> BodyGeometry:
     """Split every edge of the head faces; the faces beside them are split to match, so the mesh stays watertight. Returns a new geometry with `head_face` set."""
-    region = head_face_mask(geom)
+    region = head_face_mask(geom) if only is None else only
+    parent_head = geom.head_face if geom.head_face is not None else head_face_mask(geom, ("head",))
     faces, fuv = geom.faces, geom.face_uv_index
     edges = np.sort(np.concatenate([faces[region][:, [0, 1]], faces[region][:, [1, 2]], faces[region][:, [2, 0]]]), axis=1)
     edge_ids = np.unique(edges, axis=0)
@@ -94,7 +109,7 @@ def refine_head(geom: BodyGeometry) -> BodyGeometry:
         out_f.append(np.stack([t[sel] for t in tri], axis=1))
         out_uv.append(np.stack([t[sel] for t in tri_uv], axis=1))
         out_part.append(geom.part[sel])
-        out_head.append(region[sel])
+        out_head.append(parent_head[sel])
 
     emit(count == 0, (f0, f1, f2), (g0, g1, g2))
     full = count == 3
@@ -143,5 +158,5 @@ def refine_head(geom: BodyGeometry) -> BodyGeometry:
         anthropometry=geom.anthropometry,
         floor_shift=geom.floor_shift,
     )
-    refined.head_face = np.concatenate(out_head) & head_face_mask(refined, ("head",))
+    refined.head_face = np.concatenate(out_head)
     return refined
