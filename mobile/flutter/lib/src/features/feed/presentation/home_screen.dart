@@ -106,6 +106,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
               child: AppHeader(
                 style: AppHeaderStyle.home,
+                sideSlot: AppLayoutTokens.touchTarget * 2,
                 leading: context.windowClass.hasRail
                     ? null
                     : AppIconButton(

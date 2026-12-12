@@ -14,7 +14,7 @@ void main() {
     () => find.text('Help'),
   );
 
-  testWidgets('home: the logo at the left, every action at the right', (
+  testWidgets('home: Create at the left, the logo centred, the actions at the right', (
     tester,
   ) async {
     await pumpComponent(
@@ -23,6 +23,7 @@ void main() {
         width: 390,
         child: AppHeader(
           style: AppHeaderStyle.home,
+          sideSlot: 96,
           leading: Icon(AppIcons.plus, key: Key('plus')),
           center: SizedBox(key: Key('logo'), width: 80, height: 24),
           trailing: Icon(AppIcons.heart, key: Key('bell')),
@@ -34,11 +35,10 @@ void main() {
     final logo = tester.getRect(find.byKey(const Key('logo')));
     final plus = tester.getRect(find.byKey(const Key('plus')));
     final bell = tester.getRect(find.byKey(const Key('bell')));
-    expect(logo.left, lessThan(20));
-    expect(plus.left, greaterThanOrEqualTo(logo.right));
-    expect(bell.left, greaterThanOrEqualTo(plus.right));
+    expect(plus.right, lessThanOrEqualTo(logo.left));
+    expect(logo.center.dx, closeTo(195, 1));
+    expect(bell.left, greaterThanOrEqualTo(logo.right));
     expect(bell.right, greaterThan(390 - 20));
-    expect(logo.left, lessThan(plus.left));
   });
 
   group('AppHeader inline', () {
