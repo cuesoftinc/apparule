@@ -709,13 +709,14 @@ func FollowingOf(ctx context.Context, tx pgx.Tx, viewerID, accountID string, off
 	return scanSummaries(rows)
 }
 
-// SuggestedDesigners are designers the viewer doesn't follow yet.
+// SuggestedDesigners are designers the viewer doesn't follow yet, those with a photo and posts first.
 func SuggestedDesigners(ctx context.Context, tx pgx.Tx, viewerID, homeCity string, offset, limit int) ([]model.UserSummary, error) {
 	rows, err := tx.Query(ctx, `SELECT `+summaryCols+` FROM designer_profile d JOIN account a ON a.id = d.account_id
 		WHERE d.kind = 'designer' AND a.id <> $1 AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND a.age_band = '18_plus'
 			AND NOT EXISTS (SELECT 1 FROM follow f WHERE f.follower_id = $1 AND f.designer_id = d.id)
 			AND NOT EXISTS (SELECT 1 FROM block b WHERE (b.blocker_id = $1 AND b.blocked_id = a.id) OR (b.blocker_id = a.id AND b.blocked_id = $1))
-		ORDER BY ($4 <> '' AND lower(a.profile_location->>'city') = lower($4)) DESC,
+		ORDER BY (coalesce(a.avatar_url, '') <> '' AND EXISTS (SELECT 1 FROM post p WHERE p.designer_id = d.id AND p.hidden_at IS NULL)) DESC,
+			($4 <> '' AND lower(a.profile_location->>'city') = lower($4)) DESC,
 			(SELECT count(*) FROM follow f WHERE f.designer_id = d.id) DESC, d.created_at DESC OFFSET $2 LIMIT $3`, viewerID, offset, limit, homeCity)
 	if err != nil {
 		return nil, err
