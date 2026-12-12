@@ -22,19 +22,17 @@ export interface RunwayClip {
   native1080?: boolean;
 }
 
-/** Portrait files by width: at or under 480 device pixels takes the 480 files, at or under 720 the 720 files, wider the 1080 files. */
+/** Portrait files by width: at or under 480 device pixels takes the 480 files, wider the 720 files (the portrait crops are built at 480 and 720 wide only). */
 export const SCRUB_SMALL_PX = 480;
 export const SCRUB_MEDIUM_PX = 720;
 
+function file(clip: RunwayClip, size: number, webm: boolean): string {
+  return revised(`${clip.dir}/${clip.id}-${size}.${webm ? "webm" : "mp4"}`);
+}
+
 /** The portrait clip's file for the video's width in device pixels and a container: WebM where the browser plays it, else MP4. */
 export function scrubSrc(clip: RunwayClip, px: number, webm: boolean): string {
-  const size =
-    px <= SCRUB_SMALL_PX
-      ? 480
-      : px <= SCRUB_MEDIUM_PX || !clip.native1080
-        ? 720
-        : 1080;
-  return revised(`${clip.dir}/${clip.id}-${size}.${webm ? "webm" : "mp4"}`);
+  return file(clip, px <= SCRUB_SMALL_PX ? 480 : 720, webm);
 }
 
 /** A wide walk at or under this many device pixels across takes the 720p files (the masters are 1280 wide), a wider one the 1080p files. */
@@ -42,7 +40,21 @@ export const WIDE_SMALL_PX = 1280;
 
 /** The wide clip's file for the video's width in device pixels and a container: `<id>-<720|1080>.<mp4|webm>` under `dir`. */
 export function wideSrc(clip: RunwayClip, px: number, webm: boolean): string {
-  return revised(
-    `${clip.dir}/${clip.id}-${px > WIDE_SMALL_PX && clip.native1080 ? 1080 : 720}.${webm ? "webm" : "mp4"}`,
-  );
+  return file(clip, px > WIDE_SMALL_PX && clip.native1080 ? 1080 : 720, webm);
+}
+
+/**
+ * The file a portrait stage plays. Past 720 device pixels across, a show with a native 1080p master plays its
+ * wide 1080p walk, centre-cropped by `object-fit: cover` to the same 9:16 picture the portrait crop is; the
+ * portrait crops themselves stop at 720 wide.
+ */
+export function portraitSrc(
+  clip: RunwayClip,
+  wide: RunwayClip,
+  px: number,
+  webm: boolean,
+): string {
+  return px > SCRUB_MEDIUM_PX && clip.native1080 && wide.native1080
+    ? file(wide, 1080, webm)
+    : scrubSrc(clip, px, webm);
 }

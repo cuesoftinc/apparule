@@ -28,7 +28,7 @@ import {
   type RunwayEvent,
   monthName,
 } from "./runway-events";
-import { scrubSrc, wideSrc } from "./runway-clips";
+import { portraitSrc, scrubSrc, wideSrc } from "./runway-clips";
 import { RUNWAY_PLACEHOLDERS } from "./runway-placeholders";
 import { damp, sceneProgress } from "./scenes/sceneManager";
 import { CONTROL, INK, ty } from "./landing-type";
@@ -40,7 +40,7 @@ import { CONTROL, INK, ty } from "./landing-type";
 // 16:9 where the screen is wider than tall and portrait on phones and portrait
 // tablets (each show has a wide walk and a portrait walk of the same look).
 // The name, city and month sit bottom left with the streaming line and Remind
-// Me, the counter bottom right. The track is 60svh of scroll per show plus
+// Me, the counter bottom right. The stage is at least one screen tall (100svh, 100dvh where supported so it follows a phone's collapsing toolbar) and has no fixed height, so no strip of the section shows under it. The track is 60svh of scroll per show plus
 // 60svh; a show holds whole for the first 0.96 of its scroll and the next one
 // takes over in the last 0.04 (about 20 px), scrubbed directly by the scroll (no glide). A
 // scroll that stops inside that window eases to the nearer show in 300 ms, so
@@ -61,8 +61,6 @@ const SETTLE_MS = 300;
 const SEEK_EPSILON = 1 / 60;
 /** Time constant of the follow, in seconds: the picture trails the scroll a little, never jumps. */
 const FOLLOW_S = 0.1;
-
-const STAGE_HEIGHT = "100svh";
 
 const FILL = "absolute inset-0 block size-full object-cover";
 
@@ -100,12 +98,15 @@ type Walker = (frac: number, shown: boolean) => void;
  */
 function WalkVideo({
   src,
+  fallback,
   seconds,
   index,
   walkers,
   className,
 }: {
   src: string;
+  /** A smaller file of the same walk, fetched when `src` cannot be. */
+  fallback?: string;
   seconds: number;
   index: number;
   walkers: MutableRefObject<Map<number, Walker>>;
@@ -160,43 +161,82 @@ function WalkVideo({
       shown = true;
       setDrawn(true);
     };
+    // iOS loads only the metadata of a video nobody has played, so the walk is ready at its metadata
+    // and is primed with a muted play and pause, which loads the first picture
+    const prime = () => {
+      if (el.readyState >= 2 || !el.paused) return;
+      el.muted = true;
+      el.play()
+        .then(() => el.pause())
+        .catch(() => {});
+    };
     const onReady = () => {
-      if (ready) return;
-      ready = true;
-      current = -1;
-      if (Math.abs(el.currentTime - wanted()) <= SEEK_EPSILON) frame();
-      last = performance.now();
+      if (!ready) {
+        ready = true;
+        current = -1;
+        last = performance.now();
+        prime();
+      }
+      if (
+        !shown &&
+        el.readyState >= 2 &&
+        Math.abs(el.currentTime - wanted()) <= SEEK_EPSILON
+      )
+        frame();
       schedule();
     };
     const onSeeked = () => {
       frame();
       schedule();
     };
-    const onError = () => setBroken(true);
+    let attempt = 0;
+    const load = () => {
+      const url = attempt === 0 ? src : fallback;
+      if (!url) {
+        setBroken(true);
+        return;
+      }
+      // the whole file is fetched first and played from memory, so a seek never waits on the network
+      fetch(url, { signal: abort.signal })
+        .then((response) => {
+          if (!response.ok) throw new Error(String(response.status));
+          return response.blob();
+        })
+        .then((blob) => {
+          if (objectUrl) URL.revokeObjectURL(objectUrl);
+          objectUrl = URL.createObjectURL(blob);
+          el.src = objectUrl;
+          el.load();
+        })
+        .catch(retry);
+    };
+    const retry = () => {
+      if (abort.signal.aborted) return;
+      attempt += 1;
+      load();
+    };
+    const onError = () => {
+      if (el.getAttribute("src")) retry();
+    };
+    // a first touch is a gesture: it primes a walk that autoplay rules (Low Power Mode) kept from loading
+    const onTouch = () => prime();
     walkers.current.set(index, (frac) => {
       target = clamp(frac, 0, 1);
       if (ready) schedule();
     });
+    el.addEventListener("loadedmetadata", onReady);
     el.addEventListener("loadeddata", onReady);
+    el.addEventListener("canplay", onReady);
     el.addEventListener("seeked", onSeeked);
     el.addEventListener("error", onError);
-    // the whole file is fetched first and played from memory, so a seek never waits on the network
-    fetch(src, { signal: abort.signal })
-      .then((response) => {
-        if (!response.ok) throw new Error(String(response.status));
-        return response.blob();
-      })
-      .then((blob) => {
-        objectUrl = URL.createObjectURL(blob);
-        el.src = objectUrl;
-        el.load();
-      })
-      .catch(() => {
-        if (!abort.signal.aborted) setBroken(true);
-      });
+    window.addEventListener("touchstart", onTouch, { passive: true });
+    load();
     return () => {
       cancelAnimationFrame(raf);
       walkers.current.delete(index);
+      window.removeEventListener("touchstart", onTouch);
+      el.removeEventListener("loadedmetadata", onReady);
+      el.removeEventListener("canplay", onReady);
       el.removeEventListener("loadeddata", onReady);
       el.removeEventListener("seeked", onSeeked);
       el.removeEventListener("error", onError);
@@ -205,7 +245,7 @@ function WalkVideo({
       el.load();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [src, seconds, index, walkers]);
+  }, [src, fallback, seconds, index, walkers]);
 
   if (broken) return null;
   return (
@@ -435,20 +475,31 @@ function Stage() {
     if (live && inView) apply();
   }, [active, live, inView, portrait, apply]);
 
+  // a touch screen decodes MP4 in hardware, so a scrub through it takes the MP4 files
   const webm =
     typeof document !== "undefined" &&
     document.createElement("video").canPlayType('video/webm; codecs="vp9"') !==
-      "";
-  const source = (event: RunwayEvent): { src: string; seconds: number } =>
-    portrait
-      ? {
-          src: scrubSrc(event.clip, sizes.width, webm),
-          seconds: event.clip.seconds,
-        }
-      : {
-          src: wideSrc(event.wide, sizes.width, webm),
-          seconds: event.wide.seconds,
-        };
+      "" &&
+    !(
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(pointer: coarse)").matches
+    );
+  const source = (
+    event: RunwayEvent,
+  ): { src: string; fallback?: string; seconds: number } => {
+    const own = portrait
+      ? portraitSrc(event.clip, event.wide, sizes.width, webm)
+      : wideSrc(event.wide, sizes.width, webm);
+    const small = portrait
+      ? scrubSrc(event.clip, sizes.width, webm)
+      : wideSrc(event.wide, 0, webm);
+    return {
+      src: own,
+      fallback: small === own ? undefined : small,
+      // both files of a show are 10 s long
+      seconds: portrait ? event.clip.seconds : event.wide.seconds,
+    };
+  };
 
   return (
     <div
@@ -489,8 +540,7 @@ function Stage() {
         }}
         aria-roledescription={tNow("carousel")}
         aria-label={N_("Fashion weeks and runways")}
-        className="sticky top-0 isolate h-screen overflow-hidden bg-black"
-        style={{ height: STAGE_HEIGHT }}
+        className="sticky top-0 isolate min-h-screen overflow-hidden bg-black supports-[height:100svh]:min-h-svh supports-[height:100dvh]:min-h-dvh"
       >
         {RUNWAY_EVENTS.map((event, i) => {
           const near = live && inView && kept.shows.has(i);
@@ -538,6 +588,7 @@ function Stage() {
                 <WalkVideo
                   key={`${portrait ? "p" : "w"}-${file.src}`}
                   src={file.src}
+                  fallback={file.fallback}
                   seconds={file.seconds}
                   index={i}
                   walkers={walkers}
