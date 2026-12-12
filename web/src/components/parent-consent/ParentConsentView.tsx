@@ -41,7 +41,7 @@ export function ParentConsentView({ token }: { token: string }) {
     <main
       id="main"
       tabIndex={-1}
-      className="flex min-h-screen flex-col items-center bg-bg px-5 py-12 sm:justify-center sm:px-6 sm:py-16"
+      className="flex min-h-screen flex-col items-center justify-center bg-bg px-5 py-12 sm:px-6 sm:py-16"
       data-testid="parent-consent"
     >
       <div className="flex w-full max-w-lg flex-col gap-8">
