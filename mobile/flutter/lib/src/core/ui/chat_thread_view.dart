@@ -220,10 +220,7 @@ class _ChatThreadViewState extends State<ChatThreadView> {
       final previous = i == 0 ? null : widget.items[i - 1];
       final next = i == widget.items.length - 1 ? null : widget.items[i + 1];
       if (widget.showDates &&
-          (previous == null ||
-              previous.at.year != item.at.year ||
-              previous.at.month != item.at.month ||
-              previous.at.day != item.at.day)) {
+          (previous == null || !_sameLocalDay(previous.at, item.at))) {
         rows.add(
           Padding(
             padding: const EdgeInsets.only(
@@ -408,4 +405,10 @@ class _ChatThreadViewState extends State<ChatThreadView> {
         ? FloatingComposerHost(body: body, bar: composer)
         : DockedFooterHost(body: body, footer: composer);
   }
+}
+
+bool _sameLocalDay(DateTime a, DateTime b) {
+  final x = a.toLocal();
+  final y = b.toLocal();
+  return x.year == y.year && x.month == y.month && x.day == y.day;
 }

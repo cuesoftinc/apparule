@@ -125,7 +125,7 @@ String _dated(
 ) {
   if (l10n.localeName == 'en') return english();
   try {
-    return DateFormat(pattern, l10n.localeName).format(at);
+    return DateFormat(pattern, l10n.localeName).format(at.toLocal());
   } on Object {
     return english();
   }
