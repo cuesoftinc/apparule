@@ -214,6 +214,7 @@ class _ReelPostingState extends ConsumerState<_ReelPosting> {
       backLabel: l10n.storyBackLabel,
       onBack: _back,
       actions: <Widget>[action],
+      actionPlacement: AppActionPlacement.endOfContent,
       body: Builder(
         builder: (context) => SingleChildScrollView(
           padding: appScrollPadding(
@@ -250,6 +251,7 @@ class _ReelPostingState extends ConsumerState<_ReelPosting> {
               card,
               const SizedBox(height: AppSpaceTokens.s16),
               note(TextAlign.center),
+              const AppScreenTail(),
             ],
           ),
         ),

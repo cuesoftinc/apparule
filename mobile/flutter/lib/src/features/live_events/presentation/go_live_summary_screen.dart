@@ -119,22 +119,7 @@ class _GoLiveSummaryScreenState extends ConsumerState<GoLiveSummaryScreen> {
         _ => const _SummarySkeleton(),
       },
       actions: <Widget>[
-        if (data.value case final value?)
-          ..._actions(context, value.summary)
-        else ...<Widget>[
-          Button(
-            label: l10n.summaryPost,
-            kind: ButtonKind.secondary,
-            expand: true,
-            onPressed: null,
-          ),
-          Button(
-            label: l10n.summaryDiscard,
-            kind: ButtonKind.secondary,
-            expand: true,
-            onPressed: null,
-          ),
-        ],
+        if (data.value case final value?) ..._actions(context, value.summary),
       ],
     );
   }
@@ -238,7 +223,10 @@ class _GoLiveSummaryScreenState extends ConsumerState<GoLiveSummaryScreen> {
         AppSpaceTokens.s24,
       ),
     ),
-    children: _contentChildren(context, data),
+    children: <Widget>[
+      ..._contentChildren(context, data),
+      const AppScreenTail(),
+    ],
   );
 
   List<Widget> _contentChildren(

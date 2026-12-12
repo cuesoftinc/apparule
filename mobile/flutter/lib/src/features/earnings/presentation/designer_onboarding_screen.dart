@@ -170,13 +170,14 @@ class _DesignerOnboardingScreenState
       onBack: back,
       backLabel: l10n.screenBackLabel,
       actions: <Widget>[create],
+      actionPlacement: AppActionPlacement.endOfContent,
       body: Builder(
         builder: (context) => switch (prefill) {
           AsyncLoading() when !_hydrated => const SingleChildScrollView(
             physics: NeverScrollableScrollPhysics(),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[AppFlatSkeleton()],
+              children: <Widget>[AppFlatSkeleton(), AppScreenTail()],
             ),
           ),
           _ => ListView(
@@ -192,6 +193,7 @@ class _DesignerOnboardingScreenState
                 ),
                 child: fields,
               ),
+              const AppScreenTail(),
             ],
           ),
         },

@@ -1,6 +1,8 @@
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/header.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -20,7 +22,9 @@ Widget _screen({
   backLabel: 'Back',
   headerAction: headerAction,
   actions: actions,
-  body: const Center(child: Text('Body')),
+  body: ListView(
+    children: const <Widget>[Text('Body'), AppScreenTail()],
+  ),
 );
 
 void main() {
@@ -65,9 +69,8 @@ void main() {
     }
   }
 
-  testWidgets('AppScreen pins the actions under the body, in order', (
-    tester,
-  ) async {
+  testWidgets('the first action is the check in the top bar, the rest end '
+      'the content', (tester) async {
     await pumpComponent(
       tester,
       SizedBox(
@@ -87,13 +90,44 @@ void main() {
       ),
     );
 
+    expect(find.byType(AppTopBarAction), findsOneWidget);
+    expect(find.bySemanticsLabel('Save'), findsOneWidget);
+    expect(find.widgetWithText(Button, 'Save'), findsNothing);
     final body = tester.getBottomLeft(find.text('Body')).dy;
-    final save = tester.getTopLeft(find.text('Save')).dy;
     final cancel = tester.getTopLeft(find.text('Cancel')).dy;
-    expect(save, greaterThan(body));
-    expect(cancel, greaterThan(save));
-    // 12 px between the buttons (a 52 px iOS or 40 px Android button).
-    expect(find.byType(Button), findsNWidgets(2));
+    expect(cancel, greaterThan(body));
+    expect(find.byType(Button), findsOneWidget);
+  });
+
+  testWidgets('endOfContent keeps every action in the content', (
+    tester,
+  ) async {
+    await pumpComponent(
+      tester,
+      SizedBox(
+        width: 400,
+        height: 800,
+        child: AppScreen(
+          title: 'Flow',
+          onBack: () {},
+          backLabel: 'Back',
+          actions: <Widget>[
+            Button(label: 'Continue', expand: true, onPressed: () {}),
+          ],
+          actionPlacement: AppActionPlacement.endOfContent,
+          body: ListView(
+            children: const <Widget>[Text('Body'), AppScreenTail()],
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byType(AppTopBarAction), findsNothing);
+    expect(find.widgetWithText(Button, 'Continue'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Continue')).dy,
+      greaterThan(tester.getBottomLeft(find.text('Body')).dy),
+    );
   });
 
   testWidgets('AppLoadFailed shows the message and retries on tap', (

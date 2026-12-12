@@ -156,6 +156,14 @@ void main() {
       await tester.tap(find.text('in'));
       await tester.pump();
 
+      // Save ends the list, so it is scrolled into view.
+      await tester.scrollUntilVisible(
+        find.text('Save to Vault'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(find.text('Save to Vault'));
+      await tester.pump();
       await tester.tap(find.text('Save to Vault'));
       await tester.pumpAndSettle();
 

@@ -22,6 +22,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../../../helpers/boot_app.dart';
+import '../../../../helpers/top_bar_action.dart';
 
 /// The fake account whose photo calls the test steers: each upload waits on
 /// [gate] when one is set, reports [progress], and fails with the next of
@@ -405,7 +406,7 @@ void main() {
       find.widgetWithText(TextField, 'Temitope Adeyemi'),
       'Temitope A.',
     );
-    await tester.tap(find.text('Save Changes'));
+    await tester.tap(topBarAction('Save Changes'));
     await tester.pumpAndSettle();
 
     final me = (await repository.me())!;

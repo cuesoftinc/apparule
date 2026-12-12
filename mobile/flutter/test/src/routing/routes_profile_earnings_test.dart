@@ -17,6 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/boot_app.dart';
+import '../../helpers/top_bar_action.dart';
 
 /// The profile/earnings wave's routes: typed locations, deep-link
 /// resolution (settings subs stack the root; C12 stacks the profile),
@@ -136,7 +137,7 @@ void main() {
     expect(find.text('TEMITOPE ADEYEMI'), findsOneWidget);
     expect(find.text('Account name matches your profile'), findsOneWidget);
 
-    await tester.tap(find.text('Save Payout Account'));
+    await tester.tap(topBarAction('Save Payout Account'));
     await tester.pumpAndSettle();
     expect(find.text('Payout account saved'), findsOneWidget);
     expect((await earnings.status()).payoutAccount?.accountLast4, '4521');

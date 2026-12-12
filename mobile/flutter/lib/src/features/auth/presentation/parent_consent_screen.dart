@@ -264,6 +264,7 @@ class _ParentConsentScreenState extends ConsumerState<ParentConsentScreen>
             onPressed: _sending ? null : _send,
           ),
       ],
+      actionPlacement: AppActionPlacement.endOfContent,
     );
     // A held account's only screen fills the iPad window at the page
     // margins (C84); in Settings it is the detail pane's page.
@@ -390,6 +391,7 @@ class _ParentConsentBody extends StatelessWidget {
               onSubmitted: (_) => onSubmit?.call(),
             ),
           ),
+          const AppScreenTail(),
         ],
         if (held)
           ...heldRows(context, onSignOut: onSignOut, onDelete: onDelete),

@@ -13,7 +13,7 @@ import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/profile/presentation/viewer_currency.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' show Image, Scaffold;
+import 'package:material_ui/material_ui.dart' show Image, Scaffold, Scrollable;
 
 import '../../../helpers/boot_app.dart';
 import '../../adaptive/adaptive_helpers.dart' show useWindow;
@@ -137,6 +137,11 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byType(Image).first);
       await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Continue'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
       expect(find.text('Who Should See It'), findsOneWidget);
@@ -165,16 +170,36 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byType(Image).first);
       await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Continue'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Continue'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
       await tester.pump(const Duration(milliseconds: 600));
+      await tester.scrollUntilVisible(
+        find.text('Continue'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
 
       expect(find.textContaining('· Everywhere'), findsOneWidget);
       expect(find.textContaining('· Nigeria'), findsNothing);
+      await tester.scrollUntilVisible(
+        find.text('Submit for Review'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.tap(find.text('Submit for Review'));
       await tester.pumpAndSettle();
       expect(ads.sent.single.audience.toJson()['regions'], isEmpty);

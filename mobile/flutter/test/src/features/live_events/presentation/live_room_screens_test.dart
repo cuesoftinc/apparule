@@ -75,6 +75,18 @@ class _Rig {
   final ProviderContainer container;
 }
 
+/// Taps Go Live, the action that ends the setup page's content.
+Future<void> _tapGoLive(WidgetTester tester, {bool warnIfMissed = true}) async {
+  final start = find.widgetWithText(Button, 'Go Live');
+  await tester.scrollUntilVisible(
+    start,
+    300,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.tap(start, warnIfMissed: warnIfMissed);
+  await tester.pumpAndSettle();
+}
+
 Future<_Rig> _pump(
   WidgetTester tester,
   Widget screen, {
@@ -729,16 +741,14 @@ void main() {
         ),
         findsOneWidget,
       );
-      await tester.tap(find.text('Go Live').last);
-      await tester.pumpAndSettle();
+      await _tapGoLive(tester);
       expect(find.text('What are you showing?'), findsWidgets);
       expect(live.calls.where((c) => c.startsWith('goLive')), isEmpty);
       await tester.enterText(
         find.byType(EditableText).first,
         'Ankara Fittings Live',
       );
-      await tester.tap(find.text('Go Live').last);
-      await tester.pumpAndSettle();
+      await _tapGoLive(tester);
       expect(
         live.calls,
         containsAllInOrder(<String>[
@@ -795,8 +805,7 @@ void main() {
           find.byType(EditableText).first,
           'Opening Night',
         );
-        await tester.tap(find.text('Go Live').last);
-        await tester.pumpAndSettle();
+        await _tapGoLive(tester);
         expect(live.lastEventId, 'e1');
         expect(scale.access, LiveAccess.ticketed);
         expect(find.text('BROADCAST new'), findsOneWidget);
@@ -831,8 +840,7 @@ void main() {
           find.byType(EditableText).first,
           'Opening Night',
         );
-        await tester.tap(find.text('Go Live').last, warnIfMissed: false);
-        await tester.pumpAndSettle();
+        await _tapGoLive(tester, warnIfMissed: false);
         expect(live.calls.where((c) => c.startsWith('goLive')), isEmpty);
       },
     );
@@ -868,8 +876,7 @@ void main() {
       await tester.tap(find.text('Ticketed · Night Market e1'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(EditableText).first, 'Opening Night');
-      await tester.tap(find.text('Go Live').last);
-      await tester.pumpAndSettle();
+      await _tapGoLive(tester);
       expect(live.calls, contains('end new'));
       expect(live.calls.where((c) => c.startsWith('ingest')), isEmpty);
       expect(
@@ -898,8 +905,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byType(AppSwitch));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Go Live').last);
-      await tester.pumpAndSettle();
+      await _tapGoLive(tester);
       expect(live.pinnedLook, isNotNull);
       expect(live.commentsAllowed, isFalse);
     });
@@ -918,8 +924,7 @@ void main() {
       final live = StubLive()..goLiveError = denied('age_band');
       await _pump(tester, const GoLiveScreen(), live: live);
       await tester.enterText(find.byType(EditableText).first, 'Show');
-      await tester.tap(find.text('Go Live').last);
-      await tester.pumpAndSettle();
+      await _tapGoLive(tester);
       expect(find.text('Live is for designers'), findsOneWidget);
     });
 
@@ -927,8 +932,7 @@ void main() {
       final live = StubLive()..goLiveError = denied('strike');
       await _pump(tester, const GoLiveScreen(), live: live);
       await tester.enterText(find.byType(EditableText).first, 'Show');
-      await tester.tap(find.text('Go Live').last);
-      await tester.pumpAndSettle();
+      await _tapGoLive(tester);
       expect(find.text('Live hosting is paused'), findsOneWidget);
     });
   });

@@ -55,6 +55,7 @@ void main() {
       const DeleteAccountScreen(),
       kScreenVariants.first,
     );
+    await tester.ensureVisible(find.text('Delete My Account'));
     await tester.tap(find.text('Delete My Account'));
     await tester.pumpAndSettle();
 

@@ -1,6 +1,5 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/floating_bar_host.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -190,9 +189,7 @@ class _AppTextFieldState extends State<AppTextField> {
               keyboardType: widget.keyboardType,
               textInputAction: widget.textInputAction,
               textCapitalization: widget.textCapitalization,
-              scrollPadding:
-                  widget.scrollPadding ??
-                  FloatingBarClearance.scrollPaddingOf(context),
+              scrollPadding: widget.scrollPadding ?? const EdgeInsets.all(20),
               autofillHints: widget.autofillHints,
               inputFormatters: widget.inputFormatters,
               onChanged: widget.onChanged,

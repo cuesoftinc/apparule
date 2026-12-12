@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/ui/body_viewer.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/tab_bar.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/body/data/portrait_repository_fake.dart';
 import 'package:apparule/src/features/body/presentation/body_3d.dart';
@@ -79,16 +80,30 @@ void main() {
 
       expect(find.byType(MeasureTabScreen), findsOneWidget);
       expect(find.text('Your Measurements'), findsOneWidget);
+      // The actions end the sheet's content, so they are not on the peek.
+      expect(find.text('Measure Again').hitTestable(), findsNothing);
+      await pullUp(tester);
+      await reveal(tester, 'Measure Again');
       expect(find.text('Measure Again'), findsOneWidget);
       expect(find.text('Share'), findsOneWidget);
       // The two actions are one compact row of standard-height buttons.
       final again = tester.getRect(find.text('Measure Again'));
       final share = tester.getRect(find.text('Share'));
       expect((again.center.dy - share.center.dy).abs(), lessThan(1));
-      await pullUp(tester);
       await reveal(tester, 'Copy Measurements');
       expect(find.text('Copy Measurements'), findsOneWidget);
       expect(find.text('Shoulder'), findsOneWidget);
+      // At the end of the sheet the actions rest above the tab bar.
+      final inSheet = find.descendant(
+        of: find.byType(DraggableScrollableSheet),
+        matching: find.byType(Scrollable),
+      );
+      await tester.drag(inSheet, const Offset(0, -5000));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(find.text('Share')).bottom,
+        lessThanOrEqualTo(tester.getRect(find.byType(AppTabBar)).top),
+      );
 
       await reveal(tester, 'History');
       expect(find.text('History'), findsOneWidget);
@@ -133,6 +148,10 @@ void main() {
 
     testWidgets('Measure Again opens the capture options', (tester) async {
       await boot(tester);
+      await pullUp(tester);
+      await reveal(tester, 'Measure Again');
+      await tester.ensureVisible(find.text('Measure Again'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Measure Again'));
       await tester.pumpAndSettle();
       expect(find.text('Enter manually'), findsOneWidget);

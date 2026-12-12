@@ -12,7 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../../../helpers/boot_app.dart';
-import '../../../../helpers/button_state.dart';
+import '../../../../helpers/top_bar_action.dart';
 
 /// The countries read fails [failures] times, then serves the fake's.
 class _FlakyReference extends ReferenceRepositoryFake {
@@ -81,7 +81,7 @@ void main() {
       find.widgetWithText(TextField, 'Temitope Adeyemi'),
       'Temitope A.',
     );
-    await tester.tap(find.text('Save Changes'));
+    await tester.tap(topBarAction('Save Changes'));
     await tester.pumpAndSettle();
 
     final me = await repository.me();
@@ -106,7 +106,7 @@ void main() {
     await tester.tap(find.text('Ghana').last);
     await tester.pumpAndSettle();
     expect(find.text('Ghana'), findsOneWidget);
-    await tester.tap(find.text('Save Changes'));
+    await tester.tap(topBarAction('Save Changes'));
     await tester.pumpAndSettle();
 
     final me = await repository.me();
@@ -130,14 +130,14 @@ void main() {
     // Display name, City, State: the non-designer has no bio field.
     await tester.enterText(find.byType(TextField).at(1), 'Accra');
     await tester.pumpAndSettle();
-    expect(buttonEnabled(tester, 'Save Changes'), isFalse);
+    expect(topBarActionEnabled(tester, 'Save Changes'), isFalse);
 
     await tester.tap(find.text('Select your country'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Ghana').last);
     await tester.pumpAndSettle();
-    expect(buttonEnabled(tester, 'Save Changes'), isTrue);
-    await tester.tap(find.text('Save Changes'));
+    expect(topBarActionEnabled(tester, 'Save Changes'), isTrue);
+    await tester.tap(topBarAction('Save Changes'));
     await tester.pumpAndSettle();
 
     final me = await repository.me();
@@ -158,8 +158,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Nigeria').last);
     await tester.pumpAndSettle();
-    expect(buttonEnabled(tester, 'Save Changes'), isTrue);
-    await tester.tap(find.text('Save Changes'));
+    expect(topBarActionEnabled(tester, 'Save Changes'), isTrue);
+    await tester.tap(topBarAction('Save Changes'));
     await tester.pumpAndSettle();
 
     final me = await repository.me();
@@ -177,14 +177,14 @@ void main() {
     await tester.enterText(find.widgetWithText(TextField, 'Lagos').first, '');
     await tester.pumpAndSettle();
     // A country with no city or state is still a location.
-    expect(buttonEnabled(tester, 'Save Changes'), isTrue);
+    expect(topBarActionEnabled(tester, 'Save Changes'), isTrue);
 
     await tester.tap(find.text('Nigeria'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Not set').last);
     await tester.pumpAndSettle();
     expect(find.text('Select your country'), findsOneWidget);
-    await tester.tap(find.text('Save Changes'));
+    await tester.tap(topBarAction('Save Changes'));
     await tester.pumpAndSettle();
 
     final me = await repository.me();
@@ -240,7 +240,7 @@ void main() {
       ),
       'bridal & occasion wear',
     );
-    await tester.tap(find.text('Save Changes'));
+    await tester.tap(topBarAction('Save Changes'));
     await tester.pumpAndSettle();
 
     final me = await repository.me();
@@ -289,7 +289,7 @@ void main() {
       find.widgetWithText(TextField, 'London'),
       'Manchester',
     );
-    await tester.tap(find.text('Save Changes'));
+    await tester.tap(topBarAction('Save Changes'));
     await tester.pumpAndSettle();
 
     final me = await repository.me();
@@ -308,7 +308,7 @@ void main() {
     final fields = find.byType(TextField);
     await tester.enterText(fields.at(1), 'Toronto');
     await tester.enterText(fields.at(2), 'Ontario');
-    await tester.tap(find.text('Save Changes'));
+    await tester.tap(topBarAction('Save Changes'));
     await tester.pumpAndSettle();
 
     final me = await repository.me();

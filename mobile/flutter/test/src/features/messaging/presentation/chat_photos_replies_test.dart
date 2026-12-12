@@ -1,5 +1,5 @@
 import 'package:apparule/src/core/ui/app_composer.dart';
-import 'package:apparule/src/core/ui/floating_bar_host.dart';
+import 'package:apparule/src/core/ui/docked_footer.dart';
 import 'package:apparule/src/core/ui/floating_glass.dart';
 import 'package:apparule/src/core/ui/message_bubble.dart';
 import 'package:apparule/src/core/ui/photo_viewer.dart';
@@ -61,7 +61,7 @@ void main() {
     expect(find.byType(PhotoViewer), findsNothing);
   });
 
-  testWidgets('photos and the reply sit in the composer bar, on glass', (
+  testWidgets('photos and the reply sit in the docked composer footer, flat', (
     tester,
   ) async {
     await open(tester);
@@ -75,7 +75,7 @@ void main() {
       find.byType(AppComposerReplyChip),
     ]) {
       expect(
-        find.ancestor(of: strip, matching: find.byType(FloatingBarHost)),
+        find.ancestor(of: strip, matching: find.byType(DockedFooterHost)),
         findsOneWidget,
       );
       final rect = tester.getRect(strip);
@@ -83,7 +83,7 @@ void main() {
       expect(rect.left, greaterThanOrEqualTo(composer.left));
       expect(rect.right, lessThanOrEqualTo(composer.right));
     }
-    expect(find.byType(FloatingGlass), findsAtLeastNWidgets(3));
+    expect(find.byType(FloatingGlass), findsNothing);
     // The last bubble clears the whole bar, strips included.
     final bar = tester.getRect(find.byType(AppComposerPhotos)).top;
     expect(

@@ -8,7 +8,8 @@ import 'package:apparule/src/core/ui/app_composer.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/date_divider.dart';
-import 'package:apparule/src/core/ui/floating_bar_host.dart';
+import 'package:apparule/src/core/ui/docked_footer.dart';
+import 'package:apparule/src/core/ui/floating_composer_host.dart';
 import 'package:apparule/src/core/ui/message_bubble.dart';
 import 'package:apparule/src/core/ui/photo_viewer.dart';
 import 'package:apparule/src/core/ui/typing_bubble.dart';
@@ -310,44 +311,45 @@ class _ChatThreadViewState extends State<ChatThreadView> {
     }
     final l10n = context.l10n;
     final off = widget.composerState == AppComposerState.disabled;
-    return FloatingBarHost(
-      body: body,
-      bar: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppLayoutTokens.itemGap,
-        children: <Widget>[
-          ?widget.aboveComposer,
-          AppComposer(
-            controller: widget.controller,
-            onSend: widget.onSend,
-            hint: widget.composerHint ?? l10n.chatComposerHint,
-            disabledHint:
-                widget.composerDisabledHint ?? l10n.chatComposerBlocked,
-            state: widget.composerState,
-            hasAttachment: widget.hasAttachment,
-            focusNode: widget.composerFocus,
-            platform: widget.platform,
-            leading: <Widget>[
-              if (widget.showCamera)
-                AppComposerAction(
-                  icon: AppIcons.camera,
-                  label: l10n.chatAttachCamera,
-                  style: AppComposerActionStyle.disc,
-                  onPressed: off ? null : widget.onCamera,
-                ),
-            ],
-            trailing: <Widget>[
-              if (widget.onLibrary != null)
-                AppComposerAction(
-                  icon: AppIcons.image,
-                  label: l10n.chatAttachLibrary,
-                  onPressed: off ? null : widget.onLibrary,
-                ),
-            ],
-          ),
-        ],
-      ),
+    final composer = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppLayoutTokens.itemGap,
+      children: <Widget>[
+        ?widget.aboveComposer,
+        AppComposer(
+          controller: widget.controller,
+          onSend: widget.onSend,
+          hint: widget.composerHint ?? l10n.chatComposerHint,
+          disabledHint: widget.composerDisabledHint ?? l10n.chatComposerBlocked,
+          state: widget.composerState,
+          hasAttachment: widget.hasAttachment,
+          focusNode: widget.composerFocus,
+          platform: widget.platform,
+          leading: <Widget>[
+            if (widget.showCamera)
+              AppComposerAction(
+                icon: AppIcons.camera,
+                label: l10n.chatAttachCamera,
+                style: AppComposerActionStyle.disc,
+                onPressed: off ? null : widget.onCamera,
+              ),
+          ],
+          trailing: <Widget>[
+            if (widget.onLibrary != null)
+              AppComposerAction(
+                icon: AppIcons.image,
+                label: l10n.chatAttachLibrary,
+                onPressed: off ? null : widget.onLibrary,
+              ),
+          ],
+        ),
+      ],
     );
+    // iPhone Instagram floats its DM composer as a glass pill over the thread;
+    // Android Instagram docks it (captures 05, 06 and 07, 08).
+    return AppPlatform.resolve(context, widget.platform).isIos
+        ? FloatingComposerHost(body: body, bar: composer)
+        : DockedFooterHost(body: body, footer: composer);
   }
 }
