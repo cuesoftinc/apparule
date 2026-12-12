@@ -129,14 +129,19 @@ class CaptureOverlay extends StatelessWidget {
           Align(
             alignment: Alignment.bottomCenter,
             child: Padding(
-              // Above the row the flip chip sits on: the sentence is longer
-              // than "Ready to Capture" and would run under it.
-              padding: const EdgeInsets.only(
-                bottom: AppSpaceTokens.s16 + 40,
+              // Same centre line as the Ready chip; the sentence is longer,
+              // so it stays clear of the corner mark and the flip chip.
+              padding: const EdgeInsetsDirectional.only(
+                bottom: AppSpaceTokens.s16,
+                start: 24,
+                end: 94,
               ),
-              child: AppBadge(
-                label: context.l10n.measureLightTooDark,
-                kind: AppBadgeKind.tight,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: AppBadge(
+                  label: context.l10n.measureLightTooDark,
+                  kind: AppBadgeKind.tight,
+                ),
               ),
             ),
           )
