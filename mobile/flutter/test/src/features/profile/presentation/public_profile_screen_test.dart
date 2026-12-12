@@ -244,7 +244,7 @@ void main() {
       find.text('It may have been removed or made private.'),
       findsOneWidget,
     );
-    expect(find.text('Back'), findsWidgets);
+    expect(find.text('Back to Home'), findsWidgets);
     expect(find.byType(AppLoadFailed), findsNothing);
     expect(find.text('Retry'), findsNothing);
     expect(find.textContaining('Exception'), findsNothing);

@@ -142,7 +142,7 @@ enum EmptyStateKind {
     EmptyStateKind.tryOnBody => l10n.uiAEmptyTakeMeasurementsCta,
     EmptyStateKind.cameraPermission => l10n.uiAEmptyOpenSettingsCta,
     EmptyStateKind.postUnavailable => l10n.uiAEmptyBackToHomeCta,
-    EmptyStateKind.profileUnavailable => l10n.uiAEmptyBackCta,
+    EmptyStateKind.profileUnavailable => l10n.uiAEmptyBackToHomeCta,
     EmptyStateKind.adsNoCampaigns => l10n.uiAEmptyBoostALookCta,
     EmptyStateKind.adsDesignerOnly => l10n.uiAEmptyBecomeDesignerCta,
     EmptyStateKind.adsNoPosts => l10n.uiAEmptyCreateAPostCta,
