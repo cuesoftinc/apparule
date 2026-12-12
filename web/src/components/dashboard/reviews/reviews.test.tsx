@@ -212,7 +212,7 @@ describe("ReviewsDialog", () => {
 });
 
 describe("ReviewsLink", () => {
-  it("reads the rating and count, or No Reviews Yet", async () => {
+  it("reads the rating and count, or No reviews yet", async () => {
     repo.ofPost.mockResolvedValueOnce(pageOf([review(), review({ id: "b" })]));
     const { unmount } = render(
       <ReviewsLink scope={{ kind: "post", id: "p1" }} designerName="d" />,
@@ -224,7 +224,7 @@ describe("ReviewsLink", () => {
     repo.ofPost.mockResolvedValueOnce(pageOf([]));
     render(<ReviewsLink scope={{ kind: "post", id: "p2" }} designerName="d" />);
     expect(await screen.findByTestId("reviews-entry")).toHaveTextContent(
-      "No Reviews Yet",
+      "No reviews yet",
     );
   });
 });

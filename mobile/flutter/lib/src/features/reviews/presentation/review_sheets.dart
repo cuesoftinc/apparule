@@ -129,7 +129,7 @@ class ReviewsList extends ConsumerWidget {
 }
 
 /// The reviews row of a profile or a look: the average, the stars and the
-/// count, or "No Reviews Yet"; it opens the reviews sheet.
+/// count, or "No reviews yet"; it opens the reviews sheet.
 class ReviewsEntry extends ConsumerWidget {
   const ReviewsEntry({
     required this.scope,
