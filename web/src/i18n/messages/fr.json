@@ -5446,5 +5446,12 @@
   "webText1717": "Votre portrait est supprimé de nos serveurs. Vous pouvez en créer un nouveau à tout moment.",
   "webParentNameRule": "Saisissez le nom de votre parent ou tuteur (2 à 80 caractères).",
   "webParentNameChars": "Utilisez des lettres, des espaces, des apostrophes et des traits d’union dans le nom de votre parent ou tuteur.",
-  "webParentOrGuardian": "Parent ou tuteur"
+  "webParentOrGuardian": "Parent ou tuteur",
+  "webNoSignalFromCamera": "Aucun signal de votre caméra",
+  "webAllowCameraTryAgain": "Autorisez la caméra et réessayez.",
+  "webYourStreamNotLive": "Votre direct n’est pas en ligne",
+  "webEndItToStartNew": "Terminez-le pour en lancer un nouveau.",
+  "webEventEnds": "Fin",
+  "webEventDescriptionOptional": "Description (facultatif)",
+  "webSuggestedDesigners": "Créateurs suggérés"
 }

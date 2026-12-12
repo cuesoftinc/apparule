@@ -5446,5 +5446,12 @@
   "webText1717": "Picha yako ya uso imeondolewa kwenye seva zetu. Unaweza kutengeneza mpya wakati wowote.",
   "webParentNameRule": "Weka jina la mzazi au mlezi wako (herufi 2 hadi 80).",
   "webParentNameChars": "Tumia herufi, nafasi, apostrofi na vistari vifupi katika jina la mzazi au mlezi wako.",
-  "webParentOrGuardian": "Mzazi au mlezi"
+  "webParentOrGuardian": "Mzazi au mlezi",
+  "webNoSignalFromCamera": "Hakuna mawimbi kutoka kwa kamera yako",
+  "webAllowCameraTryAgain": "Ruhusu kamera kisha ujaribu tena.",
+  "webYourStreamNotLive": "Matangazo wako hayako hewani",
+  "webEndItToStartNew": "Umalize ili uanze mpya.",
+  "webEventEnds": "Inaisha",
+  "webEventDescriptionOptional": "Maelezo (si lazima)",
+  "webSuggestedDesigners": "Wabunifu wanaopendekezwa"
 }

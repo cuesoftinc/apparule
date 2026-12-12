@@ -5446,5 +5446,12 @@
   "webText1717": "O teu retrato foi removido dos nossos servidores. Podes criar um novo quando quiseres.",
   "webParentNameRule": "Introduz o nome do teu pai ou encarregado de educação (2 a 80 carateres).",
   "webParentNameChars": "Usa letras, espaços, apóstrofos e hífenes no nome do teu pai ou encarregado de educação.",
-  "webParentOrGuardian": "Pai ou encarregado de educação"
+  "webParentOrGuardian": "Pai ou encarregado de educação",
+  "webNoSignalFromCamera": "Sem sinal da tua câmara",
+  "webAllowCameraTryAgain": "Permite a câmara e tenta de novo.",
+  "webYourStreamNotLive": "A tua transmissão não está em direto",
+  "webEndItToStartNew": "Termina-a para começar uma nova.",
+  "webEventEnds": "Fim",
+  "webEventDescriptionOptional": "Descrição (opcional)",
+  "webSuggestedDesigners": "Designers sugeridos"
 }
