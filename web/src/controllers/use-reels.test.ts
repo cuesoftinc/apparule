@@ -165,7 +165,7 @@ describe("useReels", () => {
     act(() => result.current.toggleLike("a"));
     expect(result.current.current?.liked).toBe(false);
     expect(result.current.current?.like_count).toBe(10);
-    expect(unlike).toHaveBeenCalledWith("a");
+    await waitFor(() => expect(unlike).toHaveBeenCalledWith("a"));
   });
 
   it("a failed like rolls back and raises a notice that retries", async () => {
@@ -260,7 +260,9 @@ describe("useReels", () => {
     );
     expect(follow).toHaveBeenCalledWith("atelier.zainab");
     act(() => result.current.toggleFollow("atelier.zainab"));
-    expect(unfollow).toHaveBeenCalledWith("atelier.zainab");
+    await waitFor(() =>
+      expect(unfollow).toHaveBeenCalledWith("atelier.zainab"),
+    );
   });
 
   it("share stores the new share count", async () => {

@@ -104,11 +104,16 @@ export function useHostModeration(
 
   const hide = useCallback(
     async (commentId: string) => {
+      setHidden((s) => new Set(s).add(commentId));
       try {
         await liveScaleRepo.hideComment(id, commentId);
-        setHidden((s) => new Set(s).add(commentId));
         notify("hidden");
       } catch {
+        setHidden((s) => {
+          const next = new Set(s);
+          next.delete(commentId);
+          return next;
+        });
         notify("failed");
       }
     },
@@ -117,11 +122,16 @@ export function useHostModeration(
 
   const mute = useCallback(
     async (accountId: string) => {
+      setMuted((s) => new Set(s).add(accountId));
       try {
         await liveScaleRepo.mute(id, accountId);
-        setMuted((s) => new Set(s).add(accountId));
         notify("muted");
       } catch {
+        setMuted((s) => {
+          const next = new Set(s);
+          next.delete(accountId);
+          return next;
+        });
         notify("failed");
       }
     },
