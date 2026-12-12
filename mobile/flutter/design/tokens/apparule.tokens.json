@@ -115,7 +115,8 @@
     "tap": 90,
     "bar": 240,
     "sheet": 320,
-    "snap": 310
+    "snap": 310,
+    "shrink-memory": 600
   },
   "layout": {
     "page-margin": 20,
