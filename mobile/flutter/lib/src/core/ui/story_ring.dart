@@ -145,7 +145,10 @@ class StoryRing extends StatelessWidget {
       onPressed: onPressed,
       radius: BorderRadius.circular(context.appRadii.full),
       semanticLabel: semanticLabel ?? name,
-      builder: (context, state) => body,
+      // A post header's 40 px ring still has a 44 px target.
+      builder: (context, state) => size == StoryRingSize.post
+          ? SizedBox.square(dimension: 44, child: Center(child: body))
+          : body,
     );
   }
 }
