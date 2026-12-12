@@ -106,7 +106,7 @@ describe("LandingPage", () => {
     expect(buttons.map((b) => b.dataset.testid)).toEqual(["runway-play"]);
   });
 
-  it("a scene stage is pinned one screen tall with the card centred under the nav, the scrub distance is a spacer, and Reduced Motion drops both", () => {
+  it("a scene stage is pinned one screen tall with the render running its full height under the nav, the scrub distance is a spacer, and Reduced Motion drops both", () => {
     const { container } = render(<LandingPage />);
     const stages = container.querySelectorAll("section[data-scene]");
     stages.forEach((track) => {
@@ -121,7 +121,7 @@ describe("LandingPage", () => {
     expect(SCENE_STAGE_CLASS).toContain("sticky top-0");
     expect(SCENE_STAGE_CLASS).toContain("h-screen");
     expect(SCENE_STAGE_CLASS).toContain("supports-[height:100svh]:h-svh");
-    expect(SCENE_STAGE_CLASS).toContain("pt-(--landing-nav-h)");
+    expect(SCENE_STAGE_CLASS).not.toContain("pt-");
     expect(SCENE_STAGE_CLASS).toContain("motion-reduce:static");
     expect(SCENE_STAGE_CLASS).toContain("motion-reduce:h-auto");
     expect(SCENE_SCRUB_CLASS).toContain("motion-reduce:hidden");

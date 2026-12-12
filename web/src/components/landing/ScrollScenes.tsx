@@ -12,6 +12,7 @@ import { OBJECTS } from "./landing-objects";
 
 // No card and no frame: under 1024 the render fills the stage's width above the text; from 1024 it fills its
 // half of the screen to the edge, top to bottom, with the text on the other half and the section's padding on the text side only.
+// The stage has no top padding and the scenes have no gap, so one scene's render ends where the next one's starts; the glass nav floats over the render.
 export const SCENE_ROW_CLASS =
   "grid h-full w-full grid-cols-1 grid-rows-[minmax(0,1fr)_auto] min-[1024px]:grid-cols-2 min-[1024px]:grid-rows-1 min-[1024px]:items-stretch";
 export const SCENE_PHOTO_CLASS =
@@ -22,7 +23,7 @@ export const SCENE_TEXT_CLASS =
 export const SCENE_TEXT_FLIP_CLASS =
   "min-[1024px]:pl-[max(2rem,calc((100vw-1264px)/2+2rem))] min-[1024px]:pr-12";
 export const SCENE_STAGE_CLASS =
-  "sticky top-0 flex h-screen items-stretch pt-(--landing-nav-h) supports-[height:100svh]:h-svh motion-reduce:static motion-reduce:h-auto motion-reduce:pt-0";
+  "sticky top-0 flex h-screen items-stretch supports-[height:100svh]:h-svh motion-reduce:static motion-reduce:h-auto";
 export const SCENE_SCRUB_CLASS =
   "h-[140svh] min-[744px]:h-[200svh] motion-reduce:hidden";
 
@@ -146,8 +147,8 @@ export function ScrollScenes() {
       bare
       labelledBy="scenes-heading"
     >
-      <div className="flex flex-col gap-10">
-        <Container>
+      <div className="flex flex-col">
+        <Container className="pb-10">
           <SectionHeader {...copy} titleId="scenes-heading" pattern="centred" />
         </Container>
         {SCENES.map((scene, index) => (
