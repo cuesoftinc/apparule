@@ -101,6 +101,10 @@ class ExploreFilters {
   final String? city;
   final ExploreSort sort;
 
+  /// A category chip or a sheet field narrows the grid: the results are the
+  /// page, with no browse sections above them.
+  bool get narrowed => category != null || sheetActive;
+
   /// The sheet's fields only, not the chip row's.
   bool get sheetActive =>
       band != null || city != null || sort != ExploreSort.bestMatch;

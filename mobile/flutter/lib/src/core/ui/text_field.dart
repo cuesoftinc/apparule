@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/floating_bar_host.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -38,6 +39,7 @@ class AppTextField extends StatefulWidget {
     this.inputFormatters,
     this.onChanged,
     this.onSubmitted,
+    this.scrollPadding,
     super.key,
   });
 
@@ -77,6 +79,10 @@ class AppTextField extends StatefulWidget {
   final List<TextInputFormatter>? inputFormatters;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
+
+  /// The room kept around the field when the keyboard scrolls it into view;
+  /// the bar over the screen's foot by default.
+  final EdgeInsets? scrollPadding;
 
   @override
   State<AppTextField> createState() => _AppTextFieldState();
@@ -184,6 +190,9 @@ class _AppTextFieldState extends State<AppTextField> {
               keyboardType: widget.keyboardType,
               textInputAction: widget.textInputAction,
               textCapitalization: widget.textCapitalization,
+              scrollPadding:
+                  widget.scrollPadding ??
+                  FloatingBarClearance.scrollPaddingOf(context),
               autofillHints: widget.autofillHints,
               inputFormatters: widget.inputFormatters,
               onChanged: widget.onChanged,

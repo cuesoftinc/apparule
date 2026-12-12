@@ -24,6 +24,7 @@ import 'package:apparule/src/features/orders/presentation/orders_view_model.dart
 import 'package:apparule/src/features/orders/presentation/pad/orders_pad.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The [Decided 2026-07-16] status → pill mapping, shared by the C8 list
@@ -68,6 +69,14 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
 
     return AppScreen(
       heading: l10n.tabOrders,
+      onBack: () {
+        if (context.canPop()) {
+          context.pop();
+        } else {
+          const ProfileRoute().go(context);
+        }
+      },
+      backLabel: l10n.screenBackLabel,
       body: switch (state) {
         AsyncData(:final value) => _OrdersBody(
           orders: value,

@@ -13,6 +13,7 @@ import 'package:apparule/src/core/ui/app_divider.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
+import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/feed_post.dart' show FeedPostPart;
 import 'package:apparule/src/core/ui/header.dart';
@@ -211,6 +212,26 @@ class _PostDetailBody extends ConsumerWidget {
             ),
             onAuthorBlocked: () => leaveScreen(context),
             onDeleted: () => leaveScreen(context),
+          ),
+          // The post's main action is on the page, not only in its menu.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppLayoutTokens.pageMargin,
+              AppSpaceTokens.s16,
+              AppLayoutTokens.pageMargin,
+              AppSpaceTokens.s8,
+            ),
+            child: Button(
+              label: context.l10n.postRequestCta,
+              expand: true,
+              onPressed: () => whenMeasured(
+                context,
+                ref,
+                () => unawaited(
+                  RequestRoute(postId: post.id).push<void>(context),
+                ),
+              ),
+            ),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(

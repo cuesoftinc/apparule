@@ -877,7 +877,7 @@
   "discoverDesignersTitle": "Designers",
   "discoverNearYouTitle": "Designers Near You",
   "discoverEventsRow": "Events",
-  "discoverEventsMeta": "Shows, launches and pop-ups, or host your own",
+  "discoverEventsMeta": "Shows, launches and pop-ups, or host one",
   "discoverFashionWeeksRow": "Fashion Weeks",
   "discoverFashionWeeksMeta": "Weeks, shows and events by city",
   "discoverReelsTitle": "Reels",
@@ -2278,7 +2278,7 @@
   "@youShortcutSaved": {
     "description": "You tab shortcut row: shows the saved looks."
   },
-  "youShortcutVault": "Try-On Vault",
+  "youShortcutVault": "Measurement Vault",
   "@youShortcutVault": {
     "description": "You tab shortcut row: opens the measurement and try-on vault."
   },
@@ -2435,6 +2435,14 @@
   "reelsEmptyBody": "Reels from the designers you follow show up here.",
   "@reelsEmptyBody": {
     "description": "Reels empty state body."
+  },
+  "reelsForYouEmptyTitle": "No Reels yet",
+  "@reelsForYouEmptyTitle": {
+    "description": "Reels For You empty state title."
+  },
+  "reelsForYouEmptyBody": "New Reels from designers show up here. Check back soon.",
+  "@reelsForYouEmptyBody": {
+    "description": "Reels For You empty state body."
   },
   "reelsErrorTitle": "Couldn’t load Reels",
   "@reelsErrorTitle": {

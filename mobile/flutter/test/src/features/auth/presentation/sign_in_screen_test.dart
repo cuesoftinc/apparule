@@ -218,7 +218,12 @@ void main() {
       expect(draft!.phone, isFalse);
       expect(draft.address, 'grace@example.com');
       expect(
-        find.text('We sent a 6-digit code to grace@example.com.'),
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Text &&
+              (widget.data ?? '').replaceAll('\u2060', '') ==
+                  'We sent a 6-digit code to grace@example.com.',
+        ),
         findsOneWidget,
       );
     });

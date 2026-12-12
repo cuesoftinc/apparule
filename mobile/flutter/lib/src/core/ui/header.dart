@@ -47,6 +47,7 @@ class AppHeader extends StatelessWidget {
     this.eyebrow,
     this.heading,
     this.subtitle,
+    this.subtitleMaxLines,
     this.onBack,
     this.backLabel,
     this.trailing,
@@ -73,6 +74,9 @@ class AppHeader extends StatelessWidget {
 
   /// Large title: the page lead's secondary line.
   final String? subtitle;
+
+  /// Large title: lines the subtitle may take; all when null.
+  final int? subtitleMaxLines;
 
   /// The back button; hidden when null.
   final VoidCallback? onBack;
@@ -310,7 +314,11 @@ class AppHeader extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         bar,
-        AppPageLead(eyebrow: eyebrow, subtitle: subtitle),
+        AppPageLead(
+          eyebrow: eyebrow,
+          subtitle: subtitle,
+          subtitleMaxLines: subtitleMaxLines,
+        ),
       ],
     );
   }
@@ -332,13 +340,10 @@ extension on AppHeader {
     const slotHeight = AppLayoutTokens.topBarHeight;
     final fullSlot = trailingWidth > 80 ? trailingWidth : 80.0;
     final inset = ios ? AppSpaceTokens.s20 : AppSpaceTokens.s12;
-    final titleText = Text(
-      (style == AppHeaderStyle.largeTitle ? heading : null) ?? title ?? '',
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      textAlign: TextAlign.center,
-      style: typography.barTitle.copyWith(color: colors.textPrimary),
-    );
+    final text =
+        (style == AppHeaderStyle.largeTitle ? heading : null) ?? title ?? '';
+    final titleStyle = typography.barTitle.copyWith(color: colors.textPrimary);
+    final titleText = _FitTitle(text: text, style: titleStyle);
     Widget row(double slot) => Row(
       children: <Widget>[
         SizedBox(
@@ -373,17 +378,22 @@ extension on AppHeader {
       // share what is there (a third each at most) and never overflow.
       child: LayoutBuilder(
         builder: (context, constraints) {
+          // Both slots are as wide as the wider control (so the title stays
+          // centred) and no wider: a back button alone takes 44 px, not 80.
+          final want = trailing != null
+              ? fullSlot
+              : (back != null ? AppLayoutTokens.touchTarget : 0.0);
           final room = constraints.maxWidth / 3;
-          final slot = fullSlot < room ? fullSlot : room;
+          final slot = want < room ? want : room;
           if (context.windowClass.isCompact) return row(slot);
-          final need = trailing != null ? slot : (back != null ? 44.0 : 0.0);
           return row(
             _paneSlot(
               context,
-              titleText,
+              text,
+              titleStyle,
               room: constraints.maxWidth,
               slot: slot,
-              floor: need > slot ? slot : need,
+              floor: slot,
             ),
           );
         },
@@ -398,13 +408,14 @@ extension on AppHeader {
 /// equal, so the title stays centred.
 double _paneSlot(
   BuildContext context,
-  Text title, {
+  String text,
+  TextStyle? style, {
   required double room,
   required double slot,
   required double floor,
 }) {
   final painter = TextPainter(
-    text: TextSpan(text: title.data, style: title.style),
+    text: TextSpan(text: text, style: style),
     textDirection: Directionality.of(context),
     textScaler: MediaQuery.textScalerOf(context),
     maxLines: 1,
@@ -413,6 +424,44 @@ double _paneSlot(
   painter.dispose();
   final fit = ((room - need) / 2).floorToDouble();
   return fit >= slot ? slot : (fit < floor ? floor : fit);
+}
+
+/// The centred bar title: one line that shrinks (down to 80 percent) before
+/// it is cut with an ellipsis.
+class _FitTitle extends StatelessWidget {
+  const _FitTitle({required this.text, required this.style});
+
+  final String text;
+  final TextStyle style;
+
+  static const double _floor = 0.8;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final painter = TextPainter(
+          text: TextSpan(text: text, style: style),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+          maxLines: 1,
+        )..layout();
+        final need = painter.width;
+        painter.dispose();
+        final fit = constraints.maxWidth.isFinite && need > constraints.maxWidth
+            ? (constraints.maxWidth / need).clamp(_floor, 1.0)
+            : 1.0;
+        final size = style.fontSize;
+        return Text(
+          text,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: size == null ? style : style.copyWith(fontSize: size * fit),
+        );
+      },
+    );
+  }
 }
 
 /// The Figma header `Action` (48:1116): accent text in a 44 px tall control.

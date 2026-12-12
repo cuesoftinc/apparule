@@ -112,8 +112,8 @@ class StoryRing extends StatelessWidget {
           ),
           if (kind == StoryRingKind.ownAdd && addBadge)
             PositionedDirectional(
-              end: -2,
-              bottom: -2,
+              end: 0,
+              bottom: 0,
               child: Container(
                 width: 26,
                 height: 26,

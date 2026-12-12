@@ -6,7 +6,6 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/choice_card.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
-import 'package:apparule/src/features/feed/presentation/social_sheets.dart';
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_launcher.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
@@ -26,12 +25,16 @@ Future<void> showCreateChooser(BuildContext context) {
     context,
     title: context.l10n.createChooserTitle,
     bodyPadding: EdgeInsets.zero,
-    child: const _CreateChooserBody(),
+    child: _CreateChooserBody(host: context),
   );
 }
 
 class _CreateChooserBody extends ConsumerWidget {
-  const _CreateChooserBody();
+  const _CreateChooserBody({required this.host});
+
+  /// The screen that opened the sheet: it outlives the sheet, so a route is
+  /// pushed from it after the sheet closes.
+  final BuildContext host;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -56,11 +59,10 @@ class _CreateChooserBody extends ConsumerWidget {
             icon: AppIcons.camera,
             title: l10n.createChooserMeasureTitle,
             subtitle: l10n.createChooserMeasureMeta,
-            primary: true,
             onTap: () {
               Navigator.of(context).pop();
               // The guide-first-run branch lives in the shared launcher.
-              unawaited(launchCaptureFlow(context, ref));
+              unawaited(launchCaptureFlow(host, ref));
             },
           ),
           // A look is offered only where the deployment takes photos.
@@ -78,8 +80,8 @@ class _CreateChooserBody extends ConsumerWidget {
                 // everyone else lands on become-a-designer (C13).
                 unawaited(
                   designer
-                      ? const ComposerRoute().push<void>(context)
-                      : const DesignerOnboardingRoute().push<void>(context),
+                      ? const ComposerRoute().push<void>(host)
+                      : const DesignerOnboardingRoute().push<void>(host),
                 );
               },
             ),
@@ -92,7 +94,7 @@ class _CreateChooserBody extends ConsumerWidget {
               subtitle: l10n.organiserHostEventMeta,
               onTap: () {
                 Navigator.of(context).pop();
-                unawaited(const MyEventsRoute().push<void>(context));
+                unawaited(const MyEventsRoute().push<void>(host));
               },
             ),
           ],
@@ -107,7 +109,7 @@ class _CreateChooserBody extends ConsumerWidget {
                 subtitle: l10n.organiserGoLiveMeta,
                 onTap: () {
                   Navigator.of(context).pop();
-                  unawaited(const GoLiveRoute().push<void>(context));
+                  unawaited(const GoLiveRoute().push<void>(host));
                 },
               )
             else
@@ -122,16 +124,30 @@ class _CreateChooserBody extends ConsumerWidget {
                 ),
               ),
           ],
-          const SizedBox(height: AppSpaceTokens.s12),
-          ChoiceCard(
-            icon: AppIcons.radio,
-            title: l10n.createChooserMoreTitle,
-            subtitle: l10n.createChooserMoreMeta,
-            onTap: () {
-              Navigator.of(context).pop();
-              unawaited(showCreateMenu(context));
-            },
-          ),
+          if (ref.capabilityAllows(Capability.uploadsImages)) ...<Widget>[
+            const SizedBox(height: AppSpaceTokens.s12),
+            ChoiceCard(
+              icon: AppIcons.imageAdd,
+              title: l10n.storyModeStory,
+              subtitle: l10n.miscShareStoryDetail,
+              onTap: () {
+                Navigator.of(context).pop();
+                unawaited(const StoryCreatorRoute().push<void>(host));
+              },
+            ),
+          ],
+          if (designer && ref.capabilityAllows(Capability.reels)) ...<Widget>[
+            const SizedBox(height: AppSpaceTokens.s12),
+            ChoiceCard(
+              icon: AppIcons.reels,
+              title: l10n.storyModeReel,
+              subtitle: l10n.miscShareReelDetail,
+              onTap: () {
+                Navigator.of(context).pop();
+                unawaited(const ReelRecordRoute().push<void>(host));
+              },
+            ),
+          ],
         ],
       ),
     );

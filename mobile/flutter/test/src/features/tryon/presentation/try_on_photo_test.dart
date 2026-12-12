@@ -132,7 +132,8 @@ void main() {
           );
           expect(find.text('Delete This Picture'), findsOneWidget);
           for (final text in <String>[
-            'Ade Couture · Lagos',
+            'Try On · Lagos',
+            'Ade Couture',
             'Ankara Mermaid Dress',
             'Size 12 · Custom Hips',
             'Fabric',

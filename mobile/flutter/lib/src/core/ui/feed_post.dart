@@ -190,11 +190,7 @@ class _FeedPostState extends State<FeedPost> {
           if (showMedia)
             Stack(
               children: <Widget>[
-                ClipRRect(
-                  // The iPad frames round the media.
-                  borderRadius: context.windowClass.isCompact
-                      ? BorderRadius.zero
-                      : BorderRadius.circular(context.appRadii.lg),
+                ClipRect(
                   child: AspectRatio(
                     aspectRatio: feedPhotoAspect,
                     child: DoubleTapLike(

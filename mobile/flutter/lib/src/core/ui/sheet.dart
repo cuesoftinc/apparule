@@ -439,14 +439,46 @@ class _SheetCardState extends State<_SheetCard> {
             ),
             child: SizedBox(
               height: 52,
-              child: Center(
-                child: Text(
-                  sheet.title,
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: typography.heading.copyWith(color: colors.textPrimary),
-                ),
+              width: double.infinity,
+              child: Stack(
+                alignment: Alignment.center,
+                children: <Widget>[
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppLayoutTokens.touchTarget,
+                    ),
+                    child: Text(
+                      sheet.title,
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: typography.heading.copyWith(
+                        color: colors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  PositionedDirectional(
+                    end: AppSpaceTokens.s8,
+                    child: Semantics(
+                      label: context.l10n.chatPhotoViewerClose,
+                      button: true,
+                      child: InkResponse(
+                        onTap:
+                            sheet.onClose ?? () => Navigator.of(context).pop(),
+                        radius: 24,
+                        child: SizedBox(
+                          width: AppLayoutTokens.touchTarget,
+                          height: AppLayoutTokens.touchTarget,
+                          child: Icon(
+                            AppIcons.close,
+                            size: 24,
+                            color: colors.textPrimary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

@@ -111,7 +111,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             () => unawaited(const OrdersRoute().push<void>(context)),
           ),
           ProfileMenuEntry(
-            AppIcons.calendar,
+            AppIcons.calendarDays,
             l10n.organiserEventsTitle,
             () => unawaited(const EventsRoute().push<void>(context)),
           ),
@@ -122,13 +122,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           ),
           if (hostAccess != null && hostAccess.events)
             ProfileMenuEntry(
-              AppIcons.calendar,
+              AppIcons.calendarPlus,
               l10n.organiserMyEventsTitle,
               () => unawaited(const MyEventsRoute().push<void>(context)),
             ),
           if (viewer?.isDesigner ?? false)
             ProfileMenuEntry(
-              AppIcons.bell,
+              AppIcons.mail,
               l10n.inviteInboxTitle,
               () =>
                   unawaited(const EventInviteInboxRoute().push<void>(context)),
@@ -139,7 +139,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             () => unawaited(const ModelsRoute().push<void>(context)),
           ),
           ProfileMenuEntry(
-            AppIcons.calendar,
+            AppIcons.clock,
             l10n.bookingInboxTitle,
             () => unawaited(const BookingsRoute().push<void>(context)),
           ),

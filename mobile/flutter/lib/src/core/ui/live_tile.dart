@@ -133,7 +133,7 @@ class LiveTile extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
                     Avatar(
-                      name: host,
+                      name: host.trim().isEmpty ? title : host,
                       size: AvatarSize.s32,
                       image: hostImage,
                       hairline: true,
@@ -145,17 +145,18 @@ class LiveTile extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: <Widget>[
-                          Text(
-                            host,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: type.label.copyWith(
-                              color: colors.textOnMedia,
+                          if (host.trim().isNotEmpty)
+                            Text(
+                              host,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: type.label.copyWith(
+                                color: colors.textOnMedia,
+                              ),
                             ),
-                          ),
                           Text(
                             title,
-                            maxLines: 1,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: type.caption.copyWith(
                               color: colors.textOnMedia,

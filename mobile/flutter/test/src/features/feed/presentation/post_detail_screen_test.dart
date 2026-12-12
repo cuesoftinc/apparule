@@ -160,7 +160,7 @@ void main() {
 
       await tester.tap(find.bySemanticsLabel('More options'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Request This Outfit'));
+      await tester.tap(find.text('Request This Outfit').last);
       await tester.pumpAndSettle();
 
       expect(find.byType(RequestStepperScreen), findsOneWidget);

@@ -40,7 +40,7 @@ export function YouShortcuts({
         </Pressable>
       )}
       <Link href="/dashboard/vault" prefetch={false} className={PILL}>
-        {t("Try-On Vault")}
+        {t("Measurement Vault")}
       </Link>
       {designer ? (
         <Link href="/dashboard/studio" prefetch={false} className={PILL}>

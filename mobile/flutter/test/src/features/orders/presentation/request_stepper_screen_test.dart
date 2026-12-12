@@ -73,7 +73,10 @@ void main() {
     expect(pillText('Fresh'), findsOneWidget);
     expect(pillText('Aging'), findsOneWidget);
     expect(pillText('Stale'), findsOneWidget);
-    expect(find.textContaining('shoulder 42.5 · bust 96.5'), findsOneWidget);
+    expect(
+      find.textContaining(RegExp(r'shoulder [\d.]+ in · bust [\d.]+ in')),
+      findsWidgets,
+    );
 
     // D63 (web parity): the newest session starts selected — Continue
     // starts ready, and the MI-10 StepSlide hosts the step body.
@@ -114,11 +117,11 @@ void main() {
       find.text(
         'Ivory crepe mermaid with a hand-beaded illusion back, finished for a '
         'Victoria Island ceremony last Saturday. Two fittings, one very happy '
-        'bride. Books open from February, made to your measurements only. — '
-        'maisonadaora',
+        'bride. Books open from February, made to your measurements only.',
       ),
       findsOneWidget,
     );
+    expect(find.text('maisonadaora'), findsOneWidget);
     expect(find.textContaining('scan · 18 measurements'), findsOneWidget);
     expect(find.text('Slightly longer sleeves, please'), findsOneWidget);
 

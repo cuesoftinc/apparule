@@ -146,6 +146,10 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       ],
       onChanged: _onChanged,
       onSubmitted: (_) => _continue(phoneEnabled: phoneEnabled),
+      // Continue sits under the field: both scroll clear of the keyboard.
+      scrollPadding: context.windowClass.isCompact
+          ? const EdgeInsets.fromLTRB(20, 20, 20, 96)
+          : null,
     );
     final continueButton = Button(
       label: l10n.signInContinue,
@@ -228,11 +232,14 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
           ],
         ),
         actions: methods,
+        centredStack: true,
+        portraitMediaShare: 0.4,
       );
     }
 
     return Scaffold(
       body: SafeArea(
+        top: false,
         minimum: const EdgeInsets.only(bottom: AppSpaceTokens.s24),
         child: CustomScrollView(
           slivers: <Widget>[
@@ -372,14 +379,27 @@ class _LegalLineState extends State<_LegalLine> {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
     final typography = theme.extension<AppTypography>()!;
+    final link = TextStyle(
+      color: colors.accentPressed,
+      decoration: TextDecoration.underline,
+      decorationColor: colors.accentPressed,
+    );
     return Text.rich(
       TextSpan(
         style: typography.caption.copyWith(color: colors.textSecondary),
         children: <InlineSpan>[
           TextSpan(text: '${l10n.welcomeLegalPrefix} '),
-          TextSpan(text: l10n.welcomeLegalTerms, recognizer: _terms),
+          TextSpan(
+            text: l10n.welcomeLegalTerms,
+            recognizer: _terms,
+            style: link,
+          ),
           TextSpan(text: ' ${l10n.welcomeLegalAnd} '),
-          TextSpan(text: l10n.welcomeLegalPrivacy, recognizer: _privacy),
+          TextSpan(
+            text: l10n.welcomeLegalPrivacy,
+            recognizer: _privacy,
+            style: link,
+          ),
           TextSpan(text: l10n.welcomeLegalEnd),
         ],
       ),
