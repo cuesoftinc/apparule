@@ -1,6 +1,7 @@
 """Cloth drape of a GarmentCode box mesh on an Anny body with upstream NVIDIA Warp (Apache-2.0) and nothing else of NVIDIA's.
 
-usage: drape_open.py <box dir> <name> <body root> <body name> <out.npz> [--steps N] [--every K]
+usage: drape_open.py <box dir> <name[,name...]> <body root> <body name> <out.npz> [--steps N] [--every K]
+Several names are separate garments (the inner first): they drape together in one run and the output is one mesh; a particle of one garment never passes through another's.
 Same inputs and same output as `drape_warp.py`, which needs the GarmentCode fork of Warp (NVIDIA Source Code License, research use only):
 reads `<box dir>/<name>/<name>_boxmesh.obj` with its `_sim_segmentation.txt`, `_vertex_labels.yaml` and `_orig_lens.pickle`, and `<body root>/system.json` for the body folder.
 Writes frames (F, V, 3) float32 in cm, y up (the first frame is the box position), faces, and the body mesh the cloth rests on.
@@ -32,7 +33,8 @@ DAMPING = 2.0  # 1/s
 MAX_SPEED = 1500.0  # cm/s
 BODY_THICKNESS = 0.3  # cm kept between the cloth and the body
 BODY_FRICTION = 0.5
-GROUND_THICKNESS = 0.3  # cm kept between the cloth and the floor plane (y = 0, the soles)
+GROUND_THICKNESS = 1.0  # cm kept between the cloth and the floor plane (y = 0, the soles): a hem hangs clear of it, never rolls on it
+LAYER_GAP = 1.2  # cm each outer garment starts outside the one under it
 GROUND_FRICTION = 0.5
 SELF_RADIUS = 0.35  # cm; two particles closer than twice this are pushed apart
 SELF_SKIP = 1.6  # cm; particles that start closer than this (neighbours, seams) never repel each other
@@ -151,7 +153,16 @@ def pin(x: wp.array(dtype=wp.vec3), index: wp.array(dtype=wp.int32), direction: 
 
 
 @wp.kernel
-def repel(grid: wp.uint64, x: wp.array(dtype=wp.vec3), start: wp.array(dtype=wp.vec3), radius: float, skip: float, dx: wp.array(dtype=wp.vec3), count: wp.array(dtype=float)):
+def repel(
+    grid: wp.uint64,
+    x: wp.array(dtype=wp.vec3),
+    start: wp.array(dtype=wp.vec3),
+    group: wp.array(dtype=wp.int32),
+    radius: float,
+    skip: float,
+    dx: wp.array(dtype=wp.vec3),
+    count: wp.array(dtype=float),
+):
     i = wp.tid()
     p = x[i]
     query = wp.hash_grid_query(grid, p, radius * 2.0)
@@ -161,7 +172,7 @@ def repel(grid: wp.uint64, x: wp.array(dtype=wp.vec3), start: wp.array(dtype=wp.
             d = p - x[j]
             dist = wp.length(d)
             if dist < radius * 2.0 and dist > 1.0e-7:
-                if wp.length(start[i] - start[j]) > skip:
+                if group[i] != group[j] or wp.length(start[i] - start[j]) > skip:
                     corr = d / dist * (radius * 2.0 - dist) * 0.5
                     wp.atomic_add(dx, i, corr)
                     wp.atomic_add(dx, j, -corr)
@@ -228,13 +239,67 @@ def attachments(labels: dict, body: dict) -> list[tuple[list[int], tuple[float, 
     return out
 
 
-def simulate(cloth_v, faces, body_v, body_f, stitch, orig_lens, holds, steps: int, every: int = 0, device=None, log=print, floor: float = 0.0):
+def merge_pieces(pieces: list[dict]) -> dict:
+    """One mesh from several garments: seam vertices, pattern lengths and labels with their indices moved past the garments before, and each vertex's garment number."""
+    verts, faces, groups, stitch, labels, lens = [], [], [], set(), {}, {}
+    base = 0
+    for number, piece in enumerate(pieces):
+        n = len(piece["verts"])
+        verts.append(piece["verts"])
+        faces.append(piece["faces"] + base)
+        groups.append(np.full(n, number, dtype=np.int32))
+        stitch |= {i + base for i in piece["stitch"]}
+        for label, idx in (piece["labels"] or {}).items():
+            labels.setdefault(label, []).extend(int(i) + base for i in idx or [])
+        if piece["lens"] is not None:
+            lens.update({(a + base, b + base): v for (a, b), v in piece["lens"].items()})
+        base += n
+    return {
+        "verts": np.concatenate(verts),
+        "faces": np.concatenate(faces).astype(np.int32),
+        "groups": np.concatenate(groups),
+        "stitch": stitch,
+        "labels": labels,
+        "lens": lens if any(p["lens"] is not None for p in pieces) else None,
+    }
+
+
+def spread_layers(verts: np.ndarray, groups: np.ndarray, centre_z: float, gap: float = LAYER_GAP) -> np.ndarray:
+    """Each outer garment starts `gap` cm further from the body's upright axis than the one under it, so the layers do not begin inside each other."""
+    out = verts.copy()
+    for g in range(1, int(groups.max()) + 1 if len(groups) else 1):
+        sel = groups == g
+        radial = out[sel][:, [0, 2]] - np.array([0.0, centre_z])
+        norm = np.maximum(np.linalg.norm(radial, axis=1, keepdims=True), 1e-6)
+        out[np.ix_(sel, [0, 2])] += radial / norm * gap * g
+    return out
+
+
+def clear_floor(verts: np.ndarray, groups: np.ndarray, floor: float, pivot: float, clearance: float = GROUND_THICKNESS + 0.5) -> np.ndarray:
+    """Squeezes a garment whose lowest point starts closer than `clearance` to the floor up, below `pivot` (the waist) only, to `clearance` above it.
+
+    A hem pushed up by the floor rolls into a bunch."""
+    out = verts.copy()
+    for g in range(int(groups.max()) + 1 if len(groups) else 0):
+        sel = groups == g
+        low = float(out[sel][:, 1].min())
+        target = floor + clearance
+        if low >= target or low >= pivot:
+            continue
+        scale = (pivot - target) / (pivot - low)
+        below = sel & (out[:, 1] < pivot)
+        out[below, 1] = pivot - (pivot - out[below, 1]) * scale
+    return out
+
+
+def simulate(cloth_v, faces, body_v, body_f, stitch, orig_lens, holds, steps: int, every: int = 0, device=None, log=print, floor: float = 0.0, groups=None):
     """Frames (the box position, every `every`-th frame, the last) and the number of frames run; stops early once the cloth has settled."""
     device = device or wp.get_preferred_device()
     n = len(cloth_v)
     edges, lengths, starts, bend_pairs, bend_len = edge_tables(faces, cloth_v, stitch, orig_lens)
     x = wp.array(cloth_v.astype(np.float32), dtype=wp.vec3, device=device)
     start = wp.array(cloth_v.astype(np.float32), dtype=wp.vec3, device=device)
+    group = wp.array(np.zeros(n, dtype=np.int32) if groups is None else np.asarray(groups, dtype=np.int32), dtype=wp.int32, device=device)
     v = wp.zeros(n, dtype=wp.vec3, device=device)
     prev = wp.zeros(n, dtype=wp.vec3, device=device)
     dx = wp.zeros(n, dtype=wp.vec3, device=device)
@@ -276,7 +341,7 @@ def simulate(cloth_v, faces, body_v, body_f, stitch, orig_lens, holds, steps: in
                 for index, direction, target in pins:
                     wp.launch(pin, dim=len(index), inputs=[x, index, direction, target, PIN_STRENGTH * hold], device=device)
             grid.build(x, SELF_RADIUS * 2.0)
-            wp.launch(repel, dim=n, inputs=[grid.id, x, start, SELF_RADIUS, SELF_SKIP, dx, count], device=device)
+            wp.launch(repel, dim=n, inputs=[grid.id, x, start, group, SELF_RADIUS, SELF_SKIP, dx, count], device=device)
             wp.launch(apply_corrections, dim=n, inputs=[x, dx, count, 1.0], device=device)
             wp.launch(body_collide, dim=n, inputs=[x, prev, body.id, BODY_THICKNESS, BODY_FRICTION, 30.0], device=device)
             wp.launch(ground, dim=n, inputs=[x, prev, floor + GROUND_THICKNESS, GROUND_FRICTION], device=device)
@@ -301,6 +366,20 @@ def simulate(cloth_v, faces, body_v, body_f, stitch, orig_lens, holds, steps: in
     return np.stack(frames), frame + 1
 
 
+def load_piece(folder: Path, shift: float) -> dict:
+    name = folder.name
+    verts, faces = read_obj(folder / f"{name}_boxmesh.obj")
+    verts[:, 1] += shift
+    stitch = set()
+    for i, line in enumerate((folder / f"{name}_sim_segmentation.txt").read_text().splitlines()):
+        if line.split(",")[0].startswith("stitch"):
+            stitch.add(i)
+    lens_path = folder / f"{name}_orig_lens.pickle"
+    lens = pickle.loads(lens_path.read_bytes()) if lens_path.exists() else None  # noqa: S301  written by garment_box.py in the same job
+    labels = yaml.safe_load((folder / f"{name}_vertex_labels.yaml").read_text()) or {}
+    return {"verts": verts, "faces": faces, "stitch": stitch, "lens": lens, "labels": labels}
+
+
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("box")
@@ -312,7 +391,6 @@ def main(argv=None) -> None:
     ap.add_argument("--every", type=int, default=0)
     a = ap.parse_args(argv)
     t0 = time.time()
-    folder = Path(a.box) / a.name
     system = json.loads((Path(a.body_root) / "system.json").read_text())
     bodies = Path(system["bodies_default_path"])
     body_v, body_f = read_obj(bodies / f"{a.body}.obj")
@@ -320,20 +398,18 @@ def main(argv=None) -> None:
     body_info = yaml.safe_load((bodies / f"{a.body}.yaml").read_text())["body"]
     shift = float(-body_v[:, 1].min()) if body_v[:, 1].min() < 0 else 0.0
     body_v[:, 1] += shift
-    cloth_v, faces = read_obj(folder / f"{a.name}_boxmesh.obj")
-    cloth_v[:, 1] += shift
-    stitch = set()
-    for i, line in enumerate((folder / f"{a.name}_sim_segmentation.txt").read_text().splitlines()):
-        if line.split(",")[0].startswith("stitch"):
-            stitch.add(i)
-    lens_path = folder / f"{a.name}_orig_lens.pickle"
-    orig_lens = pickle.loads(lens_path.read_bytes()) if lens_path.exists() else None  # noqa: S301  written by garment_box.py in the same job
-    labels = yaml.safe_load((folder / f"{a.name}_vertex_labels.yaml").read_text()) or {}
-    frames, ran = simulate(cloth_v, faces, body_v, body_f, stitch, orig_lens, attachments(labels, body_info), a.steps, a.every, floor=float(body_v[:, 1].min()))
+    merged = merge_pieces([load_piece(Path(a.box) / name, shift) for name in a.name.split(",")])
+    floor = float(body_v[:, 1].min())
+    waist = body_info.get("_waist_level", body_info["height"] - body_info["head_l"] - body_info["waist_line"])
+    cloth_v = spread_layers(merged["verts"], merged["groups"], float(body_v[:, 2].mean()))
+    cloth_v = clear_floor(cloth_v, merged["groups"], floor, float(waist))
+    frames, ran = simulate(
+        cloth_v, merged["faces"], body_v, body_f, merged["stitch"], merged["lens"], attachments(merged["labels"], body_info), a.steps, a.every, floor=floor, groups=merged["groups"]
+    )
     np.savez_compressed(
         a.out,
         frames=frames,
-        faces=faces.astype(np.int32),
+        faces=merged["faces"].astype(np.int32),
         body_v=body_v.astype(np.float32),
         body_f=body_f.astype(np.int32),
         frame_s=np.full(ran, (time.time() - t0) / max(ran, 1), dtype=np.float32),

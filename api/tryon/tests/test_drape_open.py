@@ -84,3 +84,60 @@ def test_a_held_sheet_stays_at_the_height_it_is_held_at():
     holds = [(list(range(len(verts))), (0.0, 1.0, 0.0), 40.0)]
     frames, _ = d.simulate(verts, faces, CUBE_V + np.array([100.0, 0, 0]), CUBE_F, set(), None, holds, steps=60, device="cpu", log=lambda *_: None)
     assert np.abs(frames[-1][:, 1] - 40.0).max() < 0.5
+
+
+def piece(n_verts: int, stitch=(), labels=None, lens=None):
+    verts = np.arange(n_verts * 3, dtype=float).reshape(n_verts, 3)
+    return {"verts": verts, "faces": np.array([[0, 1, 2]], dtype=np.int32), "stitch": set(stitch), "labels": labels, "lens": lens}
+
+
+def test_separate_garments_merge_into_one_mesh_with_their_indices_moved_past_the_garments_before():
+    a = piece(4, stitch={1}, labels={"lower_interface": [0, 2]}, lens={(0, 1): 2.0})
+    b = piece(5, stitch={3}, labels={"right_collar": [1], "lower_interface": [4]}, lens={(1, 2): 3.0})
+    m = d.merge_pieces([a, b])
+    assert len(m["verts"]) == 9 and m["groups"].tolist() == [0] * 4 + [1] * 5
+    assert m["faces"].tolist() == [[0, 1, 2], [4, 5, 6]]
+    assert m["stitch"] == {1, 7}
+    assert m["labels"] == {"lower_interface": [0, 2, 8], "right_collar": [5]}
+    assert m["lens"] == {(0, 1): 2.0, (5, 6): 3.0}
+    assert d.merge_pieces([piece(3, labels=None)])["lens"] is None
+
+
+def test_an_outer_garment_starts_outside_the_one_under_it_and_the_first_stays_put():
+    verts = np.array([[10.0, 50.0, 0.0], [10.0, 50.0, 0.0], [0.0, 80.0, -10.0]])
+    out = d.spread_layers(verts, np.array([0, 1, 1]), centre_z=0.0, gap=1.5)
+    assert out[0].tolist() == verts[0].tolist()
+    assert out[1] == pytest.approx([11.5, 50.0, 0.0]) and out[2] == pytest.approx([0.0, 80.0, -11.5])
+    assert d.spread_layers(verts, np.zeros(3, dtype=int), 0.0).tolist() == verts.tolist()
+
+
+def test_a_hem_that_starts_under_the_floor_is_squeezed_up_to_clear_it_and_the_waist_does_not_move():
+    verts = np.array([[0.0, 100.0, 0.0], [0.0, 50.0, 0.0], [0.0, -9.0, 0.0], [0.0, 120.0, 0.0]])
+    out = d.clear_floor(verts, np.zeros(4, dtype=int), floor=0.0, pivot=100.0, clearance=2.0)
+    assert out[:, 1].min() == pytest.approx(2.0)
+    assert out[0, 1] == 100.0 and out[3, 1] == 120.0
+    assert out[1, 1] > 50.0 and out[1, 1] < 100.0  # in between, in order
+
+
+def test_a_hem_that_already_clears_the_floor_is_not_touched_and_each_garment_is_judged_alone():
+    verts = np.array([[0.0, 100.0, 0.0], [0.0, 5.0, 0.0], [0.0, 90.0, 0.0], [0.0, -4.0, 0.0]])
+    groups = np.array([0, 0, 1, 1])
+    out = d.clear_floor(verts, groups, floor=0.0, pivot=100.0, clearance=2.0)
+    assert out[:2].tolist() == verts[:2].tolist()
+    assert out[3, 1] == pytest.approx(2.0)
+
+
+def test_cloth_of_two_garments_is_kept_apart_where_the_cloth_of_one_garment_that_starts_close_is_not():
+    """Two sheets 0.5 cm apart start closer than the skip distance: with different garment numbers they push apart, with one number they are neighbours."""
+    a, faces = sheet(7, 6.0, 12.0)
+    b = a + np.array([0.0, 0.5, 0.0])
+    verts = np.concatenate([a, b])
+    both = np.concatenate([faces, faces + len(a)])
+    holds = [(list(range(len(verts))), (0.0, 1.0, 0.0), 12.0)]
+
+    def gap(groups):
+        end = d.simulate(verts, both, CUBE_V + np.array([100.0, 0, 0]), CUBE_F, set(), None, holds, steps=60, device="cpu", log=lambda *_: None, groups=groups)[0][-1]
+        return float(end[len(a) :, 1].mean() - end[: len(a), 1].mean())
+
+    assert gap(np.repeat([0, 1], len(a))) > 0.6
+    assert gap(np.zeros(len(verts), dtype=int)) < 0.6

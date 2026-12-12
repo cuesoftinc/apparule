@@ -46,8 +46,14 @@ def put(path, v):
 for k, v in D["settings"].items():
     put(k, v)
 fp = D.get("floor_param")
-if fp:
-    floor = body["height"] - body["head_l"]
+gap = D.get("hem_gap", 8.0)
+FLOOR = body["height"] - body["head_l"]
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from tryon.hem import MAX_PASSES, corrected_floor  # noqa: E402
+
+
+def fit_length(target):
+    """The floor setting whose garment is `target` cm long, found by bisection."""
     lo, hi = D.get("floor_lo", 0.2), D.get("floor_hi", 3.6)
 
     def total(v):
@@ -61,33 +67,57 @@ if fp:
         sys.exit(f"floor param {fp} does not move this garment's hem; name the length setting of the skirt, trousers or top it uses")
     for _ in range(26):
         mid = (lo + hi) / 2
-        if total(mid) > floor - D.get("hem_gap", 8.0):
+        if total(mid) > target:
             hi = mid
         else:
             lo = mid
     put(fp, lo)
     print("floor param", fp, round(lo, 4))
-g = MetaGarment(a.name, body, design)
-pat = g.assembly()
-print("length", round(g.length(), 1), "floor", round(body["height"] - body["head_l"], 1), "self-intersecting", g.is_self_intersecting())
-if fp and g.length() < body["height"] - body["head_l"] - D.get("hem_gap", 8.0) - 10.0:
+
+
+def lowest_y(obj_path):
+    ys = [float(line.split()[2]) for line in open(obj_path) if line.startswith("v ")]
+    return min(ys)
+
+
+def draft(target):
+    if fp:
+        fit_length(target)
+    g = MetaGarment(a.name, body, design)
+    pat = g.assembly()
+    print("length", round(g.length(), 1), "floor", round(FLOOR, 1), "self-intersecting", g.is_self_intersecting())
+    out = ROOT / "patterns"
+    out.mkdir(exist_ok=True)
+    el = out / a.name
+    if el.exists():
+        shutil.rmtree(el)
+    folder = Path(pat.serialize(out, tag="", to_subfolder=True, with_3d=False, with_text=False, view_ids=False, with_printable=False))
+    if folder != el:
+        folder.rename(el)
+    body.save(el)
+    yaml.safe_dump({"design": design}, open(el / f"{a.name}_design_params.yaml", "w"))
+    props = data_config.Properties(str(SRC / "assets/Sim_props/default_sim_props.yaml"))
+    props["render"]["config"]["uv_texture"]["fabric_grain_texture_path"] = str(SRC / "assets/img/fabric_texture.png")
+    bx = ROOT / "box"
+    bx.mkdir(exist_ok=True)
+    paths = PathCofig(in_element_path=el, out_path=str(bx) + "/", in_name=a.name, out_name=a.name, body_name=f"anny_{a.body}", smpl_body=False, add_timestamp=False)
+    box = BoxMesh(paths.in_g_spec, a.res)
+    box.load()
+    box.serialize(paths, store_panels=False, uv_config=props["render"]["config"]["uv_texture"])
+    return g, paths.g_box_mesh
+
+
+target = FLOOR - gap - (0.0 if design["meta"]["upper"]["v"] else body["waist_line"])  # a bottom alone starts at the waist, not the neck
+for _ in range(MAX_PASSES if fp else 1):
+    g, mesh_path = draft(target)
+    if not fp:
+        break
+    low = lowest_y(mesh_path)
+    print("hem lowest", round(low, 2), "wanted", gap)
+    wanted = corrected_floor(target + gap, gap, low)
+    if wanted is None:
+        break
+    target = wanted - gap
+if fp and low > gap + 10.0:
     print("WARNING: the hem stops more than 10 cm short of the floor; the setting is at the end of its range")
-out = ROOT / "patterns"
-out.mkdir(exist_ok=True)
-el = out / a.name
-if el.exists():
-    shutil.rmtree(el)
-folder = Path(pat.serialize(out, tag="", to_subfolder=True, with_3d=False, with_text=False, view_ids=False, with_printable=False))
-if folder != el:
-    folder.rename(el)
-body.save(el)
-yaml.safe_dump({"design": design}, open(el / f"{a.name}_design_params.yaml", "w"))
-props = data_config.Properties(str(SRC / "assets/Sim_props/default_sim_props.yaml"))
-props["render"]["config"]["uv_texture"]["fabric_grain_texture_path"] = str(SRC / "assets/img/fabric_texture.png")
-bx = ROOT / "box"
-bx.mkdir(exist_ok=True)
-paths = PathCofig(in_element_path=el, out_path=str(bx) + "/", in_name=a.name, out_name=a.name, body_name=f"anny_{a.body}", smpl_body=False, add_timestamp=False)
-box = BoxMesh(paths.in_g_spec, a.res)
-box.load()
-box.serialize(paths, store_panels=False, uv_config=props["render"]["config"]["uv_texture"])
-print("box", paths.g_box_mesh)
+print("box", mesh_path)
