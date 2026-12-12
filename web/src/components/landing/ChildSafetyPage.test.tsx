@@ -756,7 +756,7 @@ describe("Apparule Child Safety Standards", () => {
     // it succeeds (the declared fan-out), and Unblock brings it back.
     const actions = APP(`${lib}/safety/presentation/block_actions.dart`);
     expect(actions).toMatch(
-      /Future<void> block\(String username, \{ReportSubject\? from\}\) async \{\s+await ref\.read\(safetyRepositoryProvider\)\.block\(username, from: from\);\s+_fanOut\(\);/,
+      /Future<void> block\(String username, \{ReportSubject\? from\}\) async \{\s+await ref\.read\(safetyRepositoryProvider\)\.block\(username, from: from\);\s+ref\.read\(blockedAuthorsProvider\.notifier\)\.block\(username\);\s+_fanOut\(\);/,
     );
     for (const provider of [
       "homeFeedListProvider",
