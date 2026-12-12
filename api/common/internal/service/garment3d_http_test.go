@@ -289,8 +289,9 @@ func TestFitFollowsTheCallersMeasurementsAndCachesPerMeasurements(t *testing.T) 
 	}
 
 	ready(e.env, t, viewer)
+	height := 170.0
 	measure := func(bust float64) {
-		if _, err := e.s.CreateManualSession(context.Background(), viewer, []service.ManualInput{{Name: "bust", ValueCM: bust}, {Name: "waist", ValueCM: 74}}, nil, nil, ""); err != nil {
+		if _, err := e.s.CreateManualSession(context.Background(), viewer, []service.ManualInput{{Name: "bust", ValueCM: bust}, {Name: "waist", ValueCM: 74}, {Name: "hip", ValueCM: 100}}, &height, nil, ""); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -302,7 +303,7 @@ func TestFitFollowsTheCallersMeasurementsAndCachesPerMeasurements(t *testing.T) 
 	}
 	calls := fake.Calls()
 	if len(calls) != 1 || calls[0].PostID != post || calls[0].GarmentGLBKey != "apparule/test/tryon/garments/"+post+"/garment.glb" ||
-		calls[0].Wearer != "female" || calls[0].Measures["bust"] != 92 || calls[0].Measures["waist"] != 74 || len(calls[0].MeasuresHash) < 32 {
+		calls[0].Wearer != "female" || calls[0].Measures["bust"] != 92 || calls[0].Measures["waist"] != 74 || calls[0].Measures["hips"] != 100 || calls[0].Measures["height"] != 170 || len(calls[0].MeasuresHash) < 32 {
 		t.Fatalf("worker call: %+v", calls)
 	}
 	// The same measurements come from the cache.
