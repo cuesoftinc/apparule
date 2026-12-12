@@ -13,7 +13,6 @@ import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/event_header.dart';
 import 'package:apparule/src/core/ui/header.dart';
-import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/person_row.dart';
 import 'package:apparule/src/core/ui/rsvp_control.dart' hide Rsvp;
 import 'package:apparule/src/core/ui/share_origin.dart';
