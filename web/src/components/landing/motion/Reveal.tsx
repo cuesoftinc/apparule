@@ -113,11 +113,7 @@ export function Reveal({
   const tilts = tilt && !plain;
   const shakes = !plain && (wiggle ?? tilt);
   const scrubbed = on === "view" && from !== "ground";
-  useReveal(ref, {
-    on: scrubbed ? "load" : on,
-    index,
-    ranked: from !== "ground",
-  });
+  useReveal(ref, { on, index, ranked: from !== "ground", scrubbed });
   useScrub(ref, {
     enabled: scrubbed || (on === "load" && from !== "ground"),
     leaveOnly: !scrubbed,

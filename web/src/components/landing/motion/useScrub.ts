@@ -1,6 +1,6 @@
 import { useLayoutEffect, type RefObject } from "react";
 import { motionMode } from "./env";
-import { subscribeScroll } from "./scroll-loop";
+import { requestScrollFrame, subscribeScroll } from "./scroll-loop";
 
 // A scrubbed element is driven by where it sits on the screen, never by time:
 // `--ln-in` rises 0 to 1 as it enters from the bottom, it holds, and `--ln-out`
@@ -51,12 +51,50 @@ function flush() {
 
 function join(read: Reader): () => void {
   readers.add(read);
-  stopLoop ??= subscribeScroll(flush);
+  if (stopLoop) requestScrollFrame();
+  else stopLoop = subscribeScroll(flush);
   return () => {
     readers.delete(read);
     if (readers.size === 0) {
       stopLoop?.();
       stopLoop = null;
+    }
+  };
+}
+
+// Fail safe: every mounted element is read again when a scroll ends, on a jump
+// to an anchor, on a return to the page and on a resize, so an element whose
+// own sighting came late or never still shows the value its place asks for.
+const mounted = new Set<Reader>();
+const SWEEP_EVENTS = ["scrollend", "hashchange", "pageshow", "resize"] as const;
+let sweepTimer: ReturnType<typeof setTimeout> | undefined;
+let sweepAttached = false;
+
+function sweep() {
+  const writers = [...mounted].map((read) => read());
+  for (const write of writers) write();
+}
+
+function sweepSoon() {
+  clearTimeout(sweepTimer);
+  sweepTimer = setTimeout(sweep, 120);
+}
+
+function track(read: Reader): () => void {
+  mounted.add(read);
+  if (!sweepAttached) {
+    sweepAttached = true;
+    for (const type of SWEEP_EVENTS) window.addEventListener(type, sweepSoon);
+    window.addEventListener("scroll", sweepSoon, { passive: true });
+  }
+  return () => {
+    mounted.delete(read);
+    if (mounted.size === 0 && sweepAttached) {
+      sweepAttached = false;
+      clearTimeout(sweepTimer);
+      for (const type of SWEEP_EVENTS)
+        window.removeEventListener(type, sweepSoon);
+      window.removeEventListener("scroll", sweepSoon);
     }
   };
 }
@@ -136,11 +174,14 @@ export function useScrub(
     if (leaveOnly) el.dataset.leave = "";
     else el.dataset.state = "scrub";
     settle(read);
+    const untrack = track(read);
     let leave: (() => void) | null = null;
     const seen = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting && !leave) leave = join(read);
-        else if (!entry.isIntersecting && leave) {
+        if (entry.isIntersecting && !leave) {
+          leave = join(read);
+          read()();
+        } else if (!entry.isIntersecting && leave) {
           leave();
           leave = null;
           read()();
@@ -151,6 +192,7 @@ export function useScrub(
     seen.observe(el);
     return () => {
       seen.disconnect();
+      untrack();
       leave?.();
       pending.delete(read);
       delete el.dataset.state;

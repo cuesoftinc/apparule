@@ -19,15 +19,19 @@ export interface RevealOptions {
   index?: number;
   /** Counts toward the stagger rank. */
   ranked?: boolean;
+  /** The scroll drives it (useScrub) while motion is on; Reduce Motion still fades it in. */
+  scrubbed?: boolean;
 }
 
 export function useReveal(
   ref: RefObject<HTMLElement | null>,
-  { on = "view", index, ranked = true }: RevealOptions = {},
+  { on = "view", index, ranked = true, scrubbed = false }: RevealOptions = {},
 ) {
   useLayoutEffect(() => {
     const el = ref.current;
-    if (!el || on === "load" || motionMode() === "off") return;
+    const mode = motionMode();
+    if (!el || on === "load" || mode === "off" || (scrubbed && mode === "on"))
+      return;
     // Already on screen (or passed) at mount: it was painted from the server
     // HTML, so it stays as painted and never flashes hidden.
     if (el.getBoundingClientRect().top < window.innerHeight) {
@@ -59,5 +63,5 @@ export function useReveal(
       delete el.dataset.state;
       el.style.removeProperty("--ln-i");
     };
-  }, [ref, on, index, ranked]);
+  }, [ref, on, index, ranked, scrubbed]);
 }

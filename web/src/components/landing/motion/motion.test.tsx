@@ -220,14 +220,84 @@ describe("Reveal", () => {
     vi.useRealTimers();
   });
 
-  it("Reduce Motion and the off switch leave it static and watch nothing", () => {
+  it("fails safe: an element a jump put on screen shows once the scroll ends, though the observer never reports it", () => {
+    vi.useFakeTimers({
+      toFake: [
+        "requestAnimationFrame",
+        "cancelAnimationFrame",
+        "setTimeout",
+        "clearTimeout",
+      ],
+    });
+    let top = 5000;
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+      () =>
+        ({
+          top,
+          bottom: top + 200,
+          left: 0,
+          right: 200,
+          width: 200,
+          height: 200,
+        }) as DOMRect,
+    );
+    const { container, unmount } = render(<Reveal>x</Reveal>);
+    const el = container.firstElementChild as HTMLElement;
+    top = 300;
+    act(() => {
+      window.dispatchEvent(new Event("scrollend"));
+      vi.advanceTimersByTime(200);
+    });
+    expect(el.style.getPropertyValue("--ln-in")).toBe("1.000");
+    unmount();
+    vi.useRealTimers();
+  });
+
+  it("fails safe: a waiting reveal on screen is shown when the scroll ends, though the observer never reports it", () => {
+    vi.useFakeTimers({
+      toFake: [
+        "requestAnimationFrame",
+        "cancelAnimationFrame",
+        "setTimeout",
+        "clearTimeout",
+      ],
+    });
+    let top = 5000;
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+      () =>
+        ({
+          top,
+          bottom: top + 200,
+          left: 0,
+          right: 200,
+          width: 200,
+          height: 200,
+        }) as DOMRect,
+    );
+    setMedia({ reduced: true });
+    const { container, unmount } = render(<Reveal>x</Reveal>);
+    const el = container.firstElementChild as HTMLElement;
+    expect(el.dataset.state).toBeUndefined();
+    top = 300;
+    act(() => {
+      window.dispatchEvent(new Event("hashchange"));
+      vi.advanceTimersByTime(200);
+    });
+    expect(el.dataset.state).toBe("in");
+    unmount();
+    vi.useRealTimers();
+  });
+
+  it("Reduce Motion fades it in once seen, and the off switch leaves it static and watches nothing", () => {
     belowTheFold();
     setMedia({ reduced: true });
     const view = render(<Reveal>a</Reveal>);
-    expect(
-      (view.container.firstElementChild as HTMLElement).dataset.state,
-    ).toBeUndefined();
+    const el = view.container.firstElementChild as HTMLElement;
+    expect(el.dataset.state).toBeUndefined();
+    act(() => observer().emit([{ target: el }]));
+    expect(el.dataset.state).toBe("in");
     view.unmount();
+    FakeObserver.instances.length = 0;
     setMedia();
     document.documentElement.dataset.lnMotion = "off";
     const utils = render(<Reveal>a</Reveal>);
