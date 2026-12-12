@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 )
 
 func serve(t *testing.T, status int, body string, seen *FitRequest) *HTTP {
@@ -76,5 +77,38 @@ func TestFitSendsTheCallersIdentityToken(t *testing.T) {
 	c.Token = func(context.Context, string) (string, error) { return "", errors.New("no metadata") }
 	if _, err := c.Fit(context.Background(), FitRequest{}); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("err = %v, want ErrUnavailable", err)
+	}
+}
+
+func TestAWorkerStillStartingIsAnsweredProcessing(t *testing.T) {
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-release:
+		case <-r.Context().Done():
+		}
+	}))
+	t.Cleanup(srv.Close)
+	t.Cleanup(func() { close(release) })
+	c := NewHTTP(srv.URL)
+	c.Wait = 50 * time.Millisecond
+
+	start := time.Now()
+	got, err := c.Fit(context.Background(), FitRequest{})
+	if err != nil || got == nil || got.Status != "processing" || got.GLBKey != "" {
+		t.Fatalf("got %+v, %v; want processing", got, err)
+	}
+	if time.Since(start) > 2*time.Second {
+		t.Fatalf("Fit waited %s past a 50ms wait", time.Since(start))
+	}
+}
+
+func TestACallerThatGivesUpIsNotAnsweredProcessing(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { <-r.Context().Done() }))
+	t.Cleanup(srv.Close)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if got, err := NewHTTP(srv.URL).Fit(ctx, FitRequest{}); err == nil {
+		t.Fatalf("got %+v; want the caller's cancellation to be an error", got)
 	}
 }
