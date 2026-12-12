@@ -20,6 +20,17 @@ String isoCountryCode(String text, Iterable<CountryInfo>? countries) {
   return text;
 }
 
+/// Listed by the API but with nobody to deliver to: Antarctica and the
+/// uninhabited or outlying territories.
+const Set<String> _notDeliverable = <String>{
+  'AQ',
+  'BV',
+  'GS',
+  'HM',
+  'TF',
+  'UM',
+};
+
 /// A delivery address's country, picked from the API's countries and held in
 /// [controller] as its ISO code. A name saved earlier as text becomes its code
 /// once the countries are read.
@@ -70,7 +81,13 @@ class _CountryFieldState extends ConsumerState<CountryField> {
         selected: isoCountryCode(widget.controller.text, countries),
         options: <AppSelectOption<String>>[
           for (final country in countries)
-            AppSelectOption<String>(value: country.code, label: country.name),
+            if (!_notDeliverable.contains(country.code) ||
+                country.code ==
+                    isoCountryCode(widget.controller.text, countries))
+              AppSelectOption<String>(
+                value: country.code,
+                label: country.name,
+              ),
         ],
       );
       if (picked != null && mounted) {
