@@ -210,15 +210,28 @@ def main() -> None:
 
     for view in args.views.split(","):
         scene = bpy.context.scene
-        portrait = view.startswith("face")
+        portrait = view.startswith(("face", "neck"))
         for light in lights:
             light.hide_render = portrait or args.neutral
         for light in portrait_lights:
             light.hide_render = not portrait or args.neutral
         if portrait:
             scene.render.resolution_x, scene.render.resolution_y = fw, fh
-            root.rotation_euler = (0, 0, {"face": 0.0, "face_eyes": 0.0, "face_three_quarter": math.radians(-30), "face_side": math.radians(-90), "face_back": math.pi}[view])
-            target = Vector((0, 0, eye_mid.z - (0.0 if view == "face_eyes" else 0.05)))
+            root.rotation_euler = (
+                0,
+                0,
+                {
+                    "face": 0.0,
+                    "face_eyes": 0.0,
+                    "face_three_quarter": math.radians(-30),
+                    "face_side": math.radians(-90),
+                    "face_back": math.pi,
+                    "neck": 0.0,
+                    "neck_three_quarter": math.radians(-40),
+                    "neck_side": math.radians(-90),
+                }[view],
+            )
+            target = Vector((0, 0, eye_mid.z - (0.0 if view == "face_eyes" else 0.05 if view.startswith("face") else 0.15)))
             ps.aim_camera(cam, target, 0.34 if view == "face_eyes" else 0.86, 5.6 if view == "face_eyes" else 8.0, focus=Vector((0, eye_mid.y, eye_mid.z)))
         else:
             scene.render.resolution_x, scene.render.resolution_y = width, height

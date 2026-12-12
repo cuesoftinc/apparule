@@ -130,6 +130,9 @@ def make_skin_maps(geom: BodyGeometry, size: int = 2048, ao: np.ndarray | None =
     head_region = seg["head"].astype(np.float32)
     head_region = ndimage.gaussian_filter(head_region, 2.0)
 
+    # the neck is calm skin: the creases and the fine horizontal lines that suit a joint would read as folds under the jaw
+    n_lo, n_hi = heads["neck01"][1] - 0.02, heads["head"][1] - 0.04
+    neck_zone = np.clip((pos[..., 1] - n_lo) / 0.02, 0, 1) * np.clip((n_hi - pos[..., 1]) / 0.02, 0, 1)
     mott = noise.fbm(pos, 5.0, 4)
     mott2 = noise.fbm(pos + 3.3, 18.0, 3)
     hue = noise.fbm(pos + 9.1, 3.0, 2)
@@ -142,7 +145,7 @@ def make_skin_maps(geom: BodyGeometry, size: int = 2048, ao: np.ndarray | None =
     melanin = np.full(pos.shape[:2], m0, dtype=np.float32)
     melanin *= 1.0 + (0.26 - 0.10 * deep) * (mott - 0.5) + 0.06 * (mott2 - 0.5)
     melanin *= 1.0 + 0.30 * np.clip(elbows + knees, 0, 1) + 0.28 * np.clip(knuckles, 0, 1) + 0.10 * np.clip(under_eye, 0, 1)
-    melanin *= 1.0 + 0.16 * crease
+    melanin *= 1.0 + 0.16 * crease * (1.0 - 0.9 * neck_zone)
     melanin *= 1.0 + 0.10 * (hands + feet) * (1.0 - underside)
     melanin *= 1.0 - 0.62 * underside
     melanin *= 1.0 - (0.45 - 0.57 * deep) * lipw
@@ -171,7 +174,7 @@ def make_skin_maps(geom: BodyGeometry, size: int = 2048, ao: np.ndarray | None =
     color = color * (1 - scalp[..., None]) + (0.55 * hair_linear + 0.01) * scalp[..., None]
 
     # Cavity (ambient occlusion) in the ORM map; a hint also darkens the albedo in deep creases.
-    occl = np.clip(1.0 - 0.9 * np.clip(cavity * 220.0, 0.0, 1.0), 0.35, 1.0)
+    occl = np.clip(1.0 - 0.9 * np.clip(cavity * 220.0, 0.0, 1.0) * (1.0 - 0.8 * neck_zone), 0.35, 1.0)
     if ao is not None:
         occl = np.clip(occl * 0.35 + ao * 0.65, 0.2, 1.0)
     color *= (0.96 + 0.04 * occl)[..., None]
@@ -184,7 +187,7 @@ def make_skin_maps(geom: BodyGeometry, size: int = 2048, ao: np.ndarray | None =
     fine = noise.fbm(pos + 4.4, 1300.0, 2, 0.5) - 0.5
     lines = noise.fbm(pos * np.array([1.0, 3.0, 1.0], dtype=np.float32) + 8.8, 110.0, 2) - 0.5
     face_boost = np.clip(head_region, 0, 1)
-    height = (-0.00007 * pores - 0.000012 * fine + 0.00003 * lines) * (0.7 + 0.5 * face_boost)
+    height = (-0.00007 * pores - 0.000012 * fine + 0.00003 * lines * (1.0 - 0.85 * neck_zone)) * (0.7 + 0.5 * face_boost)
     height = ndimage.gaussian_filter(height, 0.6)
     gy, gx = np.gradient(height)
     step_x = np.linalg.norm(np.roll(pos, -1, axis=1) - pos, axis=-1)

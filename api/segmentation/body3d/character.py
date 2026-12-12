@@ -38,6 +38,14 @@ class Character:
     orm: np.ndarray
     normal: np.ndarray
     hair: dict | None = None
+    chin_y_local: float = 0.0
+    neck: dict | None = None  # the photo's neck and ear placement in the head frame (see tools/character_neck.py)
+
+
+def load_neck(path: Path) -> dict | None:
+    if not path.exists():
+        return None
+    return {k: np.array(v) for k, v in np.load(path).items()}
 
 
 @lru_cache(maxsize=4)
@@ -67,6 +75,8 @@ def load(character_id: str, directory: str | None = None) -> Character:
         orm=np.asarray(Image.open(root / "head_orm.jpg").convert("RGB")),
         normal=np.asarray(Image.open(root / "head_normal.jpg").convert("RGB")),
         hair=hair,
+        chin_y_local=float(fit["chin_y_local"]),
+        neck=load_neck(root / "neck.npz"),
     )
 
 
@@ -104,9 +114,65 @@ def sculpt(geom: BodyGeometry, ch: Character) -> BodyGeometry:
         shift = np.median(disp[skin_ids[near]], axis=0) if near.any() else np.zeros(3)
         field[sel] = shift + np.array([0.0, 0.0, -EYE_SETBACK])
     refined.vertices = refined.vertices + disp
+    if ch.neck is not None:
+        place_neck_and_ears(refined, ch, origin, unit)
     refined.full_vertices_native = refined.full_vertices_native + field * 10.0
     refined.character = ch.id
     return refined
+
+
+def _smooth(a: np.ndarray) -> np.ndarray:
+    t = np.clip(a, 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def place_neck_and_ears(geom: BodyGeometry, ch: Character, origin: np.ndarray, unit: float) -> None:
+    """Move the ears and the neck to where the side photo has them: the neck's front and back edges and half width at each height, and the ears' rear edge, all stored in the head frame."""
+    nk = ch.neck
+    v = geom.vertices
+    chin = origin[1] + ch.chin_y_local * unit
+    ear = nk["ear_dz_local"] * unit
+    if abs(ear) > 1e-5:
+        centre = origin + nk["ear_centre_local"] * unit
+        for side in (1.0, -1.0):
+            c = centre * np.array([side, 1.0, 1.0])
+            d = np.linalg.norm(v - c, axis=1)
+            v[:, 2] += ear * np.exp(-((d / 0.055) ** 2))
+    ys = origin[1] + nk["ys_local"] * unit
+    skin_v = np.zeros(len(v), dtype=bool)
+    skin_v[np.unique(geom.faces[geom.part == 0])] = True
+    order = np.argsort(ys)
+    cur = np.full((len(ys), 3), np.nan)
+    for i, y in enumerate(ys):
+        sel = (np.abs(v[:, 1] - y) < 0.005) & (np.abs(v[:, 0]) < 0.1) & skin_v
+        if sel.sum() > 6:
+            cur[i] = (v[sel, 2].max(), v[sel, 2].min(), np.abs(v[sel, 0]).max())
+    ok = ~np.isnan(cur[:, 0])
+    if ok.sum() < 3:
+        return
+    tgt = np.stack([origin[2] + nk["zf_local"] * unit, origin[2] + nk["zb_local"] * unit, nk["hw_local"] * unit], axis=1)
+    y = v[:, 1]
+    yk = ys[ok][np.argsort(ys[ok])]
+    zf, zb, hw = (np.interp(y, yk, cur[ok][np.argsort(ys[ok]), c]) for c in range(3))
+    zf_t, zb_t, hw_t = (np.interp(y, yk, tgt[ok][np.argsort(ys[ok]), c]) for c in range(3))
+    band = _smooth((y - (chin - 0.15)) / 0.05) * (1.0 - _smooth((y - (chin - 0.02)) / 0.04))
+    lateral = np.exp(-((np.abs(v[:, 0]) / (1.5 * hw + 1e-6)) ** 4))
+    b = band * lateral
+    scale_z = np.clip((zf_t - zb_t) / np.maximum(zf - zb, 1e-4), 0.7, 1.3)
+    new_z = zb_t + (v[:, 2] - zb) * scale_z
+    new_x = v[:, 0] * np.clip(hw_t / np.maximum(hw, 1e-4), 0.85, 1.15)
+    disp = np.stack([b * (new_x - v[:, 0]), np.zeros(len(v)), b * (new_z - v[:, 2])], axis=1)
+    # smooth the displacement over the mesh so the neck bends as one surface: no crease, ridge or ring
+    import scipy.sparse as sp
+
+    f = geom.faces[geom.part != 1]
+    e = np.unique(np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), axis=1), axis=0)
+    adj = sp.coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(len(v), len(v)))
+    adj = (adj + adj.T).tocsr()
+    inv = sp.diags(1.0 / np.maximum(np.asarray(adj.sum(axis=1)).ravel(), 1))
+    for _ in range(30):
+        disp = 0.5 * disp + 0.5 * (inv @ (adj @ disp))
+    v += disp
 
 
 def match_skin(albedo: np.ndarray, ch: Character) -> np.ndarray:

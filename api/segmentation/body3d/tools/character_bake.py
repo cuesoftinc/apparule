@@ -23,7 +23,7 @@ import torch.nn.functional as tf
 from PIL import Image
 
 from ..body import build_geometry
-from ..character import Character, head_frame, sculpt
+from ..character import Character, head_frame, load_neck, sculpt
 from ..headuv import ASPECT, bake_head, head_corner_uv
 from ..params import PRESETS
 from ..textures import linear_to_srgb, make_skin_maps, srgb_to_linear
@@ -191,7 +191,7 @@ def fill_from_nearest(image: torch.Tensor, covered: torch.Tensor, iterations: in
 
 
 def project_views(
-    maps, geom, cams: list[tuple[str, Camera, np.ndarray, np.ndarray, bool, np.ndarray]], t0: float, near_ear: np.ndarray
+    maps, geom, cams: list[tuple[str, Camera, np.ndarray, np.ndarray, bool, np.ndarray]], t0: float, near_ear: np.ndarray, chin_y: float
 ) -> tuple[list[torch.Tensor], list[torch.Tensor], list[torch.Tensor]]:
     """Colour, weight and hair label from every view for every texel. Visibility (z-buffer), projection, feathering and sampling all run on the GPU."""
     height, width = maps.albedo.shape[:2]
@@ -228,6 +228,8 @@ def project_views(
         wt = torch.where(visible & (skin_t[yi, xi] > 0), facing.clamp(0, 1) ** 2, torch.zeros_like(facing)) * ear_keep
         dist = chebyshev_edge_distance(skin_t > 0, 22)
         wt = wt * ((dist[yi, xi] - 7.0) / 14.0).clamp(0, 1)
+        # under and around the jaw only a view that looks straight at the skin may paint it: a grazing view smears the photo down the neck
+        wt = wt * torch.where(p[:, 1] < chin_y + 0.01, ((facing - 0.35) / 0.4).clamp(0, 1), torch.ones_like(facing))
         grid = torch.stack([xy[:, 0] / (w - 1) * 2 - 1, xy[:, 1] / (h - 1) * 2 - 1], dim=1).reshape(1, height, width, 2)
         img = torch.tensor(lin.transpose(2, 0, 1)[None], device=DEVICE)
         colours.append(tf.grid_sample(img, grid, mode="bilinear", padding_mode="border", align_corners=True)[0])
@@ -270,6 +272,8 @@ def bake(character: str, preset: str, height_cm: float, lms_path: Path, fit_dir:
     dbg = np.load(fit_dir / "fit_debug.npz")
     blank = np.zeros((2, 2, 3), np.uint8)
     ch = Character(character, fit["target_local"], fit["blend"], np.ones(3, np.float32), {}, blank, blank, blank)
+    ch.chin_y_local = float(fit["chin_y_local"])
+    ch.neck = load_neck(fit_dir / "neck.npz")
     geom = sculpt(build_geometry(PRESETS[preset], height_cm), ch)
     origin, unit = head_frame(geom)
     face_ids, corner_uv = head_corner_uv(geom, origin, unit)
@@ -296,11 +300,12 @@ def bake(character: str, preset: str, height_cm: float, lms_path: Path, fit_dir:
         dist = torch.cat([torch.cdist(allp[a : a + 100000], ep).min(dim=1).values for a in range(0, len(allp), 100000)])
         r = ((0.05 - dist) / 0.02).clamp(0, 1)
         near_ear = (r * r * (3 - 2 * r)).reshape(near_ear.shape).cpu().numpy()
-    colours, weights, hairs = project_views(maps, geom, cams, t0, near_ear.reshape(-1))
+    chin_y = origin[1] + float(fit["chin_y_local"]) * unit
+    colours, weights, hairs = project_views(maps, geom, cams, t0, near_ear.reshape(-1), chin_y)
     view_names = [c[0] for c in cams]
     # photos fade out down the neck so the head's texture meets the body's own skin without a step
     chin_y = origin[1] + float(fit["chin_y_local"]) * unit
-    ramp = np.clip((maps.position[..., 1] - (chin_y - 0.035)) / 0.03, 0, 1)
+    ramp = np.clip((maps.position[..., 1] - (chin_y - 0.075)) / 0.065, 0, 1)
     ramp = torch.tensor((ramp * ramp * (3 - 2 * ramp))[None], dtype=torch.float32, device=DEVICE)
     weights = [w * ramp for w in weights]
     # photo colour per view -> blended albedo (linear)

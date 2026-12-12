@@ -166,6 +166,23 @@ def unfold(geom, disp: np.ndarray, rounds: int = 3) -> np.ndarray:
     return disp
 
 
+def smooth_below_jaw(geom, disp: np.ndarray, chin_y: float, rounds: int = 25) -> np.ndarray:
+    """Average the displacement with its neighbours under and around the jaw, so the fitted head melts into the neck with no ridge, ring or crease."""
+    keep = geom.part != 2
+    faces = geom.faces[keep]
+    nv = len(geom.vertices)
+    e = np.unique(np.sort(np.concatenate([faces[:, [0, 1]], faces[:, [1, 2]], faces[:, [2, 0]]]), axis=1), axis=0)
+    adj = sp.coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(nv, nv))
+    adj = (adj + adj.T).tocsr()
+    inv_deg = sp.diags(1.0 / np.maximum(np.asarray(adj.sum(axis=1)).ravel(), 1))
+    y = geom.vertices[:, 1]
+    weight = np.clip((chin_y + 0.025 - y) / 0.03, 0, 1) * np.clip((y - (chin_y - 0.16)) / 0.03, 0, 1)
+    for _ in range(rounds):
+        avg = inv_deg @ (adj @ disp)
+        disp = disp * (1 - 0.6 * weight[:, None]) + avg * (0.6 * weight[:, None])
+    return disp
+
+
 def build_fit(character: str, preset: str, height_cm: float, lms_path: Path, out_dir: Path, lam_smooth: float = 0.6, eyelid_weight: float = 3.0) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     lms = dict(np.load(lms_path))
@@ -187,7 +204,7 @@ def build_fit(character: str, preset: str, height_cm: float, lms_path: Path, out
     blend = 1 - t * t * (3 - 2 * t)
     # fade out down the neck
     chin_y = src3d[CHIN][1]
-    u = np.clip((geom.vertices[:, 1] - (chin_y - 0.07)) / 0.07, 0, 1)
+    u = np.clip((geom.vertices[:, 1] - (chin_y - 0.12)) / 0.12, 0, 1)
     blend *= u * u * (3 - 2 * u)
     movable = np.nonzero(blend > 1e-3)[0]
     col = -np.ones(len(geom.vertices), dtype=np.int64)
@@ -232,6 +249,7 @@ def build_fit(character: str, preset: str, height_cm: float, lms_path: Path, out
         sol = solver.solve(A.T @ rhs[:, ch])
         disp[movable, ch] = sol * blend[movable]
     disp = unfold(geom, disp)
+    disp = smooth_below_jaw(geom, disp, chin_y)
     fitted = geom.vertices + disp
     pred = np.einsum("ij,ijk->ik", wts[valid], fitted[ids[valid]])
     residual = np.linalg.norm(pred - targets[valid], axis=1)

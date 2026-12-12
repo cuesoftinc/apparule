@@ -15,7 +15,7 @@ import numpy as np
 from scipy import ndimage
 
 from ..body import build_geometry
-from ..character import Character, head_frame, sculpt
+from ..character import Character, head_frame, load_neck, sculpt
 from ..params import PRESETS
 from .character_bake import build_cameras, load_lms
 
@@ -74,6 +74,8 @@ def build_hair(character: str, preset: str, height_cm: float, lms_path: Path, fi
     dbg = np.load(fit_dir / "fit_debug.npz")
     blank = np.zeros((2, 2, 3), np.uint8)
     ch = Character(character, fit["target_local"], fit["blend"], np.ones(3, np.float32), {}, blank, blank, blank)
+    ch.chin_y_local = float(fit["chin_y_local"])
+    ch.neck = load_neck(fit_dir / "neck.npz")
     geom = sculpt(build_geometry(PRESETS[preset], height_cm), ch)
     origin, unit = head_frame(geom)
     pred = np.einsum("ij,ijk->ik", dbg["wts"], geom.vertices[dbg["ids"]])
