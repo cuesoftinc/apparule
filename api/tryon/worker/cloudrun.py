@@ -5,6 +5,7 @@ The run request carries only environment overrides; every request body travels t
 
 from __future__ import annotations
 
+import json
 import threading
 import time
 from dataclasses import dataclass
@@ -19,6 +20,15 @@ POLL_SECONDS = 5.0
 
 class Session(Protocol):
     def request(self, method: str, url: str, **kwargs): ...
+
+
+class QuotaBusy(StageError):
+    """The job could not run now because a quota (a GPU above all) is taken: the caller tries again later, it is no failure of the garment."""
+
+
+def is_quota(status: int, text: str) -> bool:
+    lowered = text.lower()
+    return status == 429 or "resource_exhausted" in lowered or "quota" in lowered
 
 
 @dataclass(frozen=True)
@@ -73,6 +83,8 @@ class RunJobs:
     def start(self, job: str, env: dict[str, str], timeout: float) -> Execution:
         resp = self.session.request("POST", self.run_url(job), json=self.run_body(env, timeout), timeout=30)
         if resp.status_code >= 300:
+            if is_quota(resp.status_code, resp.text):
+                raise QuotaBusy(f"The {job} job is waiting for quota (HTTP {resp.status_code})", resp.text[-300:])
             raise StageError(f"Starting the {job} job failed (HTTP {resp.status_code})", resp.text[-300:])
         meta = resp.json().get("metadata") or {}
         name = meta.get("name", "")
@@ -81,14 +93,16 @@ class RunJobs:
         return Execution(name)
 
     def state(self, execution: Execution) -> str:
-        """running, succeeded or failed."""
+        """running, succeeded, failed or quota (it ended because a quota was taken)."""
         resp = self.session.request("GET", f"{API}/{execution.name}", timeout=30)
         if resp.status_code >= 300:
             raise StageError(f"Reading the job execution failed (HTTP {resp.status_code})", resp.text[-300:])
         body = resp.json()
         if not body.get("completionTime"):
             return "running"
-        return "succeeded" if int(body.get("succeededCount") or 0) >= 1 else "failed"
+        if int(body.get("succeededCount") or 0) >= 1:
+            return "succeeded"
+        return "quota" if is_quota(0, json.dumps(body.get("conditions") or [])) else "failed"
 
     def cancel(self, execution: Execution) -> None:
         try:
@@ -109,6 +123,8 @@ class RunJobs:
                 state = "running"  # one bad read of the status is not the end of the job; the limit still applies
             if state == "succeeded":
                 return
+            if state == "quota":
+                raise QuotaBusy("The job execution was refused for quota", execution.short)
             if state == "failed":
                 raise StageError("The job execution failed", execution.short)
             if time.monotonic() >= deadline:

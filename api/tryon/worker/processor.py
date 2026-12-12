@@ -71,6 +71,8 @@ def build(config: Config):
         from .remote import RemoteGarments
 
         blobs = open_blobs(config.storage_driver, config.storage_bucket, config.storage_local_dir)
-        return RemoteGarments(blobs, RunJobs(config.jobs.project, config.jobs.region), reader, config.storage_prefix, config.jobs.drape, config.jobs.drape_timeout)
+        return RemoteGarments(
+            blobs, RunJobs(config.jobs.project, config.jobs.region), reader, config.storage_prefix, config.jobs.drape, config.jobs.drape_timeout, config.jobs.drape_per_minute
+        )
     runner = Runner()
     return GarmentProcessor(reader, DrapeStage(config.drape, runner), runner)

@@ -253,7 +253,7 @@
   .landing [data-section] {
     position: relative;
     isolation: isolate;
-    overflow: clip;
+    overflow-x: clip;
   }
   .landing [data-section][data-tone="surface"] {
     --ln-tone: var(--ln-surface);
@@ -300,6 +300,7 @@
     position: absolute;
     inset: 0;
     z-index: -1;
+    overflow: clip;
     pointer-events: none;
   }
   .landing .ln-glow {

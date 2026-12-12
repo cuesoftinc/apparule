@@ -20,16 +20,23 @@ class Activity:
         self._holds = 0
         self._last = clock()
 
-    @contextmanager
-    def working(self):
+    def start(self) -> None:
         with self._lock:
             self._busy += 1
+
+    def finish(self) -> None:
+        with self._lock:
+            self._busy -= 1
+            self._last = self._clock()
+
+    @contextmanager
+    def working(self):
+        """A record is being handled; any number may be, side by side."""
+        self.start()
         try:
             yield
         finally:
-            with self._lock:
-                self._busy -= 1
-                self._last = self._clock()
+            self.finish()
 
     @contextmanager
     def holding(self):
