@@ -257,7 +257,7 @@
   "captureStepCheck": "الخطوة 2 من 2 · فحص الجودة",
   "captureTip1": "قف على بعد 2–3 م",
   "captureTip2": "ذراعان مبعدتان قليلًا",
-  "captureTip2Side": "ذراعان على الجانبين",
+  "captureTip2Side": "ذراعان إلى الأمام قليلًا",
   "captureTip3": "ارتدِ ملابس ضيقة",
   "captureTip4": "استخدم جدارًا سادة",
   "captureHeightLabel": "طولك",
@@ -2044,7 +2044,7 @@
   "clientCaptureServerErrorBody": "لم يتم قياس صور {name}. حاول مرة أخرى بعد قليل أو أدخل مقاساته يدويًا.",
   "clientCaptureSafetyUnavailableBody": "انتظرنا استجابته ولم يُحفظ شيء. حاول مرة أخرى بعد بضع دقائق أو أدخل مقاسات {name} يدويًا.",
   "clientCapturePausedBody": "تم رفض عدة عمليات رفع لـ{name}، لذا تم إيقاف الرفع مؤقتًا. حاول مرة أخرى لاحقًا.",
-  "clientCaptureTip2Side": "ذراعان على الجانبين",
+  "clientCaptureTip2Side": "ذراعان إلى الأمام قليلًا",
   "clientCaptureHeightLabel": "طول {name}",
   "clientCapturePoseSideA11y": "تم التقاط الصورة الأمامية — اطلب الآن من {name} إدارة جانبه الأيمن نحو الكاميرا",
   "clientPhotoCheckSubtitleSideArms": "صورة {name} الأمامية ممتازة. أعد التقاط الصورة الجانبية لنتمكن من قراءة خط الخصر.",
@@ -3042,7 +3042,7 @@
   "webBackToProfile": "العودة إلى الملف الشخصي",
   "webPrivacyMeta": "تدريب النماذج وسجل الموافقات",
   "webProfileLocation": "موقع الملف الشخصي",
-  "webProfileLocationMeta": "تُستخدم للتوصية بمصممين قريبين",
+  "webProfileLocationMeta": "البلد للأسعار والمدفوعات، والمدينة للمصممين القريبين",
   "webCheckConnection": "تحقق من اتصالك وحاول مرة أخرى.",
   "webText0001": "تمت مقاطعة تسجيل الدخول",
   "webText0002": "العودة إلى تسجيل الدخول",
@@ -5119,5 +5119,5 @@
   "webSketchHint": "ارسم هنا، أو ارفع رسمًا",
   "webDesignerProfile": "ملف المصمم",
   "webDesignerProfileSubtitle": "علامتك والمدفوعات",
-  "webLocationIntro": "بلدك مطلوب للمدفوعات والأسعار. المدينة والولاية اختياريتان وتساعدان في اقتراح مصممين قريبين منك. لا شيء من ذلك يظهر في ملفك."
+  "webLocationIntro": "يُستخدم بلدك للأسعار والمدفوعات ولا يظهر علنًا أبدًا. المدينة والولاية اختياريتان وتساعدان فقط في اقتراح مصممين قريبين منك."
 }

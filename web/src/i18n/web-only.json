@@ -56,11 +56,11 @@
     "ar": "موقع الملف الشخصي"
   },
   "webProfileLocationMeta": {
-    "en": "Used to recommend nearby designers",
-    "fr": "Sert à recommander des stylistes proches",
-    "pt": "Usada para recomendar estilistas próximos",
-    "sw": "Hutumika kupendekeza wabunifu walio karibu",
-    "ar": "تُستخدم للتوصية بمصممين قريبين"
+    "en": "Country for prices and payouts, city for nearby designers",
+    "fr": "Pays pour les prix et paiements, ville pour les stylistes proches",
+    "pt": "País para preços e pagamentos, cidade para estilistas próximos",
+    "sw": "Nchi kwa bei na malipo, jiji kwa wabunifu walio karibu",
+    "ar": "البلد للأسعار والمدفوعات، والمدينة للمصممين القريبين"
   },
   "webCheckConnection": {
     "en": "Check your connection and try again.",
@@ -14595,10 +14595,10 @@
     "ar": "علامتك والمدفوعات"
   },
   "webLocationIntro": {
-    "en": "Your country is needed for payouts and pricing. City and state are optional and help recommend designers near you. None of it is shown on your profile.",
-    "fr": "Votre pays est nécessaire pour les paiements et les prix. La ville et la région sont facultatives et aident à recommander des créateurs près de chez vous. Rien de cela n’apparaît sur votre profil.",
-    "pt": "O teu país é necessário para os pagamentos e os preços. A cidade e o estado são opcionais e ajudam a recomendar designers perto de ti. Nada disto aparece no teu perfil.",
-    "sw": "Nchi yako inahitajika kwa malipo na bei. Jiji na jimbo ni hiari na husaidia kupendekeza wabunifu walio karibu nawe. Hakuna kati ya haya kinachoonyeshwa kwenye wasifu wako.",
-    "ar": "بلدك مطلوب للمدفوعات والأسعار. المدينة والولاية اختياريتان وتساعدان في اقتراح مصممين قريبين منك. لا شيء من ذلك يظهر في ملفك."
+    "en": "Your country is used for prices and payouts and is never shown publicly. City and state are optional and only help recommend designers near you.",
+    "fr": "Votre pays sert aux prix et aux paiements et n’est jamais affiché publiquement. La ville et la région sont facultatives et aident seulement à recommander des stylistes près de chez vous.",
+    "pt": "O teu país é usado para preços e pagamentos e nunca é mostrado publicamente. A cidade e o estado são opcionais e servem apenas para recomendar estilistas perto de ti.",
+    "sw": "Nchi yako hutumika kwa bei na malipo na haionyeshwi hadharani kamwe. Jiji na jimbo ni hiari na husaidia tu kupendekeza wabunifu walio karibu nawe.",
+    "ar": "يُستخدم بلدك للأسعار والمدفوعات ولا يظهر علنًا أبدًا. المدينة والولاية اختياريتان وتساعدان فقط في اقتراح مصممين قريبين منك."
   }
 }
