@@ -36,6 +36,7 @@ class _Ids extends PagedNotifier<int> {
 }
 
 void main() {
+  familyTests();
   late _Source source;
   late ProviderContainer container;
   late AsyncNotifierProvider<_Ids, PagedState<int>> provider;
@@ -122,8 +123,9 @@ void main() {
     await notifier().loadMore();
     expect(now().items, hasLength(40));
 
-    source.all = <int>[100, ...source.all];
-    source.hold = Completer<void>();
+    source
+      ..all = <int>[100, ...source.all]
+      ..hold = Completer<void>();
     final refreshing = notifier().refresh();
     expect(now().items, hasLength(40), reason: 'old list stays while reading');
     source.hold!.complete();
@@ -138,8 +140,9 @@ void main() {
     await container.read(provider.future);
     final gate = source.hold = Completer<void>();
     final late = notifier().loadMore();
-    source.hold = null;
-    source.all = <int>[100, ...source.all];
+    source
+      ..hold = null
+      ..all = <int>[100, ...source.all];
     await notifier().refresh();
     expect(now().items.first, 100);
     gate.complete();
@@ -170,4 +173,36 @@ void main() {
     expect(now().items, isNot(contains(3)));
     expect(now().nextCursor, cursor);
   });
+}
+
+class _FamilyIds extends PagedNotifier<int> {
+  _FamilyIds(this.owner);
+
+  final String owner;
+
+  @override
+  Future<PagedPage<int>> fetchPage(String? cursor) async =>
+      pageOfList(List<int>.generate(30, (i) => i), cursor);
+
+  @override
+  Object keyOf(int item) => item;
+}
+
+/// How a screen declares a paged list per argument.
+// ignore: specify_nonobvious_property_types
+final _familyIdsProvider = AsyncNotifierProvider.autoDispose
+    .family<_FamilyIds, PagedState<int>, String>(_FamilyIds.new);
+
+void familyTests() {
+  test(
+    'a family of paged lists is declared with the notifier constructor',
+    () async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      container.listen(_familyIdsProvider('ada'), (_, _) {});
+      final first = await container.read(_familyIdsProvider('ada').future);
+      expect(first.items, hasLength(20));
+      expect(container.read(_familyIdsProvider('ada').notifier).owner, 'ada');
+    },
+  );
 }

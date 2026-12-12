@@ -155,7 +155,6 @@ void main() {
         onLoadMore: () {},
         onRefresh: () async => refreshed++,
       ),
-      platform: TargetPlatform.android,
     );
     expect(find.byType(RefreshIndicator), findsOneWidget);
     expect(
