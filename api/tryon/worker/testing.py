@@ -64,7 +64,7 @@ class RecordingSender:
 
 
 class FakeProcessor:
-    """Answers from a script, one step per call: "ok", ("failed", reason), "raise" or "block" (waits for cancel()). The last step repeats."""
+    """Answers from a script, one step per call: "ok", ("failed", reason), "busy" (a taken quota), "raise" or "block" (waits for cancel()). The last step repeats."""
 
     def __init__(self, *script) -> None:
         self.script = list(script) or ["ok"]
@@ -82,6 +82,8 @@ class FakeProcessor:
         if step == "block":
             self.cancelled.wait(30)
             return {"status": "failed", "reason": "cancelled"}
+        if step == "busy":
+            return {"job_id": job["job_id"], "status": "busy", "reason": "a quota is taken"}
         if step == "raise":
             raise RuntimeError("boom")
         if isinstance(step, tuple):

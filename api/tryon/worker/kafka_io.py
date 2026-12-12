@@ -13,6 +13,7 @@ from .client import connection_kwargs
 from .config import Config
 from .dispatcher import Dispatcher
 from .idle import Activity, committed_everything, has_lag
+from .pipeline import Pipeline
 
 log = logging.getLogger("tryon.worker")
 
@@ -50,9 +51,10 @@ def _decode(value: bytes) -> object:
 
 
 class Consumer:
-    def __init__(self, config: Config, dispatcher: Dispatcher, activity: Activity | None = None):
+    def __init__(self, config: Config, dispatcher: Dispatcher, activity: Activity | None = None, concurrency: int = 1):
         self._dispatcher = dispatcher
         self.activity = activity or Activity()
+        self._pipeline = Pipeline(self._handle, dispatcher.concurrent, self._commit, self.activity, concurrency)
         self._config = config
         self._consumer = AIOKafkaConsumer(
             config.request_topic,
@@ -80,6 +82,7 @@ class Consumer:
             self._task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await self._task
+        await self._pipeline.cancel()
         await self._consumer.stop()
 
     async def caught_up(self) -> bool:
@@ -88,17 +91,18 @@ class Consumer:
     async def has_lag(self) -> bool:
         return await has_lag(self._consumer)
 
+    async def _handle(self, topic: str, value: object) -> None:
+        await self._dispatcher.handle(topic, value)
+
+    async def _commit(self, partition: tuple[str, int], offset: int) -> None:
+        await self._consumer.commit({TopicPartition(*partition): offset})
+
     async def _run(self) -> None:
         # Runs until stop(): no message or broker error ends it.
         while True:
             try:
                 async for record in self._consumer:
-                    with self.activity.working():
-                        await self._dispatcher.handle(record.topic, record.value)
-                        try:
-                            await self._consumer.commit({TopicPartition(record.topic, record.partition): record.offset + 1})
-                        except Exception:
-                            log.warning("commit failed; the message may be redelivered", extra={"offset": record.offset})
+                    await self._pipeline.submit((record.topic, record.partition), record.offset, record.topic, record.value)
                 return
             except asyncio.CancelledError:
                 raise

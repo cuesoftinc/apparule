@@ -20,6 +20,7 @@ import shutil
 import time
 import uuid
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 
 from .bounded import JobTimeout, run_bounded
@@ -33,6 +34,7 @@ log = logging.getLogger("tryon.worker")
 WEARERS = ("female", "male")
 COLOUR = re.compile(r"^#[0-9a-fA-F]{6}$")
 OUTPUTS = ("glb", "preview.png", "design.json", "cloth.npz")  # the cloth is moved last: it marks a job as built
+QUOTA_WAIT = (30.0, 60.0, 120.0, 300.0)  # seconds between tries while a job's quota is taken; the last repeats
 TOO_LONG = "The garment took too long to build."
 GAVE_UP = "The 3D service could not finish this garment; try again later."
 INCOMPLETE = "The garment design was incomplete."
@@ -75,6 +77,7 @@ def _extension(key: str) -> str:
 
 class GarmentHandler:
     result_event = GARMENT_RESULT
+    concurrent = True  # the consumer may run several garments at once (TRYON_DRAPE_CONCURRENCY); each is its own Cloud Run job
 
     def __init__(
         self,
@@ -86,6 +89,7 @@ class GarmentHandler:
         job_timeout: float = 3000.0,
         transient_wait: float = 30.0,
         cancel_grace: float = 20.0,
+        quota_wait: tuple[float, ...] = QUOTA_WAIT,
     ):
         self._store = store
         self._producer = producer
@@ -95,6 +99,7 @@ class GarmentHandler:
         self._job_timeout = job_timeout
         self._transient_wait = transient_wait
         self._cancel_grace = cancel_grace
+        self._quota_wait = quota_wait
 
     # -- the dispatcher's two entry points
 
@@ -174,6 +179,15 @@ class GarmentHandler:
             deadline = started + self._job_timeout
             try:
                 result = await self._run(data, images, out, deadline)
+                tries = 0
+                while result.get("status") == "busy":  # a taken quota is waited out, never answered as a failure
+                    pause = self._quota_wait[min(tries, len(self._quota_wait) - 1)]
+                    tries += 1
+                    log.warning("garment waits for job quota", extra={"job_id": job_id, "request_id": request_id, "wait_s": pause})
+                    await asyncio.sleep(pause)
+                    shutil.rmtree(out, ignore_errors=True)
+                    deadline = time.monotonic() + self._job_timeout
+                    result = await self._run(data, images, out, deadline)
                 if result.get("status") == "failed" and looks_transient(result.get("reason")):
                     log.warning("garment failed on something transient; trying once more", extra={"job_id": job_id, "request_id": request_id})
                     await asyncio.sleep(min(self._transient_wait, max(0.0, deadline - time.monotonic())))
@@ -211,7 +225,11 @@ class GarmentHandler:
     async def _run(self, job: dict, images: list[Path], out: Path, deadline: float) -> dict:
         """One processor run in a worker thread, inside what is left of the job's wall-clock limit. On the limit it asks the processor to cancel."""
         try:
-            return await run_bounded(self._processor.process, (job, images, out), deadline - time.monotonic(), getattr(self._processor, "cancel", None), self._cancel_grace)
+            cancel = getattr(self._processor, "cancel", None)
+            cancel_job = getattr(self._processor, "cancel_job", None)  # one job's cancel, so a timeout never stops the garments beside it
+            if cancel_job is not None:
+                cancel = partial(cancel_job, job["job_id"])
+            return await run_bounded(self._processor.process, (job, images, out), deadline - time.monotonic(), cancel, self._cancel_grace)
         except JobTimeout:
             raise
         except Exception as exc:  # the processor is meant to answer, not raise; its text is not shown

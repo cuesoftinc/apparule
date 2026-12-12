@@ -62,6 +62,10 @@ class Dispatcher:
         """Whether a record is a request of ours, read before any validation."""
         return event_of(value) in self._handlers
 
+    def concurrent(self, value: object) -> bool:
+        """Whether a request of ours may run beside others: its handler says so with `concurrent = True`."""
+        return self.handles(value) and bool(getattr(self._handlers[value["type"]], "concurrent", False))  # type: ignore[index]
+
     async def handle(self, topic: str, value: object) -> None:
         if not self.handles(value):
             return  # another product's record, or an event we only send: skipped without a word

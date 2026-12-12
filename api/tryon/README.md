@@ -123,7 +123,7 @@ into a venv; `make test-worker` runs its tests (the Kafka-free logic needs a ven
 | Safety | A `data_ref` is read only when its bucket is ours and its key is a clean key under `<prefix>/compute/`, and only up to `TRYON_MAX_DATA_BYTES` (1 MiB); anything else is dead-lettered unread. Only `DesignError`, `StageError` and `RenderError` put their message in a result `reason`; every other exception is logged by type and job id and answered with a fixed sentence. `STORAGE_PREFIX` is required. |
 | `store.py` | `STORAGE_DRIVER` = `gcs`, `s3` (MinIO) or `local` (a directory, for dev and tests). |
 
-Jobs: `TRYON_JOBS_PROJECT`, `TRYON_JOBS_REGION`, `TRYON_DRAPE_JOB`, `TRYON_BODY_JOB`, `TRYON_DRAPE_JOB_TIMEOUT` (2700 s, under `TRYON_JOB_TIMEOUT`), `TRYON_BODY_JOB_TIMEOUT`, `TRYON_FIT_JOB_TIMEOUT`, `TRYON_FIT_PER_MINUTE`; a job process reads `TRYON_JOB_KIND` and `TRYON_JOB_REQUEST`.
+Jobs: `TRYON_JOBS_PROJECT`, `TRYON_JOBS_REGION`, `TRYON_DRAPE_JOB`, `TRYON_BODY_JOB`, `TRYON_DRAPE_JOB_TIMEOUT` (2700 s, under `TRYON_JOB_TIMEOUT`), `TRYON_BODY_JOB_TIMEOUT`, `TRYON_FIT_JOB_TIMEOUT`, `TRYON_FIT_PER_MINUTE`, `TRYON_DRAPE_CONCURRENCY` (10 garments draped at once, offsets committed in order) and `TRYON_DRAPE_PER_MINUTE` (30 executions started per minute); a job process reads `TRYON_JOB_KIND` and `TRYON_JOB_REQUEST`.
 
 Environment: `KAFKA_BROKERS`, `KAFKA_USERNAME`, `KAFKA_PASSWORD`, `KAFKA_SSL_CA`, `STORAGE_BUCKET`, `STORAGE_PREFIX`, `STORAGE_ENDPOINT`, `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY`,
 `TRYON_STORE`, `DRAPE_HOST`, `DRAPE_REMOTE_DIR`, `DRAPE_ENV`, `DRAPE_PYTHON`, `DRAPE_STEPS`, `GARMENTCODE_DIR`, `TRYON_G3D_ROOT`, `ANTHROPIC_API_KEY`, `VISION_MODEL`, `VISION_GEMINI_MODEL`, `VISION_GEMINI_LOCATION`, `VISION_GEMINI_PROJECT`, `VISION_GEMINI_THINKING`,
