@@ -5,14 +5,17 @@ import { HOW_PHONES } from "./landing-clips";
 import { SECTION_COPY, STEPS } from "./landing-content";
 import { Reveal } from "./motion/Reveal";
 import { LivePhone } from "./motion/LivePhone";
+import { CaptureScreen } from "./device/CaptureScreen";
+import { DeviceFrame } from "./device/DeviceFrame";
 import { HowWalk } from "./HowWalk";
 import { Container, FeatureCard, SectionHeader } from "./parts";
 
 // Pinned walk-through (HowWalk): the five steps play one after another on one
 // held screen, each with its real app screen. Under Reduce Motion the same five
 // steps are five equal cards on one grid (five tracks from lg; on tablets six
-// tracks, three cards then two centred; one column on phones) with the five
-// screens, each playing its recording in a phone, under them in step order.
+// tracks, three cards then two centred; one column on phones) with the
+// screens under them in step order: the front then the side photo screen of the
+// first step, then the recordings of the other four, each in a phone.
 export function HowItWorks() {
   const copy = SECTION_COPY.how;
   return (
@@ -37,6 +40,9 @@ export function HowItWorks() {
     </section>
   );
 }
+
+const PHONE_SLOT =
+  "w-[calc((100%-26px)/3)] min-w-0 min-[744px]:w-[calc((100%-64px)/3)] lg:w-auto lg:flex-1";
 
 function HowSteps() {
   return (
@@ -71,21 +77,37 @@ function HowSteps() {
         data-grid="strip"
         className="m-0 mx-auto flex w-full max-w-[1200px] list-none flex-wrap justify-center gap-x-[13px] gap-y-6 p-0 min-[744px]:gap-x-8 lg:flex-nowrap lg:gap-x-4"
       >
-        {HOW_PHONES.map((clip, index) => (
-          <Reveal
-            as="li"
-            key={clip.alt}
-            from="fan"
-            plain={false}
-            className="w-[calc((100%-26px)/3)] min-w-0 min-[744px]:w-[calc((100%-64px)/3)] lg:w-auto lg:flex-1"
-          >
-            <LivePhone
-              clip={clip}
-              index={index}
-              sizes="(min-width: 1024px) 179px, (min-width: 744px) 205px, 112px"
-            />
-          </Reveal>
-        ))}
+        {HOW_PHONES.flatMap((clip, index) =>
+          clip.id === "capture"
+            ? (["front", "side"] as const).map((pose) => (
+                <Reveal
+                  as="li"
+                  key={pose}
+                  from="fan"
+                  plain={false}
+                  className={PHONE_SLOT}
+                >
+                  <DeviceFrame kind="iphone" size="fluid">
+                    <CaptureScreen pose={pose} />
+                  </DeviceFrame>
+                </Reveal>
+              ))
+            : [
+                <Reveal
+                  as="li"
+                  key={clip.alt}
+                  from="fan"
+                  plain={false}
+                  className={PHONE_SLOT}
+                >
+                  <LivePhone
+                    clip={clip}
+                    index={index}
+                    sizes="(min-width: 1024px) 179px, (min-width: 744px) 205px, 112px"
+                  />
+                </Reveal>,
+              ],
+        )}
       </ul>
     </>
   );
