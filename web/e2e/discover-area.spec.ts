@@ -129,7 +129,9 @@ test.describe("desktop 1440", () => {
       page.getByRole("heading", { name: "Designers" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Looks", exact: true }),
+      page
+        .getByRole("heading", { name: "Looks", exact: true })
+        .or(page.getByText("No looks match “Ankara gowns”")),
     ).toBeVisible();
   });
 

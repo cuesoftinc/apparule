@@ -2,7 +2,7 @@
 
 // The Settings list (Figma Web 09): Account, App and Designers rows with the
 // pane each opens highlighted, the Height Unit switch and Log Out.
-import { Button } from "@/components/ui/Button";
+import { Chip } from "@/components/ui/Chip";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ShieldCheck } from "@/components/icons";
 import { useAuth } from "@/auth/AuthContext";
@@ -62,18 +62,19 @@ function HeightUnitSwitch() {
       className="flex shrink-0 items-center gap-1"
     >
       {options.map((option) => (
-        <Button
-          kind={unit === option.value ? "secondary" : "secondary"}
-          size="sm"
+        <Chip
           key={option.value}
-          type="button"
+          kind={unit === option.value ? "selected" : "default"}
+          label={option.label}
           role="radio"
           aria-checked={unit === option.value}
+          aria-pressed={undefined}
           onClick={() => setUnit(option.value)}
-        >
-          {option.label}
-        </Button>
+        />
       ))}
+      {/* Keeps the switch's right edge on the chevron column of the rows
+          above and below. */}
+      <span aria-hidden className="w-4 shrink-0" />
     </div>
   );
 }
