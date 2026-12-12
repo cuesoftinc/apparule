@@ -76,6 +76,7 @@ export function CaptureScreen({
                 width={632}
                 height={808}
                 alt=""
+                loading="lazy"
                 decoding="async"
                 draggable={false}
               />
