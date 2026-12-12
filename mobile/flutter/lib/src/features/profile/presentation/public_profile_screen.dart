@@ -341,7 +341,7 @@ class _PublicBody extends ConsumerWidget {
       bio: profile.bio,
       meta: meta,
       metaIcon: AppIcons.mapPin,
-      hasStory: profile.isDesigner,
+      hasStory: hasStory,
       onAvatar: hasStory
           ? () => unawaited(
               StoryViewerRoute(username: profile.username).push<void>(context),

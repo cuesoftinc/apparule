@@ -130,6 +130,7 @@ class LivePage extends StatelessWidget {
       headerAction: trailing,
       body: body,
       actions: actions,
+      actionPlacement: AppActionPlacement.endOfContent,
     );
     // The header, chips and rows keep their phone 16 px sides; on the iPad
     // the page insets them so they meet its margin at both sides.

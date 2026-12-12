@@ -40,7 +40,7 @@ class CommentRow extends StatelessWidget {
     this.pressVerified = false,
     this.buyerVerified = false,
     this.onPressVerified,
-    this.ring = StoryRingKind.seen,
+    this.ring = StoryRingKind.none,
     this.onLike,
     this.onReply,
     this.onAuthor,

@@ -50,7 +50,8 @@ class CampaignReviewScreen extends ConsumerWidget {
         backLabel: context.l10n.screenBackLabel,
         // An iPad window: the buttons directly under the review, never
         // pinned at the window's foot with a band of ground above them.
-        actions: c == null || isYouWide(context)
+        actionPlacement: AppActionPlacement.endOfContent,
+        actions: c == null || isYouWide(context) || state is! AsyncData
             ? const <Widget>[]
             : youActions(context, _actions(context, ref, c)),
         body: Builder(
@@ -305,6 +306,7 @@ class _Body extends StatelessWidget {
           const SizedBox(height: AppSpaceTokens.s8),
           for (final (icon, text) in next) AdListRow(icon: icon, text: text),
         ],
+        const AppScreenTail(),
       ],
     );
     if (actions.isEmpty) return list;

@@ -139,6 +139,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Waist'), findsOneWidget);
       expect(find.text('29.3 in'), findsOneWidget);
+      // The actions end the list, below the rows and the history.
+      await tester.scrollUntilVisible(
+        find.text('Copy Measurements'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('Copy Measurements'), findsOneWidget);
       expect(find.text('Measure Again'), findsOneWidget);
     });
@@ -168,6 +174,11 @@ void main() {
         reducedMotion: true,
       );
       await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Take Measurements'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('Take Measurements'), findsOneWidget);
       expect(find.text('Copy Measurements'), findsNothing);
     });

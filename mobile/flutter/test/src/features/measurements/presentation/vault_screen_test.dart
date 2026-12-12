@@ -9,7 +9,6 @@ import 'package:apparule/src/core/ui/capture_option_card.dart';
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
-import 'package:apparule/src/core/ui/floating_action_bar.dart';
 import 'package:apparule/src/core/ui/measurement_row.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
@@ -154,7 +153,12 @@ void main() {
     final button = tester.getRect(
       find.ancestor(of: retake, matching: find.byType(Button)),
     );
-    expect(tester.getRect(retake).top, resting);
+    expect(tester.getSize(slot).height, greaterThan(0));
+    expect(
+      tester.getRect(retake).top,
+      resting + tester.getSize(slot).height,
+      reason: 'the actions end the list, so the chip pushes Retake down',
+    );
     expect(button.top - chip.bottom, 12);
 
     await drafts.clear();
@@ -353,7 +357,7 @@ void main() {
   });
 
   testWidgets('rows are 60 high flat rows on the 20 margin, the lead and the '
-      'toggles reach 44, and the last row clears the floating bar', (
+      'toggles reach 44, and the actions end the list after the last row', (
     tester,
   ) async {
     await bootToVault(tester);
@@ -386,9 +390,11 @@ void main() {
 
     await tester.drag(find.byType(Scrollable).first, const Offset(0, -20000));
     await tester.pumpAndSettle();
-    final bar = tester.getRect(find.byType(FloatingActionBar));
+    final actions = tester.getRect(
+      find.ancestor(of: find.text('Retake'), matching: find.byType(Button)),
+    );
     final links = tester.getRect(find.text('Delete All Measurements'));
-    expect(links.bottom, lessThanOrEqualTo(bar.top));
+    expect(links.bottom, lessThanOrEqualTo(actions.top));
     expect(
       tester
           .getSize(

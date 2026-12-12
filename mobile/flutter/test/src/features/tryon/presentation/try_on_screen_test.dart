@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/ui/fit_readout.dart';
-import 'package:apparule/src/core/ui/floating_action_bar.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/swatch.dart';
 import 'package:apparule/src/features/body/data/body_repository.dart';
 import 'package:apparule/src/features/body/data/body_repository_fake.dart';
@@ -177,25 +177,25 @@ void main() {
           expect(find.text('Save'), findsNothing);
         });
 
-        testWidgets('the order row floats in the shared action bar and the '
-            'last row rests clear of it', (tester) async {
+        testWidgets('the order row ends the content, after the '
+            'last row', (tester) async {
           await _pump(tester, brightness: brightness, platform: platform);
           expect(tester.takeException(), isNull);
           expect(
             find.descendant(
-              of: find.byType(FloatingActionBar),
+              of: find.byType(AppEndAction),
               matching: find.text('Order This'),
             ),
             findsOneWidget,
           );
           expect(
             find.descendant(
-              of: find.byType(FloatingActionBar),
+              of: find.byType(AppEndAction),
               matching: find.text('₦148,000'),
             ),
             findsOneWidget,
           );
-          final bar = tester.getRect(find.byType(FloatingActionBar));
+          final bar = tester.getRect(find.byType(AppEndAction));
           expect(
             tester.getRect(find.text('Original')).bottom,
             lessThan(bar.top),
@@ -296,10 +296,11 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Save'));
     await _settle(tester);
-    expect(
-      (repo as TryOnRepositoryFake).saved.single,
-      (postId: 'p1', fabricId: 'lace', colourId: 'rose'),
-    );
+    expect((repo as TryOnRepositoryFake).saved.single, (
+      postId: 'p1',
+      fabricId: 'lace',
+      colourId: 'rose',
+    ));
   });
 
   group('loading', () {
@@ -411,10 +412,10 @@ void main() {
   ) async {
     await _pump(tester, size: const Size(1194, 834));
     final stage = tester.getRect(find.byType(TryOnBodyStage));
-    final bar = tester.getRect(find.byType(FloatingActionBar));
+    final bar = tester.getRect(find.byType(AppEndAction));
     final fabric = tester.getRect(find.text('Satin'));
-    expect(stage.bottom, lessThanOrEqualTo(bar.top));
     expect(stage.right, lessThanOrEqualTo(fabric.left));
+    expect(stage.right, lessThanOrEqualTo(bar.left));
     expect(fabric.bottom, lessThanOrEqualTo(bar.top));
     expect(tester.takeException(), isNull);
   });

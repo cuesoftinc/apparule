@@ -165,7 +165,10 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
               label: context.l10n.adsReceipts,
               onPressed: () => const AdReceiptsRoute().push<void>(context),
             ),
-      actions: inline ? const <Widget>[] : create,
+      actionPlacement: AppActionPlacement.endOfContent,
+      actions: inline || state is! AsyncData || campaigns!.isEmpty
+          ? const <Widget>[]
+          : create,
       body: switch (state) {
         AsyncData(:final value) when value.isEmpty => switch (ads) {
           CapabilityAnswer.pending => const _Skeleton(),
@@ -430,6 +433,7 @@ class _Body extends ConsumerWidget {
             gap: AppSpaceTokens.s8,
             children: <Widget>[for (final c in campaigns) row(c)],
           ),
+          const AppScreenTail(),
         ],
       ),
     );

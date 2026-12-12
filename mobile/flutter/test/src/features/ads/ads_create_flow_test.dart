@@ -1,6 +1,6 @@
 import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' show Image;
+import 'package:material_ui/material_ui.dart' show Image, Scrollable;
 
 import 'ads_screens_test.dart' show open;
 
@@ -13,6 +13,11 @@ void main() {
     expect(find.text('People see it labelled Sponsored.'), findsOneWidget);
 
     // Continue waits for a post and a headline: nothing happens yet.
+    await tester.scrollUntilVisible(
+      find.text('Continue'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
     expect(find.text('Choose What to Promote'), findsOneWidget);
@@ -21,6 +26,11 @@ void main() {
     await tester.tap(find.byType(Image).first);
     await tester.pumpAndSettle();
     expect(find.text('0 of 40 characters'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.text('Continue'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
 
@@ -40,6 +50,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
     expect(find.text('About 4.2k people can see this'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Continue'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
 
@@ -51,6 +66,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('Estimate'), findsOneWidget);
     expect(find.textContaining('VAT'), findsWidgets);
+    await tester.scrollUntilVisible(
+      find.text('Continue'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
 
@@ -61,6 +81,11 @@ void main() {
     expect(find.text('Total'), findsOneWidget);
     expect(find.text('Ad review takes up to a day'), findsOneWidget);
     final before = (await ads.campaigns()).length;
+    await tester.scrollUntilVisible(
+      find.text('Submit for Review'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('Submit for Review'));
     await tester.pumpAndSettle();
 

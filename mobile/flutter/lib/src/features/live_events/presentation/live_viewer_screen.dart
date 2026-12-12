@@ -12,7 +12,7 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/broadcast_parts.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/floating_bar_host.dart';
+import 'package:apparule/src/core/ui/floating_composer_host.dart';
 import 'package:apparule/src/core/ui/focus_photo.dart';
 import 'package:apparule/src/core/ui/live_badge.dart';
 import 'package:apparule/src/core/ui/live_chat_parts.dart';
@@ -521,7 +521,7 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
       resizeToAvoidBottomInset: false,
       body: ended
           ? stage
-          : FloatingBarHost(
+          : FloatingComposerHost(
               body: stage,
               bar: _loading
                   ? const _ComposerSkeleton()

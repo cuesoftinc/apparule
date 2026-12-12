@@ -3,8 +3,9 @@ import 'package:apparule/src/core/ui/live_badge.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The Figma `Story Ring` Kind axis (276:910).
-enum StoryRingKind { unseen, seen, live, ownAdd }
+/// The Figma `Story Ring` Kind axis (276:910), plus [none]: a person with no
+/// story, the bare photo filling its circle with no ring.
+enum StoryRingKind { unseen, seen, live, ownAdd, none }
 
 /// The Figma `Story Ring` Size axis: L 72, S 44, XL 86 for a profile header
 /// (Instagram's avatar) and Post 40 for a feed post's header (a 32 photo in
@@ -59,11 +60,14 @@ class StoryRing extends StatelessWidget {
     final ring = switch (kind) {
       StoryRingKind.unseen || StoryRingKind.live => colors.accentDefault,
       StoryRingKind.seen => colors.lineHairline,
-      StoryRingKind.ownAdd => null,
+      StoryRingKind.ownAdd || StoryRingKind.none => null,
     };
     final ringWidth = kind == StoryRingKind.seen ? 1.0 : 2.0;
     final ringBox = large ? box : 32.0;
-    final photo = kind == StoryRingKind.ownAdd ? ringBox : size.photo;
+    final bare =
+        kind == StoryRingKind.ownAdd ||
+        (kind == StoryRingKind.none && large && size != StoryRingSize.post);
+    final photo = bare ? ringBox : size.photo;
     final body = SizedBox.square(
       dimension: box,
       child: Stack(
@@ -88,6 +92,9 @@ class StoryRing extends StatelessWidget {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: colors.bgRaised,
+            ),
+            foregroundDecoration: BoxDecoration(
+              shape: BoxShape.circle,
               border: Border.all(color: colors.lineHairline),
             ),
             child: Stack(
@@ -134,11 +141,17 @@ class StoryRing extends StatelessWidget {
         ],
       ),
     );
-    if (onPressed == null && kind == StoryRingKind.ownAdd && !addBadge) {
+    if (onPressed == null &&
+        (kind == StoryRingKind.none ||
+            (kind == StoryRingKind.ownAdd && !addBadge))) {
       return Semantics(
         image: true,
         label: semanticLabel ?? name,
-        child: ExcludeSemantics(child: body),
+        child: ExcludeSemantics(
+          child: size == StoryRingSize.post
+              ? SizedBox.square(dimension: 44, child: Center(child: body))
+              : body,
+        ),
       );
     }
     return AppTapArea(

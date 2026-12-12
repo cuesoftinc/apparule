@@ -11,6 +11,7 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/guide_page.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/page_dots.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/features/clients/data/client_book_repository.dart';
 import 'package:apparule/src/features/measurements/data/capture_guide_flag.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -203,8 +204,7 @@ class _CaptureGuideScreenState extends ConsumerState<CaptureGuideScreen> {
       );
     }
 
-    // The header and Skip, the pages and their dots; Next floats over the
-    // foot of the page, under the dots.
+    // The header and Skip, the pages and their dots; Next ends each page.
     return AppScreen(
       title: l10n.guideTitle,
       onBack: onBack,
@@ -220,6 +220,7 @@ class _CaptureGuideScreenState extends ConsumerState<CaptureGuideScreen> {
           onPressed: lastPage ? _finish : next,
         ),
       ],
+      actionPlacement: AppActionPlacement.endOfContent,
       body: Column(
         children: <Widget>[
           Expanded(
@@ -231,10 +232,15 @@ class _CaptureGuideScreenState extends ConsumerState<CaptureGuideScreen> {
                 final step = steps[index];
                 return SingleChildScrollView(
                   padding: const EdgeInsets.all(AppLayoutTokens.pageMargin),
-                  child: GuidePage(
-                    step: step.step,
-                    title: step.title,
-                    bullets: step.bullets,
+                  child: Column(
+                    children: <Widget>[
+                      GuidePage(
+                        step: step.step,
+                        title: step.title,
+                        bullets: step.bullets,
+                      ),
+                      const AppScreenTail(),
+                    ],
                   ),
                 );
               },

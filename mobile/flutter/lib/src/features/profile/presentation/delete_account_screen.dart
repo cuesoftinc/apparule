@@ -187,14 +187,16 @@ class DeleteAccountScreen extends ConsumerWidget {
                     ...list,
                     // An iPad window: the buttons directly under the list,
                     // Delete My Account first (Figma 1005:15781).
-                    if (wide) youInlineActions(actions),
+                    if (wide)
+                      youInlineActions(actions)
+                    else
+                      const AppScreenTail(),
                   ],
                 ),
               ),
       ),
-      actions: wide && !failed
-          ? const <Widget>[]
-          : youActions(context, actions),
+      actions: wide || failed ? const <Widget>[] : actions,
+      actionPlacement: AppActionPlacement.endOfContent,
     );
     // An iPad window (C84): the Figma iPad page (1005:15781), plain, on the
     // region's margins, the list at the readable width in one column.
