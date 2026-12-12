@@ -2,7 +2,8 @@ import 'dart:async' show Timer, unawaited;
 import 'dart:math' as math;
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
-
+import 'package:apparule/src/core/paging/paged_notifier.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/share_links.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
@@ -11,10 +12,12 @@ import 'package:apparule/src/core/ui/adaptive/top_toast.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
+import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/feed_tabs.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
+import 'package:apparule/src/core/ui/progress.dart';
 import 'package:apparule/src/core/ui/reel_player.dart';
 import 'package:apparule/src/core/ui/reel_video.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
@@ -83,14 +86,31 @@ final reelByIdProvider = FutureProvider.autoDispose.family<Reel, String>(
 /// The two Reels tabs in the header.
 enum ReelsTab { reels, following }
 
-/// The Reels of a tab, newest first.
+/// The Reels of a tab a page at a time; the pager asks for the next page
+/// when the viewer is within [_reelsAhead] Reels of the end.
+// The family provider type has no public name.
 // ignore: specify_nonobvious_property_types
-final reelsListProvider = FutureProvider.autoDispose
-    .family<List<Reel>, ReelsTab>(
-      (ref, tab) => ref
-          .watch(reelRepositoryProvider)
-          .reels(following: tab == ReelsTab.following),
+final reelsListProvider = AsyncNotifierProvider.autoDispose
+    .family<ReelsListNotifier, PagedState<Reel>, ReelsTab>(
+      ReelsListNotifier.new,
     );
+
+/// How many Reels before the last one the next page is asked for.
+const int _reelsAhead = 3;
+
+class ReelsListNotifier extends PagedNotifier<Reel> {
+  ReelsListNotifier(this.tab);
+
+  final ReelsTab tab;
+
+  @override
+  Future<PagedPage<Reel>> fetchPage(String? cursor) => ref
+      .read(reelRepositoryProvider)
+      .reelsPage(following: tab == ReelsTab.following, cursor: cursor);
+
+  @override
+  Object keyOf(Reel item) => item.id;
+}
 
 /// The Reels tab: the Figma `Reels` frames. Full-screen vertical Reels that
 /// snap one at a time, autoplay with the track filling, a Sound Toggle (tap
@@ -162,7 +182,16 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     unawaited(_play.repeat());
   }
 
+  /// Asks for the next page once the viewer is within [_reelsAhead] Reels of
+  /// the last one loaded.
+  void _loadAhead(int index, int length) {
+    if (index >= length - _reelsAhead) {
+      unawaited(ref.read(reelsListProvider(_tab).notifier).loadMore());
+    }
+  }
+
   void _onPage(int index, List<Reel> reels) {
+    _loadAhead(index, reels.length);
     setState(() {
       _index = index;
       _held = false;
@@ -344,14 +373,17 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     final ground = context.windowClass.hasRail
         ? context.appColors.bgImmersive
         : dark.extension<AppColors>()!.bgImmersive;
-    final listed = withoutBlocked<List<Reel>>(
+    final paged = withoutBlocked<PagedState<Reel>>(
       ref.watch(reelsListProvider(_tab)),
       ref.watch(blockedAuthorsProvider),
-      (reels, blocked) => <Reel>[
-        for (final r in reels)
-          if (!blocked(r.designer)) r,
-      ],
+      (state, blocked) => state.copyWith(
+        items: <Reel>[
+          for (final r in state.items)
+            if (!blocked(r.designer)) r,
+        ],
+      ),
     );
+    final listed = paged.whenData((state) => state.items);
     final firstId = widget.initialReelId;
     final first = firstId == null || _tab != ReelsTab.reels
         ? null
@@ -399,6 +431,27 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
             ),
           ),
         ),
+        if (paged.value case final state?
+            when state.items.isNotEmpty &&
+                _index >= state.items.length - 1 &&
+                (state.loadingMore || state.loadMoreError != null))
+          Positioned(
+            left: 0,
+            right: 0,
+            top: MediaQuery.paddingOf(context).top + 44 + 8,
+            child: Center(
+              child: state.loadMoreError != null
+                  ? Button(
+                      label: context.l10n.homeTryAgain,
+                      kind: ButtonKind.secondary,
+                      size: ButtonSize.sm,
+                      onPressed: () => unawaited(
+                        ref.read(reelsListProvider(_tab).notifier).retry(),
+                      ),
+                    )
+                  : const AppSpinner(size: 22),
+            ),
+          ),
         if (_toast != null)
           Positioned(
             left: AppSpaceTokens.s16,
@@ -728,6 +781,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
       if (!mounted) return;
       _syncDuration(reels);
       _warmNext(reels);
+      _loadAhead(_index, reels.length);
     });
     final now = ref.read(clockProvider)();
     return PageView.builder(
