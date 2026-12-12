@@ -378,7 +378,7 @@ describe("states", () => {
       notFound: true,
     });
     show({ variant: "dialog", onClose });
-    expect(screen.getByText("This post isn't available")).toBeInTheDocument();
+    expect(screen.getByText("This post isn’t available")).toBeInTheDocument();
     expect(
       screen.getByText("It may have been removed or made private."),
     ).toBeInTheDocument();

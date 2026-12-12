@@ -397,7 +397,7 @@ export function PostDetailView({
         <EmptyState
           context="feed"
           icon={Lock}
-          title={t("This post isn't available")}
+          title={t("This post isn’t available")}
           line={t("It may have been removed or made private.")}
           ctaLabel={t("Back to Home")}
           onCta={() => {
@@ -412,7 +412,7 @@ export function PostDetailView({
     return (
       <div className="grid min-h-80 place-items-center">
         <ErrorState
-          title={t("This post isn't available")}
+          title={t("This post isn’t available")}
           body={t("It may have been removed, or the connection dropped.")}
           onRetry={detail.retry}
         />

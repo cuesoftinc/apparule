@@ -60,6 +60,7 @@ export function useOrder(id: string) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [noAccess, setNoAccess] = useState(false);
+  const [notFound, setNotFound] = useState(false);
 
   const load = useCallback(
     () =>
@@ -68,13 +69,13 @@ export function useOrder(id: string) {
           setOrder(fetched);
           setError(null);
           setNoAccess(false);
+          setNotFound(false);
           setLoading(false);
         },
         (e: unknown) => {
           // A party-only read answers 404 (or 403) to everyone else.
-          setNoAccess(
-            e instanceof ApiError && (e.status === 404 || e.status === 403),
-          );
+          setNoAccess(e instanceof ApiError && e.status === 403);
+          setNotFound(e instanceof ApiError && e.status === 404);
           setError(e instanceof Error ? e.message : "Failed to load order");
           setLoading(false);
         },
@@ -103,6 +104,7 @@ export function useOrder(id: string) {
     loading,
     error,
     noAccess,
+    notFound,
     reload,
     quote: (quoteCents: number, dueAt: string) =>
       run(() => ordersRepo.quote(id, quoteCents, dueAt)),

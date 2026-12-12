@@ -16,8 +16,9 @@ import { Pressable } from "@/components/ui/Pressable";
 import type { ReactNode } from "react";
 import clsx from "clsx";
 import { ChevronLeft, Lock } from "@/components/icons";
-import { Button } from "@/components/ui/Button";
 import { PaneError } from "@/components/dashboard/settings/PaneParts";
+import { PageState } from "@/components/dashboard/page-scaffold";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { OrderActionSkeleton, OrderDetailSkeleton } from "./OrdersSkeletons";
 import { Bone } from "@/components/ui/Skeleton";
 import { useT } from "@/i18n/I18nProvider";
@@ -178,23 +179,43 @@ export function OrderPaneNoAccess({
   const t = useT();
   return (
     <OrderPane title={title} onBack={onBack} testId="order-pane-no-access">
-      <div
-        role="alert"
-        className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-16 text-center"
-      >
-        <span className="mb-1 grid size-[60px] place-items-center rounded-pill bg-accent-tint text-accent">
-          <Lock size={24} aria-hidden />
-        </span>
-        <h3 className="font-display text-body-lg font-bold text-text">
-          {t("You can't view this order")}
-        </h3>
-        <p className="max-w-80 text-body text-text-2">
-          {t("Only the buyer and the designer can see an order.")}
-        </p>
-        <Button kind="secondary" size="sm" className="mt-2" onClick={onBack}>
-          {t("Back to Orders")}
-        </Button>
-      </div>
+      <PageState>
+        <EmptyState
+          context="profile"
+          icon={Lock}
+          title={t("You can’t view this order")}
+          line={t("Only the buyer and the designer can see an order.")}
+          ctaLabel={t("Back to Orders")}
+          onCta={onBack}
+        />
+      </PageState>
+    </OrderPane>
+  );
+}
+
+/** The order the API cannot find (a 404): the same state the post and the profile draw. */
+export function OrderPaneNotFound({
+  title,
+  onBack,
+}: {
+  title: string;
+  onBack: () => void;
+}) {
+  const t = useT();
+  return (
+    <OrderPane title={title} onBack={onBack} testId="order-pane-not-found">
+      <PageState>
+        <EmptyState
+          context="profile"
+          icon={Lock}
+          title={t("This order isn’t available")}
+          line={t(
+            "It may have been removed, or you may not have access to it.",
+          )}
+          ctaLabel={t("Back to Orders")}
+          onCta={onBack}
+        />
+      </PageState>
     </OrderPane>
   );
 }
