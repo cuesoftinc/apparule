@@ -12,7 +12,7 @@ from aiokafka import AIOKafkaConsumer, AIOKafkaProducer, TopicPartition
 from .client import connection_kwargs
 from .config import Config
 from .dispatcher import Dispatcher
-from .idle import Activity, committed_everything
+from .idle import Activity, committed_everything, has_lag
 
 log = logging.getLogger("tryon.worker")
 
@@ -84,6 +84,9 @@ class Consumer:
 
     async def caught_up(self) -> bool:
         return await committed_everything(self._consumer, self.activity)
+
+    async def has_lag(self) -> bool:
+        return await has_lag(self._consumer)
 
     async def _run(self) -> None:
         # Runs until stop(): no message or broker error ends it.

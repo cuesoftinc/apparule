@@ -17,6 +17,7 @@ import (
 
 	"github.com/cuesoftinc/apparule/api/common/internal/config"
 	"github.com/cuesoftinc/apparule/api/common/internal/handler"
+	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/outbox"
 )
 
@@ -424,5 +425,14 @@ func TestAConsumerThatStopsWithAnErrorEndsTheGroup(t *testing.T) {
 		}
 	case <-time.After(time.Second):
 		t.Fatal("the group outlived a consumer that stopped")
+	}
+}
+
+func TestEveryTryOnRequestWakesTheTryOnWorker(t *testing.T) {
+	b := build(t, true)
+	for _, event := range []string{kafka.EventTryOnRenderRequested, kafka.EventTryOnGarmentRequested} {
+		if got := b.dispatcher.BaseFor(event); got != "http://tryon.invalid" {
+			t.Fatalf("%s wakes %q; want the try on worker", event, got)
+		}
 	}
 }
