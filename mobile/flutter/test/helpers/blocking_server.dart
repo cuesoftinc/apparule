@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/data/not_found.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/sample/sample_conversations.dart';
 import 'package:apparule/src/features/ads/data/ads_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/feed_repository_fake.dart';
@@ -192,8 +193,13 @@ class BlockingConversations extends ConversationRepositoryFake {
   }
 
   @override
-  Future<List<ConversationSummary>> inbox() async =>
-      (await super.inbox()).where(_shown).toList();
+  Future<PagedPage<ConversationSummary>> inboxPage({String? cursor}) async {
+    final page = await super.inboxPage(cursor: cursor);
+    return PagedPage<ConversationSummary>(
+      page.items.where(_shown).toList(),
+      page.nextCursor,
+    );
+  }
 }
 
 /// The fake set wired to one [BlockingServer]: what the block tests and the

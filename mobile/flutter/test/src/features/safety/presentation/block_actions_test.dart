@@ -345,7 +345,7 @@ void main() {
     expect((await container.read(profile.future)).profile.username, designer);
     expect(following, contains(followed));
     expect(
-      (await container.read(inboxProvider.future)).map((c) => c.id),
+      (await container.read(inboxProvider.future)).items.map((c) => c.id),
       contains(direct.id),
     );
 
@@ -375,7 +375,7 @@ void main() {
       isNot(contains(followed)),
     );
     expect(
-      (await container.read(inboxProvider.future)).map((c) => c.id),
+      (await container.read(inboxProvider.future)).items.map((c) => c.id),
       isNot(contains(direct.id)),
     );
   });
