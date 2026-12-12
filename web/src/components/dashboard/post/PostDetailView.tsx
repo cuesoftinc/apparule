@@ -75,7 +75,8 @@ export interface PostDetailViewProps {
   onClose?: () => void;
   onBack?: () => void;
   onRequest?: (post: Post) => void;
-  onOverflow?: (post: Post) => void;
+  /** The header's More options control is passed, so a menu can open beside it. */
+  onOverflow?: (post: Post, anchor?: HTMLElement) => void;
 }
 
 /**
@@ -593,7 +594,7 @@ export function PostDetailView({
           <Pressable
             type="button"
             aria-label={t("More options")}
-            onClick={() => onOverflow(post)}
+            onClick={(event) => onOverflow(post, event.currentTarget)}
             className={ICON_BTN}
           >
             <MenuGlyph />
