@@ -43,7 +43,12 @@ export function isDenied(error: unknown): boolean {
 
 const START = { support: "ok", permission: "unknown" } as const;
 
-export function useCameraGate(enabled: boolean) {
+/**
+ * `session` is how long a press of Turn On Camera is remembered: a person who
+ * allowed the camera is not asked again when the creator leaves capture and
+ * comes back to it (Choose Another), only after the creator closes.
+ */
+export function useCameraGate(enabled: boolean, session = enabled) {
   const [env, setEnv] = useState<{
     support: CameraSupport;
     permission: CameraPermission;
@@ -75,9 +80,12 @@ export function useCameraGate(enabled: boolean) {
       alive = false;
       if (watched) watched.onchange = null;
       setEnv(START);
-      setAsked(false);
     };
   }, [enabled]);
+
+  useEffect(() => {
+    if (!session) setAsked(false);
+  }, [session]);
 
   const ask = useCallback(() => setAsked(true), []);
   return { gate: cameraGate({ ...env, asked }), ask };
