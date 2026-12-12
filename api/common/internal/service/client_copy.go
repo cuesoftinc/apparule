@@ -171,6 +171,13 @@ func (s *Services) SendClientCopy(ctx context.Context, p *Principal, clientID st
 		if err != nil {
 			return err
 		}
+		brand, err := repository.DesignerBrandName(ctx, tx, p.AccountID)
+		if err != nil {
+			return err
+		}
+		if brand != "" {
+			display = brand
+		}
 		if display == "" {
 			display = p.Username
 		}
