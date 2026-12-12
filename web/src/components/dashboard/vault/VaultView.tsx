@@ -160,7 +160,13 @@ export function VaultView({
   };
 
   const exportSession = (session: MeasurementSession, format: "csv" | "pdf") =>
-    vault.exportSession(session.id, format).then(
+    vault
+      .exportSession(
+        session.id,
+        format,
+        units.system === "metric" ? "cm" : "in",
+      )
+      .then(
       ({ url }) => {
         const anchor = document.createElement("a");
         anchor.href = url;

@@ -2128,18 +2128,21 @@ export class MockStore {
     sessionId: string,
     username: string,
     format: "csv" | "pdf",
+    unit: "cm" | "in" = "in",
   ): { url: string; format: string } {
     const session = this.session(sessionId, username);
     if (format === "pdf") {
+      const inches = unit === "in";
+      const length = (cm: number) =>
+        inches ? `${(cm / 2.54).toFixed(1)} in` : `${cm.toFixed(1)} cm`;
+      const height = session.input_height_cm;
       const pdf = minimalPdf([
-        "Apparule — measurement session export",
-        `Session ${session.id} · method ${session.method}`,
+        "Apparule — measurements",
         `Captured ${new Date(session.created_at).toDateString()}`,
+        ...(height === null ? [] : [`Height ${length(height)}`]),
         "",
         ...session.measurements.map(
-          (m) =>
-            `${m.name}: ${m.value_cm} cm (${m.source}` +
-            `${m.confidence !== null ? `, confidence ${m.confidence}` : ""})`,
+          (m) => `${m.name.replace(/_/g, " ")}: ${length(m.value_cm)}`,
         ),
       ]);
       return {
