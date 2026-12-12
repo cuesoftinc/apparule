@@ -36,7 +36,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The ring a designer's avatar wears: Unseen for a live or unseen story,
-/// otherwise Seen.
+/// Seen for a seen one, none when there is no story.
 StoryRingKind storyRingOf(String username, List<StoryTrayEntry> tray) {
   for (final entry in tray) {
     if (entry.username != username) continue;
@@ -45,7 +45,7 @@ StoryRingKind storyRingOf(String username, List<StoryTrayEntry> tray) {
       _ => StoryRingKind.seen,
     };
   }
-  return StoryRingKind.seen;
+  return StoryRingKind.none;
 }
 
 /// "19 hours ago", "2 days ago": the age line under a card.

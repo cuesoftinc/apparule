@@ -116,7 +116,7 @@ class ProfileHeader extends StatelessWidget {
       image: image,
       size: StoryRingSize.xl,
       kind: designer
-          ? (hasStory ? StoryRingKind.unseen : StoryRingKind.seen)
+          ? (hasStory ? StoryRingKind.unseen : StoryRingKind.none)
           : StoryRingKind.ownAdd,
       addBadge: designer || addStory,
       onPressed: onAvatar,

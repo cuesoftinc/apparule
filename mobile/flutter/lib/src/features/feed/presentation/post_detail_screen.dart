@@ -442,7 +442,7 @@ class _PostPanes extends ConsumerWidget {
     final post = this.post;
     final tray = ref.watch(homeStoryTrayProvider).value ?? const [];
     final ring = post == null
-        ? StoryRingKind.seen
+        ? StoryRingKind.none
         : storyRingOf(post.designer.username, tray);
     final page = MediaQuery.sizeOf(context);
     final safe = MediaQuery.paddingOf(context);
