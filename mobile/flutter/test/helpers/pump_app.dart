@@ -19,6 +19,7 @@ import 'package:apparule/src/features/measurements/data/measurement_repository.d
 import 'package:apparule/src/features/messaging/data/conversation_repository.dart';
 import 'package:apparule/src/features/models/data/models_repository.dart';
 import 'package:apparule/src/features/orders/data/order_repository.dart';
+import 'package:apparule/src/features/press/data/press_repository.dart';
 import 'package:apparule/src/features/profile/data/notification_repository.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:apparule/src/features/profile/data/roles_repository.dart';
@@ -30,6 +31,7 @@ import 'package:apparule/src/features/safety/data/safety_repository.dart';
 import 'package:apparule/src/features/sketch/data/sketch_repository.dart';
 import 'package:apparule/src/features/stories/data/story_repository.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository.dart';
+import 'package:apparule/src/features/wholesale/data/wholesale_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -78,6 +80,8 @@ extension PumpApp on WidgetTester {
     PortraitRepository? portraitRepository,
     SketchRepository? sketchRepository,
     ModelsRepository? modelsRepository,
+    PressRepository? pressRepository,
+    WholesaleRepository? wholesaleRepository,
     ClientBookRepository? clientBookRepository,
     BroadcastService? broadcastService,
     ViewerPersona? viewerPersona,
@@ -121,6 +125,8 @@ extension PumpApp on WidgetTester {
             portraitRepository: portraitRepository,
             sketchRepository: sketchRepository,
             modelsRepository: modelsRepository,
+            pressRepository: pressRepository,
+            wholesaleRepository: wholesaleRepository,
             clientBookRepository: clientBookRepository,
             broadcastService: broadcastService,
             viewerPersona: viewerPersona,

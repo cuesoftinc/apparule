@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/paged_children_view.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/badge.dart';
@@ -141,25 +142,31 @@ class _StaffVerificationsScreenState
             ),
             Expanded(
               child: switch (queue) {
-                AsyncValue(:final value?) when value.isEmpty =>
+                AsyncValue(:final value?)
+                    when value.items.isEmpty && !value.hasMore =>
                   LiveStateView.empty(
                     icon: AppIcons.shieldCheck,
                     title: l10n.staffVerificationsEmpty,
                   ),
-                AsyncValue(:final value?) => ListView(
-                  padding: const EdgeInsets.only(bottom: AppSpaceTokens.s24),
-                  children: <Widget>[
-                    for (final item in value)
-                      _QueueItem(
-                        key: ValueKey<String>(
-                          '${item.kind.name}:${item.person.username}',
+                AsyncValue(:final value?) =>
+                  PagedChildrenView<StaffVerification>(
+                    state: value,
+                    notifier: ref.read(
+                      staffQueueProvider((_kind, _state)).notifier,
+                    ),
+                    screenInsets: false,
+                    children: <Widget>[
+                      for (final item in value.items)
+                        _QueueItem(
+                          key: ValueKey<String>(
+                            '${item.kind.name}:${item.person.username}',
+                          ),
+                          item: item,
+                          onApprove: () => unawaited(_approve(item)),
+                          onReject: () => unawaited(_reject(item)),
                         ),
-                        item: item,
-                        onApprove: () => unawaited(_approve(item)),
-                        onReject: () => unawaited(_reject(item)),
-                      ),
-                  ],
-                ),
+                    ],
+                  ),
                 AsyncError() => LiveLoadFailed(
                   title: l10n.staffVerificationsLoadFailed,
                   onRetry: () => ref.invalidate(staffQueueProvider),
