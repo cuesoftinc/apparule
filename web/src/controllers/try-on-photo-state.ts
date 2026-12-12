@@ -1,7 +1,7 @@
 // What the Photo tab shows (R59): the picture's state machine. The hook
 // (use-try-on-photo.ts) moves it; this file is the pure part.
 import type { PersonKind } from "@/models";
-import type { RenderOutcome } from "./try-on-render";
+import type { NoPersonNext, RenderOutcome } from "./try-on-render";
 
 export interface Picture {
   imageUrl: string;
@@ -16,8 +16,8 @@ export type PhotoState =
   | { kind: "ready"; picture: Picture }
   /** The shopper's own photo needs their OK before it is sent. */
   | { kind: "consent" }
-  /** No photo and no body: hand off to the vault. */
-  | { kind: "no_person" }
+  /** Nobody to draw: hand off to the vault, to add a photo or measurements, or to choose the body look. */
+  | { kind: "no_person"; next: NoPersonNext }
   | { kind: "rate_limited"; previous: Picture | null }
   | { kind: "failed"; reason: "timeout" | "error"; offline: boolean }
   /** The shopper deleted their pictures of this look. */
@@ -55,7 +55,7 @@ export function stateForOutcome(
     case "consent_required":
       return declined ? { kind: "off" } : { kind: "consent" };
     case "no_person":
-      return { kind: "no_person" };
+      return { kind: "no_person", next: outcome.next };
     case "rate_limited":
       return { kind: "rate_limited", previous };
     case "capability_off":

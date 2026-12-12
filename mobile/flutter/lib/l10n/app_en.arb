@@ -2141,6 +2141,10 @@
     "description": "Under the picture: it is generated and the fit is read in the 3D view."
   },
   "tryOnPhotoFailedLine": "Your picture could not be shown.",
+  "tryOnNeedsLookTitle": "Choose Your Body Look",
+  "tryOnNeedsLookLine": "Your measurements are saved. Choose your body look so this look can be shown on you.",
+  "tryOnNeedsLookCta": "Choose Body Look",
+  "tryOnNeedsPersonLine": "Add your photo or measurements to see this look on you.",
   "tryOnPhotoRateLimitedLine": "Try again in a few minutes",
   "@tryOnPhotoRateLimitedLine": {
     "description": "Shown in place of the picture when the server asks the app to slow down."

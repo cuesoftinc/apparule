@@ -12,6 +12,7 @@ import type {
   TryOnLook,
 } from "@/models";
 import { uuid } from "@/lib/uuid";
+import { bodyLookOf } from "./body-look";
 import { MockApiError } from "./http";
 import { getStore } from "./store";
 
@@ -152,7 +153,8 @@ export function fit(postId: string, viewer: string): FitAnswer {
 /**
  * POST /posts/{id}/try-on/render: the first ask for a choice answers 202
  * (rendering), the next 200 with the stand-in picture; 409 no_person without
- * a complete vault session, 409 consent_required until the shopper answers,
+ * a complete vault session (next capture_photo) or, after Not Now, without a
+ * chosen body look (next choose_look), 409 consent_required until the shopper answers,
  * then their photo (allowed) or their 3D body (not now).
  */
 export function renderPicture(
@@ -169,9 +171,19 @@ export function renderPicture(
       "no_person",
       "Add your measurements to see yourself in this look",
       409,
+      { next: "capture_photo" },
     );
   }
   const consent = state().consent.get(viewer);
+  // Not Now on the photo: the body stands in only once its look is chosen.
+  if (consent === false && !bodyLookOf(viewer, "neutral").skin_tone_chosen) {
+    throw new MockApiError(
+      "no_person",
+      "Choose your body look to see yourself in this look",
+      409,
+      { next: "choose_look" },
+    );
+  }
   if (consent === undefined) {
     throw new MockApiError(
       "consent_required",
@@ -214,6 +226,7 @@ export function renderPortrait(viewer: string): RenderAnswer {
       "no_person",
       "No front photo to make a portrait from",
       409,
+      { next: "capture_photo" },
     );
   }
   if (state().consent.get(viewer) !== true) {

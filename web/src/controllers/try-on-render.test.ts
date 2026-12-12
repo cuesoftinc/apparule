@@ -62,8 +62,20 @@ describe("runRender", () => {
     expect(render).toHaveBeenCalledTimes(41);
   });
 
+  it("reads details.next of a no_person refusal", async () => {
+    const render = vi
+      .fn()
+      .mockRejectedValue(
+        new ApiError("no_person", "x", 409, { next: "choose_look" }),
+      );
+    expect(await runRender(render, clock())).toEqual({
+      kind: "no_person",
+      next: "choose_look",
+    });
+  });
+
   it.each([
-    [409, "no_person", { kind: "no_person" }],
+    [409, "no_person", { kind: "no_person", next: "capture_photo" }],
     [409, "consent_required", { kind: "consent_required" }],
     [429, "rate_limited", { kind: "rate_limited" }],
     [503, "capability_unavailable", { kind: "capability_off" }],

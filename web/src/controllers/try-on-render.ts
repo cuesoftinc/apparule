@@ -6,9 +6,12 @@ import type { PersonKind, RenderAnswer } from "@/models";
 export const RENDER_POLL_MS = 3_000;
 export const RENDER_TIMEOUT_MS = 120_000;
 
+/** What the API says is missing: a photo or measurements, or the body look. */
+export type NoPersonNext = "capture_photo" | "choose_look";
+
 export type RenderOutcome =
   | { kind: "ready"; imageUrl: string; personKind: PersonKind }
-  | { kind: "no_person" }
+  | { kind: "no_person"; next: NoPersonNext }
   | { kind: "consent_required" }
   | { kind: "rate_limited" }
   | { kind: "capability_off" }
@@ -31,7 +34,11 @@ const sleep = (ms: number) =>
 function refusal(error: unknown): RenderOutcome {
   if (!(error instanceof ApiError)) return { kind: "error", offline: true };
   if (error.status === 409 && error.code === "no_person") {
-    return { kind: "no_person" };
+    return {
+      kind: "no_person",
+      next:
+        error.details?.next === "choose_look" ? "choose_look" : "capture_photo",
+    };
   }
   if (error.status === 409 && error.code === "consent_required") {
     return { kind: "consent_required" };
