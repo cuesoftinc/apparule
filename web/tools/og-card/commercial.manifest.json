@@ -1,11 +1,9 @@
 {
-  "package": "@cuesoftinc/design-system",
-  "version": "1.126.0",
-  "generator": "74393299d51cd4c92e6e8e5305d164f88f8567e80d21b5efaa37e9370fdc7853",
-  "html": "950cce0de46d0a04fb2159e3877396586a8bf59b888fb1df34e25ee51a86e14d",
-  "image": "ece7786948f8aa6b1ee107560e6734d4082e590dfb6d2cbf9f55da9d0cb7f508",
+  "generator": "c45ec8355306725f22373da4913a19feaad7038ce7c946915a1c461faddacd14",
+  "html": "341bb1aa65a19f57fd93db9f568002266a036ad294cf9994f59fba2b399ad0ec",
+  "image": "d5229537d65a32c5995c81c737605ce801edfc97089f1606b0a50cbd34cee67f",
   "fit": {
-    "headline": 62,
+    "headline": 60,
     "sub": 30
   }
 }
