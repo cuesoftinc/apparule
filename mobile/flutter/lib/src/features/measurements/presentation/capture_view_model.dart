@@ -70,6 +70,11 @@ abstract class CaptureState with _$CaptureState {
     /// The camera acquired and previewing.
     @Default(false) bool cameraReady,
 
+    /// A hardware camera is open but has not read a frame yet: the view is
+    /// neither ready nor timed until its first light reading, so a camera that
+    /// shows nothing is never called ready.
+    @Default(false) bool awaitingLight,
+
     /// The lens in use and whether the device has another to switch to.
     @Default(CameraFacing.back) CameraFacing facing,
     @Default(false) bool canFlip,
@@ -226,6 +231,7 @@ class CaptureViewModel extends _$CaptureViewModel {
       if (!ref.mounted) return;
       state = state.copyWith(
         cameraReady: true,
+        awaitingLight: _awaitsLight(camera),
         facing: camera.facing,
         canFlip: camera.canFlip,
       );
@@ -305,7 +311,7 @@ class CaptureViewModel extends _$CaptureViewModel {
   /// control layer). Leaving the screen cancels it (provider dispose).
   void _armAutoCapture() {
     _alignTimer?.cancel();
-    if (!state.autoTimer || state.tooDark) return;
+    if (!state.autoTimer || state.tooDark || state.awaitingLight) return;
     _alignTimer = Timer(kCaptureAlignDelay, _startCountdown);
   }
 
@@ -335,7 +341,12 @@ class CaptureViewModel extends _$CaptureViewModel {
     unawaited(_lightSub?.cancel());
     _lightSub = (camera as LightMeter).lightLevels.listen((luma) {
       final dark = _light.update(luma);
-      if (!ref.mounted || dark == state.tooDark) return;
+      if (!ref.mounted) return;
+      if (state.awaitingLight) {
+        state = state.copyWith(awaitingLight: false);
+        if (!dark && state.step == CaptureStep.camera) _armAutoCapture();
+      }
+      if (dark == state.tooDark) return;
       state = state.copyWith(tooDark: dark);
       if (dark) {
         _disarmAutoCapture();
@@ -347,6 +358,9 @@ class CaptureViewModel extends _$CaptureViewModel {
 
   bool _flipping = false;
 
+  static bool _awaitsLight(CameraService camera) =>
+      camera is LightMeter && (camera as LightMeter).awaitsFirstReading;
+
   /// The flip control: switches between the back and front lens and keeps
   /// the choice for the session. Not while a photo is being taken.
   Future<void> flipCamera() async {
@@ -357,7 +371,11 @@ class CaptureViewModel extends _$CaptureViewModel {
     _disarmAutoCapture();
     // The other lens sees other light: judge it afresh.
     _light.reset();
-    state = state.copyWith(cameraReady: false, tooDark: false);
+    state = state.copyWith(
+      cameraReady: false,
+      tooDark: false,
+      awaitingLight: _awaitsLight(ref.read(cameraServiceProvider)),
+    );
     final camera = ref.read(cameraServiceProvider);
     try {
       final facing = await camera.flip();
@@ -377,7 +395,7 @@ class CaptureViewModel extends _$CaptureViewModel {
   /// beat and any running countdown.
   Future<void> captureNow() async {
     if (state.step != CaptureStep.camera || !state.cameraReady) return;
-    if (_capturing || state.tooDark) return;
+    if (_capturing || state.tooDark || state.awaitingLight) return;
     _disarmAutoCapture();
     await _capturePose();
   }

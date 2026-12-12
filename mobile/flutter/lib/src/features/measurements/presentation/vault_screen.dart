@@ -231,9 +231,11 @@ class VaultLoadError extends ConsumerWidget {
 /// Retake button and the empty-vault CTA (D17).
 Future<void> showCaptureOptionsSheet(BuildContext context, WidgetRef ref) {
   final l10n = context.l10n;
+  // A first scan has nothing to retake.
+  final measured = ref.read(vaultViewModelProvider).value?.isNotEmpty ?? false;
   return Sheet.show<void>(
     context,
-    title: l10n.vaultRetakeSheetTitle,
+    title: measured ? l10n.vaultRetakeSheetTitle : l10n.vaultTakeSheetTitle,
     child: Builder(
       builder: (sheetContext) => Column(
         mainAxisSize: MainAxisSize.min,

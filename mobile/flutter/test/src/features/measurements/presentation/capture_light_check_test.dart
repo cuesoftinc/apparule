@@ -129,4 +129,20 @@ void main() {
     expect(find.text(dark), findsNothing);
     expect(shutter(), findsOneWidget);
   });
+
+  testWidgets('no frame yet: not ready, no timer start, shutter off', (
+    tester,
+  ) async {
+    final camera = CameraServiceFake(awaitsFirstReading: true);
+    await bootToCapture(tester, camera);
+
+    expect(find.text('Ready to Capture'), findsNothing);
+    await tester.tap(find.text('Timer 5s'));
+    await tester.pump(const Duration(seconds: 3));
+    expect(read(tester).countdown, isNull);
+
+    await shine(tester, camera, 120);
+    expect(find.text('Ready to Capture'), findsOneWidget);
+    expect(read(tester).awaitingLight, isFalse);
+  });
 }
