@@ -84,7 +84,8 @@ export function useCameraGate(enabled: boolean, session = enabled) {
   }, [enabled]);
 
   useEffect(() => {
-    if (!session) setAsked(false);
+    if (!session) return;
+    return () => setAsked(false);
   }, [session]);
 
   const ask = useCallback(() => setAsked(true), []);
