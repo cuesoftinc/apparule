@@ -334,13 +334,13 @@ export const CHILD_SAFETY_PAGE = {
         {
           title: N_("Not for anyone under 13"),
           body: N_(
-            "The age question has no choice below 13. If we learn that an account belongs to someone under 13, we suspend it.",
+            "The age question has an under 13 choice, which is refused and stores nothing. If we learn that an account belongs to someone under 13, we suspend it.",
           ),
         },
         {
           title: N_("A parent or guardian approves 13 to 17"),
           body: N_(
-            "Choosing 13 to 17 asks for a parent or guardian’s email, and we email them a link to approve the account. Until they approve, the account can’t use Apparule: it opens only on its Parent Approval screen, and no one else can see it.",
+            "Choosing 13 to 17 asks for a parent or guardian’s name and email, and we email them a link to approve the account. Until they approve, the account can’t use Apparule: it opens only on its Parent Approval screen, and no one else can see it.",
           ),
         },
         {

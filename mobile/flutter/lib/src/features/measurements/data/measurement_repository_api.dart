@@ -409,12 +409,6 @@ class MeasurementRepositoryApi implements MeasurementRepository {
         _errorMessage(error),
       );
     }
-    if (code == 'ai_processing_off') {
-      return CaptureUnavailableException(
-        code,
-        CaptureProblem.photoProcessingOff,
-      );
-    }
     if (code == 'capability_unavailable') {
       return CaptureUnavailableException(code, CaptureProblem.uploadsOff);
     }

@@ -103,8 +103,13 @@ export function useSettings(onSaved?: (account: Account) => void) {
 
   /** Optimistic privacy toggle (MI-18) — rolls back on failure. */
   const setPrivacyPref = useCallback(
-    (key: keyof PrivacyPrefs, value: boolean) =>
-      setGroupPref("privacy_prefs", key, value),
+    async (key: keyof PrivacyPrefs, value: boolean) => {
+      await setGroupPref("privacy_prefs", key, value);
+      // A grant or withdrawal is a new consent record: the history shows it now.
+      if (key === "model_training") {
+        await accountRepo.consent().then(setConsent, () => undefined);
+      }
+    },
     [setGroupPref],
   );
 

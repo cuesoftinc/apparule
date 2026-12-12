@@ -157,6 +157,11 @@
   "ageAdultDetail": "You agree to the terms for yourself.",
   "ageTeen": "I am 13 to 17",
   "ageTeenDetail": "A parent or guardian must agree before you can use Apparule.",
+  "ageUnder13": "I am under 13",
+  "ageUnder13Detail": "Apparule is for people 13 and over.",
+  "ageParentNameLabel": "Parent or Guardian Name",
+  "ageParentNameHint": "Full name",
+  "ageParentNameShort": "Enter at least 2 characters.",
   "ageParentEmailLabel": "Parent or Guardian Email",
   "ageParentEmailHint": "parent@example.com",
   "ageParentEmailHelper": "We will email them a link to approve you.",
@@ -170,6 +175,9 @@
   "@ageParentEmailOwn": {
     "description": "The API refused the parent address because it is the account's own."
   },
+  "ageUnder13Heading": "Apparule Is for 13 and Over",
+  "ageUnder13Body": "We can’t create an account for you yet, and nothing you entered was saved. You are welcome to come back once you are 13.",
+  "ageUnder13SignOut": "Sign Out",
   "parentConsentRow": "Parent Approval",
   "@parentConsentRow": {
     "description": "Settings row and page title for a 13 to 17 account's parent or guardian approval."
@@ -562,12 +570,6 @@
   "@capturePausedBody": {
     "description": "Shown only when the API's own pause sentence (which names when it ends) is missing."
   },
-  "capturePhotoProcessingOffTitle": "Photo processing is off",
-  "capturePhotoProcessingOffBody": "Measuring by camera needs “Process My Photos to Estimate Measurements” in Privacy settings. Turn it on to measure by camera, or enter the measurements by hand.",
-  "@capturePhotoProcessingOffBody": {
-    "description": "Shown when the API answers 409 ai_processing_off to a camera capture; the action opens the Privacy switch."
-  },
-  "capturePhotoProcessingOffAction": "Open Privacy Settings",
   "vaultUnsavedCapture": "1 unsaved capture",
   "@vaultUnsavedCapture": {
     "description": "C7 chip for the capture kept on the phone because its photos were never measured (flows/vault.md §1); opens the capture, which sends them again."
@@ -1703,11 +1705,10 @@
   "@notifPrefAlwaysSent": {
     "description": "B7-mobile Notifications footer (canvas 207:2) — no toggle by design."
   },
-  "privacyAiSection": "AI Processing",
-  "privacyAiToggle": "Process My Photos to Estimate Measurements",
-  "privacyAiHelper": "Required for camera capture. Manual entry stays available if you turn this off.",
+  "privacyTrainingSection": "Model Training",
   "privacyTrainingToggle": "Help Improve Measurements",
   "privacyTrainingHelper": "Use my photos and measurements to train the model. Off until you turn it on, and you can withdraw at any time.",
+  "privacyTrainingTeen": "Not available for ages 13 to 17. Photos from accounts under 18 are never used to train the model.",
   "privacyRetentionSection": "Photo Retention",
   "privacyRetentionBody": "Capture photos are deleted automatically 30 days after a session is saved. Your measurements are kept until you delete them.",
   "@privacyRetentionBody": {

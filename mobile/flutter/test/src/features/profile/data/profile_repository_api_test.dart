@@ -36,7 +36,6 @@ const Map<String, Object?> _account = <String, Object?>{
     'email_digest': true,
   },
   'privacy_prefs': <String, bool>{
-    'ai_processing': true,
     'nearby_recommendations': false,
   },
   'consent': <Map<String, String>>[
@@ -66,7 +65,7 @@ void main() {
     expect(profile?.notificationPrefs.freshnessReminders, isFalse);
     expect(profile?.notificationPrefs.emailDigest, isTrue);
     expect(profile?.privacyPrefs.nearbyRecommendations, isFalse);
-    expect(profile?.privacyPrefs.aiProcessing, isTrue);
+    expect(profile?.isTeen, isFalse);
   });
 
   test(
@@ -269,7 +268,7 @@ void main() {
     await repository.setNotificationPrefs(
       const NotificationPrefs(newRequests: false, emailDigest: true),
     );
-    await repository.setPrivacyPrefs(const PrivacyPrefs(aiProcessing: false));
+    await repository.setPrivacyPrefs(const PrivacyPrefs());
 
     final notifications =
         (jsonDecode(rig.requests[0].body)
@@ -279,7 +278,6 @@ void main() {
     expect(notifications['email_digest'], isTrue);
     expect(jsonDecode(rig.requests[1].body), <String, Object?>{
       'privacy_prefs': <String, bool>{
-        'ai_processing': false,
         'nearby_recommendations': true,
         'model_training': false,
       },
@@ -299,7 +297,6 @@ void main() {
         (options, body) => jsonReply(200, <String, Object?>{
           ..._account,
           'privacy_prefs': <String, bool>{
-            'ai_processing': true,
             'nearby_recommendations': true,
             'model_training': true,
           },
@@ -439,6 +436,28 @@ void main() {
               .having((e) => e.message, 'message', 'The photo must be square.'),
         ),
       );
+    });
+  });
+
+  test('privacy_prefs carries only nearby and model training, and a 13 to 17 '
+      'account reads as a teen', () async {
+    final rig = RecordingDio(
+      (options, body) => jsonReply(200, <String, Object?>{
+        ..._account,
+        'age_band': '13_17',
+      }),
+    );
+    final repository = ProfileRepositoryApi(dio: rig.dio);
+    expect((await repository.me())?.isTeen, isTrue);
+
+    await repository.setPrivacyPrefs(const PrivacyPrefs(modelTraining: true));
+    final sent =
+        (jsonDecode(rig.requests.last.body)
+                as Map<String, Object?>)['privacy_prefs']!
+            as Map<String, Object?>;
+    expect(sent.keys.toSet(), <String>{
+      'nearby_recommendations',
+      'model_training',
     });
   });
 }

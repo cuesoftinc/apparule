@@ -306,7 +306,7 @@ func (s *Services) UpdateMe(ctx context.Context, p *Principal, in MePatch) (*mod
 			for k, v := range *in.PrivacyPrefs {
 				switch k {
 				case "ai_processing":
-					prefs.AIProcessing = v
+					// Retired switch: older app builds still send it.
 				case "nearby_recommendations":
 					prefs.NearbyRecommendations = v
 				case "model_training":

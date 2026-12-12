@@ -29,7 +29,10 @@ vi.mock("../toast-context", () => ({ useToasts: () => ({ showToast }) }));
 const replace = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace }) }));
 vi.mock("@/models/repositories/account-repo", () => ({
-  accountRepo: { sendParentConsent: (e: string) => sendParentConsent(e) },
+  accountRepo: {
+    sendParentConsent: (parent: { name: string; email: string }) =>
+      sendParentConsent(parent),
+  },
 }));
 vi.mock("@/models/repositories/notifications-repo", () => ({
   notificationsRepo: {
@@ -67,6 +70,12 @@ describe("ParentApprovalPane", () => {
     expect(screen.getByText("Expires 14 December 2026")).toBeInTheDocument();
     expect(screen.getByText("Sent To")).toBeInTheDocument();
     expect(screen.getByText("mum@example.com")).toBeInTheDocument();
+    expect(screen.getByTestId("parent-consent-name")).toHaveTextContent(
+      "Ngozi Adeyemi",
+    );
+    expect(screen.getByLabelText("Parent or Guardian Name")).toHaveValue(
+      "Ngozi Adeyemi",
+    );
     const field = screen.getByLabelText("Parent or Guardian Email");
     expect(field).toHaveValue("mum@example.com");
 
@@ -76,7 +85,10 @@ describe("ParentApprovalPane", () => {
       screen.getByRole("button", { name: "Send New Link" }),
     );
 
-    expect(sendParentConsent).toHaveBeenCalledWith("dad@example.com");
+    expect(sendParentConsent).toHaveBeenCalledWith({
+      name: "Ngozi Adeyemi",
+      email: "dad@example.com",
+    });
     expect(showToast).toHaveBeenCalledWith({
       kind: "success",
       message: "Link sent to dad@example.com",
@@ -144,7 +156,34 @@ describe("ParentApprovalPane", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Send New Link" }),
     );
-    expect(sendParentConsent).toHaveBeenCalledWith("mum@example.com");
+    expect(sendParentConsent).toHaveBeenCalledWith({
+      name: "Ngozi Adeyemi",
+      email: "mum@example.com",
+    });
+  });
+
+  it("a new link needs a name, and sends the corrected one", async () => {
+    render(<ParentApprovalPane />);
+    const name = screen.getByLabelText("Parent or Guardian Name");
+    await userEvent.clear(name);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Send New Link" }),
+    );
+    expect(
+      screen.getByText(
+        "Enter your parent or guardian's name (2 to 80 characters).",
+      ),
+    ).toBeInTheDocument();
+    expect(sendParentConsent).not.toHaveBeenCalled();
+
+    await userEvent.type(name, "Tunde Adeyemi");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Send New Link" }),
+    );
+    expect(sendParentConsent).toHaveBeenCalledWith({
+      name: "Tunde Adeyemi",
+      email: "mum@example.com",
+    });
   });
 
   it("another address after a decline is refused in plain words", async () => {

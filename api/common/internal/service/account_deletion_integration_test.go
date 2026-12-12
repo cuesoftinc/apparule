@@ -95,7 +95,7 @@ func TestDeletingADesignerWhoBoughtABoostKeepsTheLedgerAndFinishes(t *testing.T)
 	a.execAll(t,
 		[]any{`UPDATE account SET bio = 'Tailor in town', avatar_url = 'https://example.com/a.jpg', profile_location = '{"city": "Town"}', phone = '+2348012345678',
 			username_changed_at = now(), age_checked_at = now(), is_private = true, notification_prefs = '{"social": false}',
-			privacy_prefs = '{"ai_processing": false}', messaging_restricted_until = now() + interval '7 days',
+			privacy_prefs = '{"nearby_recommendations": false}', messaging_restricted_until = now() + interval '7 days',
 			live_suspended_until = now() + interval '7 days', session_epoch = 4, language = 'fr' WHERE id = $1`, d.AccountID},
 		[]any{`UPDATE designer_profile SET bio = 'Gowns', bank_name = 'A Bank', bank_code = '058', account_last4 = '1234',
 			account_name = 'Ada Obi', recipient_code = 'RCP_1', verified = true, kyc_state = 'verified', kyc_reason = 'checked',

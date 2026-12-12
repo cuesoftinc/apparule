@@ -26,13 +26,14 @@ void main() {
     );
     await AgeConsentRepositoryApi(
       dio: rig.dio,
-    ).requestParentConsent('parent@example.com');
+    ).requestParentConsent('parent@example.com', parentName: 'Ada Parent');
 
     expect(rig.requests.single.options.path, '/api/v1/me/age-band');
     expect(jsonDecode(rig.requests.single.body), <String, Object?>{
       'band': '13_17',
       'parent_consent': true,
       'parent_email': 'parent@example.com',
+      'parent_name': 'Ada Parent',
     });
   });
 
@@ -80,12 +81,13 @@ void main() {
     );
     final status = await AgeConsentRepositoryApi(
       dio: rig.dio,
-    ).sendParentConsent('dad@example.com');
+    ).sendParentConsent('dad@example.com', parentName: 'Dad Ade');
 
     expect(rig.requests.single.options.method, 'POST');
     expect(rig.requests.single.options.path, '/api/v1/me/parent-consent');
     expect(jsonDecode(rig.requests.single.body), <String, Object?>{
       'parent_email': 'dad@example.com',
+      'parent_name': 'Dad Ade',
     });
     expect(status?.parentEmail, 'dad@example.com');
   });
@@ -97,7 +99,9 @@ void main() {
       }),
     );
     await expectLater(
-      AgeConsentRepositoryApi(dio: rig.dio).sendParentConsent('d@example.com'),
+      AgeConsentRepositoryApi(
+        dio: rig.dio,
+      ).sendParentConsent('d@example.com', parentName: 'Dad Ade'),
       throwsA(isA<RateLimitedError>()),
     );
   });
@@ -144,4 +148,97 @@ void main() {
       ),
     );
   });
+
+  test(
+    'an under-13 answer is sent as under_13 and refused by the engine',
+    () async {
+      final rig = RecordingDio(
+        (options, body) => jsonReply(422, <String, Object?>{
+          'error': <String, Object?>{
+            'code': 'under_13',
+            'message': 'Apparule is for people 13 and over',
+          },
+        }),
+      );
+      await expectLater(
+        AgeConsentRepositoryApi(dio: rig.dio).declareUnder13(),
+        throwsA(isA<ApiFailure>().having((e) => e.code, 'code', 'under_13')),
+      );
+      expect(rig.requests.single.options.method, 'PUT');
+      expect(rig.requests.single.options.path, '/api/v1/me/age-band');
+      expect(jsonDecode(rig.requests.single.body), <String, Object?>{
+        'band': 'under_13',
+      });
+    },
+  );
+
+  test(
+    'a 13 to 17 answer without the parent is refused by the engine',
+    () async {
+      final rig = RecordingDio(
+        (options, body) => jsonReply(422, <String, Object?>{
+          'error': <String, Object?>{
+            'code': 'parent_consent_required',
+            'message': 'A parent or guardian must agree',
+          },
+        }),
+      );
+      await expectLater(
+        AgeConsentRepositoryApi(
+          dio: rig.dio,
+        ).requestParentConsent('p@example.com', parentName: 'Ada Parent'),
+        throwsA(
+          isA<ApiFailure>().having(
+            (e) => e.code,
+            'code',
+            'parent_consent_required',
+          ),
+        ),
+      );
+    },
+  );
+
+  test('the parent name is read off the approval', () async {
+    final status = await AgeConsentRepositoryApi(
+      dio: RecordingDio(
+        (options, body) => jsonReply(200, <String, Object?>{
+          'id': 'a1',
+          'age_band': '13_17',
+          'parent_consent': <String, Object?>{
+            'state': 'pending',
+            'parent_email': 'mum@example.com',
+            'parent_name': 'Ada Mum',
+          },
+        }),
+      ).dio,
+    ).parentConsent();
+    expect(status?.parentName, 'Ada Mum');
+  });
+
+  test(
+    'a new link while the approval is pending is refused as no access',
+    () async {
+      final rig = RecordingDio(
+        (options, body) => jsonReply(403, <String, Object?>{
+          'error': <String, Object?>{
+            'code': 'forbidden',
+            'message': 'A parent or guardian has not approved this account yet',
+            'details': <String, Object?>{'reason': 'parent_consent_pending'},
+          },
+        }),
+      );
+      await expectLater(
+        AgeConsentRepositoryApi(
+          dio: rig.dio,
+        ).sendParentConsent('d@example.com', parentName: 'Dad Ade'),
+        throwsA(
+          isA<NoAccessError>().having(
+            (e) => e.reason,
+            'reason',
+            'parent_consent_pending',
+          ),
+        ),
+      );
+    },
+  );
 }

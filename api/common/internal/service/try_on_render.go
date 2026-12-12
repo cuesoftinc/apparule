@@ -194,7 +194,7 @@ func (s *Services) currentRender(ctx context.Context, tx pgx.Tx, p *Principal, p
 
 // choosePerson chooses who the picture is made on: the shopper's own front
 // photo from their latest saved session when they agreed to it going to a
-// try-on provider and keep photo processing on, else their body when that
+// try-on provider, else their body when that
 // session carries a height, bust, waist and hips; nil when neither.
 func (s *Services) choosePerson(ctx context.Context, tx pgx.Tx, p *Principal, garment *repository.Garment3DRow) (*renderPerson, error) {
 	session, front, err := latestFront(ctx, tx, p)
@@ -206,11 +206,11 @@ func (s *Services) choosePerson(ctx context.Context, tx pgx.Tx, p *Principal, ga
 		return nil, err
 	}
 	wearer := wearerFor(garment, wearerTemplateOf(row.Choice, session.Template))
-	consented, _, processing, err := repository.TryOnPhotoConsent(ctx, tx, p.AccountID)
+	consented, _, err := repository.TryOnPhotoConsent(ctx, tx, p.AccountID)
 	if err != nil {
 		return nil, err
 	}
-	if consented && processing && front != nil {
+	if consented && front != nil {
 		return &renderPerson{Kind: "photo", Key: front.Key, Version: front.ID, Wearer: wearer}, nil
 	}
 	// Without a usable photo the body stands in only for a shopper who chose its look.
@@ -459,7 +459,7 @@ func (s *Services) DeleteTryOnRender(ctx context.Context, p *Principal, postID s
 func (s *Services) TryOnConsent(ctx context.Context, p *Principal) (*model.TryOnConsent, error) {
 	var out model.TryOnConsent
 	err := s.as(ctx, p, func(tx pgx.Tx) (err error) {
-		out.TryOnPhotoConsent, out.UpdatedAt, _, err = repository.TryOnPhotoConsent(ctx, tx, p.AccountID)
+		out.TryOnPhotoConsent, out.UpdatedAt, err = repository.TryOnPhotoConsent(ctx, tx, p.AccountID)
 		return err
 	})
 	return &out, err
@@ -587,22 +587,18 @@ func (s *Services) portraitSource(ctx context.Context, tx pgx.Tx, p *Principal) 
 }
 
 // portraitPerson is portraitSource once the caller has agreed to the photo
-// going to a try-on provider and keeps photo processing on; otherwise
-// consent_required.
+// going to a try-on provider; otherwise consent_required.
 func (s *Services) portraitPerson(ctx context.Context, tx pgx.Tx, p *Principal) (*renderPerson, error) {
 	person, err := s.portraitSource(ctx, tx, p)
 	if err != nil {
 		return nil, err
 	}
-	consented, _, processing, err := repository.TryOnPhotoConsent(ctx, tx, p.AccountID)
+	consented, _, err := repository.TryOnPhotoConsent(ctx, tx, p.AccountID)
 	if err != nil {
 		return nil, err
 	}
-	switch {
-	case !consented:
+	if !consented {
 		return nil, consentRequired("try_on_photo")
-	case !processing:
-		return nil, consentRequired("photo_processing")
 	}
 	return person, nil
 }

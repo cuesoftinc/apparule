@@ -35,7 +35,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('I am 13 to 17'));
     await tester.pump();
-    await tester.enterText(find.byType(TextField), 'mum@example.com');
+    await tester.enterText(find.byType(TextField).first, 'Ada Mum');
+    await tester.enterText(find.byType(TextField).last, 'mum@example.com');
     await tester.pump();
     await tester.tap(find.text('I have asked my parent or guardian'));
     await tester.pump();
