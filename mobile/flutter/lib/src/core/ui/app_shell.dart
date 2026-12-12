@@ -13,7 +13,10 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// The shell owns the one [BarScrollController] the tab screens' scrollers
 /// report into: the screen's top bar hides on scroll down and floats back,
-/// and the iOS tab bar tightens and returns; a tab change shows both.
+/// and the iOS tab bar tightens and returns; a tab change shows both. The
+/// shell also listens above the branches, so every scrolling tab screen
+/// (Measure, Reels' pages) drives the tab bar, not only the ones with a top
+/// bar.
 class AppShell extends StatefulWidget {
   const AppShell({
     required this.navigationShell,
@@ -79,6 +82,7 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
     );
     // From medium up the side rail replaces the bottom bar.
     final rail = context.windowClass.hasRail;
+    _scroll.reduceMotion = MediaQuery.disableAnimationsOf(context);
     return BarScrollScope(
       controller: _scroll,
       child: Scaffold(
@@ -86,7 +90,7 @@ class _AppShellState extends State<AppShell> with TickerProviderStateMixin {
         // panel lifts its own composer.
         resizeToAvoidBottomInset: !(rail && onMedia),
         extendBody: !rail,
-        body: navigationShell,
+        body: BarScrollListener(controller: _scroll, child: navigationShell),
         // Reels is always drawn on its dark immersive ground, in Light too.
         bottomNavigationBar: rail
             ? null

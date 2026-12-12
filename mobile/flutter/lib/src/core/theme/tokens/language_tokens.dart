@@ -47,9 +47,10 @@ abstract final class AppScrollTokens {
   static const double shrinkTrigger = 30;
   static const double shrinkReturn = 54;
   static const double shrinkWidthScale = 0.84;
-  static const double shrinkHeightScale = 0.825;
+  static const double shrinkHeightScale = 0.84;
   static const double shrinkIconScale = 0.82;
-  static const double velocityMin = 120;
+  static const double shrinkPreroll = 0.17;
+  static const double shrinkFlickSpeed = 800;
 }
 
 /// Motion curves, shared with the web `--ap-ease-*` variables.
@@ -58,4 +59,5 @@ abstract final class AppEasingTokens {
   static const Cubic decelerate = Cubic(0, 0, 0, 1);
   static const Cubic exit = Cubic(0.4, 0, 1, 1);
   static const Cubic emphasized = Cubic(0.05, 0.7, 0.1, 1);
+  static const Cubic snap = Cubic(0.25, 0.36, 0.5, 1.25);
 }

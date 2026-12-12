@@ -115,7 +115,7 @@
     "tap": 90,
     "bar": 240,
     "sheet": 320,
-    "snap": 220
+    "snap": 310
   },
   "layout": {
     "page-margin": 20,
@@ -134,6 +134,9 @@
     "bar-height": 60,
     "bar-item-width": 64,
     "bar-inset": 8,
+    "bar-pad-ratio-ios": 0.0273,
+    "bar-capsule-ratio-ios": 0.2156,
+    "bar-capsule-height-ratio-ios": 0.833,
     "composer-height": 52,
     "composer-max-lines": 5,
     "top-bar-height": 56,
@@ -159,7 +162,8 @@
     "standard": [0.2, 0, 0, 1],
     "decelerate": [0, 0, 0, 1],
     "exit": [0.4, 0, 1, 1],
-    "emphasized": [0.05, 0.7, 0.1, 1]
+    "emphasized": [0.05, 0.7, 0.1, 1],
+    "snap": [0.25, 0.36, 0.5, 1.25]
   },
   "icon": {
     "micro": 12,
@@ -180,9 +184,10 @@
     "shrink-trigger": 30,
     "shrink-return": 54,
     "shrink-width-scale": 0.84,
-    "shrink-height-scale": 0.825,
+    "shrink-height-scale": 0.84,
     "shrink-icon-scale": 0.82,
-    "velocity-min": 120
+    "shrink-preroll": 0.17,
+    "shrink-flick-speed": 800
   },
   "z": {
     "base": 0,

@@ -18,7 +18,14 @@ ScrollUpdateNotification _update(
   ),
   context: context,
   scrollDelta: delta,
+  dragDetails: DragUpdateDetails(
+    globalPosition: Offset.zero,
+    sourceTimeStamp: Duration(milliseconds: _clock += 100),
+  ),
 );
+
+/// A finger moving at about 100 to 300 dp per second.
+int _clock = 0;
 
 Future<(BarScrollController, BuildContext)> _setUp(
   WidgetTester tester,
@@ -57,15 +64,61 @@ void main() {
 
     scroll(AppScrollTokens.shrinkTrigger - 1);
     await tester.pumpAndSettle();
-    expect(controller.shrunk, 0);
+    expect(controller.shrunk, closeTo(AppScrollTokens.shrinkPreroll, 0.01));
+    expect(controller.shrunk, lessThan(0.2));
     scroll(2);
     await tester.pumpAndSettle();
     expect(controller.shrunk, 1);
     // Up, but not yet the return distance: it stays tightened.
     scroll(-(AppScrollTokens.shrinkReturn - 1));
     await tester.pumpAndSettle();
-    expect(controller.shrunk, 1);
+    expect(controller.shrunk, closeTo(1 - AppScrollTokens.shrinkPreroll, 0.01));
     scroll(-2);
+    await tester.pumpAndSettle();
+    expect(controller.shrunk, 0);
+  });
+
+  testWidgets('a flick and a lifted finger never tighten the tab bar', (
+    tester,
+  ) async {
+    final (controller, context) = await _setUp(tester);
+    // 90 dp in 20 ms: a flick.
+    _clock = 1000;
+    controller.handle(
+      ScrollUpdateNotification(
+        metrics: FixedScrollMetrics(
+          minScrollExtent: 0,
+          maxScrollExtent: 5000,
+          pixels: 300,
+          viewportDimension: 800,
+          axisDirection: AxisDirection.down,
+          devicePixelRatio: 1,
+        ),
+        context: context,
+        scrollDelta: 90,
+        dragDetails: DragUpdateDetails(
+          globalPosition: Offset.zero,
+          sourceTimeStamp: const Duration(milliseconds: 1000),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(controller.shrunk, 0);
+    // Momentum after the lift carries no drag details.
+    controller.handle(
+      ScrollUpdateNotification(
+        metrics: FixedScrollMetrics(
+          minScrollExtent: 0,
+          maxScrollExtent: 5000,
+          pixels: 700,
+          viewportDimension: 800,
+          axisDirection: AxisDirection.down,
+          devicePixelRatio: 1,
+        ),
+        context: context,
+        scrollDelta: 400,
+      ),
+    );
     await tester.pumpAndSettle();
     expect(controller.shrunk, 0);
   });

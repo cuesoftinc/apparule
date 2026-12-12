@@ -8,6 +8,8 @@ import 'package:apparule/src/core/ui/tab_bar.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../helpers/slow_drag.dart';
+
 const Size _phone = Size(393, 852);
 const Key _list = ValueKey('list');
 const Key _bar = ValueKey('top bar');
@@ -105,10 +107,8 @@ double _topBarOpacity(WidgetTester tester) => tester
     )
     .opacity;
 
-Future<void> _scroll(WidgetTester tester, double dy) async {
-  await tester.drag(find.byKey(_list), Offset(0, -dy));
-  await tester.pump();
-}
+Future<void> _scroll(WidgetTester tester, double dy) =>
+    slowDrag(tester, find.byKey(_list), dy);
 
 void main() {
   group('the top bar on a tab screen', () {
@@ -214,12 +214,69 @@ void main() {
     });
   }
 
-  testWidgets('Reels (onMedia) never tightens or hides', (tester) async {
+  testWidgets('Reels (onMedia) tightens like every other tab', (tester) async {
     await _pump(tester, TargetPlatform.iOS, onMedia: true);
     final full = _pillWidth(tester);
     await _scroll(tester, 300);
     await tester.pumpAndSettle();
+    expect(
+      _pillWidth(tester),
+      closeTo(full * AppScrollTokens.shrinkWidthScale, 0.01),
+    );
+    await _scroll(tester, -80);
+    await tester.pumpAndSettle();
     expect(_pillWidth(tester), full);
+  });
+
+  testWidgets('a slow drag nudges the bar before it snaps', (tester) async {
+    await _pump(tester, TargetPlatform.iOS);
+    final controller = tester
+        .state<_HarnessState>(find.byType(_Harness))
+        .controller;
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byKey(_list)),
+    );
+    var now = Duration.zero;
+    // 24 dp of the 30 dp trigger.
+    for (var i = 0; i < 12; i++) {
+      now += const Duration(milliseconds: 20);
+      await gesture.moveBy(const Offset(0, -2), timeStamp: now);
+      await tester.pump(const Duration(milliseconds: 1));
+    }
+    expect(controller.shrunk, greaterThan(0));
+    expect(controller.shrunk, lessThan(AppScrollTokens.shrinkPreroll + 0.001));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(controller.shrunk, 0);
+  });
+
+  testWidgets('a fast flick does not tighten the bar', (tester) async {
+    await _pump(tester, TargetPlatform.iOS);
+    final full = _pillWidth(tester);
+    await slowDrag(tester, find.byKey(_list), 120, speed: 4000);
+    await tester.pumpAndSettle();
+    expect(_pillWidth(tester), full);
+    await tester.fling(find.byKey(_list), const Offset(0, -400), 3000);
+    await tester.pumpAndSettle();
+    expect(_pillWidth(tester), full);
+  });
+
+  testWidgets('reduced motion jumps with no nudge', (tester) async {
+    await _pump(tester, TargetPlatform.iOS);
+    final controller =
+        tester.state<_HarnessState>(find.byType(_Harness)).controller
+          ..reduceMotion = true;
+    final full = _pillWidth(tester);
+    await _scroll(tester, 20);
+    expect(controller.shrunk, 0);
+    expect(_pillWidth(tester), full);
+    await _scroll(tester, 300);
+    expect(controller.shrunk, 1);
+    await tester.pump();
+    expect(
+      _pillWidth(tester),
+      closeTo(full * AppScrollTokens.shrinkWidthScale, 0.01),
+    );
   });
 
   testWidgets('a tightened tab keeps a 48 touch target', (tester) async {
@@ -245,4 +302,65 @@ void main() {
     expect(controller.hidden, 0);
     expect(controller.shrunk, 0);
   });
+
+  testWidgets('a Reels page swipe tightens, and swiping back returns', (
+    tester,
+  ) async {
+    const reels = Key('reels');
+    late BarScrollController controller;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: _Owner(
+          onController: (c) => controller = c,
+          child: BarScrollListener(
+            child: PageView.builder(
+              key: reels,
+              scrollDirection: Axis.vertical,
+              itemCount: 4,
+              itemBuilder: (context, i) => Text('reel $i'),
+            ),
+          ),
+        ),
+      ),
+    );
+    // A quick swipe: the finger covers less than the trigger and the
+    // page's own speed does the rest.
+    await tester.fling(find.byKey(reels), const Offset(0, -200), 2500);
+    await tester.pumpAndSettle();
+    expect(controller.shrunk, 1);
+    await tester.fling(find.byKey(reels), const Offset(0, 200), 2500);
+    await tester.pumpAndSettle();
+    expect(controller.shrunk, 0);
+  });
+}
+
+/// Owns a controller and puts it in scope for [child].
+class _Owner extends StatefulWidget {
+  const _Owner({required this.child, required this.onController});
+
+  final Widget child;
+  final ValueChanged<BarScrollController> onController;
+
+  @override
+  State<_Owner> createState() => _OwnerState();
+}
+
+class _OwnerState extends State<_Owner> with TickerProviderStateMixin {
+  late final BarScrollController controller = BarScrollController(vsync: this);
+
+  @override
+  void initState() {
+    super.initState();
+    widget.onController(controller);
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      BarScrollScope(controller: controller, child: widget.child);
 }
