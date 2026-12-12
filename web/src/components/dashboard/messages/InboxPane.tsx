@@ -162,7 +162,7 @@ export function InboxPane({
       aria-label={t("Conversations")}
       data-testid="inbox-pane"
       className={clsx(
-        "flex min-h-0 flex-1 flex-col pt-6",
+        "flex min-h-0 flex-1 flex-col",
         MESSAGES_FRAME.paneTop,
       )}
     >
