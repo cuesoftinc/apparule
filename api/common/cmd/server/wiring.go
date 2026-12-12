@@ -99,7 +99,7 @@ func assembleSettle(in settleParts) *settleWiring {
 		return cfg.Wake.Commerce // every other request goes to commerce
 	}
 	w := &settleWiring{onRequest: cfg.OnCloudRun, publisher: in.publisher, lanes: in.lanes, db: in.db}
-	w.dispatcher = &wake.Dispatcher{Waker: wake.New(), Ledger: in.ledger, BaseFor: wakeFor, SendOnly: func(event string) bool { return event == kafka.EventBodyMeshRequested }}
+	w.dispatcher = &wake.Dispatcher{Waker: wake.New(), Ledger: in.ledger, BaseFor: wakeFor, SendOnly: sendOnlyEvent}
 	w.settle = wireSettle(w.onRequest, in.setWake, w.dispatcher, drainAll(in.lanes), in.publisher.Flush)
 	w.jobs = &handler.Jobs{
 		Run: in.app.Jobs(false, func(ctx context.Context) {
@@ -115,6 +115,13 @@ func assembleSettle(in settleParts) *settleWiring {
 		Invokers: append([]string{cfg.SchedulerInvokerEmail}, cfg.SettleInvokerEmails...),
 	}
 	return w
+}
+
+// sendOnlyEvent says the work of an event outlasts any answer a request could wait for: a body build, and a Try On
+// picture (the worker cold-starts in about 30 s and the render takes minutes), whose request would otherwise hold the
+// shopper's POST past the app's 20 s timeout.
+func sendOnlyEvent(event string) bool {
+	return event == kafka.EventBodyMeshRequested || event == kafka.EventTryOnRenderRequested
 }
 
 // drainAll drains every lane in parallel, each for the whole budget, and answers whether all caught up.

@@ -436,3 +436,16 @@ func TestEveryTryOnRequestWakesTheTryOnWorker(t *testing.T) {
 		}
 	}
 }
+
+func TestOnlyTheEventsWhoseWorkOutlastsTheRequestAreSendOnly(t *testing.T) {
+	for event, want := range map[string]bool{
+		kafka.EventBodyMeshRequested:     true,
+		kafka.EventTryOnRenderRequested:  true,
+		kafka.EventTryOnGarmentRequested: false,
+		kafka.EventCaptureMeasured:       false,
+	} {
+		if got := sendOnlyEvent(event); got != want {
+			t.Errorf("sendOnlyEvent(%q) = %v; want %v", event, got, want)
+		}
+	}
+}
