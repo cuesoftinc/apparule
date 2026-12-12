@@ -670,7 +670,7 @@ export function PostDetailView({
           <ReviewsLink
             scope={{ kind: "post", id: post.id }}
             designerName={post.designer.username}
-            className="mx-1 w-fit"
+            className="mx-[calc(var(--spacing-card)-0.75rem)] w-fit"
           />
         )}
 
@@ -680,7 +680,7 @@ export function PostDetailView({
             data-testid="message-designer"
             disabled={chat.status === "working"}
             onClick={() => void messageDesigner()}
-            className="mx-card mb-2 flex h-9 w-fit cursor-pointer items-center gap-2 rounded-pill px-3 text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
+            className="mx-[calc(var(--spacing-card)-0.75rem)] mb-2 flex h-9 w-fit cursor-pointer items-center gap-2 rounded-pill px-3 text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
           >
             <Send size={18} aria-hidden />
 
