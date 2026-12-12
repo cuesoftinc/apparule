@@ -67,6 +67,9 @@ const SEEK_EPSILON = 1 / 60;
 /** Time constant of the follow, in seconds: the picture trails the scroll a little, never jumps. */
 const FOLLOW_S = 0.1;
 
+/** A flick coasts on iOS without a scroll event for every frame: the stage is read this many frames (about half a second) after the page last moved. */
+const COAST_FRAMES = 30;
+
 const FILL = "absolute inset-0 block size-full object-cover";
 
 function clamp(value: number, min: number, max: number): number {
@@ -136,15 +139,9 @@ function WalkVideo({
     const duration = () =>
       Number.isFinite(el.duration) && el.duration > 0 ? el.duration : seconds;
     const wanted = () => target * Math.max(0, duration() - 0.001);
-    let primedAt = 0;
     const tick = (now: number) => {
       raf = 0;
       if (!ready) return;
-      // a walk that still holds no picture (a play the browser refused) is primed again, at most once a second
-      if (el.readyState < 2 && el.paused && now - primedAt > 1000) {
-        primedAt = now;
-        prime();
-      }
       const dt = Math.min(0.1, (now - last) / 1000 || 0.016);
       last = now;
       const goal = wanted();
@@ -161,11 +158,7 @@ function WalkVideo({
       }
       if (!el.seeking && Math.abs(el.currentTime - current) > SEEK_EPSILON)
         el.currentTime = current;
-      if (
-        !settled ||
-        Math.abs(el.currentTime - current) > SEEK_EPSILON ||
-        el.readyState < 2
-      )
+      if (!settled || Math.abs(el.currentTime - current) > SEEK_EPSILON)
         schedule();
     };
     const schedule = () => {
@@ -185,12 +178,24 @@ function WalkVideo({
         .then(() => el.pause())
         .catch(() => {});
     };
+    // a walk that still holds no picture (a play the browser refused) is primed again, once a second, five times at most
+    let reprimes = 0;
+    let reprime: ReturnType<typeof setTimeout> | undefined;
+    const watchPicture = () => {
+      reprime = setTimeout(() => {
+        if (el.readyState >= 2 || reprimes >= 5) return;
+        reprimes += 1;
+        prime();
+        watchPicture();
+      }, 1000);
+    };
     const onReady = () => {
       if (!ready) {
         ready = true;
         current = -1;
         last = performance.now();
         prime();
+        watchPicture();
       }
       if (
         !shown &&
@@ -206,7 +211,8 @@ function WalkVideo({
     };
     let attempt = 0;
     const load = () => {
-      const url = attempt === 0 ? src : fallback;
+      // the file, then its smaller twin, then the walk is given up: a failing network never loops
+      const url = attempt === 0 ? src : attempt === 1 ? fallback : undefined;
       if (!url) {
         setBroken(true);
         return;
@@ -248,6 +254,7 @@ function WalkVideo({
     load();
     return () => {
       cancelAnimationFrame(raf);
+      clearTimeout(reprime);
       walkers.current.delete(index);
       window.removeEventListener("touchstart", onTouch);
       el.removeEventListener("loadedmetadata", onReady);
@@ -445,19 +452,15 @@ function Stage() {
     let raf = 0;
     let near = false;
     let lastY = -1;
-    let movedAt = 0;
-    // a flick coasts on iOS without a scroll event for every frame, so the stage is read every frame until the page has stood still for half a second
+    let idle = 0;
     const run = () => {
       raf = 0;
       if (!near) return;
       apply();
       const y = window.scrollY;
-      const now = performance.now();
-      if (y !== lastY) {
-        lastY = y;
-        movedAt = now;
-      }
-      if (now - movedAt < 500) schedule();
+      idle = y === lastY ? idle + 1 : 0;
+      lastY = y;
+      if (idle < COAST_FRAMES) schedule();
     };
     const schedule = () => {
       if (!raf) raf = requestAnimationFrame(run);
@@ -477,7 +480,7 @@ function Stage() {
     );
     ahead.observe(trackEl);
     const touched = () => {
-      movedAt = performance.now();
+      idle = 0;
       schedule();
     };
     window.addEventListener("scroll", touched, { passive: true });
@@ -517,7 +520,7 @@ function Stage() {
       ? portraitSrc(event.clip, event.wide, sizes.width, sizes.aspect, webm)
       : wideSrc(event.wide, sizes.width, webm);
     const small = portrait
-      ? scrubSrc(event.clip, SCRUB_MEDIUM_PX, webm)
+      ? scrubSrc(event.clip, Math.min(sizes.width, SCRUB_MEDIUM_PX), webm)
       : wideSrc(event.wide, 0, webm);
     return {
       src: own,
