@@ -2,6 +2,7 @@ import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -57,46 +58,55 @@ class AppMediaPill extends StatelessWidget {
         ),
       ],
     );
-    final tappable = onPressed == null
+    final pressable = onPressed != null;
+    final tappable = !pressable
         ? content
         : AppTapArea(
             onPressed: onPressed,
             semanticLabel: semanticLabel ?? label,
             radius: BorderRadius.circular(radii.full),
-            layerInset: AppSpaceTokens.s6,
-            ringInset: AppSpaceTokens.s6,
-            builder: (context, state) => content,
+            builder: (context, state) => SizedBox(
+              height: AppIconButton.touchTarget,
+              child: Center(child: content),
+            ),
           );
-    // With a trailing part the pill's own vertical padding moves inside, so
-    // the trailing part gets the whole 28 px for its hit area.
     final hasTrailing = trailing != null;
-    final leading = hasTrailing
-        ? Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s6),
-            child: tappable,
-          )
-        : tappable;
-
-    return Container(
+    const start = AppSpaceTokens.s10;
+    const end = AppSpaceTokens.s12;
+    final row = Padding(
       padding: EdgeInsetsDirectional.fromSTEB(
-        AppSpaceTokens.s10,
-        hasTrailing ? 0 : AppSpaceTokens.s6,
-        AppSpaceTokens.s12,
-        hasTrailing ? 0 : AppSpaceTokens.s6,
-      ),
-      decoration: BoxDecoration(
-        color: fill,
-        borderRadius: BorderRadius.circular(radii.full),
-        border: Border.all(color: rim),
+        start,
+        hasTrailing || pressable ? 0 : AppSpaceTokens.s6,
+        end,
+        hasTrailing || pressable ? 0 : AppSpaceTokens.s6,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         spacing: AppSpaceTokens.s8,
         children: <Widget>[
-          Flexible(child: leading),
+          Flexible(child: tappable),
           if (hasTrailing) SizedBox(height: 28, child: trailing),
         ],
       ),
+    );
+    final decoration = BoxDecoration(
+      color: fill,
+      borderRadius: BorderRadius.circular(radii.full),
+      border: Border.all(color: rim),
+    );
+    // The pill stays 28 high; a tappable one is a 44 slot with the pill
+    // painted behind its middle, so the hit area is the touch target.
+    if (!pressable) return DecoratedBox(decoration: decoration, child: row);
+    const inset = (AppIconButton.touchTarget - 28) / 2;
+    return Stack(
+      children: <Widget>[
+        Positioned.fill(
+          top: inset,
+          bottom: inset,
+          child: DecoratedBox(decoration: decoration),
+        ),
+        row,
+      ],
     );
   }
 }
