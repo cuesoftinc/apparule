@@ -469,7 +469,9 @@ function Stage() {
         onKeyDown={(event) => {
           const trackEl = track.current;
           const stageEl = stage.current;
-          if (!trackEl || !stageEl) return;
+          // the picture viewer is a portal: its keys reach this handler through React, but they are the viewer's
+          if (!trackEl || !stageEl || !stageEl.contains(event.target as Node))
+            return;
           if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
           const rtl = document.documentElement.dir === "rtl";
           const by = (event.key === "ArrowRight") !== rtl ? 1 : -1;
