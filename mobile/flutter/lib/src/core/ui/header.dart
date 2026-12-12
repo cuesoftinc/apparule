@@ -10,6 +10,7 @@ import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/page_lead.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/ui/user_text.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Figma `Header` style axis (18:223): an inline title between back and
@@ -126,7 +127,6 @@ class AppHeader extends StatelessWidget {
   /// 44 px more button, 4 px in from the left and 8 px from the right.
   Widget _buildChat(BuildContext context) {
     final colors = Theme.of(context).extension<AppColors>()!;
-    final ios = AppPlatform.resolve(context, platform).isIos;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colors.bgSurface,
@@ -144,16 +144,10 @@ class AppHeader extends StatelessWidget {
               spacing: AppSpaceTokens.s4,
               children: <Widget>[
                 if (onBack != null)
-                  _glassRound(
-                    context,
-                    platform,
-                    AppIconButton(
-                      icon: ios ? AppIcons.chevronLeft : AppIcons.arrowBack,
-                      plain: true,
-                      size: AppIconButtonSize.l,
-                      onPressed: onBack,
-                      semanticLabel: backLabel!,
-                    ),
+                  AppBackButton(
+                    platform: platform,
+                    onPressed: onBack,
+                    semanticLabel: backLabel!,
                   )
                 else
                   const SizedBox(width: AppSpaceTokens.s8),
@@ -178,25 +172,18 @@ class AppHeader extends StatelessWidget {
     }
     final colors = Theme.of(context).extension<AppColors>()!;
     final typography = Theme.of(context).extension<AppTypography>()!;
-    final ios = AppPlatform.resolve(context, platform).isIos;
     final onMedia = style == AppHeaderStyle.reels;
     final chat =
         style == AppHeaderStyle.chat || style == AppHeaderStyle.chatGroup;
     final ink = onMedia ? colors.textOnMedia : colors.textPrimary;
     final back = onBack == null
         ? null
-        : _glassRound(
-            context,
-            platform,
+        : AppBackButton(
+            platform: platform,
             onMedia: onMedia,
-            AppIconButton(
-              icon: ios ? AppIcons.chevronLeft : AppIcons.arrowBack,
-              plain: true,
-              size: AppIconButtonSize.l,
-              iconColor: ink,
-              onPressed: onBack,
-              semanticLabel: backLabel!,
-            ),
+            iconColor: ink,
+            onPressed: onBack,
+            semanticLabel: backLabel!,
           );
     final lead = leading ?? back;
     final mid =
@@ -205,6 +192,7 @@ class AppHeader extends StatelessWidget {
             ? null
             : Text(
                 title!,
+                textDirection: contentDirection(title!),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style:
@@ -313,22 +301,15 @@ class AppHeader extends StatelessWidget {
   Widget _content(BuildContext context) {
     if (_social) return _buildSocial(context);
     final resolved = AppPlatform.resolve(context, platform);
-    final ios = resolved.isIos;
     final bar = _buildInline(
       context,
       resolved,
       back: onBack == null
           ? null
-          : _glassRound(
-              context,
-              platform,
-              AppIconButton(
-                icon: ios ? AppIcons.chevronLeft : AppIcons.arrowBack,
-                plain: true,
-                size: AppIconButtonSize.l,
-                onPressed: onBack,
-                semanticLabel: backLabel!,
-              ),
+          : AppBackButton(
+              platform: platform,
+              onPressed: onBack,
+              semanticLabel: backLabel!,
             ),
     );
     if (style == AppHeaderStyle.inline ||
@@ -482,6 +463,7 @@ class _FitTitle extends StatelessWidget {
         final size = style.fontSize;
         return Text(
           text,
+          textDirection: contentDirection(text),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           textAlign: TextAlign.center,
@@ -648,6 +630,44 @@ Widget _dimWhenTappable({
   required Widget child,
 }) => enabled ? appDim(state, child) : child;
 
+/// AppBackButton — the one back button: on iOS a round glass chip with a
+/// hairline ring and a faint shadow, as iPhone Instagram draws it; on Android
+/// the bare arrow. [iconColor] is for ink on a picture.
+class AppBackButton extends StatelessWidget {
+  const AppBackButton({
+    required this.onPressed,
+    required this.semanticLabel,
+    this.platform,
+    this.iconColor,
+    this.onMedia = false,
+    super.key,
+  });
+
+  final VoidCallback? onPressed;
+  final String semanticLabel;
+  final AppPlatform? platform;
+  final Color? iconColor;
+  final bool onMedia;
+
+  @override
+  Widget build(BuildContext context) {
+    final ios = AppPlatform.resolve(context, platform).isIos;
+    return _glassRound(
+      context,
+      platform,
+      onMedia: onMedia,
+      AppIconButton(
+        icon: ios ? AppIcons.chevronLeft : AppIcons.arrowBack,
+        plain: true,
+        size: AppIconButtonSize.l,
+        iconColor: iconColor,
+        onPressed: onPressed,
+        semanticLabel: semanticLabel,
+      ),
+    );
+  }
+}
+
 /// On iOS a header button is a round chip of native Liquid Glass, as iPhone
 /// Instagram draws its back button (captures 04, 05, 114); Android keeps the
 /// bare glyph. Not over media, where the glyph sits on the picture.
@@ -658,13 +678,27 @@ Widget _glassRound(
   bool onMedia = false,
 }) {
   if (onMedia || !AppPlatform.resolve(context, platform).isIos) return button;
-  return FloatingGlass(
-    native: true,
-    shadow: false,
-    platform: platform,
-    child: SizedBox.square(
-      dimension: AppLayoutTokens.touchTarget,
-      child: button,
+  final colors = context.appColors;
+  return DecoratedBox(
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      border: Border.all(color: colors.lineHairline),
+      boxShadow: <BoxShadow>[
+        BoxShadow(
+          color: colors.overlayShadow.withValues(alpha: 0.14),
+          blurRadius: 6,
+          offset: const Offset(0, 1),
+        ),
+      ],
+    ),
+    child: FloatingGlass(
+      native: true,
+      shadow: false,
+      platform: platform,
+      child: SizedBox.square(
+        dimension: AppLayoutTokens.touchTarget,
+        child: button,
+      ),
     ),
   );
 }

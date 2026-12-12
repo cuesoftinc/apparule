@@ -8,7 +8,7 @@ import 'package:apparule/src/core/ui/adaptive/media_page.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/icon_button.dart';
+import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -421,9 +421,7 @@ class DesignerGatePage extends StatelessWidget {
     return AdaptiveMediaPage(
       topRow: Row(
         children: <Widget>[
-          AppIconButton(
-            icon: AppIcons.chevronLeft,
-            style: AppIconButtonStyle.bare,
+          AppBackButton(
             semanticLabel: context.l10n.storyBackLabel,
             onPressed: onClose,
           ),
