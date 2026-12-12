@@ -179,18 +179,25 @@ test.describe("desktop", () => {
 
   test("capture: photos whose measuring failed say so, and Try Again measures them", async ({
     page,
-  }) => {
+  }, testInfo) => {
     await signIn(page);
     await openVault(page);
     await toUpload(page);
-    // The fixture fails the measuring for the first key that sends these
-    // photos and for every replay of it, as api/common answers.
+    // The fixture fails the measuring for the first key that sends photos of
+    // one name and for every replay of it, as api/common answers, and the
+    // mock server remembers that key for the whole run. Names carrying the
+    // project, repeat and retry give each run a fresh first send.
+    const attempt = [
+      testInfo.project.name.replace(/[^a-z0-9]/gi, ""),
+      testInfo.repeatEachIndex,
+      testInfo.retry,
+    ].join("-");
     await page
       .getByTestId("capture-file-front")
-      .setInputFiles(jpeg("pipeline_busy-front.jpg"));
+      .setInputFiles(jpeg(`pipeline_busy-${attempt}-front.jpg`));
     await page
       .getByTestId("capture-file-side")
-      .setInputFiles(jpeg("pipeline_busy-side.jpg"));
+      .setInputFiles(jpeg(`pipeline_busy-${attempt}-side.jpg`));
     await page.getByTestId("measure-me").click();
     await page.getByRole("button", { name: "Continue" }).click();
     const card = page.getByTestId("upload-error-dialog");
