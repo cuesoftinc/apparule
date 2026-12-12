@@ -379,8 +379,17 @@ export function useAdEstimate(
             const min = (error as { details?: { min_budget_minor?: number } })
               .details?.min_budget_minor;
             const code = (error as { code?: string }).code;
+            const field = (error as { details?: { field?: string } }).details
+              ?.field;
             if (code === "budget_too_low" && typeof min === "number") {
               setState({ status: "too_low", minBudgetMinor: min });
+            } else if (
+              !options.needBudget &&
+              code === "validation_failed" &&
+              field === "budget_minor"
+            ) {
+              // The audience step comes before any budget is chosen.
+              setState({ status: "too_low", minBudgetMinor: 0 });
             } else {
               setState({ status: "error" });
             }
