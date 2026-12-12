@@ -5,25 +5,52 @@ import 'package:camera/camera.dart';
 import 'package:flutter/widgets.dart';
 
 /// The real hardware camera behind the C6 viewfinder — `camera` plugin
-/// (CameraX / AVFoundation), front lens preferred (the §10 flow stands
-/// the subject facing their propped-up phone, legacy guide copy).
+/// (CameraX / AVFoundation). The caller picks the lens; the preview of the
+/// front lens is mirrored by the plugin like a mirror, and no photo is ever
+/// mirrored or turned by this class: the plugin hands back an upright frame.
 class CameraServiceLive implements CameraService, VideoCamera {
   CameraController? _controller;
+  List<CameraDescription> _cameras = const <CameraDescription>[];
+  CameraFacing _facing = CameraFacing.front;
+  bool _audio = false;
   final Stopwatch _recording = Stopwatch();
 
   @override
   bool get isReady => _controller?.value.isInitialized ?? false;
 
   @override
-  Future<void> initialize({bool audio = false}) async {
+  CameraFacing get facing => _facing;
+
+  @override
+  bool get canFlip =>
+      isReady &&
+      _lens(CameraFacing.back) != null &&
+      _lens(CameraFacing.front) != null;
+
+  CameraDescription? _lens(CameraFacing facing) {
+    final wanted = facing == CameraFacing.back
+        ? CameraLensDirection.back
+        : CameraLensDirection.front;
+    for (final camera in _cameras) {
+      if (camera.lensDirection == wanted) return camera;
+    }
+    return null;
+  }
+
+  @override
+  Future<void> initialize({
+    bool audio = false,
+    CameraFacing facing = CameraFacing.front,
+  }) async {
     if (isReady) return;
     try {
-      final cameras = await availableCameras();
-      if (cameras.isEmpty) throw const CameraPermissionDeniedException();
-      final camera = cameras.firstWhere(
-        (description) => description.lensDirection == CameraLensDirection.front,
-        orElse: () => cameras.first,
-      );
+      _cameras = await availableCameras();
+      if (_cameras.isEmpty) throw const CameraPermissionDeniedException();
+      final camera = _lens(facing) ?? _lens(facing.other) ?? _cameras.first;
+      _facing = camera.lensDirection == CameraLensDirection.back
+          ? CameraFacing.back
+          : CameraFacing.front;
+      _audio = audio;
       _controller = await _open(camera, audio: audio);
     } on CameraException catch (error) {
       // Both plugin spellings of a permission denial map to the one
@@ -35,6 +62,22 @@ class CameraServiceLive implements CameraService, VideoCamera {
       }
       rethrow;
     }
+  }
+
+  @override
+  Future<CameraFacing> flip() async {
+    final target = _lens(_facing.other);
+    final previous = _controller;
+    if (target == null || previous == null) return _facing;
+    _controller = null;
+    await previous.dispose();
+    try {
+      _controller = await _open(target, audio: _audio);
+      _facing = _facing.other;
+    } on CameraException {
+      _controller = await _open(_lens(_facing)!, audio: _audio);
+    }
+    return _facing;
   }
 
   /// A microphone the person declined costs the sound, never the camera:

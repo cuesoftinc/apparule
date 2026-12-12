@@ -18,6 +18,7 @@ import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/feed/presentation/home_feed_list_view_model.dart';
+import 'package:apparule/src/features/measurements/data/camera_service.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_fake.dart';
 import 'package:apparule/src/features/measurements/presentation/create_chooser.dart';
 import 'package:apparule/src/features/stories/data/story_repository_fake.dart';
@@ -436,8 +437,11 @@ class _SoundCamera extends CameraServiceFake {
   final List<bool> audio = <bool>[];
 
   @override
-  Future<void> initialize({bool audio = false}) {
+  Future<void> initialize({
+    bool audio = false,
+    CameraFacing facing = CameraFacing.front,
+  }) {
     this.audio.add(audio);
-    return super.initialize(audio: audio);
+    return super.initialize(audio: audio, facing: facing);
   }
 }

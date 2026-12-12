@@ -20,6 +20,7 @@ class CameraServiceFake implements CameraService, VideoCamera {
     this.frontSampleId = 'pass_frontal',
     this.sideSampleId = 'pass_side',
     this.permissionDenied = false,
+    this.singleCamera = false,
     AssetBundle? bundle,
   }) : _bundle = bundle ?? rootBundle;
 
@@ -47,20 +48,46 @@ class CameraServiceFake implements CameraService, VideoCamera {
   /// the permission-denied EmptyState path in tests.
   final bool permissionDenied;
 
+  /// Simulates a device with one lens: [canFlip] is false.
+  final bool singleCamera;
+
   bool _ready = false;
+  CameraFacing _facing = CameraFacing.front;
+
+  @override
+  CameraFacing get facing => _facing;
+
+  @override
+  bool get canFlip => _ready && !singleCamera;
+
+  @override
+  Future<CameraFacing> flip() async {
+    if (canFlip) _facing = _facing.other;
+    return _facing;
+  }
 
   @override
   bool get isReady => _ready;
 
   @override
-  Future<void> initialize({bool audio = false}) async {
+  Future<void> initialize({
+    bool audio = false,
+    CameraFacing facing = CameraFacing.front,
+  }) async {
     if (permissionDenied) throw const CameraPermissionDeniedException();
+    _facing = singleCamera ? CameraFacing.back : facing;
     _ready = true;
   }
 
   @override
-  Widget buildPreview({CapturePose pose = CapturePose.front}) =>
-      Image.asset(_asset(pose), bundle: _bundle, fit: BoxFit.cover);
+  Widget buildPreview({CapturePose pose = CapturePose.front}) {
+    final image = Image.asset(_asset(pose), bundle: _bundle, fit: BoxFit.cover);
+    // The front lens previews like a mirror, as the plugin's does; the back
+    // lens and every captured photo are never mirrored.
+    return _facing == CameraFacing.front
+        ? Transform.flip(flipX: true, child: image)
+        : image;
+  }
 
   @override
   Future<CapturePhoto> takePhoto({CapturePose pose = CapturePose.front}) async {

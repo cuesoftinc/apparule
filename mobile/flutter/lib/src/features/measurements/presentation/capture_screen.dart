@@ -401,6 +401,42 @@ class _ResultsSignalState extends ConsumerState<_ResultsSignal> {
   Widget build(BuildContext context) => widget.child;
 }
 
+/// The flip control: a 44 pt round media chip (the fill the mode strip and
+/// hints use over the camera) so the glyph reads on light and dark previews.
+class _FlipChip extends StatelessWidget {
+  const _FlipChip({required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return SizedBox.square(
+      dimension: 44,
+      child: AppTapArea(
+        onPressed: onPressed,
+        radius: BorderRadius.circular(context.appRadii.full),
+        semanticLabel: label,
+        builder: (context, state) => SizedBox.square(
+          dimension: 44,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: colors.mediaPill,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              AppIcons.flip,
+              size: AppIconTokens.md,
+              color: colors.textOnMedia,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Viewfinder step (Figma `Capture · Front`, 27:291 and 37:439): inline
 /// header with Help, the step indicator, the camera card with the Capture
 /// Kit outline and guide pill, four numbered tips and the capture controls
@@ -489,6 +525,21 @@ class _CameraStep extends StatelessWidget {
             top: AppSpaceTokens.s4,
             end: AppSpaceTokens.s4,
             child: dev,
+          ),
+        if (state.canFlip)
+          // Centred on the Ready chip's centre line (16 up, 24 high) and 8
+          // clear of the corner mark's arm (14 in, 24 long).
+          PositionedDirectional(
+            bottom: 6,
+            end: 46,
+            child: _FlipChip(
+              label: state.facing == CameraFacing.back
+                  ? l10n.captureFlipToFront
+                  : l10n.captureFlipToBack,
+              onPressed: counting
+                  ? null
+                  : () => unawaited(viewModel.flipCamera()),
+            ),
           ),
       ],
     );
