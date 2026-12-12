@@ -208,6 +208,18 @@ class ProfileRepositoryFake with FailNextSeam implements ProfileRepository {
     return _loadedMe;
   }
 
+  /// The length unit last saved on the account; null until one is.
+  String? measurementUnit_;
+
+  @override
+  Future<String?> measurementUnit() async => measurementUnit_;
+
+  @override
+  Future<void> setMeasurementUnit(String unit) async {
+    maybeFailNext();
+    measurementUnit_ = unit;
+  }
+
   /// The language last saved on the account; null until one is.
   String? language;
 

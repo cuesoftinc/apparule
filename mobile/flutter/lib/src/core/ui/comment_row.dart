@@ -214,6 +214,7 @@ class CommentRow extends StatelessWidget {
               layout: reels ? MediaActionLayout.rail : MediaActionLayout.inline,
               active: liked,
               count: likeCount,
+              countSlot: reels ? null : 32,
               onPressed: onLike,
               semanticLabel: liked
                   ? context.l10n.commentsUnlikeLabel

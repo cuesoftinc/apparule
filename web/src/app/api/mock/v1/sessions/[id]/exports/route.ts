@@ -14,7 +14,7 @@ type Params = { params: Promise<{ id: string }> };
 export async function POST(request: Request, { params }: Params) {
   return handle(async () => {
     const { id } = await params;
-    const body = await readJson<{ format?: string }>(request);
+    const body = await readJson<{ format?: string; unit?: string }>(request);
     const format = body.format ?? "csv";
     if (format !== "csv" && format !== "pdf") {
       throw new MockApiError(
@@ -23,8 +23,12 @@ export async function POST(request: Request, { params }: Params) {
         422,
       );
     }
+    const unit = body.unit ?? "in";
+    if (unit !== "cm" && unit !== "in") {
+      throw new MockApiError("validation_failed", "unit must be cm or in", 422);
+    }
     return jsonResponse(
-      getStore().sessionExport(id, actorUsername(request), format),
+      getStore().sessionExport(id, actorUsername(request), format, unit),
       201,
     );
   });

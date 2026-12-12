@@ -143,8 +143,10 @@ type Account struct {
 	// BodyChosen is false until the account picks a body (the body step of onboarding, or Settings).
 	BodyChosen bool `json:"body_chosen"`
 	// Language is the interface language the account picked (en, fr, pt, sw or ar); null until it picks one. Server text is written in it.
-	Language  *string   `json:"language"`
-	CreatedAt time.Time `json:"created_at"`
+	Language *string `json:"language"`
+	// MeasurementUnit is the length unit the account picked (cm or in); null until it picks one. Exports are written in it.
+	MeasurementUnit *string   `json:"measurement_unit"`
+	CreatedAt       time.Time `json:"created_at"`
 }
 
 // ParentConsent is a 13 to 17 account's approval (GET /me). State is pending

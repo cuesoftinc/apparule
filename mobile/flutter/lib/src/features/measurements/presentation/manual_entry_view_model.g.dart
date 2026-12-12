@@ -106,7 +106,7 @@ final class ManualEntryViewModelProvider
 }
 
 String _$manualEntryViewModelHash() =>
-    r'7515b050f9c2c8b2ca5780ee00eb6281096e217b';
+    r'44145a78638904e32addaa42785e26a6b7509c25';
 
 /// MI-13 manual entry (1:1 with `ManualEntryScreen`) — the C6 fallback
 /// path for QC that never clears or a denied camera; saves a

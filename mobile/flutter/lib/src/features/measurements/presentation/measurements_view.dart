@@ -142,6 +142,14 @@ class MeasurementsView extends StatefulWidget {
 class _MeasurementsViewState extends State<MeasurementsView> {
   late MeasureUnit _unit = widget.initialUnit;
 
+  @override
+  void didUpdateWidget(MeasurementsView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialUnit != widget.initialUnit) {
+      _unit = widget.initialUnit;
+    }
+  }
+
   /// [child] at the list's 20 px sides, when the list itself has none.
   Widget _side(Widget child, {bool when = true}) => when
       ? Padding(
