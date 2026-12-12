@@ -3,7 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { daysAgo } from "@/components/ui/fixtures";
+import { daysAgo, noMorePages } from "@/components/ui/fixtures";
 import { ApiError } from "@/lib/api";
 import { orderApi, orderAt, push, showToast } from "./pane-test-utils";
 
@@ -60,6 +60,7 @@ function thread(extra = {}) {
     typing: false,
     send: vi.fn(),
     retry: vi.fn(),
+    more: noMorePages,
     ...extra,
   };
 }
