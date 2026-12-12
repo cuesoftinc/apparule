@@ -8,6 +8,7 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
@@ -389,16 +390,16 @@ class _Tools extends StatelessWidget {
         Row(
           spacing: AppSpaceTokens.s8,
           children: <Widget>[
-            Button(
-              label: l10n.sketchUndo,
-              kind: ButtonKind.secondary,
-              size: ButtonSize.sm,
+            AppIconButton(
+              icon: AppIcons.undo,
+              semanticLabel: l10n.sketchUndo,
+              size: AppIconButtonSize.s,
               onPressed: controller.canUndo ? controller.undo : null,
             ),
-            Button(
-              label: l10n.sketchClear,
-              kind: ButtonKind.ghost,
-              size: ButtonSize.sm,
+            AppIconButton(
+              icon: AppIcons.trash,
+              semanticLabel: l10n.sketchClear,
+              size: AppIconButtonSize.s,
               onPressed: controller.isEmpty ? null : controller.clear,
             ),
           ],

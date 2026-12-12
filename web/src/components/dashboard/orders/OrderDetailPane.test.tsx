@@ -355,10 +355,26 @@ describe("OrderDetailPane", () => {
 
   it("no access explains who can see an order and leads back", async () => {
     show(orderApi(null, { error: "nope", noAccess: true }));
-    expect(screen.getByText("You can't view this order")).toBeInTheDocument();
+    expect(screen.getByText("You can’t view this order")).toBeInTheDocument();
     expect(
       screen.getByText("Only the buyer and the designer can see an order."),
     ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Back to Orders" }),
+    );
+    expect(push).toHaveBeenCalledWith("/dashboard/orders");
+  });
+
+  it("a missing order says it is not available and leads back", async () => {
+    show(orderApi(null, { error: "nope", notFound: true }));
+    expect(screen.getByTestId("order-pane-not-found")).toBeInTheDocument();
+    expect(screen.getByText("This order isn’t available")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "It may have been removed, or you may not have access to it.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("You can’t view this order")).toBeNull();
     await userEvent.click(
       screen.getByRole("button", { name: "Back to Orders" }),
     );

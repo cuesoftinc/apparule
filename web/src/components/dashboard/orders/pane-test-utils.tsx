@@ -45,6 +45,7 @@ export function orderApi(order: CommissionRequest | null, extra = {}) {
     loading: false,
     error: null,
     noAccess: false,
+    notFound: false,
     reload: vi.fn(),
     quote: vi.fn().mockResolvedValue(order),
     decline: vi.fn().mockResolvedValue(order),

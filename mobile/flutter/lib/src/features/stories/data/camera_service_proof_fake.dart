@@ -17,7 +17,10 @@ class CameraServiceProof implements CameraService {
   bool get isReady => _fake.isReady;
 
   @override
-  Future<void> initialize({bool audio = false}) async {
+  Future<void> initialize({
+    bool audio = false,
+    CameraFacing facing = CameraFacing.front,
+  }) async {
     switch (storyProofState()) {
       case 'camera-denied':
         throw const CameraPermissionDeniedException();
@@ -26,8 +29,17 @@ class CameraServiceProof implements CameraService {
       case 'camera-starting':
         return Future<void>.delayed(const Duration(days: 1));
     }
-    return _fake.initialize();
+    return _fake.initialize(facing: facing);
   }
+
+  @override
+  CameraFacing get facing => _fake.facing;
+
+  @override
+  bool get canFlip => _fake.canFlip;
+
+  @override
+  Future<CameraFacing> flip() => _fake.flip();
 
   @override
   Widget buildPreview({CapturePose pose = CapturePose.front}) =>

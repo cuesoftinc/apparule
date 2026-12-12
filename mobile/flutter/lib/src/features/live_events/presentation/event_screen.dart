@@ -418,10 +418,10 @@ class _EventScreenState extends ConsumerState<EventScreen> {
                 ),
               ),
             if (editable)
-              Button(
-                label: l10n.organiserEditEvent,
-                kind: ButtonKind.secondary,
-                size: ButtonSize.sm,
+              AppIconButton(
+                icon: AppIcons.edit,
+                semanticLabel: l10n.organiserEditEvent,
+                size: AppIconButtonSize.s,
                 onPressed: () =>
                     unawaited(EventEditRoute(id: event.id).push<void>(context)),
               ),

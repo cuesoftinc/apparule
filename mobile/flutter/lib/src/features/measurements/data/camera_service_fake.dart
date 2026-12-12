@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:apparule/src/core/utils/capture_pose.dart';
 import 'package:apparule/src/features/measurements/data/camera_service.dart';
 import 'package:apparule/src/features/measurements/data/capture_sample_catalog.dart';
+import 'package:apparule/src/features/measurements/data/light_meter.dart';
 import 'package:apparule/src/features/measurements/domain/capture_photo.dart';
 import 'package:apparule/src/features/profile/domain/body_choice.dart';
 import 'package:flutter/services.dart';
@@ -15,11 +18,12 @@ import 'package:flutter/widgets.dart';
 /// the capture screen's dev-flavor selector swaps them per pose, and
 /// `MeasurementRepositoryFake` runs the real per-pose capture-qc.md
 /// tables over each scenario's metrics.
-class CameraServiceFake implements CameraService, VideoCamera {
+class CameraServiceFake implements CameraService, VideoCamera, LightMeter {
   CameraServiceFake({
     this.frontSampleId = 'pass_frontal',
     this.sideSampleId = 'pass_side',
     this.permissionDenied = false,
+    this.singleCamera = false,
     AssetBundle? bundle,
   }) : _bundle = bundle ?? rootBundle;
 
@@ -39,6 +43,16 @@ class CameraServiceFake implements CameraService, VideoCamera {
 
   final AssetBundle _bundle;
 
+  final StreamController<double> _light = StreamController<double>.broadcast();
+
+  /// Reports a mean luma (0 to 255) to the light meter, as a frame would.
+  void shineLight(double luma) => _light.add(luma);
+
+  /// No frames are read: the sample world is always well lit until a test
+  /// shines a level.
+  @override
+  Stream<double> get lightLevels => _light.stream;
+
   /// The selected QC scenario per pose (see [CaptureSampleCatalog]).
   String frontSampleId;
   String sideSampleId;
@@ -47,20 +61,46 @@ class CameraServiceFake implements CameraService, VideoCamera {
   /// the permission-denied EmptyState path in tests.
   final bool permissionDenied;
 
+  /// Simulates a device with one lens: [canFlip] is false.
+  final bool singleCamera;
+
   bool _ready = false;
+  CameraFacing _facing = CameraFacing.front;
+
+  @override
+  CameraFacing get facing => _facing;
+
+  @override
+  bool get canFlip => _ready && !singleCamera;
+
+  @override
+  Future<CameraFacing> flip() async {
+    if (canFlip) _facing = _facing.other;
+    return _facing;
+  }
 
   @override
   bool get isReady => _ready;
 
   @override
-  Future<void> initialize({bool audio = false}) async {
+  Future<void> initialize({
+    bool audio = false,
+    CameraFacing facing = CameraFacing.front,
+  }) async {
     if (permissionDenied) throw const CameraPermissionDeniedException();
+    _facing = singleCamera ? CameraFacing.back : facing;
     _ready = true;
   }
 
   @override
-  Widget buildPreview({CapturePose pose = CapturePose.front}) =>
-      Image.asset(_asset(pose), bundle: _bundle, fit: BoxFit.cover);
+  Widget buildPreview({CapturePose pose = CapturePose.front}) {
+    final image = Image.asset(_asset(pose), bundle: _bundle, fit: BoxFit.cover);
+    // The front lens previews like a mirror, as the plugin's does; the back
+    // lens and every captured photo are never mirrored.
+    return _facing == CameraFacing.front
+        ? Transform.flip(flipX: true, child: image)
+        : image;
+  }
 
   @override
   Future<CapturePhoto> takePhoto({CapturePose pose = CapturePose.front}) async {

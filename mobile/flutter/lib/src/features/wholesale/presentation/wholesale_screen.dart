@@ -322,11 +322,13 @@ class _CollectionState extends ConsumerState<_Collection> {
         ),
         if (open && ref.capabilityOn(Capability.pressBuyers)) ...<Widget>[
           const SizedBox(height: AppSpaceTokens.s8),
-          Button(
-            label: l10n.wholesaleExportLineSheet,
-            kind: ButtonKind.secondary,
-            expand: true,
-            onPressed: () => unawaited(_exportLineSheet()),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: AppIconButton(
+              icon: AppIcons.download,
+              semanticLabel: l10n.wholesaleExportLineSheet,
+              onPressed: () => unawaited(_exportLineSheet()),
+            ),
           ),
         ],
         AppSectionHead(l10n.wholesaleLooks),

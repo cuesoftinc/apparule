@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { ApiError } from "@/lib/api";
 import type { ChatMessage, Conversation } from "@/models";
 import type { ChatEntry } from "@/controllers/use-conversation";
 
@@ -176,6 +177,31 @@ describe("ChatPane", () => {
     expect(screen.getByText("Couldn’t load this chat")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
     expect(c.reload).toHaveBeenCalledOnce();
+  });
+
+  it("a 429 on a send toasts the slow-down line and anything else stays quiet", () => {
+    show();
+    const refused = useConversationMock.mock.calls.at(-1)![2] as (
+      e: unknown,
+    ) => void;
+    showToast.mockClear();
+    refused(new Error("offline"));
+    expect(showToast).not.toHaveBeenCalled();
+    refused(new ApiError("rate_limited", "Too many", 429));
+    expect(showToast).toHaveBeenCalledWith({
+      kind: "error",
+      message: "You’re sending messages too fast. Wait a moment and try again.",
+    });
+  });
+
+  it("a chat the API cannot find says so and leads back to Messages", async () => {
+    show({ failed: true, gone: true, conversation: null, entries: [] });
+    expect(screen.getByText("This chat isn’t available")).toBeInTheDocument();
+    expect(screen.queryByText("Couldn’t load this chat")).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Back to Messages" }),
+    );
+    expect(push).toHaveBeenCalledWith("/dashboard/messages");
   });
 
   it("a failed refresh keeps the saved messages under a banner", async () => {

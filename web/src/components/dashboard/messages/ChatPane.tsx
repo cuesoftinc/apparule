@@ -9,7 +9,8 @@
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft } from "@/components/icons";
+import { ChevronLeft, Lock } from "@/components/icons";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { useRouter } from "next/navigation";
 import type { ReportSubjectKind } from "@/models";
 import { useAuth } from "@/auth/AuthContext";
@@ -39,6 +40,7 @@ import { PeopleDialog } from "./PeopleDialog";
 import { RoundButton, dayKey, dayLabel } from "./parts";
 import { RequestBar } from "./RequestBar";
 import { copyText } from "@/lib/copy-text";
+import { slowDownMessage } from "@/lib/slow-down";
 import { hideConversation } from "@/lib/hidden-conversations";
 import { useT } from "@/i18n/I18nProvider";
 import { tNow } from "@/i18n/marker";
@@ -49,7 +51,10 @@ export function ChatPane({ id }: { id: string }) {
   const { account } = useAuth();
   const { showToast } = useToasts();
   const viewerId = account?.id ?? null;
-  const chat = useConversation(id, viewerId);
+  const chat = useConversation(id, viewerId, (error) => {
+    const message = slowDownMessage(error, "messages");
+    if (message) showToast({ kind: "error", message });
+  });
   const [infoOpen, setInfoOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [working, setWorking] = useState(false);
@@ -263,10 +268,21 @@ export function ChatPane({ id }: { id: string }) {
           data-messages-state=""
           className="flex flex-1 items-center justify-center"
         >
-          <ErrorState
-            title={t("Couldn’t load this chat")}
-            onRetry={() => void chat.reload()}
-          />
+          {chat.gone ? (
+            <EmptyState
+              context="profile"
+              icon={Lock}
+              title={t("This chat isn’t available")}
+              line={t("It may have been removed, or it is not open to you.")}
+              ctaLabel={t("Back to Messages")}
+              onCta={back}
+            />
+          ) : (
+            <ErrorState
+              title={t("Couldn’t load this chat")}
+              onRetry={() => void chat.reload()}
+            />
+          )}
         </div>
       </>
     );

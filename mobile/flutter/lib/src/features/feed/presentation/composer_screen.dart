@@ -519,6 +519,7 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
     }
 
     return AppScreen(
+      surface: true,
       title: l10n.composerTitle,
       backLabel: l10n.storyBackLabel,
       onBack: back,

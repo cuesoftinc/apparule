@@ -6,7 +6,11 @@ import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:cupertino_native_better/cupertino_native_better.dart'
-    show LiquidGlassConfig, LiquidGlassContainer, PlatformVersion;
+    show
+        CNGlassAppearance,
+        LiquidGlassConfig,
+        LiquidGlassContainer,
+        PlatformVersion;
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
 
@@ -16,6 +20,16 @@ import 'package:material_ui/material_ui.dart';
 double floatingBarRestOffset(BuildContext context) => math.max(
   AppLayoutTokens.barBottom,
   MediaQuery.viewPaddingOf(context).bottom - AppLayoutTokens.barSafeOverlap,
+);
+
+/// The system Liquid Glass look for the app's own theme: dark glass in Dark,
+/// light glass in Light, whatever the phone's own setting says (the default
+/// `adaptive` follows the phone, not the app's theme switch).
+LiquidGlassConfig nativeGlassConfig(BuildContext context) => LiquidGlassConfig(
+  interactive: true,
+  appearance: Theme.of(context).brightness == Brightness.dark
+      ? CNGlassAppearance.dark
+      : CNGlassAppearance.light,
 );
 
 /// FloatingGlass — the surface of the bars that float at an edge: the tab
@@ -98,7 +112,7 @@ class FloatingGlass extends StatelessWidget {
         PlatformVersion.isIOS26OrLater;
     if (useNative) {
       return LiquidGlassContainer(
-        config: const LiquidGlassConfig(interactive: true),
+        config: nativeGlassConfig(context),
         child: child,
       );
     }

@@ -32,7 +32,23 @@ class CameraServiceFiles implements CameraService {
   bool get isReady => true;
 
   @override
-  Future<void> initialize({bool audio = false}) async {}
+  Future<void> initialize({
+    bool audio = false,
+    CameraFacing facing = CameraFacing.front,
+  }) async {
+    _facing = facing;
+  }
+
+  CameraFacing _facing = CameraFacing.front;
+
+  @override
+  CameraFacing get facing => _facing;
+
+  @override
+  bool get canFlip => false;
+
+  @override
+  Future<CameraFacing> flip() async => _facing;
 
   @override
   Widget buildPreview({CapturePose pose = CapturePose.front}) {

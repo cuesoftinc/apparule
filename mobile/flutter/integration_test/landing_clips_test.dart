@@ -37,8 +37,16 @@ class _RecordCamera implements CameraService {
   @override
   bool get isReady => _inner.isReady;
   @override
-  Future<void> initialize({bool audio = false}) =>
-      _inner.initialize(audio: audio);
+  Future<void> initialize({
+    bool audio = false,
+    CameraFacing facing = CameraFacing.front,
+  }) => _inner.initialize(audio: audio, facing: facing);
+  @override
+  CameraFacing get facing => _inner.facing;
+  @override
+  bool get canFlip => false;
+  @override
+  Future<CameraFacing> flip() async => _inner.facing;
   @override
   Widget buildPreview({CapturePose pose = CapturePose.front}) =>
       _inner.buildPreview(pose: pose);

@@ -159,7 +159,10 @@ String _typeTokens(Map<String, dynamic> type) {
       ..writeln("    fontFamily: '${style['family']}',")
       ..writeln("    fontFamilyFallback: <String>['$_arabicFontFamily'],")
       ..writeln('    fontSize: $size,')
-      ..writeln('    fontWeight: FontWeight.w${style['weight']},')
+      ..writeln(
+        '    fontWeight: '
+        'FontWeight.w${style['weight-mobile'] ?? style['weight']},',
+      )
       ..writeln('    height: $line / $size,')
       ..writeln('    letterSpacing: 0,')
       ..writeln('    leadingDistribution: TextLeadingDistribution.even,')

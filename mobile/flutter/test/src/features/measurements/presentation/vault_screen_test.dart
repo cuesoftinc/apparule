@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/accuracy_disclaimer.dart';
-import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/capture_option_card.dart';
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
@@ -26,6 +25,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:share_plus_platform_interface/share_plus_platform_interface.dart';
 
 import '../../../../helpers/boot_app.dart';
+import '../../../../helpers/icon_action.dart';
 
 /// C7 over the seeded fake, in the Figma `Measurements` layout: the freshness
 /// eyebrow and read-out, one Measurement Row per METRIC (tap opens the
@@ -86,7 +86,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Up to Date'), findsNothing);
-    expect(find.text('Retake'), findsOneWidget);
+    expect(iconAction('Retake'), findsOneWidget);
 
     // Metric-centric: one row per A-10 women-template field.
     expect(find.byType(AppMeasurementRow, skipOffstage: false), findsWidgets);
@@ -124,12 +124,12 @@ void main() {
     final slot = find.byWidgetPredicate(
       (w) => w.runtimeType.toString() == '_UnsavedCapture',
     );
-    final retake = find.text('Retake');
+    final retake = iconAction('Retake');
     expect(find.text('1 unsaved capture'), findsNothing);
     expect(tester.getSize(slot).height, 0);
     final resting = tester.getRect(retake).top;
     final restingButton = tester.getRect(
-      find.ancestor(of: retake, matching: find.byType(Button)),
+      retake,
     );
     expect(tester.getRect(slot).bottom, restingButton.top);
 
@@ -151,7 +151,7 @@ void main() {
       ),
     );
     final button = tester.getRect(
-      find.ancestor(of: retake, matching: find.byType(Button)),
+      retake,
     );
     expect(tester.getSize(slot).height, greaterThan(0));
     expect(
@@ -171,7 +171,7 @@ void main() {
       'launches the capture flow (guide on first run)', (tester) async {
     await bootToVault(tester);
 
-    await tester.tap(find.text('Retake'));
+    await tester.tap(iconAction('Retake'));
     await tester.pumpAndSettle();
 
     expect(find.text('Retake Your Measurements'), findsOneWidget);
@@ -186,7 +186,7 @@ void main() {
   testWidgets('the manual option card opens manual entry', (tester) async {
     await bootToVault(tester);
 
-    await tester.tap(find.text('Retake'));
+    await tester.tap(iconAction('Retake'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Enter manually'));
     await tester.pumpAndSettle();
@@ -336,7 +336,7 @@ void main() {
       'Text, PDF, and CSV', (tester) async {
     await bootToVault(tester);
 
-    await tester.tap(find.text('Share'));
+    await tester.tap(iconAction('Share'));
     await tester.pumpAndSettle();
 
     expect(find.text('Share Measurements'), findsOneWidget);
@@ -393,7 +393,7 @@ void main() {
     await tester.drag(find.byType(Scrollable).first, const Offset(0, -20000));
     await tester.pumpAndSettle();
     final actions = tester.getRect(
-      find.ancestor(of: find.text('Retake'), matching: find.byType(Button)),
+      iconAction('Retake'),
     );
     final links = tester.getRect(find.text('Delete All Measurements'));
     expect(links.bottom, lessThanOrEqualTo(actions.top));

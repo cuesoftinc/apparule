@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { daysAgo } from "@/components/ui/fixtures";
-import { orderApi, orderAt, push } from "./pane-test-utils";
+import { ApiError } from "@/lib/api";
+import { orderApi, orderAt, push, showToast } from "./pane-test-utils";
 
 const useOrderMock = vi.fn();
 const useThreadMock = vi.fn();
@@ -30,6 +31,9 @@ vi.mock("@/controllers/use-moderation", () => ({
     loading: false,
     error: false,
   }),
+}));
+vi.mock("../toast-context", () => ({
+  useToasts: () => ({ showToast }),
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push, back: vi.fn(), replace: vi.fn() }),
@@ -71,6 +75,7 @@ describe("OrderThreadPane", () => {
   beforeEach(() => {
     useOrderMock.mockReset();
     useThreadMock.mockReset();
+    showToast.mockReset();
     push.mockReset();
     blockedUsernames = [];
   });
@@ -81,6 +86,18 @@ describe("OrderThreadPane", () => {
       screen.getByRole("heading", { name: "amara.designs" }),
     ).toBeInTheDocument();
     expect(screen.getAllByText("Order APR-1042")[0]).toBeInTheDocument();
+  });
+
+  it("a 429 on a send toasts the slow-down line and anything else stays quiet", () => {
+    show();
+    const refused = useThreadMock.mock.calls.at(-1)![2] as (e: unknown) => void;
+    refused(new Error("offline"));
+    expect(showToast).not.toHaveBeenCalled();
+    refused(new ApiError("rate_limited", "Too many", 429));
+    expect(showToast).toHaveBeenCalledWith({
+      kind: "error",
+      message: "You’re sending messages too fast. Wait a moment and try again.",
+    });
   });
 
   it("draws received and sent bubbles, a day mark and the status note", () => {
