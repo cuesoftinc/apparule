@@ -1,6 +1,7 @@
 import json
 
 import numpy as np
+import pytest
 from pygltflib import GLTF2
 from scipy.spatial import cKDTree
 
@@ -72,7 +73,17 @@ def test_write_glb_names_the_material_garment(tmp_path):
     g = GLTF2().load_binary(str(p))
     assert [m.name for m in g.materials] == ["skin", "garment"]
     assert [m.name for m in g.meshes] == ["body", "garment"]
-    assert g.materials[1].pbrMetallicRoughness.baseColorFactor[:3] == [184 / 255, 89 / 255, 47 / 255]
+    assert g.materials[1].pbrMetallicRoughness.baseColorFactor[:3] == pytest.approx(post3d.srgb_to_linear([184 / 255, 89 / 255, 47 / 255]))
+
+
+def test_the_garment_colour_is_written_linear_so_dusty_pink_stays_pink(tmp_path):
+    bv, bf = tube(15)
+    gv, gf = tube(17)
+    p = tmp_path / "pink.glb"
+    post3d.write_glb(p, gv, gf, bv, bf, "#d8b4b4")
+    r, g, b = GLTF2().load_binary(str(p)).materials[1].pbrMetallicRoughness.baseColorFactor[:3]
+    assert (r, g, b) == pytest.approx((0.686, 0.456, 0.456), abs=1e-3)  # sRGB 0.847, 0.706, 0.706 as linear light, not copied through
+    assert post3d.srgb_to_linear([0.0, 1.0, 0.02]) == pytest.approx([0.0, 1.0, 0.02 / 12.92])
 
 
 def test_run_job_ready_and_failed(tmp_path):
@@ -103,3 +114,13 @@ def test_lift_off_skin_clears_a_cloth_that_sinks_into_the_body():
     assert np.hypot(out[:, 0], out[:, 2]).min() > 15.3
     far, _ = tube(20)
     assert np.allclose(post3d.lift_off_skin(far, cf, body, bf, 0.5), far, atol=1e-6)
+
+
+def test_a_hem_below_the_soles_is_raised_onto_the_floor_by_the_re_fit():
+    bv, bf = tube(15)
+    gv, gf = tube(17)
+    gv = gv.copy()
+    gv[:, 1] -= 9.0  # a drape that hung through the floor
+    out = post3d.transfer(gv, gf, bv, bv * 1.05, bf)
+    assert out[:, 1].min() >= (bv * 1.05)[:, 1].min() + 0.5 - 1e-6
+    assert post3d.rest_on_floor(gv, bv)[:, 1].min() >= bv[:, 1].min() + 0.5 - 1e-9

@@ -25,6 +25,19 @@ NO_GARMENT = "No garment found in the picture."
 UNREADABLE = "The picture could not be read as a garment."
 
 
+BOTTOM_LENGTH = {  # meta.bottom -> the setting that sets its hem; a setting of another garment part moves nothing
+    "SkirtCircle": "flare-skirt.length",
+    "AsymmSkirtCircle": "flare-skirt.length",
+    "SkirtManyPanels": "flare-skirt.length",
+    "Skirt2": "skirt.length",
+    "PencilSkirt": "pencil-skirt.length",
+    "SkirtLevels": "levels-skirt.length",
+    "Pants": "pants.length",
+}
+GODET_BASE_LENGTH = {"Skirt2": "skirt.length", "PencilSkirt": "pencil-skirt.length"}
+UPPER_LENGTH = "shirt.length"  # a dress cut as one long top has no skirt
+
+
 class DesignError(ValueError):
     """The reading is not a usable design; the text is plain words."""
 
@@ -63,9 +76,36 @@ def build_prompt(schema: dict[str, dict], wearer_hint: str | None) -> str:
         "Answer with one JSON object and nothing else:\n"
         '{"garment": true, "wearer": "female" or "male", "base_colour": "#rrggbb" (the main fabric colour), "summary": "one plain sentence", '
         '"settings": {"meta.upper": ..., ...}, '
-        '"floor_param": "<setting that sets the hem length>" or null for a hem that does not reach the floor, "hem_gap": cm above the floor (default 8)}\n'
+        '"floor_param": "<the length setting of the skirt, trousers or top you chose: flare-skirt.length for SkirtCircle, AsymmSkirtCircle and SkirtManyPanels, '
+        "skirt.length for Skirt2, pencil-skirt.length for PencilSkirt, levels-skirt.length for SkirtLevels, pants.length for Pants, "
+        'shirt.length for a dress cut as one top>" for a hem that reaches the floor (gowns, maxi and floor-length dresses), or null for any other hem, '
+        '"hem_gap": cm above the floor (default 8)}\n'
         'If the picture shows no garment, answer {"garment": false}.'
     )
+
+
+def hem_param(settings: dict, schema: dict[str, dict]) -> str | None:
+    """The setting that moves this design's hem: its skirt's or trousers' length, else the top's; None when the design has neither."""
+    bottom = settings.get("meta.bottom")
+    if bottom == "GodetSkirt":
+        return GODET_BASE_LENGTH.get(settings.get("godet-skirt.base", schema.get("godet-skirt.base", {}).get("default")))
+    if bottom:
+        return BOTTOM_LENGTH.get(bottom)
+    return UPPER_LENGTH if settings.get("meta.upper") else None
+
+
+def _floor_param(answer: dict, settings: dict, schema: dict[str, dict]) -> str | None:
+    """The model's hem setting when it moves the hem of the chosen garment, else the one that does.
+
+    A length setting of a part the design does not use is accepted by GarmentCode and ignored, which left a floor-length gown at its default knee length.
+    """
+    named = answer.get("floor_param")
+    if named is not None and (named not in schema or schema[named]["type"] != "float"):
+        raise DesignError("The hem length setting was not usable.")
+    if named is None:
+        return None
+    right = hem_param(settings, schema)
+    return right if right in schema else named
 
 
 def _json_object(text: str) -> dict:
@@ -98,9 +138,7 @@ def parse_reading(text: str, schema: dict[str, dict], wearer_hint: str | None = 
     colour = str(answer.get("base_colour", ""))
     if not COLOUR.match(colour):
         raise DesignError("Could not read the garment's colour.")
-    floor_param = answer.get("floor_param")
-    if floor_param is not None and (floor_param not in schema or schema[floor_param]["type"] != "float"):
-        raise DesignError("The hem length setting was not usable.")
+    floor_param = _floor_param(answer, settings, schema)
     gap = answer.get("hem_gap", DEFAULT_HEM_GAP)
     if isinstance(gap, bool) or not isinstance(gap, (int, float)) or not 0 <= gap <= 40:
         gap = DEFAULT_HEM_GAP
