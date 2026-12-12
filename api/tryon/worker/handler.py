@@ -20,6 +20,7 @@ import shutil
 import time
 import uuid
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 
 from .bounded import JobTimeout, run_bounded
@@ -75,6 +76,7 @@ def _extension(key: str) -> str:
 
 class GarmentHandler:
     result_event = GARMENT_RESULT
+    concurrent = True  # the consumer may run several garments at once (TRYON_DRAPE_CONCURRENCY); each is its own Cloud Run job
 
     def __init__(
         self,
@@ -211,7 +213,11 @@ class GarmentHandler:
     async def _run(self, job: dict, images: list[Path], out: Path, deadline: float) -> dict:
         """One processor run in a worker thread, inside what is left of the job's wall-clock limit. On the limit it asks the processor to cancel."""
         try:
-            return await run_bounded(self._processor.process, (job, images, out), deadline - time.monotonic(), getattr(self._processor, "cancel", None), self._cancel_grace)
+            cancel = getattr(self._processor, "cancel", None)
+            cancel_job = getattr(self._processor, "cancel_job", None)  # one job's cancel, so a timeout never stops the garments beside it
+            if cancel_job is not None:
+                cancel = partial(cancel_job, job["job_id"])
+            return await run_bounded(self._processor.process, (job, images, out), deadline - time.monotonic(), cancel, self._cancel_grace)
         except JobTimeout:
             raise
         except Exception as exc:  # the processor is meant to answer, not raise; its text is not shown

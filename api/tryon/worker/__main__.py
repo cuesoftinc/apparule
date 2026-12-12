@@ -9,6 +9,7 @@ import logging
 import signal
 import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 
 from . import health, logs, processor
 from .blobs import open_blobs
@@ -97,9 +98,7 @@ async def run(config: Config) -> None:
     contract = Contract(config.contract_dir)
     store = from_config(config)
     sender = KafkaSender(config)
-    producer = WakingProducer(
-        EnvelopeProducer(sender, contract, store, config.storage_prefix, config.dlq_topic), CommonWaker(config.wake_common_url, bool(config.k_service))
-    )
+    producer = WakingProducer(EnvelopeProducer(sender, contract, store, config.storage_prefix, config.dlq_topic), CommonWaker(config.wake_common_url, bool(config.k_service)))
     blobs, jobs = (None, None)
     if config.jobs.drape or config.jobs.body:
         blobs = open_blobs(config.storage_driver, config.storage_bucket, config.storage_local_dir)
@@ -111,8 +110,10 @@ async def run(config: Config) -> None:
     handlers, garments = handlers_for(config, store, producer, renders)
     dispatcher = Dispatcher(handlers, contract, store, producer, config.storage_prefix, config.attempts, config.backoff, config.max_data_bytes)
     activity = Activity()
-    consumer = Consumer(config, dispatcher, activity)
+    concurrency = config.jobs.drape_concurrency if config.jobs.drape else 1  # the GPU host over ssh runs one garment at a time
     loop = asyncio.get_running_loop()
+    loop.set_default_executor(ThreadPoolExecutor(max_workers=concurrency + 16, thread_name_prefix="tryon"))  # one thread waits on each drape
+    consumer = Consumer(config, dispatcher, activity, concurrency)
     settle = settle_with(consumer, loop, activity, config.settle_budget)
     fit = FitFront(blobs, jobs, config).fit if config.jobs.body else None
     authorize = oidc_authorizer(config.jobs.fit_audience, config.jobs.fit_callers.split(","))

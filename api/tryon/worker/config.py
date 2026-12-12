@@ -51,6 +51,8 @@ class JobsConfig:
     body_timeout: float = 280.0  # TRYON_BODY_JOB_TIMEOUT: one body portrait execution, cold start included
     fit_timeout: float = 900.0  # TRYON_FIT_JOB_TIMEOUT: one fit execution
     fit_per_minute: int = 30  # TRYON_FIT_PER_MINUTE: executions POST /v1/fit may start in a minute
+    drape_concurrency: int = 10  # TRYON_DRAPE_CONCURRENCY: drape executions running at once; 1 = one garment at a time
+    drape_per_minute: int = 30  # TRYON_DRAPE_PER_MINUTE: drape executions this worker may start in a minute (Cloud Run Jobs API rate limit)
     fit_audience: str = ""  # TRYON_FIT_AUDIENCE: this service's URL, the audience of the caller's ID token
     fit_callers: str = ""  # TRYON_FIT_CALLERS: comma list of service account emails that may call POST /v1/fit; empty = nobody
 
@@ -174,6 +176,8 @@ class Config:
             body_timeout=number("TRYON_BODY_JOB_TIMEOUT", 280.0),
             fit_timeout=number("TRYON_FIT_JOB_TIMEOUT", 900.0),
             fit_per_minute=number("TRYON_FIT_PER_MINUTE", 30, int),
+            drape_concurrency=max(1, number("TRYON_DRAPE_CONCURRENCY", 10, int)),
+            drape_per_minute=max(1, number("TRYON_DRAPE_PER_MINUTE", 30, int)),
             fit_audience=get("TRYON_FIT_AUDIENCE"),
             fit_callers=get("TRYON_FIT_CALLERS"),
         )

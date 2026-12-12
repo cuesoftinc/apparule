@@ -51,17 +51,75 @@ def _json(blobs: Blobs, key: str) -> dict | None:
 class RemoteGarments:
     """The `Processor` of the garment handler when a job drapes: the design is read here from the pictures already fetched; the job does GarmentCode and the drape."""
 
-    def __init__(self, blobs: Blobs, jobs: RunJobs, reader: Callable[[list[Path], str | None], dict], prefix: str, job: str, limit: float):
+    def __init__(
+        self,
+        blobs: Blobs,
+        jobs: RunJobs,
+        reader: Callable[[list[Path], str | None], dict],
+        prefix: str,
+        job: str,
+        limit: float,
+        per_minute: int = 0,
+        now: Callable[[], float] = time.monotonic,
+        sleep: Callable[[float], None] = time.sleep,
+    ):
         self._blobs, self._jobs, self._reader = blobs, jobs, reader
         self._root, self._job, self._limit = jobs_root(prefix), job, limit
-        self._cancelled = threading.Event()
+        self._per_minute, self._now, self._sleep = per_minute, now, sleep
+        self._starts: deque[float] = deque()
+        self._lock = threading.Lock()
+        self._running: dict[str, threading.Event] = {}  # one cancel flag per drape in flight: many run at once
+        self._stopped = False
 
     def cancel(self) -> None:
-        self._cancelled.set()
+        """Stops every drape (the worker is leaving)."""
+        with self._lock:
+            self._stopped = True
+            for event in self._running.values():
+                event.set()
+
+    def cancel_job(self, job_id: str) -> None:
+        with self._lock:
+            if job_id in self._running:
+                self._running[job_id].set()
+
+    def _begin(self, job_id: str) -> threading.Event:
+        event = threading.Event()
+        with self._lock:
+            if self._stopped:
+                event.set()
+            self._running[job_id] = event
+        return event
+
+    def _end(self, job_id: str, event: threading.Event) -> None:
+        with self._lock:
+            if self._running.get(job_id) is event:
+                del self._running[job_id]
+
+    def _wait_for_start(self, cancelled: threading.Event) -> None:
+        """Blocks until this worker may start another execution (at most `per_minute` in any 60 s); raises StageError when cancelled meanwhile."""
+        while self._per_minute > 0:
+            with self._lock:
+                now = self._now()
+                while self._starts and now - self._starts[0] >= 60:
+                    self._starts.popleft()
+                if len(self._starts) < self._per_minute:
+                    self._starts.append(now)
+                    return
+                wait = 60 - (now - self._starts[0])
+            if cancelled.is_set():
+                raise StageError("The job was cancelled")
+            self._sleep(min(max(wait, 0.0), 1.0))
 
     def process(self, job: dict, image_paths: list[Path], out_dir: Path) -> dict:
-        self._cancelled.clear()
         job_id = job["job_id"]
+        cancelled = self._begin(job_id)
+        try:
+            return self._process(job, job_id, image_paths, out_dir, cancelled)
+        finally:
+            self._end(job_id, cancelled)
+
+    def _process(self, job: dict, job_id: str, image_paths: list[Path], out_dir: Path, cancelled: threading.Event) -> dict:
         base = f"{self._root}/{job_id}"
         result = _json(self._blobs, f"{base}/result.json")
         if result is None:
@@ -71,9 +129,10 @@ class RemoteGarments:
                 return {"job_id": job_id, "status": "failed", "reason": f"{type(exc).__name__}: {exc}"}
             put_new(self._blobs, f"{base}/request.json", json.dumps({"job": job, "reading": reading}).encode(), "application/json")
             try:
+                self._wait_for_start(cancelled)
                 execution = self._jobs.start(self._job, {"TRYON_JOB_REQUEST": f"{base}/request.json"}, self._limit)
                 log.info("drape job started", extra={"job_id": job_id, "execution": execution.short})
-                self._jobs.wait(execution, self._limit + 60, self._cancelled)
+                self._jobs.wait(execution, self._limit + 60, cancelled)
             except StageError as exc:
                 return {"job_id": job_id, "status": "failed", "reason": f"StageError: {exc}"}
             result = _json(self._blobs, f"{base}/result.json")
