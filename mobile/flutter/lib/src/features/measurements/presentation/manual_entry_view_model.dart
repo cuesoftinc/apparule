@@ -6,6 +6,7 @@ import 'package:apparule/src/features/clients/data/client_book_repository.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_template.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_actions.dart';
+import 'package:apparule/src/features/profile/data/measurement_unit_provider.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -64,7 +65,7 @@ class ManualEntryViewModel extends _$ManualEntryViewModel {
   ManualEntryState build() {
     // Your own last height is the starting point; a client's is not yours.
     if (ref.read(clientTargetProvider) == null) unawaited(_prefillHeight());
-    return const ManualEntryState();
+    return ManualEntryState(unit: ref.read(measurementUnitProvider));
   }
 
   Future<void> _prefillHeight() async {
@@ -95,6 +96,7 @@ class ManualEntryViewModel extends _$ManualEntryViewModel {
 
   void setUnit(MeasureUnit unit) {
     state = state.copyWith(unit: unit);
+    unawaited(ref.read(measurementUnitProvider.notifier).pick(unit));
   }
 
   /// A-10 one-time chooser pick — persists to the profile (the PATCH /me

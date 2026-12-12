@@ -1,10 +1,18 @@
 "use client";
 
 // Feed controller — owns feed state; PostCard views render from it.
-// Likes/saves are optimistic everywhere (MI-18): flip first, roll back on
-// failure (the view layer re-toasts with Retry).
-import { useCallback, useEffect, useRef, useState } from "react";
+// Likes/saves/reposts are optimistic everywhere (MI-18) through the shared
+// engagement store: flip first, roll back on failure (the view layer
+// re-toasts with Retry).
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Post } from "@/models";
+import {
+  engagementStore,
+  seedEngagement,
+  setEngagement,
+  useStoreItems,
+  withEngagement,
+} from "@/lib/optimistic";
 import {
   feedRepo,
   type ExploreFilters,
@@ -29,14 +37,6 @@ export interface FeedState {
   loadMoreError: boolean;
   /** MI-6: caught-up divider once the ranked page is exhausted. */
   caughtUp: boolean;
-}
-
-function togglePost(
-  posts: Post[],
-  id: string,
-  mutate: (post: Post) => Post,
-): Post[] {
-  return posts.map((p) => (p.id === id ? mutate(p) : p));
 }
 
 /** Feed page size: the API's default page (api.md §4); more load a screen before the end. */
@@ -71,6 +71,7 @@ export function useFeed(
         : feedRepo.explore(JSON.parse(filtersKey));
     return request.then(
       (page) => {
+        seedEngagement(page.items);
         cursorRef.current = page.next_cursor;
         firstIdsRef.current = new Set(page.items.map((p) => p.id));
         setState({
@@ -131,6 +132,7 @@ export function useFeed(
         mode === "feed"
           ? await feedRepo.feed(cursor, FEED_PAGE_SIZE, tab)
           : await feedRepo.explore(JSON.parse(filtersKey), cursor);
+      seedEngagement(page.items);
       cursorRef.current = page.next_cursor;
       setState((s) => ({
         ...s,
@@ -188,9 +190,10 @@ export function useFeed(
   const syncPost = useCallback(async (id: string) => {
     try {
       const fresh = await postsRepo.get(id);
+      seedEngagement([fresh]);
       setState((s) => ({
         ...s,
-        posts: togglePost(s.posts, id, () => fresh),
+        posts: s.posts.map((p) => (p.id === id ? fresh : p)),
       }));
     } catch {
       // keep the rendered item; the next reload converges it
@@ -198,85 +201,55 @@ export function useFeed(
   }, []);
 
   /** Optimistic like toggle (MI-1/MI-2 + MI-18 rollback). */
-  const toggleLike = useCallback(async (post: Post) => {
-    const liked = !post.liked;
-    const delta = liked ? 1 : -1;
-    setState((s) => ({
-      ...s,
-      posts: togglePost(s.posts, post.id, (p) => ({
-        ...p,
-        liked,
-        like_count: p.like_count + delta,
-      })),
-    }));
-    try {
-      await (liked ? postsRepo.like(post.id) : postsRepo.unlike(post.id));
-    } catch {
-      setState((s) => ({
-        ...s,
-        posts: togglePost(s.posts, post.id, (p) => ({
-          ...p,
-          liked: !liked,
-          like_count: p.like_count - delta,
-        })),
-      }));
-      throw new Error("like_failed");
-    }
-  }, []);
+  const toggleLike = useCallback(
+    (post: Post) =>
+      setEngagement(
+        "like",
+        post,
+        !post.liked,
+        (on) => (on ? postsRepo.like(post.id) : postsRepo.unlike(post.id)),
+        () => new Error("like_failed"),
+      ),
+    [],
+  );
 
   /** Optimistic save toggle (MI-3 + MI-18 rollback). */
-  const toggleSave = useCallback(async (post: Post) => {
-    const saved = !post.saved;
-    const delta = saved ? 1 : -1;
-    setState((s) => ({
-      ...s,
-      posts: togglePost(s.posts, post.id, (p) => ({
-        ...p,
-        saved,
-        save_count: Math.max(0, (p.save_count ?? 0) + delta),
-      })),
-    }));
-    try {
-      await (saved ? postsRepo.save(post.id) : postsRepo.unsave(post.id));
-    } catch {
-      setState((s) => ({
-        ...s,
-        posts: togglePost(s.posts, post.id, (p) => ({
-          ...p,
-          saved: !saved,
-          save_count: Math.max(0, (p.save_count ?? 0) - delta),
-        })),
-      }));
-      throw new Error("save_failed");
-    }
-  }, []);
+  const toggleSave = useCallback(
+    (post: Post) =>
+      setEngagement(
+        "save",
+        post,
+        !post.saved,
+        (on) => (on ? postsRepo.save(post.id) : postsRepo.unsave(post.id)),
+        () => new Error("save_failed"),
+      ),
+    [],
+  );
 
   /** Optimistic repost toggle (C43 + MI-18 rollback). */
-  const toggleRepost = useCallback(async (post: Post) => {
-    const reposted = !post.reposted;
-    const delta = reposted ? 1 : -1;
-    const apply = (on: boolean, d: number) =>
-      setState((s) => ({
-        ...s,
-        posts: togglePost(s.posts, post.id, (p) => ({
-          ...p,
-          reposted: on,
-          repost_count: (p.repost_count ?? 0) + d,
-        })),
-      }));
-    apply(reposted, delta);
-    try {
-      await (reposted
-        ? postsRepo.repost(post.id)
-        : postsRepo.unrepost(post.id));
-    } catch {
-      apply(!reposted, -delta);
-      throw new Error("repost_failed");
-    }
-  }, []);
+  const toggleRepost = useCallback(
+    (post: Post) =>
+      setEngagement(
+        "repost",
+        post,
+        !post.reposted,
+        async (on) =>
+          (await (on ? postsRepo.repost(post.id) : postsRepo.unrepost(post.id)))
+            .repost_count,
+        () => new Error("repost_failed"),
+      ),
+    [],
+  );
+
+  const local = useStoreItems(engagementStore);
+  const posts = useMemo(
+    () => state.posts.map((p) => withEngagement(p, local)),
+    [state.posts, local],
+  );
 
   return {
     ...state,
+    posts,
     reload,
     refresh,
     loadMore,

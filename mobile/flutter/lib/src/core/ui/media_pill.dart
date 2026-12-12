@@ -4,6 +4,7 @@ import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// AppMediaPill — the Figma `Media Pill` (544:4440): a dark glass pill on a
@@ -58,55 +59,75 @@ class AppMediaPill extends StatelessWidget {
         ),
       ],
     );
-    final pressable = onPressed != null;
-    final tappable = !pressable
+    final tappable = onPressed == null
         ? content
         : AppTapArea(
             onPressed: onPressed,
             semanticLabel: semanticLabel ?? label,
             radius: BorderRadius.circular(radii.full),
-            builder: (context, state) => SizedBox(
-              height: AppIconButton.touchTarget,
-              child: Center(child: content),
-            ),
+            layerInset: AppSpaceTokens.s6,
+            ringInset: AppSpaceTokens.s6,
+            builder: (context, state) => content,
           );
+    // With a trailing part the pill's own vertical padding moves inside, so
+    // the trailing part gets the whole 28 px for its hit area.
     final hasTrailing = trailing != null;
-    const start = AppSpaceTokens.s10;
-    const end = AppSpaceTokens.s12;
-    final row = Padding(
+    final leading = hasTrailing
+        ? Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s6),
+            child: tappable,
+          )
+        : tappable;
+
+    final pill = Container(
       padding: EdgeInsetsDirectional.fromSTEB(
-        start,
-        hasTrailing || pressable ? 0 : AppSpaceTokens.s6,
-        end,
-        hasTrailing || pressable ? 0 : AppSpaceTokens.s6,
+        AppSpaceTokens.s10,
+        hasTrailing ? 0 : AppSpaceTokens.s6,
+        AppSpaceTokens.s12,
+        hasTrailing ? 0 : AppSpaceTokens.s6,
+      ),
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: BorderRadius.circular(radii.full),
+        border: Border.all(color: rim),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         spacing: AppSpaceTokens.s8,
         children: <Widget>[
-          Flexible(child: tappable),
+          Flexible(child: leading),
           if (hasTrailing) SizedBox(height: 28, child: trailing),
         ],
       ),
     );
-    final decoration = BoxDecoration(
-      color: fill,
-      borderRadius: BorderRadius.circular(radii.full),
-      border: Border.all(color: rim),
-    );
-    // The pill stays 28 high; a tappable one is a 44 slot with the pill
-    // painted behind its middle, so the hit area is the touch target.
-    if (!pressable) return DecoratedBox(decoration: decoration, child: row);
-    const inset = (AppIconButton.touchTarget - 28) / 2;
-    return Stack(
-      children: <Widget>[
-        Positioned.fill(
-          top: inset,
-          bottom: inset,
-          child: DecoratedBox(decoration: decoration),
-        ),
-        row,
-      ],
+    return onPressed == null ? pill : _HitExpand(child: pill);
+  }
+}
+
+/// Lets a tap just above or below its child, up to a 44 pt target, land on
+/// whatever the child has at that x on its middle line. Layout and paint are
+/// untouched, so the highlight stays at the pill's own size.
+class _HitExpand extends SingleChildRenderObjectWidget {
+  const _HitExpand({required super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderHitExpand();
+}
+
+class _RenderHitExpand extends RenderProxyBox {
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    final reach = (AppIconButton.touchTarget - size.height) / 2;
+    final nearEdge =
+        position.dx >= 0 &&
+        position.dx <= size.width &&
+        position.dy >= -reach &&
+        position.dy <= size.height + reach;
+    if (!nearEdge) return false;
+    final inside = position.dy >= 0 && position.dy <= size.height;
+    return super.hitTest(
+      result,
+      position: inside ? position : Offset(position.dx, size.height / 2),
     );
   }
 }

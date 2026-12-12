@@ -151,23 +151,20 @@ class PostRepositoryApi implements PostRepository {
   }
 
   @override
-  Future<Post> toggleLike(String id) async {
-    final current = await post(id);
-    await _setEngagement(id, 'like', on: !current.liked);
+  Future<Post> setLiked(String id, {required bool on}) async {
+    await _setEngagement(id, 'like', on: on);
     return post(id);
   }
 
   @override
-  Future<Post> toggleSave(String id) async {
-    final current = await post(id);
-    await _setEngagement(id, 'save', on: !current.saved);
+  Future<Post> setSaved(String id, {required bool on}) async {
+    await _setEngagement(id, 'save', on: on);
     return post(id);
   }
 
   @override
-  Future<Post> toggleRepost(String id) async {
-    final current = await post(id);
-    await _setEngagement(id, 'repost', on: !current.reposted);
+  Future<Post> setReposted(String id, {required bool on}) async {
+    await _setEngagement(id, 'repost', on: on);
     return post(id);
   }
 
@@ -202,15 +199,6 @@ class PostRepositoryApi implements PostRepository {
     }
   }
 
-  /// The viewer's heart on each comment read so far, so a toggle knows
-  /// which way to go.
-  final Map<String, bool> _commentLiked = <String, bool>{};
-
-  PostComment _remember(PostComment comment) {
-    _commentLiked[comment.id] = comment.liked;
-    return comment;
-  }
-
   @override
   Future<PagedPage<PostComment>> commentsPage(
     String postId, {
@@ -224,7 +212,7 @@ class PostRepositoryApi implements PostRepository {
     );
     return PagedPage<PostComment>(<PostComment>[
       for (final json in page.items)
-        if (json['hidden_by_moderation'] != true) _remember(_comment(json)),
+        if (json['hidden_by_moderation'] != true) _comment(json),
     ], page.nextCursor);
   }
 
@@ -233,22 +221,28 @@ class PostRepositoryApi implements PostRepository {
     String postId,
     String body, {
     String? parentId,
+    String? clientKey,
   }) async {
     final response = await _dio.post<Map<String, dynamic>>(
       '/api/v1/posts/$postId/comments',
       data: <String, Object?>{'body': body, 'parent_id': ?parentId},
+      options: clientKey == null
+          ? null
+          : Options(headers: <String, String>{'Idempotency-Key': clientKey}),
     );
-    return _remember(_comment(response.data!));
+    return _comment(response.data!);
   }
 
   @override
-  Future<PostComment> toggleCommentLike(String commentId) async {
+  Future<PostComment> setCommentLiked(
+    String commentId, {
+    required bool on,
+  }) async {
     final path = '/api/v1/comments/$commentId/like';
-    final on = !(_commentLiked[commentId] ?? false);
     final response = on
         ? await _dio.post<Map<String, dynamic>>(path)
         : await _dio.delete<Map<String, dynamic>>(path);
-    return _remember(_comment(response.data!));
+    return _comment(response.data!);
   }
 
   @override
@@ -426,11 +420,7 @@ class PostRepositoryApi implements PostRepository {
       tags: words(json['tags']),
       vocabulary: garment.isEmpty && occasion.isEmpty && fabric.isEmpty
           ? TagVocabulary.standard
-          : TagVocabulary(
-              garment: garment,
-              occasion: occasion,
-              fabric: fabric,
-            ),
+          : TagVocabulary(garment: garment, occasion: occasion, fabric: fabric),
     );
   }
 

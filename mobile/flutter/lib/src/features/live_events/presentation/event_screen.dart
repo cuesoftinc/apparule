@@ -12,7 +12,7 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/event_header.dart';
-import 'package:apparule/src/core/ui/icon_button.dart';
+import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/person_row.dart';
 import 'package:apparule/src/core/ui/rsvp_control.dart' hide Rsvp;
 import 'package:apparule/src/core/ui/share_origin.dart';
@@ -253,7 +253,21 @@ class _EventScreenState extends ConsumerState<EventScreen> {
       expand: true,
       onPressed: action,
     );
-    final onMore = event.isHost ? null : () => unawaited(_report(event));
+    final editEvent =
+        event.isHost &&
+        (event.status == EventStatus.draft ||
+            event.status == EventStatus.upcoming);
+    final onMore = event.isHost
+        ? (editEvent
+              ? () => unawaited(
+                  EventEditRoute(id: event.id).push<void>(context),
+                )
+              : null)
+        : () => unawaited(_report(event));
+    final moreLabel = editEvent
+        ? l10n.organiserEditEvent
+        : l10n.reportMoreLabel;
+    final moreIcon = editEvent ? AppIcons.edit : AppIcons.more;
     if (LiveLayout.wide(context)) {
       return _WideEvent(
         cover: EventCover(
@@ -261,7 +275,8 @@ class _EventScreenState extends ConsumerState<EventScreen> {
           onBack: PaneBack.inPane(context) ? null : () => leaveScreen(context),
           backLabel: l10n.liveBack,
           onMore: onMore,
-          moreLabel: l10n.reportMoreLabel,
+          moreLabel: moreLabel,
+          moreIcon: moreIcon,
         ),
         info: EventHeaderInfo(
           title: event.title,
@@ -298,7 +313,8 @@ class _EventScreenState extends ConsumerState<EventScreen> {
                 onBack: () => leaveScreen(context),
                 backLabel: l10n.liveBack,
                 onMore: onMore,
-                moreLabel: l10n.reportMoreLabel,
+                moreLabel: moreLabel,
+                moreIcon: moreIcon,
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(
@@ -416,14 +432,6 @@ class _EventScreenState extends ConsumerState<EventScreen> {
                 onPressed: () => unawaited(
                   EventAttendeesRoute(id: event.id).push<void>(context),
                 ),
-              ),
-            if (editable)
-              AppIconButton(
-                icon: AppIcons.edit,
-                semanticLabel: l10n.organiserEditEvent,
-                size: AppIconButtonSize.s,
-                onPressed: () =>
-                    unawaited(EventEditRoute(id: event.id).push<void>(context)),
               ),
             if (status != EventStatus.cancelled)
               Button(
@@ -738,12 +746,9 @@ class _Plain extends StatelessWidget {
               height: 44,
               child: PaneBack.inPane(context)
                   ? null
-                  : AppIconButton(
+                  : AppBackButton(
                       semanticLabel: context.l10n.liveBack,
                       onPressed: () => leaveScreen(context),
-                      icon: AppIcons.chevronLeft,
-                      style: AppIconButtonStyle.bare,
-                      size: AppIconButtonSize.l,
                     ),
             ),
             Expanded(

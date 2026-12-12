@@ -6,7 +6,7 @@
 // drew), the follow morph (MI-7, optimistic) and the followers/following
 // lists of the dialog.
 import { shopRepo } from "@/models/repositories/shop-repo";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type {
   Post,
   ProfileTab,
@@ -16,6 +16,17 @@ import type {
   UserSummary,
 } from "@/models";
 import { ApiError, type Page } from "@/lib/api";
+import {
+  engagementStore,
+  followStore,
+  seedEngagement,
+  seedFollows,
+  type FollowFields,
+  setFollow,
+  useStoreItems,
+  withEngagement,
+  withFollow,
+} from "@/lib/optimistic";
 import { postsRepo } from "@/models/repositories/posts-repo";
 import { profilesRepo } from "@/models/repositories/profiles-repo";
 import { useOnBlockChange } from "./block-events";
@@ -58,15 +69,65 @@ function isReel(item: Reel | Post): item is Reel {
   return "playback" in item;
 }
 
+function seedProfile(profile: PublicProfile) {
+  if (profile.kind !== "designer") return;
+  seedFollows([
+    {
+      username: profile.designer.username,
+      viewer_follows: profile.viewer_follows,
+      followers_count: profile.designer.followers_count,
+    },
+  ]);
+}
+
+/** The header with the local follow state and follower count laid over it. */
+function withFollowedProfile(
+  profile: PublicProfile,
+  items: ReadonlyMap<string, FollowFields>,
+): PublicProfile {
+  if (profile.kind !== "designer") return profile;
+  const local = withFollow(
+    {
+      username: profile.designer.username,
+      viewer_follows: profile.viewer_follows,
+      followers_count: profile.designer.followers_count,
+    },
+    items,
+  );
+  return {
+    ...profile,
+    viewer_follows: local.viewer_follows ?? profile.viewer_follows,
+    designer: {
+      ...profile.designer,
+      followers_count:
+        local.followers_count ?? profile.designer.followers_count,
+    },
+  };
+}
+
 function withNewPosts(held: Post[], items: Post[]): Post[] {
   const ids = new Set(held.map((p) => p.id));
   return [...held, ...items.filter((p) => !ids.has(p.id))];
 }
 
 export function usePublicProfile(username: string, expectSelf = false) {
-  const [profile, setProfile] = useState<PublicProfile | null>(null);
-  const [posts, setPosts] = useState<Post[]>([]);
-  const [saved, setSaved] = useState<Post[]>([]);
+  const [fetched, setProfile] = useState<PublicProfile | null>(null);
+  const [storedPosts, setPosts] = useState<Post[]>([]);
+  const [storedSaved, setSaved] = useState<Post[]>([]);
+  const engagement = useStoreItems(engagementStore);
+  const followed = useStoreItems(followStore);
+  const profile = useMemo(
+    () => (fetched ? withFollowedProfile(fetched, followed) : null),
+    [fetched, followed],
+  );
+  const posts = useMemo(
+    () => storedPosts.map((p) => withEngagement(p, engagement)),
+    [storedPosts, engagement],
+  );
+  const saved = useMemo(
+    () => storedSaved.map((p) => withEngagement(p, engagement)),
+    [storedSaved, engagement],
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<ProfileLoadError | null>(null);
   const [looksFailed, setLooksFailed] = useState(false);
@@ -74,11 +135,17 @@ export function usePublicProfile(username: string, expectSelf = false) {
   // The Looks and the saved grid read their next pages as the end scrolls in.
   const looksMore = useMorePages<Post>(
     (cursor) => profilesRepo.posts(username, cursor),
-    (items) => setPosts((prev) => withNewPosts(prev, items)),
+    (items) => {
+      seedEngagement(items);
+      setPosts((prev) => withNewPosts(prev, items));
+    },
   );
   const savedMore = useMorePages<Post>(
     (cursor) => profilesRepo.saved(cursor),
-    (items) => setSaved((prev) => withNewPosts(prev, items)),
+    (items) => {
+      seedEngagement(items);
+      setSaved((prev) => withNewPosts(prev, items));
+    },
   );
   const { start: startLooks } = looksMore;
   const { start: startSaved } = savedMore;
@@ -93,23 +160,24 @@ export function usePublicProfile(username: string, expectSelf = false) {
     looks.catch(() => undefined);
     savedLooks?.catch(() => undefined);
     profilesRepo.get(username).then(
-      async (fetched) => {
+      async (loaded) => {
         if (cancelled) return;
-        setProfile(fetched);
+        seedProfile(loaded);
+        setProfile(loaded);
         setError(null);
         try {
           const [page, savedPage] = await Promise.all([
-            fetched.kind === "designer" ? looks : null,
-            fetched.viewer_is_self
-              ? (savedLooks ?? profilesRepo.saved())
-              : null,
+            loaded.kind === "designer" ? looks : null,
+            loaded.viewer_is_self ? (savedLooks ?? profilesRepo.saved()) : null,
           ]);
           if (cancelled) return;
           if (page) {
+            seedEngagement(page.items);
             setPosts(page.items);
             startLooks(page.next_cursor);
           }
           if (savedPage) {
+            seedEngagement(savedPage.items);
             setSaved(savedPage.items);
             startSaved(savedPage.next_cursor);
           }
@@ -154,7 +222,9 @@ export function usePublicProfile(username: string, expectSelf = false) {
   /** Re-read the header counts without a loading state (after a list follow). */
   const refresh = useCallback(async () => {
     try {
-      setProfile(await profilesRepo.get(username));
+      const next = await profilesRepo.get(username);
+      seedProfile(next);
+      setProfile(next);
     } catch {
       // keep the drawn header; the next load converges it
     }
@@ -163,22 +233,16 @@ export function usePublicProfile(username: string, expectSelf = false) {
   /** Optimistic follow/unfollow with follower-count tick (MI-7 + MI-18). */
   const toggleFollow = useCallback(async () => {
     if (!profile || profile.kind !== "designer") return;
-    const was = profile;
-    const on = !was.viewer_follows;
-    setProfile({
-      ...was,
-      viewer_follows: on,
-      designer: {
-        ...was.designer,
-        followers_count: was.designer.followers_count + (on ? 1 : -1),
+    await setFollow(
+      username,
+      {
+        viewer_follows: profile.viewer_follows,
+        followers_count: profile.designer.followers_count,
       },
-    });
-    try {
-      await (on ? postsRepo.follow(username) : postsRepo.unfollow(username));
-    } catch {
-      setProfile(was);
-      throw new Error("follow_failed");
-    }
+      !profile.viewer_follows,
+      (on) => (on ? postsRepo.follow(username) : postsRepo.unfollow(username)),
+      () => new Error("follow_failed"),
+    );
   }, [profile, username]);
 
   /**
@@ -191,6 +255,7 @@ export function usePublicProfile(username: string, expectSelf = false) {
     async (id: string) => {
       try {
         const fresh = await postsRepo.get(id);
+        seedEngagement([fresh]);
         setPosts((prev) => prev.map((p) => (p.id === id ? fresh : p)));
         if (profile?.viewer_is_self) {
           setSaved((prev) =>
@@ -319,37 +384,34 @@ export function useFollowList(
       return cursor ? read(username, cursor) : read(username);
     },
   });
-  const { setItems } = list;
+  const followed = useStoreItems(followStore);
+  const { items } = list;
+  useEffect(() => {
+    seedFollows(items);
+  }, [items]);
+  const shownRows = useMemo(
+    () => items.map((r) => withFollow(r, followed)),
+    [items, followed],
+  );
 
   /** Optimistic MI-7 morph on a row. */
   const toggleFollow = useCallback(
-    async (row: UserSummary) => {
-      const on = !row.viewer_follows;
-      setItems((prev) =>
-        prev.map((r) =>
-          r.username === row.username ? { ...r, viewer_follows: on } : r,
-        ),
-      );
-      try {
-        await (on
-          ? postsRepo.follow(row.username)
-          : postsRepo.unfollow(row.username));
-      } catch {
-        setItems((prev) =>
-          prev.map((r) =>
-            r.username === row.username
-              ? { ...r, viewer_follows: row.viewer_follows }
-              : r,
-          ),
-        );
-        throw new Error("follow_failed");
-      }
-    },
-    [setItems],
+    (row: UserSummary) =>
+      setFollow(
+        row.username,
+        { viewer_follows: row.viewer_follows },
+        !row.viewer_follows,
+        (on) =>
+          on
+            ? postsRepo.follow(row.username)
+            : postsRepo.unfollow(row.username),
+        () => new Error("follow_failed"),
+      ),
+    [],
   );
 
   return {
-    rows: list.items,
+    rows: shownRows,
     loading: open && list.loading,
     failed: list.error,
     retry: list.reload,

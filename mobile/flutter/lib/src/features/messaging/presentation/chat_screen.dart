@@ -1,5 +1,6 @@
 import 'dart:async' show Timer, unawaited;
 
+import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
@@ -201,6 +202,26 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     if (state == AppLifecycleState.resumed && _thread != null) {
       unawaited(_sync());
     }
+  }
+
+  /// Shows [change] on the message at once, sends it, and puts the thread
+  /// back with a short toast when the send fails; the thread is re-read
+  /// when it lands.
+  Future<void> _applyToMessage(
+    String id,
+    Message Function(Message) change,
+    Future<void> Function() send,
+  ) async {
+    final before = ref.read(chatMessagesProvider(widget.id)).value?.items;
+    _messages.edit(id, change);
+    final ok = await runAction(
+      context,
+      send,
+      rollback: () {
+        if (mounted && before != null) _messages.mutate((_) => before);
+      },
+    );
+    if (ok && mounted) await _sync();
   }
 
   Future<void> _load() async {
@@ -992,15 +1013,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     switch (result.action) {
       case MessageAction.react:
         final emoji = result.emoji ?? '';
-        await _repo.react(widget.id, message.id, emoji);
-        if (mounted) {
-          _messages.edit(
-            message.id,
-            (m) => m.reaction == emoji
-                ? m.copyWith(clearReaction: true)
-                : m.copyWith(reaction: emoji),
-          );
-        }
+        await _applyToMessage(
+          message.id,
+          (m) => emoji.isEmpty
+              ? m.copyWith(clearReaction: true)
+              : m.copyWith(reaction: emoji),
+          () => _repo.react(widget.id, message.id, emoji),
+        );
       case MessageAction.reply:
         _replyTo_(message);
       case MessageAction.copy:
@@ -1022,13 +1041,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         );
         if (blocked && mounted) _leave();
       case MessageAction.delete:
-        await _repo.deleteMessage(widget.id, message.id);
-        if (mounted) {
-          _messages.edit(
-            message.id,
-            (m) => m.copyWith(kind: MessageKind.deleted),
-          );
-        }
+        await _applyToMessage(
+          message.id,
+          (m) => m.copyWith(kind: MessageKind.deleted),
+          () => _repo.deleteMessage(widget.id, message.id),
+        );
     }
   }
 }

@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/async/intent_queue.dart';
 import 'package:apparule/src/core/paging/paged_notifier.dart';
 import 'package:apparule/src/core/paging/paged_reload.dart';
 import 'package:apparule/src/core/paging/paged_state.dart';
@@ -94,21 +95,25 @@ class FollowGraphController extends _$FollowGraphController {
   @override
   Map<String, bool> build() => const <String, bool>{};
 
-  Future<void> setFollow(String username, {required bool follow}) async {
-    final previous = state;
-    // Optimistic-by-construction: the local graph flips before the
-    // repository answers (MI-18 — never a blocking spinner on a social
-    // action).
+  late final IntentQueue<bool, void> _queue = IntentQueue<bool, void>(
+    send: (username, follow) =>
+        ref.read(postRepositoryProvider).setFollow(username, follow: follow),
+    onRolledBack: (username, confirmed, error) =>
+        state = <String, bool>{...state, username: confirmed},
+    onIdle: (_) => _fanOut(),
+  );
+
+  /// Flips the graph now and sends the wanted state in the background:
+  /// follow, unfollow, follow settles on follow with one request in flight
+  /// at a time. The future throws only when the newest tap failed, after
+  /// the overlay rolled back, so the caller's runAction owns the toast.
+  Future<void> setFollow(String username, {required bool follow}) {
+    final before = state[username] ?? !follow;
     state = <String, bool>{...state, username: follow};
-    try {
-      await ref
-          .read(postRepositoryProvider)
-          .setFollow(username, follow: follow);
-    } on Object {
-      // Rollback + rethrow: the caller's runAction owns the toast.
-      state = previous;
-      rethrow;
-    }
+    return _queue.request(username, follow, confirmed: before);
+  }
+
+  void _fanOut() {
     ref
       ..invalidate(followListProvider)
       ..invalidate(publicProfileViewModelProvider)

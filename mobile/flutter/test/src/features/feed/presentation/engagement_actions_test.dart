@@ -46,10 +46,15 @@ Future<List<String>> _lookIds(ProviderContainer container) async {
   return <String>[for (final tile in tiles.items) tile.id];
 }
 
+Future<Post> _raw(ProviderContainer container) =>
+    container.read(postDetailViewModelProvider(_postId).future);
+
+const _postId = 'post-adaora-lace-aso-ebi';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  const postId = 'post-adaora-lace-aso-ebi';
+  const postId = _postId;
 
   late ProviderContainer container;
   late int feedRebuilds;
@@ -92,8 +97,10 @@ void main() {
     profileRebuilds = 0;
   });
 
-  test('toggleLike: one mutation, all three surfaces re-derive', () async {
-    await container.read(engagementActionsProvider.notifier).toggleLike(postId);
+  test('setLiked: one mutation, all three surfaces re-derive', () async {
+    await container
+        .read(engagementActionsProvider.notifier)
+        .setLiked(await _raw(container), on: true);
 
     final feed = _posts(await container.read(_following.future));
     final detail = await container.read(
@@ -111,8 +118,10 @@ void main() {
     expect(profileRebuilds, greaterThanOrEqualTo(1));
   });
 
-  test('toggleSave: the C9 saved-looks grid re-derives', () async {
-    await container.read(engagementActionsProvider.notifier).toggleSave(postId);
+  test('setSaved: the C9 saved-looks grid re-derives', () async {
+    await container
+        .read(engagementActionsProvider.notifier)
+        .setSaved(await _raw(container), on: true);
 
     await container.read(profileViewModelProvider.future);
     final detail = await container.read(
@@ -156,7 +165,9 @@ void main() {
           ..failNext = Exception('server 500');
 
     await expectLater(
-      container.read(engagementActionsProvider.notifier).toggleLike(postId),
+      container
+          .read(engagementActionsProvider.notifier)
+          .setLiked(await _raw(container), on: true),
       throwsException,
     );
 
@@ -266,10 +277,7 @@ void main() {
       );
 
       final feed = _posts(await container.read(_following.future));
-      expect(
-        feed.map((post) => post.caption),
-        isNot(contains('Never lands')),
-      );
+      expect(feed.map((post) => post.caption), isNot(contains('Never lands')));
       expect(repository.failNext, isNull);
     });
   });

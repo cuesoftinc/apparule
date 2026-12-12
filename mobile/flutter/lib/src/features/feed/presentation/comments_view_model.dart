@@ -1,8 +1,12 @@
+import 'package:apparule/src/core/async/intent_queue.dart';
 import 'package:apparule/src/core/paging/paged_notifier.dart';
 import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/comment.dart';
 import 'package:apparule/src/features/feed/presentation/engagement_actions.dart';
+import 'package:apparule/src/features/measurements/data/capture_draft_store.dart'
+    show newIdempotencyKey;
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/safety/data/blocked_authors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -62,6 +66,13 @@ AsyncValue<PagedState<PostComment>> commentPagesWithoutBlocked(
       data.copyWith(items: withoutBlockedComments(data.items, blocked)),
 );
 
+/// A comment still being sent shows at once under this id prefix.
+const String pendingCommentPrefix = 'pending-';
+
+/// Whether [comment] is the local echo of a send still in flight.
+bool isPendingComment(PostComment comment) =>
+    comment.id.startsWith(pendingCommentPrefix);
+
 /// C11's ViewModel: a post's (or Reel's) comments, oldest first, a page at a
 /// time. Posting appends through the `EngagementActions` façade (which keeps
 /// count == list at the repository and fans out to C2/C4/C9 — D33), echoing
@@ -85,26 +96,92 @@ class CommentsViewModel extends PagedNotifier<PostComment> {
   @override
   Object keyOf(PostComment item) => item.id;
 
-  /// MI-18 composer post — the fake answers instantly, so the appended
-  /// row IS the optimistic echo.
+  int _sequence = 0;
+
+  late final IntentQueue<bool, PostComment> _likes =
+      IntentQueue<bool, PostComment>(
+        send: (id, on) => ref
+            .read(engagementActionsProvider.notifier)
+            .setCommentLiked(id, on: on),
+        onConfirmed: (id, on, saved, {required stale}) {
+          if (stale || !ref.mounted) return;
+          _replace(id, (row) => row.copyWith(likeCount: saved.likeCount));
+        },
+        onRolledBack: (id, confirmed, error) {
+          if (!ref.mounted) return;
+          _replace(id, (row) => _withLiked(row, confirmed));
+        },
+      );
+
+  /// A refresh keeps the comments still being sent.
+  @override
+  List<PostComment> reconcile(
+    List<PostComment> fresh,
+    List<PostComment> current,
+  ) => <PostComment>[...fresh, ...current.where(isPendingComment)];
+
+  /// MI-18 composer post: the row is on screen before the server answers.
+  /// Throws when the send failed, after the row is gone again.
   Future<void> addComment(String body, {String? parentId}) async {
     final trimmed = body.trim();
     if (trimmed.isEmpty) return;
-    final comment = await ref
-        .read(engagementActionsProvider.notifier)
-        .addComment(postId, trimmed, parentId: parentId);
-    mutate((items) => <PostComment>[...items, comment]);
+    final viewer = ref.read(signedInViewerProvider).value;
+    final local = PostComment(
+      id: '$pendingCommentPrefix${++_sequence}',
+      postId: postId,
+      author: CommentAuthor(
+        id: viewer?.id ?? '',
+        username: viewer?.username ?? '',
+        avatarUrl: viewer?.avatarUrl,
+      ),
+      body: trimmed,
+      createdAt: DateTime.now().toUtc(),
+      parentId: parentId,
+    );
+    mutate((items) => <PostComment>[...items, local]);
+    try {
+      final saved = await ref
+          .read(engagementActionsProvider.notifier)
+          .addComment(
+            postId,
+            trimmed,
+            parentId: parentId,
+            clientKey: newIdempotencyKey(),
+          );
+      if (ref.mounted) _replace(local.id, (_) => saved);
+    } on Object {
+      if (ref.mounted) {
+        mutate(
+          (items) => <PostComment>[
+            for (final c in items)
+              if (c.id != local.id) c,
+          ],
+        );
+      }
+      rethrow;
+    }
   }
 
-  Future<void> toggleCommentLike(String commentId) async {
-    final updated = await ref
-        .read(postRepositoryProvider)
-        .toggleCommentLike(commentId);
-    mutate(
-      (items) => <PostComment>[
-        for (final comment in items)
-          comment.id == updated.id ? updated : comment,
-      ],
-    );
+  /// The comment heart: flips now, sends the wanted state, and returns once
+  /// the server has settled (throwing only when the newest tap failed).
+  Future<void> toggleCommentLike(String commentId) {
+    final row = state.value?.items.where((c) => c.id == commentId).firstOrNull;
+    if (row == null || isPendingComment(row)) return Future<void>.value();
+    final on = !row.liked;
+    _replace(commentId, (r) => _withLiked(r, on));
+    return _likes.request(commentId, on, confirmed: !on);
   }
+
+  static PostComment _withLiked(PostComment row, bool on) => row.liked == on
+      ? row
+      : row.copyWith(
+          liked: on,
+          likeCount: (row.likeCount + (on ? 1 : -1)).clamp(0, 1 << 31),
+        );
+
+  void _replace(String id, PostComment Function(PostComment) change) => mutate(
+    (items) => <PostComment>[
+      for (final c in items) c.id == id ? change(c) : c,
+    ],
+  );
 }

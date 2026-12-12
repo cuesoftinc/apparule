@@ -93,7 +93,7 @@ final class FollowGraphControllerProvider
 }
 
 String _$followGraphControllerHash() =>
-    r'70f254f63c60107a9dc8d4dd4a88c287326b193c';
+    r'0963b8f914b2cba530a506352742e6ba18ef15ac';
 
 /// The MI-7 follow morph façade — optimistic by construction (the
 /// interaction audit's CLASS 1 + CLASS 2 locks): ONE mutation path into

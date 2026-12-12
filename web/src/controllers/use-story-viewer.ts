@@ -15,6 +15,10 @@ export function useStoryViewer(username: string) {
   const [status, setStatus] = useState<StoryLoad>("loading");
   const [attempt, setAttempt] = useState(0);
   const seenSent = useRef(new Set<string>());
+  const storiesRef = useRef<Story[]>([]);
+  useEffect(() => {
+    storiesRef.current = stories;
+  }, [stories]);
 
   useEffect(() => {
     let cancelled = false;
@@ -53,15 +57,25 @@ export function useStoryViewer(username: string) {
     );
   }, []);
 
+  /** The story leaves at once; a failed delete puts it back where it was. */
   const remove = useCallback(async (id: string) => {
-    await storiesRepo.remove(id);
-    let left = 0;
-    setStories((all) => {
-      const next = all.filter((s) => s.id !== id);
-      left = next.length;
-      return next;
-    });
-    return left;
+    const before = storiesRef.current;
+    const index = before.findIndex((s) => s.id === id);
+    const removed = before[index];
+    setStories((all) => all.filter((s) => s.id !== id));
+    try {
+      await storiesRepo.remove(id);
+    } catch (error) {
+      if (removed) {
+        setStories((all) =>
+          all.some((s) => s.id === id)
+            ? all
+            : [...all.slice(0, index), removed, ...all.slice(index)],
+        );
+      }
+      throw error;
+    }
+    return before.filter((s) => s.id !== id).length;
   }, []);
 
   const reply = useCallback(

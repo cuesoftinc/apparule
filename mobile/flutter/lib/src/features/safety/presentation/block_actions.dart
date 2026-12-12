@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/async/intent_queue.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/feed/presentation/comments_sheet.dart';
 import 'package:apparule/src/features/feed/presentation/comments_view_model.dart';
@@ -61,19 +62,41 @@ class BlockActions extends Notifier<void> {
   @override
   void build() {}
 
-  /// Blocks [username]; [from] is the content the block was made from, which
-  /// the staff signal names.
-  Future<void> block(String username, {ReportSubject? from}) async {
-    await ref.read(safetyRepositoryProvider).block(username, from: from);
-    ref.read(blockedAuthorsProvider.notifier).block(username);
-    _fanOut();
+  late final IntentQueue<bool, void> _queue = IntentQueue<bool, void>(
+    send: (username, on) {
+      final repository = ref.read(safetyRepositoryProvider);
+      return on
+          ? repository.block(username, from: _sources[username])
+          : repository.unblock(username);
+    },
+    onRolledBack: (username, confirmed, error) => _local(username, confirmed),
+    onIdle: (username) {
+      _sources.remove(username);
+      _fanOut();
+    },
+  );
+
+  final Map<String, ReportSubject?> _sources = <String, ReportSubject?>{};
+
+  void _local(String username, bool blocked) {
+    final authors = ref.read(blockedAuthorsProvider.notifier);
+    blocked ? authors.block(username) : authors.unblock(username);
   }
 
-  /// Unblocks [username]; their content returns everywhere.
-  Future<void> unblock(String username) async {
-    await ref.read(safetyRepositoryProvider).unblock(username);
-    ref.read(blockedAuthorsProvider.notifier).unblock(username);
-    _fanOut();
+  /// Blocks [username] at once (their content leaves every list this
+  /// frame) and sends it in the background; [from] is the content the block
+  /// was made from, which the staff signal names. A failure restores them
+  /// and throws.
+  Future<void> block(String username, {ReportSubject? from}) {
+    _sources[username] = from;
+    _local(username, true);
+    return _queue.request(username, true, confirmed: false);
+  }
+
+  /// Unblocks [username] at once; their content returns everywhere.
+  Future<void> unblock(String username) {
+    _local(username, false);
+    return _queue.request(username, false, confirmed: true);
   }
 
   void _fanOut() {

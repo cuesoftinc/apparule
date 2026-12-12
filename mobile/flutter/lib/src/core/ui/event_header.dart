@@ -25,6 +25,7 @@ class EventHeader extends StatelessWidget {
     this.backLabel,
     this.onMore,
     this.moreLabel,
+    this.moreIcon = AppIcons.more,
     super.key,
   });
 
@@ -45,6 +46,9 @@ class EventHeader extends StatelessWidget {
   final VoidCallback? onMore;
   final String? moreLabel;
 
+  /// The control's glyph; the host's edit pencil swaps it.
+  final IconData moreIcon;
+
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -57,6 +61,7 @@ class EventHeader extends StatelessWidget {
           backLabel: backLabel,
           onMore: onMore,
           moreLabel: moreLabel,
+          moreIcon: moreIcon,
         ),
       ),
       Padding(
@@ -89,6 +94,7 @@ class EventCover extends StatelessWidget {
     this.backLabel,
     this.onMore,
     this.moreLabel,
+    this.moreIcon = AppIcons.more,
     super.key,
   });
 
@@ -97,6 +103,9 @@ class EventCover extends StatelessWidget {
   final String? backLabel;
   final VoidCallback? onMore;
   final String? moreLabel;
+
+  /// The control's glyph; the host's edit pencil swaps it.
+  final IconData moreIcon;
 
   @override
   Widget build(BuildContext context) {
@@ -152,7 +161,7 @@ class EventCover extends StatelessWidget {
                   width: 44,
                   height: 44,
                   child: Icon(
-                    AppIcons.more,
+                    moreIcon,
                     size: AppIconTokens.md,
                     color: colors.textOnMedia,
                   ),

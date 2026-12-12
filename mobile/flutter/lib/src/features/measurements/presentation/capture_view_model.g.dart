@@ -47,7 +47,7 @@ final class CaptureViewModelProvider
   }
 }
 
-String _$captureViewModelHash() => r'867227f0b5ac2924e5d1ff78a7a03bb429d5e4b3';
+String _$captureViewModelHash() => r'937b426297e7469ed6b2f15f1ef88ce73ebe8dfa';
 
 /// C6's ViewModel (1:1 with `CaptureScreen`) — owns the two-pose capture
 /// session flow; navigation stays the View's job.

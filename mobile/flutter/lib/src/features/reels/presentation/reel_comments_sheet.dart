@@ -158,23 +158,24 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
     }
   }
 
-  /// Posts the composer through `POST /posts/{id}/comments`; it clears only
-  /// after the server took it.
+  /// Posts the composer through `POST /posts/{id}/comments`: the row shows
+  /// and the composer clears at once, and the text returns if the send fails.
   Future<void> _send() async {
     if (_text.text.trim().isEmpty) return;
     final body = _text.text;
     // Replies to replies thread under the top-level parent.
     final parentId = _replyTo?.parentId ?? _replyTo?.id;
-    final ok = await runAction(
+    final sending = runAction(
       context,
       () => ref
           .read(commentsViewModelProvider(widget.reelId).notifier)
           .addComment(body, parentId: parentId),
     );
-    if (!ok || !mounted) return;
     _text.clear();
     setState(() => _replyTo = null);
     widget.onCommented?.call();
+    final ok = await sending;
+    if (!ok && mounted && _text.text.isEmpty) _text.text = body;
   }
 
   void _armReply(PostComment comment) {

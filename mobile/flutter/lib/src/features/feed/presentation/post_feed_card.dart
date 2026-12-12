@@ -23,6 +23,7 @@ import 'package:apparule/src/features/feed/presentation/comments_screen.dart'
     show showPostComments;
 import 'package:apparule/src/features/feed/presentation/engagement_actions.dart';
 import 'package:apparule/src/features/feed/presentation/feed_plate_providers.dart';
+import 'package:apparule/src/features/feed/presentation/post_engagement_overlay.dart';
 import 'package:apparule/src/features/feed/presentation/post_labels.dart';
 import 'package:apparule/src/features/feed/presentation/post_options_sheet.dart';
 import 'package:apparule/src/features/feed/presentation/post_share_actions.dart'
@@ -116,7 +117,10 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
   Future<void> _repost(Post post) async {
     final engagement = ref.read(engagementActionsProvider.notifier);
     if (context.windowClass.isCompact) {
-      await runAction(context, () => engagement.toggleRepost(post.id));
+      await runAction(
+        context,
+        () => engagement.setReposted(widget.post, on: !post.reposted),
+      );
       return;
     }
     final chosen = await showRepostSheet(
@@ -127,7 +131,7 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
     if (!chosen || !mounted) return;
     final l10n = context.l10n;
     try {
-      await engagement.toggleRepost(post.id);
+      await engagement.setReposted(widget.post, on: !post.reposted);
       if (!mounted) return;
       showTopToast(
         context,
@@ -145,6 +149,13 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
         );
       }
     }
+  }
+
+  /// The comments sheet: the count the card shows is noted first, so a
+  /// comment posted there ticks it up here at once.
+  void _openComments(Post raw) {
+    ref.read(postEngagementOverlayProvider.notifier).noteCommentBase(raw);
+    unawaited(showPostComments(context, raw.id));
   }
 
   /// Delete Post, once the author confirmed: the post leaves every list, or
@@ -168,7 +179,10 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
   Widget build(BuildContext context) {
     if (_hidden) return const SizedBox.shrink();
     final l10n = context.l10n;
-    final post = widget.post;
+    final local = ref.watch(
+      postEngagementOverlayProvider.select((m) => m[widget.post.id]),
+    );
+    final post = local?.applyTo(widget.post) ?? widget.post;
     final ad = widget.ad;
     final viewer = ref.watch(signedInViewerProvider).value;
     final own =
@@ -285,15 +299,16 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
       onLike: () => unawaited(
         runAction(
           context,
-          () =>
-              ref.read(engagementActionsProvider.notifier).toggleLike(post.id),
+          () => ref
+              .read(engagementActionsProvider.notifier)
+              .setLiked(widget.post, on: !post.liked),
         ),
       ),
       onSave: () => unawaited(
         toggleSaveWithFirstSaveToast(
           context,
           ref,
-          postId: post.id,
+          post: widget.post,
           wasSaved: post.saved,
         ),
       ),
@@ -301,8 +316,8 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
           ? () => unawaited(TryOnRoute(postId: post.id).push<void>(context))
           : null,
       onRepost: () => unawaited(_repost(post)),
-      onComment: () => showPostComments(context, post.id),
-      onOpenComments: () => showPostComments(context, post.id),
+      onComment: () => _openComments(widget.post),
+      onOpenComments: () => _openComments(widget.post),
       onOpen: widget.opensDetail
           ? () => unawaited(PostDetailRoute(id: post.id).push<void>(context))
           : null,

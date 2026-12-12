@@ -583,25 +583,53 @@ func PublicListComments(ctx context.Context, tx pgx.Tx, postID string, offset, l
 // InsertComment adds a comment; a reply names a top-level comment of the same
 // post as parentID, and a reply to a reply is stored under its top-level parent.
 func InsertComment(ctx context.Context, tx pgx.Tx, postID, authorID, body string, parentID *string) (*model.Comment, error) {
+	c, _, err := InsertCommentKeyed(ctx, tx, postID, authorID, body, parentID, "")
+	return c, err
+}
+
+// InsertCommentKeyed is InsertComment for a send that may repeat: a non-empty
+// clientKey stores the comment once per author, and a repeat returns the
+// stored comment with created false and moves no count.
+func InsertCommentKeyed(ctx context.Context, tx pgx.Tx, postID, authorID, body string, parentID *string, clientKey string) (*model.Comment, bool, error) {
+	if clientKey != "" {
+		c, err := scanComment(tx.QueryRow(ctx, `SELECT `+commentCols+` FROM comment c JOIN account a ON a.id = c.author_id
+			WHERE c.author_id = $2 AND c.client_key = $3`, authorID, authorID, clientKey))
+		if err == nil {
+			return c, false, nil
+		}
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return nil, false, translate(err)
+		}
+	}
 	if parentID != nil {
 		var top *string
 		err := tx.QueryRow(ctx, `SELECT coalesce(c.parent_id, c.id)::text FROM `+commentFrom+`
 			WHERE c.id = $2 AND c.post_id = $3 AND `+commentVisible,
 			authorID, *parentID, postID).Scan(&top)
 		if err != nil {
-			return nil, translate(err)
+			return nil, false, translate(err)
 		}
 		parentID = top
 	}
-	c, err := scanComment(tx.QueryRow(ctx, `WITH c AS (INSERT INTO comment (post_id, author_id, body, parent_id) VALUES ($1, $2, $3, $4)
+	var key *string
+	if clientKey != "" {
+		key = &clientKey
+	}
+	c, err := scanComment(tx.QueryRow(ctx, `WITH c AS (INSERT INTO comment (post_id, author_id, body, parent_id, client_key) VALUES ($1, $2, $3, $4, $5)
+			ON CONFLICT (author_id, client_key) WHERE client_key IS NOT NULL DO NOTHING
 			RETURNING id, post_id, parent_id, author_id, body, like_count, created_at)
 		SELECT c.id, c.post_id, c.parent_id, a.id, a.username, a.avatar_url, c.body, c.like_count, false, c.created_at, app_press_verified(a.id), app_buyer_verified(a.id) FROM c JOIN account a ON a.id = c.author_id`,
-		postID, authorID, body, parentID))
+		postID, authorID, body, parentID, key))
+	if errors.Is(err, pgx.ErrNoRows) && key != nil {
+		c, err = scanComment(tx.QueryRow(ctx, `SELECT `+commentCols+` FROM comment c JOIN account a ON a.id = c.author_id
+			WHERE c.author_id = $2 AND c.client_key = $3`, authorID, authorID, clientKey))
+		return c, false, translate(err)
+	}
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	_, err = tx.Exec(ctx, `UPDATE post SET comment_count = comment_count + 1 WHERE id = $1`, postID)
-	return c, err
+	return c, true, err
 }
 
 // CommentPost returns the post a comment the viewer may see belongs to.

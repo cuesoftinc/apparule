@@ -5,6 +5,7 @@ import 'package:apparule/src/core/data/api_json.dart' show fetchPage;
 import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/ui/qc_hint_chip.dart';
 import 'package:apparule/src/core/utils/capture_pose.dart';
+import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/measurements/data/capture_draft_store.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
 import 'package:apparule/src/features/measurements/domain/capture_photo.dart';
@@ -607,11 +608,15 @@ class MeasurementRepositoryApi implements MeasurementRepository {
   Future<Response<T>> _export<T>(
     String sessionId,
     String format,
-    ResponseType type,
-  ) async {
+    ResponseType type, {
+    MeasureUnit? unit,
+  }) async {
     final created = await _dio.post<Map<String, dynamic>>(
       '$_sessionPath/$sessionId/exports',
-      data: <String, Object?>{'format': format},
+      data: <String, Object?>{
+        'format': format,
+        if (unit != null) 'unit': unit == MeasureUnit.cm ? 'cm' : 'in',
+      },
     );
     return _uploadDio.getUri<T>(
       _uploadUri(created.data!['url'] as String),
@@ -624,11 +629,15 @@ class MeasurementRepositoryApi implements MeasurementRepository {
       (await _export<String>(sessionId, 'csv', ResponseType.plain)).data!;
 
   @override
-  Future<Uint8List> exportSessionPdf(String sessionId) async {
+  Future<Uint8List> exportSessionPdf(
+    String sessionId, {
+    MeasureUnit? unit,
+  }) async {
     final response = await _export<List<int>>(
       sessionId,
       'pdf',
       ResponseType.bytes,
+      unit: unit,
     );
     return Uint8List.fromList(response.data!);
   }

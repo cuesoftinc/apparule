@@ -486,6 +486,11 @@ class _ClientCard extends StatelessWidget {
                       ],
                     ),
                   ),
+                  AppIconButton(
+                    icon: AppIcons.trash,
+                    semanticLabel: l10n.clientDelete,
+                    onPressed: onDelete,
+                  ),
                 ],
               ),
               if (client.notes.trim().isNotEmpty)
@@ -493,14 +498,6 @@ class _ClientCard extends StatelessWidget {
                   client.notes,
                   style: type.body.copyWith(color: colors.textSecondary),
                 ),
-              Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: AppIconButton(
-                  icon: AppIcons.trash,
-                  semanticLabel: l10n.clientDelete,
-                  onPressed: onDelete,
-                ),
-              ),
             ],
           ),
         ),

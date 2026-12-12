@@ -294,25 +294,26 @@ class _ReceiptBody extends StatelessWidget {
               style: type.caption.copyWith(color: colors.textSecondary),
             ),
           ),
-        AdSummaryRow(
-          label: context.l10n.ticketTotal,
-          emphasis: true,
-          value: formatMoney(r.totalMinor, currency: r.currency),
-        ),
-        if (r.pdfUrl != null) ...<Widget>[
-          const SizedBox(height: AppSpaceTokens.s12),
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: AppIconButton(
-              icon: AppIcons.download,
-              semanticLabel: context.l10n.copy058,
-              onPressed: () => launchUrl(
-                Uri.parse(r.pdfUrl!),
-                mode: LaunchMode.externalApplication,
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: AdSummaryRow(
+                label: context.l10n.ticketTotal,
+                emphasis: true,
+                value: formatMoney(r.totalMinor, currency: r.currency),
               ),
             ),
-          ),
-        ],
+            if (r.pdfUrl != null)
+              AppIconButton(
+                icon: AppIcons.download,
+                semanticLabel: context.l10n.copy058,
+                onPressed: () => launchUrl(
+                  Uri.parse(r.pdfUrl!),
+                  mode: LaunchMode.externalApplication,
+                ),
+              ),
+          ],
+        ),
       ],
     );
   }

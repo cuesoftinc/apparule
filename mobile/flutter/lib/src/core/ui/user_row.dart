@@ -3,7 +3,7 @@ import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
-import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/follow_chip.dart';
 import 'package:apparule/src/core/ui/morph_swap.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/trailing_cap.dart';
@@ -120,20 +120,14 @@ class UserRow extends StatelessWidget {
           // MI-7: the state swap cross-morphs 150ms (D55), labels off
           // the l10n catalog like every consumer surface (D69).
           AppTrailingCap(
-            // The face is 36; the tap area is the 48 touch target.
-            child: ButtonTouchTarget(
-              child: MorphSwap(
-                child: Button(
-                  key: ValueKey<UserRowTrailing>(trailing),
-                  label: trailing == UserRowTrailing.follow
-                      ? context.l10n.exploreFollow
-                      : context.l10n.exploreFollowing,
-                  kind: trailing == UserRowTrailing.follow
-                      ? ButtonKind.primary
-                      : ButtonKind.secondary,
-                  size: ButtonSize.sm,
-                  onPressed: _trailingHandler,
-                ),
+            child: MorphSwap(
+              child: FollowChip(
+                key: ValueKey<UserRowTrailing>(trailing),
+                label: trailing == UserRowTrailing.follow
+                    ? context.l10n.exploreFollow
+                    : context.l10n.exploreFollowing,
+                following: trailing == UserRowTrailing.following,
+                onPressed: _trailingHandler,
               ),
             ),
           ),

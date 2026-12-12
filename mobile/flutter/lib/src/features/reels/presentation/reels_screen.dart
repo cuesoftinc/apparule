@@ -40,6 +40,7 @@ import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
 import 'package:apparule/src/features/reels/presentation/reel_comments_sheet.dart';
+import 'package:apparule/src/features/reels/presentation/reel_engagement.dart';
 import 'package:apparule/src/features/safety/data/blocked_authors.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
@@ -151,7 +152,6 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
 
   /// How far the playing clip is, 0 to 1; null while no clip runs.
   final ValueNotifier<double?> _videoProgress = ValueNotifier<double?>(null);
-  final Map<String, Reel> _changed = <String, Reel>{};
   final Set<String> _followed = <String>{};
   Timer? _toastTimer;
   String? _toast;
@@ -212,7 +212,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     }
   }
 
-  Reel _of(Reel base) => _changed[base.id] ?? base;
+  Reel _of(Reel base) => ref.watch(reelEngagementProvider)[base.id] ?? base;
 
   /// Reads the Reel back after a comment, so the rail shows its new count;
   /// a failed read keeps the count it had.
@@ -226,7 +226,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
 
   Future<Reel> _apply(Future<Reel> Function(ReelRepository r) call) async {
     final updated = await call(ref.read(reelRepositoryProvider));
-    if (mounted) setState(() => _changed[updated.id] = updated);
+    ref.read(reelEngagementProvider.notifier).reconcile(updated);
     return updated;
   }
 
@@ -245,10 +245,14 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
   Future<void> _repost(Reel reel) async {
     final l10n = context.l10n;
     if (context.windowClass.isCompact) {
-      await runAction(context, () async {
-        final updated = await _apply((r) => r.toggleRepost(reel.id));
-        if (updated.reposted) _showToast(l10n.reelsRepostedToast);
-      });
+      final on = !reel.reposted;
+      final sent = runAction(
+        context,
+        () =>
+            ref.read(reelEngagementProvider.notifier).setReposted(reel, on: on),
+      );
+      if (on) _showToast(l10n.reelsRepostedToast);
+      if (!await sent && on && mounted) setState(() => _toast = null);
       return;
     }
     final chosen = await showRepostSheet(
@@ -257,15 +261,14 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
       reposted: reel.reposted,
     );
     if (!chosen || !mounted) return;
+    final on = !reel.reposted;
     try {
-      final updated = await _apply((r) => r.toggleRepost(reel.id));
+      await ref.read(reelEngagementProvider.notifier).setReposted(reel, on: on);
       if (!mounted) return;
       showTopToast(
         context,
-        message: updated.reposted
-            ? l10n.reelsRepostedToast
-            : l10n.repostRemovedToast,
-        kind: updated.reposted ? ToastKind.success : ToastKind.info,
+        message: on ? l10n.reelsRepostedToast : l10n.repostRemovedToast,
+        kind: on ? ToastKind.success : ToastKind.info,
       );
     } on Object {
       if (mounted) {
@@ -844,7 +847,9 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
                 unawaited(
                   runAction(
                     context,
-                    () => _apply((r) => r.toggleLike(reel.id)),
+                    () => ref
+                        .read(reelEngagementProvider.notifier)
+                        .setLiked(reel, on: true),
                   ),
                 );
               }
@@ -875,7 +880,12 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
                 : null,
             tryOnLabel: l10n.tryOnPill,
             onLike: () => unawaited(
-              runAction(context, () => _apply((r) => r.toggleLike(reel.id))),
+              runAction(
+                context,
+                () => ref
+                    .read(reelEngagementProvider.notifier)
+                    .setLiked(reel, on: !reel.liked),
+              ),
             ),
             onComment: () {
               if (context.windowClass.hasRail) {
@@ -897,7 +907,12 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
             onRepost: () => unawaited(_repost(reel)),
             onShare: (button) => unawaited(_share(reel, button)),
             onSave: () => unawaited(
-              runAction(context, () => _apply((r) => r.toggleSave(reel.id))),
+              runAction(
+                context,
+                () => ref
+                    .read(reelEngagementProvider.notifier)
+                    .setSaved(reel, on: !reel.saved),
+              ),
             ),
             onMenu: _withoutMenu(reel, viewer, buy: buy)
                 ? null

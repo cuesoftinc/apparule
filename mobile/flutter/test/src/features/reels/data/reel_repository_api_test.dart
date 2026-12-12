@@ -112,7 +112,7 @@ void main() {
       }
       return jsonReply(200, _reel('r1', saved: saved, saves: saved ? 1 : 0));
     });
-    final reel = await ReelRepositoryApi(dio: rig.dio).toggleSave('r1');
+    final reel = await ReelRepositoryApi(dio: rig.dio).setSaved('r1', on: true);
     expect(reel.saved, isTrue);
     expect(reel.saves, 1);
   });
@@ -176,7 +176,7 @@ void main() {
       }
       return jsonReply(200, _reel('r1', liked: liked, likes: liked ? 5 : 4));
     });
-    final reel = await ReelRepositoryApi(dio: rig.dio).toggleLike('r1');
+    final reel = await ReelRepositoryApi(dio: rig.dio).setLiked('r1', on: true);
     expect(reel.liked, isTrue);
     expect(reel.likes, 5);
     expect(
@@ -189,7 +189,7 @@ void main() {
     );
   });
 
-  test('like turns off with a DELETE when already liked', () async {
+  test('like off sends a DELETE', () async {
     var liked = true;
     final rig = RecordingDio((o, _) {
       if (o.method == 'DELETE') {
@@ -198,7 +198,9 @@ void main() {
       }
       return jsonReply(200, _reel('r1', liked: liked));
     });
-    final reel = await ReelRepositoryApi(dio: rig.dio).toggleLike('r1');
+    final reel = await ReelRepositoryApi(
+      dio: rig.dio,
+    ).setLiked('r1', on: false);
     expect(reel.liked, isFalse);
     expect(rig.requests.any((r) => r.options.method == 'DELETE'), isTrue);
   });
@@ -209,8 +211,8 @@ void main() {
       return ResponseBody.fromString('', 204);
     });
     final repo = ReelRepositoryApi(dio: rig.dio);
-    await repo.toggleSave('r1');
-    await repo.toggleRepost('r1');
+    await repo.setSaved('r1', on: true);
+    await repo.setReposted('r1', on: true);
     final writes = rig.requests
         .where((r) => r.options.method != 'GET')
         .map((r) => r.options.path);
@@ -248,7 +250,7 @@ void main() {
       });
     });
     await expectLater(
-      ReelRepositoryApi(dio: rig.dio).toggleLike('r1'),
+      ReelRepositoryApi(dio: rig.dio).setLiked('r1', on: true),
       throwsA(isA<RateLimitedError>()),
     );
   });

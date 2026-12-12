@@ -72,6 +72,10 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
   final TextEditingController _composer = TextEditingController();
   LiveStream? _stream;
   List<LiveComment> _comments = const <LiveComment>[];
+
+  /// Comments the viewer sent that the server has not answered yet.
+  List<LiveComment> _pending = const <LiveComment>[];
+  int _pendingSequence = 0;
   Object? _error;
   bool _loading = true;
   bool _ended = false;
@@ -245,17 +249,50 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
     });
   }
 
+  /// The comment shows and the composer clears at once; the text returns
+  /// and the row leaves if the send fails.
   Future<void> _send(String text) async {
     final id = widget.id;
-    final ok = await runAction(context, () async {
-      final comment = await ref
-          .read(liveRepositoryProvider)
-          .sendComment(id, text);
-      if (mounted) {
-        setState(() => _comments = <LiveComment>[..._comments, comment]);
-      }
-    });
-    if (ok && mounted) _composer.clear();
+    final viewer = ref.read(signedInViewerProvider).value;
+    final local = LiveComment(
+      id: 'pending-${++_pendingSequence}',
+      author: viewer?.username ?? '',
+      avatarAsset: viewer?.avatarUrl ?? '',
+      text: text,
+      at: DateTime.now(),
+    );
+    setState(() => _pending = <LiveComment>[..._pending, local]);
+    _composer.clear();
+    final ok = await runAction(
+      context,
+      () async {
+        final comment = await ref
+            .read(liveRepositoryProvider)
+            .sendComment(id, text);
+        if (mounted) {
+          setState(() {
+            _pending = <LiveComment>[
+              for (final c in _pending)
+                if (c.id != local.id) c,
+            ];
+            if (!_comments.any((c) => c.id == comment.id)) {
+              _comments = <LiveComment>[..._comments, comment];
+            }
+          });
+        }
+      },
+      rollback: () {
+        if (!mounted) return;
+        setState(() {
+          _pending = <LiveComment>[
+            for (final c in _pending)
+              if (c.id != local.id) c,
+          ];
+          if (_composer.text.isEmpty) _composer.text = text;
+        });
+      },
+    );
+    if (!ok && mounted && _composer.text.isEmpty) _composer.text = text;
   }
 
   void _react(LiveReactionKind kind) {
@@ -396,9 +433,10 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
     final ended = _ended;
     final video = ref.watch(liveVideoBuilderProvider);
     final poster = stream == null ? null : livePicture(stream.posterAsset);
-    final shown = _comments.length > _shownComments
-        ? _comments.sublist(_comments.length - _shownComments)
-        : _comments;
+    final all = <LiveComment>[..._comments, ..._pending];
+    final shown = all.length > _shownComments
+        ? all.sublist(all.length - _shownComments)
+        : all;
     final connecting =
         _loading ||
         (!ended &&
@@ -562,9 +600,10 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
     final ended = _ended;
     final video = ref.watch(liveVideoBuilderProvider);
     final poster = stream == null ? null : livePicture(stream.posterAsset);
-    final shown = _comments.length > _shownComments
-        ? _comments.sublist(_comments.length - _shownComments)
-        : _comments;
+    final all = <LiveComment>[..._comments, ..._pending];
+    final shown = all.length > _shownComments
+        ? all.sublist(all.length - _shownComments)
+        : all;
     final media = stream == null || _loading
         ? const SizedBox.shrink()
         : !ended && stream.manifestUrl != null
@@ -669,7 +708,7 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
         child: _ChatSkeleton(),
       );
     }
-    if (_comments.isEmpty) {
+    if (_comments.isEmpty && _pending.isEmpty) {
       return Align(
         alignment: AlignmentDirectional.bottomStart,
         child: Text(
@@ -680,7 +719,7 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
         ),
       );
     }
-    final newest = _comments.reversed.toList();
+    final newest = <LiveComment>[..._comments, ..._pending].reversed.toList();
     return ListView.separated(
       reverse: true,
       padding: EdgeInsets.zero,

@@ -409,6 +409,12 @@ func (s *Services) Comments(ctx context.Context, p *Principal, postID string, pg
 }
 
 func (s *Services) AddComment(ctx context.Context, p *Principal, postID, body string, parentID *string) (*model.Comment, error) {
+	return s.AddCommentKeyed(ctx, p, postID, body, parentID, "")
+}
+
+// AddCommentKeyed is AddComment for a send that may repeat: a repeat of the
+// same clientKey returns the comment already made, counts and notifies once.
+func (s *Services) AddCommentKeyed(ctx context.Context, p *Principal, postID, body string, parentID *string, clientKey string) (*model.Comment, error) {
 	body = strings.TrimSpace(body)
 	if body == "" || len([]rune(body)) > 500 {
 		return nil, invalid("Comment body must be 1-500 characters")
@@ -425,10 +431,11 @@ func (s *Services) AddComment(ctx context.Context, p *Principal, postID, body st
 		if err != nil {
 			return err
 		}
-		if out, err = repository.InsertComment(ctx, tx, postID, p.AccountID, body, parentID); err != nil {
+		var created bool
+		if out, created, err = repository.InsertCommentKeyed(ctx, tx, postID, p.AccountID, body, parentID, clientKey); err != nil {
 			return err
 		}
-		if author.AccountID == p.AccountID {
+		if !created || author.AccountID == p.AccountID {
 			return nil
 		}
 		return notify(ctx, tx, note{To: author.AccountID, Kind: "comment", PayloadRef: postID, RefKind: "post",

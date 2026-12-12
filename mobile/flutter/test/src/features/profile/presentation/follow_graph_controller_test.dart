@@ -160,10 +160,7 @@ void main() {
     );
 
     // Overlay reverted…
-    expect(
-      container.read(followGraphControllerProvider).containsKey(designer),
-      isFalse,
-    );
+    expect(container.read(followGraphControllerProvider)[designer], isFalse);
     // …and the repository never mutated.
     expect(await homeDesigners(), isNot(contains(designer)));
   });

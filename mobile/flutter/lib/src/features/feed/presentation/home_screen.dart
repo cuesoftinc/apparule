@@ -40,8 +40,8 @@ import 'package:apparule/src/features/measurements/presentation/create_chooser.d
 import 'package:apparule/src/features/measurements/presentation/measure_nudge.dart';
 import 'package:apparule/src/features/messaging/data/messages_unread.dart';
 import 'package:apparule/src/features/profile/presentation/notifications_view_model.dart';
-import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
+import 'package:apparule/src/features/reels/presentation/reel_engagement.dart';
 import 'package:apparule/src/features/safety/data/blocked_authors.dart';
 import 'package:apparule/src/features/stories/domain/story.dart';
 import 'package:apparule/src/features/stories/presentation/story_providers.dart';
@@ -514,28 +514,16 @@ class _ReelFeedCard extends ConsumerStatefulWidget {
 const double _playsFrom = 0.6;
 
 class _ReelFeedCardState extends ConsumerState<_ReelFeedCard> {
-  late Reel _reel = widget.reel;
   bool _muted = true;
   bool _hidden = false;
-
-  @override
-  void didUpdateWidget(_ReelFeedCard old) {
-    super.didUpdateWidget(old);
-    if (old.reel != widget.reel) _reel = widget.reel;
-  }
-
-  Future<void> _toggle(
-    Future<Reel> Function(ReelRepository repository) call,
-  ) async {
-    final updated = await call(ref.read(reelRepositoryProvider));
-    if (mounted) setState(() => _reel = updated);
-  }
 
   @override
   Widget build(BuildContext context) {
     if (_hidden) return const SizedBox.shrink();
     final l10n = context.l10n;
-    final reel = _reel;
+    final reel =
+        ref.watch(reelEngagementProvider.select((m) => m[widget.reel.id])) ??
+        widget.reel;
     final ad = widget.ad;
     final city = ref.watch(designerLocalityProvider(reel.designer)).value;
     void hide() => setState(() => _hidden = true);
@@ -610,10 +598,20 @@ class _ReelFeedCardState extends ConsumerState<_ReelFeedCard> {
       onAuthor: () =>
           PublicProfileRoute(username: reel.designer).push<void>(context),
       onLike: () => unawaited(
-        runAction(context, () => _toggle((r) => r.toggleLike(reel.id))),
+        runAction(
+          context,
+          () => ref
+              .read(reelEngagementProvider.notifier)
+              .setLiked(widget.reel, on: !reel.liked),
+        ),
       ),
       onRepost: () => unawaited(
-        runAction(context, () => _toggle((r) => r.toggleRepost(reel.id))),
+        runAction(
+          context,
+          () => ref
+              .read(reelEngagementProvider.notifier)
+              .setReposted(widget.reel, on: !reel.reposted),
+        ),
       ),
       onComment: () => context.push<void>(reelLocation(reel.id)),
       onOpenComments: () => context.push<void>(reelLocation(reel.id)),
