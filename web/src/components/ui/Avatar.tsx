@@ -97,7 +97,7 @@ export function Avatar({
             aria-label={name}
             style={dimension}
             className={clsx(
-              "block rounded-pill",
+              "grid rounded-pill",
               ring !== "none" && "border-2 border-bg",
             )}
           >
