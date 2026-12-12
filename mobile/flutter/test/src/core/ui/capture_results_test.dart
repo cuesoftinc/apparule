@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/capture_results.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -68,7 +69,7 @@ void main() {
 
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
-      await tester.tap(find.text('Retake'));
+      await tester.tap(find.byIcon(AppIcons.camera), warnIfMissed: false);
       await tester.pump(const Duration(milliseconds: 50));
       expect(retakes, 0);
     });

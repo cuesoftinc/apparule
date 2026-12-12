@@ -20,7 +20,8 @@ import { freshnessOf } from "@/models";
 import type { MeasurementTemplate } from "@/models/entities/measurement";
 import { Body3D } from "@/components/body-viewer/Body3D";
 import { MoreMenu } from "@/components/ui/MoreMenu";
-import { Button } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
+import { Share2 } from "@/components/icons";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import {
@@ -52,6 +53,7 @@ import {
   measuredPhrase,
   weightMissing,
 } from "./vault-data";
+import { slowDownMessage } from "@/lib/slow-down";
 import { useT } from "@/i18n/I18nProvider";
 import { N_, tNow } from "@/i18n/marker";
 
@@ -177,12 +179,18 @@ export function VaultView({
           }),
         });
       },
-      () =>
-        showToast({
-          kind: "error",
-          message: N_("Couldn’t export the session"),
-          onRetry: () => void exportSession(session, format),
-        }),
+      (error: unknown) => {
+        const slowDown = slowDownMessage(error, "exports");
+        showToast(
+          slowDown
+            ? { kind: "error", message: slowDown }
+            : {
+                kind: "error",
+                message: N_("Couldn’t export the session"),
+                onRetry: () => void exportSession(session, format),
+              },
+        );
+      },
     );
 
   const retake = async () => {
@@ -389,10 +397,10 @@ export function VaultView({
             actions={
               swavesText ? (
                 <>
-                  <Button
-                    kind="secondary"
-                    size="sm"
+                  <IconButton
+                    tone="raised"
                     data-testid="vault-share"
+                    aria-label={t("Share Measurements")}
                     onClick={() => {
                       const copy = () => {
                         void navigator.clipboard
@@ -417,8 +425,8 @@ export function VaultView({
                         });
                     }}
                   >
-                    {t("Share Measurements")}
-                  </Button>
+                    <Share2 size={24} aria-hidden />
+                  </IconButton>
                   <MoreMenu
                     items={[
                       {

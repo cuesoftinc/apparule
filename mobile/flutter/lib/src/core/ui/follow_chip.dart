@@ -29,6 +29,7 @@ class FollowChip extends StatelessWidget {
       builder: (context, state) => ConstrainedBox(
         constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
         child: Center(
+          widthFactor: 1,
           child: Container(
             height: 32,
             padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s12),

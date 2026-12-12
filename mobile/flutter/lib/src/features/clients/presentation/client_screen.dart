@@ -1,13 +1,14 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/action_group.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/error_state.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
@@ -30,6 +31,7 @@ import 'package:apparule/src/features/measurements/domain/measurement_session.da
 import 'package:apparule/src/features/measurements/domain/measurement_share.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_template.dart';
 import 'package:apparule/src/features/measurements/domain/swaves_paste.dart';
+import 'package:apparule/src/features/measurements/presentation/icon_action_row.dart';
 import 'package:apparule/src/features/measurements/presentation/measurements_view.dart';
 import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -67,11 +69,16 @@ class ClientScreen extends ConsumerWidget {
       error: (error, _) => Scaffold(
         backgroundColor: context.pageGround,
         body: SafeArea(
-          child: ErrorState(
-            message: l10n.clientDetailError,
-            retryLabel: l10n.screenRetry,
-            onRetry: () => ref.invalidate(clientDetailProvider(clientId)),
-          ),
+          child: isNotFound(error)
+              ? NotFoundState(
+                  kind: EmptyStateKind.clientNotFound,
+                  onBack: back,
+                )
+              : ErrorState(
+                  message: l10n.clientDetailError,
+                  retryLabel: l10n.screenRetry,
+                  onRetry: () => ref.invalidate(clientDetailProvider(clientId)),
+                ),
         ),
       ),
       loading: () => Scaffold(
@@ -356,44 +363,46 @@ class _ClientBody extends ConsumerWidget {
                 unit: unit,
                 template: template,
               );
-              return ActionGroup(
-                primary: Button(
-                  label: entries.isEmpty
-                      ? l10n.clientTakeMeasurements
-                      : l10n.clientMeasureAgain,
-                  expand: true,
-                  onPressed: () => unawaited(_measure(context, ref)),
-                ),
-                secondaries: <Button>[
-                  if (swaves.isNotEmpty)
-                    Button(
-                      label: l10n.vaultCopyForSwaves,
-                      kind: ButtonKind.secondary,
-                      expand: true,
-                      onPressed: () => unawaited(copyForSwaves(swaves)),
-                    ),
-                  if (swaves.isNotEmpty)
-                    Button(
-                      label: l10n.vaultShare,
-                      kind: ButtonKind.secondary,
-                      expand: true,
-                      onPressed: () => unawaited(share(swaves)),
-                    ),
-                  if (swaves.isNotEmpty)
-                    Button(
-                      label: l10n.clientCopySend,
-                      kind: ButtonKind.secondary,
-                      expand: true,
-                      onPressed: () => unawaited(_sendCopy(context, ref)),
-                    ),
-                  if (swaves.isNotEmpty)
-                    Button(
-                      label: l10n.clientCopyStopSharing,
-                      kind: ButtonKind.secondary,
-                      expand: true,
-                      onPressed: () =>
-                          unawaited(_stopSharingCopies(context, ref)),
-                    ),
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: AppSpaceTokens.s12,
+                children: <Widget>[
+                  IconActionRow(
+                    actions: <IconAction>[
+                      (
+                        icon: AppIcons.camera,
+                        label: entries.isEmpty
+                            ? l10n.clientTakeMeasurements
+                            : l10n.clientMeasureAgain,
+                        onPressed: () => unawaited(_measure(context, ref)),
+                      ),
+                      if (swaves.isNotEmpty)
+                        (
+                          icon: AppIcons.copy,
+                          label: l10n.vaultCopyForSwaves,
+                          onPressed: () => unawaited(copyForSwaves(swaves)),
+                        ),
+                      if (swaves.isNotEmpty)
+                        (
+                          icon: AppIcons.share,
+                          label: l10n.vaultShare,
+                          onPressed: () => unawaited(share(swaves)),
+                        ),
+                      if (swaves.isNotEmpty)
+                        (
+                          icon: AppIcons.mail,
+                          label: l10n.clientCopySend,
+                          onPressed: () => unawaited(_sendCopy(context, ref)),
+                        ),
+                      if (swaves.isNotEmpty)
+                        (
+                          icon: AppIcons.block,
+                          label: l10n.clientCopyStopSharing,
+                          onPressed: () =>
+                              unawaited(_stopSharingCopies(context, ref)),
+                        ),
+                    ],
+                  ),
                 ],
               );
             },
@@ -484,11 +493,13 @@ class _ClientCard extends StatelessWidget {
                   client.notes,
                   style: type.body.copyWith(color: colors.textSecondary),
                 ),
-              Button(
-                label: l10n.clientDelete,
-                kind: ButtonKind.ghost,
-                size: ButtonSize.sm,
-                onPressed: onDelete,
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: AppIconButton(
+                  icon: AppIcons.trash,
+                  semanticLabel: l10n.clientDelete,
+                  onPressed: onDelete,
+                ),
               ),
             ],
           ),

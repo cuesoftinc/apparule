@@ -1,5 +1,6 @@
 import 'dart:async' show unawaited;
 
+import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -143,6 +144,7 @@ class _ReportBody extends ConsumerStatefulWidget {
 class _ReportBodyState extends ConsumerState<_ReportBody> {
   _Reason? _picked;
   _Phase _phase = _Phase.choosing;
+  bool _slowDown = false;
 
   Future<void> _submit() async {
     final reason = _picked;
@@ -153,8 +155,12 @@ class _ReportBodyState extends ConsumerState<_ReportBody> {
           .read(safetyRepositoryProvider)
           .report(widget.subject, reason.wire, detail: reason.note);
       if (mounted) setState(() => _phase = _Phase.sent);
-    } on Object {
-      if (mounted) setState(() => _phase = _Phase.failed);
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _slowDown = isRateLimited(error);
+        _phase = _Phase.failed;
+      });
     }
   }
 
@@ -201,7 +207,9 @@ class _ReportBodyState extends ConsumerState<_ReportBody> {
         if (failed)
           AppBannerRow(
             title: l10n.reportSheetErrorTitle,
-            message: l10n.reportSheetErrorBody,
+            message: _slowDown
+                ? l10n.slowDownReports
+                : l10n.reportSheetErrorBody,
             icon: AppIcons.alertCircle,
             tone: BannerTone.error,
           ),

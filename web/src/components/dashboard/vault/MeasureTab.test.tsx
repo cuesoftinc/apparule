@@ -119,7 +119,7 @@ describe("the Measure tab", () => {
     expect(document.querySelector("[data-page-header]")).toHaveTextContent(
       "Measure",
     );
-    expect(screen.getByTestId("vault-retake")).toHaveTextContent(
+    expect(screen.getByTestId("vault-retake")).toHaveAccessibleName(
       "Measure Again",
     );
     expect(screen.getByTestId("more-menu")).toBeInTheDocument();

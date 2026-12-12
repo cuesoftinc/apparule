@@ -9,6 +9,7 @@ import 'package:apparule/src/core/ui/app_select.dart';
 import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -436,11 +437,15 @@ class _TierSummary extends ConsumerWidget {
               ),
               style: type.caption.copyWith(color: colors.textPrimary),
             ),
-          Button(
-            label: none ? l10n.goLiveAddTiers : l10n.goLiveEditTiers,
-            kind: ButtonKind.ghost,
-            onPressed: () =>
-                unawaited(EventTicketsRoute(id: event.id).push<void>(context)),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: AppIconButton(
+              icon: none ? AppIcons.plus : AppIcons.edit,
+              semanticLabel: none ? l10n.goLiveAddTiers : l10n.goLiveEditTiers,
+              onPressed: () => unawaited(
+                EventTicketsRoute(id: event.id).push<void>(context),
+              ),
+            ),
           ),
         ],
       ),

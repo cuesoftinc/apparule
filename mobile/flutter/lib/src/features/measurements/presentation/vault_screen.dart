@@ -2,11 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:apparule/src/core/async/run_action.dart';
+import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/action_group.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -34,6 +34,7 @@ import 'package:apparule/src/features/measurements/domain/measurement_session.da
 import 'package:apparule/src/features/measurements/domain/measurement_share.dart';
 import 'package:apparule/src/features/measurements/domain/swaves_paste.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_launcher.dart';
+import 'package:apparule/src/features/measurements/presentation/icon_action_row.dart';
 import 'package:apparule/src/features/measurements/presentation/manual_entry_view_model.dart';
 import 'package:apparule/src/features/measurements/presentation/measurement_edit_sheet.dart';
 import 'package:apparule/src/features/measurements/presentation/measurements_view.dart';
@@ -548,30 +549,28 @@ class _VaultBody extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             const _UnsavedCapture(gapBelow: AppSpaceTokens.s8),
-            ActionGroup(
-              primary: Button(
-                label: l10n.vaultRetake,
-                expand: true,
-                onPressed: () =>
-                    unawaited(showCaptureOptionsSheet(context, ref)),
-              ),
-              secondaries: <Button>[
+            IconActionRow(
+              actions: <IconAction>[
+                (
+                  icon: AppIcons.camera,
+                  label: l10n.vaultRetake,
+                  onPressed: () =>
+                      unawaited(showCaptureOptionsSheet(context, ref)),
+                ),
                 // R9: the values as Swaves' paste reader reads them, in the
                 // unit on screen.
                 if (swavesText.isNotEmpty)
-                  Button(
+                  (
+                    icon: AppIcons.copy,
                     label: l10n.vaultCopyForSwaves,
-                    kind: ButtonKind.secondary,
-                    expand: true,
                     onPressed: () =>
                         unawaited(copyForSwaves(context, swavesText)),
                   ),
                 // A-11: share the latest values; a deliberate tap, nothing
                 // shares body data by default.
-                Button(
+                (
+                  icon: AppIcons.share,
                   label: l10n.vaultShare,
-                  kind: ButtonKind.secondary,
-                  expand: true,
                   onPressed: () => unawaited(
                     shareMeasurements(
                       context,
@@ -835,23 +834,31 @@ Future<void> _export(
     final dateStr = session.createdAt.toIso8601String().split('T').first;
     final XFile file;
     final String fileName;
-    switch (format) {
-      case _ExportFormat.pdf:
-        final bytes = await repository.exportSessionPdf(session.id);
-        fileName = 'apparule-session-$dateStr.pdf';
-        file = XFile.fromData(
-          bytes,
-          mimeType: 'application/pdf',
-          name: fileName,
-        );
-      case _ExportFormat.csv:
-        final csv = await repository.exportSessionCsv(session.id);
-        fileName = 'apparule-session-$dateStr.csv';
-        file = XFile.fromData(
-          utf8.encode(csv),
-          mimeType: 'text/csv',
-          name: fileName,
-        );
+    try {
+      switch (format) {
+        case _ExportFormat.pdf:
+          final bytes = await repository.exportSessionPdf(session.id);
+          fileName = 'apparule-session-$dateStr.pdf';
+          file = XFile.fromData(
+            bytes,
+            mimeType: 'application/pdf',
+            name: fileName,
+          );
+        case _ExportFormat.csv:
+          final csv = await repository.exportSessionCsv(session.id);
+          fileName = 'apparule-session-$dateStr.csv';
+          file = XFile.fromData(
+            utf8.encode(csv),
+            mimeType: 'text/csv',
+            name: fileName,
+          );
+      }
+    } on Object catch (error) {
+      if (!isRateLimited(error)) rethrow;
+      if (context.mounted) {
+        showAppToast(context, l10n.slowDownExports, kind: ToastKind.error);
+      }
+      return;
     }
     try {
       await SharePlus.instance.share(

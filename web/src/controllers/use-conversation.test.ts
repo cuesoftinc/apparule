@@ -137,6 +137,30 @@ describe("useConversation", () => {
     expect(typeof key).toBe("string");
   });
 
+  it("a 429 on a send tells the screen to slow down and keeps the failed bubble", async () => {
+    const refused = vi.fn();
+    repo.send.mockRejectedValueOnce(
+      new ApiError("rate_limited", "Too many", 429, undefined, undefined, 20),
+    );
+    const id = cid();
+    const { result } = renderHook(() => useConversation(id, "kiki", refused));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await act(async () => {
+      expect(await result.current.send("Hello")).toBe("failed");
+    });
+    expect(refused).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 429 }),
+    );
+    expect(result.current.entries.at(-1)!.state).toBe("failed");
+  });
+
+  it("a chat the API cannot find is gone, not a failed read", async () => {
+    repo.get.mockRejectedValue(new ApiError("not_found", "Gone", 404));
+    const { result } = mount();
+    await waitFor(() => expect(result.current.failed).toBe(true));
+    expect(result.current.gone).toBe(true);
+  });
+
   it("a failed send keeps the bubble as failed, and retry reuses the key", async () => {
     repo.send.mockRejectedValueOnce(new Error("offline"));
     const { result } = mount();

@@ -23,6 +23,7 @@ import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/ui/user_text.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
@@ -314,8 +315,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       await _repo.send(widget.id, trimmed, replyToId: replyId);
       _pending.removeWhere((m) => m.id == pending.id);
       await _load();
-    } on Object {
+    } on Object catch (error) {
       if (!mounted) return;
+      if (isRateLimited(error)) {
+        showAppToast(
+          context,
+          context.l10n.slowDownMessages,
+          kind: ToastKind.error,
+        );
+      }
       setState(() {
         final i = _pending.indexWhere((m) => m.id == pending.id);
         if (i >= 0) _pending[i] = pending.copyWith(state: MessageState.failed);
@@ -1023,12 +1031,12 @@ class _Intro extends StatelessWidget {
               image: seedMediaImageOrNull(summary.avatarAssets.firstOrNull),
             ),
             const SizedBox(height: AppLayoutTokens.itemGap),
-            Text(
+            UserText(
               summary.title,
               style: type.heading.copyWith(color: colors.textPrimary),
             ),
             const SizedBox(height: AppSpaceTokens.s4),
-            Text(
+            UserText(
               city.isEmpty
                   ? '@$username'
                   : l10n.chatIntroHandle(username, city),

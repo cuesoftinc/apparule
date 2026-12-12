@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { moderationRepo } from "@/models/repositories/moderation-repo";
+import { ApiError } from "@/lib/api";
 import { ReportDialog } from "./ReportDialog";
 
 vi.mock("@/models/repositories/moderation-repo", () => ({
@@ -113,6 +114,21 @@ describe("ReportDialog", () => {
     submit("Try Again");
     expect(await screen.findByText("Report sent")).toBeInTheDocument();
     expect(fileReport).toHaveBeenCalledTimes(2);
+  });
+
+  it("a 429 on a report says to slow down", async () => {
+    fileReport.mockRejectedValueOnce(
+      new ApiError("rate_limited", "Too many", 429, undefined, undefined, 600),
+    );
+    setup();
+    pick("Spam or scam");
+    submit();
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Couldn’t send your report");
+    expect(alert).toHaveTextContent(
+      "You’ve sent a lot of reports. Try again in a little while.",
+    );
+    expect(alert).not.toHaveTextContent("Check your connection");
   });
 
   it("Sent names the kind of subject and Done closes", async () => {
