@@ -115,7 +115,7 @@ def test_a_fit_job_writes_the_fit_or_the_reason_it_could_not(tmp_path, monkeypat
     from worker.config import Config
 
     blobs, glb, f = _bucket(tmp_path)
-    monkeypatch.setattr(service, "default_body_for", lambda m, w: (tube(19)[0], f))
+    monkeypatch.setattr(service, "default_fitted_body", lambda m, w: (tube(19)[0], f))
     config = Config.from_env({"STORAGE_BUCKET": "b", "STORAGE_PREFIX": "apparule/stg"}, kafka=False)
     base = "apparule/stg/compute/tryon-jobs/fit/p1-abc"
     blobs.put(f"{base}.request.json", json.dumps({"post_id": "p1", "garment_glb_key": glb, "measures_hash": "abc", "measures": M}).encode(), "application/json")
