@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/support_link.dart';
 import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
@@ -70,7 +71,11 @@ class _UnderReviewScreenState extends ConsumerState<UnderReviewScreen> {
       });
     } on Object catch (error) {
       if (!mounted) return;
-      setState(() => _page = isNoAccess(error) ? _Page.noAccess : _Page.failed);
+      setState(
+        () => _page = isNoAccess(error) || isNotFound(error)
+            ? _Page.noAccess
+            : _Page.failed,
+      );
     }
   }
 

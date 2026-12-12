@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/features/clients/data/client_book_repository.dart';
 import 'package:apparule/src/features/clients/data/client_book_repository_fake.dart';
@@ -125,6 +126,22 @@ void main() {
   group('one client', () {
     Future<String> idOf(ClientBookRepository book, String name) async =>
         (await book.clients(query: name)).single.id;
+
+    testWidgets('a client that cannot be found shows the not-found state', (
+      tester,
+    ) async {
+      await tester.pumpApp(
+        _routed(const ClientScreen(clientId: 'nobody')),
+        signedInViewer: _designer,
+        clientBookRepository: ClientBookRepositoryFake(),
+        reducedMotion: true,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(NotFoundState), findsOneWidget);
+      expect(find.text('This client isn’t available'), findsOneWidget);
+      expect(find.text('Back to Clients'), findsOneWidget);
+      expect(find.text('Retry'), findsNothing);
+    });
 
     testWidgets('shows their measurements and the Swaves actions', (
       tester,

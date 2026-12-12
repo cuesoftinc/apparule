@@ -229,7 +229,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(NotFoundState), findsOneWidget);
-    expect(find.text('This profile is not available'), findsOneWidget);
+    expect(find.text('This profile isn’t available'), findsOneWidget);
     expect(find.byType(AppLoadFailed), findsNothing);
   });
 
@@ -239,7 +239,7 @@ void main() {
     await pump(tester, 'nobody.here');
 
     expect(find.byType(NotFoundState), findsOneWidget);
-    expect(find.text('This profile is not available'), findsOneWidget);
+    expect(find.text('This profile isn’t available'), findsOneWidget);
     expect(
       find.text('It may have been removed or made private.'),
       findsOneWidget,
