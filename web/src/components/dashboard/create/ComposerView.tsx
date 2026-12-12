@@ -89,7 +89,7 @@ function PhoneHeader() {
       kind="sub"
       title={t("Post an Outfit")}
       onBack={() => router.back()}
-      className="h-11! md:hidden"
+      className="md:hidden"
     />
   );
 }

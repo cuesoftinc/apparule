@@ -53,7 +53,7 @@ export function MeasurementsHeader({
 }) {
   const t = useT();
   return (
-    <header className={clsx("-mb-3 h-[54px] items-center", className)}>
+    <header className={clsx("-mb-3 h-top-bar items-center", className)}>
       <IconButton
         size="sm"
         type="button"

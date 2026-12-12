@@ -54,7 +54,7 @@ export function MessagesHeader({ onCompose }: { onCompose: () => void }) {
     <header
       data-messages-bar=""
       className={clsx(
-        "flex h-11 shrink-0 items-center justify-between px-5 md:gap-3 md:px-8 min-[880px]:px-page",
+        "flex h-top-bar shrink-0 items-center justify-between px-5 md:gap-3 md:px-8 min-[880px]:px-page",
         MESSAGES_FRAME.bar,
       )}
     >
