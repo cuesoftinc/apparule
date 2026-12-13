@@ -60,7 +60,9 @@ import numpy as np  # noqa: E402
 
 from tryon.hem import MAX_PASSES, corrected_floor, lift_lower, panel_of_each_vertex  # noqa: E402
 
-PAST_RANGE = {"pants.length": 1.2}  # GarmentCode's range stops trousers 7 cm off the floor; its pattern drafts longer legs as well
+# GarmentCode's ranges stop short of what a floor-length hem is drafted to (the drape lifts it 5 to 10 cm, so it starts that far below the floor): trousers end
+# 7 cm off the floor, a long skirt's 144 cm at 0.95 reaches only the floor and a shirt-cut kaftan's 129 cm at 3.5 ends 16 cm above it. The patterns draft longer as well.
+PAST_RANGE = {"pants.length": 1.2, "skirt.length": 1.3, "pencil-skirt.length": 1.3, "shirt.length": 5.0}
 
 
 def setting_range(path):
@@ -73,8 +75,8 @@ def setting_range(path):
 
 def fit_length(target, fp):
     """The setting `fp` whose garment is `target` cm long, found by bisection."""
-    lo, hi = D.get("floor_lo", 0.2), D.get("floor_hi", 3.6)
-    lo, hi = max(lo, setting_range(fp)[0]), min(hi, setting_range(fp)[1])
+    low, high = setting_range(fp)
+    lo, hi = max(D.get("floor_lo", 0.2), low), min(D.get("floor_hi", high), high)  # a fixed 3.6 stopped a shirt-cut kaftan 16 cm above the floor
 
     def total(v):
         put(fp, v)

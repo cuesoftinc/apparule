@@ -159,7 +159,7 @@ CUFF_EASE = 1.15  # a cuff is cut this much wider than the arm it closes round
 HEM_EASE = 1.05  # a hem is cut this much wider than the girth it goes over
 END_TOLERANCE = 0.8  # cm: an end that rose or fell less than this is left as drafted
 MAX_STEP = 8.0  # cm an end is moved by in one round: a probe that has not settled reads a hem or cuff further off than it ends
-MAX_EXTRA = 20.0  # cm an end is ever drafted longer or shorter than its design
+MAX_EXTRA = 30.0  # cm an end is ever drafted longer or shorter than its design: a floor-length kaftan hung from the shoulders needed more than 20
 WRIST_COVER = 1.0  # cm a sleeve to the wrist reaches past the wrist crease
 WRIST_SLEEVE = 1.0  # sleeve.length (share of the arm) from which a sleeve is drafted to the wrist
 
