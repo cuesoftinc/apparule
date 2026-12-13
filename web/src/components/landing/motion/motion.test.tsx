@@ -220,6 +220,22 @@ describe("Reveal", () => {
     vi.useRealTimers();
   });
 
+  it("inside a pinned stage it is never left hidden: it plays on arrival, since the scroll cannot drive it", () => {
+    belowTheFold();
+    const { container } = render(
+      <div style={{ position: "sticky", top: 0 }}>
+        <Reveal from="group">
+          <h3>title</h3>
+          <p>line</p>
+        </Reveal>
+      </div>,
+    );
+    const el = container.querySelector("[data-reveal]") as HTMLElement;
+    expect(el.dataset.state).not.toBe("scrub");
+    act(() => observer().emit([{ target: el }]));
+    expect(el.dataset.state).toBe("in");
+  });
+
   it("fails safe: an element a jump put on screen shows once the scroll ends, though the observer never reports it", () => {
     vi.useFakeTimers({
       toFake: [

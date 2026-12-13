@@ -28,7 +28,7 @@ export function ease(t: number): number {
 }
 
 /** A pinned element keeps its place on screen while the page scrolls, so its position says nothing about the scroll. */
-function pinned(el: HTMLElement): boolean {
+export function pinned(el: HTMLElement): boolean {
   for (let node: HTMLElement | null = el; node; node = node.parentElement) {
     const position = getComputedStyle(node).position;
     if (position === "sticky" || position === "fixed") return true;
