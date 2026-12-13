@@ -337,12 +337,19 @@ class CameraChrome extends StatelessWidget {
         onPressed: onFlip,
         radius: BorderRadius.circular(context.appRadii.full),
         semanticLabel: context.l10n.goLiveFlip,
-        builder: (context, state) => SizedBox.square(
-          dimension: 48,
-          child: Icon(
-            AppIcons.flip,
-            size: AppIconTokens.md,
-            color: colors.textOnMedia,
+        builder: (context, state) => Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            color: colors.glassPill,
+            shape: BoxShape.circle,
+          ),
+          child: Center(
+            child: Icon(
+              AppIcons.flip,
+              size: AppIconTokens.md,
+              color: colors.textOnMedia,
+            ),
           ),
         ),
       ),
