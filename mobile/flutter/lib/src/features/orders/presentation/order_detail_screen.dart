@@ -234,6 +234,36 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
   /// scrolls the dispute section on stage.
   final GlobalKey _disputeSectionKey = GlobalKey();
 
+  /// A new message scrolls the thread's end into view, so a sent message is
+  /// seen at once instead of waiting below the order.
+  @override
+  void didUpdateWidget(_OrderDetailBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.state.messages.length > oldWidget.state.messages.length) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToEnd());
+    }
+  }
+
+  void _scrollToEnd({int again = 2}) {
+    if (!mounted) return;
+    final controller = PrimaryScrollController.maybeOf(context);
+    if (controller == null || !controller.hasClients) return;
+    final end = controller.position.maxScrollExtent;
+    unawaited(
+      controller.animateTo(
+        end,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+      ),
+    );
+    // Lazily built rows settle the extent a frame later.
+    if (again > 0) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _scrollToEnd(again: again - 1),
+      );
+    }
+  }
+
   Order get _order => widget.state.order;
 
   OrderDetailViewModel get _viewModel =>

@@ -189,6 +189,16 @@ void main() {
       expect(find.byType(EmptyState), findsOneWidget);
       expect(iconAction('Measure Again'), findsNothing);
     });
+
+    testWidgets('the first scan opens "Take Your Measurements", not Retake', (
+      tester,
+    ) async {
+      await boot(tester, empty: true);
+      await tester.tap(find.text('Take Measurements'));
+      await tester.pumpAndSettle();
+      expect(find.text('Take Your Measurements'), findsOneWidget);
+      expect(find.text('Retake Your Measurements'), findsNothing);
+    });
   });
 
   group('measure when needed (R7)', () {

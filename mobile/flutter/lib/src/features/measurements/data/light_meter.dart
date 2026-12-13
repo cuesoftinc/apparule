@@ -5,6 +5,10 @@ abstract interface class LightMeter {
   /// Mean luma (0 to 255) of the middle of the view, about four a second
   /// while there are listeners.
   Stream<double> get lightLevels;
+
+  /// True while the camera has yet to deliver a frame to measure: until its
+  /// first reading the view is not called ready and no timer runs.
+  bool get awaitsFirstReading;
 }
 
 /// The segmentation service refuses a person whose mean luma is under 40

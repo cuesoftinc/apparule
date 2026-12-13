@@ -76,13 +76,14 @@ void main() {
     expect(find.text('As Customer'), findsOneWidget);
     expect(find.text('As Designer'), findsOneWidget);
 
-    // Customer side: iyabo commissioned nothing.
-    expect(find.byType(EmptyState), findsOneWidget);
-
-    await tester.tap(find.text('As Designer'));
-    await tester.pumpAndSettle();
+    // iyabo commissioned nothing, so the list opens on the designer side.
+    expect(find.byType(EmptyState), findsNothing);
     expect(find.textContaining('Customer · temi.adeyemi'), findsNWidgets(3));
     expect(find.text('Send Quote'), findsOneWidget); // requested #APR-1031
+
+    await tester.tap(find.text('As Customer'));
+    await tester.pumpAndSettle();
+    expect(find.byType(EmptyState), findsOneWidget);
   });
 
   testWidgets('a lapsed payout account raises the persistent C13 KYC '

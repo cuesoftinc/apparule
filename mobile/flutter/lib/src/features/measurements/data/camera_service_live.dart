@@ -27,6 +27,9 @@ class CameraServiceLive implements CameraService, VideoCamera, LightMeter {
   final Stopwatch _recording = Stopwatch();
 
   @override
+  bool get awaitsFirstReading => true;
+
+  @override
   bool get isReady => _controller?.value.isInitialized ?? false;
 
   @override

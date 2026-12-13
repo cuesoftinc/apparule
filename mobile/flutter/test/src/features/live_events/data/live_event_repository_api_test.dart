@@ -174,7 +174,7 @@ void main() {
       expect(streams.first.watching, 12);
       expect(streams.first.posterAsset, 'https://cdn.example.com/aisha.jpg');
       expect(streams[1].eventId, 'e1');
-      expect(streams[1].startsAt, DateTime.utc(2026, 12, 6, 18));
+      expect(streams[1].startsAt?.toUtc(), DateTime.utc(2026, 12, 6, 18));
       expect(streams[2].posterAsset, 'https://cdn.example.com/rp1.jpg');
     });
 
@@ -345,6 +345,13 @@ void main() {
       rsvpState = {};
       rig = RecordingDio(handle);
       repo = EventRepositoryApi(dio: rig.dio);
+    });
+
+    test('myEvents lists what the server returns for mine', () async {
+      final mine = await repo.myEvents();
+      expect(mine.map((e) => e.id), <String>['e1', 'e2']);
+      final page = await repo.myEventsPage();
+      expect(page.items.map((e) => e.id), <String>['e1', 'e2']);
     });
 
     test('events map the venue, host, week and my RSVP', () async {
