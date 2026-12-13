@@ -10,10 +10,10 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/camera_card.dart';
 import 'package:apparule/src/core/ui/camera_chrome.dart';
 import 'package:apparule/src/core/ui/creator_layouts.dart';
-import 'package:apparule/src/core/ui/loading_state.dart';
 import 'package:apparule/src/core/ui/media_action.dart';
 import 'package:apparule/src/core/ui/media_overlay.dart';
 import 'package:apparule/src/core/ui/shutter_button.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -425,7 +425,6 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
     double bottomInset = 68,
     CameraWindowLayout? window,
   }) {
-    final l10n = context.l10n;
     final ready = _camera == _CameraState.ready;
     return Stack(
       fit: StackFit.expand,
@@ -438,6 +437,14 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
                 width: size.width,
                 child: _service.buildPreview(),
               ),
+            ),
+          )
+        else if (_camera == _CameraState.starting)
+          Positioned.fill(
+            child: Semantics(
+              liveRegion: true,
+              label: context.l10n.storyCameraStarting,
+              child: const SkeletonFill(tone: SkeletonTone.onMedia),
             ),
           ),
         const Positioned(
@@ -454,16 +461,6 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
           height: size.height - 372,
           child: const MediaOverlay(kind: MediaOverlayKind.fadeBottom),
         ),
-        if (!ready)
-          Positioned(
-            left: 0,
-            right: 0,
-            top: window != null ? size.height / 2 - 40 : 390,
-            child: LoadingState(
-              label: l10n.storyCameraStarting,
-              tone: LoadingTone.onMedia,
-            ),
-          ),
         if (window == null)
           _chrome(context, topInset, bottomInset: bottomInset),
       ],

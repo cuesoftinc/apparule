@@ -40,7 +40,7 @@ class MyTicketsScreen extends ConsumerWidget {
               onAction: () =>
                   unawaited(const EventsRoute().push<void>(context)),
             ),
-          AsyncValue(:final value?) => PagedChildrenView<MyTicket>(
+          AsyncValue(:final value?) => PagedChildrenView<MyTicket>(skeleton: const SizedBox(),
             state: value,
             notifier: ref.read(myTicketsProvider.notifier),
             children: eventRowsLayout(context, <Widget>[

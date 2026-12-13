@@ -661,7 +661,7 @@ class _Results extends ConsumerWidget {
     /// The looks grid and the foot of its paging.
     List<Widget> looks() => <Widget>[
       _grid(context, shown),
-      PagedFooter<Post>(
+      PagedFooter<Post>(skeleton: const SizedBox(),
         state: posts,
         onRetry: () => unawaited(postsList.retry()),
       ),
@@ -750,7 +750,7 @@ class _Results extends ConsumerWidget {
           <Widget>[
             head(l10n.discoverDesignersTitle),
             _designerList(context, designers.items),
-            PagedFooter<DesignerSummary>(
+            PagedFooter<DesignerSummary>(skeleton: const SizedBox(),
               state: designers,
               onRetry: () => unawaited(designersList!.retry()),
             ),
@@ -788,7 +788,7 @@ class _Results extends ConsumerWidget {
                   ),
                 ),
               ),
-              PagedFooter<Reel>(
+              PagedFooter<Reel>(skeleton: const SizedBox(),
                 state: value,
                 onRetry: () => unawaited(reelsList.retry()),
               ),

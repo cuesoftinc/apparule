@@ -98,7 +98,7 @@ class _MyEventsScreenState extends ConsumerState<MyEventsScreen> {
         children: <Widget>[
           chips,
           Expanded(
-            child: PagedFillMore<Event>(state: page, notifier: notifier),
+            child: PagedFillMore<Event>(skeleton: const SizedBox(),state: page, notifier: notifier),
           ),
         ],
       );
@@ -129,7 +129,7 @@ class _MyEventsScreenState extends ConsumerState<MyEventsScreen> {
         ],
       );
     }
-    return PagedChildrenView<Event>(
+    return PagedChildrenView<Event>(skeleton: const SizedBox(),
       state: page,
       notifier: notifier,
       children: <Widget>[

@@ -356,7 +356,7 @@ class _Rows extends ConsumerWidget {
             for (final c in rows) _row(context, ref, c, now, open),
           ]),
         ),
-        PagedFooter<ConversationSummary>(
+        PagedFooter<ConversationSummary>(skeleton: const SizedBox(),
           state: paged,
           onRetry: () => unawaited(model.retry()),
         ),

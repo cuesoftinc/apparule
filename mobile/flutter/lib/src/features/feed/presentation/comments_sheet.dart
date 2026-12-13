@@ -153,7 +153,7 @@ class CommentsBody extends ConsumerWidget {
               height: 280,
               child: EmptyStateBody(kind: EmptyStateKind.comments),
             )
-          : EmbeddedPagedList<CommentLine>(
+          : EmbeddedPagedList<CommentLine>(skeleton: const SizedBox(),
               state: pages,
               onLoadMore: () => unawaited(ref.read(notifier).loadMore()),
               onRetry: () => unawaited(ref.read(notifier).retry()),

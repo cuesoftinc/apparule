@@ -449,14 +449,14 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
         ),
       ),
       AsyncValue(hasValue: true) when widget.inScroll =>
-        EmbeddedPagedList<PostComment>(
+        EmbeddedPagedList<PostComment>(skeleton: const SizedBox(),
           state: pages!,
           onLoadMore: () => unawaited(ref.read(notifier).loadMore()),
           onRetry: () => unawaited(ref.read(notifier).retry()),
           itemBuilder: (context, comment) =>
               _row(context, comment, now, authorUsername),
         ),
-      AsyncValue(hasValue: true) => PagedListView<PostComment>(
+      AsyncValue(hasValue: true) => PagedListView<PostComment>(skeleton: const SizedBox(),
         state: pages!,
         controller: _scroll,
         screenInsets: widget.showComposer,

@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/loading_state.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/features/profile/presentation/delete_confirm_screen.dart';
@@ -36,7 +35,7 @@ void main() {
     expect(deleteButton(tester).onPressed, isNotNull);
   });
 
-  testWidgets('the confirm shows Deleting your account while it waits and '
+  testWidgets('the confirm shows its button pending while it waits and '
       'the error under the input when it fails', (tester) async {
     final repository = _HeldDeletion();
     await tester.pumpVariant(
@@ -49,13 +48,12 @@ void main() {
 
     await tester.tap(find.text('Delete My Account'));
     await tester.pump();
-    expect(find.byType(LoadingState), findsOneWidget);
-    expect(find.text('Deleting your account'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
     expect(deleteButton(tester).onPressed, isNull);
 
     repository.fail();
     await tester.pumpAndSettle();
-    expect(find.byType(LoadingState), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(
       find.text('Couldn’t delete your account. Try again.'),
       findsOneWidget,

@@ -8,8 +8,8 @@ import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/avatar_cropper.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
-import 'package:apparule/src/core/ui/progress.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
@@ -180,7 +180,6 @@ enum _Phase { idle, uploading, removing, failed }
 class _EditProfileAvatarState extends ConsumerState<EditProfileAvatar>
     with AutomaticKeepAliveClientMixin {
   _Phase _phase = _Phase.idle;
-  double _progress = 0;
   String? _error;
 
   /// The cropped square waiting on its upload (kept for Retry).
@@ -262,7 +261,6 @@ class _EditProfileAvatarState extends ConsumerState<EditProfileAvatar>
     if (path == null) return;
     setState(() {
       _phase = _Phase.uploading;
-      _progress = 0;
       _error = null;
     });
     try {
@@ -270,9 +268,6 @@ class _EditProfileAvatarState extends ConsumerState<EditProfileAvatar>
           .read(editProfileViewModelProvider.notifier)
           .setAvatar(
             UploadSource(path),
-            onProgress: (fraction) {
-              if (mounted) setState(() => _progress = fraction);
-            },
           );
       if (!mounted) return;
       _discardPending();
@@ -348,11 +343,8 @@ class _EditProfileAvatarState extends ConsumerState<EditProfileAvatar>
                   shape: BoxShape.circle,
                   color: colors.bgGround.withValues(alpha: 0.6),
                 ),
-                child: AppSpinner(
-                  size: AppSpaceTokens.s40,
-                  value: _phase == _Phase.uploading && _progress > 0
-                      ? _progress
-                      : null,
+                child: const ClipOval(
+                  child: SizedBox.expand(child: SkeletonFill()),
                 ),
               ),
           ],

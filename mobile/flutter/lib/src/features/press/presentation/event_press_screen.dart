@@ -124,7 +124,7 @@ class EventPressScreen extends ConsumerWidget {
       title: l10n.pressAccreditationsTitle,
       body: loaded == null
           ? ListView(children: children)
-          : PagedChildrenView<Accreditation>(
+          : PagedChildrenView<Accreditation>(skeleton: const SizedBox(),
               state: loaded,
               notifier: ref.read(eventAccreditationsProvider(eventId).notifier),
               padding: EdgeInsets.zero,

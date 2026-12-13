@@ -25,7 +25,7 @@ class PressReplaysScreen extends ConsumerWidget {
             icon: AppIcons.play,
             title: l10n.pressReplaysEmpty,
           ),
-        AsyncValue(:final value?) => PagedChildrenView<PressReplay>(
+        AsyncValue(:final value?) => PagedChildrenView<PressReplay>(skeleton: const SizedBox(),
           state: value,
           notifier: ref.read(pressReplaysProvider.notifier),
           padding: EdgeInsets.zero,

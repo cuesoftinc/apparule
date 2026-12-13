@@ -149,7 +149,7 @@ class _StaffVerificationsScreenState
                     title: l10n.staffVerificationsEmpty,
                   ),
                 AsyncValue(:final value?) =>
-                  PagedChildrenView<StaffVerification>(
+                  PagedChildrenView<StaffVerification>(skeleton: const SizedBox(),
                     state: value,
                     notifier: ref.read(
                       staffQueueProvider((_kind, _state)).notifier,

@@ -6,7 +6,8 @@ import 'dart:ui' as ui;
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/header.dart';
-import 'package:apparule/src/core/ui/progress.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/jpeg_encoder.dart';
 import 'package:flutter/foundation.dart';
@@ -347,9 +348,9 @@ class _AvatarCropperState extends State<AvatarCropper> {
             final image = controller.image;
             Widget window;
             if (crop == null || image == null) {
-              window = Center(
-                child: controller.failed
-                    ? Padding(
+              window = controller.failed
+                  ? Center(
+                      child: Padding(
                         padding: const EdgeInsets.all(AppSpaceTokens.s16),
                         child: Text(
                           l10n.editProfileCropLoadFailed,
@@ -358,9 +359,9 @@ class _AvatarCropperState extends State<AvatarCropper> {
                             color: colors.textSecondary,
                           ),
                         ),
-                      )
-                    : const AppSpinner(),
-              );
+                      ),
+                    )
+                  : const SizedBox.expand(child: SkeletonFill());
             } else {
               window = CustomPaint(
                 painter: _CropPainter(
@@ -630,7 +631,7 @@ class _AvatarCropPageState extends State<AvatarCropPage> {
                 AppSpaceTokens.s24,
               ),
               child: _writing
-                  ? const AppSpinner(size: 20)
+                  ? Center(child: SkeletonText(style: type.caption, width: 200))
                   : Text(
                       l10n.editProfileCropHint,
                       textAlign: TextAlign.center,

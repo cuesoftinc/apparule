@@ -10,6 +10,8 @@ import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_form.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/stat.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
@@ -287,6 +289,10 @@ class _ProfileBody extends ConsumerWidget {
     return PagedChildrenView<TaggedLook>(
       state: loaded,
       notifier: notifier,
+      skeleton: const Padding(
+        padding: EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+        child: ModelGridSkeleton(count: 2),
+      ),
       onRefresh: () async {
         ref.invalidate(modelProfileProvider(profile.person.username));
         await notifier.refresh();
@@ -296,53 +302,99 @@ class _ProfileBody extends ConsumerWidget {
   }
 }
 
-/// The model profile loading layout: the header row, the stat row, the
-/// button, then the 3:4 portfolio tiles in the grid the loaded page uses.
+/// The model profile loading layout: the loaded page's own blocks in its own
+/// order (header row, stat row, bio, sizes, the book button, then the
+/// portfolio and tagged-looks tiles in the grid the loaded page uses).
 class ModelProfileSkeleton extends StatelessWidget {
   const ModelProfileSkeleton({super.key});
 
   @override
-  Widget build(BuildContext context) => ListView(
-    physics: const NeverScrollableScrollPhysics(),
-    padding: appScrollPadding(
-      context,
-      const EdgeInsets.fromLTRB(
-        AppSpaceTokens.s16,
-        0,
-        AppSpaceTokens.s16,
-        AppSpaceTokens.s24,
+  Widget build(BuildContext context) {
+    final type = context.appType;
+    const side = EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16);
+    return ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: appScrollPadding(
+        context,
+        const EdgeInsets.only(bottom: AppSpaceTokens.s24),
       ),
-    ),
-    children: const <Widget>[
-      Row(
-        spacing: AppSpaceTokens.s16,
-        children: <Widget>[
-          Skeleton.block(width: 64, height: 64, round: true),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: AppSpaceTokens.s8,
-              children: <Widget>[
-                Skeleton.block(width: 160, height: 20),
-                Skeleton.block(width: 120, height: 14),
-              ],
-            ),
+      children: <Widget>[
+        Padding(
+          padding: side,
+          child: Row(
+            spacing: AppSpaceTokens.s16,
+            children: <Widget>[
+              const Skeleton.block(width: 64, height: 64, round: true),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    SkeletonText(style: type.title, width: 160),
+                    SkeletonText(style: type.body, width: 200),
+                    SkeletonText(style: type.caption, width: 100),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
-      SizedBox(height: AppSpaceTokens.s16),
-      Row(
-        spacing: AppSpaceTokens.s24,
-        children: <Widget>[
-          Skeleton.block(width: 56, height: 36),
-          Skeleton.block(width: 56, height: 36),
-          Skeleton.block(width: 56, height: 36),
-        ],
-      ),
-      SizedBox(height: AppSpaceTokens.s16),
-      Skeleton.block(width: double.infinity, height: 52, radius: 26),
-      SizedBox(height: AppSpaceTokens.s24),
-      ModelGridSkeleton(count: 4),
-    ],
-  );
+        ),
+        const SizedBox(height: AppSpaceTokens.s16),
+        const Padding(
+          padding: side,
+          child: Wrap(
+            spacing: AppSpaceTokens.s24,
+            runSpacing: AppSpaceTokens.s12,
+            children: <Widget>[
+              AppStatSkeleton(),
+              AppStatSkeleton(),
+              AppStatSkeleton(),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s16,
+            0,
+          ),
+          child: SkeletonText(style: type.body, lines: 3),
+        ),
+        const AppSectionHeadSkeleton(),
+        const Padding(
+          padding: side,
+          child: Wrap(
+            spacing: AppSpaceTokens.s24,
+            runSpacing: AppSpaceTokens.s12,
+            children: <Widget>[
+              AppStatSkeleton(),
+              AppStatSkeleton(),
+              AppStatSkeleton(),
+              AppStatSkeleton(),
+              AppStatSkeleton(),
+            ],
+          ),
+        ),
+        const Padding(
+          padding: EdgeInsets.fromLTRB(
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s16,
+            0,
+          ),
+          child: SkeletonButton(),
+        ),
+        const AppSectionHeadSkeleton(),
+        const Padding(
+          padding: side,
+          child: ModelGridSkeleton(count: 3),
+        ),
+        const AppSectionHeadSkeleton(width: 140),
+        const Padding(
+          padding: side,
+          child: ModelGridSkeleton(count: 2),
+        ),
+      ],
+    );
+  }
 }

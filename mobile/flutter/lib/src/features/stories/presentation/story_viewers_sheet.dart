@@ -12,7 +12,6 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
-import 'package:apparule/src/core/ui/progress.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
@@ -101,23 +100,23 @@ class StoryViewersSheet extends ConsumerWidget {
           ),
         );
       }
+      Widget skeletonRow() => Padding(
+        padding: EdgeInsets.symmetric(
+          vertical: card ? 0 : AppSpaceTokens.s6,
+        ),
+        child: const Row(
+          spacing: AppSpaceTokens.s12,
+          children: <Widget>[
+            Skeleton.block(width: 44, height: 44, round: true),
+            Expanded(child: Skeleton.block(width: 100, height: 12)),
+          ],
+        ),
+      );
       if (list == null) {
         return Column(
           spacing: card ? AppSpaceTokens.s12 : 0,
           children: <Widget>[
-            for (var i = 0; i < 5; i++)
-              Padding(
-                padding: EdgeInsets.symmetric(
-                  vertical: card ? 0 : AppSpaceTokens.s6,
-                ),
-                child: const Row(
-                  spacing: AppSpaceTokens.s12,
-                  children: <Widget>[
-                    Skeleton.block(width: 44, height: 44, round: true),
-                    Expanded(child: Skeleton.block(width: 100, height: 12)),
-                  ],
-                ),
-              ),
+            for (var i = 0; i < 5; i++) skeletonRow(),
           ],
         );
       }
@@ -167,10 +166,7 @@ class StoryViewersSheet extends ConsumerWidget {
               ),
             )
           else if (page.loadingMore)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: AppSpaceTokens.s12),
-              child: Center(child: AppSpinner(size: 22)),
-            ),
+            skeletonRow(),
           MenuItem(
             icon: AppIcons.close,
             label: l10n.storyDelete,

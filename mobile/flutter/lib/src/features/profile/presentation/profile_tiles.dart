@@ -342,7 +342,7 @@ class ProfileTabSliver extends ConsumerWidget {
               );
             }),
           ),
-          PagedFooter<ProfileTileData>(
+          PagedFooter<ProfileTileData>(skeleton: const SizedBox(),
             state: state,
             onRetry: () =>
                 unawaited(ref.read(profileTilesProvider(key).notifier).retry()),

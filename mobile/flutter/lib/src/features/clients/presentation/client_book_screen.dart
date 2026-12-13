@@ -130,6 +130,7 @@ class _ClientBookScreenState extends ConsumerState<ClientBookScreen> {
         onRefresh: () => runAction(context, notifier.refresh),
         onLoadMore: () => unawaited(notifier.loadMore()),
         onRetry: () => unawaited(notifier.retry()),
+        skeleton: const ClientRowSkeleton(),
         itemBuilder: (context, client, index) => ClientRow(
           client: client,
           onPressed: () =>

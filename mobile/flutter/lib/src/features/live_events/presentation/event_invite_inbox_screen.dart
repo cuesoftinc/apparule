@@ -45,7 +45,7 @@ class EventInviteInboxScreen extends ConsumerWidget {
               onAction: () =>
                   unawaited(const EventsRoute().push<void>(context)),
             ),
-          AsyncValue(:final value?) => PagedChildrenView<EventInvite>(
+          AsyncValue(:final value?) => PagedChildrenView<EventInvite>(skeleton: const SizedBox(),
             state: value,
             notifier: ref.read(myInvitesProvider.notifier),
             children: <Widget>[

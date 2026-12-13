@@ -101,7 +101,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
           chips,
           Expanded(
             child: page.hasMore
-                ? PagedFillMore<Event>(state: page, notifier: notifier)
+                ? PagedFillMore<Event>(skeleton: const SizedBox(),state: page, notifier: notifier)
                 : LiveStateView.empty(
                     icon: AppIcons.calendar,
                     title: l10n.eventsNoMatchTitle,
@@ -114,7 +114,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
       );
     }
     final first = events.first;
-    return PagedChildrenView<Event>(
+    return PagedChildrenView<Event>(skeleton: const SizedBox(),
       state: page,
       notifier: notifier,
       children: <Widget>[

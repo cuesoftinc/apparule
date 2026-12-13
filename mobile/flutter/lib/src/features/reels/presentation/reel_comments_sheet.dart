@@ -19,7 +19,6 @@ import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/quick_reactions.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
-import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
@@ -424,6 +423,7 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
       onRefresh: () => runAction(context, ref.read(notifier).refresh),
       onLoadMore: () => unawaited(ref.read(notifier).loadMore()),
       onRetry: () => unawaited(ref.read(notifier).retry()),
+      skeleton: const CommentRowSkeleton(),
       itemBuilder: (context, comment, i) {
         final username = comment.author.username;
         return CommentRow(
@@ -501,45 +501,23 @@ class ReelCommentsPanelLoading extends StatelessWidget {
   }
 }
 
-/// Loading: three placeholder rows, a ring and two lines each.
+/// Loading: comment rows from the top, as many as the sheet holds.
 class _CommentsLoading extends StatelessWidget {
   const _CommentsLoading();
 
   @override
-  Widget build(BuildContext context) {
-    return const Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        spacing: AppSpaceTokens.s12,
-        children: <Widget>[_LoadingRow(), _LoadingRow(), _LoadingRow()],
-      ),
-    );
-  }
-}
-
-class _LoadingRow extends StatelessWidget {
-  const _LoadingRow();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.symmetric(horizontal: AppLayoutTokens.pageMargin),
-      child: Row(
-        children: <Widget>[
-          Skeleton.block(width: 44, height: 44, round: true),
-          SizedBox(width: AppSpaceTokens.s12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: AppSpaceTokens.s8,
-              children: <Widget>[
-                Skeleton.block(width: double.infinity, height: 12),
-                Skeleton.block(width: 140, height: 12),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => const SingleChildScrollView(
+    physics: NeverScrollableScrollPhysics(),
+    child: Column(
+      children: <Widget>[
+        CommentRowSkeleton(),
+        CommentRowSkeleton(),
+        CommentRowSkeleton(reply: true),
+        CommentRowSkeleton(),
+        CommentRowSkeleton(),
+        CommentRowSkeleton(),
+        CommentRowSkeleton(),
+      ],
+    ),
+  );
 }
