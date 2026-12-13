@@ -13,7 +13,7 @@
 | Apple team   | `NRV8VYHXC8` (ruling C79), set in `ios/Flutter/prod.xcconfig`                                                                   |
 | Backend      | `API_URL` in `env/prod.json`, `https://api.apparule.com`                                                                        |
 | Version      | `version:` in `pubspec.yaml` (`MAJOR.MINOR.PATCH`)                                                                              |
-| Build number | the commit count of the checkout (`git rev-list --count HEAD`), one rising number for both stores; `BUILD_NUMBER=` overrides it |
+| Build number | the commit count of the checkout (`git rev-list --count HEAD`), one rising number for both stores; `BUILD_NUMBER=` overrides it. The store workflows set 4000 plus their run number, above the 3504 uploaded from local builds, because main's squashed history counts lower |
 
 `make mobile-store-env` writes `env/prod.json` with `API_URL` and
 `APPARULE_PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER`, and the Datadog RUM pair
