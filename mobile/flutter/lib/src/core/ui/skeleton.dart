@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/reel_grid_tile.dart'
     show feedPhotoAspect, photoGridTileAspect;
 import 'package:material_ui/material_ui.dart';
@@ -75,12 +74,11 @@ class Skeleton extends StatelessWidget {
           child: _Shimmer(radius: 0),
         );
       case SkeletonKind.photo:
-        // The feed photo: the loaded post's ratio, and its rounded corners
-        // on the iPad frames.
+        // The feed photo: the loaded post's ratio and its square corners.
         return AspectRatio(
           aspectRatio: feedPhotoAspect,
           child: _Shimmer(
-            radius: context.windowClass.isCompact ? 0 : radii.lg,
+            radius: 0,
             onMedia: tone == SkeletonTone.onMedia,
           ),
         );

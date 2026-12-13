@@ -25,7 +25,7 @@ class PagedSliversView<T> extends StatelessWidget {
     required this.state,
     required this.notifier,
     required this.slivers,
-    required this.skeleton,
+    this.skeleton = const SizedBox.shrink(),
     this.onRefresh,
     this.padding = const EdgeInsets.only(bottom: AppSpaceTokens.s24),
     this.screenInsets = true,
@@ -68,7 +68,7 @@ class PagedChildrenView<T> extends StatelessWidget {
     required this.state,
     required this.notifier,
     required this.children,
-    required this.skeleton,
+    this.skeleton = const SizedBox.shrink(),
     this.onRefresh,
     this.padding = const EdgeInsets.only(bottom: AppSpaceTokens.s24),
     this.screenInsets = true,
@@ -104,7 +104,7 @@ class PagedFillMore<T> extends StatelessWidget {
   const PagedFillMore({
     required this.state,
     required this.notifier,
-    required this.skeleton,
+    this.skeleton = const SizedBox.shrink(),
     super.key,
   });
 
