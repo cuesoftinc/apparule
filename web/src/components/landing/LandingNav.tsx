@@ -80,12 +80,15 @@ export function LandingNav({
         return box.top <= line && box.bottom > line;
       });
       setUnder(section?.dataset.ground);
-      // the link of the section the bar floats over
+      // the link of the section showing just under the bar: a nav jump puts
+      // its section's top at the bar's foot, so the bar's middle line would
+      // still sit in the section before it
+      const below = bar + 2;
       setCurrent(
         [...document.querySelectorAll<HTMLElement>("main > section[id]")].find(
           (el) => {
             const box = el.getBoundingClientRect();
-            return box.top <= line && box.bottom > line;
+            return box.top <= below && box.bottom > below;
           },
         )?.id,
       );
