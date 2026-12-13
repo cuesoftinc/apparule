@@ -1,4 +1,5 @@
 import 'package:apparule/src/app/di.dart';
+import 'package:apparule/src/core/media/latest_photo_service_live.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service_live.dart';
 import 'package:apparule/src/features/live_events/data/broadcast_service_haishin.dart';
@@ -48,6 +49,7 @@ List<Override> prodOverrides({
     },
     broadcastService: BroadcastServiceHaishin(),
     mediaPickerService: MediaPickerServiceLive(),
+    latestPhotoService: LatestPhotoServiceLive(),
     // Push needs the flavor's Firebase project values; without them it is off.
     pushService: api && firebase.isAvailable
         ? firebase
