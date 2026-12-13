@@ -289,19 +289,13 @@ class _AppComposerState extends State<AppComposer> {
               child: SizedBox.square(
                 dimension: AppComposer.discSize,
                 child: Center(
-                  child: sending
-                      ? SizedBox.square(
-                          dimension: AppIconTokens.sm,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: colors.textOnAccent,
-                          ),
-                        )
-                      : Icon(
-                          AppIcons.arrowUp,
-                          size: AppIconTokens.sm,
-                          color: colors.textOnAccent,
-                        ),
+                  child: Icon(
+                    AppIcons.arrowUp,
+                    size: AppIconTokens.sm,
+                    color: sending
+                        ? colors.textOnAccent.withValues(alpha: 0.6)
+                        : colors.textOnAccent,
+                  ),
                 ),
               ),
             ),

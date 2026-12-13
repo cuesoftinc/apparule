@@ -4,7 +4,7 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
-import 'package:apparule/src/core/ui/gradient_refresh_spinner.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/video/reel_playback_arbiter.dart';
 import 'package:apparule/src/core/video/reel_video_controller.dart';
@@ -308,9 +308,9 @@ class _ReelVideoState extends ConsumerState<ReelVideo>
             ),
           ),
         if (_spinner)
-          const Center(
+          const Positioned.fill(
             child: IgnorePointer(
-              child: GradientSpinnerIndicator(progress: 1, spinning: true),
+              child: SkeletonFill(tone: SkeletonTone.onMedia),
             ),
           ),
         if (_failed)

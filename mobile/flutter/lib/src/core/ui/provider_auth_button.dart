@@ -113,23 +113,18 @@ class ProviderAuthButton extends StatelessWidget {
                         : null,
                   ),
                   const SizedBox(width: AppSpaceTokens.s8),
-                  if (loading)
-                    SizedBox.square(
-                      dimension: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: textColor,
-                      ),
-                    )
-                  else
-                    Flexible(
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: labelStyle,
-                      ),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: loading
+                          ? labelStyle.copyWith(
+                              color: textColor.withValues(alpha: 0.6),
+                            )
+                          : labelStyle,
                     ),
+                  ),
                 ],
               ),
             ),

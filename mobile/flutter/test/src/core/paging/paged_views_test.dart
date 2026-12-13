@@ -17,7 +17,7 @@ void main() {
     Future<void> Function()? onRefresh,
   }) => PagedListView<int>(
     state: state,
-    skeleton: const SizedBox(height: 100),
+    skeleton: const SizedBox(key: Key('foot-skeleton'), height: 100),
     screenInsets: false,
     itemBuilder: (context, item, index) =>
         SizedBox(height: 100, child: Text('row $item')),
@@ -81,18 +81,18 @@ void main() {
     await tester.drag(find.byType(Scrollable), const Offset(0, -300));
     await tester.pump();
     expect(asked, 0);
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byKey(const Key('foot-skeleton')), findsNothing);
     expect(find.textContaining('end'), findsNothing);
   });
 
-  testWidgets('shows a spinner at the foot while the next page loads', (
+  testWidgets('shows its skeleton at the foot while the next page loads', (
     tester,
   ) async {
     await pumpComponent(
       tester,
       list(ids(3, next: '3', loading: true), onLoadMore: () {}),
     );
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byKey(const Key('foot-skeleton')), findsOneWidget);
   });
 
   testWidgets('a failed page shows Try Again, stops asking and retries', (
