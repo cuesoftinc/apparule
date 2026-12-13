@@ -10,7 +10,7 @@ const int _chevronRight = 0xe13a;
 const int _chevronDown = 0xe136;
 const int _chevronUp = 0xe13c;
 
-/// Pixel bounding box of the red glyph against the centre of its 64 px disc.
+/// Ink-mass centre of the red glyph against the centre of its 64 px disc.
 Future<Offset> _offset(WidgetTester tester, int code, String family) async {
   final key = GlobalKey();
   await tester.pumpWidget(
@@ -48,29 +48,24 @@ Future<Offset> _offset(WidgetTester tester, int code, String family) async {
     () => boundary.toImage(pixelRatio: scale),
   ))!;
   final data = (await tester.runAsync(image.toByteData))!;
-  var minX = image.width;
-  var minY = image.height;
-  var maxX = -1;
-  var maxY = -1;
+  // The glyph's ink mass, not its box, is what the eye centres.
+  var total = 0.0;
+  var sumX = 0.0;
+  var sumY = 0.0;
   for (var y = 0; y < image.height; y++) {
     for (var x = 0; x < image.width; x++) {
       final o = (y * image.width + x) * 4;
-      if (data.getUint8(o) > 200 && data.getUint8(o + 1) < 100) {
-        if (x < minX) minX = x;
-        if (x > maxX) maxX = x;
-        if (y < minY) minY = y;
-        if (y > maxY) maxY = y;
-      }
+      final w = (255 - data.getUint8(o + 1)) / 255;
+      total += w;
+      sumX += w * (x + 0.5);
+      sumY += w * (y + 0.5);
     }
   }
-  return Offset(
-    (minX + maxX + 1) / 2 / scale - 32,
-    (minY + maxY + 1) / 2 / scale - 32,
-  );
+  return Offset(sumX / total / scale - 32, sumY / total / scale - 32);
 }
 
 void main() {
-  testWidgets('every glyph sits within 0.5 pt of its disc centre', (
+  testWidgets('glyph mass is within 0.5 pt of the disc centre', (
     tester,
   ) async {
     for (final family in <String>['PhosphorRound', 'PhosphorFill']) {
