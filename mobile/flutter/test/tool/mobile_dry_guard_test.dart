@@ -255,6 +255,19 @@ void main() {
       'use BlurredBackdrop',
     );
   });
+
+  test('dashed add tiles are UploadSlot', () {
+    final found = <String>[
+      for (final file in _libFiles())
+        if (_rel(file) != 'core/ui/upload_slot.dart' &&
+            RegExp(
+              r'class _?Dashed\w*\s+extends\s+CustomPainter|_Dashed\w*\(',
+            ).hasMatch(file.readAsStringSync()))
+          _rel(file),
+    ];
+    expect(found, isEmpty, reason: 'use UploadSlot / DashedFrame');
+    _expectNoClass(RegExp(r'class (_AddZone|_AddTile)\b'), 'use UploadSlot');
+  });
 }
 
 void _expectNoClass(RegExp pattern, String reason) {
