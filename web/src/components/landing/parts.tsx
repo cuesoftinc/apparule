@@ -612,9 +612,9 @@ export function Section({
       className={clsx(
         "scroll-mt-(--landing-nav-h)",
         padding &&
-          "py-[max(4rem,12svh)] min-[744px]:py-[max(6rem,12svh)] min-[1180px]:py-[max(8rem,12svh)]",
+          "py-[max(4rem,calc(12*var(--ln-svh)))] min-[744px]:py-[max(6rem,calc(12*var(--ln-svh)))] min-[1180px]:py-[max(8rem,calc(12*var(--ln-svh)))]",
         screen &&
-          "flex min-h-screen flex-col justify-center supports-[height:100svh]:min-h-svh",
+          "flex min-h-[calc(100*var(--ln-svh))] flex-col justify-center",
         // on a portrait tablet a section is its content, not a screen of its own (the hero stays one)
         !fill && "min-[744px]:portrait:min-h-0!",
         own ? "bg-ln-ground text-ln-text" : TONES[ground],

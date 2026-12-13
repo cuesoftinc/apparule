@@ -9,16 +9,16 @@
   position: relative;
 }
 .landing .hw-stage {
-  --hw-w: calc(50lvh * 411 / 869);
+  --hw-w: calc(50 * var(--ln-lvh) * 411 / 869);
   position: sticky;
   top: 0;
-  height: 100lvh;
+  height: calc(100 * var(--ln-lvh));
   overflow: hidden;
 }
 .landing .hw-head {
   position: absolute;
   inset-inline: 0;
-  top: 22lvh;
+  top: calc(22 * var(--ln-lvh));
   padding-inline: 8vw;
   text-align: center;
 }
@@ -37,7 +37,7 @@
 .landing .hw-step {
   position: absolute;
   inset-inline: 0;
-  top: 11lvh;
+  top: calc(11 * var(--ln-lvh));
   opacity: 0;
   text-align: center;
 }
@@ -51,7 +51,7 @@
   position: absolute;
   width: var(--hw-w);
   inset-inline-start: calc(50% - var(--hw-w) / 2);
-  top: 42lvh;
+  top: calc(42 * var(--ln-lvh));
   opacity: 0;
 }
 .landing .hw-shots {
@@ -89,26 +89,26 @@
 }
 .landing .hw-obj[data-i="0"] {
   inset-inline-start: calc(50% + var(--hw-w) / 2 + 1.5vw);
-  top: 50lvh;
+  top: calc(50 * var(--ln-lvh));
 }
 .landing .hw-obj[data-i="1"] {
   inset-inline-start: calc(50% - var(--hw-w) / 2 - 1.5vw - var(--hw-ow));
-  top: 68lvh;
+  top: calc(68 * var(--ln-lvh));
 }
 
 @media (min-width: 1024px) and (orientation: landscape) {
   .landing .hw-stage {
-    --hw-w: calc(78lvh * 411 / 869);
+    --hw-w: calc(78 * var(--ln-lvh) * 411 / 869);
   }
   .landing .hw-head {
-    top: 27lvh;
+    top: calc(27 * var(--ln-lvh));
   }
   .landing .hw-rail {
     display: block;
     position: absolute;
     inset-inline-start: 7vw;
-    top: 30lvh;
-    height: 40lvh;
+    top: calc(30 * var(--ln-lvh));
+    height: calc(40 * var(--ln-lvh));
     width: 2px;
     border-radius: 2px;
     background: var(--ln-line);
@@ -128,7 +128,7 @@
     width: 30vw;
   }
   .landing .hw-step {
-    top: 31lvh;
+    top: calc(31 * var(--ln-lvh));
     text-align: start;
   }
   .landing .hw-step > * {
@@ -136,17 +136,17 @@
   }
   .landing .hw-phone {
     inset-inline-start: calc(68vw - var(--hw-w) / 2);
-    top: 11lvh;
+    top: calc(11 * var(--ln-lvh));
   }
   .landing .hw-obj {
     width: 8vw;
   }
   .landing .hw-obj[data-i="0"] {
     inset-inline-start: calc(68vw - var(--hw-w) / 2 - 11vw);
-    top: 14lvh;
+    top: calc(14 * var(--ln-lvh));
   }
   .landing .hw-obj[data-i="1"] {
     inset-inline-start: calc(68vw + var(--hw-w) / 2 + 2vw);
-    top: 70lvh;
+    top: calc(70 * var(--ln-lvh));
   }
 }

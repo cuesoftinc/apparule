@@ -526,7 +526,7 @@ function Stage() {
       data-events=""
       className="relative motion-reduce:hidden"
       style={{
-        height: `calc(${total} * ${PER_EVENT_SVH}lvh + ${TRACK_EXTRA_SVH}lvh)`,
+        height: `calc((${total} * ${PER_EVENT_SVH} + ${TRACK_EXTRA_SVH}) * var(--ln-lvh))`,
       }}
     >
       <div
@@ -558,7 +558,7 @@ function Stage() {
         }}
         aria-roledescription={tNow("carousel")}
         aria-label={N_("Fashion weeks and runways")}
-        className="sticky top-0 isolate min-h-screen overflow-hidden bg-black supports-[height:100lvh]:min-h-lvh"
+        className="sticky top-0 isolate min-h-[calc(100*var(--ln-lvh))] overflow-hidden bg-black"
       >
         {RUNWAY_EVENTS.map((event, i) => {
           const near = live && inView && kept.shows.has(i);
@@ -622,7 +622,7 @@ function Stage() {
                   captions.current[i] = node;
                 }}
                 data-caption=""
-                className="absolute inset-x-5 bottom-[calc(1.25rem_+_100lvh_-_100svh)] flex flex-col text-white will-change-[opacity,transform] min-[744px]:inset-x-10 min-[744px]:bottom-[calc(2.5rem_+_100lvh_-_100svh)] min-[1180px]:max-w-[min(640px,52vw)] pe-24 min-[1180px]:pe-0"
+                className="absolute inset-x-5 bottom-[calc(1.25rem_+_100*var(--ln-lvh)_-_100*var(--ln-svh))] flex flex-col text-white will-change-[opacity,transform] min-[744px]:inset-x-10 min-[744px]:bottom-[calc(2.5rem_+_100*var(--ln-lvh)_-_100*var(--ln-svh))] min-[1180px]:max-w-[min(640px,52vw)] pe-24 min-[1180px]:pe-0"
                 style={{ opacity: i === 0 ? 1 : 0 }}
               >
                 <h3
@@ -648,7 +648,7 @@ function Stage() {
         <div
           aria-live="polite"
           className={clsx(
-            "pointer-events-none absolute bottom-[calc(1.25rem_+_100lvh_-_100svh)] end-5 flex items-center rounded-full bg-black/55 px-3 py-1.5 min-[744px]:bottom-[calc(2.5rem_+_100lvh_-_100svh)] min-[744px]:end-10",
+            "pointer-events-none absolute bottom-[calc(1.25rem_+_100*var(--ln-lvh)_-_100*var(--ln-svh))] end-5 flex items-center rounded-full bg-black/55 px-3 py-1.5 min-[744px]:bottom-[calc(2.5rem_+_100*var(--ln-lvh)_-_100*var(--ln-svh))] min-[744px]:end-10",
           )}
         >
           <span
@@ -786,7 +786,7 @@ export function RunwayEvents() {
       aria-labelledby="fashion-weeks-heading"
       data-section=""
       data-ground="sand"
-      className="relative flex min-h-screen w-full scroll-mt-(--landing-nav-h) flex-col justify-center bg-ln-ground text-ln-text pt-16 supports-[height:100svh]:min-h-svh min-[744px]:pt-24 min-[1180px]:pt-32 motion-reduce:pb-16 motion-reduce:min-[744px]:pb-24 motion-reduce:min-[1180px]:pb-32"
+      className="relative flex min-h-[calc(100*var(--ln-svh))] w-full scroll-mt-(--landing-nav-h) flex-col justify-center bg-ln-ground text-ln-text pt-16 min-[744px]:pt-24 min-[1180px]:pt-32 motion-reduce:pb-16 motion-reduce:min-[744px]:pb-24 motion-reduce:min-[1180px]:pb-32"
     >
       <Objects items={OBJECTS.events} />
       <Container className="relative z-10">

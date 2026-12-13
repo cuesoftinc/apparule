@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { motionMode, watchReducedMotion } from "./env";
-import { stableViewportHeight } from "./viewport";
+import { freezeViewportUnits, stableViewportHeight } from "./viewport";
 import { subscribeScroll } from "./scroll-loop";
 import "./motion.css";
 
@@ -20,6 +20,12 @@ export const FAST_SCROLL_SETTLE_MS = 200;
 // in step with Reduce Motion, and draws the scroll progress hairline.
 export function LandingMotion() {
   const bar = useRef<HTMLDivElement | null>(null);
+
+  // one screen height for every pinned stage and track, frozen per width, set before the first paint
+  useIsoLayoutEffect(() => {
+    const root = bar.current?.closest<HTMLElement>(".landing");
+    return root ? freezeViewportUnits(root) : undefined;
+  }, []);
 
   useIsoLayoutEffect(() => {
     const root = bar.current?.closest<HTMLElement>(".landing");
