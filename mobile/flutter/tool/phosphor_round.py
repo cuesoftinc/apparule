@@ -3,7 +3,12 @@ every inside corner rounded (a morphological closing, radius CLOSE font units,
 1024 per em), cut to the code points in a file. The 1.5 px stroke, round caps
 and outer corners are unchanged. Needs fonttools and skia-pathops.
 
-  python3 tool/phosphor_round.py PhosphorRegular.ttf PhosphorRound.ttf codepoints.txt
+  python3 tool/phosphor_round.py PhosphorRegular.ttf PhosphorRound.ttf tool/phosphor_codepoints.txt
+  python3 tool/phosphor_center.py PhosphorRound.ttf
+
+PhosphorRegular.ttf is package/src/regular/Phosphor.ttf of @phosphor-icons/web
+2.1.1. Each glyph's left side bearing is set to its box edge so the centring
+step, which measures through FreeType, sees the same outline it moves.
 """
 import sys
 
@@ -46,5 +51,8 @@ for name in font.getGlyphOrder():
     )
     pen = TTGlyphPen(glyphs)
     closed.draw(Cu2QuPen(pen, 1.0))
-    glyf[name] = pen.glyph()
+    glyph = pen.glyph()
+    glyph.recalcBounds(glyf)
+    glyf[name] = glyph
+    font["hmtx"][name] = (font["hmtx"][name][0], glyph.xMin)
 font.save(out)
