@@ -194,7 +194,7 @@ test("1440 Runways: cards, tiles, chips and See All share the content edges and 
       ...document.querySelectorAll("main section a, main section button"),
     ]
       .filter((el) => /See All/.test(el.textContent ?? ""))
-      .map((el) => rect(el.querySelector("span")));
+      .map((el) => rect(el.querySelector("svg")));
     return {
       left: col.left,
       right: col.right,
