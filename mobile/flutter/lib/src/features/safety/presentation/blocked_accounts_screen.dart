@@ -10,10 +10,12 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/skeleton_row.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/ui/user_row.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/safety/data/safety_repository.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
@@ -59,6 +61,7 @@ class BlockedAccountsScreen extends ConsumerWidget {
           AsyncValue(:final value?) => PagedListView<BlockedAccount>(
             state: value,
             padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
+            skeleton: const _BlockedRowSkeleton(),
             onRefresh: () => runAction(
               context,
               ref.read(blockedAccountsProvider.notifier).refresh,
@@ -81,19 +84,33 @@ class BlockedAccountsScreen extends ConsumerWidget {
               onAction: () => ref.invalidate(blockedAccountsProvider),
             ),
           ),
-          _ => SingleChildScrollView(
+          _ => ListView.builder(
             physics: const NeverScrollableScrollPhysics(),
-            child: Column(
-              children: <Widget>[
-                for (var i = 0; i < 6; i++)
-                  const SkeletonRow(kind: SkeletonRowKind.person),
-              ],
+            padding: appScrollPadding(
+              context,
+              const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
             ),
+            itemBuilder: (context, index) => const _BlockedRowSkeleton(),
           ),
         },
       ),
     );
   }
+}
+
+/// The loading drawing of a [_BlockedRow]: the same row with the 48 target
+/// of its Unblock button.
+class _BlockedRowSkeleton extends StatelessWidget {
+  const _BlockedRowSkeleton();
+
+  @override
+  Widget build(BuildContext context) => const UserRowSkeleton(
+    lineGap: AppSpaceTokens.s2,
+    trailing: SizedBox(
+      height: AppLayoutTokens.touchTarget,
+      child: Center(child: Skeleton.block(width: 84, height: 36, radius: 12)),
+    ),
+  );
 }
 
 class _BlockedRow extends ConsumerStatefulWidget {

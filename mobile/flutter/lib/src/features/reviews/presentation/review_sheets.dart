@@ -168,6 +168,7 @@ class ReviewsList extends ConsumerWidget {
       child: PagedChildrenView<Review>(
         state: page,
         notifier: notifier,
+        skeleton: const ReviewCardSkeleton(),
         padding: EdgeInsets.zero,
         screenInsets: false,
         onRefresh: () async {
