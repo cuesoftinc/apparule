@@ -192,6 +192,13 @@ func NewProducer(cfg config.Kafka, contract *Contract, blobs Blobs) (*Producer, 
 
 func (p *Producer) Close() error { return p.writer.Close() }
 
+// Warm opens the producer's broker connections with a metadata read on the writer's own transport.
+func (p *Producer) Warm(ctx context.Context) error {
+	c := &kgo.Client{Addr: p.writer.Addr, Transport: p.writer.Transport, Timeout: 10 * time.Second}
+	_, err := c.Metadata(ctx, &kgo.MetadataRequest{})
+	return err
+}
+
 // Message builds a validated envelope for an event, addressed to its lane.
 // The data goes to compute/ in storage and the message carries the pointer:
 // every product can read the lanes (shared-messaging.md rule 3). requestID
@@ -348,6 +355,12 @@ func NewConsumer(cfg config.Kafka, group, topic string, handlers map[string]Hand
 
 // Topic is the topic the consumer reads.
 func (c *Consumer) Topic() string { return c.topic }
+
+// Warm opens the consumer's broker and group-coordinator connections by reading the lag once.
+func (c *Consumer) Warm(ctx context.Context) error {
+	_, err := c.Lag(ctx)
+	return err
+}
 
 func (c *Consumer) Running() bool { return c.running.Load() }
 

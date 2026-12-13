@@ -452,3 +452,35 @@ func TestOnlyTheEventsWhoseWorkOutlastsTheRequestAreSendOnly(t *testing.T) {
 		}
 	}
 }
+
+func TestReadinessWaitsForTheConnectionsToOpenAndRetriesAFailedStep(t *testing.T) {
+	b := build(t, true)
+	var tries atomic.Int32
+	release := make(chan struct{})
+	b.holdUntilWarm(context.Background(), map[string]func(context.Context) error{
+		"kafka": func(context.Context) error {
+			if tries.Add(1) == 1 {
+				return errors.New("broker not reachable")
+			}
+			<-release
+			return nil
+		},
+	})
+	if err := b.ready(context.Background()); err == nil || err.Error() != "warming up" {
+		t.Fatalf("ready while warming = %v; want warming up", err)
+	}
+	if rec := serve(b, http.MethodGet, "/ready", ""); rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("/ready while warming = %d; want 503", rec.Code)
+	}
+	close(release)
+	deadline := time.Now().Add(10 * time.Second)
+	for b.warming.Load() && time.Now().Before(deadline) {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if err := b.ready(context.Background()); err != nil {
+		t.Fatalf("ready after warming = %v; want nil", err)
+	}
+	if n := tries.Load(); n != 2 {
+		t.Fatalf("step ran %d times; want a failure then a success", n)
+	}
+}

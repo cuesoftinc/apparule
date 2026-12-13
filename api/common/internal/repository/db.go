@@ -43,6 +43,25 @@ func (db *DB) Close() { db.Pool.Close() }
 
 func (db *DB) Ping(ctx context.Context) error { return db.Pool.Ping(ctx) }
 
+// Warm opens up to n pooled connections, so the first requests find them open instead of dialling together.
+func (db *DB) Warm(ctx context.Context, n int) error {
+	n = min(n, int(db.Pool.Config().MaxConns))
+	held := make([]*pgxpool.Conn, 0, n)
+	defer func() {
+		for _, c := range held {
+			c.Release()
+		}
+	}()
+	for range n {
+		c, err := db.Pool.Acquire(ctx)
+		if err != nil {
+			return err
+		}
+		held = append(held, c)
+	}
+	return nil
+}
+
 // accountIDPattern is the shape of an account id that may be written into a begin statement.
 var accountIDPattern = regexp.MustCompile(`^[0-9a-fA-F-]{1,64}$`)
 
