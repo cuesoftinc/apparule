@@ -14,7 +14,7 @@ import { OBJECT_FILES } from "./object-files";
 import { ease } from "./motion/useScrub";
 import { motionMode } from "./motion/env";
 import { stableViewportHeight } from "./motion/viewport";
-import { subscribeScroll } from "./motion/scroll-loop";
+import { scrollLag, subscribeScroll } from "./motion/scroll-loop";
 import "./motion/how-walk.css";
 
 // How It Works, pinned (the Apple-style walk-through): the stage holds for
@@ -100,7 +100,8 @@ export function HowWalk() {
     const write = () => {
       const vh = stableViewportHeight() / 100;
       const vw = window.innerWidth / 100;
-      const u = -trackEl.getBoundingClientRect().top / vh;
+      // the eased scroll: the walk glides with the page instead of jumping with each scroll step
+      const u = -(trackEl.getBoundingClientRect().top + scrollLag()) / vh;
       const arrive = seg(u, -95, -15);
       const lift = seg(u, 28, 56);
       put(head.current, {

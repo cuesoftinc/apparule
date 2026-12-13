@@ -2,7 +2,7 @@ import { useEffect, type RefObject } from "react";
 import { motionMode } from "./env";
 import { watch } from "./reveal-observer";
 import { stableViewportHeight } from "./viewport";
-import { subscribeScroll } from "./scroll-loop";
+import { scrollLag, subscribeScroll } from "./scroll-loop";
 
 export interface ParallaxOptions {
   /** Distance in px the layer travels while its section crosses the viewport. */
@@ -26,12 +26,14 @@ export function useParallax(
       el.closest<HTMLElement>("[data-section]") ?? el.parentElement ?? el;
 
     const write = () => {
+      const lag = scrollLag();
       const box = host.getBoundingClientRect();
+      const top = box.top + lag;
       const vh = stableViewportHeight();
       const progress =
         origin === "top"
-          ? -window.scrollY / Math.max(box.height, 1)
-          : (box.top + box.height / 2 - vh / 2) / (vh / 2 + box.height / 2);
+          ? -(window.scrollY - lag) / Math.max(box.height, 1)
+          : (top + box.height / 2 - vh / 2) / (vh / 2 + box.height / 2);
       const clamped = Math.max(-1, Math.min(1, progress));
       el.style.transform = `translate3d(0, ${(-clamped * amplitude).toFixed(1)}px, 0)`;
     };
