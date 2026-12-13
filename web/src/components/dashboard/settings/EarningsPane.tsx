@@ -14,7 +14,7 @@ import { useAuth } from "@/auth/AuthContext";
 import { useEarnings } from "@/controllers/use-earnings";
 import { formatMoney, moneyOptionsFor } from "@/lib/format";
 import { DesignerOnlyState, PaneHeader } from "./PaneParts";
-import { Bone } from "@/components/ui/Skeleton";
+import { Bone, LineBone } from "@/components/ui/Skeleton";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useT } from "@/i18n/I18nProvider";
 import { N_, tNow } from "@/i18n/marker";
@@ -102,15 +102,6 @@ function TransactionLine({
         <div className={classes}>{body}</div>
       )}
     </li>
-  );
-}
-
-/** A text line's box at its line height, holding a bone of the given width. */
-function LineBone({ line, bone }: { line: string; bone: string }) {
-  return (
-    <span className={`flex items-center ${line}`}>
-      <Bone className={`rounded-pill ${bone}`} />
-    </span>
   );
 }
 

@@ -20,7 +20,7 @@ import { PagedFooter } from "@/components/ui/PagedFooter";
 import { Chip } from "@/components/ui/Chip";
 import { Input } from "@/components/ui/Input";
 import { Sheet } from "@/components/ui/Sheet";
-import { Bone } from "@/components/ui/Skeleton";
+import { TextRowsSkeleton } from "@/components/ui/Skeleton";
 import { joinPlace } from "@/lib/format";
 import {
   AppPage,
@@ -234,27 +234,6 @@ function QueueRow({
   );
 }
 
-function QueueSkeleton() {
-  const t = useT();
-  return (
-    <div role="status" aria-busy="true" aria-label={t("Loading")}>
-      {[0, 1, 2].map((i) => (
-        <div
-          key={i}
-          className="flex flex-col gap-2 border-b border-border py-4 md:flex-row md:items-start md:gap-4"
-        >
-          <div className="flex flex-1 flex-col gap-2">
-            <Bone className="h-4 w-48 rounded-pill" />
-            <Bone className="h-3 w-72 rounded-pill" />
-            <Bone className="h-4 w-full max-w-md rounded-pill" />
-          </div>
-          <Bone className="h-9 w-40 rounded-card" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
 export function VerificationsView() {
   const t = useT();
   const router = useRouter();
@@ -368,7 +347,7 @@ export function VerificationsView() {
           </PageToolbar>
           <PageBody>
             {queue.loading ? (
-              <QueueSkeleton />
+              <TextRowsSkeleton label={t("Loading")} />
             ) : queue.items.length === 0 ? (
               <p
                 role="status"
@@ -399,7 +378,7 @@ export function VerificationsView() {
               failed={queue.moreFailed}
               onLoadMore={() => void queue.more()}
               count={queue.items.length}
-              skeleton={<QueueSkeleton />}
+              skeleton={<TextRowsSkeleton label={t("Loading")} />}
               testId="verifications-footer"
             />
           </PageBody>

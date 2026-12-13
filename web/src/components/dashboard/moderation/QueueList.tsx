@@ -6,7 +6,7 @@ import clsx from "clsx";
 import { ChevronRight, User } from "@/components/icons";
 import Link from "next/link";
 import type { Report } from "@/models";
-import { Bone } from "@/components/ui/Skeleton";
+import { Bone, LineBone } from "@/components/ui/Skeleton";
 import { rowMeta, rowTitle } from "./labels";
 import { SELECTED_ROW } from "@/components/ui/selected-row";
 import { useT } from "@/i18n/I18nProvider";
@@ -95,15 +95,6 @@ export function QueueRows({
         );
       })}
     </ul>
-  );
-}
-
-/** A text line's box at its line height, holding a bone of the given width. */
-function LineBone({ line, bone }: { line: string; bone: string }) {
-  return (
-    <span className={clsx("flex items-center", line)}>
-      <Bone className={clsx("h-3 rounded-pill", bone)} />
-    </span>
   );
 }
 

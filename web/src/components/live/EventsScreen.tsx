@@ -143,7 +143,7 @@ function EventRowSkeleton() {
   );
 }
 
-function ListSkeleton() {
+function EventsListSkeleton() {
   // Mirrors the loaded list box for box: the next event's card (cover, the
   // title and line, the going count with the Interested and Going chips),
   // then the rows at their 72 px pitch (Date Block, three lines, the 56 px
@@ -296,7 +296,7 @@ export function EventsScreen({
                 selectedId && "hidden min-[880px]:block",
               )}
             >
-              {status === "loading" ? <ListSkeleton /> : null}
+              {status === "loading" ? <EventsListSkeleton /> : null}
               {status === "error" ? (
                 <AdsStateMessage
                   bodyClassName="max-w-[280px]"

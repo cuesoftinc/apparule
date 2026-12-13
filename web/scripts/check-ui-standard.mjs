@@ -178,6 +178,9 @@ const FOLDED = {
   ConfirmDialog: "src/components/ui/ConfirmDialog.tsx",
   CommentRow: "src/components/ui/CommentRow.tsx",
   StatePill: "src/components/trade/wholesale-parts.tsx",
+  LineBone: "src/components/ui/Skeleton.tsx",
+  Skeleton: "src/components/ui/Skeleton.tsx",
+  TextRowsSkeleton: "src/components/ui/Skeleton.tsx",
 };
 /** Roles drawn by one part; the listed files are not folded yet. */
 const ROLE_HOME = {

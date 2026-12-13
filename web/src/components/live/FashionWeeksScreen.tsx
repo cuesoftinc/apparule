@@ -105,7 +105,7 @@ function Chips({
 const WEEKS_LIST =
   "mt-4 flex flex-col gap-4 md:mt-0 md:grid md:grid-cols-2 min-[880px]:flex";
 
-function ListSkeleton() {
+function WeeksListSkeleton() {
   return (
     <ul aria-hidden data-testid="fashion-weeks-skeleton" className={WEEKS_LIST}>
       {[0, 1].map((i) => (
@@ -415,7 +415,7 @@ export function FashionWeeksScreen({
                 selectedSlug && "hidden min-[880px]:block",
               )}
             >
-              {status === "loading" ? <ListSkeleton /> : null}
+              {status === "loading" ? <WeeksListSkeleton /> : null}
               {status === "error" ? (
                 <AdsStateMessage
                   bodyClassName="max-w-[280px]"
