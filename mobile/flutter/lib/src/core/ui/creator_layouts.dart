@@ -1,14 +1,13 @@
-import 'dart:ui' as ui;
-
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/media_page.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/blurred_backdrop.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/header.dart';
+import 'package:apparule/src/core/ui/icon_disc.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -345,19 +344,13 @@ class CreatorPreview extends StatelessWidget {
           fit: StackFit.expand,
           children: <Widget>[
             if (image != null)
-              ImageFiltered(
-                imageFilter: ui.ImageFilter.blur(sigmaX: 40, sigmaY: 40),
+              BlurredBackdrop(
+                scrim: BackdropScrim.light,
                 child: Image(
                   image: image,
                   fit: BoxFit.cover,
                   excludeFromSemantics: true,
                 ),
-              ),
-            // A light scrim: the blurred picture still reads as the
-            // picture's own colours around it.
-            if (image != null)
-              ColoredBox(
-                color: context.appColors.overlayScrim.withValues(alpha: 0.3),
               ),
             Center(
               child: SizedBox(
@@ -437,19 +430,7 @@ class DesignerGatePage extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: AppSpaceTokens.s8,
         children: <Widget>[
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: colors.accentTint,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              icon,
-              size: AppIconTokens.md,
-              color: colors.accentDefault,
-            ),
-          ),
+          IconDisc(icon: icon, size: 48),
           const SizedBox(height: AppSpaceTokens.s4),
           Text(title, style: type.display.copyWith(color: colors.textPrimary)),
           Text(body, style: type.body.copyWith(color: colors.textSecondary)),

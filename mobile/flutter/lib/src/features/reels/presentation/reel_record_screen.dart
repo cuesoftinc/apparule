@@ -7,6 +7,7 @@ import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/blurred_backdrop.dart';
 import 'package:apparule/src/core/ui/camera_card.dart';
 import 'package:apparule/src/core/ui/camera_chrome.dart';
 import 'package:apparule/src/core/ui/camera_gallery_photo.dart';
@@ -384,7 +385,7 @@ class _ReelCameraState extends ConsumerState<_ReelCamera>
       children: <Widget>[
         if (message == null && _camera == _CameraState.ready)
           Positioned.fill(
-            child: CameraWindowBackdrop(
+            child: BlurredBackdrop(
               child: FittedBox(
                 fit: BoxFit.cover,
                 clipBehavior: Clip.hardEdge,

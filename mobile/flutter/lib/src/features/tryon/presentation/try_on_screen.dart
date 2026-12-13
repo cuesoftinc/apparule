@@ -21,6 +21,7 @@ import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
+import 'package:apparule/src/core/ui/stat.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/swatch.dart';
 import 'package:apparule/src/core/ui/toast.dart';
@@ -861,24 +862,12 @@ class _FitTable extends StatelessWidget {
                   spacing: AppSpaceTokens.s12,
                   children: <Widget>[
                     Expanded(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: AppSpaceTokens.s2,
-                        children: <Widget>[
-                          Text(
-                            _regionLabel(context, readout.region),
-                            style: type.body.copyWith(
-                              color: colors.textSecondary,
-                            ),
-                          ),
-                          Text(
-                            formatCm(readout.bodyCm),
-                            style: type.measureFigure.copyWith(
-                              color: colors.textPrimary,
-                            ),
-                          ),
-                        ],
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: AppStat(
+                          label: _regionLabel(context, readout.region),
+                          value: formatCm(readout.bodyCm),
+                        ),
                       ),
                     ),
                     Flexible(

@@ -16,7 +16,7 @@ import 'package:apparule/src/core/ui/share_origin.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_form.dart';
-import 'package:apparule/src/core/ui/skeleton_parts.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -679,21 +679,22 @@ class _CollectionSkeleton extends StatelessWidget {
         physics: const NeverScrollableScrollPhysics(),
         padding: const EdgeInsets.all(AppSpaceTokens.s16),
         children: <Widget>[
-          SkeletonTextBar(style: type.heading, width: 200),
+          SkeletonText(style: type.heading, width: 200),
           const SizedBox(height: AppSpaceTokens.s8),
-          SkeletonTextBar(style: type.body, width: 160),
-          SkeletonTextBar(style: type.body),
+          SkeletonText(style: type.body, width: 160),
+          SkeletonText(style: type.body, width: 120),
           const SizedBox(height: AppSpaceTokens.s16),
           const SkeletonButton(),
           const AppSectionHeadSkeleton(width: 72),
           look(),
           look(),
           const AppSectionHeadSkeleton(),
-          SkeletonTextBar(style: type.body, width: 200),
+          SkeletonText(style: type.body, width: 200),
           const SizedBox(height: AppSpaceTokens.s12),
           SkeletonField(
             labelWidth: 72,
-            height: 2 * skeletonLineHeight(type.body) + 2 * AppSpaceTokens.s12,
+            height:
+                2 * SkeletonText.lineHeight(type.body) + 2 * AppSpaceTokens.s12,
           ),
           const SizedBox(height: AppSpaceTokens.s12),
           const SkeletonButton(),

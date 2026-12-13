@@ -13,7 +13,7 @@ import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/share_origin.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_form.dart';
-import 'package:apparule/src/core/ui/skeleton_parts.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -484,7 +484,7 @@ class _KitSkeleton extends StatelessWidget {
         physics: const NeverScrollableScrollPhysics(),
         padding: const EdgeInsets.all(AppSpaceTokens.s16),
         children: <Widget>[
-          SkeletonParagraph(style: context.appType.body),
+          SkeletonText(style: context.appType.body, lines: 3),
           const SizedBox(height: AppSpaceTokens.s16),
           const SkeletonButton(),
           const AppSectionHeadSkeleton(width: 72),

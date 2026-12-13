@@ -3,7 +3,7 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/feed_post_skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
-import 'package:apparule/src/core/ui/skeleton_parts.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -218,9 +218,9 @@ class SkeletonRow extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      SkeletonTextBar(style: type.name, width: 130),
+                      SkeletonText(style: type.name, width: 130),
                       const SizedBox(height: AppSpaceTokens.s2),
-                      SkeletonTextBar(style: type.caption, width: 90),
+                      SkeletonText(style: type.caption, width: 90),
                     ],
                   ),
                 ),

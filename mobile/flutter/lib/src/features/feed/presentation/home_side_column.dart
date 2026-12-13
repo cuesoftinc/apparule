@@ -4,6 +4,7 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
+import 'package:apparule/src/core/ui/person_row.dart';
 import 'package:apparule/src/core/ui/person_row_skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_text.dart';
@@ -170,55 +171,23 @@ class _FreshnessCard extends ConsumerWidget {
         ? l10n.vaultEyebrowToday
         : l10n.vaultEyebrowDays(days);
     final action = latest == null ? l10n.homeSideMeasure : l10n.vaultRetake;
-    return AppTapArea(
-      onPressed: () => unawaited(const VaultRoute().push<void>(context)),
-      radius: BorderRadius.circular(context.appRadii.lg),
-      semanticLabel: '${l10n.vaultHeading}, $measured',
-      dim: false,
-      builder: (context, state) => Container(
-        constraints: const BoxConstraints(minHeight: 74),
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpaceTokens.s16,
-          vertical: AppSpaceTokens.s12,
-        ),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(context.appRadii.lg),
-          border: Border.all(color: colors.lineHairline),
-        ),
-        child: Row(
-          spacing: AppSpaceTokens.s12,
-          children: <Widget>[
-            Avatar(
-              name: profile?.displayName ?? '',
-              ring: ring,
-              image: seedMediaImageOrNull(profile?.avatarUrl),
-            ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Text(
-                    l10n.vaultHeading,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: type.bodyStrong.copyWith(color: colors.textPrimary),
-                  ),
-                  Text(
-                    measured,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: type.caption.copyWith(color: colors.textSecondary),
-                  ),
-                ],
-              ),
-            ),
-            Text(
-              action,
-              maxLines: 1,
-              style: type.button.copyWith(color: colors.accentPressed),
-            ),
-          ],
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(context.appRadii.lg),
+        border: Border.all(color: colors.lineHairline),
+      ),
+      child: PersonRow(
+        name: l10n.vaultHeading,
+        avatarName: profile?.displayName ?? '',
+        image: seedMediaImageOrNull(profile?.avatarUrl),
+        ring: ring,
+        meta: measured,
+        horizontalInset: AppSpaceTokens.s16,
+        onPressed: () => unawaited(const VaultRoute().push<void>(context)),
+        trailing: Text(
+          action,
+          maxLines: 1,
+          style: type.button.copyWith(color: colors.accentPressed),
         ),
       ),
     );

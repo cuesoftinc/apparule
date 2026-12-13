@@ -4,20 +4,17 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/paging/paged_views.dart';
-import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
-import 'package:apparule/src/core/ui/app_surface.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/order_card.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
-import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/status_pill.dart';
 import 'package:apparule/src/core/ui/trailing_cap.dart';
@@ -103,7 +100,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
 }
 
 /// The Orders loading list in the loaded list's layout: the same side and
-/// top padding, the same 12 px between cards, and cards of the loaded
+/// top padding, the same 16 px between cards, and cards of the loaded
 /// card's surface, 56 px thumbnail, lines, status pill and action.
 class _OrdersSkeleton extends StatelessWidget {
   const _OrdersSkeleton();
@@ -116,8 +113,9 @@ class _OrdersSkeleton extends StatelessWidget {
         padding: appScrollPadding(context, _listPadding),
         itemCount: 3,
         separatorBuilder: (context, index) => const SizedBox(height: _cardGap),
-        itemBuilder: (context, index) => const _OrderCardSkeleton(
+        itemBuilder: (context, index) => const OrderCardSkeleton(
           key: ValueKey<String>('orders-skeleton-card'),
+          action: true,
         ),
       ),
     );
@@ -132,56 +130,7 @@ const EdgeInsets _listPadding = EdgeInsets.fromLTRB(
   AppLayoutTokens.pageMargin,
   AppLayoutTokens.blockGap,
 );
-const double _cardGap = AppLayoutTokens.itemGap;
-
-/// The look's thumbnail on a card, and the card's own padding.
-const double _thumb = 64;
-const EdgeInsets _cardPadding = EdgeInsets.all(AppLayoutTokens.cardPadding);
-
-/// One order card before it loads: [_OrderListItem]'s surface, padding and
-/// spacing around a 56 px thumbnail, two lines, the status pill and the
-/// action.
-class _OrderCardSkeleton extends StatelessWidget {
-  const _OrderCardSkeleton({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final radii = Theme.of(context).extension<AppRadii>()!;
-    return AppSurface(
-      padding: _cardPadding,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppSpaceTokens.s16,
-        children: <Widget>[
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: AppLayoutTokens.itemGap,
-            children: <Widget>[
-              Skeleton.block(width: _thumb, height: _thumb, radius: radii.md),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: AppSpaceTokens.s8,
-                  children: <Widget>[
-                    Skeleton.block(width: 180, height: 14),
-                    Skeleton.block(width: 120, height: 12),
-                    Skeleton.block(width: 80, height: 14),
-                  ],
-                ),
-              ),
-              Skeleton.block(width: 64, height: 24, radius: radii.pill),
-            ],
-          ),
-          Skeleton.block(
-            width: double.infinity,
-            height: 48,
-            radius: radii.pill,
-          ),
-        ],
-      ),
-    );
-  }
-}
+const double _cardGap = OrderCard.gap;
 
 /// The Figma `Filters` row above the order list.
 const double _filterRowHeight = 60;
@@ -292,7 +241,7 @@ class _OrdersBody extends ConsumerWidget {
                   state: pages.copyWith(items: visible),
                   skeleton: const Padding(
                     padding: EdgeInsets.only(top: _cardGap),
-                    child: _OrderCardSkeleton(),
+                    child: OrderCardSkeleton(action: true),
                   ),
                   padding: _listPadding,
                   separatorBuilder: (context, index) =>

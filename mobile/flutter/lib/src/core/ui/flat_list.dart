@@ -111,6 +111,49 @@ class AppSectionHead extends StatelessWidget {
   }
 }
 
+/// How loud an [AppValueLine] is: [none] a muted figure, [value] a primary
+/// figure on a muted label (a measurement), [total] label and figure both
+/// strong (a sum).
+enum AppValueLineEmphasis { none, value, total }
+
+/// AppValueLine — a label at the start and its figure at the end on one
+/// line, unframed: the lines of a total and of a frozen measurement list.
+class AppValueLine extends StatelessWidget {
+  const AppValueLine({
+    required this.label,
+    required this.value,
+    this.emphasis = AppValueLineEmphasis.none,
+    super.key,
+  });
+
+  final String label;
+  final String value;
+  final AppValueLineEmphasis emphasis;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final type = context.appType;
+    final total = emphasis == AppValueLineEmphasis.total;
+    final strongValue = emphasis != AppValueLineEmphasis.none;
+    final muted = colors.textSecondary;
+    final labelStyle = (total ? type.bodyStrong : type.body).copyWith(
+      color: total ? colors.textPrimary : muted,
+    );
+    final valueStyle = (strongValue ? type.bodyStrong : type.body).copyWith(
+      color: strongValue ? colors.textPrimary : muted,
+      fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+    );
+    return Row(
+      spacing: AppSpaceTokens.s16,
+      children: <Widget>[
+        Expanded(child: Text(label, style: labelStyle)),
+        Text(value, style: valueStyle),
+      ],
+    );
+  }
+}
+
 /// AppFlatRow — the Figma `List Row` (527:3552): a flat 60 px row with a 24 px
 /// [icon], a Body [title] over an optional Caption [detail], an optional
 /// secondary [value], and a 20 px chevron, 20 px sides and 16 px between the
@@ -137,7 +180,8 @@ class AppFlatRow extends StatelessWidget {
        selected = false,
        toggled = false,
        onToggle = null,
-       trailing = null;
+       trailing = null,
+       extra = null;
 
   /// A label and its [value] on one line under a top hairline: the summary and
   /// money lines. [emphasis] sets the label and value in the stronger label
@@ -161,7 +205,8 @@ class AppFlatRow extends StatelessWidget {
        selected = false,
        toggled = false,
        onToggle = null,
-       trailing = null;
+       trailing = null,
+       extra = null;
 
   /// A row that ends in its own control (a segmented switch) in place of the
   /// chevron.
@@ -170,11 +215,12 @@ class AppFlatRow extends StatelessWidget {
     required Widget this.trailing,
     this.icon,
     this.detail,
+    this.extra,
+    this.divider = false,
+    this.inset = AppLayoutTokens.pageMargin,
     super.key,
   }) : _kind = _FlatRowKind.trailing,
-       divider = false,
        emphasis = false,
-       inset = AppLayoutTokens.pageMargin,
        value = null,
        onPressed = null,
        chevron = false,
@@ -202,6 +248,7 @@ class AppFlatRow extends StatelessWidget {
        toggled = value,
        onToggle = onChanged,
        trailing = null,
+       extra = null,
        value = null,
        onPressed = null,
        chevron = false,
@@ -231,7 +278,8 @@ class AppFlatRow extends StatelessWidget {
        open = false,
        toggled = false,
        onToggle = null,
-       trailing = null;
+       trailing = null,
+       extra = null;
 
   final String title;
   final IconData? icon;
@@ -258,6 +306,9 @@ class AppFlatRow extends StatelessWidget {
   final ValueChanged<bool>? onToggle;
   final FocusNode? focusNode;
   final Widget? trailing;
+
+  /// A third line under [detail] (a warning on a session).
+  final Widget? extra;
 
   /// The row's side padding; a roomy page passes its page margin.
   final double inset;
@@ -305,6 +356,7 @@ class AppFlatRow extends StatelessWidget {
                           color: colors.textSecondary,
                         ),
                       ),
+                    ?extra,
                   ],
                 ),
               ),

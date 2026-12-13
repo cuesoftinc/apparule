@@ -6,10 +6,10 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
-import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
+import 'package:apparule/src/core/ui/person_row.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/sponsored_chip.dart';
@@ -261,53 +261,17 @@ class _AdWhyBodyState extends ConsumerState<AdWhyBody> {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           if (ad != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpaceTokens.s16,
-              ),
-              child: Row(
-                children: <Widget>[
-                  Avatar(
-                    name: ad.advertiser,
-                    image: seedMediaImageOrNull(ad.advertiserAvatar),
-                  ),
-                  const SizedBox(width: AppSpaceTokens.s12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          ad.advertiser,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: type.label.copyWith(color: colors.textPrimary),
-                        ),
-                        if (ref
-                                .watch(
-                                  adAdvertiserLineProvider(
-                                    ad.advertiserUsername,
-                                  ),
-                                )
-                                .value
-                            case final facts?
-                            when adAdvertiserLineText(
-                              context.l10n,
-                              facts,
-                            ).isNotEmpty)
-                          Text(
-                            adAdvertiserLineText(context.l10n, facts),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: type.caption.copyWith(
-                              color: colors.textSecondary,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SponsoredChip(),
-                ],
-              ),
+            PersonRow(
+              name: ad.advertiser,
+              image: seedMediaImageOrNull(ad.advertiserAvatar),
+              meta: switch (ref
+                  .watch(adAdvertiserLineProvider(ad.advertiserUsername))
+                  .value) {
+                final facts? => adAdvertiserLineText(context.l10n, facts),
+                _ => null,
+              },
+              trailing: const SponsoredChip(),
+              horizontalInset: AppSpaceTokens.s16,
             ),
           const SizedBox(height: AppSpaceTokens.s16),
           Padding(

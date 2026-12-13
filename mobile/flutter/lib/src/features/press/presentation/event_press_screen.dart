@@ -9,7 +9,7 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton_form.dart';
-import 'package:apparule/src/core/ui/skeleton_parts.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -234,9 +234,9 @@ class _RequestSkeleton extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: AppSpaceTokens.s8,
         children: <Widget>[
-          SkeletonTextBar(style: type.bodyStrong, width: 220),
-          SkeletonTextBar(style: type.caption, width: 80),
-          SkeletonTextBar(style: type.body, width: 180),
+          SkeletonText(style: type.bodyStrong, width: 220),
+          SkeletonText(style: type.caption, width: 80),
+          SkeletonText(style: type.body, width: 180),
           const Row(
             spacing: AppSpaceTokens.s8,
             children: <Widget>[

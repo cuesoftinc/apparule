@@ -7,7 +7,7 @@ import 'package:apparule/src/core/ui/date_block.dart';
 import 'package:apparule/src/core/ui/focus_photo.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
-import 'package:apparule/src/core/ui/skeleton_parts.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -274,7 +274,7 @@ class EventHeaderInfoSkeleton extends StatelessWidget {
           ),
           const SizedBox(width: AppSpaceTokens.s8),
           Expanded(
-            child: SkeletonTextBar(style: type.body, width: width),
+            child: SkeletonText(style: type.body, width: width),
           ),
         ],
       ),
@@ -298,8 +298,8 @@ class EventHeaderInfoSkeleton extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    SkeletonTextBar(style: type.title, width: 220),
-                    SkeletonTextBar(style: type.body, width: 140),
+                    SkeletonText(style: type.title, width: 220),
+                    SkeletonText(style: type.body, width: 140),
                   ],
                 ),
               ),

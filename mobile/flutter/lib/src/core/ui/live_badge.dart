@@ -7,7 +7,7 @@ enum LiveBadgeKind { live, replay }
 
 /// LiveBadge — the Figma `Live Badge` set (282:1534): Live is the red on-air
 /// pill (state/live-badge, white label, both themes, D91); Replay marks a
-/// finished broadcast on the media pill.
+/// finished broadcast on the overlay scrim.
 class LiveBadge extends StatelessWidget {
   const LiveBadge({this.kind = LiveBadgeKind.live, this.label, super.key});
 
@@ -29,7 +29,7 @@ class LiveBadge extends StatelessWidget {
         label: text,
         dot: true,
         size: AppPillSize.sm,
-        tone: live ? AppPillTone.live : AppPillTone.media,
+        tone: live ? AppPillTone.live : AppPillTone.scrim,
       ),
     );
   }

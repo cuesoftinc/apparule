@@ -15,7 +15,6 @@ import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
-import 'package:apparule/src/core/ui/follow_chip.dart';
 import 'package:apparule/src/core/ui/live_badge.dart';
 import 'package:apparule/src/core/ui/notification_row.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
@@ -26,11 +25,10 @@ import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/profile/data/notification_repository.dart';
 import 'package:apparule/src/features/profile/domain/app_notification.dart';
-import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
+import 'package:apparule/src/features/profile/presentation/follow_control.dart';
 import 'package:apparule/src/features/profile/presentation/notification_route.dart';
 import 'package:apparule/src/features/profile/presentation/notifications_split.dart';
 import 'package:apparule/src/features/profile/presentation/notifications_view_model.dart';
-import 'package:apparule/src/features/profile/presentation/unfollow_confirm_sheet.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -319,8 +317,9 @@ class _NotificationRow extends ConsumerWidget {
             )
           : null,
       trailing: switch (notification.kind) {
-        NotificationKind.follow => _FollowBackChip(
+        NotificationKind.follow => FollowControl(
           username: notification.actorUsername,
+          followLabel: context.l10n.notificationsFollowBack,
         ),
         NotificationKind.liveStarted => const LiveBadge(),
         NotificationKind.parentConsentApproved => Icon(
@@ -354,53 +353,6 @@ class _NotificationRow extends ConsumerWidget {
         child: Icon(AppIcons.trash, color: colors.stateDanger),
       ),
       child: row,
-    );
-  }
-}
-
-/// The follow-kind trailing chip: "Follow Back" until the viewer follows,
-/// then quiet "Following" whose tap opens the unfollow confirm. One mutation
-/// path through FollowGraphController, so every follow surface re-derives
-/// with this row; failure rolls back and toasts via runAction.
-class _FollowBackChip extends ConsumerWidget {
-  const _FollowBackChip({required this.username});
-
-  final String username;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n;
-    final follows =
-        ref.watch(followGraphControllerProvider)[username] ??
-        ref.watch(viewerFollowingSetProvider).value?.contains(username) ??
-        false;
-    final controller = ref.read(followGraphControllerProvider.notifier);
-
-    Future<void> unfollow() async {
-      final confirmed = await showUnfollowConfirmSheet(
-        context,
-        username: username,
-      );
-      if (confirmed && context.mounted) {
-        await runAction(
-          context,
-          () => controller.setFollow(username, follow: false),
-        );
-      }
-    }
-
-    return FollowChip(
-      key: ValueKey<bool>(follows),
-      label: follows ? l10n.exploreFollowing : l10n.notificationsFollowBack,
-      following: follows,
-      onPressed: follows
-          ? () => unawaited(unfollow())
-          : () => unawaited(
-              runAction(
-                context,
-                () => controller.setFollow(username, follow: true),
-              ),
-            ),
     );
   }
 }

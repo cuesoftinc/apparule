@@ -830,7 +830,6 @@ class _SnapshotCard extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
     final typography = theme.extension<AppTypography>()!;
-    const tnum = <FontFeature>[FontFeature.tabularFigures()];
 
     return AppSurface(
       padding: _cardPadding,
@@ -871,24 +870,10 @@ class _SnapshotCard extends StatelessWidget {
             for (final measurement in order.snapshot.measurements)
               Padding(
                 padding: const EdgeInsets.only(bottom: AppLayoutTokens.itemGap),
-                child: Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: Text(
-                        humanizeMeasureName(measurement.name, context.l10n),
-                        style: typography.body.copyWith(
-                          color: colors.textSecondary,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      formatCm(measurement.valueCm),
-                      style: typography.bodyStrong.copyWith(
-                        color: colors.textPrimary,
-                        fontFeatures: tnum,
-                      ),
-                    ),
-                  ],
+                child: AppValueLine(
+                  label: humanizeMeasureName(measurement.name, context.l10n),
+                  value: formatCm(measurement.valueCm),
+                  emphasis: AppValueLineEmphasis.value,
                 ),
               ),
             Text(

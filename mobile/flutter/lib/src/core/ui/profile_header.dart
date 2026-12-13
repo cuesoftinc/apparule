@@ -6,6 +6,7 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/morph_swap.dart';
+import 'package:apparule/src/core/ui/stat.dart';
 import 'package:apparule/src/core/ui/story_ring.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/user_text.dart';
@@ -290,27 +291,10 @@ class ProfileHeader extends StatelessWidget {
       builder: (context, state) => ConstrainedBox(
         constraints: const BoxConstraints(minHeight: statHeight),
         child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: <Widget>[
-              Text(
-                stat.figure,
-                maxLines: 1,
-                style: type.countLarge.copyWith(
-                  fontSize: 16,
-                  height: 20 / 16,
-                  color: colors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: AppSpaceTokens.s2),
-              Text(
-                stat.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: type.caption.copyWith(color: colors.textPrimary),
-              ),
-            ],
+          child: AppStat(
+            label: stat.label,
+            value: stat.figure,
+            style: AppStatStyle.count,
           ),
         ),
       ),

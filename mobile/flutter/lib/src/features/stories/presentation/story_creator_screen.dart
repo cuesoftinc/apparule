@@ -4,22 +4,23 @@ import 'dart:io';
 import 'package:apparule/src/core/app_settings.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
-import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/posting_page.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
+import 'package:apparule/src/core/ui/blurred_backdrop.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/camera_card.dart';
 import 'package:apparule/src/core/ui/camera_chrome.dart';
 import 'package:apparule/src/core/ui/camera_gallery_photo.dart';
 import 'package:apparule/src/core/ui/header.dart';
+import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/look_tag_chip.dart';
 import 'package:apparule/src/core/ui/media_overlay.dart';
+import 'package:apparule/src/core/ui/media_pill.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/processing_card.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
@@ -514,7 +515,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen>
       children: <Widget>[
         if (ready)
           Positioned.fill(
-            child: CameraWindowBackdrop(
+            child: BlurredBackdrop(
               child: FittedBox(
                 fit: BoxFit.cover,
                 clipBehavior: Clip.hardEdge,
@@ -564,7 +565,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen>
       children: <Widget>[
         if (ready)
           Positioned.fill(
-            child: CameraWindowBackdrop(
+            child: BlurredBackdrop(
               child: FittedBox(
                 fit: BoxFit.cover,
                 clipBehavior: Clip.hardEdge,
@@ -932,7 +933,9 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen>
                 PositionedDirectional(
                   start: 16,
                   bottom: (m.ios ? 68 : 60) + bump,
-                  child: _AudienceChip(
+                  child: AppMediaPill(
+                    tone: AppPillTone.accent,
+                    size: AppPillSize.lg,
                     label: !everyone || _audience == StoryAudience.followers
                         ? l10n.storyAudienceFollowers
                         : l10n.storyAudienceEveryone,
@@ -949,8 +952,11 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen>
                 PositionedDirectional(
                   end: 28,
                   bottom: (m.ios ? 76 : 68) + bump,
-                  child: _NextDisc(
-                    label: l10n.storyPostLabel,
+                  child: AppIconButton(
+                    icon: AppIcons.chevronRight,
+                    style: AppIconButtonStyle.media,
+                    size: AppIconButtonSize.s,
+                    semanticLabel: l10n.storyPostLabel,
                     onPressed: () => unawaited(_publish()),
                   ),
                 ),
@@ -985,7 +991,9 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen>
                 ),
               ],
             );
-            final audience = _AudienceChip(
+            final audience = AppMediaPill(
+              tone: AppPillTone.accent,
+              size: AppPillSize.lg,
               label: !everyone || _audience == StoryAudience.followers
                   ? l10n.storyAudienceFollowers
                   : l10n.storyAudienceEveryone,
@@ -997,15 +1005,18 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen>
                     )
                   : null,
             );
-            final next = _NextDisc(
-              label: l10n.storyPostLabel,
+            final next = AppIconButton(
+              icon: AppIcons.chevronRight,
+              style: AppIconButtonStyle.media,
+              size: AppIconButtonSize.s,
+              semanticLabel: l10n.storyPostLabel,
               onPressed: () => unawaited(_publish()),
             );
             return Stack(
               children: <Widget>[
                 if ((!isVideoPath(_path!) || _poster != null) && !_photoFailed)
                   Positioned.fill(
-                    child: CameraWindowBackdrop(
+                    child: BlurredBackdrop(
                       child: Image(
                         image: seedMediaImage(_poster ?? _path!),
                         fit: BoxFit.cover,
@@ -1342,84 +1353,5 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen>
   void _backToEdit() {
     _cancelled = true;
     _stage = _Stage.edit;
-  }
-}
-
-/// The 40 px raised disc with a chevron that posts the story; it sits on
-/// the story, so it keeps the Dark fill in both themes.
-class _NextDisc extends StatelessWidget {
-  const _NextDisc({required this.onPressed, required this.label});
-
-  final VoidCallback onPressed;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    const colors = AppColors.dark;
-    return SizedBox.square(
-      dimension: 44,
-      child: AppTapArea(
-        onPressed: onPressed,
-        radius: BorderRadius.circular(context.appRadii.full),
-        semanticLabel: label,
-        builder: (context, state) => SizedBox.square(
-          dimension: 44,
-          child: Center(
-            child: Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: colors.bgRaised,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                AppIcons.chevronRight,
-                size: AppIconTokens.md,
-                color: colors.textOnMedia,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The accent audience pill: Followers, or Everyone for an adult designer.
-class _AudienceChip extends StatelessWidget {
-  const _AudienceChip({required this.label, required this.onPressed});
-
-  final String label;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    return AppTapArea(
-      onPressed: onPressed,
-      dim: false,
-      radius: BorderRadius.circular(context.appRadii.full),
-      semanticLabel: label,
-      builder: (context, state) => ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-        child: Center(
-          widthFactor: 1,
-          heightFactor: 1,
-          child: Container(
-            height: 32,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s12),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: colors.accentDefault,
-              borderRadius: BorderRadius.circular(context.appRadii.full),
-            ),
-            child: Text(
-              label,
-              style: context.appType.label.copyWith(color: colors.textOnAccent),
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }

@@ -1,8 +1,8 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
+import 'package:apparule/src/core/ui/icon_disc.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -72,18 +72,10 @@ class StateMessage extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: AppSpaceTokens.s12,
         children: <Widget>[
-          Container(
-            width: 64,
-            height: 64,
-            decoration: BoxDecoration(
-              color: empty ? colors.accentTint : colors.bgRaised,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              icon,
-              size: AppIconTokens.lg,
-              color: empty ? colors.accentDefault : colors.stateDanger,
-            ),
+          IconDisc(
+            icon: icon,
+            size: 64,
+            tone: empty ? IconDiscTone.accent : IconDiscTone.danger,
           ),
           Text(
             title,

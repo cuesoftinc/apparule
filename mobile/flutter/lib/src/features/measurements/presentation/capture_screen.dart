@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
-import 'dart:ui' as ui;
 
 import 'package:apparule/src/core/app_settings.dart';
 import 'package:apparule/src/core/data/height_unit_controller.dart';
@@ -18,6 +17,7 @@ import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_haptics.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
+import 'package:apparule/src/core/ui/blurred_backdrop.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/capture_outline_paths.dart'
     show CaptureBody;
@@ -29,6 +29,7 @@ import 'package:apparule/src/core/ui/fit_readout.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/height_field.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
+import 'package:apparule/src/core/ui/icon_disc.dart';
 import 'package:apparule/src/core/ui/processing_constellation.dart';
 import 'package:apparule/src/core/ui/qc_hint_chip.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
@@ -218,19 +219,7 @@ class CaptureScreen extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: AppSpaceTokens.s8,
             children: <Widget>[
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: colors.accentTint,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  kind.icon,
-                  size: AppIconTokens.md,
-                  color: colors.accentDefault,
-                ),
-              ),
+              IconDisc(icon: kind.icon, size: 48),
               const SizedBox(height: AppSpaceTokens.s4),
               Text(
                 kind.title(context.l10n),
@@ -405,42 +394,6 @@ class _ResultsSignalState extends ConsumerState<_ResultsSignal> {
   Widget build(BuildContext context) => widget.child;
 }
 
-/// The flip control: a 44 pt round media chip (the fill the mode strip and
-/// hints use over the camera) so the glyph reads on light and dark previews.
-class _FlipChip extends StatelessWidget {
-  const _FlipChip({required this.label, required this.onPressed});
-
-  final String label;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    return SizedBox.square(
-      dimension: 44,
-      child: AppTapArea(
-        onPressed: onPressed,
-        radius: BorderRadius.circular(context.appRadii.full),
-        semanticLabel: label,
-        builder: (context, state) => SizedBox.square(
-          dimension: 44,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: colors.mediaPill,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              AppIcons.flip,
-              size: AppIconTokens.md,
-              color: colors.textOnMedia,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// Viewfinder step (Figma `Capture · Front`, 27:291 and 37:439): inline
 /// header with Help, the step indicator, the camera card with the Capture
 /// Kit outline and guide pill, four numbered tips and the capture controls
@@ -537,8 +490,10 @@ class _CameraStep extends StatelessWidget {
           PositionedDirectional(
             bottom: 6,
             end: 46,
-            child: _FlipChip(
-              label: state.facing == CameraFacing.back
+            child: AppIconButton(
+              icon: AppIcons.flip,
+              style: AppIconButtonStyle.media,
+              semanticLabel: state.facing == CameraFacing.back
                   ? l10n.captureFlipToFront
                   : l10n.captureFlipToBack,
               onPressed: counting
@@ -1130,17 +1085,14 @@ class _ProcessingStep extends StatelessWidget {
             fit: StackFit.expand,
             children: <Widget>[
               // The front photo, soft behind the landmark card.
-              if (photo != null) ...<Widget>[
-                ImageFiltered(
-                  imageFilter: ui.ImageFilter.blur(sigmaX: 40, sigmaY: 40),
+              if (photo != null)
+                BlurredBackdrop(
                   child: Image(
                     image: MemoryImage(photo),
                     fit: BoxFit.cover,
                     excludeFromSemantics: true,
                   ),
                 ),
-                ColoredBox(color: colors.overlayScrim),
-              ],
               LayoutBuilder(
                 builder: (context, box) => Center(
                   child: SizedBox(
