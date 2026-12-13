@@ -290,6 +290,7 @@ export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
                     hideFrom: "split",
                   }}
                   headingLevel={2}
+                  flush
                 />
                 <CampaignDetailSkeleton />
               </div>

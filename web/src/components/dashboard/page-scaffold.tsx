@@ -98,6 +98,7 @@ export function PageHeader({
   back,
   hideOnPhone = false,
   headingLevel = 1,
+  flush = false,
   className,
 }: {
   title: string;
@@ -111,6 +112,8 @@ export function PageHeader({
   hideOnPhone?: boolean;
   /** A pane beside a list is level 2 and reads a size smaller from 880. */
   headingLevel?: 1 | 2;
+  /** A pane keeps the 16 px inset of its rows from 744; flush when the page's own column sets the edge. */
+  flush?: boolean;
   className?: string;
 }) {
   const t = useT();
@@ -139,7 +142,11 @@ export function PageHeader({
         PHONE_TOP_BAR,
         "flex h-top-bar shrink-0 items-center justify-center px-page",
         "md:h-auto md:min-h-10 md:justify-start md:gap-3",
-        bleed ? ["md:py-0", BLEED_GUTTER, "lg:px-0"] : "md:p-0",
+        bleed
+          ? ["md:py-0", BLEED_GUTTER, "lg:px-0"]
+          : headingLevel === 2 && !flush
+            ? "md:py-0"
+            : "md:p-0",
         hideOnPhone && "max-md:hidden",
         className,
       )}
