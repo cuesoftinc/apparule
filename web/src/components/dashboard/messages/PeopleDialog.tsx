@@ -13,12 +13,7 @@ import { Pressable } from "@/components/ui/Pressable";
 import { Sheet } from "@/components/ui/Sheet";
 import { ButtonGroup } from "@/components/ui/ButtonGroup";
 import clsx from "clsx";
-import {
-  Search,
-  SlidersHorizontal,
-  Users,
-  X,
-} from "@/components/icons";
+import { Search, SlidersHorizontal, Users, X } from "@/components/icons";
 import { useState } from "react";
 import type { Conversation, Recipient } from "@/models";
 import { Button } from "@/components/ui/Button";
