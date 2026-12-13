@@ -5472,5 +5472,14 @@
   "webEndItToStartNew": "Umalize ili uanze mpya.",
   "webEventEnds": "Inaisha",
   "webEventDescriptionOptional": "Maelezo (si lazima)",
-  "webSuggestedDesigners": "Wabunifu wanaopendekezwa"
+  "webSuggestedDesigners": "Wabunifu wanaopendekezwa",
+  "webEditPostTitle": "Hariri Chapisho",
+  "webPostUpdated": "Chapisho kimesasishwa",
+  "webPostUpdateFailed": "Imeshindwa kusasisha chapisho",
+  "webUnfollowAction": "Acha Kufuata",
+  "webUnfollowFailed": "Imeshindwa kuacha kufuata",
+  "webLinkCopiedNoMeasurements": "Kiungo kimenakiliwa. Bado huna vipimo",
+  "webDeleteCommentLabel": "Futa maoni ya {username}",
+  "webUnblockToSeeProfile": "Wafungulie ili uone wasifu na mitindo yao tena.",
+  "webSearchModelToTag": "Tafuta mwanamitindo wa kumtambulisha."
 }

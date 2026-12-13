@@ -5472,5 +5472,14 @@
   "webEndItToStartNew": "Terminez-le pour en lancer un nouveau.",
   "webEventEnds": "Fin",
   "webEventDescriptionOptional": "Description (facultatif)",
-  "webSuggestedDesigners": "Créateurs suggérés"
+  "webSuggestedDesigners": "Créateurs suggérés",
+  "webEditPostTitle": "Modifier la publication",
+  "webPostUpdated": "Publication mise à jour",
+  "webPostUpdateFailed": "Impossible de mettre à jour la publication",
+  "webUnfollowAction": "Ne plus suivre",
+  "webUnfollowFailed": "Impossible de ne plus suivre",
+  "webLinkCopiedNoMeasurements": "Lien copié. Vous n’avez pas encore de mensurations",
+  "webDeleteCommentLabel": "Supprimer le commentaire de {username}",
+  "webUnblockToSeeProfile": "Débloquez ce compte pour revoir son profil et ses créations.",
+  "webSearchModelToTag": "Recherchez un mannequin à identifier."
 }
