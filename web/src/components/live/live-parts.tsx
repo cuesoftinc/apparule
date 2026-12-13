@@ -57,7 +57,7 @@ export function LiveColumn({
   );
 }
 
-const SECTION_HEAD =
+export const SECTION_HEAD =
   "mt-5 flex items-center justify-between md:mt-8 md:min-h-10";
 
 /** A section head while it loads: the head's own box and a title bar. */
@@ -65,44 +65,6 @@ export function SectionHeadSkeleton() {
   return (
     <div aria-hidden className={SECTION_HEAD}>
       <SkeletonBlock className="h-2.5 w-[86px] rounded-pill" />
-    </div>
-  );
-}
-
-export function SectionHead({
-  title,
-  actionLabel,
-  onAction,
-  href,
-}: {
-  title: string;
-  actionLabel?: string;
-  onAction?: () => void;
-  href?: string;
-}) {
-  const action = actionLabel ? (
-    <span className="inline-flex items-center gap-0.5">
-      {actionLabel}
-      <ChevronRight size={14} aria-hidden />
-    </span>
-  ) : null;
-  // From 744 the link's padding bleeds, so its label ends on the content edge.
-  const classes =
-    "cursor-pointer rounded-card px-1 py-0.5 md:-me-1 text-caption font-medium text-text-2 transition-colors duration-120 ease-standard hover:bg-hover hover:text-text active:bg-pressed motion-reduce:transition-none";
-  return (
-    <div className={SECTION_HEAD}>
-      <h2 className="text-body font-medium text-text md:font-display md:text-title md:font-semibold">
-        {title}
-      </h2>
-      {href && action ? (
-        <Link href={href} className={classes}>
-          {action}
-        </Link>
-      ) : onAction && action ? (
-        <Pressable type="button" onClick={onAction} className={classes}>
-          {action}
-        </Pressable>
-      ) : null}
     </div>
   );
 }

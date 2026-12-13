@@ -22,7 +22,7 @@ import {
   FashionWeekCard,
   FashionWeekCardSkeleton,
   LiveEventTile,
-  SectionHead,
+  SECTION_HEAD,
   SectionHeadSkeleton,
   TileGrid,
   TileGridSkeleton,
@@ -30,6 +30,7 @@ import {
 import { LIVE_PHONE_COLUMN, LivePageHeader, LiveState } from "./live-page";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { SectionHead } from "@/components/ui/SectionHead";
 
 type Filter = "all" | "live" | "upcoming" | "replays";
 
@@ -175,9 +176,10 @@ function Loaded({
           .map((s) => (
             <section key={s.key} aria-label={s.title}>
               <SectionHead
+                variant="display"
+                className={SECTION_HEAD}
                 title={s.title}
-                actionLabel={all ? t("See All") : undefined}
-                onAction={all ? () => onFilter(s.key) : undefined}
+                seeAll={all ? { onClick: () => onFilter(s.key) } : undefined}
               />
               {s.count > 0 ? (
                 <TileGrid label={s.title}>{s.tiles}</TileGrid>
@@ -191,9 +193,10 @@ function Loaded({
         {all && data.weeks.length > 0 ? (
           <section aria-label={t("Fashion Weeks")}>
             <SectionHead
+              variant="display"
+              className={SECTION_HEAD}
               title={t("Fashion Weeks")}
-              actionLabel={t("See All")}
-              href="/dashboard/fashion-weeks"
+              seeAll={{ href: "/dashboard/fashion-weeks" }}
             />
             <ul className={WEEKS_ROW}>
               {data.weeks.slice(0, 3).map((week, i) => (

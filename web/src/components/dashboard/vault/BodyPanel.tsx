@@ -5,13 +5,13 @@
 // no back arrow, the rail opens the vault), the summary card with Retake, the 3D preview with its measurement callouts and
 // Front, Side and Back views, and the Height, Shoulder and Trouser Length
 // figures. Height opens Edit Height.
+import { SectionHead } from "@/components/ui/SectionHead";
 import { Pressable } from "@/components/ui/Pressable";
 import { IconButton } from "@/components/ui/IconButton";
 import { Camera } from "@/components/icons";
 import { Chip } from "@/components/ui/Chip";
 import { ButtonGroup } from "@/components/ui/ButtonGroup";
 import clsx from "clsx";
-import { SectionTitle } from "@/components/dashboard/page-scaffold";
 import { useState, type ReactNode } from "react";
 import { Body3D } from "@/components/body-viewer/Body3D";
 import { PORTRAIT_CONSENT_COPY } from "@/components/dashboard/try-on/TryOnPhotoDialogs";
@@ -206,9 +206,11 @@ export function BodyPanel({
     >
       {/* 16 to the card, as the Measurements column's title to its banner,
           so both columns start on one line. */}
-      <SectionTitle className="hidden md:mb-1 md:flex">
-        {t("Your 3D Body")}
-      </SectionTitle>
+      <SectionHead
+        variant="title"
+        className="hidden md:mb-1 md:flex"
+        title={t("Your 3D Body")}
+      />
 
       <div data-summary-card="" className="flex items-center gap-3">
         <Avatar

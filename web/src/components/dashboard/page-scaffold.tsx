@@ -216,23 +216,3 @@ export function PageState({
     </div>
   );
 }
-
-/** A heading for a column or section inside the body (Title/20). */
-export function SectionTitle({
-  children,
-  actions,
-  className,
-}: {
-  children: ReactNode;
-  actions?: ReactNode;
-  className?: string;
-}) {
-  return (
-    <div className={clsx("flex min-h-10 items-center gap-3", className)}>
-      <h2 className="min-w-0 flex-1 truncate font-display text-title font-semibold text-text">
-        {children}
-      </h2>
-      {actions}
-    </div>
-  );
-}

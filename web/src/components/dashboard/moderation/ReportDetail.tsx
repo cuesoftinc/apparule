@@ -10,7 +10,7 @@ import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { Check, User } from "@/components/icons";
 import Image from "next/image";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { formatMoney } from "@/lib/format";
 import type { ModerationAction, ModerationActionInput, Report } from "@/models";
 import { Bone } from "@/components/ui/Skeleton";
@@ -30,14 +30,7 @@ import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 import { tNow } from "@/i18n/marker";
 import { PillBadge } from "@/components/ui/StatusPill";
-
-function SectionTitle({ children }: { children: ReactNode }) {
-  return (
-    <h2 className="px-page pb-2.5 pt-5 text-body font-semibold text-text">
-      {children}
-    </h2>
-  );
-}
+import { SectionHead } from "@/components/ui/SectionHead";
 
 function ContextRow({ title, body }: { title: string; body: string }) {
   return (
@@ -310,10 +303,16 @@ export function ReportDetail({
       // its actions are the pane's footer (REPORT_ACTIONS)
       className="w-full max-w-[720px] px-page pb-24 pt-5 md:px-0 md:pb-10 md:pt-0 min-[880px]:flex min-[880px]:max-w-none min-[880px]:flex-1 min-[880px]:flex-col min-[880px]:pb-0"
     >
-      <SectionTitle>{detailHeading(report)}</SectionTitle>
+      <SectionHead
+        className="px-page pb-2.5 pt-5"
+        title={detailHeading(report)}
+      />
       <Subject report={report} />
 
-      <SectionTitle>{t("Reporter Context")}</SectionTitle>
+      <SectionHead
+        className="px-page pb-2.5 pt-5"
+        title={t("Reporter Context")}
+      />
       <div className="mt-2">
         <ContextRow title={t("Reason")} body={reasonLine(report)} />
         <ContextRow title={t("Reported by")} body={reporterLine(report)} />
@@ -322,7 +321,10 @@ export function ReportDetail({
 
       {held.length > 0 ? (
         <>
-          <SectionTitle>{t("Held Messages")}</SectionTitle>
+          <SectionHead
+            className="px-page pb-2.5 pt-5"
+            title={t("Held Messages")}
+          />
           <HeldMessages
             lines={held}
             selected={open && conversation ? picked : undefined}
@@ -332,7 +334,10 @@ export function ReportDetail({
       ) : null}
       {open && members.length > 0 ? (
         <>
-          <SectionTitle>{t("Member to Act On")}</SectionTitle>
+          <SectionHead
+            className="px-page pb-2.5 pt-5"
+            title={t("Member to Act On")}
+          />
           <MemberPicker members={members} picked={member} onPick={setMember} />
         </>
       ) : null}
@@ -419,7 +424,7 @@ export function ReportDetail({
         </p>
       ) : null}
 
-      <SectionTitle>{t("Audit Trail")}</SectionTitle>
+      <SectionHead className="px-page pb-2.5 pt-5" title={t("Audit Trail")} />
       <ol data-testid="audit-trail" className="mt-2">
         {trail.map((entry) => (
           <li

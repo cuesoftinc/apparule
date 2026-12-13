@@ -178,6 +178,8 @@ const FOLDED = {
   ConfirmDialog: "src/components/ui/ConfirmDialog.tsx",
   CommentRow: "src/components/ui/CommentRow.tsx",
   StatePill: "src/components/trade/wholesale-parts.tsx",
+  SectionTitle: "-",
+  SectionHead: "src/components/ui/SectionHead.tsx",
   CreatorState: "-",
   DesignerOnlyState: "-",
   CameraAccessState: "src/components/create/CameraAccessState.tsx",

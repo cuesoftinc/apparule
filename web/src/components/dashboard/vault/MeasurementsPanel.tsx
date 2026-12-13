@@ -5,6 +5,7 @@
 // row per field, Save to Vault, the privacy line with Download My Data and
 // Delete All. From 744 a left-aligned section title; Help sits on the page
 // header there and on the phone header below 744.
+import { SectionHead } from "@/components/ui/SectionHead";
 import { Chip } from "@/components/ui/Chip";
 import { ButtonLink } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
@@ -24,7 +25,6 @@ import {
   type MeasurementTemplate,
 } from "@/models/entities/measurement";
 import { humanizeMeasureName } from "@/components/ui/ManualMeasureRow";
-import { SectionTitle } from "@/components/dashboard/page-scaffold";
 import { Button } from "@/components/ui/Button";
 import {
   accuracyText,
@@ -130,9 +130,11 @@ export function MeasurementsPanel({
       className="flex min-w-0 flex-col gap-4"
       data-testid="measurements-panel"
     >
-      <SectionTitle className="hidden md:flex">
-        {t("Your Measurements")}
-      </SectionTitle>
+      <SectionHead
+        variant="title"
+        className="hidden md:flex"
+        title={t("Your Measurements")}
+      />
 
       {confidence ? (
         <div

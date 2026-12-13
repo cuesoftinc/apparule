@@ -23,7 +23,7 @@ import {
   EventRow,
   FashionWeekCard,
   LiveEventTile,
-  SectionHead,
+  SECTION_HEAD,
   TileGrid,
   FashionWeekCardSkeleton,
   TileGridSkeleton,
@@ -37,6 +37,7 @@ import {
 } from "./live-page";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { SectionHead } from "@/components/ui/SectionHead";
 
 const HOME = "/dashboard/fashion-weeks";
 
@@ -258,9 +259,10 @@ function WeekPane({
                 className="scroll-mt-4"
               >
                 <SectionHead
+                  variant="display"
+                  className={SECTION_HEAD}
                   title={t("Events")}
-                  actionLabel={t("See All")}
-                  href={`/dashboard/events?week=${week.slug}`}
+                  seeAll={{ href: `/dashboard/events?week=${week.slug}` }}
                 />
                 {week.events && week.events.length > 0 ? (
                   <ul
