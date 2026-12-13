@@ -4,6 +4,7 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/media_fill.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
@@ -393,6 +394,13 @@ class _EventScreenState extends ConsumerState<EventScreen> {
         _InviteCard(
           event: event,
           onAnswer: (accept) => _answerInvite(event, accept),
+        ),
+      if (showsGuestListRow(event))
+        _GuestListRow(
+          count: event.going,
+          onPressed: () => unawaited(
+            EventAttendeesRoute(id: event.id).push<void>(context),
+          ),
         ),
       if (!event.isHost && open && event.ticketing != null)
         _TicketBlock(event: event, onGet: () => unawaited(_buy(event))),
@@ -1104,6 +1112,59 @@ class _WideEvent extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// Whether the event page offers the guest list to the viewer: a ticket
+/// holder (never the host, who has See Attendees) of an event that shows it.
+bool showsGuestListRow(Event event) =>
+    !event.isHost &&
+    event.canSeeGuestList &&
+    event.status != EventStatus.cancelled &&
+    event.status != EventStatus.draft;
+
+/// The Guest List row: a people glyph, the label, how many are going and a
+/// chevron.
+class _GuestListRow extends StatelessWidget {
+  const _GuestListRow({required this.count, required this.onPressed});
+
+  final int count;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = context.appColors;
+    final type = context.appType;
+    return AppTapArea(
+      onPressed: onPressed,
+      radius: BorderRadius.circular(context.appRadii.md),
+      semanticLabel: '${l10n.eventGuestListRow}, ${formatCount(count)}',
+      builder: (context, state) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s12),
+        child: Row(
+          spacing: AppSpaceTokens.s12,
+          children: <Widget>[
+            Icon(AppIcons.users, size: 24, color: colors.textPrimary),
+            Expanded(
+              child: Text(
+                l10n.eventGuestListRow,
+                style: type.bodyStrong.copyWith(color: colors.textPrimary),
+              ),
+            ),
+            Text(
+              formatCount(count),
+              style: type.body.copyWith(color: colors.textSecondary),
+            ),
+            Icon(
+              AppIcons.chevronRight,
+              size: AppIconTokens.sm,
+              color: colors.textSecondary,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

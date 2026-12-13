@@ -37,6 +37,7 @@ import 'package:apparule/src/features/feed/presentation/explore_view_model.dart'
 import 'package:apparule/src/features/feed/presentation/feed_page_layout.dart';
 import 'package:apparule/src/features/feed/presentation/home_side_column.dart'
     show suggestedDesignersProvider;
+import 'package:apparule/src/features/feed/presentation/not_interested.dart';
 import 'package:apparule/src/features/live_events/presentation/runway_rail.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
@@ -279,14 +280,20 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     final searching = _query.isNotEmpty;
     final rail = ref.watch(runwayRailProvider);
     final deleted = ref.watch(deletedPostsProvider);
-    final explore = withoutBlocked<PagedState<Post>>(
-      ref.watch(exploreViewModelProvider(_args)),
-      ref.watch(blockedAuthorsProvider),
-      (state, blocked) => state.copyWith(
-        items: <Post>[
-          for (final p in state.items)
-            if (!blocked(p.designer.username) && !deleted.contains(p.id)) p,
-        ],
+    final explore = withoutNotInterestedValue<PagedState<Post>>(
+      withoutBlocked<PagedState<Post>>(
+        ref.watch(exploreViewModelProvider(_args)),
+        ref.watch(blockedAuthorsProvider),
+        (state, blocked) => state.copyWith(
+          items: <Post>[
+            for (final p in state.items)
+              if (!blocked(p.designer.username) && !deleted.contains(p.id)) p,
+          ],
+        ),
+      ),
+      ref.watch(notInterestedPostsProvider),
+      (state, hidden) => state.copyWith(
+        items: withoutNotInterested<Post>(state.items, hidden, (p) => p.id),
       ),
     );
     final designers = searching

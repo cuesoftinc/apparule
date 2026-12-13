@@ -3123,5 +3123,17 @@
   "privacySharingSection": "المشاركة",
   "privacyShareLinksToggle": "روابط المشاركة",
   "privacyShareLinksHelper": "اسمح للناس بفتح الإطلالات التي تشاركها عبر الرابط.",
-  "designerOnboardingTerms": "أوافق على شروط المصمم"
+  "designerOnboardingTerms": "أوافق على شروط المصمم",
+  "privacyEventsSection": "الفعاليات",
+  "privacyGuestListsToggle": "الظهور في قوائم الضيوف",
+  "privacyGuestListsHelper": "اسمح لحاملي التذاكر برؤية اسمك وصورتك في قوائم ضيوف الفعاليات.",
+  "eventCreateCountry": "الدولة",
+  "eventCreateCountryMissing": "اختر دولة المكان.",
+  "eventCreateGuestList": "إظهار قائمة الضيوف",
+  "eventCreateGuestListHelper": "يرى حاملو التذاكر من سيحضر. لا يظهر الضيوف الذين أخفوا أنفسهم.",
+  "eventGuestListRow": "قائمة الضيوف",
+  "postNotInterested": "غير مهتم",
+  "postNotInterestedDone": "تم إخفاء المنشور. سترى أقل مثله.",
+  "postNotInterestedUndo": "تراجع",
+  "postNotInterestedFailed": "تعذر إخفاء المنشور. حاول مرة أخرى."
 }

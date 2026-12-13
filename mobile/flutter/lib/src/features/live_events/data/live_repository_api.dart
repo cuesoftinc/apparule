@@ -284,6 +284,7 @@ class EventRepositoryApi implements EventRepository {
     required String? fashionWeekId,
     required String timezone,
     required String country,
+    required bool guestListVisible,
     required bool online,
     required String? coverMediaId,
   }) => <String, Object?>{
@@ -294,6 +295,7 @@ class EventRepositoryApi implements EventRepository {
         .toUtc()
         .toIso8601String(),
     'timezone': timezone,
+    'guest_list_visible': guestListVisible,
     if (online)
       'online': true
     else
@@ -317,6 +319,7 @@ class EventRepositoryApi implements EventRepository {
     String? fashionWeekId,
     String timezone = 'UTC',
     String country = '',
+    bool guestListVisible = false,
     bool online = false,
     String? coverMediaId,
     bool publish = true,
@@ -331,6 +334,7 @@ class EventRepositoryApi implements EventRepository {
       fashionWeekId: fashionWeekId,
       timezone: timezone,
       country: country,
+      guestListVisible: guestListVisible,
       online: online,
       coverMediaId: coverMediaId,
     );
@@ -383,6 +387,7 @@ class EventRepositoryApi implements EventRepository {
     String? fashionWeekId,
     String timezone = 'UTC',
     String country = '',
+    bool guestListVisible = false,
     bool online = false,
     String? coverMediaId,
   }) => mapApiErrors(() async {
@@ -398,6 +403,7 @@ class EventRepositoryApi implements EventRepository {
         fashionWeekId: fashionWeekId,
         timezone: timezone,
         country: country,
+        guestListVisible: guestListVisible,
         online: online,
         coverMediaId: coverMediaId,
       ),

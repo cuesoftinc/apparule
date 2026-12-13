@@ -316,3 +316,44 @@ export function setFollow(
     failure,
   });
 }
+
+// Not interested: a post the viewer hid, one local flag per post id, shared by
+// the feed, Explore and Reels so it leaves every list at once.
+
+export interface HiddenFields {
+  hidden: boolean;
+}
+
+export const hiddenStore = createItemStore<HiddenFields>();
+
+/** The posts the viewer said Not interested in, from this session's local state. */
+export function hiddenIds(
+  items: ReadonlyMap<string, HiddenFields> = hiddenStore.snapshot(),
+): ReadonlySet<string> {
+  const out = new Set<string>();
+  items.forEach((v, id) => {
+    if (v.hidden) out.add(id);
+  });
+  return out;
+}
+
+/** Hides (`on`) or brings back a post at once, then sends the wanted state; Undo is the same call with `on` false. */
+export function setNotInterested(
+  postId: string,
+  on: boolean,
+  send: (on: boolean) => Promise<unknown>,
+  failure?: () => Error,
+): Promise<void> {
+  return runIntent<boolean, boolean>({
+    key: `not-interested:${postId}`,
+    desired: on,
+    read: () => hiddenStore.get(postId)?.hidden === true,
+    wireOf: (state) => state,
+    project: (_confirmed, want) => want,
+    apply: (state) => hiddenStore.patch(postId, { hidden: state }),
+    send: async (want) => {
+      await send(want);
+    },
+    failure,
+  });
+}

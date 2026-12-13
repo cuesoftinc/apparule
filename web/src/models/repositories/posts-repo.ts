@@ -192,6 +192,12 @@ export const postsRepo = {
   unsave: (id: string) =>
     apiFetch<void>(`/v1/posts/${id}/save`, { method: "DELETE" }),
 
+  /** POST/DELETE /api/v1/posts/{id}/not-interested: hides the post and lowers similar looks; DELETE is Undo. */
+  notInterested: (id: string) =>
+    apiFetch<void>(`/v1/posts/${id}/not-interested`, { method: "POST" }),
+  undoNotInterested: (id: string) =>
+    apiFetch<void>(`/v1/posts/${id}/not-interested`, { method: "DELETE" }),
+
   /** GET/POST /api/v1/posts/{id}/comments (body ≤500 chars). */
   comments: (id: string, cursor?: string) =>
     apiFetch<Page<Comment>>(

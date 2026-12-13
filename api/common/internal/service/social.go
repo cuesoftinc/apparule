@@ -58,7 +58,11 @@ func (s *Services) rankedPage(ctx context.Context, p *Principal, fingerprint, cu
 		if offset > end {
 			offset = end
 		}
-		posts, err := repository.PostsByIDs(ctx, tx, p.AccountID, ids[offset:end], nil)
+		shownIDs, err := repository.WithoutNotInterested(ctx, tx, p.AccountID, ids[offset:end])
+		if err != nil {
+			return err
+		}
+		posts, err := repository.PostsByIDs(ctx, tx, p.AccountID, shownIDs, nil)
 		if err != nil {
 			return err
 		}
@@ -440,6 +444,26 @@ func (s *Services) SetSave(ctx context.Context, p *Principal, postID string, on 
 			return err
 		}
 		return repository.SetSave(ctx, tx, postID, p.AccountID, on)
+	})
+}
+
+// SetNotInterested is POST and DELETE /posts/{id}/not-interested: hides the post from
+// the caller's feeds and Reels and lowers its designer and style in For You. Both
+// directions are idempotent; taking it back works even after the post became unreadable.
+func (s *Services) SetNotInterested(ctx context.Context, p *Principal, postID string, on bool) error {
+	if err := s.take(ctx, p, ratelimit.Rule{Name: "social", Max: int64(s.Config.Limits.SocialPerMin), Window: time.Minute}); err != nil {
+		return nil
+	}
+	return s.as(ctx, p, func(tx pgx.Tx) error {
+		if !repository.IsUUID(postID) {
+			return repository.ErrNotFound
+		}
+		if on {
+			if _, err := s.visiblePost(ctx, tx, p, postID); err != nil {
+				return err
+			}
+		}
+		return repository.SetNotInterested(ctx, tx, p.AccountID, postID, on)
 	})
 }
 

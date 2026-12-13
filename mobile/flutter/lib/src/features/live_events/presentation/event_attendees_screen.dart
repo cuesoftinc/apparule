@@ -58,6 +58,7 @@ class _EventAttendeesScreenState extends ConsumerState<EventAttendeesScreen> {
     );
     final active = _going ? going : interested;
     final event = ref.watch(eventDetailProvider(widget.id)).value;
+    final guestView = event != null && !event.isHost;
     String count(AsyncValue<PagedState<EventAttendee>> list, int? known) {
       if (known != null) return formatCount(known);
       final loaded = list.value;
@@ -72,6 +73,7 @@ class _EventAttendeesScreenState extends ConsumerState<EventAttendeesScreen> {
         AsyncValue(:final value?) => _list(
           context,
           value,
+          guestView,
           count(going, event?.going),
           count(interested, event?.interested),
         ),
@@ -89,6 +91,7 @@ class _EventAttendeesScreenState extends ConsumerState<EventAttendeesScreen> {
   Widget _list(
     BuildContext context,
     PagedState<EventAttendee> page,
+    bool guestView,
     String goingCount,
     String interestedCount,
   ) {
@@ -125,8 +128,8 @@ class _EventAttendeesScreenState extends ConsumerState<EventAttendeesScreen> {
                   ? l10n.attendeesEmptyTitle
                   : l10n.attendeesEmptyInterestedTitle,
               body: l10n.attendeesEmptyBody,
-              actionLabel: l10n.attendeesEmptyAction,
-              onAction: () => unawaited(_share()),
+              actionLabel: guestView ? null : l10n.attendeesEmptyAction,
+              onAction: guestView ? null : () => unawaited(_share()),
             ),
           ),
         ],
@@ -146,7 +149,9 @@ class _EventAttendeesScreenState extends ConsumerState<EventAttendeesScreen> {
       image: livePicture(g.avatarAsset),
       followLabel: l10n.eventFollow,
       followingLabel: l10n.eventFollowing,
-      following: g.isDesigner ? (overlay[g.username] ?? g.following) : null,
+      following: g.isDesigner && !guestView
+          ? (overlay[g.username] ?? g.following)
+          : null,
       onPressed: () => unawaited(
         PublicProfileRoute(username: g.username).push<void>(context),
       ),

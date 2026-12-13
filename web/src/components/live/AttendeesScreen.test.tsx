@@ -44,6 +44,33 @@ beforeEach(() => {
   follow.mockReset().mockResolvedValue(undefined);
 });
 
+describe("AttendeesScreen as a guest", () => {
+  it("reads names and avatars and offers no Follow, which only the host's list knows", async () => {
+    get.mockResolvedValue(
+      event({
+        is_host: false,
+        guest_list_visible: true,
+        can_see_guest_list: true,
+      }),
+    );
+    attendees.mockResolvedValue({
+      items: [
+        {
+          ...attendee("nneka", "Nneka Obi", { designer: true }),
+          city: undefined,
+        },
+      ],
+      next_cursor: null,
+    });
+    renderScreen();
+    const rows = await screen.findAllByTestId("attendee-row");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveTextContent("Nneka Obi");
+    expect(rows[0]).toHaveTextContent("Designer");
+    expect(screen.queryByRole("button", { name: /^Follow/ })).toBeNull();
+  });
+});
+
 describe("AttendeesScreen", () => {
   it("lists the guests with their city and role and the counts on the chips", async () => {
     renderScreen();

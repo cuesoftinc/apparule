@@ -3123,5 +3123,17 @@
   "privacySharingSection": "Compartilhamento",
   "privacyShareLinksToggle": "Links de compartilhamento",
   "privacyShareLinksHelper": "Permita que as pessoas abram por link os looks que você compartilha.",
-  "designerOnboardingTerms": "Concordo com os termos de Designer"
+  "designerOnboardingTerms": "Concordo com os termos de Designer",
+  "privacyEventsSection": "Eventos",
+  "privacyGuestListsToggle": "Aparecer em listas de convidados",
+  "privacyGuestListsHelper": "Permite que quem tem ingresso veja seu nome e foto nas listas de convidados.",
+  "eventCreateCountry": "País",
+  "eventCreateCountryMissing": "Escolha o país do local.",
+  "eventCreateGuestList": "Mostrar lista de convidados",
+  "eventCreateGuestListHelper": "Quem tem ingresso vê quem vai. Convidados que se ocultam não aparecem.",
+  "eventGuestListRow": "Lista de convidados",
+  "postNotInterested": "Não tenho interesse",
+  "postNotInterestedDone": "Publicação oculta. Você verá menos como esta.",
+  "postNotInterestedUndo": "Desfazer",
+  "postNotInterestedFailed": "Não foi possível ocultar a publicação. Tente novamente."
 }

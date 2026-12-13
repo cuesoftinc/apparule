@@ -237,6 +237,7 @@ describe("PrivacyPane", () => {
           nearby_recommendations: true,
           model_training: true,
           share_links: false,
+          appear_on_guest_lists: true,
         },
       }),
     });
@@ -247,6 +248,20 @@ describe("PrivacyPane", () => {
     expect(training).toBeChecked();
     await userEvent.click(training);
     expect(data.setPrivacyPref).toHaveBeenCalledWith("model_training", false);
+  });
+
+  it("Appear on Guest Lists is on until the person turns it off", async () => {
+    data = settingsData();
+    render(<PrivacyPane />);
+    const appear = screen.getByRole("switch", {
+      name: "Appear on Guest Lists",
+    });
+    expect(appear).toBeChecked();
+    await userEvent.click(appear);
+    expect(data.setPrivacyPref).toHaveBeenCalledWith(
+      "appear_on_guest_lists",
+      false,
+    );
   });
 
   it("a 13 to 17 account cannot switch model training on", async () => {

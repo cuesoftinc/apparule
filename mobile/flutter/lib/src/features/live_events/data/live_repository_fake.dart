@@ -205,6 +205,7 @@ class EventRepositoryFake implements EventRepository {
           hostId: 'acc-${e.host}',
           hostAvatarAsset: host.avatarAsset,
           isHost: e.host == viewer,
+          guestListVisible: true,
         ),
       );
     }
@@ -307,6 +308,7 @@ class EventRepositoryFake implements EventRepository {
         if (_inviteEvents[i.id] == e.id && _inviteeOf[i.id] == viewer) i,
     ];
     return e.copyWith(
+      canSeeGuestList: e.isHost || (e.guestListVisible && e.rsvp == Rsvp.going),
       ticketing: cheapest == null
           ? null
           : EventTicketing(
@@ -388,6 +390,7 @@ class EventRepositoryFake implements EventRepository {
     String? fashionWeekId,
     String timezone = 'UTC',
     String country = '',
+    bool guestListVisible = false,
     bool online = false,
     String? coverMediaId,
     bool publish = true,
@@ -412,6 +415,9 @@ class EventRepositoryFake implements EventRepository {
       hostId: 'acc-$viewer',
       hostAvatarAsset: host.avatarAsset,
       isHost: true,
+      country: online ? '' : country,
+      guestListVisible: guestListVisible,
+      canSeeGuestList: true,
     );
     _events.add(event);
     return event;
@@ -429,6 +435,7 @@ class EventRepositoryFake implements EventRepository {
     String? fashionWeekId,
     String timezone = 'UTC',
     String country = '',
+    bool guestListVisible = false,
     bool online = false,
     String? coverMediaId,
   }) async {
@@ -457,6 +464,9 @@ class EventRepositoryFake implements EventRepository {
       hostAvatarAsset: old.hostAvatarAsset,
       isHost: true,
       timezone: timezone,
+      country: online ? '' : country,
+      guestListVisible: guestListVisible,
+      canSeeGuestList: true,
     );
     _replace(next);
     return _read(next);

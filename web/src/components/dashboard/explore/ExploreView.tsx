@@ -49,6 +49,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { UserRow } from "@/components/ui/UserRow";
 import { PostDialog } from "../post/PostDialog";
 import { PostOptionsSheet } from "../feed/PostOptionsSheet";
+import { useHidePost } from "../feed/use-hide-post";
 import { RequestStepperSheet } from "../feed/RequestStepperSheet";
 import {
   UnfollowConfirmSheet,
@@ -306,6 +307,7 @@ export function ExploreView() {
   const t = useT();
   const router = useRouter();
   const explore = useExplore();
+  const hidePost = useHidePost();
   const live = useLiveBoard();
   const { account } = useAuth();
   const { showToast } = useToasts();
@@ -724,6 +726,10 @@ export function ExploreView() {
       />
       <PostOptionsSheet
         post={optionsPost}
+        onNotInterested={(p) => {
+          hidePost(p.id);
+          setOpenPostId((open) => (open === p.id ? null : open));
+        }}
         onOpenChange={(open) => {
           if (!open) setOptionsPost(null);
         }}

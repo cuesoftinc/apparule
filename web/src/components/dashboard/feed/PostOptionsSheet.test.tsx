@@ -120,6 +120,42 @@ describe("PostOptionsSheet", () => {
   });
 });
 
+describe("Not Interested", () => {
+  const mountWith = (p: Post, onNotInterested?: (post: Post) => void) =>
+    render(
+      <ToastProvider>
+        <PostOptionsSheet
+          post={p}
+          onOpenChange={() => undefined}
+          onNotInterested={onNotInterested}
+        />
+      </ToastProvider>,
+    );
+
+  it("is offered on someone else's post in a list that can drop it", async () => {
+    const onNotInterested = vi.fn();
+    mountWith(post("amara.designs"), onNotInterested);
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Not Interested" }),
+    );
+    expect(onNotInterested).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "p1" }),
+    );
+  });
+
+  it("is not offered on your own post or where the page cannot drop the post", () => {
+    const { unmount } = mountWith(post("kiki.adeyemi"), vi.fn());
+    expect(
+      screen.queryByRole("menuitem", { name: "Not Interested" }),
+    ).toBeNull();
+    unmount();
+    mountWith(post("amara.designs"));
+    expect(
+      screen.queryByRole("menuitem", { name: "Not Interested" }),
+    ).toBeNull();
+  });
+});
+
 describe("Send in Message", () => {
   it("opens the Send To picker for this post", async () => {
     const onSend = vi.fn();

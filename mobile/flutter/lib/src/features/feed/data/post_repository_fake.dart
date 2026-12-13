@@ -551,6 +551,21 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
     return _view(updated);
   }
 
+  /// The posts the viewer marked Not Interested.
+  final Set<String> notInterestedPostIds = <String>{};
+
+  @override
+  Future<void> setNotInterested(String id, {required bool on}) async {
+    await _ensureLoaded();
+    maybeFailNext();
+    _postById(id);
+    if (on) {
+      notInterestedPostIds.add(id);
+    } else {
+      notInterestedPostIds.remove(id);
+    }
+  }
+
   @override
   Future<Post> setReposted(String id, {required bool on}) async {
     await _ensureLoaded();

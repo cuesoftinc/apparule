@@ -186,8 +186,10 @@ export interface EventItem {
   share_url: string;
   is_host: boolean;
   host_followed: boolean;
-  /** The host shows the guest list to people who have RSVPed. */
+  /** The host shows who is coming to people who hold a ticket or an RSVP; off until the host turns it on. */
   guest_list_visible?: boolean;
+  /** The reader may open the guest list: the host, or a holder when it is on. */
+  can_see_guest_list?: boolean;
   /** Tickets on sale for this event; null or absent when none are. */
   ticketing?: EventTicketing | null;
   /** Designers who accepted the host's invite. */

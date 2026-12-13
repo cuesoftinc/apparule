@@ -65,6 +65,8 @@ export interface PostOptionsSheetProps {
   onBlocked?: () => void;
   /** The author deleted the post; a page that is only this post leaves. */
   onDeleted?: (post: Post) => void;
+  /** Lists that can drop a post (the feed, Explore) offer Not Interested. */
+  onNotInterested?: (post: Post) => void;
 }
 
 export function PostOptionsSheet({
@@ -75,6 +77,7 @@ export function PostOptionsSheet({
   onSend,
   onBlocked,
   onDeleted,
+  onNotInterested,
 }: PostOptionsSheetProps) {
   const t = useT();
   const { showToast } = useToasts();
@@ -204,6 +207,15 @@ export function PostOptionsSheet({
         />
       ) : null}
       <MenuItem label={t("Copy Link")} onSelect={() => void copyLink()} />
+      {canReport && onNotInterested && post ? (
+        <MenuItem
+          label={t("Not Interested")}
+          onSelect={() => {
+            onOpenChange(false);
+            onNotInterested(post);
+          }}
+        />
+      ) : null}
       {canReport ? (
         <MenuItem
           label={t("Report Post")}

@@ -3123,5 +3123,17 @@
   "privacySharingSection": "Kushiriki",
   "privacyShareLinksToggle": "Viungo vya Kushiriki",
   "privacyShareLinksHelper": "Ruhusu watu kufungua kwa kiungo mavazi unayoshiriki.",
-  "designerOnboardingTerms": "Nakubali masharti ya Mbunifu"
+  "designerOnboardingTerms": "Nakubali masharti ya Mbunifu",
+  "privacyEventsSection": "Matukio",
+  "privacyGuestListsToggle": "Onekana kwenye Orodha za Wageni",
+  "privacyGuestListsHelper": "Waruhusu wenye tiketi waone jina na picha yako kwenye orodha za wageni wa tukio.",
+  "eventCreateCountry": "Nchi",
+  "eventCreateCountryMissing": "Chagua nchi ya ukumbi.",
+  "eventCreateGuestList": "Onyesha Orodha ya Wageni",
+  "eventCreateGuestListHelper": "Wenye tiketi wanaona nani anakuja. Wageni waliojificha hawaonekani.",
+  "eventGuestListRow": "Orodha ya Wageni",
+  "postNotInterested": "Sipendezwi",
+  "postNotInterestedDone": "Chapisho limefichwa. Utaona machache kama hili.",
+  "postNotInterestedUndo": "Tendua",
+  "postNotInterestedFailed": "Imeshindwa kuficha chapisho. Jaribu tena."
 }

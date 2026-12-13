@@ -59,6 +59,10 @@ abstract class PostRepository {
   /// Sets the viewer's repost to [on], idempotently.
   Future<Post> setReposted(String id, {required bool on});
 
+  /// Not Interested: hides the post from the viewer's feeds and asks For You
+  /// for fewer like it ([on]), or takes that back (Undo); idempotent.
+  Future<void> setNotInterested(String id, {required bool on});
+
   /// Counts one share of a post (the share sheet's send or copy) and returns
   /// the new total.
   Future<int> countShare(String id);
