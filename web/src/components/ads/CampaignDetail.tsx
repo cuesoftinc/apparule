@@ -105,6 +105,7 @@ export function CampaignDetailPane({
       }}
       action={action}
       headingLevel={2}
+      flush
     />
   );
 

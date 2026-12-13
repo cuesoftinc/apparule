@@ -483,7 +483,7 @@ export function ReelPlayer({
       </div>
 
       {notice ? (
-        <div className="pointer-events-none absolute inset-x-4 bottom-4 flex justify-center max-md:bottom-[110px]">
+        <div className="pointer-events-none absolute inset-x-4 bottom-4 flex justify-center *:pointer-events-auto max-md:bottom-[110px]">
           {notice}
         </div>
       ) : null}

@@ -50,7 +50,7 @@ test.describe("loading mirrors the loaded page", () => {
     const tabs = await box(page, '[role="tablist"][aria-label="Reports"]');
     const row = await box(page, '[data-testid="queue-row"]');
     const second = await box(page, '[data-testid="queue-row"] >> nth=1');
-    const title = await box(page, "[data-testid=report-detail] h2");
+    const title = await box(page, "[data-testid=report-detail] h2 >> xpath=..");
 
     await hang(page, "**/api/mock/v1/moderation/queue*");
     await page.reload();

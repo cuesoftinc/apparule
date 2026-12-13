@@ -173,6 +173,7 @@ export function PeopleDialog({
       fixedHeight
       size="report"
       testId="people-dialog"
+      dataMode={mode}
       onBack={backToMessage ? () => setMode("message") : undefined}
       bodyClassName="flex flex-col"
       footer={

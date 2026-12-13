@@ -107,10 +107,10 @@ export function QueueTabsSkeleton() {
     <div
       aria-hidden
       data-testid="queue-tabs-skeleton"
-      className="flex gap-6 md:-ms-2.5"
+      className="flex w-full border-b border-border"
     >
       {["w-[52px]", "w-[62px]"].map((w) => (
-        <span key={w} className="flex h-9 items-center px-2.5">
+        <span key={w} className="flex h-11 flex-1 items-center justify-center">
           <Bone className={clsx("h-3.5 rounded-pill", w)} />
         </span>
       ))}
