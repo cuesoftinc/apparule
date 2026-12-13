@@ -2,6 +2,7 @@
 
 // Event invites (R23): the invited designer's inbox with Accept and Decline.
 // An accepted designer joins the event's line-up.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { Lock, MailOpen } from "@/components/icons";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { AppPage } from "@/components/dashboard/page-scaffold";
@@ -10,7 +11,7 @@ import { SkeletonBlock } from "@/components/ui/Skeleton";
 import { TILE_ASPECT } from "@/components/ui/tile-shape";
 import { useMyInvites } from "@/controllers/use-invites";
 import { formatDayYear } from "./live-format";
-import { LIVE_PHONE_COLUMN, LivePageHeader, LiveState } from "./live-page";
+import { LIVE_PHONE_COLUMN, LiveState } from "./live-page";
 import { TileGrid } from "./live-parts";
 import { EventTile, PillButton } from "./organiser-parts";
 import clsx from "clsx";
@@ -51,7 +52,7 @@ export function InviteInboxScreen() {
           data-state="denied"
           className="flex flex-1 flex-col"
         >
-          <LivePageHeader
+          <PageHeader
             title={t("Event Invites")}
             back={{ label: N_("Back to events"), href: HOME }}
           />
@@ -78,7 +79,7 @@ export function InviteInboxScreen() {
         data-state={status}
         className="flex min-h-0 flex-1 flex-col"
       >
-        <LivePageHeader
+        <PageHeader
           title={t("Event Invites")}
           back={{ label: N_("Back to events"), href: HOME }}
         />

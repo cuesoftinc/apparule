@@ -38,11 +38,7 @@ import { EditHeightDialog } from "./HeightDialogs";
 import { HistoryDialog, sessionSummary } from "./HistoryDialog";
 import { ManualEntryDialog } from "./ManualEntryDialog";
 import { swavesPasteText } from "./swaves-paste";
-import {
-  MeasurementsHeader,
-  MeasurementsPanel,
-  VaultHelpLink,
-} from "./MeasurementsPanel";
+import { MeasurementsPanel, VaultHelpLink } from "./MeasurementsPanel";
 import { VaultSkeleton } from "./VaultSkeleton";
 import {
   completeSessions,
@@ -316,20 +312,12 @@ export function VaultView({
     </>
   );
 
-  // The phone header below 744, the page header from 744.
   const header = (
-    <>
-      <MeasurementsHeader
-        onBack={back}
-        title={measure ? t("Measure") : t("Vault")}
-        className="flex md:hidden"
-      />
-      <PageHeader
-        title={measure ? t("Measure") : t("Vault")}
-        hideOnPhone
-        actions={<VaultHelpLink className="-me-2" />}
-      />
-    </>
+    <PageHeader
+      title={measure ? t("Measure") : t("Vault")}
+      back={{ onBack: back, hideFrom: "md" }}
+      action={<VaultHelpLink className="-me-2 max-sm:hidden" />}
+    />
   );
 
   if (vault.loading) {

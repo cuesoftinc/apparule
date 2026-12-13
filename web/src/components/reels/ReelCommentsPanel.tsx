@@ -52,7 +52,7 @@ function CommentRowsSkeleton() {
   );
 }
 
-function Skeleton() {
+function CommentsSkeleton() {
   const t = useT();
   return (
     <div
@@ -172,7 +172,7 @@ export function ReelCommentsPanel({
         className="relative min-h-0 flex-1 overflow-y-auto pb-bar-inset"
         data-testid="reel-comment-list"
       >
-        {comments.status === "loading" ? <Skeleton /> : null}
+        {comments.status === "loading" ? <CommentsSkeleton /> : null}
         {comments.status === "error" ? (
           <div
             role="alert"

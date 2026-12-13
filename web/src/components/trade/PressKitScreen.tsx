@@ -3,13 +3,11 @@
 // A designer's or an event's press kit (the phone app's Press Kit): the
 // biography, the approved pictures and the contacts. Its owner edits it and
 // decides whether it shows; a reader sees the contacts only as verified press.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { useRouter } from "next/navigation";
 import { Download, UserRound } from "@/components/icons";
 import { KitForm } from "@/components/dashboard/settings/PressKitPane";
-import {
-  PaneHeader,
-  RowsSkeleton,
-} from "@/components/dashboard/settings/PaneParts";
+import { RowsSkeleton } from "@/components/dashboard/settings/PaneParts";
 import { SettingsRow } from "@/components/dashboard/settings/SettingsRow";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
@@ -158,10 +156,9 @@ export function PressKitScreen({ target }: { target: PressKitTarget }) {
       className="mx-auto flex min-w-0 max-w-[640px] flex-1 flex-col"
       data-testid="press-kit-screen"
     >
-      <PaneHeader
+      <PageHeader
         title={t("pressKitTitle")}
-        onBack={() => router.back()}
-        headingLevel={1}
+        back={{ onBack: () => router.back() }}
       />
       {state.status === "loading" ? (
         <RowsSkeleton sections={[3]} />

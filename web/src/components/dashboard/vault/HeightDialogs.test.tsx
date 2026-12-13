@@ -108,7 +108,7 @@ describe("HeightStepDialog", () => {
   it("the cm switch shows one box with the same height", () => {
     const onContinue = vi.fn();
     render(<Step onContinue={onContinue} />);
-    fireEvent.click(screen.getByRole("button", { name: "cm" }));
+    fireEvent.click(screen.getByRole("radio", { name: "cm" }));
     expect(screen.getByTestId("height-field-cm")).toHaveValue("173");
     expect(screen.queryByTestId("height-field-ft")).toBeNull();
     expect(

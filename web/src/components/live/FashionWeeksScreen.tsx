@@ -7,12 +7,14 @@
 // its own route with its own title row. A list that is empty or failed takes
 // the whole body, its state centred in the space left. Under 744 the phone
 // layout is kept as drawn.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import clsx from "clsx";
 import { Calendar } from "@/components/icons";
 import { useRef, useState } from "react";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { AppPage, PageToolbar } from "@/components/dashboard/page-scaffold";
 import { Chip } from "@/components/ui/Chip";
+import { ChipGroup } from "@/components/ui/ChipGroup";
 import { WeekPictureStrip } from "./WeekPictureStrip";
 import { SkeletonBlock } from "@/components/ui/Skeleton";
 import { useFashionWeek, useFashionWeeks } from "@/controllers/use-events";
@@ -22,7 +24,7 @@ import {
   EventRow,
   FashionWeekCard,
   LiveEventTile,
-  SectionHead,
+  SECTION_HEAD,
   TileGrid,
   FashionWeekCardSkeleton,
   TileGridSkeleton,
@@ -30,12 +32,12 @@ import {
 import {
   ItemTitleRow,
   LIVE_PHONE_COLUMN,
-  LivePageHeader,
   LiveState,
   SPLIT_LIST,
 } from "./live-page";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { SectionHead } from "@/components/ui/SectionHead";
 
 const HOME = "/dashboard/fashion-weeks";
 
@@ -68,7 +70,7 @@ function matches(week: FashionWeek, filter: WeekFilter): boolean {
   return week.country === filter.country;
 }
 
-function Chips({
+function WeekFilterChips({
   weeks,
   filter,
   onChange,
@@ -81,23 +83,18 @@ function Chips({
 }) {
   const t = useT();
   return (
-    <div
-      role="group"
-      aria-label={t("Filter fashion weeks")}
-      className="-mt-1.5 flex gap-2 overflow-x-auto [scrollbar-width:none] md:mt-0"
-    >
-      {filtersOf(weeks).map((f) => (
-        <Chip
-          key={typeof f.key === "string" ? f.key : `country:${f.key.country}`}
-          label={f.label}
-          aria-disabled={disabled || undefined}
-          tabIndex={disabled ? -1 : undefined}
-          className={disabled ? "pointer-events-none" : undefined}
-          kind={sameFilter(filter, f.key) ? "selected" : "default"}
-          onClick={() => onChange(f.key)}
-        />
-      ))}
-    </div>
+    <ChipGroup
+      label={t("Filter fashion weeks")}
+      className="-mt-1.5 md:mt-0"
+      options={filtersOf(weeks).map((f) => ({
+        key: typeof f.key === "string" ? f.key : `country:${f.key.country}`,
+        label: f.label,
+        value: f.key,
+      }))}
+      isSelected={(value) => sameFilter(filter, value)}
+      onSelect={onChange}
+      disabled={disabled}
+    />
   );
 }
 
@@ -105,7 +102,7 @@ function Chips({
 const WEEKS_LIST =
   "mt-4 flex flex-col gap-4 md:mt-0 md:grid md:grid-cols-2 min-[880px]:flex";
 
-function ListSkeleton() {
+function WeeksListSkeleton() {
   return (
     <ul aria-hidden data-testid="fashion-weeks-skeleton" className={WEEKS_LIST}>
       {[0, 1].map((i) => (
@@ -262,9 +259,10 @@ function WeekPane({
                 className="scroll-mt-4"
               >
                 <SectionHead
+                  variant="display"
+                  className={SECTION_HEAD}
                   title={t("Events")}
-                  actionLabel={t("See All")}
-                  href={`/dashboard/events?week=${week.slug}`}
+                  seeAll={{ href: `/dashboard/events?week=${week.slug}` }}
                 />
                 {week.events && week.events.length > 0 ? (
                   <ul
@@ -342,13 +340,13 @@ export function FashionWeeksScreen({
             selectedSlug && "hidden min-[880px]:flex",
           )}
         >
-          <LivePageHeader
+          <PageHeader
             title={t("Fashion Weeks")}
             back={{ label: N_("Back to runways"), href: "/dashboard/live" }}
           />
           {chips ? (
             <PageToolbar className="max-md:px-page">
-              <Chips
+              <WeekFilterChips
                 weeks={weeks}
                 filter={weeks ? filter : "all"}
                 onChange={setFilter}
@@ -415,7 +413,7 @@ export function FashionWeeksScreen({
                 selectedSlug && "hidden min-[880px]:block",
               )}
             >
-              {status === "loading" ? <ListSkeleton /> : null}
+              {status === "loading" ? <WeeksListSkeleton /> : null}
               {status === "error" ? (
                 <AdsStateMessage
                   bodyClassName="max-w-[280px]"

@@ -5,6 +5,7 @@
 // (shared from the client's account, typed by hand, or two photos taken on
 // their behalf with height and optional weight, R38), the history of every
 // session, and the client's orders with this designer.
+import { SectionHead } from "@/components/ui/SectionHead";
 import { Chip } from "@/components/ui/Chip";
 import { IconButton } from "@/components/ui/IconButton";
 import { useMemo, useState } from "react";
@@ -28,13 +29,7 @@ import { DefaultAvatarArt } from "@/components/ui/DefaultAvatarArt";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { humanizeMeasureName } from "@/components/ui/ManualMeasureRow";
 import { SkeletonBlock } from "@/components/ui/Skeleton";
-import {
-  AppPage,
-  PageBody,
-  PageHeader,
-  PageState,
-  SectionTitle,
-} from "../../page-scaffold";
+import { AppPage, PageBody, PageHeader, PageState } from "../../page-scaffold";
 import { useToasts } from "../../toast-context";
 import { CaptureFlow, type CaptureStage } from "../../vault/CaptureFlow";
 import { CaptureOptionsDialog } from "../../vault/CaptureOptionsDialog";
@@ -96,7 +91,7 @@ function Panel({
       aria-label={title}
       className={clsx("flex min-w-0 flex-col gap-3", className)}
     >
-      <SectionTitle actions={actions}>{title}</SectionTitle>
+      <SectionHead variant="title" actions={actions} title={title} />
       {children}
     </section>
   );

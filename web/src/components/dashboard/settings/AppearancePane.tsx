@@ -2,6 +2,7 @@
 
 // Appearance (B7): System, Light or Dark, kept on the device. Radio rows
 // with arrow-key movement; no native radio.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { Pressable } from "@/components/ui/Pressable";
 import { useRef } from "react";
 import { useRouter } from "next/navigation";
@@ -10,7 +11,6 @@ import { type ThemePreference, useTheme } from "@/design/ThemeProvider";
 import { ENDONYMS, LOCALES, negotiate, type Locale } from "@/i18n/config";
 import { accountRepo } from "@/models/repositories/account-repo";
 import { useI18n } from "@/i18n/I18nProvider";
-import { PaneHeader } from "./PaneParts";
 import { SETTINGS_HOME } from "./settings-nav";
 import { N_ } from "@/i18n/marker";
 
@@ -98,10 +98,10 @@ export function AppearancePane() {
       className="flex min-w-0 flex-1 flex-col"
       data-testid="appearance-pane"
     >
-      <PaneHeader
+      <PageHeader
         title={t("Appearance")}
-        onBack={() => router.push(SETTINGS_HOME)}
-        hideBackOnWide
+        back={{ onBack: () => router.push(SETTINGS_HOME), hideFrom: "split" }}
+        headingLevel={2}
       />
       <div
         role="radiogroup"

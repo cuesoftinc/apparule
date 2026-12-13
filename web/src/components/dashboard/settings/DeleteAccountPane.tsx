@@ -2,6 +2,7 @@
 
 // Delete Account (B7): what gets deleted, then a typed DELETE confirmation.
 // The account is removed after 30 days; signing in before then cancels it.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { ButtonGroup } from "@/components/ui/ButtonGroup";
 import { Field } from "@/components/ui/FormRow";
 import { Input } from "@/components/ui/Input";
@@ -16,7 +17,7 @@ import { DELETED, KEPT_ANCHOR, KEPT_NOTE } from "@/lib/account-deletion";
 import { DELETE_ACCOUNT_PATH } from "@/lib/support";
 import { useSettingsData } from "./settings-context";
 import { Button } from "@/components/ui/Button";
-import { PaneHeader, PANE_FORM } from "./PaneParts";
+import { PANE_FORM } from "./PaneParts";
 import { Bone } from "@/components/ui/Skeleton";
 import { useT } from "@/i18n/I18nProvider";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -105,9 +106,12 @@ export function DeleteAccountView({
       className="flex min-w-0 flex-1 flex-col"
       data-testid="delete-pane"
     >
-      <PaneHeader
+      <PageHeader
         title={t("Delete Account")}
-        onBack={() => (step === "confirm" ? setStep("review") : onKeep())}
+        back={{
+          onBack: () => (step === "confirm" ? setStep("review") : onKeep()),
+        }}
+        headingLevel={2}
       />
       {loadFailed ? (
         <>

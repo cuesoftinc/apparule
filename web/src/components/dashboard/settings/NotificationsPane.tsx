@@ -2,6 +2,7 @@
 
 // Notifications (B7): per-event switches, optimistic with rollback (MI-18).
 // Payment receipts and delivery confirmations are always sent.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { useRouter } from "next/navigation";
 import {
   Calendar,
@@ -16,7 +17,7 @@ import {
 import type { NotificationPrefs } from "@/models";
 import { Switch } from "@/components/ui/Switch";
 import { useToasts } from "../toast-context";
-import { PaneHeader, RowsSkeleton } from "./PaneParts";
+import { RowsSkeleton } from "./PaneParts";
 import { GroupTitle, SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
@@ -64,10 +65,10 @@ export function NotificationsPane() {
       className="flex min-w-0 flex-1 flex-col"
       data-testid="notifications-pane"
     >
-      <PaneHeader
+      <PageHeader
         title={t("Notifications")}
-        onBack={() => router.push(SETTINGS_HOME)}
-        hideBackOnWide
+        back={{ onBack: () => router.push(SETTINGS_HOME), hideFrom: "split" }}
+        headingLevel={2}
       />
       {loading ? (
         <RowsSkeleton sections={[4, 2, 1]} trailing="switch" detail={false} />

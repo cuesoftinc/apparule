@@ -1,6 +1,6 @@
 "use client";
 
-// Popover / MenuItem — design.md §8.2b: item default / destructive /
+// Popover / MenuItem — Figma 96:1190 h-40, px-12, gap-10, 16px glyph; design.md §8.2b: item default / destructive /
 // with-icon · contexts: PostCard ⋯ overflow (report/share), copy-link
 // (MI-9 desktop), recent-searches dropdown. Desktop popover; mobile
 // surfaces reuse rows inside a Sheet. Radix popover supplies behavior.
@@ -79,14 +79,14 @@ export function MenuItem({
   testId,
 }: MenuItemProps) {
   const className = clsx(
-    "flex w-full items-center gap-3 px-4 py-2.5 text-start text-body",
+    "flex min-h-10 w-full items-center gap-2.5 px-3 text-start text-body",
     "transition-colors duration-120 ease-standard hover:bg-border/30 active:bg-pressed disabled:opacity-50",
     "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
     destructive ? "text-error" : "text-text",
   );
   const content = (
     <>
-      {Icon ? <Icon size={18} className="shrink-0" aria-hidden /> : null}
+      {Icon ? <Icon size={16} className="shrink-0" aria-hidden /> : null}
       {label}
     </>
   );

@@ -3,6 +3,7 @@
 // Measurement Sharing (R5): the designers that asked to see the caller's
 // measurements, the ones that can, and a way to share with a designer first.
 // Each share is the caller's consent and ends the moment they stop it.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Ruler } from "@/components/icons";
@@ -13,7 +14,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { shareLine } from "@/components/dashboard/studio/clients/client-book-data";
 import { useToasts } from "../toast-context";
-import { PaneHeader, RowsSkeleton } from "./PaneParts";
+import { RowsSkeleton } from "./PaneParts";
 import { GroupTitle, SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useT } from "@/i18n/I18nProvider";
@@ -84,10 +85,10 @@ export function MeasurementSharingPane() {
       className="flex min-w-0 flex-1 flex-col"
       data-testid="measurement-sharing-pane"
     >
-      <PaneHeader
+      <PageHeader
         title={t("Measurement Sharing")}
-        onBack={() => router.push(SETTINGS_HOME)}
-        hideBackOnWide
+        back={{ onBack: () => router.push(SETTINGS_HOME), hideFrom: "split" }}
+        headingLevel={2}
       />
       {data.loading ? (
         <RowsSkeleton sections={[1, 2]} />

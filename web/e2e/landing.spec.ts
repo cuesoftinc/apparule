@@ -251,11 +251,11 @@ test.describe("Landing — cards match the in-app redesigns", () => {
       "#marketplace article[aria-label^='Sample post']",
     );
     await post.scrollIntoViewIfNeeded();
-    const ring = post.locator("[data-story-ring]");
+    const ring = post.locator("[data-kind='unseen'][data-size='32']");
     const ringStyle = await ring.evaluate((el) => {
-      const style = getComputedStyle(el);
+      const style = getComputedStyle(el.firstElementChild!);
       const box = el.getBoundingClientRect();
-      const photo = el.firstElementChild!.getBoundingClientRect();
+      const photo = el.lastElementChild!.getBoundingClientRect();
       return {
         border: style.borderTopStyle,
         width: style.borderTopWidth,

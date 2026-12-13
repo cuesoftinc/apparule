@@ -108,11 +108,7 @@ export function TabList<T extends string>({
               fill ? "flex-1 rounded-sm" : "rounded-card px-2.5",
               onMedia ? "active:opacity-80" : "active:bg-pressed",
               fill ? "hover:bg-hover" : null,
-              selected
-                ? "font-semibold"
-                : fill
-                  ? "font-semibold"
-                  : "font-medium",
+              selected ? "font-semibold" : fill ? "font-normal" : "font-medium",
               onMedia
                 ? selected
                   ? "text-on-media"

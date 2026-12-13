@@ -182,7 +182,7 @@ const HELPER = N_(
 );
 
 /** Starting: the form's own rows as skeletons, row for row (LV3). */
-function PaneFormSkeleton() {
+function GoLiveFormSkeleton() {
   const t = useT();
   return (
     <div
@@ -336,7 +336,7 @@ export function GoLiveScreen() {
     >
       <PageBody className="px-page pb-10 md:px-0 md:pb-0">
         {busy ? (
-          <PaneFormSkeleton />
+          <GoLiveFormSkeleton />
         ) : (
           <form
             className={CREATOR_PICTURE_FORM_GRID}

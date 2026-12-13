@@ -2,15 +2,13 @@
 
 // A designer's wholesale collection for a buyer: terms, the looks with their
 // prices (locked until staff verify the buyer) and a form to start an inquiry.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Shirt } from "@/components/icons";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
-import {
-  PaneHeader,
-  RowsSkeleton,
-} from "@/components/dashboard/settings/PaneParts";
+import { RowsSkeleton } from "@/components/dashboard/settings/PaneParts";
 import {
   GroupTitle,
   SettingsRow,
@@ -139,14 +137,13 @@ export function CollectionScreen({ username }: { username: string }) {
       className="mx-auto flex min-w-0 max-w-[640px] flex-1 flex-col"
       data-testid="collection-screen"
     >
-      <PaneHeader
+      <PageHeader
         title={
           state.status === "ready"
             ? state.data.designer.display_name
             : t("wholesaleTitle")
         }
-        onBack={() => router.back()}
-        headingLevel={1}
+        back={{ onBack: () => router.back() }}
       />
       {state.status === "loading" ? (
         <RowsSkeleton sections={[3]} />

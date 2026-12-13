@@ -6,7 +6,7 @@
 // and Report Group. Loading, Error and No Access are states of the panel.
 import { ButtonLink } from "@/components/ui/Button";
 import { Pressable } from "@/components/ui/Pressable";
-import * as RadixDialog from "@radix-ui/react-dialog";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import clsx from "clsx";
 import {
   Bell,
@@ -323,41 +323,18 @@ export function GroupInfoPanel({
           {t("Report Group")}
         </Pressable>
       </div>
-      <RadixDialog.Root open={confirmLeave} onOpenChange={setConfirmLeave}>
-        <RadixDialog.Portal>
-          <RadixDialog.Overlay className="fixed inset-0 z-40 bg-scrim/40" />
-          <RadixDialog.Content
-            aria-describedby={undefined}
-            className="fixed start-[calc(50%+var(--rail-half))] top-1/2 z-40 flex w-[min(360px,calc(100vw-32px))] -translate-x-1/2 rtl:translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-3xl bg-bg-elev p-6 shadow-lg"
-          >
-            <RadixDialog.Title className="font-display text-body-lg font-bold text-text">
-              {t("Leave this group?")}
-            </RadixDialog.Title>
-            <p className="text-body text-text-2">
-              {t("You won’t get new messages from it.")}
-            </p>
-            <div className="flex gap-2">
-              <Button
-                kind="secondary"
-                className="flex-1"
-                onClick={() => setConfirmLeave(false)}
-              >
-                {t("Cancel")}
-              </Button>
-              <Button
-                kind="destructive"
-                className="flex-1"
-                onClick={() => {
-                  setConfirmLeave(false);
-                  onLeave();
-                }}
-              >
-                {t("Leave Group")}
-              </Button>
-            </div>
-          </RadixDialog.Content>
-        </RadixDialog.Portal>
-      </RadixDialog.Root>
+      <ConfirmDialog
+        open={confirmLeave}
+        onOpenChange={setConfirmLeave}
+        title={t("Leave this group?")}
+        body={t("You won’t get new messages from it.")}
+        confirmLabel={t("Leave Group")}
+        destructive
+        onConfirm={() => {
+          setConfirmLeave(false);
+          onLeave();
+        }}
+      />
     </section>
   );
 }

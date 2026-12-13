@@ -9,15 +9,11 @@
 // from (Go Live). The form lays out with CREATOR_FORM_GRID: the picture
 // (camera preview, cover) beside the fields from 900, the fields at a
 // readable width.
-import { IconButton } from "@/components/ui/IconButton";
 import clsx from "clsx";
-import { ChevronLeft } from "@/components/icons";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
-import { AdsHeader } from "@/components/ads/AdsHeader";
 import { AppPage, PageHeader } from "@/components/dashboard/page-scaffold";
 import { SkeletonBlock } from "@/components/ui/Skeleton";
-import { useT } from "@/i18n/I18nProvider";
 
 /** The picture takes the room left; the fields stay readable. */
 export const CREATOR_FORM_GRID =
@@ -29,30 +25,6 @@ export const CREATOR_PICTURE_FORM_GRID =
 
 /** The row of the fields column a toggle sits on: icon on the field edge. */
 export const CREATOR_TOGGLE_ROW = "flex items-center gap-3 py-3";
-
-/** The phone header of a destination: the arrow goes back in history. */
-function PhoneBackHeader({ title }: { title: string }) {
-  const t = useT();
-  const router = useRouter();
-  return (
-    <header className="grid h-[76px] grid-cols-[1fr_auto_1fr] items-center px-4 pt-4 md:hidden">
-      <IconButton
-        size="md"
-        type="button"
-        aria-label={t("Back")}
-        onClick={() => {
-          if (window.history.length > 1) router.back();
-          else router.push("/dashboard");
-        }}
-        className="focus-visible:ring-2 focus-visible:ring-accent"
-      >
-        <ChevronLeft size={24} aria-hidden />
-      </IconButton>
-      <h1 className="text-body-lg font-bold text-text">{title}</h1>
-      <div />
-    </header>
-  );
-}
 
 export function CreatorPage({
   testId,
@@ -69,6 +41,10 @@ export function CreatorPage({
   children: ReactNode;
 }) {
   const router = useRouter();
+  const goBack = () => {
+    if (window.history.length > 1) router.back();
+    else router.push("/dashboard");
+  };
   return (
     <div
       data-testid={testId}
@@ -76,26 +52,12 @@ export function CreatorPage({
       className="flex w-full flex-col"
     >
       <AppPage className="max-md:min-h-screen">
-        {drillIn ? (
-          <AdsHeader
-            title={title}
-            backHref={drillIn.href}
-            backLabel={drillIn.label}
-            className="px-4 md:hidden"
-          />
-        ) : (
-          <PhoneBackHeader title={title} />
-        )}
         <PageHeader
           title={title}
-          hideOnPhone
           back={
             drillIn
-              ? {
-                  label: drillIn.label,
-                  onBack: () => router.push(drillIn.href),
-                }
-              : undefined
+              ? { label: drillIn.label, href: drillIn.href }
+              : { onBack: goBack, hideFrom: "md" }
           }
         />
         {children}

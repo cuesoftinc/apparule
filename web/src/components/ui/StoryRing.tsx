@@ -4,6 +4,7 @@
 // Kinds Unseen (violet ring), Seen (hairline ring), Live (violet ring + red
 // LIVE badge), Own Add (own avatar + plus badge); sizes L 72, M 56, S 32.
 import clsx from "clsx";
+import type { ReactNode } from "react";
 import Image from "next/image";
 import { Plus } from "@/components/icons";
 import { DefaultAvatarArt } from "./DefaultAvatarArt";
@@ -19,6 +20,10 @@ export interface StoryRingProps {
   wide?: boolean;
   name: string;
   src?: string | null;
+  /** Ring width in px, where a Figma master draws it differently from the default. */
+  stroke?: number;
+  /** The photo, drawn by the caller (the landing's own picture files); replaces `src`. */
+  children?: ReactNode;
   className?: string;
 }
 
@@ -43,10 +48,12 @@ export function StoryRing({
   size = 72,
   wide = false,
   src,
+  stroke: strokeWidth,
+  children,
   className,
 }: StoryRingProps) {
   const ringed = kind !== "own-add";
-  const stroke = size === 72 ? 3 : size === 56 ? 2.5 : 1.5;
+  const stroke = strokeWidth ?? (size === 72 ? 3 : size === 56 ? 2.5 : 1.5);
   const inset = size === 72 ? 6 : size === 56 ? 5 : 4;
   const photo = ringed ? size - inset * 2 : size;
   // !important beats the inline phone size from 744 only.
@@ -81,7 +88,9 @@ export function StoryRing({
           wide && widePhoto,
         )}
       >
-        {src ? (
+        {children ? (
+          children
+        ) : src ? (
           <Image
             src={src}
             alt=""

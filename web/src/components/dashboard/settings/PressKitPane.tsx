@@ -2,12 +2,13 @@
 
 // A designer's press kit: biography, contacts for verified press, whether
 // visitors see it, and the approved pictures.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
+import { RemoveBadge } from "@/components/ui/RemoveBadge";
 import { FileInput } from "@/components/ui/Input";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ImagePlus, X } from "@/components/icons";
+import { ImagePlus } from "@/components/icons";
 import { GridTile, PICTURE_GRID } from "@/components/ui/GridTile";
-import { Pressable } from "@/components/ui/Pressable";
 import { SkeletonBlock } from "@/components/ui/Skeleton";
 import { useAuth } from "@/auth/AuthContext";
 import { Banner } from "@/components/ui/Banner";
@@ -17,7 +18,8 @@ import { Switch } from "@/components/ui/Switch";
 import { usePressKit } from "@/controllers/use-trade";
 import { useT } from "@/i18n/I18nProvider";
 import type { PressKit } from "@/models/entities/trade";
-import { DesignerOnlyState, PaneHeader, RowsSkeleton } from "./PaneParts";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { RowsSkeleton } from "./PaneParts";
 import { GroupTitle, SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 import { TextLine } from "./TradeParts";
@@ -53,14 +55,10 @@ function PictureList({
       {pictures.map((picture) => (
         <li key={picture.id} className="relative">
           <GridTile src={picture.url ?? ""} alt={picture.caption || fallback} />
-          <Pressable
-            type="button"
-            aria-label={`${t("Remove")}: ${picture.caption || fallback}`}
+          <RemoveBadge
+            label={`${t("Remove")}: ${picture.caption || fallback}`}
             onClick={() => onRemove(picture.id)}
-            className="absolute end-1 top-1 grid size-7 cursor-pointer place-items-center rounded-pill bg-media-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/70 active:bg-scrim motion-reduce:transition-none"
-          >
-            <X size={16} aria-hidden />
-          </Pressable>
+          />
         </li>
       ))}
       {uploading ? (
@@ -251,10 +249,10 @@ function DesignerPressKit() {
       className="flex min-w-0 flex-1 flex-col"
       data-testid="press-kit-pane"
     >
-      <PaneHeader
+      <PageHeader
         title={t("pressKitTitle")}
-        onBack={() => router.push(SETTINGS_HOME)}
-        hideBackOnWide
+        back={{ onBack: () => router.push(SETTINGS_HOME), hideFrom: "split" }}
+        headingLevel={2}
       />
       {kit.state.status === "loading" ? (
         <RowsSkeleton sections={[3]} />
@@ -283,17 +281,21 @@ export function PressKitPane() {
       className="flex min-w-0 flex-1 flex-col"
       data-testid="press-kit-pane"
     >
-      <PaneHeader
+      <PageHeader
         title={t("pressKitTitle")}
-        onBack={() => router.push(SETTINGS_HOME)}
-        hideBackOnWide
+        back={{ onBack: () => router.push(SETTINGS_HOME), hideFrom: "split" }}
+        headingLevel={2}
       />
-      <DesignerOnlyState
+      <EmptyState
+        context="notice"
+        role="status"
         icon={ImagePlus}
+        className="flex-1 justify-center"
         line={t(
           "Press kits are for designer profiles. Become a designer to publish one.",
         )}
-        onBecome={() => router.push("/dashboard/settings/designer")}
+        ctaLabel={t("Become a Designer")}
+        onCta={() => router.push("/dashboard/settings/designer")}
       />
     </section>
   );

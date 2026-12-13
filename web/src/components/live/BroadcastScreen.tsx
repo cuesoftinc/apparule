@@ -3,6 +3,7 @@
 // Go Live · Broadcast (LV4, pages.md D-4): the host's room: LIVE badge and
 // viewer count over the camera, the chat, and the control bar (flip, mute,
 // camera, End). Ending asks first, then opens the summary.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { ButtonGroup } from "@/components/ui/ButtonGroup";
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
@@ -16,7 +17,6 @@ import {
 } from "@/components/icons";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { AdsHeader } from "@/components/ads/AdsHeader";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
@@ -102,10 +102,9 @@ export function BroadcastScreen({ id }: { id: string }) {
   if (state.phase === "unavailable") {
     return (
       <LiveColumn testId="broadcast-denied" state="denied">
-        <AdsHeader
+        <PageHeader
           title={t("Go Live")}
-          backHref="/dashboard/live"
-          backLabel={t("Back to runways")}
+          back={{ href: "/dashboard/live", label: t("Back to runways") }}
         />
         <AdsStateMessage
           bodyClassName="max-w-[280px]"

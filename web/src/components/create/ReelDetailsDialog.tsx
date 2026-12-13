@@ -3,14 +3,14 @@
 // Reel Creator details (Figma "New Reel", its Loading, Error and No Access
 // frames): the trim bar, the cover, the caption, the tagged look with its
 // price, the rules note and Post Reel. Designers only.
-import { CircleAlert } from "@/components/icons";
+import { CircleAlert, Lock } from "@/components/icons";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { currencySymbol, formatMoney } from "@/lib/format";
 import type { OwnLook } from "@/controllers/use-own-looks";
 import { CoverPicker } from "./CoverPicker";
 import { Sheet } from "@/components/ui/Sheet";
-import { CreatorState } from "./CreatorState";
+import { EmptyState } from "@/components/ui/EmptyState";
 import {
   DialogField,
   TextAreaField,
@@ -75,15 +75,15 @@ export function ReelDetailsDialog({
         title={t("New Reel")}
         testId="reel-details"
       >
-        <CreatorState
-          kind="locked"
-          state="reel-no-access"
-          className="py-12"
+        <EmptyState
+          context="notice"
+          role="status"
+          icon={Lock}
           title={t("Reels are for designers")}
-          body={t("Become a designer to post Reels and tag your looks.")}
-          actionLabel={t("Become a Designer")}
-          actionHref="/dashboard/designer/onboarding"
-          onAction={onBecomeDesigner}
+          line={t("Become a designer to post Reels and tag your looks.")}
+          ctaLabel={t("Become a Designer")}
+          ctaHref="/dashboard/designer/onboarding"
+          onCta={onBecomeDesigner}
         />
       </Sheet>
     );

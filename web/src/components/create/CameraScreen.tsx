@@ -10,6 +10,7 @@
 // start and tap again to stop.
 import { FileInput } from "@/components/ui/Input";
 import { Pressable } from "@/components/ui/Pressable";
+import { MediaToolButton } from "@/components/ui/MediaToolButton";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
 import {
@@ -20,7 +21,6 @@ import {
   Timer,
   X,
   Zap,
-  type IconComponent,
 } from "@/components/icons";
 import {
   useEffect,
@@ -49,37 +49,6 @@ const SELF_TIMER_SECONDS = 3;
 export function formatClock(ms: number): string {
   const total = Math.floor(ms / 1000);
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
-}
-
-function Tool({
-  icon: Icon,
-  label,
-  disabled,
-  pressed,
-  onClick,
-}: {
-  icon: IconComponent;
-  label: string;
-  disabled?: boolean;
-  pressed?: boolean;
-  onClick?: () => void;
-}) {
-  return (
-    <Pressable
-      type="button"
-      aria-label={label}
-      aria-pressed={pressed}
-      disabled={disabled}
-      onClick={onClick}
-      className={iconButtonClass("md", "on-media", pressed && "bg-media-pill")}
-    >
-      <Icon
-        size={20}
-        aria-hidden
-        className="drop-shadow-[0_1px_2px_rgba(14,18,32,0.55)]"
-      />
-    </Pressable>
-  );
 }
 
 export function CameraScreen({
@@ -345,14 +314,14 @@ export function CameraScreen({
             </div>
 
             <div className="absolute start-3 top-[88px] z-20 flex flex-col gap-0.5">
-              <Tool
+              <MediaToolButton
                 icon={Zap}
                 label={t("Flash")}
                 disabled={!ready || !torchSupported}
                 pressed={torchOn}
                 onClick={() => void toggleTorch()}
               />
-              <Tool
+              <MediaToolButton
                 icon={Timer}
                 label={t("Timer")}
                 disabled={!ready || recording}
@@ -360,12 +329,20 @@ export function CameraScreen({
                 onClick={() => setSelfTimer((on) => !on)}
               />
               {kind === "story" ? (
-                <Tool icon={Sparkles} label={t("Effects")} disabled />
+                <MediaToolButton
+                  icon={Sparkles}
+                  label={t("Effects")}
+                  disabled
+                />
               ) : (
                 <>
-                  <Tool icon={Sparkles} label={t("Effects")} disabled />
+                  <MediaToolButton
+                    icon={Sparkles}
+                    label={t("Effects")}
+                    disabled
+                  />
                   {designer ? (
-                    <Tool
+                    <MediaToolButton
                       icon={Shirt}
                       label={t("Tag a look")}
                       disabled={!ready || recording}

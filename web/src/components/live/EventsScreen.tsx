@@ -6,6 +6,7 @@
 // shows at a time, the event on its own route with its own title row. A list
 // that is empty or failed takes the whole body, its state centred in the
 // space left. Under 744 the phone layout is kept as drawn.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import clsx from "clsx";
 import { Calendar } from "@/components/icons";
 import { useCallback, useState } from "react";
@@ -13,7 +14,6 @@ import { useAuth } from "@/auth/AuthContext";
 import { AdsHeaderAction } from "@/components/ads/AdsHeader";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { AppPage, PageToolbar } from "@/components/dashboard/page-scaffold";
-import { Chip } from "@/components/ui/Chip";
 import { PagedFooter } from "@/components/ui/PagedFooter";
 import { SkeletonBlock } from "@/components/ui/Skeleton";
 import {
@@ -25,13 +25,13 @@ import {
   type EventFilter,
 } from "@/controllers/use-events";
 import type { EventItem } from "@/models/entities/live";
+import { ChipGroup } from "@/components/ui/ChipGroup";
 import { EventDetail, EventDetailSkeleton, RsvpChips } from "./EventDetail";
 import { EventCard, EventCardSkeleton, EventRow } from "./live-parts";
 import { PillLink } from "./organiser-parts";
 import {
   ItemTitleRow,
   LIVE_PHONE_COLUMN,
-  LivePageHeader,
   LiveState,
   SPLIT_LIST,
 } from "./live-page";
@@ -54,7 +54,7 @@ const sameFilter = (a: EventFilter, b: EventFilter) =>
   (a.kind !== "city" || (b.kind === "city" && a.city === b.city)) &&
   (a.kind !== "fashionWeek" || (b.kind === "fashionWeek" && a.slug === b.slug));
 
-function Chips({
+function EventFilterChips({
   filter,
   onChange,
   disabled,
@@ -65,28 +65,19 @@ function Chips({
 }) {
   const t = useT();
   return (
-    <div
-      role="group"
-      aria-label={t("Filter events")}
-      className="mt-2 flex gap-2 overflow-x-auto [scrollbar-width:none] md:mt-0"
-    >
-      {[
+    <ChipGroup
+      label={t("Filter events")}
+      className="mt-2 md:mt-0"
+      options={[
         ...(filter.kind === "fashionWeek"
           ? [{ label: N_("This Fashion Week"), filter }]
           : []),
         ...CHIPS,
-      ].map((c) => (
-        <Chip
-          key={c.label}
-          label={c.label}
-          aria-disabled={disabled || undefined}
-          tabIndex={disabled ? -1 : undefined}
-          className={disabled ? "pointer-events-none" : undefined}
-          kind={sameFilter(filter, c.filter) ? "selected" : "default"}
-          onClick={() => onChange(c.filter)}
-        />
-      ))}
-    </div>
+      ].map((c) => ({ key: c.label, label: c.label, value: c.filter }))}
+      isSelected={(value) => sameFilter(filter, value)}
+      onSelect={onChange}
+      disabled={disabled}
+    />
   );
 }
 
@@ -143,7 +134,7 @@ function EventRowSkeleton() {
   );
 }
 
-function ListSkeleton() {
+function EventsListSkeleton() {
   // Mirrors the loaded list box for box: the next event's card (cover, the
   // title and line, the going count with the Interested and Going chips),
   // then the rows at their 72 px pitch (Date Block, three lines, the 56 px
@@ -221,7 +212,7 @@ export function EventsScreen({
             selectedId && "hidden min-[880px]:flex",
           )}
         >
-          <LivePageHeader
+          <PageHeader
             title={t("Events")}
             back={{ label: N_("Back to runways"), href: "/dashboard/live" }}
             action={<HostAction />}
@@ -232,7 +223,7 @@ export function EventsScreen({
           />
           {chips ? (
             <PageToolbar className="max-md:px-page">
-              <Chips
+              <EventFilterChips
                 filter={filter}
                 onChange={setFilter}
                 disabled={status === "loading"}
@@ -296,7 +287,7 @@ export function EventsScreen({
                 selectedId && "hidden min-[880px]:block",
               )}
             >
-              {status === "loading" ? <ListSkeleton /> : null}
+              {status === "loading" ? <EventsListSkeleton /> : null}
               {status === "error" ? (
                 <AdsStateMessage
                   bodyClassName="max-w-[280px]"

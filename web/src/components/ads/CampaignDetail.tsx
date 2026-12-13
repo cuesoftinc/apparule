@@ -2,6 +2,7 @@
 
 // Campaign Detail pane (AD13): the status, the Spend Bar, the stats, the
 // Daily Chart, the details and the actions of one campaign.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -17,7 +18,6 @@ import { useAdCampaign } from "@/controllers/use-ads";
 import { formatCount } from "@/lib/format";
 import type { AdCampaign, AdReport } from "@/models/entities/ads";
 import { AdsHeaderAction } from "./AdsHeader";
-import { AdsPageHeader } from "./AdsPageHeader";
 import { AdsStateMessage } from "./AdsStateMessage";
 import { CampaignDetailSkeleton } from "./AdsSkeleton";
 import { AdStats } from "./AdStats";
@@ -96,14 +96,15 @@ export function CampaignDetailPane({
   );
 
   const header = (action?: ReactNode) => (
-    <AdsPageHeader
+    <PageHeader
       title={t("Campaign Detail")}
-      backHref={ADS_HOME}
-      backLabel={t("Back to campaigns")}
+      back={{
+        href: ADS_HOME,
+        label: t("Back to campaigns"),
+        hideFrom: "split",
+      }}
       action={action}
       headingLevel={2}
-      hideBackFrom="split"
-      className="px-2 md:px-0"
     />
   );
 

@@ -17,7 +17,7 @@ import {
   PageState,
 } from "@/components/dashboard/page-scaffold";
 import { useT } from "@/i18n/I18nProvider";
-import { PaneHeader, RowsSkeleton } from "./PaneParts";
+import { RowsSkeleton } from "./PaneParts";
 import { SettingsList } from "./SettingsList";
 import { SettingsProvider, useSettingsData } from "./settings-context";
 import { isSettingsIndex, paneForPath } from "./settings-nav";
@@ -68,7 +68,11 @@ function FrameBody({ children }: { children: ReactNode }) {
       >
         <PageHeader
           title={t("Settings")}
-          phoneBack={{ label: N_("Back to profile"), onBack: toProfile }}
+          back={{
+            hideFrom: "md",
+            label: N_("Back to profile"),
+            onBack: toProfile,
+          }}
         />
       </div>
       {placeholder && !settings.loading ? (
@@ -129,7 +133,11 @@ function FrameBody({ children }: { children: ReactNode }) {
               data-testid="settings-placeholder-pane"
               className="flex min-w-0 flex-1 flex-col"
             >
-              <PaneHeader title={t("Account and Data")} hideBackOnWide />
+              <PageHeader
+                title={t("Account and Data")}
+                back={{ hideFrom: "split" }}
+                headingLevel={2}
+              />
               <PlaceholderState sections={ACCOUNT_SECTIONS} />
             </section>
           ) : (

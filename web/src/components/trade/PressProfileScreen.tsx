@@ -2,14 +2,12 @@
 
 // An outlet's public press profile (GET /press/{username}): who they are, the
 // outlet, and the Verified Press badge once staff have checked it.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Avatar } from "@/components/ui/Avatar";
 import { RoleBadges } from "@/components/ui/VerifiedBadge";
-import {
-  PaneHeader,
-  RowsSkeleton,
-} from "@/components/dashboard/settings/PaneParts";
+import { RowsSkeleton } from "@/components/dashboard/settings/PaneParts";
 import { usePressPublicProfile } from "@/controllers/use-trade";
 import { useT } from "@/i18n/I18nProvider";
 import type { PressPublicProfile } from "@/models/entities/trade";
@@ -95,10 +93,9 @@ export function PressProfileScreen({ username }: { username: string }) {
       className="mx-auto flex min-w-0 max-w-[640px] flex-1 flex-col"
       data-testid="press-profile-screen"
     >
-      <PaneHeader
+      <PageHeader
         title={t("Press Profile")}
-        onBack={() => router.back()}
-        headingLevel={1}
+        back={{ onBack: () => router.back() }}
       />
       {state.status === "loading" ? (
         <RowsSkeleton sections={[3]} />

@@ -7,6 +7,7 @@
 import { Button } from "@/components/ui/Button";
 import { MediaInput } from "@/components/ui/Input";
 import { Pressable } from "@/components/ui/Pressable";
+import { MediaToolButton } from "@/components/ui/MediaToolButton";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
 import {
@@ -21,49 +22,13 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { CapturedMedia } from "@/controllers/use-creator-camera";
 import { formatMoney } from "@/lib/format";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { CreatorState } from "./CreatorState";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { STORY_TEXT_MAX } from "@/lib/creator-limits";
 import type { OwnLook } from "@/controllers/use-own-looks";
 import { useT } from "@/i18n/I18nProvider";
 import { iconButtonClass } from "@/components/ui/IconButton";
 
 export type Audience = "followers" | "everyone";
-
-function Tool({
-  icon: Icon,
-  label,
-  disabled,
-  pressed,
-  onClick,
-}: {
-  icon: typeof Type;
-  label: string;
-  disabled?: boolean;
-  pressed?: boolean;
-  onClick?: () => void;
-}) {
-  return (
-    <Pressable
-      type="button"
-      aria-label={label}
-      aria-pressed={pressed}
-      disabled={disabled}
-      onClick={onClick}
-      className={clsx(
-        "grid size-12 place-items-center rounded-pill bg-media-pill text-on-media transition-colors duration-120 ease-standard motion-reduce:transition-none",
-        "enabled:cursor-pointer enabled:hover:bg-scrim/60 enabled:active:bg-scrim/70",
-        "disabled:cursor-not-allowed disabled:text-on-media/70",
-        pressed && "bg-scrim/60",
-      )}
-    >
-      <Icon
-        size={22}
-        aria-hidden
-        className="drop-shadow-[0_1px_2px_rgba(14,18,32,0.55)]"
-      />
-    </Pressable>
-  );
-}
 
 function Frame({
   children,
@@ -156,9 +121,7 @@ export function StoryEditScreen({
           <X size={22} aria-hidden />
         </Pressable>
         <div className="w-[calc(100vw-32px)] overflow-hidden rounded-2xl bg-bg-elev md:w-[398px]">
-          <CreatorState
-            kind="error"
-            state="edit-error"
+          <ErrorState
             title={
               video
                 ? t("Couldn’t read this video")
@@ -169,10 +132,7 @@ export function StoryEditScreen({
                 ? t("Pick another video or try again.")
                 : t("Pick another photo or try again.")
             }
-            actionLabel={t("Try Again")}
-            onAction={onRetry}
-            primary
-            className="py-14"
+            onRetry={onRetry}
           />
         </div>
       </Frame>
@@ -244,21 +204,33 @@ export function StoryEditScreen({
         {shown ? (
           <>
             <div className="absolute end-3 top-[18px] z-20 flex flex-col gap-7">
-              <Tool
+              <MediaToolButton
+                variant="disc"
                 icon={Type}
                 label={t("Add text")}
                 pressed={typing}
                 onClick={() => setTyping((on) => !on)}
               />
               {onTagLook ? (
-                <Tool
+                <MediaToolButton
+                  variant="disc"
                   icon={Shirt}
                   label={t("Tag a look")}
                   onClick={onTagLook}
                 />
               ) : null}
-              <Tool icon={Sparkles} label={t("Effects")} disabled />
-              <Tool icon={Ellipsis} label={t("More")} disabled />
+              <MediaToolButton
+                variant="disc"
+                icon={Sparkles}
+                label={t("Effects")}
+                disabled
+              />
+              <MediaToolButton
+                variant="disc"
+                icon={Ellipsis}
+                label={t("More")}
+                disabled
+              />
             </div>
 
             <div className="absolute inset-x-4 bottom-[100px] z-20 flex flex-col items-start gap-3">

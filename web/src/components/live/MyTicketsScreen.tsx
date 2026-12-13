@@ -2,6 +2,7 @@
 
 // My Tickets (R23): every ticket the viewer bought, a 3:4 card each with its
 // code.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { Ticket } from "@/components/icons";
 import clsx from "clsx";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
@@ -13,7 +14,7 @@ import { TILE_ASPECT } from "@/components/ui/tile-shape";
 import { useMyTickets } from "@/controllers/use-tickets";
 import { copyText } from "@/lib/copy-text";
 import { formatDayYear } from "./live-format";
-import { LIVE_PHONE_COLUMN, LivePageHeader } from "./live-page";
+import { LIVE_PHONE_COLUMN } from "./live-page";
 import { TileGrid } from "./live-parts";
 import { EventTile, PillButton } from "./organiser-parts";
 import { useT } from "@/i18n/I18nProvider";
@@ -48,7 +49,7 @@ export function MyTicketsScreen() {
         data-state={status}
         className="flex min-h-0 flex-1 flex-col"
       >
-        <LivePageHeader
+        <PageHeader
           title={t("My Tickets")}
           back={{ label: N_("Back to events"), href: HOME }}
         />

@@ -12,7 +12,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { PagedFooter } from "@/components/ui/PagedFooter";
 import { Sheet } from "@/components/ui/Sheet";
-import { SkeletonBlock } from "@/components/ui/Skeleton";
+import { AvatarRowsSkeleton } from "@/components/ui/Skeleton";
 import { UserRow } from "@/components/ui/UserRow";
 import { useToasts } from "../toast-context";
 import type { UnfollowTarget } from "../UnfollowConfirmSheet";
@@ -30,33 +30,6 @@ const TABS: { key: FollowListKind; label: string }[] = [
 
 function rowMeta(row: UserSummary): string | undefined {
   return row.meta ?? (row.is_designer ? tNow("Designer") : undefined);
-}
-
-function RowsSkeleton({
-  count = 6,
-  next = false,
-}: {
-  count?: number;
-  /** The rows a next page will be, under the loaded ones. */
-  next?: boolean;
-}) {
-  return (
-    <ul
-      aria-hidden
-      data-testid="follow-list-skeleton"
-      className={next ? "flex flex-col" : "flex flex-col pb-3 pt-2"}
-    >
-      {Array.from({ length: count }, (_, index) => (
-        <li key={index} className="flex h-[58px] items-center gap-3 px-page">
-          <SkeletonBlock className="size-11 shrink-0 rounded-pill" />
-          <div className="flex min-w-0 flex-1 flex-col gap-2">
-            <SkeletonBlock className="h-3 w-full rounded-card" />
-            <SkeletonBlock className="h-2.5 w-24 rounded-card" />
-          </div>
-        </li>
-      ))}
-    </ul>
-  );
 }
 
 export interface FollowListDialogProps {
@@ -125,7 +98,8 @@ export function FollowListDialog({
         value={active}
         onChange={onKindChange}
         label={t("Followers and Following")}
-        className="gap-6 pt-1"
+        layout="fill"
+        indicator="underline"
       />
       <div
         id="follow-panel"
@@ -133,7 +107,12 @@ export function FollowListDialog({
         aria-labelledby={`follow-tab-${active}`}
       >
         {list.loading ? (
-          <RowsSkeleton />
+          <AvatarRowsSkeleton
+            count={6}
+            testId="follow-list-skeleton"
+            className="flex flex-col pb-3 pt-2"
+            rowClassName="h-[58px] px-page"
+          />
         ) : list.failed ? (
           <ErrorState
             master
@@ -209,7 +188,14 @@ export function FollowListDialog({
               failed={list.more.loadMoreFailed}
               onLoadMore={list.more.loadMore}
               count={list.rows.length}
-              skeleton={<RowsSkeleton count={3} next />}
+              skeleton={
+                <AvatarRowsSkeleton
+                  count={3}
+                  testId="follow-list-skeleton"
+                  className="flex flex-col"
+                  rowClassName="h-[58px] px-page"
+                />
+              }
               testId="follow-footer"
             />
           </>

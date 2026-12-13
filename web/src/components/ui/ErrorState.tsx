@@ -15,6 +15,7 @@ export function ErrorState({
   retryLabel = N_("Try Again"),
   icon: Icon = CircleAlert,
   onRetry,
+  retryTestId,
   master = false,
   fill = false,
   onMedia = false,
@@ -26,7 +27,10 @@ export function ErrorState({
   retryLabel?: string;
   /** Defaults to the alert glyph; Discover's offline state draws a bell. */
   icon?: IconComponent;
-  onRetry: () => void;
+  /** Absent where a retry would not help (the screen offers another way in the children). */
+  onRetry?: () => void;
+  /** Written as data-testid on the retry button. */
+  retryTestId?: string;
   master?: boolean;
   /** Fills the pane it sits in and centres on both axes. */
   fill?: boolean;
@@ -74,18 +78,24 @@ export function ErrorState({
       >
         {body}
       </p>
-      {master ? (
+      {!onRetry ? null : master ? (
         <Button
           kind="primary"
           size="md"
           type="button"
           onClick={onRetry}
+          data-testid={retryTestId}
           className="mt-1"
         >
           {retryLabel}
         </Button>
       ) : (
-        <Button size="sm" className="mt-2" onClick={onRetry}>
+        <Button
+          size="sm"
+          className="mt-2"
+          data-testid={retryTestId}
+          onClick={onRetry}
+        >
           {retryLabel}
         </Button>
       )}

@@ -3,6 +3,7 @@
 // Body (B7, R118): the body the 3D models show, the same choice the body step
 // asks after the age step. Measure, Try On and the Vault read the new body at
 // once.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
@@ -10,7 +11,7 @@ import { BodyChoiceOptions } from "@/components/body-choice/BodyChoiceOptions";
 import { bodyChoiceOf, type BodyChoice } from "@/models/entities/account";
 import { Bone } from "@/components/ui/Skeleton";
 import { useToasts } from "../toast-context";
-import { PaneHeader, PANE_FORM } from "./PaneParts";
+import { PANE_FORM } from "./PaneParts";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
 import { useT } from "@/i18n/I18nProvider";
@@ -43,10 +44,10 @@ export function BodyPane() {
       className="flex min-w-0 flex-1 flex-col"
       data-testid="body-pane"
     >
-      <PaneHeader
+      <PageHeader
         title={t("settingsBodyTitle")}
-        onBack={() => router.push(SETTINGS_HOME)}
-        hideBackOnWide
+        back={{ onBack: () => router.push(SETTINGS_HOME), hideFrom: "split" }}
+        headingLevel={2}
       />
       {loading ? (
         <div

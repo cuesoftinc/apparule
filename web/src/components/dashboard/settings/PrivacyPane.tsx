@@ -4,6 +4,7 @@
 // training is off until granted, each grant or withdrawal a new record, and
 // never available under 18), the blocked accounts with Unblock, the consent
 // history and the capture-data retention note.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { useRouter } from "next/navigation";
 import {
   Camera,
@@ -18,7 +19,7 @@ import type { ConsentRecord, PrivacyPrefs } from "@/models";
 import { Switch } from "@/components/ui/Switch";
 import { useToasts } from "../toast-context";
 import { BlockedAccountsSection } from "./BlockedAccountsSection";
-import { PaneHeader, RowsSkeleton } from "./PaneParts";
+import { RowsSkeleton } from "./PaneParts";
 import { GroupTitle, SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
@@ -97,10 +98,10 @@ export function PrivacyPane() {
       className="flex min-w-0 flex-1 flex-col"
       data-testid="privacy-pane"
     >
-      <PaneHeader
+      <PageHeader
         title={t("Privacy and Consent")}
-        onBack={() => router.push(SETTINGS_HOME)}
-        hideBackOnWide
+        back={{ onBack: () => router.push(SETTINGS_HOME), hideFrom: "split" }}
+        headingLevel={2}
       />
       {loading ? (
         <RowsSkeleton sections={[5, 2]} trailing="switch" />

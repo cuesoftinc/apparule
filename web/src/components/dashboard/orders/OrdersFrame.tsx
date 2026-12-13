@@ -181,7 +181,8 @@ function FrameBody({ children }: { children: ReactNode }) {
             value={role}
             onChange={setRole}
             label={t("Orders")}
-            className="gap-6 py-1 md:-ms-1 md:justify-start md:py-0"
+            layout="fill"
+            indicator="underline"
           />
         ) : null}
         <div
@@ -214,7 +215,11 @@ function FrameBody({ children }: { children: ReactNode }) {
         >
           <PageHeader
             title={t("Orders")}
-            phoneBack={{ label: N_("Back to profile"), onBack: toProfile }}
+            back={{
+              hideFrom: "md",
+              label: N_("Back to profile"),
+              onBack: toProfile,
+            }}
           />
           <PausedBanner className="mx-4 mb-2 md:mx-0" />
           {listless ? toolbar : null}

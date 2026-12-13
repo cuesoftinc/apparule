@@ -163,13 +163,20 @@ const DUP_IGNORE = new Set(["default"]);
 /** One cheap text test per shared part: a class string that redraws it. Each
  * part's own file is exempt (COPY_HOME). */
 const COPY_HOME =
-  /^src\/components\/ui\/(IconButton|Banner|StatusPill|Tabs|Sheet|ErrorState|EmptyState|CommentRow)\.tsx$/;
+  /^src\/components\/ui\/(IconButton|Banner|StatusPill|Tabs|Sheet|ErrorState|EmptyState|CommentRow|RemoveBadge|CarouselControls|MediaToolButton)\.tsx$/;
 /** Components that were folded into one shared part: a function of the same
  * name anywhere else is a copy coming back. Value: the one file that may
  * declare it. */
 const FOLDED = {
+  PaneHeader: "-",
+  LivePageHeader: "-",
+  AdsPageHeader: "-",
+  AdsHeader: "-",
+  PhoneBackHeader: "-",
+  MeasurementsHeader: "-",
+  ReportPaneHeader: "-",
   BannerRow: "src/components/ui/NoticeRow.tsx",
-  Notice: "src/components/reels/ReelsScreen.tsx",
+  Notice: "-",
   PaneError: "-",
   AdsState: "-",
   VaultDialog: "-",
@@ -178,28 +185,42 @@ const FOLDED = {
   ConfirmDialog: "src/components/ui/ConfirmDialog.tsx",
   CommentRow: "src/components/ui/CommentRow.tsx",
   StatePill: "src/components/trade/wholesale-parts.tsx",
+  MediaTile: "src/components/ui/MediaTile.tsx",
+  SectionTitle: "-",
+  SectionHead: "src/components/ui/SectionHead.tsx",
+  CreatorState: "-",
+  DesignerOnlyState: "-",
+  CameraAccessState: "src/components/create/CameraAccessState.tsx",
+  Tool: "-",
+  Chips: "-",
+  HeightUnitSwitch: "-",
+  UnitSwitch: "src/components/ui/UnitSwitch.tsx",
+  LineBone: "src/components/ui/Skeleton.tsx",
+  Skeleton: "src/components/ui/Skeleton.tsx",
+  TextRowsSkeleton: "src/components/ui/Skeleton.tsx",
 };
 /** Roles drawn by one part; the listed files are not folded yet. */
 const ROLE_HOME = {
   tablist: [
     "src/components/ui/TabList.tsx",
-    "src/components/dashboard/messages/InboxPane.tsx",
     "src/components/ui/CodeSnippetTabs.tsx",
     "src/components/landing/open-source/CodeSnippet.tsx",
   ],
   menuitem: ["src/components/ui/Popover.tsx"],
 };
-/** A dialog shell (Radix content on the elevated ground) other than Sheet. */
-const DIALOG_SHELL_OK = new Set([
-  "src/components/ui/Sheet.tsx",
-  "src/components/dashboard/messages/PeopleDialog.tsx",
-  "src/components/dashboard/messages/GroupInfoPanel.tsx",
-  "src/components/dashboard/messages/MessageActionsDialog.tsx",
-  "src/components/dashboard/post/PostDialog.tsx",
-  "src/components/create/StoryEditScreen.tsx",
-]);
+/** The one dialog shell: Radix dialog content on the elevated ground. */
+const DIALOG_SHELL_HOME = "src/components/ui/Sheet.tsx";
 
 const COPY_RULES = [
+  [
+    "badge-button-copy",
+    (s) =>
+      /\bsize-7\b/.test(s) &&
+      /\bplace-items-center\b/.test(s) &&
+      /\brounded-pill\b/.test(s) &&
+      /\b(bg-scrim|bg-media-pill|bg-bg-elev\/90)/.test(s),
+    "28px round badge control drawn by hand; use RemoveBadge, CarouselControls or IconButton",
+  ],
   [
     "icon-button-copy",
     (s) =>
@@ -264,18 +285,6 @@ for (const file of files) {
     });
   }
 
-  if (
-    /\bDialog\.Content\b/.test(text) &&
-    /\bbg-bg-elev\b/.test(text) &&
-    !DIALOG_SHELL_OK.has(rel)
-  ) {
-    findings.push({
-      rule: "folded-copy",
-      where: `${rel}:1`,
-      msg: "a dialog shell drawn by hand; use Sheet (or ConfirmDialog)",
-    });
-  }
-
   const walk = (node) => {
     if (
       ts.isJsxAttribute(node) &&
@@ -317,6 +326,19 @@ for (const file of files) {
       const open = opening(node);
       const cls = classText(open);
       const lower = name.toLowerCase();
+      if (
+        /Dialog\.Content$/.test(name) &&
+        /\bbg-bg-elev\b/.test(cls) &&
+        rel !== DIALOG_SHELL_HOME
+      ) {
+        add(
+          "folded-copy",
+          file,
+          node,
+          sf,
+          "a dialog shell drawn by hand; use Sheet (or ConfirmDialog)",
+        );
+      }
       if (["button", "input", "select", "textarea"].includes(name)) {
         const okFiles = RAW_OK[lower];
         if (!(inParts && okFiles.includes(base))) {

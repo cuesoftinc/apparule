@@ -1,9 +1,8 @@
 "use client";
 
 // Loading layouts that mirror the loaded Orders panes (Figma Web 06).
-import clsx from "clsx";
 import { useT } from "@/i18n/I18nProvider";
-import { Bone } from "@/components/ui/Skeleton";
+import { Bone, LineBone } from "@/components/ui/Skeleton";
 
 /** One card as RequestCard draws it: the 64 px picture and three lines. */
 export function CardBone({ widths }: { widths: [string, string, string] }) {
@@ -39,15 +38,6 @@ export function OrdersListSkeleton() {
         </div>
       ))}
     </div>
-  );
-}
-
-/** A text line's box at its line height, holding a bone of the given width. */
-function LineBone({ line, bone }: { line: string; bone: string }) {
-  return (
-    <span className={clsx("flex items-center", line)}>
-      <Bone className={clsx("h-3 rounded-pill", bone)} />
-    </span>
   );
 }
 
