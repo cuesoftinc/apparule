@@ -245,7 +245,8 @@ void main() {
         await tester.pump(const Duration(seconds: 1));
         expect(
           find.text(
-            r'You have $10 in promotion credit. It pays a campaign in full when it covers it.',
+            r'You have $10 in promotion credit. '
+            'It pays a campaign in full when it covers it.',
           ),
           findsWidgets,
         );

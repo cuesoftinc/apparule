@@ -141,6 +141,7 @@
     "composer-height": 52,
     "composer-max-lines": 5,
     "top-bar-height": 56,
+    "top-bar-inset": 8,
     "feed-max-width": 640
   },
   "glass": {
