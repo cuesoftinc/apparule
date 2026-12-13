@@ -27,6 +27,8 @@ export interface Config {
   /** Granted live rooms are checked with common again this often. */
   roomRecheckSeconds: number;
   framesPerSecond: number;
+  /** A ping goes to every socket this often; one that never answered the last is dropped. */
+  heartbeatMs: number;
 }
 
 /** WS_TICKET_PUBLIC_KEYS="kid1:<base64url raw key>,kid2:<…>". */
@@ -103,5 +105,6 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env): Config => {
     maxFrameBytes: positive(env, "MAX_FRAME_BYTES", 1024),
     roomRecheckSeconds: positive(env, "ROOM_RECHECK_SECONDS", 45),
     framesPerSecond: positive(env, "FRAMES_PER_SECOND", 4),
+    heartbeatMs: positive(env, "HEARTBEAT_MS", 25_000),
   };
 };

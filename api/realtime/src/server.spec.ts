@@ -506,6 +506,17 @@ describe("gateway", () => {
     expect(gateway.connections()).toBe(0);
   });
 
+  it("pings a live socket on every heartbeat and keeps it open", async () => {
+    await start({ heartbeatMs: 50 });
+    const { ws } = await open(mintTicket(privateKey).ticket);
+    let pings = 0;
+    ws.on("ping", () => pings++);
+    await new Promise((r) => setTimeout(r, 400));
+    expect(pings).toBeGreaterThanOrEqual(3);
+    expect(ws.readyState).toBe(WebSocket.OPEN);
+    ws.close();
+  });
+
   it("drains every socket on shutdown and refuses new ones", async () => {
     await start();
     const { ws } = await open(mintTicket(privateKey).ticket);
