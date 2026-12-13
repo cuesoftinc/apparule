@@ -235,6 +235,13 @@ def test_a_notched_collar_turns_its_lapels_out_over_the_chest_and_its_back_down(
     assert d.collar_turns({}, verts) == []
 
 
+def test_a_collar_part_turns_on_its_seam_like_a_hinge():
+    verts = np.array([[0.0, 150.0 - t, -8.0] for t in range(5)])  # vertex 0 is on the neckline seam, vertex 4 the free edge
+    ((_, down),) = d.collar_turns({"collar_fall": [1, 2, 3, 4]}, verts, {0})
+    push = np.linalg.norm(down, axis=1)
+    assert push.tolist() == pytest.approx([0.25, 0.5, 0.75, 1.0])  # nothing at the seam, all of it at the free edge
+
+
 def test_the_wrist_is_read_on_the_arm_and_not_on_a_foot_further_along_the_same_direction():
     arm = [[x, 100.0 - (x - 15.0), 0.0] for x in np.linspace(15.0, 60.0, 46)]
     foot = [[20.0, -60.0, 0.0]]  # far along the arm's direction, nowhere near the arm

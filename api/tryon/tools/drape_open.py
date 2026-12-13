@@ -256,16 +256,27 @@ def attachments(labels: dict, body: dict) -> list[tuple[list[int], tuple[float, 
     return out
 
 
-def collar_turns(labels: dict, verts: np.ndarray) -> list[tuple[np.ndarray, np.ndarray]]:
-    """A notched collar as tailored: each lapel folded back over the chest (out to its own side and forward), the back of the collar down over the neckline."""
+def collar_turns(labels: dict, verts: np.ndarray, stitch=()) -> list[tuple[np.ndarray, np.ndarray]]:
+    """A notched collar as tailored: each lapel folded back over the chest (out to its own side and forward), the back of the collar down and out over the
+    neckline. Each part turns on its seams like a hinge: the push grows from nothing at the nearest seam vertex (`stitch`) to full at the free edge, so
+    the seams stay on the neckline while the free edge folds over."""
+    seams = verts[np.asarray(sorted(stitch), dtype=np.int64)] if len(stitch) else None
+
+    def hinge(idx: np.ndarray) -> np.ndarray:
+        if seams is None:
+            return np.ones(len(idx))
+        near = np.array([np.sqrt(((seams - p) ** 2).sum(1).min()) for p in verts[idx]])
+        return near / near.max() if near.max() > 0 else np.ones(len(idx))
+
     out = []
     lapel = np.asarray(labels.get("lapel") or [], dtype=np.int64)
     if len(lapel):
         dirs = np.stack([np.sign(verts[lapel, 0]), np.zeros(len(lapel)), np.full(len(lapel), 0.5)], 1)
-        out.append((lapel, dirs / np.linalg.norm(dirs, axis=1, keepdims=True)))
+        out.append((lapel, dirs / np.linalg.norm(dirs, axis=1, keepdims=True) * hinge(lapel)[:, None]))
     fall = np.asarray(labels.get("collar_fall") or [], dtype=np.int64)
     if len(fall):
-        out.append((fall, np.tile(np.array([0.0, -0.989, -0.148]), (len(fall), 1))))  # down, barely back: pushed further back, the neckline gapes off the neck
+        down = np.array([0.0, -2.0, -1.0]) / np.sqrt(5.0)  # down and back: pushed whole it pulled the neckline off the neck; on the hinge only the free edge goes back
+        out.append((fall, down[None, :] * hinge(fall)[:, None]))
     return out
 
 
@@ -497,7 +508,7 @@ def simulate(
 
     Rest lengths come from `rest_v` (the box mesh, the pattern laid flat) when given, so a start moved off the box (layers spread, a long hem squeezed off the floor)
     eases back to the pattern's own lengths while the seams close instead of keeping the moved shape. Bending pairs whose vertices are all `stiff` bend at
-    `COLLAR_BEND_STIFFNESS`. `turns` are (vertices, a unit direction for each): a collar's parts pushed over their seams into place (`collar_turns`)."""
+    `COLLAR_BEND_STIFFNESS`. `turns` are (vertices, a direction for each, scaled by its share of the push): a collar's parts pushed over their seams into place (`collar_turns`)."""
     device = device or wp.get_preferred_device()
     n = len(cloth_v)
     edges, lengths, _, bend_pairs, bend_len = edge_tables(faces, cloth_v if rest_v is None else rest_v, stitch, orig_lens)
@@ -651,7 +662,7 @@ def main(argv=None) -> None:
         groups=merged["groups"],
         rest_v=merged["verts"],
         stiff=np.array([any(w in p for w in STIFF_PANELS) for p in merged["panels"]]),
-        turns=collar_turns(merged["labels"], cloth_v),
+        turns=collar_turns(merged["labels"], cloth_v, merged["stitch"]),
     )
     np.savez_compressed(
         a.out,
