@@ -28,15 +28,16 @@ export type PillTone =
   | "outline"
   | "media";
 
-// Figma Status Badge (47:135): h-24, 8px side padding, a 14% tint behind a 12px
-// semibold label, Title Case. Every pill in the app is this one, the domains map
-// their state to a tone.
+// Figma Status Badge (47:135): h-24, 8px side padding, a tint behind a 12px
+// semibold label, Title Case. Neutral, success and warn take solid tint tokens so
+// the label keeps 4.5:1 on a selected row. Every pill in the app is this one,
+// the domains map their state to a tone.
 const PILL_TONE: Record<PillTone, string> = {
-  neutral: "text-text-2-text bg-text-2/14",
+  neutral: "text-text-2-text bg-raised",
   accent: "text-text bg-accent-tint",
   link: "text-link bg-link/14",
-  success: "text-success-text bg-success/14",
-  warn: "text-warn-text bg-warn/14",
+  success: "text-success-text bg-fits-tint",
+  warn: "text-warn-text bg-tight-tint",
   error: "text-error bg-error/14",
   outline: "text-text-2-text border border-border",
   media: "bg-media-pill text-on-media",
