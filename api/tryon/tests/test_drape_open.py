@@ -170,7 +170,8 @@ def test_a_hem_and_a_cuff_that_rose_are_reported_in_centimetres_along_their_own_
     ends = d.free_ends(start, final, panels, groups, names)["jacket"]
     assert ends["hem"] == pytest.approx(9.0, abs=0.01)
     assert ends["cuff"] == pytest.approx(7.5 * np.dot([-6.0, 4.5], [-40.0, 30.0]) / (7.5 * 50.0), abs=0.2)
-    assert d.free_ends(start, start, panels, groups, names)["jacket"] == {"hem": 0.0, "cuff": 0.0}
+    still = d.free_ends(start, start, panels, groups, names)["jacket"]
+    assert (still["hem"], still["cuff"]) == (0.0, 0.0)
 
 
 def test_the_girth_under_a_hem_is_the_outline_of_the_body_and_the_garments_under_it():

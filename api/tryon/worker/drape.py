@@ -242,6 +242,9 @@ class LocalDrapeStage(DrapeStage):
         finally:
             probe.unlink(missing_ok=True)
 
+    def _tidy_host(self, name: str) -> None:
+        return None
+
 
 def read_drape(path: Path):
     """(cloth vertices of the last frame, faces, body vertices, body faces) from drape_warp.py's npz."""

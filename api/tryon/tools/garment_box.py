@@ -124,6 +124,9 @@ def widen_hem():
         print("shirt flare", round(design["shirt"]["flare"]["v"], 4))
 
 
+MAX_CUFF_OVER_WRIST = 1.6
+
+
 def cuff_circumference():
     """The cuff band's circumference in the pattern: twice its longest side, cm; 0 when the pattern has no cuff."""
     pat = MetaGarment(a.name, body, design).assembly()
@@ -139,13 +142,14 @@ def widen_cuffs():
     """The sleeve end widened (`sleeve.end_width`) until the cuff closes round the arm where it sits, never narrowed."""
     if not cuff_girth or design["sleeve"]["sleeveless"]["v"] or not design["sleeve"]["cuff"]["type"]["v"]:
         return
+    target = min(cuff_girth, MAX_CUFF_OVER_WRIST * body["wrist"])  # a slice that caught the hand or a hip is not the arm
     low, high = design["sleeve"]["end_width"]["v"], setting_range("sleeve.end_width")[1]
-    if cuff_circumference() >= cuff_girth:
+    if cuff_circumference() >= target:
         return
     for _ in range(14):
         mid = (low + high) / 2
         put("sleeve.end_width", mid)
-        if cuff_circumference() >= cuff_girth:
+        if cuff_circumference() >= target:
             high = mid
         else:
             low = mid
