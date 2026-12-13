@@ -9,12 +9,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Events have a searchable Country field that starts from your own country.
+- Hosts can show the guest list to ticket and RSVP holders, off by default.
+- Privacy settings gain Appear on Guest Lists, on by default.
+- Not Interested hides a post at once, with Undo, on the feed, Explore and Reels.
+- For You ranks the designer and style of a post you hid lower for a while.
+- iPhone pays promotions with the App Store.
+- Unspent App Store promotion budget returns as promotion credit.
+- Promotion credit pays campaigns in boost, create and payment.
+- Story and Reel cameras show your latest photo in the gallery tile.
+- Measure photo stands on the page as a cut-out.
+- Feed videos autoplay muted, one at a time, like Instagram.
+- One sound choice carries across every feed video.
+- Data saver and Low Power Mode keep feed videos on their poster.
+
 ### Changed
 
+- Pull to refresh draws the ring in the gap, like Instagram.
+- Loading screens show skeletons shaped like the page, never spinners.
+- Story camera places gallery, shutter and flip on one balanced line.
+- Measure 3D body is lit to match the photo.
+- Measure sheet keeps its header and unit switch pinned while rows scroll.
+- Reset View matches the Front, Side and Back buttons.
+- Confirm sheets, person rows, list rows and order cards share one design.
+- Error and empty states share one design on app and web.
+- Web headers, tabs, menus, dialogs and status pills share one design.
+- Dress try-ons fit A-line skirts, wrist cuffs and waists better.
 - The Reels tab now opens with sound on.
 
 ### Fixed
 
+- Home keeps the stories row visible when pulling to refresh.
+- Scrolling Home no longer leaves a blank band under the top bar.
+- Reels captions no longer show yellow underlines.
+- Status bar icons stay visible in light and dark themes.
+- Measure Front, Side, Back and Reset View buttons work again.
+- Refunded App Store purchases never become promotion credit.
 - Authors can delete their own posts on the app and web.
 - Deleting a post twice no longer reports an error.
 - Deleting a post removes its like and comment notifications.

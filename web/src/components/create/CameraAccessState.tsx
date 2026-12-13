@@ -13,7 +13,9 @@ import { pickerAccept, readPicked } from "@/lib/picked-media";
 import { useT } from "@/i18n/I18nProvider";
 import clsx from "clsx";
 import { useRef } from "react";
-import { CreatorState } from "./CreatorState";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { ErrorState } from "@/components/ui/ErrorState";
+import { Camera } from "@/components/icons";
 
 /** The two buttons stack at one width. */
 const STACKED = "w-full max-w-[290px]";
@@ -41,8 +43,6 @@ export function CameraAccessState({
   const input = useRef<HTMLInputElement>(null);
   const copy = {
     prompt: {
-      kind: "camera",
-      state: "camera-prompt",
       title: t("Turn on your camera"),
       body: t(
         "Allow camera and microphone access to take a photo or record a clip, or upload one from your device.",
@@ -50,8 +50,6 @@ export function CameraAccessState({
       action: t("Turn On Camera"),
     },
     denied: {
-      kind: "camera",
-      state: "camera-denied",
       title: t("Camera access is blocked"),
       body: t(
         "Click the lock icon in the address bar, allow Camera and Microphone for this site, then try again.",
@@ -59,15 +57,11 @@ export function CameraAccessState({
       action: t("Try Again"),
     },
     unavailable: {
-      kind: "error",
-      state: "camera-error",
       title: t("Couldn’t open the camera"),
       body: t("Close other apps that use the camera and try again."),
       action: t("Try Again"),
     },
     insecure: {
-      kind: "error",
-      state: "camera-insecure",
       title: t("The camera needs a secure page"),
       body: t(
         "Open this page over https to use the camera, or upload a photo or clip from your device.",
@@ -76,18 +70,9 @@ export function CameraAccessState({
     },
   } as const;
   const shown = copy[status];
-  return (
-    <CreatorState
-      kind={shown.kind}
-      state={shown.state}
-      title={shown.title}
-      body={shown.body}
-      actionLabel={shown.action}
-      onAction={onRequest}
-      actionTestId="camera-request"
-      actionClassName={STACKED}
-      primary={status !== "denied"}
-    >
+  const failed = status === "unavailable" || status === "insecure";
+  const more = (
+    <>
       <Button
         kind={shown.action ? "secondary" : "primary"}
         size="sm"
@@ -119,6 +104,30 @@ export function CameraAccessState({
           else onPickError(picked.failed);
         }}
       />
-    </CreatorState>
+    </>
+  );
+  return failed ? (
+    <ErrorState
+      title={shown.title}
+      body={shown.body}
+      onRetry={shown.action ? onRequest : undefined}
+      retryTestId="camera-request"
+    >
+      {more}
+    </ErrorState>
+  ) : (
+    <EmptyState
+      context="notice"
+      role="status"
+      icon={Camera}
+      title={shown.title}
+      line={shown.body}
+      ctaLabel={shown.action}
+      onCta={onRequest}
+      ctaTestId="camera-request"
+      tonal={status === "denied"}
+    >
+      {more}
+    </EmptyState>
   );
 }

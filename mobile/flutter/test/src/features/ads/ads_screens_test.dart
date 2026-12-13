@@ -3,6 +3,7 @@ import 'dart:ui' show Offset, Size;
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/sample/sample_viewer.dart';
 import 'package:apparule/src/features/ads/data/ads_repository_fake.dart';
+import 'package:apparule/src/features/ads/data/iap_store.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
@@ -31,6 +32,7 @@ Future<AdsRepositoryFake> open(
   ViewerPersona persona = ViewerPersona.designer,
   SignedInViewer? viewer,
   List<Override> overrides = const <Override>[],
+  IapStore? iapStore,
 }) async {
   useWindow(tester, const Size(393, 852));
   final fake = ads ?? AdsRepositoryFake(viewer: persona.username);
@@ -44,6 +46,7 @@ Future<AdsRepositoryFake> open(
     reducedMotion: true,
     preferences: <String, Object>{'capture_guide_seen': true},
     adsRepository: fake,
+    iapStore: iapStore,
     earningsRepository: EarningsRepositoryFake(
       viewer: persona.username,
       resolveDelay: Duration.zero,

@@ -9,9 +9,9 @@ import { Check } from "@/components/icons";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { Pressable } from "@/components/ui/Pressable";
-import { VaultDialog } from "@/components/dashboard/vault/VaultDialog";
 import { ApiError } from "@/lib/api";
 import { useT } from "@/i18n/I18nProvider";
+import { Sheet } from "@/components/ui/Sheet";
 
 /** Whether a contact is an email address, which the API sends to, or a phone number with its country code. */
 export function contactKind(contact: string): "email" | "phone" | null {
@@ -60,11 +60,13 @@ export function SendCopyDialog({
   };
 
   return (
-    <VaultDialog
+    <Sheet
+      centered
+      bare
       open={open}
       onOpenChange={onOpenChange}
       title={t("Send Their Copy")}
-      size="sm"
+      size="narrow"
       testId="send-copy-dialog"
     >
       <form
@@ -135,6 +137,6 @@ export function SendCopyDialog({
           </Button>
         </div>
       </form>
-    </VaultDialog>
+    </Sheet>
   );
 }

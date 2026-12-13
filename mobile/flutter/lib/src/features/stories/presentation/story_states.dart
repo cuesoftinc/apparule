@@ -5,7 +5,7 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
-import 'package:apparule/src/core/ui/media_action.dart';
+import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/story_progress_bar.dart';
@@ -248,18 +248,18 @@ class StoryLoadingView extends StatelessWidget {
           child: const StoryProgressBar(count: 5, current: 2),
         ),
         PositionedDirectional(
-          start: AppLayoutTokens.pageMargin,
-          top: m.headerTop + 2,
+          start: AppLayoutTokens.topBarInset + 2,
+          top: m.headerTop + 6,
           child: const Skeleton.block(width: 44, height: 44, round: true),
         ),
         PositionedDirectional(
-          start: 76,
-          top: m.headerTop + 8,
+          start: 62,
+          top: m.headerTop + 14,
           child: const Skeleton.block(width: 120, height: 12),
         ),
         PositionedDirectional(
-          start: 76,
-          top: m.headerTop + 26,
+          start: 62,
+          top: m.headerTop + 32,
           child: const Skeleton.block(width: 80, height: 12),
         ),
       ],
@@ -342,14 +342,16 @@ class StoryProblemView extends StatelessWidget {
             child: const StoryProgressBar(count: 5, current: 2),
           ),
         if (!gone && onClose != null)
-          PositionedDirectional(
-            end: 8,
-            top: m.card != null ? 18 : m.headerTop + 4,
-            child: MediaAction(
-              kind: MediaActionKind.close,
-              layout: MediaActionLayout.rail,
-              onPressed: onClose,
-              semanticLabel: context.l10n.storyCloseLabel,
+          Positioned(
+            left: 0,
+            right: 0,
+            top: m.headerTop,
+            child: AppHeader(
+              style: AppHeaderStyle.onMedia,
+              trailing: AppCloseButton(
+                onPressed: onClose,
+                semanticLabel: context.l10n.storyCloseLabel,
+              ),
             ),
           ),
         if (m.card != null)

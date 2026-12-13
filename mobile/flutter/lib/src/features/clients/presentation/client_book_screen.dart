@@ -10,8 +10,8 @@ import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/chip_row.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
-import 'package:apparule/src/core/ui/error_state.dart';
 import 'package:apparule/src/core/ui/search_field.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/features/clients/data/client_book_repository.dart';
 import 'package:apparule/src/features/clients/domain/client_book.dart';
@@ -92,10 +92,12 @@ class _ClientBookScreenState extends ConsumerState<ClientBookScreen> {
       }
       final pages = list.value;
       if (list.hasError && pages == null) {
-        return ErrorState(
-          message: l10n.clientLoadError,
-          retryLabel: l10n.screenRetry,
-          onRetry: () => ref.invalidate(clientListProvider),
+        return Center(
+          child: StateMessage.loadFailed(
+            context,
+            message: l10n.clientLoadError,
+            onRetry: () => ref.invalidate(clientListProvider),
+          ),
         );
       }
       if (pages == null) {
@@ -130,6 +132,7 @@ class _ClientBookScreenState extends ConsumerState<ClientBookScreen> {
         onRefresh: () => runAction(context, notifier.refresh),
         onLoadMore: () => unawaited(notifier.loadMore()),
         onRetry: () => unawaited(notifier.retry()),
+        skeleton: const ClientRowSkeleton(),
         itemBuilder: (context, client, index) => ClientRow(
           client: client,
           onPressed: () =>

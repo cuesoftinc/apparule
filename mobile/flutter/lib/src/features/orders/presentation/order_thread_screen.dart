@@ -93,13 +93,7 @@ class OrderThreadScreen extends ConsumerWidget {
                         ),
                       ],
                     )
-                  : ListView(
-                      physics: const NeverScrollableScrollPhysics(),
-                      children: const <Widget>[
-                        SkeletonRow(kind: SkeletonRowKind.bubbleReceived),
-                        SkeletonRow(kind: SkeletonRowKind.bubbleSent),
-                      ],
-                    ),
+                  : const SkeletonThread(),
             ),
           ],
         ),

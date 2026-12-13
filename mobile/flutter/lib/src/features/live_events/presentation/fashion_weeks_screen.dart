@@ -100,6 +100,7 @@ class _FashionWeeksScreenState extends ConsumerState<FashionWeeksScreen> {
     return PagedChildrenView<FashionWeek>(
       state: page,
       notifier: notifier,
+      skeleton: const FashionWeeksFooterSkeleton(),
       children: <Widget>[
         Padding(
           padding: const EdgeInsets.only(bottom: AppSpaceTokens.s12),
@@ -201,6 +202,23 @@ class _WeeksSkeleton extends StatelessWidget {
             ),
         ]),
       ],
+    );
+  }
+}
+
+/// The next page of fashion week cards while it loads, under the last card in
+/// [weekCards]' layout: one card on a phone, one row of the iPad grid.
+class FashionWeeksFooterSkeleton extends StatelessWidget {
+  const FashionWeeksFooterSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final grid = LiveLayout.wide(context) && !LiveLayout.inListPane(context);
+    return Column(
+      children: weekCards(context, <Widget>[
+        for (var i = 0; i < (grid ? 3 : 1); i++)
+          const FashionWeekCardSkeleton(),
+      ]),
     );
   }
 }

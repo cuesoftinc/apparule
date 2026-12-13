@@ -3,106 +3,8 @@
 // Shared pane parts: header with optional back, skeleton rows, the error
 // state and the underline field used by every settings form (Figma Web 09).
 import { Bone } from "@/components/ui/Skeleton";
-import { IconButton } from "@/components/ui/IconButton";
-import { PHONE_TOP_BAR } from "@/components/ui/FloatingBar";
-import { useHideOnScroll } from "@/components/ui/useHideOnScroll";
-import { type ReactNode } from "react";
 import clsx from "clsx";
-import {
-  CircleAlert,
-  ChevronLeft,
-  type IconComponent,
-} from "@/components/icons";
-import { Button } from "@/components/ui/Button";
 import { useT } from "@/i18n/I18nProvider";
-import { N_ } from "@/i18n/marker";
-
-export function PaneHeader({
-  title,
-  onBack,
-  backLabel = N_("Back"),
-  hideBackOnWide = false,
-  headingLevel = 2,
-}: {
-  title: string;
-  onBack?: () => void;
-  backLabel?: string;
-  /** The list pane is beside this one, so the back arrow only shows on a phone. */
-  hideBackOnWide?: boolean;
-  headingLevel?: 1 | 2;
-}) {
-  const Heading = headingLevel === 1 ? "h1" : "h2";
-  const { barProps } = useHideOnScroll({ below: 744 });
-  // Under 744 the phone header (title centred, arrow at the left); from 744
-  // the title sits left at the pane's content edge: the page's Title/24 with
-  // its arrow while the pane is the page (744 to 879), and the pane's
-  // Title/20 beside the list from 880, as Orders and Ads draw them. The
-  // arrow's glyph, not its hit area, starts on the edge.
-  return (
-    <header
-      {...barProps}
-      data-pane-header=""
-      className={clsx(
-        PHONE_TOP_BAR,
-        "flex h-top-bar shrink-0 items-center justify-center px-page",
-        "md:h-auto md:min-h-10 md:justify-start md:gap-3 md:pb-0",
-      )}
-    >
-      {onBack ? (
-        <IconButton
-          size="md"
-          type="button"
-          onClick={onBack}
-          aria-label={backLabel}
-          className={clsx(
-            "absolute start-3 top-2 shrink-0",
-            "md:static md:-my-0.5 md:-ms-4.5 md:-me-0.5",
-            hideBackOnWide && "min-[880px]:hidden",
-          )}
-        >
-          <ChevronLeft size={24} aria-hidden />
-        </IconButton>
-      ) : null}
-      <Heading className="truncate text-body-lg font-semibold text-text md:min-w-0 md:flex-1 md:font-display md:text-title-lg min-[880px]:text-title">
-        {title}
-      </Heading>
-    </header>
-  );
-}
-
-/**
- * A designer-only pane (Payout Account, Earnings) for a customer: the line
- * and Become a Designer, centred in the pane; from 744 the state's glyph
- * disc above them, as the app's other empty states draw it.
- */
-export function DesignerOnlyState({
-  icon: Icon,
-  line,
-  onBecome,
-}: {
-  icon: IconComponent;
-  line: string;
-  onBecome: () => void;
-}) {
-  const t = useT();
-  return (
-    <div
-      data-testid="designer-only"
-      className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-16 text-center"
-    >
-      <span
-        aria-hidden
-        className="mb-1 hidden size-16 place-items-center rounded-pill bg-accent-tint text-accent md:grid"
-      >
-        <Icon size={24} />
-      </span>
-      <p className="text-body text-text-2 md:max-w-[320px]">{line}</p>
-      <Button kind="primary" onClick={onBecome}>
-        {t("Become a Designer")}
-      </Button>
-    </div>
-  );
-}
 
 /**
  * Readable width for a pane's form beside the Settings list (from 880),
@@ -152,8 +54,11 @@ export function RowsSkeleton({
   sections,
   trailing = "chevron",
   detail = true,
+  head = true,
 }: {
   sections: number[];
+  /** Each section opens with its title (a next page continues the rows, with no title). */
+  head?: boolean;
   /** What each loaded row ends with. */
   trailing?: "chevron" | "switch";
   /** The loaded rows carry a detail line under the title. */
@@ -174,12 +79,14 @@ export function RowsSkeleton({
       <div className="hidden flex-col pb-6 md:flex">
         {sections.map((rows, s) => (
           <div key={s} className="flex flex-col">
-            <div
-              data-skeleton-head=""
-              className="box-content flex h-5 items-center px-page pb-3 pt-4"
-            >
-              <Bone className="h-3.5 w-20 rounded-pill" />
-            </div>
+            {head ? (
+              <div
+                data-skeleton-head=""
+                className="box-content flex h-5 items-center px-page pb-3 pt-4"
+              >
+                <Bone className="h-3.5 w-20 rounded-pill" />
+              </div>
+            ) : null}
             {Array.from({ length: rows }, (_, i) => (
               <div
                 key={i}
@@ -223,6 +130,7 @@ export function PaneFormSkeleton({
   avatar = false,
   intro = 0,
   action = true,
+  boxed = false,
 }: {
   /** A count of plain fields, or each field's shape. */
   fields?: number | FormSkeletonField[];
@@ -232,6 +140,8 @@ export function PaneFormSkeleton({
   intro?: number;
   /** The loaded form ends with its submit button. */
   action?: boolean;
+  /** The loaded fields are boxed inputs under a label (Edit Profile), not underlined rows. */
+  boxed?: boolean;
 }) {
   const t = useT();
   const shapes: FormSkeletonField[] =
@@ -253,7 +163,14 @@ export function PaneFormSkeleton({
           PANE_FORM,
         )}
       >
-        {avatar ? (
+        {avatar && boxed ? (
+          <div className="flex flex-col items-center gap-2 py-2">
+            <Bone className="size-24 rounded-pill" />
+            <span className="flex h-11 items-center">
+              <Bone className="h-3.5 w-24 rounded-pill" />
+            </span>
+          </div>
+        ) : avatar ? (
           <div className="py-2">
             <Bone className="size-24 rounded-pill" />
           </div>
@@ -272,62 +189,58 @@ export function PaneFormSkeleton({
             ))}
           </div>
         ) : null}
-        {shapes.map((shape, i) => (
-          <div key={i} className="flex flex-col">
-            <span className="flex h-[18px] items-center">
-              <Bone className="h-3 w-20 rounded-pill" />
-            </span>
-            <div
-              className={clsx(
-                "flex border-b border-border",
-                shape === "tall" ? "min-h-[76px] py-4" : "h-14 items-center",
-              )}
-            >
-              <Bone className="h-4 w-40 max-w-full rounded-pill" />
-            </div>
-            {shape === "helper" ? (
-              <span className="flex h-[22px] items-center pt-1">
-                <Bone className="h-3 w-28 rounded-pill" />
-              </span>
-            ) : null}
-          </div>
-        ))}
-        {action ? <Bone className="h-12 w-full rounded-card" /> : null}
+        {boxed
+          ? shapes.map((shape, i) => (
+              <div key={i} className="flex flex-col gap-1.5">
+                <span className="flex h-5 items-center">
+                  <Bone className="h-3 w-20 rounded-pill" />
+                </span>
+                <div className="flex flex-col gap-1">
+                  <Bone
+                    className={clsx(
+                      "w-full rounded-card",
+                      shape === "tall" ? "h-[90px]" : "h-11",
+                    )}
+                  />
+                  {shape === "helper" ? (
+                    <span className="flex h-[18px] items-center">
+                      <Bone className="h-3 w-40 rounded-pill" />
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+            ))
+          : null}
+        {boxed
+          ? null
+          : shapes.map((shape, i) => (
+              <div key={i} className="flex flex-col">
+                <span className="flex h-[18px] items-center">
+                  <Bone className="h-3 w-20 rounded-pill" />
+                </span>
+                <div
+                  className={clsx(
+                    "flex border-b border-border",
+                    shape === "tall"
+                      ? "min-h-[76px] py-4"
+                      : "h-14 items-center",
+                  )}
+                >
+                  <Bone className="h-4 w-40 max-w-full rounded-pill" />
+                </div>
+                {shape === "helper" ? (
+                  <span className="flex h-[22px] items-center pt-1">
+                    <Bone className="h-3 w-28 rounded-pill" />
+                  </span>
+                ) : null}
+              </div>
+            ))}
+        {action ? (
+          <Bone
+            className={clsx("w-full rounded-card", boxed ? "h-11" : "h-12")}
+          />
+        ) : null}
       </div>
-    </div>
-  );
-}
-
-export function PaneError({
-  title,
-  onRetry,
-  extra,
-}: {
-  title: string;
-  onRetry: () => void;
-  extra?: ReactNode;
-}) {
-  const t = useT();
-  return (
-    <div
-      role="alert"
-      className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-16 text-center"
-    >
-      {/* under 744 the phone's error as it was (C87: phones keep their
-          layouts); from 744 the app's state: the 60 px disc and a small button */}
-      <span className="mb-2 grid size-16 place-items-center rounded-pill bg-text/5 text-error md:mb-1 md:size-[60px] md:bg-raised">
-        <CircleAlert size={24} aria-hidden className="size-7 md:size-6" />
-      </span>
-      <p className="font-display text-body-lg font-semibold text-text md:font-bold">
-        {title}
-      </p>
-      <p className="max-w-80 text-body text-text-2">
-        {t("Check your connection and try again.")}
-      </p>
-      <Button size="sm" className="mt-2" onClick={onRetry}>
-        {t("Try Again")}
-      </Button>
-      {extra}
     </div>
   );
 }

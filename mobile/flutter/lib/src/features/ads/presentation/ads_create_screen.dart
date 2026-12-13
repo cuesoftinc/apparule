@@ -20,12 +20,15 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/currency_picker.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/money_input.dart';
 import 'package:apparule/src/core/ui/reel_grid_tile.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/step_indicator.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
@@ -35,11 +38,14 @@ import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
+import 'package:apparule/src/features/ads/data/iap_store.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/ads_parts.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/ads/presentation/ads_text.dart';
+import 'package:apparule/src/features/ads/presentation/iap_providers.dart';
+import 'package:apparule/src/features/ads/presentation/iap_tier_picker.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
@@ -231,6 +237,15 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
       final card = await ref
           .read(adsRepositoryProvider)
           .rateCard(currency: currency, region: ref.read(deviceRegionProvider));
+      // On iOS the budget is one of the App Store's tiers, priced by the store.
+      var offers = const <IapOffer>[];
+      if (ref.read(iapActiveProvider)) {
+        try {
+          offers = (await ref.read(iapOffersProvider.future)).offers;
+        } on Object {
+          // The Budget step then says the App Store is unavailable.
+        }
+      }
       if (!mounted) return;
       setState(() {
         _card = card;
@@ -238,8 +253,12 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
         // No currency of the advertiser's own: they choose one first.
         if (card.currency.isEmpty) return;
         if (_budgetMinor == null) {
-          _budgetMinor = card.minimumMinor;
-          _budget.text = _fieldAmount(card.minimumMinor, card.currency);
+          final first = offers
+              .where((o) => o.budgetMinor >= card.minimumMinor)
+              .firstOrNull;
+          if (ref.read(iapActiveProvider) && first == null) return;
+          _budgetMinor = first?.budgetMinor ?? card.minimumMinor;
+          _budget.text = _fieldAmount(_budgetMinor!, card.currency);
         }
       });
       if (card.currency.isNotEmpty) _scheduleEstimate();
@@ -281,8 +300,15 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
     return minor != null &&
         card != null &&
         card.currency.isNotEmpty &&
-        minor >= card.minimumMinor;
+        minor >= card.minimumMinor &&
+        // iOS sells a budget only as an App Store tier.
+        (!ref.read(iapActiveProvider) ||
+            _iapOffers.any((o) => o.budgetMinor == minor));
   }
+
+  List<IapOffer> get _iapOffers => ref.read(iapActiveProvider)
+      ? (ref.read(iapOffersProvider).value?.offers ?? const <IapOffer>[])
+      : const <IapOffer>[];
 
   void _scheduleAudienceSize() {
     _sizeDebounce?.cancel();
@@ -694,10 +720,12 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
                           const DesignerOnboardingRoute().push<void>(context),
                     ))
             : _editFailed
-            ? AppLoadFailed(
-                message: context.l10n.copy022,
-                retryLabel: context.l10n.screenRetry,
-                onRetry: () => context.pop(),
+            ? Center(
+                child: StateMessage.loadFailed(
+                  context,
+                  message: context.l10n.copy022,
+                  onRetry: () => context.pop(),
+                ),
               )
             : _loadingEdit
             ? ListView(
@@ -712,11 +740,11 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
                   ),
                 ),
                 children: const <Widget>[
-                  AppBone(height: 24, width: 200),
+                  Skeleton.bone(height: 24, width: 200),
                   SizedBox(height: AppSpaceTokens.s16),
-                  AppBone(height: 160),
+                  Skeleton.bone(height: 160),
                   SizedBox(height: AppSpaceTokens.s16),
-                  AppBone(height: 48),
+                  Skeleton.bone(height: 48),
                 ],
               )
             : noPosts
@@ -852,7 +880,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
             retryLabel: context.l10n.screenRetry,
             onRetry: () => ref.invalidate(adsOwnPostsProvider),
           ),
-          _ => const AppBone(height: 160),
+          _ => const Skeleton.bone(height: 160),
         },
       const SizedBox(height: AppSpaceTokens.s16),
       AppTextField(
@@ -1048,7 +1076,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
   Widget _audienceSizeRow(BuildContext context) {
     final colors = context.appColors;
     final size = _audienceSize;
-    if (size == null && !_sizeFailed) return const AppBone(height: 20);
+    if (size == null && !_sizeFailed) return const Skeleton.bone(height: 20);
     final text = _sizeFailed || size == null
         ? context.l10n.adsAudienceSizeUnavailable
         : size.isUnder
@@ -1081,6 +1109,13 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
         : formatMoney(card.minimumMinor, currency: _currency);
     final name = adCurrencyName(context.l10n, _currency);
     final symbol = currencySymbol(_currency);
+    final apple = ref.watch(iapActiveProvider);
+    final offers = apple
+        ? (ref.watch(iapOffersProvider).value?.offers ?? const <IapOffer>[])
+        : const <IapOffer>[];
+    final price = apple
+        ? offers.where((o) => o.budgetMinor == minor).firstOrNull?.price
+        : null;
     return <Widget>[
       _title(context, context.l10n.adsSetBudgetDates),
       Builder(
@@ -1092,23 +1127,48 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
         ),
       ),
       const SizedBox(height: AppSpaceTokens.s16),
-      MoneyInput(
-        label: context.l10n.copy032,
-        hintText: context.l10n.fieldHintAmount,
-        controller: _budget,
-        currency: _currency,
-        leading: true,
-        helperText: minimumText == null
-            ? null
-            : context.l10n.adsMinimumHelper(minimumText),
-        errorText: below
-            ? context.l10n.adsMinimumError(minimumText ?? '')
-            : null,
-        onChanged: (v) {
-          setState(() => _budgetMinor = v);
-          _scheduleEstimate();
-        },
-      ),
+      if (apple) ...<Widget>[
+        Text(
+          context.l10n.copy032,
+          style: context.appType.label.copyWith(
+            color: context.appColors.textPrimary,
+          ),
+        ),
+        const SizedBox(height: AppSpaceTokens.s8),
+        if (offers.isEmpty)
+          Text(
+            context.l10n.adsIapUnavailable,
+            style: context.appType.caption.copyWith(
+              color: context.appColors.stateDanger,
+            ),
+          )
+        else
+          IapTierPicker(
+            offers: offers,
+            budgetMinor: minor,
+            onChanged: (o) {
+              setState(() => _budgetMinor = o.budgetMinor);
+              _scheduleEstimate();
+            },
+          ),
+      ] else
+        MoneyInput(
+          label: context.l10n.copy032,
+          hintText: context.l10n.fieldHintAmount,
+          controller: _budget,
+          currency: _currency,
+          leading: true,
+          helperText: minimumText == null
+              ? null
+              : context.l10n.adsMinimumHelper(minimumText),
+          errorText: below
+              ? context.l10n.adsMinimumError(minimumText ?? '')
+              : null,
+          onChanged: (v) {
+            setState(() => _budgetMinor = v);
+            _scheduleEstimate();
+          },
+        ),
       const SizedBox(height: AppSpaceTokens.s16),
       Row(
         children: <Widget>[
@@ -1149,6 +1209,19 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
         budgetMinor: below ? 0 : (minor ?? 0),
         estimate: below ? null : _estimate,
         loading: _estimating && !below,
+        price: price,
+        credit: creditSplitFor(
+          ref,
+          currency: _currency,
+          budgetMinor: below ? 0 : (minor ?? 0),
+          vatRateBps: _estimate?.vat.rateBps ?? 0,
+          apple: ref.watch(iapActiveProvider),
+        ),
+      ),
+      AdCreditNote(
+        currency: _currency,
+        budgetMinor: below ? 0 : (minor ?? 0),
+        vatRateBps: _estimate?.vat.rateBps ?? 0,
       ),
     ];
   }
@@ -1157,7 +1230,27 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
 
   List<Widget> _reviewStep(BuildContext context) {
     final minor = _budgetMinor ?? 0;
-    final vat = _estimate?.vat ?? AdVat.none;
+    final apple = ref.watch(iapActiveProvider);
+    // The App Store collects any tax on iOS: no VAT line, and its own price.
+    final split = creditSplitFor(
+      ref,
+      currency: _currency,
+      budgetMinor: minor,
+      vatRateBps: _estimate?.vat.rateBps ?? 0,
+      apple: apple,
+    );
+    final vat = apple
+        ? AdVat.none
+        : split.used
+        ? AdVat(
+            rateBps: _estimate?.vat.rateBps ?? 0,
+            amountMinor: split.vatMinor,
+            reason: _estimate?.vat.reason ?? '',
+          )
+        : (_estimate?.vat ?? AdVat.none);
+    final applePrice = apple && !split.used
+        ? _iapOffers.where((o) => o.budgetMinor == minor).firstOrNull?.price
+        : null;
     final headline = _headline.text.trim();
     final colors = context.appColors;
     final type = context.appType;
@@ -1216,27 +1309,40 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
         ],
       ),
       const SizedBox(height: AppSpaceTokens.s16),
-      AdSummaryRow(label: context.l10n.copy035, value: audience),
-      AdSummaryRow(
-        label: context.l10n.copy013,
+      AppFlatRow.valueLine(title: context.l10n.copy035, value: audience),
+      AppFlatRow.valueLine(
+        title: context.l10n.copy013,
         value: context.l10n.adsReviewDates(
           '${_start.day}',
           _dateText(_end),
           startTime,
         ),
       ),
-      AdSummaryRow(
-        label: context.l10n.requestBudgetLabel,
+      AppFlatRow.valueLine(
+        title: context.l10n.requestBudgetLabel,
         value: formatMoney(minor, currency: _currency),
       ),
-      AdSummaryRow(
-        label: vatLabel(context.l10n, vat),
-        value: formatMoney(vat.amountMinor, currency: _currency),
-      ),
-      AdSummaryRow(
-        label: context.l10n.ticketTotal,
+      if (!apple)
+        AppFlatRow.valueLine(
+          title: vatLabel(context.l10n, vat),
+          value: formatMoney(vat.amountMinor, currency: _currency),
+        ),
+      if (split.used)
+        AppFlatRow.valueLine(
+          title: context.l10n.adsPromotionCredit,
+          value: '−${formatMoney(split.credit, currency: _currency)}',
+        ),
+      AppFlatRow.valueLine(
+        title: context.l10n.ticketTotal,
         emphasis: true,
-        value: formatMoney(minor + vat.amountMinor, currency: _currency),
+        value:
+            applePrice ??
+            formatMoney(
+              split.used
+                  ? split.cash + vat.amountMinor
+                  : minor + vat.amountMinor,
+              currency: _currency,
+            ),
       ),
       if (vatReasonLine(vat) != null)
         Padding(

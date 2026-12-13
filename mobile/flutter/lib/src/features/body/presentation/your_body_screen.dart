@@ -14,6 +14,7 @@ import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/stat.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/height_unit.dart';
@@ -150,10 +151,11 @@ class _YourBodyScreenState extends ConsumerState<YourBodyScreen> {
       error: (error, stackTrace) => FitScreenFrame(
         header: _header(context, withRetake: false, withEyebrow: false),
         children: <Widget>[
-          FitStateMessage(
-            line: l10n.yourBodyErrorLine,
-            ctaLabel: l10n.yourBodyErrorCta,
-            onCta: () => ref.invalidate(yourBodyViewModelProvider),
+          StateMessage.loadFailed(
+            context,
+            message: l10n.yourBodyErrorLine,
+            retryLabel: l10n.yourBodyErrorCta,
+            onRetry: () => ref.invalidate(yourBodyViewModelProvider),
           ),
         ],
       ),

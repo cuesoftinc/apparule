@@ -1,7 +1,8 @@
 """Ad money decisions (flows/ads.md §5, D76, C67): an ad charge settles into
 escrow with its VAT apart, the spend is recognised from the impressions served,
 and the unspent remainder is refunded to the original method with its share of
-the VAT. Every decision goes back to common as a payments.outcome (or an
+the VAT; what an App Store purchase or promotion credit paid for comes back as
+promotion credit instead (R112). Every decision goes back to common as a payments.outcome (or an
 ads.campaign_state), stored as made; the messages carry everything needed, so
 nothing here keeps state."""
 
@@ -12,6 +13,7 @@ from paystack import Paystack, PaystackError, PaystackUnavailable
 from stripe import Stripe, StripeError, StripeUnavailable
 
 # A budget charge settles an approved campaign; a top-up settles a paid one.
+CREDIT_PROVIDERS = {"apple_iap", "promo_credit"}
 PAYABLE = {"approved", "scheduled", "active", "paused", "budget_used"}
 
 
@@ -41,7 +43,9 @@ def charge(msg: dict) -> dict | None:
         return reject("amount_mismatch")
     if ad["campaign_status"] not in PAYABLE:
         return reject("order_not_payable")
-    ledger = [{"account": "customer_funds", "amount": -(budget + vat)}, {"account": "ad_escrow", "amount": budget}]
+    # A charge the promotion credit pays comes out of the credit liability, not out of money received.
+    source_account = "ad_credit" if msg.get("provider") == "promo_credit" else "customer_funds"
+    ledger = [{"account": source_account, "amount": -(budget + vat)}, {"account": "ad_escrow", "amount": budget}]
     out = {
         **base,
         "outcome_id": outcome_id("ad_charge_settled", source),
@@ -114,6 +118,20 @@ async def refund(msg: dict, paystack: Paystack | None, stripe: Stripe | None) ->
         if take <= 0:
             continue
         left -= take
+        if c["provider"] in CREDIT_PROVIDERS:
+            # What the App Store collected, or credit paid, never goes back as money: it goes back as credit.
+            source = f"{campaign}:{c['reference']}:{c['refunded_minor']}"
+            outcomes.append(
+                {
+                    "campaign_id": campaign,
+                    "reference": c["reference"],
+                    "ad_amount": money(take, currency),
+                    "outcome_id": outcome_id("ad_credit_issued", source),
+                    "kind": "ad_credit_issued",
+                    "ledger": [{"account": "ad_escrow", "amount": -take}, {"account": "ad_credit", "amount": take}],
+                }
+            )
+            continue
         vat_part = take * c["vat_minor"] // c["budget_minor"]
         source = f"{campaign}:{c['reference']}"
         base = {"campaign_id": campaign, "reference": c["reference"], "ad_amount": money(take, currency)}

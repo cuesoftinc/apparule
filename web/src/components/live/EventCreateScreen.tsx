@@ -90,7 +90,7 @@ const COVER_SHAPE = `${TILE_ASPECT} relative w-full overflow-hidden rounded-2xl`
 const COVER_PICKER = `${COVER_SHAPE} bg-raised`;
 
 /** Saving: the form's own rows as skeletons, row for row (LV7). */
-function PaneFormSkeleton() {
+function EventFormSkeleton() {
   const t = useT();
   return (
     <div
@@ -388,7 +388,7 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
     >
       <PageBody className="px-page pb-10 md:px-0 md:pb-0">
         {busy || loadingEdit ? (
-          <PaneFormSkeleton />
+          <EventFormSkeleton />
         ) : (
           <form
             className={CREATOR_PICTURE_FORM_GRID}

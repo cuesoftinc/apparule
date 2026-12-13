@@ -28,8 +28,10 @@ class PressReplaysScreen extends ConsumerWidget {
         AsyncValue(:final value?) => PagedChildrenView<PressReplay>(
           state: value,
           notifier: ref.read(pressReplaysProvider.notifier),
+          skeleton: const AppFlatRowSkeleton(end: AppFlatSkeletonEnd.none),
           padding: EdgeInsets.zero,
           screenInsets: false,
+          systemPadding: true,
           children: <Widget>[
             for (final replay in value.items)
               AppFlatRow(
@@ -46,7 +48,7 @@ class PressReplaysScreen extends ConsumerWidget {
           title: l10n.pressLoadFailedTitle,
           onRetry: () => ref.invalidate(pressReplaysProvider),
         ),
-        _ => const LiveRowsSkeleton(),
+        _ => const AppFlatSkeleton(end: AppFlatSkeletonEnd.none),
       },
     );
   }

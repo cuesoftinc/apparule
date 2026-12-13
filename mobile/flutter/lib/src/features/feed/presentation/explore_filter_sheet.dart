@@ -1,9 +1,9 @@
 import 'package:apparule/src/core/data/reference_repository.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/chip.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/money.dart';
@@ -125,37 +125,13 @@ class _FilterSheetState extends State<_FilterSheet> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Padding(
-          padding: const EdgeInsets.only(bottom: AppSpaceTokens.s20),
-          child: Row(
-            children: <Widget>[
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      l10n.discoverFilterFitsYou,
-                      style: type.bodyStrong.copyWith(
-                        color: colors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpaceTokens.s2),
-                    Text(
-                      l10n.discoverFilterFitsYouBody,
-                      style: type.caption.copyWith(color: colors.textSecondary),
-                    ),
-                  ],
-                ),
-              ),
-              AppSwitch(
-                value: _filters.fitsYou,
-                semanticLabel: l10n.discoverFilterFitsYou,
-                onChanged: (value) => setState(
-                  () => _filters = _filters.copyWith(fitsYou: value),
-                ),
-              ),
-            ],
-          ),
+        AppFlatRow.toggle(
+          title: l10n.discoverFilterFitsYou,
+          detail: l10n.discoverFilterFitsYouBody,
+          inset: 0,
+          value: _filters.fitsYou,
+          onChanged: (value) =>
+              setState(() => _filters = _filters.copyWith(fitsYou: value)),
         ),
         section(
           l10n.discoverFilterCategory,

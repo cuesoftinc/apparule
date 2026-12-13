@@ -200,3 +200,79 @@ def test_a_charge_with_no_provider_reference_cannot_be_refunded():
     charge = {"reference": "adc_a_1", "provider": "stripe", "budget_minor": 1_000_000, "vat_minor": 0, "refunded_minor": 0}
     outcomes = asyncio.run(ads.refund(_refund_request([charge]), None, _stripe([])))
     assert outcomes[0]["kind"] == "ad_refund_failed"
+
+
+def test_an_apple_iap_charge_settles_with_no_vat_line(contract):
+    msg = _charge(
+        payment={"amount": 2_500, "currency": "USD"},
+        vat={"amount": 0, "currency": "USD"},
+        payload={"id": "2000000111", "amount": 2_500, "provider_ref": "2000000111", "domain": "Production"},
+    )
+    msg["provider"] = "apple_iap"
+    contract.validate_data(topics.PROVIDER_EVENT, msg)
+    out = settle.decide(msg, 1000)
+    contract.validate_data(topics.PAYMENTS_OUTCOME, out)
+    assert out["kind"] == "ad_charge_settled"
+    assert out["ad_amount"] == {"amount": 2_500, "currency": "USD"}
+    assert "ad_vat" not in out
+    assert {line["account"]: line["amount"] for line in out["ledger"]} == {"customer_funds": -2_500, "ad_escrow": 2_500}
+    assert out["provider_ref"] == "2000000111"
+
+
+def test_an_apple_iap_charge_comes_back_as_credit_never_as_money(contract):
+    apple = {"reference": "adc_a_2", "provider": "apple_iap", "provider_ref": "2000000111", "budget_minor": 2_500, "vat_minor": 0, "refunded_minor": 0}
+    outcomes = asyncio.run(ads.refund(_refund_request([apple]), FakePaystack({}).client(), _stripe([])))
+    assert [o["kind"] for o in outcomes] == ["ad_credit_issued"]
+    out = outcomes[0]
+    contract.validate_data(topics.PAYMENTS_OUTCOME, out)
+    assert out["ad_amount"] == {"amount": 2_500, "currency": "USD"}
+    assert {line["account"]: line["amount"] for line in out["ledger"]} == {"ad_escrow": -2_500, "ad_credit": 2_500}
+    assert out["reference"] == "adc_a_2"
+
+
+def test_what_was_spent_is_not_returned_as_credit():
+    apple = {"reference": "adc_a_2", "provider": "apple_iap", "provider_ref": "2000000111", "budget_minor": 2_500, "vat_minor": 0, "refunded_minor": 0}
+    # 5 000 feed impressions at 200 per 1 000 is 1 000 spent.
+    outcomes = asyncio.run(ads.refund(_refund_request([apple], feed=5_000), None, _stripe([])))
+    assert outcomes[0]["ad_amount"] == {"amount": 1_500, "currency": "USD"}
+
+
+def test_a_credit_charge_goes_back_as_credit():
+    part = {"reference": "adc_a_1c", "provider": "promo_credit", "budget_minor": 1_000, "vat_minor": 0, "refunded_minor": 0}
+    outcomes = asyncio.run(ads.refund(_refund_request([part]), None, _stripe([])))
+    assert [(o["kind"], o["ad_amount"]["amount"]) for o in outcomes] == [("ad_credit_issued", 1_000)]
+
+
+def test_credit_already_returned_is_not_returned_twice():
+    apple = {"reference": "adc_a_2", "provider": "apple_iap", "provider_ref": "2000000111", "budget_minor": 2_500, "vat_minor": 0, "refunded_minor": 2_500}
+    assert asyncio.run(ads.refund(_refund_request([apple]), None, _stripe([]))) == []
+
+
+def test_the_stripe_charge_under_an_apple_one_still_takes_the_remainder_as_money():
+    calls = []
+    first = {"reference": "adc_a_1", "provider": "stripe", "provider_ref": "pi_1", "budget_minor": 1_000_000, "vat_minor": 75_000, "refunded_minor": 0}
+    apple = {"reference": "adc_a_2", "provider": "apple_iap", "provider_ref": "2000000111", "budget_minor": 2_500, "vat_minor": 0, "refunded_minor": 0}
+    outcomes = asyncio.run(ads.refund(_refund_request([first, apple], feed=2_500), None, _stripe(calls)))
+    assert [(o["reference"], o["kind"]) for o in outcomes] == [("adc_a_2", "ad_credit_issued"), ("adc_a_1", "ad_refund_issued")]
+    assert calls[0][2]["payment_intent"] == "pi_1"
+
+
+def test_a_charge_the_credit_pays_comes_out_of_the_credit_account(contract):
+    msg = _charge(
+        payment={"amount": 2_500, "currency": "USD"},
+        vat={"amount": 0, "currency": "USD"},
+        payload={
+            "id": "credit:adc_x_1",
+            "status": "success",
+            "reference": "adc_44444444444444448444444444444444_1",
+            "amount": 2_500,
+            "currency": "USD",
+            "provider_ref": "credit:adc_x_1",
+        },
+    )
+    msg["provider"] = "promo_credit"
+    contract.validate_data(topics.PROVIDER_EVENT, msg)
+    out = settle.decide(msg, 1000)
+    contract.validate_data(topics.PAYMENTS_OUTCOME, out)
+    assert out["kind"] == "ad_charge_settled"
+    assert {line["account"]: line["amount"] for line in out["ledger"]} == {"ad_credit": -2_500, "ad_escrow": 2_500}

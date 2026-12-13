@@ -5,6 +5,7 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/author_name_tap.dart';
 import 'package:apparule/src/core/ui/media_action.dart';
 import 'package:apparule/src/core/ui/role_badge.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/story_ring.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/user_text.dart';
@@ -242,5 +243,72 @@ TextSpan _withMention(String text, TextStyle style, Color? mention) {
       ),
       TextSpan(text: text.substring(match.end)),
     ],
+  );
+}
+
+/// CommentRowSkeleton — [CommentRow]'s loading layout: the 44 dp ring, the
+/// name and age line, two text lines, the Reply target and the like slot, on
+/// the row's own padding. [reply] indents it one ring like a reply.
+class CommentRowSkeleton extends StatelessWidget {
+  const CommentRowSkeleton({this.reply = false, super.key});
+
+  final bool reply;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Padding(
+      padding: EdgeInsetsDirectional.fromSTEB(
+        reply
+            ? AppLayoutTokens.pageMargin + 44 + AppLayoutTokens.itemGap
+            : AppLayoutTokens.pageMargin,
+        AppSpaceTokens.s8,
+        AppSpaceTokens.s10,
+        AppSpaceTokens.s8,
+      ),
+      child: const Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Skeleton.block(width: 44, height: 44, round: true),
+          SizedBox(width: AppLayoutTokens.itemGap),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(top: AppSpaceTokens.s10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  SizedBox(
+                    height: 20,
+                    child: Row(
+                      spacing: AppSpaceTokens.s6,
+                      children: <Widget>[
+                        Skeleton.block(width: 96, height: 12),
+                        Skeleton.block(width: 28, height: 12),
+                      ],
+                    ),
+                  ),
+                  SizedBox(height: AppSpaceTokens.s4),
+                  Skeleton.block(width: double.infinity, height: 14),
+                  SizedBox(height: AppSpaceTokens.s8),
+                  Skeleton.block(width: 180, height: 14),
+                  SizedBox(
+                    height: AppLayoutTokens.touchTarget,
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Skeleton.block(width: 32, height: 12),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          SizedBox.square(
+            dimension: AppLayoutTokens.touchTarget,
+            child: Center(
+              child: Skeleton.block(width: 20, height: 20, round: true),
+            ),
+          ),
+        ],
+      ),
+    ),
   );
 }

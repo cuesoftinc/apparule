@@ -1,5 +1,5 @@
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/member_row.dart';
+import 'package:apparule/src/core/ui/person_row.dart';
 import 'package:apparule/src/core/ui/recipient_chip.dart';
 import 'package:apparule/src/features/feed/presentation/post_share_actions.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository_fake.dart';
@@ -95,7 +95,7 @@ void main() {
     expect(_row('maisonadaora'), findsOneWidget);
     expect(find.text('Designer · Lagos'), findsOneWidget);
     final pinned = tester.getTopLeft(_row('maisonadaora')).dy;
-    final others = find.byType(MemberRow);
+    final others = find.byType(PersonRow);
     expect(others, findsWidgets);
     for (final row in others.evaluate().skip(1)) {
       expect(

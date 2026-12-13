@@ -23,7 +23,7 @@ export interface BannerProps {
   className?: string;
 }
 
-// Figma master (95:1220): info=circled-i, warn/error=triangle, success=check.
+// Figma master (95:1220): h-44, 12/10 padding, 13px text, 18px glyph, solid tone border over a 10% tint; info=circled-i, warn/error=triangle, success=check.
 const TONE_ICON: Record<BannerTone, typeof Info> = {
   info: Info,
   warn: AlertTriangle,
@@ -59,18 +59,18 @@ export function Banner({
       role={tone === "error" ? "alert" : "status"}
       data-tone={tone}
       className={clsx(
-        "flex items-start gap-3 rounded-card border px-4 py-3 text-body",
-        tone === "info" && "border-link/40 bg-link/10 text-text",
-        tone === "warn" && "border-warn/40 bg-warn/10 text-text",
-        tone === "error" && "border-error/40 bg-error/10 text-text",
-        tone === "success" && "border-success/40 bg-success/10 text-text",
+        "flex items-center gap-2.5 rounded-card border px-3 py-2.5 text-caption",
+        tone === "info" && "border-link bg-link/10 text-text",
+        tone === "warn" && "border-warn bg-warn/10 text-text",
+        tone === "error" && "border-error bg-error/10 text-text",
+        tone === "success" && "border-success bg-success/10 text-text",
         className,
       )}
     >
       <Icon
-        size={20}
+        size={18}
         className={clsx(
-          "mt-0.5 shrink-0",
+          "shrink-0",
           tone === "info" && "text-link",
           tone === "warn" && "text-warn",
           tone === "error" && "text-error",

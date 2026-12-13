@@ -64,10 +64,7 @@ void main() {
           onRetake: () => retakes++,
         ),
       );
-      // The saving spinner repeats — fixed frames only.
       await tester.pump(const Duration(milliseconds: 50));
-
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
       await tester.tap(find.byIcon(AppIcons.camera), warnIfMissed: false);
       await tester.pump(const Duration(milliseconds: 50));

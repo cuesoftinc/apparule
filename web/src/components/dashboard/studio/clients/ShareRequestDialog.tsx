@@ -8,8 +8,8 @@ import { FormRow } from "@/components/ui/FormRow";
 import { Input } from "@/components/ui/Input";
 import { ApiError } from "@/lib/api";
 import { Button } from "@/components/ui/Button";
-import { VaultDialog } from "@/components/dashboard/vault/VaultDialog";
 import { useT } from "@/i18n/I18nProvider";
+import { Sheet } from "@/components/ui/Sheet";
 
 export function ShareRequestDialog({
   open,
@@ -49,11 +49,13 @@ export function ShareRequestDialog({
   };
 
   return (
-    <VaultDialog
+    <Sheet
+      centered
+      bare
       open={open}
       onOpenChange={onOpenChange}
       title={t("Ask to Share Measurements")}
-      size="sm"
+      size="narrow"
       testId="share-request-dialog"
     >
       <form
@@ -95,6 +97,6 @@ export function ShareRequestDialog({
           </Button>
         </div>
       </form>
-    </VaultDialog>
+    </Sheet>
   );
 }

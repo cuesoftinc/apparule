@@ -3,8 +3,10 @@ import 'package:apparule/src/app/di.dart';
 import 'package:apparule/src/app/provider_retry.dart';
 import 'package:apparule/src/core/data/persistence_service.dart';
 import 'package:apparule/src/core/data/reference_repository.dart';
+import 'package:apparule/src/core/media/latest_photo_service.dart';
 import 'package:apparule/src/core/sample/sample_viewer.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
+import 'package:apparule/src/features/ads/data/iap_store.dart';
 import 'package:apparule/src/features/auth/data/age_consent_repository.dart';
 import 'package:apparule/src/features/auth/data/age_consent_repository_fake.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
@@ -65,6 +67,7 @@ Future<void> pumpBootedApp(
   bool reducedMotion = false,
   CameraService? cameraService,
   MediaPickerService? mediaPickerService,
+  LatestPhotoService? latestPhotoService,
   MeasurementRepository? measurementRepository,
   PostRepository? postRepository,
   FeedRepository? feedRepository,
@@ -84,6 +87,7 @@ Future<void> pumpBootedApp(
   ViewerPersona? viewerPersona,
   SignedInViewer? signedInViewer,
   AdsRepository? adsRepository,
+  IapStore? iapStore,
   ReferenceRepository? referenceRepository,
   TryOnRepository? tryOnRepository,
   PortraitRepository? portraitRepository,
@@ -114,6 +118,7 @@ Future<void> pumpBootedApp(
               persistenceService ?? InMemoryPersistenceService(),
           cameraService: cameraService,
           mediaPickerService: mediaPickerService,
+          latestPhotoService: latestPhotoService,
           measurementRepository: measurementRepository,
           postRepository: postRepository,
           feedRepository: feedRepository,
@@ -133,6 +138,7 @@ Future<void> pumpBootedApp(
           viewerPersona: viewerPersona,
           signedInViewer: signedInViewer,
           adsRepository: adsRepository,
+          iapStore: iapStore,
           referenceRepository: referenceRepository,
           tryOnRepository: tryOnRepository,
           portraitRepository: portraitRepository,

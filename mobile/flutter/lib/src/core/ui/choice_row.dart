@@ -2,6 +2,7 @@ import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Figma `Choice Row` control axis (63:645).
@@ -61,7 +62,7 @@ class AppChoiceRow extends StatelessWidget {
             vertical: AppSpaceTokens.s14,
           ),
           decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: colors.lineHairline)),
+            border: rowHairline(colors),
           ),
           child: Row(
             children: <Widget>[

@@ -2,6 +2,7 @@ import 'package:apparule/src/app/di.dart';
 import 'package:apparule/src/app/provider_retry.dart';
 import 'package:apparule/src/core/data/persistence_service.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/media/latest_photo_service.dart';
 import 'package:apparule/src/core/sample/sample_viewer.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
@@ -55,11 +56,13 @@ import 'reduced_motion.dart';
 extension PumpApp on WidgetTester {
   Future<void> pumpApp(
     Widget widget, {
+    bool materialAncestor = true,
     List<Override> overrides = const <Override>[],
     AuthRepository? authRepository,
     AgeConsentRepository? ageConsentRepository,
     CameraService? cameraService,
     MediaPickerService? mediaPickerService,
+    LatestPhotoService? latestPhotoService,
     MeasurementRepository? measurementRepository,
     PostRepository? postRepository,
     OrderRepository? orderRepository,
@@ -105,6 +108,7 @@ extension PumpApp on WidgetTester {
                 persistenceService ?? InMemoryPersistenceService(),
             cameraService: cameraService,
             mediaPickerService: mediaPickerService,
+            latestPhotoService: latestPhotoService,
             measurementRepository: measurementRepository,
             postRepository: postRepository,
             orderRepository: orderRepository,
@@ -144,7 +148,9 @@ extension PumpApp on WidgetTester {
           // Bare core/ui modules use ink responses; the transparent
           // Material supplies the required ancestor without changing
           // screen tests (screens bring their own Scaffold).
-          home: Material(type: MaterialType.transparency, child: widget),
+          home: materialAncestor
+              ? Material(type: MaterialType.transparency, child: widget)
+              : widget,
         ),
       ),
     );

@@ -4,10 +4,8 @@
 // the list of reported subjects beside the open report at 880 px and wider;
 // below that the list alone, and a row opens the report on its own screen.
 // Loading, empty, error and no-access panels take the list's place.
-import { PHONE_TOP_BAR } from "@/components/ui/FloatingBar";
-import { useHideOnScroll } from "@/components/ui/useHideOnScroll";
 import clsx from "clsx";
-import { ChevronLeft, Shield } from "@/components/icons";
+import { Shield } from "@/components/icons";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -38,36 +36,6 @@ import { N_ } from "@/i18n/marker";
 
 /** Under 744 the panel keeps the phone's 48 px under the tabs. */
 const PHONE_PANEL = "max-md:pt-12";
-
-/**
- * The report pane's title, level with the list's first row; the arrow back
- * to the list only while the list is not beside it.
- */
-function ReportPaneHeader() {
-  const t = useT();
-  const { barProps } = useHideOnScroll({ below: 744 });
-  return (
-    <div
-      {...barProps}
-      data-pane-header=""
-      className={clsx(
-        PHONE_TOP_BAR,
-        "flex h-top-bar shrink-0 items-center justify-center md:h-auto md:min-h-10 md:justify-start md:gap-3 md:px-page",
-      )}
-    >
-      <Link
-        href={MODERATION_HOME}
-        aria-label={t("Back to reports")}
-        className="absolute start-3 top-2 grid size-10 cursor-pointer place-items-center rounded-pill md:size-11 text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none md:static md:-my-0.5 md:-ms-4.5 md:-me-0.5 min-[880px]:hidden"
-      >
-        <ChevronLeft size={24} aria-hidden />
-      </Link>
-      <h2 className="text-body-lg font-semibold text-text md:font-display md:text-title-lg min-[880px]:text-title">
-        {t("Report")}
-      </h2>
-    </div>
-  );
-}
 
 export function ModerationView() {
   const t = useT();
@@ -233,12 +201,28 @@ export function ModerationView() {
             {loading ? (
               // from 880 the open report's place, beside the loading list
               <div className="hidden min-[880px]:contents">
-                <ReportPaneHeader />
+                <PageHeader
+                  title={t("Report")}
+                  headingLevel={2}
+                  back={{
+                    label: t("Back to reports"),
+                    href: MODERATION_HOME,
+                    hideFrom: "split",
+                  }}
+                />
                 <ReportSkeleton />
               </div>
             ) : shown ? (
               <>
-                <ReportPaneHeader />
+                <PageHeader
+                  title={t("Report")}
+                  headingLevel={2}
+                  back={{
+                    label: t("Back to reports"),
+                    href: MODERATION_HOME,
+                    hideFrom: "split",
+                  }}
+                />
                 <ReportDetail key={shown.id} report={shown} onAct={onAct} />
               </>
             ) : null}

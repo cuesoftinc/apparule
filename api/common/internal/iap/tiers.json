@@ -1,0 +1,12 @@
+{
+  "currency": "USD",
+  "base_territory": "USA",
+  "tiers": [
+    { "tier": 1, "product_id": "io.cuesoft.apparule.promo.tier1", "budget_minor": 1500, "price": "14.99" },
+    { "tier": 2, "product_id": "io.cuesoft.apparule.promo.tier2", "budget_minor": 2500, "price": "24.99" },
+    { "tier": 3, "product_id": "io.cuesoft.apparule.promo.tier3", "budget_minor": 5000, "price": "49.99" },
+    { "tier": 4, "product_id": "io.cuesoft.apparule.promo.tier4", "budget_minor": 10000, "price": "99.99" },
+    { "tier": 5, "product_id": "io.cuesoft.apparule.promo.tier5", "budget_minor": 25000, "price": "249.99" },
+    { "tier": 6, "product_id": "io.cuesoft.apparule.promo.tier6", "budget_minor": 50000, "price": "499.99" }
+  ]
+}

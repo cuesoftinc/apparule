@@ -29,6 +29,7 @@ import { eventsRepo } from "@/models/repositories/live-repo";
 import { PillButton, PillLink } from "./organiser-parts";
 import { useT } from "@/i18n/I18nProvider";
 import { tNow } from "@/i18n/marker";
+import { NoticeRow } from "@/components/ui/NoticeRow";
 
 const price = (tier: TicketTier) =>
   tier.price_minor === 0
@@ -341,36 +342,34 @@ export function InviteNotice({ event }: { event: EventItem }) {
     return null;
   }
   return (
-    <div
-      role="status"
-      data-testid="invite-notice"
-      className="mt-5 flex items-center gap-3 border-b border-border px-3 pb-3"
-    >
-      <Ticket size={22} className="shrink-0 text-accent" aria-hidden />
-      <div className="min-w-0 flex-1">
-        <p className="text-body font-semibold text-text">
-          {invite.state === "pending"
-            ? t("You're invited to show at this event")
-            : t("You're in the line-up")}
-        </p>
-        {invite.state === "accepted" ? (
-          <p className="text-caption text-text-2">
-            {t("Your looks can link to this event.")}
-          </p>
-        ) : event.host ? (
-          <p className="text-caption text-text-2">
-            {t("{displayName} invited you.", {
-              displayName: event.host.display_name,
-            })}
-          </p>
-        ) : null}
-      </div>
-      {invite.state === "pending" ? (
-        <PillLink href="/dashboard/events/invites" tone="accent">
-          {t("Answer Invite")}
-        </PillLink>
-      ) : null}
-    </div>
+    <NoticeRow
+      bare
+      flush
+      testId="invite-notice"
+      className="mt-5"
+      icon={Ticket}
+      title={
+        invite.state === "pending"
+          ? t("You're invited to show at this event")
+          : t("You're in the line-up")
+      }
+      line={
+        invite.state === "accepted"
+          ? t("Your looks can link to this event.")
+          : event.host
+            ? t("{displayName} invited you.", {
+                displayName: event.host.display_name,
+              })
+            : undefined
+      }
+      action={
+        invite.state === "pending" ? (
+          <PillLink href="/dashboard/events/invites" tone="accent">
+            {t("Answer Invite")}
+          </PillLink>
+        ) : null
+      }
+    />
   );
 }
 

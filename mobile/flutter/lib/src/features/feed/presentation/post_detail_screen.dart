@@ -14,8 +14,10 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/comment_row.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/feed_post.dart' show FeedPostPart;
+import 'package:apparule/src/core/ui/feed_post_skeleton.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
@@ -460,11 +462,7 @@ class _PostPanes extends ConsumerWidget {
       width: width,
       height: width * 1.25,
       child: post == null
-          ? Skeleton.block(
-              width: width,
-              height: width * 1.25,
-              radius: context.appRadii.lg,
-            )
+          ? const SkeletonFill()
           : PostFeedCard(
               opensDetail: false,
               post: post,
@@ -474,7 +472,7 @@ class _PostPanes extends ConsumerWidget {
     );
 
     final details = post == null
-        ? const ExcludeSemantics(child: _DetailsLoading())
+        ? const FeedPostSkeleton(part: FeedPostPart.details)
         : SingleChildScrollView(
             child: PostFeedCard(
               opensDetail: false,
@@ -509,11 +507,11 @@ class _PostPanes extends ConsumerWidget {
                 physics: NeverScrollableScrollPhysics(),
                 child: Column(
                   children: <Widget>[
-                    SkeletonRow(kind: SkeletonRowKind.notification),
-                    SkeletonRow(kind: SkeletonRowKind.notification),
-                    SkeletonRow(kind: SkeletonRowKind.notification),
-                    SkeletonRow(kind: SkeletonRowKind.notification),
-                    SkeletonRow(kind: SkeletonRowKind.notification),
+                    CommentRowSkeleton(),
+                    CommentRowSkeleton(),
+                    CommentRowSkeleton(),
+                    CommentRowSkeleton(),
+                    CommentRowSkeleton(),
                   ],
                 ),
               ),
@@ -567,10 +565,16 @@ class _PostPanes extends ConsumerWidget {
       post: post,
       header: header,
       media: post == null
-          ? const Skeleton.block(
-              width: double.infinity,
-              height: double.infinity,
-              radius: 0,
+          ? ColoredBox(
+              color: colors.bgSurface,
+              child: LayoutBuilder(
+                builder: (context, box) => Center(
+                  child: SizedBox.fromSize(
+                    size: WholePicture.fit(box.biggest, 0.8),
+                    child: const SkeletonFill(),
+                  ),
+                ),
+              ),
             )
           // The picture on the page's own ground: no blurred mat running
           // under the rail.
@@ -591,7 +595,7 @@ class _PostPanes extends ConsumerWidget {
               ),
             ),
       details: post == null
-          ? const ExcludeSemantics(child: _DetailsLoading())
+          ? const FeedPostSkeleton(part: FeedPostPart.details)
           : PostFeedCard(
               opensDetail: false,
               post: post,
@@ -689,9 +693,9 @@ class _PostPortrait extends StatelessWidget {
                         ? const ExcludeSemantics(
                             child: Column(
                               children: <Widget>[
-                                SkeletonRow(kind: SkeletonRowKind.notification),
-                                SkeletonRow(kind: SkeletonRowKind.notification),
-                                SkeletonRow(kind: SkeletonRowKind.notification),
+                                CommentRowSkeleton(),
+                                CommentRowSkeleton(),
+                                CommentRowSkeleton(),
                               ],
                             ),
                           )
@@ -709,35 +713,4 @@ class _PostPortrait extends StatelessWidget {
       ),
     );
   }
-}
-
-/// The details' loading lines: the author, the price and two caption lines.
-class _DetailsLoading extends StatelessWidget {
-  const _DetailsLoading();
-
-  @override
-  Widget build(BuildContext context) => const Padding(
-    padding: EdgeInsets.fromLTRB(
-      AppSpaceTokens.s16,
-      AppSpaceTokens.s12,
-      AppSpaceTokens.s16,
-      AppSpaceTokens.s12,
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: AppSpaceTokens.s8,
-      children: <Widget>[
-        Row(
-          spacing: AppSpaceTokens.s12,
-          children: <Widget>[
-            Skeleton.block(width: 36, height: 36, round: true),
-            Skeleton.block(width: 120, height: 12),
-          ],
-        ),
-        Skeleton.block(width: 96, height: 12),
-        Skeleton.block(width: 240, height: 12),
-        Skeleton.block(width: 180, height: 12),
-      ],
-    ),
-  );
 }

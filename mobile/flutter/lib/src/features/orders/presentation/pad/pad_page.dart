@@ -83,53 +83,6 @@ class PadScroll extends StatelessWidget {
   }
 }
 
-/// A white rounded card on the Ground, with no edge line.
-class PadCard extends StatelessWidget {
-  const PadCard({
-    required this.child,
-    this.padding = const EdgeInsets.all(AppLayoutTokens.cardPadding),
-    this.onPressed,
-    this.semanticLabel,
-    this.selected = false,
-    super.key,
-  });
-
-  final Widget child;
-  final EdgeInsetsGeometry padding;
-  final VoidCallback? onPressed;
-  final String? semanticLabel;
-
-  /// The card open beside its list, on the accent tint as in the other
-  /// list-beside-detail panes.
-  final bool selected;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    final radius = BorderRadius.circular(context.appRadii.lg);
-    Widget card() => DecoratedBox(
-      decoration: BoxDecoration(
-        color: selected ? colors.accentTint : colors.bgSurface,
-        borderRadius: radius,
-      ),
-      child: Padding(padding: padding, child: child),
-    );
-    if (onPressed == null) return card();
-    return AppPressable(
-      onPressed: onPressed,
-      semanticLabel: semanticLabel,
-      selected: selected ? true : null,
-      builder: (context, state) => Stack(
-        clipBehavior: Clip.none,
-        children: <Widget>[
-          card(),
-          ...appControlOverlays(context, state, radius: radius),
-        ],
-      ),
-    );
-  }
-}
-
 /// The icon, bold title and caption line that open an order page, with a
 /// hairline under them.
 class PadNotice extends StatelessWidget {
@@ -156,9 +109,7 @@ class PadNotice extends StatelessWidget {
     final type = context.appType;
     return DecoratedBox(
       decoration: BoxDecoration(
-        border: rule
-            ? Border(bottom: BorderSide(color: colors.lineHairline))
-            : null,
+        border: rule ? rowHairline(colors) : null,
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(

@@ -5,6 +5,7 @@
 // tries), then Confirm Account attaches it. Render-only over usePayoutAccount.
 // The banks are the API's for the profile's own country: with no country the
 // pane asks for one, and where payouts do not reach yet it says so.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { Field } from "@/components/ui/FormRow";
 import { Input } from "@/components/ui/Input";
 import { activeLocale } from "@/i18n/active";
@@ -24,18 +25,14 @@ import { Select } from "@/components/ui/Select";
 import { useToasts } from "../toast-context";
 import type { PayoutBanks } from "@/models";
 import { designerRepo } from "@/models/repositories/designer-repo";
-import {
-  DesignerOnlyState,
-  PaneFormSkeleton,
-  PANE_FORM,
-  PaneError,
-  PaneHeader,
-} from "./PaneParts";
+import { PaneFormSkeleton, PANE_FORM } from "./PaneParts";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { ConnectPayouts } from "./ConnectPayouts";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 import { tNow } from "@/i18n/marker";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 type BanksState =
   | { phase: "loading" }
@@ -145,18 +142,22 @@ export function PayoutAccountPane() {
       className="flex min-w-0 flex-1 flex-col"
       data-testid="payout-pane"
     >
-      <PaneHeader
+      <PageHeader
         title={t("Payout Account")}
-        onBack={() => router.push(SETTINGS_HOME)}
-        hideBackOnWide
+        back={{ onBack: () => router.push(SETTINGS_HOME), hideFrom: "split" }}
+        headingLevel={2}
       />
       {!designer ? (
-        <DesignerOnlyState
+        <EmptyState
+          context="notice"
+          role="status"
           icon={CreditCard}
+          className="flex-1 justify-center"
           line={t(
             "Payouts are for designer profiles. Become a designer to add a bank account.",
           )}
-          onBecome={() => router.push("/dashboard/settings/designer")}
+          ctaLabel={t("Become a Designer")}
+          onCta={() => router.push("/dashboard/settings/designer")}
         />
       ) : neverPaid ? (
         <div data-testid="payouts-unavailable" className="px-page pt-2">
@@ -167,7 +168,8 @@ export function PayoutAccountPane() {
       ) : where.phase === "loading" ? (
         <PaneFormSkeleton intro={2} fields={["line", "helper"]} />
       ) : where.phase === "failed" ? (
-        <PaneError
+        <ErrorState
+          fill
           title={t("Your banks couldn’t be loaded")}
           onRetry={retryBanks}
         />

@@ -25,7 +25,7 @@ type Load =
   | { kind: "denied" }
   | { kind: "error" };
 
-function Skeleton() {
+function VarianceSkeleton() {
   return (
     <div
       role="status"
@@ -71,7 +71,7 @@ export function ShippingVarianceView() {
     <AppPage>
       <PageHeader title={tNow("Shipping Variance")} />
       <PageBody>
-        {load.kind === "loading" ? <Skeleton /> : null}
+        {load.kind === "loading" ? <VarianceSkeleton /> : null}
         {load.kind === "denied" ? (
           <PageState>
             <StatePanel

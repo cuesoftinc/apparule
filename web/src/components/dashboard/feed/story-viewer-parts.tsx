@@ -7,6 +7,7 @@ import clsx from "clsx";
 import Image from "next/image";
 import { type ReactNode } from "react";
 import { useT } from "@/i18n/I18nProvider";
+import { iconButtonClass } from "@/components/ui/IconButton";
 
 export function Segments({
   count,
@@ -75,7 +76,7 @@ export function IconControl({
       aria-pressed={pressed}
       disabled={disabled}
       onClick={onClick}
-      className="relative z-20 grid size-11 shrink-0 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-on-media/10 active:bg-on-media/20 disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
+      className={iconButtonClass("md", "on-media", "relative z-20")}
     >
       {children}
     </Pressable>

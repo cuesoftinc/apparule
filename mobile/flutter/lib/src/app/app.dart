@@ -12,7 +12,10 @@ import 'package:apparule/src/core/theme/theme_mode_controller.dart';
 import 'package:apparule/src/core/ui/adaptive/orientation_policy.dart';
 import 'package:apparule/src/core/ui/keyboard_dismiss.dart';
 import 'package:apparule/src/core/ui/splash_mark.dart';
+import 'package:apparule/src/core/ui/themed_system_bars.dart';
 import 'package:apparule/src/core/utils/format_locale.dart';
+import 'package:apparule/src/features/ads/data/iap_store.dart';
+import 'package:apparule/src/features/ads/presentation/iap_providers.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/auth/data/parent_consent_status.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
@@ -119,6 +122,11 @@ class _ApparuleAppState extends ConsumerState<ApparuleApp> {
     final themeMode = ref.watch(themeModeControllerProvider);
     final locale = ref.watch(localeControllerProvider);
     final uid = session.value?.uid;
+    // iOS: a purchase left unfinished by an earlier run is delivered once the
+    // account is signed in; the store hands it back when this starts.
+    if (uid != null && ref.watch(iapActiveProvider)) {
+      ref.watch(iapDeliveryProvider);
+    }
     // The first read of the approval: settled once it has a value or an
     // error (offline: the router then holds any account not cleared here).
     var approvalUnread = false;
@@ -146,9 +154,9 @@ class _ApparuleAppState extends ConsumerState<ApparuleApp> {
         locale: locale,
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        builder: _formatLocaleBuilder,
+        builder: (context, child) =>
+            ThemedSystemBars(child: _formatLocaleBuilder(context, child)),
         home: BootScreen(
-          restoring: restoring || !_capabilitiesReady,
           unreachable: unreachable && !restoring && _splashSettled,
         ),
       );
@@ -165,13 +173,15 @@ class _ApparuleAppState extends ConsumerState<ApparuleApp> {
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         routerConfig: router,
-        builder: (context, child) => ParentConsentListener(
-          child: PushHost(
-            router: router,
-            child: AdaptiveHost(
+        builder: (context, child) => ThemedSystemBars(
+          child: ParentConsentListener(
+            child: PushHost(
               router: router,
-              child: KeyboardDismiss(
-                child: _formatLocaleBuilder(context, child),
+              child: AdaptiveHost(
+                router: router,
+                child: KeyboardDismiss(
+                  child: _formatLocaleBuilder(context, child),
+                ),
               ),
             ),
           ),

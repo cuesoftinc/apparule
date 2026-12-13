@@ -13,7 +13,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { useAdCampaign } from "@/controllers/use-ads";
 import { formatMoney } from "@/lib/format";
-import { AdsBody, AdsPage, AdsState, IconList } from "./AdsPage";
+import { AdsBody, AdsPage, IconList } from "./AdsPage";
 import { AdsStateMessage } from "./AdsStateMessage";
 import { ReviewSkeleton } from "./AdsSkeleton";
 import { CampaignRow } from "./CampaignRow";
@@ -21,6 +21,7 @@ import { remainderMinor } from "./ads-format";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 import { tNow } from "@/i18n/marker";
+import { PageState } from "@/components/dashboard/page-scaffold";
 
 const ADS_HOME = "/dashboard/ads";
 
@@ -46,7 +47,7 @@ export function EndCampaignScreen({ id }: { id: string }) {
   if (state.status === "error") {
     return (
       <AdsPage testId="end-campaign" state="error" {...page}>
-        <AdsState>
+        <PageState>
           <AdsStateMessage
             kind={state.offline ? "offline" : "error"}
             title={t("Couldn’t load this campaign")}
@@ -54,14 +55,14 @@ export function EndCampaignScreen({ id }: { id: string }) {
             actionLabel={t("Try Again")}
             onAction={reload}
           />
-        </AdsState>
+        </PageState>
       </AdsPage>
     );
   }
   if (state.status === "denied") {
     return (
       <AdsPage testId="end-campaign" state="denied" {...page}>
-        <AdsState>
+        <PageState>
           <AdsStateMessage
             kind="denied"
             title={t("This campaign isn’t available")}
@@ -71,7 +72,7 @@ export function EndCampaignScreen({ id }: { id: string }) {
             actionLabel={t("Back to Campaigns")}
             actionHref={ADS_HOME}
           />
-        </AdsState>
+        </PageState>
       </AdsPage>
     );
   }
@@ -181,7 +182,7 @@ export function EndCampaignScreen({ id }: { id: string }) {
               className="px-0 md:-ms-3"
             />
           </div>
-          <AdsState>
+          <PageState>
             <AdsStateMessage
               kind="empty"
               title={t("This campaign has already ended")}
@@ -189,7 +190,7 @@ export function EndCampaignScreen({ id }: { id: string }) {
               actionLabel={t("Back to the Campaign")}
               actionHref={`${ADS_HOME}/${campaign.id}`}
             />
-          </AdsState>
+          </PageState>
         </>
       )}
     </AdsPage>

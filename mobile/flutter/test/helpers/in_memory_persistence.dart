@@ -23,6 +23,15 @@ class InMemoryPersistenceService extends PersistenceService {
   /// The C3 recent-searches slot — in-memory for the same reason.
   List<String> recentSearches = <String>[];
 
+  /// Whether a camera asked for photo access, in memory.
+  bool cameraPhotoAsked = false;
+
+  @override
+  Future<bool> readCameraPhotoAccessAsked() async => cameraPhotoAsked;
+
+  @override
+  Future<void> writeCameraPhotoAccessAsked() async => cameraPhotoAsked = true;
+
   @override
   Future<String?> readSessionToken() async => sessionToken;
 

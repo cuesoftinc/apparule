@@ -9,8 +9,8 @@ import 'package:apparule/src/core/ui/app_composer.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/conversation_row.dart' as ui;
 import 'package:apparule/src/core/ui/header.dart';
-import 'package:apparule/src/core/ui/member_row.dart';
 import 'package:apparule/src/core/ui/message_bubble.dart';
+import 'package:apparule/src/core/ui/person_row.dart';
 import 'package:apparule/src/core/ui/recipient_chip.dart';
 import 'package:apparule/src/core/ui/request_banner.dart';
 import 'package:apparule/src/core/ui/search_field.dart';
@@ -533,7 +533,7 @@ void main() {
         );
         expect(find.text('People You Follow'), findsOneWidget);
         expect(find.text('Create a Group'), findsOneWidget);
-        await tester.tap(find.byType(MemberRow).first);
+        await tester.tap(find.byType(PersonRow).first);
         await tester.pumpAndSettle();
         expect(find.text('To'), findsOneWidget);
         expect(find.byType(RecipientChip), findsOneWidget);

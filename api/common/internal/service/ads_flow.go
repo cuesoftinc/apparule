@@ -455,6 +455,14 @@ func (s *Services) finishAd(ctx context.Context, tx pgx.Tx, c *repository.AdCamp
 			return err
 		}
 		text = say("n.ad_ended_refund", "name", c.Name)
+		if c.PaidVia != nil {
+			switch {
+			case creditOnly(*c.PaidVia):
+				text = say("n.ad_ended_credit", "name", c.Name)
+			case appleOnly(*c.PaidVia):
+				text = say("n.ad_ended_store", "name", c.Name)
+			}
+		}
 	} else if c.PaidAt == nil {
 		text = say("n.ad_cancelled", "name", c.Name)
 	}

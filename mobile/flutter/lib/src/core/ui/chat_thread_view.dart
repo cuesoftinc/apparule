@@ -15,6 +15,7 @@ import 'package:apparule/src/core/ui/docked_footer.dart';
 import 'package:apparule/src/core/ui/floating_composer_host.dart';
 import 'package:apparule/src/core/ui/message_bubble.dart';
 import 'package:apparule/src/core/ui/photo_viewer.dart';
+import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/typing_bubble.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
@@ -343,6 +344,14 @@ class _ChatThreadViewState extends State<ChatThreadView> {
                           PagedFooter<Object?>(
                             state: older,
                             onRetry: widget.onRetryOlder ?? () {},
+                            skeleton: const Column(
+                              children: <Widget>[
+                                SkeletonRow(
+                                  kind: SkeletonRowKind.bubbleReceived,
+                                ),
+                                SkeletonRow(kind: SkeletonRowKind.bubbleSent),
+                              ],
+                            ),
                           ),
                       ],
                     );

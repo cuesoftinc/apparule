@@ -1,5 +1,4 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
@@ -98,7 +97,7 @@ void main() {
     expect(find.text(kind.title(_en)), findsOneWidget);
     expect(find.text(kind.body(_en)), findsOneWidget);
     expect(find.text(kind.cta(_en)!), findsOneWidget);
-    expect(find.byType(AppLoadFailed), findsNothing);
+    expect(_loadFailed, findsNothing);
     expect(find.text('Retry'), findsNothing);
     expect(find.text('We couldn’t load this. Try again.'), findsNothing);
     expect(find.textContaining('DioException'), findsNothing);
@@ -112,7 +111,7 @@ void main() {
     expect(find.text(kind.title(_en)), findsOneWidget);
     expect(find.text(kind.body(_en)), findsOneWidget);
     expect(find.text(kind.cta(_en)!), findsOneWidget);
-    expect(find.byType(AppLoadFailed), findsNothing);
+    expect(_loadFailed, findsNothing);
     expect(find.text('Retry'), findsNothing);
     expect(find.textContaining('DioException'), findsNothing);
     expect(find.textContaining('404'), findsNothing);
@@ -125,7 +124,7 @@ void main() {
       await tester.pumpApp(entry.value(), profileRepository: repository);
       await tester.pumpAndSettle();
 
-      expect(find.byType(StateMessage), findsOneWidget);
+      expect(_loadFailed, findsOneWidget);
       expect(find.text('Couldn’t load settings'), findsOneWidget);
       expect(find.text('Check your connection and try again.'), findsOneWidget);
       expect(find.textContaining('DioException'), findsNothing);
@@ -134,7 +133,7 @@ void main() {
       await tester.tap(find.text('Try Again'));
       await tester.pumpAndSettle();
       expect(repository.calls, greaterThan(before));
-      expect(find.byType(StateMessage), findsOneWidget);
+      expect(_loadFailed, findsOneWidget);
     });
   }
 
@@ -210,3 +209,7 @@ void main() {
     });
   });
 }
+
+final Finder _loadFailed = find.byWidgetPredicate(
+  (w) => w is StateMessage && w.kind == StateMessageKind.error,
+);

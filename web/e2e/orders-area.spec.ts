@@ -434,7 +434,7 @@ test.describe("request an outfit", () => {
     const picker = await openQuoteDialog(page, request);
     await picker.getByRole("button", { name: "Next month" }).click();
     await picker
-      .getByRole("button", { name: "15", exact: true })
+      .getByRole("button", { name: /^15 [A-Z][a-z]+ \d{4}$/ })
       .first()
       .click();
     const dialog = page.getByRole("dialog", { name: "Send Quote" });

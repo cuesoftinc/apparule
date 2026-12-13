@@ -1,8 +1,7 @@
-import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/ui/media_pill.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// DurationChip — the Figma `Duration Chip` (277:1047): a 26 px glass pill
+/// DurationChip — the Figma `Duration Chip` (277:1047): a small media pill
 /// with a clip length such as `0:24`.
 class DurationChip extends StatelessWidget {
   const DurationChip({required this.duration, super.key});
@@ -17,21 +16,6 @@ class DurationChip extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    return Container(
-      height: 26,
-      padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s10),
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: colors.glassPill,
-        borderRadius: BorderRadius.circular(context.appRadii.full),
-        border: Border.all(color: colors.glassRim),
-      ),
-      child: Text(
-        format(duration),
-        style: context.appType.label.copyWith(color: colors.textOnMedia),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      AppMediaPill(label: format(duration), size: AppPillSize.sm);
 }

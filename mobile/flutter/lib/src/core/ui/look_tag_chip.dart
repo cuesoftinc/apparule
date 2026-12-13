@@ -2,6 +2,7 @@ import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/media_pill.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -29,6 +30,15 @@ class LookTagChip extends StatelessWidget {
     final colors = context.appColors;
     final type = context.appType;
     final look = kind == LookTagKind.look;
+    if (look) {
+      return AppMediaPill(
+        label: label,
+        icon: AppIcons.tryOn,
+        trailingIcon: AppIcons.chevronRight,
+        size: AppPillSize.lg,
+        onPressed: onPressed,
+      );
+    }
     final radius = BorderRadius.circular(context.appRadii.full);
     final shadow = <Shadow>[
       Shadow(

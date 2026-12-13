@@ -178,7 +178,7 @@ describe("VaultView states", () => {
 });
 
 describe("VaultView page", () => {
-  it("titles the page Vault with Help and no back arrow on wide screens", () => {
+  it("titles the page Vault with Help and a back arrow only on the phone", () => {
     renderView();
     const header = document.querySelector("[data-page-header]")!;
     expect(header).toHaveTextContent("Vault");
@@ -186,8 +186,8 @@ describe("VaultView page", () => {
       within(header as HTMLElement).getByRole("link", { name: "Help" }),
     ).toHaveAttribute("href", "/support");
     expect(
-      within(header as HTMLElement).queryByRole("button", { name: "Back" }),
-    ).toBeNull();
+      within(header as HTMLElement).getByRole("button", { name: "Back" }),
+    ).toHaveClass("md:hidden");
   });
 
   it("a scan measured but not saved before a reload comes back to be saved", () => {

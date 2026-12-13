@@ -11,6 +11,9 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_form.dart';
+import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -154,6 +157,7 @@ class _StaffVerificationsScreenState
                     notifier: ref.read(
                       staffQueueProvider((_kind, _state)).notifier,
                     ),
+                    skeleton: const _QueueItemSkeleton(),
                     screenInsets: false,
                     children: <Widget>[
                       for (final item in value.items)
@@ -171,7 +175,18 @@ class _StaffVerificationsScreenState
                   title: l10n.staffVerificationsLoadFailed,
                   onRetry: () => ref.invalidate(staffQueueProvider),
                 ),
-                _ => const LiveRowsSkeleton(),
+                _ => const ExcludeSemantics(
+                  child: SingleChildScrollView(
+                    physics: NeverScrollableScrollPhysics(),
+                    child: Column(
+                      children: <Widget>[
+                        _QueueItemSkeleton(),
+                        _QueueItemSkeleton(),
+                        _QueueItemSkeleton(),
+                      ],
+                    ),
+                  ),
+                ),
               },
             ),
           ],
@@ -290,6 +305,49 @@ class _QueueItem extends StatelessWidget {
                 ),
               ],
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One queue item while it loads: the name beside its badge, the person, two
+/// fact lines, the evidence note and the Approve and Reject buttons.
+class _QueueItemSkeleton extends StatelessWidget {
+  const _QueueItemSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final type = context.appType;
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpaceTokens.s16,
+        vertical: AppSpaceTokens.s12,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: AppSpaceTokens.s8,
+        children: <Widget>[
+          Row(
+            spacing: AppSpaceTokens.s8,
+            children: <Widget>[
+              Expanded(
+                child: SkeletonTextBar(style: type.bodyStrong, width: 180),
+              ),
+              const Skeleton.block(width: 72, height: 24, radius: 12),
+            ],
+          ),
+          SkeletonTextBar(style: type.body, width: 200),
+          SkeletonTextBar(style: type.body),
+          SkeletonTextBar(style: type.body, width: 160),
+          SkeletonTextBar(style: type.body, width: 140),
+          const Row(
+            spacing: AppSpaceTokens.s8,
+            children: <Widget>[
+              SkeletonButton(size: ButtonSize.sm, width: 96),
+              SkeletonButton(size: ButtonSize.sm, width: 96),
+            ],
+          ),
         ],
       ),
     );

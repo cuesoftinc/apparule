@@ -80,6 +80,32 @@ adsReceiptsProvider =
       AdsReceiptsNotifier.new,
     );
 
+/// The promotion credit the viewer can spend (R112). A failed read is no
+/// credit: paying works without it.
+final FutureProvider<AdCredit> adsCreditProvider =
+    FutureProvider.autoDispose<AdCredit>((ref) async {
+      try {
+        return await ref.watch(adsRepositoryProvider).credit();
+      } on Object {
+        return AdCredit.none;
+      }
+    });
+
+/// How the credit shares a payment of [budgetMinor] in [currency] at VAT
+/// [vatRateBps], for the iOS or the other build.
+CreditSplit creditSplitFor(
+  WidgetRef ref, {
+  required String currency,
+  required int budgetMinor,
+  required int vatRateBps,
+  required bool apple,
+}) => splitCredit(
+  availableMinor: ref.watch(adsCreditProvider).value?.of(currency) ?? 0,
+  budgetMinor: budgetMinor,
+  vatRateBps: vatRateBps,
+  apple: apple,
+);
+
 /// The rate card in one currency (null asks for the viewer's default).
 final FutureProviderFamily<RateCard, String?> adsRateCardProvider =
     FutureProvider.autoDispose.family<RateCard, String?>(

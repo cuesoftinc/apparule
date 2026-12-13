@@ -57,8 +57,7 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 50));
 
-      expect(find.text('Continue'), findsNothing);
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.text('Continue'), findsOneWidget);
       // The semantics label still announces the action (a11y).
       expect(find.bySemanticsLabel('Continue'), findsOneWidget);
 

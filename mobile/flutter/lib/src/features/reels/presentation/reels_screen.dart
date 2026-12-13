@@ -18,11 +18,10 @@ import 'package:apparule/src/core/ui/feed_tabs.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
-import 'package:apparule/src/core/ui/progress.dart';
 import 'package:apparule/src/core/ui/reel_player.dart';
+import 'package:apparule/src/core/ui/reel_player_skeleton.dart';
 import 'package:apparule/src/core/ui/reel_video.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
-import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -460,11 +459,17 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
           AsyncValue(:final value?) when value.isEmpty => onDark(
             Builder(builder: (context) => _stateOf(context, empty: true)),
           ),
-          AsyncValue(:final value?) => _pager(context, value),
+          AsyncValue(:final value?) => _pager(
+            context,
+            value,
+            loadingMore: paged.value?.loadingMore ?? false,
+          ),
           AsyncError() => onDark(
             Builder(builder: (context) => _stateOf(context, empty: false)),
           ),
-          _ => onDark(const _ReelsLoading()),
+          _ => onDark(
+            ReelPlayerSkeleton(card: context.windowClass.hasRail),
+          ),
         },
         Positioned(
           left: 0,
@@ -483,22 +488,20 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
         if (paged.value case final state?
             when state.items.isNotEmpty &&
                 _index >= state.items.length - 1 &&
-                (state.loadingMore || state.loadMoreError != null))
+                state.loadMoreError != null)
           Positioned(
             left: 0,
             right: 0,
             top: MediaQuery.paddingOf(context).top + 44 + 8,
             child: Center(
-              child: state.loadMoreError != null
-                  ? Button(
-                      label: context.l10n.homeTryAgain,
-                      kind: ButtonKind.secondary,
-                      size: ButtonSize.sm,
-                      onPressed: () => unawaited(
-                        ref.read(reelsListProvider(_tab).notifier).retry(),
-                      ),
-                    )
-                  : const AppSpinner(size: 22),
+              child: Button(
+                label: context.l10n.homeTryAgain,
+                kind: ButtonKind.secondary,
+                size: ButtonSize.sm,
+                onPressed: () => unawaited(
+                  ref.read(reelsListProvider(_tab).notifier).retry(),
+                ),
+              ),
             ),
           ),
         if (_toast != null)
@@ -520,11 +523,16 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     );
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
-      child: ColoredBox(
-        color: ground,
-        child: context.windowClass.hasRail
-            ? _wide(context, dark, feed, stack)
-            : stack,
+      // The page draws its own text, so it brings the Material ancestor
+      // (and the text style) a route outside the shell does not.
+      child: Material(
+        type: MaterialType.transparency,
+        child: ColoredBox(
+          color: ground,
+          child: context.windowClass.hasRail
+              ? _wide(context, dark, feed, stack)
+              : stack,
+        ),
       ),
     );
   }
@@ -713,10 +721,8 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
       style: AppHeaderStyle.reels,
       // The rail carries Create from medium windows up.
       leading: widget.standalone
-          ? AppIconButton(
-              icon: AppIcons.arrowBack,
-              size: AppIconButtonSize.l,
-              style: AppIconButtonStyle.bare,
+          ? AppBackButton(
+              onMedia: true,
               iconColor: ink,
               semanticLabel: l10n.screenBackLabel,
               onPressed: () => leaveScreen(context),
@@ -820,7 +826,11 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     return who == null || !(who.canAdvertise && buy);
   }
 
-  Widget _pager(BuildContext context, List<Reel> reels) {
+  Widget _pager(
+    BuildContext context,
+    List<Reel> reels, {
+    bool loadingMore = false,
+  }) {
     final l10n = context.l10n;
     final viewer = ref.watch(signedInViewerProvider);
     final buy =
@@ -837,9 +847,14 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
       key: ValueKey<ReelsTab>(_tab),
       controller: _pages,
       scrollDirection: Axis.vertical,
-      onPageChanged: (i) => _onPage(i, reels),
-      itemCount: reels.length,
+      onPageChanged: (i) {
+        if (i < reels.length) _onPage(i, reels);
+      },
+      itemCount: reels.length + (loadingMore ? 1 : 0),
       itemBuilder: (context, i) {
+        if (i >= reels.length) {
+          return ReelPlayerSkeleton(card: context.windowClass.hasRail);
+        }
         final reel = _of(reels[i]);
         final current = i == _index;
         final playing = current && reel.videoAsset != null;
@@ -965,79 +980,6 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
                 : () => unawaited(_menu(reel)),
             onToggleSound: _toggleSound,
           ),
-        );
-      },
-    );
-  }
-}
-
-/// Loading: placeholders where the author, caption and rail will be, the
-/// Figma `Reels · Loading` frames (iOS ends 29 dp higher than Android's
-/// body because the Figma Android frames place them 60 dp lower).
-class _ReelsLoading extends StatelessWidget {
-  const _ReelsLoading();
-
-  @override
-  Widget build(BuildContext context) {
-    final ios = AppPlatform.resolve(context).isIos;
-    final height = ios ? 852.0 : 835.0;
-    final shift = ios ? 0.0 : 60.0;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth;
-        Widget at({
-          required double top,
-          required double h,
-          required Widget child,
-          double? left,
-          double? right,
-        }) => PositionedDirectional(
-          start: left,
-          end: right,
-          bottom: height - top - h,
-          child: child,
-        );
-
-        return Stack(
-          children: <Widget>[
-            at(
-              left: 16,
-              top: 625 + shift,
-              h: 44,
-              child: const Skeleton.block(width: 44, height: 44, round: true),
-            ),
-            at(
-              left: 68,
-              top: 633 + shift,
-              h: 12,
-              child: const Skeleton.block(width: 120, height: 12),
-            ),
-            at(
-              left: 68,
-              top: 651 + shift,
-              h: 12,
-              child: const Skeleton.block(width: 80, height: 12),
-            ),
-            at(
-              left: 16,
-              top: 689 + shift,
-              h: 12,
-              child: Skeleton.block(width: width - 110, height: 12),
-            ),
-            at(
-              left: 16,
-              top: 709 + shift,
-              h: 12,
-              child: const Skeleton.block(width: 200, height: 12),
-            ),
-            for (var i = 0; i < 5; i++)
-              at(
-                right: 16,
-                top: 445 + shift + i * 60,
-                h: 44,
-                child: const Skeleton.block(width: 44, height: 44, round: true),
-              ),
-          ],
         );
       },
     );

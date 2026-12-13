@@ -22,14 +22,7 @@ import { RowsSkeleton } from "@/components/dashboard/settings/PaneParts";
 import { AppPage, PageBody, PageHeader } from "../page-scaffold";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
-
-function Section({ title }: { title: string }) {
-  return (
-    <h2 className="px-page py-3 text-body font-semibold text-text md:px-0">
-      {title}
-    </h2>
-  );
-}
+import { SectionHead } from "@/components/ui/SectionHead";
 
 export function StudioView() {
   const t = useT();
@@ -62,7 +55,7 @@ export function StudioView() {
           />
         ) : (
           <>
-            <Section title={t("Create")} />
+            <SectionHead className="px-page py-3 md:px-0" title={t("Create")} />
             {photos ? (
               <SettingsRow
                 icon={Shirt}
@@ -95,7 +88,10 @@ export function StudioView() {
                 href="/dashboard/live/go"
               />
             ) : null}
-            <Section title={t("Business")} />
+            <SectionHead
+              className="px-page py-3 md:px-0"
+              title={t("Business")}
+            />
             <SettingsRow
               icon={Users}
               title={t("Client Book")}

@@ -11,7 +11,7 @@ import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/events_screen.dart'
-    show eventGrid;
+    show EventRowsFooterSkeleton, EventRowsSkeleton, eventGrid;
 import 'package:apparule/src/features/live_events/presentation/fashion_week_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/live_format.dart';
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
@@ -98,7 +98,11 @@ class _MyEventsScreenState extends ConsumerState<MyEventsScreen> {
         children: <Widget>[
           chips,
           Expanded(
-            child: PagedFillMore<Event>(state: page, notifier: notifier),
+            child: PagedFillMore<Event>(
+              state: page,
+              notifier: notifier,
+              skeleton: const EventRowsSkeleton(),
+            ),
           ),
         ],
       );
@@ -132,6 +136,7 @@ class _MyEventsScreenState extends ConsumerState<MyEventsScreen> {
     return PagedChildrenView<Event>(
       state: page,
       notifier: notifier,
+      skeleton: const EventRowsFooterSkeleton(),
       children: <Widget>[
         chips,
         const SizedBox(height: AppSpaceTokens.s12),

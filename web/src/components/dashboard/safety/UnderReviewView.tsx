@@ -20,11 +20,11 @@ import {
   PageState,
 } from "@/components/dashboard/page-scaffold";
 import { Button } from "@/components/ui/Button";
-import { Bone } from "@/components/ui/Skeleton";
-import { BannerRow } from "./BannerRow";
+import { Bone, LineBone } from "@/components/ui/Skeleton";
 import { StatePanel } from "./StatePanel";
 import { useT } from "@/i18n/I18nProvider";
 import { N_, tNow } from "@/i18n/marker";
+import { NoticeRow } from "@/components/ui/NoticeRow";
 
 const STAGES = ["Submitted", "In Review", "Decision", "Done"];
 export const GUIDELINES_HREF = "https://cuesoft.gitbook.io/apparule";
@@ -74,22 +74,13 @@ function Actions({
   );
 }
 
-/** A text line's box at its line height, holding a bone of the given width. */
-function LineBone({ line, bone }: { line: string; bone: string }) {
-  return (
-    <span className={clsx("flex items-center", line)}>
-      <Bone className={clsx("h-3 rounded-pill", bone)} />
-    </span>
-  );
-}
-
 /**
  * Loading. Under 744 the phone's blocks, then the actions; from 744 the
  * loaded page's own frame (Status): the banner, the post row, the progress
  * bars and step line, and from 1024 What Happens Next in the second column
  * with the actions under it, each at its loaded place.
  */
-function Skeleton({ children }: { children: ReactNode }) {
+function StatusSkeleton({ children }: { children: ReactNode }) {
   const t = useT();
   return (
     <div
@@ -175,7 +166,9 @@ function Status({
   return (
     <div className="flex flex-col lg:grid lg:grid-cols-2 lg:gap-x-12">
       <div className="flex min-w-0 flex-col">
-        <BannerRow
+        <NoticeRow
+          bare
+          icon="alert"
           tone="warn"
           title={
             review.kind === "story"
@@ -184,10 +177,11 @@ function Status({
           }
           testId="review-banner"
           className="mt-8 md:mt-0"
-        >
-          {review.reason ||
-            t("A person is taking a look at it. Usually within a day.")}
-        </BannerRow>
+          line={
+            review.reason ||
+            t("A person is taking a look at it. Usually within a day.")
+          }
+        />
         <div className="flex items-center gap-3 pt-4">
           <span className="relative size-14 shrink-0 overflow-hidden rounded-card bg-border/40 md:size-20">
             {review.thumb_url ? (
@@ -271,9 +265,9 @@ export function UnderReviewView({ postId }: { postId: string }) {
         </div>
         {loading ? (
           <PageBody>
-            <Skeleton>
+            <StatusSkeleton>
               <Actions onBack={toProfile} loading />
-            </Skeleton>
+            </StatusSkeleton>
           </PageBody>
         ) : forbidden ? (
           <PageState className={PHONE_STATE}>

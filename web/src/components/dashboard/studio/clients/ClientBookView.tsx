@@ -154,10 +154,10 @@ export function ClientBookView() {
               </li>
             ))}
           </ul>
-          {list.loadingMore ? <ClientRowsSkeleton count={3} next /> : null}
           <PagedFooter
             hasMore={list.hasMore}
-            loading={false}
+            loading={list.loadingMore}
+            skeleton={<ClientRowsSkeleton count={3} next />}
             failed={list.loadMoreFailed}
             onLoadMore={list.loadMore}
             count={list.items.length}

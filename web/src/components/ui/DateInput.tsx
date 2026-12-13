@@ -4,26 +4,12 @@
 // calendar popover (standalone DatePickerPopover, as built 2026-07-17) ·
 // min-date rules (due_at ≥ today+1; target date ≥ today+turnaround
 // soft-warn). date-fns for the math (allowed utility reuse).
-import { Pressable } from "./Pressable";
+import { MonthCalendar } from "./MonthCalendar";
 import { useState } from "react";
 import * as RadixPopover from "@radix-ui/react-popover";
 import clsx from "clsx";
-import {
-  addDays,
-  addMonths,
-  eachDayOfInterval,
-  endOfMonth,
-  endOfWeek,
-  format,
-  isBefore,
-  isSameDay,
-  isSameMonth,
-  isToday,
-  startOfDay,
-  startOfMonth,
-  startOfWeek,
-} from "date-fns";
-import { Calendar, ChevronLeft, ChevronRight } from "@/components/icons";
+import { addDays, format, isBefore, isSameDay, startOfDay } from "date-fns";
+import { Calendar } from "@/components/icons";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 
@@ -121,12 +107,8 @@ export function DateInput({
 }
 
 /**
- * DatePickerPopover — the standalone month-grid calendar.
- *
- * Anatomy is the Figma master (87:1035): 252px grid on a 16px-padded panel,
- * Sunday-first S M T W T F S header (12 semibold, text-2), 36×32 pill day
- * cells (13px, tnum) in rows separated by 8px, outside-month cells blank,
- * today ringed with the border token, selected = gradient pill.
+ * DatePickerPopover — the month grid in the Figma date-picker master
+ * (87:1035), drawn by MonthCalendar.
  */
 export function DatePickerPopover({
   value,
@@ -138,85 +120,17 @@ export function DatePickerPopover({
   onSelect: (date: Date) => void;
 }) {
   const t = useT();
-  const [month, setMonth] = useState(() => startOfMonth(value ?? new Date()));
-  const days = eachDayOfInterval({
-    start: startOfWeek(startOfMonth(month), { weekStartsOn: 0 }),
-    end: endOfWeek(endOfMonth(month), { weekStartsOn: 0 }),
-  });
   const min = minDate ? startOfDay(minDate) : undefined;
-
   return (
-    <div data-testid="date-picker" className="w-[252px] select-none">
-      <div className="mb-2 flex items-center justify-between">
-        <Pressable
-          type="button"
-          aria-label={t("Previous month")}
-          onClick={() => setMonth((m) => addMonths(m, -1))}
-          className="grid size-6 place-items-center rounded-pill text-text-2 hover:bg-border/40"
-        >
-          <ChevronLeft size={18} />
-        </Pressable>
-        <span className="text-body font-semibold">
-          {format(month, "MMMM yyyy")}
-        </span>
-        <Pressable
-          type="button"
-          aria-label={t("Next month")}
-          onClick={() => setMonth((m) => addMonths(m, 1))}
-          className="grid size-6 place-items-center rounded-pill text-text-2 hover:bg-border/40"
-        >
-          <ChevronRight size={18} />
-        </Pressable>
-      </div>
-      <div className="grid grid-cols-7 gap-y-2 text-center">
-        {["S", "M", "T", "W", "T2", "F", "S2"].map((d) => (
-          <span key={d} className="py-1 text-micro font-semibold text-text-2">
-            {d.replace(/\d/, "")}
-          </span>
-        ))}
-        {days.map((day) => {
-          if (!isSameMonth(day, month)) {
-            // Master leaves outside-month cells empty — no adjacent-month
-            // day numbers.
-            return (
-              <span key={day.toISOString()} aria-hidden className="h-8 w-9" />
-            );
-          }
-          const disabled = min !== undefined && isBefore(day, min);
-          const selected = value !== null && isSameDay(day, value);
-          const today = isToday(day);
-          return (
-            <Pressable
-              key={day.toISOString()}
-              type="button"
-              disabled={disabled}
-              onClick={() => onSelect(day)}
-              aria-pressed={selected || undefined}
-              className={clsx(
-                "tnum grid h-8 w-9 place-items-center rounded-pill text-caption",
-                selected && "bg-accent-gradient font-semibold",
-                today && !selected && "border border-border",
-                disabled
-                  ? "cursor-not-allowed hover:bg-transparent"
-                  : !selected && "hover:bg-border/40",
-                // Today stays legible even when the min-date rule disables
-                // it (master: text-2 at full opacity); other disabled days
-                // fade to text-2/50.
-                disabled
-                  ? today
-                    ? "text-text-2"
-                    : "text-text-2/50"
-                  : selected
-                    ? "text-on-accent"
-                    : "text-text",
-              )}
-            >
-              {format(day, "d")}
-            </Pressable>
-          );
-        })}
-      </div>
-    </div>
+    <MonthCalendar
+      testId="date-picker"
+      density="popover"
+      label={t("Choose the day")}
+      initialMonth={value ?? new Date()}
+      onPick={onSelect}
+      isDisabled={(day) => min !== undefined && isBefore(day, min)}
+      isSelected={(day) => value !== null && isSameDay(day, value)}
+    />
   );
 }
 

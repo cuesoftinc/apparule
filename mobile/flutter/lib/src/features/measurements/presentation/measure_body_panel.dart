@@ -130,6 +130,7 @@ class _MeasureBodyPanelState extends ConsumerState<MeasureBodyPanel> {
                   onImageFailed: _vm.imageFailed,
                   height: height,
                   fit: BoxFit.contain,
+                  cutOut: true,
                 )
               else
                 widget.threeD,

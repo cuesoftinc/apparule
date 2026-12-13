@@ -87,7 +87,8 @@ describe("loading", () => {
     const same = (el: Element) =>
       el.className
         .split(" ")
-        .filter((c) => /^(min-h|px|py|gap|border)/.test(c));
+        .filter((c) => /^(min-h|px|py|gap|border)/.test(c))
+        .sort();
     expect(same(rows[0]!)).toEqual(same(loaded.querySelector("a")!));
   });
 });

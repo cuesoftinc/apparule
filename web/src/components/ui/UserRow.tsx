@@ -6,6 +6,7 @@
 // opens the confirm sheet — this row never unfollows directly).
 import { Pressable } from "./Pressable";
 import clsx from "clsx";
+import { ListRow } from "./ListRow";
 import { Avatar } from "./Avatar";
 import { useT } from "@/i18n/I18nProvider";
 
@@ -44,56 +45,46 @@ export function UserRow({
   className,
 }: UserRowProps) {
   const t = useT();
-  return (
-    <div
-      data-trailing={trailing}
-      className={clsx("flex w-full items-center gap-3 py-2", className)}
-    >
+  const action =
+    trailing === "follow" ? (
       <Pressable
         type="button"
-        onClick={onOpen}
-        className="flex min-w-0 flex-1 items-center gap-3 text-start"
+        onClick={onFollow}
+        className={clsx(
+          PILL,
+          "border border-border text-text hover:bg-hover active:bg-pressed",
+        )}
       >
+        {t("Follow")}
+      </Pressable>
+    ) : trailing === "following" ? (
+      <Pressable
+        type="button"
+        onClick={onFollowingTap}
+        className={clsx(
+          PILL,
+          "bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100",
+        )}
+      >
+        {t("Following")}
+      </Pressable>
+    ) : null;
+  return (
+    <ListRow
+      data-trailing={trailing}
+      className={className}
+      onOpen={onOpen}
+      leading={
         <Avatar
           size={avatarSize}
           name={username}
           src={avatarUrl}
           verified={verified}
         />
-        <span className="min-w-0">
-          <span className="block truncate font-display text-body font-bold text-text">
-            {name ?? username}
-          </span>
-          {meta ? (
-            <span className="block truncate text-micro text-text-2">
-              {meta}
-            </span>
-          ) : null}
-        </span>
-      </Pressable>
-      {trailing === "follow" ? (
-        <Pressable
-          type="button"
-          onClick={onFollow}
-          className={clsx(
-            PILL,
-            "border border-border text-text hover:bg-hover active:bg-pressed",
-          )}
-        >
-          {t("Follow")}
-        </Pressable>
-      ) : trailing === "following" ? (
-        <Pressable
-          type="button"
-          onClick={onFollowingTap}
-          className={clsx(
-            PILL,
-            "bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100",
-          )}
-        >
-          {t("Following")}
-        </Pressable>
-      ) : null}
-    </div>
+      }
+      title={name ?? username}
+      meta={meta}
+      trailing={action}
+    />
   );
 }

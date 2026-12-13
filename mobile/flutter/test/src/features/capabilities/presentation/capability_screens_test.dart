@@ -349,8 +349,27 @@ void main() {
       for (final label in <String>['Flash', 'Timer', 'Effects', 'Look']) {
         expect(find.bySemanticsLabel(label), findsNothing, reason: label);
       }
-      expect(find.bySemanticsLabel('Flip camera'), findsNothing);
+      expect(find.bySemanticsLabel('Flip camera'), findsOneWidget);
       expect(find.bySemanticsLabel('Gallery'), findsOneWidget);
+    });
+
+    testWidgets('gallery, shutter and flip sit balanced on one line', (
+      tester,
+    ) async {
+      await open(tester, Capabilities.all);
+      final tile = tester.getRect(
+        find
+            .descendant(
+              of: find.bySemanticsLabel('Gallery'),
+              matching: find.byType(Container),
+            )
+            .first,
+      );
+      final flip = tester.getRect(find.bySemanticsLabel('Flip camera'));
+      final width = tester.view.physicalSize.width;
+      expect(tile.size, const Size(48, 48));
+      expect(tile.center.dy, closeTo(flip.center.dy, 0.5));
+      expect(tile.left, closeTo(width - flip.right, 0.5));
     });
 
     const videoHint = 'Tap for photo, hold for video · up to 15 s';

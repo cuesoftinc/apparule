@@ -250,7 +250,7 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
                       publicProfileViewModelProvider(widget.username),
                     ),
                   ),
-                  _ => const ProfileHeaderSkeleton(),
+                  _ => const ProfileHeaderSkeleton(meta: true),
                 },
               ),
             ],

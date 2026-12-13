@@ -30,6 +30,26 @@ export interface ActionRowProps {
   className?: string;
 }
 
+/** Display-only Action (a sample post on the landing): the same 44px anatomy, nothing to press. */
+export function DisplayAction({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <span
+      className={clsx(
+        "inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-pill p-2.5 text-text",
+        className,
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
 function Action({
   label,
   count,

@@ -268,6 +268,7 @@ export function ModelProfileScreen({ username }: { username: string }) {
                   failed={tagged.more.loadMoreFailed}
                   onLoadMore={tagged.more.loadMore}
                   count={tagged.state.data.length}
+                  skeleton={<PortfolioGridSkeleton count={5} />}
                   testId="tagged-footer"
                 />
               </>

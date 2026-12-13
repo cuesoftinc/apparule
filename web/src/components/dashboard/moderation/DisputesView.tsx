@@ -28,6 +28,7 @@ import { DISPUTE_REASONS } from "../orders/OrderDialogs";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 import { tNow } from "@/i18n/marker";
+import { PillBadge } from "@/components/ui/StatusPill";
 
 const OPTIONS: { value: DisputeOutcome; title: string; line: string }[] = [
   {
@@ -236,12 +237,13 @@ function DisputeRow({
         <span className="text-body font-semibold text-text">
           {dispute.order_number} · {dispute.post_caption}
           {dispute.chargeback === "open" ? (
-            <span
+            <PillBadge
               data-testid="card-dispute-label"
-              className="ms-2 inline-flex h-6 items-center rounded-pill bg-warn/15 px-2 align-middle text-micro font-semibold text-text"
+              tone="warn"
+              className="ms-2 align-middle"
             >
               {t("Card dispute")}
-            </span>
+            </PillBadge>
           ) : null}
         </span>
         <span className="text-caption text-text-2">
@@ -397,6 +399,7 @@ export function DisputesView() {
               failed={more.loadMoreFailed}
               onLoadMore={more.loadMore}
               count={disputes.length}
+              skeleton={<DisputesSkeleton />}
               testId="disputes-footer"
             />
           )}

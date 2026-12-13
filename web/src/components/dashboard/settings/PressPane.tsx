@@ -2,6 +2,7 @@
 
 // Press account: outlet details, the staff check and its badge, the passes
 // asked for and the early access replays.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Newspaper, Play, X } from "@/components/icons";
@@ -10,7 +11,7 @@ import { Button } from "@/components/ui/Button";
 import { usePress } from "@/controllers/use-trade";
 import { useT } from "@/i18n/I18nProvider";
 import type { AccreditationState, PressProfile } from "@/models/entities/trade";
-import { PaneError, PaneHeader, RowsSkeleton } from "./PaneParts";
+import { RowsSkeleton } from "./PaneParts";
 import { GroupTitle, SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 import {
@@ -19,6 +20,7 @@ import {
   VerificationBlock,
   useRoleNoAccess,
 } from "./TradeParts";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 const STATE_KEY: Record<AccreditationState, string> = {
   requested: "accreditationRequested",
@@ -166,17 +168,21 @@ export function PressPane() {
       className="flex min-w-0 flex-1 flex-col"
       data-testid="press-pane"
     >
-      <PaneHeader
+      <PageHeader
         title={t("pressTitle")}
-        onBack={() => router.push(SETTINGS_HOME)}
-        hideBackOnWide
+        back={{ onBack: () => router.push(SETTINGS_HOME), hideFrom: "split" }}
+        headingLevel={2}
       />
       {noAccess ? (
         noAccess
       ) : press.state.status === "loading" ? (
         <RowsSkeleton sections={[3]} />
       ) : press.state.status !== "ready" ? (
-        <PaneError title={t("pressLoadFailedTitle")} onRetry={press.reload} />
+        <ErrorState
+          fill
+          title={t("pressLoadFailedTitle")}
+          onRetry={press.reload}
+        />
       ) : (
         <PressForm initial={press.profile} />
       )}

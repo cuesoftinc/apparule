@@ -4,7 +4,7 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_composer.dart';
@@ -14,11 +14,13 @@ import 'package:apparule/src/core/ui/broadcast_parts.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/floating_composer_host.dart';
 import 'package:apparule/src/core/ui/focus_photo.dart';
+import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/live_badge.dart';
 import 'package:apparule/src/core/ui/live_chat_parts.dart';
 import 'package:apparule/src/core/ui/look_tag_chip.dart';
 import 'package:apparule/src/core/ui/media_overlay.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/viewer_count_chip.dart';
 import 'package:apparule/src/core/utils/formats.dart';
@@ -858,32 +860,17 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
     unawaited(_read());
   }
 
-  Widget _reportButton(BuildContext context, LiveStream stream) => AppTapArea(
-    onPressed: () => unawaited(_reportStream(stream)),
-    radius: BorderRadius.circular(context.appRadii.full),
-    semanticLabel: context.l10n.reportMoreLabel,
-    builder: (context, state) => SizedBox.square(
-      dimension: 44,
-      child: Icon(
-        AppIcons.more,
-        size: AppIconTokens.md,
-        color: context.appColors.textOnMedia,
-      ),
-    ),
-  );
+  Widget _reportButton(BuildContext context, LiveStream stream) =>
+      AppHeaderButton(
+        icon: AppIcons.more,
+        onMedia: true,
+        onPressed: () => unawaited(_reportStream(stream)),
+        semanticLabel: context.l10n.reportMoreLabel,
+      );
 
-  Widget _closeButton(BuildContext context) => AppTapArea(
+  Widget _closeButton(BuildContext context) => AppCloseButton(
     onPressed: () => leaveScreen(context),
-    radius: BorderRadius.circular(context.appRadii.full),
     semanticLabel: context.l10n.liveViewerClose,
-    builder: (context, state) => SizedBox.square(
-      dimension: 44,
-      child: Icon(
-        AppIcons.close,
-        size: AppIconTokens.md,
-        color: context.appColors.textOnMedia,
-      ),
-    ),
   );
 
   Widget _chat(BuildContext context, List<LiveComment> shown) {
@@ -957,54 +944,65 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
   }
 }
 
+/// The chat while the stream loads: the look rail's chip and comment rows in
+/// the chat's own spacing and end inset.
 class _ChatSkeleton extends StatelessWidget {
   const _ChatSkeleton();
 
   @override
-  Widget build(BuildContext context) => const Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    spacing: AppSpaceTokens.s12,
-    children: <Widget>[
-      Skeleton.block(width: 140, height: 28, radius: 14),
-      _SkeletonComment(),
-      _SkeletonComment(),
-    ],
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsetsDirectional.only(end: 56),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: AppSpaceTokens.s8,
+      children: <Widget>[
+        Skeleton.block(width: 140, height: 32, radius: 16),
+        _SkeletonComment(),
+        _SkeletonComment(),
+        _SkeletonComment(),
+      ],
+    ),
   );
 }
 
+/// One comment row while it loads: the 24 px avatar, the name line over the
+/// text line, in the row's 4 px padding.
 class _SkeletonComment extends StatelessWidget {
   const _SkeletonComment();
 
   @override
-  Widget build(BuildContext context) => const Row(
-    spacing: AppSpaceTokens.s8,
-    children: <Widget>[
-      Skeleton.block(width: 24, height: 24, round: true),
-      Column(
+  Widget build(BuildContext context) {
+    final type = context.appType;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s4),
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: AppSpaceTokens.s4,
+        spacing: AppSpaceTokens.s8,
         children: <Widget>[
-          Skeleton.block(width: 80, height: 10),
-          Skeleton.block(width: 220, height: 12),
+          const Skeleton.block(width: 24, height: 24, round: true),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              SkeletonTextBar(style: type.label, width: 80),
+              SkeletonTextBar(style: type.body, width: 220),
+            ],
+          ),
         ],
       ),
-    ],
-  );
+    );
+  }
 }
 
+/// The composer while the stream loads: the one 52 px pill the loaded
+/// composer is, its heart inside it.
 class _ComposerSkeleton extends StatelessWidget {
   const _ComposerSkeleton();
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) => Row(
-      spacing: AppSpaceTokens.s8,
-      children: <Widget>[
-        Skeleton.block(width: box.maxWidth - 108, height: 44, radius: 22),
-        const Skeleton.block(width: 44, height: 44, round: true),
-        const Skeleton.block(width: 44, height: 44, round: true),
-      ],
-    ),
+  Widget build(BuildContext context) => const Skeleton.block(
+    width: double.infinity,
+    height: AppLayoutTokens.composerHeight,
+    radius: AppLayoutTokens.composerHeight / 2,
   );
 }
 

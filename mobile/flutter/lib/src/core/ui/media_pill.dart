@@ -7,13 +7,31 @@ import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// The pill heights: 24 for the small status and count pills, 28 the Figma
+/// `Media Pill`, 32 for a pill that opens something.
+enum AppPillSize {
+  sm(AppSpaceTokens.s4, AppSpaceTokens.s8),
+  md(AppSpaceTokens.s6, AppSpaceTokens.s10),
+  lg(AppSpaceTokens.s8, AppSpaceTokens.s12);
+
+  const AppPillSize(this.vertical, this.start);
+
+  final double vertical;
+  final double start;
+}
+
+/// The pill's fill: the dark media glass, or the red on-air pill.
+enum AppPillTone { media, live }
+
 /// AppMediaPill — the Figma `Media Pill` (544:4440): a dark glass pill on a
 /// photo, a 14 px [icon] and a 12 px label in text/on-media over media/pill
 /// with a media/rim edge. The two fills are the same in Light and Dark.
 ///
 /// With [onPressed] the glyph and label are a button (pointer cursor, hover,
 /// pressed and focus ring, named [semanticLabel]); [trailing] is whatever
-/// sits after them in the pill, such as a clip's track and clock.
+/// sits after them in the pill, such as a clip's track and clock. [size] and
+/// [tone] cover the duration, count, Sponsored, Live and Try On pills; one
+/// media fill serves them all.
 class AppMediaPill extends StatelessWidget {
   const AppMediaPill({
     required this.label,
@@ -21,6 +39,10 @@ class AppMediaPill extends StatelessWidget {
     this.onPressed,
     this.semanticLabel,
     this.trailing,
+    this.trailingIcon,
+    this.size = AppPillSize.md,
+    this.tone = AppPillTone.media,
+    this.dot = false,
     super.key,
   });
 
@@ -29,6 +51,14 @@ class AppMediaPill extends StatelessWidget {
   final VoidCallback? onPressed;
   final String? semanticLabel;
   final Widget? trailing;
+
+  /// A glyph after the label (a chevron).
+  final IconData? trailingIcon;
+  final AppPillSize size;
+  final AppPillTone tone;
+
+  /// A 6 px dot before the label in place of [icon] (the on-air mark).
+  final bool dot;
 
   /// Figma variable media/pill, rgba(14, 18, 32, 0.65).
   static const Color fill = AppFixedColors.mediaPillFill;
@@ -47,7 +77,16 @@ class AppMediaPill extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       spacing: AppSpaceTokens.s6,
       children: <Widget>[
-        if (icon != null)
+        if (dot)
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(
+              color: colors.textOnMedia,
+              shape: BoxShape.circle,
+            ),
+          )
+        else if (icon != null)
           Icon(icon, size: AppIconTokens.tiny, color: colors.textOnMedia),
         Flexible(
           child: Text(
@@ -57,6 +96,12 @@ class AppMediaPill extends StatelessWidget {
             style: typography.label.copyWith(color: colors.textOnMedia),
           ),
         ),
+        if (trailingIcon != null)
+          Icon(
+            trailingIcon,
+            size: AppIconTokens.tiny,
+            color: colors.textOnMedia,
+          ),
       ],
     );
     final tappable = onPressed == null
@@ -81,15 +126,15 @@ class AppMediaPill extends StatelessWidget {
 
     final pill = Container(
       padding: EdgeInsetsDirectional.fromSTEB(
-        AppSpaceTokens.s10,
-        hasTrailing ? 0 : AppSpaceTokens.s6,
-        AppSpaceTokens.s12,
-        hasTrailing ? 0 : AppSpaceTokens.s6,
+        size.start,
+        hasTrailing ? 0 : size.vertical,
+        size == AppPillSize.md ? AppSpaceTokens.s12 : size.start,
+        hasTrailing ? 0 : size.vertical,
       ),
       decoration: BoxDecoration(
-        color: fill,
+        color: tone == AppPillTone.live ? colors.stateLiveBadge : fill,
         borderRadius: BorderRadius.circular(radii.full),
-        border: Border.all(color: rim),
+        border: tone == AppPillTone.live ? null : Border.all(color: rim),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

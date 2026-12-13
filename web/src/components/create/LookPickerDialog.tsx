@@ -5,13 +5,14 @@
 // clear the tag, a skeleton while the looks load and a retry when they fail.
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
-import { Check, Shirt } from "@/components/icons";
+import { Camera, Check, Shirt } from "@/components/icons";
 import Image from "next/image";
 import type { OwnLook, OwnLooksState } from "@/controllers/use-own-looks";
 import { formatMoney } from "@/lib/format";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { CreatorDialog } from "./CreatorDialog";
-import { CreatorState } from "./CreatorState";
+import { Sheet } from "@/components/ui/Sheet";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { useT } from "@/i18n/I18nProvider";
 
 function Row({
@@ -90,7 +91,9 @@ export function LookPickerDialog({
 }) {
   const t = useT();
   return (
-    <CreatorDialog
+    <Sheet
+      centered
+      bare
       open={open}
       onOpenChange={onOpenChange}
       title={t("Tag a Look")}
@@ -104,26 +107,17 @@ export function LookPickerDialog({
           ))}
         </div>
       ) : looks.status === "error" ? (
-        <CreatorState
-          kind="error"
-          state="looks-error"
-          title={t("Couldn’t load your looks")}
-          body={t("Check your connection and try again.")}
-          actionLabel={t("Try Again")}
-          onAction={onRetry}
-          primary
-          className="py-12"
-        />
+        <ErrorState title={t("Couldn’t load your looks")} onRetry={onRetry} />
       ) : looks.looks.length === 0 ? (
-        <CreatorState
-          kind="camera"
-          state="looks-empty"
+        <EmptyState
+          context="notice"
+          role="status"
+          icon={Camera}
           title={t("No looks with a price yet")}
-          body={t("Post an outfit with a base price to tag it here.")}
-          actionLabel={t("Post an Outfit")}
-          actionHref="/dashboard/create"
-          onAction={() => onOpenChange(false)}
-          className="py-12"
+          line={t("Post an outfit with a base price to tag it here.")}
+          ctaLabel={t("Post an Outfit")}
+          ctaHref="/dashboard/create"
+          onCta={() => onOpenChange(false)}
         />
       ) : (
         <div
@@ -160,6 +154,6 @@ export function LookPickerDialog({
           ))}
         </div>
       )}
-    </CreatorDialog>
+    </Sheet>
   );
 }

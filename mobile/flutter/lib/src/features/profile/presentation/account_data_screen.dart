@@ -98,10 +98,7 @@ class _AccountDataScreenState extends ConsumerState<AccountDataScreen> {
             onAction: () => ref.invalidate(settingsViewModelProvider),
           ),
         ),
-        _ => const SingleChildScrollView(
-          physics: NeverScrollableScrollPhysics(),
-          child: AppFlatSkeleton(),
-        ),
+        _ => AppFlatListSkeleton(items: _loadingItems()),
       },
     );
   }
@@ -197,3 +194,19 @@ class _AccountDataBody extends ConsumerWidget {
     );
   }
 }
+
+/// The loading drawing of the page: its heads and rows, as loaded.
+List<AppFlatSkeletonItem> _loadingItems() => <AppFlatSkeletonItem>[
+  AppFlatSkeletonItem.head(),
+  AppFlatSkeletonItem.row(detail: true),
+  AppFlatSkeletonItem.row(detail: true),
+  AppFlatSkeletonItem.row(
+    detail: true,
+    value: true,
+    end: AppFlatSkeletonEnd.none,
+  ),
+  AppFlatSkeletonItem.row(detail: true),
+  AppFlatSkeletonItem.row(detail: true),
+  AppFlatSkeletonItem.head(spaced: true),
+  AppFlatSkeletonItem.row(detail: true),
+];

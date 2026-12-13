@@ -8,6 +8,8 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/skeleton_form.dart';
+import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -116,7 +118,13 @@ class EventPressScreen extends ConsumerWidget {
           title: l10n.pressLoadFailedTitle,
           onRetry: () => ref.invalidate(eventAccreditationsProvider(eventId)),
         ),
-        _ => const LiveRowsSkeleton(),
+        _ => const Column(
+          children: <Widget>[
+            _RequestSkeleton(),
+            _RequestSkeleton(),
+            _RequestSkeleton(),
+          ],
+        ),
       },
     ];
     final loaded = requests.value;
@@ -127,8 +135,10 @@ class EventPressScreen extends ConsumerWidget {
           : PagedChildrenView<Accreditation>(
               state: loaded,
               notifier: ref.read(eventAccreditationsProvider(eventId).notifier),
+              skeleton: const _RequestSkeleton(),
               padding: EdgeInsets.zero,
               screenInsets: false,
+              systemPadding: true,
               children: children,
             ),
     );
@@ -203,6 +213,39 @@ class _PassFormState extends State<_PassForm> {
           onPressed: () => Navigator.of(context).pop(_note.text.trim()),
         ),
       ],
+    );
+  }
+}
+
+/// One pass request while it loads: the name and outlet line, the check line,
+/// the note and the Approve and Decline buttons, in the request's padding.
+class _RequestSkeleton extends StatelessWidget {
+  const _RequestSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final type = context.appType;
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpaceTokens.s16,
+        vertical: AppSpaceTokens.s8,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: AppSpaceTokens.s8,
+        children: <Widget>[
+          SkeletonTextBar(style: type.bodyStrong, width: 220),
+          SkeletonTextBar(style: type.caption, width: 80),
+          SkeletonTextBar(style: type.body, width: 180),
+          const Row(
+            spacing: AppSpaceTokens.s8,
+            children: <Widget>[
+              SkeletonButton(size: ButtonSize.sm, width: 96),
+              SkeletonButton(size: ButtonSize.sm, width: 96),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

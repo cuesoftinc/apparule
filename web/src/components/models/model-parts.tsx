@@ -21,6 +21,7 @@ import type {
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 import { pickLocale } from "@/i18n/active";
+import { PillBadge, type PillTone } from "@/components/ui/StatusPill";
 
 export const MODEL_GRID = `${PICTURE_GRID} grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5`;
 
@@ -203,11 +204,11 @@ export function ModelChipLink({
   );
 }
 
-const STATE_STYLE: Record<BookingState, string> = {
-  pending: "bg-tight-tint text-warn-text",
-  accepted: "bg-fits-tint text-success-text",
-  declined: "bg-error/14 text-error",
-  cancelled: "bg-raised text-text-2-text",
+const STATE_TONE: Record<BookingState, PillTone> = {
+  pending: "warn",
+  accepted: "success",
+  declined: "error",
+  cancelled: "neutral",
 };
 
 const STATE_LABEL: Record<BookingState, string> = {
@@ -219,15 +220,12 @@ const STATE_LABEL: Record<BookingState, string> = {
 
 export function BookingStatePill({ state }: { state: BookingState }) {
   return (
-    <span
+    <PillBadge
       data-testid="booking-state"
       data-state={state}
-      className={clsx(
-        "inline-flex h-6 items-center rounded-pill px-2.5 text-micro font-semibold",
-        STATE_STYLE[state],
-      )}
+      tone={STATE_TONE[state]}
     >
       {STATE_LABEL[state]}
-    </span>
+    </PillBadge>
   );
 }

@@ -1,0 +1,107 @@
+{
+  "identifier": "C922D559-7FFD-5509-AF87-A50BA0F6B260",
+  "nonRenewingSubscriptions": [],
+  "products": [
+    {
+      "displayPrice": "14.99",
+      "familyShareable": false,
+      "internalID": "4AF47A4E-1427-5A0D-BFC5-05EA53ED3F77",
+      "localizations": [
+        {
+          "description": "Budget to promote a post on Apparule",
+          "displayName": "Promotion Budget $15",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "io.cuesoft.apparule.promo.tier1",
+      "referenceName": "Promotion Budget $15",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "24.99",
+      "familyShareable": false,
+      "internalID": "39D13935-BF47-54F8-AE01-AA8B9369C29D",
+      "localizations": [
+        {
+          "description": "Budget to promote a post on Apparule",
+          "displayName": "Promotion Budget $25",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "io.cuesoft.apparule.promo.tier2",
+      "referenceName": "Promotion Budget $25",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "49.99",
+      "familyShareable": false,
+      "internalID": "6607E50B-D3FB-5B4D-A60A-D99E18518F70",
+      "localizations": [
+        {
+          "description": "Budget to promote a post on Apparule",
+          "displayName": "Promotion Budget $50",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "io.cuesoft.apparule.promo.tier3",
+      "referenceName": "Promotion Budget $50",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "99.99",
+      "familyShareable": false,
+      "internalID": "69CAA269-2A77-54EE-9989-2C2A6CCECF66",
+      "localizations": [
+        {
+          "description": "Budget to promote a post on Apparule",
+          "displayName": "Promotion Budget $100",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "io.cuesoft.apparule.promo.tier4",
+      "referenceName": "Promotion Budget $100",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "249.99",
+      "familyShareable": false,
+      "internalID": "6EE18CE6-8B0A-54F3-839F-4B7932AF6A63",
+      "localizations": [
+        {
+          "description": "Budget to promote a post on Apparule",
+          "displayName": "Promotion Budget $250",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "io.cuesoft.apparule.promo.tier5",
+      "referenceName": "Promotion Budget $250",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "499.99",
+      "familyShareable": false,
+      "internalID": "0EDA0651-EF96-5AAB-BF2D-69B60748405B",
+      "localizations": [
+        {
+          "description": "Budget to promote a post on Apparule",
+          "displayName": "Promotion Budget $500",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "io.cuesoft.apparule.promo.tier6",
+      "referenceName": "Promotion Budget $500",
+      "type": "Consumable"
+    }
+  ],
+  "settings": {
+    "_failTransactionsEnabled": false,
+    "_locale": "en_US",
+    "_storefront": "USA",
+    "_storeKitErrors": []
+  },
+  "subscriptionGroups": [],
+  "version": {
+    "major": 4,
+    "minor": 0
+  }
+}
