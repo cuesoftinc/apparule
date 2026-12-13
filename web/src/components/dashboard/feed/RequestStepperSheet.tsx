@@ -105,10 +105,8 @@ export function RequestStepperSheet({
   const location = account?.profile_location;
   // A display name that is only the email's first part is not a name to deliver to.
   const emailName = account?.email?.split("@")[0]?.toLowerCase();
-  const recipient =
-    account && account.display_name.trim().toLowerCase() !== emailName
-      ? account.display_name
-      : null;
+  const name = account?.display_name?.trim();
+  const recipient = name && name.toLowerCase() !== emailName ? name : null;
   // The country starts on the account's own, else the browser's region; never a fixed one.
   const region = browserRegion();
   const stepper = useRequestStepper(
