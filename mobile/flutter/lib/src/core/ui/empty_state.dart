@@ -21,7 +21,7 @@ enum EmptyStateKind {
   measurements(AppIcons.ruler),
   vault(AppIcons.ruler),
   comments(AppIcons.comment),
-  looks(AppIcons.play),
+  looks(AppIcons.tryOn),
   profileReels(AppIcons.play),
   tagged(AppIcons.user),
   reposts(AppIcons.repost),

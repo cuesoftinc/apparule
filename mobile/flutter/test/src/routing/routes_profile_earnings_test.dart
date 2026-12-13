@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/earnings/presentation/designer_onboarding_screen.dart';
@@ -117,6 +118,21 @@ void main() {
       find.text('Your page: apparule.cuesoft.io/temi.adeyemi'),
       findsOneWidget,
     );
+
+    // The brand name starts empty and Create waits for the terms.
+    expect(find.widgetWithText(TextField, 'Temitope Adeyemi'), findsNothing);
+    await tester.enterText(find.byType(TextField).first, 'Temi Atelier');
+    await tester.pump();
+    expect(
+      tester
+          .widget<Button>(
+            find.widgetWithText(Button, 'Create Designer Profile'),
+          )
+          .onPressed,
+      isNull,
+    );
+    await tester.tap(find.text('I agree to the Designer terms'));
+    await tester.pump();
 
     await tester.tap(find.text('Create Designer Profile'));
     await tester.pumpAndSettle();

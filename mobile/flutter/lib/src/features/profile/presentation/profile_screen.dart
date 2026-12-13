@@ -27,6 +27,7 @@ import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/profile/presentation/profile_parts.dart';
 import 'package:apparule/src/features/profile/presentation/profile_tiles.dart';
 import 'package:apparule/src/features/profile/presentation/profile_view_model.dart';
+import 'package:apparule/src/features/profile/presentation/saved_looks_screen.dart';
 import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/features/safety/data/safety_repository.dart';
 import 'package:apparule/src/features/stories/presentation/story_providers.dart';
@@ -72,15 +73,18 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
     final appHeader = AppHeader(
       style: AppHeaderStyle.profile,
-      leading: Builder(
-        builder: (trigger) => AppIconButton(
-          icon: AppIcons.plus,
-          style: AppIconButtonStyle.bare,
-          semanticLabel: l10n.homeCreateLabel,
-          onPressed: () =>
-              unawaited(showCreateChooser(context, anchor: trigger)),
-        ),
-      ),
+      // The side rail already carries Create.
+      leading: context.windowClass.hasRail
+          ? null
+          : Builder(
+              builder: (trigger) => AppIconButton(
+                icon: AppIcons.plus,
+                style: AppIconButtonStyle.bare,
+                semanticLabel: l10n.homeCreateLabel,
+                onPressed: () =>
+                    unawaited(showCreateChooser(context, anchor: trigger)),
+              ),
+            ),
       center: own == null
           ? null
           : Row(
@@ -255,7 +259,7 @@ class _OwnBody extends ConsumerWidget {
         SliverToBoxAdapter(
           child: YouShortcuts(
             designer: state.designerEnabled,
-            onSaved: () => onTab(ProfileTab.looks),
+            onSaved: () => unawaited(showSavedLooks(context)),
           ),
         ),
         SliverToBoxAdapter(
@@ -269,7 +273,6 @@ class _OwnBody extends ConsumerWidget {
           username: profile.username,
           tab: tab,
           own: true,
-          shopperLooksAreSaved: !state.designerEnabled,
           aboveTabBar: true,
         ),
       ],
@@ -308,7 +311,7 @@ class _OwnPanes extends ConsumerWidget {
                 _ownHeader(context, ref, own, ProfileHeaderLayout.phone),
                 YouShortcuts(
                   designer: own.designerEnabled,
-                  onSaved: () => onTab(ProfileTab.looks),
+                  onSaved: () => unawaited(showSavedLooks(context)),
                 ),
               ],
             ),
@@ -329,7 +332,6 @@ class _OwnPanes extends ConsumerWidget {
               username: own.profile.username,
               tab: tab,
               own: true,
-              shopperLooksAreSaved: !own.designerEnabled,
             ),
     );
   }
@@ -386,21 +388,7 @@ Widget _ownHeader(
   // be made; otherwise it opens the story that is up, if one is.
   final addStory = ref.capabilityAllows(Capability.uploadsImages);
   final storyUp = !addStory && (ref.watch(ownStoryUpProvider).value ?? false);
-  // A designer's count is the server's; a shopper's Looks are the saved looks,
-  // counted as far as they are loaded.
-  final looks = state.designerEnabled
-      ? state.postsCount
-      : ref
-                .watch(
-                  profileTilesProvider((
-                    username: profile.username,
-                    tab: ProfileTab.looks,
-                  )),
-                )
-                .value
-                ?.items
-                .length ??
-            0;
+  final looks = state.postsCount;
   return ProfileHeader(
     kind: ProfileHeaderKind.own,
     layout: layout,

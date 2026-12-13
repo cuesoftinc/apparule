@@ -147,7 +147,7 @@ class _AppPressableState extends State<AppPressable> {
       },
       child: child,
     );
-    return Semantics(
+    final semantic = Semantics(
       container: true,
       button: widget.isButton,
       enabled: enabled,
@@ -159,6 +159,11 @@ class _AppPressableState extends State<AppPressable> {
       onTap: widget.onPressed,
       child: child,
     );
+    // Without its own label the control takes the text drawn inside it as its
+    // name, one node, instead of an unnamed button beside loose text.
+    return widget.semanticLabel == null
+        ? MergeSemantics(child: semantic)
+        : semantic;
   }
 }
 

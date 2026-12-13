@@ -519,6 +519,9 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
             )
           else
             Expanded(child: content),
+          // The page has no composer of its own: this row opens the one in
+          // the comments sheet.
+          _AddCommentRow(postId: widget.postId),
         ],
       );
     }
@@ -612,6 +615,44 @@ class _CommentsSkeleton extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// The row under a comment list with no composer: the viewer's avatar and
+/// Add a comment, opening the comments sheet.
+class _AddCommentRow extends StatelessWidget {
+  const _AddCommentRow({required this.postId});
+
+  final String postId;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return AppTapArea(
+      onPressed: () => unawaited(showPostComments(context, postId)),
+      radius: BorderRadius.circular(context.appRadii.md),
+      semanticLabel: l10n.postAddComment,
+      builder: (context, state) => Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppLayoutTokens.pageMargin,
+          vertical: AppSpaceTokens.s12,
+        ),
+        child: Row(
+          spacing: AppLayoutTokens.itemGap,
+          children: <Widget>[
+            const ViewerComposerAvatar(),
+            Expanded(
+              child: Text(
+                l10n.postAddComment,
+                style: context.appType.body.copyWith(
+                  color: context.appColors.textSecondary,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

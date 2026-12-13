@@ -1,4 +1,4 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show Timer, unawaited;
 
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/persistence_service.dart';
@@ -139,12 +139,14 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _search.dispose();
     _searchFocus.dispose();
     super.dispose();
   }
 
   void _submit(String value) {
+    _debounce?.cancel();
     final query = value.trim();
     setState(() {
       _query = query;
@@ -174,17 +176,38 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     _submit(term);
   }
 
-  /// The search field's clear control or an emptied field.
+  /// How long typing pauses before the results follow it.
+  static const Duration searchDebounce = Duration(milliseconds: 350);
+
+  Timer? _debounce;
+
+  /// Results follow the typing after a short pause (Instagram's search as you
+  /// type); an emptied field or its clear control returns to Discover at once.
+  /// Only a submit adds the term to the recent searches.
   void _onSearchChanged(String text) {
-    if (text.trim().isEmpty && _query.isNotEmpty) {
+    _debounce?.cancel();
+    final term = text.trim();
+    if (term.isEmpty) {
+      if (_query.isNotEmpty) {
+        setState(() {
+          _query = '';
+          _scope = _Scope.top;
+        });
+      }
+      return;
+    }
+    if (term == _query) return;
+    _debounce = Timer(searchDebounce, () {
+      if (!mounted) return;
       setState(() {
-        _query = '';
+        _query = term;
         _scope = _Scope.top;
       });
-    }
+    });
   }
 
   void _clearFilters() {
+    _debounce?.cancel();
     _search.clear();
     setState(() {
       _query = '';

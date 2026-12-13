@@ -10,7 +10,10 @@ enum ProfileTab {
   reels(AppIcons.play),
   reposts(AppIcons.repost),
   tagged(AppIcons.user),
-  shop(AppIcons.bag);
+  shop(AppIcons.bag),
+
+  /// The viewer's own saved looks: opened from the Saved shortcut, never a tab.
+  saved(AppIcons.bookmark);
 
   const ProfileTab(this.icon);
 
@@ -22,6 +25,7 @@ enum ProfileTab {
     ProfileTab.reposts => l10n.uiAProfileTabReposts,
     ProfileTab.tagged => l10n.uiAProfileTabTagged,
     ProfileTab.shop => l10n.uiAProfileTabShop,
+    ProfileTab.saved => l10n.youShortcutSaved,
   };
 }
 

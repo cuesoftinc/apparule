@@ -3115,5 +3115,10 @@
   "commentDeleteTitle": "Supprimer le commentaire ?",
   "commentDeleteBody": "Il disparaît pour tout le monde, avec ses réponses.",
   "commentDeleteAction": "Supprimer le commentaire",
-  "commentDeleteFailed": "Commentaire non supprimé. Réessayez."
+  "commentDeleteFailed": "Commentaire non supprimé. Réessayez.",
+  "privacyNearbySection": "Recommandations à proximité",
+  "privacySharingSection": "Partage",
+  "privacyShareLinksToggle": "Liens de partage",
+  "privacyShareLinksHelper": "Permet d’ouvrir par lien les looks que vous partagez.",
+  "designerOnboardingTerms": "J’accepte les conditions Designer"
 }

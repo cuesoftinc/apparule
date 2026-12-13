@@ -3115,5 +3115,10 @@
   "commentDeleteTitle": "Futa Maoni?",
   "commentDeleteBody": "Linaondolewa kwa kila mtu, pamoja na majibu yake.",
   "commentDeleteAction": "Futa Maoni",
-  "commentDeleteFailed": "Maoni hayajafutwa. Jaribu tena."
+  "commentDeleteFailed": "Maoni hayajafutwa. Jaribu tena.",
+  "privacyNearbySection": "Mapendekezo ya Karibu",
+  "privacySharingSection": "Kushiriki",
+  "privacyShareLinksToggle": "Viungo vya Kushiriki",
+  "privacyShareLinksHelper": "Ruhusu watu kufungua kwa kiungo mavazi unayoshiriki.",
+  "designerOnboardingTerms": "Nakubali masharti ya Mbunifu"
 }
