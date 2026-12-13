@@ -182,7 +182,11 @@ func (s *Services) rankedReels(ctx context.Context, p *Principal, fingerprint, c
 		if offset > end {
 			offset = end
 		}
-		reels, err := repository.ReelsByIDs(ctx, tx, p.AccountID, ids[offset:end])
+		shownIDs, err := repository.WithoutNotInterested(ctx, tx, p.AccountID, ids[offset:end])
+		if err != nil {
+			return err
+		}
+		reels, err := repository.ReelsByIDs(ctx, tx, p.AccountID, shownIDs)
 		if err != nil {
 			return err
 		}

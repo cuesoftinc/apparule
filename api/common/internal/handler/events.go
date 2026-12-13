@@ -49,6 +49,8 @@ func decodeEvent(w http.ResponseWriter, r *http.Request) (service.EventInput, bo
 			}
 		case "online":
 			err = json.Unmarshal(v, &in.Online)
+		case "guest_list_visible":
+			err = json.Unmarshal(v, &in.GuestListVisible)
 		case "fashion_week":
 			if string(v) != "null" {
 				err = json.Unmarshal(v, &in.FashionWeek)
