@@ -317,6 +317,13 @@ func AccountNames(ctx context.Context, tx pgx.Tx, accountID string) (username, d
 	return username, display, translate(err)
 }
 
+// DesignerBrandName is the brand a designer gave when they became one, or "" when they have no designer profile.
+func DesignerBrandName(ctx context.Context, tx pgx.Tx, accountID string) (string, error) {
+	var name string
+	err := tx.QueryRow(ctx, `SELECT coalesce((SELECT display_name FROM designer_profile WHERE account_id = $1), '')`, accountID).Scan(&name)
+	return name, translate(err)
+}
+
 // DeleteShare removes a share row.
 func DeleteShare(ctx context.Context, tx pgx.Tx, id string) error {
 	_, err := tx.Exec(ctx, `DELETE FROM client_share WHERE id = $1`, id)

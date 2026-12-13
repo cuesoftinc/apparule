@@ -68,7 +68,7 @@ test.describe("desktop", () => {
     await expect(page.getByText("Built from Your 2 Photos")).toBeVisible();
     await expect(page.getByTestId("measure-row-shoulder")).toContainText("in");
     // Save to Vault waits for a scan to save: no dead control at rest.
-    await expect(page.getByTestId("save-to-vault")).toBeDisabled();
+    await expect(page.getByTestId("save-to-vault")).toHaveCount(0);
 
     await page.getByRole("button", { name: "Centimetres" }).click();
     await expect(page.getByTestId("measure-row-shoulder")).toContainText("cm");
@@ -133,7 +133,7 @@ test.describe("desktop", () => {
 
     await page.getByTestId("save-to-vault").click();
     await expect(page.getByText("Saved to your vault")).toBeVisible();
-    await expect(page.getByTestId("save-to-vault")).toBeDisabled();
+    await expect(page.getByTestId("save-to-vault")).toHaveCount(0);
 
     // Saved for real: it survives a reload and heads the history.
     await page.reload();

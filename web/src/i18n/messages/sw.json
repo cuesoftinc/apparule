@@ -5446,5 +5446,8 @@
   "webText1717": "Picha yako ya uso imeondolewa kwenye seva zetu. Unaweza kutengeneza mpya wakati wowote.",
   "webParentNameRule": "Weka jina la mzazi au mlezi wako (herufi 2 hadi 80).",
   "webParentNameChars": "Tumia herufi, nafasi, apostrofi na vistari vifupi katika jina la mzazi au mlezi wako.",
-  "webParentOrGuardian": "Mzazi au mlezi"
+  "webParentOrGuardian": "Mzazi au mlezi",
+  "webAdsContinueHeadline": "Ongeza kichwa cha habari ili uendelee.",
+  "webAdsContinueLook": "Chagua vazi ili uendelee.",
+  "webStudioSketchSub": "Geuza mchoro kuwa vazi la 3D la Kujaribu"
 }

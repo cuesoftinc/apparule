@@ -5446,5 +5446,8 @@
   "webText1717": "O teu retrato foi removido dos nossos servidores. Podes criar um novo quando quiseres.",
   "webParentNameRule": "Introduz o nome do teu pai ou encarregado de educação (2 a 80 carateres).",
   "webParentNameChars": "Usa letras, espaços, apóstrofos e hífenes no nome do teu pai ou encarregado de educação.",
-  "webParentOrGuardian": "Pai ou encarregado de educação"
+  "webParentOrGuardian": "Pai ou encarregado de educação",
+  "webAdsContinueHeadline": "Adicione um título para continuar.",
+  "webAdsContinueLook": "Escolha um look para continuar.",
+  "webStudioSketchSub": "Transforme um esboço numa peça 3D para a prova"
 }

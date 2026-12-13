@@ -45,11 +45,9 @@ import {
 } from "./sketch-model";
 import { tNow, N_ } from "@/i18n/marker";
 
-const WEARERS = [
-  { value: "woman", label: N_("Woman") },
-  { value: "man", label: N_("Man") },
-  { value: "girl", label: N_("Girl") },
-  { value: "boy", label: N_("Boy") },
+export const WEARERS = [
+  { value: "female", label: N_("Woman") },
+  { value: "male", label: N_("Man") },
 ];
 
 export const STATUS_LABEL: Record<GarmentSketch["status"], string> = {

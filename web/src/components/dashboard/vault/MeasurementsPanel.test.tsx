@@ -130,9 +130,9 @@ describe("MeasurementsPanel", () => {
     expect(screen.getByTestId("measure-row-chest")).toBeInTheDocument();
   });
 
-  it("Save to Vault is off until there is something to save", () => {
+  it("a saved session leaves no Save to Vault to press", () => {
     const { onSave } = setup();
-    expect(screen.getByTestId("save-to-vault")).toBeDisabled();
+    expect(screen.queryByTestId("save-to-vault")).not.toBeInTheDocument();
     expect(onSave).not.toHaveBeenCalled();
   });
 

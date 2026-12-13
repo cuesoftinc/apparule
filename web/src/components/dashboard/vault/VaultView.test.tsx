@@ -190,6 +190,16 @@ describe("VaultView page", () => {
     ).toBeNull();
   });
 
+  it("a scan measured but not saved before a reload comes back to be saved", () => {
+    useVaultMock.mockReturnValue(
+      vaultState({
+        sessions: [{ ...scan, id: "unsaved", status: "pending_save" }, old],
+      }),
+    );
+    renderView();
+    expect(screen.getByTestId("save-to-vault")).toBeEnabled();
+  });
+
   it("shows both columns from the newest scan", () => {
     renderView();
     expect(screen.getByTestId("body-panel")).toBeInTheDocument();
@@ -201,7 +211,7 @@ describe("VaultView page", () => {
     expect(screen.getByTestId("confidence-summary")).toHaveTextContent(
       "1 Field to Verify",
     );
-    expect(screen.getByTestId("save-to-vault")).toBeDisabled();
+    expect(screen.queryByTestId("save-to-vault")).not.toBeInTheDocument();
     expect(screen.getByTestId("height-stat")).toHaveTextContent("5 ft 6 in");
   });
 
