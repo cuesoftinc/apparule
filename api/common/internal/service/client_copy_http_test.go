@@ -54,6 +54,9 @@ func TestClientCopyIsEmailedWithItsLink(t *testing.T) {
 	if msg.To != "zed@client.example.com" || !strings.Contains(msg.Text, "72.4 cm") || !copyToken.MatchString(msg.Text) {
 		t.Fatalf("the email lacks its recipient, values or link: %+v", msg)
 	}
+	if !strings.Contains(msg.Subject, "ada Atelier") {
+		t.Fatalf("the subject names the designer's brand, not their sign-in name: %q", msg.Subject)
+	}
 	if r := e.call(t, ada, "POST", "/api/v1/designer/clients/"+id+"/copy", map[string]any{"consent_confirmed": true}); r.Status != 429 {
 		t.Fatalf("a second send in the gap: %d %s", r.Status, r.Raw)
 	}

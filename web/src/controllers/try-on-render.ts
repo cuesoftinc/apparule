@@ -51,8 +51,13 @@ function refusal(error: unknown): RenderOutcome {
   return { kind: "error", offline: false };
 }
 
+/**
+ * Asking again after the worker failed queues a new render each time, until the
+ * hourly limit answers 429; `failed` reads the render's state without asking.
+ */
 export async function runRender(
   render: () => Promise<RenderAnswer>,
+  failed: (() => Promise<boolean>) | undefined,
   {
     intervalMs = RENDER_POLL_MS,
     timeoutMs = RENDER_TIMEOUT_MS,
@@ -62,8 +67,13 @@ export async function runRender(
   }: RenderOptions = {},
 ): Promise<RenderOutcome> {
   const deadline = now() + timeoutMs;
-  for (;;) {
+  for (let asked = 0; ; asked++) {
     if (signal?.aborted) return { kind: "cancelled" };
+    if (asked > 0 && failed) {
+      const gone = await failed().catch(() => false);
+      if (signal?.aborted) return { kind: "cancelled" };
+      if (gone) return { kind: "error", offline: false };
+    }
     let answer: RenderAnswer;
     try {
       answer = await render();

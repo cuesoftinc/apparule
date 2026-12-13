@@ -152,6 +152,21 @@ describe("CreativeStep (AD7)", () => {
     expect(push).toHaveBeenCalledWith("/dashboard/ads/new/audience");
   });
 
+  it("a typed headline survives choosing a look, and Continue says what it waits for", async () => {
+    const user = userEvent.setup();
+    mount(<CreativeStep />);
+    const radios = await screen.findAllByRole("radio");
+    expect(screen.getByText("Choose a look to continue.")).toBeInTheDocument();
+    await user.type(
+      screen.getByRole("textbox", { name: "Headline" }),
+      "Emerald gown",
+    );
+    await user.click(radios[0]);
+    expect(screen.getByRole("textbox", { name: "Headline" })).toHaveValue(
+      "Emerald gown",
+    );
+  });
+
   it("the headline stops at 40 characters", async () => {
     const user = userEvent.setup();
     mount(<CreativeStep />);
@@ -319,6 +334,19 @@ describe("AudienceStep (AD8)", () => {
     expect(
       screen.queryByRole("status", { name: "Estimating the audience" }),
     ).toBeNull();
+  });
+
+  it("an estimate refused for having no budget yet is not a load failure", async () => {
+    estimate.mockRejectedValue(
+      new ApiError("validation_failed", "Enter a budget", 422, {
+        field: "budget_minor",
+      }),
+    );
+    mount(<AudienceStep />);
+    expect(
+      await screen.findByText("Your audience is ready"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Couldn’t load audiences")).toBeNull();
   });
 
   it("an estimate that fails says audiences could not load", async () => {

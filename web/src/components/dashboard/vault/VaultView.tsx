@@ -8,7 +8,7 @@
 // The capture flow, manual entry, history and height cards open on top.
 // Render-only over useVault, useCapture and useUnits.
 import { Pressable } from "@/components/ui/Pressable";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/auth/AuthContext";
 import { useCapture } from "@/controllers/use-capture";
@@ -107,6 +107,16 @@ export function VaultView({
     if (backTo) router.push(backTo);
   });
   const pending = capture.pending;
+
+  // A result measured but not saved before a reload is shown again, once.
+  const restored = useRef(false);
+  const { restore } = capture;
+  useEffect(() => {
+    if (restored.current || vault.loading) return;
+    restored.current = true;
+    const unsaved = vault.sessions.find((s) => s.status === "pending_save");
+    if (unsaved) restore(unsaved);
+  }, [vault.loading, vault.sessions, restore]);
 
   const complete = useMemo(
     () => completeSessions(vault.sessions),

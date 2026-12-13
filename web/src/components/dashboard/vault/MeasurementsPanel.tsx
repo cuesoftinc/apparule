@@ -304,16 +304,18 @@ export function MeasurementsPanel({
         })}
       </ul>
 
-      <Button
-        kind="primary"
-        disabled={!canSave}
-        loading={saving}
-        onClick={onSave}
-        data-testid="save-to-vault"
-        className="w-full"
-      >
-        {t("Save to Vault")}
-      </Button>
+      {canSave || saving ? (
+        <Button
+          kind="primary"
+          disabled={!canSave}
+          loading={saving}
+          onClick={onSave}
+          data-testid="save-to-vault"
+          className="w-full"
+        >
+          {t("Save to Vault")}
+        </Button>
+      ) : null}
 
       <p className="text-caption text-text-2">
         {t(
