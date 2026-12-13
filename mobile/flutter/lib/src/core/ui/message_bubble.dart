@@ -8,6 +8,7 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/date_divider.dart';
+import 'package:apparule/src/core/ui/icon_disc.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/user_text.dart';
 import 'package:flutter/services.dart';
@@ -323,7 +324,6 @@ class _SwipeToReplyState extends State<_SwipeToReply> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.appColors;
     final progress = (_drag / _threshold).clamp(0, 1).toDouble();
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
@@ -344,19 +344,7 @@ class _SwipeToReplyState extends State<_SwipeToReply> {
             child: Center(
               child: Opacity(
                 opacity: progress,
-                child: Container(
-                  width: 28,
-                  height: 28,
-                  decoration: BoxDecoration(
-                    color: colors.accentTint,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    AppIcons.reply,
-                    size: AppIconTokens.small,
-                    color: colors.accentPressed,
-                  ),
-                ),
+                child: const IconDisc(icon: AppIcons.reply, size: 28),
               ),
             ),
           ),

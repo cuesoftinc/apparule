@@ -1,6 +1,6 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/icon_disc.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:material_ui/material_ui.dart';
@@ -25,7 +25,6 @@ class AppInfoRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
-    final radii = theme.extension<AppRadii>()!;
     final typography = theme.extension<AppTypography>()!;
 
     return ConstrainedBox(
@@ -33,19 +32,7 @@ class AppInfoRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: colors.accentTint,
-              borderRadius: BorderRadius.circular(radii.full),
-            ),
-            child: Icon(
-              icon,
-              size: AppIconTokens.md,
-              color: colors.accentPressed,
-            ),
-          ),
+          IconDisc(icon: icon),
           const SizedBox(width: AppSpaceTokens.s12),
           Expanded(
             child: Column(

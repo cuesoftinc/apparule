@@ -29,6 +29,7 @@ import 'package:apparule/src/core/ui/fit_readout.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/height_field.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
+import 'package:apparule/src/core/ui/icon_disc.dart';
 import 'package:apparule/src/core/ui/processing_constellation.dart';
 import 'package:apparule/src/core/ui/qc_hint_chip.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
@@ -218,19 +219,7 @@ class CaptureScreen extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: AppSpaceTokens.s8,
             children: <Widget>[
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: colors.accentTint,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  kind.icon,
-                  size: AppIconTokens.md,
-                  color: colors.accentDefault,
-                ),
-              ),
+              IconDisc(icon: kind.icon, size: 48),
               const SizedBox(height: AppSpaceTokens.s4),
               Text(
                 kind.title(context.l10n),

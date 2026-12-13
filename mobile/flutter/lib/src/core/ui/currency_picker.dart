@@ -1,6 +1,7 @@
 import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/icon_disc.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:material_ui/material_ui.dart';
@@ -55,21 +56,7 @@ class CurrencyPicker extends StatelessWidget {
                 ),
                 child: Row(
                   children: <Widget>[
-                    Container(
-                      width: 36,
-                      height: 36,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: colors.accentTint,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Text(
-                        currencySymbol(choice.currency),
-                        style: type.bodyStrong.copyWith(
-                          color: colors.accentPressed,
-                        ),
-                      ),
-                    ),
+                    IconDisc.text(currencySymbol(choice.currency)),
                     const SizedBox(width: AppSpaceTokens.s12),
                     Expanded(
                       child: Text(

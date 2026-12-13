@@ -1,8 +1,8 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/icon_disc.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:material_ui/material_ui.dart';
@@ -77,7 +77,6 @@ class TransactionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
-    final radii = theme.extension<AppRadii>()!;
     final typography = theme.extension<AppTypography>()!;
 
     final negative = amountCents < 0;
@@ -100,20 +99,7 @@ class TransactionRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s12),
         child: Row(
           children: <Widget>[
-            Container(
-              width: 36,
-              height: 36,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: colors.accentTint,
-                borderRadius: BorderRadius.circular(radii.full),
-              ),
-              child: Icon(
-                kind.icon,
-                size: AppIconTokens.compact,
-                color: colors.accentPressed,
-              ),
-            ),
+            IconDisc(icon: kind.icon),
             const SizedBox(width: AppSpaceTokens.s12),
             Expanded(
               child: Column(

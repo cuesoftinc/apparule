@@ -1,6 +1,6 @@
-import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/icon_disc.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -38,19 +38,7 @@ class ReceiptRow extends StatelessWidget {
           ),
           child: Row(
             children: <Widget>[
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: colors.accentTint,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  AppIcons.receipt,
-                  size: AppIconTokens.sm,
-                  color: colors.accentPressed,
-                ),
-              ),
+              const IconDisc(icon: AppIcons.receipt, size: 40),
               const SizedBox(width: AppSpaceTokens.s12),
               Expanded(
                 child: Column(

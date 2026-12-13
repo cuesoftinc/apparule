@@ -285,6 +285,19 @@ void main() {
     ];
     expect(found, isEmpty, reason: 'use AppStat (plain, tile or count)');
   });
+
+  test('tinted glyph discs are IconDisc', () {
+    final found = <String>[
+      for (final file in _libFiles())
+        if (_rel(file) != 'core/ui/icon_disc.dart' &&
+            RegExp(
+              r'color: colors\.(accentTint|bgRaised),\s*'
+              r'shape: BoxShape\.circle',
+            ).hasMatch(file.readAsStringSync()))
+          _rel(file),
+    ];
+    expect(found, isEmpty, reason: 'use IconDisc(size:, tone:)');
+  });
 }
 
 void _expectNoClass(RegExp pattern, String reason) {

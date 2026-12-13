@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:apparule/src/core/ui/icon_disc.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -24,13 +25,9 @@ class DiscInk {
       'mass ${mx.toStringAsFixed(2)},${my.toStringAsFixed(2)}';
 }
 
-Finder get discFinder => find.byWidgetPredicate(
-  (w) =>
-      w is Container &&
-      w.constraints?.minWidth == 64 &&
-      w.constraints?.maxWidth == 64 &&
-      w.decoration is BoxDecoration &&
-      (w.decoration! as BoxDecoration).shape == BoxShape.circle,
+Finder get discFinder => find.descendant(
+  of: find.byWidgetPredicate((w) => w is IconDisc && w.size == 64),
+  matching: find.byType(DecoratedBox),
 );
 
 Future<DiscInk> measureDisc(
