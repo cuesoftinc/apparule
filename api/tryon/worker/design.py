@@ -69,6 +69,8 @@ GUIDE = """How the settings read a garment (measured on GarmentCode's own body, 
 - shirt.length is in waist lines: 1.0 reaches the waist, 1.3 the hip (a shirt), 1.5 the upper thigh (a blazer or jacket), 1.7 mid-thigh (a tunic or long shirt), 2.2 the knee, 3.5 the ankle (a shirt-cut gown or kaftan, with floor_param "shirt.length").
 - pants.length is the share of the leg: 0.5 the knee, 0.7 mid-calf, 0.8 the ankle. Skirt lengths (skirt, pencil-skirt, flare-skirt, levels-skirt) are the share of the leg from the hip: 0.4 the knee, 0.7 mid-calf, 0.95 the floor.
 - sleeve.length is the share of the arm: 0.3 a short sleeve, 0.5 the elbow, 0.75 three-quarter, 1.0 the wrist. A fitted long sleeve to the wrist is sleeve.length 1.08 with sleeve.end_width 0.3 (the cuff then fits the wrist); sleeve.end_width 1.0 and above opens the cuff like a bell or a wide kaftan sleeve.
+- FittedShirt is a bodice that always ends at the waist: use it only sewn to a skirt (a dress). A top worn alone, fitted or not (a t-shirt, a blouse, a fitted top), is
+  meta.upper Shirt, with shirt.width 1.0 when it is fitted.
 - A one-piece dress is meta.upper (FittedShirt for a fitted bodice) with shirt.length 1.0 and a skirt in meta.bottom; the skirt carries the length to the floor. An A-line skirt (widening from the hip to a wide hem) is Skirt2 with skirt.flare 16 (clearly A-line) to 20 (8 is slight); the hem widens with it; a straight skirt is Skirt2 with skirt.flare 0 or PencilSkirt, and a pencil-skirt.flare of 1.0 keeps its hem as wide as the hip. Without a flare a long skirt hugs the legs and splits open at the sides when they spread. A long top alone (a tunic, kaftan, abaya) is meta.upper with a long shirt.length and no meta.bottom.
 - When the picture shows a top and a bottom that are separate garments (a blazer or jacket over trousers, a tunic over trousers, a shirt with a skirt, a two-piece set), answer `pieces` and leave `settings` out. A single `settings` object with both meta.upper and meta.bottom is sewn into one jumpsuit or dress.
 - A blazer or jacket is meta.upper Shirt with shirt.length 1.5, collar.component.style SimpleLapel, collar.f_collar VNeckHalf, a deep collar.fc_depth (1.2), collar.component.depth 7 (the lapel's width in cm: a notched blazer lapel is 7 to 8) and sleeve.sleeveless false with sleeve.length 1.0; shirt.width 1.1 gives room over another layer. Buttons, pockets and embroidery are not drafted.
@@ -104,7 +106,7 @@ def hem_param(settings: dict, schema: dict[str, dict]) -> str | None:
         return GODET_BASE_LENGTH.get(settings.get("godet-skirt.base", schema.get("godet-skirt.base", {}).get("default")))
     if bottom:
         return BOTTOM_LENGTH.get(bottom)
-    return UPPER_LENGTH if settings.get("meta.upper") else None
+    return UPPER_LENGTH if settings.get("meta.upper") not in (None, "FittedShirt") else None  # a fitted bodice ends at the waist, whatever shirt.length says
 
 
 def _floor_param(answer: dict, settings: dict, schema: dict[str, dict]) -> str | None:
@@ -138,6 +140,7 @@ ROLE_KEYS = {"top": ("meta.bottom",), "bottom": ("meta.upper",)}  # what a separ
 JOINED_SHIRT_MAX = 1.2  # a top sewn to a bottom ends at the waist or hip, where the bottom begins
 FITTED_CUFF = 0.3  # the cuff half-width in arm widths; GarmentCode never draws it narrower than half the wrist, so a sleeve that reaches the wrist ends fitted to it
 LONG_SLEEVE = 0.8
+ALONE_WIDTH = 1.0  # shirt.width of a fitted top worn alone: the narrowest
 WRIST_LENGTH = 1.08  # sleeve.length 1.0 stops mid-forearm (the opening takes part of the arm) and 1.15 runs past the wrist into a flap
 LONG_SKIRT = 0.8  # share of the leg
 MIN_LONG_FLARE = 16  # a long skirt with less hugs the legs and splits open at the sides when they spread
@@ -155,8 +158,12 @@ def clamp(settings: dict, schema: dict[str, dict]) -> dict:
 
 
 def sanitise(settings: dict, schema: dict[str, dict]) -> dict:
-    """The reading's settings with the two slips the pattern cannot take: a top sewn to a bottom cut as long as a dress, and a long sleeve left at the default bell cuff."""
+    """The reading's settings with the slips the pattern cannot take: a fitted bodice worn alone, a top sewn to a bottom cut as long as a dress, and a long
+    sleeve left at the default bell cuff."""
     out = dict(settings)
+    if out.get("meta.upper") == "FittedShirt" and not out.get("meta.bottom"):
+        out["meta.upper"] = "Shirt"  # GarmentCode's fitted bodice always ends at the waist: worn alone it is a crop top, whatever its length says
+        out.setdefault("shirt.width", ALONE_WIDTH)
     if out.get("meta.upper") and out.get("meta.bottom") and out.get("shirt.length", 0) > JOINED_SHIRT_MAX:
         out["shirt.length"] = JOINED_SHIRT_MAX
     if out.get("meta.upper") and out.get("sleeve.sleeveless") is False and out.get("sleeve.length", 0) >= LONG_SLEEVE:

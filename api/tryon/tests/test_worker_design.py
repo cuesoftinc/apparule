@@ -348,3 +348,12 @@ def test_a_fitted_long_sleeve_gets_a_cuff_band_unless_the_reading_names_another_
         ]
 
     assert cuff() == "CuffBand" and cuff(**{"sleeve.cuff.type": "CuffSkirt"}) == "CuffSkirt"
+
+
+def test_a_fitted_top_worn_alone_is_drafted_as_a_narrow_shirt_and_a_dress_bodice_stays_fitted():
+    alone = parse_reading(answer(settings={"meta.upper": "FittedShirt", "shirt.length": 1.2}, floor_param=None), SCHEMA)["design"]["settings"]
+    assert alone == {"meta.upper": "Shirt", "shirt.length": 1.2, "shirt.width": 1.0}  # a fitted bodice ends at the waist: alone it would be a crop top
+    tee = parse_reading(pieces_answer(pieces=[{"role": "top", "settings": {"meta.upper": "FittedShirt"}}, PIECES["pieces"][1]]), SCHEMA)["design"]["pieces"][1]
+    assert tee["settings"]["meta.upper"] == "Shirt"
+    dress = parse_reading(answer(settings={"meta.upper": "FittedShirt", "meta.bottom": "PencilSkirt"}), SCHEMA)["design"]["settings"]
+    assert dress["meta.upper"] == "FittedShirt"
