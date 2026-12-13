@@ -11,7 +11,7 @@ import 'package:apparule/src/core/ui/progress.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_form.dart';
-import 'package:apparule/src/core/ui/skeleton_parts.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
@@ -360,9 +360,9 @@ class _SummarySkeleton extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          SkeletonTextBar(style: type.caption, width: 64),
+          SkeletonText(style: type.caption, width: 64),
           const SizedBox(height: AppSpaceTokens.s4),
-          SkeletonTextBar(style: type.title, width: 56),
+          SkeletonText(style: type.title, width: 56),
         ],
       ),
     );
@@ -376,8 +376,8 @@ class _SummarySkeleton extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                SkeletonTextBar(style: type.bodyStrong, width: 200),
-                SkeletonTextBar(style: type.caption),
+                SkeletonText(style: type.bodyStrong, width: 200),
+                SkeletonText(style: type.caption, width: 120),
               ],
             ),
           ),
@@ -410,8 +410,8 @@ class _SummarySkeleton extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                SkeletonTextBar(style: type.bodyStrong, width: 80),
-                SkeletonTextBar(style: type.caption, width: 160),
+                SkeletonText(style: type.bodyStrong, width: 80),
+                SkeletonText(style: type.caption, width: 160),
               ],
             ),
           ),

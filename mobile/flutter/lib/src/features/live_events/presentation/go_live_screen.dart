@@ -13,7 +13,7 @@ import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_form.dart';
-import 'package:apparule/src/core/ui/skeleton_parts.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/money.dart';
@@ -542,7 +542,7 @@ class _SetupSkeleton extends StatelessWidget {
                   radius: 6,
                 ),
                 const SizedBox(width: AppSpaceTokens.s12),
-                Expanded(child: SkeletonTextBar(style: type.body)),
+                Expanded(child: SkeletonText(style: type.body, width: 120)),
                 const SizedBox(
                   height: AppIconButton.touchTarget,
                   child: Center(
@@ -554,7 +554,7 @@ class _SetupSkeleton extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpaceTokens.s8),
-          SkeletonParagraph(style: type.caption, lines: 2),
+          SkeletonText(style: type.caption, lines: 2),
         ],
       ),
     );

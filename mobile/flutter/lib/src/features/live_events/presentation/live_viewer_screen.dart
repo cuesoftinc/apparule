@@ -20,7 +20,7 @@ import 'package:apparule/src/core/ui/live_chat_parts.dart';
 import 'package:apparule/src/core/ui/look_tag_chip.dart';
 import 'package:apparule/src/core/ui/media_overlay.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
-import 'package:apparule/src/core/ui/skeleton_parts.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/viewer_count_chip.dart';
 import 'package:apparule/src/core/utils/formats.dart';
@@ -983,8 +983,8 @@ class _SkeletonComment extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              SkeletonTextBar(style: type.label, width: 80),
-              SkeletonTextBar(style: type.body, width: 220),
+              SkeletonText(style: type.label, width: 80),
+              SkeletonText(style: type.body, width: 220),
             ],
           ),
         ],

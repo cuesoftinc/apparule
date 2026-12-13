@@ -20,8 +20,8 @@ import 'package:apparule/src/core/ui/rsvp_control.dart' hide Rsvp;
 import 'package:apparule/src/core/ui/share_origin.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_form.dart';
-import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/ui/skeleton_row.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/money.dart';
@@ -892,9 +892,9 @@ class _EventSkeleton extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    SkeletonTextBar(style: type.bodyStrong, width: 64),
+                    SkeletonText(style: type.bodyStrong, width: 64),
                     const SizedBox(height: AppSpaceTokens.s12),
-                    SkeletonParagraph(style: type.body),
+                    SkeletonText(style: type.body, lines: 3),
                   ],
                 ),
               ),

@@ -9,7 +9,7 @@ import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/person_row.dart';
 import 'package:apparule/src/core/ui/role_badge.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
-import 'package:apparule/src/core/ui/skeleton_parts.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/user_text.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
@@ -138,8 +138,8 @@ class _ProfileSkeleton extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: AppSpaceTokens.s4,
                   children: <Widget>[
-                    SkeletonTextBar(style: type.heading, width: 160),
-                    SkeletonTextBar(style: type.body, width: 100),
+                    SkeletonText(style: type.heading, width: 160),
+                    SkeletonText(style: type.body, width: 100),
                   ],
                 ),
               ),
@@ -157,7 +157,7 @@ class _ProfileSkeleton extends StatelessWidget {
           const AppFlatRowSkeleton(detail: false, end: AppFlatSkeletonEnd.none),
           const AppFlatRowSkeleton(),
           const SizedBox(height: AppSpaceTokens.s12),
-          SkeletonParagraph(style: type.body),
+          SkeletonText(style: type.body, lines: 3),
         ],
       ),
     );

@@ -10,7 +10,7 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_form.dart';
-import 'package:apparule/src/core/ui/skeleton_parts.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
@@ -344,8 +344,8 @@ class _ThreadSkeleton extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: AppSpaceTokens.s4,
                 children: <Widget>[
-                  SkeletonTextBar(style: type.body, width: width - 48),
-                  SkeletonTextBar(style: type.caption, width: 48),
+                  SkeletonText(style: type.body, width: width - 48),
+                  SkeletonText(style: type.caption, width: 48),
                 ],
               ),
             ),

@@ -8,7 +8,7 @@ import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/rsvp_control.dart' as ui;
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_form.dart';
-import 'package:apparule/src/core/ui/skeleton_parts.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
@@ -160,7 +160,8 @@ class LiveFormSkeleton extends StatelessWidget {
   /// The box of a three-line `AppTextField`: the lines and the 12 px padding
   /// above and below them.
   static double multilineHeight(BuildContext context) =>
-      3 * skeletonLineHeight(context.appType.body) + 2 * AppSpaceTokens.s12;
+      3 * SkeletonText.lineHeight(context.appType.body) +
+      2 * AppSpaceTokens.s12;
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
@@ -175,7 +176,7 @@ class LiveFormSkeleton extends StatelessWidget {
             spacing: AppSpaceTokens.s12,
             children: <Widget>[
               if (intro > 0)
-                SkeletonParagraph(style: context.appType.body, lines: intro),
+                SkeletonText(style: context.appType.body, lines: intro),
               ...fields,
               const SkeletonButton(),
             ],
