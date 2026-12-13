@@ -46,6 +46,17 @@ Future<List<String>> _lookIds(ProviderContainer container) async {
   return <String>[for (final tile in tiles.items) tile.id];
 }
 
+Future<List<String>> _savedIds(ProviderContainer container) async {
+  final profile = await container.read(profileViewModelProvider.future);
+  final tiles = await container.read(
+    profileTilesProvider((
+      username: profile!.profile.username,
+      tab: ProfileTab.saved,
+    )).future,
+  );
+  return <String>[for (final tile in tiles.items) tile.id];
+}
+
 Future<Post> _raw(ProviderContainer container) =>
     container.read(postDetailViewModelProvider(_postId).future);
 
@@ -129,8 +140,8 @@ void main() {
     );
 
     expect(detail.saved, isTrue);
-    // A shopper's Looks tab lists the saved looks.
-    expect(await _lookIds(container), contains(postId));
+    // The Saved looks list re-derives.
+    expect(await _savedIds(container), contains(postId));
     expect(profileRebuilds, greaterThanOrEqualTo(1));
   });
 
