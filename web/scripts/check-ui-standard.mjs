@@ -196,7 +196,6 @@ const FOLDED = {
 const ROLE_HOME = {
   tablist: [
     "src/components/ui/TabList.tsx",
-    "src/components/dashboard/messages/InboxPane.tsx",
     "src/components/ui/CodeSnippetTabs.tsx",
     "src/components/landing/open-source/CodeSnippet.tsx",
   ],
