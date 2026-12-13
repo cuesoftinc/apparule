@@ -253,7 +253,7 @@ test.describe("desktop", () => {
     );
     await expect(page.getByTestId("manual-save")).toBeDisabled();
 
-    await dialog.getByRole("button", { name: "cm" }).click();
+    await dialog.getByRole("radio", { name: "cm" }).click();
     await page.getByTestId("manual-height-cm").fill("173");
     await expect(dialog.getByRole("alert")).toHaveCount(0);
     await page.getByTestId("manual-waist").fill("81.3");
