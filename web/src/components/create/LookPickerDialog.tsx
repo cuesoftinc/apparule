@@ -10,7 +10,7 @@ import Image from "next/image";
 import type { OwnLook, OwnLooksState } from "@/controllers/use-own-looks";
 import { formatMoney } from "@/lib/format";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { CreatorDialog } from "./CreatorDialog";
+import { Sheet } from "@/components/ui/Sheet";
 import { CreatorState } from "./CreatorState";
 import { useT } from "@/i18n/I18nProvider";
 
@@ -90,7 +90,9 @@ export function LookPickerDialog({
 }) {
   const t = useT();
   return (
-    <CreatorDialog
+    <Sheet
+      centered
+      bare
       open={open}
       onOpenChange={onOpenChange}
       title={t("Tag a Look")}
@@ -160,6 +162,6 @@ export function LookPickerDialog({
           ))}
         </div>
       )}
-    </CreatorDialog>
+    </Sheet>
   );
 }

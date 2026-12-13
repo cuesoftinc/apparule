@@ -18,10 +18,10 @@ import { useEffect, useState } from "react";
 import type { CaptureProblem } from "@/controllers/use-capture";
 import { CAPABILITY_COPY } from "@/models/entities/capabilities";
 import { Button } from "@/components/ui/Button";
-import { VaultDialog } from "./VaultDialog";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 import { tNow } from "@/i18n/marker";
+import { Sheet } from "@/components/ui/Sheet";
 
 export function CheckingDialog({
   open,
@@ -51,7 +51,9 @@ export function CheckingDialog({
   }, [open]);
 
   return (
-    <VaultDialog
+    <Sheet
+      centered
+      bare
       open={open}
       onOpenChange={onOpenChange}
       title={
@@ -106,7 +108,7 @@ export function CheckingDialog({
           </div>
         </div>
       </div>
-    </VaultDialog>
+    </Sheet>
   );
 }
 
@@ -241,7 +243,9 @@ export function UploadErrorDialog({
       ? problem.message
       : copy.body;
   return (
-    <VaultDialog
+    <Sheet
+      centered
+      bare
       open={open}
       onOpenChange={onOpenChange}
       title={t("Upload Two Photos")}
@@ -275,6 +279,6 @@ export function UploadErrorDialog({
           </Button>
         </div>
       </div>
-    </VaultDialog>
+    </Sheet>
   );
 }

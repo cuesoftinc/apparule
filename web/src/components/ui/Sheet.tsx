@@ -21,7 +21,8 @@ export interface SheetStepper {
   current: number;
 }
 
-export type SheetSize = "default" | "wide" | "narrow" | "compact" | "filters";
+export type SheetSize =
+  "default" | "wide" | "narrow" | "report" | "lg" | "compact" | "filters";
 
 export interface SheetProps {
   open: boolean;
@@ -49,6 +50,17 @@ export interface SheetProps {
   fixedHeight?: boolean;
   /** Held under the scrolling content in its own row. */
   footer?: ReactNode;
+  /** The body draws its own insets (a card with rows that bleed to its edges). */
+  bare?: boolean;
+  testId?: string;
+  /** Stacked over another dialog: one layer higher. */
+  raised?: boolean;
+  /** A running job: assistive tech hears the dialog is busy. */
+  busy?: boolean;
+  /** Close control label when the screen words it differently. */
+  closeLabel?: string;
+  /** Classes for the scrolling body. */
+  bodyClassName?: string;
   children: ReactNode;
   className?: string;
 }
@@ -58,6 +70,8 @@ export interface SheetProps {
 const SIZE_CLASSES: Record<SheetSize, string> = {
   default: "md:w-[480px]",
   narrow: "md:w-[480px]",
+  report: "md:w-[520px]",
+  lg: "md:w-[640px]",
   wide: "md:w-[min(56rem,calc(100vw-4rem))]",
   compact: "md:w-[408px]",
   filters: "md:w-[520px]",
@@ -74,6 +88,12 @@ export function Sheet({
   fullOnPhone = false,
   fixedHeight = false,
   footer,
+  bare = false,
+  testId,
+  raised = false,
+  busy,
+  closeLabel,
+  bodyClassName,
   children,
   className,
 }: SheetProps) {
@@ -92,12 +112,16 @@ export function Sheet({
       <RadixDialog.Portal>
         <RadixDialog.Overlay
           className={clsx(
-            "fixed inset-0 z-40 motion-reduce:animate-none",
+            "fixed inset-0 motion-reduce:animate-none",
+            raised ? "z-[45]" : "z-40",
             compact ? "bg-black/[0.36]" : "bg-black/50",
           )}
         />
         <RadixDialog.Content
           aria-modal="true"
+          aria-describedby={undefined}
+          aria-busy={busy || undefined}
+          data-testid={testId}
           onOpenAutoFocus={() => {
             returnFocusRef.current =
               document.activeElement instanceof HTMLElement
@@ -113,14 +137,18 @@ export function Sheet({
           }}
           className={clsx(
             // z-40 sheet/modal layer; bottom sheet <md, centered modal ≥md
-            "fixed z-40 flex flex-col overflow-hidden bg-bg-elev",
+            "fixed flex flex-col overflow-hidden bg-bg-elev",
+            raised ? "z-50" : "z-40",
             fullPhone ? "md:max-h-[85vh]" : "max-h-[85vh]",
             card && !fullPhone && fixedHeight && "md:h-[min(44rem,85vh)]",
             fullPhone
               ? [
                   "inset-0 h-dvh w-full",
-                  "md:inset-auto md:start-[calc(50%+var(--rail-half))] md:top-1/2 md:w-[560px] md:-translate-x-1/2 md:rtl:translate-x-1/2 md:-translate-y-1/2 md:rounded-card md:shadow-lg",
+                  "md:inset-auto md:start-[calc(50%+var(--rail-half))] md:top-1/2 md:-translate-x-1/2 md:rtl:translate-x-1/2 md:-translate-y-1/2 md:rounded-card md:shadow-lg",
                   fixedHeight ? "md:h-[min(44rem,85vh)]" : "md:h-auto",
+                  size === "narrow" || size === "report" || size === "lg"
+                    ? SIZE_CLASSES[size]
+                    : "md:w-[560px]",
                 ]
               : card
                 ? [
@@ -130,8 +158,8 @@ export function Sheet({
                       : size === "filters"
                         ? "w-[calc(100vw-32px)] rounded-card shadow-lg md:w-[520px]"
                         : "w-[calc(100vw-48px)] rounded-card shadow-lg",
-                    size === "narrow"
-                      ? "md:w-[480px]"
+                    size === "narrow" || size === "report" || size === "lg"
+                      ? SIZE_CLASSES[size]
                       : !compact && size !== "filters" && "md:w-[560px]",
                   ]
                 : [
@@ -182,7 +210,7 @@ export function Sheet({
               {title}
             </RadixDialog.Title>
             <RadixDialog.Close
-              aria-label={t("Close")}
+              aria-label={closeLabel ?? t("Close")}
               className={iconButtonClass(compact ? "md" : "sm")}
             >
               <X size={24} />
@@ -192,7 +220,8 @@ export function Sheet({
           <div
             className={clsx(
               "min-h-0 flex-1 overflow-y-auto",
-              card ? (compact ? "" : "px-5 pb-5 pt-1") : "p-4",
+              bodyClassName,
+              card ? (compact || bare ? "" : "px-5 pb-5 pt-1") : "p-4",
             )}
           >
             {children}

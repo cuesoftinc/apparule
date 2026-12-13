@@ -7,11 +7,10 @@ import { useState } from "react";
 import { useBlock } from "@/controllers/use-moderation";
 import { Avatar } from "@/components/ui/Avatar";
 import { useOptionalToasts } from "../toast-context";
-import { Button } from "@/components/ui/Button";
-import { VaultDialog } from "../vault/VaultDialog";
 import { useT } from "@/i18n/I18nProvider";
 import { tNow } from "@/i18n/marker";
 import { NoticeRow } from "@/components/ui/NoticeRow";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
 export interface BlockTarget {
   username: string;
@@ -74,15 +73,26 @@ export function BlockDialog({
     .join(" · ");
 
   return (
-    <VaultDialog
+    <ConfirmDialog
       open={open}
       onOpenChange={change}
       title={t("Block {name}?", { name: target.name })}
-      size="report"
       testId="block-dialog"
-    >
-      <div className="px-page pb-2">
-        {failed ? (
+      busy={working}
+      destructive
+      busyLabel={t("Blocking…")}
+      confirmLabel={
+        failed ? (
+          t("Try Again")
+        ) : (
+          <>
+            {t("Block")} {target.name}
+          </>
+        )
+      }
+      onConfirm={submit}
+      notice={
+        failed ? (
           <NoticeRow
             bare
             icon="alert"
@@ -90,10 +100,11 @@ export function BlockDialog({
             role="alert"
             title={t("Couldn’t block this account")}
             line={t("Check your connection and try again.")}
-            className="mb-3.5"
           />
-        ) : null}
-        <div className="flex items-center gap-3 pb-4 pt-1">
+        ) : null
+      }
+      lead={
+        <div className="flex items-center gap-3">
           <Avatar
             size={44}
             src={target.avatarUrl}
@@ -107,35 +118,10 @@ export function BlockDialog({
             <p className="truncate text-micro text-text-2">{handle}</p>
           </div>
         </div>
-        <p className="pb-3.5 text-body leading-[21px] text-text-2">
-          {t(
-            "They will not be able to message you, see your stories or find your profile. They will not be told that you blocked them.",
-          )}
-        </p>
-        <Button
-          kind="destructive"
-          className="w-full"
-          disabled={working}
-          onClick={() => void submit()}
-        >
-          {working ? (
-            t("Blocking…")
-          ) : failed ? (
-            t("Try Again")
-          ) : (
-            <>
-              {t("Block")} {target.name}
-            </>
-          )}
-        </Button>
-        <Button
-          kind="secondary"
-          className="mt-3.5 w-full"
-          onClick={() => change(false)}
-        >
-          {t("Cancel")}
-        </Button>
-      </div>
-    </VaultDialog>
+      }
+      body={t(
+        "They will not be able to message you, see your stories or find your profile. They will not be told that you blocked them.",
+      )}
+    />
   );
 }

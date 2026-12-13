@@ -14,8 +14,8 @@ import { PagedFooter } from "@/components/ui/PagedFooter";
 import type { MorePagesView } from "@/controllers/use-more-pages";
 import { HistoryValues, type HistoryValuesProps } from "./HistoryValues";
 import { currentMeasurements, valueText } from "./vault-data";
-import { VaultDialog } from "./VaultDialog";
 import { useT } from "@/i18n/I18nProvider";
+import { Sheet } from "@/components/ui/Sheet";
 
 export function sessionSummary(
   session: MeasurementSession,
@@ -78,7 +78,9 @@ export function HistoryDialog({
   const t = useT();
   const selected = sessions.find((s) => s.id === selectedId) ?? null;
   return (
-    <VaultDialog
+    <Sheet
+      centered
+      bare
       open={open}
       onOpenChange={onOpenChange}
       title={t("Measurement History")}
@@ -228,7 +230,7 @@ export function HistoryDialog({
           ) : null}
         </div>
       )}
-    </VaultDialog>
+    </Sheet>
   );
 }
 

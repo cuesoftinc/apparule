@@ -1,10 +1,8 @@
 "use client";
 
 // MI-7: unfollow always goes through a confirm sheet (prevents accidental).
-import { ButtonGroup } from "@/components/ui/ButtonGroup";
 import { Avatar } from "@/components/ui/Avatar";
-import { Button } from "@/components/ui/Button";
-import { Sheet } from "@/components/ui/Sheet";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useT } from "@/i18n/I18nProvider";
 
 export interface UnfollowTarget {
@@ -22,30 +20,22 @@ export function UnfollowConfirmSheet({
   const t = useT();
   if (!target) return null;
   return (
-    <Sheet open onOpenChange={onOpenChange} title={t("Unfollow?")}>
-      <div className="flex flex-col items-center gap-4 py-2 text-center">
-        <Avatar size={56} name={target.username} />
-        <p className="text-body text-text-2">
-          {t("Their new outfits will stop showing in your feed.")}
-        </p>
-        <div className="flex w-full flex-col gap-2">
-          <ButtonGroup fill>
-            <Button
-              kind="destructive"
-              onClick={() => {
-                void target.unfollow();
-                onOpenChange(false);
-              }}
-            >
-              {t("Unfollow @")}
-              {target.username}
-            </Button>
-            <Button kind="secondary" onClick={() => onOpenChange(false)}>
-              {t("Cancel")}
-            </Button>
-          </ButtonGroup>
+    <ConfirmDialog
+      open
+      onOpenChange={onOpenChange}
+      title={t("Unfollow?")}
+      lead={
+        <div className="flex justify-center">
+          <Avatar size={56} name={target.username} />
         </div>
-      </div>
-    </Sheet>
+      }
+      body={t("Their new outfits will stop showing in your feed.")}
+      confirmLabel={`${t("Unfollow @")}${target.username}`}
+      destructive
+      onConfirm={() => {
+        void target.unfollow();
+        onOpenChange(false);
+      }}
+    />
   );
 }

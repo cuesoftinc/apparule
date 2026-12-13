@@ -16,12 +16,7 @@ import { NoticeRow } from "@/components/ui/NoticeRow";
 import { OrderTimelineRow } from "@/components/ui/OrderTimelineRow";
 import { RequestCard } from "@/components/ui/RequestCard";
 import { useToasts } from "../toast-context";
-import {
-  ConfirmDialog,
-  DeclineDialog,
-  QuoteDialog,
-  ShipDialog,
-} from "./OrderDialogs";
+import { DeclineDialog, QuoteDialog, ShipDialog } from "./OrderDialogs";
 import {
   OrderPane,
   OrderPaneError,
@@ -55,6 +50,7 @@ import { reviewsRepo } from "@/models/repositories/reviews-repo";
 import { WITHDRAW_NOTE } from "@/lib/account-deletion";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
 const TERMINAL: OrderStatus[] = [
   "delivered",

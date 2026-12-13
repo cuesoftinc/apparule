@@ -28,7 +28,7 @@ import {
   TagModelsDialog,
   TaggedModelsField,
 } from "@/components/models/TagModelsDialog";
-import { CreatorDialog } from "@/components/create/CreatorDialog";
+import { Sheet } from "@/components/ui/Sheet";
 import { CreatorState } from "@/components/create/CreatorState";
 import { CREATOR_FORM_GRID } from "@/components/create/CreatorPage";
 import { HangerIcon } from "@/components/icons/HangerIcon";
@@ -524,13 +524,15 @@ export function ComposerView() {
         onDone={composer.setModelTags}
       />
 
-      <CreatorDialog
+      <Sheet
+        centered
+        bare
         open={uploading}
         onOpenChange={(open) => {
           if (!open) composer.cancelPublish();
         }}
         title={t("Publishing")}
-        width="sm"
+        size="narrow"
         testId="publish-dialog"
         busy
       >
@@ -547,15 +549,17 @@ export function ComposerView() {
           onCancel={composer.cancelPublish}
           onTryAgain={() => void composer.publish()}
         />
-      </CreatorDialog>
+      </Sheet>
 
-      <CreatorDialog
+      <Sheet
+        centered
+        bare
         open={composer.phase === "refused" && refused !== null}
         onOpenChange={(open) => {
           if (!open) composer.closeRefusal();
         }}
         title={t("Not Accepted")}
-        width="sm"
+        size="narrow"
         testId="not-accepted-dialog"
       >
         {refused?.refusal ? (
@@ -576,7 +580,7 @@ export function ComposerView() {
             onTryAgain={() => void composer.publish()}
           />
         ) : null}
-      </CreatorDialog>
+      </Sheet>
     </AppPage>
   );
 }

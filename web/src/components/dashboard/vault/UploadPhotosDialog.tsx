@@ -8,8 +8,8 @@ import type { CapturePose, QcFailure } from "@/controllers/use-capture";
 import { Button } from "@/components/ui/Button";
 import { PoseDropzone } from "./PoseDropzone";
 import { qcRows } from "./qc-rows";
-import { VaultDialog } from "./VaultDialog";
 import { useT } from "@/i18n/I18nProvider";
+import { Sheet } from "@/components/ui/Sheet";
 
 export interface PickedPhoto {
   file: File;
@@ -57,7 +57,9 @@ export function UploadPhotosDialog({
   const rows = qcFailure ? qcRows(qcFailure, clientName) : [];
 
   return (
-    <VaultDialog
+    <Sheet
+      centered
+      bare
       open={open}
       onOpenChange={onOpenChange}
       title={t("Upload Two Photos")}
@@ -147,6 +149,6 @@ export function UploadPhotosDialog({
           </Button>
         </div>
       </div>
-    </VaultDialog>
+    </Sheet>
   );
 }
