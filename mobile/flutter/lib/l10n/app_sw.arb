@@ -3150,5 +3150,17 @@
   "adsPayWithCredit": "Lipa kwa Salio",
   "adsPaidWithCredit": "Salio la matangazo",
   "adsEndCredit": "{amount} ambazo hazijatumika zinarudi kama salio la matangazo kwa kampeni yako ijayo.",
-  "adsBoostWithCredit": "Boresha kwa Salio"
+  "adsBoostWithCredit": "Boresha kwa Salio",
+  "measureSheetSubtitle": "{count, plural, one{Kipimo {count}} other{Vipimo {count}}} · {days, plural, =0{Leo} =1{Siku 1 iliyopita} other{Siku {days} zilizopita}}",
+  "measureFilterAll": "Vyote {count}",
+  "measureFilterNeedsCheck": "Vinahitaji kukaguliwa {count}",
+  "measureNeedsCheckNote": "Kinahitaji kukaguliwa. Usomaji wa picha hauna uhakika hapa, kwa hiyo kipimo cha utepe kinatoa kipimo kamili.",
+  "measureRowEdit": "Hariri",
+  "measureGroupUpperBody": "Mwili wa juu",
+  "measureGroupTorso": "Kiwiliwili",
+  "measureGroupArms": "Mikono",
+  "measureGroupLowerBody": "Mwili wa chini",
+  "measureGroupOther": "Vingine",
+  "measureSheetGrabber": "Karatasi ya vipimo",
+  "measureRingLabel": "{name} {value}"
 }

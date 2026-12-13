@@ -3150,5 +3150,17 @@
   "adsPayWithCredit": "الدفع بالرصيد",
   "adsPaidWithCredit": "رصيد الترويج",
   "adsEndCredit": "يعود مبلغ {amount} غير المُنفق كرصيد ترويج لحملتك القادمة.",
-  "adsBoostWithCredit": "الترويج بالرصيد"
+  "adsBoostWithCredit": "الترويج بالرصيد",
+  "measureSheetSubtitle": "{count, plural, =1{مقاس واحد} =2{مقاسان} few{{count} مقاسات} many{{count} مقاسًا} other{{count} مقاس}} · {days, plural, =0{اليوم} =1{قبل يوم واحد} =2{قبل يومين} few{قبل {days} أيام} many{قبل {days} يومًا} other{قبل {days} يوم}}",
+  "measureFilterAll": "الكل {count}",
+  "measureFilterNeedsCheck": "يحتاج مراجعة {count}",
+  "measureNeedsCheckNote": "يحتاج مراجعة. قراءة الصورة هنا أقل ثقة، لذا يعطي شريط القياس الرقم الدقيق.",
+  "measureRowEdit": "تعديل",
+  "measureGroupUpperBody": "الجزء العلوي",
+  "measureGroupTorso": "الجذع",
+  "measureGroupArms": "الذراعان",
+  "measureGroupLowerBody": "الجزء السفلي",
+  "measureGroupOther": "أخرى",
+  "measureSheetGrabber": "ورقة المقاسات",
+  "measureRingLabel": "{name} {value}"
 }

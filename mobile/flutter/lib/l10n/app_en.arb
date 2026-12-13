@@ -6966,5 +6966,51 @@
       }
     }
   },
-  "adsBoostWithCredit": "Boost with Credit"
+  "adsBoostWithCredit": "Boost with Credit",
+  "measureSheetSubtitle": "{count, plural, one{{count} Measurement} other{{count} Measurements}} · {days, plural, =0{Today} =1{1 Day Ago} other{{days} Days Ago}}",
+  "@measureSheetSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "measureFilterAll": "All {count}",
+  "@measureFilterAll": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "measureFilterNeedsCheck": "Needs Check {count}",
+  "@measureFilterNeedsCheck": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "measureNeedsCheckNote": "Needs a check. The photo read is less certain here, so a tape measure gives the exact figure.",
+  "measureRowEdit": "Edit",
+  "measureGroupUpperBody": "Upper Body",
+  "measureGroupTorso": "Torso",
+  "measureGroupArms": "Arms",
+  "measureGroupLowerBody": "Lower Body",
+  "measureGroupOther": "Other",
+  "measureSheetGrabber": "Measurements sheet",
+  "measureRingLabel": "{name} {value}",
+  "@measureRingLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  }
 }

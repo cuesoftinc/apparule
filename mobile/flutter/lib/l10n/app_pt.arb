@@ -3150,5 +3150,17 @@
   "adsPayWithCredit": "Pagar com crédito",
   "adsPaidWithCredit": "Crédito de promoção",
   "adsEndCredit": "Os {amount} não gastos voltam como crédito de promoção para a sua próxima campanha.",
-  "adsBoostWithCredit": "Impulsionar com crédito"
+  "adsBoostWithCredit": "Impulsionar com crédito",
+  "measureSheetSubtitle": "{count, plural, one{{count} medida} other{{count} medidas}} · {days, plural, =0{Hoje} =1{Há 1 dia} other{Há {days} dias}}",
+  "measureFilterAll": "Todas {count}",
+  "measureFilterNeedsCheck": "Verificar {count}",
+  "measureNeedsCheckNote": "Precisa de verificação. A leitura da foto é menos segura aqui, por isso uma fita métrica dá a medida exata.",
+  "measureRowEdit": "Editar",
+  "measureGroupUpperBody": "Parte superior",
+  "measureGroupTorso": "Tronco",
+  "measureGroupArms": "Braços",
+  "measureGroupLowerBody": "Parte inferior",
+  "measureGroupOther": "Outras",
+  "measureSheetGrabber": "Folha de medidas",
+  "measureRingLabel": "{name} {value}"
 }
