@@ -56,6 +56,19 @@ Eyebrows, eyelashes and eyes are MakeHuman proxy meshes fitted with their `.mhcl
 
 Renders (`tools/pr_scene.py`, `tools/pr_materials.py`, `tools/render_blender.py`): Cycles, a CC0 studio HDRI plus key, fill and rim lights, a seamless backdrop, 85 mm with mild depth of field, AgX, OpenImageDenoise, then a little film grain and vignette. Skin is a Principled BSDF with random-walk subsurface, per-person melanin and blood variation from the baked maps, roughness variation and a faint sebum coat; eyes have a Fresnel-glossy cornea, iris fibres and a wet line. `BODY3D_DEVICE=cpu` forces the CPU when the GPU runs out of memory.
 
+## Characters F1 and M1
+
+`--preset f1` and `--preset m1` (or `BodyParams.character = "F1" | "M1"`) put a sculpted, photo-textured head on any measurement-driven body (R154, R155). Only the head is the character: the body keeps its shape from the measurements, and the head is scaled by the body's own head frame, so two bodies of different build carry the same face.
+
+How a character is made (once per character, from its three reference photos; outputs live in `characters/<id>/`):
+
+1. `tools/character_lms.py` finds face landmarks (478) and body-part masks in the photos and in a flat render of the stock head (needs `mediapipe`, run in its own venv).
+2. `tools/character_fit.py fit` takes the stock head's landmarks as the correspondence and moves the head (refined one level in the face region by `refine.py`) onto the photos: x and y from the front photo, depth from the front and three-quarter photos, the profile from the side silhouette; smooth, with the neck left alone.
+3. `tools/character_bake.py` projects the photos into the head's own cylinder UV (`headuv.py`, 4096 by 2048): z-buffer visibility, lighting flattened, five views blended band by band, the neck and anything unseen filled from the body's procedural skin scaled to the photo's tone. Image maths runs on the GPU (torch, mps).
+4. `tools/character_hair.py` carves the outer surface of the hair from the photo silhouettes; `haircards.py` lays curved cards between the skull and that surface at export.
+
+The glb carries the head as its own primitive (`skin_head` material) next to the body's; the exporter writes no skeleton, so nothing needs re-attaching at the neck. `tests_body3d/test_character.py` covers it.
+
 ## Asset sources and licences
 
 The full table, hair set included, is `ASSET-LICENSES.md`.
