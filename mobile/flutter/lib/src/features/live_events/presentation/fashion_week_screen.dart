@@ -12,6 +12,8 @@ import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
+import 'package:apparule/src/features/live_events/presentation/events_screen.dart'
+    show EventRowsFooterSkeleton;
 import 'package:apparule/src/features/live_events/presentation/fashion_week_picture_strip.dart';
 import 'package:apparule/src/features/live_events/presentation/live_format.dart';
 import 'package:apparule/src/features/live_events/presentation/live_layout.dart';
@@ -114,6 +116,7 @@ class _FashionWeekScreenState extends ConsumerState<FashionWeekScreen> {
       // The runways chip shows no events to page.
       state: showRunways ? const PagedState<Event>() : page,
       notifier: notifier,
+      skeleton: const EventRowsFooterSkeleton(),
       onRefresh: () async {
         ref.invalidate(fashionWeekDetailProvider(widget.id));
         await notifier.refresh();
@@ -292,6 +295,7 @@ class _WeekSkeleton extends StatelessWidget {
         padding: EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
         child: LiveCardBox(child: FashionWeekCardSkeleton()),
       ),
+      FashionWeekPictureStripSkeleton(),
       SizedBox(height: AppSpaceTokens.s16),
       LiveChipsSkeleton(widths: <double>[78, 66]),
       SizedBox(height: AppSpaceTokens.s12),

@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
@@ -38,7 +40,18 @@ class PressScreen extends ConsumerWidget {
           title: l10n.pressLoadFailedTitle,
           onRetry: () => ref.invalidate(myPressProvider),
         ),
-        _ => const LiveRowsSkeleton(),
+        _ => LiveFormSkeleton(
+          fields: <Widget>[
+            const SkeletonLabeledField(labelWidth: 64),
+            const SkeletonLabeledField(labelWidth: 96),
+            const SkeletonLabeledField(labelWidth: 72),
+            const SkeletonLabeledField(labelWidth: 64),
+            SkeletonLabeledField(
+              labelWidth: 40,
+              height: LiveFormSkeleton.multilineHeight(context),
+            ),
+          ],
+        ),
       },
     );
   }
@@ -273,6 +286,7 @@ class _PressBodyState extends ConsumerState<_PressBody> {
     return PagedChildrenView<Accreditation>(
       state: loaded,
       notifier: ref.read(myAccreditationsProvider.notifier),
+      skeleton: const SkeletonFlatRow(),
       screenInsets: false,
       children: children,
     );

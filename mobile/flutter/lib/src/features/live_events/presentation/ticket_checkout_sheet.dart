@@ -9,6 +9,8 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/choice_row.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
@@ -298,27 +300,47 @@ class _Notice extends StatelessWidget {
   }
 }
 
-/// The sheet while its tiers load: the banner, two tier rows and the button.
+/// The sheet while its tiers load, in the loaded sheet's layout: Choose, two
+/// tier rows, the quantity row, the total line and the pay button.
 class _TiersSkeleton extends StatelessWidget {
   const _TiersSkeleton();
 
   @override
   Widget build(BuildContext context) {
-    Widget bar(double height, {double radius = 8}) => LayoutBuilder(
-      builder: (context, box) =>
-          LiveBar(width: box.maxWidth, height: height, radius: radius),
-    );
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSpaceTokens.s12,
-      children: <Widget>[
-        bar(64, radius: 12),
-        const LiveBar(width: 120, height: 16),
-        bar(56),
-        bar(56),
-        bar(52, radius: 12),
-      ],
+    final type = context.appType;
+    return ExcludeSemantics(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpaceTokens.s12,
+        children: <Widget>[
+          SkeletonTextBar(style: type.bodyStrong, width: 80),
+          const Column(
+            children: <Widget>[
+              SkeletonFlatRow(icon: false),
+              SkeletonFlatRow(icon: false),
+            ],
+          ),
+          SizedBox(
+            height: AppIconButton.touchTarget,
+            child: Row(
+              children: <Widget>[
+                SkeletonTextBar(style: type.bodyStrong, width: 80),
+                const Spacer(),
+                const Skeleton.block(width: 124, height: 32, radius: 16),
+              ],
+            ),
+          ),
+          Row(
+            children: <Widget>[
+              SkeletonTextBar(style: type.body, width: 48),
+              const Spacer(),
+              SkeletonTextBar(style: type.bodyStrong, width: 64),
+            ],
+          ),
+          const SkeletonPillButton(),
+        ],
+      ),
     );
   }
 }

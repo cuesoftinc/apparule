@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/paging/paged_children_view.dart';
@@ -28,6 +29,7 @@ class PressReplaysScreen extends ConsumerWidget {
         AsyncValue(:final value?) => PagedChildrenView<PressReplay>(
           state: value,
           notifier: ref.read(pressReplaysProvider.notifier),
+          skeleton: const SkeletonFlatRow(chevron: false),
           padding: EdgeInsets.zero,
           screenInsets: false,
           children: <Widget>[
@@ -46,7 +48,7 @@ class PressReplaysScreen extends ConsumerWidget {
           title: l10n.pressLoadFailedTitle,
           onRetry: () => ref.invalidate(pressReplaysProvider),
         ),
-        _ => const LiveRowsSkeleton(),
+        _ => const SkeletonFlatRows(rows: 8, chevron: false),
       },
     );
   }
