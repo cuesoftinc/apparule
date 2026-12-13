@@ -108,5 +108,6 @@ export const testConfig = (
   maxFrameBytes: 1024,
   roomRecheckSeconds: 45,
   framesPerSecond: 4,
+  heartbeatMs: 25_000,
   ...over,
 });

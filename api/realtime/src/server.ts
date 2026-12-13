@@ -46,6 +46,8 @@ export const createGateway = (deps: Deps): Gateway => {
   const sockets = new Map<string, Set<Session>>();
   let total = 0;
   let draining = false;
+  // A socket that stopped answering pings is dropped.
+  const alive = new WeakSet<object>();
 
   const wss = new WebSocketServer({
     noServer: true,
@@ -124,6 +126,9 @@ export const createGateway = (deps: Deps): Gateway => {
       if (draining) return refuse(socket, 503, "Service Unavailable");
       handedOff = true;
       wss.handleUpgrade(req, socket, head, (ws) => {
+        // handleUpgrade with a callback never emits "connection", so a socket is marked alive here.
+        alive.add(ws);
+        ws.on("pong", () => alive.add(ws));
         const session = new Session(claims.account_id, ws, deps, (s) => {
           release();
           const set = sockets.get(s.account);
@@ -154,22 +159,17 @@ export const createGateway = (deps: Deps): Gateway => {
     });
   });
 
-  // A socket that stopped answering pings is dropped.
-  const alive = new WeakSet<object>();
-  wss.on("connection", (ws) => {
-    alive.add(ws);
-    ws.on("pong", () => alive.add(ws));
-  });
   const heartbeat = setInterval(() => {
     for (const ws of wss.clients) {
       if (!alive.has(ws)) {
+        log.warn("socket dropped", { why: "no_pong" });
         ws.terminate();
         continue;
       }
       alive.delete(ws);
       ws.ping();
     }
-  }, 25_000);
+  }, cfg.heartbeatMs);
   heartbeat.unref();
   server.on("close", () => clearInterval(heartbeat));
 

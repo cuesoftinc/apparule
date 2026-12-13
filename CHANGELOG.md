@@ -15,6 +15,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Not Interested hides a post at once, with Undo, on the feed, Explore and Reels.
 - For You ranks the designer and style of a post you hid lower for a while.
 
+## [1.2.9] - 2026-12-13
+
+### Fixed
+
+- Live comments, viewer counts and chat stay connected instead of dropping.
+
 ## [1.2.8] - 2026-12-13
 
 ### Fixed
