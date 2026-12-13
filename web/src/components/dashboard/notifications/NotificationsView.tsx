@@ -224,7 +224,7 @@ export function NotificationsView() {
             )}
           >
             {loading ? (
-              <>
+              <div role="status" aria-busy="true" aria-label={t("Loading")}>
                 {/* the loaded list's first head, so its rows load in place */}
                 <div aria-hidden="true">
                   <SectionHead
@@ -244,7 +244,7 @@ export function NotificationsView() {
                 {[0, 1, 2, 3].map((i) => (
                   <NotificationRowSkeleton key={i} />
                 ))}
-              </>
+              </div>
             ) : (
               <>
                 {fresh.length > 0 ? (
