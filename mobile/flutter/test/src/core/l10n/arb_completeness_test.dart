@@ -20,8 +20,11 @@ void main() {
   /// words inside plural branches.
   Set<String> argsOf(String message) {
     final args = <String>{};
+    final branch = RegExp(r'(=\d+|\b(one|few|many|other|zero|two))\s*$');
     for (final m in RegExp(r'\{(\w+)\s*(,|\})').allMatches(message)) {
       final name = m.group(1)!;
+      // `=0{Today}` is a one-word branch body, not an argument.
+      if (branch.hasMatch(message.substring(0, m.start))) continue;
       if (!plural.contains(name) && !name.startsWith('=')) args.add(name);
     }
     return args;

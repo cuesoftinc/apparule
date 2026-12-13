@@ -3151,7 +3151,7 @@
   "adsPaidWithCredit": "Crédit de promotion",
   "adsEndCredit": "Les {amount} non dépensés reviennent en crédit de promotion pour votre prochaine campagne.",
   "adsBoostWithCredit": "Booster avec le crédit",
-  "measureSheetSubtitle": "{count, plural, one{{count} mesure} other{{count} mesures}} · {days, plural, =0{Aujourd’hui} =1{Il y a 1 jour} other{Il y a {days} jours}}",
+  "measureSheetSubtitle": "{count, plural, one{{count} mesure} other{{count} mesures}} · {days, plural, =0{Aujourd’hui} one{Il y a {days} jour} other{Il y a {days} jours}}",
   "measureFilterAll": "Tout {count}",
   "measureFilterNeedsCheck": "À vérifier {count}",
   "measureNeedsCheckNote": "À vérifier. La lecture de la photo est moins sûre ici : un mètre ruban donne la valeur exacte.",

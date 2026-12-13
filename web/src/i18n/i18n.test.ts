@@ -20,9 +20,13 @@ import sw from "./messages/sw.json";
 const CATALOGS: Record<string, Record<string, string>> = { en, fr, pt, sw, ar };
 const PLURAL = new Set(["zero", "one", "two", "few", "many", "other"]);
 
+const BRANCH = /(=\d+|\b(zero|one|two|few|many|other))\s*$/;
+
 const argsOf = (message: string) => {
   const names = new Set<string>();
   for (const m of message.matchAll(/\{(\w+)\s*(,|\})/g)) {
+    // `=0{Today}` is a one-word branch body, not an argument.
+    if (BRANCH.test(message.slice(0, m.index))) continue;
     if (!PLURAL.has(m[1]) && !m[1].startsWith("=")) names.add(m[1]);
   }
   return [...names].sort();

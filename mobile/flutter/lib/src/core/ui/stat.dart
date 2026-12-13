@@ -4,8 +4,9 @@ import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Figma `Stat` Style axis (26:341); [count] is the profile header's
-/// number over its label, centred.
-enum AppStatStyle { plain, tile, count }
+/// number over its label, centred; [figure] is the Measure sheet's key
+/// figures, a one-line label-face label over a one-line figure.
+enum AppStatStyle { plain, tile, count, figure }
 
 /// AppStat — the Figma `Stat` (Plain and Tile): a secondary [label] over a
 /// [value] in the Measure figure style, for example "Bust" and "36.5 in".
@@ -52,22 +53,27 @@ class AppStat extends StatelessWidget {
         ],
       );
     }
+    final figure = style == AppStatStyle.figure;
     final column = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Text(
           label,
-          style: typography.caption.copyWith(color: colors.textSecondary),
+          maxLines: figure ? 1 : null,
+          style: (figure ? typography.label : typography.caption).copyWith(
+            color: colors.textSecondary,
+          ),
         ),
         Text(
           value,
+          maxLines: figure ? 1 : null,
           style: typography.measureFigure.copyWith(color: colors.textPrimary),
         ),
       ],
     );
 
-    if (style == AppStatStyle.plain) return column;
+    if (style == AppStatStyle.plain || figure) return column;
     return Container(
       padding: const EdgeInsets.all(AppSpaceTokens.s12),
       decoration: BoxDecoration(

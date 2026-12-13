@@ -146,11 +146,7 @@ class _SheetBone extends StatelessWidget {
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(context.appRadii.xxxl),
         ),
-        border: Border(
-          top: BorderSide(color: colors.lineHairline),
-          left: BorderSide(color: colors.lineHairline),
-          right: BorderSide(color: colors.lineHairline),
-        ),
+        border: sheetHairline(colors),
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),

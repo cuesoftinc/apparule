@@ -5,6 +5,7 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/measurement_row.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
+import 'package:apparule/src/core/ui/stat.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
@@ -116,25 +117,11 @@ class MeasureHeader extends StatelessWidget {
                 children: <Widget>[
                   for (final key in keys)
                     Expanded(
-                      child: Column(
+                      child: AppStat(
                         key: Key('measure-key-${key.label}'),
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(
-                            key.label,
-                            maxLines: 1,
-                            style: type.label.copyWith(
-                              color: colors.textSecondary,
-                            ),
-                          ),
-                          Text(
-                            key.value,
-                            maxLines: 1,
-                            style: type.measureFigure.copyWith(
-                              color: colors.textPrimary,
-                            ),
-                          ),
-                        ],
+                        label: key.label,
+                        value: key.value,
+                        style: AppStatStyle.figure,
                       ),
                     ),
                 ],

@@ -160,11 +160,7 @@ class _AppStopSheetState extends State<AppStopSheet> {
         final surface = BoxDecoration(
           color: colors.bgSurface,
           borderRadius: corners,
-          border: Border(
-            top: BorderSide(color: colors.lineHairline),
-            left: BorderSide(color: colors.lineHairline),
-            right: BorderSide(color: colors.lineHairline),
-          ),
+          border: sheetHairline(colors),
         );
         return NotificationListener<DraggableScrollableNotification>(
           onNotification: (notification) {
