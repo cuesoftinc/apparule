@@ -60,6 +60,22 @@ case_ "another workflow in Production fails" 3 "$other"
 fresh; edit .github/workflows/release-production.yml "    environment: Production" "    environment: Sandbox"
 case_ "the production workflow in Sandbox still fails" 3 "no job runs in the Production environment"
 
+fresh; edit .github/workflows/release-production.yml "      - name: Read back api-tryon" "      - name: Read back api-tryon later"
+case_ "production without a tryon read-back before common fails" 3 "prove it ready before it deploys api-common"
+fresh
+# Moves staging's api-common step (with its comment-free body) above the tryon steps.
+python3 - "$work/t/.github/workflows/release.yml" <<'PY'
+import sys
+p = sys.argv[1]; s = open(p).read()
+i = s.index("      - name: Deploy api-tryon\n"); j = s.index("      - name: Wait for api-tryon to be ready\n")
+k = s.index("      - name: Deploy api-common\n"); end = s.index("      - name: Deploy api-moderation\n")
+common = s[k:end]
+s = s[:k] + s[end:]
+s = s[:i] + common + s[i:]
+open(p, "w").write(s)
+PY
+case_ "staging that deploys api-common before api-tryon fails" 3 "prove it ready before it deploys api-common"
+
 total=$((passed + failed))
 echo "ran $total production release check cases, $failed failed"
 [ "$total" -gt 0 ] || exit 1
