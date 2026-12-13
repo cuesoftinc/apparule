@@ -592,7 +592,7 @@ describe("LivePhone", () => {
     expect(phone.dataset.live).toBeUndefined();
   });
 
-  it("shakes on hover and on a tap, never by itself", () => {
+  it("never shakes, on hover, on a tap or by itself (owner, 13 Dec 2026)", () => {
     vi.useFakeTimers();
     const animate = stubAnimate();
     const { container, unmount } = render(
@@ -604,7 +604,8 @@ describe("LivePhone", () => {
     });
     expect(animate).not.toHaveBeenCalled();
     fireEvent.pointerEnter(phone, { pointerType: "mouse" });
-    expect(animate).toHaveBeenCalledTimes(1);
+    fireEvent.pointerDown(phone, { pointerType: "touch" });
+    expect(animate).not.toHaveBeenCalled();
     unmount();
     delete (HTMLElement.prototype as { animate?: unknown }).animate;
     vi.useRealTimers();

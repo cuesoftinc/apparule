@@ -45,27 +45,27 @@ import { CONTROL, INK, ty } from "./landing-type";
 // 16:9 where the screen is wider than tall and portrait on phones and portrait
 // tablets (each show has a wide walk and a portrait walk of the same look).
 // The name, city and month sit bottom left with the streaming line and Remind
-// Me, the counter bottom right. The stage is at least one screen tall (100lvh: the largest viewport, so it fills behind a phone's floating or collapsing toolbar and never changes height while scrolling) and has no fixed height, so no strip of the section shows under it. The track is 60svh of scroll per show plus
-// 60svh; a show holds whole for the first 0.96 of its scroll and the next one
-// takes over in the last 0.04 (about 20 px), scrubbed directly by the scroll (no glide). A
-// scroll that stops inside that window eases to the nearer show in 300 ms, so
+// Me, the counter bottom right. The stage is at least one screen tall (100lvh: the largest viewport, so it fills behind a phone's floating or collapsing toolbar and never changes height while scrolling) and has no fixed height, so no strip of the section shows under it. The track is 160svh of scroll per show plus
+// 60svh, so a walk plays slowly under the scroll (owner, 13 Dec 2026: the walks played too fast); a show holds whole for the first 0.9 of its scroll and the next one
+// takes over in the last 0.1 (about 16% of a screen), scrubbed directly by the scroll (no glide). A
+// scroll that stops inside that window eases to the nearer show in 600 ms, so
 // at rest exactly one show is on screen at full strength. Everything the scroll drives is an opacity or a transform, so the page
 // never shifts. Only the active show and its neighbours load a walk. The
 // server renders the pinned stage and a swipeable gallery of stills, and a
 // Reduce Motion media query shows the gallery, so the first paint is right.
 
 /** Scroll per show and the track's extra, in svh (the slideshow's track rule). */
-const PER_EVENT_SVH = 60;
+const PER_EVENT_SVH = 160;
 const TRACK_EXTRA_SVH = 60;
-/** A show holds whole for the first 0.96 of its scroll; the next takes over in the last 0.04, a dissolve of about 20 px. */
-const WINDOW_START = 0.96;
+/** A show holds whole for the first 0.9 of its scroll; the next takes over in the last 0.1, a dissolve of about 16% of a screen. */
+const WINDOW_START = 0.9;
 /** A scroll that has stopped inside a window for this long eases to the nearer show. */
 const IDLE_MS = 140;
-const SETTLE_MS = 300;
+const SETTLE_MS = 600;
 /** The walk's time moves this far (seconds) before a new seek is asked for. */
 const SEEK_EPSILON = 1 / 60;
 /** Time constant of the follow, in seconds: the picture trails the scroll a little, never jumps. */
-const FOLLOW_S = 0.1;
+const FOLLOW_S = 0.22;
 
 /** A flick coasts on iOS without a scroll event for every frame: the stage is read this many frames (about half a second) after the page last moved. */
 const COAST_FRAMES = 30;
@@ -401,7 +401,7 @@ function Stage() {
     const stageEl = stage.current;
     if (!trackEl || !stageEl) return;
     const p = sceneProgress(trackEl, stageEl);
-    // show i's walk is the scroll from i to i + 0.96 (in shows); it holds its last frame while the next show takes over
+    // show i's walk is the scroll from i to i + 0.9 (in shows); it holds its last frame while the next show takes over
     const u = p * total;
     RUNWAY_EVENTS.forEach((_, i) => {
       walkers.current.get(i)?.(clamp((u - i) / WINDOW_START, 0, 1), true);
