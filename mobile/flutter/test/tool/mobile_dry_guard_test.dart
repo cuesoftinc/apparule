@@ -54,4 +54,19 @@ void main() {
       reason: 'use StateMessage / StateMessage.loadFailed',
     );
   });
+
+  test('people rows are PersonRow, never a parallel row class', () {
+    _expectNoClass(
+      RegExp(r'class (UserRow|MemberRow|ViewerRow)\b'),
+      'use PersonRow with a trailing slot',
+    );
+  });
+}
+
+void _expectNoClass(RegExp pattern, String reason) {
+  final found = <String>[
+    for (final file in _libFiles())
+      if (pattern.hasMatch(file.readAsStringSync())) _rel(file),
+  ];
+  expect(found, isEmpty, reason: reason);
 }

@@ -7,8 +7,8 @@ import 'package:apparule/src/core/ui/app_divider.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/member_row.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
+import 'package:apparule/src/core/ui/person_row.dart';
 import 'package:apparule/src/core/ui/recipient_chip.dart';
 import 'package:apparule/src/core/ui/search_field.dart';
 import 'package:apparule/src/core/ui/share_origin.dart';
@@ -364,10 +364,10 @@ class _SendToBodyState extends ConsumerState<SendToBody> {
         ),
       ),
     );
-    Widget row(MessagePerson p, {required bool pinned}) => MemberRow(
+    Widget row(MessagePerson p, {required bool pinned}) => PersonRow(
       key: ValueKey<String>('send-to-${p.username}'),
       name: p.displayName,
-      handle: pinned
+      meta: pinned
           ? (p.city.isEmpty
                 ? l10n.sendToDesigner
                 : l10n.newMessageDesigner(p.city))
@@ -375,8 +375,10 @@ class _SendToBodyState extends ConsumerState<SendToBody> {
                 ? '@${p.username}'
                 : l10n.newMessagePerson(p.username, p.city)),
       image: seedMediaImageOrNull(p.avatarAsset),
-      trailing: MemberTrailing.check,
       selected: _selected.any((s) => s.username == p.username),
+      trailing: PersonCheck(
+        selected: _selected.any((s) => s.username == p.username),
+      ),
       onPressed: _sending ? null : () => _toggle(p),
     );
     final value = people.value;

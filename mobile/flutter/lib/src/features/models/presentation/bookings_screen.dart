@@ -6,9 +6,9 @@ import 'package:apparule/src/core/paging/paged_children_view.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
-import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/person_row.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_text.dart';
@@ -247,42 +247,14 @@ class BookingCard extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: AppSpaceTokens.s12,
         children: <Widget>[
-          AppTapArea(
+          PersonRow(
+            name: other.displayName,
+            meta: dates,
+            image: seedMediaImageOrNull(other.avatarUrl),
+            horizontalInset: 0,
+            trailing: AppBadge(label: label, kind: kind),
             onPressed: () => unawaited(
               ModelRoute(username: booking.model.username).push<void>(context),
-            ),
-            radius: BorderRadius.circular(context.appRadii.md),
-            semanticLabel: '${other.displayName}, $dates',
-            excludeSemantics: false,
-            builder: (context, state) => Row(
-              spacing: AppSpaceTokens.s12,
-              children: <Widget>[
-                Avatar(
-                  name: other.displayName,
-                  image: seedMediaImageOrNull(other.avatarUrl),
-                  hairline: true,
-                ),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        other.displayName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: type.name.copyWith(color: colors.textPrimary),
-                      ),
-                      Text(
-                        dates,
-                        style: type.caption.copyWith(
-                          color: colors.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                AppBadge(label: label, kind: kind),
-              ],
             ),
           ),
           if (booking.eventTitle case final title?)

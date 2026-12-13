@@ -8,8 +8,8 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/empty_state.dart' show kHomeIndicatorZone;
 import 'package:apparule/src/core/ui/flat_list.dart' show AppSectionHead;
 import 'package:apparule/src/core/ui/header.dart';
-import 'package:apparule/src/core/ui/member_row.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
+import 'package:apparule/src/core/ui/person_row.dart';
 import 'package:apparule/src/core/ui/recipient_chip.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/search_field.dart';
@@ -233,10 +233,10 @@ class _NewMessageScreenState extends ConsumerState<NewMessageScreen> {
                       if ((!_designersOnly || p.isDesigner) &&
                           (_group ||
                               !_selected.any((s) => s.username == p.username)))
-                        MemberRow(
+                        PersonRow(
                           key: ValueKey<String>(p.username),
                           name: p.displayName,
-                          handle: p.isDesigner
+                          meta: p.isDesigner
                               ? (p.city.isEmpty
                                     ? l10n.sendToDesigner
                                     : l10n.newMessageDesigner(p.city))
@@ -247,12 +247,16 @@ class _NewMessageScreenState extends ConsumerState<NewMessageScreen> {
                                         p.city,
                                       )),
                           image: seedMediaImageOrNull(p.avatarAsset),
+                          selected: _group
+                              ? _selected.any((s) => s.username == p.username)
+                              : null,
                           trailing: _group
-                              ? MemberTrailing.check
-                              : MemberTrailing.none,
-                          selected: _selected.any(
-                            (s) => s.username == p.username,
-                          ),
+                              ? PersonCheck(
+                                  selected: _selected.any(
+                                    (s) => s.username == p.username,
+                                  ),
+                                )
+                              : null,
                           onPressed: () => _toggle(p),
                         ),
                   ],

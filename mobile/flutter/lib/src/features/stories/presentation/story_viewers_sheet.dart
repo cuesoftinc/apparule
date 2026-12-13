@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/paging/app_refresh_scroll_view.dart'
     show nearEnd;
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/modal_host.dart';
@@ -13,12 +14,12 @@ import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/confirm_sheet.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
+import 'package:apparule/src/core/ui/person_row.dart';
+import 'package:apparule/src/core/ui/person_row_skeleton.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
-import 'package:apparule/src/core/ui/viewer_row.dart';
-import 'package:apparule/src/core/ui/viewer_row_skeleton.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
@@ -110,7 +111,7 @@ class StoryViewersSheet extends ConsumerWidget {
               padding: const EdgeInsets.only(bottom: AppSpaceTokens.s12),
               child: SkeletonText(style: type.caption, width: 160),
             ),
-            for (var i = 0; i < 5; i++) const ViewerRowSkeleton(),
+            for (var i = 0; i < 5; i++) const PersonRowSkeleton(chip: false),
           ],
         );
       }
@@ -137,12 +138,18 @@ class StoryViewersSheet extends ConsumerWidget {
             ),
           ),
           for (final v in list)
-            ViewerRow(
+            PersonRow(
               name: v.displayName,
               image: seedMediaImageOrNull(v.avatarAsset),
-              seenAgo: l10n.storyViewedAgo(formatAgo(v.seenAt, now: now)),
-              reaction: v.reaction,
-              replied: v.replied,
+              meta: l10n.storyViewedAgo(formatAgo(v.seenAt, now: now)),
+              divider: true,
+              horizontalInset: 0,
+              trailing: v.replied || v.reaction != null
+                  ? _ViewerTrailing(
+                      replied: v.replied,
+                      reacted: v.reaction != null,
+                    )
+                  : null,
               onPressed: v.replied
                   ? () => unawaited(_openChat(context, ref, v))
                   : () => unawaited(_openProfile(context, v)),
@@ -160,7 +167,7 @@ class StoryViewersSheet extends ConsumerWidget {
               ),
             )
           else if (page.loadingMore)
-            const ViewerRowSkeleton(),
+            const PersonRowSkeleton(chip: false),
           MenuItem(
             icon: AppIcons.close,
             label: l10n.storyDelete,
@@ -421,4 +428,45 @@ class _NearEnd extends StatelessWidget {
           child: child,
         ),
       );
+}
+
+/// The trailing marks of a viewer: the Replied tag and the reaction heart.
+class _ViewerTrailing extends StatelessWidget {
+  const _ViewerTrailing({required this.replied, required this.reacted});
+
+  final bool replied;
+  final bool reacted;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: AppSpaceTokens.s8,
+      children: <Widget>[
+        if (replied)
+          Container(
+            height: 20,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s8),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: colors.accentTint,
+              borderRadius: BorderRadius.circular(context.appRadii.full),
+            ),
+            child: Text(
+              context.l10n.uiBReplied,
+              style: context.appType.label.copyWith(
+                color: colors.accentPressed,
+              ),
+            ),
+          ),
+        if (reacted)
+          Icon(
+            AppIcons.heart,
+            size: AppIconTokens.sm,
+            color: colors.accentDefault,
+          ),
+      ],
+    );
+  }
 }
