@@ -2,7 +2,6 @@
 
 // The list pane of the staff queue (Figma Web 12): the Open and Actioned
 // tabs and one row per reported subject.
-import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { ChevronRight, User } from "@/components/icons";
 import Link from "next/link";
@@ -13,6 +12,7 @@ import { SELECTED_ROW } from "@/components/ui/selected-row";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 import { tNow } from "@/i18n/marker";
+import { TabList } from "@/components/ui/TabList";
 
 export type QueueTab = "open" | "actioned";
 
@@ -36,38 +36,13 @@ export function QueueTabs({
     { key: "actioned", label: N_("Actioned") },
   ];
   return (
-    <div
-      role="tablist"
-      aria-label={t("Reports")}
-      className="flex gap-6 px-page pt-3 md:-ms-2.5 md:px-0 md:pt-0"
-    >
-      {items.map((item) => {
-        const active = tab === item.key;
-        return (
-          <Pressable
-            key={item.key}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            onClick={() => onChange(item.key)}
-            className={clsx(
-              "relative h-9 cursor-pointer rounded-card px-2.5 text-body font-semibold",
-              "transition-colors duration-120 ease-standard hover:bg-text/5 active:bg-text/10 motion-reduce:transition-none",
-              active ? "text-text" : "text-text-2",
-            )}
-          >
-            {item.label}
-            {active ? (
-              <span
-                aria-hidden
-                data-testid="tab-indicator"
-                className="absolute bottom-0 start-1/2 h-0.5 w-6 -translate-x-1/2 rtl:translate-x-1/2 rounded-pill bg-accent-start"
-              />
-            ) : null}
-          </Pressable>
-        );
-      })}
-    </div>
+    <TabList
+      tabs={items}
+      value={tab}
+      onChange={onChange}
+      label={t("Reports")}
+      className="gap-6 px-page pt-3 md:-ms-2.5 md:px-0 md:pt-0"
+    />
   );
 }
 
