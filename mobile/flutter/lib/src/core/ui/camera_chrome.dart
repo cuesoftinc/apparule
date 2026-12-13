@@ -299,7 +299,9 @@ class CameraChrome extends StatelessWidget {
         onPressed: onGallery,
         radius: radius,
         semanticLabel: context.l10n.storyGalleryLabel,
-        builder: (context, state) => DecoratedBox(
+        builder: (context, state) => Container(
+          width: 48,
+          height: 48,
           decoration: BoxDecoration(
             color: colors.glassPill,
             borderRadius: radius,
@@ -308,10 +310,12 @@ class CameraChrome extends StatelessWidget {
           child: ClipRRect(
             borderRadius: radius,
             child: galleryImage == null
-                ? Icon(
-                    AppIcons.image,
-                    size: AppIconTokens.md,
-                    color: colors.textOnMedia,
+                ? Center(
+                    child: Icon(
+                      AppIcons.image,
+                      size: AppIconTokens.md,
+                      color: colors.textOnMedia,
+                    ),
                   )
                 : Image(
                     image: galleryImage!,
