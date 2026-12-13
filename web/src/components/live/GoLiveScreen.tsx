@@ -47,9 +47,6 @@ import { RunningOrderSheet, entryOfPost } from "./RunningOrderSheet";
 import { useT } from "@/i18n/I18nProvider";
 import { N_, tNow } from "@/i18n/marker";
 
-/** Go Live opens from the Runways page: a drill-in with a back. */
-const RUNWAYS = { href: "/dashboard/live", label: N_("Back to runways") };
-
 const STILL = "/landing/look-ankara-suit.w960.webp";
 
 const lookTitle = (post: Post) =>
@@ -326,7 +323,6 @@ export function GoLiveScreen() {
       testId="go-live"
       state={busy ? "starting" : "ready"}
       title={t("Go Live")}
-      drillIn={RUNWAYS}
     >
       <PageBody className="px-page pb-10 md:px-0 md:pb-0">
         {busy ? (

@@ -249,13 +249,12 @@ describe("GoLiveScreen", () => {
     expect(end).toHaveBeenCalledWith("live-new");
   });
 
-  it("a host with no looks sees no Pinned Look or Running Order, and can go back", async () => {
+  it("a host with no looks sees no Pinned Look or Running Order", async () => {
     posts.mockResolvedValue({ items: [], next_cursor: null });
     render(<GoLiveScreen />);
     expect(await screen.findByLabelText("Title")).toBeVisible();
     expect(screen.queryByText("Pinned Look")).toBeNull();
     expect(screen.queryByText("Running Order")).toBeNull();
-    expect(screen.getByRole("link", { name: /Back to runways/ })).toBeVisible();
   });
 
   it("waits for the encoder to connect before it starts", async () => {
