@@ -353,10 +353,31 @@ def test_a_portrait_for_a_wearer_with_no_base_clothing_is_refused_without_paying
     assert set(render_handler.PORTRAIT_CLOTHING) == set(schema["properties"]["wearer"]["enum"])  # every wearer the API may send has its clothing
 
 
+def test_fashn_is_asked_for_each_wearers_own_set_with_its_settings(tmp_path):
+    sent = []
+
+    def http(method, path, body=None):
+        if method == "POST":
+            sent.append(body["inputs"])
+            return {"id": "j"}
+        return {"status": "completed", "output": ["https://cdn.example/x.png"]}
+
+    for i, wearer in enumerate(("male", "female")):
+        rig = Rig(tmp_path / wearer, render.FashnProvider("k", http=http, fetch=lambda u: jpeg((10, 200, 10)), sleep=lambda s: None))
+        message = rig.request("tryon.render_requested.portrait")
+        message["data"]["wearer"] = wearer
+        rig.deliver(message)
+        assert rig.results()[-1][2]["status"] == "ready"
+        inputs = sent[i]
+        assert inputs["category"] == "one-pieces" and inputs["garment_image"] == render._data_uri(stock_garment(wearer))
+    assert sent[0]["segmentation_free"] is False  # the man's own trousers are taken off before the shorts go on
+    assert "segmentation_free" not in sent[1]  # FASHN's default for the women's set
+
+
 # Each stock picture and its settings are pinned to the clothing version api/common hashes into the portrait: changing one without
 # bumping `portraitClothing` there would leave every old portrait of that wearer on screen in the old clothing.
 STOCK_PINS = {
-    "female": ("", "cb5ca0c06a76e6ec958bf1f16568d815edd792bb46443b2e8e7fc1a8530d4a74"),
+    "female": ("2", "5c156d688a5e85815172cd6e7fe494985ca63e0362dcabf4af74a429dfe83106"),
     "male": ("2", "814f710cf44bb617ade8011d1ba66ab226a30f292f2f0b2c98ec95b8a0d37a8e"),
 }
 

@@ -66,8 +66,8 @@ func TestRenderRequestsCarryTheWearer(t *testing.T) {
 	}
 }
 
-// The portrait hash moves when the body choice moves, and every man's portrait made in the old
-// clothing is stale; a woman's portrait keeps its hash, so nobody else is drawn again.
+// The portrait hash moves when the body choice moves, and every portrait made in the old
+// clothing (drawn as a dress) is stale, so it is drawn again.
 func TestPortraitHashFollowsTheWearerAndItsClothing(t *testing.T) {
 	old := func(p *renderPerson) string {
 		h := sha256.New()
@@ -79,10 +79,9 @@ func TestPortraitHashFollowsTheWearerAndItsClothing(t *testing.T) {
 	if portraitVariantHash(man) == portraitVariantHash(woman) {
 		t.Fatal("changing the body choice keeps the old portrait")
 	}
-	if portraitVariantHash(man) == old(man) {
-		t.Fatal("a man's portrait in the old clothing is still current")
-	}
-	if portraitVariantHash(woman) != old(woman) {
-		t.Fatal("a woman's portrait was made stale without a clothing change")
+	for _, p := range []*renderPerson{man, woman} {
+		if portraitVariantHash(p) == old(p) {
+			t.Fatalf("a %s portrait in the old clothing is still current", p.Wearer)
+		}
 	}
 }

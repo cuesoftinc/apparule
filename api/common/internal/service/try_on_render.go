@@ -612,10 +612,11 @@ func (s *Services) portraitPerson(ctx context.Context, tx pgx.Tx, p *Principal) 
 
 // portraitClothing is the version of the stock base clothing the worker dresses
 // each wearer in (api/tryon assets/base-clothing): bumping one makes every
-// portrait of that wearer stale, so it is drawn again in the new clothing. Male
-// 2 is the fitted tee over fitted shorts that replaced the folded tee the
-// provider drew as a dress.
-var portraitClothing = map[string]string{"male": "2"}
+// portrait of that wearer stale, so it is drawn again in the new clothing. In
+// 2 each set is laid out as one outfit, top above bottom: the folded tee beside
+// loose shorts (male) and the bodysuit beside leggings (female) were drawn as
+// dresses.
+var portraitClothing = map[string]string{"female": "2", "male": "2"}
 
 // portraitVariantHash names one portrait: the photo and its version, the
 // wearer the base clothing is picked for, and that clothing's version.

@@ -40,9 +40,10 @@ KEEP_RENDERED = 8
 BASE_CLOTHING = Path(__file__).resolve().parents[1] / "assets" / "base-clothing"
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 # The Measure portrait's stock base clothing for each wearer: `assets/base-clothing/<wearer>.jpg`, the provider's category for it, and its own
-# provider settings. Each stock picture is a full outfit laid flat, so it goes as one-pieces. Male is a fitted crew-neck tee above fitted shorts
-# (a folded tee beside loose shorts at category auto was drawn as a strapless dress), and FASHN takes the person's own clothes off first, or a
-# trouser leg stays under the shorts. Changing a picture or a setting here also bumps `portraitClothing` in api/common, so old portraits are drawn again.
+# provider settings. Each stock picture is one outfit laid flat, top above bottom, so it goes as one-pieces (two garments side by side were drawn as
+# a dress: a folded tee beside loose shorts for men, a bodysuit beside leggings for women). Female is the bodysuit with the leggings over its waist;
+# male a fitted crew-neck tee above fitted shorts, and FASHN takes the man's own clothes off first, or a trouser leg stays under the shorts.
+# Changing a picture or a setting here also bumps `portraitClothing` in api/common, so old portraits are drawn again.
 PORTRAIT_CLOTHING = {
     "female": {"category": "one-pieces", "options": None},
     "male": {"category": "one-pieces", "options": {"segmentation_free": False}},
