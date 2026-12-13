@@ -10,8 +10,13 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 )
 
-// liveSettleBudget bounds one on-demand read of the results lane: Go Live polls inside it.
-const liveSettleBudget = 3 * time.Second
+const (
+	// liveSettleBudget is how long one on-demand read waits for messages on the results lane.
+	liveSettleBudget = 3 * time.Second
+	// liveSettleWork is how long a message already taken may take to handle: cancelling it at the budget
+	// would roll it back, and a handler slower than the budget would never finish.
+	liveSettleWork = 25 * time.Second
+)
 
 // liveSettle applies the live provider's answers waiting on the results lane while a host polls for the
 // encoder address or the start, so Go Live does not wait for the per-minute sweep. Callers that arrive
@@ -29,7 +34,7 @@ func liveSettle(lanes []lane) func(context.Context) {
 	var flights singleflight.Group
 	return func(ctx context.Context) {
 		_, _, _ = flights.Do("results", func() (any, error) {
-			dctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), liveSettleBudget)
+			dctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), liveSettleWork)
 			defer cancel()
 			if _, err := results.Drain(dctx, liveSettleBudget); err != nil {
 				slog.WarnContext(ctx, "live settle did not read the results lane; the sweep continues", "step", "live_settle", "error", err)
