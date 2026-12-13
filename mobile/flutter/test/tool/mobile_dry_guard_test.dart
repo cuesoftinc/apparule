@@ -93,6 +93,24 @@ void main() {
     ];
     expect(found, isEmpty, reason: 'a switch row is AppFlatRow.toggle');
   });
+
+  test('media pills are AppMediaPill presets, never their own decoration', () {
+    const presets = <String>[
+      'duration_chip',
+      'sponsored_chip',
+      'viewer_count_chip',
+      'live_badge',
+      'try_on_pill',
+    ];
+    final found = <String>[
+      for (final name in presets)
+        if (File(
+          'lib/src/core/ui/$name.dart',
+        ).readAsStringSync().contains('BoxDecoration'))
+          name,
+    ];
+    expect(found, isEmpty, reason: 'draw the pill with AppMediaPill');
+  });
 }
 
 void _expectNoClass(RegExp pattern, String reason) {
