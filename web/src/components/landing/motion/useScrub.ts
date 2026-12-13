@@ -13,7 +13,6 @@ const ENTER_FROM = 0.98;
 const ENTER_SPAN = 0.34;
 const LEAVE_AT = 0.04;
 const LEAVE_SPAN = 0.28;
-const HOLD = 0.12;
 /** Children of a group arrive one after another: each starts this much later and runs faster. */
 const CHILD_LAG = 0.16;
 const CHILD_RATE = 1.8;
@@ -152,15 +151,11 @@ export function useScrub(
       );
       return () => {
         if (leaveOnly) {
-          // already on screen at the top of the page: it holds through the first 0.12 of a screen of scroll, then leaves by the time its foot reaches the top
-          const hold = vh * HOLD;
-          const end = Math.max(
-            box.bottom + scrollY - vh * LEAVE_AT,
-            hold + vh * LEAVE_SPAN,
-          );
+          // already on screen at the top of the page: it stays whole while most of it is in view and leaves only as its
+          // foot reaches the top, like every other element (owner, 13 Dec 2026: no fading while a large part is still seen)
           el.style.setProperty(
             "--ln-out",
-            ease(1 - (scrollY - hold) / (end - hold)).toFixed(3),
+            ease((box.bottom - vh * LEAVE_AT) / leaveSpan).toFixed(3),
           );
           return;
         }
