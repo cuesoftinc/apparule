@@ -129,6 +129,14 @@ const DISC_TONE = {
   success: "bg-raised text-success",
 } as const;
 
+// Figma EmptyState (54:459): a 96px dashed ring on the elevated ground with a
+// 40px glyph, 12px gaps, 32px above and below.
+const RING_TONE = {
+  accent: "bg-bg-elev text-text",
+  neutral: "bg-bg-elev text-text-2",
+  success: "bg-bg-elev text-success",
+} as const;
+
 // Figma "Empty State": 64px accent-tint circle with a violet glyph, a title,
 // one muted line, one button.
 export function EmptyState({
@@ -160,24 +168,32 @@ export function EmptyState({
       role={role}
       className={clsx(
         "flex flex-col items-center text-center",
-        master ? "gap-3 px-6 py-8" : "gap-2 px-8 py-12",
+        "gap-3 px-6 py-8",
         className,
       )}
     >
       <span
         className={clsx(
           "grid place-items-center rounded-pill",
-          DISC_TONE[tone],
-          master ? "size-16" : "mb-1 size-16",
+          master
+            ? clsx(DISC_TONE[tone], "size-16")
+            : clsx(
+                "size-24 border-[1.5px] border-dashed",
+                onMedia
+                  ? "border-on-media/40 bg-transparent text-on-media"
+                  : clsx("border-border", RING_TONE[tone]),
+              ),
         )}
       >
         <Icon
-          size={28}
+          size={master ? 28 : 40}
           aria-hidden
           style={
             icon || !OPTICAL_NUDGE_Y[context]
               ? undefined
-              : { transform: `translateY(${OPTICAL_NUDGE_Y[context]}px)` }
+              : {
+                  transform: `translateY(${Math.round(OPTICAL_NUDGE_Y[context]! * (master ? 1 : 1.4))}px)`,
+                }
           }
         />
       </span>
