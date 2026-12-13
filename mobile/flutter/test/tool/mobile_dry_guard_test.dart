@@ -268,6 +268,23 @@ void main() {
     expect(found, isEmpty, reason: 'use UploadSlot / DashedFrame');
     _expectNoClass(RegExp(r'class (_AddZone|_AddTile)\b'), 'use UploadSlot');
   });
+
+  test('number-and-label blocks are AppStat', () {
+    final found = <String>[
+      for (final file in _libFiles())
+        if (!_rel(file).startsWith('core/theme/') &&
+            _rel(file) != 'core/ui/stat.dart' &&
+            RegExp(
+              r'type(ography)?\.(measureFigure|countLarge)\b',
+            ).hasMatch(file.readAsStringSync()) &&
+            !const <String>{
+              'core/ui/receipt_row.dart',
+              'core/ui/media_action.dart',
+            }.contains(_rel(file)))
+          _rel(file),
+    ];
+    expect(found, isEmpty, reason: 'use AppStat (plain, tile or count)');
+  });
 }
 
 void _expectNoClass(RegExp pattern, String reason) {
