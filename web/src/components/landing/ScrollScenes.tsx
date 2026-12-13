@@ -122,15 +122,17 @@ function SceneStage({ scene, flip }: { scene: Scene; flip: boolean }) {
             ) : null}
           </div>
           {/* the title's words slide up and the sentence follows as the stage arrives, as every section header does */}
-          <Reveal
-            from="group"
+          <div
             className={clsx(SCENE_TEXT_CLASS, flip && SCENE_TEXT_FLIP_CLASS)}
           >
-            <h3 data-words="" className={ty("section")}>
-              <SplitWords text={scene.title} />
-            </h3>
-            <p className={ty("lead")}>{scene.description}</p>
-          </Reveal>
+            {/* the reveal is the words themselves, not the full-height column, so it plays as they come into view */}
+            <Reveal from="group" className="flex flex-col gap-[inherit]">
+              <h3 data-words="" className={ty("section")}>
+                <SplitWords text={scene.title} />
+              </h3>
+              <p className={ty("lead")}>{scene.description}</p>
+            </Reveal>
+          </div>
         </div>
       </div>
       <div aria-hidden="true" className={SCENE_SCRUB_CLASS} />

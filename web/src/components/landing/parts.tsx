@@ -64,7 +64,7 @@ export function IconWrap({
   return (
     <span
       className={clsx(
-        "grid shrink-0 place-items-center rounded-full bg-ln-accent-tint",
+        "grid shrink-0 place-items-center rounded-full bg-ln-line",
         size === 40 ? "size-10" : "size-9",
       )}
     >
@@ -127,7 +127,7 @@ export function LandingButton({
         variant === "link"
           ? clsx(
               "group inline-flex min-h-11 items-center gap-1 rounded-md hover:underline hover:underline-offset-4",
-              ty("lead", INK.accent),
+              ty("lead", INK.text),
               CONTROL,
               className,
             )
@@ -142,7 +142,7 @@ export function LandingButton({
               variant === "primary" && STATE.primary,
               variant === "secondary" && STATE.secondary,
               variant === "ghost" &&
-                clsx("text-ln-accent-pressed", STATE.ghost),
+                clsx("text-ln-text", STATE.ghost),
               className,
             )
       }
@@ -153,7 +153,7 @@ export function LandingButton({
         <Glyph
           name="chevron-right"
           size={20}
-          ink="text-ln-accent-pressed"
+          ink="text-ln-text"
           className="transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none rtl:group-hover:-translate-x-0.5"
         />
       ) : null}
@@ -233,7 +233,7 @@ export function SectionHeader({
 // ---- Cards -----------------------------------------------------------------
 
 const CARD =
-  "overflow-hidden rounded-(--ap-radius-xl) border border-(color:--ln-card-edge) bg-ln-surface shadow-(--ln-card-shadow)";
+  "overflow-hidden rounded-(--ap-radius-xl) bg-ln-surface shadow-(--ln-card-shadow)";
 
 /** The story ring of a sample post: the app's StoryRing, Unseen, size S, around a landing picture. */
 function LandingStoryRing({
@@ -299,7 +299,6 @@ export function FeedPost({
       })}
       className={clsx(
         "flex min-w-0 flex-col overflow-hidden rounded-(--ap-radius-xl) bg-ln-surface shadow-(--ln-card-shadow)",
-        !peek && "border border-(color:--ln-card-edge)",
         className,
       )}
     >
@@ -514,7 +513,7 @@ export function FeatureCard({
   return (
     <article
       className={clsx(
-        "flex min-w-0 flex-col items-start gap-3 rounded-[20px] border border-ln-line bg-ln-surface p-6",
+        "flex min-w-0 flex-col items-start gap-3 rounded-[20px] bg-ln-surface p-6",
         className,
       )}
     >

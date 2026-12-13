@@ -50,7 +50,7 @@ export type Ink = (typeof INK)[keyof typeof INK];
 // The ink each role is drawn in unless the caller names another; the Button
 // role takes its colour from its variant.
 const ROLE_INK: Record<TypeRole, Ink | null> = {
-  eyebrow: INK.accent,
+  eyebrow: INK.text2,
   hero: INK.text,
   section: INK.text,
   menuRow: INK.text,
@@ -104,7 +104,7 @@ export const STATE = {
   /** Ghost button and text link: the hover fill, then the pressed fill. */
   ghost: "hover:bg-ln-hover active:bg-ln-pressed",
   /** Nav and footer links: the accent tint and accent-pressed ink, then the hairline fill. */
-  link: "hover:bg-ln-accent-tint hover:text-ln-accent-pressed active:bg-ln-line",
+  link: "hover:bg-ln-hover active:bg-ln-pressed",
   /** Device and video controls, Menu and Close: the raised fill under the hover, then the pressed overlay. */
   control: "bg-ln-raised ln-hover-overlay ln-press-overlay",
 } as const;

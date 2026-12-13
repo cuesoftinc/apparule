@@ -25,11 +25,11 @@ export function PublicLanguage() {
               aria-pressed={locale === code}
               onClick={() => setLocale(code)}
               className={clsx(
-                ty("bodyStrong", locale === code ? INK.accent : INK.text2),
+                ty("bodyStrong", locale === code ? INK.text : INK.text2),
                 "inline-flex min-h-11 items-center rounded-lg px-3",
                 MOTION,
                 FOCUS,
-                "hover:bg-ln-accent-tint active:bg-ln-line",
+                "hover:bg-ln-hover active:bg-ln-pressed",
               )}
             >
               {ENDONYMS[code]}

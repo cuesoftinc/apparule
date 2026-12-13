@@ -68,7 +68,7 @@ export function LandingFooter({
                           ty("body"),
                           "block rounded-lg px-2 py-[11.5px] text-balance",
                           CONTROL,
-                          "hover:bg-ln-accent-tint hover:text-ln-accent-pressed",
+                          "hover:bg-ln-hover active:bg-ln-pressed",
                         )}
                       >
                         {link.label}

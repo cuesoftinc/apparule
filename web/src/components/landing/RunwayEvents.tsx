@@ -713,7 +713,7 @@ function Gallery() {
           <li
             key={event.id}
             data-gallery-card={event.id}
-            className="flex w-[300px] shrink-0 snap-start flex-col overflow-hidden rounded-3xl border border-ln-line bg-ln-ground min-[640px]:w-[480px] min-[1024px]:w-[760px]"
+            className="flex w-[300px] shrink-0 snap-start flex-col overflow-hidden rounded-3xl bg-ln-ground min-[640px]:w-[480px] min-[1024px]:w-[760px]"
           >
             <picture>
               <source
