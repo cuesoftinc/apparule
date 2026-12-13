@@ -305,8 +305,8 @@
     transform-origin: 0 50%;
     background: linear-gradient(
       90deg,
-      var(--ln-text),
-      color-mix(in srgb, var(--ln-text) 55%, transparent)
+      var(--ln-accent),
+      color-mix(in srgb, var(--ln-accent) 55%, var(--ln-accent-tint))
     );
   }
   .landing[data-motion="on"] .ln-progress {

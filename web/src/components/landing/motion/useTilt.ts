@@ -17,9 +17,13 @@ const PROPS = [
 
 type Spring = { at: number; speed: number; goal: number };
 
+/** The exact step of a critically damped spring: steady at any frame time, it never swings back and forth. */
 function step(s: Spring, dt: number) {
-  s.speed += (OMEGA * OMEGA * (s.goal - s.at) - 2 * OMEGA * s.speed) * dt;
-  s.at += s.speed * dt;
+  const offset = s.at - s.goal;
+  const k = s.speed + OMEGA * offset;
+  const decay = Math.exp(-OMEGA * dt);
+  s.at = s.goal + (offset + k * dt) * decay;
+  s.speed = (s.speed - OMEGA * k * dt) * decay;
 }
 
 function still(s: Spring): boolean {

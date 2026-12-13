@@ -3,7 +3,7 @@ import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
 // The brand purple is for the primary buttons and the section grounds only: hovers, the active nav item, list marks,
-// icon circles, text links, the progress line and player controls are neutral ink and grey (owner, 13 Dec 2026).
+// icon circles, text links and player controls are neutral ink and grey; the scroll progress line stays purple (owner, 13 Dec 2026).
 const ROOT = __dirname;
 const SMALL_PART_ACCENT =
   /hover:bg-ln-accent-tint|active:bg-ln-accent-tint|aria-\[current[^\]]*\]:(bg|text)-ln-accent|INK\.accent|text-ln-accent-pressed|rounded-full bg-ln-accent/;

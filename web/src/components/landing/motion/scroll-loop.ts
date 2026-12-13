@@ -28,8 +28,13 @@ function follow(now: number) {
     speed = 0;
     return;
   }
-  speed += (OMEGA * OMEGA * (y - smooth) - 2 * OMEGA * speed) * dt;
-  smooth += speed * dt;
+  // the exact step of the spring, not a stepwise estimate: a slow or uneven frame (a phone in Low Power Mode, a
+  // dropped frame while the 3D draws) never swings it back and forth, which a stepwise estimate does above ~30 ms
+  const offset = smooth - y;
+  const k = speed + OMEGA * offset;
+  const decay = Math.exp(-OMEGA * dt);
+  smooth = y + (offset + k * dt) * decay;
+  speed = (speed - OMEGA * k * dt) * decay;
   if (Math.abs(y - smooth) < 0.25 && Math.abs(speed) < 5) {
     smooth = y;
     speed = 0;
