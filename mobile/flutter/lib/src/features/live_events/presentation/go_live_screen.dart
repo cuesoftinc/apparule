@@ -486,25 +486,14 @@ class _Preview extends StatelessWidget {
         ColoredBox(color: colors.bgRaised),
         if (ready) service.buildPreview(),
         PositionedDirectional(
-          end: AppSpaceTokens.s12,
-          bottom: AppSpaceTokens.s12,
-          child: AppTapArea(
+          end: AppSpaceTokens.s8,
+          bottom: AppSpaceTokens.s8,
+          child: AppIconButton(
+            icon: AppIcons.flip,
             onPressed: onFlip,
-            radius: BorderRadius.circular(context.appRadii.full),
             semanticLabel: flipLabel,
-            builder: (context, state) => Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: colors.glassPill,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                AppIcons.flip,
-                size: AppIconTokens.compact,
-                color: colors.textOnMedia,
-              ),
-            ),
+            size: AppIconButtonSize.xs,
+            style: AppIconButtonStyle.media,
           ),
         ),
       ],

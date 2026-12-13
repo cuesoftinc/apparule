@@ -4,9 +4,7 @@ import 'dart:io';
 import 'package:apparule/src/core/app_settings.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
-import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/posting_page.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -17,6 +15,7 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/camera_card.dart';
 import 'package:apparule/src/core/ui/camera_chrome.dart';
 import 'package:apparule/src/core/ui/header.dart';
+import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/look_tag_chip.dart';
 import 'package:apparule/src/core/ui/media_overlay.dart';
 import 'package:apparule/src/core/ui/media_pill.dart';
@@ -943,8 +942,11 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                 PositionedDirectional(
                   end: 28,
                   bottom: (m.ios ? 76 : 68) + bump,
-                  child: _NextDisc(
-                    label: l10n.storyPostLabel,
+                  child: AppIconButton(
+                    icon: AppIcons.chevronRight,
+                    style: AppIconButtonStyle.media,
+                    size: AppIconButtonSize.s,
+                    semanticLabel: l10n.storyPostLabel,
                     onPressed: () => unawaited(_publish()),
                   ),
                 ),
@@ -993,8 +995,11 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                     )
                   : null,
             );
-            final next = _NextDisc(
-              label: l10n.storyPostLabel,
+            final next = AppIconButton(
+              icon: AppIcons.chevronRight,
+              style: AppIconButtonStyle.media,
+              size: AppIconButtonSize.s,
+              semanticLabel: l10n.storyPostLabel,
               onPressed: () => unawaited(_publish()),
             );
             return Stack(
@@ -1337,45 +1342,5 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
   void _backToEdit() {
     _cancelled = true;
     _stage = _Stage.edit;
-  }
-}
-
-/// The 40 px raised disc with a chevron that posts the story; it sits on
-/// the story, so it keeps the Dark fill in both themes.
-class _NextDisc extends StatelessWidget {
-  const _NextDisc({required this.onPressed, required this.label});
-
-  final VoidCallback onPressed;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    const colors = AppColors.dark;
-    return SizedBox.square(
-      dimension: 44,
-      child: AppTapArea(
-        onPressed: onPressed,
-        radius: BorderRadius.circular(context.appRadii.full),
-        semanticLabel: label,
-        builder: (context, state) => SizedBox.square(
-          dimension: 44,
-          child: Center(
-            child: Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: colors.bgRaised,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                AppIcons.chevronRight,
-                size: AppIconTokens.md,
-                color: colors.textOnMedia,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }

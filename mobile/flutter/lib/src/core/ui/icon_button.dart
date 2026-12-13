@@ -5,10 +5,13 @@ import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The Icon Button size axis: S 40 (dense rows), M 44, L 48 (the touch
-/// target), each with a larger glyph. The face is that size; the tap area is
+/// The Icon Button size axis: Dot 20 (a remove mark on a tile), XS 36 (over
+/// media), S 40 (dense rows), M 44, L 48 (the touch target), each with a
+/// larger glyph. The face is that size; the tap area is
 /// never under [AppIconButton.touchTarget].
 enum AppIconButtonSize {
+  dot(20, AppIconTokens.micro),
+  xs(36, AppIconTokens.sm),
   s(40, AppIconTokens.sm),
   m(44, AppIconTokens.md),
   l(48, AppIconTokens.md);
@@ -32,6 +35,10 @@ enum AppIconButtonStyle {
 
   /// Glass pill with a rim and an on-media glyph.
   glass,
+
+  /// The same glass pill with no rim (a flip, sound or remove control over
+  /// a photo or the camera).
+  media,
 }
 
 /// AppIconButton — the Figma `Icon Button` set (14:143): a round control with
@@ -50,6 +57,7 @@ class AppIconButton extends StatelessWidget {
     this.iconColor,
     this.focusNode,
     this.unreadDot = false,
+    this.alignment = Alignment.center,
     super.key,
   });
 
@@ -76,13 +84,17 @@ class AppIconButton extends StatelessWidget {
   /// mark).
   final bool unreadDot;
 
+  /// Where the face sits inside its tap slot.
+  final AlignmentGeometry alignment;
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).extension<AppColors>()!;
     final radii = Theme.of(context).extension<AppRadii>()!;
     final radius = BorderRadius.circular(radii.full);
     final bare = plain || style == AppIconButtonStyle.bare;
-    final glass = style == AppIconButtonStyle.glass;
+    final media = style == AppIconButtonStyle.media;
+    final glass = style == AppIconButtonStyle.glass || media;
     final glyphColor =
         iconColor ??
         (glass
@@ -105,7 +117,7 @@ class AppIconButton extends StatelessWidget {
             : selected
             ? colors.accentTint
             : colors.bgSurface;
-        final border = bare
+        final border = bare || media
             ? null
             : Border.all(
                 color: glass
@@ -117,7 +129,8 @@ class AppIconButton extends StatelessWidget {
         final slot = math.max(size.box, touchTarget);
         return SizedBox.square(
           dimension: slot,
-          child: Center(
+          child: Align(
+            alignment: alignment,
             child: appDim(
               state,
               SizedBox.square(
@@ -139,8 +152,8 @@ class AppIconButton extends StatelessWidget {
                       context,
                       state,
                       radius: radius,
-                      layerInset: bare ? 0 : 1,
-                      ringInset: bare ? 0 : 1,
+                      layerInset: bare || media ? 0 : 1,
+                      ringInset: bare || media ? 0 : 1,
                     ),
                     if (unreadDot)
                       PositionedDirectional(

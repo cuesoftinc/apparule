@@ -215,6 +215,29 @@ void main() {
     ];
     expect(found, isEmpty, reason: 'use AppTextField (underline: for iPad)');
   });
+
+  test(
+    'round buttons over media are AppIconButton, glass fills stay in core',
+    () {
+      _expectNoClass(
+        RegExp(r'class (_FlipChip|_NextDisc)\b'),
+        'use AppIconButton(style: media)',
+      );
+      final found = <String>[
+        for (final file in _libFiles())
+          if (_rel(file).startsWith('features/') &&
+              RegExp(
+                r'colors\.(glassPill|mediaPill)\b',
+              ).hasMatch(file.readAsStringSync()))
+            _rel(file),
+      ];
+      expect(
+        found,
+        isEmpty,
+        reason: 'features use AppIconButton / AppMediaPill',
+      );
+    },
+  );
 }
 
 void _expectNoClass(RegExp pattern, String reason) {

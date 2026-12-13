@@ -15,6 +15,7 @@ import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/creator_layouts.dart';
 import 'package:apparule/src/core/ui/header.dart';
+import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/reel_grid_tile.dart'
     show photoGridDelegate;
@@ -686,7 +687,6 @@ class _MediaTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
-    final radii = theme.extension<AppRadii>()!;
     final typography = theme.extension<AppTypography>()!;
 
     return SizedBox.expand(
@@ -726,49 +726,13 @@ class _MediaTile extends StatelessWidget {
           PositionedDirectional(
             top: 0,
             end: 0,
-            child: AppPressable(
+            child: AppIconButton(
+              icon: AppIcons.close,
               onPressed: onRemove,
               semanticLabel: removeLabel,
-              excludeSemantics: true,
-              builder: (context, state) => SizedBox.square(
-                dimension: 44,
-                child: Align(
-                  alignment: AlignmentDirectional.topEnd,
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpaceTokens.s4),
-                    child: SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: Stack(
-                        clipBehavior: Clip.none,
-                        children: <Widget>[
-                          DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: state.pressed
-                                  ? colors.textPrimary
-                                  : _onMediaScrim,
-                              shape: BoxShape.circle,
-                            ),
-                            child: SizedBox.expand(
-                              child: Icon(
-                                AppIcons.close,
-                                size: AppIconTokens.micro,
-                                color: colors.textOnMedia,
-                              ),
-                            ),
-                          ),
-                          ...appControlOverlays(
-                            context,
-                            state,
-                            radius: BorderRadius.circular(radii.full),
-                            ringInset: 2,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+              size: AppIconButtonSize.dot,
+              style: AppIconButtonStyle.media,
+              alignment: const AlignmentDirectional(2 / 3, -2 / 3),
             ),
           ),
         ],

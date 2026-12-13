@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/look_tag_chip.dart';
+import 'package:apparule/src/core/ui/media_pill.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/features/feed/presentation/social_sheets.dart';
@@ -92,40 +92,17 @@ class LiveLoadNotice extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!load.crowded) return const SizedBox.shrink();
     final l10n = context.l10n;
-    final colors = context.appColors;
-    final type = context.appType;
     final text = switch (load.chat) {
       LiveChatMode.closed => l10n.liveLoadClosed,
       LiveChatMode.followers => l10n.liveLoadFollowers,
       LiveChatMode.open => l10n.liveLoadBusy,
     };
-    return Container(
-      key: const Key('live-load-notice'),
-      margin: const EdgeInsets.only(bottom: AppSpaceTokens.s8),
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpaceTokens.s12,
-        vertical: AppSpaceTokens.s8,
-      ),
-      decoration: BoxDecoration(
-        color: colors.mediaPill,
-        borderRadius: BorderRadius.circular(context.appRadii.full),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: AppSpaceTokens.s8,
-        children: <Widget>[
-          Icon(
-            AppIcons.users,
-            size: AppIconTokens.small,
-            color: colors.textOnMedia,
-          ),
-          Flexible(
-            child: Text(
-              text,
-              style: type.caption.copyWith(color: colors.textOnMedia),
-            ),
-          ),
-        ],
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpaceTokens.s8),
+      child: AppMediaPill(
+        key: const Key('live-load-notice'),
+        label: text,
+        icon: AppIcons.users,
       ),
     );
   }
