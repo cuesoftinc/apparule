@@ -6,7 +6,8 @@ import { FOOTER } from "@/components/landing/landing-content";
 import { SUPPORT_HREF } from "@/components/dashboard/settings/settings-nav";
 import { HELP_HREF } from "@/components/dashboard/vault/MeasurementsPanel";
 import { SUPPORT_URL } from "@/controllers/use-payout-account";
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
+import { render } from "@/components/landing/test-render";
 import { PublicPage } from "@/components/landing/PublicPage";
 import {
   APP_SUPPORT_URL,

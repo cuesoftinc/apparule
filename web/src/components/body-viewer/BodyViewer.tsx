@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { useT } from "@/i18n/I18nProvider";
 import type { BodyView } from "./bodyScene";
 import type { GarmentLook } from "./garmentLook";
+import { freshImport } from "@/lib/fresh-import";
 
 export type { BodyView } from "./bodyScene";
 export type { GarmentLook } from "./garmentLook";
@@ -37,12 +38,15 @@ export interface BodyViewerProps {
   className?: string;
 }
 
-const BodyViewerCanvas = dynamic(() => import("./BodyViewerCanvas"), {
-  ssr: false,
-  loading: () => (
-    <Skeleton kind="media" className="h-full min-h-[320px] rounded-card" />
-  ),
-});
+const BodyViewerCanvas = dynamic(
+  () => freshImport(() => import("./BodyViewerCanvas")),
+  {
+    ssr: false,
+    loading: () => (
+      <Skeleton kind="media" className="h-full min-h-[320px] rounded-card" />
+    ),
+  },
+);
 
 /** A stage still loading after this long (script, model or lighting never arrived) is called off and offers Try Again. */
 export const VIEWER_WAIT_MS = 60_000;

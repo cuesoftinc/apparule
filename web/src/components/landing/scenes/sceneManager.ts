@@ -19,6 +19,7 @@ import {
 } from "./scene-math";
 import { claimGl, dropGl, type GlHolder } from "../gl-slot";
 import { whenScrollQuiet } from "./quiet";
+import { freshImport } from "@/lib/fresh-import";
 
 export type SurfaceStatus = "loading" | "ready" | "unavailable";
 
@@ -245,7 +246,7 @@ async function startEngine() {
   try {
     // the engine's code and its models wait for a page that is not being scrolled, a moment at most
     await whenScrollQuiet(abort.signal, START_WAIT_MS, scenesOnScreen);
-    const { createEngine } = await import("./engine");
+    const { createEngine } = await freshImport(() => import("./engine"));
     const lite = matchMedia(PHONE_QUERY).matches;
     const created = await createEngine({
       assets: SCENE_ASSETS,
