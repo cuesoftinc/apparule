@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from functools import lru_cache
+from functools import cache, lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -279,6 +279,53 @@ def place_neck_and_ears(geom: BodyGeometry, ch: Character, origin: np.ndarray, u
     for _ in range(30):
         disp = 0.5 * disp + 0.5 * (inv @ (adj @ disp))
     v += disp
+
+
+CHARACTER_TONE = "deep"  # the skin tone the heads' photos show
+
+
+@cache
+def tone_gain(tone: str) -> np.ndarray:
+    """Per channel, in linear light, the step the body's skin takes from the character's tone to `tone`; the head's photo skin takes the same step."""
+    from dataclasses import replace
+
+    from .body import build_geometry
+    from .params import PRESETS
+    from .textures import make_skin_maps, srgb_to_linear
+
+    def mean(name: str) -> np.ndarray:
+        geom = build_geometry(replace(PRESETS["f1"], skin_tone=name, character=None), 172.0)
+        lin = srgb_to_linear(make_skin_maps(geom, 512).albedo.astype(np.float32) / 255.0)
+        return np.median(lin[lin.sum(axis=2) > 0.02], axis=0)
+
+    return (mean(tone) / mean(CHARACTER_TONE)).astype(np.float32)
+
+
+def retone(ch: Character, tone: str) -> Character:
+    """The character with its head's photo skin shifted to `tone`: colour and value move, the pores and lines stay (a per-channel gain in linear light)."""
+    from dataclasses import replace
+
+    from .textures import linear_to_srgb, srgb_to_linear
+
+    if tone == CHARACTER_TONE:
+        return ch
+    lin = srgb_to_linear(ch.albedo.astype(np.float32) / 255.0) * tone_gain(tone)
+    return replace(ch, albedo=(np.clip(linear_to_srgb(np.clip(lin, 0.0, 1.0)), 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8))
+
+
+def meet_at_neck(ch: Character, body_albedo: np.ndarray) -> Character:
+    """The head's skin scaled, per channel in linear light, so the median of its neck strip is the median of the body's own skin: no step where the two meet."""
+    from dataclasses import replace
+
+    from .textures import linear_to_srgb, srgb_to_linear
+
+    lin = srgb_to_linear(ch.albedo.astype(np.float32) / 255.0)
+    h, w = lin.shape[:2]
+    neck = lin[int(0.70 * h) : int(0.84 * h), int(0.30 * w) : int(0.70 * w)].reshape(-1, 3)
+    body = srgb_to_linear(body_albedo.astype(np.float32) / 255.0).reshape(-1, 3)
+    gain = np.median(body[body.sum(axis=1) > 0.06], axis=0) / np.maximum(np.median(neck, axis=0), 1e-4)
+    out = np.clip(linear_to_srgb(np.clip(lin * np.clip(gain, 0.5, 2.0), 0.0, 1.0)), 0.0, 1.0)
+    return replace(ch, albedo=(out * 255.0 + 0.5).astype(np.uint8))
 
 
 def match_skin(albedo: np.ndarray, ch: Character) -> np.ndarray:
