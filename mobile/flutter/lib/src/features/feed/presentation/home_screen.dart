@@ -253,7 +253,7 @@ class _HomeList extends ConsumerWidget {
       ),
       AsyncValue(:final value?) => PagedListView<FeedItem>(
         state: value,
-        screenInsets: false,
+        padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
         header: trayWidget(StoryTrayState.defaultState),
         onRefresh: () => runAction(
           context,
@@ -263,6 +263,7 @@ class _HomeList extends ConsumerWidget {
             unawaited(ref.read(homeFeedListProvider(tab).notifier).loadMore()),
         onRetry: () =>
             unawaited(ref.read(homeFeedListProvider(tab).notifier).retry()),
+        skeleton: const SkeletonRow(kind: SkeletonRowKind.feedPost),
         itemBuilder: (context, item, index) =>
             _FeedCard(item: item, tray: tray),
       ),
@@ -393,6 +394,7 @@ class _WideHomeList extends ConsumerWidget {
             onRetry: () => unawaited(
               ref.read(homeFeedListProvider(tab).notifier).retry(),
             ),
+            skeleton: const SkeletonRow(kind: SkeletonRowKind.feedPost),
             itemBuilder: (context, item, index) =>
                 row(feedCard(item), first: index == 0),
           ),

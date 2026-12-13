@@ -4,7 +4,10 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
-import 'package:apparule/src/core/ui/skeleton_row.dart';
+import 'package:apparule/src/core/ui/person_row_skeleton.dart';
+import 'package:apparule/src/core/ui/section_head_skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_text_line.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
@@ -28,7 +31,8 @@ const int _suggestedShown = 3;
 
 /// The side column beside the Home feed from 1024 (web `FeedSidebar`, the
 /// Figma `Side Column`): the measurement freshness card, then Suggested
-/// Designers with See All and a Person Row each. Loading is the rows alone.
+/// Designers with See All and a Person Row each. Loading draws the card, the
+/// head and the rows in their places.
 class HomeSideColumn extends ConsumerWidget {
   const HomeSideColumn({this.hideFreshness = false, super.key});
 
@@ -76,12 +80,62 @@ class HomeSideColumn extends ConsumerWidget {
         ),
         AsyncError() => const SizedBox.shrink(),
         _ => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppSpaceTokens.s16,
           children: <Widget>[
-            for (var i = 0; i < 4; i++)
-              const SkeletonRow(kind: SkeletonRowKind.person),
+            if (!hideFreshness) const _FreshnessCardSkeleton(),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                const SectionHeadSkeleton(),
+                for (var i = 0; i < _suggestedShown; i++)
+                  const PersonRowSkeleton(),
+              ],
+            ),
           ],
         ),
       },
+    );
+  }
+}
+
+/// The freshness card before it loads: its 74 high bordered frame with the
+/// avatar, the two lines and the action.
+class _FreshnessCardSkeleton extends StatelessWidget {
+  const _FreshnessCardSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final type = context.appType;
+    return ExcludeSemantics(
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 74),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpaceTokens.s16,
+          vertical: AppSpaceTokens.s12,
+        ),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(context.appRadii.lg),
+          border: Border.all(color: context.appColors.lineHairline),
+        ),
+        child: Row(
+          spacing: AppSpaceTokens.s12,
+          children: <Widget>[
+            const Skeleton(kind: SkeletonKind.avatar),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  SkeletonTextLine(style: type.bodyStrong, width: 140),
+                  SkeletonTextLine(style: type.caption, width: 100),
+                ],
+              ),
+            ),
+            const Skeleton.block(width: 56, height: 16),
+          ],
+        ),
+      ),
     );
   }
 }

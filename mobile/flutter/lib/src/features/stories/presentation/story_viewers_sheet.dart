@@ -12,12 +12,12 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
-import 'package:apparule/src/core/ui/progress.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
-import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_text_line.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/viewer_row.dart';
+import 'package:apparule/src/core/ui/viewer_row_skeleton.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
@@ -103,21 +103,13 @@ class StoryViewersSheet extends ConsumerWidget {
       }
       if (list == null) {
         return Column(
-          spacing: card ? AppSpaceTokens.s12 : 0,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            for (var i = 0; i < 5; i++)
-              Padding(
-                padding: EdgeInsets.symmetric(
-                  vertical: card ? 0 : AppSpaceTokens.s6,
-                ),
-                child: const Row(
-                  spacing: AppSpaceTokens.s12,
-                  children: <Widget>[
-                    Skeleton.block(width: 44, height: 44, round: true),
-                    Expanded(child: Skeleton.block(width: 100, height: 12)),
-                  ],
-                ),
-              ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpaceTokens.s12),
+              child: SkeletonTextLine(style: type.caption, width: 160),
+            ),
+            for (var i = 0; i < 5; i++) const ViewerRowSkeleton(),
           ],
         );
       }
@@ -167,10 +159,7 @@ class StoryViewersSheet extends ConsumerWidget {
               ),
             )
           else if (page.loadingMore)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: AppSpaceTokens.s12),
-              child: Center(child: AppSpinner(size: 22)),
-            ),
+            const ViewerRowSkeleton(),
           MenuItem(
             icon: AppIcons.close,
             label: l10n.storyDelete,

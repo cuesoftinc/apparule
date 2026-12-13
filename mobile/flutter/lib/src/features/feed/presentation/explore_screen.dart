@@ -17,6 +17,7 @@ import 'package:apparule/src/core/ui/bar_scroll.dart';
 import 'package:apparule/src/core/ui/chip_row.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/live_tile.dart';
+import 'package:apparule/src/core/ui/person_row_skeleton.dart';
 import 'package:apparule/src/core/ui/reel_grid_tile.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/search_field.dart';
@@ -661,9 +662,15 @@ class _Results extends ConsumerWidget {
     /// The looks grid and the foot of its paging.
     List<Widget> looks() => <Widget>[
       _grid(context, shown),
-      PagedFooter<Post>(
-        state: posts,
-        onRetry: () => unawaited(postsList.retry()),
+      _gridSides(
+        context,
+        PagedFooter<Post>(
+          state: posts,
+          onRetry: () => unawaited(postsList.retry()),
+          skeleton: const Skeleton(kind: SkeletonKind.tile),
+          gridDelegate: photoGridDelegate(columns: _columnsOf(context)),
+          skeletonCount: _columnsOf(context),
+        ),
       ),
     ];
     void askLooks() => unawaited(postsList.loadMore());
@@ -753,6 +760,7 @@ class _Results extends ConsumerWidget {
             PagedFooter<DesignerSummary>(
               state: designers,
               onRetry: () => unawaited(designersList!.retry()),
+              skeleton: _designerSkeletons(context),
             ),
           ],
           onNearEnd: _asks(designers)
@@ -788,9 +796,15 @@ class _Results extends ConsumerWidget {
                   ),
                 ),
               ),
-              PagedFooter<Reel>(
-                state: value,
-                onRetry: () => unawaited(reelsList.retry()),
+              _gridSides(
+                context,
+                PagedFooter<Reel>(
+                  state: value,
+                  onRetry: () => unawaited(reelsList.retry()),
+                  skeleton: const Skeleton(kind: SkeletonKind.tile),
+                  gridDelegate: photoGridDelegate(columns: _columnsOf(context)),
+                  skeletonCount: _columnsOf(context),
+                ),
               ),
             ],
             onNearEnd: _asks(value)
@@ -864,15 +878,7 @@ class _Results extends ConsumerWidget {
       );
     }
     final inset = _pageInset(context);
-    final content = MediaQuery.sizeOf(context).width - 2 * inset;
-    // Larger text needs wider rows: the narrowest grows with it.
-    final least = MediaQuery.textScalerOf(context).scale(_designerMinWidth);
-    final columns =
-        ((content + AppSpaceTokens.s8) / (least + AppSpaceTokens.s8))
-            .floor()
-            .clamp(1, 4);
-    final cell = ((content - (columns - 1) * AppSpaceTokens.s8) / columns)
-        .floorToDouble();
+    final (:columns, :cell) = _designerColumns(context);
     return SliverPadding(
       padding: EdgeInsets.symmetric(horizontal: inset),
       sliver: SliverToBoxAdapter(
@@ -886,6 +892,42 @@ class _Results extends ConsumerWidget {
               ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// The columns of designer results on a medium or expanded window and the
+  /// width of one.
+  ({int columns, double cell}) _designerColumns(BuildContext context) {
+    final content = MediaQuery.sizeOf(context).width - 2 * _pageInset(context);
+    // Larger text needs wider rows: the narrowest grows with it.
+    final least = MediaQuery.textScalerOf(context).scale(_designerMinWidth);
+    final columns =
+        ((content + AppSpaceTokens.s8) / (least + AppSpaceTokens.s8))
+            .floor()
+            .clamp(1, 4);
+    final cell = ((content - (columns - 1) * AppSpaceTokens.s8) / columns)
+        .floorToDouble();
+    return (columns: columns, cell: cell);
+  }
+
+  /// The designer rows loading under the list, in its own columns.
+  Widget _designerSkeletons(BuildContext context) {
+    if (context.windowClass.isCompact) {
+      return Padding(
+        padding: EdgeInsets.symmetric(horizontal: _pageInset(context)),
+        child: const PersonRowSkeleton(),
+      );
+    }
+    final (:columns, :cell) = _designerColumns(context);
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: _pageInset(context)),
+      child: Wrap(
+        spacing: AppSpaceTokens.s8,
+        children: <Widget>[
+          for (var i = 0; i < columns; i++)
+            SizedBox(width: cell, child: const PersonRowSkeleton()),
+        ],
       ),
     );
   }

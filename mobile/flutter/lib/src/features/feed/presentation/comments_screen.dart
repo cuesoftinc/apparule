@@ -16,10 +16,10 @@ import 'package:apparule/src/core/ui/app_composer.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/comment_row.dart';
+import 'package:apparule/src/core/ui/comment_row_skeleton.dart';
 import 'package:apparule/src/core/ui/docked_footer.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/sheet.dart' show kModalDim, sheetCardWidth;
-import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -453,6 +453,7 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
           state: pages!,
           onLoadMore: () => unawaited(ref.read(notifier).loadMore()),
           onRetry: () => unawaited(ref.read(notifier).retry()),
+          skeleton: const CommentRowSkeleton(),
           itemBuilder: (context, comment) =>
               _row(context, comment, now, authorUsername),
         ),
@@ -463,6 +464,7 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
         onRefresh: () => runAction(context, ref.read(notifier).refresh),
         onLoadMore: () => unawaited(ref.read(notifier).loadMore()),
         onRetry: () => unawaited(ref.read(notifier).retry()),
+        skeleton: const CommentRowSkeleton(),
         itemBuilder: (context, comment, index) =>
             _row(context, comment, now, authorUsername),
       ),
@@ -570,8 +572,8 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
   }
 }
 
-/// The Figma `Comment Skeleton` rows: a 44 dp avatar beside two lines, five
-/// of them from the top of the list on a 20 dp gap, as the loaded rows sit.
+/// The Figma `Comment Skeleton` rows: five [CommentRowSkeleton]s from the top
+/// of the list, as the loaded rows sit.
 class _CommentsSkeleton extends StatelessWidget {
   const _CommentsSkeleton();
 
@@ -580,40 +582,10 @@ class _CommentsSkeleton extends StatelessWidget {
     // Clipped, never overflowing, where the panel is shorter than five rows.
     return SingleChildScrollView(
       physics: const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        spacing: AppLayoutTokens.blockGap,
         children: <Widget>[
-          for (var i = 0; i < 5; i++)
-            const Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: AppLayoutTokens.pageMargin,
-              ),
-              child: SizedBox(
-                height: 44,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Skeleton(kind: SkeletonKind.avatar),
-                    SizedBox(width: AppLayoutTokens.itemGap),
-                    Expanded(
-                      child: SizedBox(
-                        height: 32,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Skeleton.block(width: double.infinity, height: 12),
-                            SizedBox(height: AppSpaceTokens.s8),
-                            Skeleton.block(width: 140, height: 12),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+          for (var i = 0; i < 5; i++) const CommentRowSkeleton(),
         ],
       ),
     );
