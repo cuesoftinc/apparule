@@ -84,6 +84,8 @@ export const reelsRepo = {
       method: "POST",
       json: { body, ...(parentId ? { parent_id: parentId } : {}) },
     }),
+  deleteComment: (commentId: string) =>
+    apiFetch<void>(`/v1/comments/${commentId}`, { method: "DELETE" }),
   likeComment: (commentId: string) =>
     apiFetch<ReelComment>(`/v1/comments/${commentId}/like`, {
       method: "POST",

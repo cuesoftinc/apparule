@@ -145,6 +145,40 @@ export function useBlockedAccounts() {
   return { accounts, loading, error, reload, unblock };
 }
 
+/**
+ * Whether the caller blocked this account, read once while [enabled]; a
+ * profile the server hides is the caller's own block more often than a removal.
+ */
+export function useIsBlocked(username: string, enabled: boolean) {
+  const [state, setState] = useState<{ username: string; blocked: boolean }>();
+  useEffect(() => {
+    if (!enabled) return;
+    let live = true;
+    void readAllBlocked().then(
+      (rows) => {
+        if (live)
+          setState({
+            username,
+            blocked: rows.some((r) => r.account.username === username),
+          });
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [username, enabled]);
+  const unblock = useCallback(async () => {
+    await moderationRepo.unblock(username);
+    setState({ username, blocked: false });
+    announceBlockChange({ username, blocked: false });
+  }, [username]);
+  return {
+    blocked: enabled && state?.username === username && state.blocked,
+    unblock,
+  };
+}
+
 export function useModeration() {
   const [reports, setReports] = useState<Report[]>([]);
   const [loading, setLoading] = useState(true);

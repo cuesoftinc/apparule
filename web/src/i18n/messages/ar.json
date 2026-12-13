@@ -5453,5 +5453,14 @@
   "webSearchBanks": "ابحث عن بنك",
   "webCheckingPaystack": "جارٍ التحقق من هذا الحساب لدى Paystack…",
   "webReadDesignerTerms": "اقرأ شروط المصممين",
-  "webOpenOrdersBlockDelete": "أنهِ طلباتك المفتوحة أو ألغها قبل حذف حسابك."
+  "webOpenOrdersBlockDelete": "أنهِ طلباتك المفتوحة أو ألغها قبل حذف حسابك.",
+  "webEditPostTitle": "تعديل المنشور",
+  "webPostUpdated": "تم تحديث المنشور",
+  "webPostUpdateFailed": "تعذّر تحديث المنشور",
+  "webUnfollowAction": "إلغاء المتابعة",
+  "webUnfollowFailed": "تعذّر إلغاء المتابعة",
+  "webLinkCopiedNoMeasurements": "تم نسخ الرابط. ليس لديك مقاسات بعد",
+  "webDeleteCommentLabel": "حذف تعليق {username}",
+  "webUnblockToSeeProfile": "ألغِ الحظر لترى ملفه وإطلالاته من جديد.",
+  "webSearchModelToTag": "ابحث عن عارض أزياء لوسمه."
 }

@@ -21,7 +21,7 @@ import {
 import { postsRepo } from "@/models/repositories/posts-repo";
 import { useOnBlockChange } from "./block-events";
 import { useOnModelTags, withModelTags } from "./model-tag-events";
-import { useOnPostDeleted } from "./post-events";
+import { useOnPostDeleted, useOnPostEdited, withEdit } from "./post-events";
 import { useRefreshOnFocus } from "./use-refresh-on-focus";
 
 export interface FeedState {
@@ -61,6 +61,19 @@ export function useFeed(
   const failedRef = useRef(false);
   const firstIdsRef = useRef<Set<string>>(new Set());
   const filtersKey = JSON.stringify(filters ?? {});
+  // Accounts blocked while this list is open stay out of every page it reads.
+  const blockedRef = useRef<Set<string>>(new Set());
+  const unblocked = useCallback(
+    (items: Post[]) =>
+      blockedRef.current.size === 0
+        ? items
+        : items.filter(
+            (p) =>
+              !blockedRef.current.has(p.designer.username) &&
+              !blockedRef.current.has(p.reposted_by?.account.username ?? ""),
+          ),
+    [],
+  );
 
   // Effect-safe fetch (react-hooks/set-state-in-effect): setState only in
   // promise callbacks; `loading` starts true and reload() re-arms it from
@@ -77,7 +90,7 @@ export function useFeed(
         firstIdsRef.current = new Set(page.items.map((p) => p.id));
         failedRef.current = false;
         setState({
-          posts: page.items,
+          posts: unblocked(page.items),
           loading: false,
           loadingMore: false,
           error: null,
@@ -93,7 +106,7 @@ export function useFeed(
         }));
       },
     );
-  }, [mode, filtersKey, tab]);
+  }, [mode, filtersKey, tab, unblocked]);
 
   useEffect(() => {
     if (enabled) void load();
@@ -106,8 +119,12 @@ export function useFeed(
   }, [load]);
 
   // The post-block step: the blocked person's looks leave at once.
-  useOnBlockChange(() => {
-    if (enabled) void load();
+  useOnBlockChange((change) => {
+    if (!enabled) return;
+    if (change.blocked) blockedRef.current.add(change.username);
+    else blockedRef.current.delete(change.username);
+    setState((s) => ({ ...s, posts: unblocked(s.posts) }));
+    void load();
   });
 
   useOnModelTags((change) =>
@@ -115,6 +132,10 @@ export function useFeed(
       ...s,
       posts: s.posts.map((p) => withModelTags(p, change)),
     })),
+  );
+
+  useOnPostEdited((edited) =>
+    setState((s) => ({ ...s, posts: s.posts.map((p) => withEdit(p, edited)) })),
   );
 
   // A deleted look leaves every list without a reload.
@@ -144,7 +165,9 @@ export function useFeed(
           ...s,
           posts: [
             ...s.posts,
-            ...page.items.filter((p) => !s.posts.some((x) => x.id === p.id)),
+            ...unblocked(page.items).filter(
+              (p) => !s.posts.some((x) => x.id === p.id),
+            ),
           ],
           loadingMore: false,
           caughtUp: page.next_cursor === null,
@@ -159,7 +182,7 @@ export function useFeed(
         loadingMoreRef.current = false;
       }
     },
-    [mode, filtersKey, tab],
+    [mode, filtersKey, tab, unblocked],
   );
 
   /** Reads page one again without a loading state (tab return); the loaded pages stay. */

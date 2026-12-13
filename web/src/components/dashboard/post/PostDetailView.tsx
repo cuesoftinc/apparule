@@ -174,8 +174,8 @@ function DialogBar({
  * comment bars at first paint; the dialog leaves its own margin besides.
  */
 const MEDIA_CAP = {
-  page: "md:max-h-[calc(100svh-23rem)] lg:max-h-full",
-  dialog: "md:max-h-[calc(100dvh-30rem)] lg:max-h-full",
+  page: "md:max-h-[calc(100svh-34rem)] md:min-h-64 lg:max-h-full lg:min-h-0",
+  dialog: "md:max-h-[calc(100dvh-39rem)] md:min-h-64 lg:max-h-full lg:min-h-0",
 } as const;
 
 function MediaPane({
@@ -457,8 +457,11 @@ export function PostDetailView({
   };
 
   const openComments = () => {
-    if (wide) inputRef.current?.focus();
-    else setSheetOpen(true);
+    if (!wide) return setSheetOpen(true);
+    document
+      .getElementById("post-comments-title")
+      ?.scrollIntoView?.({ block: "start", behavior: "smooth" });
+    inputRef.current?.focus({ preventScroll: true });
   };
 
   const guard = (message: string, action: () => Promise<unknown>) =>
@@ -530,6 +533,7 @@ export function PostDetailView({
       loadMoreFailed={thread.loadMoreFailed}
       onLike={gate ? () => gate() : thread.toggleLike}
       onReply={startReply}
+      onDelete={gate ? undefined : (id) => void thread.remove(id)}
       onRetry={thread.retry}
       onLoadMore={thread.loadMore}
     />
@@ -695,7 +699,22 @@ export function PostDetailView({
               {tNow("Try On")}
             </ButtonLink>
           ) : null}
-          {onRequest && !signedOut ? (
+          {!signedOut && post.designer.username === account?.username ? (
+            <ButtonLink
+              kind="secondary"
+              href={`/dashboard/ads/boost?post=${post.id}`}
+              data-testid="detail-boost-cta"
+              className={clsx(
+                "max-md:w-full",
+                !post.try_on_ready && "md:ms-auto",
+              )}
+            >
+              {t("Boost Post")}
+            </ButtonLink>
+          ) : null}
+          {onRequest &&
+          !signedOut &&
+          post.designer.username !== account?.username ? (
             <Button
               kind="primary"
               type="button"
@@ -742,7 +761,7 @@ export function PostDetailView({
           className="px-card pt-2"
         />
 
-        {post.comment_count > 0 ? (
+        {post.comment_count > 0 && !wide ? (
           <div className="flex min-h-11 items-center px-card">
             <Pressable
               type="button"

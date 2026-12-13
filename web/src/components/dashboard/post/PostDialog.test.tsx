@@ -62,11 +62,11 @@ beforeEach(() => {
 });
 
 describe("PostDialog More options", () => {
-  it("offers Edit Tags and Copy Link on your own look, and no Report", async () => {
+  it("offers Tag Models and Copy Link on your own look, and no Report", async () => {
     mount();
     await userEvent.click(screen.getByRole("button", { name: "More options" }));
     expect(
-      await screen.findByRole("menuitem", { name: "Edit Tags" }),
+      await screen.findByRole("menuitem", { name: "Tag Models" }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("menuitem", { name: "Copy Link" }),
@@ -74,14 +74,14 @@ describe("PostDialog More options", () => {
     expect(screen.queryByRole("menuitem", { name: "Report Post" })).toBeNull();
   });
 
-  it("offers Report and Copy Link on someone else's look, and no Edit Tags", async () => {
+  it("offers Report and Copy Link on someone else's look, and no Tag Models", async () => {
     author.username = "amara.designs";
     mount();
     await userEvent.click(screen.getByRole("button", { name: "More options" }));
     expect(
       await screen.findByRole("menuitem", { name: "Report Post" }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("menuitem", { name: "Edit Tags" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Tag Models" })).toBeNull();
   });
 
   it("hands the post to the screen's own handler when it has one", async () => {

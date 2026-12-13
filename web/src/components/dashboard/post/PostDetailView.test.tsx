@@ -194,7 +194,7 @@ describe("loaded (tablet and desktop)", () => {
     expect(screen.getByText("£720")).toBeInTheDocument();
     expect(screen.getByText("about ₦1.2m")).toBeInTheDocument();
     expect(screen.getByTestId("fits-badge")).toHaveTextContent("Fits You");
-    expect(screen.getByText("View all 86 comments")).toBeInTheDocument();
+    expect(screen.queryByText("View all 86 comments")).toBeNull();
     expect(screen.getByText("19 hours ago")).toBeInTheDocument();
   });
 

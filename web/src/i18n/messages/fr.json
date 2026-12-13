@@ -5453,5 +5453,14 @@
   "webSearchBanks": "Rechercher une banque",
   "webCheckingPaystack": "Vérification de ce compte auprès de Paystack…",
   "webReadDesignerTerms": "Lire les conditions des créateurs",
-  "webOpenOrdersBlockDelete": "Terminez ou annulez vos commandes en cours avant de supprimer votre compte."
+  "webOpenOrdersBlockDelete": "Terminez ou annulez vos commandes en cours avant de supprimer votre compte.",
+  "webEditPostTitle": "Modifier la publication",
+  "webPostUpdated": "Publication mise à jour",
+  "webPostUpdateFailed": "Impossible de mettre à jour la publication",
+  "webUnfollowAction": "Ne plus suivre",
+  "webUnfollowFailed": "Impossible de ne plus suivre",
+  "webLinkCopiedNoMeasurements": "Lien copié. Vous n’avez pas encore de mensurations",
+  "webDeleteCommentLabel": "Supprimer le commentaire de {username}",
+  "webUnblockToSeeProfile": "Débloquez ce compte pour revoir son profil et ses créations.",
+  "webSearchModelToTag": "Recherchez un mannequin à identifier."
 }

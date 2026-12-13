@@ -69,17 +69,20 @@ const API_BANDS: { currency: string; edges: readonly [number, number] } = {
   edges: [2_500_000, 10_000_000],
 };
 
-/** [value] rounded to two significant figures. */
-function twoFigures(value: number): number {
+/** [value] moved to the nearest round amount: 1, 2, 2.5, 5 or 7.5 times a power of ten. */
+function roundAmount(value: number): number {
   if (value <= 0) return 0;
-  const step = 10 ** (Math.floor(Math.log10(value)) - 1);
-  return Math.round(value / step) * step;
+  const base = 10 ** Math.floor(Math.log10(value));
+  const picks = [1, 2, 2.5, 5, 7.5, 10].map((m) => m * base);
+  return picks.reduce((best, p) =>
+    Math.abs(p - value) < Math.abs(best - value) ? p : best,
+  );
 }
 
 /**
  * Band edges in [currency]'s minor units: below the first is budget, from the
  * first up to the second is mid, above the second is premium. The API's edges
- * at [rates], two significant figures; null while the rates are unknown or
+ * at [rates], a round amount; null while the rates are unknown or
  * [currency] has none.
  */
 export function bandEdges(
@@ -92,7 +95,7 @@ export function bandEdges(
   if (!from || !to) return null;
   const convert = (minor: number) =>
     Math.round(
-      twoFigures(
+      roundAmount(
         (minor / 10 ** currencyExponent(API_BANDS.currency)) * (from / to),
       ) *
         10 ** currencyExponent(code),
