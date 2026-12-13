@@ -2,6 +2,7 @@
 
 // Earnings (B9, C14): Released and Held in Escrow, the payout-account chip,
 // the KYC-lapse banner and the Transactions list. Render-only over useEarnings.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -14,7 +15,6 @@ import { useAuth } from "@/auth/AuthContext";
 import { useEarnings } from "@/controllers/use-earnings";
 import { formatMoney, moneyOptionsFor } from "@/lib/format";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { PaneHeader } from "./PaneParts";
 import { Bone, LineBone } from "@/components/ui/Skeleton";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useT } from "@/i18n/I18nProvider";
@@ -224,10 +224,10 @@ export function EarningsPane() {
       className="flex min-w-0 flex-1 flex-col md:[&>div:last-child]:flex-1"
       data-testid="earnings-pane"
     >
-      <PaneHeader
+      <PageHeader
         title={t("Earnings")}
-        onBack={() => router.push(SETTINGS_HOME)}
-        hideBackOnWide
+        back={{ onBack: () => router.push(SETTINGS_HOME), hideFrom: "split" }}
+        headingLevel={2}
       />
       {loading ? (
         <EarningsSkeleton />

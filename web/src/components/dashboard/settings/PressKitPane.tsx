@@ -2,6 +2,7 @@
 
 // A designer's press kit: biography, contacts for verified press, whether
 // visitors see it, and the approved pictures.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { RemoveBadge } from "@/components/ui/RemoveBadge";
 import { FileInput } from "@/components/ui/Input";
 import { useRef, useState } from "react";
@@ -18,7 +19,7 @@ import { usePressKit } from "@/controllers/use-trade";
 import { useT } from "@/i18n/I18nProvider";
 import type { PressKit } from "@/models/entities/trade";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { PaneHeader, RowsSkeleton } from "./PaneParts";
+import { RowsSkeleton } from "./PaneParts";
 import { GroupTitle, SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 import { TextLine } from "./TradeParts";
@@ -248,10 +249,10 @@ function DesignerPressKit() {
       className="flex min-w-0 flex-1 flex-col"
       data-testid="press-kit-pane"
     >
-      <PaneHeader
+      <PageHeader
         title={t("pressKitTitle")}
-        onBack={() => router.push(SETTINGS_HOME)}
-        hideBackOnWide
+        back={{ onBack: () => router.push(SETTINGS_HOME), hideFrom: "split" }}
+        headingLevel={2}
       />
       {kit.state.status === "loading" ? (
         <RowsSkeleton sections={[3]} />
@@ -280,10 +281,10 @@ export function PressKitPane() {
       className="flex min-w-0 flex-1 flex-col"
       data-testid="press-kit-pane"
     >
-      <PaneHeader
+      <PageHeader
         title={t("pressKitTitle")}
-        onBack={() => router.push(SETTINGS_HOME)}
-        hideBackOnWide
+        back={{ onBack: () => router.push(SETTINGS_HOME), hideFrom: "split" }}
+        headingLevel={2}
       />
       <EmptyState
         context="notice"

@@ -2,6 +2,7 @@
 
 // Edit Profile (B7, C9): name, username and bio. The username can change
 // once in 30 days.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { Field } from "@/components/ui/FormRow";
 import { Input } from "@/components/ui/Input";
 import clsx from "clsx";
@@ -11,7 +12,7 @@ import { ApiError } from "@/lib/api";
 import { liveHost, profileAddress } from "@/lib/profile-address";
 import { Button } from "@/components/ui/Button";
 import { useToasts } from "../toast-context";
-import { PaneFormSkeleton, PaneHeader, PANE_FORM } from "./PaneParts";
+import { PaneFormSkeleton, PANE_FORM } from "./PaneParts";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
 import { ProfilePhotoField } from "./ProfilePhotoField";
@@ -86,10 +87,10 @@ export function EditProfilePane() {
       className="flex min-w-0 flex-1 flex-col"
       data-testid="profile-pane"
     >
-      <PaneHeader
+      <PageHeader
         title={t("Edit Profile")}
-        onBack={() => router.push(SETTINGS_HOME)}
-        hideBackOnWide
+        back={{ onBack: () => router.push(SETTINGS_HOME), hideFrom: "split" }}
+        headingLevel={2}
       />
       {loading ? (
         <PaneFormSkeleton avatar boxed fields={["line", "helper", "tall"]} />

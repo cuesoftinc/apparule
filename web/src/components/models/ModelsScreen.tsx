@@ -39,10 +39,6 @@ export function ModelsScreen() {
     <AppPage>
       <PageHeader
         title={t("Models")}
-        phoneBack={{
-          label: N_("Back to Explore"),
-          onBack: () => router.push("/dashboard/explore"),
-        }}
         back={{
           label: N_("Back to Explore"),
           onBack: () => router.push("/dashboard/explore"),

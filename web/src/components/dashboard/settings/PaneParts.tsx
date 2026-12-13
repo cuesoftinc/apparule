@@ -3,66 +3,8 @@
 // Shared pane parts: header with optional back, skeleton rows, the error
 // state and the underline field used by every settings form (Figma Web 09).
 import { Bone } from "@/components/ui/Skeleton";
-import { IconButton } from "@/components/ui/IconButton";
-import { PHONE_TOP_BAR } from "@/components/ui/FloatingBar";
-import { useHideOnScroll } from "@/components/ui/useHideOnScroll";
 import clsx from "clsx";
-import { ChevronLeft } from "@/components/icons";
 import { useT } from "@/i18n/I18nProvider";
-import { N_ } from "@/i18n/marker";
-
-export function PaneHeader({
-  title,
-  onBack,
-  backLabel = N_("Back"),
-  hideBackOnWide = false,
-  headingLevel = 2,
-}: {
-  title: string;
-  onBack?: () => void;
-  backLabel?: string;
-  /** The list pane is beside this one, so the back arrow only shows on a phone. */
-  hideBackOnWide?: boolean;
-  headingLevel?: 1 | 2;
-}) {
-  const Heading = headingLevel === 1 ? "h1" : "h2";
-  const { barProps } = useHideOnScroll({ below: 744 });
-  // Under 744 the phone header (title centred, arrow at the left); from 744
-  // the title sits left at the pane's content edge: the page's Title/24 with
-  // its arrow while the pane is the page (744 to 879), and the pane's
-  // Title/20 beside the list from 880, as Orders and Ads draw them. The
-  // arrow's glyph, not its hit area, starts on the edge.
-  return (
-    <header
-      {...barProps}
-      data-pane-header=""
-      className={clsx(
-        PHONE_TOP_BAR,
-        "flex h-top-bar shrink-0 items-center justify-center px-page",
-        "md:h-auto md:min-h-10 md:justify-start md:gap-3 md:pb-0",
-      )}
-    >
-      {onBack ? (
-        <IconButton
-          size="md"
-          type="button"
-          onClick={onBack}
-          aria-label={backLabel}
-          className={clsx(
-            "absolute start-3 top-2 shrink-0",
-            "md:static md:-my-0.5 md:-ms-4.5 md:-me-0.5",
-            hideBackOnWide && "min-[880px]:hidden",
-          )}
-        >
-          <ChevronLeft size={24} aria-hidden />
-        </IconButton>
-      ) : null}
-      <Heading className="truncate text-body-lg font-semibold text-text md:min-w-0 md:flex-1 md:font-display md:text-title-lg min-[880px]:text-title">
-        {title}
-      </Heading>
-    </header>
-  );
-}
 
 /**
  * Readable width for a pane's form beside the Settings list (from 880),

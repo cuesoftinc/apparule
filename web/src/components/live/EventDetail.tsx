@@ -6,6 +6,7 @@
 // bottom edge from 880 while the pane scrolls. Under 744 the phone draws its
 // back arrow on the cover (or a centred header over a state); from 744 the
 // event's own route has the page's title row instead (live-page ItemTitleRow).
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { ButtonLink } from "@/components/ui/Button";
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
@@ -95,23 +96,6 @@ function InfoRow({ icon, children }: { icon: ReactNode; children: ReactNode }) {
       <span className="shrink-0">{icon}</span>
       <span className="min-w-0">{children}</span>
     </p>
-  );
-}
-
-function PaneHeader({ title }: { title: string }) {
-  const t = useT();
-  return (
-    <header className="grid h-[76px] grid-cols-[1fr_auto_1fr] items-center px-page pt-4 md:hidden">
-      <Link
-        href={EVENTS_HOME}
-        aria-label={t("Back to events")}
-        className={iconButtonClass("md")}
-      >
-        <ChevronLeft size={24} aria-hidden />
-      </Link>
-      <h2 className="text-body-lg font-bold text-text">{title}</h2>
-      <span />
-    </header>
   );
 }
 
@@ -536,7 +520,12 @@ export function EventDetail({
   if (state.status === "error") {
     return (
       <div data-testid="event-detail" data-state="error" className={PANE}>
-        <PaneHeader title={t("Event")} />
+        <PageHeader
+          title={t("Event")}
+          headingLevel={2}
+          back={{ label: t("Back to events"), href: EVENTS_HOME }}
+          className="md:hidden"
+        />
         <AdsStateMessage
           bodyClassName="max-w-[280px]"
           kind={state.offline ? "offline" : "error"}
@@ -552,7 +541,12 @@ export function EventDetail({
   if (state.status === "denied" || !state.data) {
     return (
       <div data-testid="event-detail" data-state="denied" className={PANE}>
-        <PaneHeader title={t("Event")} />
+        <PageHeader
+          title={t("Event")}
+          headingLevel={2}
+          back={{ label: t("Back to events"), href: EVENTS_HOME }}
+          className="md:hidden"
+        />
         <AdsStateMessage
           bodyClassName="max-w-[280px]"
           kind="denied"

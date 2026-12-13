@@ -8,15 +8,9 @@
 import { SectionHead } from "@/components/ui/SectionHead";
 import { Chip } from "@/components/ui/Chip";
 import { ButtonLink } from "@/components/ui/Button";
-import { IconButton } from "@/components/ui/IconButton";
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
-import {
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  CircleAlert,
-} from "@/components/icons";
+import { Check, ChevronRight, CircleAlert } from "@/components/icons";
 import Link from "next/link";
 import type { UnitSystem } from "@/lib/height";
 import {
@@ -40,37 +34,6 @@ import { PillBadge } from "@/components/ui/StatusPill";
 
 export const HELP_HREF = SUPPORT_PATH;
 export const ACCOUNT_DATA_HREF = "/dashboard/settings/account";
-
-/** The phone header: back arrow, title and Help, above the summary card. */
-export function MeasurementsHeader({
-  onBack,
-  title,
-  className,
-}: {
-  onBack: () => void;
-  /** The page's own name, as the page header from 744 reads it. */
-  title?: string;
-  className: string;
-}) {
-  const t = useT();
-  return (
-    <header className={clsx("-mb-3 h-top-bar items-center", className)}>
-      <IconButton
-        size="sm"
-        type="button"
-        onClick={onBack}
-        aria-label={t("Back")}
-        className="-ms-1"
-      >
-        <ChevronLeft size={24} aria-hidden />
-      </IconButton>
-      <h1 className="flex-1 text-center text-body-lg font-semibold text-text">
-        {title ?? t("Your Measurements")}
-      </h1>
-      <VaultHelpLink className="max-sm:invisible" />
-    </header>
-  );
-}
 
 /** Help, on the phone header and on the page header from 744. */
 export function VaultHelpLink({ className }: { className?: string }) {

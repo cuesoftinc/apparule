@@ -2,6 +2,7 @@
 
 // Press account: outlet details, the staff check and its badge, the passes
 // asked for and the early access replays.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Newspaper, Play, X } from "@/components/icons";
@@ -10,7 +11,7 @@ import { Button } from "@/components/ui/Button";
 import { usePress } from "@/controllers/use-trade";
 import { useT } from "@/i18n/I18nProvider";
 import type { AccreditationState, PressProfile } from "@/models/entities/trade";
-import { PaneHeader, RowsSkeleton } from "./PaneParts";
+import { RowsSkeleton } from "./PaneParts";
 import { GroupTitle, SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 import {
@@ -167,10 +168,10 @@ export function PressPane() {
       className="flex min-w-0 flex-1 flex-col"
       data-testid="press-pane"
     >
-      <PaneHeader
+      <PageHeader
         title={t("pressTitle")}
-        onBack={() => router.push(SETTINGS_HOME)}
-        hideBackOnWide
+        back={{ onBack: () => router.push(SETTINGS_HOME), hideFrom: "split" }}
+        headingLevel={2}
       />
       {noAccess ? (
         noAccess

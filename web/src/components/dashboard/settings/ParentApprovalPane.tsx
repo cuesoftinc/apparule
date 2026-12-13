@@ -4,6 +4,7 @@
 // the newest link went, and a new link until a parent or guardian approves.
 // Once a parent declined, a new link goes only to that parent. The Settings
 // pane, and the whole screen of a held account (ParentHold).
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -34,7 +35,7 @@ import { NotificationRow } from "@/components/ui/NotificationRow";
 import { PRIVACY_NOTICE_URL, TERMS_URL } from "@/lib/support";
 import type { Account } from "@/models";
 import { useToasts } from "../toast-context";
-import { ListSkeleton, PaneHeader } from "./PaneParts";
+import { ListSkeleton } from "./PaneParts";
 import { GroupTitle, SettingsRow } from "./SettingsRow";
 import { HELP_ICON, SETTINGS_HOME, SUPPORT_HREF } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
@@ -119,11 +120,10 @@ export function ParentApprovalView({
       className="flex min-w-0 flex-1 flex-col"
       data-testid="parent-approval-pane"
     >
-      <PaneHeader
+      <PageHeader
         title={PARENT_APPROVAL}
-        headingLevel={held ? 1 : undefined}
-        onBack={onBack}
-        hideBackOnWide={!held}
+        back={{ onBack, hideFrom: held ? undefined : "split" }}
+        headingLevel={held ? 1 : 2}
       />
       {loading ? (
         <ListSkeleton />

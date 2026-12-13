@@ -2,15 +2,13 @@
 
 // Orders and Samples (R122): what the account asked a designer for as a
 // buyer, and what buyers asked of it as a designer, with each one's state.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PagedFooter } from "@/components/ui/PagedFooter";
 import { Chip } from "@/components/ui/Chip";
-import {
-  PaneHeader,
-  RowsSkeleton,
-} from "@/components/dashboard/settings/PaneParts";
+import { RowsSkeleton } from "@/components/dashboard/settings/PaneParts";
 import {
   useSampleRequests,
   useWholesaleOrders,
@@ -144,10 +142,9 @@ export function WholesaleDeskScreen() {
       className="mx-auto flex min-w-0 max-w-[640px] flex-1 flex-col"
       data-testid="wholesale-desk"
     >
-      <PaneHeader
+      <PageHeader
         title={t("Orders and Samples")}
-        onBack={() => router.back()}
-        headingLevel={1}
+        back={{ onBack: () => router.back() }}
       />
       <div className="flex flex-wrap gap-2 px-4 pb-3 pt-1">
         {TABS.map((item) => (

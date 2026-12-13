@@ -3,6 +3,7 @@
 // Become a Designer (B8, C13): brand name, location and link, the terms, then
 // Submit Application enables the designer profile. Submitted, Error and
 // Loading are states of the same pane.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { Field } from "@/components/ui/FormRow";
 import { Input } from "@/components/ui/Input";
 import { Pressable } from "@/components/ui/Pressable";
@@ -17,7 +18,7 @@ import { TERMS_URL } from "@/lib/support";
 import { parseLocation } from "@/lib/parse-location";
 import { useCountries } from "@/controllers/use-countries";
 import { Button } from "@/components/ui/Button";
-import { ListSkeleton, PANE_FORM, PaneHeader } from "./PaneParts";
+import { ListSkeleton, PANE_FORM } from "./PaneParts";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useT } from "@/i18n/I18nProvider";
 
@@ -97,7 +98,11 @@ export function BecomeDesignerPane() {
       className="flex min-w-0 flex-1 flex-col"
       data-testid="designer-pane"
     >
-      <PaneHeader title={title} onBack={back} hideBackOnWide />
+      <PageHeader
+        title={title}
+        back={{ onBack: back, hideFrom: "split" }}
+        headingLevel={2}
+      />
       {application.phase === "submitted" ? (
         <Sent
           title={t("Welcome, designer")}

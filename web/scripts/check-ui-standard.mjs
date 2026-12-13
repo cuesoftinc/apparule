@@ -168,6 +168,13 @@ const COPY_HOME =
  * name anywhere else is a copy coming back. Value: the one file that may
  * declare it. */
 const FOLDED = {
+  PaneHeader: "-",
+  LivePageHeader: "-",
+  AdsPageHeader: "-",
+  AdsHeader: "-",
+  PhoneBackHeader: "-",
+  MeasurementsHeader: "-",
+  ReportPaneHeader: "-",
   BannerRow: "src/components/ui/NoticeRow.tsx",
   Notice: "-",
   PaneError: "-",

@@ -5,6 +5,7 @@
 // tries), then Confirm Account attaches it. Render-only over usePayoutAccount.
 // The banks are the API's for the profile's own country: with no country the
 // pane asks for one, and where payouts do not reach yet it says so.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { Field } from "@/components/ui/FormRow";
 import { Input } from "@/components/ui/Input";
 import { activeLocale } from "@/i18n/active";
@@ -24,7 +25,7 @@ import { Select } from "@/components/ui/Select";
 import { useToasts } from "../toast-context";
 import type { PayoutBanks } from "@/models";
 import { designerRepo } from "@/models/repositories/designer-repo";
-import { PaneFormSkeleton, PANE_FORM, PaneHeader } from "./PaneParts";
+import { PaneFormSkeleton, PANE_FORM } from "./PaneParts";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ConnectPayouts } from "./ConnectPayouts";
 import { SETTINGS_HOME } from "./settings-nav";
@@ -141,10 +142,10 @@ export function PayoutAccountPane() {
       className="flex min-w-0 flex-1 flex-col"
       data-testid="payout-pane"
     >
-      <PaneHeader
+      <PageHeader
         title={t("Payout Account")}
-        onBack={() => router.push(SETTINGS_HOME)}
-        hideBackOnWide
+        back={{ onBack: () => router.push(SETTINGS_HOME), hideFrom: "split" }}
+        headingLevel={2}
       />
       {!designer ? (
         <EmptyState

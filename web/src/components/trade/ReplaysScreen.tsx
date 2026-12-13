@@ -1,13 +1,11 @@
 "use client";
 
 // Replays held for verified press: the list, and the one being played.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Play } from "@/components/icons";
-import {
-  PaneHeader,
-  RowsSkeleton,
-} from "@/components/dashboard/settings/PaneParts";
+import { RowsSkeleton } from "@/components/dashboard/settings/PaneParts";
 import { SettingsRow } from "@/components/dashboard/settings/SettingsRow";
 import { HlsVideo } from "@/components/media/HlsVideo";
 import { useHlsSupported } from "@/components/media/use-hls";
@@ -63,10 +61,9 @@ export function ReplaysScreen() {
       className="mx-auto flex min-w-0 max-w-[640px] flex-1 flex-col"
       data-testid="press-replays"
     >
-      <PaneHeader
+      <PageHeader
         title={t("pressReplaysTitle")}
-        onBack={() => router.back()}
-        headingLevel={1}
+        back={{ onBack: () => router.back() }}
       />
       {state.status === "loading" ? (
         <RowsSkeleton sections={[3]} />

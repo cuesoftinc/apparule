@@ -2,6 +2,7 @@
 
 // The Settings list (Figma Web 09): Account, App and Designers rows with the
 // pane each opens highlighted, the Height Unit switch and Log Out.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { UnitSwitch } from "@/components/ui/UnitSwitch";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ShieldCheck } from "@/components/icons";
@@ -18,7 +19,6 @@ import {
   parentConsentLabel,
   waitingForParent,
 } from "@/components/parent-consent/parent-consent-copy";
-import { PaneHeader } from "./PaneParts";
 import { GroupTitle, SettingsRow } from "./SettingsRow";
 import {
   ACCOUNT_SECTION,
@@ -103,10 +103,13 @@ export function SettingsList({
       className="flex min-w-0 flex-col min-[880px]:min-h-0 min-[880px]:flex-1"
     >
       {header ? (
-        <PaneHeader
+        <PageHeader
           title={t("Settings")}
-          onBack={showBack ? goBack : undefined}
-          backLabel={t("Back to profile")}
+          back={{
+            label: t("Back to profile"),
+            onBack: showBack ? goBack : undefined,
+          }}
+          headingLevel={2}
         />
       ) : null}
       <div className="flex flex-col min-[880px]:min-h-0 min-[880px]:flex-1 min-[880px]:overflow-y-auto min-[880px]:pb-2">

@@ -4,6 +4,7 @@
 // nearby designers, the country is needed for payouts and pricing; none of it
 // is shown on the profile. No country is assumed: a city or state waits for
 // one, and a country alone is a location (payouts need only it). The countries are the API's (GET /countries).
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { Field } from "@/components/ui/FormRow";
 import { Input } from "@/components/ui/Input";
 import clsx from "clsx";
@@ -14,7 +15,7 @@ import { safeReturnPath } from "@/lib/return-path";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
 import { useToasts } from "../toast-context";
-import { PaneHeader, PANE_FORM } from "./PaneParts";
+import { PANE_FORM } from "./PaneParts";
 import { PaneFormSkeleton } from "./PaneParts";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
@@ -78,10 +79,10 @@ export function LocationPane() {
       className="flex min-w-0 flex-1 flex-col"
       data-testid="location-pane"
     >
-      <PaneHeader
+      <PageHeader
         title={t("Profile Location")}
-        onBack={() => router.push(SETTINGS_HOME)}
-        hideBackOnWide
+        back={{ onBack: () => router.push(SETTINGS_HOME), hideFrom: "split" }}
+        headingLevel={2}
       />
       {loading ? (
         <PaneFormSkeleton intro={2} fields={3} />

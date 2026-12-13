@@ -179,7 +179,8 @@ export function NotificationsView() {
     <AppPage fill={!listless}>
       <PageHeader
         title={t("Notifications")}
-        phoneBack={{
+        back={{
+          hideFrom: "md",
           label: N_("Back to home"),
           onBack: () => router.push("/dashboard"),
         }}

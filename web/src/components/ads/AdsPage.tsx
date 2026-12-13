@@ -6,10 +6,10 @@
 // scaffold's content column with the title left at its edge, the content in
 // a readable main column and, from 1024, an aside column beside it. Empty,
 // error and no-access messages sit in <PageState>, centred in the space left.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import clsx from "clsx";
 import type { ReactNode } from "react";
 import { AppPage, PageBody } from "@/components/dashboard/page-scaffold";
-import { AdsPageHeader } from "./AdsPageHeader";
 
 export function AdsPage({
   children,
@@ -34,11 +34,11 @@ export function AdsPage({
   return (
     <AppPage className={clsx("max-md:px-6 max-md:pb-10", className)}>
       <div data-testid={testId} data-state={state} className="contents">
-        <AdsPageHeader
+        <PageHeader
           title={title}
-          backHref={backHref}
-          backLabel={backLabel}
+          back={{ href: backHref, label: backLabel }}
           action={action}
+          className="max-md:-mx-6"
         />
         {children}
       </div>

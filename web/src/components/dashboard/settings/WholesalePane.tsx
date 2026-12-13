@@ -2,6 +2,7 @@
 
 // A designer's wholesale terms: whether buyers see the collection, the
 // minimum order and the lead time.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Tag } from "@/components/icons";
@@ -14,7 +15,7 @@ import { useT } from "@/i18n/I18nProvider";
 import type { WholesaleTerms } from "@/models/entities/trade";
 import { WholesaleLooks } from "./WholesaleLooks";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { PaneHeader, RowsSkeleton } from "./PaneParts";
+import { RowsSkeleton } from "./PaneParts";
 import { SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 import { TextLine } from "./TradeParts";
@@ -116,10 +117,10 @@ function DesignerWholesale() {
       className="flex min-w-0 flex-1 flex-col"
       data-testid="wholesale-pane"
     >
-      <PaneHeader
+      <PageHeader
         title={t("wholesaleSettingsTitle")}
-        onBack={() => router.push(SETTINGS_HOME)}
-        hideBackOnWide
+        back={{ onBack: () => router.push(SETTINGS_HOME), hideFrom: "split" }}
+        headingLevel={2}
       />
       {settings.state.status === "loading" ? (
         <RowsSkeleton sections={[3]} />
@@ -151,10 +152,10 @@ export function WholesalePane() {
       className="flex min-w-0 flex-1 flex-col"
       data-testid="wholesale-pane"
     >
-      <PaneHeader
+      <PageHeader
         title={t("wholesaleSettingsTitle")}
-        onBack={() => router.push(SETTINGS_HOME)}
-        hideBackOnWide
+        back={{ onBack: () => router.push(SETTINGS_HOME), hideFrom: "split" }}
+        headingLevel={2}
       />
       <EmptyState
         context="notice"

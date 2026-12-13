@@ -6,6 +6,7 @@
 // shows at a time, the event on its own route with its own title row. A list
 // that is empty or failed takes the whole body, its state centred in the
 // space left. Under 744 the phone layout is kept as drawn.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import clsx from "clsx";
 import { Calendar } from "@/components/icons";
 import { useCallback, useState } from "react";
@@ -31,7 +32,6 @@ import { PillLink } from "./organiser-parts";
 import {
   ItemTitleRow,
   LIVE_PHONE_COLUMN,
-  LivePageHeader,
   LiveState,
   SPLIT_LIST,
 } from "./live-page";
@@ -212,7 +212,7 @@ export function EventsScreen({
             selectedId && "hidden min-[880px]:flex",
           )}
         >
-          <LivePageHeader
+          <PageHeader
             title={t("Events")}
             back={{ label: N_("Back to runways"), href: "/dashboard/live" }}
             action={<HostAction />}

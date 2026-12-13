@@ -3,12 +3,12 @@
 // Event Attendees (LV8): the guest list, Going or Interested, with a search
 // field and a role filter. The host reads it all; a guest reads names and
 // avatars when the host turned the list on.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { IconButton } from "@/components/ui/IconButton";
 import { Button } from "@/components/ui/Button";
 import { BareInput } from "@/components/ui/Input";
 import { Lock, Search, SlidersHorizontal, Users } from "@/components/icons";
 import { useMemo, useState } from "react";
-import { AdsHeader } from "@/components/ads/AdsHeader";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { Chip } from "@/components/ui/Chip";
 import { PagedFooter } from "@/components/ui/PagedFooter";
@@ -129,10 +129,12 @@ export function AttendeesScreen({ id }: { id: string }) {
   const empty = state.status === "ready" && state.data.length === 0;
   return (
     <LiveColumn testId="attendees" state={empty ? "empty" : state.status}>
-      <AdsHeader
+      <PageHeader
         title={t("Attendees")}
-        backHref={`/dashboard/events/${id}`}
-        backLabel={t("Back to the event")}
+        back={{
+          href: `/dashboard/events/${id}`,
+          label: t("Back to the event"),
+        }}
       />
       {state.status === "denied" ? (
         <AdsStateMessage

@@ -1,6 +1,7 @@
 "use client";
 
 // Buyer account: store details, the staff check and the way into inquiries.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { Pressable } from "@/components/ui/Pressable";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -11,7 +12,7 @@ import { Button } from "@/components/ui/Button";
 import { useBuyer } from "@/controllers/use-trade";
 import { useT } from "@/i18n/I18nProvider";
 import type { BuyerProfile, StoreType } from "@/models/entities/trade";
-import { PaneHeader, RowsSkeleton } from "./PaneParts";
+import { RowsSkeleton } from "./PaneParts";
 import { SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 import {
@@ -170,10 +171,10 @@ export function BuyerPane() {
       className="flex min-w-0 flex-1 flex-col"
       data-testid="buyer-pane"
     >
-      <PaneHeader
+      <PageHeader
         title={t("buyerTitle")}
-        onBack={() => router.push(SETTINGS_HOME)}
-        hideBackOnWide
+        back={{ onBack: () => router.push(SETTINGS_HOME), hideFrom: "split" }}
+        headingLevel={2}
       />
       {noAccess ? (
         noAccess

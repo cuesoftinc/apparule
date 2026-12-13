@@ -6,6 +6,7 @@
 // the title at the content edge, the tiles a grid across the column and the
 // fashion weeks side by side; states centre in the space left. Under 744
 // the phone layout is kept as drawn.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { Radio } from "@/components/icons";
 import { useState, type ReactNode } from "react";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
@@ -27,7 +28,7 @@ import {
   TileGrid,
   TileGridSkeleton,
 } from "./live-parts";
-import { LIVE_PHONE_COLUMN, LivePageHeader, LiveState } from "./live-page";
+import { LIVE_PHONE_COLUMN, LiveState } from "./live-page";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 import { SectionHead } from "@/components/ui/SectionHead";
@@ -245,7 +246,7 @@ export function RunwaysScreen({ initial }: { initial?: string }) {
         data-state={noRunways ? "empty" : state.status}
         className="flex flex-1 flex-col"
       >
-        <LivePageHeader
+        <PageHeader
           title={t("Runways")}
           back={{ label: N_("Back to Explore"), href: "/dashboard/explore" }}
         />

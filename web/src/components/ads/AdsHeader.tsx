@@ -4,11 +4,7 @@
 // optional action on the right (Receipts, End).
 import { Pressable } from "@/components/ui/Pressable";
 import Link from "next/link";
-import { ChevronLeft } from "@/components/icons";
 import type { ReactNode } from "react";
-import clsx from "clsx";
-import { N_ } from "@/i18n/marker";
-import { iconButtonClass } from "@/components/ui/IconButton";
 
 const ACTION =
   "cursor-pointer rounded-card px-2 py-1 text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none md:-me-2";
@@ -33,42 +29,5 @@ export function AdsHeaderAction({
     <Pressable type="button" onClick={onClick} className={ACTION}>
       {children}
     </Pressable>
-  );
-}
-
-export function AdsHeader({
-  title,
-  backHref,
-  backLabel = N_("Back"),
-  action,
-  bar = false,
-  className,
-}: {
-  title: string;
-  backHref: string;
-  backLabel?: string;
-  action?: ReactNode;
-  /** The phone top bar's height, as the scaffold's header draws it. */
-  bar?: boolean;
-  className?: string;
-}) {
-  return (
-    <header
-      className={clsx(
-        "grid grid-cols-[1fr_auto_1fr] items-center",
-        bar ? "h-top-bar" : "h-[76px] pt-4",
-        className,
-      )}
-    >
-      <Link
-        href={backHref}
-        aria-label={backLabel}
-        className={iconButtonClass("md")}
-      >
-        <ChevronLeft size={24} aria-hidden />
-      </Link>
-      <h1 className="text-body-lg font-bold text-text">{title}</h1>
-      <div className="justify-self-end">{action}</div>
-    </header>
   );
 }
