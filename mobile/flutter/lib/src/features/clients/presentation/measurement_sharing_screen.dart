@@ -12,7 +12,8 @@ import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/error_state.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
-import 'package:apparule/src/core/ui/skeleton_row.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -111,10 +112,43 @@ class _MeasurementSharingScreenState
       if (pages == null || items == null) {
         return ListView(
           physics: const NeverScrollableScrollPhysics(),
-          children: const <Widget>[
-            SkeletonRow(kind: SkeletonRowKind.person),
-            SkeletonRow(kind: SkeletonRowKind.person),
-            SkeletonRow(kind: SkeletonRowKind.person),
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpaceTokens.s16,
+                AppSpaceTokens.s8,
+                AppSpaceTokens.s16,
+                0,
+              ),
+              child: SkeletonText(style: type.body, lines: 3),
+            ),
+            const AppSectionHeadSkeleton(),
+            const AppFlatRowSkeleton(
+              trailing: Skeleton.block(width: 56, height: 40, radius: 20),
+            ),
+            const AppSectionHeadSkeleton(),
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpaceTokens.s16,
+              ),
+              child: Row(
+                spacing: AppSpaceTokens.s12,
+                children: <Widget>[
+                  Expanded(
+                    child: Skeleton.block(
+                      width: double.infinity,
+                      height: kFieldMinHeight,
+                      radius: context.appRadii.md,
+                    ),
+                  ),
+                  Skeleton.block(
+                    width: 88,
+                    height: kFieldMinHeight,
+                    radius: context.appRadii.md,
+                  ),
+                ],
+              ),
+            ),
           ],
         );
       }
@@ -249,6 +283,7 @@ class _MeasurementSharingScreenState
           PagedFooter<MeasurementShare>(
             state: pages,
             onRetry: () => unawaited(notifier.retry()),
+            skeleton: const AppFlatRowSkeleton(),
           ),
         ],
       );

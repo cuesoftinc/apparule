@@ -112,7 +112,7 @@ class _FashionWeekScreenState extends ConsumerState<FashionWeekScreen> {
     final events = _events ?? detail.runways.isEmpty;
     final showRunways = !events;
     final notifier = ref.read(weekEventsProvider(widget.id).notifier);
-    return PagedChildrenView<Event>(
+    return PagedChildrenView<Event>(skeleton: const SizedBox(),
       // The runways chip shows no events to page.
       state: showRunways ? const PagedState<Event>() : page,
       notifier: notifier,

@@ -165,7 +165,7 @@ class ReviewsList extends ConsumerWidget {
     }
     return SizedBox(
       height: MediaQuery.sizeOf(context).height * _listShare,
-      child: PagedChildrenView<Review>(
+      child: PagedChildrenView<Review>(skeleton: const SizedBox(),
         state: page,
         notifier: notifier,
         padding: EdgeInsets.zero,

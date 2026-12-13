@@ -186,7 +186,7 @@ class _OrdersPadListState extends ConsumerState<OrdersPadList> {
             loadMoreError: pages.loadMoreError,
           );
           final notifier = ref.read(ordersViewModelProvider.notifier);
-          return PagedListView<int>(
+          return PagedListView<int>(skeleton: const SizedBox(),
             state: rows,
             screenInsets: false,
             padding: const EdgeInsets.fromLTRB(

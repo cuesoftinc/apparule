@@ -110,7 +110,7 @@ class _Orders extends ConsumerWidget {
           icon: AppIcons.bag,
           title: l10n.wholesaleOrdersEmpty,
         ),
-      AsyncValue(:final value?) => PagedChildrenView<WholesaleOrder>(
+      AsyncValue(:final value?) => PagedChildrenView<WholesaleOrder>(skeleton: const SizedBox(),
         state: value,
         notifier: ref.read(wholesaleOrdersProvider.notifier),
         skeleton: const SkeletonFlatRow(value: true),
@@ -154,7 +154,7 @@ class _Samples extends ConsumerWidget {
           icon: AppIcons.shirt,
           title: l10n.wholesaleSamplesEmpty,
         ),
-      AsyncValue(:final value?) => PagedChildrenView<SampleRequest>(
+      AsyncValue(:final value?) => PagedChildrenView<SampleRequest>(skeleton: const SizedBox(),
         state: value,
         notifier: ref.read(sampleRequestsProvider.notifier),
         skeleton: const SkeletonFlatRow(value: true),

@@ -3,7 +3,9 @@ import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_switch.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_row.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -373,4 +375,91 @@ class AppFlatSkeleton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// AppFlatRowSkeleton — one [AppFlatRow]'s loading layout: the same 60 px
+/// row on the same inset with a 24 px icon slot when [icon] is set, the title
+/// and detail lines, and [trailing] (a button or chevron slot) when given.
+class AppFlatRowSkeleton extends StatelessWidget {
+  const AppFlatRowSkeleton({
+    this.icon = true,
+    this.detail = true,
+    this.trailing,
+    this.inset = AppLayoutTokens.pageMargin,
+    super.key,
+  });
+
+  final bool icon;
+  final bool detail;
+  final Widget? trailing;
+  final double inset;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: AppLayoutTokens.rowHeight),
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: inset,
+          vertical: AppSpaceTokens.s8,
+        ),
+        child: Row(
+          spacing: AppSpaceTokens.s16,
+          children: <Widget>[
+            if (icon)
+              const Skeleton.block(
+                width: AppIconTokens.md,
+                height: AppIconTokens.md,
+                round: true,
+              ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                spacing: AppSpaceTokens.s8,
+                children: <Widget>[
+                  const Skeleton.block(width: 160, height: 16),
+                  if (detail) const Skeleton.block(width: 110, height: 12),
+                ],
+              ),
+            ),
+            ?trailing,
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// AppSectionHeadSkeleton — [AppSectionHead]'s loading layout: the same 48 px
+/// row on the same inset with its title line as a [width] wide block.
+class AppSectionHeadSkeleton extends StatelessWidget {
+  const AppSectionHeadSkeleton({
+    this.width = 120,
+    this.spaced = false,
+    this.inset = AppLayoutTokens.pageMargin,
+    super.key,
+  });
+
+  final double width;
+  final bool spaced;
+  final double inset;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: 48),
+    child: Padding(
+      padding: EdgeInsetsDirectional.only(
+        start: inset,
+        end: inset,
+        top: spaced ? AppLayoutTokens.sectionGap : AppSpaceTokens.s8,
+        bottom: AppSpaceTokens.s8,
+      ),
+      child: Row(
+        children: <Widget>[
+          SkeletonText(style: context.appType.bodyStrong, width: width),
+        ],
+      ),
+    ),
+  );
 }

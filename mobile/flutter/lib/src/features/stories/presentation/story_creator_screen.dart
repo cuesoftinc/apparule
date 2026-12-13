@@ -502,6 +502,14 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                 ),
               ),
             ),
+          )
+        else if (_camera == _CameraState.starting)
+          Positioned.fill(
+            child: Semantics(
+              liveRegion: true,
+              label: context.l10n.storyCameraStarting,
+              child: const SkeletonFill(tone: SkeletonTone.onMedia),
+            ),
           ),
         Positioned.fromRect(
           rect: layout.card,
@@ -543,6 +551,14 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                   child: _cameraService.buildPreview(),
                 ),
               ),
+            ),
+          )
+        else if (_camera == _CameraState.starting)
+          Positioned.fill(
+            child: Semantics(
+              liveRegion: true,
+              label: context.l10n.storyCameraStarting,
+              child: const SkeletonFill(tone: SkeletonTone.onMedia),
             ),
           ),
         Positioned.fromRect(
@@ -595,8 +611,14 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
               ),
             ),
           )
-        else
-          const SkeletonFill(tone: SkeletonTone.onMedia),
+        else if (_camera == _CameraState.starting)
+          Positioned.fill(
+            child: Semantics(
+              liveRegion: true,
+              label: context.l10n.storyCameraStarting,
+              child: const SkeletonFill(tone: SkeletonTone.onMedia),
+            ),
+          ),
         const Positioned(
           left: 0,
           right: 0,

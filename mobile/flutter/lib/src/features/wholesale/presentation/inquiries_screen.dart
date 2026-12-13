@@ -40,7 +40,7 @@ class InquiriesScreen extends ConsumerWidget {
             icon: AppIcons.messages,
             title: l10n.inquiriesEmpty,
           ),
-        AsyncValue(:final value?) => PagedChildrenView<Inquiry>(
+        AsyncValue(:final value?) => PagedChildrenView<Inquiry>(skeleton: const SizedBox(),
           state: value,
           notifier: ref.read(inquiriesProvider.notifier),
           skeleton: const SkeletonFlatRow(value: true),

@@ -97,7 +97,7 @@ class _FashionWeeksScreenState extends ConsumerState<FashionWeeksScreen> {
     // The detail beside the list follows the filter.
     LiveListShown.report(context, <String>[for (final w in shown) w.id]);
     final notifier = ref.read(fashionWeeksListProvider.notifier);
-    return PagedChildrenView<FashionWeek>(
+    return PagedChildrenView<FashionWeek>(skeleton: const SizedBox(),
       state: page,
       notifier: notifier,
       skeleton: const FashionWeeksFooterSkeleton(),

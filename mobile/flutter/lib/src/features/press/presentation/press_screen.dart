@@ -283,7 +283,7 @@ class _PressBodyState extends ConsumerState<_PressBody> {
         children: children,
       );
     }
-    return PagedChildrenView<Accreditation>(
+    return PagedChildrenView<Accreditation>(skeleton: const SizedBox(),
       state: loaded,
       notifier: ref.read(myAccreditationsProvider.notifier),
       skeleton: const SkeletonFlatRow(),

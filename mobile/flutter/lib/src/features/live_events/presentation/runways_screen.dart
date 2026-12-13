@@ -160,7 +160,7 @@ class _Loaded extends StatelessWidget {
         if (show(RunwaysFilter.replays) && replays.isNotEmpty)
           (l10n.runwaysSectionReplays, replays, RunwaysFilter.replays),
       ];
-      return PagedChildrenView<LiveStream>(
+      return PagedChildrenView<LiveStream>(skeleton: const SizedBox(),
         state: page,
         notifier: notifier,
         skeleton: const RunwayTilesSkeleton(),
@@ -210,7 +210,7 @@ class _Loaded extends StatelessWidget {
       );
     }
 
-    return PagedChildrenView<LiveStream>(
+    return PagedChildrenView<LiveStream>(skeleton: const SizedBox(),
       state: page,
       notifier: notifier,
       skeleton: const RunwayTilesSkeleton(),

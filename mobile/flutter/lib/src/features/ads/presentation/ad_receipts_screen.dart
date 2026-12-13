@@ -153,7 +153,7 @@ class _AdReceiptsScreenState extends ConsumerState<AdReceiptsScreen> {
     final open = shown.contains(_open)
         ? _open
         : (shown.isEmpty ? null : shown.first);
-    final list = PagedChildrenView<Receipt>(
+    final list = PagedChildrenView<Receipt>(skeleton: const SizedBox(),
       state: page,
       notifier: ref.read(adsReceiptsProvider.notifier),
       children: <Widget>[

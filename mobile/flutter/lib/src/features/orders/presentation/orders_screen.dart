@@ -281,7 +281,7 @@ class _OrdersBody extends ConsumerWidget {
                   padding: const EdgeInsets.only(top: _filterRowHeight),
                   aboveTabBar: true,
                 )
-              : PagedListView<Order>(
+              : PagedListView<Order>(skeleton: const SizedBox(),
                   state: pages.copyWith(items: visible),
                   padding: _listPadding,
                   separatorBuilder: (context, index) =>
