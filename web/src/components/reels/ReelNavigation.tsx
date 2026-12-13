@@ -6,6 +6,7 @@ import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import { ChevronDown, ChevronUp } from "@/components/icons";
 import { useT } from "@/i18n/I18nProvider";
+import { iconButtonClass } from "@/components/ui/IconButton";
 
 export interface ReelNavigationProps {
   canPrev: boolean;
@@ -15,8 +16,7 @@ export interface ReelNavigationProps {
   className?: string;
 }
 
-const BUTTON =
-  "grid size-11 place-items-center rounded-pill bg-raised text-text transition-[transform,background-color] duration-120 ease-standard hover:bg-hover active:scale-90 active:bg-pressed disabled:opacity-40 motion-reduce:transition-none motion-reduce:active:scale-100";
+const BUTTON = iconButtonClass("md", "raised");
 
 export function ReelNavigation({
   canPrev,

@@ -4,6 +4,7 @@
 // failed in plain words, one Try Again. `master` draws the 64px disc, 18px
 // title and 44px button of the profile screens' frames.
 import clsx from "clsx";
+import type { ReactNode } from "react";
 import { CircleAlert, type IconComponent } from "@/components/icons";
 import { Button } from "./Button";
 import { N_ } from "@/i18n/marker";
@@ -15,6 +16,9 @@ export function ErrorState({
   icon: Icon = CircleAlert,
   onRetry,
   master = false,
+  fill = false,
+  onMedia = false,
+  children,
   className,
 }: {
   title: string;
@@ -24,6 +28,11 @@ export function ErrorState({
   icon?: IconComponent;
   onRetry: () => void;
   master?: boolean;
+  /** Fills the pane it sits in and centres on both axes. */
+  fill?: boolean;
+  /** The text sits over a photograph (the Reels pages). */
+  onMedia?: boolean;
+  children?: ReactNode;
   className?: string;
 }) {
   return (
@@ -33,6 +42,7 @@ export function ErrorState({
       className={clsx(
         "flex flex-col items-center text-center",
         master ? "gap-3 px-6 py-8" : "gap-2 px-8 py-12",
+        fill && "flex-1 justify-center py-16!",
         className,
       )}
     >
@@ -46,7 +56,8 @@ export function ErrorState({
       </span>
       <h2
         className={clsx(
-          "font-display text-text",
+          "font-display",
+          onMedia ? "text-on-media" : "text-text",
           master
             ? "text-body-lg font-medium leading-[22px]"
             : "text-body-lg font-bold",
@@ -56,7 +67,8 @@ export function ErrorState({
       </h2>
       <p
         className={clsx(
-          "text-body text-text-2",
+          "text-body",
+          onMedia ? "text-on-media-soft" : "text-text-2",
           master ? "w-[280px] max-w-full leading-[21px]" : "max-w-80",
         )}
       >
@@ -77,6 +89,7 @@ export function ErrorState({
           {retryLabel}
         </Button>
       )}
+      {children}
     </div>
   );
 }

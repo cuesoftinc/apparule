@@ -9,7 +9,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { currencySymbol, formatMoney } from "@/lib/format";
 import type { OwnLook } from "@/controllers/use-own-looks";
 import { CoverPicker } from "./CoverPicker";
-import { CreatorDialog } from "./CreatorDialog";
+import { Sheet } from "@/components/ui/Sheet";
 import { CreatorState } from "./CreatorState";
 import {
   DialogField,
@@ -67,7 +67,9 @@ export function ReelDetailsDialog({
 
   if (!designer) {
     return (
-      <CreatorDialog
+      <Sheet
+        centered
+        bare
         open
         onOpenChange={close}
         title={t("New Reel")}
@@ -83,13 +85,15 @@ export function ReelDetailsDialog({
           actionHref="/dashboard/designer/onboarding"
           onAction={onBecomeDesigner}
         />
-      </CreatorDialog>
+      </Sheet>
     );
   }
 
   if (loading) {
     return (
-      <CreatorDialog
+      <Sheet
+        centered
+        bare
         open
         onOpenChange={close}
         title={t("New Reel")}
@@ -110,14 +114,16 @@ export function ReelDetailsDialog({
           <Skeleton kind="line" className="mx-auto h-3! w-20! rounded-pill!" />
           <Skeleton kind="line" className="h-[50px]! rounded-card!" />
         </div>
-      </CreatorDialog>
+      </Sheet>
     );
   }
 
   const kept = trim.endMs - trim.startMs;
   const tooShort = kept < LIMITS.reel.minMs;
   return (
-    <CreatorDialog
+    <Sheet
+      centered
+      bare
       open
       onOpenChange={close}
       title={t("New Reel")}
@@ -212,7 +218,7 @@ export function ReelDetailsDialog({
           </div>
         </div>
       </div>
-    </CreatorDialog>
+    </Sheet>
   );
 }
 

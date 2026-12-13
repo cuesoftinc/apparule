@@ -61,6 +61,7 @@ import { ReviewsLink } from "../reviews/ReviewsDialog";
 import { copyText } from "@/lib/copy-text";
 import { useT } from "@/i18n/I18nProvider";
 import { N_, tNow } from "@/i18n/marker";
+import { iconButtonClass } from "@/components/ui/IconButton";
 
 export type PostDetailVariant = "dialog" | "page";
 
@@ -100,8 +101,7 @@ const PLACE = {
   },
 } as const;
 
-const ICON_BTN =
-  "grid size-11 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none";
+const ICON_BTN = iconButtonClass("md");
 
 /** The Post bar: back chevron and a centred title (phone, permalink). */
 function PageBar({

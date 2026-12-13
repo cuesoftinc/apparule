@@ -5,7 +5,6 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Play } from "@/components/icons";
 import {
-  PaneError,
   PaneHeader,
   RowsSkeleton,
 } from "@/components/dashboard/settings/PaneParts";
@@ -16,6 +15,7 @@ import { usePressReplays } from "@/controllers/use-trade";
 import { PagedFooter } from "@/components/ui/PagedFooter";
 import { useT } from "@/i18n/I18nProvider";
 import type { PressReplay } from "@/models/entities/trade";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 function Player({ replay }: { replay: PressReplay }) {
   const t = useT();
@@ -75,7 +75,11 @@ export function ReplaysScreen() {
           {t("pressReplaysLocked")}
         </p>
       ) : state.status === "error" ? (
-        <PaneError title={t("pressLoadFailedTitle")} onRetry={replays.reload} />
+        <ErrorState
+          fill
+          title={t("pressLoadFailedTitle")}
+          onRetry={replays.reload}
+        />
       ) : state.data.length === 0 ? (
         <p className="px-page pt-2 text-body text-text-2">
           {t("pressReplaysEmpty")}

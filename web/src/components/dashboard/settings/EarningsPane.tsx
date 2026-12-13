@@ -13,12 +13,13 @@ import { payoutsAvailable, type EarningsEntry } from "@/models";
 import { useAuth } from "@/auth/AuthContext";
 import { useEarnings } from "@/controllers/use-earnings";
 import { formatMoney, moneyOptionsFor } from "@/lib/format";
-import { DesignerOnlyState, PaneError, PaneHeader } from "./PaneParts";
+import { DesignerOnlyState, PaneHeader } from "./PaneParts";
 import { Bone } from "@/components/ui/Skeleton";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useT } from "@/i18n/I18nProvider";
 import { N_, tNow } from "@/i18n/marker";
 import { pickLocale } from "@/i18n/active";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 const PAYOUT_HREF = "/dashboard/settings/payout";
 
@@ -247,7 +248,8 @@ export function EarningsPane() {
           onBecome={() => router.push("/dashboard/settings/designer")}
         />
       ) : error || !earnings ? (
-        <PaneError
+        <ErrorState
+          fill
           title={t("Couldn't load earnings")}
           onRetry={() => void reload()}
         />

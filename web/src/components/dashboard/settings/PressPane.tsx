@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/Button";
 import { usePress } from "@/controllers/use-trade";
 import { useT } from "@/i18n/I18nProvider";
 import type { AccreditationState, PressProfile } from "@/models/entities/trade";
-import { PaneError, PaneHeader, RowsSkeleton } from "./PaneParts";
+import { PaneHeader, RowsSkeleton } from "./PaneParts";
 import { GroupTitle, SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 import {
@@ -19,6 +19,7 @@ import {
   VerificationBlock,
   useRoleNoAccess,
 } from "./TradeParts";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 const STATE_KEY: Record<AccreditationState, string> = {
   requested: "accreditationRequested",
@@ -176,7 +177,11 @@ export function PressPane() {
       ) : press.state.status === "loading" ? (
         <RowsSkeleton sections={[3]} />
       ) : press.state.status !== "ready" ? (
-        <PaneError title={t("pressLoadFailedTitle")} onRetry={press.reload} />
+        <ErrorState
+          fill
+          title={t("pressLoadFailedTitle")}
+          onRetry={press.reload}
+        />
       ) : (
         <PressForm initial={press.profile} />
       )}

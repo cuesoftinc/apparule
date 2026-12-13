@@ -7,13 +7,13 @@ import { useRouter } from "next/navigation";
 import { Avatar } from "@/components/ui/Avatar";
 import { RoleBadges } from "@/components/ui/VerifiedBadge";
 import {
-  PaneError,
   PaneHeader,
   RowsSkeleton,
 } from "@/components/dashboard/settings/PaneParts";
 import { usePressPublicProfile } from "@/controllers/use-trade";
 import { useT } from "@/i18n/I18nProvider";
 import type { PressPublicProfile } from "@/models/entities/trade";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 const webAddress = (value: string) => /^https?:\/\/[^\s/]+/i.test(value);
 
@@ -107,7 +107,7 @@ export function PressProfileScreen({ username }: { username: string }) {
           {t("This press profile isn’t available.")}
         </p>
       ) : state.status === "error" ? (
-        <PaneError title={t("pressLoadFailedTitle")} onRetry={reload} />
+        <ErrorState fill title={t("pressLoadFailedTitle")} onRetry={reload} />
       ) : (
         <Profile profile={state.data} />
       )}

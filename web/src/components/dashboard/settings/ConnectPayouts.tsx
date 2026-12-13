@@ -11,10 +11,11 @@ import { ApiError } from "@/lib/api";
 import type { ConnectStatus } from "@/models";
 import { designerRepo } from "@/models/repositories/designer-repo";
 import { Button } from "@/components/ui/Button";
-import { PaneFormSkeleton, PaneError, PANE_FORM } from "./PaneParts";
+import { PaneFormSkeleton, PANE_FORM } from "./PaneParts";
 import clsx from "clsx";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 type State =
   | { phase: "loading" }
@@ -118,7 +119,8 @@ export function ConnectPayouts({ country }: { country: string }) {
   }
   if (state.phase === "failed") {
     return (
-      <PaneError
+      <ErrorState
+        fill
         title={t("Your payout status couldn’t be loaded")}
         onRetry={() => {
           setState({ phase: "loading" });

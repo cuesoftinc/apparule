@@ -28,7 +28,6 @@ import {
   DesignerOnlyState,
   PaneFormSkeleton,
   PANE_FORM,
-  PaneError,
   PaneHeader,
 } from "./PaneParts";
 import { ConnectPayouts } from "./ConnectPayouts";
@@ -36,6 +35,7 @@ import { SETTINGS_HOME } from "./settings-nav";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 import { tNow } from "@/i18n/marker";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 type BanksState =
   | { phase: "loading" }
@@ -167,7 +167,8 @@ export function PayoutAccountPane() {
       ) : where.phase === "loading" ? (
         <PaneFormSkeleton intro={2} fields={["line", "helper"]} />
       ) : where.phase === "failed" ? (
-        <PaneError
+        <ErrorState
+          fill
           title={t("Your banks couldn’t be loaded")}
           onRetry={retryBanks}
         />

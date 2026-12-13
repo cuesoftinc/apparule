@@ -11,7 +11,6 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Sheet } from "@/components/ui/Sheet";
 import {
-  PaneError,
   PaneHeader,
   RowsSkeleton,
 } from "@/components/dashboard/settings/PaneParts";
@@ -32,6 +31,7 @@ import {
   WHOLESALE_PATH,
   useWholesaleError,
 } from "./wholesale-parts";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 function AcceptSheet({
   order,
@@ -303,7 +303,11 @@ export function WholesaleOrderScreen({ id }: { id: string }) {
           {t("This order isn’t available.")}
         </p>
       ) : desk.state.status === "error" ? (
-        <PaneError title={t("pressLoadFailedTitle")} onRetry={desk.reload} />
+        <ErrorState
+          fill
+          title={t("pressLoadFailedTitle")}
+          onRetry={desk.reload}
+        />
       ) : (
         <Detail order={desk.state.data} desk={desk} />
       )}

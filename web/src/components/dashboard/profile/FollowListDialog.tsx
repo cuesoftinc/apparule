@@ -4,11 +4,8 @@
 // titled with the username, Followers and Following text tabs with an accent
 // underline, then UserRow lists with the Follow morph (MI-7). Loading rows,
 // the empty state and the error with Try Again are the list's own states.
-import { Pressable } from "@/components/ui/Pressable";
-import clsx from "clsx";
 import { Users } from "@/components/icons";
 import { useRouter } from "next/navigation";
-import { useRef, type KeyboardEvent } from "react";
 import type { UserSummary } from "@/models";
 import { useFollowList } from "@/controllers/use-public-profile";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -22,6 +19,7 @@ import type { UnfollowTarget } from "../UnfollowConfirmSheet";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 import { tNow } from "@/i18n/marker";
+import { TabList } from "@/components/ui/TabList";
 
 export type FollowListKind = "followers" | "following";
 
@@ -88,17 +86,8 @@ export function FollowListDialog({
   const following = useFollowList(username, "following", open);
   const router = useRouter();
   const { showToast } = useToasts();
-  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const active = kind ?? "followers";
   const list = active === "followers" ? followers : following;
-
-  function onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
-    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
-    event.preventDefault();
-    const next = active === "followers" ? "following" : "followers";
-    onKindChange(next);
-    tabRefs.current[next]?.focus();
-  }
 
   function followToggle(row: UserSummary) {
     list
@@ -126,46 +115,18 @@ export function FollowListDialog({
       title={username}
       size="compact"
     >
-      <div
-        role="tablist"
-        aria-label={t("Followers and Following")}
-        className="flex items-start justify-center gap-6 pt-1"
-      >
-        {TABS.map((tab) => {
-          const selected = tab.key === active;
-          return (
-            <Pressable
-              key={tab.key}
-              ref={(node) => {
-                tabRefs.current[tab.key] = node;
-              }}
-              role="tab"
-              type="button"
-              id={`follow-tab-${tab.key}`}
-              aria-selected={selected}
-              aria-controls="follow-panel"
-              tabIndex={selected ? 0 : -1}
-              onClick={() => onKindChange(tab.key)}
-              onKeyDown={onKeyDown}
-              className={clsx(
-                "flex h-11 flex-col items-center justify-center gap-1 rounded-card px-2.5 text-body font-semibold leading-5",
-                "transition-colors duration-120 ease-standard motion-reduce:transition-none",
-                "hover:bg-hover active:bg-pressed",
-                selected ? "text-text" : "text-text-2",
-              )}
-            >
-              {tab.label}
-              <span
-                aria-hidden
-                className={clsx(
-                  "h-[3px] w-6 rounded-pill",
-                  selected ? "bg-accent" : "bg-transparent",
-                )}
-              />
-            </Pressable>
-          );
-        })}
-      </div>
+      <TabList
+        tabs={TABS.map((tab) => ({
+          key: tab.key,
+          label: tab.label,
+          id: `follow-tab-${tab.key}`,
+          controls: "follow-panel",
+        }))}
+        value={active}
+        onChange={onKindChange}
+        label={t("Followers and Following")}
+        className="gap-6 pt-1"
+      />
       <div
         id="follow-panel"
         role="tabpanel"

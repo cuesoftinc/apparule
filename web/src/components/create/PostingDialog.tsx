@@ -6,7 +6,7 @@
 // or a limit is the lock message.
 import { Button } from "@/components/ui/Button";
 import type { PostJob } from "@/controllers/use-posting-job";
-import { CreatorDialog } from "./CreatorDialog";
+import { Sheet } from "@/components/ui/Sheet";
 import { CreatorState } from "./CreatorState";
 import { NotAcceptedBody, PostingRow } from "./PostingParts";
 import { useT } from "@/i18n/I18nProvider";
@@ -61,7 +61,9 @@ export function PostingDialog({
 
   if (job.phase === "refused") {
     return (
-      <CreatorDialog
+      <Sheet
+        centered
+        bare
         open
         onOpenChange={(open) => {
           if (!open) onDismiss();
@@ -83,13 +85,15 @@ export function PostingDialog({
           onReplace={onReplace}
           onTryAgain={onTryAgain}
         />
-      </CreatorDialog>
+      </Sheet>
     );
   }
 
   if (job.phase === "gone") {
     return (
-      <CreatorDialog
+      <Sheet
+        centered
+        bare
         open
         onOpenChange={(open) => {
           if (!open) onDone();
@@ -111,13 +115,15 @@ export function PostingDialog({
           actionLabel={t("Back to Home")}
           onAction={onHome}
         />
-      </CreatorDialog>
+      </Sheet>
     );
   }
 
   const failed = job.phase === "failed";
   return (
-    <CreatorDialog
+    <Sheet
+      centered
+      bare
       open
       onOpenChange={(open) => {
         if (!open) (failed ? onDismiss : onDone)();
@@ -183,6 +189,6 @@ export function PostingDialog({
           )}
         </div>
       </div>
-    </CreatorDialog>
+    </Sheet>
   );
 }

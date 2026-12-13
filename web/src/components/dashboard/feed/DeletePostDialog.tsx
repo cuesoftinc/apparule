@@ -5,8 +5,7 @@ import { useState } from "react";
 import type { Post } from "@/models";
 import { announcePostDeleted } from "@/controllers/post-events";
 import { postsRepo } from "@/models/repositories/posts-repo";
-import { Button } from "@/components/ui/Button";
-import { Sheet } from "@/components/ui/Sheet";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 import { useToasts } from "../toast-context";
@@ -43,37 +42,17 @@ export function DeletePostDialog({
   };
 
   return (
-    <Sheet
+    <ConfirmDialog
       open={post !== null}
       onOpenChange={onOpenChange}
       title={t("Delete Post?")}
-      centered
-      size="narrow"
-    >
-      <div className="flex flex-col gap-4">
-        <p className="text-body text-text-2">
-          {t(
-            "It leaves your profile and every feed, and it cannot be recovered.",
-          )}
-        </p>
-        <footer className="flex gap-2">
-          <Button
-            kind="secondary"
-            className="flex-1"
-            onClick={() => onOpenChange(false)}
-          >
-            {t("Cancel")}
-          </Button>
-          <Button
-            kind="destructive"
-            className="flex-1"
-            loading={busy}
-            onClick={() => void confirm()}
-          >
-            {t("Delete Post")}
-          </Button>
-        </footer>
-      </div>
-    </Sheet>
+      body={t(
+        "It leaves your profile and every feed, and it cannot be recovered.",
+      )}
+      confirmLabel={t("Delete Post")}
+      destructive
+      busy={busy}
+      onConfirm={confirm}
+    />
   );
 }

@@ -7,7 +7,6 @@ import { useRouter } from "next/navigation";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import {
-  PaneError,
   PaneHeader,
   RowsSkeleton,
 } from "@/components/dashboard/settings/PaneParts";
@@ -21,6 +20,7 @@ import {
   WHOLESALE_PATH,
   useWholesaleError,
 } from "./wholesale-parts";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 type Sheet = "approve" | "decline" | "ship";
 
@@ -148,7 +148,11 @@ export function WholesaleSampleScreen({ id }: { id: string }) {
           {t("This sample request isn’t available.")}
         </p>
       ) : desk.state.status === "error" ? (
-        <PaneError title={t("pressLoadFailedTitle")} onRetry={desk.reload} />
+        <ErrorState
+          fill
+          title={t("pressLoadFailedTitle")}
+          onRetry={desk.reload}
+        />
       ) : (
         <Detail sample={desk.state.data} desk={desk} />
       )}

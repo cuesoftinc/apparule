@@ -8,6 +8,7 @@ import { ChevronLeft } from "@/components/icons";
 import type { ReactNode } from "react";
 import clsx from "clsx";
 import { N_ } from "@/i18n/marker";
+import { iconButtonClass } from "@/components/ui/IconButton";
 
 const ACTION =
   "cursor-pointer rounded-card px-2 py-1 text-body font-semibold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none md:-me-2";
@@ -62,7 +63,7 @@ export function AdsHeader({
       <Link
         href={backHref}
         aria-label={backLabel}
-        className="grid size-10 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+        className={iconButtonClass("md")}
       >
         <ChevronLeft size={24} aria-hidden />
       </Link>

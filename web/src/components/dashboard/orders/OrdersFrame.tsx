@@ -25,7 +25,6 @@ import type { CommissionRequest } from "@/models";
 import { Chip } from "@/components/ui/Chip";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
-import { FeedTabs } from "@/components/ui/FeedTabs";
 import { PagedFooter } from "@/components/ui/PagedFooter";
 import { RequestCard } from "@/components/ui/RequestCard";
 import {
@@ -46,6 +45,7 @@ import {
 } from "./orders-copy";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { TabList } from "@/components/ui/TabList";
 
 interface OrdersFrameValue {
   role: OrdersRole;
@@ -176,7 +176,7 @@ function FrameBody({ children }: { children: ReactNode }) {
     <PageToolbar className={clsx(!listless && "min-[880px]:mt-0")}>
       <div className="flex w-full flex-col md:gap-3">
         {designerEnabled ? (
-          <FeedTabs
+          <TabList
             tabs={ROLE_TABS}
             value={role}
             onChange={setRole}

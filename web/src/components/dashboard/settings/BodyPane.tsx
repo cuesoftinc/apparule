@@ -10,11 +10,12 @@ import { BodyChoiceOptions } from "@/components/body-choice/BodyChoiceOptions";
 import { bodyChoiceOf, type BodyChoice } from "@/models/entities/account";
 import { Bone } from "@/components/ui/Skeleton";
 import { useToasts } from "../toast-context";
-import { PaneError, PaneHeader, PANE_FORM } from "./PaneParts";
+import { PaneHeader, PANE_FORM } from "./PaneParts";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 export function BodyPane() {
   const t = useT();
@@ -76,7 +77,8 @@ export function BodyPane() {
           </div>
         </div>
       ) : error || !account ? (
-        <PaneError
+        <ErrorState
+          fill
           title={t("Couldn't load your body")}
           onRetry={() => void reload()}
         />

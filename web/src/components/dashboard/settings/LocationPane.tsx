@@ -14,7 +14,7 @@ import { safeReturnPath } from "@/lib/return-path";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
 import { useToasts } from "../toast-context";
-import { PaneError, PaneHeader, PANE_FORM } from "./PaneParts";
+import { PaneHeader, PANE_FORM } from "./PaneParts";
 import { PaneFormSkeleton } from "./PaneParts";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
@@ -22,6 +22,7 @@ import { useCountries } from "@/controllers/use-countries";
 import { countryOptions } from "@/models/entities/reference";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 /** The select's first option: no country, so no location unless named. */
 const NO_COUNTRY = "none";
@@ -85,7 +86,8 @@ export function LocationPane() {
       {loading ? (
         <PaneFormSkeleton intro={2} fields={3} />
       ) : error || !account ? (
-        <PaneError
+        <ErrorState
+          fill
           title={t("Couldn't load your location")}
           onRetry={() => void reload()}
         />

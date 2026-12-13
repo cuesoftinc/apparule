@@ -13,11 +13,12 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { shareLine } from "@/components/dashboard/studio/clients/client-book-data";
 import { useToasts } from "../toast-context";
-import { PaneError, PaneHeader, RowsSkeleton } from "./PaneParts";
+import { PaneHeader, RowsSkeleton } from "./PaneParts";
 import { GroupTitle, SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 function nameOf(share: MeasurementShare): string {
   return share.display_name.trim() || `@${share.username}`;
@@ -91,7 +92,8 @@ export function MeasurementSharingPane() {
       {data.loading ? (
         <RowsSkeleton sections={[1, 2]} />
       ) : data.error ? (
-        <PaneError
+        <ErrorState
+          fill
           title={t("Couldn’t load your sharing")}
           onRetry={() => data.reload()}
         />

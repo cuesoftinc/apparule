@@ -1,16 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { FeedTabs } from "./FeedTabs";
+import { TabList } from "./TabList";
 
 const TABS = [
   { key: "following", label: "Following" },
   { key: "for_you", label: "For You" },
 ] as const;
 
-describe("FeedTabs (Figma Feed Tabs)", () => {
+describe("TabList", () => {
   it("marks the selected tab and keeps one tab stop", () => {
-    render(<FeedTabs tabs={TABS} value="for_you" onChange={() => {}} />);
+    render(
+      <TabList label="Feed" tabs={TABS} value="for_you" onChange={() => {}} />,
+    );
     expect(screen.getByRole("tab", { name: "For You" })).toHaveAttribute(
       "aria-selected",
       "true",
@@ -23,7 +25,14 @@ describe("FeedTabs (Figma Feed Tabs)", () => {
 
   it("selects on click and with the arrow keys", async () => {
     const onChange = vi.fn();
-    render(<FeedTabs tabs={TABS} value="following" onChange={onChange} />);
+    render(
+      <TabList
+        label="Feed"
+        tabs={TABS}
+        value="following"
+        onChange={onChange}
+      />,
+    );
     await userEvent.click(screen.getByRole("tab", { name: "For You" }));
     expect(onChange).toHaveBeenLastCalledWith("for_you");
     screen.getByRole("tab", { name: "Following" }).focus();

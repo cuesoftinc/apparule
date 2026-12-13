@@ -13,10 +13,11 @@ import { PagedFooter } from "@/components/ui/PagedFooter";
 import { formatAgo, formatMoney, formatTimeLocal } from "@/lib/format";
 import { useT } from "@/i18n/I18nProvider";
 import type { Inquiry } from "@/models/entities/trade";
-import { PaneError, PaneHeader, RowsSkeleton } from "./PaneParts";
+import { PaneHeader, RowsSkeleton } from "./PaneParts";
 import { SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 import { TextLine } from "./TradeParts";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 function Thread({
   inquiry: head,
@@ -195,7 +196,8 @@ export function InquiriesPane() {
           {inquiries.state.status === "loading" ? (
             <RowsSkeleton sections={[3]} />
           ) : inquiries.state.status !== "ready" ? (
-            <PaneError
+            <ErrorState
+              fill
               title={t("inquiriesLoadFailedTitle")}
               onRetry={inquiries.reload}
             />

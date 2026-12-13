@@ -14,8 +14,8 @@ import {
 import { weightKgFromText, weightTextFromKg } from "@/lib/weight";
 import { Button } from "@/components/ui/Button";
 import { HeightField, UnitSwitch, WeightField } from "./fields";
-import { VaultDialog } from "./VaultDialog";
 import { useT } from "@/i18n/I18nProvider";
+import { Sheet } from "@/components/ui/Sheet";
 
 interface HeightFormProps {
   system: UnitSystem;
@@ -120,12 +120,14 @@ export function HeightStepDialog({
 }) {
   const t = useT();
   return (
-    <VaultDialog
+    <Sheet
+      centered
+      bare
       open={open}
       onOpenChange={onOpenChange}
       onBack={onBack}
       title={who ? t("{who}’s Height", { who: who }) : t("Your Height")}
-      size="sm"
+      size="narrow"
       testId="height-step-dialog"
     >
       <p className="px-page pt-1 text-caption text-text-2">
@@ -149,7 +151,7 @@ export function HeightStepDialog({
               )
         }
       />
-    </VaultDialog>
+    </Sheet>
   );
 }
 
@@ -170,11 +172,13 @@ export function EditHeightDialog({
 }) {
   const t = useT();
   return (
-    <VaultDialog
+    <Sheet
+      centered
+      bare
       open={open}
       onOpenChange={onOpenChange}
       title={t("Edit Height")}
-      size="sm"
+      size="narrow"
       testId="edit-height-dialog"
     >
       <HeightForm
@@ -185,6 +189,6 @@ export function EditHeightDialog({
         onSubmit={(cm) => onSave(cm)}
         padClassName="py-4"
       />
-    </VaultDialog>
+    </Sheet>
   );
 }

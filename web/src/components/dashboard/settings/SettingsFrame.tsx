@@ -17,11 +17,12 @@ import {
   PageState,
 } from "@/components/dashboard/page-scaffold";
 import { useT } from "@/i18n/I18nProvider";
-import { PaneError, PaneHeader, RowsSkeleton } from "./PaneParts";
+import { PaneHeader, RowsSkeleton } from "./PaneParts";
 import { SettingsList } from "./SettingsList";
 import { SettingsProvider, useSettingsData } from "./settings-context";
 import { isSettingsIndex, paneForPath } from "./settings-nav";
 import { N_ } from "@/i18n/marker";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 /** The Settings list's sections: Account 9 rows, App 3, Designers 7 and Log Out. */
 const LIST_SECTIONS = [9, 3, 8];
@@ -34,7 +35,8 @@ function PlaceholderState({ sections }: { sections: number[] }) {
   return settings.loading ? (
     <RowsSkeleton sections={sections} />
   ) : (
-    <PaneError
+    <ErrorState
+      fill
       title={t("Couldn't load settings")}
       onRetry={() => void settings.reload()}
     />
@@ -73,7 +75,8 @@ function FrameBody({ children }: { children: ReactNode }) {
         // The error takes the list's place under 880, centred in the space
         // (on a phone: in the space above the tab bar's clearance, as before).
         <PageState className="max-md:py-0 max-md:pb-28 min-[880px]:hidden">
-          <PaneError
+          <ErrorState
+            fill
             title={t("Couldn't load settings")}
             onRetry={() => void settings.reload()}
           />

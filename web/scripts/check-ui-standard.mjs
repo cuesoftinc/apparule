@@ -160,6 +160,69 @@ const OFF_TOKEN = [
 
 const DUP_IGNORE = new Set(["default"]);
 
+/** One cheap text test per shared part: a class string that redraws it. Each
+ * part's own file is exempt (COPY_HOME). */
+const COPY_HOME =
+  /^src\/components\/ui\/(IconButton|Banner|StatusPill|Tabs|Sheet|ErrorState|EmptyState|CommentRow)\.tsx$/;
+/** Components that were folded into one shared part: a function of the same
+ * name anywhere else is a copy coming back. Value: the one file that may
+ * declare it. */
+const FOLDED = {
+  BannerRow: "src/components/ui/NoticeRow.tsx",
+  Notice: "src/components/reels/ReelsScreen.tsx",
+  PaneError: "-",
+  AdsState: "-",
+  VaultDialog: "-",
+  CreatorDialog: "-",
+  FeedTabs: "-",
+  ConfirmDialog: "src/components/ui/ConfirmDialog.tsx",
+  CommentRow: "src/components/ui/CommentRow.tsx",
+  StatePill: "src/components/trade/wholesale-parts.tsx",
+};
+/** Roles drawn by one part; the listed files are not folded yet. */
+const ROLE_HOME = {
+  tablist: [
+    "src/components/ui/TabList.tsx",
+    "src/components/dashboard/messages/InboxPane.tsx",
+    "src/components/ui/CodeSnippetTabs.tsx",
+    "src/components/landing/open-source/CodeSnippet.tsx",
+  ],
+  menuitem: ["src/components/ui/Popover.tsx"],
+};
+/** A dialog shell (Radix content on the elevated ground) other than Sheet. */
+const DIALOG_SHELL_OK = new Set([
+  "src/components/ui/Sheet.tsx",
+  "src/components/dashboard/messages/PeopleDialog.tsx",
+  "src/components/dashboard/messages/GroupInfoPanel.tsx",
+  "src/components/dashboard/messages/MessageActionsDialog.tsx",
+  "src/components/dashboard/post/PostDialog.tsx",
+  "src/components/create/StoryEditScreen.tsx",
+]);
+
+const COPY_RULES = [
+  [
+    "icon-button-copy",
+    (s) =>
+      /\bplace-items-center\b/.test(s) &&
+      /\brounded-pill\b/.test(s) &&
+      /\b(size-(9|10|11|12)|min-h-11)\b/.test(s) &&
+      /\bhover:bg-/.test(s),
+    "round icon control drawn by hand; use IconButton or iconButtonClass",
+  ],
+  [
+    "pill-copy",
+    (s) =>
+      /\binline-flex\b/.test(s) &&
+      /\bh-6\b/.test(s) &&
+      /\brounded-pill\b/.test(s) &&
+      /\bpx-(2|2\.5|3)\b/.test(s) &&
+      /\btext-(micro|caption)\b/.test(s) &&
+      /\bfont-semibold\b/.test(s) &&
+      /\b(bg-|border)/.test(s),
+    "status pill drawn by hand; use PillBadge or StatusPill",
+  ],
+];
+
 for (const file of files) {
   const rel = relative(ROOT, file).split(sep).join("/");
   const text = readFileSync(file, "utf8");
@@ -201,7 +264,54 @@ for (const file of files) {
     });
   }
 
+  if (
+    /\bDialog\.Content\b/.test(text) &&
+    /\bbg-bg-elev\b/.test(text) &&
+    !DIALOG_SHELL_OK.has(rel)
+  ) {
+    findings.push({
+      rule: "folded-copy",
+      where: `${rel}:1`,
+      msg: "a dialog shell drawn by hand; use Sheet (or ConfirmDialog)",
+    });
+  }
+
   const walk = (node) => {
+    if (
+      ts.isJsxAttribute(node) &&
+      node.initializer &&
+      ts.isStringLiteral(node.initializer) &&
+      node.name.getText() === "role" &&
+      ROLE_HOME[node.initializer.text] &&
+      !ROLE_HOME[node.initializer.text].includes(rel)
+    ) {
+      add(
+        "folded-copy",
+        file,
+        node,
+        sf,
+        `role="${node.initializer.text}" drawn by hand; use ${node.initializer.text === "tablist" ? "TabList" : "MenuItem"}`,
+      );
+    }
+    if (
+      (ts.isFunctionDeclaration(node) && node.name) ||
+      (ts.isVariableDeclaration(node) &&
+        ts.isIdentifier(node.name) &&
+        node.initializer &&
+        (ts.isArrowFunction(node.initializer) ||
+          ts.isFunctionExpression(node.initializer)))
+    ) {
+      const fname = node.name.getText();
+      if (FOLDED[fname] && FOLDED[fname] !== rel) {
+        add(
+          "folded-copy",
+          file,
+          node,
+          sf,
+          `${fname} was folded into one shared part; do not draw it again`,
+        );
+      }
+    }
     if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node)) {
       const name = tagName(node);
       const open = opening(node);
@@ -344,6 +454,16 @@ for (const file of files) {
         }
       }
     }
+    // hand-built copies of a shared part, found in any string of the class text
+    if (
+      (ts.isStringLiteralLike(node) || ts.isTemplateHead(node)) &&
+      !COPY_HOME.test(rel)
+    ) {
+      const str = node.text;
+      for (const [rule, test, msg] of COPY_RULES) {
+        if (test(str)) add(rule, file, node, sf, msg);
+      }
+    }
     // exported component names (duplicate rule)
     if (
       (ts.isFunctionDeclaration(node) || ts.isVariableStatement(node)) &&
@@ -449,6 +569,8 @@ const rules = [
   "lookalike",
   "duplicate",
   "icon-library",
+  "folded-copy",
+  ...COPY_RULES.map((r) => r[0]),
 ];
 console.log(
   `check:ui-standard — read ${files.length} files, ${sourceFiles.length} sources for imports`,

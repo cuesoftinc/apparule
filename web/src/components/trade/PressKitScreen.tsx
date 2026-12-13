@@ -7,7 +7,6 @@ import { useRouter } from "next/navigation";
 import { Download, UserRound } from "@/components/icons";
 import { KitForm } from "@/components/dashboard/settings/PressKitPane";
 import {
-  PaneError,
   PaneHeader,
   RowsSkeleton,
 } from "@/components/dashboard/settings/PaneParts";
@@ -20,6 +19,7 @@ import { usePressKit, type PressKitTarget } from "@/controllers/use-trade";
 import { useT } from "@/i18n/I18nProvider";
 import type { PressKit } from "@/models/entities/trade";
 import { GridTile, PICTURE_GRID } from "@/components/ui/GridTile";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 type Picture = PressKit["images"][number];
 
@@ -170,7 +170,11 @@ export function PressKitScreen({ target }: { target: PressKitTarget }) {
           {t("pressKitEmpty")}
         </p>
       ) : kit.kit === null ? (
-        <PaneError title={t("pressLoadFailedTitle")} onRetry={kit.reload} />
+        <ErrorState
+          fill
+          title={t("pressLoadFailedTitle")}
+          onRetry={kit.reload}
+        />
       ) : kit.kit.can_edit ? (
         <KitForm initial={kit.kit} kit={kit} />
       ) : (

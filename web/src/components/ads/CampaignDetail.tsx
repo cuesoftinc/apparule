@@ -29,34 +29,9 @@ import { formatReach, placementSummary } from "./ads-format";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 import { tNow } from "@/i18n/marker";
+import { NoticeRow } from "@/components/ui/NoticeRow";
 
 const ADS_HOME = "/dashboard/ads";
-
-function Notice({
-  icon: Icon,
-  tone,
-  title,
-  body,
-}: {
-  icon: IconComponent;
-  tone: "warn" | "accent";
-  title: string;
-  body: string;
-}) {
-  return (
-    <div className="flex items-center gap-3 border-b border-border px-3 pb-3 md:px-0">
-      <Icon
-        size={22}
-        aria-hidden
-        className={tone === "warn" ? "text-warn" : "text-accent"}
-      />
-      <div className="flex flex-col">
-        <p className="text-body font-semibold text-text">{title}</p>
-        <p className="text-caption text-text-2">{body}</p>
-      </div>
-    </div>
-  );
-}
 
 function DetailRow({
   icon: Icon,
@@ -227,19 +202,23 @@ export function CampaignDetailPane({
           }
         />
         {campaign.status === "paused" ? (
-          <Notice
+          <NoticeRow
+            bare
+            flush
             icon={CircleAlert}
             tone="warn"
             title={t("Your ad is paused")}
-            body={t("People cannot see it until you resume.")}
+            line={t("People cannot see it until you resume.")}
           />
         ) : null}
         {campaign.status === "budget_used" ? (
-          <Notice
+          <NoticeRow
+            bare
+            flush
             icon={Bell}
             tone="accent"
             title={t("Your budget is used")}
-            body={t("Add budget to keep your ad running.")}
+            line={t("Add budget to keep your ad running.")}
           />
         ) : null}
         <div className="px-3 md:px-0">

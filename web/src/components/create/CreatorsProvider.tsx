@@ -22,7 +22,7 @@ import { CAPABILITY_COPY } from "@/models/entities/capabilities";
 import { CameraAccessState } from "./CameraAccessState";
 import { CameraScreen } from "./CameraScreen";
 import { CreateMenu, type CreateChoice } from "./CreateMenu";
-import { CreatorDialog } from "./CreatorDialog";
+import { Sheet } from "@/components/ui/Sheet";
 import { CreatorState } from "./CreatorState";
 import { LookPickerDialog } from "./LookPickerDialog";
 import { PostingDialog } from "./PostingDialog";
@@ -126,7 +126,9 @@ export function CreatorsProvider({ children }: { children: ReactNode }) {
   if (position?.stage === "capture") {
     if (unavailable) {
       screen = (
-        <CreatorDialog
+        <Sheet
+          centered
+          bare
           open
           onOpenChange={(next) => {
             if (!next) flow.close();
@@ -134,6 +136,7 @@ export function CreatorsProvider({ children }: { children: ReactNode }) {
           title={title}
           testId="creator-dialog"
           fullOnPhone
+          bodyClassName="max-md:flex max-md:flex-col max-md:justify-center"
         >
           <CreatorState
             kind="locked"
@@ -144,11 +147,13 @@ export function CreatorsProvider({ children }: { children: ReactNode }) {
             actionLabel={t("Close")}
             onAction={flow.close}
           />
-        </CreatorDialog>
+        </Sheet>
       );
     } else if (kind === "reel" && !flow.designer) {
       screen = (
-        <CreatorDialog
+        <Sheet
+          centered
+          bare
           open
           onOpenChange={(next) => {
             if (!next) flow.close();
@@ -156,6 +161,7 @@ export function CreatorsProvider({ children }: { children: ReactNode }) {
           title={t("New Reel")}
           testId="creator-dialog"
           fullOnPhone
+          bodyClassName="max-md:flex max-md:flex-col max-md:justify-center"
         >
           <CreatorState
             kind="locked"
@@ -167,11 +173,13 @@ export function CreatorsProvider({ children }: { children: ReactNode }) {
             actionHref="/dashboard/designer/onboarding"
             onAction={flow.goBecomeDesigner}
           />
-        </CreatorDialog>
+        </Sheet>
       );
     } else if (camera.status !== "starting" && camera.status !== "ready") {
       screen = (
-        <CreatorDialog
+        <Sheet
+          centered
+          bare
           open
           onOpenChange={(next) => {
             if (!next) flow.close();
@@ -179,6 +187,7 @@ export function CreatorsProvider({ children }: { children: ReactNode }) {
           title={title}
           testId="creator-dialog"
           fullOnPhone
+          bodyClassName="max-md:flex max-md:flex-col max-md:justify-center"
         >
           <CameraAccessState
             status={camera.status}
@@ -190,7 +199,7 @@ export function CreatorsProvider({ children }: { children: ReactNode }) {
               flow.setLimitNote("Couldn’t read that file. Try another.")
             }
           />
-        </CreatorDialog>
+        </Sheet>
       );
     } else {
       screen = (

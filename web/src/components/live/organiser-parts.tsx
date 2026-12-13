@@ -13,6 +13,7 @@ import type { EventItem } from "@/models/entities/live";
 import { eventRowLine } from "./live-format";
 import { DateBlock } from "./live-parts";
 import { N_ } from "@/i18n/marker";
+import { PillBadge } from "@/components/ui/StatusPill";
 
 const PILL =
   "inline-flex h-8 cursor-pointer items-center justify-center whitespace-nowrap rounded-pill border px-3.5 text-caption font-semibold transition-[color,background-color,border-color,transform] duration-120 ease-standard active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-40";
@@ -89,12 +90,9 @@ export function eventBadge(event: EventItem, now = Date.now()): EventBadge {
 
 export function StatusBadge({ label }: { label: EventBadge }) {
   return (
-    <span
-      data-badge={label}
-      className="inline-flex h-6 items-center rounded-pill bg-media-pill px-2.5 text-micro font-semibold text-on-media"
-    >
+    <PillBadge data-badge={label} tone="media">
       {label}
-    </span>
+    </PillBadge>
   );
 }
 

@@ -6,13 +6,8 @@ import { Bone } from "@/components/ui/Skeleton";
 import { IconButton } from "@/components/ui/IconButton";
 import { PHONE_TOP_BAR } from "@/components/ui/FloatingBar";
 import { useHideOnScroll } from "@/components/ui/useHideOnScroll";
-import { type ReactNode } from "react";
 import clsx from "clsx";
-import {
-  CircleAlert,
-  ChevronLeft,
-  type IconComponent,
-} from "@/components/icons";
+import { ChevronLeft, type IconComponent } from "@/components/icons";
 import { Button } from "@/components/ui/Button";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
@@ -339,40 +334,6 @@ export function PaneFormSkeleton({
           />
         ) : null}
       </div>
-    </div>
-  );
-}
-
-export function PaneError({
-  title,
-  onRetry,
-  extra,
-}: {
-  title: string;
-  onRetry: () => void;
-  extra?: ReactNode;
-}) {
-  const t = useT();
-  return (
-    <div
-      role="alert"
-      className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-16 text-center"
-    >
-      {/* under 744 the phone's error as it was (C87: phones keep their
-          layouts); from 744 the app's state: the 60 px disc and a small button */}
-      <span className="mb-2 grid size-16 place-items-center rounded-pill bg-text/5 text-error md:mb-1 md:size-[60px] md:bg-raised">
-        <CircleAlert size={24} aria-hidden className="size-7 md:size-6" />
-      </span>
-      <p className="font-display text-body-lg font-semibold text-text md:font-bold">
-        {title}
-      </p>
-      <p className="max-w-80 text-body text-text-2">
-        {t("Check your connection and try again.")}
-      </p>
-      <Button size="sm" className="mt-2" onClick={onRetry}>
-        {t("Try Again")}
-      </Button>
-      {extra}
     </div>
   );
 }

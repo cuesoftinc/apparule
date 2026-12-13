@@ -10,7 +10,7 @@ import { adsRepo } from "@/models/repositories/ads-repo";
 import type { AdReceipt } from "@/models/entities/ads";
 import { AdPayBox } from "./AdPayBox";
 import { SummaryRows, amountRows } from "./AdSummary";
-import { AdsBody, AdsPage, AdsState } from "./AdsPage";
+import { AdsBody, AdsPage } from "./AdsPage";
 import { ButtonLink } from "@/components/ui/Button";
 import { AdsStateMessage } from "./AdsStateMessage";
 import { ReviewSkeleton } from "./AdsSkeleton";
@@ -23,6 +23,7 @@ import {
 } from "./ads-format";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { PageState } from "@/components/dashboard/page-scaffold";
 
 const ADS_HOME = "/dashboard/ads";
 
@@ -67,7 +68,7 @@ export function CampaignPaymentScreen({ id }: { id: string }) {
   if (state.status === "error") {
     return (
       <AdsPage testId="campaign-payment" state="error" {...page}>
-        <AdsState>
+        <PageState>
           <AdsStateMessage
             kind={state.offline ? "offline" : "error"}
             title={t("Couldn’t load this payment")}
@@ -75,14 +76,14 @@ export function CampaignPaymentScreen({ id }: { id: string }) {
             actionLabel={t("Try Again")}
             onAction={reload}
           />
-        </AdsState>
+        </PageState>
       </AdsPage>
     );
   }
   if (state.status === "denied") {
     return (
       <AdsPage testId="campaign-payment" state="denied" {...page}>
-        <AdsState>
+        <PageState>
           <AdsStateMessage
             kind="denied"
             title={t("This campaign isn’t available")}
@@ -92,7 +93,7 @@ export function CampaignPaymentScreen({ id }: { id: string }) {
             actionLabel={t("Back to Campaigns")}
             actionHref={ADS_HOME}
           />
-        </AdsState>
+        </PageState>
       </AdsPage>
     );
   }
@@ -137,7 +138,7 @@ export function CampaignPaymentScreen({ id }: { id: string }) {
       {waiting ? (
         <>
           <div className="md:mt-6">{thumb}</div>
-          <AdsState>
+          <PageState>
             <AdsStateMessage
               kind="empty"
               title={t("Nothing to pay yet")}
@@ -145,7 +146,7 @@ export function CampaignPaymentScreen({ id }: { id: string }) {
               actionLabel={t("See the Review")}
               actionHref={`${ADS_HOME}/${id}/review`}
             />
-          </AdsState>
+          </PageState>
         </>
       ) : (
         <AdsBody

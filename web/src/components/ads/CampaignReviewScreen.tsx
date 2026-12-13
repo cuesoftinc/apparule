@@ -19,12 +19,13 @@ import { useAdReview } from "@/controllers/use-ads";
 import type { AdCampaign, AdRejectionReason } from "@/models/entities/ads";
 import { AdsStateMessage } from "./AdsStateMessage";
 import { ReviewSkeleton } from "./AdsSkeleton";
-import { AdsBody, AdsPage, AdsState, IconList, ResultHeader } from "./AdsPage";
+import { AdsBody, AdsPage, IconList, ResultHeader } from "./AdsPage";
 import { CampaignRow } from "./CampaignRow";
 import { formatClock, formatDayMonth } from "./ads-format";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 import { tNow } from "@/i18n/marker";
+import { PageState } from "@/components/dashboard/page-scaffold";
 
 const ADS_HOME = "/dashboard/ads";
 
@@ -255,7 +256,7 @@ export function CampaignReviewScreen({ id }: { id: string }) {
   if (state.status === "error") {
     return (
       <AdsPage testId="campaign-review" state="error" {...page}>
-        <AdsState>
+        <PageState>
           <AdsStateMessage
             kind={state.offline ? "offline" : "error"}
             title={t("Couldn’t load the review")}
@@ -263,14 +264,14 @@ export function CampaignReviewScreen({ id }: { id: string }) {
             actionLabel={t("Try Again")}
             onAction={reload}
           />
-        </AdsState>
+        </PageState>
       </AdsPage>
     );
   }
   if (state.status === "denied" || !campaign) {
     return (
       <AdsPage testId="campaign-review" state="denied" {...page}>
-        <AdsState>
+        <PageState>
           <AdsStateMessage
             kind="denied"
             title={t("This campaign isn’t available")}
@@ -280,7 +281,7 @@ export function CampaignReviewScreen({ id }: { id: string }) {
             actionLabel={t("Back to Campaigns")}
             actionHref={ADS_HOME}
           />
-        </AdsState>
+        </PageState>
       </AdsPage>
     );
   }

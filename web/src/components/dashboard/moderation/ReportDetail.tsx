@@ -29,6 +29,7 @@ import {
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 import { tNow } from "@/i18n/marker";
+import { PillBadge } from "@/components/ui/StatusPill";
 
 function SectionTitle({ children }: { children: ReactNode }) {
   return (
@@ -97,11 +98,9 @@ function Subject({ report }: { report: Report }) {
                 <span className="tnum text-micro font-semibold">{price}</span>
               ) : null}
               {p.fits_you ? (
-                <span className="inline-flex h-6 items-center gap-1 rounded-pill bg-fits-tint px-2 text-micro font-semibold text-success-text">
-                  <Check size={12} aria-hidden />
-
+                <PillBadge tone="success" icon={Check}>
                   {t("Fits You")}
-                </span>
+                </PillBadge>
               ) : null}
             </span>
           </span>

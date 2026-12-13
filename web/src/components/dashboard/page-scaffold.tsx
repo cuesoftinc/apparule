@@ -33,6 +33,7 @@ import { useHideOnScroll } from "@/components/ui/useHideOnScroll";
 import { createContext, useContext, type ReactNode } from "react";
 import clsx from "clsx";
 import { ChevronLeft } from "@/components/icons";
+import { iconButtonClass } from "@/components/ui/IconButton";
 
 const BleedContext = createContext(false);
 
@@ -83,8 +84,7 @@ interface BackSpec {
   onBack: () => void;
 }
 
-const backButton =
-  "grid size-10 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none";
+const backButton = iconButtonClass("md");
 
 export function PageHeader({
   title,

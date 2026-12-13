@@ -13,12 +13,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Bell,
   Calendar,
   CalendarDays,
   ChevronLeft,
   ChevronRight,
-  CircleAlert,
   Ellipsis,
   MapPin,
   Users,
@@ -50,6 +48,8 @@ import { DateBlock } from "./live-parts";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 import { tNow } from "@/i18n/marker";
+import { iconButtonClass } from "@/components/ui/IconButton";
+import { NoticeRow } from "@/components/ui/NoticeRow";
 
 const EVENTS_HOME = "/dashboard/events";
 
@@ -98,34 +98,6 @@ function InfoRow({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   );
 }
 
-function Banner({
-  tone,
-  title,
-  body,
-}: {
-  tone: "accent" | "error";
-  title: string;
-  body: string;
-}) {
-  return (
-    <div
-      role="status"
-      data-testid="event-banner"
-      className="mt-5 flex items-center gap-3 border-b border-border px-3 pb-3"
-    >
-      {tone === "error" ? (
-        <CircleAlert size={22} className="shrink-0 text-error" aria-hidden />
-      ) : (
-        <Bell size={22} className="shrink-0 text-accent" aria-hidden />
-      )}
-      <div className="min-w-0">
-        <p className="text-body font-semibold text-text">{title}</p>
-        <p className="text-caption text-text-2">{body}</p>
-      </div>
-    </div>
-  );
-}
-
 function PaneHeader({ title }: { title: string }) {
   const t = useT();
   return (
@@ -133,7 +105,7 @@ function PaneHeader({ title }: { title: string }) {
       <Link
         href={EVENTS_HOME}
         aria-label={t("Back to events")}
-        className="grid size-10 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+        className={iconButtonClass("md")}
       >
         <ChevronLeft size={24} aria-hidden />
       </Link>
@@ -278,7 +250,11 @@ function EventBody({
         <Link
           href={EVENTS_HOME}
           aria-label={t("Back to events")}
-          className="absolute start-3 top-4 grid size-10 cursor-pointer place-items-center rounded-pill text-on-media md:hidden transition-colors duration-120 ease-standard hover:bg-scrim/30 active:bg-scrim/50 motion-reduce:transition-none"
+          className={iconButtonClass(
+            "md",
+            "on-media",
+            "absolute start-3 top-4 md:hidden",
+          )}
         >
           <ChevronLeft size={24} aria-hidden />
         </Link>
@@ -287,7 +263,11 @@ function EventBody({
             type="button"
             aria-label={t("More")}
             onClick={() => setReporting(true)}
-            className="absolute end-3 top-4 grid size-10 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/30 active:bg-scrim/50 motion-reduce:transition-none"
+            className={iconButtonClass(
+              "md",
+              "on-media",
+              "absolute end-3 top-4",
+            )}
           >
             <Ellipsis size={24} aria-hidden />
           </Pressable>
@@ -371,26 +351,42 @@ function EventBody({
         ) : null}
         <InviteNotice event={event} />
         {phase === "live" ? (
-          <Banner
+          <NoticeRow
+            bare
+            testId="event-banner"
+            className="mt-5"
+            flush
+            icon="bell"
             tone="accent"
             title={t("Live now")}
-            body={t("{count} people are watching the runway show.", {
+            line={t("{count} people are watching the runway show.", {
               count: formatCount(event.live?.viewers ?? 0),
             })}
           />
         ) : null}
         {phase === "ended" ? (
-          <Banner
+          <NoticeRow
+            bare
+            testId="event-banner"
+            className="mt-5"
+            flush
+            icon="bell"
             tone="accent"
             title={t("This event has ended")}
-            body={t("Watch the replay or see who went.")}
+            line={t("Watch the replay or see who went.")}
           />
         ) : null}
         {phase === "cancelled" ? (
-          <Banner
+          <NoticeRow
+            bare
+            testId="event-banner"
+            className="mt-5"
+            flush
+            icon="alert"
             tone="error"
+            role="alert"
             title={t("This event was cancelled")}
-            body={
+            line={
               event.host
                 ? t("{host} cancelled it. Everyone who said Going was told.", {
                     host: event.host.display_name,

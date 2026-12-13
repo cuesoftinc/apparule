@@ -25,6 +25,7 @@ import { CreatorState } from "./CreatorState";
 import { STORY_TEXT_MAX } from "@/lib/creator-limits";
 import type { OwnLook } from "@/controllers/use-own-looks";
 import { useT } from "@/i18n/I18nProvider";
+import { iconButtonClass } from "@/components/ui/IconButton";
 
 export type Audience = "followers" | "everyone";
 
@@ -146,7 +147,11 @@ export function StoryEditScreen({
           type="button"
           aria-label={t("Close")}
           onClick={onClose}
-          className="absolute start-3 top-3 z-20 grid size-11 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-media-pill active:bg-scrim/70 motion-reduce:transition-none md:start-[calc(50%-231px+8px)]"
+          className={iconButtonClass(
+            "md",
+            "on-media",
+            "absolute start-3 top-3 z-20 md:start-[calc(50%-231px+8px)]",
+          )}
         >
           <X size={22} aria-hidden />
         </Pressable>
@@ -343,7 +348,7 @@ export function StoryEditScreen({
                   aria-label={t("Post story")}
                   data-testid="story-post"
                   onClick={onPost}
-                  className="grid size-11 cursor-pointer place-items-center rounded-pill bg-on-media text-immersive transition-transform duration-120 ease-standard hover:bg-on-media-soft active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100"
+                  className={iconButtonClass("md", "inverse")}
                 >
                   <ChevronRight size={22} aria-hidden />
                 </Pressable>

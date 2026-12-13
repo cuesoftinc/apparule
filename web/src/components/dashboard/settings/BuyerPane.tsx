@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/Button";
 import { useBuyer } from "@/controllers/use-trade";
 import { useT } from "@/i18n/I18nProvider";
 import type { BuyerProfile, StoreType } from "@/models/entities/trade";
-import { PaneError, PaneHeader, RowsSkeleton } from "./PaneParts";
+import { PaneHeader, RowsSkeleton } from "./PaneParts";
 import { SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 import {
@@ -20,6 +20,7 @@ import {
   VerificationBlock,
   useRoleNoAccess,
 } from "./TradeParts";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 function BuyerForm({ initial }: { initial: BuyerProfile | null }) {
   const t = useT();
@@ -179,7 +180,11 @@ export function BuyerPane() {
       ) : buyer.state.status === "loading" ? (
         <RowsSkeleton sections={[3]} />
       ) : buyer.state.status !== "ready" ? (
-        <PaneError title={t("buyerLoadFailedTitle")} onRetry={buyer.reload} />
+        <ErrorState
+          fill
+          title={t("buyerLoadFailedTitle")}
+          onRetry={buyer.reload}
+        />
       ) : (
         <BuyerForm initial={buyer.profile} />
       )}

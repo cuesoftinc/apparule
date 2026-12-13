@@ -9,9 +9,9 @@ import { ChevronLeft, ChevronRight, X } from "@/components/icons";
 import { useEffect, useState } from "react";
 import type { PortfolioItem } from "@/models/entities/modelling";
 import { useT } from "@/i18n/I18nProvider";
+import { iconButtonClass } from "@/components/ui/IconButton";
 
-const ROUND =
-  "grid size-11 cursor-pointer place-items-center rounded-pill bg-black/55 text-white transition-colors duration-120 ease-standard hover:bg-black/70 active:bg-black/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none";
+const ROUND = iconButtonClass("md", "scrim");
 
 export function PortfolioViewer({
   items,

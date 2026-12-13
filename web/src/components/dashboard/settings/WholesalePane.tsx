@@ -13,15 +13,11 @@ import { useWholesaleSettings } from "@/controllers/use-trade";
 import { useT } from "@/i18n/I18nProvider";
 import type { WholesaleTerms } from "@/models/entities/trade";
 import { WholesaleLooks } from "./WholesaleLooks";
-import {
-  DesignerOnlyState,
-  PaneError,
-  PaneHeader,
-  RowsSkeleton,
-} from "./PaneParts";
+import { DesignerOnlyState, PaneHeader, RowsSkeleton } from "./PaneParts";
 import { SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 import { TextLine } from "./TradeParts";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 function TermsForm({ initial }: { initial: WholesaleTerms }) {
   const t = useT();
@@ -127,7 +123,8 @@ function DesignerWholesale() {
       {settings.state.status === "loading" ? (
         <RowsSkeleton sections={[3]} />
       ) : settings.state.status !== "ready" ? (
-        <PaneError
+        <ErrorState
+          fill
           title={t("wholesaleSettingsLoadFailed")}
           onRetry={settings.reload}
         />

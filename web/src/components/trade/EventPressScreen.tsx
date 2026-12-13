@@ -8,7 +8,6 @@ import { Newspaper } from "@/components/icons";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import {
-  PaneError,
   PaneHeader,
   RowsSkeleton,
 } from "@/components/dashboard/settings/PaneParts";
@@ -17,6 +16,7 @@ import { TextLine } from "@/components/dashboard/settings/TradeParts";
 import { useEventPress } from "@/controllers/use-trade";
 import { useT } from "@/i18n/I18nProvider";
 import type { AccreditationState } from "@/models/entities/trade";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 const STATE_KEY: Record<AccreditationState, string> = {
   requested: "accreditationRequested",
@@ -46,7 +46,11 @@ export function EventPressScreen({ id }: { id: string }) {
       {press.state.status === "loading" ? (
         <RowsSkeleton sections={[3]} />
       ) : press.state.status !== "ready" ? (
-        <PaneError title={t("pressLoadFailedTitle")} onRetry={press.reload} />
+        <ErrorState
+          fill
+          title={t("pressLoadFailedTitle")}
+          onRetry={press.reload}
+        />
       ) : press.isHost ? (
         <div className="flex flex-col pb-6">
           {press.failure ? (

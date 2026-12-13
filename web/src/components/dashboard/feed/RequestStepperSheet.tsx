@@ -50,10 +50,10 @@ import { SessionRow, methodLabel } from "@/components/ui/SessionRow";
 import { useUnits } from "@/controllers/use-units";
 import { Sheet } from "@/components/ui/Sheet";
 import { Bone } from "@/components/ui/Skeleton";
-import { PaneError } from "@/components/dashboard/settings/PaneParts";
 import { SettingsRow } from "@/components/dashboard/settings/SettingsRow";
 import { useT } from "@/i18n/I18nProvider";
 import { N_, tNow } from "@/i18n/marker";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 const STEPS = ["Measurements", "Delivery and notes", "Review"];
 const STEP_TITLES = [
@@ -360,7 +360,8 @@ export function RequestStepperSheet({
                   ))}
                 </div>
               ) : sessionsError ? (
-                <PaneError
+                <ErrorState
+                  fill
                   title={t("Couldn't load your measurements")}
                   onRetry={reloadSessions}
                 />

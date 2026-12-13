@@ -4,10 +4,10 @@
 // (alternating bubbles), the "Say hello" intro of an empty chat and the
 // "Couldn’t load new messages" banner above saved messages.
 import { ButtonLink } from "@/components/ui/Button";
-import { CircleAlert } from "@/components/icons";
 import { Button } from "@/components/ui/Button";
 import { Face } from "./parts";
 import { useT } from "@/i18n/I18nProvider";
+import { NoticeRow } from "@/components/ui/NoticeRow";
 
 /** Alternating received and sent bubbles, as the thread draws them. */
 export function ChatBubblesSkeleton({ count = 4 }: { count?: number }) {
@@ -122,23 +122,20 @@ export function ChatIntro({
 export function StaleBanner({ onRetry }: { onRetry: () => void }) {
   const t = useT();
   return (
-    <div
+    <NoticeRow
+      bare
+      icon="alert"
+      tone="error"
       role="alert"
-      data-testid="stale-banner"
-      className="flex shrink-0 items-center gap-3 border-b border-border px-page py-2.5"
-    >
-      <CircleAlert size={24} aria-hidden className="shrink-0 text-error" />
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <p className="text-body font-semibold text-text">
-          {t("Couldn’t load new messages")}
-        </p>
-        <p className="text-micro text-text-2">
-          {t("Showing the messages we saved.")}
-        </p>
-      </div>
-      <Button kind="secondary" size="sm" onClick={onRetry}>
-        {t("Try Again")}
-      </Button>
-    </div>
+      testId="stale-banner"
+      className="shrink-0"
+      title={t("Couldn’t load new messages")}
+      line={t("Showing the messages we saved.")}
+      action={
+        <Button kind="secondary" size="sm" onClick={onRetry}>
+          {t("Try Again")}
+        </Button>
+      }
+    />
   );
 }

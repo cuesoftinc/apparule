@@ -18,7 +18,7 @@ import type { ConsentRecord, PrivacyPrefs } from "@/models";
 import { Switch } from "@/components/ui/Switch";
 import { useToasts } from "../toast-context";
 import { BlockedAccountsSection } from "./BlockedAccountsSection";
-import { PaneError, PaneHeader, RowsSkeleton } from "./PaneParts";
+import { PaneHeader, RowsSkeleton } from "./PaneParts";
 import { GroupTitle, SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
@@ -26,6 +26,7 @@ import { CAPTURE_PHOTOS_NOTE } from "@/lib/account-deletion";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 import { pickLocale } from "@/i18n/active";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 const DAY = () =>
   new Intl.DateTimeFormat(pickLocale("en-GB"), {
@@ -104,7 +105,8 @@ export function PrivacyPane() {
       {loading ? (
         <RowsSkeleton sections={[5, 2]} trailing="switch" />
       ) : error || !account ? (
-        <PaneError
+        <ErrorState
+          fill
           title={t("Couldn't load privacy settings")}
           onRetry={() => void reload()}
         />

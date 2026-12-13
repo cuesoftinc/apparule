@@ -17,6 +17,7 @@ import { useClientCopy } from "@/controllers/use-client-copy";
 import { useUnits } from "@/controllers/use-units";
 import type { ClientCopy } from "@/models/entities/client-book";
 import { useT } from "@/i18n/I18nProvider";
+import { EmptyState } from "@/components/ui/EmptyState";
 
 /** The page at /client-copy#<token>: the token is read from the fragment, which a browser never sends. */
 export function ClientCopyFromLink() {
@@ -62,19 +63,25 @@ export function ClientCopyView({ token }: { token: string }) {
               <Skeleton className="h-40 w-full" />
             </div>
           ) : page.kind === "invalid" ? (
-            <Notice
-              icon={<CircleX size={28} aria-hidden />}
+            <EmptyState
+              context="profile"
+              as="h1"
+              tone="neutral"
+              icon={CircleX}
               title={t("This link is not valid")}
-              body={t(
+              line={t(
                 "Open the newest message from Apparule, or ask your designer to send a new copy.",
               )}
             />
           ) : page.kind === "failed" ? (
             <div className="flex flex-col gap-4">
-              <Notice
-                icon={<CircleX size={28} aria-hidden />}
+              <EmptyState
+                context="profile"
+                as="h1"
+                tone="neutral"
+                icon={CircleX}
                 title={t("Couldn't load this link")}
-                body={t("Check your connection and try again.")}
+                line={t("Check your connection and try again.")}
               />
               <Button kind="secondary" onClick={() => void reload()}>
                 {t("Try Again")}
@@ -115,26 +122,6 @@ export function ClientCopyView({ token }: { token: string }) {
   );
 }
 
-function Notice({
-  icon,
-  title,
-  body,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  body: string;
-}) {
-  return (
-    <div className="flex flex-col items-center gap-3 text-center">
-      <span className="grid size-14 place-items-center rounded-pill bg-raised text-text-2">
-        {icon}
-      </span>
-      <h1 className="text-title font-bold text-text">{title}</h1>
-      <p className="text-body text-text-2">{body}</p>
-    </div>
-  );
-}
-
 function CopyBody({
   copy,
   stopping,
@@ -151,10 +138,13 @@ function CopyBody({
   const designer = copy.designer.display_name || copy.designer.username;
   if (copy.state === "stopped") {
     return (
-      <Notice
-        icon={<CircleCheck size={28} aria-hidden className="text-success" />}
+      <EmptyState
+        context="profile"
+        as="h1"
+        tone="success"
+        icon={CircleCheck}
         title={t("Copies stopped")}
-        body={t(
+        line={t(
           "You will not get copies like this from any designer to this contact, and this link no longer shows your measurements.",
         )}
       />
@@ -162,10 +152,13 @@ function CopyBody({
   }
   if (copy.state === "expired") {
     return (
-      <Notice
-        icon={<Clock size={28} aria-hidden />}
+      <EmptyState
+        context="profile"
+        as="h1"
+        tone="neutral"
+        icon={Clock}
         title={t("This link has expired")}
-        body={t("Ask {designer} to send you a new copy.", { designer })}
+        line={t("Ask {designer} to send you a new copy.", { designer })}
       />
     );
   }

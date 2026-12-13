@@ -46,6 +46,7 @@ import {
 import { publisherOf, releasePublisher } from "@/lib/whip";
 import { useT } from "@/i18n/I18nProvider";
 import { tNow } from "@/i18n/marker";
+import { iconButtonClass } from "@/components/ui/IconButton";
 
 function EndedRedirect({ to }: { to: string }) {
   const router = useRouter();
@@ -53,8 +54,7 @@ function EndedRedirect({ to }: { to: string }) {
   return null;
 }
 
-const CONTROL =
-  "grid size-9 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none";
+const CONTROL = iconButtonClass("sm", "on-media");
 
 export function BroadcastScreen({ id }: { id: string }) {
   const t = useT();
