@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/ui/reel_player_skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/features/ads/data/ads_repository_fake.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
@@ -144,7 +145,10 @@ void main() {
 
   testWidgets('Loading, Error and Empty', (tester) async {
     await _pump(tester, ReelRepositoryFake(states: true));
-    expect(find.byType(Skeleton), findsNWidgets(10));
+    // The loading Reel is the player skeleton: 20 bones where the loaded
+    // player lands the sound toggle, rail, author row, caption, audio, track.
+    expect(find.byType(ReelPlayerSkeleton), findsOneWidget);
+    expect(find.byType(Skeleton), findsNWidgets(20));
 
     // The failed read lands one frame after the tab switch builds it.
     await tester.tap(find.text('Following').first);

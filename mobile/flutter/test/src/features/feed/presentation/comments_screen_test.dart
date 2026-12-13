@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/paging/paged_state.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
@@ -239,9 +240,8 @@ void main() {
     await expectContentClearOfTopInsets(tester);
   });
 
-  testWidgets('the Loading lines start at the top of the avatar', (
-    tester,
-  ) async {
+  testWidgets('the Loading rows lay out as a loaded row: ring, then the name '
+      'line 10 below the ring top', (tester) async {
     tester.view
       ..physicalSize = const Size(412, 915)
       ..devicePixelRatio = 1;
@@ -254,16 +254,18 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
 
     final avatar = find.byWidgetPredicate(
-      (w) => w is Skeleton && w.kind == SkeletonKind.avatar,
+      (w) => w is Skeleton && w.round && w.width == 44 && w.height == 44,
     );
-    final line = find.byWidgetPredicate(
-      (w) => w is Skeleton && w.kind == SkeletonKind.block,
+    final nameBone = find.byWidgetPredicate(
+      (w) => w is Skeleton && !w.round && w.width == 96 && w.height == 12,
     );
     expect(avatar, findsNWidgets(5));
-    expect(
-      tester.getTopLeft(line.first).dy,
-      tester.getTopLeft(avatar.first).dy,
-    );
+    expect(nameBone, findsNWidgets(5));
+    final ring = tester.getTopLeft(avatar.first);
+    final name = tester.getTopLeft(nameBone.first);
+    // The loaded row: a 10 inset, then the 12 bone centred in the 20 line.
+    expect(name.dy - ring.dy, 10 + 4);
+    expect(name.dx - ring.dx, 44 + AppLayoutTokens.itemGap);
   });
 
   for (final mode in <ThemeMode>[ThemeMode.light, ThemeMode.dark]) {
