@@ -247,14 +247,11 @@ Future<void> _measurements(
   await _wait(tester, 1000);
   await _tap(tester, find.bySemanticsLabel('Take Photo'));
   await _waitFor(tester, find.text('Your Measurements'));
-  await _wait(tester, 1600);
+  await _wait(tester, 1400);
   // the page ends with its Save to Vault button (#685): scroll down to it
   final save = find.bySemanticsLabel(RegExp('Save to Vault'));
-  for (var i = 0; i < 6 && save.hitTestable().evaluate().isEmpty; i++) {
-    await _scroll(tester, 280, 1000, const Offset(200, 500));
-    await _wait(tester, 400);
-  }
-  await _wait(tester, 400);
+  await _flingToEdge(tester, 420, const Offset(200, 600));
+  await _wait(tester, 300);
   await _tap(tester, save.hitTestable());
   await _waitFor(tester, find.bySemanticsLabel(RegExp('Measured Today')));
   await _wait(tester, 1000);
