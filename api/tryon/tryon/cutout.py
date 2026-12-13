@@ -17,7 +17,14 @@ from PIL import Image
 
 log = logging.getLogger("tryon.cutout")
 
-MODEL = next((p for p in (Path(__file__).resolve().parents[1] / "assets" / "selfie_segmenter.tflite", Path(__file__).resolve().parents[2] / "segmentation" / "selfie_segmenter.tflite") if p.is_file()), None)
+MODEL = next(
+    (
+        p
+        for p in (Path(__file__).resolve().parents[1] / "assets" / "selfie_segmenter.tflite", Path(__file__).resolve().parents[2] / "segmentation" / "selfie_segmenter.tflite")
+        if p.is_file()
+    ),
+    None,
+)
 MIN_PERSON, MAX_PERSON = 0.05, 0.9  # the share of the picture a person plausibly fills
 ERODE_PX = 2  # the edge pixels mix the person with the old backdrop; they are cut away
 FEATHER_PX = 1.0

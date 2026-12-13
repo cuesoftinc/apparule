@@ -121,11 +121,16 @@ async def refund(msg: dict, paystack: Paystack | None, stripe: Stripe | None) ->
         if c["provider"] in CREDIT_PROVIDERS:
             # What the App Store collected, or credit paid, never goes back as money: it goes back as credit.
             source = f"{campaign}:{c['reference']}:{c['refunded_minor']}"
-            outcomes.append({
-                "campaign_id": campaign, "reference": c["reference"], "ad_amount": money(take, currency),
-                "outcome_id": outcome_id("ad_credit_issued", source), "kind": "ad_credit_issued",
-                "ledger": [{"account": "ad_escrow", "amount": -take}, {"account": "ad_credit", "amount": take}],
-            })
+            outcomes.append(
+                {
+                    "campaign_id": campaign,
+                    "reference": c["reference"],
+                    "ad_amount": money(take, currency),
+                    "outcome_id": outcome_id("ad_credit_issued", source),
+                    "kind": "ad_credit_issued",
+                    "ledger": [{"account": "ad_escrow", "amount": -take}, {"account": "ad_credit", "amount": take}],
+                }
+            )
             continue
         vat_part = take * c["vat_minor"] // c["budget_minor"]
         source = f"{campaign}:{c['reference']}"

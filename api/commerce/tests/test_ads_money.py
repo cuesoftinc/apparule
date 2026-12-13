@@ -261,7 +261,14 @@ def test_a_charge_the_credit_pays_comes_out_of_the_credit_account(contract):
     msg = _charge(
         payment={"amount": 2_500, "currency": "USD"},
         vat={"amount": 0, "currency": "USD"},
-        payload={"id": "credit:adc_x_1", "status": "success", "reference": "adc_44444444444444448444444444444444_1", "amount": 2_500, "currency": "USD", "provider_ref": "credit:adc_x_1"},
+        payload={
+            "id": "credit:adc_x_1",
+            "status": "success",
+            "reference": "adc_44444444444444448444444444444444_1",
+            "amount": 2_500,
+            "currency": "USD",
+            "provider_ref": "credit:adc_x_1",
+        },
     )
     msg["provider"] = "promo_credit"
     contract.validate_data(topics.PROVIDER_EVENT, msg)
@@ -269,4 +276,3 @@ def test_a_charge_the_credit_pays_comes_out_of_the_credit_account(contract):
     contract.validate_data(topics.PAYMENTS_OUTCOME, out)
     assert out["kind"] == "ad_charge_settled"
     assert {line["account"]: line["amount"] for line in out["ledger"]} == {"ad_credit": -2_500, "ad_escrow": 2_500}
-
