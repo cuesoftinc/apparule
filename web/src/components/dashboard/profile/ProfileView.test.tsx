@@ -300,8 +300,9 @@ describe("another account's profile", () => {
       "accent",
     );
     expect(screen.getByRole("button", { name: "Message" })).toBeInTheDocument();
-    // other designers keep the story ring
-    expect(container.querySelector('[data-kind="unseen"]')).not.toBeNull();
+    // no story is read for the profile, so no unseen-story ring is drawn
+    expect(container.querySelector('[data-kind="unseen"]')).toBeNull();
+    expect(container.querySelector('[data-kind="seen"]')).not.toBeNull();
   });
 
   it("Follow follows; Following asks the unfollow confirm first", async () => {

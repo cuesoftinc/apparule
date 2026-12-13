@@ -105,7 +105,7 @@ export function ProfileView({ username }: { username: string }) {
   // A shopper's own Looks tab lists what they saved.
   const looksAreSaved = profile?.kind === "user" && self;
   const looks: Post[] = looksAreSaved ? saved : posts;
-  const hasShop = useHasShop(username);
+  const hasShop = useHasShop(username, designer !== null);
   const tiles = useProfileTiles(username, tab, profile !== null && !isPrivate);
 
   const gridState: ProfileGridState = useMemo(() => {
@@ -382,10 +382,14 @@ export function ProfileView({ username }: { username: string }) {
         name={d.display_name}
         badges={<RoleBadges person={d} />}
         avatarSrc={d.avatar_url}
-        ring={self ? "own-add" : "unseen"}
+        ring={self ? "own-add" : "seen"}
         onAvatar={self ? openCreate : undefined}
         stats={[
-          { label: N_("Looks"), figure: d.posts_count },
+          {
+            id: "looks",
+            label: d.posts_count === 1 ? N_("Look") : N_("Looks"),
+            figure: d.posts_count,
+          },
           {
             label: N_("Followers"),
             figure: d.followers_count,
