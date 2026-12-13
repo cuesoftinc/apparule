@@ -92,8 +92,15 @@ export function AutoplayVideo({
     const video = videoRef.current;
     if (!video) return;
     video.muted = muted;
-    if (playing) void video.play().catch(() => undefined);
-    else video.pause();
+    if (!playing) {
+      video.pause();
+      return;
+    }
+    const start = () => void video.play().catch(() => undefined);
+    start();
+    // A player that was still loading its source when it won starts once it can.
+    video.addEventListener("canplay", start);
+    return () => video.removeEventListener("canplay", start);
   }, [playing, muted, mounted]);
 
   return (
