@@ -19,6 +19,7 @@ import {
 } from "./scene-math";
 import { claimGl, dropGl, type GlHolder } from "../gl-slot";
 import { whenScrollQuiet } from "./quiet";
+import { STILL_LAYOUT } from "../motion/env";
 import { freshImport } from "@/lib/fresh-import";
 
 export type SurfaceStatus = "loading" | "ready" | "unavailable";
@@ -150,9 +151,9 @@ function stickyTop(stage: HTMLElement): number {
   return Number.isFinite(value) ? value : 0;
 }
 
-const reducedQuery = () => matchMedia("(prefers-reduced-motion: reduce)");
+const reducedQuery = () => matchMedia(STILL_LAYOUT);
 
-/** The scene's time for a surface: the finished frame under Reduce Motion, else where the scroll has it. */
+/** The scene's time for a surface: the finished frame in the still layout, else where the scroll has it. */
 function timeOf(surface: Surface): number {
   if (reducedQuery().matches) return SCENE_WINDOWS[surface.id][1];
   return sceneTime(sceneProgress(surface.track, surface.stage), surface.id);

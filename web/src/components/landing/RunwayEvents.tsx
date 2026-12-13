@@ -16,8 +16,9 @@ import { OBJECTS } from "./landing-objects";
 import {
   prefersReducedMotion,
   constrainedConnection,
+  stillLayout,
   supportsMotion,
-  watchReducedMotion,
+  watchStillLayout,
 } from "./motion/env";
 import {
   EVENT_PICTURES,
@@ -90,9 +91,7 @@ function crossfadePair(u: number, count: number) {
 }
 
 function mayRun(): boolean {
-  return (
-    supportsMotion() && !prefersReducedMotion() && !constrainedConnection()
-  );
+  return supportsMotion() && !stillLayout() && !constrainedConnection();
 }
 
 /** What a show's walk is told on every scroll step: how far along its walk it is and whether it is on screen. */
@@ -333,7 +332,7 @@ function Stage() {
   useEffect(() => {
     const decide = () => setLive(mayRun());
     decide();
-    return watchReducedMotion(decide);
+    return watchStillLayout(decide);
   }, []);
 
   useEffect(() => {
@@ -524,7 +523,7 @@ function Stage() {
       ref={track}
       data-track="fashion-weeks"
       data-events=""
-      className="relative motion-reduce:hidden"
+      className="relative still:hidden"
       style={{
         height: `calc(${total} * ${PER_EVENT_SVH}lvh + ${TRACK_EXTRA_SVH}lvh)`,
       }}
@@ -704,7 +703,7 @@ function StreamingOnMedia({
 function Gallery() {
   const total = RUNWAY_EVENTS.length;
   return (
-    <div data-gallery="" className="hidden motion-reduce:block">
+    <div data-gallery="" className="hidden still:block">
       <ul
         aria-label={N_("Fashion weeks and runways")}
         className="m-0 flex list-none snap-x snap-mandatory gap-4 overflow-x-auto p-0 pb-4"

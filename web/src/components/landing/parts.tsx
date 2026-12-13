@@ -629,10 +629,7 @@ export function Section({
         <div className="relative">{children}</div>
       ) : (
         <Container
-          className={clsx(
-            "relative",
-            fill && "flex min-h-0 flex-1 flex-col",
-          )}
+          className={clsx("relative", fill && "flex min-h-0 flex-1 flex-col")}
         >
           {children}
         </Container>
