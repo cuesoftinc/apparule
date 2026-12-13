@@ -231,6 +231,12 @@ function markAllDirty() {
   schedule();
 }
 
+/** A scene is within a screen of the viewport: the visitor is about to see it, so its build may not wait longer. */
+function scenesOnScreen(): boolean {
+  for (const item of live) if (item.visible) return true;
+  return false;
+}
+
 async function startEngine() {
   if (engine || loading || failed) return;
   const abort = new AbortController();
@@ -238,7 +244,7 @@ async function startEngine() {
   claimGl(glHolder);
   try {
     // the engine's code and its models wait for a page that is not being scrolled, a moment at most
-    await whenScrollQuiet(abort.signal, START_WAIT_MS);
+    await whenScrollQuiet(abort.signal, START_WAIT_MS, scenesOnScreen);
     const { createEngine } = await import("./engine");
     const lite = matchMedia(PHONE_QUERY).matches;
     const created = await createEngine({
@@ -246,7 +252,7 @@ async function startEngine() {
       lite,
       onDirty: markAllDirty,
       signal: abort.signal,
-      ready: () => whenScrollQuiet(abort.signal, STEP_WAIT_MS),
+      ready: () => whenScrollQuiet(abort.signal, STEP_WAIT_MS, scenesOnScreen),
     });
     if (abort.signal.aborted) {
       created.dispose();
