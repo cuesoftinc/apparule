@@ -131,7 +131,8 @@ test("a card tilts under a mouse and springs back on leave", async ({
     .toBe("none");
 });
 
-test("a tap shakes a card (touch, iPad portrait)", async ({
+// no card shakes (owner, 13 Dec 2026): a tap on a card leaves it still
+test("a tap never shakes a card (touch, iPad portrait)", async ({
   browser,
   baseURL,
 }) => {
@@ -160,7 +161,7 @@ test("a tap shakes a card (touch, iPad portrait)", async ({
             a.playState === "running",
         ),
     ),
-  ).toBe(true);
+  ).toBe(false);
   await context.close();
 });
 

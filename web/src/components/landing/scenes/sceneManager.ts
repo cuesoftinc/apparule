@@ -298,25 +298,14 @@ function start() {
     },
     { rootMargin: "100% 0px 100% 0px" },
   );
-  // the engine and its models start well ahead of the first scene, so the canvas is drawn by the time it is on screen
+  // the engine and its models start six screens ahead of the first scene: a visitor scrolling down at reading pace
+  // reaches the scenes after the build is done, and the first screens of the page load nothing of the 3D
   warm = new IntersectionObserver(
     (entries) => {
       if (entries.some((entry) => entry.isIntersecting)) void startEngine();
     },
-    { rootMargin: "250% 0px 250% 0px" },
+    { rootMargin: "600% 0px 600% 0px" },
   );
-  // the engine and its models start once the page has loaded and gone idle, not when the scenes come near:
-  // a visitor scrolling down at reading pace reaches them before a build begun 2.5 screens ahead finishes
-  const idle = () => {
-    const run = () => {
-      if (live.size) void startEngine();
-    };
-    if ("requestIdleCallback" in window)
-      window.requestIdleCallback(run, { timeout: 2500 });
-    else setTimeout(run, 1200);
-  };
-  if (document.readyState === "complete") idle();
-  else window.addEventListener("load", idle, { once: true });
   resizer = new ResizeObserver(markAllDirty);
   const onScroll = () => schedule();
   const onTheme = () => markAllDirty();
