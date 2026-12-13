@@ -16,9 +16,9 @@ import 'package:apparule/src/core/ui/tabs.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/domain/user_summary.dart';
+import 'package:apparule/src/features/profile/presentation/follow_control.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_view_model.dart';
-import 'package:apparule/src/features/profile/presentation/unfollow_confirm_sheet.dart';
 import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/leave_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -192,32 +192,15 @@ class _FollowList extends ConsumerWidget {
         following: row.isDesigner ? follows : null,
         onPressed: () =>
             PublicProfileRoute(username: row.username).push<void>(context),
-        // Rollback + toast on failure ride runAction (CLASS 4) over
-        // the controller's own overlay rollback.
-        onFollowTap: follows
-            ? () async {
-                final confirmed = await showUnfollowConfirmSheet(
-                  context,
-                  username: row.username,
-                  image: seedMediaImageOrNull(row.avatarUrl),
-                );
-                if (confirmed && context.mounted) {
-                  await runAction(
-                    context,
-                    () => ref
-                        .read(followGraphControllerProvider.notifier)
-                        .setFollow(row.username, follow: false),
-                  );
-                }
-              }
-            : () => unawaited(
-                runAction(
-                  context,
-                  () => ref
-                      .read(followGraphControllerProvider.notifier)
-                      .setFollow(row.username, follow: true),
-                ),
-              ),
+        onFollowTap: () => unawaited(
+          toggleFollow(
+            context,
+            ref,
+            username: row.username,
+            follows: follows,
+            image: seedMediaImageOrNull(row.avatarUrl),
+          ),
+        ),
       );
     }
 

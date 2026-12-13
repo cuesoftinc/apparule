@@ -158,6 +158,34 @@ void main() {
     ];
     expect(found, isEmpty, reason: 'use InviteResponse');
   });
+
+  test(
+    'a titled notice is AppBannerRow, never its own icon and text block',
+    () {
+      _expectNoClass(
+        RegExp(r'class (PadNotice|_RequestsBanner)\b'),
+        'use AppBannerRow(title:)',
+      );
+    },
+  );
+
+  test('every follow change goes through toggleFollow', () {
+    const own = <String>{
+      'features/profile/presentation/follow_control.dart',
+      'features/profile/presentation/unfollow_confirm_sheet.dart',
+      'core/ui/follow_chip.dart',
+      'core/ui/person_row.dart',
+    };
+    final found = <String>[
+      for (final file in _libFiles())
+        if (!own.contains(_rel(file)) &&
+            RegExp(
+              r'showUnfollowConfirmSheet\(|[^A-Za-z]FollowChip\(',
+            ).hasMatch(file.readAsStringSync()))
+          _rel(file),
+    ];
+    expect(found, isEmpty, reason: 'use toggleFollow / FollowControl');
+  });
 }
 
 void _expectNoClass(RegExp pattern, String reason) {

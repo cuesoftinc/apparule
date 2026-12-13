@@ -11,6 +11,7 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_select.dart';
 import 'package:apparule/src/core/ui/app_surface.dart';
 import 'package:apparule/src/core/ui/badge.dart';
+import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/confirm_sheet.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
@@ -419,11 +420,11 @@ class _OrderPage extends ConsumerWidget {
           _Notice(order: order),
           if (settlementNotice(l10n, order) case final notice?) ...<Widget>[
             const SizedBox(height: AppSpaceTokens.s12),
-            PadNotice(
+            AppBannerRow(
               icon: AppIcons.alertCircle,
-              tone: notice.alert ? colors.stateTight : null,
+              iconColor: notice.alert ? colors.stateTight : null,
               title: notice.title,
-              body: notice.body,
+              message: notice.body,
             ),
           ],
           const SizedBox(height: AppLayoutTokens.sectionGap),
@@ -779,7 +780,12 @@ class _Notice extends StatelessWidget {
         l10n.padNoticeCancelledBody,
       ),
     };
-    return PadNotice(icon: icon, tone: tone, title: title, body: body);
+    return AppBannerRow(
+      icon: icon,
+      iconColor: tone,
+      title: title,
+      message: body,
+    );
   }
 }
 
@@ -1276,11 +1282,11 @@ class _OrderDisputePadState extends ConsumerState<OrderDisputePad> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         if (_failed)
-          PadNotice(
+          AppBannerRow(
             icon: AppIcons.alertCircle,
-            tone: colors.stateDanger,
+            iconColor: colors.stateDanger,
             title: l10n.padDisputeFailedTitle,
-            body: l10n.padDisputeFailedBody,
+            message: l10n.padDisputeFailedBody,
           ),
         PadSelectField(
           label: l10n.padDisputeReason,

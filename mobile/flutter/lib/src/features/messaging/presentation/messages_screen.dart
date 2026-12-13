@@ -350,7 +350,14 @@ class _Rows extends ConsumerWidget {
       onNearEnd: more ? () => unawaited(model.loadMore()) : null,
       slivers: <Widget>[
         SliverToBoxAdapter(child: controls),
-        if (requests) SliverToBoxAdapter(child: _RequestsBanner()),
+        if (requests)
+          SliverToBoxAdapter(
+            child: AppBannerRow(
+              title: l10n.messagesPaymentsTitle,
+              message: l10n.messagesPaymentsBody,
+              icon: AppIcons.bell,
+            ),
+          ),
         SliverList(
           delegate: SliverChildListDelegate(<Widget>[
             for (final c in rows) _row(context, ref, c, now, open),
@@ -415,18 +422,6 @@ class _Rows extends ConsumerWidget {
               .push<void>(context),
         );
       },
-    );
-  }
-}
-
-class _RequestsBanner extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return AppBannerRow(
-      title: l10n.messagesPaymentsTitle,
-      message: l10n.messagesPaymentsBody,
-      icon: AppIcons.bell,
     );
   }
 }

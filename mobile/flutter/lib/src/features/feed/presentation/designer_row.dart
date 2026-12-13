@@ -1,11 +1,12 @@
-import 'package:apparule/src/core/async/run_action.dart';
+import 'dart:async' show unawaited;
+
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/person_row.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/domain/designer_summary.dart';
+import 'package:apparule/src/features/profile/presentation/follow_control.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
-import 'package:apparule/src/features/profile/presentation/unfollow_confirm_sheet.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -37,30 +38,15 @@ class DesignerRow extends ConsumerWidget {
       followingLabel: l10n.exploreFollowing,
       onPressed: () =>
           PublicProfileRoute(username: designer.username).push<void>(context),
-      onFollowTap: () async {
-        if (!follows) {
-          await runAction(
-            context,
-            () => ref
-                .read(followGraphControllerProvider.notifier)
-                .setFollow(designer.username, follow: true),
-          );
-          return;
-        }
-        final confirmed = await showUnfollowConfirmSheet(
+      onFollowTap: () => unawaited(
+        toggleFollow(
           context,
+          ref,
           username: designer.username,
+          follows: follows,
           image: image,
-        );
-        if (confirmed && context.mounted) {
-          await runAction(
-            context,
-            () => ref
-                .read(followGraphControllerProvider.notifier)
-                .setFollow(designer.username, follow: false),
-          );
-        }
-      },
+        ),
+      ),
     );
   }
 }

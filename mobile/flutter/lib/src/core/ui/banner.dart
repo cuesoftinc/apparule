@@ -167,6 +167,7 @@ class AppBannerRow extends StatelessWidget {
     required this.message,
     this.title,
     this.icon,
+    this.iconColor,
     this.tone = BannerTone.info,
     this.actionLabel,
     this.onAction,
@@ -181,6 +182,9 @@ class AppBannerRow extends StatelessWidget {
 
   /// The glyph of the titled row; the tone's glyph when null.
   final IconData? icon;
+
+  /// The titled row's glyph colour; the tone's ink when null.
+  final Color? iconColor;
   final BannerTone tone;
   final String? actionLabel;
   final VoidCallback? onAction;
@@ -223,7 +227,11 @@ class AppBannerRow extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Icon(icon ?? glyph, size: AppIconTokens.md, color: ink),
+                Icon(
+                  icon ?? glyph,
+                  size: AppIconTokens.md,
+                  color: iconColor ?? ink,
+                ),
                 const SizedBox(width: AppSpaceTokens.s12),
                 Expanded(
                   child: Column(
@@ -235,13 +243,15 @@ class AppBannerRow extends StatelessWidget {
                           color: colors.textPrimary,
                         ),
                       ),
-                      const SizedBox(height: AppSpaceTokens.s2),
-                      Text(
-                        message,
-                        style: typography.caption.copyWith(
-                          color: colors.textSecondary,
+                      if (message.isNotEmpty) ...<Widget>[
+                        const SizedBox(height: AppSpaceTokens.s2),
+                        Text(
+                          message,
+                          style: typography.caption.copyWith(
+                            color: colors.textSecondary,
+                          ),
                         ),
-                      ),
+                      ],
                       // The action sits under the text, so the title and
                       // message keep the whole row.
                       if (actionLabel != null)

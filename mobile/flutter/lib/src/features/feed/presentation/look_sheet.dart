@@ -16,7 +16,6 @@ import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/price_conversion.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
-import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/presentation/feed_plate_providers.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_view_model.dart';
@@ -24,6 +23,8 @@ import 'package:apparule/src/features/feed/presentation/post_labels.dart';
 import 'package:apparule/src/features/measurements/presentation/measure_when_needed.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository.dart';
 import 'package:apparule/src/features/messaging/presentation/messaging_providers.dart';
+import 'package:apparule/src/features/profile/presentation/follow_control.dart';
+import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository.dart';
 import 'package:apparule/src/features/tryon/domain/try_on_look.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -67,8 +68,6 @@ class LookSheet extends ConsumerStatefulWidget {
 }
 
 class _LookSheetState extends ConsumerState<LookSheet> {
-  bool _followed = false;
-
   void _go(VoidCallback open) {
     Navigator.of(context).pop();
     if (widget.outer.mounted) open();
@@ -190,17 +189,26 @@ class _LookSheetState extends ConsumerState<LookSheet> {
           image: seedMediaImageOrNull(post.designer.avatarUrl),
           avatarSize: AvatarSize.s32,
           horizontalInset: 0,
-          following: _followed,
+          following: ref.watch(
+            followGraphControllerProvider.select(
+              (graph) => graph[post.designer.username] ?? false,
+            ),
+          ),
           followLabel: l10n.reelsFollow,
           followingLabel: l10n.reelsFollowing,
-          onFollowTap: () {
-            setState(() => _followed = !_followed);
-            unawaited(
-              ref
-                  .read(postRepositoryProvider)
-                  .setFollow(post.designer.username, follow: _followed),
-            );
-          },
+          onFollowTap: () => unawaited(
+            toggleFollow(
+              context,
+              ref,
+              username: post.designer.username,
+              follows:
+                  ref.read(
+                    followGraphControllerProvider,
+                  )[post.designer.username] ??
+                  false,
+              image: seedMediaImageOrNull(post.designer.avatarUrl),
+            ),
+          ),
         ),
         const SizedBox(height: AppSpaceTokens.s8),
         Wrap(
