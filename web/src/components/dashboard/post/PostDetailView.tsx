@@ -479,7 +479,7 @@ export function PostDetailView({
 
   // Message Designer (C80): opens the chat with the designer, this look attached.
   const messageDesigner = async () => {
-    const conversation = await chat.create([post.designer.id], undefined, {
+    const conversation = await chat.openWith(post.designer.username, {
       kind: "shared_post",
       shared_ref: { type: "post", id: post.id },
     });

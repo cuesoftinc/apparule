@@ -261,6 +261,20 @@ describe("GoLiveScreen", () => {
     expect(screen.queryByText("Running Order")).toBeNull();
   });
 
+  it("waits for the channel to open when the encoder address is not ready (202)", async () => {
+    const user = userEvent.setup();
+    ingest
+      .mockReset()
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValue({ url: "rtmps://x", stream_key: "k" });
+    render(<GoLiveScreen />);
+    await user.type(screen.getByLabelText("Title"), "Fittings");
+    await user.click(screen.getByRole("button", { name: "Go Live" }));
+    await waitFor(() => expect(push).toHaveBeenCalled(), { timeout: 4000 });
+    expect(ingest).toHaveBeenCalledTimes(2);
+    expect(end).not.toHaveBeenCalled();
+  });
+
   it("waits for the encoder to connect before it starts", async () => {
     const user = userEvent.setup();
     start

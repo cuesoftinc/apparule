@@ -86,9 +86,9 @@ describe("ConversationRow", () => {
     expect(screen.getByText("Order")).toBeInTheDocument();
     expect(screen.getByRole("link")).toHaveAttribute(
       "href",
-      "/dashboard/orders/req-apr-1042",
+      "/dashboard/orders/req-apr-1042/thread",
     );
-    expect(inboxHref(order)).toBe("/dashboard/orders/req-apr-1042");
+    expect(inboxHref(order)).toBe("/dashboard/orders/req-apr-1042/thread");
   });
 
   it("a request row carries the Request tag", () => {

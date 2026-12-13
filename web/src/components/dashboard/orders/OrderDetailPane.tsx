@@ -32,14 +32,18 @@ import {
 } from "./OrderPane";
 import { useViewerRole } from "./order-pane-data";
 import {
+  DUE_STATUSES,
   HAPPY_PATH,
   actionsFor,
+  dueLine,
   bannerFor,
   settlementNote,
   statusLabel,
   type OrderActionKey,
 } from "./orders-copy";
 import { PickupAddress } from "./PickupAddress";
+import { SettingsRow } from "@/components/dashboard/settings/SettingsRow";
+import { CalendarDays, FileText, Truck } from "@/components/icons";
 import { ShippingSection } from "./ShippingSection";
 import { ShippingDocuments } from "./ShippingDocuments";
 import { TrackingTimeline } from "./TrackingTimeline";
@@ -140,6 +144,10 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
   const needsShipping =
     role === "customer" && order.status === "quoted" && !shippingOff;
   const shippingChosen = Boolean(order.shipping?.selected);
+  const due =
+    order.due_at && DUE_STATUSES.includes(order.status)
+      ? dueLine(order.due_at)
+      : null;
 
   const run = (label: string, action: () => Promise<unknown>) =>
     action()
@@ -231,6 +239,22 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
         />
       </div>
       <NoticeRow {...banner} testId="order-banner" flush />
+      <div className="flex flex-col md:-mx-4">
+        {due ? (
+          <SettingsRow
+            icon={CalendarDays}
+            title={due.title}
+            subtitle={due.line}
+            testId="order-due"
+          />
+        ) : null}
+        <SettingsRow
+          icon={FileText}
+          title={t("Order Details")}
+          href={`${base}/details`}
+          testId="order-details-link"
+        />
+      </div>
       {settlement ? (
         <NoticeRow
           icon={order.payment?.chargeback === "open" ? "alert" : "bell"}
@@ -283,10 +307,23 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
         ))}
       </ol>
 
-      {order.shipping?.tracking_number ? (
+      {order.tracking || order.shipping?.tracking_number ? (
         <>
           <PaneSection>{tNow("Tracking")}</PaneSection>
-          <TrackingTimeline shipment={order.shipping} />
+          {order.tracking ? (
+            <div className="md:-mx-4">
+              <SettingsRow
+                icon={Truck}
+                title={t("Tracking number")}
+                subtitle={order.tracking}
+                wrapSubtitle
+                testId="order-tracking"
+              />
+            </div>
+          ) : null}
+          {order.shipping?.tracking_number ? (
+            <TrackingTimeline shipment={order.shipping} />
+          ) : null}
         </>
       ) : null}
 

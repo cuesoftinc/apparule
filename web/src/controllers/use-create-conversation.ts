@@ -7,6 +7,7 @@ import { useCallback, useState } from "react";
 import { ApiError } from "@/lib/api";
 import type { Conversation, MessageCreate } from "@/models";
 import { messagesRepo } from "@/models/repositories/messages-repo";
+import { profilesRepo } from "@/models/repositories/profiles-repo";
 
 export type CreateStatus = "idle" | "working" | "failed" | "limited";
 
@@ -51,6 +52,23 @@ export function useCreateConversation() {
     [run],
   );
 
+  /** The direct chat with the person behind a username (their profile names the account id the API takes). */
+  const openWith = useCallback(
+    (username: string, message?: MessageCreate): Promise<Conversation | null> =>
+      run(async () => {
+        const profile = await profilesRepo.get(username);
+        const member =
+          profile.kind === "designer"
+            ? profile.designer.account_id
+            : (profile.account.id ?? username);
+        return messagesRepo.create({
+          members: [member],
+          ...(message ? { message } : {}),
+        });
+      }),
+    [run],
+  );
+
   const addTo = useCallback(
     (conversationId: string, members: string[]): Promise<Conversation | null> =>
       run(() => messagesRepo.addMembers(conversationId, members)),
@@ -59,5 +77,5 @@ export function useCreateConversation() {
 
   const reset = useCallback(() => setStatus("idle"), []);
 
-  return { status, create, addTo, reset };
+  return { status, create, openWith, addTo, reset };
 }

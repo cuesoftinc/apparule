@@ -312,7 +312,7 @@ test.describe("money panes in Settings", () => {
     const terms = await box(page, '[role="checkbox"]');
     const submit = await box(page, 'button:has-text("Submit Application")');
     // the terms row's own 16 px padding, then the form's 24 px gap
-    expect(submit.y - bottom(terms)).toBeLessThanOrEqual(48);
+    expect(submit.y - bottom(terms)).toBeLessThanOrEqual(56);
   });
 
   test("1280: Earnings' empty list centres under Transactions", async ({

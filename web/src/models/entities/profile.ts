@@ -33,6 +33,8 @@ export type PublicProfile =
   | {
       kind: "user";
       account: {
+        /** The account id a signed-in reader opens a chat with. */
+        id?: string;
         username: string;
         display_name: string;
         avatar_url: string | null;

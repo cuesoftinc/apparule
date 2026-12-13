@@ -4,7 +4,7 @@
 // direct chat, two stacked for a group, the look with an order mark for an
 // order thread), name with an Order or Request tag, a one-line preview that
 // reads strong while unread, the age, and an 8 px unread dot. The selected
-// row takes the accent tint. Order rows open the order, not a chat.
+// row takes the accent tint. Order rows open the order's thread.
 import clsx from "clsx";
 import Image from "next/image";
 import Link from "next/link";
@@ -16,7 +16,7 @@ import { tNow } from "@/i18n/marker";
 
 export function inboxHref(item: InboxItem): string {
   return item.kind === "order"
-    ? `/dashboard/orders/${item.id}`
+    ? `/dashboard/orders/${item.id}/thread`
     : `/dashboard/messages/${item.id}`;
 }
 

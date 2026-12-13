@@ -14,6 +14,12 @@ import type { GateKind, Verdict } from "./verdict";
  * long or too large to check): that is the gate's answer about the file, so it
  * goes to the person as it is and they are not told to retry.
  */
+/** The gate answers these while it starts up or is replaced; one more try shortly after usually lands. */
+const GATE_STARTING = new Set([502, 503, 504]);
+const RETRY_AFTER_MS = 1_500;
+
+class GateStarting extends Error {}
+
 const FILE_REFUSALS: Record<number, ReadonlySet<string>> = {
   413: new Set(["file_too_large"]),
   422: new Set(["undecodable_image", "video_too_long", "video_too_large"]),
@@ -53,20 +59,56 @@ export class ModerationClient {
   ): Promise<Verdict> {
     const started = Date.now();
     try {
-      const form = new FormData();
-      form.set("kind", kind);
-      files.forEach((data, i) =>
-        form.append(
-          "items",
-          new Blob([new Uint8Array(data)], { type: "image/jpeg" }),
-          `${i}.jpg`,
-        ),
-      );
-      const headers: Record<string, string> = {};
-      if (this.onCloudRun) {
-        headers.Authorization = `Bearer ${await googleIdToken(this.base)}`;
+      return await this.attemptOnce(kind, files, media, budgetMs);
+    } catch (first) {
+      // A gate that is still starting is tried once more, inside what is left of the wait.
+      const left = budgetMs - (Date.now() - started);
+      if (!(first instanceof GateStarting) || left <= RETRY_AFTER_MS * 2) {
+        return this.refuse(kind, files, started, first);
       }
-      const res = await fetch(`${this.base}/v1/moderate`, {
+      this.logger.warn({
+        message: "moderation not ready; trying once more",
+        step: "moderate",
+        kind,
+        ms: Date.now() - started,
+        error: first.message,
+      });
+      await new Promise((resolve) => setTimeout(resolve, RETRY_AFTER_MS));
+      try {
+        return await this.attemptOnce(
+          kind,
+          files,
+          media,
+          left - RETRY_AFTER_MS,
+        );
+      } catch (second) {
+        return this.refuse(kind, files, started, second);
+      }
+    }
+  }
+
+  private async attemptOnce(
+    kind: GateKind,
+    files: Buffer[],
+    media: "image" | "video",
+    budgetMs: number,
+  ): Promise<Verdict> {
+    const form = new FormData();
+    form.set("kind", kind);
+    files.forEach((data, i) =>
+      form.append(
+        "items",
+        new Blob([new Uint8Array(data)], { type: "image/jpeg" }),
+        `${i}.jpg`,
+      ),
+    );
+    const headers: Record<string, string> = {};
+    if (this.onCloudRun) {
+      headers.Authorization = `Bearer ${await googleIdToken(this.base)}`;
+    }
+    let res: Response;
+    try {
+      res = await fetch(`${this.base}/v1/moderate`, {
         method: "POST",
         headers,
         body: form,
@@ -77,40 +119,55 @@ export class ModerationClient {
           ),
         ),
       });
-      if (!res.ok)
-        throw (
-          (await this.fileRefusal(res)) ?? new Error(`status ${res.status}`)
-        );
-      const verdict = (await res.json()) as Verdict;
-      this.contract.validateData("apparule.moderation.verdict", verdict);
-      return verdict;
     } catch (error) {
-      if (error instanceof ApiError) {
-        this.logger.warn({
-          message: "moderation refused the file itself",
-          step: "moderate",
-          kind,
-          files: files.length,
-          ms: Date.now() - started,
-          status: error.getStatus(),
-        });
-        throw error;
-      }
-      this.logger.error({
-        message: "moderation unavailable; upload refused",
+      // A refused or dropped connection is a gate not up yet; a timeout is a slow one and is not tried again.
+      if ((error as Error).name === "TimeoutError") throw error;
+      throw new GateStarting((error as Error).message);
+    }
+    if (!res.ok) {
+      const refusal = await this.fileRefusal(res);
+      if (refusal) throw refusal;
+      throw GATE_STARTING.has(res.status)
+        ? new GateStarting(`status ${res.status}`)
+        : new Error(`status ${res.status}`);
+    }
+    const verdict = (await res.json()) as Verdict;
+    this.contract.validateData("apparule.moderation.verdict", verdict);
+    return verdict;
+  }
+
+  /** Always throws: the gate's own word about the file, else the 503 that fails the upload closed. */
+  private refuse(
+    kind: GateKind,
+    files: Buffer[],
+    started: number,
+    error: unknown,
+  ): never {
+    if (error instanceof ApiError) {
+      this.logger.warn({
+        message: "moderation refused the file itself",
         step: "moderate",
         kind,
         files: files.length,
         ms: Date.now() - started,
-        error: (error as Error).message,
+        status: error.getStatus(),
       });
-      throw new ApiError(
-        503,
-        "service_unavailable",
-        "Uploads are temporarily unavailable; try again shortly",
-        { reason: "moderation_unavailable", retry_after: 30 },
-      );
+      throw error;
     }
+    this.logger.error({
+      message: "moderation unavailable; upload refused",
+      step: "moderate",
+      kind,
+      files: files.length,
+      ms: Date.now() - started,
+      error: (error as Error).message,
+    });
+    throw new ApiError(
+      503,
+      "service_unavailable",
+      "Uploads are temporarily unavailable; try again shortly",
+      { reason: "moderation_unavailable", retry_after: 30 },
+    );
   }
 
   /** The gate's envelope as an ApiError when it says this file can never pass; else undefined (an outage). */
