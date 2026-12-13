@@ -86,6 +86,13 @@ const CONTEXT: Record<
   },
 };
 
+// Glyphs whose ink weight sits off the centre of their box, nudged up (px at
+// the 28px glyph) so the weight, not the box, centres in the disc.
+const OPTICAL_NUDGE_Y: Partial<Record<EmptyStateContext, number>> = {
+  feed: -2,
+  notifications: -1,
+};
+
 export interface EmptyStateProps {
   context: EmptyStateContext;
   /** Heading above the line (Figma Empty State title). */
@@ -137,7 +144,15 @@ export function EmptyState({
           master ? "size-16" : "mb-1 size-16",
         )}
       >
-        <Icon size={28} aria-hidden />
+        <Icon
+          size={28}
+          aria-hidden
+          style={
+            icon || !OPTICAL_NUDGE_Y[context]
+              ? undefined
+              : { transform: `translateY(${OPTICAL_NUDGE_Y[context]}px)` }
+          }
+        />
       </span>
       {title ? (
         <h2
