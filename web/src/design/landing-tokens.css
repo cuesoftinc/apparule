@@ -470,8 +470,8 @@ html[data-i18n="loading"] .landing {
   --color-success-text: var(--ln-fits);
 }
 
-/* the app's card on a ground: no hairline, a soft lift so it stands off the colour */
+/* the app's card on a ground: no hairline and no shadow; white on the colour needs neither, and a shadow is cut off by the row that holds it */
 .landing [data-ground] [data-app-card] {
   --ln-card-edge: transparent;
-  --ln-card-shadow: 0 12px 32px rgb(24 18 72 / 0.22);
+  --ln-card-shadow: none;
 }
