@@ -205,6 +205,7 @@ class EventRepositoryFake implements EventRepository {
           hostId: 'acc-${e.host}',
           hostAvatarAsset: host.avatarAsset,
           isHost: e.host == viewer,
+          guestListVisible: true,
         ),
       );
     }
@@ -307,6 +308,7 @@ class EventRepositoryFake implements EventRepository {
         if (_inviteEvents[i.id] == e.id && _inviteeOf[i.id] == viewer) i,
     ];
     return e.copyWith(
+      canSeeGuestList: e.isHost || (e.guestListVisible && e.rsvp == Rsvp.going),
       ticketing: cheapest == null
           ? null
           : EventTicketing(

@@ -210,7 +210,7 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
     // The account's country arrives after the form opens: it fills the
     // field until the host picks one.
     ref.listen(signedInViewerProvider, (_, viewer) {
-      if (_editing || _countryTouched || _country.text.isNotEmpty) return;
+      if (_editing || _countryTouched) return;
       _country.text = defaultEventCountry(
         account: viewer.value?.country,
         region: ref.read(deviceRegionProvider),

@@ -281,6 +281,7 @@ void main() {
         'nearby_recommendations': true,
         'model_training': false,
         'share_links': false,
+        'appear_on_guest_lists': true,
       },
     });
     // A fresh repository reads the saved values back from the account.
@@ -440,7 +441,7 @@ void main() {
     });
   });
 
-  test('privacy_prefs carries only nearby and model training, and a 13 to 17 '
+  test('privacy_prefs carries the four privacy switches, and a 13 to 17 '
       'account reads as a teen', () async {
     final rig = RecordingDio(
       (options, body) => jsonReply(200, <String, Object?>{
@@ -460,6 +461,7 @@ void main() {
       'nearby_recommendations',
       'model_training',
       'share_links',
+      'appear_on_guest_lists',
     });
   });
 }

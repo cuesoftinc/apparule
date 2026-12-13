@@ -232,6 +232,7 @@ class Event {
     EventStatus? status,
     EventTicketing? ticketing,
     bool clearTicketing = false,
+    bool? canSeeGuestList,
   }) => Event(
     id: id,
     title: title,
@@ -262,7 +263,7 @@ class Event {
     timezone: timezone,
     country: country,
     guestListVisible: guestListVisible,
-    canSeeGuestList: canSeeGuestList,
+    canSeeGuestList: canSeeGuestList ?? this.canSeeGuestList,
   );
 }
 

@@ -90,6 +90,24 @@ void main() {
     );
   }
 
+  test(
+    'Not Interested posts, and Undo deletes, /posts/{id}/not-interested',
+    () async {
+      arrange((_, _) => _empty());
+
+      await repository.setNotInterested('post-1', on: true);
+      await repository.setNotInterested('post-1', on: false);
+
+      expect(
+        adapter.requests.map((r) => '${r.options.method} ${r.options.path}'),
+        <String>[
+          'POST /api/v1/posts/post-1/not-interested',
+          'DELETE /api/v1/posts/post-1/not-interested',
+        ],
+      );
+    },
+  );
+
   test('homeFeed reads GET /feed and maps the post JSON', () async {
     arrange(
       (_, _) => _json(200, {

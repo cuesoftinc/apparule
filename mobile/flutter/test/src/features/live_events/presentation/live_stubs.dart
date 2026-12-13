@@ -52,6 +52,9 @@ Event event(
   String? liveId,
   bool hostFollowed = false,
   String? fashionWeekId,
+  String country = '',
+  bool guestListVisible = false,
+  bool canSeeGuestList = false,
 }) => Event(
   id: id,
   title: 'Night Market $id',
@@ -72,6 +75,9 @@ Event event(
   liveId: liveId,
   hostFollowed: hostFollowed,
   fashionWeekId: fashionWeekId,
+  country: country,
+  guestListVisible: guestListVisible,
+  canSeeGuestList: canSeeGuestList,
 );
 
 FashionWeek week(String id, {String country = 'Nigeria'}) => FashionWeek(

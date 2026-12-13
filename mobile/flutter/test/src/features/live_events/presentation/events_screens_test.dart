@@ -505,6 +505,34 @@ void main() {
       expect(find.text('Interested'), findsNothing);
     });
 
+    testWidgets('a ticket holder of an event that shows its guest list sees '
+        'the Guest List row; no one else does', (tester) async {
+      final events = StubEvents()
+        ..list = <Event>[event('e1', canSeeGuestList: true)];
+      await _pump(tester, const EventScreen(id: 'e1'), StubLive(), events);
+      expect(find.text('Guest List'), findsOneWidget);
+      expect(find.text('128'), findsWidgets);
+
+      for (final hidden in <Event>[
+        event('e1'),
+        event('e1', isHost: true, canSeeGuestList: true),
+        event('e1', canSeeGuestList: true, status: EventStatus.cancelled),
+      ]) {
+        final other = StubEvents()..list = <Event>[hidden];
+        await _pump(tester, const EventScreen(id: 'e1'), StubLive(), other);
+        expect(find.text('Guest List'), findsNothing);
+      }
+    });
+
+    test('the Guest List row follows can_see_guest_list', () {
+      expect(showsGuestListRow(event('a', canSeeGuestList: true)), isTrue);
+      expect(showsGuestListRow(event('a')), isFalse);
+      expect(
+        showsGuestListRow(event('a', isHost: true, canSeeGuestList: true)),
+        isFalse,
+      );
+    });
+
     testWidgets('a missing event and a failed load have their states', (
       tester,
     ) async {
@@ -784,6 +812,20 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Name tunde'), findsOneWidget);
       expect(find.text('Name chidi'), findsNothing);
+    });
+
+    testWidgets('a guest reads names without Follow buttons', (tester) async {
+      final events = StubEvents()
+        ..list = <Event>[event('e1', canSeeGuestList: true)]
+        ..going = <EventAttendee>[guest('nneka', designer: true)];
+      await _pump(
+        tester,
+        const EventAttendeesScreen(id: 'e1'),
+        StubLive(),
+        events,
+      );
+      expect(find.text('Name nneka'), findsOneWidget);
+      expect(find.text('Follow'), findsNothing);
     });
 
     testWidgets('no one yet and a failed load have their states', (

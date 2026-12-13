@@ -1,3 +1,6 @@
+import 'package:apparule/src/core/data/height_unit_controller.dart'
+    show deviceRegionProvider;
+import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/event_card.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -36,6 +39,15 @@ const SignedInViewer _shopper = SignedInViewer(
   isAdult: true,
 );
 
+SignedInViewer _designerIn(String country) => SignedInViewer(
+  id: 'acc-maison',
+  username: 'maisonadaora',
+  displayName: 'Maison Adaora',
+  isDesigner: true,
+  isAdult: true,
+  country: country,
+);
+
 /// A fake whose viewer hosts the sample events and holds the seeded invite.
 EventRepositoryFake _hostFake() => EventRepositoryFake(viewer: 'maisonadaora');
 
@@ -47,6 +59,7 @@ Future<void> _pump(
   Set<String> roles = const <String>{},
   Size size = const Size(393, 1600),
   DateTime? now,
+  List<Override> extra = const <Override>[],
 }) async {
   tester.view
     ..physicalSize = size
@@ -61,6 +74,7 @@ Future<void> _pump(
     rolesRepository: RolesRepositoryFake(roles: roles),
     signedInViewer: viewer,
     overrides: <Override>[
+      ...extra,
       if (now != null)
         clockProvider.overrideWith(
           (ref) =>
@@ -76,6 +90,7 @@ Event _host(String id, EventStatus status, {DateTime? startsAt}) => event(
   status: status,
   isHost: true,
   startsAt: startsAt,
+  country: 'NG',
 );
 
 final Finder editEventControl = find.byWidgetPredicate(
@@ -487,7 +502,13 @@ void main() {
 
     testWidgets('Save Draft sends the event unpublished', (tester) async {
       final events = StubEvents()..list = <Event>[event('made')];
-      await _pump(tester, const EventCreateScreen(), events, now: now);
+      await _pump(
+        tester,
+        const EventCreateScreen(),
+        events,
+        now: now,
+        viewer: _designerIn('NG'),
+      );
       expect(find.text('Save Draft'), findsOneWidget);
       await tester.enterText(find.byType(EditableText).at(0), 'Ankara Night');
       await tester.enterText(find.byType(EditableText).at(1), 'Hall, Lagos');
@@ -496,6 +517,98 @@ void main() {
       await tester.pumpAndSettle();
       expect(events.created?['publish'], isFalse);
       expect(events.created?['title'], 'Ankara Night');
+    });
+
+    test('the country starts as the account country, then the device region, '
+        'then empty', () {
+      expect(defaultEventCountry(account: 'gh', region: 'US'), 'GH');
+      expect(defaultEventCountry(account: '', region: 'us'), 'US');
+      expect(defaultEventCountry(), '');
+    });
+
+    testWidgets('a new event sends the account country and a guest list '
+        'that is off', (tester) async {
+      final events = StubEvents()..list = <Event>[event('made')];
+      await _pump(
+        tester,
+        const EventCreateScreen(),
+        events,
+        now: now,
+        viewer: _designerIn('NG'),
+      );
+      expect(find.text('Show Guest List'), findsOneWidget);
+      expect(tester.widget<AppSwitch>(find.byType(AppSwitch)).value, isFalse);
+      await tester.enterText(find.byType(EditableText).at(0), 'Ankara Night');
+      await tester.enterText(find.byType(EditableText).at(1), 'Hall, Lagos');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save Draft'));
+      await tester.pumpAndSettle();
+      expect(events.created?['country'], 'NG');
+      expect(events.created?['guestList'], isFalse);
+    });
+
+    testWidgets('the Show Guest List switch is sent when turned on', (
+      tester,
+    ) async {
+      final events = StubEvents()..list = <Event>[event('made')];
+      await _pump(
+        tester,
+        const EventCreateScreen(),
+        events,
+        now: now,
+        viewer: _designerIn('NG'),
+      );
+      await tester.enterText(find.byType(EditableText).at(0), 'Ankara Night');
+      await tester.enterText(find.byType(EditableText).at(1), 'Hall, Lagos');
+      await tester.tap(find.text('Show Guest List'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<AppSwitch>(find.byType(AppSwitch)).value, isTrue);
+      await tester.tap(find.text('Save Draft'));
+      await tester.pumpAndSettle();
+      expect(events.created?['guestList'], isTrue);
+    });
+
+    testWidgets('no country asks for one before it saves', (tester) async {
+      final events = StubEvents()..list = <Event>[event('made')];
+      await _pump(
+        tester,
+        const EventCreateScreen(),
+        events,
+        now: now,
+        extra: <Override>[deviceRegionProvider.overrideWithValue(null)],
+      );
+      await tester.enterText(find.byType(EditableText).at(0), 'Ankara Night');
+      await tester.enterText(find.byType(EditableText).at(1), 'Hall, Lagos');
+      await tester.tap(find.text('Save Draft'));
+      await tester.pumpAndSettle();
+      expect(events.calls, isNot(contains('create Ankara Night')));
+      expect(find.text('Choose the country of the venue.'), findsWidgets);
+    });
+
+    testWidgets('editing seeds the country and the guest list switch', (
+      tester,
+    ) async {
+      final events = StubEvents()
+        ..list = <Event>[
+          event(
+            'up',
+            isHost: true,
+            country: 'GH',
+            guestListVisible: true,
+            canSeeGuestList: true,
+          ),
+        ];
+      await _pump(
+        tester,
+        const EventCreateScreen(editId: 'up'),
+        events,
+        now: now,
+      );
+      expect(tester.widget<AppSwitch>(find.byType(AppSwitch)).value, isTrue);
+      await tester.tap(find.text('Save Changes'));
+      await tester.pumpAndSettle();
+      expect(events.created?['country'], 'GH');
+      expect(events.created?['guestList'], isTrue);
     });
 
     testWidgets('an event to edit fills the form and saves its changes', (
