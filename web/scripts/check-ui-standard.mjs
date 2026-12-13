@@ -189,15 +189,8 @@ const ROLE_HOME = {
   ],
   menuitem: ["src/components/ui/Popover.tsx"],
 };
-/** A dialog shell (Radix content on the elevated ground) other than Sheet. */
-const DIALOG_SHELL_OK = new Set([
-  "src/components/ui/Sheet.tsx",
-  "src/components/dashboard/messages/PeopleDialog.tsx",
-  "src/components/dashboard/messages/GroupInfoPanel.tsx",
-  "src/components/dashboard/messages/MessageActionsDialog.tsx",
-  "src/components/dashboard/post/PostDialog.tsx",
-  "src/components/create/StoryEditScreen.tsx",
-]);
+/** The one dialog shell: Radix dialog content on the elevated ground. */
+const DIALOG_SHELL_HOME = "src/components/ui/Sheet.tsx";
 
 const COPY_RULES = [
   [
@@ -264,18 +257,6 @@ for (const file of files) {
     });
   }
 
-  if (
-    /\bDialog\.Content\b/.test(text) &&
-    /\bbg-bg-elev\b/.test(text) &&
-    !DIALOG_SHELL_OK.has(rel)
-  ) {
-    findings.push({
-      rule: "folded-copy",
-      where: `${rel}:1`,
-      msg: "a dialog shell drawn by hand; use Sheet (or ConfirmDialog)",
-    });
-  }
-
   const walk = (node) => {
     if (
       ts.isJsxAttribute(node) &&
@@ -317,6 +298,19 @@ for (const file of files) {
       const open = opening(node);
       const cls = classText(open);
       const lower = name.toLowerCase();
+      if (
+        /Dialog\.Content$/.test(name) &&
+        /\bbg-bg-elev\b/.test(cls) &&
+        rel !== DIALOG_SHELL_HOME
+      ) {
+        add(
+          "folded-copy",
+          file,
+          node,
+          sf,
+          "a dialog shell drawn by hand; use Sheet (or ConfirmDialog)",
+        );
+      }
       if (["button", "input", "select", "textarea"].includes(name)) {
         const okFiles = RAW_OK[lower];
         if (!(inParts && okFiles.includes(base))) {
