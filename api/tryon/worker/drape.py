@@ -214,7 +214,19 @@ class LocalDrapeStage(DrapeStage):
         ]
 
     def simulate(self, name: str, body: str, result: Path) -> None:
-        self._runner.run(self.local_drape_command(name, body, result), "The cloth drape", self.cfg.drape_timeout, self.box_env())
+        """The drape; when `calibrate` drafted the ends, it is read once more and redraped with each end still off moved once.
+
+        The short drapes that calibrate measure have not settled: on the full drape floor-length hems and sleeves rose a further 2 to 3 cm."""
+        done = self._calibrated
+        command = self.local_drape_command(name, body, result)
+        if done and done[2]:
+            command += ["--hem-at", hem_at(done[2])]
+        out = self._runner.run(command, "The cloth drape", self.cfg.drape_timeout, self.box_env())
+        self._calibrated = None
+        if done and self._adjust(done[0], body, done[1], read_ends(out), False, done[2]):
+            self._runner.run(command, "The cloth drape, its ends corrected", self.cfg.drape_timeout, self.box_env())
+
+    _calibrated: tuple | None = None  # (pieces, design paths, designed hem heights) of the last calibration, for the drape that follows it
 
     def calibrate(self, pieces: list[tuple[str, dict]], body: str, designs: list[Path], result: Path) -> None:
         """Drafts every free hem and cuff as long as its design says once draped.
@@ -229,51 +241,65 @@ class LocalDrapeStage(DrapeStage):
             for round_ in range(CALIBRATION_ROUNDS):
                 command = self.local_drape_command(names, body, probe, CALIBRATION_STEPS)
                 if designed:
-                    command += ["--hem-at", ",".join(f"{k}={v}" for k, v in designed.items())]
+                    command += ["--hem-at", hem_at(designed)]
                 out = self._runner.run(command, "Measuring the garment's length", self.cfg.drape_timeout, self.box_env())
-                ends = json.loads(next(line for line in out.splitlines() if line.startswith("RESULT ")).removeprefix("RESULT ")).get("ends", {})
-                changed = False
-                for (piece_name, design), path in zip(pieces, designs, strict=True):
-                    rep, moved = ends.get(piece_name, {}), False
-                    free = not design.get("floor_param") and hem_extra_param(design)  # a floor-length hem rests on the floor, whatever it rose
-                    if "hem_y" in rep:
-                        designed.setdefault(piece_name, rep["hem_y"] + float(design.get("hem_extra") or 0.0))
-                        if free:
-                            design["hem_target_y"] = round(designed[piece_name], 1)  # where the design puts the hem, kept with the design to check the drape by
-                    shirt = design.get("settings", {}).get("meta.upper") == "Shirt" and not design.get("settings", {}).get("meta.bottom")
-                    if free and shirt and round_ == 0 and rep.get("girth"):
-                        design["hem_girth"] = round(rep["girth"] * HEM_EASE, 1)  # the hem is cut wide enough first; the rise it leaves is read next
-                        moved = True
-                    elif free and "hem" in rep and abs(rep["hem"] - float(design.get("hem_extra") or 0.0)) > END_TOLERANCE:
-                        design["hem_extra"] = round(clip(rep["hem"], MAX_EXTRA), 2)
-                        moved = True
-                    elif design.get("floor_param") and "hem_floor" in rep:
-                        short = rep["hem_floor"] - float(design.get("hem_gap") or 0.0)  # a floor-length hem that hung up on the hips stops above its gap
-                        if abs(short) > END_TOLERANCE:
-                            design["hem_extra"] = step(design.get("hem_extra"), short)
-                            moved = True
-                    if round_ == 0 and rep.get("cuff_girth") and design.get("settings", {}).get("sleeve.sleeveless") is False:
-                        design["cuff_girth"] = round(rep["cuff_girth"] * CUFF_EASE, 1)  # the cuff must close round the arm where it sits
-                        moved = True
-                    if to_wrist(design) and "cuff_wrist" in rep:
-                        short = rep["cuff_wrist"] + WRIST_COVER  # a sleeve to the wrist ends just past it, whatever its cap and the shoulder took up
-                        if abs(short) > END_TOLERANCE:
-                            design["cuff_extra"] = step(design.get("cuff_extra"), short)
-                            moved = True
-                    elif "cuff" in rep and abs(rep["cuff"] - float(design.get("cuff_extra") or 0.0)) > END_TOLERANCE:
-                        design["cuff_extra"] = round(clip(rep["cuff"], MAX_EXTRA), 2)
-                        moved = True
-                    if moved:
-                        design["length_param"] = hem_extra_param(design)
-                        self.box(piece_name, body, design, path)
-                        changed = True
-                if not changed:
+                if not self._adjust(pieces, body, designs, read_ends(out), round_ == 0, designed):
                     break
         finally:
             probe.unlink(missing_ok=True)
+        self._calibrated = (pieces, designs, designed)
+
+    def _adjust(self, pieces: list[tuple[str, dict]], body: str, designs: list[Path], ends: dict, first: bool, designed: dict[str, float]) -> bool:
+        """Moves each end a drape left off its design and redrafts that piece's box; whether any moved. `first`: the girths under the hems and cuffs are read too."""
+        changed = False
+        for (piece_name, design), path in zip(pieces, designs, strict=True):
+            rep, moved = ends.get(piece_name, {}), False
+            free = not design.get("floor_param") and hem_extra_param(design)  # a floor-length hem rests on the floor, whatever it rose
+            if "hem_y" in rep:
+                designed.setdefault(piece_name, rep["hem_y"] + float(design.get("hem_extra") or 0.0))
+                if free:
+                    design["hem_target_y"] = round(designed[piece_name], 1)  # where the design puts the hem, kept with the design to check the drape by
+            shirt = design.get("settings", {}).get("meta.upper") == "Shirt" and not design.get("settings", {}).get("meta.bottom")
+            if free and shirt and first and rep.get("girth"):
+                design["hem_girth"] = round(rep["girth"] * HEM_EASE, 1)  # the hem is cut wide enough first; the rise it leaves is read next
+                moved = True
+            elif free and "hem" in rep and abs(rep["hem"] - float(design.get("hem_extra") or 0.0)) > END_TOLERANCE:
+                design["hem_extra"] = round(clip(rep["hem"], MAX_EXTRA), 2)
+                moved = True
+            elif design.get("floor_param") and "hem_floor" in rep:
+                short = rep["hem_floor"] - float(design.get("hem_gap") or 0.0)  # a floor-length hem that hung up on the hips stops above its gap
+                if abs(short) > END_TOLERANCE:
+                    design["hem_extra"] = step(design.get("hem_extra"), short)
+                    moved = True
+            if first and rep.get("cuff_girth") and design.get("settings", {}).get("sleeve.sleeveless") is False:
+                design["cuff_girth"] = round(rep["cuff_girth"] * CUFF_EASE, 1)  # the cuff must close round the arm where it sits
+                moved = True
+            if to_wrist(design) and "cuff_wrist" in rep:
+                short = rep["cuff_wrist"] + WRIST_COVER  # a sleeve to the wrist ends just past it, whatever its cap and the shoulder took up
+                if abs(short) > END_TOLERANCE:
+                    design["cuff_extra"] = step(design.get("cuff_extra"), short)
+                    moved = True
+            elif "cuff" in rep and abs(rep["cuff"] - float(design.get("cuff_extra") or 0.0)) > END_TOLERANCE:
+                design["cuff_extra"] = round(clip(rep["cuff"], MAX_EXTRA), 2)
+                moved = True
+            if moved:
+                design["length_param"] = hem_extra_param(design)
+                self.box(piece_name, body, design, path)
+                changed = True
+        return changed
 
     def _tidy_host(self, name: str) -> None:
         return None
+
+
+def read_ends(out: str) -> dict:
+    """The free ends a drape reported on its RESULT line (`free_ends`): {piece: {end: cm}}; empty when it reported none."""
+    line = next((ln for ln in out.splitlines() if ln.startswith("RESULT ")), None)
+    return json.loads(line.removeprefix("RESULT ")).get("ends", {}) if line else {}
+
+
+def hem_at(designed: dict[str, float]) -> str:
+    return ",".join(f"{k}={v}" for k, v in designed.items())
 
 
 def read_drape(path: Path):
