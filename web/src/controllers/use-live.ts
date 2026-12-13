@@ -9,6 +9,7 @@ import { useLoad } from "./use-load";
 
 export type { Load } from "./use-load";
 import {
+  eventsRepo,
   fashionWeeksRepo,
   followRepo,
   liveRepo,
@@ -299,6 +300,21 @@ export function useOwnLooks(username: string | null) {
     return (await profilesRepo.posts(username)).items;
   }, username ?? "");
   return { state, reload };
+}
+
+/** The looks of the designers who accepted an event's invite: what a host can put in the running order beside their own. */
+export function useLineupLooks(eventId: string | null | undefined) {
+  const { state } = useLoad<Post[]>(async () => {
+    if (!eventId) return [];
+    const event = await eventsRepo.get(eventId);
+    const pages = await Promise.all(
+      (event.lineup ?? [])
+        .slice(0, 10)
+        .map((d) => profilesRepo.posts(d.username).then((p) => p.items)),
+    );
+    return pages.flat();
+  }, eventId ?? "");
+  return state.status === "ready" ? state.data : [];
 }
 
 export interface GoLiveInput {

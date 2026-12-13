@@ -24,7 +24,7 @@ import { Switch } from "@/components/ui/Switch";
 import { useAuth } from "@/auth/AuthContext";
 import { useCameraPreview } from "@/controllers/use-camera";
 import { hostingAccess } from "@/controllers/use-events";
-import { useGoLive, useOwnLooks } from "@/controllers/use-live";
+import { useGoLive, useLineupLooks, useOwnLooks } from "@/controllers/use-live";
 import { formatMoney } from "@/lib/format";
 import type { Post } from "@/models/entities/post";
 import {
@@ -234,6 +234,9 @@ export function GoLiveScreen() {
   const [orderIds, setOrderIds] = useState<string[]>([]);
   const [ordering, setOrdering] = useState(false);
   const [access, setAccess] = useState<AccessChoice>(FREE);
+  const lineup = useLineupLooks(
+    access.kind === "ticketed" ? access.event.id : null,
+  );
   const [choosingAccess, setChoosingAccess] = useState(false);
 
   const hosting = hostingAccess(account);
@@ -267,7 +270,13 @@ export function GoLiveScreen() {
 
   const posts = looks.state.status === "ready" ? looks.state.data : [];
   // A host with no looks (an organiser) has nothing to pin or to order.
+  // The running order draws on the host's looks and the line-up's.
+  const pool = [
+    ...posts,
+    ...lineup.filter((l) => !posts.some((p) => p.id === l.id)),
+  ];
   const hasLooks = looks.state.status !== "ready" || posts.length > 0;
+  const hasOrder = hasLooks || pool.length > 0;
   const picked = posts.find((p) => p.id === lookId);
 
   const submit = async () => {
@@ -392,7 +401,7 @@ export function GoLiveScreen() {
                   />
                 </div>
               ) : null}
-              {hasLooks ? (
+              {hasOrder ? (
                 <div data-form-row="order" className="mt-2">
                   <DialogField
                     label={t("Running Order")}
@@ -400,7 +409,7 @@ export function GoLiveScreen() {
                       orderIds.length === 0
                         ? "None"
                         : orderIds
-                            .map((oid) => posts.find((p) => p.id === oid))
+                            .map((oid) => pool.find((p) => p.id === oid))
                             .map((p) => (p ? lookTitle(p) : ""))
                             .join(", ")
                     }
@@ -464,10 +473,10 @@ export function GoLiveScreen() {
           open
           onOpenChange={setOrdering}
           initial={orderIds.flatMap((oid) => {
-            const post = posts.find((p) => p.id === oid);
+            const post = pool.find((p) => p.id === oid);
             return post ? [entryOfPost(post)] : [];
           })}
-          candidates={posts.map(entryOfPost)}
+          candidates={pool.map(entryOfPost)}
           onSave={async (ids) => {
             setOrderIds(ids);
             return true;

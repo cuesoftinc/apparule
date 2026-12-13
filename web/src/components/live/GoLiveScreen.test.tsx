@@ -13,6 +13,7 @@ const start = vi.fn();
 const posts = vi.fn();
 const end = vi.fn();
 const myEvents = vi.fn();
+const eventGet = vi.fn();
 const settings = vi.fn();
 const tiers = vi.fn();
 vi.mock("@/models/repositories/live-repo", () => ({
@@ -22,7 +23,10 @@ vi.mock("@/models/repositories/live-repo", () => ({
     start: (...a: unknown[]) => start(...a),
     end: (...a: unknown[]) => end(...a),
   },
-  eventsRepo: { list: (...a: unknown[]) => myEvents(...a) },
+  eventsRepo: {
+    list: (...a: unknown[]) => myEvents(...a),
+    get: (...a: unknown[]) => eventGet(...a),
+  },
 }));
 vi.mock("@/models/repositories/live-scale-repo", () => ({
   liveScaleRepo: { settings: (...a: unknown[]) => settings(...a) },
@@ -299,6 +303,40 @@ describe("GoLiveScreen", () => {
     expect(await screen.findByTestId("go-live-problem")).toHaveTextContent(
       "Live is for designers and organisers aged 18 and over",
     );
+  });
+
+  describe("a running order from the line-up", () => {
+    it("an organiser with no looks of their own orders the line-up's looks once an event is chosen", async () => {
+      const user = userEvent.setup();
+      posts.mockImplementation((username: string) =>
+        Promise.resolve({
+          items:
+            username === "tunde.o" ? [look("lp1", "Aso Oke Gown", 12000)] : [],
+          next_cursor: null,
+        }),
+      );
+      eventGet.mockResolvedValue({
+        id: "e1",
+        lineup: [{ username: "tunde.o", display_name: "Tunde" }],
+      });
+      render(<GoLiveScreen />);
+      expect(await screen.findByLabelText("Title")).toBeVisible();
+      await waitFor(() =>
+        expect(screen.queryByText("Running Order")).toBeNull(),
+      );
+      await user.click(screen.getByRole("button", { name: /^Who Can Watch:/ }));
+      const group = await screen.findByRole("radiogroup", {
+        name: "Who can watch",
+      });
+      await user.click(
+        await within(group).findByRole("radio", { name: "Opening Night" }),
+      );
+      await user.click(await screen.findByRole("button", { name: "Done" }));
+      await user.click(
+        await screen.findByRole("button", { name: /^Running Order/ }),
+      );
+      expect(await screen.findByText("Aso Oke Gown")).toBeVisible();
+    });
   });
 
   describe("who can watch", () => {

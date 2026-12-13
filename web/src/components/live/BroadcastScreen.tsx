@@ -24,7 +24,7 @@ import { SkeletonBlock } from "@/components/ui/Skeleton";
 import { useCameraPreview } from "@/controllers/use-camera";
 import { useBroadcast } from "@/controllers/use-live";
 import { useHostModeration, useHostRunway } from "@/controllers/use-live-scale";
-import { useOwnLooks } from "@/controllers/use-live";
+import { useLineupLooks, useOwnLooks } from "@/controllers/use-live";
 import { CameraNotice } from "./CameraNotice";
 import { LiveColumn, ViewerCount } from "./live-parts";
 import { LiveBadge } from "@/components/ui/StoryRing";
@@ -87,8 +87,12 @@ export function BroadcastScreen({ id }: { id: string }) {
     caption: look.caption,
     coverUrl: look.cover_url,
   }));
-  const candidates =
-    own.state.status === "ready" ? own.state.data.map(entryOfPost) : [];
+  const lineup = useLineupLooks(stream?.event_id);
+  const ownLooks = own.state.status === "ready" ? own.state.data : [];
+  const candidates = [
+    ...ownLooks,
+    ...lineup.filter((l) => !ownLooks.some((p) => p.id === l.id)),
+  ].map(entryOfPost);
   const visibleComments = state.comments.filter(
     (c) => !moderation.hidden.has(c.id) && !moderation.muted.has(c.author.id),
   );
