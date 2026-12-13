@@ -67,7 +67,8 @@ class MeasureHeader extends StatelessWidget {
     final colors = context.appColors;
     final type = context.appType;
     return Padding(
-      padding: EdgeInsetsDirectional.fromSTEB(side, top, side, 0),
+      // The button's 44 slot starts 2 above its 40 face.
+      padding: EdgeInsetsDirectional.fromSTEB(side, top - 2, side, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -75,29 +76,34 @@ class MeasureHeader extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: type.barTitle.copyWith(color: colors.textPrimary),
-                    ),
-                    const SizedBox(height: AppSpaceTokens.s2),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: type.label.copyWith(color: colors.textSecondary),
-                    ),
-                  ],
+                child: Padding(
+                  padding: const EdgeInsets.only(top: AppSpaceTokens.s2),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: type.barTitle.copyWith(
+                          color: colors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpaceTokens.s2),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: type.label.copyWith(color: colors.textSecondary),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(width: AppSpaceTokens.s12),
               Button(
                 label: l10n.measureTabMeasureAgain,
-                kind: ButtonKind.tonal,
+                kind: ButtonKind.raised,
                 size: ButtonSize.sm,
                 onPressed: onMeasureAgain,
               ),
@@ -105,7 +111,7 @@ class MeasureHeader extends StatelessWidget {
           ),
           if (peek)
             Padding(
-              padding: const EdgeInsets.only(top: AppSpaceTokens.s16),
+              padding: const EdgeInsets.only(top: 14),
               child: Row(
                 children: <Widget>[
                   for (final key in keys)
@@ -136,7 +142,7 @@ class MeasureHeader extends StatelessWidget {
             )
           else
             Padding(
-              padding: const EdgeInsets.only(top: AppSpaceTokens.s10),
+              padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
               child: Row(
                 children: <Widget>[
                   AppChip(
@@ -254,15 +260,10 @@ List<Widget> measureRowSlivers(
 
   final groups = groupHeadToToe<MetricEntry>(items, (m) => m.name);
   return <Widget>[
-    for (final (group, list) in groups) ...<Widget>[
+    for (final (index, (group, list)) in groups.indexed) ...<Widget>[
       SliverToBoxAdapter(
         child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            side,
-            AppSpaceTokens.s12,
-            side,
-            AppSpaceTokens.s4,
-          ),
+          padding: EdgeInsets.fromLTRB(side, index == 0 ? 9 : 16, side, 6),
           child: Semantics(
             header: true,
             child: Text(
@@ -305,7 +306,7 @@ Widget _detail(
       children: <Widget>[
         Button(
           label: l10n.measureRowEdit,
-          kind: ButtonKind.tonal,
+          kind: ButtonKind.raised,
           size: ButtonSize.sm,
           onPressed: () => onEdit(metric),
         ),

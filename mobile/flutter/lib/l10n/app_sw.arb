@@ -3162,5 +3162,7 @@
   "measureGroupLowerBody": "Mwili wa chini",
   "measureGroupOther": "Vingine",
   "measureSheetGrabber": "Karatasi ya vipimo",
-  "measureRingLabel": "{name} {value}"
+  "measureRingLabel": "{name} {value}",
+  "measureEmptyTitle": "Bado hakuna vipimo",
+  "measureEmptyBody": "Picha mbili zinatoa vipimo vya mwili wako kwa fundi wako wa nguo."
 }

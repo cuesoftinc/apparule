@@ -7012,5 +7012,7 @@
         "type": "String"
       }
     }
-  }
+  },
+  "measureEmptyTitle": "No Measurements Yet",
+  "measureEmptyBody": "Two photos give your body measurements for your tailor."
 }

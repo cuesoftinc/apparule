@@ -71,7 +71,7 @@ class MeasureRings extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: on
                               ? colors.accentDefault
-                              : colors.accentDefault.withValues(alpha: 0.5),
+                              : colors.accentDefault.withValues(alpha: 0.7),
                           borderRadius: BorderRadius.circular(2),
                         ),
                         child: SizedBox(width: width, height: thickness),
@@ -108,7 +108,7 @@ class MeasureRings extends StatelessWidget {
                   child: IgnorePointer(
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: colors.accentDefault.withValues(alpha: 0.5),
+                        color: colors.accentDefault.withValues(alpha: 0.7),
                         shape: BoxShape.circle,
                       ),
                       child: const SizedBox(width: 8, height: 8),

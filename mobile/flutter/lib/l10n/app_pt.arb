@@ -3162,5 +3162,7 @@
   "measureGroupLowerBody": "Parte inferior",
   "measureGroupOther": "Outras",
   "measureSheetGrabber": "Folha de medidas",
-  "measureRingLabel": "{name} {value}"
+  "measureRingLabel": "{name} {value}",
+  "measureEmptyTitle": "Ainda sem medidas",
+  "measureEmptyBody": "Duas fotos dão as medidas do seu corpo para o seu alfaiate."
 }

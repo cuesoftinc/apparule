@@ -29,11 +29,11 @@ import 'package:apparule/src/features/measurements/presentation/vault_actions.da
 import 'package:apparule/src/features/measurements/presentation/vault_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_view_model.dart';
 import 'package:apparule/src/features/profile/data/measurement_unit_provider.dart';
-import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/features/tryon/presentation/try_on_photo.dart';
 import 'package:apparule/src/features/tryon/presentation/try_on_view_model.dart'
     show TryOnPhotoPhase, TryOnTab;
 import 'package:apparule/src/routing/routes.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -133,13 +133,13 @@ class _MeasureLoadedState extends ConsumerState<MeasureLoaded> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final target = _detailKey.currentContext;
       if (!mounted || target == null) return;
-      unawaited(
-        Scrollable.ensureVisible(
-          target,
-          alignment: 0.1,
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-        ),
+      final box = target.findRenderObject()!;
+      final position = Scrollable.of(target).position;
+      final offset = RenderAbstractViewport.of(
+        box,
+      ).getOffsetToReveal(box, 0.15).offset;
+      position.jumpTo(
+        offset.clamp(position.minScrollExtent, position.maxScrollExtent),
       );
     });
   }
@@ -407,12 +407,7 @@ class _MeasureLoadedState extends ConsumerState<MeasureLoaded> {
                   headerHeight: MeasurePhoneGeometry.headerHeight,
                   grabberLabel: l10n.measureSheetGrabber,
                   header: header,
-                  slivers: <Widget>[
-                    SliverOffstage(
-                      offstage: stop == SheetStop.peek,
-                      sliver: SliverMainAxisGroup(slivers: rows()),
-                    ),
-                  ],
+                  slivers: stop == SheetStop.peek ? <Widget>[] : rows(),
                 ),
               ),
             ],
@@ -505,21 +500,22 @@ class _WideLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final top = MediaQuery.paddingOf(context).top;
-    final margin = YouMetrics.margin(context);
+    final top = MediaQuery.paddingOf(context).top + 16;
     final body = Column(
       children: <Widget>[
-        Padding(
-          padding: EdgeInsets.symmetric(horizontal: margin),
-          child: topBar,
-        ),
+        topBar,
         Expanded(child: stage),
         viewRow,
       ],
     );
     if (expanded) {
       return Padding(
-        padding: EdgeInsets.only(top: top + 16, bottom: 12, right: margin),
+        padding: EdgeInsets.fromLTRB(
+          kMeasureWideInsets.left,
+          top,
+          kMeasureWideInsets.right,
+          kMeasureWideInsets.bottom,
+        ),
         child: Row(
           children: <Widget>[
             SizedBox(width: 430, child: body),
@@ -534,10 +530,10 @@ class _WideLayout extends StatelessWidget {
         final paneHeight = (box.maxHeight * 0.4).clamp(360.0, 520.0);
         return Padding(
           padding: EdgeInsets.fromLTRB(
-            margin - AppSpaceTokens.s8,
-            top + 16,
-            AppSpaceTokens.s16,
-            12,
+            kMeasureWideInsets.left,
+            top,
+            kMeasureWideInsets.right,
+            kMeasureWideInsets.bottom,
           ),
           child: Column(
             children: <Widget>[

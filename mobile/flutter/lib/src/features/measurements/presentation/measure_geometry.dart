@@ -53,3 +53,8 @@ class MeasurePhoneGeometry {
     );
   }
 }
+
+/// The room round the iPad layouts inside the region beside the rail (Figma
+/// iPad Portrait 744): 10 from the rail's clear edge, 16 at the right, 12
+/// under the pane.
+const EdgeInsets kMeasureWideInsets = EdgeInsets.fromLTRB(10, 0, 16, 12);

@@ -3162,5 +3162,7 @@
   "measureGroupLowerBody": "Bas du corps",
   "measureGroupOther": "Autres",
   "measureSheetGrabber": "Feuille des mesures",
-  "measureRingLabel": "{name} {value}"
+  "measureRingLabel": "{name} {value}",
+  "measureEmptyTitle": "Aucune mesure pour l'instant",
+  "measureEmptyBody": "Deux photos donnent les mesures de votre corps pour votre tailleur."
 }

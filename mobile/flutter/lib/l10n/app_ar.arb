@@ -3162,5 +3162,7 @@
   "measureGroupLowerBody": "الجزء السفلي",
   "measureGroupOther": "أخرى",
   "measureSheetGrabber": "ورقة المقاسات",
-  "measureRingLabel": "{name} {value}"
+  "measureRingLabel": "{name} {value}",
+  "measureEmptyTitle": "لا قياسات بعد",
+  "measureEmptyBody": "صورتان تعطيان قياسات جسمك لخياطك."
 }

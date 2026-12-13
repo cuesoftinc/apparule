@@ -53,6 +53,9 @@ class _MeasureEmpty extends ConsumerWidget {
             picture: YouStatePictures.body,
             child: EmptyStateBody(
               kind: EmptyStateKind.vault,
+              title: context.l10n.measureEmptyTitle,
+              body: context.l10n.measureEmptyBody,
+              ctaLabel: context.l10n.measureNudgeAction,
               onCta: () => unawaited(showCaptureOptionsSheet(context, ref)),
             ),
           ),

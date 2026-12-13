@@ -7,7 +7,6 @@ import 'package:apparule/src/core/ui/stop_sheet.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/features/measurements/presentation/measure_body_panel.dart';
 import 'package:apparule/src/features/measurements/presentation/measure_geometry.dart';
-import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/features/tryon/presentation/try_on_view_model.dart'
     show TryOnTab;
 import 'package:material_ui/material_ui.dart';
@@ -67,30 +66,28 @@ class MeasureSkeleton extends StatelessWidget {
         },
       );
     }
-    final margin = YouMetrics.margin(context);
     final top = MediaQuery.paddingOf(context).top + 16;
     const pane = _PaneBone();
-    final body = Column(
+    const body = Column(
       children: <Widget>[
-        Padding(
-          padding: EdgeInsets.symmetric(horizontal: margin),
-          child: topBar,
-        ),
-        const Expanded(child: _FigureBone()),
-        const SizedBox(
-          height: MeasurePhoneGeometry.viewRow,
-          child: _ViewBone(),
-        ),
+        topBar,
+        Expanded(child: _FigureBone()),
+        SizedBox(height: MeasurePhoneGeometry.viewRow, child: _ViewBone()),
       ],
     );
     if (window.isExpanded) {
       return Padding(
-        padding: EdgeInsets.only(top: top, bottom: 12, right: margin),
-        child: Row(
+        padding: EdgeInsets.fromLTRB(
+          kMeasureWideInsets.left,
+          top,
+          kMeasureWideInsets.right,
+          kMeasureWideInsets.bottom,
+        ),
+        child: const Row(
           children: <Widget>[
             SizedBox(width: 430, child: body),
-            const SizedBox(width: AppSpaceTokens.s16),
-            const Expanded(child: pane),
+            SizedBox(width: AppSpaceTokens.s16),
+            Expanded(child: pane),
           ],
         ),
       );
@@ -98,14 +95,14 @@ class MeasureSkeleton extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, box) => Padding(
         padding: EdgeInsets.fromLTRB(
-          margin - AppSpaceTokens.s8,
+          kMeasureWideInsets.left,
           top,
-          AppSpaceTokens.s16,
-          12,
+          kMeasureWideInsets.right,
+          kMeasureWideInsets.bottom,
         ),
         child: Column(
           children: <Widget>[
-            Expanded(child: body),
+            const Expanded(child: body),
             const SizedBox(height: 18),
             SizedBox(
               height: (box.maxHeight * 0.4).clamp(360.0, 520.0),
@@ -175,12 +172,15 @@ class _SheetBone extends StatelessWidget {
               const SizedBox(height: 8),
               const Skeleton.block(width: 120, height: 14),
               const SizedBox(height: 22),
-              const Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              Row(
                 children: <Widget>[
-                  Skeleton.block(width: 90, height: 36),
-                  Skeleton.block(width: 90, height: 36),
-                  Skeleton.block(width: 90, height: 36),
+                  for (var i = 0; i < 3; i++)
+                    const Expanded(
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Skeleton.block(width: 90, height: 36),
+                      ),
+                    ),
                 ],
               ),
             ],
