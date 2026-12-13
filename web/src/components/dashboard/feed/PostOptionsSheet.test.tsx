@@ -172,11 +172,11 @@ describe("Edit Tags", () => {
       </ToastProvider>,
     );
     expect(
-      screen.getByRole("menuitem", { name: "Edit Tags" }),
+      screen.getByRole("menuitem", { name: "Tag Models" }),
     ).toBeInTheDocument();
     unmount();
     mountSheet(post("amara.designs"));
-    expect(screen.queryByRole("menuitem", { name: "Edit Tags" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Tag Models" })).toBeNull();
   });
 
   it("opens prefilled with the current tags, saves the new set and announces it", async () => {
@@ -195,7 +195,7 @@ describe("Edit Tags", () => {
         />
       </ToastProvider>,
     );
-    await userEvent.click(screen.getByRole("menuitem", { name: "Edit Tags" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Tag Models" }));
     const dialog = await screen.findByRole("dialog", { name: "Tag Models" });
     expect(within(dialog).getByTestId("tag-count")).toHaveTextContent("2 of 5");
     await userEvent.click(
@@ -229,7 +229,7 @@ describe("Edit Tags", () => {
         />
       </ToastProvider>,
     );
-    await userEvent.click(screen.getByRole("menuitem", { name: "Edit Tags" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Tag Models" }));
     await userEvent.click(await screen.findByTestId("tag-done"));
     expect(
       await screen.findByText("Couldn't update the tags"),

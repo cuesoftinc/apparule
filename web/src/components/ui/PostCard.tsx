@@ -338,16 +338,6 @@ export function PostCard({
         className={flush ? "px-2 lg:-mx-4" : "px-2"}
       />
 
-      <p
-        data-testid="liked-line"
-        className={clsx(
-          gutter,
-          "pt-0.5 font-display text-body font-semibold text-text",
-        )}
-      >
-        {t("{likeCount} likes", { likeCount: post.like_count })}
-      </p>
-
       <div
         className={clsx(
           "flex flex-wrap items-center gap-x-3 gap-y-2 pb-3 pt-2",

@@ -5446,5 +5446,21 @@
   "webText1717": "Your portrait is removed from our servers. You can make a new one any time.",
   "webParentNameRule": "Enter your parent or guardian's name (2 to 80 characters).",
   "webParentNameChars": "Use letters, spaces, apostrophes and hyphens in your parent or guardian's name.",
-  "webParentOrGuardian": "Parent or Guardian"
+  "webParentOrGuardian": "Parent or Guardian",
+  "webAdsContinueHeadline": "Add a headline to continue.",
+  "webAdsContinueLook": "Choose a look to continue.",
+  "webStudioSketchSub": "Turn a sketch into a 3D garment for Try On",
+  "webSearchBanks": "Search banks",
+  "webCheckingPaystack": "Checking this account with Paystack…",
+  "webReadDesignerTerms": "Read the Designer terms",
+  "webOpenOrdersBlockDelete": "Finish or cancel your open orders before deleting your account.",
+  "webEditPostTitle": "Edit Post",
+  "webPostUpdated": "Post updated",
+  "webPostUpdateFailed": "Couldn't update the post",
+  "webUnfollowAction": "Unfollow",
+  "webUnfollowFailed": "Couldn't unfollow",
+  "webLinkCopiedNoMeasurements": "Link copied. You have no measurements yet",
+  "webDeleteCommentLabel": "Delete {username}'s comment",
+  "webUnblockToSeeProfile": "Unblock them to see their profile and looks again.",
+  "webSearchModelToTag": "Search for a model to tag."
 }

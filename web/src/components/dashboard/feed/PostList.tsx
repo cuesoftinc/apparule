@@ -209,10 +209,14 @@ export function PostList({
                           })
                         : handlers.onOverflow(post)
                     }
-                    onRequest={() => {
-                      click();
-                      handlers.onRequest(post);
-                    }}
+                    onRequest={
+                      post.designer.username === account?.username
+                        ? undefined
+                        : () => {
+                            click();
+                            handlers.onRequest(post);
+                          }
+                    }
                     tryOnHref={`/dashboard/try-on/${post.id}`}
                     onOpen={() => {
                       click();

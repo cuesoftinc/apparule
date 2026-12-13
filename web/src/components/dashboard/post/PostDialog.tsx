@@ -5,7 +5,7 @@
 // a tablet (744 to 1023) one column the content column's width, scrolling
 // inside; a full-height page on a phone. Escape and Close dismiss it; focus returns to the opener.
 import * as RadixDialog from "@radix-ui/react-dialog";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Post } from "@/models";
 import { PostOptionsSheet } from "../feed/PostOptionsSheet";
 import { PostDetailView } from "./PostDetailView";
@@ -18,6 +18,37 @@ export interface PostDialogProps {
   onOverflow?: (post: Post) => void;
 }
 
+/**
+ * While a post is open its address is /p/{id}, as on Instagram's web; Back
+ * closes the post and lands on the screen it was opened from.
+ */
+function usePostAddress(postId: string | null, close: () => void) {
+  const closeRef = useRef(close);
+  useEffect(() => {
+    closeRef.current = close;
+  });
+  useEffect(() => {
+    if (!postId) return;
+    const path = `/p/${postId}`;
+    let pushed = false;
+    const timer = setTimeout(() => {
+      window.history.pushState(window.history.state, "", path);
+      pushed = true;
+    }, 0);
+    const onPop = () => {
+      if (!pushed) return;
+      pushed = false;
+      closeRef.current();
+    };
+    window.addEventListener("popstate", onPop);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("popstate", onPop);
+      if (pushed && window.location.pathname === path) window.history.back();
+    };
+  }, [postId]);
+}
+
 export function PostDialog({
   postId,
   onOpenChange,
@@ -26,6 +57,7 @@ export function PostDialog({
 }: PostDialogProps) {
   const t = useT();
   const returnFocusRef = useRef<HTMLElement | null>(null);
+  usePostAddress(postId, () => onOpenChange(false));
   // A screen without its own options sheet gets the dialog's: the header's
   // More options reaches Edit Tags, Copy Link and Report from every grid.
   const [optionsPost, setOptionsPost] = useState<Post | null>(null);

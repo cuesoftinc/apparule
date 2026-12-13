@@ -8,6 +8,7 @@ import {
   formatMoneyExact,
   formatReach,
   matchesFilter,
+  nameFromCaption,
   placementSummary,
   remainderMinor,
   spendPercent,
@@ -83,5 +84,15 @@ describe("ads formats", () => {
       "28 Nov to 3 Dec 2026",
     );
     expect(formatClock(base.starts_at)).toBe("09:00");
+  });
+});
+
+describe("nameFromCaption", () => {
+  it("keeps a short caption and cuts a long one at a word with an ellipsis", () => {
+    expect(nameFromCaption("Emerald gown")).toBe("Emerald gown");
+    const long = nameFromCaption("Duchess satin, hand finished ".repeat(6));
+    expect(long.length).toBeLessThanOrEqual(80);
+    expect(long.endsWith("…")).toBe(true);
+    expect(long.endsWith(" …")).toBe(false);
   });
 });

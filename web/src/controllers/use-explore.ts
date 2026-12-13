@@ -178,12 +178,15 @@ export function useExplore() {
     (raw?: string) => {
       const q = (raw ?? "").trim();
       setQuery(q);
+      if (q.length > 0) remember(q, recentKindOf(q));
+      // The same search again keeps the results it shows; clearing them
+      // would wait on a fetch no changed key sends.
+      if (q === (submitted ?? "")) return;
       setSubmitted(q.length > 0 ? q : null);
       setDesigners([]);
       setDesignersLoading(q.length > 0);
-      if (q.length > 0) remember(q, recentKindOf(q));
     },
-    [remember],
+    [remember, submitted],
   );
 
   // Typing searches after a short pause; Enter and a recent term submit at once.

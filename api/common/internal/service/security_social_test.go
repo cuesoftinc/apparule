@@ -271,3 +271,55 @@ func TestSecurityStoryViewsOnlyVisibleStories(t *testing.T) {
 		t.Fatalf("a stranger's view of an unbanded author's story was recorded")
 	}
 }
+
+func TestDeleteCommentByAuthorOrPostOwnerOnly(t *testing.T) {
+	g := glueSetup(t)
+	ada := g.maker(t, "ada")
+	post := g.post(t, ada, "ankara dress", 2)
+	sam := g.person(t, "sam")
+	rita := g.person(t, "rita")
+	top := g.comment(t, sam, post, "does it come in my size?", nil)
+	g.comment(t, rita, post, "same question", top)
+	if st, _ := g.call(t, rita, "DELETE", "/comments/"+top, nil); st != 403 {
+		t.Fatalf("a stranger deleting a comment: %d, want 403", st)
+	}
+	if st, _ := g.call(t, sam, "DELETE", "/comments/"+top, nil); st != 204 {
+		t.Fatalf("the author deleting a comment: %d, want 204", st)
+	}
+	if n := g.count(t, `SELECT count(*) FROM comment`); n != 0 {
+		t.Fatalf("the comment and its reply left %d rows", n)
+	}
+	if n := g.count(t, `SELECT comment_count FROM post WHERE id = $1`, post); n != 0 {
+		t.Fatalf("comment_count is %d after deleting both, want 0", n)
+	}
+	own := g.comment(t, rita, post, "lovely", nil)
+	if st, _ := g.call(t, ada, "DELETE", "/comments/"+own, nil); st != 204 {
+		t.Fatalf("the post owner deleting a comment: %d, want 204", st)
+	}
+	if st, _ := g.call(t, ada, "DELETE", "/comments/"+own, nil); st != 404 {
+		t.Fatalf("a deleted comment: %d, want 404", st)
+	}
+}
+
+func TestUpdatePostIsTheAuthorsAlone(t *testing.T) {
+	g := glueSetup(t)
+	ada := g.maker(t, "ada")
+	post := g.post(t, ada, "ankara dress", 2)
+	sam := g.person(t, "sam")
+	if st, _ := g.call(t, sam, "PATCH", "/posts/"+post, map[string]any{"caption": "mine now"}); st != 403 && st != 404 {
+		t.Fatalf("a stranger editing a post: %d, want 403 or 404", st)
+	}
+	st, out := g.call(t, ada, "PATCH", "/posts/"+post, map[string]any{
+		"caption": " Kente gown ", "turnaround_days": 21, "price": map[string]any{"amount_minor": 450000, "currency": "NGN"},
+	})
+	if st != 200 || out["caption"] != "Kente gown" || out["turnaround_days"] != float64(21) || out["base_price_cents"] != float64(450000) {
+		t.Fatalf("author edit: %d %v", st, out)
+	}
+	if st, _ := g.call(t, ada, "PATCH", "/posts/"+post, map[string]any{"caption": ""}); st != 422 {
+		t.Fatalf("an empty caption: %d, want 422", st)
+	}
+	st, out = g.call(t, ada, "PATCH", "/posts/"+post, map[string]any{"clear_price": true})
+	if st != 200 || out["base_price_cents"] != nil || out["caption"] != "Kente gown" {
+		t.Fatalf("clearing the price: %d %v", st, out)
+	}
+}

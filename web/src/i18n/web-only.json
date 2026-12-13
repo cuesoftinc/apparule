@@ -16350,5 +16350,54 @@
     "pt": "Pai ou encarregado de educação",
     "sw": "Mzazi au mlezi",
     "ar": "الوالد أو الوصي"
+  },
+  "webAdsContinueHeadline": {
+    "en": "Add a headline to continue.",
+    "fr": "Ajoutez un titre pour continuer.",
+    "pt": "Adicione um título para continuar.",
+    "sw": "Ongeza kichwa cha habari ili uendelee.",
+    "ar": "أضف عنوانًا للمتابعة."
+  },
+  "webAdsContinueLook": {
+    "en": "Choose a look to continue.",
+    "fr": "Choisissez une création pour continuer.",
+    "pt": "Escolha um look para continuar.",
+    "sw": "Chagua vazi ili uendelee.",
+    "ar": "اختر تصميمًا للمتابعة."
+  },
+  "webStudioSketchSub": {
+    "en": "Turn a sketch into a 3D garment for Try On",
+    "fr": "Transformez un croquis en vêtement 3D pour l’essayage",
+    "pt": "Transforme um esboço numa peça 3D para a prova",
+    "sw": "Geuza mchoro kuwa vazi la 3D la Kujaribu",
+    "ar": "حوّل رسمًا تخطيطيًا إلى قطعة ثلاثية الأبعاد للتجربة"
+  },
+  "webSearchBanks": {
+    "en": "Search banks",
+    "fr": "Rechercher une banque",
+    "pt": "Procurar bancos",
+    "sw": "Tafuta benki",
+    "ar": "ابحث عن بنك"
+  },
+  "webCheckingPaystack": {
+    "en": "Checking this account with Paystack…",
+    "fr": "Vérification de ce compte auprès de Paystack…",
+    "pt": "A verificar esta conta com a Paystack…",
+    "sw": "Inakagua akaunti hii na Paystack…",
+    "ar": "جارٍ التحقق من هذا الحساب لدى Paystack…"
+  },
+  "webReadDesignerTerms": {
+    "en": "Read the Designer terms",
+    "fr": "Lire les conditions des créateurs",
+    "pt": "Ler os termos para designers",
+    "sw": "Soma masharti ya wabunifu",
+    "ar": "اقرأ شروط المصممين"
+  },
+  "webOpenOrdersBlockDelete": {
+    "en": "Finish or cancel your open orders before deleting your account.",
+    "fr": "Terminez ou annulez vos commandes en cours avant de supprimer votre compte.",
+    "pt": "Conclua ou cancele os seus pedidos em aberto antes de eliminar a sua conta.",
+    "sw": "Kamilisha au ghairi oda zako zilizo wazi kabla ya kufuta akaunti yako.",
+    "ar": "أنهِ طلباتك المفتوحة أو ألغها قبل حذف حسابك."
   }
 }

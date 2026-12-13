@@ -252,8 +252,13 @@ export function AgeStep() {
           ) : null}
 
           <div className="flex flex-col gap-2 pt-3">
-            <ButtonGroup fill>
-              <Button type="submit" loading={step.busy} disabled={!canSubmit}>
+            <ButtonGroup className="flex-col">
+              <Button
+                type="submit"
+                loading={step.busy}
+                disabled={!canSubmit}
+                className="w-full"
+              >
                 {teen ? t("Send Consent Request") : t("Continue")}
               </Button>
               <Button kind="ghost" onClick={leave}>

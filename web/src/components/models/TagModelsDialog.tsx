@@ -76,7 +76,9 @@ function Picker({
           </p>
         ) : picker.results.length === 0 ? (
           <p className="py-6 text-center text-body text-text-2">
-            {t("No models match that search.")}
+            {picker.query.trim() === ""
+              ? t("Search for a model to tag.")
+              : t("No models match that search.")}
           </p>
         ) : (
           <ul>

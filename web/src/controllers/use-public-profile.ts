@@ -420,10 +420,11 @@ export function useFollowList(
   };
 }
 
-/** Whether a designer has a Cueprise store connected (the Shop tab shows). */
-export function useHasShop(username: string): boolean {
+/** Whether a designer has a Cueprise store connected (the Shop tab shows); only a designer is asked. */
+export function useHasShop(username: string, designer: boolean): boolean {
   const [has, setHas] = useState(false);
   useEffect(() => {
+    if (!designer) return;
     let cancelled = false;
     shopRepo.get(username).then(
       (shop) => {
@@ -436,6 +437,6 @@ export function useHasShop(username: string): boolean {
     return () => {
       cancelled = true;
     };
-  }, [username]);
-  return has;
+  }, [username, designer]);
+  return designer && has;
 }

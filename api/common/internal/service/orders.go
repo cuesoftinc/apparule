@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -222,7 +223,7 @@ func (s *Services) CreateRequest(ctx context.Context, p *Principal, postID strin
 		if err := s.publishTransition(ctx, tx, o, "", "requested", "customer", eventID, at); err != nil {
 			return err
 		}
-		title, _, _ := strings.Cut(author.Caption, " — ")
+		title := lookName(author.Caption)
 		if err := notify(ctx, tx, note{To: designer.AccountID, Kind: "status_change", PayloadRef: id, RefKind: "request", NewRequest: true,
 			Msg: say("n.order_requested", "user", p.Username, "title", title, "order", o.OrderNumber), Actor: s.actor(ctx, tx, p), ThumbKey: optional(thumb)}); err != nil {
 			return err
@@ -1564,4 +1565,23 @@ func (s *Services) Disputes(ctx context.Context, p *Principal, pg Paging) (any, 
 		}
 	}
 	return page(list, pg), err
+}
+
+// lookName is the short name a notification gives a look: the caption up to
+// its first dash, line break, comma or full stop, kept to 48 characters.
+func lookName(caption string) string {
+	name := strings.TrimSpace(caption)
+	for _, cut := range []string{" — ", "\n", ", ", ". "} {
+		name, _, _ = strings.Cut(name, cut)
+	}
+	name = strings.TrimSpace(name)
+	const limit = 48
+	if utf8.RuneCountInString(name) <= limit {
+		return name
+	}
+	cut := []rune(name)[:limit]
+	if i := strings.LastIndex(string(cut), " "); i > limit/2 {
+		return string(cut)[:i] + "…"
+	}
+	return strings.TrimSpace(string(cut)) + "…"
 }

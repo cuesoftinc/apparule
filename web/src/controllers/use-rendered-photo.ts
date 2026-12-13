@@ -29,6 +29,10 @@ export interface RenderedPhotoConfig {
   active: boolean;
   render: (signal: AbortSignal) => Promise<RenderAnswer>;
   remove: () => Promise<void>;
+  /** True once the server reads this picture as failed (a read, never a new ask). */
+  failed?: () => Promise<boolean>;
+  /** The server holds a failed picture for this key: shown as failed, not asked again by itself. */
+  priorFailed?: boolean;
   options?: RenderOptions;
 }
 
@@ -69,6 +73,11 @@ export function useRenderedPhoto(config: RenderedPhotoConfig) {
       requested.current = { key, nonce };
       return;
     }
+    if (!requested.current && configRef.current.priorFailed) {
+      requested.current = { key, nonce };
+      commit({ kind: "failed", reason: "error", offline: false });
+      return;
+    }
     const done = requested.current;
     if (done && done.key === key && done.nonce === nonce) return;
     const settle =
@@ -81,10 +90,14 @@ export function useRenderedPhoto(config: RenderedPhotoConfig) {
       requested.current = { key, nonce };
       const previous = pictureOf(stateRef.current) ?? priorRef.current;
       commit({ kind: "rendering", previous });
-      void runRender(() => configRef.current.render(controller.signal), {
-        ...configRef.current.options,
-        signal: controller.signal,
-      }).then((outcome) => {
+      void runRender(
+        () => configRef.current.render(controller.signal),
+        configRef.current.failed,
+        {
+          ...configRef.current.options,
+          signal: controller.signal,
+        },
+      ).then((outcome) => {
         const next = stateForOutcome(outcome, previous, declined.current);
         if (next && abort.current === controller) commit(next);
       });

@@ -1575,6 +1575,45 @@ export class MockStore {
     return deepClone(post);
   }
 
+  /** PATCH /posts/{id}: the author's caption, price and turnaround. */
+  updatePost(
+    postId: string,
+    actorUsername: string,
+    patch: {
+      caption?: string;
+      price?: { amount_minor: number; currency: string };
+      clear_price?: boolean;
+      turnaround_days?: number;
+    },
+  ): Post {
+    const post = this.posts.find((p) => p.id === postId);
+    if (!post) throw new MockApiError("not_found", "Post not found", 404);
+    if (post.designer.username !== actorUsername) {
+      throw new MockApiError("forbidden", "Only the author can edit", 403);
+    }
+    if (patch.caption !== undefined) {
+      const caption = patch.caption.trim();
+      if (!caption || caption.length > 500) {
+        throw new MockApiError(
+          "validation_failed",
+          "Caption must be 1-500 characters",
+          422,
+        );
+      }
+      post.caption = caption;
+    }
+    if (patch.turnaround_days !== undefined) {
+      post.turnaround_days = patch.turnaround_days;
+    }
+    if (patch.clear_price) {
+      post.base_price_cents = null;
+    } else if (patch.price) {
+      post.base_price_cents = patch.price.amount_minor;
+      post.currency = patch.price.currency;
+    }
+    return deepClone(post);
+  }
+
   deletePost(postId: string, actorUsername: string): void {
     const post = this.posts.find((p) => p.id === postId);
     if (!post) throw new MockApiError("not_found", "Post not found", 404);
@@ -1659,6 +1698,29 @@ export class MockStore {
       parent_id: comment.parent_id ?? null,
       liked: on,
     };
+  }
+
+  /** DELETE /comments/{id}: the author or the post's designer; replies go too. */
+  deleteComment(commentId: string, actorUsername: string): void {
+    const comment = this.comments.find((c) => c.id === commentId);
+    if (!comment) throw new MockApiError("not_found", "Comment not found", 404);
+    const post = this.posts.find((p) => p.id === comment.post_id);
+    if (
+      comment.author.username !== actorUsername &&
+      post?.designer.username !== actorUsername
+    ) {
+      throw new MockApiError("forbidden", "Only the author can delete", 403);
+    }
+    const before = this.comments.length;
+    this.comments = this.comments.filter(
+      (c) => c.id !== commentId && c.parent_id !== commentId,
+    );
+    if (post) {
+      post.comment_count = Math.max(
+        0,
+        post.comment_count - (before - this.comments.length),
+      );
+    }
   }
 
   addComment(

@@ -5446,5 +5446,21 @@
   "webText1717": "Picha yako ya uso imeondolewa kwenye seva zetu. Unaweza kutengeneza mpya wakati wowote.",
   "webParentNameRule": "Weka jina la mzazi au mlezi wako (herufi 2 hadi 80).",
   "webParentNameChars": "Tumia herufi, nafasi, apostrofi na vistari vifupi katika jina la mzazi au mlezi wako.",
-  "webParentOrGuardian": "Mzazi au mlezi"
+  "webParentOrGuardian": "Mzazi au mlezi",
+  "webAdsContinueHeadline": "Ongeza kichwa cha habari ili uendelee.",
+  "webAdsContinueLook": "Chagua vazi ili uendelee.",
+  "webStudioSketchSub": "Geuza mchoro kuwa vazi la 3D la Kujaribu",
+  "webSearchBanks": "Tafuta benki",
+  "webCheckingPaystack": "Inakagua akaunti hii na Paystack…",
+  "webReadDesignerTerms": "Soma masharti ya wabunifu",
+  "webOpenOrdersBlockDelete": "Kamilisha au ghairi oda zako zilizo wazi kabla ya kufuta akaunti yako.",
+  "webEditPostTitle": "Hariri Chapisho",
+  "webPostUpdated": "Chapisho kimesasishwa",
+  "webPostUpdateFailed": "Imeshindwa kusasisha chapisho",
+  "webUnfollowAction": "Acha Kufuata",
+  "webUnfollowFailed": "Imeshindwa kuacha kufuata",
+  "webLinkCopiedNoMeasurements": "Kiungo kimenakiliwa. Bado huna vipimo",
+  "webDeleteCommentLabel": "Futa maoni ya {username}",
+  "webUnblockToSeeProfile": "Wafungulie ili uone wasifu na mitindo yao tena.",
+  "webSearchModelToTag": "Tafuta mwanamitindo wa kumtambulisha."
 }

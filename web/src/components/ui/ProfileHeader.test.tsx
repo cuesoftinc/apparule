@@ -32,6 +32,22 @@ describe("ProfileHeader (Figma Profile Header)", () => {
     );
   });
 
+  it("links a web address in the bio and reads one Look in the singular", () => {
+    render(
+      <ProfileHeader
+        name="Atelier"
+        avatarSrc={null}
+        ring="seen"
+        stats={[{ id: "looks", label: "Look", figure: 1 }]}
+        bio="Lagos · https://instagram.com/refatelier"
+      />,
+    );
+    expect(
+      screen.getByRole("link", { name: "instagram.com/refatelier" }),
+    ).toHaveAttribute("href", "https://instagram.com/refatelier");
+    expect(screen.getByTestId("stat-looks")).toHaveTextContent("1 Look");
+  });
+
   it("Followers and Following are buttons; Looks is plain text", async () => {
     const onFollowers = vi.fn();
     const onFollowing = vi.fn();

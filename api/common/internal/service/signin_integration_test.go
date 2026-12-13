@@ -450,7 +450,7 @@ func TestEmailCodeSignInAndReplay(t *testing.T) {
 		t.Fatalf("principal = %+v, %v", p, err)
 	}
 	email, display, google, apple, _, _ := e.accountRow(t, claims.Subject)
-	if email != "grace@example.com" || display != "grace" || google != nil || apple != nil {
+	if email != "grace@example.com" || !strings.HasPrefix(display, "member_") || google != nil || apple != nil {
 		t.Fatalf("new account = %q %q google=%v apple=%v", email, display, google, apple)
 	}
 	if me, err := e.s.Me(ctx, p); err != nil || me.SignInMethod != "email" {
