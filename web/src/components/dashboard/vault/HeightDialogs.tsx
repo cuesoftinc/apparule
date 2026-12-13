@@ -13,7 +13,8 @@ import {
 } from "@/lib/height";
 import { weightKgFromText, weightTextFromKg } from "@/lib/weight";
 import { Button } from "@/components/ui/Button";
-import { HeightField, UnitSwitch, WeightField } from "./fields";
+import { UnitSwitch } from "@/components/ui/UnitSwitch";
+import { HeightField, WeightField } from "./fields";
 import { useT } from "@/i18n/I18nProvider";
 import { Sheet } from "@/components/ui/Sheet";
 

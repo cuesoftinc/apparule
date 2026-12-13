@@ -2,7 +2,7 @@
 
 // The Settings list (Figma Web 09): Account, App and Designers rows with the
 // pane each opens highlighted, the Height Unit switch and Log Out.
-import { Chip } from "@/components/ui/Chip";
+import { UnitSwitch } from "@/components/ui/UnitSwitch";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ShieldCheck } from "@/components/icons";
 import { useAuth } from "@/auth/AuthContext";
@@ -10,7 +10,6 @@ import { useCapability } from "@/controllers/use-capabilities";
 import { payoutsAvailable } from "@/models";
 import { bodyChoiceOf } from "@/models/entities/account";
 import { useUnits } from "@/controllers/use-units";
-import type { UnitSystem } from "@/lib/height";
 import { useTheme } from "@/design/ThemeProvider";
 import { useT } from "@/i18n/I18nProvider";
 import { Banner } from "@/components/ui/Banner";
@@ -48,37 +47,6 @@ const THEME_LABEL = {
   dark: N_("Dark"),
 };
 
-function HeightUnitSwitch() {
-  const t = useT();
-  const { system: unit, setSystem: setUnit } = useUnits();
-  const options: { value: UnitSystem; label: string }[] = [
-    { value: "imperial", label: N_("ft in") },
-    { value: "metric", label: "cm" },
-  ];
-  return (
-    <div
-      role="radiogroup"
-      aria-label={t("Height Unit")}
-      className="flex shrink-0 items-center gap-1"
-    >
-      {options.map((option) => (
-        <Chip
-          key={option.value}
-          kind={unit === option.value ? "selected" : "default"}
-          label={option.label}
-          role="radio"
-          aria-checked={unit === option.value}
-          aria-pressed={undefined}
-          onClick={() => setUnit(option.value)}
-        />
-      ))}
-      {/* Keeps the switch's right edge on the chevron column of the rows
-          above and below. */}
-      <span aria-hidden className="w-4 shrink-0" />
-    </div>
-  );
-}
-
 export function SettingsList({
   active,
   showBack = true,
@@ -92,6 +60,7 @@ export function SettingsList({
   const router = useRouter();
   const auth = useAuth();
   const { preference } = useTheme();
+  const { system: unit, setSystem: setUnit } = useUnits();
   const parentConsent = auth.account?.parent_consent ?? null;
   const pressBuyers = useCapability("press_buyers");
   const t = useT();
@@ -188,7 +157,14 @@ export function SettingsList({
           icon={HEIGHT_ICON}
           title={t("Height Unit")}
           subtitle={t("Enter and show your height")}
-          trailing={<HeightUnitSwitch />}
+          trailing={
+            <div className="flex shrink-0 items-center gap-1">
+              <UnitSwitch system={unit} onChange={setUnit} />
+              {/* Keeps the switch's right edge on the chevron column of the
+                  rows above and below. */}
+              <span aria-hidden className="w-4 shrink-0" />
+            </div>
+          }
           wrap={false}
           chevron={false}
         />
