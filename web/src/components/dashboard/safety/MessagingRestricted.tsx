@@ -6,7 +6,7 @@
 // Composer stays under it.
 import { formatDateUtc } from "@/lib/format";
 import { Button } from "@/components/ui/Button";
-import { BannerRow } from "./BannerRow";
+import { NoticeRow } from "@/components/ui/NoticeRow";
 import { useT } from "@/i18n/I18nProvider";
 
 /** True while the restriction has not run out. */
@@ -28,10 +28,20 @@ export function MessagingRestrictedBanner({
   const t = useT();
   return (
     <div data-testid="messaging-restricted" className="flex flex-col gap-3">
-      <BannerRow tone="warn" title={t("Messaging is restricted")}>
-        {t("You cannot send messages until")} {formatDateUtc(until)}{" "}
-        {t("after reports from other members. You can still read your chats.")}
-      </BannerRow>
+      <NoticeRow
+        bare
+        icon="alert"
+        tone="warn"
+        title={t("Messaging is restricted")}
+        line={
+          <>
+            {t("You cannot send messages until")} {formatDateUtc(until)}{" "}
+            {t(
+              "after reports from other members. You can still read your chats.",
+            )}
+          </>
+        }
+      />
       {onAskForReview ? (
         <Button kind="secondary" className="w-full" onClick={onAskForReview}>
           {t("Ask for Review")}

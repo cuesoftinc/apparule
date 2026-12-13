@@ -9,9 +9,9 @@ import { Avatar } from "@/components/ui/Avatar";
 import { useOptionalToasts } from "../toast-context";
 import { Button } from "@/components/ui/Button";
 import { VaultDialog } from "../vault/VaultDialog";
-import { BannerRow } from "./BannerRow";
 import { useT } from "@/i18n/I18nProvider";
 import { tNow } from "@/i18n/marker";
+import { NoticeRow } from "@/components/ui/NoticeRow";
 
 export interface BlockTarget {
   username: string;
@@ -83,13 +83,15 @@ export function BlockDialog({
     >
       <div className="px-page pb-2">
         {failed ? (
-          <BannerRow
+          <NoticeRow
+            bare
+            icon="alert"
             tone="error"
+            role="alert"
             title={t("Couldn’t block this account")}
+            line={t("Check your connection and try again.")}
             className="mb-3.5"
-          >
-            {t("Check your connection and try again.")}
-          </BannerRow>
+          />
         ) : null}
         <div className="flex items-center gap-3 pb-4 pt-1">
           <Avatar

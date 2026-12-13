@@ -13,12 +13,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Bell,
   Calendar,
   CalendarDays,
   ChevronLeft,
   ChevronRight,
-  CircleAlert,
   Ellipsis,
   MapPin,
   Users,
@@ -51,6 +49,7 @@ import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 import { tNow } from "@/i18n/marker";
 import { iconButtonClass } from "@/components/ui/IconButton";
+import { NoticeRow } from "@/components/ui/NoticeRow";
 
 const EVENTS_HOME = "/dashboard/events";
 
@@ -96,34 +95,6 @@ function InfoRow({ icon, children }: { icon: ReactNode; children: ReactNode }) {
       <span className="shrink-0">{icon}</span>
       <span className="min-w-0">{children}</span>
     </p>
-  );
-}
-
-function Banner({
-  tone,
-  title,
-  body,
-}: {
-  tone: "accent" | "error";
-  title: string;
-  body: string;
-}) {
-  return (
-    <div
-      role="status"
-      data-testid="event-banner"
-      className="mt-5 flex items-center gap-3 border-b border-border px-3 pb-3"
-    >
-      {tone === "error" ? (
-        <CircleAlert size={22} className="shrink-0 text-error" aria-hidden />
-      ) : (
-        <Bell size={22} className="shrink-0 text-accent" aria-hidden />
-      )}
-      <div className="min-w-0">
-        <p className="text-body font-semibold text-text">{title}</p>
-        <p className="text-caption text-text-2">{body}</p>
-      </div>
-    </div>
   );
 }
 
@@ -380,26 +351,42 @@ function EventBody({
         ) : null}
         <InviteNotice event={event} />
         {phase === "live" ? (
-          <Banner
+          <NoticeRow
+            bare
+            testId="event-banner"
+            className="mt-5"
+            flush
+            icon="bell"
             tone="accent"
             title={t("Live now")}
-            body={t("{count} people are watching the runway show.", {
+            line={t("{count} people are watching the runway show.", {
               count: formatCount(event.live?.viewers ?? 0),
             })}
           />
         ) : null}
         {phase === "ended" ? (
-          <Banner
+          <NoticeRow
+            bare
+            testId="event-banner"
+            className="mt-5"
+            flush
+            icon="bell"
             tone="accent"
             title={t("This event has ended")}
-            body={t("Watch the replay or see who went.")}
+            line={t("Watch the replay or see who went.")}
           />
         ) : null}
         {phase === "cancelled" ? (
-          <Banner
+          <NoticeRow
+            bare
+            testId="event-banner"
+            className="mt-5"
+            flush
+            icon="alert"
             tone="error"
+            role="alert"
             title={t("This event was cancelled")}
-            body={
+            line={
               event.host
                 ? t("{host} cancelled it. Everyone who said Going was told.", {
                     host: event.host.display_name,

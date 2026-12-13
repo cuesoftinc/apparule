@@ -21,10 +21,10 @@ import {
 } from "@/components/dashboard/page-scaffold";
 import { Button } from "@/components/ui/Button";
 import { Bone } from "@/components/ui/Skeleton";
-import { BannerRow } from "./BannerRow";
 import { StatePanel } from "./StatePanel";
 import { useT } from "@/i18n/I18nProvider";
 import { N_, tNow } from "@/i18n/marker";
+import { NoticeRow } from "@/components/ui/NoticeRow";
 
 const STAGES = ["Submitted", "In Review", "Decision", "Done"];
 export const GUIDELINES_HREF = "https://cuesoft.gitbook.io/apparule";
@@ -175,7 +175,9 @@ function Status({
   return (
     <div className="flex flex-col lg:grid lg:grid-cols-2 lg:gap-x-12">
       <div className="flex min-w-0 flex-col">
-        <BannerRow
+        <NoticeRow
+          bare
+          icon="alert"
           tone="warn"
           title={
             review.kind === "story"
@@ -184,10 +186,11 @@ function Status({
           }
           testId="review-banner"
           className="mt-8 md:mt-0"
-        >
-          {review.reason ||
-            t("A person is taking a look at it. Usually within a day.")}
-        </BannerRow>
+          line={
+            review.reason ||
+            t("A person is taking a look at it. Usually within a day.")
+          }
+        />
         <div className="flex items-center gap-3 pt-4">
           <span className="relative size-14 shrink-0 overflow-hidden rounded-card bg-border/40 md:size-20">
             {review.thumb_url ? (
