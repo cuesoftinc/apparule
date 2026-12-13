@@ -14,7 +14,7 @@ import {
 } from "react";
 import { PauseMark, PlayMark } from "./landing-glyphs";
 import { CONTROL, FOCUS, MOTION, STATE, ty } from "./landing-type";
-import { Pill } from "./parts";
+import { LandingPill } from "./parts";
 
 /** The clip's length in seconds, shown until the file reports its own. */
 export const RUNWAY_CLIP_SECONDS = 10;
@@ -259,9 +259,9 @@ export function RunwayVideo({ poster, alt }: RunwayVideoProps) {
           if (!scrubbing) paint(event.currentTarget.currentTime);
         }}
       />
-      <Pill className="absolute bottom-[52px] start-4">
+      <LandingPill tone="neutral" className="absolute bottom-[52px] start-4">
         {N_("Runway Walk")}
-      </Pill>
+      </LandingPill>
       <FloatingBar
         role="group"
         shadow={false}

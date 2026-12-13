@@ -6,7 +6,7 @@ import { track } from "@/controllers/use-analytics";
 import { GITBOOK_DEPLOYMENT_URL, SELF_HOST } from "../open-source-content";
 import { ty } from "../landing-type";
 import { Reveal } from "../motion/Reveal";
-import { LandingButton, Pill, Section, SectionHeader } from "../parts";
+import { LandingButton, LandingPill, Section, SectionHeader } from "../parts";
 import { ArchitectureDiagram } from "./ArchitectureDiagram";
 import { NODES, iconSrc } from "./architecture/services";
 import { CodeSnippet } from "./CodeSnippet";
@@ -70,9 +70,9 @@ export function SelfHostSection() {
               <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
                 {copy.ships.map((name) => (
                   <li key={name}>
-                    <Pill>
+                    <LandingPill tone="neutral">
                       <code className="font-ln-mono">{name}</code>
-                    </Pill>
+                    </LandingPill>
                   </li>
                 ))}
               </ul>

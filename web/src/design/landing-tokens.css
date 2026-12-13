@@ -449,3 +449,16 @@ html[data-i18n="loading"] .landing {
 :root:lang(ar) .landing .font-ln-display {
   font-family: var(--ap-font-sans);
 }
+
+/* A shared app part (StoryRing, PillBadge, DisplayAction) drawn on the landing: the app's
+   token names read the landing's own values, so the part keeps the page's look. */
+.landing .ln-app {
+  --color-accent: var(--ln-accent);
+  --color-border: var(--ln-line);
+  --color-raised: var(--ln-ground);
+  --color-text: var(--ln-text);
+  --color-text-2: var(--ln-text-2);
+  --color-text-2-text: var(--ln-text-2);
+  --color-success: var(--ln-fits);
+  --color-success-text: var(--ln-fits);
+}
