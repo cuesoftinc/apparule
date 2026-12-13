@@ -87,9 +87,9 @@ describe("DateInput (§8.2b)", () => {
     render(
       <DatePickerPopover value={base} minDate={base} onSelect={onSelect} />,
     );
-    const day14 = screen.getByRole("button", { name: "14" });
+    const day14 = screen.getByRole("button", { name: "14 July 2026" });
     expect(day14).toBeDisabled();
-    await userEvent.click(screen.getByRole("button", { name: "20" }));
+    await userEvent.click(screen.getByRole("button", { name: "20 July 2026" }));
     expect(onSelect).toHaveBeenCalled();
   });
 });
