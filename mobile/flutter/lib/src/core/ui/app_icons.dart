@@ -80,6 +80,10 @@ abstract final class AppIcons {
     0xe408,
     fontFamily: _regular,
   ); // shareNetwork
+  static const IconData send = IconData(
+    0xe398,
+    fontFamily: _regular,
+  ); // paperPlaneTilt
   static const IconData signOut = IconData(
     0xe42a,
     fontFamily: _regular,

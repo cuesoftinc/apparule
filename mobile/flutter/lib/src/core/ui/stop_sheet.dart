@@ -172,7 +172,7 @@ class _AppStopSheetState extends State<AppStopSheet> {
           },
           child: DraggableScrollableSheet(
             controller: controller._sheet,
-            initialChildSize: stops.fraction(controller.stop),
+            initialChildSize: stops.fraction(SheetStop.peek),
             minChildSize: stops.fraction(SheetStop.peek),
             maxChildSize: stops.fraction(SheetStop.full),
             snap: true,
@@ -181,6 +181,7 @@ class _AppStopSheetState extends State<AppStopSheet> {
               decoration: surface,
               child: CustomScrollView(
                 controller: scroll,
+                physics: const AlwaysScrollableScrollPhysics(),
                 slivers: <Widget>[
                   SliverPersistentHeader(
                     pinned: true,
