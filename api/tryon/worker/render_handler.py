@@ -38,6 +38,7 @@ MISSING = "A picture for this look was not found."
 NO_LOOK = "Your body look is not set yet."
 KEEP_RENDERED = 8
 BASE_CLOTHING = Path(__file__).resolve().parents[1] / "assets" / "base-clothing"
+PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 PORTRAIT_CATEGORY = {"female": "one-pieces", "male": "auto"}  # the provider's garment category of the stock picture
 
 
@@ -143,7 +144,13 @@ class RenderHandler:
         cancel_grace: float = 20.0,
         person_body: Callable[[dict], bytes] = default_person_body,
         base_clothing_dir: str | Path = BASE_CLOTHING,
+        cut_out: Callable[[bytes], bytes | None] | None = None,
     ):
+        if cut_out is None:
+            from tryon.cutout import cut_out as default_cut_out
+
+            cut_out = default_cut_out
+        self._cut_out = cut_out
         self._store = store
         self._producer = producer
         self._provider = provider
@@ -176,11 +183,12 @@ class RenderHandler:
             log.warning("render refused", extra={"job_id": job_id, "request_id": request_id})
             await self._answer(render_result(data, "failed", reason=str(exc)), request_id)
             return
-        image_key = f"{prefix}/media/tryon-render/{data['account_id']}/{job_id}.jpg"
-        if await self._store.exists(image_key):
-            log.info("render already made; result sent again", extra={"job_id": job_id, "request_id": request_id})
-            await self._answer(render_result(data, "ready", image_key), request_id)
-            return
+        stem = f"{prefix}/media/tryon-render/{data['account_id']}/{job_id}"
+        for made in (f"{stem}.png", f"{stem}.jpg"):
+            if await self._store.exists(made):
+                log.info("render already made; result sent again", extra={"job_id": job_id, "request_id": request_id})
+                await self._answer(render_result(data, "ready", made), request_id)
+                return
         if job_id in self._failed:
             await self._answer(render_result(data, "failed", reason=self._failed[job_id]), request_id)
             return
@@ -190,7 +198,10 @@ class RenderHandler:
                 self._remember(self._failed, job_id, reason)
                 await self._answer(render_result(data, "failed", reason=reason), request_id)
                 return
-        await self._store.put(image_key, self._rendered[job_id], "image/jpeg")
+        picture = self._rendered[job_id]
+        cut = picture.startswith(PNG_MAGIC)  # a portrait cut out of its backdrop is a PNG with alpha
+        image_key = f"{stem}.png" if cut else f"{stem}.jpg"
+        await self._store.put(image_key, picture, "image/png" if cut else "image/jpeg")
         self._rendered.pop(job_id, None)
         await self._answer(render_result(data, "ready", image_key), request_id)
         log.info("render ready", extra={"job_id": job_id, "request_id": request_id})
@@ -296,6 +307,8 @@ class RenderHandler:
 
         result = render.handle_render(data, ports, guard, lambda job: guard.call(garment_image, job), lambda job: guard.call(self._person_body, job), look_hints)
         if result["status"] == "ready" and ports.picture is not None:
+            if data["purpose"] == "portrait":
+                return self._cut_out(ports.picture) or ports.picture, None
             return ports.picture, None
         reason = result.get("reason")
         return None, reason if reason in guard.messages else GENERIC
