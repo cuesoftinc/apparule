@@ -158,6 +158,24 @@ CALIBRATION_ROUNDS = 3
 CUFF_EASE = 1.15  # a cuff is cut this much wider than the arm it closes round
 HEM_EASE = 1.05  # a hem is cut this much wider than the girth it goes over
 END_TOLERANCE = 0.8  # cm: an end that rose or fell less than this is left as drafted
+MAX_STEP = 8.0  # cm an end is moved by in one round: a probe that has not settled reads a hem or cuff further off than it ends
+MAX_EXTRA = 20.0  # cm an end is ever drafted longer or shorter than its design
+WRIST_COVER = 1.0  # cm a sleeve to the wrist reaches past the wrist crease
+WRIST_SLEEVE = 1.0  # sleeve.length (share of the arm) from which a sleeve is drafted to the wrist
+
+
+def step(extra: float | None, short: float) -> float:
+    """An end's extra length moved by what it fell short, at most `MAX_STEP` at a time and `MAX_EXTRA` in all, cm."""
+    return round(clip(float(extra or 0.0) + clip(short, MAX_STEP), MAX_EXTRA), 2)
+
+
+def clip(value: float, limit: float) -> float:
+    return max(-limit, min(limit, float(value)))
+
+
+def to_wrist(design: dict) -> bool:
+    settings = design.get("settings", {})
+    return settings.get("sleeve.sleeveless") is False and float(settings.get("sleeve.length") or 0.0) >= WRIST_SLEEVE
 
 
 def hem_extra_param(design: dict) -> str | None:
@@ -220,18 +238,30 @@ class LocalDrapeStage(DrapeStage):
                     free = not design.get("floor_param") and hem_extra_param(design)  # a floor-length hem rests on the floor, whatever it rose
                     if "hem_y" in rep:
                         designed.setdefault(piece_name, rep["hem_y"] + float(design.get("hem_extra") or 0.0))
+                        if free:
+                            design["hem_target_y"] = round(designed[piece_name], 1)  # where the design puts the hem, kept with the design to check the drape by
                     shirt = design.get("settings", {}).get("meta.upper") == "Shirt" and not design.get("settings", {}).get("meta.bottom")
                     if free and shirt and round_ == 0 and rep.get("girth"):
                         design["hem_girth"] = round(rep["girth"] * HEM_EASE, 1)  # the hem is cut wide enough first; the rise it leaves is read next
                         moved = True
                     elif free and "hem" in rep and abs(rep["hem"] - float(design.get("hem_extra") or 0.0)) > END_TOLERANCE:
-                        design["hem_extra"] = round(rep["hem"], 2)
+                        design["hem_extra"] = round(clip(rep["hem"], MAX_EXTRA), 2)
                         moved = True
+                    elif design.get("floor_param") and "hem_floor" in rep:
+                        short = rep["hem_floor"] - float(design.get("hem_gap") or 0.0)  # a floor-length hem that hung up on the hips stops above its gap
+                        if abs(short) > END_TOLERANCE:
+                            design["hem_extra"] = step(design.get("hem_extra"), short)
+                            moved = True
                     if round_ == 0 and rep.get("cuff_girth") and design.get("settings", {}).get("sleeve.sleeveless") is False:
                         design["cuff_girth"] = round(rep["cuff_girth"] * CUFF_EASE, 1)  # the cuff must close round the arm where it sits
                         moved = True
-                    if "cuff" in rep and abs(rep["cuff"] - float(design.get("cuff_extra") or 0.0)) > END_TOLERANCE:
-                        design["cuff_extra"] = round(rep["cuff"], 2)
+                    if to_wrist(design) and "cuff_wrist" in rep:
+                        short = rep["cuff_wrist"] + WRIST_COVER  # a sleeve to the wrist ends just past it, whatever its cap and the shoulder took up
+                        if abs(short) > END_TOLERANCE:
+                            design["cuff_extra"] = step(design.get("cuff_extra"), short)
+                            moved = True
+                    elif "cuff" in rep and abs(rep["cuff"] - float(design.get("cuff_extra") or 0.0)) > END_TOLERANCE:
+                        design["cuff_extra"] = round(clip(rep["cuff"], MAX_EXTRA), 2)
                         moved = True
                     if moved:
                         design["length_param"] = hem_extra_param(design)

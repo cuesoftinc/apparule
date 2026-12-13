@@ -3,7 +3,8 @@
 usage: garment_box.py <name> <body> <design.json> [--res CM]   (env GARMENTCODE_DIR, TRYON_G3D_ROOT)
 design.json: {"settings": {"meta.upper": ...}, "floor_param": "pencil-skirt.length" | null, "hem_gap": cm,
 "length_param": "shirt.length", "hem_extra": cm, "cuff_extra": cm, "hem_girth": cm, "cuff_girth": cm}
-`hem_extra` and `cuff_extra` lengthen a free hem (through `length_param`) and the sleeves by what a drape of this pattern showed them to rise (tools/drape_open.py `free_ends`).
+`hem_extra` and `cuff_extra` lengthen a hem (a free one through `length_param`, a floor-length one past the floor) and the sleeves by what a drape of this pattern
+showed them to rise (tools/drape_open.py `free_ends`); a negative `cuff_extra` shortens the sleeves.
 Needs bodies/anny_<body>.{obj,yaml} and root/system.json under TRYON_G3D_ROOT; writes patterns/ and box/ there.
 Box meshes finer than 1.0 cm are the reliable ones; 2.0 fails on garments with short seams."""
 
@@ -59,12 +60,15 @@ import numpy as np  # noqa: E402
 
 from tryon.hem import MAX_PASSES, corrected_floor, lift_lower, panel_of_each_vertex  # noqa: E402
 
+PAST_RANGE = {"pants.length": 1.2}  # GarmentCode's range stops trousers 7 cm off the floor; its pattern drafts longer legs as well
+
 
 def setting_range(path):
     n = design
     for k in path.split("."):
         n = n[k]
-    return n["range"]
+    low, high = n["range"][:2]
+    return [low, max(high, PAST_RANGE.get(path, high))]
 
 
 def fit_length(target, fp):
@@ -113,6 +117,23 @@ def lift_lower_garment(obj_path):
         open(obj_path, "w").write("\n".join(lines))
     print("lower garment raised to the waist by", round(lift, 2))
     return lift
+
+
+def label_lapels(obj_path):
+    """Names a notched collar's parts in the box mesh's vertex labels for the drape, which turns them: `lapel` (the front panels, folded back over the chest)
+    and `collar_fall` (the back panel, folded down over the neckline unless it stands)."""
+    collar = design["collar"]["component"]
+    if collar["style"]["v"] != "SimpleLapel":
+        return
+    folder, name = Path(obj_path).parent, Path(obj_path).name.removesuffix("_boxmesh.obj")
+    segments = [ln.split(",")[0].strip() for ln in (folder / f"{name}_sim_segmentation.txt").read_text().splitlines()]
+    path = folder / f"{name}_vertex_labels.yaml"
+    labels = yaml.safe_load(path.read_text()) or {}
+    labels["lapel"] = [i for i, seg in enumerate(segments) if seg.endswith("collar_front")]
+    if not collar["lapel_standing"]["v"]:
+        labels["collar_fall"] = [i for i, seg in enumerate(segments) if seg.endswith("collar_back")]
+    path.write_text(yaml.safe_dump(labels))
+    print("lapel vertices", len(labels["lapel"]), "collar fall vertices", len(labels.get("collar_fall", [])))
 
 
 def widen_hem():
@@ -192,23 +213,25 @@ def draft(target):
     box.load()
     box.serialize(paths, store_panels=False, uv_config=props["render"]["config"]["uv_texture"])
     lift_lower_garment(paths.g_box_mesh)
+    label_lapels(paths.g_box_mesh)
     return g, paths.g_box_mesh
 
 
 widen_hem()
 widen_cuffs()
 lengthen_sleeves()
-target = FLOOR - gap - (0.0 if design["meta"]["upper"]["v"] else body["waist_line"])  # a bottom alone starts at the waist, not the neck
+box_gap = gap - ext_cm if fp else gap  # a floor-length hem the drape showed to hang short is drafted as much further down; the drape squeezes it off the floor
+target = FLOOR - box_gap - (0.0 if design["meta"]["upper"]["v"] else body["waist_line"])  # a bottom alone starts at the waist, not the neck
 for _ in range(MAX_PASSES if fp else 1):
     g, mesh_path = draft(target)
     if not fp:
         break
     low = lowest_y(mesh_path)
-    print("hem lowest", round(low, 2), "wanted", gap)
-    wanted = corrected_floor(target + gap, gap, low)
+    print("hem lowest", round(low, 2), "wanted", box_gap)
+    wanted = corrected_floor(target + box_gap, box_gap, low)
     if wanted is None:
         break
-    target = wanted - gap
-if fp and low > gap + 10.0:
+    target = wanted - box_gap
+if fp and low > box_gap + 10.0:
     print("WARNING: the hem stops more than 10 cm short of the floor; the setting is at the end of its range")
 print("box", mesh_path)

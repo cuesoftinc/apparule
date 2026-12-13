@@ -29,6 +29,8 @@ SUBSTEPS = 16
 ITERATIONS = 6  # passes over the edge and bending constraints per substep
 EDGE_STIFFNESS = 1.0
 BEND_STIFFNESS = 0.02
+COLLAR_BEND_STIFFNESS = 0.3  # collars and lapels are cut with interfacing: they hold their shape instead of ruffling
+STIFF_PANELS = ("collar", "lapel")
 DAMPING = 2.0  # 1/s
 MAX_SPEED = 1500.0  # cm/s
 BODY_THICKNESS = 0.3  # cm kept between the cloth and the body
@@ -36,11 +38,12 @@ BODY_FRICTION = 0.5
 GROUND_THICKNESS = 1.0  # cm kept between the cloth and the floor plane (y = 0, the soles): a hem hangs clear of it, never rolls on it
 LAYER_GAP = 1.2  # cm each outer garment starts outside the one under it
 GROUND_FRICTION = 0.5
-SELF_RADIUS = 0.35  # cm; two particles closer than twice this are pushed apart
+SELF_RADIUS = 0.5  # cm; two particles closer than twice this are pushed apart: twice it spans a box mesh cell's diagonal half (1 cm cells), so a layer cannot slip between
 SELF_SKIP = 1.6  # cm; particles that start closer than this (neighbours, seams) never repel each other
 ZERO_GRAVITY_FRAMES = 20  # the seams close first
 GRAVITY_RAMP_FRAMES = 20
 SEW_FRAMES = 20  # a seam shrinks from the gap between its panels to the pattern's length over this many frames
+TURN_ACCEL = 600.0  # cm/s^2 a notched collar's lapels and back fall are turned with, from the end of sewing until the holds let go
 HOLD_FRAMES = 120
 RELEASE_FRAMES = 30
 STATIC_SPEED = 0.004  # cm per frame
@@ -148,6 +151,14 @@ def apply_corrections(x: wp.array(dtype=wp.vec3), dx: wp.array(dtype=wp.vec3), c
 
 
 @wp.kernel
+def push(v: wp.array(dtype=wp.vec3), index: wp.array(dtype=wp.int32), direction: wp.array(dtype=wp.vec3), dv: float):
+    """Turns a collar's part by accelerating its vertices along their own directions."""
+    k = wp.tid()
+    i = index[k]
+    v[i] = v[i] + direction[k] * dv
+
+
+@wp.kernel
 def pin(x: wp.array(dtype=wp.vec3), index: wp.array(dtype=wp.int32), start: wp.array(dtype=float), direction: wp.vec3, target: float, reached: float, strength: float):
     """Holds a vertex along `direction` at its starting value moved `reached` (0 to 1) of the way to `target`."""
     k = wp.tid()
@@ -245,6 +256,19 @@ def attachments(labels: dict, body: dict) -> list[tuple[list[int], tuple[float, 
     return out
 
 
+def collar_turns(labels: dict, verts: np.ndarray) -> list[tuple[np.ndarray, np.ndarray]]:
+    """A notched collar as tailored: each lapel folded back over the chest (out to its own side and forward), the back of the collar down over the neckline."""
+    out = []
+    lapel = np.asarray(labels.get("lapel") or [], dtype=np.int64)
+    if len(lapel):
+        dirs = np.stack([np.sign(verts[lapel, 0]), np.zeros(len(lapel)), np.full(len(lapel), 0.5)], 1)
+        out.append((lapel, dirs / np.linalg.norm(dirs, axis=1, keepdims=True)))
+    fall = np.asarray(labels.get("collar_fall") or [], dtype=np.int64)
+    if len(fall):
+        out.append((fall, np.tile(np.array([0.0, -0.894, -0.447]), (len(fall), 1))))
+    return out
+
+
 def merge_pieces(pieces: list[dict]) -> dict:
     """One mesh from several garments: seam vertices, pattern lengths and labels with their indices moved past the garments before, and each vertex's garment number."""
     verts, faces, groups, stitch, labels, lens, panels = [], [], [], set(), {}, {}, []
@@ -298,7 +322,7 @@ def spread_layers(verts: np.ndarray, groups: np.ndarray, centre_z: float, gap: f
         y0, t0 = y.astype(int), t.astype(int)
         fy, ft = y - y0, t - t0
         t1 = (t0 + 1) % nt
-        return (grid[y0, t0] * (1 - fy) * (1 - ft) + grid[y0 + 1, t0] * fy * (1 - ft) + grid[y0, t1] * (1 - fy) * ft + grid[y0 + 1, t1] * fy * ft)
+        return grid[y0, t0] * (1 - fy) * (1 - ft) + grid[y0 + 1, t0] * fy * (1 - ft) + grid[y0, t1] * (1 - fy) * ft + grid[y0 + 1, t1] * fy * ft
 
     for g in range(1, int(groups.max()) + 1 if len(groups) else 1):
         inner = out[groups < g]
@@ -363,6 +387,44 @@ ARM_REACH = 12.0  # cm from the sleeve's axis, the arm and no other part of the 
 TORSO_REACH = 30.0  # cm either side of the middle; further out are arms
 
 
+HAND_SHARE = 0.108  # of the body's height, wrist crease to fingertip
+
+
+def sleeve_end(start: np.ndarray, final: np.ndarray, sleeve: np.ndarray, cuff: np.ndarray, body_v: np.ndarray | None) -> dict[str, float]:
+    """One side's sleeve (`sleeve` its panels, `cuff` its cuff band's): `cuff` how far the sleeve's lowest band moved along the sleeve toward the shoulder,
+    `cuff_girth` the arm's outline where the sleeve ends and `cuff_wrist` how far the sleeve stops short of the wrist (negative past it), cm.
+
+    The arm's direction is the draped sleeve's longest extent; the hand is `HAND_SHARE` of the body's height back from the fingertip."""
+    band = sleeve & (start[:, 1] < start[sleeve, 1].min() + END_BAND)
+    top = sleeve & (start[:, 1] > start[sleeve, 1].max() - END_BAND)
+    axis = start[top].mean(0) - start[band].mean(0)
+    axis /= max(float(np.linalg.norm(axis)), 1e-9)
+    out = {"cuff": float((final[band].mean(0) - start[band].mean(0)) @ axis)}
+    cloth = final[sleeve | cuff]
+    if body_v is None or len(cloth) < 3:
+        return out
+    centred = cloth - cloth.mean(0)
+    reach = np.linalg.svd(centred, full_matrices=False)[2][0]
+    side = np.sign(cloth[:, 0].mean()) or 1.0
+    if reach[0] * side < 0:
+        reach = -reach  # shoulder to hand
+    along_cloth = cloth @ reach
+    end = float(along_cloth.max())
+    centre = cloth[along_cloth > end - END_BAND].mean(0)
+    along = (body_v - centre) @ reach
+    radial = body_v - centre - along[:, None] * reach
+    arm = body_v[(np.abs(along) < GIRTH_BAND) & (np.linalg.norm(radial, axis=1) < ARM_REACH)]
+    if len(arm) > 8:
+        across = np.cross(reach, [0.0, 0.0, 1.0] if abs(reach[2]) < 0.9 else [1.0, 0.0, 0.0])
+        across /= np.linalg.norm(across)
+        plane = np.stack([(arm - centre) @ across, (arm - centre) @ np.cross(reach, across)], 1)
+        out["cuff_girth"] = hull_perimeter(plane)
+    hand = body_v[np.sign(body_v[:, 0]) == side]
+    tip = float((hand @ reach).max()) if len(hand) else end
+    out["cuff_wrist"] = tip - HAND_SHARE * float(np.ptp(body_v[:, 1])) - end
+    return out
+
+
 def free_ends(
     start: np.ndarray,
     final: np.ndarray,
@@ -371,55 +433,73 @@ def free_ends(
     names: list[str],
     body_v: np.ndarray | None = None,
     hem_at: dict[str, float] | None = None,
+    floor: float = 0.0,
 ) -> dict[str, dict[str, float]]:
     """Where each garment's free ends ended against where its box mesh put them, cm.
 
     `hem` is how far the lowest band of the body panels rose, straight up (positive is shorter than drafted), `hem_y` where that band started and `girth` the
     outline of the body and the garments under this one at `hem_at` (default `hem_y`): a hem narrower than that cannot reach it and hangs up on the hips.
-    `cuff` is how far the lowest band of the sleeve panels moved along the sleeve toward the shoulder.
+    `hem_floor` is how high that band ended above the floor.
+    `cuff`, `cuff_girth` and `cuff_wrist` are each sleeve's (`sleeve_end`), the left and right averaged.
     A drape wraps the cloth over bust and shoulder, sleeves bunch while they are sewn and a hem stops where the body is as wide as it, so an end sits
     higher than the pattern's length says."""
     out: dict[str, dict[str, float]] = {}
     for g, name in enumerate(names):
         mine = (groups == g) & (panels != "")
-        sleeve = np.array(["sleeve" in p for p in panels]) & mine
+        sleeve = np.array(["sleeve" in p and "cuff" not in p for p in panels]) & mine
         body = mine & ~np.array([any(w in p for w in OPENINGS) for p in panels])
         ends: dict[str, float] = {}
         if body.any():
             band = body & (start[:, 1] < start[body, 1].min() + END_BAND)
             ends["hem"] = float(np.median(final[band, 1]) - np.median(start[band, 1]))
             ends["hem_y"] = float(np.median(start[band, 1]))
+            ends["hem_floor"] = float(np.median(final[band, 1])) - floor
             if body_v is not None:
                 y = (hem_at or {}).get(name, ends["hem_y"])
                 under = [body_v] + [final[groups == h] for h in range(g)]
                 slab = np.concatenate(under)
                 slab = slab[(np.abs(slab[:, 1] - y) < GIRTH_BAND) & (np.abs(slab[:, 0]) < TORSO_REACH)]
                 ends["girth"] = hull_perimeter(slab[:, [0, 2]])
-        if sleeve.any():
-            band = sleeve & (start[:, 1] < start[sleeve, 1].min() + END_BAND)
-            top = sleeve & (start[:, 1] > start[sleeve, 1].max() - END_BAND)
-            axis = start[top].mean(0) - start[band].mean(0)
-            axis /= max(float(np.linalg.norm(axis)), 1e-9)
-            ends["cuff"] = float((final[band].mean(0) - start[band].mean(0)) @ axis)
-            if body_v is not None:
-                centre = final[band].mean(0)
-                along = (body_v - centre) @ axis
-                radial = body_v - centre - along[:, None] * axis
-                arm = body_v[(np.abs(along) < GIRTH_BAND) & (np.linalg.norm(radial, axis=1) < ARM_REACH)]
-                if len(arm) > 8:
-                    side = np.cross(axis, [0.0, 0.0, 1.0] if abs(axis[2]) < 0.9 else [1.0, 0.0, 0.0])
-                    side /= np.linalg.norm(side)
-                    plane = np.stack([(arm - centre) @ side, (arm - centre) @ np.cross(axis, side)], 1)
-                    ends["cuff_girth"] = hull_perimeter(plane)
+        cuff = np.array(["cuff" in p for p in panels]) & mine
+        sides = [np.array([side in p for p in panels]) for side in ("left", "right")]
+        sides = [side for side in sides if (side & sleeve).any()] or ([np.ones(len(panels), dtype=bool)] if sleeve.any() else [])
+        cuffs = [sleeve_end(start, final, sleeve & side, cuff & side, body_v) for side in sides]
+        for key in ("cuff", "cuff_girth", "cuff_wrist"):
+            values = [c[key] for c in cuffs if key in c]
+            if values:
+                ends[key] = float(np.mean(values))
         out[name] = {k: round(v, 2) for k, v in ends.items()}
     return out
 
 
-def simulate(cloth_v, faces, body_v, body_f, stitch, orig_lens, holds, steps: int, every: int = 0, device=None, log=print, floor: float = 0.0, groups=None):
-    """Frames (the box position, every `every`-th frame, the last) and the number of frames run; stops early once the cloth has settled."""
+def simulate(
+    cloth_v,
+    faces,
+    body_v,
+    body_f,
+    stitch,
+    orig_lens,
+    holds,
+    steps: int,
+    every: int = 0,
+    device=None,
+    log=print,
+    floor: float = 0.0,
+    groups=None,
+    rest_v=None,
+    stiff=None,
+    turns=None,
+):
+    """Frames (the box position, every `every`-th frame, the last) and the number of frames run; stops early once the cloth has settled.
+
+    Rest lengths come from `rest_v` (the box mesh, the pattern laid flat) when given, so a start moved off the box (layers spread, a long hem squeezed off the floor)
+    eases back to the pattern's own lengths while the seams close instead of keeping the moved shape. Bending pairs whose vertices are all `stiff` bend at
+    `COLLAR_BEND_STIFFNESS`. `turns` are (vertices, a unit direction for each): a collar's parts pushed over their seams into place (`collar_turns`)."""
     device = device or wp.get_preferred_device()
     n = len(cloth_v)
-    edges, lengths, starts, bend_pairs, bend_len = edge_tables(faces, cloth_v, stitch, orig_lens)
+    edges, lengths, _, bend_pairs, bend_len = edge_tables(faces, cloth_v if rest_v is None else rest_v, stitch, orig_lens)
+    starts = np.linalg.norm(cloth_v[edges[:, 0]] - cloth_v[edges[:, 1]], axis=1).astype(np.float32)
+    firm = np.zeros(len(bend_pairs), dtype=bool) if stiff is None else np.asarray(stiff, dtype=bool)[bend_pairs].all(1) if len(bend_pairs) else np.zeros(0, dtype=bool)
     x = wp.array(cloth_v.astype(np.float32), dtype=wp.vec3, device=device)
     start = wp.array(cloth_v.astype(np.float32), dtype=wp.vec3, device=device)
     group = wp.array(np.zeros(n, dtype=np.int32) if groups is None else np.asarray(groups, dtype=np.int32), dtype=wp.int32, device=device)
@@ -437,7 +517,11 @@ def simulate(cloth_v, faces, body_v, body_f, stitch, orig_lens, holds, steps: in
         )
         for p, r, s0 in colour(edges, lengths, starts)
     ]  # pairs, rest in use, rest at the start, rest at the end, size
-    bend_groups = [(wp.array(p, dtype=wp.int32, device=device), wp.array(r, dtype=float, device=device), len(p)) for p, r in colour(bend_pairs, bend_len)]
+    bend_groups = [
+        (wp.array(p, dtype=wp.int32, device=device), wp.array(r, dtype=float, device=device), len(p), stiffness)
+        for mask, stiffness in ((~firm, BEND_STIFFNESS), (firm, COLLAR_BEND_STIFFNESS))
+        for p, r in colour(bend_pairs[mask], bend_len[mask])
+    ]
     body = wp.Mesh(points=wp.array(body_v.astype(np.float32), dtype=wp.vec3, device=device), indices=wp.array(body_f.astype(np.int32).reshape(-1), dtype=wp.int32, device=device))
     grid = wp.HashGrid(128, 128, 128, device=device)
     pins = [
@@ -450,6 +534,11 @@ def simulate(cloth_v, faces, body_v, body_f, stitch, orig_lens, holds, steps: in
         )
         for hold in holds
         for idx, direction, target in [hold[:3]]
+    ]
+    turning = [
+        (wp.array(np.asarray(idx, dtype=np.int32), dtype=wp.int32, device=device), wp.array(np.asarray(dirs, dtype=np.float32), dtype=wp.vec3, device=device), len(idx))
+        for idx, dirs in (turns or [])
+        if len(idx)
     ]
     dt = 1.0 / FPS / SUBSTEPS
     frames = [cloth_v.astype(np.float32)]
@@ -464,12 +553,15 @@ def simulate(cloth_v, faces, body_v, body_f, stitch, orig_lens, holds, steps: in
                 wp.launch(blend, dim=size, inputs=[rest, first, target, t * t * (3.0 - 2.0 * t)], device=device)
         hold = 0.0 if frame >= HOLD_FRAMES + RELEASE_FRAMES else (1.0 if frame < HOLD_FRAMES else 1.0 - (frame - HOLD_FRAMES) / RELEASE_FRAMES)
         for _ in range(SUBSTEPS):
+            if SEW_FRAMES <= frame < HOLD_FRAMES:
+                for index, dirs, size in turning:
+                    wp.launch(push, dim=size, inputs=[v, index, dirs, TURN_ACCEL * dt], device=device)
             wp.launch(predict, dim=n, inputs=[x, v, prev, gravity, dt, DAMPING, MAX_SPEED], device=device)
             for _ in range(ITERATIONS):
                 for pairs, rest, _, _, size in edge_groups:
                     wp.launch(project_pairs, dim=size, inputs=[x, pairs, rest, EDGE_STIFFNESS], device=device)
-                for pairs, rest, size in bend_groups:
-                    wp.launch(project_pairs, dim=size, inputs=[x, pairs, rest, BEND_STIFFNESS], device=device)
+                for pairs, rest, size, stiffness in bend_groups:
+                    wp.launch(project_pairs, dim=size, inputs=[x, pairs, rest, stiffness], device=device)
             reached = min(1.0, frame / PIN_RAMP_FRAMES)
             reached = reached * reached * (3.0 - 2.0 * reached)
             for index, start_value, direction, target, kept in pins:
@@ -554,6 +646,9 @@ def main(argv=None) -> None:
         a.every,
         floor=floor,
         groups=merged["groups"],
+        rest_v=merged["verts"],
+        stiff=np.array([any(w in p for w in STIFF_PANELS) for p in merged["panels"]]),
+        turns=collar_turns(merged["labels"], cloth_v),
     )
     np.savez_compressed(
         a.out,
@@ -564,7 +659,7 @@ def main(argv=None) -> None:
         frame_s=np.full(ran, (time.time() - t0) / max(ran, 1), dtype=np.float32),
     )
     hem_at = {k: float(v) for k, v in (item.split("=") for item in a.hem_at.split(",") if item)}
-    ends = free_ends(cloth_v, frames[-1], merged["panels"], merged["groups"], a.name.split(","), body_v, hem_at)
+    ends = free_ends(cloth_v, frames[-1], merged["panels"], merged["groups"], a.name.split(","), body_v, hem_at, floor)
     print(
         "RESULT",
         json.dumps({"name": a.name, "wall_s": round(time.time() - t0, 1), "frames": len(frames), "sim_frames": ran, "device": str(wp.get_preferred_device()), "ends": ends}),

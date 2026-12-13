@@ -189,3 +189,47 @@ def test_the_girth_under_a_hem_is_the_outline_of_the_body_and_the_garments_under
     out = d.free_ends(start, start, panels, groups, ["under", "over"], body_v=ring * [0.5, 1, 0.5])
     assert out["over"]["girth"] == pytest.approx(2 * np.pi * 10.0, rel=0.02)  # the garment under it, not the body inside that
     assert out["over"]["hem_y"] == 85.0
+
+
+def test_each_sleeve_is_measured_on_its_own_side_against_its_wrist():
+    # two arms out and down from shoulders at x = +-15, fingertips at x = +-60; the body is 100 cm tall, so the hand is 10.8 cm long
+    body = np.array([[s * x, 100.0 - (x - 15.0), 0.0] for s in (-1.0, 1.0) for x in np.linspace(15.0, 60.0, 46)] + [[0.0, 0.0, 0.0]])
+    left = np.array([[15.0 + t, 100.0 - t, 0.0] for t in np.linspace(0.0, 30.0, 31)])  # shoulder to 30 cm down the arm
+    right = left * [-1.0, 1.0, 1.0]
+    start = np.concatenate([left, right])
+    panels = np.array(["left_sleeve_f"] * 31 + ["right_sleeve_f"] * 31, dtype=object)
+    out = d.free_ends(start, start, panels, np.zeros(62, dtype=int), ["top"], body_v=body)["top"]
+    tip = 45.0 * np.sqrt(2)  # along the arm, from the shoulder to the fingertip
+    assert out["cuff"] == 0.0
+    assert out["cuff_wrist"] == pytest.approx(tip - 10.8 - 30.0 * np.sqrt(2), abs=0.3)  # the sleeve stops that far short of the wrist, on each side
+
+
+def test_a_start_moved_off_the_box_eases_back_to_the_box_lengths():
+    verts, faces = sheet(5, 8.0, 40.0)
+    squeezed = verts * [0.5, 1.0, 1.0]  # the start pressed to half its width
+    holds = [(list(range(len(verts))), (0.0, 1.0, 0.0), 40.0)]
+    away = CUBE_V + np.array([100.0, 0, 0])
+    kept = d.simulate(squeezed, faces, away, CUBE_F, set(), None, holds, steps=60, device="cpu", log=lambda *_: None)[0][-1]
+    eased = d.simulate(squeezed, faces, away, CUBE_F, set(), None, holds, steps=60, device="cpu", log=lambda *_: None, rest_v=verts)[0][-1]
+    assert np.ptp(kept[:, 0]) == pytest.approx(4.0, abs=0.3) and np.ptp(eased[:, 0]) > 7.0
+
+
+def test_a_stiff_panel_holds_its_shape_where_plain_cloth_folds():
+    verts, faces = sheet()
+    _, _, _, pairs, flat = d.edge_tables(faces, verts, set(), None)
+
+    def bent(end):
+        return float(np.abs(np.linalg.norm(end[pairs[:, 0]] - end[pairs[:, 1]], axis=1) - flat).mean())
+
+    limp = d.simulate(verts, faces, CUBE_V, CUBE_F, set(), None, [], steps=90, device="cpu", log=lambda *_: None)[0][-1]
+    firm = d.simulate(verts, faces, CUBE_V, CUBE_F, set(), None, [], steps=90, device="cpu", log=lambda *_: None, stiff=np.ones(len(verts), dtype=bool))[0][-1]
+    assert bent(firm) < 0.8 * bent(limp)  # draped over the same box, it folds less
+
+
+def test_a_notched_collar_turns_its_lapels_out_over_the_chest_and_its_back_down():
+    verts = np.array([[-6.0, 130.0, 10.0], [6.0, 130.0, 10.0], [0.0, 150.0, -8.0]])
+    (lapel, out), (fall, down) = d.collar_turns({"lapel": [0, 1], "collar_fall": [2]}, verts)
+    assert lapel.tolist() == [0, 1] and fall.tolist() == [2]
+    assert out[0][0] < 0 < out[1][0] and (out[:, 2] > 0).all()  # each to its own side, and forward
+    assert down[0][1] < 0 and down[0][2] < 0 and np.linalg.norm(out, axis=1) == pytest.approx([1.0, 1.0])
+    assert d.collar_turns({}, verts) == []
