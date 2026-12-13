@@ -282,6 +282,40 @@ def test_a_portrait_puts_the_stock_clothing_on_the_customers_photo_and_stores_it
     assert rig.body_calls == [] and not any(p.is_file() for p in rig.local.rglob("*"))
 
 
+def png_with_alpha() -> bytes:
+    b = io.BytesIO()
+    Image.new("RGBA", (64, 96), (10, 200, 10, 255)).save(b, format="PNG")
+    return b.getvalue()
+
+
+def test_a_portrait_cut_out_of_its_backdrop_is_stored_as_a_png_under_the_same_stem(tmp_path):
+    rig = Rig(tmp_path, Spy(), cut_out=lambda picture: png_with_alpha())
+    message = rig.request("tryon.render_requested.portrait")
+    data = message["data"]
+    rig.deliver(message)
+    [(_, _, result)] = rig.results()
+    image_key = f"{PREFIX}/media/tryon-render/{data['account_id']}/{data['job_id']}.png"
+    assert result["status"] == "ready" and result["image_key"] == image_key
+    assert rig.store.objects[image_key][:4] == b"\x89PNG" and rig.store.types[image_key] == "image/png"
+    rig.deliver(message)  # sent again: the stored PNG answers it, the provider is not paid twice
+    assert len(rig.provider.calls) == 1 and rig.results()[-1][2]["image_key"] == image_key
+
+
+def test_a_portrait_that_cannot_be_cut_out_stays_the_opaque_jpeg(tmp_path):
+    rig = Rig(tmp_path, Spy(), cut_out=lambda picture: None)
+    message = rig.request("tryon.render_requested.portrait")
+    data = message["data"]
+    rig.deliver(message)
+    [(_, _, result)] = rig.results()
+    assert result["image_key"] == f"{PREFIX}/media/tryon-render/{data['account_id']}/{data['job_id']}.jpg"
+
+
+def test_a_try_on_picture_is_never_cut_out(tmp_path):
+    rig = Rig(tmp_path, Spy(), cut_out=lambda picture: png_with_alpha())
+    rig.deliver(rig.request())
+    assert rig.results()[0][2]["image_key"].endswith(".jpg")
+
+
 def test_a_female_portrait_asks_the_provider_for_a_one_piece(tmp_path):
     rig = Rig(tmp_path, Spy())
     message = rig.request("tryon.render_requested.portrait")

@@ -234,9 +234,9 @@ class _MeasurementsViewState extends State<MeasurementsView> {
         eyebrow: widget.eyebrow,
         heading: widget.heading,
         stage: stage,
+        pinned: switches,
         sheetChildren: <Widget>[
           ?readout,
-          switches,
           for (final row in rows) _side(row),
           const SizedBox(height: AppSpaceTokens.s12),
           _side(const AccuracyDisclaimer()),
@@ -366,6 +366,7 @@ class _StageLayout extends StatelessWidget {
     required this.title,
     required this.heading,
     required this.stage,
+    required this.pinned,
     required this.sheetChildren,
     this.eyebrow,
   });
@@ -374,9 +375,20 @@ class _StageLayout extends StatelessWidget {
   final String? eyebrow;
   final String heading;
   final Widget stage;
+
+  /// Stays under the grabber and the heading while the list scrolls (the
+  /// Women and Men and the in and cm switches).
+  final Widget pinned;
   final List<Widget> sheetChildren;
 
   static const double _peek = 64;
+
+  /// The pinned switches: 12 above, the 44 high control, 4 below.
+  static const double _pinnedHeight = 60;
+
+  /// The room the Photo and 3D switch takes at the top of the stage (12
+  /// above, 44 high, 12 below): the open sheet stops under it.
+  static const double _tabsClear = 68;
 
   /// The room the Photo and 3D tabs and the photo note take around the stage.
   static const double _chrome = 160;
@@ -392,6 +404,10 @@ class _StageLayout extends StatelessWidget {
           child: LayoutBuilder(
             builder: (context, box) {
               final peek = (_peek / box.maxHeight).clamp(0.05, 0.5);
+              final open = ((box.maxHeight - _tabsClear) / box.maxHeight).clamp(
+                peek,
+                1.0,
+              );
               // The tabs (12 above, 44 high, 12 below) and the photo note
               // stay clear of the stage and the peek.
               final room = (box.maxHeight - _peek - _chrome).clamp(
@@ -409,10 +425,10 @@ class _StageLayout extends StatelessWidget {
                   DraggableScrollableSheet(
                     initialChildSize: peek,
                     minChildSize: peek,
-                    maxChildSize: 0.92,
+                    maxChildSize: open,
                     snap: true,
-                    builder: (context, controller) => DecoratedBox(
-                      decoration: BoxDecoration(
+                    builder: (context, controller) {
+                      final surface = BoxDecoration(
                         color: colors.bgSurface,
                         borderRadius: BorderRadius.vertical(
                           top: Radius.circular(context.appRadii.lg),
@@ -420,47 +436,67 @@ class _StageLayout extends StatelessWidget {
                         border: Border(
                           top: BorderSide(color: colors.lineHairline),
                         ),
-                      ),
-                      child: ListView(
-                        controller: controller,
-                        padding: EdgeInsets.zero,
-                        children: <Widget>[
-                          SizedBox(
-                            height: _peek,
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: <Widget>[
-                                Container(
-                                  width: 36,
-                                  height: AppSpaceTokens.s4,
-                                  decoration: BoxDecoration(
-                                    color: colors.lineStrong,
-                                    borderRadius: BorderRadius.circular(
-                                      context.appRadii.full,
+                      );
+                      return DecoratedBox(
+                        decoration: surface,
+                        child: CustomScrollView(
+                          controller: controller,
+                          slivers: <Widget>[
+                            SliverPersistentHeader(
+                              pinned: true,
+                              delegate: _PinnedHead(
+                                extent: _peek + _pinnedHeight,
+                                decoration: surface,
+                                child: Column(
+                                  children: <Widget>[
+                                    SizedBox(
+                                      height: _peek,
+                                      child: Column(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: <Widget>[
+                                          Container(
+                                            width: 36,
+                                            height: AppSpaceTokens.s4,
+                                            decoration: BoxDecoration(
+                                              color: colors.lineStrong,
+                                              borderRadius:
+                                                  BorderRadius.circular(
+                                                    context.appRadii.full,
+                                                  ),
+                                            ),
+                                          ),
+                                          const SizedBox(
+                                            height: AppSpaceTokens.s8,
+                                          ),
+                                          Text(
+                                            heading,
+                                            style: type.bodyStrong.copyWith(
+                                              color: colors.textPrimary,
+                                            ),
+                                          ),
+                                          if (eyebrow != null)
+                                            Text(
+                                              eyebrow!,
+                                              style: type.caption.copyWith(
+                                                color: colors.textSecondary,
+                                              ),
+                                            ),
+                                        ],
+                                      ),
                                     ),
-                                  ),
+                                    pinned,
+                                  ],
                                 ),
-                                const SizedBox(height: AppSpaceTokens.s8),
-                                Text(
-                                  heading,
-                                  style: type.bodyStrong.copyWith(
-                                    color: colors.textPrimary,
-                                  ),
-                                ),
-                                if (eyebrow != null)
-                                  Text(
-                                    eyebrow!,
-                                    style: type.caption.copyWith(
-                                      color: colors.textSecondary,
-                                    ),
-                                  ),
-                              ],
+                              ),
                             ),
-                          ),
-                          ...sheetChildren,
-                        ],
-                      ),
-                    ),
+                            SliverList(
+                              delegate: SliverChildListDelegate(sheetChildren),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
                   ),
                 ],
               );
@@ -544,4 +580,33 @@ class _RiseInState extends State<_RiseIn> with SingleTickerProviderStateMixin {
       child: widget.child,
     );
   }
+}
+
+/// The fixed head of the Measure sheet: grabber, heading and switches.
+class _PinnedHead extends SliverPersistentHeaderDelegate {
+  const _PinnedHead({
+    required this.extent,
+    required this.decoration,
+    required this.child,
+  });
+
+  final double extent;
+  final BoxDecoration decoration;
+  final Widget child;
+
+  @override
+  double get minExtent => extent;
+
+  @override
+  double get maxExtent => extent;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) => DecoratedBox(decoration: decoration, child: child);
+
+  @override
+  bool shouldRebuild(_PinnedHead oldDelegate) => true;
 }
