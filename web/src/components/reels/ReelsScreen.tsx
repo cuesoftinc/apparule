@@ -25,7 +25,13 @@ import { ReelCommentsPanel } from "./ReelCommentsPanel";
 import { ReelNavigation } from "./ReelNavigation";
 import { ReelHeader, ReelPlayer } from "./ReelPlayer";
 import { ReelSideActions } from "./ReelSideActions";
-import { ReelsEmpty, ReelsError, ReelsLoading } from "./ReelStateMessage";
+import {
+  ReelsEmpty,
+  ReelsError,
+  ReelsLoading,
+  ReelsNavLoading,
+  ReelsRailLoading,
+} from "./ReelStateMessage";
 import { useMediaQuery } from "./use-media-query";
 import styles from "./reels.module.css";
 import { copyText } from "@/lib/copy-text";
@@ -253,7 +259,7 @@ export function ReelsScreen() {
   if (reels.loading) {
     stage = (
       <>
-        <ReelsLoading />
+        <ReelsLoading bleed={bleed} />
         {header}
       </>
     );
@@ -324,9 +330,12 @@ export function ReelsScreen() {
     );
   } else if (reels.loading || reels.error || !current) {
     stage = (
-      <div className="relative h-full min-w-0 shrink aspect-[9/16] overflow-hidden rounded-2xl bg-immersive">
-        {stage}
-      </div>
+      <>
+        <div className="relative h-full min-w-0 shrink aspect-[9/16] overflow-hidden rounded-2xl bg-immersive">
+          {stage}
+        </div>
+        {reels.loading ? <ReelsRailLoading /> : null}
+      </>
     );
   }
 
@@ -371,6 +380,10 @@ export function ReelsScreen() {
         {stage}
         {panel && !sheetComments ? panel : null}
       </div>
+
+      {!bleed && reels.loading ? (
+        <ReelsNavLoading className="absolute end-6 top-1/2 -translate-y-1/2" />
+      ) : null}
 
       {!bleed && !(commentsOpen && !sheetComments) && current ? (
         <ReelNavigation

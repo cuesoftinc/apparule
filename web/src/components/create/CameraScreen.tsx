@@ -382,10 +382,6 @@ export function CameraScreen({
                 role="status"
                 className="absolute inset-x-0 top-[41%] z-10 flex flex-col items-center gap-3 text-body-lg"
               >
-                <span
-                  aria-hidden
-                  className="size-10 animate-spin rounded-pill border-[2.5px] border-on-media border-t-transparent motion-reduce:animate-none"
-                />
                 <span>{t("Starting the camera")}</span>
               </div>
             ) : null}

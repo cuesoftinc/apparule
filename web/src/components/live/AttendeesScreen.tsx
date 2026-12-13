@@ -32,10 +32,10 @@ const ROLES: { key: Role; label: string }[] = [
   { key: "shoppers", label: N_("Shoppers") },
 ];
 
-function Skeletons() {
+function Skeletons({ count = 8 }: { count?: number }) {
   return (
     <ul aria-hidden data-testid="attendees-skeleton" className="mt-4">
-      {Array.from({ length: 8 }, (_, i) => (
+      {Array.from({ length: count }, (_, i) => (
         <li key={i} className="flex items-center gap-3 py-2.5">
           <Skeleton kind="avatar" />
           <div className="flex flex-1 flex-col gap-2">
@@ -266,6 +266,7 @@ export function AttendeesScreen({ id }: { id: string }) {
               failed={list.more.loadMoreFailed}
               onLoadMore={list.more.loadMore}
               count={state.data.length}
+              skeleton={<Skeletons count={3} />}
               testId="attendees-footer"
             />
           ) : null}

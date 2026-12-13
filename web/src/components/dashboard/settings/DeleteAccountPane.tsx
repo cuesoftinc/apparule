@@ -16,7 +16,6 @@ import { DELETED, KEPT_ANCHOR, KEPT_NOTE } from "@/lib/account-deletion";
 import { DELETE_ACCOUNT_PATH } from "@/lib/support";
 import { useSettingsData } from "./settings-context";
 import { Button } from "@/components/ui/Button";
-import { Spinner } from "@/components/ui/Spinner";
 import { PaneError, PaneHeader, PANE_FORM } from "./PaneParts";
 import { Bone } from "@/components/ui/Skeleton";
 import { useT } from "@/i18n/I18nProvider";
@@ -255,8 +254,6 @@ export function DeleteAccountView({
               role="status"
               className="flex flex-col items-center gap-2 py-4 text-body text-text-2"
             >
-              <Spinner size={28} kind="gradient" />
-
               {t("Deleting your account")}
             </div>
           ) : null}

@@ -25,6 +25,7 @@ import { Avatar } from "./Avatar";
 import { Button } from "./Button";
 import { IconButton } from "./IconButton";
 import { useT } from "@/i18n/I18nProvider";
+import { Bone } from "./Skeleton";
 
 /** The trailing icon of a parent approval notice. */
 const NOTICE_ICON: Partial<Record<Notification["kind"], IconComponent>> = {
@@ -183,5 +184,24 @@ function RowBody({
         </span>
       ) : null}
     </>
+  );
+}
+
+/** A loading row at the loaded row's 72 px pitch: the 44 px avatar, the sentence and age lines, the 44 px thumb and the clear control. */
+export function NotificationRowSkeleton() {
+  return (
+    <div
+      aria-hidden="true"
+      data-testid="notification-row-skeleton"
+      className="flex h-[72px] w-full items-center gap-3 px-page"
+    >
+      <Bone className="size-11 shrink-0 rounded-pill" />
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <Bone className="h-3 w-[260px] max-w-full rounded-pill" />
+        <Bone className="h-2.5 w-10 rounded-pill" />
+      </div>
+      <Bone className="size-11 shrink-0 rounded-card" />
+      <Bone className="size-8 shrink-0 rounded-pill" />
+    </div>
   );
 }

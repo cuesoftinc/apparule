@@ -94,6 +94,7 @@ export function ReviewsDialog({
                 failed={reviews.moreFailed}
                 onLoadMore={() => void reviews.more()}
                 count={page.items.length}
+                skeleton={<ReviewCardSkeleton />}
                 testId="reviews-footer"
               />
             </>

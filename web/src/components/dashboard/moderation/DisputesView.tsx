@@ -397,6 +397,7 @@ export function DisputesView() {
               failed={more.loadMoreFailed}
               onLoadMore={more.loadMore}
               count={disputes.length}
+              skeleton={<DisputesSkeleton />}
               testId="disputes-footer"
             />
           )}

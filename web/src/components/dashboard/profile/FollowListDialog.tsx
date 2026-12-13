@@ -34,14 +34,21 @@ function rowMeta(row: UserSummary): string | undefined {
   return row.meta ?? (row.is_designer ? tNow("Designer") : undefined);
 }
 
-function RowsSkeleton() {
+function RowsSkeleton({
+  count = 6,
+  next = false,
+}: {
+  count?: number;
+  /** The rows a next page will be, under the loaded ones. */
+  next?: boolean;
+}) {
   return (
     <ul
       aria-hidden
       data-testid="follow-list-skeleton"
-      className="flex flex-col pb-3 pt-2"
+      className={next ? "flex flex-col" : "flex flex-col pb-3 pt-2"}
     >
-      {Array.from({ length: 6 }, (_, index) => (
+      {Array.from({ length: count }, (_, index) => (
         <li key={index} className="flex h-[58px] items-center gap-3 px-page">
           <SkeletonBlock className="size-11 shrink-0 rounded-pill" />
           <div className="flex min-w-0 flex-1 flex-col gap-2">
@@ -241,6 +248,7 @@ export function FollowListDialog({
               failed={list.more.loadMoreFailed}
               onLoadMore={list.more.loadMore}
               count={list.rows.length}
+              skeleton={<RowsSkeleton count={3} next />}
               testId="follow-footer"
             />
           </>

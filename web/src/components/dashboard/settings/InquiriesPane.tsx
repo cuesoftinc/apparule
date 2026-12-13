@@ -229,6 +229,7 @@ export function InquiriesPane() {
                 failed={inquiries.more.loadMoreFailed}
                 onLoadMore={inquiries.more.loadMore}
                 count={inquiries.state.data.length}
+                skeleton={<RowsSkeleton sections={[2]} head={false} />}
                 testId="inquiries-footer"
               />
             </>

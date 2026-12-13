@@ -25,7 +25,7 @@ import {
 import { ApiError } from "@/lib/api";
 import { AuthFrame } from "@/components/auth/AuthFrame";
 import { Button } from "@/components/ui/Button";
-import { Spinner } from "@/components/ui/Spinner";
+import { SplashGround } from "@/components/ui/SplashGround";
 import {
   clearReturnPath,
   DEFAULT_RETURN_PATH,
@@ -174,11 +174,8 @@ export default function AuthCallbackPage() {
   }
 
   return (
-    <AuthFrame busy>
-      <div className="flex justify-center py-24">
-        <Spinner size={28} kind="gradient" />
-        <span className="sr-only">{t("Completing sign-in…")}</span>
-      </div>
-    </AuthFrame>
+    <main id="main" tabIndex={-1} aria-busy="true" className="flex flex-1">
+      <SplashGround label={t("Completing sign-in…")} />
+    </main>
   );
 }

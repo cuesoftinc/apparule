@@ -152,8 +152,11 @@ export function RowsSkeleton({
   sections,
   trailing = "chevron",
   detail = true,
+  head = true,
 }: {
   sections: number[];
+  /** Each section opens with its title (a next page continues the rows, with no title). */
+  head?: boolean;
   /** What each loaded row ends with. */
   trailing?: "chevron" | "switch";
   /** The loaded rows carry a detail line under the title. */
@@ -174,12 +177,14 @@ export function RowsSkeleton({
       <div className="hidden flex-col pb-6 md:flex">
         {sections.map((rows, s) => (
           <div key={s} className="flex flex-col">
-            <div
-              data-skeleton-head=""
-              className="box-content flex h-5 items-center px-page pb-3 pt-4"
-            >
-              <Bone className="h-3.5 w-20 rounded-pill" />
-            </div>
+            {head ? (
+              <div
+                data-skeleton-head=""
+                className="box-content flex h-5 items-center px-page pb-3 pt-4"
+              >
+                <Bone className="h-3.5 w-20 rounded-pill" />
+              </div>
+            ) : null}
             {Array.from({ length: rows }, (_, i) => (
               <div
                 key={i}
@@ -223,6 +228,7 @@ export function PaneFormSkeleton({
   avatar = false,
   intro = 0,
   action = true,
+  boxed = false,
 }: {
   /** A count of plain fields, or each field's shape. */
   fields?: number | FormSkeletonField[];
@@ -232,6 +238,8 @@ export function PaneFormSkeleton({
   intro?: number;
   /** The loaded form ends with its submit button. */
   action?: boolean;
+  /** The loaded fields are boxed inputs under a label (Edit Profile), not underlined rows. */
+  boxed?: boolean;
 }) {
   const t = useT();
   const shapes: FormSkeletonField[] =
@@ -253,7 +261,14 @@ export function PaneFormSkeleton({
           PANE_FORM,
         )}
       >
-        {avatar ? (
+        {avatar && boxed ? (
+          <div className="flex flex-col items-center gap-2 py-2">
+            <Bone className="size-24 rounded-pill" />
+            <span className="flex h-11 items-center">
+              <Bone className="h-3.5 w-24 rounded-pill" />
+            </span>
+          </div>
+        ) : avatar ? (
           <div className="py-2">
             <Bone className="size-24 rounded-pill" />
           </div>
@@ -272,27 +287,57 @@ export function PaneFormSkeleton({
             ))}
           </div>
         ) : null}
-        {shapes.map((shape, i) => (
-          <div key={i} className="flex flex-col">
-            <span className="flex h-[18px] items-center">
-              <Bone className="h-3 w-20 rounded-pill" />
-            </span>
-            <div
-              className={clsx(
-                "flex border-b border-border",
-                shape === "tall" ? "min-h-[76px] py-4" : "h-14 items-center",
-              )}
-            >
-              <Bone className="h-4 w-40 max-w-full rounded-pill" />
-            </div>
-            {shape === "helper" ? (
-              <span className="flex h-[22px] items-center pt-1">
-                <Bone className="h-3 w-28 rounded-pill" />
-              </span>
-            ) : null}
-          </div>
-        ))}
-        {action ? <Bone className="h-12 w-full rounded-card" /> : null}
+        {boxed
+          ? shapes.map((shape, i) => (
+              <div key={i} className="flex flex-col gap-1.5">
+                <span className="flex h-5 items-center">
+                  <Bone className="h-3 w-20 rounded-pill" />
+                </span>
+                <div className="flex flex-col gap-1">
+                  <Bone
+                    className={clsx(
+                      "w-full rounded-card",
+                      shape === "tall" ? "h-[90px]" : "h-11",
+                    )}
+                  />
+                  {shape === "helper" ? (
+                    <span className="flex h-[18px] items-center">
+                      <Bone className="h-3 w-40 rounded-pill" />
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+            ))
+          : null}
+        {boxed
+          ? null
+          : shapes.map((shape, i) => (
+              <div key={i} className="flex flex-col">
+                <span className="flex h-[18px] items-center">
+                  <Bone className="h-3 w-20 rounded-pill" />
+                </span>
+                <div
+                  className={clsx(
+                    "flex border-b border-border",
+                    shape === "tall"
+                      ? "min-h-[76px] py-4"
+                      : "h-14 items-center",
+                  )}
+                >
+                  <Bone className="h-4 w-40 max-w-full rounded-pill" />
+                </div>
+                {shape === "helper" ? (
+                  <span className="flex h-[22px] items-center pt-1">
+                    <Bone className="h-3 w-28 rounded-pill" />
+                  </span>
+                ) : null}
+              </div>
+            ))}
+        {action ? (
+          <Bone
+            className={clsx("w-full rounded-card", boxed ? "h-11" : "h-12")}
+          />
+        ) : null}
       </div>
     </div>
   );

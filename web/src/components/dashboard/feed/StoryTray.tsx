@@ -40,12 +40,17 @@ export function StoryTray({
       <div
         aria-busy="true"
         data-testid="story-tray-loading"
-        className="flex gap-3 overflow-hidden px-card pb-0.5 pt-1 lg:px-0"
+        className="flex items-start gap-4 overflow-hidden px-card pb-0.5 pt-1 lg:px-0"
       >
         {Array.from({ length: 5 }, (_, i) => (
-          <div key={i} className="flex w-[72px] flex-col items-center gap-1.5">
+          <div
+            key={i}
+            className="flex h-[94px] w-[72px] shrink-0 flex-col items-center gap-1.5"
+          >
             <Skeleton kind="avatar" className="size-[72px]" />
-            <Skeleton kind="line" className="h-2! w-11! rounded-pill" />
+            <span className="flex h-4 items-center">
+              <Skeleton kind="line" className="h-2! w-11! rounded-pill" />
+            </span>
           </div>
         ))}
       </div>

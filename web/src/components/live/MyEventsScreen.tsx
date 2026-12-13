@@ -266,6 +266,12 @@ export function MyEventsScreen() {
               failed={mine.more.loadMoreFailed}
               onLoadMore={mine.more.loadMore}
               count={rows.length}
+              skeleton={
+                <TileGrid label={t("Loading")}>
+                  <EventCardWithActionsSkeleton />
+                  <EventCardWithActionsSkeleton />
+                </TileGrid>
+              }
               testId="my-events-footer"
             />
           ) : null}

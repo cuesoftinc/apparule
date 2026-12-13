@@ -100,6 +100,7 @@ export function ReplaysScreen() {
             failed={replays.more.loadMoreFailed}
             onLoadMore={replays.more.loadMore}
             count={state.data.length}
+            skeleton={<RowsSkeleton sections={[2]} head={false} />}
             testId="replays-footer"
           />
         </div>

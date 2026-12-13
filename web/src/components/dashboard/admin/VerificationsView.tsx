@@ -399,6 +399,7 @@ export function VerificationsView() {
               failed={queue.moreFailed}
               onLoadMore={() => void queue.more()}
               count={queue.items.length}
+              skeleton={<QueueSkeleton />}
               testId="verifications-footer"
             />
           </PageBody>

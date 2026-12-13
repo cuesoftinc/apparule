@@ -169,6 +169,23 @@ export function HistoryDialog({
               failed={more.loadMoreFailed}
               onLoadMore={more.loadMore}
               count={sessions.length}
+              skeleton={
+                <ul
+                  aria-hidden
+                  data-testid="history-footer-skeleton"
+                  className="flex flex-col gap-4 py-3"
+                >
+                  {[0, 1].map((i) => (
+                    <li key={i} className="flex items-center gap-4">
+                      <span className="size-[52px] shrink-0 rounded-card bg-border/50" />
+                      <span className="flex flex-col gap-2">
+                        <span className="h-3 w-40 rounded-card bg-border/50" />
+                        <span className="h-3 w-24 rounded-card bg-border/50" />
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              }
               testId="history-footer"
             />
           ) : null}

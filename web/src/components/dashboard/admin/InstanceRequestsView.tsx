@@ -368,6 +368,7 @@ export function InstanceRequestsView() {
               failed={queue.moreFailed}
               onLoadMore={() => void queue.more()}
               count={queue.items.length}
+              skeleton={<QueueSkeleton />}
               testId="instance-queue-footer"
             />
           </PageBody>

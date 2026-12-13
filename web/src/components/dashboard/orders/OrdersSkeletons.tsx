@@ -6,7 +6,7 @@ import { useT } from "@/i18n/I18nProvider";
 import { Bone } from "@/components/ui/Skeleton";
 
 /** One card as RequestCard draws it: the 64 px picture and three lines. */
-function CardBone({ widths }: { widths: [string, string, string] }) {
+export function CardBone({ widths }: { widths: [string, string, string] }) {
   return (
     <div className="flex gap-3 rounded-2xl p-4 md:bg-bg-elev">
       <Bone className="size-16 shrink-0 rounded-card" />

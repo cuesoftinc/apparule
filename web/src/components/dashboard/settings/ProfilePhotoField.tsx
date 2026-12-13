@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/Button";
 import { FileInput } from "@/components/ui/Input";
 import { MenuItem } from "@/components/ui/Popover";
 import { Sheet } from "@/components/ui/Sheet";
-import { Spinner } from "@/components/ui/Spinner";
+import { SkeletonBlock } from "@/components/ui/Skeleton";
 import { useMediaQuery } from "@/components/reels/use-media-query";
 import { useAvatarUpload } from "@/controllers/use-avatar-upload";
 import { AVATAR_TYPES } from "@/lib/avatar-crop";
@@ -83,17 +83,21 @@ export function ProfilePhotoField({ account, save }: ProfilePhotoFieldProps) {
               data-testid="photo-preview"
               className="absolute inset-0 size-24 rounded-pill object-cover"
             />
-            <span className="absolute inset-0 grid place-items-center rounded-pill bg-black/40">
-              <Spinner kind="on-accent" size={28} aria-label={t("Uploading")} />
+            <span
+              role="status"
+              aria-label={t("Uploading")}
+              className="absolute inset-0 overflow-hidden rounded-pill"
+            >
+              <SkeletonBlock onMedia className="size-full opacity-60" />
             </span>
           </>
         ) : phase.name === "removing" ? (
-          <span className="absolute inset-0 grid place-items-center rounded-pill bg-black/40">
-            <Spinner
-              kind="on-accent"
-              size={28}
-              aria-label={t("Removing your photo…")}
-            />
+          <span
+            role="status"
+            aria-label={t("Removing your photo…")}
+            className="absolute inset-0 overflow-hidden rounded-pill"
+          >
+            <SkeletonBlock onMedia className="size-full opacity-60" />
           </span>
         ) : null}
       </div>

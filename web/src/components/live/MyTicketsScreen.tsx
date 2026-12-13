@@ -137,6 +137,12 @@ export function MyTicketsScreen() {
               failed={tickets.more.loadMoreFailed}
               onLoadMore={tickets.more.loadMore}
               count={rows.length}
+              skeleton={
+                <TileGrid label={t("Loading")}>
+                  <TicketSkeleton />
+                  <TicketSkeleton />
+                </TileGrid>
+              }
               testId="tickets-footer"
             />
           ) : null}

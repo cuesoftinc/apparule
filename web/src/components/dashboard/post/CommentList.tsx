@@ -21,6 +21,7 @@ import type {
 import type { ReelComment } from "@/models/entities/reel";
 import { ReportDialog } from "../safety/ReportDialog";
 import { useT } from "@/i18n/I18nProvider";
+import { Bone } from "@/components/ui/Skeleton";
 
 function Body({ text }: { text: string }) {
   const parts = text.split(/(@[\w.]+)/g);
@@ -168,10 +169,25 @@ function Row({
   );
 }
 
+/** Three comment rows as the loaded list draws them: the avatar and two lines. */
+function CommentRowsSkeleton() {
+  return (
+    <div className="flex flex-col gap-3 px-page py-3" aria-hidden="true">
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="flex items-center gap-3">
+          <Bone className="size-11 shrink-0 rounded-pill" />
+          <div className="flex flex-1 flex-col gap-2">
+            <Bone className="h-3 w-full rounded-pill" />
+            <Bone className="h-3 w-1/3 rounded-pill" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function CommentsSkeleton() {
   const t = useT();
-  const bone =
-    "animate-pulse rounded-pill bg-border motion-reduce:animate-none";
   return (
     <div
       role="status"
@@ -181,10 +197,10 @@ export function CommentsSkeleton() {
     >
       {[0, 1, 2].map((i) => (
         <div key={i} className="flex items-center gap-3">
-          <span className={`size-11 shrink-0 ${bone}`} />
+          <Bone className="size-11 shrink-0 rounded-pill" />
           <div className="flex flex-1 flex-col gap-2">
-            <span className={`h-3 w-full ${bone}`} />
-            <span className={`h-3 w-1/3 ${bone}`} />
+            <Bone className="h-3 w-full rounded-pill" />
+            <Bone className="h-3 w-1/3 rounded-pill" />
           </div>
         </div>
       ))}
@@ -320,6 +336,7 @@ export function CommentList({
         failed={loadMoreFailed}
         onLoadMore={onLoadMore}
         count={threads.length}
+        skeleton={<CommentRowsSkeleton />}
         testId="comments-footer"
       />
       {reporting ? (

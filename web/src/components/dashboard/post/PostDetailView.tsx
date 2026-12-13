@@ -53,7 +53,7 @@ import { Composer, QUICK_REACTIONS } from "@/components/ui/Composer";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Sheet } from "@/components/ui/Sheet";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { Skeleton, SkeletonBlock } from "@/components/ui/Skeleton";
 import { maybeFirstSaveToast } from "../first-save";
 import { useToasts } from "../toast-context";
 import { CommentList, CommentsSkeleton } from "./CommentList";
@@ -250,20 +250,21 @@ function MediaPane({
   );
 }
 
-function PostSkeleton({
+export function PostSkeleton({
   variant,
   signedOut,
   onBack,
   onClose,
 }: Pick<PostDetailViewProps, "variant" | "signedOut" | "onBack" | "onClose">) {
   const t = useT();
+  const v = variant ?? "dialog";
   return (
     <div
       aria-busy="true"
       data-testid="post-detail-loading"
-      className={layoutClasses(variant ?? "dialog", signedOut ?? false)}
+      className={layoutClasses(v, signedOut ?? false)}
     >
-      {variant === "dialog" ? (
+      {v === "dialog" ? (
         <>
           <PageBar onBack={onClose} className="md:hidden" />
           <DialogBar
@@ -276,36 +277,78 @@ function PostSkeleton({
       )}
       <div
         className={clsx(
-          "flex items-center gap-2 px-3 py-0.5",
-          PLACE[variant ?? "dialog"].head,
+          "flex items-center gap-3 py-2 ps-page pe-2",
+          PLACE[v].head,
         )}
       >
-        <Skeleton kind="avatar" className="size-11" />
-        <div className="flex flex-1 flex-col gap-2">
+        <span className="grid size-9 shrink-0 place-items-center">
+          <Skeleton kind="avatar" className="size-8" />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-1.5">
           <Skeleton kind="line" className="h-3 w-28" />
-          <Skeleton kind="line" className="h-3 w-20" />
-        </div>
-      </div>
-      <div className={PLACE[variant ?? "dialog"].media}>
-        <div
-          className={clsx(
-            "aspect-[4/5] w-full",
-            variant === "page"
-              ? "lg:h-full lg:max-h-full"
-              : "lg:h-full lg:max-h-full",
-          )}
-        >
-          <Skeleton kind="media" className="h-full rounded-card" />
-        </div>
+          <Skeleton kind="line" className="h-2.5 w-20" />
+        </span>
+        {signedOut ? null : <span className="size-11 shrink-0" />}
       </div>
       <div
         className={clsx(
-          "flex flex-col gap-3 px-card py-4",
-          PLACE[variant ?? "dialog"].body,
+          "relative min-h-0",
+          PLACE[v].media,
+          v === "page" && !signedOut && "lg:flex lg:items-center",
+          v === "dialog" &&
+            "lg:flex lg:items-center lg:self-stretch lg:border-e lg:border-border lg:bg-raised",
         )}
       >
-        <Skeleton kind="line" className="h-3 w-full" />
-        <Skeleton kind="line" className="h-3 w-2/3" />
+        <SkeletonBlock
+          className={clsx(
+            "aspect-[4/5] w-full rounded-card",
+            signedOut ? "md:max-h-full" : MEDIA_CAP[v],
+          )}
+        />
+      </div>
+      <div
+        className={clsx(
+          "flex min-h-0 flex-col",
+          v === "dialog"
+            ? clsx(PLACE.dialog.body, "lg:overflow-hidden")
+            : signedOut
+              ? "lg:col-start-2 lg:row-start-3"
+              : clsx(PLACE.page.body, "lg:overflow-hidden"),
+        )}
+      >
+        <div className="flex h-11 items-center gap-6 px-4">
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} kind="line" className="h-4 w-9 rounded-pill" />
+          ))}
+          <Skeleton kind="line" className="ms-auto h-5 w-5 rounded-pill" />
+        </div>
+        <div className="flex items-center gap-x-3 px-card pb-3 pt-2">
+          <Skeleton kind="line" className="h-5 w-20 rounded-pill" />
+          <Skeleton kind="line" className="h-3 w-16 rounded-pill" />
+          {signedOut ? null : (
+            <Skeleton
+              kind="line"
+              className="ms-auto h-11 w-[152px] rounded-pill"
+            />
+          )}
+        </div>
+        {signedOut ? null : (
+          <>
+            <div className="ms-2 flex h-9 items-center px-3">
+              <Skeleton kind="line" className="h-3 w-24 rounded-pill" />
+            </div>
+            <div className="mb-2 ms-2 flex h-9 items-center px-3">
+              <Skeleton kind="line" className="h-3 w-36 rounded-pill" />
+            </div>
+          </>
+        )}
+        <div className="flex flex-col gap-2 px-card">
+          <Skeleton kind="line" className="h-3 w-full" />
+          <Skeleton kind="line" className="h-3 w-2/3" />
+        </div>
+        <div className="px-card pb-6 pt-2">
+          <Skeleton kind="line" className="h-2.5 w-16 rounded-pill" />
+        </div>
         <div className="hidden md:block">
           <h2 className="py-2 text-center font-display text-body-lg font-medium leading-[22px] text-text">
             {t("Comments")}
@@ -313,6 +356,17 @@ function PostSkeleton({
           <CommentsSkeleton />
         </div>
       </div>
+      {!signedOut ? (
+        <div
+          className={clsx(
+            "hidden flex-col gap-2 px-4 pb-4 pt-2 lg:flex",
+            PLACE[v].foot,
+          )}
+        >
+          <Skeleton kind="line" className="h-[50px] w-full rounded-pill" />
+          <Skeleton kind="line" className="h-12 w-full rounded-pill" />
+        </div>
+      ) : null}
     </div>
   );
 }

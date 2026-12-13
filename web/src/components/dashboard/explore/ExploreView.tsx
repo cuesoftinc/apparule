@@ -80,9 +80,11 @@ const SKELETON_TILES = 12;
 function LooksSkeleton({
   testId,
   className,
+  count = SKELETON_TILES,
 }: {
   testId?: string;
   className?: string;
+  count?: number;
 }) {
   return (
     <ul
@@ -90,7 +92,7 @@ function LooksSkeleton({
       className={`${GRID} ${className ?? ""}`.trim()}
       data-testid={testId}
     >
-      {Array.from({ length: SKELETON_TILES }, (_, i) => (
+      {Array.from({ length: count }, (_, i) => (
         <li key={i}>
           <GridTile skeleton />
         </li>
@@ -223,6 +225,7 @@ function ReelResults({
           failed={more.loadMoreFailed}
           onLoadMore={more.loadMore}
           count={reels.length}
+          skeleton={<LooksSkeleton count={4} />}
           testId="reel-results-footer"
         />
       ) : null}
@@ -676,15 +679,13 @@ export function ExploreView() {
               {grid}
               <PagedFooter
                 hasMore={!caughtUp}
-                loading={false}
+                loading={explore.loadingMore}
+                skeleton={<LooksSkeleton className="pt-0.5" />}
                 failed={explore.loadMoreError}
                 onLoadMore={() => void loadMore()}
                 count={explore.posts.length}
                 testId="explore-footer"
               />
-              {explore.loadingMore ? (
-                <LooksSkeleton className="pt-0.5" />
-              ) : null}
             </>
           )}
         </PageBody>
