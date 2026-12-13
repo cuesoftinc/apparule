@@ -39,6 +39,7 @@ enum AppIconButtonStyle {
   /// A raised disc, no border, 8 smaller than the slot: the round button that
   /// sits in a row of segmented segments (Reset View).
   tonal,
+
   /// The same glass pill with no rim (a flip, sound or remove control over
   /// a photo or the camera).
   media,
