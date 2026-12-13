@@ -252,9 +252,15 @@ async function startEngine() {
       item.dirty = true;
     });
     schedule();
-  } catch {
+  } catch (error) {
     loading = null;
     if (abort.signal.aborted) return;
+    // reported, not swallowed: Datadog RUM records console errors, so a device that cannot draw the scenes says why
+    console.error(
+      `landing scenes: the 3D engine failed to start: ${
+        error instanceof Error ? `${error.name}: ${error.message}` : String(error)
+      }`,
+    );
     failed = true;
     live.forEach((item) => item.surface.onStatus("unavailable"));
   }
