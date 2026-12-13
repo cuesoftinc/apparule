@@ -103,16 +103,22 @@ def test_separate_garments_merge_into_one_mesh_with_their_indices_moved_past_the
     assert d.merge_pieces([piece(3, labels=None)])["lens"] is None
 
 
-def test_an_outer_garment_starts_outside_the_one_under_it_where_they_overlap_and_stays_put_elsewhere():
-    inner = np.array([[10.0, 50.0, 0.0], [0.0, 60.0, 10.0]])
-    outer = np.array([[8.0, 50.0, 0.0], [0.0, 61.0, 6.0], [0.0, 120.0, 6.0], [30.0, 50.0, 0.0]])
-    verts = np.concatenate([inner, outer])
-    groups = np.array([0, 0, 1, 1, 1, 1])
+def test_an_outer_garment_starts_outside_the_one_under_it_by_a_smooth_push_and_stays_put_elsewhere():
+    angles = np.linspace(0, 2 * np.pi, 72, endpoint=False)
+    ring = [[10.0 * np.sin(t), y, 10.0 * np.cos(t)] for y in np.arange(40.0, 70.0, 1.0) for t in angles]
+    inner = np.array(ring)
+    column = np.array([[0.0, y, 8.0] for y in np.arange(50.0, 60.0, 0.5)])
+    far = np.array([[0.0, 120.0, 6.0], [30.0, 50.0, 0.0]])
+    verts = np.concatenate([inner, column, far])
+    groups = np.array([0] * len(inner) + [1] * (len(column) + 2))
     out = d.spread_layers(verts, groups, centre_z=0.0, gap=1.5)
-    assert out[:2].tolist() == inner.tolist()
-    assert out[2] == pytest.approx([11.5, 50.0, 0.0]) and out[3] == pytest.approx([0.0, 61.0, 11.5])  # moved out to the inner's reach plus the gap
-    assert out[4].tolist() == outer[2].tolist() and out[5].tolist() == outer[3].tolist()  # above it, and further out than it, nothing moves
-    assert d.spread_layers(verts, np.zeros(6, dtype=int), 0.0).tolist() == verts.tolist()
+    n = len(inner)
+    assert out[:n].tolist() == inner.tolist()
+    pushed = out[n : n + len(column)]
+    assert (np.hypot(pushed[:, 0], pushed[:, 2]) >= 11.4).all()  # out to the inner's reach plus the gap
+    assert np.abs(np.diff(np.hypot(pushed[:, 0], pushed[:, 2]))).max() < 0.6  # no step between neighbours
+    assert out[-2:].tolist() == far.tolist()  # above it, and further out than it, nothing moves
+    assert d.spread_layers(verts, np.zeros(len(verts), dtype=int), 0.0).tolist() == verts.tolist()
 
 
 def test_a_hem_that_starts_under_the_floor_is_squeezed_up_to_clear_it_and_the_waist_does_not_move():

@@ -276,14 +276,29 @@ def spread_layers(verts: np.ndarray, groups: np.ndarray, centre_z: float, gap: f
     """Each outer garment starts `gap` cm outside the garments under it wherever they overlap, so it does not begin inside one (a jacket hem inside a trouser waistband
     hangs on it); where nothing is under it, it stays put."""
     out = verts.copy()
-    ybin, tbin = 2.0, np.pi / 15
-    ny, nt = 120, 30
+    ybin, tbin = 1.0, np.pi / 30
+    ny, nt = 240, 60
 
     def polar(p):
         radius = np.hypot(p[:, 0], p[:, 2] - centre_z)
-        y = np.clip((p[:, 1] // ybin).astype(int), 0, ny - 1)
-        t = (((np.arctan2(p[:, 0], p[:, 2] - centre_z) + np.pi) / tbin).astype(int)) % nt
+        y = np.clip(p[:, 1] / ybin, 0, ny - 1.001)
+        t = ((np.arctan2(p[:, 0], p[:, 2] - centre_z) + np.pi) / tbin) % nt
         return radius, y, t
+
+    def smooth(grid):
+        """The reach grown by three bins each way, then blurred: a surface that follows it changes smoothly, with no steps a cloth would fold along."""
+        for _ in range(3):
+            grid = np.maximum.reduce([np.roll(np.roll(grid, dy, axis=0), dt, axis=1) for dy in (-1, 0, 1) for dt in (-1, 0, 1)])
+        for _ in range(6):
+            grid = (np.roll(grid, 1, axis=0) + 2 * grid + np.roll(grid, -1, axis=0)) / 4
+            grid = (np.roll(grid, 1, axis=1) + 2 * grid + np.roll(grid, -1, axis=1)) / 4
+        return grid
+
+    def lookup(grid, y, t):
+        y0, t0 = y.astype(int), t.astype(int)
+        fy, ft = y - y0, t - t0
+        t1 = (t0 + 1) % nt
+        return (grid[y0, t0] * (1 - fy) * (1 - ft) + grid[y0 + 1, t0] * fy * (1 - ft) + grid[y0, t1] * (1 - fy) * ft + grid[y0 + 1, t1] * fy * ft)
 
     for g in range(1, int(groups.max()) + 1 if len(groups) else 1):
         inner = out[groups < g]
@@ -292,18 +307,13 @@ def spread_layers(verts: np.ndarray, groups: np.ndarray, centre_z: float, gap: f
             continue
         r_in, y_in, t_in = polar(inner)
         reach = np.zeros((ny, nt))
-        np.maximum.at(reach, (y_in, t_in), r_in)
-        near = reach.copy()
-        for dy in (-1, 0, 1):
-            for dt in (-1, 0, 1):
-                near = np.maximum(near, np.roll(np.roll(reach, dy, axis=0), dt, axis=1))
+        np.maximum.at(reach, (y_in.astype(int), t_in.astype(int)), r_in)
+        near = smooth(reach)
         r, y, t = polar(out[sel])
-        need = near[y, t] + gap
-        move = (near[y, t] > 0) & (r < need)
-        idx = sel[move]
-        radial = out[idx][:, [0, 2]] - np.array([0.0, centre_z])
+        push = np.maximum(lookup(near, y, t) + gap - r, 0.0)
+        radial = out[sel][:, [0, 2]] - np.array([0.0, centre_z])
         norm = np.maximum(np.linalg.norm(radial, axis=1, keepdims=True), 1e-6)
-        out[np.ix_(idx, [0, 2])] += radial / norm * (need[move] - r[move])[:, None]
+        out[np.ix_(sel, [0, 2])] += radial / norm * push[:, None]
     return out
 
 
