@@ -23,7 +23,12 @@ import {
 import { postsRepo } from "@/models/repositories/posts-repo";
 import { useOnBlockChange } from "./block-events";
 import { useOnModelTags, withModelTags } from "./model-tag-events";
-import { useOnPostDeleted, useOnPostEdited, withEdit } from "./post-events";
+import {
+  useOnPostDeleted,
+  useOnPostEdited,
+  useOnPostRestored,
+  withEdit,
+} from "./post-events";
 import { useRefreshOnFocus } from "./use-refresh-on-focus";
 
 export interface FeedState {
@@ -144,6 +149,9 @@ export function useFeed(
   useOnPostDeleted((postId) =>
     setState((s) => ({ ...s, posts: s.posts.filter((p) => p.id !== postId) })),
   );
+
+  // A delete that failed: the list reads again so the post is back in place.
+  useOnPostRestored(() => void load());
 
   /** The scroll asks for the next page; only the retry control asks again after a failure. */
   const loadMore = useCallback(

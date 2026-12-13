@@ -378,8 +378,24 @@ class _OrderCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(radii.md),
                 child: SizedBox.square(
                   dimension: _thumb,
-                  child: SkeletonImage(
-                    image: seedMediaImage(order.post.thumbUrl),
+                  child: ColoredBox(
+                    color: colors.bgRaised,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: <Widget>[
+                        Center(
+                          child: Icon(
+                            AppIcons.shirt,
+                            size: 22,
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                        if (order.post.thumbUrl.trim().isNotEmpty)
+                          SkeletonImage(
+                            image: seedMediaImage(order.post.thumbUrl),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),

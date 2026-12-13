@@ -1056,15 +1056,18 @@ class _Actions extends StatelessWidget {
               action(l10n.padDeclineQuote, () => unawaited(_withdraw(context))),
             );
         case OrderStatus.declined:
-          buttons.add(
-            action(
-              l10n.padRequestAnother,
-              () => unawaited(
-                RequestRoute(postId: order.post.id).push<void>(context),
+          // The post is gone when the designer deleted it: nothing to request.
+          if (order.post.id.isNotEmpty) {
+            buttons.add(
+              action(
+                l10n.padRequestAnother,
+                () => unawaited(
+                  RequestRoute(postId: order.post.id).push<void>(context),
+                ),
+                kind: ButtonKind.primary,
               ),
-              kind: ButtonKind.primary,
-            ),
-          );
+            );
+          }
         case OrderStatus.shipped:
           buttons
             ..add(

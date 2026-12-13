@@ -18,6 +18,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - The Reels tab now opens with sound on.
 
+### Fixed
+
+- Authors can delete their own posts on the app and web.
+- Deleting a post twice no longer reports an error.
+- Deleting a post removes its like and comment notifications.
+- Orders keep their picture after the designer deletes the post.
+- A declined order on a deleted post no longer offers another request.
+- Order cards show a placeholder when the look picture is missing.
+
 ## [1.2.9] - 2026-12-13
 
 ### Fixed

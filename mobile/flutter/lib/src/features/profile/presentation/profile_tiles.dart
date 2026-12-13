@@ -13,6 +13,7 @@ import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
+import 'package:apparule/src/features/feed/data/deleted_posts.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
@@ -315,7 +316,11 @@ class ProfileTabSliver extends ConsumerWidget {
     ProfileTilesKey key,
     PagedState<ProfileTileData> state,
   ) {
-    final tiles = state.items;
+    final deleted = ref.watch(deletedPostsProvider);
+    final tiles = <ProfileTileData>[
+      for (final t in state.items)
+        if (t.reel || !deleted.contains(t.id)) t,
+    ];
     if (tiles.isEmpty && !state.hasMore) {
       return _Centered(_empty(context), aboveTabBar: aboveTabBar);
     }

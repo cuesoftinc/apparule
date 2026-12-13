@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/async/intent_queue.dart';
+import 'package:apparule/src/features/feed/data/deleted_posts.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/comment.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
@@ -166,12 +167,17 @@ class EngagementActions extends _$EngagementActions {
     return post;
   }
 
-  /// F3-2 delete — the author's post is gone, then every surface that
-  /// lists it re-derives (the declared delete fan-out above). The
-  /// post's own detail provider is invalidated too: nothing reads it
-  /// once the screen pops, and a listener sees the post as gone.
+  /// F3-2 delete: the post leaves every list at once, the API deletes it,
+  /// and every surface that lists it re-derives (the declared delete fan-out
+  /// above). A failure puts the post back and throws, so the caller can say so.
   Future<void> deletePost(String postId) async {
-    await ref.read(postRepositoryProvider).deletePost(postId);
+    final hidden = ref.read(deletedPostsProvider.notifier)..hide(postId);
+    try {
+      await ref.read(postRepositoryProvider).deletePost(postId);
+    } on Object {
+      hidden.restore(postId);
+      rethrow;
+    }
     ref
       ..invalidate(homeFeedListProvider)
       ..invalidate(exploreViewModelProvider)
