@@ -4,9 +4,9 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
-import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/focus_photo.dart';
+import 'package:apparule/src/core/ui/person_row.dart';
 import 'package:apparule/src/core/ui/progress.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
@@ -276,31 +276,11 @@ class _GoLiveSummaryScreenState extends ConsumerState<GoLiveSummaryScreen> {
           ),
         ),
       if (stream.hostName.isNotEmpty)
-        Row(
-          children: <Widget>[
-            Avatar(
-              name: stream.hostName,
-              image: livePicture(stream.hostAvatarAsset),
-            ),
-            const SizedBox(width: AppSpaceTokens.s12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    stream.hostName,
-                    style: type.bodyStrong.copyWith(color: colors.textPrimary),
-                  ),
-                  Text(
-                    l10n.summaryMeta(stream.title, formatCount(s.unique)),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: type.caption.copyWith(color: colors.textSecondary),
-                  ),
-                ],
-              ),
-            ),
-          ],
+        PersonRow(
+          name: stream.hostName,
+          image: livePicture(stream.hostAvatarAsset),
+          meta: l10n.summaryMeta(stream.title, formatCount(s.unique)),
+          horizontalInset: 0,
         ),
       const SizedBox(height: AppSpaceTokens.s24),
       if (wide)

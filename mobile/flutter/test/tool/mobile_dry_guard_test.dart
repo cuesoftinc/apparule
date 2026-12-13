@@ -128,6 +128,36 @@ void main() {
       'use the shared part or delete the new copy',
     );
   });
+
+  test('a person with an avatar, a name and a line is a PersonRow', () {
+    const own = <String>{
+      'features/live_events/presentation/live_viewer_screen.dart',
+      'features/messaging/presentation/chat_screen.dart',
+      'features/messaging/presentation/group_info_screen.dart',
+      'features/models/presentation/model_tag_chips.dart',
+      'features/profile/presentation/edit_profile_avatar.dart',
+      'features/profile/presentation/unfollow_confirm_sheet.dart',
+      'features/stories/presentation/story_player.dart',
+    };
+    final found = <String>[
+      for (final file in _libFiles())
+        if (_rel(file).startsWith('features/') &&
+            !own.contains(_rel(file)) &&
+            RegExp(r'[^A-Za-z]Avatar\(').hasMatch(file.readAsStringSync()))
+          _rel(file),
+    ];
+    expect(found, isEmpty, reason: 'draw the row with PersonRow');
+  });
+
+  test('accept and decline for an invite is InviteResponse', () {
+    final found = <String>[
+      for (final file in _libFiles())
+        if (!_rel(file).endsWith('invite_response.dart') &&
+            file.readAsStringSync().contains(RegExp(r'l10n\.inviteAccept\b')))
+          _rel(file),
+    ];
+    expect(found, isEmpty, reason: 'use InviteResponse');
+  });
 }
 
 void _expectNoClass(RegExp pattern, String reason) {

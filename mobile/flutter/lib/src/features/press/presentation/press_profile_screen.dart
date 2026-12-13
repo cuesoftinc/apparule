@@ -6,6 +6,7 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
+import 'package:apparule/src/core/ui/person_row.dart';
 import 'package:apparule/src/core/ui/role_badge.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_parts.dart';
@@ -63,35 +64,17 @@ class _Body extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final person = profile.person;
-    final muted = context.appType.body.copyWith(
-      color: context.appColors.textSecondary,
-    );
     return ListView(
       padding: const EdgeInsets.all(AppSpaceTokens.s16),
       children: <Widget>[
         if (person != null)
-          Row(
-            spacing: AppSpaceTokens.s12,
-            children: <Widget>[
-              Avatar(
-                name: person.displayName,
-                image: seedMediaImageOrNull(person.avatarUrl),
-                size: AvatarSize.s64,
-              ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: AppSpaceTokens.s4,
-                  children: <Widget>[
-                    UserText(
-                      person.displayName,
-                      style: context.appType.heading,
-                    ),
-                    UserText('@${person.username}', style: muted),
-                  ],
-                ),
-              ),
-            ],
+          PersonRow(
+            name: person.displayName,
+            meta: '@${person.username}',
+            image: seedMediaImageOrNull(person.avatarUrl),
+            avatarSize: AvatarSize.s64,
+            nameStyle: context.appType.heading,
+            horizontalInset: 0,
           ),
         const SizedBox(height: AppSpaceTokens.s12),
         RoleVerifiedPills(

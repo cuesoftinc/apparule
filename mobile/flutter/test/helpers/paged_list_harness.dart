@@ -125,6 +125,18 @@ void pagedListTests({
       expect(source.asked, <String?>[null, '20']);
 
       await tester.ensureVisible(find.text('Try Again'));
+      // A list that estimates its length can still grow once the button is
+      // built: pull it up until the button is on the screen.
+      final height =
+          tester.view.physicalSize.height / tester.view.devicePixelRatio;
+      for (var i = 0; i < 10; i++) {
+        if (tester.getCenter(find.text('Try Again')).dy < height - 24) break;
+        await tester.drag(
+          scrollable ?? find.byType(Scrollable).first,
+          const Offset(0, -120),
+        );
+        await settle(tester);
+      }
       await tester.tap(find.text('Try Again'));
       await settle(tester);
       expect(find.text('Try Again'), findsNothing);

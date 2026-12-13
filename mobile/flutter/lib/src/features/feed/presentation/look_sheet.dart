@@ -9,7 +9,7 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/follow_chip.dart';
+import 'package:apparule/src/core/ui/person_row.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
@@ -184,35 +184,23 @@ class _LookSheetState extends ConsumerState<LookSheet> {
             ),
           ),
         const SizedBox(height: AppSpaceTokens.s12),
-        Row(
-          children: <Widget>[
-            Avatar(
-              name: post.designer.username,
-              image: seedMediaImageOrNull(post.designer.avatarUrl),
-              size: AvatarSize.s32,
-            ),
-            const SizedBox(width: AppSpaceTokens.s12),
-            Expanded(
-              child: Text(
-                post.designer.displayName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: type.bodyStrong.copyWith(color: colors.textPrimary),
-              ),
-            ),
-            FollowChip(
-              label: _followed ? l10n.reelsFollowing : l10n.reelsFollow,
-              following: _followed,
-              onPressed: () {
-                setState(() => _followed = !_followed);
-                unawaited(
-                  ref
-                      .read(postRepositoryProvider)
-                      .setFollow(post.designer.username, follow: _followed),
-                );
-              },
-            ),
-          ],
+        PersonRow(
+          name: post.designer.displayName,
+          avatarName: post.designer.username,
+          image: seedMediaImageOrNull(post.designer.avatarUrl),
+          avatarSize: AvatarSize.s32,
+          horizontalInset: 0,
+          following: _followed,
+          followLabel: l10n.reelsFollow,
+          followingLabel: l10n.reelsFollowing,
+          onFollowTap: () {
+            setState(() => _followed = !_followed);
+            unawaited(
+              ref
+                  .read(postRepositoryProvider)
+                  .setFollow(post.designer.username, follow: _followed),
+            );
+          },
         ),
         const SizedBox(height: AppSpaceTokens.s8),
         Wrap(

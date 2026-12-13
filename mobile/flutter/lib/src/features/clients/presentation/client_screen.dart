@@ -12,6 +12,7 @@ import 'package:apparule/src/core/ui/confirm_sheet.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
+import 'package:apparule/src/core/ui/person_row.dart';
 import 'package:apparule/src/core/ui/share_origin.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
@@ -464,38 +465,21 @@ class _ClientCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: AppSpaceTokens.s12,
             children: <Widget>[
-              Row(
-                spacing: AppSpaceTokens.s12,
-                children: <Widget>[
-                  Avatar(name: client.name, size: AvatarSize.s56),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          client.contact.trim().isEmpty
-                              ? l10n.clientNoContact
-                              : client.contact,
-                          style: type.body.copyWith(
-                            color: colors.textSecondary,
-                          ),
-                        ),
-                        Text(
-                          '${clientMeasuredLine(context, client)} · '
-                          '${l10n.clientOrdersCount(client.orderCount)}',
-                          style: type.caption.copyWith(
-                            color: colors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  AppIconButton(
-                    icon: AppIcons.trash,
-                    semanticLabel: l10n.clientDelete,
-                    onPressed: onDelete,
-                  ),
-                ],
+              PersonRow(
+                name: client.contact.trim().isEmpty
+                    ? l10n.clientNoContact
+                    : client.contact,
+                avatarName: client.name,
+                meta:
+                    '${clientMeasuredLine(context, client)} · '
+                    '${l10n.clientOrdersCount(client.orderCount)}',
+                avatarSize: AvatarSize.s56,
+                horizontalInset: 0,
+                trailing: AppIconButton(
+                  icon: AppIcons.trash,
+                  semanticLabel: l10n.clientDelete,
+                  onPressed: onDelete,
+                ),
               ),
               if (client.notes.trim().isNotEmpty)
                 Text(
