@@ -524,11 +524,16 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     );
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
-      child: ColoredBox(
-        color: ground,
-        child: context.windowClass.hasRail
-            ? _wide(context, dark, feed, stack)
-            : stack,
+      // The page draws its own text, so it brings the Material ancestor
+      // (and the text style) a route outside the shell does not.
+      child: Material(
+        type: MaterialType.transparency,
+        child: ColoredBox(
+          color: ground,
+          child: context.windowClass.hasRail
+              ? _wide(context, dark, feed, stack)
+              : stack,
+        ),
       ),
     );
   }

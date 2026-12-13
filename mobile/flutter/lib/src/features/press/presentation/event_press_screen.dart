@@ -129,6 +129,7 @@ class EventPressScreen extends ConsumerWidget {
               notifier: ref.read(eventAccreditationsProvider(eventId).notifier),
               padding: EdgeInsets.zero,
               screenInsets: false,
+              systemPadding: true,
               children: children,
             ),
     );

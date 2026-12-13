@@ -30,6 +30,7 @@ class PressReplaysScreen extends ConsumerWidget {
           notifier: ref.read(pressReplaysProvider.notifier),
           padding: EdgeInsets.zero,
           screenInsets: false,
+          systemPadding: true,
           children: <Widget>[
             for (final replay in value.items)
               AppFlatRow(
