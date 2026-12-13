@@ -429,8 +429,10 @@ func (s *Services) checkLiveCreate(ctx context.Context, tx pgx.Tx, p *Principal,
 		return rateLimited(time.Hour, "You've started the most live streams for today")
 	}
 	if status == "preparing" {
-		if _, err := repository.LiveOpenFor(ctx, tx, p.AccountID); err == nil {
-			return conflict("live_already_active", "You already have a live stream open")
+		if open, err := repository.LiveOpenFor(ctx, tx, p.AccountID); err == nil {
+			e := conflict("live_already_active", "You already have a live stream open")
+			e.Details = map[string]any{"stream_id": open}
+			return e
 		} else if !errors.Is(err, repository.ErrNotFound) {
 			return err
 		}

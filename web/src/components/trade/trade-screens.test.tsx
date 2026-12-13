@@ -39,12 +39,19 @@ describe("EventPressScreen", () => {
           id: "a1",
           state: "requested",
           note: "Covering the show",
-          press: { outlet: "Vogue Africa", person: { display_name: "Ada" } },
+          press: {
+            outlet: "Vogue Africa",
+            person: { display_name: "Ada" },
+            verification: { status: "unverified" },
+          },
         },
       ],
     });
     render(<EventPressScreen id="e1" />);
     expect(screen.getByText("Vogue Africa")).toBeTruthy();
+    expect(
+      screen.getByText("Ada · Not verified · Covering the show"),
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Approve" }));
     expect(decide).toHaveBeenCalledWith("a1", true);
     fireEvent.click(screen.getByRole("button", { name: "Decline" }));

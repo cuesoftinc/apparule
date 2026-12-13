@@ -228,7 +228,8 @@ export function RunwayControls({
   onOpenOrder,
 }: {
   runway: ReturnType<typeof useHostRunway>;
-  onOpenOrder: () => void;
+  /** Absent when the host has no looks to order: the control is left out. */
+  onOpenOrder?: () => void;
 }) {
   const { looks, showNext, clipLast } = runway;
   return (
@@ -242,14 +243,16 @@ export function RunwayControls({
       >
         <Shirt size={22} aria-hidden />
       </Pressable>
-      <Pressable
-        type="button"
-        aria-label={tNow("Running Order")}
-        onClick={onOpenOrder}
-        className="grid size-9 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
-      >
-        <Menu size={22} aria-hidden />
-      </Pressable>
+      {onOpenOrder ? (
+        <Pressable
+          type="button"
+          aria-label={tNow("Running Order")}
+          onClick={onOpenOrder}
+          className="grid size-9 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
+        >
+          <Menu size={22} aria-hidden />
+        </Pressable>
+      ) : null}
       <Pressable
         type="button"
         aria-label={tNow("Clip the last 30 seconds")}

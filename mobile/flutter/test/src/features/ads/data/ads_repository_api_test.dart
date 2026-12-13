@@ -126,7 +126,7 @@ void main() {
     expect(c.mediaUrl, 'https://cdn.example.com/adire.jpg');
     expect(c.postId, 'post-1');
     expect(c.placements, <AdPlacement>[AdPlacement.feed]);
-    expect(c.startsAt, DateTime.utc(2026, 12, 10, 8));
+    expect(c.startsAt?.toUtc(), DateTime.utc(2026, 12, 10, 8));
     expect(list.last.status, CampaignStatus.rejected);
   });
 

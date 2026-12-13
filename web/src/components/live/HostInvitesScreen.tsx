@@ -166,6 +166,11 @@ export function HostInvitesScreen({ eventId }: { eventId: string }) {
                 {t("No designer matches your search")}
               </p>
             ) : null}
+            {!search.loading && results.length > 0 && query.trim() === "" ? (
+              <p className="mt-3 text-caption text-text-2">
+                {t("Suggested designers")}
+              </p>
+            ) : null}
             {!search.loading && results.length > 0 ? (
               <div
                 role="radiogroup"

@@ -195,6 +195,18 @@ func SettleTicketOrder(ctx context.Context, tx pgx.Tx, id string) ([]model.Ticke
 			return nil, err
 		}
 	}
+	// A ticket holder is going.
+	var state string
+	remind := true
+	err = tx.QueryRow(ctx, `SELECT state, remind FROM event_rsvp WHERE event_id = $1 AND account_id = $2`, event, buyer).Scan(&state, &remind)
+	if err != nil && err != pgx.ErrNoRows {
+		return nil, err
+	}
+	if state != "going" {
+		if err := EventRsvpSet(ctx, tx, event, buyer, "going", remind); err != nil {
+			return nil, err
+		}
+	}
 	return TicketsOfOrder(ctx, tx, id)
 }
 

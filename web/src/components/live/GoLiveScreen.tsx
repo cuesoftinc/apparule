@@ -24,7 +24,7 @@ import { Switch } from "@/components/ui/Switch";
 import { useAuth } from "@/auth/AuthContext";
 import { useCameraPreview } from "@/controllers/use-camera";
 import { hostingAccess } from "@/controllers/use-events";
-import { useGoLive, useOwnLooks } from "@/controllers/use-live";
+import { useGoLive, useLineupLooks, useOwnLooks } from "@/controllers/use-live";
 import { formatMoney } from "@/lib/format";
 import type { Post } from "@/models/entities/post";
 import {
@@ -57,9 +57,8 @@ const lookLabel = (post: Post) =>
     ? lookTitle(post)
     : `${lookTitle(post)} · ${formatMoney(post.base_price_cents, post.currency)}`;
 
-function Preview() {
+function Preview({ camera }: { camera: ReturnType<typeof useCameraPreview> }) {
   const t = useT();
-  const camera = useCameraPreview();
   return (
     <div
       data-testid="live-preview"
@@ -225,7 +224,8 @@ export function GoLiveScreen() {
   const router = useRouter();
   const { account } = useAuth();
   const looks = useOwnLooks(account?.username ?? null);
-  const { start, busy, failure, clear } = useGoLive();
+  const camera = useCameraPreview();
+  const { start, busy, failure, openId, endOpen, clear } = useGoLive();
   const [title, setTitle] = useState("");
   const [lookId, setLookId] = useState<string | null>(null);
   const [comments, setComments] = useState(true);
@@ -234,6 +234,9 @@ export function GoLiveScreen() {
   const [orderIds, setOrderIds] = useState<string[]>([]);
   const [ordering, setOrdering] = useState(false);
   const [access, setAccess] = useState<AccessChoice>(FREE);
+  const lineup = useLineupLooks(
+    access.kind === "ticketed" ? access.event.id : null,
+  );
   const [choosingAccess, setChoosingAccess] = useState(false);
 
   const hosting = hostingAccess(account);
@@ -266,6 +269,14 @@ export function GoLiveScreen() {
   }
 
   const posts = looks.state.status === "ready" ? looks.state.data : [];
+  // A host with no looks (an organiser) has nothing to pin or to order.
+  // The running order draws on the host's looks and the line-up's.
+  const pool = [
+    ...posts,
+    ...lineup.filter((l) => !posts.some((p) => p.id === l.id)),
+  ];
+  const hasLooks = looks.state.status !== "ready" || posts.length > 0;
+  const hasOrder = hasLooks || pool.length > 0;
   const picked = posts.find((p) => p.id === lookId);
 
   const submit = async () => {
@@ -281,6 +292,7 @@ export function GoLiveScreen() {
       allowComments: comments,
       eventId: access.kind === "ticketed" ? access.event.id : null,
       ticketed: access.kind === "ticketed",
+      media: camera.media,
     });
     if (stream) router.push(`/dashboard/live/go/${stream.id}`);
   };
@@ -291,24 +303,29 @@ export function GoLiveScreen() {
           title: N_("Add a ticket tier first"),
           body: N_("A ticketed show needs at least one tier on its event."),
         }
-      : failure === "already_active"
+      : failure === "no_signal"
         ? {
-            title: N_("You already have a live stream"),
-            body: N_("End it before you start a new one."),
+            title: N_("No signal from your camera"),
+            body: N_("Allow the camera and try again."),
           }
-        : failure === "denied"
+        : failure === "already_active"
           ? {
-              title: N_(
-                "Live is for designers and organisers aged 18 and over",
-              ),
-              body: N_("Your account can't go live."),
+              title: N_("You already have a live stream"),
+              body: N_("End it before you start a new one."),
             }
-          : failure === "failed"
+          : failure === "denied"
             ? {
-                title: N_("Couldn't start the stream"),
-                body: N_("Check your connection and try again."),
+                title: N_(
+                  "Live is for designers and organisers aged 18 and over",
+                ),
+                body: N_("Your account can't go live."),
               }
-            : null;
+            : failure === "failed"
+              ? {
+                  title: N_("Couldn't start the stream"),
+                  body: N_("Check your connection and try again."),
+                }
+              : null;
 
   return (
     <CreatorPage
@@ -345,9 +362,19 @@ export function GoLiveScreen() {
                   </p>
                   <p className="text-caption text-text-2">{problem.body}</p>
                 </div>
+                {failure === "already_active" && openId ? (
+                  <Button
+                    kind="secondary"
+                    type="button"
+                    className="ms-auto shrink-0"
+                    onClick={() => void endOpen()}
+                  >
+                    {t("End Live Stream")}
+                  </Button>
+                ) : null}
               </div>
             ) : null}
-            <Preview />
+            <Preview camera={camera} />
             <div className="flex min-w-0 flex-col">
               <div data-form-row="title" className="mt-3 md:mt-0">
                 <TextField
@@ -365,27 +392,31 @@ export function GoLiveScreen() {
                   }}
                 />
               </div>
-              <div data-form-row="look" className="mt-2">
-                <DialogField
-                  label={t("Pinned Look")}
-                  value={picked ? lookLabel(picked) : "None"}
-                  onOpen={() => setPicking(true)}
-                />
-              </div>
-              <div data-form-row="order" className="mt-2">
-                <DialogField
-                  label={t("Running Order")}
-                  value={
-                    orderIds.length === 0
-                      ? "None"
-                      : orderIds
-                          .map((oid) => posts.find((p) => p.id === oid))
-                          .map((p) => (p ? lookTitle(p) : ""))
-                          .join(", ")
-                  }
-                  onOpen={() => setOrdering(true)}
-                />
-              </div>
+              {hasLooks ? (
+                <div data-form-row="look" className="mt-2">
+                  <DialogField
+                    label={t("Pinned Look")}
+                    value={picked ? lookLabel(picked) : "None"}
+                    onOpen={() => setPicking(true)}
+                  />
+                </div>
+              ) : null}
+              {hasOrder ? (
+                <div data-form-row="order" className="mt-2">
+                  <DialogField
+                    label={t("Running Order")}
+                    value={
+                      orderIds.length === 0
+                        ? "None"
+                        : orderIds
+                            .map((oid) => pool.find((p) => p.id === oid))
+                            .map((p) => (p ? lookTitle(p) : ""))
+                            .join(", ")
+                    }
+                    onOpen={() => setOrdering(true)}
+                  />
+                </div>
+              ) : null}
               <div data-form-row="access" className="mt-2">
                 <DialogField
                   label={tNow("Who Can Watch")}
@@ -442,10 +473,10 @@ export function GoLiveScreen() {
           open
           onOpenChange={setOrdering}
           initial={orderIds.flatMap((oid) => {
-            const post = posts.find((p) => p.id === oid);
+            const post = pool.find((p) => p.id === oid);
             return post ? [entryOfPost(post)] : [];
           })}
-          candidates={posts.map(entryOfPost)}
+          candidates={pool.map(entryOfPost)}
           onSave={async (ids) => {
             setOrderIds(ids);
             return true;

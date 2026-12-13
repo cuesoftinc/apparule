@@ -114,6 +114,8 @@ func TestLiveHostingRules(t *testing.T) {
 	}
 	if r := e.call(t, adult, "POST", "/live", map[string]any{"title": "Second"}); r.Status != 409 || r.errCode(t) != "live_already_active" {
 		t.Fatalf("second open stream: %d %s", r.Status, r.Body)
+	} else if !strings.Contains(string(r.Body), got["id"].(string)) {
+		t.Fatalf("the refusal must name the open stream: %s", r.Body)
 	}
 	if r := e.call(t, staff, "POST", "/live", map[string]any{"title": "Staff show"}); r.Status != 201 {
 		t.Fatalf("staff with a profile hosts without a band: %d %s", r.Status, r.Body)

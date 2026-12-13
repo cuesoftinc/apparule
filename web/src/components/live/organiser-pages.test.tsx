@@ -49,8 +49,12 @@ vi.mock("@/models/repositories/ticketing-repo", () => ({
   },
 }));
 const search = vi.fn();
+const suggested = vi.fn();
 vi.mock("@/models/repositories/designer-repo", () => ({
-  designerRepo: { search: (...a: unknown[]) => search(...a) },
+  designerRepo: {
+    search: (...a: unknown[]) => search(...a),
+    suggested: (...a: unknown[]) => suggested(...a),
+  },
 }));
 const account = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
 vi.mock("@/auth/AuthContext", () => ({
@@ -248,13 +252,28 @@ const summary = (username: string, name: string) => ({
 describe("HostInvitesScreen", () => {
   beforeEach(() => {
     forEvent.mockResolvedValue({ items: [sent()], next_cursor: null });
-    search.mockResolvedValue({
+    const found = {
       items: [
         summary("tunde.o", "Tunde Studio"),
         summary("maisonbisi", "Maison Bisi"),
       ],
       next_cursor: null,
-    });
+    };
+    search.mockReset().mockResolvedValue(found);
+    suggested.mockReset().mockResolvedValue(found);
+  });
+
+  it("opens on suggested designers and searches once something is typed", async () => {
+    const user = userEvent.setup();
+    render(<HostInvitesScreen eventId="evt-1" />);
+    expect(await screen.findByText("Suggested designers")).toBeVisible();
+    expect(suggested).toHaveBeenCalled();
+    expect(search).not.toHaveBeenCalled();
+    await user.type(screen.getByRole("searchbox"), "tunde");
+    await waitFor(() => expect(search).toHaveBeenCalledWith("tunde"));
+    await waitFor(() =>
+      expect(screen.queryByText("Suggested designers")).toBeNull(),
+    );
   });
 
   it("searches designers, picks one, adds a message and sends the invite", async () => {

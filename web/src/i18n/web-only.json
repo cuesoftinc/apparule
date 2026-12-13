@@ -16469,5 +16469,54 @@
     "pt": "Conclua ou cancele os seus pedidos em aberto antes de eliminar a sua conta.",
     "sw": "Kamilisha au ghairi oda zako zilizo wazi kabla ya kufuta akaunti yako.",
     "ar": "أنهِ طلباتك المفتوحة أو ألغها قبل حذف حسابك."
+  },
+  "webNoSignalFromCamera": {
+    "en": "No signal from your camera",
+    "fr": "Aucun signal de votre caméra",
+    "pt": "Sem sinal da tua câmara",
+    "sw": "Hakuna mawimbi kutoka kwa kamera yako",
+    "ar": "لا توجد إشارة من الكاميرا"
+  },
+  "webAllowCameraTryAgain": {
+    "en": "Allow the camera and try again.",
+    "fr": "Autorisez la caméra et réessayez.",
+    "pt": "Permite a câmara e tenta de novo.",
+    "sw": "Ruhusu kamera kisha ujaribu tena.",
+    "ar": "اسمح بالكاميرا وحاول مرة أخرى."
+  },
+  "webYourStreamNotLive": {
+    "en": "Your stream is not live",
+    "fr": "Votre direct n’est pas en ligne",
+    "pt": "A tua transmissão não está em direto",
+    "sw": "Matangazo wako hayako hewani",
+    "ar": "بثك ليس مباشرًا"
+  },
+  "webEndItToStartNew": {
+    "en": "End it to start a new one.",
+    "fr": "Terminez-le pour en lancer un nouveau.",
+    "pt": "Termina-a para começar uma nova.",
+    "sw": "Umalize ili uanze mpya.",
+    "ar": "أنهِه لبدء بث جديد."
+  },
+  "webEventEnds": {
+    "en": "Ends",
+    "fr": "Fin",
+    "pt": "Fim",
+    "sw": "Inaisha",
+    "ar": "ينتهي"
+  },
+  "webEventDescriptionOptional": {
+    "en": "Description (Optional)",
+    "fr": "Description (facultatif)",
+    "pt": "Descrição (opcional)",
+    "sw": "Maelezo (si lazima)",
+    "ar": "الوصف (اختياري)"
+  },
+  "webSuggestedDesigners": {
+    "en": "Suggested designers",
+    "fr": "Créateurs suggérés",
+    "pt": "Designers sugeridos",
+    "sw": "Wabunifu wanaopendekezwa",
+    "ar": "مصممون مقترحون"
   }
 }

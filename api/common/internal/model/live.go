@@ -207,6 +207,9 @@ type FashionWeek struct {
 	// photographers' pit, backstage); only the week's own page carries them.
 	Pictures []FashionWeekPicture `json:"pictures,omitempty"`
 	Events   []Event              `json:"events,omitempty"`
+	// EventCount is the week's published events; RunwayCount is the ones with a live stream.
+	EventCount  int `json:"event_count"`
+	RunwayCount int `json:"runway_count"`
 
 	CoverKey *string `json:"-"`
 }

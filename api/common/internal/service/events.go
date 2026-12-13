@@ -142,6 +142,7 @@ func (s *Services) decorateEvents(ctx context.Context, tx pgx.Tx, p *Principal, 
 	for _, e := range events {
 		x := extras[e.ID]
 		e.Ticketing, e.Lineup, e.MyInvite = x.Ticketing, x.Lineup, x.MyInvite
+		e.IsHost = ownsEvent(e, p)
 	}
 	return nil
 }
@@ -883,6 +884,12 @@ func (s *Services) FashionWeek(ctx context.Context, p *Principal, slug string) (
 		}
 		if w.Pictures, err = repository.FashionWeekPictures(ctx, tx, w.ID); err != nil {
 			return err
+		}
+		w.EventCount = len(w.Events)
+		for _, e := range w.Events {
+			if e.Live != nil {
+				w.RunwayCount++
+			}
 		}
 		return decorateList(ctx, s, tx, p, w.Events)
 	})

@@ -357,7 +357,7 @@ class EventRepositoryApi implements EventRepository {
         query: const <String, Object?>{'mine': 1},
       ))
         eventFromJson(json),
-    ].where((e) => e.isHost).toList(),
+    ],
   );
 
   @override
@@ -368,10 +368,7 @@ class EventRepositoryApi implements EventRepository {
       query: const <String, Object?>{'mine': 1},
       cursor: cursor,
     );
-    return PagedPage<Event>(
-      page.items.where((e) => e.isHost).toList(),
-      page.nextCursor,
-    );
+    return page;
   }
 
   @override

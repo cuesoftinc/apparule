@@ -24,6 +24,7 @@ class CameraServiceFake implements CameraService, VideoCamera, LightMeter {
     this.sideSampleId = 'pass_side',
     this.permissionDenied = false,
     this.singleCamera = false,
+    this.awaitsFirstReading = false,
     AssetBundle? bundle,
   }) : _bundle = bundle ?? rootBundle;
 
@@ -47,6 +48,10 @@ class CameraServiceFake implements CameraService, VideoCamera, LightMeter {
 
   /// Reports a mean luma (0 to 255) to the light meter, as a frame would.
   void shineLight(double luma) => _light.add(luma);
+
+  /// A camera that has delivered no frame yet (a test shines the first).
+  @override
+  final bool awaitsFirstReading;
 
   /// No frames are read: the sample world is always well lit until a test
   /// shines a level.
