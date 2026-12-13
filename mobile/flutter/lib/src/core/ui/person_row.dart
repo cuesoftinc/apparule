@@ -12,9 +12,9 @@ import 'package:apparule/src/core/ui/user_text.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// PersonRow — the Figma `Person Row` (527:4010): a 64 px row with a 44 px
-/// avatar, the name in the Name style over a Caption line, and a Follow
-/// Chip: the filled Follow, the tinted Following. The row opens the
-/// profile; the chip carries the follow change. The one person row: any
+/// avatar 12 from the text, the name in the Name style over a Caption line,
+/// and a Follow Chip: the filled Follow, the tinted Following. The row
+/// opens the profile; the chip carries the follow change. The one person row: any
 /// other trailing control (a check, a remove, a tag) goes in [trailing],
 /// and [divider] draws the hairline under a row in a sheet.
 class PersonRow extends StatelessWidget {
@@ -81,9 +81,9 @@ class PersonRow extends StatelessWidget {
       excludeSemantics: false,
       selected: selected,
       dim: false,
-      // 68 high, taller where a larger text size needs it.
+      // 64 high, taller where a larger text size needs it.
       builder: (context, state) => ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 68),
+        constraints: const BoxConstraints(minHeight: 64),
         child: DecoratedBox(
           decoration: BoxDecoration(
             border: divider ? rowHairline(colors) : null,
@@ -101,7 +101,7 @@ class PersonRow extends StatelessWidget {
                       ? AvatarBadge.designerVerified
                       : AvatarBadge.none,
                 ),
-                const SizedBox(width: AppSpaceTokens.s16),
+                const SizedBox(width: AppSpaceTokens.s12),
                 Expanded(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,

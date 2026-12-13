@@ -5,7 +5,7 @@ import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// PersonRowSkeleton — one `PersonRow` before it loads: the 68 high row on
+/// PersonRowSkeleton — one `PersonRow` before it loads: the 64 high row on
 /// the page margin, the 44 avatar, the name and caption lines and (when
 /// [chip]) the 32 high Follow chip, where the loaded row lands them.
 class PersonRowSkeleton extends StatelessWidget {
@@ -22,7 +22,7 @@ class PersonRowSkeleton extends StatelessWidget {
     final type = context.appType;
     return ExcludeSemantics(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 68),
+        constraints: const BoxConstraints(minHeight: 64),
         child: Padding(
           padding: const EdgeInsets.symmetric(
             horizontal: AppLayoutTokens.pageMargin,
@@ -30,7 +30,7 @@ class PersonRowSkeleton extends StatelessWidget {
           child: Row(
             children: <Widget>[
               const Skeleton(kind: SkeletonKind.avatar),
-              const SizedBox(width: AppSpaceTokens.s16),
+              const SizedBox(width: AppSpaceTokens.s12),
               Expanded(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,

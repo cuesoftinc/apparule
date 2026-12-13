@@ -4,18 +4,15 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/paging/paged_views.dart';
-import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
-import 'package:apparule/src/core/ui/app_surface.dart';
 import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/order_card.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
-import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/money.dart';
@@ -191,7 +188,7 @@ class _OrdersPadListState extends ConsumerState<OrdersPadList> {
           return PagedListView<int>(
             state: rows,
             skeleton: Padding(
-              padding: const EdgeInsets.only(top: AppLayoutTokens.itemGap),
+              padding: const EdgeInsets.only(top: OrderCard.gap),
               child: _OrdersSkeleton.row(columns),
             ),
             screenInsets: false,
@@ -202,13 +199,13 @@ class _OrdersPadListState extends ConsumerState<OrdersPadList> {
               AppSpaceTokens.s32,
             ),
             separatorBuilder: (context, index) =>
-                const SizedBox(height: AppLayoutTokens.itemGap),
+                const SizedBox(height: OrderCard.gap),
             onRefresh: () => runAction(context, notifier.refresh),
             onLoadMore: () => unawaited(notifier.loadMore()),
             onRetry: () => unawaited(notifier.retry()),
             itemBuilder: (context, row, index) => Row(
               crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: AppLayoutTokens.itemGap,
+              spacing: OrderCard.gap,
               children: <Widget>[
                 for (var i = row * columns; i < (row + 1) * columns; i++)
                   Expanded(
@@ -321,33 +318,13 @@ class _OrdersSkeleton extends StatelessWidget {
 
   /// One row of [columns] skeleton cards, as one loaded row of cards.
   static Widget row(int columns) => Row(
-    spacing: AppLayoutTokens.itemGap,
+    spacing: OrderCard.gap,
     children: <Widget>[
       for (var i = 0; i < columns; i++) const Expanded(child: _card),
     ],
   );
 
-  static const Widget _card = AppSurface(
-    edge: false,
-    padding: EdgeInsets.all(AppLayoutTokens.cardPadding),
-    child: Row(
-      spacing: AppSpaceTokens.s12,
-      children: <Widget>[
-        Skeleton.bone(height: 64, width: 64),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: AppSpaceTokens.s8,
-            children: <Widget>[
-              Skeleton.bone(height: 10, width: 180),
-              Skeleton.bone(height: 10, width: 120),
-              Skeleton.bone(height: 10, width: 80),
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
+  static const Widget _card = OrderCardSkeleton();
 
   /// The loading list in the loaded list's columns, its rows down the
   /// whole pane or region (C84).
@@ -366,7 +343,7 @@ class _OrdersSkeleton extends StatelessWidget {
           ),
           itemCount: 12,
           separatorBuilder: (context, index) =>
-              const SizedBox(height: AppLayoutTokens.itemGap),
+              const SizedBox(height: OrderCard.gap),
           itemBuilder: (context, row) => _OrdersSkeleton.row(columns),
         );
       },
@@ -378,8 +355,8 @@ class _OrdersSkeleton extends StatelessWidget {
 /// order, else as many [kOrdersCardMin] cards as fit across, up to four.
 int ordersColumns(double width, {required bool inPanes}) => inPanes
     ? 1
-    : ((width - 2 * kPadInset + AppLayoutTokens.itemGap) /
-              (kOrdersCardMin + AppLayoutTokens.itemGap))
+    : ((width - 2 * kPadInset + OrderCard.gap) /
+              (kOrdersCardMin + OrderCard.gap))
           .floor()
           .clamp(1, 4);
 
@@ -425,7 +402,6 @@ class PadOrderCard extends StatelessWidget {
       image: order.post.thumbUrl.trim().isEmpty
           ? null
           : seedMediaImage(order.post.thumbUrl),
-      edge: false,
       selected: selected,
       onPressed: onPressed,
       semanticLabel: '${order.orderNumber} ${order.post.caption}',

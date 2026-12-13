@@ -29,7 +29,9 @@ Future<bool> showConfirmSheet(
   return confirmed ?? false;
 }
 
-/// The one confirm body: optional lead, centred body, confirm and cancel.
+/// The one confirm body, as the Figma Delete Account confirm draws it: an
+/// optional lead, the body left aligned in Body (secondary), then confirm and
+/// cancel 12 apart.
 class ConfirmSheet extends StatelessWidget {
   const ConfirmSheet({
     required this.body,
@@ -54,12 +56,11 @@ class ConfirmSheet extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         if (lead != null) ...<Widget>[
-          Center(child: lead),
+          Align(alignment: AlignmentDirectional.centerStart, child: lead),
           const SizedBox(height: AppSpaceTokens.s12),
         ],
         Text(
           body,
-          textAlign: TextAlign.center,
           style: context.appType.body.copyWith(color: colors.textSecondary),
         ),
         const SizedBox(height: AppSpaceTokens.s16),
@@ -69,7 +70,7 @@ class ConfirmSheet extends StatelessWidget {
           expand: true,
           onPressed: () => Navigator.of(context).pop(true),
         ),
-        const SizedBox(height: AppSpaceTokens.s8),
+        const SizedBox(height: AppSpaceTokens.s12),
         Button(
           label: cancelLabel ?? context.l10n.sheetCancel,
           kind: ButtonKind.secondary,

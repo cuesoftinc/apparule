@@ -7,21 +7,27 @@ import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The pill heights: 24 for the small status and count pills, 28 the Figma
-/// `Media Pill`, 32 for a pill that opens something.
+/// The pill heights the masters draw, rim included: 26 for the Duration and
+/// Sponsored chips, 30 for the Media Pill, 32 for the Look Tag Chip (the live
+/// and count tones have no rim and stand 24).
 enum AppPillSize {
-  sm(AppSpaceTokens.s4, AppSpaceTokens.s8),
-  md(AppSpaceTokens.s6, AppSpaceTokens.s10),
-  lg(AppSpaceTokens.s8, AppSpaceTokens.s12);
+  sm(AppSpaceTokens.s4, AppSpaceTokens.s10, AppSpaceTokens.s4),
+  md(AppSpaceTokens.s6, AppSpaceTokens.s10, AppSpaceTokens.s6),
+  lg(7, AppSpaceTokens.s12, AppSpaceTokens.s8);
 
-  const AppPillSize(this.vertical, this.start);
+  const AppPillSize(this.vertical, this.start, this.gap);
 
   final double vertical;
   final double start;
+
+  /// The space between the glyph and the label.
+  final double gap;
 }
 
-/// The pill's fill: the dark media glass, or the red on-air pill.
-enum AppPillTone { media, live }
+/// The pill's fill: the dark media glass with its rim, the red on-air pill,
+/// or the solid overlay scrim of the Viewer Count Chip and the Replay badge
+/// (both without a rim, 24 high).
+enum AppPillTone { media, live, scrim }
 
 /// AppMediaPill — the Figma `Media Pill` (544:4440): a dark glass pill on a
 /// photo, a 14 px [icon] and a 12 px label in text/on-media over media/pill
@@ -30,8 +36,8 @@ enum AppPillTone { media, live }
 /// With [onPressed] the glyph and label are a button (pointer cursor, hover,
 /// pressed and focus ring, named [semanticLabel]); [trailing] is whatever
 /// sits after them in the pill, such as a clip's track and clock. [size] and
-/// [tone] cover the duration, count, Sponsored, Live and Try On pills; one
-/// media fill serves them all.
+/// [tone] cover the duration, count, Sponsored, Live, Replay and Try On
+/// pills.
 class AppMediaPill extends StatelessWidget {
   const AppMediaPill({
     required this.label,
@@ -75,7 +81,7 @@ class AppMediaPill extends StatelessWidget {
 
     final content = Row(
       mainAxisSize: MainAxisSize.min,
-      spacing: AppSpaceTokens.s6,
+      spacing: size.gap,
       children: <Widget>[
         if (dot)
           Container(
@@ -124,17 +130,24 @@ class AppMediaPill extends StatelessWidget {
           )
         : tappable;
 
+    final rimmed = tone == AppPillTone.media;
+    // The rimless tones are 24 high with an 8 px inset.
+    final start = rimmed ? size.start : AppSpaceTokens.s8;
     final pill = Container(
       padding: EdgeInsetsDirectional.fromSTEB(
-        size.start,
-        hasTrailing ? 0 : size.vertical,
-        size == AppPillSize.md ? AppSpaceTokens.s12 : size.start,
-        hasTrailing ? 0 : size.vertical,
+        start,
+        hasTrailing ? 0 : (rimmed ? size.vertical : AppSpaceTokens.s4),
+        size == AppPillSize.md ? AppSpaceTokens.s12 : start,
+        hasTrailing ? 0 : (rimmed ? size.vertical : AppSpaceTokens.s4),
       ),
       decoration: BoxDecoration(
-        color: tone == AppPillTone.live ? colors.stateLiveBadge : fill,
+        color: switch (tone) {
+          AppPillTone.media => fill,
+          AppPillTone.live => colors.stateLiveBadge,
+          AppPillTone.scrim => colors.overlayScrim,
+        },
         borderRadius: BorderRadius.circular(radii.full),
-        border: tone == AppPillTone.live ? null : Border.all(color: rim),
+        border: rimmed ? Border.all(color: rim) : null,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
