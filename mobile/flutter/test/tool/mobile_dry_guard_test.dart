@@ -335,7 +335,7 @@ void main() {
 
   test('text-shaped skeleton bars are SkeletonText', () {
     _expectNoClass(
-      RegExp(r'SkeletonTextBar|SkeletonParagraph|skeletonLineHeight'),
+      RegExp('SkeletonTextBar|SkeletonParagraph|skeletonLineHeight'),
       'use SkeletonText(style:, width:, lines:)',
     );
     expect(File('lib/src/core/ui/skeleton_parts.dart').existsSync(), isFalse);
