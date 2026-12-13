@@ -379,17 +379,17 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
           builder: (context) => ListView(
             padding: appScrollPadding(
               context,
-              const EdgeInsets.fromLTRB(
-                AppSpaceTokens.s16,
-                0,
-                AppSpaceTokens.s16,
-                AppSpaceTokens.s24,
-              ),
+              const EdgeInsets.only(bottom: AppSpaceTokens.s24),
             ),
             children: <Widget>[
               if (showErrors || _serverError != null)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpaceTokens.s12),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpaceTokens.s20,
+                    0,
+                    AppSpaceTokens.s20,
+                    AppSpaceTokens.s12,
+                  ),
                   child: AppBannerRow(
                     tone: BannerTone.error,
                     icon: AppIcons.alertCircle,
@@ -407,7 +407,15 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
                             : l10n.eventCreateLocationMissing),
                   ),
                 ),
-              ...fields,
+              // The buttons that end the list sit 20 from the sides, so the
+              // fields do too.
+              for (final field in fields)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpaceTokens.s20,
+                  ),
+                  child: field,
+                ),
               const AppScreenTail(),
             ],
           ),
