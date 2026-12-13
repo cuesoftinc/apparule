@@ -9,11 +9,14 @@ export function AdsContinue({
   onClick,
   disabled,
   loading,
+  hint,
   children = N_("Continue"),
 }: {
   onClick: () => void;
   disabled?: boolean;
   loading?: boolean;
+  /** Says why Continue is disabled. */
+  hint?: ReactNode;
   children?: ReactNode;
 }) {
   return (
@@ -26,6 +29,9 @@ export function AdsContinue({
       >
         {children}
       </Button>
+      {disabled && hint ? (
+        <p className="mt-2 text-center text-caption text-text-2">{hint}</p>
+      ) : null}
     </div>
   );
 }

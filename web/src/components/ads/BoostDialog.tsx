@@ -25,7 +25,7 @@ import { AdsStateMessage } from "./AdsStateMessage";
 import { Bone } from "@/components/ui/Skeleton";
 import { Chip } from "@/components/ui/Chip";
 import { EstimateCard } from "./EstimateCard";
-import { currencyRowTitle } from "./ads-format";
+import { currencyRowTitle, nameFromCaption } from "./ads-format";
 import styles from "./ads.module.css";
 import { useT } from "@/i18n/I18nProvider";
 
@@ -100,7 +100,7 @@ function BoostBody({ post, rate }: { post: Post; rate: AdRateCard }) {
     setFailure(null);
     try {
       const draft = await adsRepo.create({
-        name: post.caption.slice(0, 80) || "Boosted post",
+        name: nameFromCaption(post.caption) || "Boosted post",
         creative: {
           kind: "promoted_post",
           post_id: post.id,

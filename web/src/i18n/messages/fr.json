@@ -5456,5 +5456,8 @@
   "webOrderOneDayLeft": "1 jour restant",
   "webOrderDaysLeft": "{count} jours restants",
   "webOrderOneDayOverdue": "1 jour de retard",
-  "webOrderDaysOverdue": "{count} jours de retard"
+  "webOrderDaysOverdue": "{count} jours de retard",
+  "webAdsContinueHeadline": "Ajoutez un titre pour continuer.",
+  "webAdsContinueLook": "Choisissez une création pour continuer.",
+  "webStudioSketchSub": "Transformez un croquis en vêtement 3D pour l’essayage"
 }

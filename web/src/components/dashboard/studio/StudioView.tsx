@@ -6,6 +6,7 @@
 import { useRouter } from "next/navigation";
 import {
   Calendar,
+  PenTool,
   Radio,
   Shirt,
   Sparkles,
@@ -68,6 +69,14 @@ export function StudioView() {
                 title={t("Post a Look")}
                 subtitle={t("Upload photos of a new look")}
                 href="/dashboard/create"
+              />
+            ) : null}
+            {photos ? (
+              <SettingsRow
+                icon={PenTool}
+                title={t("Sketch to 3D")}
+                subtitle={t("Turn a sketch into a 3D garment for Try On")}
+                href="/dashboard/designer/studio"
               />
             ) : null}
             {reels ? (

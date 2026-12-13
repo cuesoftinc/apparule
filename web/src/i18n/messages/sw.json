@@ -5456,5 +5456,8 @@
   "webOrderOneDayLeft": "siku 1 imebaki",
   "webOrderDaysLeft": "siku {count} zimebaki",
   "webOrderOneDayOverdue": "siku 1 imepita",
-  "webOrderDaysOverdue": "siku {count} zimepita"
+  "webOrderDaysOverdue": "siku {count} zimepita",
+  "webAdsContinueHeadline": "Ongeza kichwa cha habari ili uendelee.",
+  "webAdsContinueLook": "Chagua vazi ili uendelee.",
+  "webStudioSketchSub": "Geuza mchoro kuwa vazi la 3D la Kujaribu"
 }
