@@ -6908,5 +6908,17 @@
   "privacySharingSection": "Sharing",
   "privacyShareLinksToggle": "Share Links",
   "privacyShareLinksHelper": "Let people open looks you share by link.",
-  "designerOnboardingTerms": "I agree to the Designer terms"
+  "designerOnboardingTerms": "I agree to the Designer terms",
+  "privacyEventsSection": "Events",
+  "privacyGuestListsToggle": "Appear on Guest Lists",
+  "privacyGuestListsHelper": "Let ticket holders see your name and photo on event guest lists.",
+  "eventCreateCountry": "Country",
+  "eventCreateCountryMissing": "Choose the country of the venue.",
+  "eventCreateGuestList": "Show Guest List",
+  "eventCreateGuestListHelper": "Ticket holders see who is going. Guests who hide themselves stay off.",
+  "eventGuestListRow": "Guest List",
+  "postNotInterested": "Not Interested",
+  "postNotInterestedDone": "Post hidden. You’ll see fewer like it.",
+  "postNotInterestedUndo": "Undo",
+  "postNotInterestedFailed": "Couldn’t hide the post. Try again."
 }

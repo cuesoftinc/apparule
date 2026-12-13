@@ -9,6 +9,7 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_date_sheet.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_select.dart';
+import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/core/ui/app_time_sheet.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -31,6 +32,7 @@ import 'package:apparule/src/features/live_events/presentation/live_layout.dart'
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
 import 'package:apparule/src/features/live_events/presentation/live_wide_pages.dart';
+import 'package:apparule/src/features/orders/presentation/country_field.dart';
 import 'package:apparule/src/features/orders/presentation/order_action_sheets.dart'
     show showOrderConfirmSheet;
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
@@ -62,6 +64,11 @@ class EventCreateScreen extends ConsumerStatefulWidget {
 class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
   final TextEditingController _name = TextEditingController();
   final TextEditingController _where = TextEditingController();
+
+  /// The venue's country as an ISO code, held for [CountryField].
+  final TextEditingController _country = TextEditingController();
+  bool _guestList = false;
+  bool _countryTouched = false;
   DateTime? _day;
   TimeOfDay _time = const TimeOfDay(hour: 19, minute: 0);
   FashionWeek? _week;
@@ -83,6 +90,7 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
   void dispose() {
     _name.dispose();
     _where.dispose();
+    _country.dispose();
     super.dispose();
   }
 
@@ -92,6 +100,12 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
   @override
   void initState() {
     super.initState();
+    if (!_editing) {
+      _country.text = defaultEventCountry(
+        account: ref.read(signedInViewerProvider).value?.country,
+        region: ref.read(deviceRegionProvider),
+      );
+    }
     unawaited(
       deviceTimezone().then((zone) {
         if (mounted) _zone = zone;
@@ -116,6 +130,8 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
     _time = TimeOfDay(hour: event.startsAt.hour, minute: event.startsAt.minute);
     _week = weeks.where((w) => w.id == event.fashionWeekId).firstOrNull;
     _coverPath = event.coverAsset.isEmpty ? null : event.coverAsset;
+    _country.text = event.country;
+    _guestList = event.guestListVisible;
     _editedEvent = event;
   }
 
@@ -148,6 +164,7 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
       !_saving &&
       (_name.text.trim().isNotEmpty ||
           _where.text.trim().isNotEmpty ||
+          _guestList ||
           _day != null ||
           _week != null ||
           _coverPath != null);
@@ -190,6 +207,15 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
         ),
       );
     }
+    // The account's country arrives after the form opens: it fills the
+    // field until the host picks one.
+    ref.listen(signedInViewerProvider, (_, viewer) {
+      if (_editing || _countryTouched || _country.text.isNotEmpty) return;
+      _country.text = defaultEventCountry(
+        account: viewer.value?.country,
+        region: ref.read(deviceRegionProvider),
+      );
+    });
     final now = ref.watch(clockProvider)();
     // D72: a host under 18 sets no venue, so their event is online.
     final online = !(access?.venue ?? true);
@@ -216,10 +242,12 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
     final nameMissing = _name.text.trim().isEmpty;
     final past = !_startsAt(now).isAfter(now);
     final placeMissing = !online && _place == null;
+    final countryMissing = !online && _country.text.trim().isEmpty;
     final problems = <bool>[
       nameMissing,
       past,
       placeMissing,
+      countryMissing,
     ].where((p) => p).length;
     final showErrors = _tried && problems > 0;
     final mainLabel = _editing
@@ -296,6 +324,22 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
                 : null,
             onChanged: (_) => setState(() {}),
           );
+    final country = online
+        ? null
+        : CountryField(
+            controller: _country,
+            label: l10n.eventCreateCountry,
+            errorText: _tried && countryMissing
+                ? l10n.eventCreateCountryMissing
+                : null,
+            onChanged: () => setState(() => _countryTouched = true),
+          );
+    final guestList = _SwitchRow(
+      title: l10n.eventCreateGuestList,
+      helper: l10n.eventCreateGuestListHelper,
+      value: _guestList,
+      onChanged: (v) => setState(() => _guestList = v),
+    );
     final week = AppSelectField(
       label: l10n.eventCreateWeek,
       value: _week?.name,
@@ -313,7 +357,13 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
       const SizedBox(height: AppSpaceTokens.s12),
       where,
       const SizedBox(height: AppSpaceTokens.s12),
+      if (country != null) ...<Widget>[
+        country,
+        const SizedBox(height: AppSpaceTokens.s12),
+      ],
       week,
+      const SizedBox(height: AppSpaceTokens.s16),
+      guestList,
     ];
     final publish = Button(
       label: mainLabel,
@@ -353,7 +403,9 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
                         ? l10n.eventCreateNameMissing
                         : past
                         ? l10n.eventCreateFixTime
-                        : l10n.eventCreateLocationMissing),
+                        : placeMissing
+                        ? l10n.eventCreateLocationMissing
+                        : l10n.eventCreateCountryMissing),
               )
             : null,
         fields: fields,
@@ -404,7 +456,9 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
                             ? l10n.eventCreateNameMissing
                             : past
                             ? l10n.eventCreateFixTime
-                            : l10n.eventCreateLocationMissing),
+                            : placeMissing
+                            ? l10n.eventCreateLocationMissing
+                            : l10n.eventCreateCountryMissing),
                   ),
                 ),
               // The buttons that end the list sit 20 from the sides, so the
@@ -626,7 +680,6 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
   Future<void> _publish(DateTime now, {required bool publish}) async {
     final name = _name.text.trim();
     final startsAt = _startsAt(now);
-    final viewer = ref.read(signedInViewerProvider).value;
     final access = ref.read(hostAccessProvider);
     final online = !(access?.venue ?? true);
     final place = _place;
@@ -635,11 +688,8 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
       _serverError = null;
     });
     if (name.isEmpty || !startsAt.isAfter(now)) return;
-    if (!online && place == null) return;
-    // The venue's country is the account's own, else the device's region.
-    final country = viewer?.country.isNotEmpty ?? false
-        ? viewer!.country
-        : ref.read(deviceRegionProvider) ?? '';
+    final country = _country.text.trim();
+    if (!online && (place == null || country.isEmpty)) return;
     setState(() => _saving = true);
     final zone = _zone;
     try {
@@ -653,6 +703,7 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
           venue: place?.venue ?? '',
           city: place?.city ?? '',
           country: online ? '' : country,
+          guestListVisible: _guestList,
           online: online,
           fashionWeekId: _week?.id,
           coverMediaId: _coverId,
@@ -666,6 +717,7 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
           venue: place?.venue ?? '',
           city: place?.city ?? '',
           country: online ? '' : country,
+          guestListVisible: _guestList,
           online: online,
           fashionWeekId: _week?.id,
           coverMediaId: _coverId,
@@ -697,6 +749,69 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
   }
 
   bool _isPast(Object error) => apiErrorCode(error) == 'event_in_past';
+}
+
+/// The country a new event starts with: the account's own, else the
+/// device's region, else none.
+String defaultEventCountry({String? account, String? region}) {
+  if (account != null && account.isNotEmpty) return account.toUpperCase();
+  if (region != null && region.isNotEmpty) return region.toUpperCase();
+  return '';
+}
+
+/// A label, its helper line and a switch, as one tappable row.
+class _SwitchRow extends StatelessWidget {
+  const _SwitchRow({
+    required this.title,
+    required this.helper,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String title;
+  final String helper;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final type = context.appType;
+    return AppTapArea(
+      onPressed: () => onChanged(!value),
+      radius: BorderRadius.circular(context.appRadii.md),
+      semanticLabel: title,
+      builder: (context, state) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
+        child: Row(
+          spacing: AppSpaceTokens.s12,
+          children: <Widget>[
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: AppSpaceTokens.s4,
+                children: <Widget>[
+                  Text(
+                    title,
+                    style: type.label.copyWith(color: colors.textPrimary),
+                  ),
+                  Text(
+                    helper,
+                    style: type.caption.copyWith(color: colors.textSecondary),
+                  ),
+                ],
+              ),
+            ),
+            ExcludeSemantics(
+              child: IgnorePointer(
+                child: AppSwitch(value: value, onChanged: onChanged),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _CreateSkeleton extends StatelessWidget {

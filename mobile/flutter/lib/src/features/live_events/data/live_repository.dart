@@ -67,6 +67,7 @@ abstract class EventRepository {
     String? fashionWeekId,
     String timezone = 'UTC',
     String country = '',
+    bool guestListVisible = false,
 
     /// An online event carries no venue: its venue, city and country are not
     /// sent.
@@ -97,6 +98,7 @@ abstract class EventRepository {
     String? fashionWeekId,
     String timezone = 'UTC',
     String country = '',
+    bool guestListVisible = false,
     bool online = false,
     String? coverMediaId,
   });

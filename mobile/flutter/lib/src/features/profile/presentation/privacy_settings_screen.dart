@@ -150,6 +150,16 @@ class _PrivacyBody extends ConsumerWidget {
               .setPrivacyPrefs(prefs.copyWith(shareLinks: v)),
         ),
         helper(l10n.privacyShareLinksHelper),
+        AppSectionHead(l10n.privacyEventsSection, spaced: true),
+        AppFlatRow.toggle(
+          icon: AppIcons.users,
+          title: l10n.privacyGuestListsToggle,
+          value: prefs.appearOnGuestLists,
+          onChanged: (v) => ref
+              .read(settingsViewModelProvider.notifier)
+              .setPrivacyPrefs(prefs.copyWith(appearOnGuestLists: v)),
+        ),
+        helper(l10n.privacyGuestListsHelper),
         AppSectionHead(l10n.privacySafetySection, spaced: true),
         AppFlatRow(
           icon: AppIcons.block,
