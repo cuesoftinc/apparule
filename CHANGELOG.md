@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Deleting a post twice no longer reports an error.
+- Deleting a post removes its like and comment notifications.
+- Orders keep their picture after the designer deletes the post.
+- A declined order on a deleted post no longer offers another request.
+
 ## [1.2.9] - 2026-12-13
 
 ### Fixed
