@@ -12,6 +12,7 @@ import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/confirm_sheet.dart';
 import 'package:apparule/src/core/ui/event_header.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/person_row.dart';
@@ -32,8 +33,6 @@ import 'package:apparule/src/features/live_events/presentation/live_layout.dart'
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
 import 'package:apparule/src/features/live_events/presentation/ticket_checkout_sheet.dart';
-import 'package:apparule/src/features/orders/presentation/order_action_sheets.dart'
-    show showOrderConfirmSheet;
 import 'package:apparule/src/features/press/presentation/event_press_screen.dart';
 import 'package:apparule/src/features/profile/data/roles_repository.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
@@ -513,14 +512,13 @@ class _EventScreenState extends ConsumerState<EventScreen> {
 
   Future<void> _cancel(Event event) async {
     final l10n = context.l10n;
-    final sure = await showOrderConfirmSheet(
+    final sure = await showConfirmSheet(
       context,
       title: l10n.organiserCancelTitle,
       body: l10n.organiserCancelBody,
       confirmLabel: l10n.organiserCancelEvent,
-      destructive: true,
     );
-    if (sure != true || !mounted) return;
+    if (!sure || !mounted) return;
     setState(() => _busy = true);
     await runAction(context, () async {
       await ref.read(eventRepositoryProvider).cancel(event.id);
@@ -531,14 +529,13 @@ class _EventScreenState extends ConsumerState<EventScreen> {
 
   Future<void> _delete(Event event) async {
     final l10n = context.l10n;
-    final sure = await showOrderConfirmSheet(
+    final sure = await showConfirmSheet(
       context,
       title: l10n.organiserDeleteTitle,
       body: l10n.organiserDeleteBody,
       confirmLabel: l10n.organiserDeleteDraft,
-      destructive: true,
     );
-    if (sure != true || !mounted) return;
+    if (!sure || !mounted) return;
     setState(() => _busy = true);
     final done = await runAction(context, () async {
       await ref.read(eventRepositoryProvider).deleteDraft(event.id);

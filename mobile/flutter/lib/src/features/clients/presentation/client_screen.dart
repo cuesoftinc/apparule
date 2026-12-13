@@ -8,6 +8,7 @@ import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/confirm_sheet.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/error_state.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
@@ -210,12 +211,14 @@ class _ClientBody extends ConsumerWidget {
 
   Future<void> _stopSharingCopies(BuildContext context, WidgetRef ref) async {
     final l10n = context.l10n;
-    final confirmed = await Sheet.show<bool>(
+    final confirmed = await showConfirmSheet(
       context,
       title: l10n.clientCopyStopSharingTitle,
-      child: _StopSharingConfirm(name: client.name),
+      body: l10n.clientCopyStopSharingBody(client.name),
+      confirmLabel: l10n.clientCopyStopSharing,
+      cancelLabel: l10n.clientKeep,
     );
-    if (confirmed != true || !context.mounted) return;
+    if (!confirmed || !context.mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     try {
       await ref.read(clientBookRepositoryProvider).revokeCopies(client.id);
@@ -235,12 +238,14 @@ class _ClientBody extends ConsumerWidget {
 
   Future<void> _delete(BuildContext context, WidgetRef ref) async {
     final l10n = context.l10n;
-    final confirmed = await Sheet.show<bool>(
+    final confirmed = await showConfirmSheet(
       context,
       title: l10n.clientDeleteTitle,
-      child: _DeleteConfirm(name: client.name),
+      body: l10n.clientDeleteBody(client.name),
+      confirmLabel: l10n.clientDelete,
+      cancelLabel: l10n.clientKeep,
     );
-    if (confirmed != true || !context.mounted) return;
+    if (!confirmed || !context.mounted) return;
     await ref.read(clientBookRepositoryProvider).remove(client.id);
     ref.invalidate(clientListProvider);
     if (context.mounted) onBack();
@@ -656,78 +661,6 @@ class _MeasureWays extends StatelessWidget {
           title: l10n.clientMeasureTape,
           detail: l10n.clientMeasureTapeMeta,
           onPressed: () => Navigator.of(context).pop(_MeasureWay.tape),
-        ),
-      ],
-    );
-  }
-}
-
-class _StopSharingConfirm extends StatelessWidget {
-  const _StopSharingConfirm({required this.name});
-
-  final String name;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSpaceTokens.s12,
-      children: <Widget>[
-        Text(
-          l10n.clientCopyStopSharingBody(name),
-          style: context.appType.body.copyWith(
-            color: context.appColors.textSecondary,
-          ),
-        ),
-        Button(
-          label: l10n.clientCopyStopSharing,
-          kind: ButtonKind.destructive,
-          expand: true,
-          onPressed: () => Navigator.of(context).pop(true),
-        ),
-        Button(
-          label: l10n.clientKeep,
-          kind: ButtonKind.secondary,
-          expand: true,
-          onPressed: () => Navigator.of(context).pop(false),
-        ),
-      ],
-    );
-  }
-}
-
-class _DeleteConfirm extends StatelessWidget {
-  const _DeleteConfirm({required this.name});
-
-  final String name;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSpaceTokens.s12,
-      children: <Widget>[
-        Text(
-          l10n.clientDeleteBody(name),
-          style: context.appType.body.copyWith(
-            color: context.appColors.textSecondary,
-          ),
-        ),
-        Button(
-          label: l10n.clientDelete,
-          kind: ButtonKind.destructive,
-          expand: true,
-          onPressed: () => Navigator.of(context).pop(true),
-        ),
-        Button(
-          label: l10n.clientKeep,
-          kind: ButtonKind.secondary,
-          expand: true,
-          onPressed: () => Navigator.of(context).pop(false),
         ),
       ],
     );

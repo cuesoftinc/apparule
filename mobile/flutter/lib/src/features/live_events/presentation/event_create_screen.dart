@@ -13,6 +13,7 @@ import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/core/ui/app_time_sheet.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/confirm_sheet.dart';
 import 'package:apparule/src/core/ui/focus_photo.dart';
 import 'package:apparule/src/core/ui/progress.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
@@ -33,8 +34,6 @@ import 'package:apparule/src/features/live_events/presentation/live_providers.da
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
 import 'package:apparule/src/features/live_events/presentation/live_wide_pages.dart';
 import 'package:apparule/src/features/orders/presentation/country_field.dart';
-import 'package:apparule/src/features/orders/presentation/order_action_sheets.dart'
-    show showOrderConfirmSheet;
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/routing/leave_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -171,14 +170,13 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
 
   Future<void> _confirmLeave() async {
     final l10n = context.l10n;
-    final sure = await showOrderConfirmSheet(
+    final sure = await showConfirmSheet(
       context,
       title: l10n.eventCreateDiscardTitle,
       body: l10n.eventCreateDiscardBody,
       confirmLabel: l10n.summaryDiscard,
-      destructive: true,
     );
-    if (sure == true && mounted) leaveScreen(context);
+    if (sure && mounted) leaveScreen(context);
   }
 
   @override

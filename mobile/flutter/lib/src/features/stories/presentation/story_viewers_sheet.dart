@@ -11,6 +11,7 @@ import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/confirm_sheet.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton_text.dart';
@@ -281,39 +282,14 @@ class StoryViewersSheet extends ConsumerWidget {
 
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
     final l10n = context.l10n;
-    final sure = await Sheet.show<bool>(
+    final sure = await showConfirmSheet(
       context,
       title: l10n.storyDeleteTitle,
-      child: Builder(
-        builder: (context) => Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Text(
-              l10n.storyDeleteBody,
-              textAlign: TextAlign.center,
-              style: context.appType.body.copyWith(
-                color: context.appColors.textSecondary,
-              ),
-            ),
-            const SizedBox(height: AppSpaceTokens.s16),
-            Button(
-              label: l10n.storyDeleteConfirm,
-              kind: ButtonKind.destructive,
-              expand: true,
-              onPressed: () => Navigator.of(context).pop(true),
-            ),
-            const SizedBox(height: AppSpaceTokens.s8),
-            Button(
-              label: l10n.storyDeleteCancel,
-              kind: ButtonKind.secondary,
-              expand: true,
-              onPressed: () => Navigator.of(context).pop(false),
-            ),
-          ],
-        ),
-      ),
+      body: l10n.storyDeleteBody,
+      confirmLabel: l10n.storyDeleteConfirm,
+      cancelLabel: l10n.storyDeleteCancel,
     );
-    if (sure != true || !context.mounted) return;
+    if (!sure || !context.mounted) return;
     await ref.read(storyRepositoryProvider).delete(item.id);
     storiesChanged(ref.invalidate);
     if (context.mounted) Navigator.of(context).pop(true);

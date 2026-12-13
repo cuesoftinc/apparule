@@ -17,6 +17,7 @@ import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/app_surface.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/confirm_sheet.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/list_group.dart';
@@ -1090,13 +1091,14 @@ class _Actions extends StatelessWidget {
   /// then sent as an overdue dispute that support reviews.
   Future<void> _requestRefund(BuildContext context) async {
     final l10n = context.l10n;
-    final confirmed = await showOrderConfirmSheet(
+    final confirmed = await showConfirmSheet(
       context,
       title: l10n.requestRefundTitle,
       body: l10n.requestRefundBody(order.designer.username),
       confirmLabel: l10n.requestRefundButton,
+      destructive: false,
     );
-    if ((confirmed ?? false) && context.mounted) {
+    if (confirmed && context.mounted) {
       await runAction(
         context,
         () => viewModel.openDispute(DisputeReason.overdue),
@@ -1134,13 +1136,14 @@ class _Actions extends StatelessWidget {
   /// copy).
   Future<void> _confirmDelivery(BuildContext context) async {
     final l10n = context.l10n;
-    final confirmed = await showOrderConfirmSheet(
+    final confirmed = await showConfirmSheet(
       context,
       title: l10n.confirmDeliveryTitle,
       body: l10n.confirmDeliveryBody(order.designer.username),
       confirmLabel: l10n.ordersConfirmDelivery,
+      destructive: false,
     );
-    if ((confirmed ?? false) && context.mounted) {
+    if (confirmed && context.mounted) {
       await runAction(context, viewModel.confirmDelivery);
     }
   }
@@ -1151,14 +1154,13 @@ class _Actions extends StatelessWidget {
   Future<void> _withdraw(BuildContext context) async {
     final l10n = context.l10n;
     final quoted = order.status == OrderStatus.quoted;
-    final confirmed = await showOrderConfirmSheet(
+    final confirmed = await showConfirmSheet(
       context,
       title: quoted ? l10n.rejectQuoteSheetTitle : l10n.withdrawSheetTitle,
       body: quoted ? l10n.rejectQuoteSheetBody : l10n.withdrawSheetBody,
       confirmLabel: quoted ? l10n.orderRejectQuote : l10n.orderWithdraw,
-      destructive: true,
     );
-    if ((confirmed ?? false) && context.mounted) {
+    if (confirmed && context.mounted) {
       await runAction(context, viewModel.withdraw);
     }
   }

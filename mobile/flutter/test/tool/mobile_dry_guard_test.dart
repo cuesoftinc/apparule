@@ -1,0 +1,42 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+/// One purpose, one component: each test names a shared part and fails when
+/// a screen draws its own copy of it again.
+List<File> _libFiles() {
+  final files = Directory('lib/src')
+      .listSync(recursive: true)
+      .whereType<File>()
+      .where((f) => f.path.endsWith('.dart') && !f.path.endsWith('.g.dart'))
+      .toList();
+  expect(files, isNotEmpty);
+  return files;
+}
+
+String _rel(File f) => f.path.substring('lib/src/'.length);
+
+void main() {
+  test(
+    'confirm sheets are ConfirmSheet, never a hand-built destructive pair',
+    () {
+      const busyForms = <String>{
+        'core/ui/confirm_sheet.dart',
+        'features/safety/presentation/safety_sheets.dart',
+        'features/profile/presentation/delete_confirm_screen.dart',
+      };
+      final found = <String>[];
+      for (final file in _libFiles()) {
+        final rel = _rel(file);
+        if (busyForms.contains(rel)) continue;
+        final s = file.readAsStringSync();
+        if (s.contains('ButtonKind.destructive') &&
+            s.contains('pop(true)') &&
+            s.contains('pop(false)')) {
+          found.add(rel);
+        }
+      }
+      expect(found, isEmpty, reason: 'use showConfirmSheet / ConfirmSheet');
+    },
+  );
+}
