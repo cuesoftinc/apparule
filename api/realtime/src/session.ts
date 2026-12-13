@@ -240,6 +240,8 @@ export class Session {
         await this.listen("live", live, (payload) =>
           this.deliver("live", live, payload),
         );
+        // Anything published before the listener was in place is lost: the client rereads on this.
+        if (this.rooms.has(live)) this.send({ t: "subscribed", live_id: live });
         return;
       }
       case "unsubscribe": {
