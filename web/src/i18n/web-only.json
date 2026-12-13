@@ -16588,5 +16588,68 @@
     "pt": "Procure um modelo para marcar.",
     "sw": "Tafuta mwanamitindo wa kumtambulisha.",
     "ar": "ابحث عن عارض أزياء لوسمه."
+  },
+  "webText1718": {
+    "en": "Not Interested",
+    "fr": "Pas intéressé",
+    "pt": "Não tenho interesse",
+    "sw": "Sipendezwi",
+    "ar": "غير مهتم"
+  },
+  "webText1719": {
+    "en": "Post hidden. You'll see fewer like it.",
+    "fr": "Publication masquée. Vous en verrez moins comme celle-ci.",
+    "pt": "Publicação ocultada. Vais ver menos como esta.",
+    "sw": "Chapisho limefichwa. Utaona machache kama hili.",
+    "ar": "تم إخفاء المنشور. سترى منشورات أقل مثله."
+  },
+  "webText1720": {
+    "en": "Couldn't hide this post",
+    "fr": "Impossible de masquer cette publication",
+    "pt": "Não foi possível ocultar esta publicação",
+    "sw": "Imeshindwa kuficha chapisho hili",
+    "ar": "تعذّر إخفاء هذا المنشور"
+  },
+  "webText1721": {
+    "en": "Couldn't bring this post back",
+    "fr": "Impossible de rétablir cette publication",
+    "pt": "Não foi possível repor esta publicação",
+    "sw": "Imeshindwa kurudisha chapisho hili",
+    "ar": "تعذّرت إعادة هذا المنشور"
+  },
+  "webText1722": {
+    "en": "Appear on Guest Lists",
+    "fr": "Apparaître sur les listes d’invités",
+    "pt": "Aparecer em listas de convidados",
+    "sw": "Onekana kwenye Orodha za Wageni",
+    "ar": "الظهور في قوائم الضيوف"
+  },
+  "webText1723": {
+    "en": "Let other guests see you on the guest list of events you go to",
+    "fr": "Laisser les autres invités vous voir sur la liste des événements auxquels vous participez",
+    "pt": "Deixar que outros convidados te vejam na lista dos eventos a que vais",
+    "sw": "Ruhusu wageni wengine wakuone kwenye orodha ya wageni ya matukio unayohudhuria",
+    "ar": "السماح للضيوف الآخرين برؤيتك في قائمة ضيوف الفعاليات التي تحضرها"
+  },
+  "webText1724": {
+    "en": "Only the host and guests of this event see the guest list.",
+    "fr": "Seuls l’organisateur et les invités de cet événement voient la liste des invités.",
+    "pt": "Só o anfitrião e os convidados deste evento veem a lista de convidados.",
+    "sw": "Mwenyeji na wageni wa tukio hili pekee ndio huona orodha ya wageni.",
+    "ar": "وحده المضيف وضيوف هذه الفعالية يرون قائمة الضيوف."
+  },
+  "webText1725": {
+    "en": "Choose a country",
+    "fr": "Choisissez un pays",
+    "pt": "Escolhe um país",
+    "sw": "Chagua nchi",
+    "ar": "اختر دولة"
+  },
+  "webText1726": {
+    "en": "Select a country",
+    "fr": "Sélectionnez un pays",
+    "pt": "Seleciona um país",
+    "sw": "Chagua nchi",
+    "ar": "اختر دولة"
   }
 }

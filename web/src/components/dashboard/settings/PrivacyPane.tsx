@@ -11,6 +11,7 @@ import {
   Link2,
   MapPin,
   Ruler,
+  Users,
   type IconComponent,
 } from "@/components/icons";
 import type { ConsentRecord, PrivacyPrefs } from "@/models";
@@ -101,7 +102,7 @@ export function PrivacyPane() {
         hideBackOnWide
       />
       {loading ? (
-        <RowsSkeleton sections={[4, 2]} trailing="switch" />
+        <RowsSkeleton sections={[5, 2]} trailing="switch" />
       ) : error || !account ? (
         <PaneError
           title={t("Couldn't load privacy settings")}
@@ -148,6 +149,20 @@ export function PrivacyPane() {
                 aria-label={t("Share Links")}
                 checked={account.privacy_prefs.share_links}
                 onCheckedChange={(v) => toggle("share_links", v)}
+              />
+            }
+          />
+          <SettingsRow
+            icon={Users}
+            title={t("Appear on Guest Lists")}
+            subtitle={t(
+              "Let other guests see you on the guest list of events you go to",
+            )}
+            trailing={
+              <Switch
+                aria-label={t("Appear on Guest Lists")}
+                checked={account.privacy_prefs.appear_on_guest_lists}
+                onCheckedChange={(v) => toggle("appear_on_guest_lists", v)}
               />
             }
           />

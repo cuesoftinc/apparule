@@ -125,6 +125,7 @@ const PRIVACY_KEYS = new Set([
   "nearby_recommendations",
   "model_training",
   "share_links",
+  "appear_on_guest_lists",
 ]);
 
 /**

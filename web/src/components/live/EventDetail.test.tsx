@@ -217,6 +217,30 @@ describe("EventDetail", () => {
     expect(screen.queryByRole("button", { name: "Follow" })).toBeNull();
   });
 
+  it("a guest sees the Guest List row only when the host turned it on for them", () => {
+    setup(
+      ready(
+        event({
+          guest_list_visible: true,
+          can_see_guest_list: true,
+          my_rsvp: { state: "going" },
+        }),
+      ),
+    );
+    expect(screen.getByTestId("event-guest-list-link")).toHaveAttribute(
+      "href",
+      "/dashboard/events/evt-1/attendees",
+    );
+  });
+
+  it("someone who cannot read the list sees the counts and no link", () => {
+    setup(
+      ready(event({ guest_list_visible: true, can_see_guest_list: false })),
+    );
+    expect(screen.queryByTestId("event-guest-list-link")).toBeNull();
+    expect(screen.queryByRole("link", { name: /Guest List/ })).toBeNull();
+  });
+
   it("no access reads in plain words with one way forward", () => {
     setup({ status: "denied", reason: "not_found" });
     expect(screen.getByText("This event isn't available")).toBeInTheDocument();

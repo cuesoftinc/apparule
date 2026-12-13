@@ -8,6 +8,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Post } from "@/models";
 import {
   engagementStore,
+  hiddenIds,
+  hiddenStore,
   seedEngagement,
   setEngagement,
   useStoreItems,
@@ -274,10 +276,13 @@ export function useFeed(
   );
 
   const local = useStoreItems(engagementStore);
-  const posts = useMemo(
-    () => state.posts.map((p) => withEngagement(p, local)),
-    [state.posts, local],
-  );
+  const hidden = useStoreItems(hiddenStore);
+  const posts = useMemo(() => {
+    const gone = hiddenIds(hidden);
+    return state.posts
+      .filter((p) => !gone.has(p.id))
+      .map((p) => withEngagement(p, local));
+  }, [state.posts, local, hidden]);
 
   return {
     ...state,

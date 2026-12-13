@@ -21,6 +21,9 @@ import { useAuth } from "@/auth/AuthContext";
 import { useReels, type ReelNotice } from "@/controllers/use-reels";
 import type { ReelsTab } from "@/models/entities/reel";
 import { ReportDialog } from "@/components/dashboard/safety/ReportDialog";
+import { MenuItem } from "@/components/ui/Popover";
+import { Sheet } from "@/components/ui/Sheet";
+import { hidePost, unhidePost } from "@/controllers/not-interested";
 import { ReelCommentsPanel } from "./ReelCommentsPanel";
 import { ReelNavigation } from "./ReelNavigation";
 import { ReelHeader, ReelPlayer } from "./ReelPlayer";
@@ -110,6 +113,7 @@ export function ReelsScreen() {
   const [notice, setNotice] = useState<ReelNotice | null>(null);
   const [direction, setDirection] = useState<"next" | "prev" | null>(null);
   const [reportingReel, setReportingReel] = useState<string | null>(null);
+  const [menuReel, setMenuReel] = useState<string | null>(null);
   const commentButtonFocus = useRef<HTMLElement | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   // The stage box: from 744 the comments sheet covers the reel it belongs
@@ -285,7 +289,7 @@ export function ReelsScreen() {
         onMore={
           current.sponsored || current.designer.username === account?.username
             ? undefined
-            : () => setReportingReel(current.id)
+            : () => setMenuReel(current.id)
         }
       />
     );
@@ -381,6 +385,51 @@ export function ReelsScreen() {
           onNext={() => move(1)}
         />
       ) : null}
+
+      <Sheet
+        open={menuReel !== null && current?.id === menuReel}
+        onOpenChange={(open) => {
+          if (!open) setMenuReel(null);
+        }}
+        title={t("Reel Options")}
+        size="compact"
+      >
+        <div role="menu" aria-label={t("Reel Options")}>
+          <MenuItem
+            label={t("Not Interested")}
+            onSelect={() => {
+              const id = menuReel;
+              setMenuReel(null);
+              if (!id) return;
+              void hidePost(id).catch(() =>
+                setNotice({
+                  kind: "error",
+                  message: N_("Couldn't hide this post"),
+                }),
+              );
+              setNotice({
+                kind: "success",
+                message: N_("Post hidden. You'll see fewer like it."),
+                undo: () =>
+                  void unhidePost(id).catch(() =>
+                    setNotice({
+                      kind: "error",
+                      message: N_("Couldn't bring this post back"),
+                    }),
+                  ),
+              });
+            }}
+          />
+          <MenuItem
+            label={t("Report Reel")}
+            destructive
+            onSelect={() => {
+              setReportingReel(menuReel);
+              setMenuReel(null);
+            }}
+          />
+        </div>
+      </Sheet>
 
       {current && reportingReel === current.id ? (
         <ReportDialog

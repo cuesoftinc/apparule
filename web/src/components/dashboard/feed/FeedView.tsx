@@ -31,6 +31,7 @@ import { useCreators } from "@/components/create/CreatorsProvider";
 import { StoryTray } from "./StoryTray";
 import { StoryViewerDialog } from "./StoryViewerDialog";
 import { PostOptionsSheet } from "./PostOptionsSheet";
+import { useHidePost } from "./use-hide-post";
 import { ShareSheet } from "./ShareSheet";
 import { MeasureNudge } from "./MeasureNudge";
 import { RequestStepperSheet } from "./RequestStepperSheet";
@@ -53,6 +54,7 @@ export function FeedView({
   const t = useT();
   const [tab, setTab] = useState<FeedTab>("following");
   const feed = useFeed("feed", undefined, tab);
+  const hidePost = useHidePost();
   // Suggested Looks (below the caught-up divider): the For You ranking, asked for once the first Following page is in.
   const suggested = useFeed(
     "feed",
@@ -299,6 +301,10 @@ export function FeedView({
       <PostOptionsSheet
         post={optionsPost}
         onSend={(p) => setSharePost(p)}
+        onNotInterested={(p) => {
+          hidePost(p.id);
+          setOpenPostId((open) => (open === p.id ? null : open));
+        }}
         onOpenChange={(open) => {
           if (!open) setOptionsPost(null);
         }}

@@ -36,6 +36,7 @@ export function baseAccount(overrides: Partial<Account> = {}): Account {
       nearby_recommendations: true,
       model_training: false,
       share_links: false,
+      appear_on_guest_lists: true,
     },
     consent: [],
     created_at: "2026-01-01T00:00:00Z",

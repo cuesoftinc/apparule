@@ -1,7 +1,8 @@
 "use client";
 
-// Event Attendees (LV8): the host's guest list, Going or Interested, with a
-// search field and a role filter. Only the host reads it.
+// Event Attendees (LV8): the guest list, Going or Interested, with a search
+// field and a role filter. The host reads it all; a guest reads names and
+// avatars when the host turned the list on.
 import { IconButton } from "@/components/ui/IconButton";
 import { Button } from "@/components/ui/Button";
 import { BareInput } from "@/components/ui/Input";
@@ -51,9 +52,12 @@ function Skeletons() {
 function Row({
   attendee,
   onFollow,
+  canFollow,
 }: {
   attendee: Attendee;
   onFollow: (username: string) => void;
+  /** Only the host's list knows who the host follows. */
+  canFollow: boolean;
 }) {
   const t = useT();
   const { account } = attendee;
@@ -69,7 +73,7 @@ function Row({
           {[attendee.city, role].filter(Boolean).join(" · ")}
         </p>
       </div>
-      {account.is_designer && !attendee.followed ? (
+      {canFollow && account.is_designer && !attendee.followed ? (
         <Button
           kind="secondary"
           size="sm"
@@ -137,7 +141,7 @@ export function AttendeesScreen({ id }: { id: string }) {
           icon={Lock}
           className="my-auto"
           title={t("This event isn't available")}
-          body={t("Only the host reads the guest list.")}
+          body={t("Only the host and guests of this event see the guest list.")}
           actionLabel={t("Browse Events")}
           actionHref="/dashboard/events"
         />
@@ -254,6 +258,7 @@ export function AttendeesScreen({ id }: { id: string }) {
                     key={a.account.id}
                     attendee={a}
                     onFollow={(u) => void list.follow(u)}
+                    canFollow={ev?.is_host === true}
                   />
                 ))}
               </ul>

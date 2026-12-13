@@ -43,6 +43,8 @@ export interface PrivacyPrefs {
   nearby_recommendations: boolean;
   model_training: boolean;
   share_links: boolean;
+  /** Shows the account on the guest list of an event it goes to; on until switched off. */
+  appear_on_guest_lists: boolean;
 }
 
 /**
