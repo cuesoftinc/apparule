@@ -5473,5 +5473,14 @@
   "webEndItToStartNew": "أنهِه لبدء بث جديد.",
   "webEventEnds": "ينتهي",
   "webEventDescriptionOptional": "الوصف (اختياري)",
-  "webSuggestedDesigners": "مصممون مقترحون"
+  "webSuggestedDesigners": "مصممون مقترحون",
+  "webEditPostTitle": "تعديل المنشور",
+  "webPostUpdated": "تم تحديث المنشور",
+  "webPostUpdateFailed": "تعذّر تحديث المنشور",
+  "webUnfollowAction": "إلغاء المتابعة",
+  "webUnfollowFailed": "تعذّر إلغاء المتابعة",
+  "webLinkCopiedNoMeasurements": "تم نسخ الرابط. ليس لديك مقاسات بعد",
+  "webDeleteCommentLabel": "حذف تعليق {username}",
+  "webUnblockToSeeProfile": "ألغِ الحظر لترى ملفه وإطلالاته من جديد.",
+  "webSearchModelToTag": "ابحث عن عارض أزياء لوسمه."
 }

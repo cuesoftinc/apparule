@@ -5473,5 +5473,14 @@
   "webEndItToStartNew": "End it to start a new one.",
   "webEventEnds": "Ends",
   "webEventDescriptionOptional": "Description (Optional)",
-  "webSuggestedDesigners": "Suggested designers"
+  "webSuggestedDesigners": "Suggested designers",
+  "webEditPostTitle": "Edit Post",
+  "webPostUpdated": "Post updated",
+  "webPostUpdateFailed": "Couldn't update the post",
+  "webUnfollowAction": "Unfollow",
+  "webUnfollowFailed": "Couldn't unfollow",
+  "webLinkCopiedNoMeasurements": "Link copied. You have no measurements yet",
+  "webDeleteCommentLabel": "Delete {username}'s comment",
+  "webUnblockToSeeProfile": "Unblock them to see their profile and looks again.",
+  "webSearchModelToTag": "Search for a model to tag."
 }

@@ -5473,5 +5473,14 @@
   "webEndItToStartNew": "Termina-a para começar uma nova.",
   "webEventEnds": "Fim",
   "webEventDescriptionOptional": "Descrição (opcional)",
-  "webSuggestedDesigners": "Designers sugeridos"
+  "webSuggestedDesigners": "Designers sugeridos",
+  "webEditPostTitle": "Editar publicação",
+  "webPostUpdated": "Publicação atualizada",
+  "webPostUpdateFailed": "Não foi possível atualizar a publicação",
+  "webUnfollowAction": "Deixar de seguir",
+  "webUnfollowFailed": "Não foi possível deixar de seguir",
+  "webLinkCopiedNoMeasurements": "Link copiado. Você ainda não tem medidas",
+  "webDeleteCommentLabel": "Excluir o comentário de {username}",
+  "webUnblockToSeeProfile": "Desbloqueie para ver o perfil e os looks novamente.",
+  "webSearchModelToTag": "Procure um modelo para marcar."
 }
