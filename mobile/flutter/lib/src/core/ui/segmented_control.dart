@@ -59,32 +59,68 @@ class AppSegmentedControl<T> extends StatelessWidget {
     // stops at 1.3.
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.3,
-      child: _frame(context, children: children, ios: ios),
+      child: _segmentedFrame(context, children: children, ios: ios),
     );
   }
+}
 
-  Widget _frame(
-    BuildContext context, {
-    required List<Widget> children,
-    required bool ios,
-  }) {
-    final colors = Theme.of(context).extension<AppColors>()!;
-    final radii = Theme.of(context).extension<AppRadii>()!;
-    if (ios) {
-      return Row(mainAxisSize: MainAxisSize.min, children: children);
-    }
-    // The hairline is drawn over the bar, so it never narrows a 44 px segment.
-    return Container(
-      height: 44,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(radii.full),
+Widget _segmentedFrame(
+  BuildContext context, {
+  required List<Widget> children,
+  required bool ios,
+}) {
+  final colors = Theme.of(context).extension<AppColors>()!;
+  final radii = Theme.of(context).extension<AppRadii>()!;
+  if (ios) {
+    return Row(mainAxisSize: MainAxisSize.min, children: children);
+  }
+  // The hairline is drawn over the bar, so it never narrows a 44 px segment.
+  return Container(
+    height: 44,
+    clipBehavior: Clip.antiAlias,
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(radii.full),
+    ),
+    foregroundDecoration: BoxDecoration(
+      border: Border.all(color: colors.lineHairline),
+      borderRadius: BorderRadius.circular(radii.full),
+    ),
+    child: Row(mainAxisSize: MainAxisSize.min, children: children),
+  );
+}
+
+/// AppSegmentedAction — a one-segment [AppSegmentedControl] that is a button
+/// (Reset View beside Front, Side and Back): the same frame, 44 px height,
+/// radius, hairline and label as the control it sits with, never selected.
+class AppSegmentedAction extends StatelessWidget {
+  const AppSegmentedAction({
+    required this.label,
+    required this.onPressed,
+    this.platform,
+    super.key,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final AppPlatform? platform;
+
+  @override
+  Widget build(BuildContext context) {
+    final ios = AppPlatform.resolve(context, platform).isIos;
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.3,
+      child: _segmentedFrame(
+        context,
+        ios: ios,
+        children: <Widget>[
+          _Segment(
+            label: label,
+            selected: false,
+            ios: ios,
+            onPressed: onPressed,
+          ),
+        ],
       ),
-      foregroundDecoration: BoxDecoration(
-        border: Border.all(color: colors.lineHairline),
-        borderRadius: BorderRadius.circular(radii.full),
-      ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: children),
     );
   }
 }

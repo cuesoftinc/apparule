@@ -34,6 +34,12 @@ enum BodyViewAngle {
 const String kBodyViewerHdriUrl =
     'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/studio_small_09_1k.hdr';
 
+/// Soft, even front light that brings the body to the skin tone and
+/// brightness of the realistic picture on the Photo tab (measured against
+/// it: grey top 154 against 165, thigh skin 126,71,46 against 141,96,70).
+const double kBodyViewerExposure = 2.6;
+const double kBodyViewerShadow = 0.4;
+
 /// What the platform surface needs to draw one body view.
 class BodyViewerSurfaceSpec {
   const BodyViewerSurfaceSpec({
@@ -43,6 +49,7 @@ class BodyViewerSurfaceSpec {
     required this.onLoaded,
     required this.onFailed,
     this.resetCount = 0,
+    this.reduceMotion = false,
   });
 
   final String modelSource;
@@ -53,6 +60,9 @@ class BodyViewerSurfaceSpec {
 
   /// Bumped by Reset View: the surface returns to the angle's own camera.
   final int resetCount;
+
+  /// The camera jumps to its view instead of turning to it.
+  final bool reduceMotion;
 }
 
 /// The seam between [BodyViewer3D] and the platform web view.
@@ -84,6 +94,21 @@ window.addEventListener('unhandledrejection', (event) => {
 
 String _orbitFor(BodyViewAngle angle) => '${angle.theta}deg 84deg auto';
 
+/// The script that turns the live viewer to [angle], framed as first shown
+/// (orbit radius and field of view back to their defaults, which also undoes
+/// a pinch zoom). It runs inside a function: a web view evaluates every
+/// script in one global scope, so a top-level `const` would throw on its
+/// second run and every tap after the first would do nothing. [instant]
+/// jumps the camera, for reduced motion.
+@visibleForTesting
+String bodyViewerAimScript(BodyViewAngle angle, {bool instant = false}) =>
+    '(function () {'
+    " var v = document.querySelector('model-viewer'); if (!v) return;"
+    " v.cameraOrbit = '${_orbitFor(angle)}'; v.fieldOfView = '28deg';"
+    " v.cameraTarget = 'auto auto auto';"
+    '${instant ? ' v.jumpCameraToGoal();' : ''}'
+    ' })();';
+
 /// Production surface: model-viewer (three.js PBR, clearcoat, sheen, IBL
 /// from the HDRI, soft contact shadow) in a web view. The web view is built
 /// once per model; a new angle re-aims the camera in place.
@@ -110,13 +135,13 @@ class _ModelViewerSurfaceState extends State<_ModelViewerSurface> {
   void _aim() {
     final run = _runJs;
     if (run == null || !_loaded) return;
-    final orbit = _orbitFor(widget.spec.angle);
     unawaited(
       run(
-        "const v = document.querySelector('model-viewer'); "
-        "if (v) { v.cameraOrbit = '$orbit'; v.fieldOfView = '28deg'; "
-        "v.cameraTarget = 'auto auto auto'; }",
-      ),
+        bodyViewerAimScript(
+          widget.spec.angle,
+          instant: widget.spec.reduceMotion,
+        ),
+      ).catchError((Object _) {}),
     );
   }
 
@@ -142,8 +167,8 @@ class _ModelViewerSurfaceState extends State<_ModelViewerSurface> {
       fieldOfView: '28deg',
       minCameraOrbit: 'auto 40deg auto',
       maxCameraOrbit: 'auto 100deg auto',
-      exposure: 1,
-      shadowIntensity: 1,
+      exposure: kBodyViewerExposure,
+      shadowIntensity: kBodyViewerShadow,
       shadowSoftness: 1,
       interactionPrompt: InteractionPrompt.none,
       debugLogging: false,
@@ -306,6 +331,7 @@ class _BodyViewer3DState extends State<BodyViewer3D> {
                       environmentImage: widget.environmentImage,
                       angle: _angle,
                       resetCount: _reset,
+                      reduceMotion: MediaQuery.disableAnimationsOf(context),
                       onLoaded: () {
                         if (mounted) setState(() => _loaded = true);
                       },
@@ -349,7 +375,7 @@ class _BodyViewer3DState extends State<BodyViewer3D> {
                     selected: _angle,
                     onChanged: _setAngle,
                   ),
-                  AppChip(
+                  AppSegmentedAction(
                     label: context.l10n.yourBodyResetView,
                     onPressed: _resetView,
                   ),
