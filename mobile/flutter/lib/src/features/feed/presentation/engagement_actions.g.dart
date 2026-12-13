@@ -119,7 +119,7 @@ final class EngagementActionsProvider
   }
 }
 
-String _$engagementActionsHash() => r'189bd105a73bced54ccb335388049072faadf50b';
+String _$engagementActionsHash() => r'88a728f0c22f2115608c704d0fb9c6c78e87d576';
 
 /// The engagement mutation façade (the interaction audit's CLASS 1 lock):
 /// every like/save/comment/publish mutation on the post corpus routes
