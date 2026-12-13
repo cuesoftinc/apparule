@@ -264,6 +264,28 @@ func TestAnOrderThreadMessagePingsTheOtherParty(t *testing.T) {
 	}
 }
 
+func TestMessageOnAPendingRequestOpensTheExistingChat(t *testing.T) {
+	c := newChat(t)
+	kiki, nneka := c.user(t, "kiki"), c.designer(t, "nneka")
+	post := ""
+	c.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		price := int64(1000)
+		var err error
+		post, err = repository.InsertPost(ctx, tx, repository.NewPost{DesignerID: *nneka.DesignerID, Caption: "A look", BasePriceCents: &price, Currency: "NGN", TurnaroundDays: 7}, nil)
+		return err
+	})
+	conv := c.open(t, kiki, nneka, "Hello")
+	status, out := c.do(t, kiki, "POST", "/conversations", map[string]any{
+		"members": []string{nneka.AccountID}, "message": map[string]any{"kind": "shared_post", "shared_ref": map[string]any{"type": "post", "id": post}}})
+	if status != http.StatusOK || str(out, "id") != conv {
+		t.Fatalf("a second open with a message while the request waits: %d %v", status, out)
+	}
+	_, msgs := c.do(t, kiki, "GET", "/conversations/"+conv+"/messages", nil)
+	if n := len(items(t, msgs)); n != 1 {
+		t.Fatalf("the waiting request holds one message, got %d", n)
+	}
+}
+
 func TestInboxUnionsOrderThreadsWithTheOrderCard(t *testing.T) {
 	c := newChat(t)
 	kiki, amara, nneka := c.user(t, "kiki"), c.designer(t, "amara"), c.user(t, "nneka")
