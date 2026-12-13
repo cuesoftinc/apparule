@@ -367,8 +367,9 @@ class _GoLiveBroadcastScreenState extends ConsumerState<GoLiveBroadcastScreen> {
                               pressVerified: c.pressVerified,
                               buyerVerified: c.buyerVerified,
                               onPressVerified: () => unawaited(
-                                PressProfileRoute(username: c.author)
-                                    .push<void>(context),
+                                PressProfileRoute(
+                                  username: c.author,
+                                ).push<void>(context),
                               ),
                               kind: c.isHost
                                   ? LiveCommentKind.host

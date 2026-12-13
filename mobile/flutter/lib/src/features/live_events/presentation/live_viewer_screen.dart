@@ -939,8 +939,9 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
                       pressVerified: c.pressVerified,
                       buyerVerified: c.buyerVerified,
                       onPressVerified: () => unawaited(
-                        PressProfileRoute(username: c.author)
-                            .push<void>(context),
+                        PressProfileRoute(
+                          username: c.author,
+                        ).push<void>(context),
                       ),
                       kind: c.isHost
                           ? LiveCommentKind.host
