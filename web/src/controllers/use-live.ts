@@ -355,6 +355,16 @@ async function startWhenSignalled(id: string) {
 
 class NoSignal extends Error {}
 
+/** The encoder address; the API answers 202 with no body while the channel is still opening. */
+async function ingestWhenOpen(id: string) {
+  for (let attempt = 1; attempt <= SIGNAL_TRIES; attempt++) {
+    const ingest = await liveRepo.ingest(id);
+    if (ingest) return ingest;
+    await new Promise((r) => setTimeout(r, SIGNAL_WAIT_MS));
+  }
+  throw new NoSignal();
+}
+
 /** LV3: opens the stream, asks for the encoder address, then starts it. */
 export function useGoLive() {
   const [busy, setBusy] = useState(false);
@@ -392,7 +402,7 @@ export function useGoLive() {
           throw error;
         }
       }
-      const ingest = await liveRepo.ingest(stream.id);
+      const ingest = await ingestWhenOpen(stream.id);
       if (ingest.webrtc_url && input.media) {
         keepPublisher(
           stream.id,
