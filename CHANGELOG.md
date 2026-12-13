@@ -7,11 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.7] - 2026-12-13
+
 ### Added
 
 - Age question refuses anyone under 13 and stores nothing.
 - Parent or guardian name is asked with their email.
 - Teens cannot switch on photo use for model training.
+- Comments can be deleted by their author or the post owner.
+- Posts can be edited: caption, price and turnaround.
+- Photos are checked for low light before measuring.
+- Go Live waits for the stream to open before starting.
+- Press kit pictures show as thumbnails with Remove.
 
 ### Changed
 
@@ -24,6 +31,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Measurements PDF uses the Apparule email branding and your chosen unit.
 - Your chosen unit is saved to your account and used for every export.
 - Measurements PDF no longer shows confidence or technical details.
+- Missing profiles, messages and exports show clear not-found and slow-down messages.
+- Event times show in your own time zone.
+- Order pages show due date, tracking number and all measurements.
+- Order threads update live and show local times.
+- Home header puts Create left, wordmark centred, heart and messages right.
 
 ### Removed
 
@@ -32,6 +44,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - A retried comment send no longer posts twice.
+- Message Designer opens the chat from a look.
+- Log Out ends only this device's session.
+- Event cover uploads no longer refused for organisers.
+- Blocked designers leave the feed at once.
+- Deleted accounts no longer appear in For You.
+- Studio, ads, client copy and measure portrait defects.
+- Liked heart is red and the like count shows once.
 
 ## [1.2.6] - 2026-12-12
 
