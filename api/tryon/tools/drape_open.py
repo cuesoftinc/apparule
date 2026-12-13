@@ -265,7 +265,7 @@ def collar_turns(labels: dict, verts: np.ndarray) -> list[tuple[np.ndarray, np.n
         out.append((lapel, dirs / np.linalg.norm(dirs, axis=1, keepdims=True)))
     fall = np.asarray(labels.get("collar_fall") or [], dtype=np.int64)
     if len(fall):
-        out.append((fall, np.tile(np.array([0.0, -0.894, -0.447]), (len(fall), 1))))
+        out.append((fall, np.tile(np.array([0.0, -0.989, -0.148]), (len(fall), 1))))  # down, barely back: pushed further back, the neckline gapes off the neck
     return out
 
 
