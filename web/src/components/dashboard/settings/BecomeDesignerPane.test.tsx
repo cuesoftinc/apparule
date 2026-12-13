@@ -10,6 +10,13 @@ let account = baseAccount();
 vi.mock("@/models/repositories/designer-repo", () => ({
   designerRepo: { enable: (...a: unknown[]) => enable(...a) },
 }));
+const updateMe = vi.fn();
+vi.mock("@/models/repositories/account-repo", () => ({
+  accountRepo: { updateMe: (...a: unknown[]) => updateMe(...a) },
+}));
+vi.mock("@/controllers/use-countries", () => ({
+  useCountries: () => [{ code: "NG", name: "Nigeria", currency: "NGN" }],
+}));
 vi.mock("@/auth/AuthContext", () => ({
   useAuth: () => ({ account, refreshAccount }),
 }));
@@ -30,12 +37,40 @@ async function fillForm() {
 
 beforeEach(() => {
   enable.mockReset();
+  updateMe.mockReset();
   refreshAccount.mockReset();
   push.mockReset();
   account = baseAccount();
 });
 
 describe("BecomeDesignerPane", () => {
+  it("ticks the terms from the words and links the terms", async () => {
+    render(<BecomeDesignerPane />);
+    await userEvent.click(screen.getByText("I agree to the Designer terms"));
+    expect(
+      screen.getByRole("checkbox", { name: "I agree to the Designer terms" }),
+    ).toHaveAttribute("aria-checked", "true");
+    expect(
+      screen.getByRole("link", { name: "Read the Designer terms" }),
+    ).toHaveAttribute("href", "https://terms.cuesoft.io/apparule/");
+  });
+
+  it("carries the country typed here to the profile location payouts read", async () => {
+    enable.mockResolvedValue({ id: "des-1" });
+    updateMe.mockResolvedValue({});
+    account = baseAccount({ profile_location: null });
+    render(<BecomeDesignerPane />);
+    await fillForm();
+    await userEvent.click(screen.getByText("I agree to the Designer terms"));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Submit Application" }),
+    );
+    await screen.findByText("Welcome, designer");
+    expect(updateMe).toHaveBeenCalledWith({
+      profile_location: { city: "Abuja", state: "Abuja", country: "NG" },
+    });
+  });
+
   it("keeps Submit Application off until there is a name and the terms are agreed", async () => {
     render(<BecomeDesignerPane />);
     const submit = screen.getByRole("button", { name: "Submit Application" });

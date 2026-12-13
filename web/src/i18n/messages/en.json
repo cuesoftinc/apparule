@@ -5449,5 +5449,9 @@
   "webParentOrGuardian": "Parent or Guardian",
   "webAdsContinueHeadline": "Add a headline to continue.",
   "webAdsContinueLook": "Choose a look to continue.",
-  "webStudioSketchSub": "Turn a sketch into a 3D garment for Try On"
+  "webStudioSketchSub": "Turn a sketch into a 3D garment for Try On",
+  "webSearchBanks": "Search banks",
+  "webCheckingPaystack": "Checking this account with Paystack…",
+  "webReadDesignerTerms": "Read the Designer terms",
+  "webOpenOrdersBlockDelete": "Finish or cancel your open orders before deleting your account."
 }

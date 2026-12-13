@@ -70,14 +70,14 @@ func DesignerByID(ctx context.Context, tx pgx.Tx, id string) (*DesignerRow, erro
 
 func DesignerByUsername(ctx context.Context, tx pgx.Tx, username string) (*DesignerRow, error) {
 	return scanDesigner(tx.QueryRow(ctx, `SELECT `+designerCols+` FROM designer_profile d JOIN account a ON a.id = d.account_id
-		WHERE lower(a.username) = lower($1) AND d.kind = 'designer' AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE`, username))
+		WHERE lower(a.username) = lower($1) AND d.kind = 'designer' AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND a.deletion_state = 'active'`, username))
 }
 
 // CreatorByUsername reads a designer's or an organiser's creator profile, for
 // the profile page and the reels grid that show an organiser's reels under them.
 func CreatorByUsername(ctx context.Context, tx pgx.Tx, username string) (*DesignerRow, error) {
 	return scanDesigner(tx.QueryRow(ctx, `SELECT `+designerCols+` FROM designer_profile d JOIN account a ON a.id = d.account_id
-		WHERE lower(a.username) = lower($1) AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE`, username))
+		WHERE lower(a.username) = lower($1) AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND a.deletion_state = 'active'`, username))
 }
 
 // EnableDesigner creates the profile if missing and returns its id.
@@ -179,7 +179,7 @@ const postFrom = ` FROM post p JOIN designer_profile d ON d.id = p.designer_id J
 
 // notBlocked hides posts by designers the viewer blocked or who blocked the
 // viewer (data-model.md §6.2), and posts by suspended accounts.
-const notBlocked = ` AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND NOT EXISTS (SELECT 1 FROM block b
+const notBlocked = ` AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND a.deletion_state = 'active' AND NOT EXISTS (SELECT 1 FROM block b
 	WHERE (b.blocker_id = $1 AND b.blocked_id = a.id) OR (b.blocker_id = a.id AND b.blocked_id = $1))` + pressHeld
 
 // discoverableFor is D72's discovery rule for the account aliased acct as seen
@@ -772,7 +772,7 @@ func PublicAccount(ctx context.Context, tx pgx.Tx, username string) (id string, 
 	var location []byte
 	err = tx.QueryRow(ctx, `SELECT a.id, a.username, a.display_name, a.avatar_url, a.bio, a.profile_location,
 			(SELECT count(*) FROM follow f WHERE f.follower_id = a.id), app_press_verified(a.id), app_buyer_verified(a.id)
-		FROM account a WHERE lower(a.username) = lower($1) AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE`, username).
+		FROM account a WHERE lower(a.username) = lower($1) AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND a.deletion_state = 'active'`, username).
 		Scan(&id, &acc.Username, &acc.DisplayName, &acc.AvatarURL, &acc.Bio, &location, &acc.FollowingCount, &acc.PressVerified, &acc.BuyerVerified)
 	if len(location) > 0 {
 		acc.Location = &model.Location{}

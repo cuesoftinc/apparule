@@ -9,6 +9,7 @@ import { HowItWorks } from "./HowItWorks";
 import { LandingFooter } from "./LandingFooter";
 import { LandingNav } from "./LandingNav";
 import { Marketplace } from "./Marketplace";
+import { PublicLanguage } from "./PublicLanguage";
 import { RunwayEvents } from "./RunwayEvents";
 import { ScrollScenes } from "./ScrollScenes";
 import { Trust } from "./Trust";
@@ -43,6 +44,7 @@ export function LandingPage({ children }: { children?: ReactNode }) {
         <GetTheApp />
         {children}
       </main>
+      <PublicLanguage />
       <LandingFooter />
       <LandingMotion />
     </div>

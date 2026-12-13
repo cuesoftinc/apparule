@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { DELETED, KEPT, KEPT_NOTE } from "@/lib/account-deletion";
+import { ApiError } from "@/lib/api";
 import { push, replace, settingsData } from "./settings-test-utils";
 
 let data = settingsData();
@@ -139,6 +140,34 @@ describe("DeleteAccountPane", () => {
     expect(
       screen.getByRole("button", { name: "Delete My Account" }),
     ).toBeEnabled();
+  });
+
+  it("says why when open orders block the deletion, with a link to Orders", async () => {
+    data = settingsData({
+      requestDeletion: vi
+        .fn()
+        .mockRejectedValue(
+          new ApiError("account_has_active_orders", "open orders", 409),
+        ),
+    });
+    render(<DeleteAccountPane />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Delete My Account" }),
+    );
+    await userEvent.type(screen.getByLabelText("Confirmation"), "DELETE");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Delete My Account" }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Finish or cancel your open orders before deleting your account.",
+    );
+    expect(screen.getByRole("link", { name: "View Orders" })).toHaveAttribute(
+      "href",
+      "/dashboard/orders",
+    );
+    expect(
+      screen.queryByText("Couldn't delete your account. Try again."),
+    ).not.toBeInTheDocument();
   });
 
   it("shows the deleting state", async () => {

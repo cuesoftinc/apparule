@@ -5449,5 +5449,9 @@
   "webParentOrGuardian": "Parent ou tuteur",
   "webAdsContinueHeadline": "Ajoutez un titre pour continuer.",
   "webAdsContinueLook": "Choisissez une création pour continuer.",
-  "webStudioSketchSub": "Transformez un croquis en vêtement 3D pour l’essayage"
+  "webStudioSketchSub": "Transformez un croquis en vêtement 3D pour l’essayage",
+  "webSearchBanks": "Rechercher une banque",
+  "webCheckingPaystack": "Vérification de ce compte auprès de Paystack…",
+  "webReadDesignerTerms": "Lire les conditions des créateurs",
+  "webOpenOrdersBlockDelete": "Terminez ou annulez vos commandes en cours avant de supprimer votre compte."
 }

@@ -495,9 +495,10 @@ describe("LocationPane", () => {
 describe("EditProfilePane", () => {
   afterEach(() => vi.unstubAllEnvs());
 
-  it("hides the bio for a customer", () => {
+  it("offers the bio to a customer too", () => {
+    data = settingsData({ account: baseAccount({ bio: "Hello." }) });
     render(<EditProfilePane />);
-    expect(screen.queryByLabelText("Bio")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Bio")).toHaveValue("Hello.");
     expect(screen.getByLabelText("Name")).toHaveValue("Kiki Adeyemi");
   });
 

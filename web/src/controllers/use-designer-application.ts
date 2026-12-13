@@ -6,6 +6,8 @@
 import { useCallback, useState } from "react";
 import { ApiError } from "@/lib/api";
 import { designerRepo } from "@/models/repositories/designer-repo";
+import { accountRepo } from "@/models/repositories/account-repo";
+import type { ParsedLocation } from "@/lib/parse-location";
 
 export type ApplicationPhase = "idle" | "submitting" | "submitted" | "error";
 
@@ -13,6 +15,8 @@ export interface ApplicationInput {
   brandName: string;
   location: string;
   link: string;
+  /** The country the location names, saved as the profile location payouts read. */
+  profileLocation?: ParsedLocation | null;
 }
 
 /** What customers see under the brand name: location and link, one line. */
@@ -34,6 +38,11 @@ export function useDesignerApplication(onEnabled?: () => Promise<void> | void) {
       setPhase("submitting");
       try {
         await designerRepo.enable(input.brandName.trim(), bioFor(input));
+        if (input.profileLocation) {
+          await accountRepo
+            .updateMe({ profile_location: input.profileLocation })
+            .catch(() => undefined);
+        }
         await onEnabled?.();
         setPhase("submitted");
       } catch (e) {

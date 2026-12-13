@@ -5449,5 +5449,9 @@
   "webParentOrGuardian": "الوالد أو الوصي",
   "webAdsContinueHeadline": "أضف عنوانًا للمتابعة.",
   "webAdsContinueLook": "اختر تصميمًا للمتابعة.",
-  "webStudioSketchSub": "حوّل رسمًا تخطيطيًا إلى قطعة ثلاثية الأبعاد للتجربة"
+  "webStudioSketchSub": "حوّل رسمًا تخطيطيًا إلى قطعة ثلاثية الأبعاد للتجربة",
+  "webSearchBanks": "ابحث عن بنك",
+  "webCheckingPaystack": "جارٍ التحقق من هذا الحساب لدى Paystack…",
+  "webReadDesignerTerms": "اقرأ شروط المصممين",
+  "webOpenOrdersBlockDelete": "أنهِ طلباتك المفتوحة أو ألغها قبل حذف حسابك."
 }
