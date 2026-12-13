@@ -14,10 +14,12 @@ import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
+import 'package:apparule/src/features/ads/data/iap_store.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/ads_parts.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/ads/presentation/ads_text.dart';
+import 'package:apparule/src/features/ads/presentation/iap_providers.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -126,10 +128,26 @@ class CampaignReviewScreen extends ConsumerWidget {
   }
 
   List<Widget> _actions(BuildContext context, WidgetRef ref, Campaign c) {
-    final total = formatMoney(
-      c.budgetMinor + c.vat.amountMinor,
+    // On iOS the App Store takes the payment and its price is the total.
+    final apple = ref.watch(iapActiveProvider);
+    final split = creditSplitFor(
+      ref,
       currency: c.currency,
+      budgetMinor: c.budgetMinor,
+      vatRateBps: c.vat.rateBps,
+      apple: apple,
     );
+    final price = apple && !split.used
+        ? ref.watch(iapOffersProvider).value?.forBudget(c.budgetMinor)?.price
+        : null;
+    final total =
+        price ??
+        formatMoney(
+          split.used
+              ? split.cash + (apple ? 0 : split.vatMinor)
+              : c.budgetMinor + (apple ? 0 : c.vat.amountMinor),
+          currency: c.currency,
+        );
     // A store build that may not sell promotion shows the review only: no
     // Pay, and no Edit Ad (editing leads back to paying).
     final buy = ref.capabilityAllows(Capability.buyPromotion);
@@ -139,7 +157,9 @@ class CampaignReviewScreen extends ConsumerWidget {
       CampaignStatus.approved when !c.paid && !buy => const <Widget>[],
       CampaignStatus.approved when !c.paid => <Widget>[
         Button(
-          label: context.l10n.adsPayAmount(total),
+          label: split.covers
+              ? context.l10n.adsPayWithCredit
+              : context.l10n.adsPayAmount(total),
           expand: true,
           onPressed: () => AdPaymentRoute(id: c.id).push<void>(context),
         ),

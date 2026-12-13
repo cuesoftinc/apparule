@@ -15,6 +15,7 @@ import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/money.dart';
+import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/ads_parts.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
@@ -321,7 +322,11 @@ class _ReceiptBody extends StatelessWidget {
     final r = receipt;
     final colors = context.appColors;
     final type = context.appType;
-    final reason = vatReasonLine(r.vat);
+    final apple = r.provider == appleProvider;
+    final credit = r.paidWithCredit;
+    // The App Store collects any tax, and a payment credit made has none.
+    final noVat = apple || credit;
+    final reason = noVat ? null : vatReasonLine(r.vat);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -336,12 +341,19 @@ class _ReceiptBody extends StatelessWidget {
         const SizedBox(height: AppSpaceTokens.s12),
         AdSummaryRow(
           label: context.l10n.copy040,
-          value: formatMoney(r.amountMinor, currency: r.currency),
+          value: formatMoney(r.budgetMinor, currency: r.currency),
         ),
-        AdSummaryRow(
-          label: vatLabel(context.l10n, r.vat),
-          value: formatMoney(r.vat.amountMinor, currency: r.currency),
-        ),
+        if (r.creditMinor > 0)
+          AdSummaryRow(
+            label: context.l10n.adsPromotionCredit,
+            value: '−${formatMoney(r.creditMinor, currency: r.currency)}',
+          ),
+        // The App Store collects any tax: its receipts have no VAT line.
+        if (!noVat)
+          AdSummaryRow(
+            label: vatLabel(context.l10n, r.vat),
+            value: formatMoney(r.vat.amountMinor, currency: r.currency),
+          ),
         if (reason != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(
@@ -375,6 +387,13 @@ class _ReceiptBody extends StatelessWidget {
               ),
           ],
         ),
+        if (apple || credit)
+          AdSummaryRow(
+            label: context.l10n.adsPaidVia,
+            value: credit
+                ? context.l10n.adsPaidWithCredit
+                : context.l10n.adsPaidWithAppStore,
+          ),
       ],
     );
   }

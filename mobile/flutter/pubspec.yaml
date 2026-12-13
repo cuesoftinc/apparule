@@ -56,6 +56,9 @@ dependencies:
   # `MediaPickerService` seam; dev/CI ride `MediaPickerServiceFake`
   # (bundled §6 sample images, no photo library).
   image_picker: ^1.2.4
+  # iOS only: StoreKit 2 pays an iOS promotion (Apple guideline 3.1.1); Android and
+  # the web never call it, and the Android billing permission it adds is removed.
+  in_app_purchase: ^3.3.2
   # Ledger says ^0.20.3, but flutter_localizations (SDK 3.44.7) pins intl
   # 0.20.2 exactly — ^0.20.2 is the widest range the SDK admits.
   intl: ^0.20.2

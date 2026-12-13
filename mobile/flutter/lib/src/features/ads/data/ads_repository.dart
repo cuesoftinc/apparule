@@ -67,6 +67,17 @@ abstract class AdsRepository {
   /// VAT (C67).
   Future<AdCheckout> pay(String id);
 
+  /// The promotion credit the account can spend, per currency.
+  Future<AdCredit> credit();
+
+  /// The App Store consumables an iOS build buys a budget with.
+  Future<IapCatalog> iapProducts();
+
+  /// Sends a StoreKit 2 signed transaction ([signedTransaction], its JWS) to
+  /// the server, which checks it against Apple and credits the budget; the
+  /// same transaction sent again answers where it stands.
+  Future<IapTransactionState> verifyAppleTransaction(String signedTransaction);
+
   /// Asks the engine whether the checkout [reference] was paid.
   Future<AdPaymentState> verifyPayment(String id, String reference);
 

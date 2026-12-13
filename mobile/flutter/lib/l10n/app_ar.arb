@@ -3135,5 +3135,20 @@
   "postNotInterested": "غير مهتم",
   "postNotInterestedDone": "تم إخفاء المنشور. سترى أقل مثله.",
   "postNotInterestedUndo": "تراجع",
-  "postNotInterestedFailed": "تعذر إخفاء المنشور. حاول مرة أخرى."
+  "postNotInterestedFailed": "تعذر إخفاء المنشور. حاول مرة أخرى.",
+  "adsApplePending": "في انتظار تأكيد App Store لهذه العملية. تتم إضافة ميزانيتك بمجرد وصوله.",
+  "adsIapNote": "تدفع عبر App Store. تقوم Apple بتحصيل أي ضريبة.",
+  "adsIapBudgetLine": "ميزانية ترويج بقيمة {amount}",
+  "adsIapUnavailable": "App Store غير متاح حاليًا. حاول مرة أخرى بعد قليل.",
+  "adsPaidVia": "تم الدفع عبر",
+  "adsPaidWithAppStore": "App Store",
+  "adsIapNotATier": "لا يمكن شراء هذه الميزانية عبر App Store. اختر أحد المبالغ المعروضة.",
+  "adsPromotionCredit": "رصيد الترويج",
+  "adsCreditPays": "يغطي رصيد الترويج {credit} من هذا. تدفع أنت {cash}.",
+  "adsCreditPaysAll": "يغطي رصيد الترويج كل هذا.",
+  "adsCreditHeld": "لديك {amount} من رصيد الترويج. يدفع حملة كاملة عندما يغطيها.",
+  "adsPayWithCredit": "الدفع بالرصيد",
+  "adsPaidWithCredit": "رصيد الترويج",
+  "adsEndCredit": "يعود مبلغ {amount} غير المُنفق كرصيد ترويج لحملتك القادمة.",
+  "adsBoostWithCredit": "الترويج بالرصيد"
 }

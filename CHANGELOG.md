@@ -12,11 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Feed videos autoplay muted, one at a time, like Instagram.
 - One sound choice carries across every feed video.
 - Data saver and Low Power Mode keep feed videos on their poster.
-- Events have a searchable Country field that starts from your own country.
-- Hosts can show the guest list to ticket and RSVP holders, off by default.
-- Privacy settings gain Appear on Guest Lists, on by default.
-- Not Interested hides a post at once, with Undo, on the feed, Explore and Reels.
-- For You ranks the designer and style of a post you hid lower for a while.
+
 
 ### Changed
 

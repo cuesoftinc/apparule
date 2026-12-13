@@ -8,12 +8,15 @@ import 'package:apparule/src/core/ui/payment_box.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
+import 'package:apparule/src/features/ads/data/iap_store.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/ad_checkout.dart';
 import 'package:apparule/src/features/ads/presentation/ads_parts.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/ads/presentation/ads_text.dart';
+import 'package:apparule/src/features/ads/presentation/iap_providers.dart';
+import 'package:apparule/src/features/ads/presentation/iap_tier_picker.dart';
 import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -100,19 +103,27 @@ class _AdAddBudgetScreenState extends ConsumerState<AdAddBudgetScreen> {
     try {
       final repo = ref.read(adsRepositoryProvider);
       final checkout = await repo.addBudget(c.id, minor);
-      final paid = await runAdCheckout(repo, checkout);
+      final result = await payAdCheckout(ref, checkout);
       if (!mounted) return;
-      if (paid) {
-        ref
-          ..invalidate(adsCampaignProvider(c.id))
-          ..invalidate(adsCampaignsProvider)
-          ..invalidate(adsReceiptsProvider);
-        AdsCampaignRoute(id: c.id).pushReplacement(context);
-      } else {
-        setState(() {
-          _pay = CheckoutState.error;
-          _message = context.l10n.adsPaymentNotReceived;
-        });
+      switch (result) {
+        case AdPay.paid:
+          ref
+            ..invalidate(adsCampaignProvider(c.id))
+            ..invalidate(adsCampaignsProvider)
+            ..invalidate(adsReceiptsProvider);
+          AdsCampaignRoute(id: c.id).pushReplacement(context);
+        case AdPay.cancelled:
+          setState(() => _pay = CheckoutState.checkout);
+        case AdPay.waiting:
+          setState(() {
+            _pay = CheckoutState.error;
+            _message = context.l10n.adsApplePending;
+          });
+        case AdPay.notReceived:
+          setState(() {
+            _pay = CheckoutState.error;
+            _message = context.l10n.adsPaymentNotReceived;
+          });
       }
     } on Object catch (error) {
       if (!mounted) return;
@@ -129,17 +140,38 @@ class _AdAddBudgetScreenState extends ConsumerState<AdAddBudgetScreen> {
     final card = c == null
         ? null
         : ref.watch(adsRateCardProvider(c.currency)).value;
-    final minimum = card?.minimumMinor ?? 0;
+    final apple = ref.watch(iapActiveProvider);
+    final offers = apple
+        ? (ref.watch(iapOffersProvider).value?.offers ?? const <IapOffer>[])
+        : const <IapOffer>[];
+    final minimum = apple ? 0 : (card?.minimumMinor ?? 0);
     final minor = _minor;
     final below = minor != null && minimum > 0 && minor < minimum;
-    final vat = _estimate?.vat ?? AdVat.none;
-    final total = minor == null ? 0 : minor + vat.amountMinor;
+    // The App Store collects any tax on iOS: no VAT, and its own price.
+    final vat = apple ? AdVat.none : (_estimate?.vat ?? AdVat.none);
+    final split = c == null || minor == null
+        ? null
+        : creditSplitFor(
+            ref,
+            currency: c.currency,
+            budgetMinor: minor,
+            vatRateBps: c.vat.rateBps,
+            apple: apple,
+          );
+    final total = minor == null
+        ? 0
+        : split != null && split.used
+        ? split.cash + (apple ? 0 : split.vatMinor)
+        : minor + vat.amountMinor;
+    final price = apple && minor != null && !(split?.used ?? false)
+        ? offers.where((o) => o.budgetMinor == minor).firstOrNull?.price
+        : null;
     final minimumText = c == null
         ? ''
         : formatMoney(minimum, currency: c.currency);
     final amountText = c == null || minor == null
         ? ''
-        : formatMoney(total, currency: c.currency);
+        : price ?? formatMoney(total, currency: c.currency);
     return YouMediaScaffold(
       media: YouCoverImage(image: c == null ? null : campaignImage(c)),
       child: AppScreen(
@@ -191,31 +223,50 @@ class _AdAddBudgetScreenState extends ConsumerState<AdAddBudgetScreen> {
                       padding: const EdgeInsets.symmetric(
                         horizontal: AppSpaceTokens.s20,
                       ),
-                      child: MoneyInput(
-                        label: context.l10n.copy037,
-                        hintText: context.l10n.fieldHintAmount,
-                        controller: _amount,
-                        currency: c.currency,
-                        leading: true,
-                        helperText: minimum > 0
-                            ? context.l10n.adsMinimumHelper(minimumText)
-                            : null,
-                        errorText: below
-                            ? context.l10n.adsMinimumError(minimumText)
-                            : null,
-                        onChanged: (v) => _changed(c, v),
-                      ),
+                      child: apple
+                          ? IapTierPicker(
+                              offers: offers,
+                              budgetMinor: minor,
+                              enabled: _pay != CheckoutState.paying,
+                              onChanged: (o) => _changed(c, o.budgetMinor),
+                            )
+                          : MoneyInput(
+                              label: context.l10n.copy037,
+                              hintText: context.l10n.fieldHintAmount,
+                              controller: _amount,
+                              currency: c.currency,
+                              leading: true,
+                              helperText: minimum > 0
+                                  ? context.l10n.adsMinimumHelper(minimumText)
+                                  : null,
+                              errorText: below
+                                  ? context.l10n.adsMinimumError(minimumText)
+                                  : null,
+                              onChanged: (v) => _changed(c, v),
+                            ),
                     ),
                     const SizedBox(height: AppSpaceTokens.s20),
                     Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: AppSpaceTokens.s20,
                       ),
-                      child: EstimatePanel(
-                        currency: c.currency,
-                        budgetMinor: minor ?? 0,
-                        estimate: below ? null : _estimate,
-                        loading: _estimating,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          EstimatePanel(
+                            currency: c.currency,
+                            budgetMinor: minor ?? 0,
+                            estimate: below ? null : _estimate,
+                            loading: _estimating,
+                            price: price,
+                            credit: split,
+                          ),
+                          AdCreditNote(
+                            currency: c.currency,
+                            budgetMinor: below ? 0 : (minor ?? 0),
+                            vatRateBps: c.vat.rateBps,
+                          ),
+                        ],
                       ),
                     ),
                     const SizedBox(height: AppSpaceTokens.s20),
@@ -234,7 +285,11 @@ class _AdAddBudgetScreenState extends ConsumerState<AdAddBudgetScreen> {
                               ? context.l10n.adsTryAgain
                               : context.l10n.adsPayAmount(amountText),
                           message: _message,
-                          onAction: minor == null || below || _estimating
+                          onAction:
+                              minor == null ||
+                                  below ||
+                                  _estimating ||
+                                  (apple && price == null)
                               ? null
                               : () => _payNow(c),
                         ),

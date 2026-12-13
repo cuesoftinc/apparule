@@ -6920,5 +6920,51 @@
   "postNotInterested": "Not Interested",
   "postNotInterestedDone": "Post hidden. You’ll see fewer like it.",
   "postNotInterestedUndo": "Undo",
-  "postNotInterestedFailed": "Couldn’t hide the post. Try again."
+  "postNotInterestedFailed": "Couldn’t hide the post. Try again.",
+  "adsApplePending": "Waiting for the App Store to confirm this purchase. Your budget is added as soon as it does.",
+  "adsIapNote": "You pay through the App Store. Apple collects any tax.",
+  "adsIapBudgetLine": "{amount} of promotion budget",
+  "@adsIapBudgetLine": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "adsIapUnavailable": "The App Store isn’t available right now. Try again in a moment.",
+  "adsPaidVia": "Paid With",
+  "adsPaidWithAppStore": "App Store",
+  "adsIapNotATier": "This budget can’t be bought with the App Store. Choose one of the listed amounts.",
+  "adsPromotionCredit": "Promotion Credit",
+  "adsCreditPays": "Promotion credit pays {credit} of this. You pay {cash}.",
+  "@adsCreditPays": {
+    "placeholders": {
+      "credit": {
+        "type": "String"
+      },
+      "cash": {
+        "type": "String"
+      }
+    }
+  },
+  "adsCreditPaysAll": "Promotion credit pays all of this.",
+  "adsCreditHeld": "You have {amount} in promotion credit. It pays a campaign in full when it covers it.",
+  "@adsCreditHeld": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "adsPayWithCredit": "Pay with Credit",
+  "adsPaidWithCredit": "Promotion Credit",
+  "adsEndCredit": "Unspent {amount} comes back as promotion credit for your next campaign.",
+  "@adsEndCredit": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "adsBoostWithCredit": "Boost with Credit"
 }

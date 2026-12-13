@@ -9,6 +9,7 @@ import 'package:apparule/src/core/utils/app_flavor.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
 import 'package:apparule/src/features/ads/data/ads_repository_api.dart';
 import 'package:apparule/src/features/ads/data/ads_repository_fake.dart';
+import 'package:apparule/src/features/ads/data/iap_store.dart';
 import 'package:apparule/src/features/auth/data/age_consent_repository.dart';
 import 'package:apparule/src/features/auth/data/age_consent_repository_api.dart';
 import 'package:apparule/src/features/auth/data/age_consent_repository_fake.dart';
@@ -240,6 +241,7 @@ List<Override> fakeRepositoryOverrides({
   LiveScaleRepository? liveScaleRepository,
   EventRepository? eventRepository,
   AdsRepository? adsRepository,
+  IapStore? iapStore,
   SafetyRepository? safetyRepository,
   TryOnRepository? tryOnRepository,
   PortraitRepository? portraitRepository,
@@ -516,7 +518,11 @@ List<Override> fakeRepositoryOverrides({
             ? AdsRepositoryApi(dio: _socialDio(ref), store: store)
             : AdsRepositoryFake(
                 viewer: ref.watch(viewerPersonaProvider).username,
+                apple: isIosApp,
               )),
+  ),
+  iapStoreProvider.overrideWith(
+    (ref) => iapStore ?? (apiSocial ? IapStoreStoreKit() : IapStoreFake()),
   ),
   feedRepositoryProvider.overrideWith(
     (ref) =>

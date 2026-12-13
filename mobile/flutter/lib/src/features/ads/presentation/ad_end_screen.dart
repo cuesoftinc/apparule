@@ -108,10 +108,12 @@ class _Body extends StatelessWidget {
   /// The page's buttons drawn under it (an iPad window).
   final List<Widget> actions;
 
-  /// The unspent budget and, with it, the VAT paid on that part (C67).
+  /// The unspent budget and, with it, the VAT paid on that part (C67). What an
+  /// App Store purchase or credit paid for is not refunded; it comes back as
+  /// promotion credit.
   String? _refund(Campaign c) {
     final remaining = c.remainingMinor;
-    if (remaining <= 0) return null;
+    if (remaining <= 0 || c.returnsAsCredit) return null;
     final vat = c.vat.charged && c.budgetMinor > 0
         ? (remaining * c.vat.amountMinor / c.budgetMinor).floor()
         : 0;
@@ -149,7 +151,11 @@ class _Body extends StatelessWidget {
         AdListRow(icon: AppIcons.eye, text: context.l10n.adsEndStopsNow),
         AdListRow(
           icon: AppIcons.creditCard,
-          text: refund == null
+          text: c != null && c.returnsAsCredit && c.remainingMinor > 0
+              ? context.l10n.adsEndCredit(
+                  formatMoney(c.remainingMinor, currency: c.currency),
+                )
+              : refund == null
               ? context.l10n.adsEndNoRefund
               : context.l10n.adsEndRefund(refund),
         ),

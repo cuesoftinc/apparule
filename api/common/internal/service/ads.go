@@ -14,6 +14,7 @@ import (
 
 	"github.com/cuesoftinc/apparule/api/common/internal/ads"
 	"github.com/cuesoftinc/apparule/api/common/internal/currency"
+	"github.com/cuesoftinc/apparule/api/common/internal/iap"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
@@ -142,6 +143,13 @@ func adMinBudget(rates map[string]int64, placements []string) int64 {
 // priced currency the card has no currency and no prices, only the
 // supported currencies to choose from.
 func (s *Services) RateCard(ctx context.Context, p *Principal, cur, region string) (*model.AdRateCard, error) {
+	return s.RateCardFor(ctx, p, cur, region, "")
+}
+
+// RateCardFor is RateCard as a build published through store reads it: the iOS
+// build pays with Apple In-App Purchase, which is USD only, so its card is in
+// USD and names that currency alone.
+func (s *Services) RateCardFor(ctx context.Context, p *Principal, cur, region, store string) (*model.AdRateCard, error) {
 	if _, err := s.adsEligible(ctx, p); err != nil {
 		return nil, err
 	}
@@ -152,12 +160,17 @@ func (s *Services) RateCard(ctx context.Context, p *Principal, cur, region strin
 		if err != nil {
 			return err
 		}
-		for _, c := range codes {
-			if !currency.Known(c) {
-				continue
+		if storeIsApple(store) {
+			codes, cur = []string{iap.Currency}, iap.Currency
+			out.SupportedCurrencies = append(out.SupportedCurrencies, model.AdSupportedCurrency{Currency: iap.Currency, Provider: appleProvider, Available: s.Config.Ads.AppleIAP.Enabled})
+		} else {
+			for _, c := range codes {
+				if !currency.Known(c) {
+					continue
+				}
+				provider := s.adProvider(c)
+				out.SupportedCurrencies = append(out.SupportedCurrencies, model.AdSupportedCurrency{Currency: c, Provider: provider, Available: s.adProviderAvailable(provider)})
 			}
-			provider := s.adProvider(c)
-			out.SupportedCurrencies = append(out.SupportedCurrencies, model.AdSupportedCurrency{Currency: c, Provider: provider, Available: s.adProviderAvailable(provider)})
 		}
 		if cur == "" {
 			if cur, err = advertiserCurrency(ctx, tx, p, codes, region); err != nil || cur == "" {
