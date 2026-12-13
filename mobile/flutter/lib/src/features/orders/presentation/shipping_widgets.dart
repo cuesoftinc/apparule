@@ -9,8 +9,8 @@ import 'package:apparule/src/core/ui/app_surface.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/choice_row.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
-import 'package:apparule/src/core/ui/list_group.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/timeline_connector.dart';
@@ -160,7 +160,9 @@ class ShippingDocuments extends StatelessWidget {
       children: <Widget>[
         Row(
           children: <Widget>[
-            Expanded(child: AppSectionLabel(l10n.shippingLabelHeading)),
+            Expanded(
+              child: AppSectionHead(l10n.shippingLabelHeading, inset: 0),
+            ),
             AppIconButton(
               key: const ValueKey<String>('label-download'),
               icon: AppIcons.download,
@@ -307,7 +309,7 @@ class _ShippingSectionState extends ConsumerState<ShippingSection> {
       key: const ValueKey<String>('shipping-section'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        AppSectionLabel(l10n.shippingHeading),
+        AppSectionHead(l10n.shippingHeading, inset: 0),
         const SizedBox(height: AppSpaceTokens.s12),
         if (_asking)
           Semantics(
@@ -534,7 +536,7 @@ class ShippingDetails extends StatelessWidget {
       key: const ValueKey<String>('shipping-details'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        AppSectionLabel(l10n.shippingDetailsHeading),
+        AppSectionHead(l10n.shippingDetailsHeading, inset: 0),
         const SizedBox(height: AppSpaceTokens.s12),
         AppSurface(
           padding: const EdgeInsets.all(AppLayoutTokens.cardPadding),
@@ -676,7 +678,7 @@ class _PickupAddressCardState extends ConsumerState<PickupAddressCard> {
       key: const ValueKey<String>('pickup-address'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        AppSectionLabel(l10n.pickupHeading),
+        AppSectionHead(l10n.pickupHeading, inset: 0),
         const SizedBox(height: AppSpaceTokens.s12),
         if (!_loaded)
           const Column(
@@ -687,8 +689,9 @@ class _PickupAddressCardState extends ConsumerState<PickupAddressCard> {
         else
           AppSurface(
             padding: EdgeInsets.zero,
-            child: AppListRow(
+            child: AppFlatRow(
               title: address?.name ?? l10n.pickupAdd,
+              inset: AppSpaceTokens.s16,
               detail: address == null
                   ? l10n.pickupAddLine
                   : <String>[

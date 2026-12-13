@@ -19,8 +19,8 @@ import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/confirm_sheet.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
-import 'package:apparule/src/core/ui/list_group.dart';
 import 'package:apparule/src/core/ui/payment_box.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
@@ -481,7 +481,7 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
         OrderTimeline(order: order),
         if (order.shipping?.trackingNumber != null) ...<Widget>[
           const SizedBox(height: AppLayoutTokens.sectionGap),
-          AppSectionLabel(context.l10n.trackingHeading),
+          AppSectionHead(context.l10n.trackingHeading, inset: 0),
           const SizedBox(height: AppSpaceTokens.s12),
           TrackingTimeline(shipping: order.shipping!),
         ],

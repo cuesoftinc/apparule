@@ -82,7 +82,6 @@ void main() {
     const allowed = <String>{
       'core/ui/flat_list.dart',
       'core/ui/app_switch.dart',
-      'core/ui/list_group.dart',
       'features/feed/presentation/composer_screen.dart',
     };
     final found = <String>[
@@ -116,6 +115,17 @@ void main() {
     _expectNoClass(
       RegExp(r'class (_OrderCard|PadCard|_Timeline)\b'),
       'use OrderCard / OrderTimeline / AppSurface(edge: false)',
+    );
+  });
+
+  test('parts nothing used and the deleted twins stay deleted', () {
+    _expectNoClass(
+      RegExp(
+        'class (AppSectionLabel|AppListGroup|AppListRow|AppListSkeleton|'
+        'MediaRow|SnapshotRow|EstimateCard|Countdown|SpringBadge|'
+        r'AppLookCard)\b',
+      ),
+      'use the shared part or delete the new copy',
     );
   });
 }

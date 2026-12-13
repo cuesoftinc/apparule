@@ -9,7 +9,7 @@ import 'package:apparule/src/core/ui/app_select.dart';
 import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/choice_row.dart';
-import 'package:apparule/src/core/ui/list_group.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/status_pill.dart';
@@ -323,7 +323,7 @@ class PadDetailsStep extends StatelessWidget {
               tone: BannerTone.warn,
             ),
           ),
-        AppSectionLabel(l10n.requestDeliveryHeading),
+        AppSectionHead(l10n.requestDeliveryHeading, inset: 0),
         const SizedBox(height: AppLayoutTokens.itemGap),
         field(
           l10n.requestRecipientName,

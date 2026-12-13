@@ -9,9 +9,9 @@ import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/earnings_summary.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/info_row.dart';
-import 'package:apparule/src/core/ui/list_group.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
@@ -312,7 +312,7 @@ class _EarningsBody extends ConsumerWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                AppSectionLabel(l10n.earningsRecentActivity),
+                AppSectionHead(l10n.earningsRecentActivity, inset: 0),
                 const SizedBox(height: AppSpaceTokens.s12),
                 if (earnings.transactions.isEmpty)
                   EmptyState(

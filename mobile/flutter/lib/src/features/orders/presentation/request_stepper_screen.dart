@@ -18,7 +18,7 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/choice_row.dart';
 import 'package:apparule/src/core/ui/confetti_burst.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
-import 'package:apparule/src/core/ui/list_group.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
@@ -1017,7 +1017,7 @@ class _DetailsStep extends StatelessWidget {
           ),
         ],
         const SizedBox(height: AppLayoutTokens.sectionGap),
-        AppSectionLabel(l10n.requestDeliveryHeading),
+        AppSectionHead(l10n.requestDeliveryHeading, inset: 0),
         const SizedBox(height: AppLayoutTokens.itemGap),
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
