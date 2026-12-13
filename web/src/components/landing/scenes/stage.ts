@@ -62,6 +62,8 @@ export interface SceneKit {
   lite: boolean;
   /** Asks the page to draw the scene again (a video frame arrived). */
   invalidate(): void;
+  /** Resolves when the page can spare the main thread for the next heavy step. */
+  ready(): Promise<void>;
   urls: {
     fabric: string;
     photoFront: string;

@@ -18,6 +18,7 @@ import {
   type SceneId,
 } from "./scene-math";
 import { claimGl, dropGl, type GlHolder } from "../gl-slot";
+import { whenScrollQuiet } from "./quiet";
 
 export type SurfaceStatus = "loading" | "ready" | "unavailable";
 
@@ -232,6 +233,8 @@ async function startEngine() {
   loading = abort;
   claimGl(glHolder);
   try {
+    // the engine's code and its models wait for a page that is not being scrolled
+    await whenScrollQuiet(abort.signal);
     const { createEngine } = await import("./engine");
     const lite = matchMedia(PHONE_QUERY).matches;
     const created = await createEngine({
@@ -239,6 +242,7 @@ async function startEngine() {
       lite,
       onDirty: markAllDirty,
       signal: abort.signal,
+      ready: () => whenScrollQuiet(abort.signal),
     });
     if (abort.signal.aborted) {
       created.dispose();
@@ -258,7 +262,9 @@ async function startEngine() {
     // reported, not swallowed: Datadog RUM records console errors, so a device that cannot draw the scenes says why
     console.error(
       `landing scenes: the 3D engine failed to start: ${
-        error instanceof Error ? `${error.name}: ${error.message}` : String(error)
+        error instanceof Error
+          ? `${error.name}: ${error.message}`
+          : String(error)
       }`,
     );
     failed = true;

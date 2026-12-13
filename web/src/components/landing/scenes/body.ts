@@ -293,8 +293,10 @@ export function joinSkin(meshes: Mesh[]): Mesh[] {
 export async function loadBody(
   url: string,
   signal?: AbortSignal,
+  ready?: () => Promise<void>,
 ): Promise<Body> {
-  const model = await loadGltf(url, signal);
+  const model = await loadGltf(url, signal, ready);
+  await ready?.();
   const apparule = (model.userData?.apparule ?? {}) as {
     measurements?: Record<string, number>;
   };

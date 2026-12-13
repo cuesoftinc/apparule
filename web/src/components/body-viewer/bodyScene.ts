@@ -303,9 +303,11 @@ async function fetchObjectUrl(
 export async function loadHdri(
   url: string,
   signal?: AbortSignal,
+  ready?: () => Promise<void>,
 ): Promise<Texture> {
   const objectUrl = await fetchObjectUrl(url, "HDRI", signal);
   try {
+    await ready?.();
     return await new Promise<Texture>((resolve, reject) => {
       new HDRLoader().load(objectUrl, resolve, undefined, (e) =>
         reject(e instanceof Error ? e : new Error(`HDRI failed: ${url}`)),
@@ -316,12 +318,15 @@ export async function loadHdri(
   }
 }
 
+/** `ready` is awaited once the file is here and before it is parsed, so a caller can hold the parse off a scrolling page. */
 export async function loadGltf(
   url: string,
   signal?: AbortSignal,
+  ready?: () => Promise<void>,
 ): Promise<Object3D> {
   const objectUrl = await fetchObjectUrl(url, "Model", signal);
   try {
+    await ready?.();
     return await new Promise<Object3D>((resolve, reject) => {
       new GLTFLoader().load(
         objectUrl,
