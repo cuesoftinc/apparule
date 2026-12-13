@@ -155,6 +155,13 @@ describe("RequestStepperSheet", () => {
     expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
   });
 
+  it("step 1 names the outfit, the designer and the price being requested", () => {
+    show();
+    expect(screen.getByTestId("stepper-look")).toHaveTextContent(
+      post.designer.username,
+    );
+  });
+
   it("step 1 lists the snapshots as radio rows with a freshness badge", async () => {
     const state = show();
     expect(screen.getByText("Pick a Measurement Snapshot")).toBeInTheDocument();

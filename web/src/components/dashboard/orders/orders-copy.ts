@@ -421,7 +421,6 @@ export const DUE_STATUSES: readonly OrderStatus[] = [
   "quoted",
   "paid",
   "in_progress",
-  "shipped",
 ];
 
 /** "Due 28 Dec" over "15 days left", counted in whole calendar days from the viewer's today. */

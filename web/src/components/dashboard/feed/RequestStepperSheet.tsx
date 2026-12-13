@@ -183,6 +183,12 @@ export function RequestStepperSheet({
     value: StepperDetails[K],
   ) => setDetails({ ...details, [key]: value });
   const duplicate = failure?.code === "duplicate_request";
+  // The outfit being requested, named on the first step and again on the review.
+  const lookSubtitle = `${post.designer.username}${
+    post.base_price_cents !== null
+      ? ` · ${formatMoney(post.base_price_cents, post.currency)}`
+      : " · quote on request"
+  }`;
   const footer = createdOrder ? undefined : duplicate ? (
     <Button
       kind="primary"
@@ -307,6 +313,14 @@ export function RequestStepperSheet({
                   {t("Choose the measurements the designer will use.")}
                 </span>
               </legend>
+              <div className="-mx-4 pb-2">
+                <SettingsRow
+                  icon={Shirt}
+                  title={lookName(post.caption)}
+                  subtitle={lookSubtitle}
+                  testId="stepper-look"
+                />
+              </div>
               {!look.takesRequests ? (
                 <NoticeRow
                   icon="alert"
@@ -404,11 +418,7 @@ export function RequestStepperSheet({
                 <SettingsRow
                   icon={Shirt}
                   title={lookName(post.caption)}
-                  subtitle={`${post.designer.username}${
-                    post.base_price_cents !== null
-                      ? ` · ${formatMoney(post.base_price_cents, post.currency)}`
-                      : " · quote on request"
-                  }`}
+                  subtitle={lookSubtitle}
                 />
                 {selectedSession ? (
                   <>
