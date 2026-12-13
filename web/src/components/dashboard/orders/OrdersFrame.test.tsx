@@ -94,6 +94,24 @@ describe("OrdersFrame", () => {
     expect(screen.getByText(/Customer · kiki.adeyemi/)).toBeInTheDocument();
   });
 
+  it("a designer lands on the requests that come to them", () => {
+    designerEnabled = true;
+    show([order("1")]);
+    expect(useOrdersMock).toHaveBeenLastCalledWith("designer");
+    expect(
+      screen.getByRole("tab", { name: "As Designer", selected: true }),
+    ).toBeInTheDocument();
+  });
+
+  it("a designer with nothing waiting lands on their own orders", () => {
+    designerEnabled = true;
+    show([]);
+    expect(useOrdersMock).toHaveBeenLastCalledWith("customer");
+    expect(
+      screen.getByRole("tab", { name: "As Customer", selected: true }),
+    ).toBeInTheDocument();
+  });
+
   it("filter chips narrow the list", async () => {
     show([order("1"), order("2", { status: "delivered" })]);
     await userEvent.click(screen.getByRole("button", { name: "Completed" }));

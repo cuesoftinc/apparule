@@ -52,6 +52,7 @@ import {
   type UnfollowTarget,
 } from "../UnfollowConfirmSheet";
 import { useToasts } from "../toast-context";
+import { useCreateConversation } from "@/controllers/use-create-conversation";
 import { FollowListDialog, type FollowListKind } from "./FollowListDialog";
 import { ProfileBar } from "./ProfileBar";
 import { ReviewsLink } from "../reviews/ReviewsDialog";
@@ -89,6 +90,17 @@ export function ProfileView({ username }: { username: string }) {
     looksMore,
     savedMore,
   } = usePublicProfile(username, account?.username === username);
+  const chat = useCreateConversation();
+  // Message opens the direct chat with this account, ready to type.
+  const message = async () => {
+    const to =
+      profile?.kind === "designer"
+        ? profile.designer.account_id
+        : (profile?.account.id ?? username);
+    const conversation = await chat.create([to]);
+    if (conversation) router.push(`/dashboard/messages/${conversation.id}`);
+    else showToast({ kind: "error", message: N_("Couldn't open the chat") });
+  };
   const [tab, setTab] = useState<ProfileTab>("looks");
   const [dialog, setDialog] = useState<FollowListKind | null>(null);
   const [openPostId, setOpenPostId] = useState<string | null>(null);
@@ -387,8 +399,7 @@ export function ProfileView({ username }: { username: string }) {
                 }
               : {
                   label: N_("Message"),
-                  onClick: () =>
-                    router.push(`/dashboard/messages?with=${username}`),
+                  onClick: () => void message(),
                 }
           }
         />
@@ -444,8 +455,7 @@ export function ProfileView({ username }: { username: string }) {
             ? { label: N_("Share Profile"), onClick: () => void shareProfile() }
             : {
                 label: N_("Message"),
-                onClick: () =>
-                  router.push(`/dashboard/messages?with=${username}`),
+                onClick: () => void message(),
               }
         }
       />

@@ -433,6 +433,8 @@ type UserSummary struct {
 }
 
 type ProfileAccount struct {
+	// ID is the account id a signed-in reader opens a chat with; omitted for a reader who is not signed in.
+	ID             string    `json:"id,omitempty"`
 	Username       string    `json:"username"`
 	DisplayName    string    `json:"display_name"`
 	AvatarURL      *string   `json:"avatar_url"`

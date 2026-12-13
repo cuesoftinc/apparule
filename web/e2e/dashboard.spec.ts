@@ -377,7 +377,7 @@ test("B5/B8: creator upsell → Become a Designer → payout account with Paysta
   await expect(page.getByTestId("composer-publish")).toBeEnabled();
   await page.getByTestId("composer-publish").click();
   await expect(page.getByText("Outfit published")).toBeVisible();
-  await page.waitForURL("**/dashboard");
+  await page.waitForURL(/\/p\/[^/]+$/);
 
   // The post lands on the designer's own B6 grid.
   await page.goto("/dashboard/kiki.adeyemi");

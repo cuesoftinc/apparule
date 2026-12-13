@@ -12,6 +12,7 @@ import { Select } from "./Select";
 import { useCountries } from "@/controllers/use-countries";
 import { countryOptions } from "@/models/entities/reference";
 import { phoneExample } from "@/lib/phone-example";
+import { postalExample } from "@/lib/postal-example";
 import { useT } from "@/i18n/I18nProvider";
 import { tNow, N_ } from "@/i18n/marker";
 
@@ -162,7 +163,7 @@ export function AddressFieldset({
             options={STATE_OPTIONS}
             value={value.state || undefined}
             onValueChange={(state) => set({ state })}
-            placeholder={t("Lagos")}
+            placeholder={t("Select a state")}
             error={errors.state}
             disabled={disabled}
           />
@@ -197,7 +198,7 @@ export function AddressFieldset({
             id={fieldId("postal")}
             value={value.postal_code ?? ""}
             onChange={(e) => set({ postal_code: e.target.value })}
-            placeholder="94107"
+            placeholder={postalExample(value.country) ?? t("Postal code")}
             autoComplete="postal-code"
             error={errors.postal_code}
           />

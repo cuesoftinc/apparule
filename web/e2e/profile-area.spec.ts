@@ -100,7 +100,7 @@ test.describe("desktop 1440", () => {
     await signIn(page);
     await page.goto("/dashboard/tunde.o");
     await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
-    await expect(page.locator('[data-kind="unseen"]').first()).toBeVisible();
+    await expect(page.locator('[data-kind="seen"]').first()).toBeVisible();
     await expect(page.getByText(/Made to Measure/).first()).toBeVisible();
     const followers = page.getByTestId("stat-followers");
     const before = Number((await followers.innerText()).replace(/\D+/g, ""));

@@ -123,10 +123,22 @@ function FrameBody({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { account } = useAuth();
   const designerEnabled = account?.designer.enabled ?? false;
-  const [pickedRole, setRole] = useState<OrdersRole>("customer");
+  const [pickedRole, setRole] = useState<OrdersRole | null>(null);
   const [filter, setFilter] = useState<OrdersFilter>("all");
-  const role: OrdersRole = designerEnabled ? pickedRole : "customer";
+  // A designer lands on the requests that come to them; with none waiting, on their own orders.
+  const role: OrdersRole = designerEnabled
+    ? (pickedRole ?? "designer")
+    : "customer";
   const { orders, loading, error, reload, more } = useOrders(role);
+  if (
+    designerEnabled &&
+    pickedRole === null &&
+    !loading &&
+    !error &&
+    orders.length === 0
+  ) {
+    setRole("customer");
+  }
   const visible = useMemo(
     () => orders.filter((o) => matchesFilter(o.status, filter)),
     [orders, filter],

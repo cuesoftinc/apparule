@@ -29,10 +29,9 @@ describe("ThreadBubble (§8.2b as built)", () => {
   });
 
   it("renders a per-bubble timestamp — bare time today, dated when older (B3 frame)", () => {
-    // UTC-anchored instants: the label is UTC-derived (hydration-stable),
-    // so these expectations hold on any host timezone.
+    // Local-clock instants, so these expectations hold on any host timezone.
     const today = new Date();
-    today.setUTCHours(14, 5, 0, 0);
+    today.setHours(14, 5, 0, 0);
     render(
       <ThreadBubble side="sent" text="hi" timestamp={today.toISOString()} />,
     );
@@ -42,18 +41,18 @@ describe("ThreadBubble (§8.2b as built)", () => {
       <ThreadBubble
         side="received"
         text="ok"
-        timestamp="2026-03-04T13:58:00Z"
+        timestamp={new Date(2026, 2, 4, 13, 58).toISOString()}
       />,
     );
     expect(screen.getByText("Mar 4, 13:58")).toBeInTheDocument();
   });
 
-  it("timestamps derive from UTC — never the host timezone (review P2)", () => {
-    // 23:30Z: any non-UTC host would land this on a different local
-    // wall-clock (and often a different calendar day) — the rendered
-    // label must stay the UTC reading either way, matching SSR output.
+  it("timestamps read the viewer's own clock, as the order Progress list does", () => {
+    // The same instant on a UTC+1 host reads 00:30 the next day: the label
+    // must follow the host clock, never the UTC reading.
+    const at = new Date(2026, 2, 4, 23, 30);
     render(
-      <ThreadBubble side="sent" text="late" timestamp="2026-03-04T23:30:00Z" />,
+      <ThreadBubble side="sent" text="late" timestamp={at.toISOString()} />,
     );
     expect(screen.getByText("Mar 4, 23:30")).toBeInTheDocument();
   });

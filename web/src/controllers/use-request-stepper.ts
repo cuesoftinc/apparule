@@ -42,13 +42,13 @@ export interface StepperFailure {
   message: string;
 }
 
-const REQUIRED_DELIVERY: (keyof DeliveryAddress)[] = [
-  "recipient_name",
-  "phone",
-  "line1",
-  "city",
-  "state",
-  "country",
+const REQUIRED_DELIVERY: { key: keyof DeliveryAddress; label: string }[] = [
+  { key: "recipient_name", label: N_("Recipient name") },
+  { key: "phone", label: N_("Phone") },
+  { key: "line1", label: N_("Address line 1") },
+  { key: "city", label: N_("City") },
+  { key: "state", label: N_("State") },
+  { key: "country", label: N_("Country") },
 ];
 
 /** An earlier order's or the account's country text as its ISO code, which the API checks. */
@@ -95,7 +95,11 @@ export function useRequestStepper(
     targetDate: null,
     delivery: {},
   });
-  const [look, setLook] = useState<LookOptions>({ fabrics: [], colours: [] });
+  const [look, setLook] = useState<LookOptions>({
+    fabrics: [],
+    colours: [],
+    takesRequests: true,
+  });
   const [submitting, setSubmitting] = useState(false);
   const [failure, setFailure] = useState<StepperFailure | null>(null);
   // The API's per-field answer to a refused address, kept until a field is edited.
@@ -202,13 +206,15 @@ export function useRequestStepper(
     [post, details.targetDate],
   );
 
-  const deliveryComplete = REQUIRED_DELIVERY.every(
-    (k) => (details.delivery[k] ?? "").toString().trim().length > 0,
-  );
+  // The required fields still empty, named for the hint under Continue.
+  const missingDelivery = REQUIRED_DELIVERY.filter(
+    ({ key }) => (details.delivery[key] ?? "").toString().trim().length === 0,
+  ).map(({ label }) => label);
+  const deliveryComplete = missingDelivery.length === 0;
 
   const canContinue =
     step === 0
-      ? selectedSession !== null
+      ? selectedSession !== null && look.takesRequests
       : step === 1
         ? deliveryComplete
         : true;
@@ -313,6 +319,7 @@ export function useRequestStepper(
     budgetWarning,
     turnaroundWarning,
     deliveryComplete,
+    missingDelivery,
     canContinue,
     next,
     back,

@@ -10,6 +10,16 @@ import { quoteFor } from "@/lib/thread-quote";
 import { messagesRepo } from "@/models/repositories/messages-repo";
 import { ordersRepo } from "@/models/repositories/orders-repo";
 import { useMorePages } from "./use-more-pages";
+import {
+  pollEvery,
+  useRealtimeConnected,
+  useRealtimeFrames,
+} from "./use-realtime";
+
+/** The thread rereads this often while the socket is down. */
+const THREAD_POLL_MS = 5_000;
+/** Pages read in one reread; a thread longer than this catches up as it is scrolled. */
+const SYNC_PAGES = 10;
 
 const TYPING_MS = 1600;
 
@@ -53,6 +63,7 @@ export function useThread(
     },
   );
   const { start: startMore } = more;
+  const connected = useRealtimeConnected();
   const refused = useRef(onSendRefused);
   useEffect(() => {
     refused.current = onSendRefused;
@@ -83,6 +94,42 @@ export function useThread(
       if (typingTimer.current) clearTimeout(typingTimer.current);
     };
   }, [orderId, attempt, startMore]);
+
+  /** Adds the messages the other party sent since the thread was read. */
+  const syncIncoming = useCallback(async () => {
+    let page = await ordersRepo.messages(orderId);
+    let items = page.items;
+    for (let n = 0; page.next_cursor && n < SYNC_PAGES; n++) {
+      page = await ordersRepo.messages(orderId, page.next_cursor);
+      items = [...items, ...page.items];
+    }
+    const fresh = items.filter((m) => !knownIds.current.has(m.id));
+    if (fresh.length === 0) return;
+    for (const m of fresh) knownIds.current.add(m.id);
+    setMessages((prev) => [
+      ...prev,
+      ...fresh
+        .filter((m) => !prev.some((p) => p.id === m.id))
+        .map((m) => ({ ...m, state: "sent" as const })),
+    ]);
+  }, [orderId]);
+
+  // A socket ping for this order rereads it at once; the poll is the fallback
+  // while the socket is down and the safety net while it is up.
+  useRealtimeFrames((frame) => {
+    if (frame.t === "inbox.updated" && frame.conversation_id === orderId) {
+      void syncIncoming().catch(() => undefined);
+    }
+  });
+  const readable = !loading && !error;
+  useEffect(() => {
+    if (!readable) return;
+    const timer = setInterval(
+      () => void syncIncoming().catch(() => undefined),
+      pollEvery(connected, THREAD_POLL_MS),
+    );
+    return () => clearInterval(timer);
+  }, [readable, connected, syncIncoming]);
 
   /** Read the thread again after a failed first read. */
   const reload = useCallback(() => {

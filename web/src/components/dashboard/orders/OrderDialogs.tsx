@@ -12,6 +12,7 @@ import { DateInput, minDueDate } from "@/components/ui/DateInput";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Sheet } from "@/components/ui/Sheet";
+import { ymd } from "@/components/ads/calendar-days";
 import { inputToMinor, minorToInput } from "@/lib/format";
 import { N_, tNow } from "@/i18n/marker";
 
@@ -72,7 +73,7 @@ export function QuoteDialog({
           setBusy(true);
           onSubmit({
             quoteCents: quoteCents!,
-            dueAt: dueAt.toISOString().slice(0, 10),
+            dueAt: ymd(dueAt),
           }).finally(() => setBusy(false));
         }}
       >
