@@ -5,8 +5,7 @@
 // count (live and replay), host avatar with name and title bottom-left.
 // The viewer chip and badges are display only; the whole tile is the link.
 import clsx from "clsx";
-import Image from "next/image";
-import Link from "next/link";
+import { MediaTile } from "./MediaTile";
 import { CalendarDays, Eye } from "@/components/icons";
 import { formatCount } from "@/lib/format";
 import { Avatar } from "./Avatar";
@@ -54,56 +53,46 @@ export function LiveTile({
     );
   }
   return (
-    <Link
+    <MediaTile
+      fixed
       href={href}
-      data-kind={kind}
-      data-testid="live-tile"
-      className={clsx(
-        "group relative block h-[260px] w-[170px] shrink-0 cursor-pointer overflow-hidden rounded-2xl bg-border/30",
-        "transition-transform duration-120 ease-standard active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100",
-        className,
-      )}
-    >
-      {coverUrl ? (
-        <Image
-          src={coverUrl}
-          alt=""
-          fill
-          sizes="170px"
-          className="object-cover transition-transform duration-120 ease-standard group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
-        />
-      ) : null}
-      <span className="pointer-events-none absolute inset-x-0 bottom-0 h-[120px] bg-gradient-to-b from-scrim/0 to-scrim" />
-      {kind === "upcoming" ? (
-        <span className={clsx(CHIP, "absolute start-2 top-2 bg-scrim")}>
-          <CalendarDays size={12} aria-hidden />
-          {startsLabel}
+      kind={kind}
+      testId="live-tile"
+      cover={coverUrl}
+      sizes="170px"
+      className={className}
+      start={
+        kind === "upcoming" ? (
+          <span className={clsx(CHIP, "bg-scrim")}>
+            <CalendarDays size={12} aria-hidden />
+            {startsLabel}
+          </span>
+        ) : (
+          <span
+            className={clsx(CHIP, kind === "live" ? "bg-live" : "bg-scrim")}
+          >
+            <span aria-hidden className="size-1.5 rounded-pill bg-on-media" />
+            {kind === "live" ? t("LIVE") : t("Replay")}
+          </span>
+        )
+      }
+      end={
+        kind !== "upcoming" && viewers !== undefined ? (
+          <span className={clsx(CHIP, "bg-scrim")}>
+            <Eye size={14} aria-hidden />
+            <span className="tnum">{formatCount(viewers)}</span>
+          </span>
+        ) : null
+      }
+      foot={
+        <span className="flex items-center gap-2">
+          <Avatar size={32} name={hostName} src={hostAvatarUrl} />
+          <span className="flex w-[112px] flex-col text-micro text-on-media">
+            <span className="truncate font-semibold">{hostName}</span>
+            <span className="truncate">{title}</span>
+          </span>
         </span>
-      ) : (
-        <span
-          className={clsx(
-            CHIP,
-            "absolute start-2 top-2",
-            kind === "live" ? "bg-live" : "bg-scrim",
-          )}
-        >
-          <span aria-hidden className="size-1.5 rounded-pill bg-on-media" />
-          {kind === "live" ? t("LIVE") : t("Replay")}
-        </span>
-      )}
-      {kind !== "upcoming" && viewers !== undefined ? (
-        <span className={clsx(CHIP, "absolute end-2 top-2 bg-scrim")}>
-          <Eye size={14} aria-hidden />
-          <span className="tnum">{formatCount(viewers)}</span>
-        </span>
-      ) : null}
-      <span className="absolute bottom-3 start-2.5 flex items-center gap-2">
-        <Avatar size={32} name={hostName} src={hostAvatarUrl} />
-        <span className="flex w-[112px] flex-col text-micro text-on-media">
-          <span className="truncate font-semibold">{hostName}</span>
-          <span className="truncate">{title}</span>
-        </span>
-      </span>
-    </Link>
+      }
+    />
   );
 }
