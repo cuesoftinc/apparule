@@ -27,7 +27,13 @@ import { FinalCallSection } from "./FinalCallSection";
 import { OpenSourceSections } from "./OpenSourceSections";
 import { SelfHostSection } from "./SelfHostSection";
 import { keepDash } from "./dash";
-import { COMMUNITY, FAQ, SELF_HOST } from "../open-source-content";
+import {
+  COMMUNITY,
+  FAQ,
+  OPEN_SOURCE_FOOTER_COLUMN,
+  OPEN_SOURCE_NAV_LINKS,
+  SELF_HOST,
+} from "../open-source-content";
 
 let events: AnalyticsEvent[] = [];
 
@@ -64,6 +70,17 @@ describe("OpenSourceSections", () => {
     for (const section of sections)
       expect(section).toHaveAttribute("data-section");
     expect(container.querySelectorAll("h2")).toHaveLength(5);
+  });
+
+  it("lists the nav and footer links in the page's section order", () => {
+    const { container } = render(<OpenSourceSections />);
+    const page = [...container.querySelectorAll("section[id]")].map(
+      (s) => `#${s.id}`,
+    );
+    expect(OPEN_SOURCE_NAV_LINKS.map((link) => link.href)).toEqual(page);
+    expect(OPEN_SOURCE_FOOTER_COLUMN.links.map((link) => link.href)).toEqual(
+      page,
+    );
   });
 
   it("every clickable thing is a link or a button with a visible focus ring", () => {
