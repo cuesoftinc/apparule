@@ -290,6 +290,12 @@ export function joinSkin(meshes: Mesh[]): Mesh[] {
   return [joined, ...rest];
 }
 
+/** The app's men and neutral models carry their measurement rings as an unlit mesh; the landing draws its own rings. */
+function bakedRing(mesh: Mesh): boolean {
+  const list = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+  return list.some((m) => m.name === "measurement_ring");
+}
+
 export async function loadBody(
   url: string,
   signal?: AbortSignal,
@@ -303,7 +309,7 @@ export async function loadBody(
 
   const found: Mesh[] = [];
   model.traverse((o: Object3D) => {
-    if ((o as Mesh).isMesh) found.push(o as Mesh);
+    if ((o as Mesh).isMesh && !bakedRing(o as Mesh)) found.push(o as Mesh);
   });
   const meshes = joinSkin(found);
 

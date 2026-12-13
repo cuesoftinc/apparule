@@ -78,7 +78,7 @@ async function frame(page, id, size = 120) {
 }
 
 try {
-  const browser = await chromium.launch({ args: ARGS });
+  const browser = await chromium.launch({ channel: "chrome", args: ARGS });
   for (const view of VIEWS)
     for (const theme of ["light", "dark"]) {
       const touch = view.ua !== undefined;

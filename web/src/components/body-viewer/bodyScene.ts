@@ -168,7 +168,22 @@ const DISPOSABLE_MAP_KEYS = [
 
 export function toPhysical(material: Material): MeshPhysicalMaterial {
   if (material instanceof MeshPhysicalMaterial) return material;
-  const source = material as MeshStandardMaterial;
+  // an unlit or basic material (the men and neutral models' measurement rings) has no PBR fields to copy:
+  // it keeps its colour, picture and blending on a physical material instead of crashing the load
+  if (!(material instanceof MeshStandardMaterial)) {
+    const basic = material as Material & {
+      color?: Color;
+      map?: Texture | null;
+    };
+    const physical = new MeshPhysicalMaterial();
+    Material.prototype.copy.call(physical, material);
+    if (basic.color) physical.color.copy(basic.color);
+    physical.map = basic.map ?? null;
+    physical.name = material.name;
+    material.dispose();
+    return physical;
+  }
+  const source = material;
   const physical = new MeshPhysicalMaterial();
   MeshStandardMaterial.prototype.copy.call(physical, source);
   physical.name = source.name;
