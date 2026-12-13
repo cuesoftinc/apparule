@@ -12,7 +12,7 @@ class EmbeddedPagedList<T> extends StatelessWidget {
     required this.itemBuilder,
     required this.onLoadMore,
     required this.onRetry,
-    required this.skeleton,
+    this.skeleton = const SizedBox.shrink(),
     super.key,
   });
 

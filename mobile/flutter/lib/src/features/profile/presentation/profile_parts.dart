@@ -225,8 +225,8 @@ class ProfileHeaderBlockSkeleton extends StatelessWidget {
       children: <Widget>[
         SkeletonTextLine(style: type.name, width: 140),
         const SizedBox(height: AppSpaceTokens.s4),
-        SkeletonTextLine(style: type.body),
-        SkeletonTextLine(style: type.body, width: 200),
+        SkeletonTextLine(style: type.body, width: inline ? 360 : null),
+        if (!inline) SkeletonTextLine(style: type.body, width: 200),
         if (meta) ...<Widget>[
           const SizedBox(height: AppSpaceTokens.s4),
           SkeletonTextLine(style: type.caption, width: 120),

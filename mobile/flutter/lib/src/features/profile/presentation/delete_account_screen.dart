@@ -100,7 +100,9 @@ class DeleteAccountScreen extends ConsumerWidget {
       ),
       if (loading)
         for (var i = 0; i < rows.length; i++)
-          AppInfoRowSkeleton(detailLines: i == rows.length - 1 ? 1 : 2)
+          AppInfoRowSkeleton(
+            detailLines: wide || i == rows.length - 1 ? 1 : 2,
+          )
       else
         ...rows,
       Padding(

@@ -299,14 +299,17 @@ class ReviewCardSkeleton extends StatelessWidget {
               ],
             ),
             Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 SkeletonTextLine(style: type.body),
                 SkeletonTextLine(style: type.body, width: 240),
               ],
             ),
-            const SizedBox(
-              height: AppLayoutTokens.touchTarget,
-              child: Align(
+            SizedBox(
+              // The Report action: its 12 padding above and below a caption.
+              height:
+                  SkeletonTextLine.slot(type.caption) + 2 * AppSpaceTokens.s12,
+              child: const Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: Skeleton.block(width: 64, height: 14),
               ),

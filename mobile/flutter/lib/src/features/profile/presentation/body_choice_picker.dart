@@ -90,6 +90,7 @@ class BodyChoicePickerSkeleton extends StatelessWidget {
                   Expanded(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       spacing: AppSpaceTokens.s2,
                       children: <Widget>[
                         SkeletonTextLine(

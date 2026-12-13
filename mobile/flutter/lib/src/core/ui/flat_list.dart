@@ -432,6 +432,7 @@ class AppFlatSkeletonItem {
         bottom,
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           for (var i = 0; i < lines; i++)
             SkeletonTextLine(

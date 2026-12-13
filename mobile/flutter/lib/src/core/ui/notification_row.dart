@@ -172,6 +172,7 @@ class NotificationRowSkeleton extends StatelessWidget {
                   children: <Widget>[
                     SkeletonTextLine(style: type.name, width: 140),
                     Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         SkeletonTextLine(style: type.caption),
                         SkeletonTextLine(style: type.caption, width: 160),

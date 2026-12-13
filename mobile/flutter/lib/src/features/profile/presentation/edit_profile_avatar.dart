@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
@@ -316,20 +317,34 @@ class _EditProfileAvatarState extends ConsumerState<EditProfileAvatar>
     final l10n = context.l10n;
     final colors = context.appColors;
     final type = context.appType;
-    final image = seedMediaImageOrNull(widget.profile.avatarUrl);
+    final pending = _pending;
+    // The chosen picture shows at once, under the sweep, then the saved
+    // photo takes over.
+    final image = _phase == _Phase.uploading && pending != null
+        ? seedMediaImage(pending)
+        : seedMediaImageOrNull(
+            _phase == _Phase.removing ? null : widget.profile.avatarUrl,
+          );
     const size = AvatarSize.s96;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        // While a photo uploads or goes, the avatar is its own skeleton.
-        if (_busy)
-          Skeleton.block(
-            width: size.dimension,
-            height: size.dimension,
-            round: true,
-          )
-        else
-          Avatar(name: widget.profile.displayName, size: size, image: image),
+        Stack(
+          alignment: Alignment.center,
+          children: <Widget>[
+            Avatar(name: widget.profile.displayName, size: size, image: image),
+            // While a photo goes up or comes off, a skeleton sweep runs over
+            // the avatar.
+            if (_busy)
+              SizedBox.square(
+                dimension: size.dimension,
+                child: const SkeletonFill(
+                  tone: SkeletonTone.onMedia,
+                  radius: AppRadiusTokens.full,
+                ),
+              ),
+          ],
+        ),
         const SizedBox(height: AppSpaceTokens.s4),
         AppTapArea(
           onPressed: _busy ? null : () => unawaited(_change()),

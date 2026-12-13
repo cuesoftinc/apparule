@@ -392,21 +392,14 @@ class _ReadySkeleton extends StatelessWidget {
                       ),
                       Expanded(
                         child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           spacing: AppSpaceTokens.s2,
                           children: <Widget>[
                             SkeletonTextLine(
                               style: type.bodyStrong,
                               width: 180,
                             ),
-                            Column(
-                              children: <Widget>[
-                                SkeletonTextLine(style: type.caption),
-                                SkeletonTextLine(
-                                  style: type.caption,
-                                  width: 200,
-                                ),
-                              ],
-                            ),
+                            SkeletonTextLine(style: type.caption),
                           ],
                         ),
                       ),
