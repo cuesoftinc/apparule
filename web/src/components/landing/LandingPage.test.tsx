@@ -37,6 +37,17 @@ import {
 const PUBLIC = join(__dirname, "../../../public/landing");
 
 describe("LandingPage", () => {
+  it("lists the nav links in the page's section order", () => {
+    const { container } = render(<LandingPage />);
+    const page = [...container.querySelectorAll("main > section[id]")].map(
+      (s) => `#${s.id}`,
+    );
+    const links = NAV_LINKS.map((link) => link.href as string);
+    const positions = links.map((href) => page.indexOf(href));
+    expect(positions).not.toContain(-1);
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+  });
+
   it("renders the frames' sections in order with one h1", () => {
     const { container } = render(<LandingPage />);
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
