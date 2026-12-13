@@ -320,3 +320,15 @@ func TestRetentionBudgetStopsNewPurgesOnlyWhenSet(t *testing.T) {
 		t.Fatal("a run past its budget starts no more purges, and one inside it carries on")
 	}
 }
+
+func TestASweepThatSettlesAfterItsJobKeepsTheJobsError(t *testing.T) {
+	settled := 0
+	s := &Sweeper{Settle: func(context.Context) { settled++ }}
+	boom := errors.New("boom")
+	if err := s.settledAfter(func(context.Context) error { return boom })(context.Background()); !errors.Is(err, boom) {
+		t.Fatalf("error %v, want the job's", err)
+	}
+	if settled != 1 {
+		t.Fatalf("settled %d times, want once", settled)
+	}
+}
