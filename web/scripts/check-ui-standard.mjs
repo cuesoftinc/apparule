@@ -174,6 +174,18 @@ const COPY_RULES = [
       /\bhover:bg-/.test(s),
     "round icon control drawn by hand; use IconButton or iconButtonClass",
   ],
+  [
+    "pill-copy",
+    (s) =>
+      /\binline-flex\b/.test(s) &&
+      /\bh-6\b/.test(s) &&
+      /\brounded-pill\b/.test(s) &&
+      /\bpx-(2|2\.5|3)\b/.test(s) &&
+      /\btext-(micro|caption)\b/.test(s) &&
+      /\bfont-semibold\b/.test(s) &&
+      /\b(bg-|border)/.test(s),
+    "status pill drawn by hand; use PillBadge or StatusPill",
+  ],
 ];
 
 for (const file of files) {

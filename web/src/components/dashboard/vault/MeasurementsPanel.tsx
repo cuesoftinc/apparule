@@ -36,6 +36,7 @@ import { SUPPORT_PATH } from "@/lib/support";
 import { CAPTURE_PHOTOS_NOTE } from "@/lib/account-deletion";
 import { useT } from "@/i18n/I18nProvider";
 import { AccuracyDisclaimer } from "@/components/ui/AccuracyDisclaimer";
+import { PillBadge } from "@/components/ui/StatusPill";
 
 export const HELP_HREF = SUPPORT_PATH;
 export const ACCOUNT_DATA_HREF = "/dashboard/settings/account";
@@ -275,12 +276,9 @@ export function MeasurementsPanel({
               >
                 <span className="text-body text-text">{name}</span>
                 {corrected ? (
-                  <span
-                    data-testid="corrected-chip"
-                    className="inline-flex h-6 items-center rounded-pill bg-accent-tint px-2 text-micro font-semibold text-accent-text"
-                  >
+                  <PillBadge data-testid="corrected-chip" tone="accent">
                     {t("Corrected")}
-                  </span>
+                  </PillBadge>
                 ) : null}
                 {low ? (
                   <span
