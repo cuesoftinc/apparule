@@ -1,7 +1,5 @@
 import 'dart:async';
 
-import 'package:apparule/src/core/ui/skeleton.dart';
-import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/paging/paged_children_view.dart';
@@ -10,6 +8,8 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
@@ -40,12 +40,13 @@ class InquiriesScreen extends ConsumerWidget {
             icon: AppIcons.messages,
             title: l10n.inquiriesEmpty,
           ),
-        AsyncValue(:final value?) => PagedChildrenView<Inquiry>(skeleton: const SizedBox(),
+        AsyncValue(:final value?) => PagedChildrenView<Inquiry>(
           state: value,
           notifier: ref.read(inquiriesProvider.notifier),
           skeleton: const SkeletonFlatRow(value: true),
           padding: EdgeInsets.zero,
           screenInsets: false,
+          systemPadding: true,
           children: <Widget>[
             for (final inquiry in value.items)
               AppFlatRow(
@@ -323,7 +324,7 @@ class _ThreadSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final type = context.appType;
-    final radius = AppRadiusTokens.md;
+    const radius = AppRadiusTokens.md;
     Widget bubble({required bool mine, required double width}) => Align(
       alignment: mine
           ? AlignmentDirectional.centerEnd

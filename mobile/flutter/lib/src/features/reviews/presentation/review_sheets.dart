@@ -8,7 +8,6 @@ import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
-import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton_text.dart';
@@ -167,7 +166,7 @@ class ReviewsList extends ConsumerWidget {
     }
     return SizedBox(
       height: MediaQuery.sizeOf(context).height * _listShare,
-      child: PagedChildrenView<Review>(skeleton: const SizedBox(),
+      child: PagedChildrenView<Review>(
         state: page,
         notifier: notifier,
         skeleton: const ReviewCardSkeleton(),

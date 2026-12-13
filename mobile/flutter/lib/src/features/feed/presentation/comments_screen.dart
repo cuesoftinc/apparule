@@ -16,7 +16,6 @@ import 'package:apparule/src/core/ui/app_composer.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/comment_row.dart';
-import 'package:apparule/src/core/ui/comment_row_skeleton.dart';
 import 'package:apparule/src/core/ui/docked_footer.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/sheet.dart' show kModalDim, sheetCardWidth;
@@ -449,7 +448,7 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
         ),
       ),
       AsyncValue(hasValue: true) when widget.inScroll =>
-        EmbeddedPagedList<PostComment>(skeleton: const SizedBox(),
+        EmbeddedPagedList<PostComment>(
           state: pages!,
           onLoadMore: () => unawaited(ref.read(notifier).loadMore()),
           onRetry: () => unawaited(ref.read(notifier).retry()),
@@ -457,7 +456,7 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
           itemBuilder: (context, comment) =>
               _row(context, comment, now, authorUsername),
         ),
-      AsyncValue(hasValue: true) => PagedListView<PostComment>(skeleton: const SizedBox(),
+      AsyncValue(hasValue: true) => PagedListView<PostComment>(
         state: pages!,
         controller: _scroll,
         screenInsets: widget.showComposer,

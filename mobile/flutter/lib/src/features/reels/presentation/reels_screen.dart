@@ -21,7 +21,6 @@ import 'package:apparule/src/core/ui/reel_player.dart';
 import 'package:apparule/src/core/ui/reel_player_skeleton.dart';
 import 'package:apparule/src/core/ui/reel_video.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
-import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -478,11 +477,16 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     );
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
-      child: ColoredBox(
-        color: ground,
-        child: context.windowClass.hasRail
-            ? _wide(context, dark, feed, stack)
-            : stack,
+      // The page draws its own text, so it brings the Material ancestor
+      // (and the text style) a route outside the shell does not.
+      child: Material(
+        type: MaterialType.transparency,
+        child: ColoredBox(
+          color: ground,
+          child: context.windowClass.hasRail
+              ? _wide(context, dark, feed, stack)
+              : stack,
+        ),
       ),
     );
   }

@@ -168,7 +168,7 @@ class _EventAttendeesScreenState extends ConsumerState<EventAttendeesScreen> {
         ),
       ),
     );
-    return PagedChildrenView<EventAttendee>(skeleton: const SizedBox(),
+    return PagedChildrenView<EventAttendee>(
       state: page,
       notifier: notifier,
       skeleton: const _AttendeeRowsSkeleton(rows: 1),

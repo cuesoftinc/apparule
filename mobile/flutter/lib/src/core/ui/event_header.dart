@@ -299,7 +299,9 @@ class EventHeaderInfoSkeleton extends StatelessWidget {
             radius: 4,
           ),
           const SizedBox(width: AppSpaceTokens.s8),
-          Expanded(child: SkeletonTextBar(style: type.body, width: width)),
+          Expanded(
+            child: SkeletonTextBar(style: type.body, width: width),
+          ),
         ],
       ),
     );

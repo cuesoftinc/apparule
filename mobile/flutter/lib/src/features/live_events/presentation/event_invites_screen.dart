@@ -90,7 +90,7 @@ class _EventInvitesScreenState extends ConsumerState<EventInvitesScreen> {
     final type = context.appType;
     final results = ref.watch(designerSearchProvider(_query));
     final picked = _picked;
-    return PagedChildrenView<EventInvite>(skeleton: const SizedBox(),
+    return PagedChildrenView<EventInvite>(
       state: page,
       notifier: ref.read(eventInvitesProvider(widget.eventId).notifier),
       skeleton: const _InviteRowSkeleton(),

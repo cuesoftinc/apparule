@@ -234,7 +234,7 @@ class _NotificationsBody extends ConsumerWidget {
             ],
           ]),
         ),
-        PagedFooter<AppNotification>(skeleton: const SizedBox(),
+        PagedFooter<AppNotification>(
           state: notifications,
           skeleton: const NotificationRowSkeleton(),
           onRetry: () => unawaited(model.retry()),

@@ -757,7 +757,7 @@ class _Results extends ConsumerWidget {
           <Widget>[
             head(l10n.discoverDesignersTitle),
             _designerList(context, designers.items),
-            PagedFooter<DesignerSummary>(skeleton: const SizedBox(),
+            PagedFooter<DesignerSummary>(
               state: designers,
               onRetry: () => unawaited(designersList!.retry()),
               skeleton: _designerSkeletons(context),

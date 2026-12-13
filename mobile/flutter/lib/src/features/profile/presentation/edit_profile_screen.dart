@@ -349,7 +349,6 @@ class _EditForm extends StatelessWidget {
     onHydrate(profile);
     final l10n = context.l10n;
 
-    const gap = SizedBox(height: AppLayoutTokens.blockGap);
     final name = AppTextField(
       label: l10n.editProfileDisplayName,
       hintText: l10n.fieldHintDisplayName,

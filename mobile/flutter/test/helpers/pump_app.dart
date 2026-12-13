@@ -55,6 +55,7 @@ import 'reduced_motion.dart';
 extension PumpApp on WidgetTester {
   Future<void> pumpApp(
     Widget widget, {
+    bool materialAncestor = true,
     List<Override> overrides = const <Override>[],
     AuthRepository? authRepository,
     AgeConsentRepository? ageConsentRepository,
@@ -144,7 +145,9 @@ extension PumpApp on WidgetTester {
           // Bare core/ui modules use ink responses; the transparent
           // Material supplies the required ancestor without changing
           // screen tests (screens bring their own Scaffold).
-          home: Material(type: MaterialType.transparency, child: widget),
+          home: materialAncestor
+              ? Material(type: MaterialType.transparency, child: widget)
+              : widget,
         ),
       ),
     );

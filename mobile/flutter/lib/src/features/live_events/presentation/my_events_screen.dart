@@ -133,7 +133,7 @@ class _MyEventsScreenState extends ConsumerState<MyEventsScreen> {
         ],
       );
     }
-    return PagedChildrenView<Event>(skeleton: const SizedBox(),
+    return PagedChildrenView<Event>(
       state: page,
       notifier: notifier,
       skeleton: const EventRowsFooterSkeleton(),

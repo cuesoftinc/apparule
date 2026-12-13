@@ -9,8 +9,9 @@ import 'package:material_ui/material_ui.dart';
 /// the author row, two caption lines and the audio line above the floating
 /// tab bar, the progress track), so nothing moves when the Reel arrives.
 /// Sizes follow the loaded rows: the sound toggle's 48 slot, five 48 wide
-/// rail actions with a glyph and a count and the ⋯ with a glyph only, a 44 author ring, a 20 caption line
-/// and an 18 audio line. [card] is the player inside a window with a rail.
+/// rail actions with a glyph and a count and the ⋯ with a glyph only, a 44
+/// author ring, a 20 caption line and an 18 audio line. [card] is the player
+/// inside a window with a rail.
 class ReelPlayerSkeleton extends StatelessWidget {
   const ReelPlayerSkeleton({this.card = false, super.key});
 

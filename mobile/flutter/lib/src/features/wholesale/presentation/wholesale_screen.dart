@@ -1,8 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:apparule/src/core/ui/skeleton.dart';
-import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
@@ -16,6 +14,8 @@ import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/share_origin.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -681,13 +681,13 @@ class _CollectionSkeleton extends StatelessWidget {
           SkeletonTextBar(style: type.heading, width: 200),
           const SizedBox(height: AppSpaceTokens.s8),
           SkeletonTextBar(style: type.body, width: 160),
-          SkeletonTextBar(style: type.body, width: 120),
+          SkeletonTextBar(style: type.body),
           const SizedBox(height: AppSpaceTokens.s16),
           const SkeletonPillButton(),
           const LiveSectionHeadSkeleton(width: 72),
           look(),
           look(),
-          const LiveSectionHeadSkeleton(width: 96),
+          const LiveSectionHeadSkeleton(),
           SkeletonTextBar(style: type.body, width: 200),
           const SizedBox(height: AppSpaceTokens.s12),
           SkeletonLabeledField(

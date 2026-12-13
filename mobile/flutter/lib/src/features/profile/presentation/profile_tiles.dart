@@ -342,7 +342,7 @@ class ProfileTabSliver extends ConsumerWidget {
               );
             }),
           ),
-          PagedFooter<ProfileTileData>(skeleton: const SizedBox(),
+          PagedFooter<ProfileTileData>(
             state: state,
             gridDelegate: photoGridDelegate(columns: _columns),
             skeleton: const Skeleton(kind: SkeletonKind.tile),

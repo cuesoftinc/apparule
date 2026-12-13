@@ -25,10 +25,11 @@ class PagedSliversView<T> extends StatelessWidget {
     required this.state,
     required this.notifier,
     required this.slivers,
-    this.skeleton = const SizedBox.shrink(),
+    required this.skeleton,
     this.onRefresh,
     this.padding = const EdgeInsets.only(bottom: AppSpaceTokens.s24),
     this.screenInsets = true,
+    this.systemPadding = false,
     super.key,
   });
 
@@ -44,11 +45,13 @@ class PagedSliversView<T> extends StatelessWidget {
   final Future<void> Function()? onRefresh;
   final EdgeInsetsGeometry padding;
   final bool screenInsets;
+  final bool systemPadding;
 
   @override
   Widget build(BuildContext context) => AppRefreshScrollView(
     padding: padding,
     screenInsets: screenInsets,
+    systemPadding: systemPadding,
     onRefresh: onRefresh ?? notifier.refresh,
     onNearEnd: () => unawaited(Future<void>.microtask(notifier.loadMore)),
     slivers: <Widget>[
@@ -68,10 +71,11 @@ class PagedChildrenView<T> extends StatelessWidget {
     required this.state,
     required this.notifier,
     required this.children,
-    this.skeleton = const SizedBox.shrink(),
+    required this.skeleton,
     this.onRefresh,
     this.padding = const EdgeInsets.only(bottom: AppSpaceTokens.s24),
     this.screenInsets = true,
+    this.systemPadding = false,
     super.key,
   });
 
@@ -82,6 +86,7 @@ class PagedChildrenView<T> extends StatelessWidget {
   final Future<void> Function()? onRefresh;
   final EdgeInsetsGeometry padding;
   final bool screenInsets;
+  final bool systemPadding;
 
   @override
   Widget build(BuildContext context) => PagedSliversView<T>(
@@ -91,6 +96,7 @@ class PagedChildrenView<T> extends StatelessWidget {
     onRefresh: onRefresh,
     padding: padding,
     screenInsets: screenInsets,
+    systemPadding: systemPadding,
     slivers: <Widget>[
       SliverList(delegate: SliverChildListDelegate(children)),
     ],
@@ -104,7 +110,7 @@ class PagedFillMore<T> extends StatelessWidget {
   const PagedFillMore({
     required this.state,
     required this.notifier,
-    this.skeleton = const SizedBox.shrink(),
+    required this.skeleton,
     super.key,
   });
 

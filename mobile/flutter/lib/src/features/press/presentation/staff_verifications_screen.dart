@@ -1,7 +1,5 @@
 import 'dart:async';
 
-import 'package:apparule/src/core/ui/skeleton.dart';
-import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
@@ -13,6 +11,8 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -151,7 +151,7 @@ class _StaffVerificationsScreenState
                     title: l10n.staffVerificationsEmpty,
                   ),
                 AsyncValue(:final value?) =>
-                  PagedChildrenView<StaffVerification>(skeleton: const SizedBox(),
+                  PagedChildrenView<StaffVerification>(
                     state: value,
                     notifier: ref.read(
                       staffQueueProvider((_kind, _state)).notifier,
@@ -334,7 +334,7 @@ class _QueueItemSkeleton extends StatelessWidget {
             ],
           ),
           SkeletonTextBar(style: type.body, width: 200),
-          SkeletonTextBar(style: type.body, width: 120),
+          SkeletonTextBar(style: type.body),
           SkeletonTextBar(style: type.body, width: 160),
           SkeletonTextBar(style: type.body, width: 140),
           const Row(

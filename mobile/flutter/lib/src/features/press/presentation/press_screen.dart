@@ -1,7 +1,5 @@
 import 'dart:async';
 
-import 'package:apparule/src/core/ui/skeleton.dart';
-import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
@@ -10,6 +8,7 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
+import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -43,7 +42,7 @@ class PressScreen extends ConsumerWidget {
         _ => LiveFormSkeleton(
           fields: <Widget>[
             const SkeletonLabeledField(labelWidth: 64),
-            const SkeletonLabeledField(labelWidth: 96),
+            const SkeletonLabeledField(),
             const SkeletonLabeledField(labelWidth: 72),
             const SkeletonLabeledField(labelWidth: 64),
             SkeletonLabeledField(
@@ -283,7 +282,7 @@ class _PressBodyState extends ConsumerState<_PressBody> {
         children: children,
       );
     }
-    return PagedChildrenView<Accreditation>(skeleton: const SizedBox(),
+    return PagedChildrenView<Accreditation>(
       state: loaded,
       notifier: ref.read(myAccreditationsProvider.notifier),
       skeleton: const SkeletonFlatRow(),

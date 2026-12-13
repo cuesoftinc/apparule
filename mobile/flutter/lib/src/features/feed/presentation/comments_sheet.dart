@@ -5,7 +5,6 @@ import 'package:apparule/src/core/paging/embedded_paged_list.dart';
 import 'package:apparule/src/core/paging/paged_notifier.dart';
 import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/ui/comment_row.dart';
-import 'package:apparule/src/core/ui/comment_row_skeleton.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/error_state.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
@@ -152,7 +151,7 @@ class CommentsBody extends ConsumerWidget {
               height: 280,
               child: EmptyStateBody(kind: EmptyStateKind.comments),
             )
-          : EmbeddedPagedList<CommentLine>(skeleton: const SizedBox(),
+          : EmbeddedPagedList<CommentLine>(
               state: pages,
               onLoadMore: () => unawaited(ref.read(notifier).loadMore()),
               onRetry: () => unawaited(ref.read(notifier).retry()),

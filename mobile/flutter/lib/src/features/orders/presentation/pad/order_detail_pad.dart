@@ -8,7 +8,6 @@ import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
-import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/app_select.dart';
 import 'package:apparule/src/core/ui/app_surface.dart';
 import 'package:apparule/src/core/ui/badge.dart';
@@ -311,13 +310,13 @@ class PadOrderDetailSkeleton extends StatelessWidget {
     return _OrderColumns(
       physics: const NeverScrollableScrollPhysics(),
       // The measurements and delivery cards under the story.
-      below: Column(
+      below: const Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpaceTokens.s16,
         children: <Widget>[
           AppSurface(
-            padding: const EdgeInsets.all(AppLayoutTokens.cardPadding),
-            child: const Column(
+            padding: EdgeInsets.all(AppLayoutTokens.cardPadding),
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: AppSpaceTokens.s24,
               children: <Widget>[

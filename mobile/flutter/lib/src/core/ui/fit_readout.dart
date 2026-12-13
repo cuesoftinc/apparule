@@ -101,8 +101,8 @@ class AppFitReadout extends StatelessWidget {
 }
 
 /// AppFitReadoutSkeleton — [AppFitReadout]'s loading layout (the
-/// wrapping block): the same hairline card on the same padding with its 28 px status
-/// disc and its title and detail lines.
+/// wrapping block): the same hairline card on the same padding with its 28
+/// px status disc and its title and detail lines.
 class AppFitReadoutSkeleton extends StatelessWidget {
   const AppFitReadoutSkeleton({super.key});
 

@@ -1,7 +1,5 @@
 import 'dart:async';
 
-import 'package:apparule/src/core/ui/skeleton.dart';
-import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -9,6 +7,7 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -43,7 +42,7 @@ class WholesaleSettingsScreen extends ConsumerWidget {
           intro: 2,
           fields: <Widget>[
             const SkeletonFlatRow(),
-            const SkeletonLabeledField(labelWidth: 96),
+            const SkeletonLabeledField(),
             const SkeletonLabeledField(labelWidth: 80),
             SkeletonLabeledField(
               labelWidth: 72,

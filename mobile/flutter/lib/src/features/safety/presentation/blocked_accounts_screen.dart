@@ -58,7 +58,7 @@ class BlockedAccountsScreen extends ConsumerWidget {
               body: l10n.blockedAccountsEmptyBody,
             ),
           ),
-          AsyncValue(:final value?) => PagedListView<BlockedAccount>(skeleton: const SizedBox(),
+          AsyncValue(:final value?) => PagedListView<BlockedAccount>(
             state: value,
             padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
             skeleton: const _BlockedRowSkeleton(),

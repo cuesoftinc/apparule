@@ -6,7 +6,6 @@ import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_form.dart';
-import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
@@ -518,7 +517,7 @@ class _FlatRowSkeleton extends StatelessWidget {
                 ],
               ),
             ),
-            if (value) Skeleton.block(width: 72, height: 12),
+            if (value) const Skeleton.block(width: 72, height: 12),
             switch (end) {
               AppFlatSkeletonEnd.none => const SizedBox.shrink(),
               AppFlatSkeletonEnd.chevron => const SizedBox.square(

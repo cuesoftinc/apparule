@@ -12,7 +12,7 @@ class PagedFooter<T> extends StatelessWidget {
   const PagedFooter({
     required this.state,
     required this.onRetry,
-    this.skeleton = const SizedBox.shrink(),
+    required this.skeleton,
     this.gridDelegate,
     this.skeletonCount = 6,
     super.key,
@@ -71,13 +71,14 @@ class PagedListView<T> extends StatelessWidget {
     required this.itemBuilder,
     required this.onLoadMore,
     required this.onRetry,
-    this.skeleton = const SizedBox.shrink(),
+    required this.skeleton,
     this.onRefresh,
     this.header,
     this.separatorBuilder,
     this.padding = EdgeInsets.zero,
     this.reverse = false,
     this.screenInsets = true,
+    this.systemPadding = false,
     this.controller,
     super.key,
   });
@@ -86,6 +87,7 @@ class PagedListView<T> extends StatelessWidget {
   final Widget Function(BuildContext context, T item, int index) itemBuilder;
   final Widget Function(BuildContext context, int index)? separatorBuilder;
   final bool screenInsets;
+  final bool systemPadding;
   final VoidCallback onLoadMore;
   final VoidCallback onRetry;
 
@@ -107,6 +109,7 @@ class PagedListView<T> extends StatelessWidget {
       reverse: reverse,
       padding: padding,
       screenInsets: screenInsets,
+      systemPadding: systemPadding,
       onRefresh: onRefresh,
       onNearEnd: _asks(state) ? onLoadMore : null,
       slivers: <Widget>[
@@ -141,7 +144,7 @@ class PagedGridView<T> extends StatelessWidget {
     required this.gridDelegate,
     required this.onLoadMore,
     required this.onRetry,
-    this.skeleton = const SizedBox.shrink(),
+    required this.skeleton,
     this.onRefresh,
     this.header,
     this.padding = EdgeInsets.zero,

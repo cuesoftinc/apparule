@@ -251,9 +251,10 @@ class _HomeList extends ConsumerWidget {
           ),
         ],
       ),
-      AsyncValue(:final value?) => PagedListView<FeedItem>(skeleton: const SizedBox(),
+      AsyncValue(:final value?) => PagedListView<FeedItem>(
         state: value,
-        padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
+        screenInsets: false,
+        systemPadding: true,
         header: trayWidget(StoryTrayState.defaultState),
         onRefresh: () => runAction(
           context,
@@ -380,7 +381,7 @@ class _WideHomeList extends ConsumerWidget {
                 ),
               ),
             ),
-          AsyncValue(:final value?) => PagedListView<FeedItem>(skeleton: const SizedBox(),
+          AsyncValue(:final value?) => PagedListView<FeedItem>(
             state: value,
             padding: const EdgeInsets.only(bottom: AppSpaceTokens.s24),
             header: trayRow(StoryTrayState.defaultState),

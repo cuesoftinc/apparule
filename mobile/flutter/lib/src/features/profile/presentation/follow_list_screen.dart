@@ -6,7 +6,6 @@ import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/paging/paged_views.dart';
-import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
@@ -227,7 +226,7 @@ class _FollowList extends ConsumerWidget {
     void loadMore() => unawaited(ref.read(notifier).loadMore());
     void retry() => unawaited(ref.read(notifier).retry());
     if (!isYouWide(context)) {
-      return PagedListView<UserSummary>(skeleton: const SizedBox(),
+      return PagedListView<UserSummary>(
         state: pages,
         padding: padding,
         onRefresh: refresh,
@@ -252,7 +251,7 @@ class _FollowList extends ConsumerWidget {
           loadingMore: pages.loadingMore,
           loadMoreError: pages.loadMoreError,
         );
-        return PagedListView<int>(skeleton: const SizedBox(),
+        return PagedListView<int>(
           state: lines,
           padding: padding,
           onRefresh: refresh,

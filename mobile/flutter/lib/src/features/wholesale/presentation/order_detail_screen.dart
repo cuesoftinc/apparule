@@ -1,7 +1,5 @@
 import 'dart:async';
 
-import 'package:apparule/src/core/ui/skeleton.dart';
-import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
@@ -12,6 +10,8 @@ import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -234,7 +234,7 @@ class _WholesaleOrderScreenState extends ConsumerState<WholesaleOrderScreen> {
 }
 
 /// An order or sample page while it loads, in the loaded layout: the name
-/// beside its state badge, the summary lines, [lines] rows and two buttons.
+/// beside its state badge, the summary lines, `lines` rows and two buttons.
 class _OrderSkeleton extends StatelessWidget {
   const _OrderSkeleton();
 
@@ -255,7 +255,7 @@ class _OrderSkeleton extends StatelessWidget {
           ),
           const SizedBox(height: AppSpaceTokens.s4),
           SkeletonTextBar(style: type.bodyStrong, width: 200),
-          SkeletonTextBar(style: type.body, width: 120),
+          SkeletonTextBar(style: type.body),
           const SizedBox(height: AppSpaceTokens.s8),
           const SkeletonFlatRow(value: true, chevron: false),
           const SkeletonFlatRow(value: true, chevron: false),

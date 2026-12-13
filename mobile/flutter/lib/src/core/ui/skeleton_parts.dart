@@ -91,7 +91,7 @@ class SkeletonLabeledField extends StatelessWidget {
 }
 
 /// A `Button` before it loads: the [size]'s height, the corners the button
-/// draws on this platform, full width when [expand].
+/// draws on this platform, full width when `expand`.
 class SkeletonPillButton extends StatelessWidget {
   const SkeletonPillButton({
     this.size = ButtonSize.md,

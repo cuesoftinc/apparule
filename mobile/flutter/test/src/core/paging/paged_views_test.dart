@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/paging/paged_views.dart';
+import 'package:apparule/src/core/paging/tick_spinner.dart';
 import 'package:flutter/cupertino.dart' show CupertinoSliverRefreshControl;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,6 +17,7 @@ void main() {
     Future<void> Function()? onRefresh,
   }) => PagedListView<int>(
     state: state,
+    skeleton: const SizedBox(height: 100),
     screenInsets: false,
     itemBuilder: (context, item, index) =>
         SizedBox(height: 100, child: Text('row $item')),
@@ -112,58 +114,58 @@ void main() {
     expect(retried, 1);
   });
 
-  testWidgets('iOS pulls with the Cupertino control and refreshes', (
-    tester,
-  ) async {
-    final done = Completer<void>();
-    var refreshed = 0;
-    await pumpComponent(
-      tester,
-      list(
-        ids(10),
-        onLoadMore: () {},
-        onRefresh: () {
-          refreshed++;
-          return done.future;
-        },
-      ),
-      platform: TargetPlatform.iOS,
-    );
-    expect(
-      find.byType(CupertinoSliverRefreshControl, skipOffstage: false),
-      findsOneWidget,
-    );
-    expect(find.byType(RefreshIndicator), findsNothing);
-    await tester.drag(find.byType(Scrollable), const Offset(0, 600));
-    for (var i = 0; i < 20; i++) {
-      await tester.pump(const Duration(milliseconds: 50));
-    }
-    expect(refreshed, 1);
-    done.complete();
-    await tester.pump(const Duration(seconds: 2));
-    expect(tester.takeException(), isNull);
-  });
+  for (final platform in <TargetPlatform>[
+    TargetPlatform.iOS,
+    TargetPlatform.android,
+  ]) {
+    testWidgets("${platform.name}: the pull is Instagram's, one control, and "
+        'refreshes only past the mark', (tester) async {
+      final done = Completer<void>();
+      var refreshed = 0;
+      await pumpComponent(
+        tester,
+        list(
+          ids(10),
+          onLoadMore: () {},
+          onRefresh: () {
+            refreshed++;
+            return done.future;
+          },
+        ),
+        platform: platform,
+      );
+      expect(
+        find.byType(CupertinoSliverRefreshControl, skipOffstage: false),
+        findsOneWidget,
+      );
+      expect(find.byType(RefreshIndicator), findsNothing);
 
-  testWidgets('Android pulls with the Material indicator and refreshes', (
-    tester,
-  ) async {
-    var refreshed = 0;
-    await pumpComponent(
-      tester,
-      list(
-        ids(10),
-        onLoadMore: () {},
-        onRefresh: () async => refreshed++,
-      ),
-    );
-    expect(find.byType(RefreshIndicator), findsOneWidget);
-    expect(
-      find.byType(CupertinoSliverRefreshControl, skipOffstage: false),
-      findsNothing,
-    );
-    await tester.fling(find.byType(Scrollable), const Offset(0, 300), 1000);
-    await tester.pumpAndSettle();
-    expect(refreshed, 1);
+      // Short of the mark: it lets go without refreshing. A finger drag
+      // moves the list by about half of what it travels past the edge.
+      await tester.drag(find.byType(Scrollable), const Offset(0, 40));
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(refreshed, 0);
+
+      await tester.drag(find.byType(Scrollable), const Offset(0, 600));
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(refreshed, 1);
+      done.complete();
+      await tester.pump(const Duration(seconds: 2));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  test('the ticks fill one by one and arm at six of eight', () {
+    expect(ticksFor(0), 0);
+    expect(ticksFor(fullPull / tickCount), 1);
+    expect(ticksFor(triggerPull), 6);
+    expect(ticksFor(fullPull), tickCount);
+    expect(ticksFor(fullPull * 3), tickCount);
+    expect(triggerPull / fullPull * tickCount, 6);
   });
 
   testWidgets('a thread (reverse) asks for older rows when scrolled up', (
@@ -174,6 +176,7 @@ void main() {
       tester,
       PagedListView<int>(
         state: ids(40, next: 'older'),
+        skeleton: const SizedBox(height: 100),
         reverse: true,
         screenInsets: false,
         itemBuilder: (context, item, index) =>

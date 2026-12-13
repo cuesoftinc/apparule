@@ -407,7 +407,7 @@ class _Body extends ConsumerWidget {
     }
 
     final notifier = ref.read(adsCampaignsProvider.notifier);
-    return PagedChildrenView<Campaign>(skeleton: const SizedBox(),
+    return PagedChildrenView<Campaign>(
       state: page,
       skeleton: const SkeletonRow(kind: SkeletonRowKind.campaign),
       notifier: notifier,

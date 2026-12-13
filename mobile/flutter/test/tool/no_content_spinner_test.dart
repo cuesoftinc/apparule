@@ -15,8 +15,8 @@ const Set<String> _allowed = <String>{
 };
 
 final RegExp _spinner = RegExp(
-  r'CircularProgressIndicator|'
-  r'CupertinoActivityIndicator|RefreshProgressIndicator|'
+  'CircularProgressIndicator|'
+  'CupertinoActivityIndicator|RefreshProgressIndicator|'
   r'\bAppSpinner\b|\bLoadingState\(',
 );
 
