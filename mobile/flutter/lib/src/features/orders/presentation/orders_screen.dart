@@ -138,7 +138,7 @@ const double _cardGap = AppLayoutTokens.itemGap;
 const double _thumb = 64;
 const EdgeInsets _cardPadding = EdgeInsets.all(AppLayoutTokens.cardPadding);
 
-/// One order card before it loads: [_OrderCard]'s surface, padding and
+/// One order card before it loads: [_OrderListItem]'s surface, padding and
 /// spacing around a 56 px thumbnail, two lines, the status pill and the
 /// action.
 class _OrderCardSkeleton extends StatelessWidget {
@@ -308,7 +308,7 @@ class _OrdersBody extends ConsumerWidget {
                     ref.read(ordersViewModelProvider.notifier).retry(),
                   ),
                   itemBuilder: (context, order, index) =>
-                      _OrderCard(order: order, disambiguate: disambiguate),
+                      _OrderListItem(order: order, disambiguate: disambiguate),
                 ),
         ),
       ],
@@ -316,8 +316,8 @@ class _OrdersBody extends ConsumerWidget {
   }
 }
 
-class _OrderCard extends StatelessWidget {
-  const _OrderCard({required this.order, required this.disambiguate});
+class _OrderListItem extends StatelessWidget {
+  const _OrderListItem({required this.order, required this.disambiguate});
 
   final Order order;
   final bool disambiguate;
