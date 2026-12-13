@@ -605,6 +605,38 @@ void main() {
       expect(events.created!['country'], '');
     });
 
+    testWidgets('the date starts tomorrow once the default time has passed', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        const EventCreateScreen(),
+        StubLive(),
+        StubEvents(),
+        viewer: _viewer(designer: true),
+        now: DateTime(2026, 12, 6, 20),
+      );
+      expect(find.text('Mon 7 Dec'), findsOneWidget);
+    });
+
+    testWidgets('Back asks before it drops what was typed', (tester) async {
+      final events = StubEvents();
+      await _pump(
+        tester,
+        const EventCreateScreen(),
+        StubLive(),
+        events,
+        viewer: _viewer(designer: true),
+        now: DateTime(2026, 12, 6, 12),
+      );
+      await tester.enterText(find.byType(EditableText).at(0), 'Ankara Night');
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Back').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Discard this event?'), findsOneWidget);
+      expect(find.text('Ankara Night'), findsOneWidget);
+    });
+
     testWidgets('a venue with no city says what to fix and keeps the form', (
       tester,
     ) async {

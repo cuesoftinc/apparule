@@ -514,7 +514,7 @@ class _CameraStep extends StatelessWidget {
                 tooDark: state.tooDark,
                 guide: counting
                     ? CaptureGuide.countdown
-                    : state.cameraReady
+                    : state.cameraReady && !state.awaitingLight
                     ? CaptureGuide.ready
                     : CaptureGuide.searching,
                 countdown: state.countdown ?? CountdownCount.three,
@@ -564,7 +564,7 @@ class _CameraStep extends StatelessWidget {
           ? l10n.captureShutterDarkA11y
           : l10n.captureShutterLabel,
       onMedia: true,
-      onPressed: state.cameraReady && !state.tooDark
+      onPressed: state.cameraReady && !state.tooDark && !state.awaitingLight
           ? () => unawaited(viewModel.captureNow())
           : null,
     );

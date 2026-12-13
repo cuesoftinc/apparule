@@ -142,6 +142,7 @@ func (s *Services) decorateEvents(ctx context.Context, tx pgx.Tx, p *Principal, 
 	for _, e := range events {
 		x := extras[e.ID]
 		e.Ticketing, e.Lineup, e.MyInvite = x.Ticketing, x.Lineup, x.MyInvite
+		e.IsHost = ownsEvent(e, p)
 	}
 	return nil
 }
