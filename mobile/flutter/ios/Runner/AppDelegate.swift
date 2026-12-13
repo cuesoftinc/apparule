@@ -1,6 +1,7 @@
 import AuthenticationServices
 import DeviceCheck
 import Flutter
+import Network
 import UIKit
 
 @main
@@ -16,6 +17,9 @@ import UIKit
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "AppAttestChannel") {
       AppAttestChannel.register(with: registrar.messenger())
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "ReducedDataChannel") {
+      ReducedDataChannel.register(with: registrar.messenger())
     }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "AppleSignInChannel") {
       AppleSignInChannel.register(with: registrar.messenger())
@@ -195,5 +199,27 @@ final class AppAttestChannel {
     @unknown default: name = "UNKNOWN_ERROR"
     }
     return FlutterError(code: name, message: nil, details: nil)
+  }
+}
+
+// Reduced data for lib/src/core/video/reduced_data.dart: isReduced is true
+// under Low Data Mode (the path is constrained) or Low Power Mode, when feed
+// videos hold their poster until tapped.
+final class ReducedDataChannel {
+  static let name = "io.cuesoft.apparule/reduced_data"
+  private static let monitor = NWPathMonitor()
+  private static var constrained = false
+
+  static func register(with messenger: FlutterBinaryMessenger) {
+    monitor.pathUpdateHandler = { path in constrained = path.isConstrained }
+    monitor.start(queue: DispatchQueue(label: "reduced-data"))
+    let channel = FlutterMethodChannel(name: name, binaryMessenger: messenger)
+    channel.setMethodCallHandler { call, result in
+      if call.method == "isReduced" {
+        result(constrained || ProcessInfo.processInfo.isLowPowerModeEnabled)
+      } else {
+        result(FlutterMethodNotImplemented)
+      }
+    }
   }
 }
