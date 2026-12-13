@@ -9,6 +9,7 @@ import type { Reel, ReelsTab } from "@/models/entities/reel";
 import {
   engagementStore,
   followStore,
+  hiddenStore,
   seedEngagement,
   seedFollows,
   setEngagement,
@@ -77,32 +78,37 @@ export function useReels(tab: ReelsTab, options: UseReelsOptions = {}) {
   const [stored, setList] = useState<ListState>(INITIAL);
   const engagement = useStoreItems(engagementStore);
   const followed = useStoreItems(followStore);
+  const hidden = useStoreItems(hiddenStore);
   const list = useMemo<ListState>(
     () => ({
       ...stored,
-      reels: stored.reels.map((r) => {
-        const shown = withEngagement(r, engagement);
-        const follow = withFollow(
-          {
-            username: r.designer.username,
-            viewer_follows: r.designer.viewer_follows,
-          },
-          followed,
-        );
-        return follow.viewer_follows === r.designer.viewer_follows
-          ? shown
-          : {
-              ...shown,
-              designer: {
-                ...shown.designer,
-                viewer_follows: follow.viewer_follows,
-              },
-            };
-      }),
+      reels: stored.reels
+        .filter((r) => hidden.get(r.id)?.hidden !== true)
+        .map((r) => {
+          const shown = withEngagement(r, engagement);
+          const follow = withFollow(
+            {
+              username: r.designer.username,
+              viewer_follows: r.designer.viewer_follows,
+            },
+            followed,
+          );
+          return follow.viewer_follows === r.designer.viewer_follows
+            ? shown
+            : {
+                ...shown,
+                designer: {
+                  ...shown.designer,
+                  viewer_follows: follow.viewer_follows,
+                },
+              };
+        }),
     }),
-    [stored, engagement, followed],
+    [stored, engagement, followed, hidden],
   );
-  const [index, setIndexState] = useState(0);
+  const [indexState, setIndexState] = useState(0);
+  // A hidden Reel leaves the list and the next one slides into its place; the last one steps back.
+  const index = Math.min(indexState, Math.max(list.reels.length - 1, 0));
   const [tabKey, setTabKey] = useState(tab);
   const watched = useRef(new Map<string, number>());
   const loadingMoreRef = useRef(false);

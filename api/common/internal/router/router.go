@@ -160,6 +160,8 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		"DELETE /api/v1/posts/{id}/like":            h.Like(false),
 		"POST /api/v1/posts/{id}/save":              h.Save(true),
 		"DELETE /api/v1/posts/{id}/save":            h.Save(false),
+		"POST /api/v1/posts/{id}/not-interested":    h.NotInterested(true),
+		"DELETE /api/v1/posts/{id}/not-interested":  h.NotInterested(false),
 		"GET /api/v1/posts/{id}/comments":           h.Comments,
 		"POST /api/v1/posts/{id}/comments":          h.AddComment,
 		"POST /api/v1/posts/{id}/share":             h.Share,

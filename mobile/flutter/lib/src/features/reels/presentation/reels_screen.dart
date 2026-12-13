@@ -1,5 +1,6 @@
 import 'dart:async' show Timer, unawaited;
 import 'dart:math' as math;
+
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/paging/paged_notifier.dart';
@@ -33,6 +34,7 @@ import 'package:apparule/src/core/video/reel_video_pool.dart';
 import 'package:apparule/src/features/ads/presentation/boost_sheet.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
+import 'package:apparule/src/features/feed/presentation/not_interested.dart';
 import 'package:apparule/src/features/feed/presentation/send_to_sheet.dart';
 import 'package:apparule/src/features/feed/presentation/social_sheets.dart';
 import 'package:apparule/src/features/measurements/presentation/create_chooser.dart';
@@ -337,6 +339,33 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
       }
       return;
     }
+    final choice = await Sheet.show<bool>(
+      context,
+      title: context.l10n.copy065,
+      child: Builder(
+        builder: (sheet) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            MenuItem(
+              icon: AppIcons.eyeOff,
+              label: context.l10n.postNotInterested,
+              onPressed: () => Navigator.of(sheet).pop(true),
+            ),
+            MenuItem(
+              icon: AppIcons.flag,
+              label: context.l10n.postOptionsReport,
+              kind: MenuItemKind.destructive,
+              onPressed: () => Navigator.of(sheet).pop(false),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || choice == null) return;
+    if (choice) {
+      await hidePostNotInterested(context, ref, reel.id);
+      return;
+    }
     await showReportSheet(
       context,
       ReportSubject(ReportSubjectKind.reel, reel.id),
@@ -383,14 +412,20 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     final ground = context.windowClass.hasRail
         ? context.appColors.bgImmersive
         : dark.extension<AppColors>()!.bgImmersive;
-    final paged = withoutBlocked<PagedState<Reel>>(
-      ref.watch(reelsListProvider(_tab)),
-      ref.watch(blockedAuthorsProvider),
-      (state, blocked) => state.copyWith(
-        items: <Reel>[
-          for (final r in state.items)
-            if (!blocked(r.designer)) r,
-        ],
+    final paged = withoutNotInterestedValue<PagedState<Reel>>(
+      withoutBlocked<PagedState<Reel>>(
+        ref.watch(reelsListProvider(_tab)),
+        ref.watch(blockedAuthorsProvider),
+        (state, blocked) => state.copyWith(
+          items: <Reel>[
+            for (final r in state.items)
+              if (!blocked(r.designer)) r,
+          ],
+        ),
+      ),
+      ref.watch(notInterestedPostsProvider),
+      (state, hidden) => state.copyWith(
+        items: withoutNotInterested<Reel>(state.items, hidden, (r) => r.id),
       ),
     );
     final listed = paged.whenData((state) => state.items);
@@ -399,7 +434,11 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
         ? null
         : ref.watch(reelByIdProvider(firstId));
     // The named Reel leads; one that cannot be read leaves the feed as is.
-    final lead = first?.value;
+    final hiddenIds = ref.watch(notInterestedPostsProvider);
+    final lead = switch (first?.value) {
+      final l? when !hiddenIds.contains(l.id) => l,
+      _ => null,
+    };
     final rest = listed.value;
     final feed = lead != null && rest != null
         ? AsyncData<List<Reel>>(<Reel>[

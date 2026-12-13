@@ -336,6 +336,12 @@ func (h *Handlers) Like(on bool) http.HandlerFunc {
 	}
 }
 
+func (h *Handlers) NotInterested(on bool) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		noContent(w, r, h.S.SetNotInterested(r.Context(), principal(r), r.PathValue("id"), on))
+	}
+}
+
 func (h *Handlers) Save(on bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		noContent(w, r, h.S.SetSave(r.Context(), principal(r), r.PathValue("id"), on))

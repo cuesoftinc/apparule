@@ -137,6 +137,7 @@ class ProfileRepositoryApi implements ProfileRepository {
           'nearby_recommendations': prefs.nearbyRecommendations,
           'model_training': prefs.modelTraining,
           'share_links': prefs.shareLinks,
+          'appear_on_guest_lists': prefs.appearOnGuestLists,
         },
       });
 
@@ -211,6 +212,8 @@ class ProfileRepositoryApi implements ProfileRepository {
                   privacy['nearby_recommendations'] as bool? ?? true,
               modelTraining: privacy['model_training'] as bool? ?? false,
               shareLinks: privacy['share_links'] as bool? ?? false,
+              appearOnGuestLists:
+                  privacy['appear_on_guest_lists'] as bool? ?? true,
             ),
       consent: <ConsentRecord>[
         for (final record in json['consent'] as List<dynamic>? ?? <dynamic>[])

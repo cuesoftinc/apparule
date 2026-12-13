@@ -56,6 +56,7 @@ abstract class PrivacyPrefs with _$PrivacyPrefs {
     @Default(true) bool nearbyRecommendations,
     @Default(false) bool modelTraining,
     @Default(false) bool shareLinks,
+    @Default(true) bool appearOnGuestLists,
   }) = _PrivacyPrefs;
 }
 

@@ -283,6 +283,10 @@ abstract final class AppIcons {
     0xe220,
     fontFamily: _regular,
   ); // eye
+  static const IconData eyeOff = IconData(
+    0xe224,
+    fontFamily: _regular,
+  ); // eyeSlash
   static const IconData clock = IconData(
     0xe19a,
     fontFamily: _regular,

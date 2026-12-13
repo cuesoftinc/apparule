@@ -30,6 +30,7 @@ Future<bool> showPostOptionsSheet(
   VoidCallback? onBoost,
   VoidCallback? onEditTags,
   VoidCallback? onDelete,
+  VoidCallback? onNotInterested,
 }) async {
   final l10n = context.l10n;
   final own =
@@ -45,6 +46,7 @@ Future<bool> showPostOptionsSheet(
       canEditTags: own && onEditTags != null,
       canDelete: own && onDelete != null,
       canReport: !own,
+      canHide: !own && onNotInterested != null,
     ),
   );
   if (!context.mounted) return false;
@@ -59,6 +61,8 @@ Future<bool> showPostOptionsSheet(
       await _copyPermalink(context, postId);
     case _PostOption.delete:
       if (await showPostDeleteConfirm(context)) onDelete?.call();
+    case _PostOption.notInterested:
+      onNotInterested?.call();
     case _PostOption.report:
       return showReportSheet(
         context,
@@ -86,7 +90,15 @@ Future<void> _copyPermalink(BuildContext context, String postId) async {
   showAppToastOn(messenger, copied, kind: ToastKind.success);
 }
 
-enum _PostOption { request, boost, editTags, copyLink, delete, report }
+enum _PostOption {
+  request,
+  boost,
+  editTags,
+  copyLink,
+  notInterested,
+  delete,
+  report,
+}
 
 /// The rows of the ⋯ sheet; public so the goldens draw each author's menu.
 class PostOptionsMenu extends StatelessWidget {
@@ -96,6 +108,7 @@ class PostOptionsMenu extends StatelessWidget {
     required this.canEditTags,
     required this.canDelete,
     required this.canReport,
+    this.canHide = false,
     super.key,
   });
 
@@ -104,6 +117,7 @@ class PostOptionsMenu extends StatelessWidget {
   final bool canEditTags;
   final bool canDelete;
   final bool canReport;
+  final bool canHide;
 
   @override
   Widget build(BuildContext context) {
@@ -134,6 +148,12 @@ class PostOptionsMenu extends StatelessWidget {
           icon: AppIcons.copy,
           onTap: () => Navigator.of(context).pop(_PostOption.copyLink),
         ),
+        if (canHide)
+          _MenuRow(
+            label: l10n.postNotInterested,
+            icon: AppIcons.eyeOff,
+            onTap: () => Navigator.of(context).pop(_PostOption.notInterested),
+          ),
         if (canReport)
           _MenuRow(
             label: l10n.postOptionsReport,

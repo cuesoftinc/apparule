@@ -132,6 +132,9 @@ Event eventFromJson(Map<String, dynamic> json) {
           )
         : null,
     timezone: json['timezone'] as String? ?? eventDefaultTimezone,
+    country: venue['country'] as String? ?? '',
+    guestListVisible: json['guest_list_visible'] as bool? ?? false,
+    canSeeGuestList: json['can_see_guest_list'] as bool? ?? false,
   );
 }
 

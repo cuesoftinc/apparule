@@ -323,6 +323,8 @@ func (s *Services) UpdateMe(ctx context.Context, p *Principal, in MePatch) (*mod
 					prefs.ModelTraining = v
 				case "share_links":
 					prefs.ShareLinks = v
+				case "appear_on_guest_lists":
+					prefs.AppearOnGuestLists = v
 				default:
 					return invalid("unknown privacy preference " + k)
 				}

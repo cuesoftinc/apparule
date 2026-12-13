@@ -170,6 +170,10 @@ type Event struct {
 	// IsHost is true for the host reading the page; HostFollowed when the reader follows the host.
 	IsHost       bool `json:"is_host,omitempty"`
 	HostFollowed bool `json:"host_followed,omitempty"`
+	// GuestListVisible is the host's choice to show who is coming to people who hold a ticket or an RSVP (off until the host turns it on);
+	// CanSeeGuestList is whether this reader may open that list: the host, or a holder when it is on.
+	GuestListVisible bool `json:"guest_list_visible"`
+	CanSeeGuestList  bool `json:"can_see_guest_list"`
 
 	// Ticketing is null when the event sells no tickets; Lineup is the accepted invitees; MyInvite is the reading designer's invite.
 	Ticketing *EventTicketing `json:"ticketing"`
@@ -177,6 +181,8 @@ type Event struct {
 	MyInvite  *EventMyInvite  `json:"my_invite"`
 
 	CoverKey *string `json:"-"`
+	// Holds is whether the reader has an RSVP or a ticket.
+	Holds bool `json:"-"`
 	// HostAccountID and CreatedBy decide who may read a draft and edit.
 	HostAccountID *string `json:"-"`
 	CreatedBy     *string `json:"-"`

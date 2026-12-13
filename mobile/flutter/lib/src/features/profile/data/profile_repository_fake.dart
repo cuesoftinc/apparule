@@ -103,6 +103,7 @@ class ProfileRepositoryFake with FailNextSeam implements ProfileRepository {
                 prefs['nearby_recommendations'] as bool? ?? true,
             modelTraining: prefs['model_training'] as bool? ?? false,
             shareLinks: prefs['share_links'] as bool? ?? false,
+            appearOnGuestLists: prefs['appear_on_guest_lists'] as bool? ?? true,
           ),
           _ => const PrivacyPrefs(),
         },

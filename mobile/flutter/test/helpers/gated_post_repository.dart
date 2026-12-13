@@ -50,6 +50,12 @@ class GatedPostRepository extends PostRepositoryFake {
   }
 
   @override
+  Future<void> setNotInterested(String id, {required bool on}) async {
+    await _wait('not-interested:$on');
+    return super.setNotInterested(id, on: on);
+  }
+
+  @override
   Future<Post> setReposted(String id, {required bool on}) async {
     await _wait('repost:$on');
     return super.setReposted(id, on: on);

@@ -905,9 +905,13 @@ export class LiveStore {
         i.invitee === viewer &&
         i.state !== "withdrawn",
     );
+    const isHost = copy.host.username === viewer;
     return {
       ...copy,
-      is_host: copy.host.username === viewer,
+      guest_list_visible: copy.guest_list_visible === true,
+      can_see_guest_list:
+        isHost || (copy.guest_list_visible === true && mine !== undefined),
+      is_host: isHost,
       host_followed: this.follows(viewer, copy.host.username),
       my_rsvp: mine ? { state: mine, remind: true } : undefined,
       live: live
@@ -1042,7 +1046,7 @@ export class LiveStore {
         share_url: `/e/${id}`,
         is_host: true,
         host_followed: false,
-        guest_list_visible: body.guest_list_visible !== false,
+        guest_list_visible: body.guest_list_visible === true,
       },
       rsvps: new Map(),
       guests: [],
@@ -1175,15 +1179,24 @@ export class LiveStore {
 
   attendees(viewer: string, id: string, state: RsvpState): Page<Attendee> {
     const e = this.findEvent(id);
-    if (e.event.host.username !== viewer) {
+    const isHost = e.event.host.username === viewer;
+    if (
+      !isHost &&
+      !(e.event.guest_list_visible === true && e.rsvps.has(viewer))
+    ) {
       throw new MockApiError("not_found", "Event not found", 404);
     }
+    // A guest reads names and avatars only: no city and no follow state.
     const items = e.guests
       .filter((g) => g.state === state)
-      .map((g) => ({
-        ...g,
-        followed: g.followed || this.follows(viewer, g.account.username),
-      }));
+      .map((g) =>
+        isHost
+          ? {
+              ...g,
+              followed: g.followed || this.follows(viewer, g.account.username),
+            }
+          : { account: g.account, state: g.state, created_at: g.created_at },
+      );
     return { items: JSON.parse(JSON.stringify(items)), next_cursor: null };
   }
 

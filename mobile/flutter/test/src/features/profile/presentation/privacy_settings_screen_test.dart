@@ -32,7 +32,7 @@ void main() {
     return repository;
   }
 
-  testWidgets('renders the two switches, retention copy and the consent '
+  testWidgets('renders the switches, retention copy and the consent '
       'ledger off the pinned clock', (tester) async {
     await pump(tester);
 
@@ -55,11 +55,11 @@ void main() {
     expect(find.text('Privacy Policy'), findsOneWidget);
   });
 
-  testWidgets('there is no AI-processing switch: three switches, no photo '
+  testWidgets('there is no AI-processing switch: four switches, no photo '
       'processing copy', (tester) async {
     await pump(tester);
 
-    expect(find.byType(AppSwitch), findsNWidgets(3));
+    expect(find.byType(AppSwitch), findsNWidgets(4));
     expect(
       find.text('Process My Photos to Estimate Measurements'),
       findsNothing,
@@ -67,6 +67,25 @@ void main() {
     expect(find.text('AI Processing'), findsNothing);
     expect(find.textContaining('camera capture'), findsNothing);
   });
+
+  testWidgets(
+    'Appear on Guest Lists is on by default and saves when switched',
+    (
+      tester,
+    ) async {
+      final repository = await pump(tester);
+
+      expect(find.text('Appear on Guest Lists'), findsOneWidget);
+      expect((await repository.me())!.privacyPrefs.appearOnGuestLists, isTrue);
+      final row = find.byType(AppSwitch).at(3);
+      expect(tester.widget<AppSwitch>(row).value, isTrue);
+
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect((await repository.me())!.privacyPrefs.appearOnGuestLists, isFalse);
+      expect(tester.widget<AppSwitch>(row).value, isFalse);
+    },
+  );
 
   testWidgets('model training is off until switched on, then shows in the '
       'consent history, and a withdrawal says so', (tester) async {

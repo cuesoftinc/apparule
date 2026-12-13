@@ -290,7 +290,8 @@ void main() {
       await tester.tap(find.bySemanticsLabel('More options'));
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.text('Report Reel'), findsOneWidget);
+      expect(find.text('Not Interested'), findsOneWidget);
+      expect(find.text('Report Post'), findsOneWidget);
       expect(find.text('Boost Reel'), findsNothing);
     });
 
@@ -318,7 +319,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Boost Reel'), findsNothing);
-      expect(find.text('Report Reel'), findsNothing);
+      expect(find.text('Report Post'), findsNothing);
       expect(find.bySemanticsLabel('More options'), findsNothing);
     });
   });

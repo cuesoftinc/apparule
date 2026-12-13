@@ -1,12 +1,15 @@
+import 'package:apparule/src/app/app.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/height_unit_controller.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/presentation/comments_screen.dart';
+import 'package:apparule/src/features/feed/presentation/not_interested.dart';
 import 'package:apparule/src/features/orders/presentation/request_stepper_screen.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -191,5 +194,31 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Post Options'), findsOneWidget);
+  });
+
+  testWidgets('Not Interested hides the post at once, offers Undo, and Undo '
+      'brings it back', (tester) async {
+    final repository = PostRepositoryFake();
+    await bootToPost(tester, postRepository: repository);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(ApparuleApp)),
+    );
+    const id = 'post-iyabo-agbada-royal';
+
+    await tester.tap(find.bySemanticsLabel('More options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Not Interested'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(container.read(notInterestedPostsProvider), contains(id));
+    expect(find.text('Post hidden. You’ll see fewer like it.'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(repository.notInterestedPostIds, contains(id));
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(container.read(notInterestedPostsProvider), isNot(contains(id)));
+    expect(repository.notInterestedPostIds, isEmpty);
   });
 }

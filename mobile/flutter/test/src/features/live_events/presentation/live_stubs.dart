@@ -52,6 +52,9 @@ Event event(
   String? liveId,
   bool hostFollowed = false,
   String? fashionWeekId,
+  String country = '',
+  bool guestListVisible = false,
+  bool canSeeGuestList = false,
 }) => Event(
   id: id,
   title: 'Night Market $id',
@@ -72,6 +75,9 @@ Event event(
   liveId: liveId,
   hostFollowed: hostFollowed,
   fashionWeekId: fashionWeekId,
+  country: country,
+  guestListVisible: guestListVisible,
+  canSeeGuestList: canSeeGuestList,
 );
 
 FashionWeek week(String id, {String country = 'Nigeria'}) => FashionWeek(
@@ -271,6 +277,7 @@ class StubEvents implements EventRepository {
     String? fashionWeekId,
     String timezone = 'UTC',
     String country = '',
+    bool guestListVisible = false,
     bool online = false,
     String? coverMediaId,
     bool publish = true,
@@ -284,6 +291,7 @@ class StubEvents implements EventRepository {
       'city': city,
       'week': fashionWeekId,
       'country': country,
+      'guestList': guestListVisible,
       'online': online,
       'cover': coverMediaId,
       'publish': publish,
@@ -319,11 +327,18 @@ class StubEvents implements EventRepository {
     String? fashionWeekId,
     String timezone = 'UTC',
     String country = '',
+    bool guestListVisible = false,
     bool online = false,
     String? coverMediaId,
   }) async {
     calls.add('update $id $title');
-    created = <String, Object?>{'title': title, 'venue': venue, 'city': city};
+    created = <String, Object?>{
+      'title': title,
+      'venue': venue,
+      'city': city,
+      'country': country,
+      'guestList': guestListVisible,
+    };
     return event(id);
   }
 

@@ -17,6 +17,7 @@ import {
   Calendar,
   CalendarDays,
   ChevronLeft,
+  ChevronRight,
   CircleAlert,
   Ellipsis,
   MapPin,
@@ -319,7 +320,28 @@ function EventBody({
           <InfoRow icon={<MapPin size={18} aria-hidden />}>
             {eventPlace(event)}
           </InfoRow>
-          <InfoRow icon={<Users size={18} aria-hidden />}>{people}</InfoRow>
+          {event.can_see_guest_list && !event.is_host ? (
+            <Link
+              href={`${EVENTS_HOME}/${event.id}/attendees`}
+              data-testid="event-guest-list-link"
+              className="tnum -mx-2 flex cursor-pointer items-center gap-3 rounded-card px-2 py-1 text-body text-text-2 transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:ring-2 focus-visible:ring-accent motion-reduce:transition-none"
+            >
+              <span className="shrink-0">
+                <Users size={18} aria-hidden />
+              </span>
+              <span className="min-w-0 flex-1">{people}</span>
+              <span className="shrink-0 font-semibold text-text">
+                {t("Guest List")}
+              </span>
+              <ChevronRight
+                size={18}
+                className="shrink-0 text-text-2"
+                aria-hidden
+              />
+            </Link>
+          ) : (
+            <InfoRow icon={<Users size={18} aria-hidden />}>{people}</InfoRow>
+          )}
         </div>
         {phase === "upcoming" ? (
           <div className="mt-4">

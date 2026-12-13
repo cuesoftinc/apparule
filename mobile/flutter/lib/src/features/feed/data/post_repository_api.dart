@@ -169,6 +169,10 @@ class PostRepositoryApi implements PostRepository {
   }
 
   @override
+  Future<void> setNotInterested(String id, {required bool on}) =>
+      _setEngagement(id, 'not-interested', on: on);
+
+  @override
   Future<int> countShare(String id) async {
     final response = await _dio.post<Map<String, dynamic>>(
       '/api/v1/posts/$id/share',

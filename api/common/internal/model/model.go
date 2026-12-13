@@ -70,11 +70,13 @@ type PrivacyPrefs struct {
 	NearbyRecommendations bool `json:"nearby_recommendations"`
 	ModelTraining         bool `json:"model_training"`
 	ShareLinks            bool `json:"share_links"`
+	// AppearOnGuestLists lets the person show on the guest list of an event they go to; on until they turn it off.
+	AppearOnGuestLists bool `json:"appear_on_guest_lists"`
 }
 
 func (p *PrivacyPrefs) UnmarshalJSON(b []byte) error {
 	type plain PrivacyPrefs
-	v := plain{NearbyRecommendations: true}
+	v := plain{NearbyRecommendations: true, AppearOnGuestLists: true}
 	if err := json.Unmarshal(b, &v); err != nil {
 		return err
 	}
