@@ -43,6 +43,16 @@ async function fillTeen(name = "Ngozi Adeyemi", email = "mum@example.com") {
 }
 
 describe("AgeStep", () => {
+  it("stacks one full-width Continue over Back, as the body step does", () => {
+    render(<AgeStep />);
+    const group = screen.getByRole("group");
+    expect(group.className).toContain("flex-col");
+    expect(
+      screen.getByRole("button", { name: "Continue" }).className,
+    ).toContain("w-full");
+    expect(group.lastElementChild).toHaveTextContent("Back");
+  });
+
   it("shows the age step copy word for word", () => {
     render(<AgeStep />);
     expect(screen.getByText("Your Age")).toBeInTheDocument();
