@@ -74,16 +74,32 @@ class AppRefreshScrollView extends StatelessWidget {
         parent: BouncingScrollPhysics(),
       ),
       slivers: <Widget>[
-        // First, as the control needs to be: it reads the overscroll. The
-        // content (stories row included) moves down with the pull; the top
-        // bar is outside the scroll view and stays.
+        // First, as the control needs to be: it reads the overscroll. Its
+        // spinner is drawn one top inset lower, in the gap the pull opens
+        // between the screen's top bar and the content.
         if (refresh != null)
           CupertinoSliverRefreshControl(
             onRefresh: refreshed,
             refreshTriggerPullDistance: triggerPull,
             refreshIndicatorExtent: holdExtent,
-            builder: tickRefreshBuilder,
+            builder: (context, mode, pulled, trigger, extent) =>
+                Transform.translate(
+                  offset: Offset(0, resolved.top),
+                  child: KeyedSubtree(
+                    key: const ValueKey('app-refresh-spinner'),
+                    child: tickRefreshBuilder(
+                      context,
+                      mode,
+                      pulled,
+                      trigger,
+                      extent,
+                    ),
+                  ),
+                ),
           ),
+        // The top inset scrolls with the content, so a bar that slides away
+        // leaves no band behind.
+        SliverToBoxAdapter(child: SizedBox(height: resolved.top)),
         SliverPadding(
           padding: EdgeInsets.only(
             left: resolved.left,
@@ -95,13 +111,7 @@ class AppRefreshScrollView extends StatelessWidget {
       ],
     );
     // Rows drawn here need a Material ancestor wherever the list is placed.
-    // The list starts under the screen's top bar, so the pull opens its gap
-    // there (a spinner drawn under the bar would never show) and the content
-    // moves down with it while the bar stays.
-    final scroller = Padding(
-      padding: EdgeInsets.only(top: resolved.top),
-      child: Material(type: MaterialType.transparency, child: shell),
-    );
+    final scroller = Material(type: MaterialType.transparency, child: shell);
     final ask = onNearEnd;
     return NotificationListener<ScrollNotification>(
       onNotification: (n) {
