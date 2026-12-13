@@ -19,6 +19,23 @@ describe("whenScrollQuiet", () => {
     expect(done).toBe(true);
   });
 
+  it("above the scenes waits for a real pause; once they are on screen the wait is cut short", async () => {
+    vi.useFakeTimers();
+    let near = false;
+    let done = false;
+    const keepScrolling = setInterval(
+      () => window.dispatchEvent(new Event("scroll")),
+      50,
+    );
+    void whenScrollQuiet(undefined, 400, () => near).then(() => (done = true));
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(done).toBe(false);
+    near = true;
+    await vi.advanceTimersByTimeAsync(600);
+    expect(done).toBe(true);
+    clearInterval(keepScrolling);
+  });
+
   it("waits while a finger is down, and lets go when the build is aborted", async () => {
     vi.useFakeTimers();
     window.dispatchEvent(new Event("touchstart"));

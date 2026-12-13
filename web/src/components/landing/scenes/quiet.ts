@@ -43,16 +43,21 @@ export function pageIsQuiet(): boolean {
 /**
  * Resolves once the page is quiet (at once on a page that has not been touched), when `signal` aborts, or
  * after `maxWaitMs` at the latest: a visitor who scrolls without stopping still gets the scenes, not only
- * their posters (owner, 13 Dec 2026).
+ * their posters (owner, 13 Dec 2026). With `urgent`, the wait is cut short only while it returns true (the
+ * scenes are on screen): above them the build waits for a real pause, so it never holds the main thread
+ * while the How It Works walk is being scrolled (owner, 13 Dec 2026: the steps shook on an iPhone).
  */
 export function whenScrollQuiet(
   signal?: AbortSignal,
   maxWaitMs = Number.POSITIVE_INFINITY,
+  urgent?: () => boolean,
 ): Promise<void> {
   attach();
-  const until = performance.now() + maxWaitMs;
+  let until = urgent ? Number.POSITIVE_INFINITY : performance.now() + maxWaitMs;
   return new Promise((resolve) => {
     const check = () => {
+      if (urgent && until === Number.POSITIVE_INFINITY && urgent())
+        until = performance.now() + maxWaitMs;
       if (signal?.aborted || pageIsQuiet() || performance.now() >= until)
         resolve();
       else setTimeout(check, POLL_MS);
