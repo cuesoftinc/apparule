@@ -18,7 +18,8 @@ import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/comment_row.dart';
 import 'package:apparule/src/core/ui/docked_footer.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
-import 'package:apparule/src/core/ui/sheet.dart' show kModalDim, sheetCardWidth;
+import 'package:apparule/src/core/ui/sheet.dart' show Sheet, sheetCardWidth;
+import 'package:apparule/src/core/ui/sheet_route.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -47,12 +48,9 @@ Future<void> showPostComments(BuildContext context, String postId) {
   if (context.windowClass.isCompact) {
     return PostCommentsRoute(id: postId).push<void>(context);
   }
-  return showGeneralDialog<void>(
-    context: ModalHost.contextFor(context),
-    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-    barrierColor: kModalDim,
-    pageBuilder: (context, animation, secondaryAnimation) =>
-        CommentsScreen(postId: postId),
+  return Sheet.showCard<void>(
+    context,
+    (context) => CommentsScreen(postId: postId),
   );
 }
 
@@ -74,9 +72,16 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
   /// Handle drag offset: the sheet follows the finger down.
   double _dragOffset = 0;
 
+  /// The composer's text when the sheet opened, so closing asks before it
+  /// drops a typed comment.
+  final SheetDrafts _drafts = SheetDrafts();
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _drafts.snapshot(context);
+    });
     // A transparent route the observer cannot see: the native tab bar steps
     // aside while this sheet covers it.
     CNTabBarRouteObserver.markAnyModalActive();
@@ -96,11 +101,19 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
 
   void _handleDragEnd(DragEndDetails details) {
     final velocity = details.primaryVelocity ?? 0;
-    if (_dragOffset > 120 || velocity > 700) {
-      Navigator.of(context).pop();
-    } else {
-      setState(() => _dragOffset = 0);
+    final close = _dragOffset > 120 || velocity > 700;
+    setState(() => _dragOffset = 0);
+    if (close) unawaited(_dismiss());
+  }
+
+  /// Closes the sheet (a tap outside, a drag down or Back), asking first
+  /// when the composer holds a comment that would be lost.
+  Future<void> _dismiss() async {
+    if (_drafts.changed(context)) {
+      final sure = await SheetDrafts.confirmDiscard(context);
+      if (sure != true || !mounted) return;
     }
+    if (mounted) Navigator.of(context).pop();
   }
 
   @override
@@ -138,111 +151,127 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
         ? keyboard + math.max(32.0, (media.size.height - keyboard - height) / 2)
         : keyboard;
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      resizeToAvoidBottomInset: false,
-      body: Stack(
-        children: <Widget>[
-          Positioned(
-            top: media.padding.top,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => Navigator.of(context).pop(),
-            ),
-          ),
-          PositionedDirectional(
-            start: cardLeft,
-            end: cardRight,
-            bottom: cardBottom,
-            height: height,
-            child: Transform.translate(
-              offset: Offset(0, _dragOffset),
-              child: ClipRRect(
-                borderRadius: card
-                    ? BorderRadius.circular(context.appRadii.xl)
-                    : BorderRadius.vertical(
-                        top: Radius.circular(context.appRadii.xl),
-                      ),
-                child: ColoredBox(
-                  color: colors.bgSurface,
-                  child: Column(
-                    children: <Widget>[
-                      GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onVerticalDragUpdate: _handleDragUpdate,
-                        onVerticalDragEnd: _handleDragEnd,
-                        child: Column(
-                          children: <Widget>[
-                            SizedBox(
-                              height: card
-                                  ? 1
-                                  : ios
-                                  ? 32
-                                  : 48,
-                              child: card
-                                  ? null
-                                  : Align(
-                                      alignment: Alignment.topCenter,
-                                      child: Padding(
-                                        padding: EdgeInsets.only(
-                                          top: ios
-                                              ? AppSpaceTokens.s12
-                                              : AppSpaceTokens.s24,
-                                        ),
-                                        child: Container(
-                                          width: ios ? 36 : 32,
-                                          height: ios ? 5 : 4,
-                                          decoration: BoxDecoration(
-                                            color: colors.lineStrong,
-                                            borderRadius: BorderRadius.circular(
-                                              context.appRadii.full,
+    // Back on this route asks too; every close goes through [_dismiss].
+    return PopScope<Object?>(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) unawaited(_dismiss());
+      },
+      child: Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (_) => _drafts.snapshot(context),
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          resizeToAvoidBottomInset: false,
+          body: Stack(
+            children: <Widget>[
+              Positioned(
+                top: media.padding.top,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => unawaited(_dismiss()),
+                ),
+              ),
+              PositionedDirectional(
+                start: cardLeft,
+                end: cardRight,
+                bottom: cardBottom,
+                height: height,
+                child: Transform.translate(
+                  offset: Offset(0, _dragOffset),
+                  child: ClipRRect(
+                    borderRadius: card
+                        ? BorderRadius.circular(context.appRadii.xl)
+                        : BorderRadius.vertical(
+                            top: Radius.circular(context.appRadii.xl),
+                          ),
+                    child: ColoredBox(
+                      color: colors.bgSurface,
+                      child: Column(
+                        children: <Widget>[
+                          GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onVerticalDragUpdate: _handleDragUpdate,
+                            onVerticalDragEnd: _handleDragEnd,
+                            child: Column(
+                              children: <Widget>[
+                                SizedBox(
+                                  height: card
+                                      ? 1
+                                      : ios
+                                      ? 32
+                                      : 48,
+                                  child: card
+                                      ? null
+                                      : Align(
+                                          alignment: Alignment.topCenter,
+                                          child: Padding(
+                                            padding: EdgeInsets.only(
+                                              top: ios
+                                                  ? AppSpaceTokens.s12
+                                                  : AppSpaceTokens.s24,
+                                            ),
+                                            child: Container(
+                                              width: ios ? 36 : 32,
+                                              height: ios ? 5 : 4,
+                                              decoration: BoxDecoration(
+                                                color: colors.lineStrong,
+                                                borderRadius:
+                                                    BorderRadius.circular(
+                                                      context.appRadii.full,
+                                                    ),
+                                              ),
                                             ),
                                           ),
                                         ),
-                                      ),
-                                    ),
-                            ),
-                            Container(
-                              height: AppLayoutTokens.topBarHeight,
-                              alignment: Alignment.center,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppLayoutTokens.pageMargin,
-                              ),
-                              child: Text(
-                                l10n.commentsSheetTitle,
-                                style: type.heading.copyWith(
-                                  color: colors.textPrimary,
                                 ),
-                              ),
+                                Container(
+                                  height: AppLayoutTokens.topBarHeight,
+                                  alignment: Alignment.center,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppLayoutTokens.pageMargin,
+                                  ),
+                                  child: Text(
+                                    l10n.commentsSheetTitle,
+                                    style: type.heading.copyWith(
+                                      color: colors.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                      ),
-                      Expanded(
-                        child: MediaQuery(
-                          // The sheet already rides above the keyboard and
-                          // ends at the system inset, so the floating
-                          // composer answers to neither again.
-                          data: media.copyWith(
-                            viewInsets: media.viewInsets.copyWith(bottom: 0),
-                            viewPadding: media.viewPadding.copyWith(
-                              bottom: inset > 0 ? media.viewPadding.bottom : 0,
-                            ),
-                            padding: media.padding.copyWith(bottom: 0),
                           ),
-                          child: CommentsPanel(postId: widget.postId),
-                        ),
+                          Expanded(
+                            child: MediaQuery(
+                              // The sheet already rides above the keyboard and
+                              // ends at the system inset, so the floating
+                              // composer answers to neither again.
+                              data: media.copyWith(
+                                viewInsets: media.viewInsets.copyWith(
+                                  bottom: 0,
+                                ),
+                                viewPadding: media.viewPadding.copyWith(
+                                  bottom: inset > 0
+                                      ? media.viewPadding.bottom
+                                      : 0,
+                                ),
+                                padding: media.padding.copyWith(bottom: 0),
+                              ),
+                              child: CommentsPanel(postId: widget.postId),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

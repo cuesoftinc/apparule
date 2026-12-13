@@ -61,6 +61,37 @@ void main() {
     expect(find.text('Add a comment…'), findsWidgets);
   });
 
+  testWidgets('a tap outside the sheet closes it', (tester) async {
+    await bootToComments(tester);
+    expect(find.byType(CommentsScreen), findsOneWidget);
+
+    await tester.tapAt(const Offset(195, 200));
+    await tester.pumpAndSettle();
+    expect(find.byType(CommentsScreen), findsNothing);
+  });
+
+  testWidgets('a tap outside asks before it drops a typed comment', (
+    tester,
+  ) async {
+    await bootToComments(tester);
+    await tester.enterText(sheetField, 'Gorgeous work!');
+    await tester.pump();
+
+    await tester.tapAt(const Offset(195, 200));
+    await tester.pumpAndSettle();
+    expect(find.text('Discard what you typed?'), findsOneWidget);
+    await tester.tap(find.text('Keep Editing'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CommentsScreen), findsOneWidget);
+    expect(find.text('Gorgeous work!'), findsOneWidget);
+
+    await tester.tapAt(const Offset(195, 200));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CommentsScreen), findsNothing);
+  });
+
   testWidgets("a long press on another account's comment opens Report "
       'Comment and files it', (tester) async {
     final safety = SafetyRepositoryFake();

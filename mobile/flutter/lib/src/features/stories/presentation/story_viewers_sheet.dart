@@ -7,7 +7,6 @@ import 'package:apparule/src/core/paging/app_refresh_scroll_view.dart'
 import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/adaptive/modal_host.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
@@ -42,17 +41,9 @@ Future<bool> showStoryViewersSheet(
 }) async {
   // From medium windows up it is a centred card on the window-wide host.
   if (!context.windowClass.isCompact) {
-    final deleted = await showGeneralDialog<bool>(
-      context: ModalHost.contextFor(context),
-      barrierDismissible: true,
-      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-      barrierColor: kModalDim,
-      transitionBuilder: (context, animation, secondaryAnimation, child) =>
-          FadeTransition(opacity: animation, child: child),
-      pageBuilder: (context, animation, secondaryAnimation) => Material(
-        type: MaterialType.transparency,
-        child: StoryViewersSheet(item: item),
-      ),
+    final deleted = await Sheet.showCard<bool>(
+      context,
+      (_) => StoryViewersSheet(item: item),
     );
     return deleted ?? false;
   }
@@ -329,7 +320,8 @@ class _ViewersCardState extends State<_ViewersCard> {
 
   void _end(DragEndDetails details) {
     if (_drag > 120 || (details.primaryVelocity ?? 0) > 700) {
-      Navigator.of(context).pop();
+      setState(() => _drag = 0);
+      unawaited(Navigator.of(context).maybePop());
     } else {
       setState(() => _drag = 0);
     }

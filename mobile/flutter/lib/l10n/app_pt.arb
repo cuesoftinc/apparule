@@ -590,6 +590,8 @@
   "shipSubmit": "Marcar como enviado",
   "shipFooter": "O cliente é notificado e pode confirmar a entrega quando a encomenda chegar.",
   "sheetCancel": "Cancelar",
+  "sheetDiscardTitle": "Descartar o que escreveu?",
+  "sheetKeepEditing": "Continuar a editar",
   "confirmDeliveryTitle": "Confirmar entrega?",
   "confirmDeliveryBody": "Isto liberta o pagamento a {designer}. Só confirma quando tiveres a encomenda em mãos.",
   "withdrawSheetTitle": "Retirar este pedido?",
