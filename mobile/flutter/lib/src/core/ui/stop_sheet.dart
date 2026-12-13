@@ -154,11 +154,12 @@ class _AppStopSheetState extends State<AppStopSheet> {
           height: height,
         );
         controller._stops = stops;
+        final corners = BorderRadius.vertical(
+          top: Radius.circular(context.appRadii.xxxl),
+        );
         final surface = BoxDecoration(
           color: colors.bgSurface,
-          borderRadius: BorderRadius.vertical(
-            top: Radius.circular(context.appRadii.xxxl),
-          ),
+          borderRadius: corners,
           border: Border(
             top: BorderSide(color: colors.lineHairline),
             left: BorderSide(color: colors.lineHairline),
@@ -179,30 +180,33 @@ class _AppStopSheetState extends State<AppStopSheet> {
             snapSizes: <double>[stops.fraction(SheetStop.half)],
             builder: (context, scroll) => DecoratedBox(
               decoration: surface,
-              child: CustomScrollView(
-                controller: scroll,
-                physics: const AlwaysScrollableScrollPhysics(),
-                slivers: <Widget>[
-                  SliverPersistentHeader(
-                    pinned: true,
-                    delegate: _Head(
-                      height: widget.headerHeight,
-                      color: colors.bgSurface,
-                      edge: colors.lineHairline,
-                      controller: controller,
-                      grabber: colors.lineStrong,
-                      grabberLabel: widget.grabberLabel,
-                      header: widget.header,
+              child: ClipRRect(
+                borderRadius: corners,
+                child: CustomScrollView(
+                  controller: scroll,
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  slivers: <Widget>[
+                    SliverPersistentHeader(
+                      pinned: true,
+                      delegate: _Head(
+                        height: widget.headerHeight,
+                        color: colors.bgSurface,
+                        edge: colors.lineHairline,
+                        controller: controller,
+                        grabber: colors.lineStrong,
+                        grabberLabel: widget.grabberLabel,
+                        header: widget.header,
+                      ),
                     ),
-                  ),
-                  ...widget.slivers,
-                  SliverToBoxAdapter(
-                    child: SizedBox(
-                      key: const Key('stop-sheet-inset'),
-                      height: tabBarClearance(context),
+                    ...widget.slivers,
+                    SliverToBoxAdapter(
+                      child: SizedBox(
+                        key: const Key('stop-sheet-inset'),
+                        height: tabBarClearance(context),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
