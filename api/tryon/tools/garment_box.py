@@ -1,7 +1,9 @@
 # ruff: noqa: E402
 """GarmentCode pattern and box mesh from a design json for an Anny body (GarmentCode frame, cm).
 usage: garment_box.py <name> <body> <design.json> [--res CM]   (env GARMENTCODE_DIR, TRYON_G3D_ROOT)
-design.json: {"settings": {"meta.upper": ...}, "floor_param": "pencil-skirt.length" | null, "hem_gap": cm}
+design.json: {"settings": {"meta.upper": ...}, "floor_param": "pencil-skirt.length" | null, "hem_gap": cm,
+"length_param": "shirt.length", "hem_extra": cm, "cuff_extra": cm, "hem_girth": cm}
+`hem_extra` and `cuff_extra` lengthen a free hem (through `length_param`) and the sleeves by what a drape of this pattern showed them to rise (tools/drape_open.py `free_ends`).
 Needs bodies/anny_<body>.{obj,yaml} and root/system.json under TRYON_G3D_ROOT; writes patterns/ and box/ there.
 Box meshes finer than 1.0 cm are the reliable ones; 2.0 fails on garments with short seams."""
 
@@ -47,6 +49,9 @@ for k, v in D["settings"].items():
     put(k, v)
 fp = D.get("floor_param")
 gap = D.get("hem_gap", 8.0)
+ext_param, ext_cm = D.get("length_param"), float(D.get("hem_extra") or 0.0)
+cuff_cm = float(D.get("cuff_extra") or 0.0)
+hem_girth = float(D.get("hem_girth") or 0.0)
 FLOOR = body["height"] - body["head_l"]
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np  # noqa: E402
@@ -54,9 +59,17 @@ import numpy as np  # noqa: E402
 from tryon.hem import MAX_PASSES, corrected_floor, lift_lower, panel_of_each_vertex  # noqa: E402
 
 
-def fit_length(target):
-    """The floor setting whose garment is `target` cm long, found by bisection."""
+def setting_range(path):
+    n = design
+    for k in path.split("."):
+        n = n[k]
+    return n["range"]
+
+
+def fit_length(target, fp):
+    """The setting `fp` whose garment is `target` cm long, found by bisection."""
     lo, hi = D.get("floor_lo", 0.2), D.get("floor_hi", 3.6)
+    lo, hi = max(lo, setting_range(fp)[0]), min(hi, setting_range(fp)[1])
 
     def total(v):
         put(fp, v)
@@ -101,9 +114,28 @@ def lift_lower_garment(obj_path):
     return lift
 
 
+def widen_hem():
+    """A shirt's hem is `shirt.flare` times its bust width: widened to the girth it must go over, never narrowed."""
+    if hem_girth and design["meta"]["upper"]["v"] == "Shirt":
+        low, high = setting_range("shirt.flare")
+        base = design["shirt"]["width"]["v"] * body["bust"]
+        put("shirt.flare", min(high, max(low, design["shirt"]["flare"]["v"], hem_girth / base)))
+        print("shirt flare", round(design["shirt"]["flare"]["v"], 4))
+
+
+def lengthen_sleeves():
+    """The sleeves drafted longer (shorter when negative) by what the drape showed their cuffs to rise."""
+    if cuff_cm and not design["sleeve"]["sleeveless"]["v"]:
+        low, high = setting_range("sleeve.length")
+        put("sleeve.length", min(high, max(low, design["sleeve"]["length"]["v"] + cuff_cm / body["arm_length"])))
+        print("sleeve length", round(design["sleeve"]["length"]["v"], 4))
+
+
 def draft(target):
     if fp:
-        fit_length(target)
+        fit_length(target, fp)
+    elif ext_param and ext_cm:
+        fit_length(MetaGarment(a.name, body, design).length() + ext_cm, ext_param)
     g = MetaGarment(a.name, body, design)
     pat = g.assembly()
     print("length", round(g.length(), 1), "floor", round(FLOOR, 1), "self-intersecting", g.is_self_intersecting())
@@ -129,6 +161,8 @@ def draft(target):
     return g, paths.g_box_mesh
 
 
+widen_hem()
+lengthen_sleeves()
 target = FLOOR - gap - (0.0 if design["meta"]["upper"]["v"] else body["waist_line"])  # a bottom alone starts at the waist, not the neck
 for _ in range(MAX_PASSES if fp else 1):
     g, mesh_path = draft(target)

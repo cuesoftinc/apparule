@@ -245,13 +245,14 @@ def attachments(labels: dict, body: dict) -> list[tuple[list[int], tuple[float, 
 
 def merge_pieces(pieces: list[dict]) -> dict:
     """One mesh from several garments: seam vertices, pattern lengths and labels with their indices moved past the garments before, and each vertex's garment number."""
-    verts, faces, groups, stitch, labels, lens = [], [], [], set(), {}, {}
+    verts, faces, groups, stitch, labels, lens, panels = [], [], [], set(), {}, {}, []
     base = 0
     for number, piece in enumerate(pieces):
         n = len(piece["verts"])
         verts.append(piece["verts"])
         faces.append(piece["faces"] + base)
         groups.append(np.full(n, number, dtype=np.int32))
+        panels += piece.get("panels") or [""] * n
         stitch |= {i + base for i in piece["stitch"]}
         for label, idx in (piece["labels"] or {}).items():
             labels.setdefault(label, []).extend(int(i) + base for i in idx or [])
@@ -262,6 +263,7 @@ def merge_pieces(pieces: list[dict]) -> dict:
         "verts": np.concatenate(verts),
         "faces": np.concatenate(faces).astype(np.int32),
         "groups": np.concatenate(groups),
+        "panels": np.array(panels, dtype=object),
         "stitch": stitch,
         "labels": labels,
         "lens": lens if any(p["lens"] is not None for p in pieces) else None,
@@ -317,6 +319,76 @@ def clear_floor(verts: np.ndarray, groups: np.ndarray, floor: float, pivot: floa
         scale = (pivot - target) / (pivot - low)
         below = sel & (out[:, 1] < pivot)
         out[below, 1] = pivot - (pivot - out[below, 1]) * scale
+    return out
+
+
+OPENINGS = ("sleeve", "collar", "cuff", "lapel")  # panels that are not the garment's body
+END_BAND = 2.5  # cm above the lowest point of a free end, the vertices that count as that end
+
+
+def hull_perimeter(points: np.ndarray) -> float:
+    """Length of the convex outline of points seen from above (x, z), cm."""
+    p = np.unique(np.round(points[:, [0, 2]], 3), axis=0)
+    if len(p) < 3:
+        return 0.0
+    p = p[np.lexsort((p[:, 1], p[:, 0]))]
+
+    def chain(pts):
+        out: list = []
+        for q in pts:
+            while len(out) >= 2 and (out[-1][0] - out[-2][0]) * (q[1] - out[-2][1]) - (out[-1][1] - out[-2][1]) * (q[0] - out[-2][0]) <= 0:
+                out.pop()
+            out.append(q)
+        return out
+
+    hull = chain(p)[:-1] + chain(p[::-1])[:-1]
+    ring = np.array(hull)
+    return float(np.linalg.norm(ring - np.roll(ring, 1, axis=0), axis=1).sum())
+
+
+GIRTH_BAND = 1.0  # cm above and below the hem's height, the slice of what the garment goes over
+TORSO_REACH = 30.0  # cm either side of the middle; further out are arms
+
+
+def free_ends(
+    start: np.ndarray,
+    final: np.ndarray,
+    panels: np.ndarray,
+    groups: np.ndarray,
+    names: list[str],
+    body_v: np.ndarray | None = None,
+    hem_at: dict[str, float] | None = None,
+) -> dict[str, dict[str, float]]:
+    """Where each garment's free ends ended against where its box mesh put them, cm.
+
+    `hem` is how far the lowest band of the body panels rose, straight up (positive is shorter than drafted), `hem_y` where that band started and `girth` the
+    outline of the body and the garments under this one at `hem_at` (default `hem_y`): a hem narrower than that cannot reach it and hangs up on the hips.
+    `cuff` is how far the lowest band of the sleeve panels moved along the sleeve toward the shoulder.
+    A drape wraps the cloth over bust and shoulder, sleeves bunch while they are sewn and a hem stops where the body is as wide as it, so an end sits
+    higher than the pattern's length says."""
+    out: dict[str, dict[str, float]] = {}
+    for g, name in enumerate(names):
+        mine = (groups == g) & (panels != "")
+        sleeve = np.array(["sleeve" in p for p in panels]) & mine
+        body = mine & ~np.array([any(w in p for w in OPENINGS) for p in panels])
+        ends: dict[str, float] = {}
+        if body.any():
+            band = body & (start[:, 1] < start[body, 1].min() + END_BAND)
+            ends["hem"] = float(np.median(final[band, 1]) - np.median(start[band, 1]))
+            ends["hem_y"] = float(np.median(start[band, 1]))
+            if body_v is not None:
+                y = (hem_at or {}).get(name, ends["hem_y"])
+                under = [body_v] + [final[groups == h] for h in range(g)]
+                slab = np.concatenate(under)
+                slab = slab[(np.abs(slab[:, 1] - y) < GIRTH_BAND) & (np.abs(slab[:, 0]) < TORSO_REACH)]
+                ends["girth"] = hull_perimeter(slab)
+        if sleeve.any():
+            band = sleeve & (start[:, 1] < start[sleeve, 1].min() + END_BAND)
+            top = sleeve & (start[:, 1] > start[sleeve, 1].max() - END_BAND)
+            axis = start[top].mean(0) - start[band].mean(0)
+            axis /= max(float(np.linalg.norm(axis)), 1e-9)
+            ends["cuff"] = float((final[band].mean(0) - start[band].mean(0)) @ axis)
+        out[name] = {k: round(v, 2) for k, v in ends.items()}
     return out
 
 
@@ -409,13 +481,16 @@ def load_piece(folder: Path, shift: float) -> dict:
     verts, faces = read_obj(folder / f"{name}_boxmesh.obj")
     verts[:, 1] += shift
     stitch = set()
+    panels = []
     for i, line in enumerate((folder / f"{name}_sim_segmentation.txt").read_text().splitlines()):
-        if line.split(",")[0].startswith("stitch"):
+        label = line.split(",")[0]
+        panels.append("" if label.startswith("stitch") else label)
+        if label.startswith("stitch"):
             stitch.add(i)
     lens_path = folder / f"{name}_orig_lens.pickle"
     lens = pickle.loads(lens_path.read_bytes()) if lens_path.exists() else None  # noqa: S301  written by garment_box.py in the same job
     labels = yaml.safe_load((folder / f"{name}_vertex_labels.yaml").read_text()) or {}
-    return {"verts": verts, "faces": faces, "stitch": stitch, "lens": lens, "labels": labels}
+    return {"verts": verts, "faces": faces, "stitch": stitch, "lens": lens, "labels": labels, "panels": panels}
 
 
 def main(argv=None) -> None:
@@ -427,6 +502,7 @@ def main(argv=None) -> None:
     ap.add_argument("out")
     ap.add_argument("--steps", type=int, default=1000)
     ap.add_argument("--every", type=int, default=0)
+    ap.add_argument("--hem-at", default="", help="name=y,... heights to read the girth under each garment at, instead of where its hem starts")
     a = ap.parse_args(argv)
     t0 = time.time()
     system = json.loads((Path(a.body_root) / "system.json").read_text())
@@ -462,7 +538,12 @@ def main(argv=None) -> None:
         body_f=body_f.astype(np.int32),
         frame_s=np.full(ran, (time.time() - t0) / max(ran, 1), dtype=np.float32),
     )
-    print("RESULT", json.dumps({"name": a.name, "wall_s": round(time.time() - t0, 1), "frames": len(frames), "sim_frames": ran, "device": str(wp.get_preferred_device())}))
+    hem_at = {k: float(v) for k, v in (item.split("=") for item in a.hem_at.split(",") if item)}
+    ends = free_ends(cloth_v, frames[-1], merged["panels"], merged["groups"], a.name.split(","), body_v, hem_at)
+    print(
+        "RESULT",
+        json.dumps({"name": a.name, "wall_s": round(time.time() - t0, 1), "frames": len(frames), "sim_frames": ran, "device": str(wp.get_preferred_device()), "ends": ends}),
+    )
 
 
 if __name__ == "__main__":

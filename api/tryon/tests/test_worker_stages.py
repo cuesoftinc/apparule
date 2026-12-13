@@ -312,3 +312,34 @@ def test_a_request_is_a_server_span_that_ships_before_the_response_is_written(mo
     (span,) = tracer.spans
     assert (span.resource, span.finished, span.tags["span.kind"], span.tags["http.status_code"]) == ("POST /internal/settle", True, "server", "200")
     assert tracer.flushed == [[True]]
+
+
+def test_the_local_stage_drafts_free_hems_and_cuffs_longer_by_what_the_drape_showed_them_rise(tmp_path):
+    import json
+
+    class Spy(Runner):
+        def __init__(self):
+            super().__init__()
+            self.boxed, self.drapes = [], 0
+
+        def run(self, argv, what, limit, env=None):
+            if "garment_box.py" in " ".join(argv):
+                self.boxed.append(json.loads(Path(argv[6]).read_text()))
+                return ""
+            self.drapes += 1
+            rises = {"jacket": {"hem": 9.0, "cuff": 0.4}, "trousers": {"hem": 3.0}} if self.drapes == 1 else {"jacket": {"hem": 0.3, "cuff": 0.1}, "trousers": {"hem": 3.0}}
+            return "log\nRESULT " + json.dumps({"ends": rises}) + "\n"
+
+    spy = Spy()
+    local = LocalDrapeStage(DrapeConfig(steps=300, box_python="gc-python", timeout_bin="timeout"), spy, tmp_path)
+    jacket = {"role": "top", "settings": {"meta.upper": "Shirt"}, "floor_param": None}
+    trousers = {"role": "bottom", "settings": {"meta.bottom": "Pants"}, "floor_param": "pants.length"}  # floor length: it rests on the floor, whatever it rose
+    paths = [tmp_path / "design" / "t.json", tmp_path / "design" / "b.json"]
+    paths[0].parent.mkdir()
+    (tmp_path / "box" / "jacket").mkdir(parents=True)
+    (tmp_path / "box" / "trousers").mkdir()
+    local.calibrate([("jacket", jacket), ("trousers", trousers)], "f1", paths, tmp_path / "sim" / "n.npz")
+    assert jacket["hem_extra"] == 9.0 and jacket["length_param"] == "shirt.length" and "cuff_extra" not in jacket  # a cuff that rose under 0.8 cm is left
+    assert (
+        "hem_extra" not in trousers and [b.get("hem_extra") for b in spy.boxed] == [9.0] and spy.drapes == 2
+    )  # only the jacket was drafted again, and the second drape found it on length

@@ -154,3 +154,20 @@ def test_a_hold_moves_its_vertices_to_the_target_gently_and_never_jumps_them():
     assert first[1][:, 1].max() < 41.0  # the first frame has barely moved
     end = d.simulate(verts, faces, CUBE_V + np.array([100.0, 0, 0]), CUBE_F, set(), None, holds, steps=90, device="cpu", log=lambda *_: None)[0][-1]
     assert np.abs(end[:, 1] - 52.0).max() < 0.5
+
+
+def test_a_hem_and_a_cuff_that_rose_are_reported_in_centimetres_along_their_own_direction():
+    names = ["jacket"]
+    # a torso panel hanging from y=100 down to y=60, and a sleeve panel running out and down from (10, 100) to (50, 70)
+    torso = np.array([[0.0, y, 0.0] for y in (100.0, 80.0, 60.0, 60.5)])
+    sleeve = np.array([[10.0, 100.0, 0.0], [30.0, 85.0, 0.0], [50.0, 70.0, 0.0], [50.5, 70.5, 0.0]])
+    start = np.concatenate([torso, sleeve, [[5.0, 5.0, 5.0]]])
+    panels = np.array(["ftorso"] * 4 + ["left_sleeve_f"] * 4 + [""], dtype=object)
+    groups = np.zeros(9, dtype=int)
+    final = start.copy()
+    final[2:4, 1] += 9.0  # the hem rose 9 cm
+    final[6:8] += np.array([-6.0, 4.5, 0.0])  # the cuff moved 7.5 cm toward the shoulder
+    ends = d.free_ends(start, final, panels, groups, names)["jacket"]
+    assert ends["hem"] == pytest.approx(9.0, abs=0.01)
+    assert ends["cuff"] == pytest.approx(7.5 * np.dot([-6.0, 4.5], [-40.0, 30.0]) / (7.5 * 50.0), abs=0.2)
+    assert d.free_ends(start, start, panels, groups, names)["jacket"] == {"hem": 0.0, "cuff": 0.0}

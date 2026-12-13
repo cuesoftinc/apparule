@@ -84,3 +84,16 @@ def test_a_failed_reading_is_a_failed_result_with_the_plain_reason(tmp_path):
     result = GarmentProcessor(read, FakeDrape(), Runner()).process({"job_id": "j2", "sketch_id": "s"}, [], tmp_path)
     assert result["status"] == "failed" and "No garment found" in result["reason"] and result["sketch_id"] == "s"
     assert not list(tmp_path.glob("j2.*"))
+
+
+def test_the_side_view_turns_the_body_and_the_cloth_stays_over_the_skin_it_lies_on():
+    body_v, body_f = tube(15)
+    cloth_v, cloth_f = tube(15.2)  # lies on the skin, so the sort of their centroids alone would mix the two
+    front = decode(post3d.preview_png(cloth_v, cloth_f, body_v, body_f, "#2040c0", (120, 180)))
+    side = decode(post3d.preview_png(cloth_v, cloth_f, body_v, body_f, "#2040c0", (120, 180), yaw=90.0))
+    for img in (front, side):
+        px = np.asarray(img)[:, :, :3].astype(int)
+        covered = np.asarray(img)[:, :, 3] > 0
+        skin = (px[:, :, 0] > px[:, :, 2] + 30) & covered
+        assert skin.sum() < 0.01 * covered.sum()  # no skin speckles through cloth that lies on it
+    assert post3d.preview_png(cloth_v, cloth_f, body_v, body_f, "#2040c0", (120, 180), yaw=180.0) != post3d.preview_png(cloth_v, cloth_f, body_v, body_f, "#2040c0", (120, 180))
