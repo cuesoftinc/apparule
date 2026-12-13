@@ -312,6 +312,10 @@ final Provider<HostAccess?> hostAccessProvider =
       );
     });
 
+/// The socket frames that make a live room reread: its state, its chat, and
+/// the room listening (anything published before that was missed).
+const liveRoomPings = {'live.state', 'live.comments', 'subscribed'};
+
 /// How often a live room is read while the realtime socket is down.
 final liveRoomPollProvider = Provider<Duration>(
   (ref) => const Duration(seconds: 3),

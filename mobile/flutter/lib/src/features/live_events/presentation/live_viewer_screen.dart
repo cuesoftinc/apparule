@@ -112,10 +112,7 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
     // A ping reads the room at once; the timer is the fallback while the
     // socket is down and a slow safety read while it is up.
     _rtFrames = client.frames.listen((frame) {
-      if (frame.liveId == widget.id &&
-          (frame.type == 'live.state' ||
-              frame.type == 'live.comments' ||
-              frame.type == 'subscribed')) {
+      if (frame.liveId == widget.id && liveRoomPings.contains(frame.type)) {
         unawaited(_read());
       }
     });
