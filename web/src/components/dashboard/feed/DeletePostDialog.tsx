@@ -1,9 +1,12 @@
 "use client";
 
 // F3-2: the author's Delete Post asks first, then the post leaves every list.
-import { useState } from "react";
 import type { Post } from "@/models";
-import { announcePostDeleted } from "@/controllers/post-events";
+import {
+  announcePostDeleted,
+  deletePost,
+  useIsPostDeleting,
+} from "@/controllers/post-events";
 import { postsRepo } from "@/models/repositories/posts-repo";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
@@ -23,19 +26,16 @@ export function DeletePostDialog({
 }) {
   const t = useT();
   const { showToast } = useToasts();
-  const [busy, setBusy] = useState(false);
+  const busy = useIsPostDeleting(post?.id);
 
   const confirm = async () => {
     if (!post || busy) return;
-    setBusy(true);
     try {
-      await postsRepo.remove(post.id);
+      await deletePost(post.id, () => postsRepo.remove(post.id));
     } catch {
       showToast({ kind: "error", message: N_("Post not deleted. Try again.") });
-      setBusy(false);
       return;
     }
-    setBusy(false);
     announcePostDeleted(post.id);
     showToast({ kind: "success", message: N_("Post deleted") });
     onOpenChange(false);

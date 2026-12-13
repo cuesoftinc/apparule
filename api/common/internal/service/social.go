@@ -365,6 +365,9 @@ func (s *Services) DeletePost(ctx context.Context, p *Principal, id string) erro
 	}
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		designerID, k, err := repository.PostOwner(ctx, tx, id)
+		if errors.Is(err, repository.ErrNotFound) {
+			return nil // already gone: a repeated delete answers as the first did
+		}
 		if err != nil {
 			return err
 		}
@@ -385,8 +388,23 @@ func (s *Services) DeletePost(ctx context.Context, p *Principal, id string) erro
 		return repository.DeletePost(ctx, tx, id)
 	})
 	if err == nil {
+		// A request or notification keeps showing the post's first picture.
+		var shown map[string]bool
+		if len(keys) > 0 {
+			if err := s.DB.AsSystem(ctx, func(tx pgx.Tx) (err error) {
+				shown, err = repository.PostPicturesStillShown(ctx, tx, keys)
+				return err
+			}); err != nil {
+				shown = map[string]bool{}
+				for _, k := range keys {
+					shown[k] = true // unread: keep every picture rather than break one
+				}
+			}
+		}
 		for _, k := range keys {
-			_ = s.Store.Delete(ctx, k)
+			if !shown[k] {
+				_ = s.Store.Delete(ctx, k)
+			}
 		}
 		s.dropRenderFiles(ctx, renders)
 		s.deleteLadder(ctx, hls)
