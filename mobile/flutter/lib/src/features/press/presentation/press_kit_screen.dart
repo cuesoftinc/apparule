@@ -11,6 +11,8 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/share_origin.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -56,7 +58,7 @@ class PressKitScreen extends ConsumerWidget {
           icon: AppIcons.image,
           title: l10n.pressKitEmpty,
         ),
-        _ => const LiveRowsSkeleton(),
+        _ => const _KitSkeleton(),
       },
     );
   }
@@ -450,6 +452,48 @@ class _KitEditorState extends ConsumerState<_KitEditor> {
           onPressed: _saving ? null : () => unawaited(_save()),
         ),
       ],
+    );
+  }
+}
+
+/// The kit while it loads, in the reader's layout: the bio, Download All, the
+/// Images and Lookbook strips of 104 px tiles and the contact rows.
+class _KitSkeleton extends StatelessWidget {
+  const _KitSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget strip() => SizedBox(
+      height: 104,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: 4,
+        separatorBuilder: (context, index) =>
+            const SizedBox(width: AppSpaceTokens.s8),
+        itemBuilder: (context, index) => const Skeleton.block(
+          width: 104,
+          height: 104,
+          radius: AppRadiusTokens.sm,
+        ),
+      ),
+    );
+    return ExcludeSemantics(
+      child: ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(AppSpaceTokens.s16),
+        children: <Widget>[
+          SkeletonParagraph(style: context.appType.body),
+          const SizedBox(height: AppSpaceTokens.s16),
+          const SkeletonPillButton(),
+          const LiveSectionHeadSkeleton(width: 72),
+          strip(),
+          const LiveSectionHeadSkeleton(width: 88),
+          strip(),
+          const SizedBox(height: AppSpaceTokens.s16),
+          const SkeletonFlatRow(chevron: false),
+        ],
+      ),
     );
   }
 }

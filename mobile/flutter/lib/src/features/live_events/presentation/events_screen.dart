@@ -101,7 +101,11 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
           chips,
           Expanded(
             child: page.hasMore
-                ? PagedFillMore<Event>(state: page, notifier: notifier)
+                ? PagedFillMore<Event>(
+                    state: page,
+                    notifier: notifier,
+                    skeleton: const EventRowsSkeleton(),
+                  )
                 : LiveStateView.empty(
                     icon: AppIcons.calendar,
                     title: l10n.eventsNoMatchTitle,
@@ -117,6 +121,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
     return PagedChildrenView<Event>(
       state: page,
       notifier: notifier,
+      skeleton: const EventRowsFooterSkeleton(),
       children: <Widget>[
         chips,
         const SizedBox(height: AppSpaceTokens.s12),
@@ -222,5 +227,38 @@ class _EventsSkeleton extends StatelessWidget {
           const EventRowSkeleton(),
       ], grid: eventGrid(context)),
     ],
+  );
+}
+
+/// A page of event rows before it loads, in [eventRowsLayout]: four rows on a
+/// phone, six in the iPad grid.
+class EventRowsSkeleton extends StatelessWidget {
+  const EventRowsSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) => ListView(
+    physics: const NeverScrollableScrollPhysics(),
+    padding: appScrollPadding(
+      context,
+      const EdgeInsets.only(bottom: AppSpaceTokens.s24),
+    ),
+    children: eventRowsLayout(context, <Widget>[
+      for (var i = 0; i < (eventGrid(context) ? 6 : 4); i++)
+        const EventRowSkeleton(),
+    ], grid: eventGrid(context)),
+  );
+}
+
+/// The next page of event rows while it loads, drawn under the last row in
+/// [eventRowsLayout]: one row on a phone, one row of the iPad grid.
+class EventRowsFooterSkeleton extends StatelessWidget {
+  const EventRowsFooterSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: eventRowsLayout(context, <Widget>[
+      for (var i = 0; i < (eventGrid(context) ? 3 : 1); i++)
+        const EventRowSkeleton(),
+    ], grid: eventGrid(context)),
   );
 }

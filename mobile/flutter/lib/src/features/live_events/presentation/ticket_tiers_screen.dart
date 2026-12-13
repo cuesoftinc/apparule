@@ -10,6 +10,8 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/money_input.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/money.dart';
@@ -365,42 +367,55 @@ class _TierFormState extends State<TierForm> {
   }
 }
 
-/// The tiers page while it loads: the banner, the sales lines and three
-/// tier rows of the loaded page.
+/// The tiers page while it loads, in the loaded page's layout: the sales
+/// title and line, three tier rows and the Add Tier button.
 class _TiersSkeleton extends StatelessWidget {
   const _TiersSkeleton();
 
   @override
-  Widget build(BuildContext context) => ListView(
-    physics: const NeverScrollableScrollPhysics(),
-    padding: const EdgeInsets.fromLTRB(
-      AppSpaceTokens.s16,
-      0,
-      AppSpaceTokens.s16,
-      AppSpaceTokens.s24,
-    ),
-    children: <Widget>[
-      LayoutBuilder(
-        builder: (context, box) =>
-            LiveBar(width: box.maxWidth, height: 64, radius: 12),
-      ),
-      const SizedBox(height: AppSpaceTokens.s16),
-      const LiveBar(width: 64, height: 16),
-      const SizedBox(height: AppSpaceTokens.s8),
-      const LiveBar(width: 180, height: 14),
-      const SizedBox(height: AppSpaceTokens.s16),
-      for (var i = 0; i < 3; i++)
-        const Padding(
-          padding: EdgeInsets.symmetric(vertical: AppSpaceTokens.s12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: AppSpaceTokens.s8,
-            children: <Widget>[
-              LiveBar(width: 120, height: 16),
-              LiveBar(width: 200, height: 12),
-            ],
-          ),
+  Widget build(BuildContext context) {
+    final type = context.appType;
+    return ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: appScrollPadding(
+        context,
+        const EdgeInsets.fromLTRB(
+          AppSpaceTokens.s16,
+          0,
+          AppSpaceTokens.s16,
+          AppSpaceTokens.s24,
         ),
-    ],
-  );
+      ),
+      children: <Widget>[
+        SkeletonTextBar(style: type.bodyStrong, width: 96),
+        const SizedBox(height: AppSpaceTokens.s4),
+        SkeletonTextBar(style: type.body, width: 180),
+        const SizedBox(height: AppSpaceTokens.s16),
+        for (var i = 0; i < 3; i++)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s12),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      SkeletonTextBar(style: type.bodyStrong),
+                      SkeletonTextBar(style: type.caption, width: 200),
+                    ],
+                  ),
+                ),
+                const Skeleton.block(
+                  width: AppIconTokens.sm,
+                  height: AppIconTokens.sm,
+                  radius: 4,
+                ),
+              ],
+            ),
+          ),
+        const SizedBox(height: AppSpaceTokens.s16),
+        const LiveButtonBox(child: SkeletonPillButton()),
+      ],
+    );
+  }
 }

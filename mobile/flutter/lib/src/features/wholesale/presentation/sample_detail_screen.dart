@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
@@ -101,7 +103,7 @@ class _SampleRequestScreenState extends ConsumerState<SampleRequestScreen> {
             title: l10n.wholesaleOrdersLoadFailed,
             onRetry: () => ref.invalidate(sampleRequestProvider(widget.id)),
           ),
-          _ => const LiveRowsSkeleton(),
+          _ => const _SampleSkeleton(),
         },
       ),
     );
@@ -192,6 +194,39 @@ class _SampleRequestScreenState extends ConsumerState<SampleRequestScreen> {
                   ),
           ),
       ],
+    );
+  }
+}
+
+/// A sample request while it loads, in the loaded layout: the name beside its
+/// state badge, the look, the size line and two buttons.
+class _SampleSkeleton extends StatelessWidget {
+  const _SampleSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final type = context.appType;
+    return ExcludeSemantics(
+      child: ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(AppSpaceTokens.s16),
+        children: <Widget>[
+          Row(
+            spacing: AppSpaceTokens.s8,
+            children: <Widget>[
+              Expanded(child: SkeletonTextBar(style: type.heading, width: 180)),
+              const Skeleton.block(width: 80, height: 24, radius: 12),
+            ],
+          ),
+          const SizedBox(height: AppSpaceTokens.s4),
+          SkeletonTextBar(style: type.bodyStrong, width: 160),
+          SkeletonTextBar(style: type.body, width: 100),
+          const SizedBox(height: AppSpaceTokens.s16),
+          const SkeletonPillButton(),
+          const SizedBox(height: AppSpaceTokens.s8),
+          const SkeletonPillButton(),
+        ],
+      ),
     );
   }
 }

@@ -3,6 +3,7 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/feed_post_skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -191,14 +192,32 @@ class SkeletonRow extends StatelessWidget {
           ),
         );
       case SkeletonRowKind.person:
-        return Padding(
-          padding: pad,
-          child: Row(
-            children: <Widget>[
-              const Skeleton(kind: SkeletonKind.avatar),
-              const SizedBox(width: AppSpaceTokens.s12),
-              Expanded(child: _lines(first: 130, second: 90)),
-            ],
+        // `PersonRow`: 68 px high, 20 px sides, the avatar, a 16 px gap, the
+        // name line over a 2 px gap and the caption line.
+        final type = context.appType;
+        return ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 68),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppLayoutTokens.pageMargin,
+            ),
+            child: Row(
+              children: <Widget>[
+                const Skeleton(kind: SkeletonKind.avatar),
+                const SizedBox(width: AppSpaceTokens.s16),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      SkeletonTextBar(style: type.name, width: 130),
+                      const SizedBox(height: AppSpaceTokens.s2),
+                      SkeletonTextBar(style: type.caption, width: 90),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         );
     }

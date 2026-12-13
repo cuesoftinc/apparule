@@ -5,6 +5,8 @@ import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/date_block.dart';
 import 'package:apparule/src/core/ui/focus_photo.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -250,6 +252,88 @@ class EventHeaderInfo extends StatelessWidget {
         line(AppIcons.mapPin, venueLine),
         if (goingLabel != null) line(AppIcons.users, goingLabel!),
       ],
+    );
+  }
+}
+
+/// [EventHeader] before it loads: the 393:220 cover, the date block's 52 x 56
+/// box beside a title bar and the host line, and the three icon lines.
+class EventHeaderSkeleton extends StatelessWidget {
+  const EventHeaderSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: <Widget>[
+      AspectRatio(aspectRatio: 393 / 220, child: SkeletonFill()),
+      Padding(
+        padding: EdgeInsets.fromLTRB(
+          AppSpaceTokens.s16,
+          AppSpaceTokens.s16,
+          AppSpaceTokens.s16,
+          0,
+        ),
+        child: EventHeaderInfoSkeleton(),
+      ),
+    ],
+  );
+}
+
+/// [EventHeaderInfo] before it loads, as tall as the text it stands for.
+class EventHeaderInfoSkeleton extends StatelessWidget {
+  const EventHeaderInfoSkeleton({this.goingLine = true, super.key});
+
+  final bool goingLine;
+
+  @override
+  Widget build(BuildContext context) {
+    final type = context.appType;
+    final scale = MediaQuery.textScalerOf(context);
+    Widget line(double width) => Padding(
+      padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
+      child: Row(
+        children: <Widget>[
+          const Skeleton.block(
+            width: AppIconTokens.small,
+            height: AppIconTokens.small,
+            radius: 4,
+          ),
+          const SizedBox(width: AppSpaceTokens.s8),
+          Expanded(child: SkeletonTextBar(style: type.body, width: width)),
+        ],
+      ),
+    );
+    return ExcludeSemantics(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              SizedBox(
+                width: scale.scale(52),
+                height: scale.scale(56),
+                child: const Center(
+                  child: Skeleton.block(width: 32, height: 40, radius: 6),
+                ),
+              ),
+              const SizedBox(width: AppSpaceTokens.s8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    SkeletonTextBar(style: type.title, width: 220),
+                    SkeletonTextBar(style: type.body, width: 140),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          line(200),
+          line(160),
+          if (goingLine) line(180),
+        ],
+      ),
     );
   }
 }

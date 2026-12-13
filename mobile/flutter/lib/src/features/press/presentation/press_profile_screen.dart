@@ -7,6 +7,8 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/role_badge.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/user_text.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
@@ -45,7 +47,7 @@ class PressProfileScreen extends ConsumerWidget {
             title: l10n.pressLoadFailedTitle,
             onRetry: () => ref.invalidate(pressPublicProfileProvider(username)),
           ),
-          _ => const LiveRowsSkeleton(),
+          _ => const _ProfileSkeleton(),
         },
       ),
     );
@@ -126,6 +128,55 @@ class _Body extends StatelessWidget {
           UserText(profile.bio, style: context.appType.body),
         ],
       ],
+    );
+  }
+}
+
+/// The public press profile while it loads, in the loaded page's layout: the
+/// 64 px avatar beside the name and handle, the role pills, the outlet and
+/// country rows and the bio.
+class _ProfileSkeleton extends StatelessWidget {
+  const _ProfileSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final type = context.appType;
+    return ExcludeSemantics(
+      child: ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(AppSpaceTokens.s16),
+        children: <Widget>[
+          Row(
+            spacing: AppSpaceTokens.s12,
+            children: <Widget>[
+              const Skeleton.block(width: 64, height: 64, round: true),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: AppSpaceTokens.s4,
+                  children: <Widget>[
+                    SkeletonTextBar(style: type.heading, width: 160),
+                    SkeletonTextBar(style: type.body, width: 100),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpaceTokens.s12),
+          const Row(
+            spacing: AppSpaceTokens.s8,
+            children: <Widget>[
+              Skeleton.block(width: 96, height: 28, radius: 14),
+            ],
+          ),
+          const SizedBox(height: AppSpaceTokens.s12),
+          const SkeletonFlatRow(chevron: false),
+          const SkeletonFlatRow(detail: false, chevron: false),
+          const SkeletonFlatRow(),
+          const SizedBox(height: AppSpaceTokens.s12),
+          SkeletonParagraph(style: type.body),
+        ],
+      ),
     );
   }
 }

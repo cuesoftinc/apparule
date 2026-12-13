@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -38,7 +40,24 @@ class BuyerScreen extends ConsumerWidget {
           title: l10n.buyerLoadFailedTitle,
           onRetry: () => ref.invalidate(myBuyerProvider),
         ),
-        _ => const LiveRowsSkeleton(),
+        _ => LiveFormSkeleton(
+          fields: <Widget>[
+            const SkeletonLabeledField(labelWidth: 88),
+            SkeletonTextBar(style: context.appType.label, width: 72),
+            Skeleton.block(
+              width: double.infinity,
+              height: 44,
+              radius: context.appRadii.full,
+            ),
+            const SkeletonLabeledField(labelWidth: 40),
+            const SkeletonLabeledField(labelWidth: 64),
+            const SkeletonLabeledField(labelWidth: 64),
+            SkeletonLabeledField(
+              labelWidth: 56,
+              height: LiveFormSkeleton.multilineHeight(context),
+            ),
+          ],
+        ),
       },
     );
   }

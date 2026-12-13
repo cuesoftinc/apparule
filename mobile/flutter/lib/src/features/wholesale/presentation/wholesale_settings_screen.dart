@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -37,7 +39,18 @@ class WholesaleSettingsScreen extends ConsumerWidget {
           title: l10n.wholesaleSettingsLoadFailed,
           onRetry: () => ref.invalidate(myWholesaleTermsProvider),
         ),
-        _ => const LiveRowsSkeleton(),
+        _ => LiveFormSkeleton(
+          intro: 2,
+          fields: <Widget>[
+            const SkeletonFlatRow(),
+            const SkeletonLabeledField(labelWidth: 96),
+            const SkeletonLabeledField(labelWidth: 80),
+            SkeletonLabeledField(
+              labelWidth: 72,
+              height: LiveFormSkeleton.multilineHeight(context),
+            ),
+          ],
+        ),
       },
     );
   }

@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
@@ -127,7 +129,7 @@ class _WholesaleOrderScreenState extends ConsumerState<WholesaleOrderScreen> {
             title: l10n.wholesaleOrdersLoadFailed,
             onRetry: () => ref.invalidate(wholesaleOrderProvider(widget.id)),
           ),
-          _ => const LiveRowsSkeleton(),
+          _ => const _OrderSkeleton(),
         },
       ),
     );
@@ -227,6 +229,42 @@ class _WholesaleOrderScreenState extends ConsumerState<WholesaleOrderScreen> {
                   ),
           ),
       ],
+    );
+  }
+}
+
+/// An order or sample page while it loads, in the loaded layout: the name
+/// beside its state badge, the summary lines, [lines] rows and two buttons.
+class _OrderSkeleton extends StatelessWidget {
+  const _OrderSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final type = context.appType;
+    return ExcludeSemantics(
+      child: ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(AppSpaceTokens.s16),
+        children: <Widget>[
+          Row(
+            spacing: AppSpaceTokens.s8,
+            children: <Widget>[
+              Expanded(child: SkeletonTextBar(style: type.heading, width: 180)),
+              const Skeleton.block(width: 80, height: 24, radius: 12),
+            ],
+          ),
+          const SizedBox(height: AppSpaceTokens.s4),
+          SkeletonTextBar(style: type.bodyStrong, width: 200),
+          SkeletonTextBar(style: type.body, width: 120),
+          const SizedBox(height: AppSpaceTokens.s8),
+          const SkeletonFlatRow(value: true, chevron: false),
+          const SkeletonFlatRow(value: true, chevron: false),
+          const SizedBox(height: AppSpaceTokens.s16),
+          const SkeletonPillButton(),
+          const SizedBox(height: AppSpaceTokens.s8),
+          const SkeletonPillButton(),
+        ],
+      ),
     );
   }
 }
