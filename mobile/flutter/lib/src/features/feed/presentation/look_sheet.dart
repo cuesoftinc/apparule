@@ -77,7 +77,6 @@ class _LookSheetState extends ConsumerState<LookSheet> {
   /// flow whether or not the post itself has loaded.
   void _request() => whenMeasured(
     widget.outer,
-    ref,
     () => _go(
       () => unawaited(
         RequestRoute(postId: widget.postId).push<void>(widget.outer),
@@ -266,7 +265,6 @@ class _LookSheetState extends ConsumerState<LookSheet> {
                 l10n.tryOnTitle,
                 () => whenMeasured(
                   widget.outer,
-                  ref,
                   () => _go(
                     () => unawaited(
                       TryOnRoute(postId: post.id).push<void>(widget.outer),

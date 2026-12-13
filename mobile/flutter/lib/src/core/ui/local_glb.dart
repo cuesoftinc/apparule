@@ -16,13 +16,14 @@ final Map<String, Future<String>> _inflight = <String, Future<String>>{};
 /// A remote glb downloaded to the phone, as a `file://` URI; any other
 /// source (an asset key, a `file://` URI) comes back as it is.
 ///
-/// model_viewer_plus serves model-viewer's page from `http://127.0.0.1:<port>`
-/// and hands a remote `src` over as a redirect from that page's `/model`.
-/// three.js fetches the glb with CORS, the cross-origin redirect leaves the
-/// request with the `null` origin, and the storage bucket allows only the
+/// model_viewer_plus serves model-viewer's page from a loopback server on a
+/// random port (`http://127.0.0.1:<port>`, a new port for every viewer) and
+/// hands a remote `src` over as a redirect from that page's `/model`.
+/// three.js fetches the glb with CORS, the storage bucket allows only the
 /// web's origins, so the web view drops the answer and model-viewer reports
-/// an error ("The 3D body could not be shown on this device"). Downloaded
-/// here, outside the web view, the glb is served from the page's own origin.
+/// an error ("The 3D body could not be shown on this device"). No bucket
+/// rule can list a random port; downloaded here, outside the web view, the
+/// glb is served from the page's own origin.
 ///
 /// The file is named by the URL without its query, so a link signed again
 /// for the same glb finds the copy already on the phone.
@@ -35,7 +36,7 @@ Future<String> localGlbSource(String source) {
   // The block body matters: `remove` returns this very future, and
   // whenComplete would wait for it, so the download would never end.
   return _inflight[name] ??= _download(uri, name).whenComplete(() {
-    _inflight.remove(name);
+    unawaited(_inflight.remove(name));
   });
 }
 
@@ -101,7 +102,8 @@ void _prune(Directory dir, {required String keep}) {
 /// reaches the error log with its reason, not only as the Retry banner.
 void reportGlbFailure(String reason) => FlutterError.reportError(
   FlutterErrorDetails(
-    exception: GlbFailure(reason),
+    // A signed link's query is a credential: never logged.
+    exception: GlbFailure(reason.replaceAll(RegExp(r'\?\S*'), '')),
     library: 'apparule 3D viewer',
     silent: true,
   ),

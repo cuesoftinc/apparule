@@ -132,7 +132,6 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
                     l10n.profileRequestOutfit,
                     () => whenMeasured(
                       context,
-                      ref,
                       () => unawaited(
                         RequestRoute(postId: looks!.first.id).push<void>(
                           context,

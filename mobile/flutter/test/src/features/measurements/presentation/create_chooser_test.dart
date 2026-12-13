@@ -15,6 +15,7 @@ import 'package:apparule/src/features/profile/data/roles_repository_fake.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/features/profile/presentation/roles_screen.dart';
+import 'package:apparule/src/features/reels/presentation/reel_record_screen.dart';
 import 'package:apparule/src/features/stories/presentation/story_creator_screen.dart';
 import 'package:flutter/widgets.dart' show Navigator;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -254,6 +255,13 @@ void main() {
       await bootAndOpenChooser(tester);
       await tapRow(tester, 'Story');
       expect(find.byType(StoryCreatorScreen), findsOneWidget);
+    });
+
+    testWidgets('Reel (designers) opens the Reel camera', (tester) async {
+      await bootAndOpenChooser(tester, viewer: 'maisonadaora');
+      expect(find.text('Up to 20 seconds'), findsOneWidget);
+      await tapRow(tester, 'Reel');
+      expect(find.byType(ReelRecordScreen), findsOneWidget);
     });
 
     testWidgets('a closed Go Live says why and offers the roles', (
