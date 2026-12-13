@@ -113,7 +113,9 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
     // socket is down and a slow safety read while it is up.
     _rtFrames = client.frames.listen((frame) {
       if (frame.liveId == widget.id &&
-          (frame.type == 'live.state' || frame.type == 'live.comments')) {
+          (frame.type == 'live.state' ||
+              frame.type == 'live.comments' ||
+              frame.type == 'subscribed')) {
         unawaited(_read());
       }
     });
@@ -940,9 +942,8 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
                       pressVerified: c.pressVerified,
                       buyerVerified: c.buyerVerified,
                       onPressVerified: () => unawaited(
-                        PressProfileRoute(
-                          username: c.author,
-                        ).push<void>(context),
+                        PressProfileRoute(username: c.author)
+                            .push<void>(context),
                       ),
                       kind: c.isHost
                           ? LiveCommentKind.host

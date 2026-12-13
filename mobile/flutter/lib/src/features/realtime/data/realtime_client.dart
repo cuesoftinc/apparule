@@ -13,7 +13,8 @@ class RealtimeFrame {
   const RealtimeFrame(this.type, this.json);
 
   /// The frame's `t`: `inbox.updated`, `typing`, `live.state`,
-  /// `live.comments`, `live.hearts`, `live.look` (`goodbye` is handled by the
+  /// `live.comments`, `live.hearts`, `live.look`, `subscribed` (a room is
+  /// listening: reread what was missed; `goodbye` is handled by the
   /// client itself).
   final String type;
   final Map<String, Object?> json;
