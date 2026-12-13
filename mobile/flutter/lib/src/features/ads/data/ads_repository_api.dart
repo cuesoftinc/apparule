@@ -258,7 +258,7 @@ class AdsRepositoryApi implements AdsRepository {
     final response = await _dio.get<Map<String, dynamic>>('$_ads/iap/products');
     final json = response.data!;
     return IapCatalog(
-      currency: json['currency'] as String? ?? 'USD',
+      currency: json['currency'] as String,
       available: json['available'] as bool? ?? false,
       tiers: <IapTier>[
         for (final p in listOf(json['products']))

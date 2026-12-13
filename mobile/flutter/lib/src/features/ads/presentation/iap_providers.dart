@@ -8,9 +8,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// One tier as the App Store prices it on this device.
 @immutable
 class IapOffer {
-  const IapOffer({required this.tier, required this.price});
+  const IapOffer({
+    required this.tier,
+    required this.price,
+    required this.currency,
+  });
 
   final IapTier tier;
+
+  /// The currency the server prices the tier's budget in.
+  final String currency;
 
   /// The App Store's own localized price string; never a figure of ours.
   final String price;
@@ -64,6 +71,10 @@ final FutureProvider<IapOffers> iapOffersProvider =
       return IapOffers(<IapOffer>[
         for (final t in catalog.tiers)
           if (priced[t.productId] != null)
-            IapOffer(tier: t, price: priced[t.productId]!),
+            IapOffer(
+              tier: t,
+              price: priced[t.productId]!,
+              currency: catalog.currency,
+            ),
       ]);
     });

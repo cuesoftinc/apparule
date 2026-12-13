@@ -52,7 +52,7 @@ class IapTierPicker extends StatelessWidget {
           const SizedBox(height: AppSpaceTokens.s8),
           Text(
             context.l10n.adsIapBudgetLine(
-              formatMoney(chosen.budgetMinor, currency: 'USD'),
+              formatMoney(chosen.budgetMinor, currency: chosen.currency),
             ),
             style: type.caption.copyWith(color: colors.textSecondary),
           ),
