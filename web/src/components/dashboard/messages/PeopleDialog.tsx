@@ -14,12 +14,10 @@ import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
 import {
   ChevronLeft,
-  CircleAlert,
   Search,
   SlidersHorizontal,
   Users,
   X,
-  type IconComponent,
 } from "@/components/icons";
 import { useRef, useState } from "react";
 import type { Conversation, Recipient } from "@/models";
@@ -33,6 +31,8 @@ import { Face, RoundButton } from "./parts";
 import { SearchClearButton } from "@/components/ui/SearchClearButton";
 import { useT } from "@/i18n/I18nProvider";
 import { tNow } from "@/i18n/marker";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 export type PeopleMode = "message" | "group" | "add";
 
@@ -83,46 +83,6 @@ export function PersonChip({
         <X size={14} aria-hidden />
       </Pressable>
     </span>
-  );
-}
-
-function Notice({
-  title,
-  body,
-  action,
-  tone = "accent",
-  icon: Glyph = Users,
-}: {
-  title: string;
-  body: string;
-  action?: React.ReactNode;
-  tone?: "accent" | "error";
-  /** The accent glyph; Figma draws Search for no match and Users for no one to add. */
-  icon?: IconComponent;
-}) {
-  return (
-    <div
-      role={tone === "error" ? "alert" : "status"}
-      className="flex flex-col items-center gap-2 px-6 py-8 text-center"
-    >
-      <span
-        className={clsx(
-          "grid size-12 place-items-center rounded-pill",
-          tone === "error"
-            ? "bg-raised text-error"
-            : "bg-accent-tint text-accent",
-        )}
-      >
-        {tone === "error" ? (
-          <CircleAlert size={22} aria-hidden />
-        ) : (
-          <Glyph size={22} aria-hidden />
-        )}
-      </span>
-      <p className="font-display text-body-lg font-bold text-text">{title}</p>
-      <p className="max-w-72 text-body text-text-2">{body}</p>
-      {action}
-    </div>
   );
 }
 
@@ -283,40 +243,27 @@ export function PeopleDialog({
             </div>
           ) : status === "limited" ? (
             <div className="flex flex-1 items-center justify-center">
-              <Notice
+              <EmptyState
+                role="status"
+                context="profile"
+                icon={Users}
                 title={t("You can only add people you follow")}
-                body={t("Accounts under 18 can add only people they follow.")}
-                action={
-                  <Button
-                    kind="secondary"
-                    size="sm"
-                    className="mt-1"
-                    onClick={reset}
-                  >
-                    {t("Back")}
-                  </Button>
-                }
-              />
+                line={t("Accounts under 18 can add only people they follow.")}
+              >
+                <Button kind="secondary" size="sm" onClick={reset}>
+                  {t("Back")}
+                </Button>
+              </EmptyState>
             </div>
           ) : status === "failed" ? (
             <div className="flex flex-1 items-center justify-center">
-              <Notice
-                tone="error"
+              <ErrorState
                 title={
                   mode === "group"
                     ? t("Couldn’t create the group")
                     : t("Couldn’t send")
                 }
-                body={t("Check your connection and try again.")}
-                action={
-                  <Button
-                    size="sm"
-                    className="mt-1"
-                    onClick={() => void submit()}
-                  >
-                    {t("Try Again")}
-                  </Button>
-                }
+                onRetry={() => void submit()}
               />
             </div>
           ) : (
@@ -434,27 +381,26 @@ export function PeopleDialog({
                     ))}
                   </div>
                 ) : people.error ? (
-                  <Notice
-                    tone="error"
+                  <ErrorState
                     title={t("Couldn’t load results")}
-                    body={t("Check your connection and try again.")}
-                    action={
-                      <Button size="sm" className="mt-1" onClick={people.retry}>
-                        {t("Try Again")}
-                      </Button>
-                    }
+                    onRetry={people.retry}
                   />
                 ) : listed.length === 0 ? (
                   searching || designersOnly ? (
-                    <Notice
+                    <EmptyState
+                      role="status"
+                      context="profile"
                       icon={Search}
                       title={t("No accounts match")}
-                      body={t("Check the spelling or try another name.")}
+                      line={t("Check the spelling or try another name.")}
                     />
                   ) : (
-                    <Notice
+                    <EmptyState
+                      role="status"
+                      context="profile"
+                      icon={Users}
                       title={t("No people to add yet")}
-                      body={t("Follow people to add them to your group.")}
+                      line={t("Follow people to add them to your group.")}
                     />
                   )
                 ) : (

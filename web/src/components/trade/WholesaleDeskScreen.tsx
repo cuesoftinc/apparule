@@ -8,7 +8,6 @@ import { useRouter } from "next/navigation";
 import { PagedFooter } from "@/components/ui/PagedFooter";
 import { Chip } from "@/components/ui/Chip";
 import {
-  PaneError,
   PaneHeader,
   RowsSkeleton,
 } from "@/components/dashboard/settings/PaneParts";
@@ -21,6 +20,7 @@ import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 import type { SampleRequest, WholesaleOrder } from "@/models/entities/trade";
 import { StatePill, WHOLESALE_PATH } from "./wholesale-parts";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 type Tab = "orders" | "samples";
 const TABS: { key: Tab; label: string }[] = [
@@ -104,7 +104,11 @@ function List<T extends { id: string }>({
   if (list.status === "loading") return <RowsSkeleton sections={[3]} />;
   if (list.status === "error") {
     return (
-      <PaneError title={t("pressLoadFailedTitle")} onRetry={list.reload} />
+      <ErrorState
+        fill
+        title={t("pressLoadFailedTitle")}
+        onRetry={list.reload}
+      />
     );
   }
   const items = list.items as unknown as T[];

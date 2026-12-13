@@ -16,9 +16,10 @@ import { DELETED, KEPT_ANCHOR, KEPT_NOTE } from "@/lib/account-deletion";
 import { DELETE_ACCOUNT_PATH } from "@/lib/support";
 import { useSettingsData } from "./settings-context";
 import { Button } from "@/components/ui/Button";
-import { PaneError, PaneHeader, PANE_FORM } from "./PaneParts";
+import { PaneHeader, PANE_FORM } from "./PaneParts";
 import { Bone } from "@/components/ui/Skeleton";
 import { useT } from "@/i18n/I18nProvider";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 const ACCOUNT_HREF = "/dashboard/settings/account";
 
@@ -110,7 +111,8 @@ export function DeleteAccountView({
       />
       {loadFailed ? (
         <>
-          <PaneError
+          <ErrorState
+            fill
             title={t("Couldn't load your account")}
             onRetry={onReload}
           />

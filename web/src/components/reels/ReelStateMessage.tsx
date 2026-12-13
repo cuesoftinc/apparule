@@ -4,12 +4,12 @@
 // (Figma `Reels · Empty`, `· Error`, `· Loading`). Text sits on the always
 // dark ground, so it takes the on-media colours in both themes.
 import clsx from "clsx";
-import { ButtonLink } from "@/components/ui/Button";
 import { SkeletonBlock } from "@/components/ui/Skeleton";
-import { CircleAlert, Play } from "@/components/icons";
-import { Button } from "@/components/ui/Button";
+import { Play } from "@/components/icons";
 import type { ReelsTab } from "@/models/entities/reel";
 import { useT } from "@/i18n/I18nProvider";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 /** One side action as ReelSideActions draws it: the 44 px circle and its count line under it. */
 function ActionBone({
@@ -127,55 +127,43 @@ export function ReelsLoading({ bleed = false }: { bleed?: boolean }) {
 // Empty and error sit on the player's middle on every width: below the
 // 76 px header, with the same room kept at the foot (more on a phone, where
 // the floating tab bar covers the player's bottom).
+const REEL_STATE =
+  "absolute inset-x-0 bottom-0 top-[76px] justify-center py-0! pb-19! max-md:pb-25!";
+
 export function ReelsEmpty({ tab }: { tab: ReelsTab }) {
   const t = useT();
   const following = tab === "following";
   return (
-    <div className="absolute inset-x-0 bottom-0 top-[76px] flex flex-col items-center justify-center gap-3 px-8 pb-19 text-center text-on-media max-md:pb-25">
-      <span className="grid size-16 place-items-center rounded-pill bg-accent-tint text-accent-text">
-        <Play size={26} />
-      </span>
-      <h2 className="font-display text-body-lg font-medium leading-[22px]">
-        {following
+    <EmptyState
+      context="profile"
+      onMedia
+      icon={Play}
+      className={REEL_STATE}
+      title={
+        following
           ? t("Nothing new from designers you follow")
-          : t("No Reels yet")}
-      </h2>
-      <p className="max-w-[280px] text-body leading-[21px] text-on-media-soft">
-        {following
+          : t("No Reels yet")
+      }
+      line={
+        following
           ? t("Reels from the designers you follow show up here.")
-          : t("New Reels from designers show up here.")}
-      </p>
-      <ButtonLink
-        kind="secondary"
-        size="md"
-        href="/dashboard/explore"
-        className="w-40 transition-transform"
-      >
-        {following ? t("Find Designers") : t("Discover")}
-      </ButtonLink>
-    </div>
+          : t("New Reels from designers show up here.")
+      }
+      ctaLabel={following ? t("Find Designers") : t("Discover")}
+      ctaHref="/dashboard/explore"
+    />
   );
 }
 
 export function ReelsError({ onRetry }: { onRetry: () => void }) {
   const t = useT();
   return (
-    <div
-      role="alert"
-      className="absolute inset-x-0 bottom-0 top-[76px] flex flex-col items-center justify-center gap-3 px-8 pb-19 text-center text-on-media max-md:pb-25"
-    >
-      <span className="grid size-16 place-items-center rounded-pill bg-raised text-error">
-        <CircleAlert size={26} />
-      </span>
-      <h2 className="font-display text-body-lg font-medium leading-[22px]">
-        {t("Couldn’t load Reels")}
-      </h2>
-      <p className="max-w-[280px] text-body leading-[21px] text-on-media-soft">
-        {t("Check your connection and try again.")}
-      </p>
-      <Button onClick={onRetry} className="w-40">
-        {t("Try Again")}
-      </Button>
-    </div>
+    <ErrorState
+      master
+      onMedia
+      className={REEL_STATE}
+      title={t("Couldn’t load Reels")}
+      onRetry={onRetry}
+    />
   );
 }

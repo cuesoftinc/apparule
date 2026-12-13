@@ -16,7 +16,6 @@ import { Pressable } from "@/components/ui/Pressable";
 import type { ReactNode } from "react";
 import clsx from "clsx";
 import { ChevronLeft, Lock } from "@/components/icons";
-import { PaneError } from "@/components/dashboard/settings/PaneParts";
 import { PageState } from "@/components/dashboard/page-scaffold";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { OrderActionSkeleton, OrderDetailSkeleton } from "./OrdersSkeletons";
@@ -24,6 +23,7 @@ import { Bone } from "@/components/ui/Skeleton";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 import { iconButtonClass } from "@/components/ui/IconButton";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 /** The arrow button of a pane header: from 744 its glyph on the edge. */
 export const PANE_BACK = iconButtonClass(
@@ -168,7 +168,11 @@ export function OrderPaneError({
       backLabel={backLabel}
       testId="order-pane-error"
     >
-      <PaneError title={t("Couldn't load this order")} onRetry={onRetry} />
+      <ErrorState
+        fill
+        title={t("Couldn't load this order")}
+        onRetry={onRetry}
+      />
     </OrderPane>
   );
 }

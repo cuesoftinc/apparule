@@ -13,7 +13,7 @@ import type { EstimateState } from "@/controllers/use-ad-draft";
 import { AdPayBox } from "./AdPayBox";
 import { SummaryRows, amountRows } from "./AdSummary";
 import { TextField } from "@/components/ui/FormFields";
-import { AdsBody, AdsPage, AdsState } from "./AdsPage";
+import { AdsBody, AdsPage } from "./AdsPage";
 import { ButtonLink } from "@/components/ui/Button";
 import { AdsStateMessage } from "./AdsStateMessage";
 import { ReviewSkeleton } from "./AdsSkeleton";
@@ -23,6 +23,7 @@ import { currencyFieldLabel, formatAmountPlain } from "./ads-format";
 import { placementsFor } from "./placements";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { PageState } from "@/components/dashboard/page-scaffold";
 
 const ADS_HOME = "/dashboard/ads";
 
@@ -132,7 +133,7 @@ export function AddBudgetScreen({ id }: { id: string }) {
   if (state.status === "error") {
     return (
       <AdsPage testId="add-budget" state="error" {...page}>
-        <AdsState>
+        <PageState>
           <AdsStateMessage
             kind={state.offline ? "offline" : "error"}
             title={t("Couldn’t load this campaign")}
@@ -140,14 +141,14 @@ export function AddBudgetScreen({ id }: { id: string }) {
             actionLabel={t("Try Again")}
             onAction={reload}
           />
-        </AdsState>
+        </PageState>
       </AdsPage>
     );
   }
   if (state.status === "denied" || !campaign) {
     return (
       <AdsPage testId="add-budget" state="denied" {...page}>
-        <AdsState>
+        <PageState>
           <AdsStateMessage
             kind="denied"
             title={t("This campaign isn’t available")}
@@ -157,7 +158,7 @@ export function AddBudgetScreen({ id }: { id: string }) {
             actionLabel={t("Back to Campaigns")}
             actionHref={ADS_HOME}
           />
-        </AdsState>
+        </PageState>
       </AdsPage>
     );
   }

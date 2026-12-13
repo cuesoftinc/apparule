@@ -8,7 +8,6 @@ import { Shirt } from "@/components/icons";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import {
-  PaneError,
   PaneHeader,
   RowsSkeleton,
 } from "@/components/dashboard/settings/PaneParts";
@@ -22,6 +21,7 @@ import { OrderBuilder } from "./OrderBuilder";
 import { formatMoney } from "@/lib/format";
 import { useT } from "@/i18n/I18nProvider";
 import type { WholesaleCollection } from "@/models/entities/trade";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 function InquiryForm({
   collection,
@@ -157,7 +157,8 @@ export function CollectionScreen({ username }: { username: string }) {
             : t("wholesaleNeedsBuyer")}
         </p>
       ) : state.status === "error" ? (
-        <PaneError
+        <ErrorState
+          fill
           title={t("buyerLoadFailedTitle")}
           onRetry={collection.reload}
         />

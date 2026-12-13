@@ -5,14 +5,10 @@
 // (24 px sides, the centred Web Page Header); from 744 the page takes the
 // scaffold's content column with the title left at its edge, the content in
 // a readable main column and, from 1024, an aside column beside it. Empty,
-// error and no-access messages sit in <AdsState>, centred in the space left.
+// error and no-access messages sit in <PageState>, centred in the space left.
 import clsx from "clsx";
 import type { ReactNode } from "react";
-import {
-  AppPage,
-  PageBody,
-  PageState,
-} from "@/components/dashboard/page-scaffold";
+import { AppPage, PageBody } from "@/components/dashboard/page-scaffold";
 import { AdsPageHeader } from "./AdsPageHeader";
 
 export function AdsPage({
@@ -107,11 +103,6 @@ export function AdsBody({
       ) : null}
     </PageBody>
   );
-}
-
-/** An empty, error or no-access message, centred in the space left. */
-export function AdsState({ children }: { children: ReactNode }) {
-  return <PageState>{children}</PageState>;
 }
 
 /** A "What We Check" style list: an icon and a line per row. */

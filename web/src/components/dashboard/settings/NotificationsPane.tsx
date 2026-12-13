@@ -16,12 +16,13 @@ import {
 import type { NotificationPrefs } from "@/models";
 import { Switch } from "@/components/ui/Switch";
 import { useToasts } from "../toast-context";
-import { PaneError, PaneHeader, RowsSkeleton } from "./PaneParts";
+import { PaneHeader, RowsSkeleton } from "./PaneParts";
 import { GroupTitle, SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 const GROUPS: {
   title: string;
@@ -71,7 +72,8 @@ export function NotificationsPane() {
       {loading ? (
         <RowsSkeleton sections={[4, 2, 1]} trailing="switch" detail={false} />
       ) : error || !account ? (
-        <PaneError
+        <ErrorState
+          fill
           title={t("Couldn't load notification settings")}
           onRetry={() => void reload()}
         />

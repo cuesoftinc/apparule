@@ -3,6 +3,7 @@
 // defines one). The Afrocentric pattern asset (§2) is still a design-prep
 // item — until it ships, a low-opacity geometric line pattern stands in.
 import { ButtonGroup } from "@/components/ui/ButtonGroup";
+import type { ReactNode } from "react";
 import clsx from "clsx";
 import {
   Bell,
@@ -14,7 +15,7 @@ import {
   User,
   type IconComponent,
 } from "@/components/icons";
-import { Button } from "./Button";
+import { Button, ButtonLink } from "./Button";
 import { N_ } from "@/i18n/marker";
 
 export type EmptyStateContext =
@@ -107,8 +108,26 @@ export interface EmptyStateProps {
   icon?: IconComponent;
   /** Button weight override (Figma Feed empty uses the tonal button). */
   tonal?: boolean;
+  /** The CTA is a link. */
+  ctaHref?: string;
+  /** Disc colour: accent (default), neutral (a closed door) or success. */
+  tone?: "accent" | "neutral" | "success";
+  /** The text sits over a photograph (the Reels pages). */
+  onMedia?: boolean;
+  /** "status" announces the state when it appears (a list that came back empty). */
+  role?: "status";
+  /** Heading level; a page that is only this state uses h1. */
+  as?: "h1" | "h2";
+  /** More below the buttons: another way forward. */
+  children?: ReactNode;
   className?: string;
 }
+
+const DISC_TONE = {
+  accent: "bg-accent-tint text-accent",
+  neutral: "bg-raised text-text-2",
+  success: "bg-raised text-success",
+} as const;
 
 // Figma "Empty State": 64px accent-tint circle with a violet glyph, a title,
 // one muted line, one button.
@@ -121,6 +140,12 @@ export function EmptyState({
   onSecondaryCta,
   icon,
   tonal = false,
+  ctaHref,
+  tone = "accent",
+  onMedia = false,
+  as: Heading = "h2",
+  role,
+  children,
   className,
 }: EmptyStateProps) {
   const spec = CONTEXT[context];
@@ -132,6 +157,7 @@ export function EmptyState({
   return (
     <div
       data-context={context}
+      role={role}
       className={clsx(
         "flex flex-col items-center text-center",
         master ? "gap-3 px-6 py-8" : "gap-2 px-8 py-12",
@@ -140,7 +166,8 @@ export function EmptyState({
     >
       <span
         className={clsx(
-          "grid place-items-center rounded-pill bg-accent-tint text-accent",
+          "grid place-items-center rounded-pill",
+          DISC_TONE[tone],
           master ? "size-16" : "mb-1 size-16",
         )}
       >
@@ -155,30 +182,41 @@ export function EmptyState({
         />
       </span>
       {title ? (
-        <h2
+        <Heading
           className={clsx(
-            "font-display text-text",
+            "font-display",
+            onMedia ? "text-on-media" : "text-text",
             master
               ? "text-body-lg font-medium leading-[22px]"
               : "text-body-lg font-bold",
           )}
         >
           {title}
-        </h2>
+        </Heading>
       ) : null}
       <p
         className={clsx(
           master ? "w-[280px] max-w-full leading-[21px]" : "max-w-80",
           "text-balance",
           title
-            ? "text-body text-text-2"
+            ? clsx("text-body", onMedia ? "text-on-media-soft" : "text-text-2")
             : "font-display text-body-lg font-bold text-text",
         )}
       >
         {line ?? spec.line}
       </p>
       <ButtonGroup fill>
-        {cta ? (
+        {cta && ctaHref ? (
+          <ButtonLink
+            kind={
+              spec.ctaKind === "primary" && !tonal ? "primary" : "secondary"
+            }
+            size="sm"
+            href={ctaHref}
+          >
+            {cta}
+          </ButtonLink>
+        ) : cta ? (
           <Button
             kind={
               spec.ctaKind === "primary" && !tonal ? "primary" : "secondary"
@@ -195,6 +233,7 @@ export function EmptyState({
           </Button>
         ) : null}
       </ButtonGroup>
+      {children}
     </div>
   );
 }

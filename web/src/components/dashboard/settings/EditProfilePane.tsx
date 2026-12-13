@@ -11,17 +11,13 @@ import { ApiError } from "@/lib/api";
 import { liveHost, profileAddress } from "@/lib/profile-address";
 import { Button } from "@/components/ui/Button";
 import { useToasts } from "../toast-context";
-import {
-  PaneFormSkeleton,
-  PaneError,
-  PaneHeader,
-  PANE_FORM,
-} from "./PaneParts";
+import { PaneFormSkeleton, PaneHeader, PANE_FORM } from "./PaneParts";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
 import { ProfilePhotoField } from "./ProfilePhotoField";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 const BIO_MAX = 300;
 
@@ -98,7 +94,8 @@ export function EditProfilePane() {
       {loading ? (
         <PaneFormSkeleton avatar boxed fields={["line", "helper", "tall"]} />
       ) : error || !account ? (
-        <PaneError
+        <ErrorState
+          fill
           title={t("Couldn't load your profile")}
           onRetry={() => void reload()}
         />

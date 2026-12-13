@@ -35,7 +35,6 @@ import { RequestCard } from "@/components/ui/RequestCard";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { ThreadBubble } from "@/components/ui/ThreadBubble";
 import { Composer } from "@/components/ui/Composer";
-import { PaneError } from "@/components/dashboard/settings/PaneParts";
 import { OrderPaneNoAccess, OrderPaneNotFound } from "./OrderPane";
 import { Bone } from "@/components/ui/Skeleton";
 import { CardBone } from "./OrdersSkeletons";
@@ -45,6 +44,7 @@ import { useViewerRole } from "./order-pane-data";
 import { canOpenDispute } from "./orders-copy";
 import { useT } from "@/i18n/I18nProvider";
 import { N_, tNow } from "@/i18n/marker";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 const EVENT_NOTE: Record<string, string> = {
   quoted: N_("Quote sent"),
@@ -294,7 +294,8 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
             ) : null}
           </>
         ) : failed ? (
-          <PaneError
+          <ErrorState
+            fill
             title={t("Couldn't load messages")}
             onRetry={() => {
               thread.reload();

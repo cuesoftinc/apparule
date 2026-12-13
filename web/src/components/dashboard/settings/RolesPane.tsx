@@ -11,9 +11,10 @@ import { useCapability } from "@/controllers/use-capabilities";
 import { ROLE_BLURB, ROLE_LABEL, useRoles } from "@/controllers/use-roles";
 import { useT } from "@/i18n/I18nProvider";
 import type { AccountRole } from "@/models/entities/account";
-import { PaneError, PaneHeader, RowsSkeleton } from "./PaneParts";
+import { PaneHeader, RowsSkeleton } from "./PaneParts";
 import { GroupTitle, SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 const ICON = {
   organiser: CalendarDays,
@@ -44,7 +45,8 @@ export function RolesPane() {
       {state.status === "loading" ? (
         <RowsSkeleton sections={[2]} trailing="switch" />
       ) : state.status !== "ready" ? (
-        <PaneError
+        <ErrorState
+          fill
           title={t("Couldn't load your roles")}
           onRetry={() => roles.reload()}
         />

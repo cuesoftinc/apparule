@@ -17,15 +17,11 @@ import { Switch } from "@/components/ui/Switch";
 import { usePressKit } from "@/controllers/use-trade";
 import { useT } from "@/i18n/I18nProvider";
 import type { PressKit } from "@/models/entities/trade";
-import {
-  DesignerOnlyState,
-  PaneError,
-  PaneHeader,
-  RowsSkeleton,
-} from "./PaneParts";
+import { DesignerOnlyState, PaneHeader, RowsSkeleton } from "./PaneParts";
 import { GroupTitle, SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 import { TextLine } from "./TradeParts";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 export type KitState = ReturnType<typeof usePressKit>;
 
@@ -263,7 +259,11 @@ function DesignerPressKit() {
       {kit.state.status === "loading" ? (
         <RowsSkeleton sections={[3]} />
       ) : kit.kit === null ? (
-        <PaneError title={t("pressLoadFailedTitle")} onRetry={kit.reload} />
+        <ErrorState
+          fill
+          title={t("pressLoadFailedTitle")}
+          onRetry={kit.reload}
+        />
       ) : (
         <KitForm initial={kit.kit} kit={kit} />
       )}

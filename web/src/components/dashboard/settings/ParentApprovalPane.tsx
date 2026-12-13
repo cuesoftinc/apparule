@@ -34,12 +34,13 @@ import { NotificationRow } from "@/components/ui/NotificationRow";
 import { PRIVACY_NOTICE_URL, TERMS_URL } from "@/lib/support";
 import type { Account } from "@/models";
 import { useToasts } from "../toast-context";
-import { ListSkeleton, PaneError, PaneHeader } from "./PaneParts";
+import { ListSkeleton, PaneHeader } from "./PaneParts";
 import { GroupTitle, SettingsRow } from "./SettingsRow";
 import { HELP_ICON, SETTINGS_HOME, SUPPORT_HREF } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
 import { useT } from "@/i18n/I18nProvider";
 import { tNow } from "@/i18n/marker";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -127,7 +128,11 @@ export function ParentApprovalView({
       {loading ? (
         <ListSkeleton />
       ) : failed || !account ? (
-        <PaneError title={t("Couldn't load your account")} onRetry={reload} />
+        <ErrorState
+          fill
+          title={t("Couldn't load your account")}
+          onRetry={reload}
+        />
       ) : !consent ? (
         <div className="px-page py-2">
           <Banner tone="info">

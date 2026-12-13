@@ -6,12 +6,13 @@ import { useRouter } from "next/navigation";
 import { Ban, Link2, Ruler, Send } from "@/components/icons";
 import { Banner } from "@/components/ui/Banner";
 import { useToasts } from "../toast-context";
-import { PaneError, PaneHeader, RowsSkeleton } from "./PaneParts";
+import { PaneHeader, RowsSkeleton } from "./PaneParts";
 import { GroupTitle, SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 const METHOD_LABEL = { google: "Google", apple: "Apple", email: "Email" };
 
@@ -50,7 +51,8 @@ export function AccountDataPane() {
       {settings.loading ? (
         <RowsSkeleton sections={[3, 1]} />
       ) : settings.error || !account ? (
-        <PaneError
+        <ErrorState
+          fill
           title={t("Couldn't load your account")}
           onRetry={() => void settings.reload()}
         />
