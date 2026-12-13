@@ -3,6 +3,7 @@ import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -130,7 +131,7 @@ void main() {
     );
   });
 
-  testWidgets('AppLoadFailed shows the message and retries on tap', (
+  testWidgets('StateMessage.loadFailed shows the message and retries on tap', (
     tester,
   ) async {
     var retries = 0;
@@ -139,10 +140,13 @@ void main() {
       SizedBox(
         width: 400,
         height: 400,
-        child: AppLoadFailed(
-          message: 'We could not load this.',
-          retryLabel: 'Retry',
-          onRetry: () => retries++,
+        child: Builder(
+          builder: (context) => StateMessage.loadFailed(
+            context,
+            message: 'We could not load this.',
+            retryLabel: 'Retry',
+            onRetry: () => retries++,
+          ),
         ),
       ),
     );

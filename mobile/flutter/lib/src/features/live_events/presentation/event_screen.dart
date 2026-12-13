@@ -4,7 +4,6 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/media_fill.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
@@ -12,12 +11,15 @@ import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/confirm_sheet.dart';
 import 'package:apparule/src/core/ui/event_header.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/person_row.dart';
 import 'package:apparule/src/core/ui/rsvp_control.dart' hide Rsvp;
 import 'package:apparule/src/core/ui/share_origin.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_form.dart';
 import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -32,8 +34,6 @@ import 'package:apparule/src/features/live_events/presentation/live_layout.dart'
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
 import 'package:apparule/src/features/live_events/presentation/ticket_checkout_sheet.dart';
-import 'package:apparule/src/features/orders/presentation/order_action_sheets.dart'
-    show showOrderConfirmSheet;
 import 'package:apparule/src/features/press/presentation/event_press_screen.dart';
 import 'package:apparule/src/features/profile/data/roles_repository.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
@@ -399,11 +399,14 @@ class _EventScreenState extends ConsumerState<EventScreen> {
           onAnswer: (accept) => _answerInvite(event, accept),
         ),
       if (showsGuestListRow(event))
-        _GuestListRow(
-          count: event.going,
+        AppFlatRow(
+          icon: AppIcons.users,
+          title: context.l10n.eventGuestListRow,
+          value: formatCount(event.going),
           onPressed: () => unawaited(
             EventAttendeesRoute(id: event.id).push<void>(context),
           ),
+          inset: 0,
         ),
       if (!event.isHost && open && event.ticketing != null)
         _TicketBlock(event: event, onGet: () => unawaited(_buy(event))),
@@ -513,14 +516,13 @@ class _EventScreenState extends ConsumerState<EventScreen> {
 
   Future<void> _cancel(Event event) async {
     final l10n = context.l10n;
-    final sure = await showOrderConfirmSheet(
+    final sure = await showConfirmSheet(
       context,
       title: l10n.organiserCancelTitle,
       body: l10n.organiserCancelBody,
       confirmLabel: l10n.organiserCancelEvent,
-      destructive: true,
     );
-    if (sure != true || !mounted) return;
+    if (!sure || !mounted) return;
     setState(() => _busy = true);
     await runAction(context, () async {
       await ref.read(eventRepositoryProvider).cancel(event.id);
@@ -531,14 +533,13 @@ class _EventScreenState extends ConsumerState<EventScreen> {
 
   Future<void> _delete(Event event) async {
     final l10n = context.l10n;
-    final sure = await showOrderConfirmSheet(
+    final sure = await showConfirmSheet(
       context,
       title: l10n.organiserDeleteTitle,
       body: l10n.organiserDeleteBody,
       confirmLabel: l10n.organiserDeleteDraft,
-      destructive: true,
     );
-    if (sure != true || !mounted) return;
+    if (!sure || !mounted) return;
     setState(() => _busy = true);
     final done = await runAction(context, () async {
       await ref.read(eventRepositoryProvider).deleteDraft(event.id);
@@ -778,13 +779,19 @@ class _EventSkeleton extends StatelessWidget {
   /// blocks for its parts, so the two match.
   Widget _wide(BuildContext context) {
     Widget line(double share, double height) => LayoutBuilder(
-      builder: (context, box) =>
-          LiveBar(width: box.maxWidth * share, height: height),
+      builder: (context, box) => Skeleton.block(
+        width: box.maxWidth * share,
+        height: height,
+        radius: 8,
+      ),
     );
     return _WideEvent(
       cover: LayoutBuilder(
-        builder: (context, box) =>
-            LiveBar(width: box.maxWidth, height: box.maxHeight, radius: 0),
+        builder: (context, box) => Skeleton.block(
+          width: box.maxWidth,
+          height: box.maxHeight,
+          radius: 0,
+        ),
       ),
       info: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -793,14 +800,14 @@ class _EventSkeleton extends StatelessWidget {
           const Row(
             spacing: AppSpaceTokens.s12,
             children: <Widget>[
-              LiveBar(width: 44, height: 48, radius: 12),
+              Skeleton.block(width: 44, height: 48, radius: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: AppSpaceTokens.s8,
                   children: <Widget>[
-                    LiveBar(width: 220, height: 22),
-                    LiveBar(width: 140, height: 14),
+                    Skeleton.block(width: 220, height: 22, radius: 8),
+                    Skeleton.block(width: 140, height: 14, radius: 8),
                   ],
                 ),
               ),
@@ -814,8 +821,8 @@ class _EventSkeleton extends StatelessWidget {
       answer: const Row(
         spacing: AppSpaceTokens.s8,
         children: <Widget>[
-          LiveBar(width: 96, height: 32, radius: 16),
-          LiveBar(width: 72, height: 32, radius: 16),
+          Skeleton.block(width: 96, height: 32, radius: 16),
+          Skeleton.block(width: 72, height: 32, radius: 16),
         ],
       ),
       attendees: null,
@@ -823,7 +830,7 @@ class _EventSkeleton extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: AppSpaceTokens.s12,
         children: <Widget>[
-          const LiveBar(width: 64, height: 16),
+          const Skeleton.block(width: 64, height: 16, radius: 8),
           line(1, 14),
           line(0.7, 14),
         ],
@@ -833,14 +840,14 @@ class _EventSkeleton extends StatelessWidget {
         child: Row(
           spacing: AppSpaceTokens.s12,
           children: <Widget>[
-            LiveBar(width: 44, height: 44, round: true),
+            Skeleton.block(width: 44, height: 44, round: true),
             Column(
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: AppSpaceTokens.s8,
               children: <Widget>[
-                LiveBar(width: 120, height: 14),
-                LiveBar(width: 80, height: 12),
+                Skeleton.block(width: 120, height: 14, radius: 8),
+                Skeleton.block(width: 80, height: 12, radius: 8),
               ],
             ),
           ],
@@ -922,7 +929,7 @@ class _EventSkeleton extends StatelessWidget {
               AppSpaceTokens.s16,
               0,
             ),
-            child: SkeletonPillButton(),
+            child: SkeletonButton(),
           ),
         ),
       ],
@@ -1119,48 +1126,3 @@ bool showsGuestListRow(Event event) =>
     event.canSeeGuestList &&
     event.status != EventStatus.cancelled &&
     event.status != EventStatus.draft;
-
-/// The Guest List row: a people glyph, the label, how many are going and a
-/// chevron.
-class _GuestListRow extends StatelessWidget {
-  const _GuestListRow({required this.count, required this.onPressed});
-
-  final int count;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final colors = context.appColors;
-    final type = context.appType;
-    return AppTapArea(
-      onPressed: onPressed,
-      radius: BorderRadius.circular(context.appRadii.md),
-      semanticLabel: '${l10n.eventGuestListRow}, ${formatCount(count)}',
-      builder: (context, state) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s12),
-        child: Row(
-          spacing: AppSpaceTokens.s12,
-          children: <Widget>[
-            Icon(AppIcons.users, size: 24, color: colors.textPrimary),
-            Expanded(
-              child: Text(
-                l10n.eventGuestListRow,
-                style: type.bodyStrong.copyWith(color: colors.textPrimary),
-              ),
-            ),
-            Text(
-              formatCount(count),
-              style: type.body.copyWith(color: colors.textSecondary),
-            ),
-            Icon(
-              AppIcons.chevronRight,
-              size: AppIconTokens.sm,
-              color: colors.textSecondary,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}

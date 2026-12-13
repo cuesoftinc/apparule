@@ -7,6 +7,7 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/receipt_row.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
@@ -105,15 +106,15 @@ class _AdReceiptsScreenState extends ConsumerState<AdReceiptsScreen> {
           AppSpaceTokens.s24,
         ),
         children: const <Widget>[
-          AppBone(height: 24, width: 200),
+          Skeleton.bone(height: 24, width: 200),
           SizedBox(height: AppSpaceTokens.s16),
-          AppBone(height: 20),
+          Skeleton.bone(height: 20),
           SizedBox(height: AppSpaceTokens.s12),
-          AppBone(height: 20),
+          Skeleton.bone(height: 20),
           SizedBox(height: AppSpaceTokens.s12),
-          AppBone(height: 20),
+          Skeleton.bone(height: 20),
           SizedBox(height: AppSpaceTokens.s24),
-          AppBone(height: 44),
+          Skeleton.bone(height: 44),
         ],
       ),
     );
@@ -339,19 +340,19 @@ class _ReceiptBody extends StatelessWidget {
           style: type.caption.copyWith(color: colors.textSecondary),
         ),
         const SizedBox(height: AppSpaceTokens.s12),
-        AdSummaryRow(
-          label: context.l10n.copy040,
+        AppFlatRow.valueLine(
+          title: context.l10n.copy040,
           value: formatMoney(r.budgetMinor, currency: r.currency),
         ),
         if (r.creditMinor > 0)
-          AdSummaryRow(
-            label: context.l10n.adsPromotionCredit,
+          AppFlatRow.valueLine(
+            title: context.l10n.adsPromotionCredit,
             value: '−${formatMoney(r.creditMinor, currency: r.currency)}',
           ),
         // The App Store collects any tax: its receipts have no VAT line.
         if (!noVat)
-          AdSummaryRow(
-            label: vatLabel(context.l10n, r.vat),
+          AppFlatRow.valueLine(
+            title: vatLabel(context.l10n, r.vat),
             value: formatMoney(r.vat.amountMinor, currency: r.currency),
           ),
         if (reason != null)
@@ -370,8 +371,8 @@ class _ReceiptBody extends StatelessWidget {
         Row(
           children: <Widget>[
             Expanded(
-              child: AdSummaryRow(
-                label: context.l10n.ticketTotal,
+              child: AppFlatRow.valueLine(
+                title: context.l10n.ticketTotal,
                 emphasis: true,
                 value: formatMoney(r.totalMinor, currency: r.currency),
               ),
@@ -388,8 +389,8 @@ class _ReceiptBody extends StatelessWidget {
           ],
         ),
         if (apple || credit)
-          AdSummaryRow(
-            label: context.l10n.adsPaidVia,
+          AppFlatRow.valueLine(
+            title: context.l10n.adsPaidVia,
             value: credit
                 ? context.l10n.adsPaidWithCredit
                 : context.l10n.adsPaidWithAppStore,

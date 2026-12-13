@@ -10,7 +10,6 @@ library;
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
-import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_date_sheet.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_select.dart';
@@ -81,28 +80,6 @@ Future<({String? tracking})?> showShipSheet(
     context,
     title: context.l10n.shipSheetTitle,
     child: _ShipForm(labelAuto: labelAuto),
-  );
-}
-
-/// Generic armed confirm (web `ConfirmSheet` parity) — the rung between
-/// a quiet(-danger) row and an irreversible transition (D08/D09):
-/// confirm-delivery releases the payout, withdraw/reject cancels the
-/// order. Resolves true only on the explicit confirm tap.
-Future<bool?> showOrderConfirmSheet(
-  BuildContext context, {
-  required String title,
-  required String body,
-  required String confirmLabel,
-  bool destructive = false,
-}) {
-  return Sheet.show<bool>(
-    context,
-    title: title,
-    child: _ConfirmForm(
-      body: body,
-      confirmLabel: confirmLabel,
-      destructive: destructive,
-    ),
   );
 }
 
@@ -437,53 +414,6 @@ class _ShipFormState extends State<_ShipForm> {
           },
         ),
         _footer(context, l10n.shipFooter),
-      ],
-    );
-  }
-}
-
-/// D08/D09 — the generic armed confirm body: explainer copy over a
-/// confirm and Cancel pair (web `ConfirmSheet` parity).
-class _ConfirmForm extends StatelessWidget {
-  const _ConfirmForm({
-    required this.body,
-    required this.confirmLabel,
-    required this.destructive,
-  });
-
-  final String body;
-  final String confirmLabel;
-  final bool destructive;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final typography = theme.extension<AppTypography>()!;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      spacing: AppSpaceTokens.s12,
-      children: <Widget>[
-        Text(
-          body,
-          style: typography.body.copyWith(color: colors.textSecondary),
-        ),
-        const SizedBox(height: AppSpaceTokens.s4),
-        Button(
-          label: confirmLabel,
-          kind: destructive ? ButtonKind.destructive : ButtonKind.primary,
-          expand: true,
-          onPressed: () => Navigator.of(context).pop(true),
-        ),
-        Button(
-          label: l10n.sheetCancel,
-          kind: ButtonKind.secondary,
-          expand: true,
-          onPressed: () => Navigator.of(context).pop(false),
-        ),
       ],
     );
   }

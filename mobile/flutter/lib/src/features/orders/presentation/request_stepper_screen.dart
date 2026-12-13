@@ -18,9 +18,11 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/choice_row.dart';
 import 'package:apparule/src/core/ui/confetti_burst.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
-import 'package:apparule/src/core/ui/list_group.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/status_pill.dart';
 import 'package:apparule/src/core/ui/step_indicator.dart';
 import 'package:apparule/src/core/ui/step_slide.dart';
@@ -489,11 +491,13 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
       actionPlacement: AppActionPlacement.endOfContent,
       body: switch (state) {
         AsyncData() => step!.body,
-        AsyncError() => AppLoadFailed(
-          message: l10n.screenLoadFailed,
-          retryLabel: l10n.screenRetry,
-          onRetry: () =>
-              ref.invalidate(requestViewModelProvider(widget.postId)),
+        AsyncError() => Center(
+          child: StateMessage.loadFailed(
+            context,
+            message: l10n.screenLoadFailed,
+            onRetry: () =>
+                ref.invalidate(requestViewModelProvider(widget.postId)),
+          ),
         ),
         _ => const _StepperSkeleton(),
       },
@@ -768,21 +772,21 @@ class _StepperSkeleton extends StatelessWidget {
           Row(
             spacing: AppSpaceTokens.s6,
             children: <Widget>[
-              Expanded(child: AppBone(height: 3)),
-              Expanded(child: AppBone(height: 3)),
-              Expanded(child: AppBone(height: 3)),
+              Expanded(child: Skeleton.bone(height: 3)),
+              Expanded(child: Skeleton.bone(height: 3)),
+              Expanded(child: Skeleton.bone(height: 3)),
             ],
           ),
           SizedBox(height: AppSpaceTokens.s8),
-          AppBone(height: 14, width: 120),
+          Skeleton.bone(height: 14, width: 120),
           SizedBox(height: AppLayoutTokens.blockGap),
-          AppBone(height: 20, width: 220),
+          Skeleton.bone(height: 20, width: 220),
           SizedBox(height: AppLayoutTokens.blockGap),
-          AppBone(height: 72),
+          Skeleton.bone(height: 72),
           SizedBox(height: AppLayoutTokens.itemGap),
-          AppBone(height: 72),
+          Skeleton.bone(height: 72),
           SizedBox(height: AppLayoutTokens.itemGap),
-          AppBone(height: 72),
+          Skeleton.bone(height: 72),
         ],
       ),
     );
@@ -1014,7 +1018,7 @@ class _DetailsStep extends StatelessWidget {
           ),
         ],
         const SizedBox(height: AppLayoutTokens.sectionGap),
-        AppSectionLabel(l10n.requestDeliveryHeading),
+        AppSectionHead(l10n.requestDeliveryHeading, inset: 0),
         const SizedBox(height: AppLayoutTokens.itemGap),
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

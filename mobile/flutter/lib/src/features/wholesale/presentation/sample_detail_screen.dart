@@ -10,6 +10,7 @@ import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_form.dart';
 import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -222,9 +223,9 @@ class _SampleSkeleton extends StatelessWidget {
           SkeletonTextBar(style: type.bodyStrong, width: 160),
           SkeletonTextBar(style: type.body, width: 100),
           const SizedBox(height: AppSpaceTokens.s16),
-          const SkeletonPillButton(),
+          const SkeletonButton(),
           const SizedBox(height: AppSpaceTokens.s8),
-          const SkeletonPillButton(),
+          const SkeletonButton(),
         ],
       ),
     );

@@ -1,16 +1,18 @@
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/choice_row.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_form.dart';
 import 'package:apparule/src/core/ui/skeleton_parts.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
@@ -88,7 +90,8 @@ class _TicketCheckoutBodyState extends ConsumerState<TicketCheckoutBody> {
     final tier =
         tiers.where((t) => t.id == _tierId).firstOrNull ?? open.firstOrNull;
     if (_phase == _Phase.paying) {
-      return _Notice(
+      return StateMessage(
+        kind: StateMessageKind.empty,
         icon: AppIcons.clock,
         title: l10n.ticketWaiting,
         body: l10n.ticketWaitingBody,
@@ -100,7 +103,8 @@ class _TicketCheckoutBodyState extends ConsumerState<TicketCheckoutBody> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpaceTokens.s12,
         children: <Widget>[
-          _Notice(
+          StateMessage(
+            kind: StateMessageKind.empty,
             icon: AppIcons.check,
             title: l10n.ticketPaidTitle,
             body: l10n.ticketPaidBody,
@@ -120,7 +124,8 @@ class _TicketCheckoutBodyState extends ConsumerState<TicketCheckoutBody> {
       );
     }
     if (tier == null) {
-      return _Notice(
+      return StateMessage(
+        kind: StateMessageKind.empty,
         icon: AppIcons.ticket,
         title: l10n.ticketSoldOutLabel,
         body: l10n.ticketSoldOutBody,
@@ -268,38 +273,6 @@ class _TicketCheckoutBodyState extends ConsumerState<TicketCheckoutBody> {
   }
 }
 
-/// A state inside the sheet: an icon, a title and a line.
-class _Notice extends StatelessWidget {
-  const _Notice({required this.icon, required this.title, required this.body});
-
-  final IconData icon;
-  final String title;
-  final String body;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    final type = context.appType;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      spacing: AppSpaceTokens.s8,
-      children: <Widget>[
-        Icon(icon, size: AppIconTokens.xl, color: colors.textSecondary),
-        Text(
-          title,
-          textAlign: TextAlign.center,
-          style: type.bodyStrong.copyWith(color: colors.textPrimary),
-        ),
-        Text(
-          body,
-          textAlign: TextAlign.center,
-          style: type.body.copyWith(color: colors.textSecondary),
-        ),
-      ],
-    );
-  }
-}
-
 /// The sheet while its tiers load, in the loaded sheet's layout: Choose, two
 /// tier rows, the quantity row, the total line and the pay button.
 class _TiersSkeleton extends StatelessWidget {
@@ -317,8 +290,8 @@ class _TiersSkeleton extends StatelessWidget {
           SkeletonTextBar(style: type.bodyStrong, width: 80),
           const Column(
             children: <Widget>[
-              SkeletonFlatRow(icon: false),
-              SkeletonFlatRow(icon: false),
+              AppFlatRowSkeleton(icon: false),
+              AppFlatRowSkeleton(icon: false),
             ],
           ),
           SizedBox(
@@ -338,7 +311,7 @@ class _TiersSkeleton extends StatelessWidget {
               SkeletonTextBar(style: type.bodyStrong, width: 64),
             ],
           ),
-          const SkeletonPillButton(),
+          const SkeletonButton(),
         ],
       ),
     );

@@ -7,7 +7,7 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
-import 'package:apparule/src/core/ui/skeleton_parts.dart';
+import 'package:apparule/src/core/ui/skeleton_form.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -41,10 +41,10 @@ class WholesaleSettingsScreen extends ConsumerWidget {
         _ => LiveFormSkeleton(
           intro: 2,
           fields: <Widget>[
-            const SkeletonFlatRow(),
-            const SkeletonLabeledField(),
-            const SkeletonLabeledField(labelWidth: 80),
-            SkeletonLabeledField(
+            const AppFlatRowSkeleton(),
+            const SkeletonField(),
+            const SkeletonField(),
+            SkeletonField(
               labelWidth: 72,
               height: LiveFormSkeleton.multilineHeight(context),
             ),

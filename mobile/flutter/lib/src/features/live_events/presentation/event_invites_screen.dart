@@ -11,6 +11,7 @@ import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/person_row.dart';
 import 'package:apparule/src/core/ui/search_field.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -310,7 +311,7 @@ class _InvitesSkeleton extends StatelessWidget {
       LayoutBuilder(
         builder: (context, box) => Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
-          child: LiveBar(
+          child: Skeleton.block(
             width: box.maxWidth - 2 * AppSpaceTokens.s16,
             height: 44,
             radius: 12,
@@ -336,13 +337,13 @@ class _InviteRowSkeleton extends StatelessWidget {
     child: Row(
       spacing: AppSpaceTokens.s12,
       children: <Widget>[
-        LiveBar(width: 44, height: 44, round: true),
+        Skeleton.block(width: 44, height: 44, round: true),
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: AppSpaceTokens.s8,
           children: <Widget>[
-            LiveBar(width: 120, height: 14),
-            LiveBar(width: 80, height: 12),
+            Skeleton.block(width: 120, height: 14, radius: 8),
+            Skeleton.block(width: 80, height: 12, radius: 8),
           ],
         ),
       ],

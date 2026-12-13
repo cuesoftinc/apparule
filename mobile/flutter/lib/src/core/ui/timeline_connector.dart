@@ -1,7 +1,9 @@
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The MI-14 timeline dot ladder — done (success fill), current (accent fill
@@ -178,54 +180,65 @@ class ConnectorDrawPainter extends CustomPainter {
 
 /// TimelineStep — the Figma `Timeline Step` set (531:4242): a
 /// [TimelineConnector] dot and line beside the step name and its date or
-/// "Pending". Done and Current read primary, Pending secondary.
+/// "Pending". The one step of every timeline (order progress on the phone and
+/// the iPad, shipment tracking): [strong] sets the name in Body Strong, [dim]
+/// in the secondary ink, and a null [caption] draws the name alone.
 class TimelineStep extends StatelessWidget {
   const TimelineStep({
     required this.label,
-    required this.caption,
     required this.state,
+    this.caption,
     this.last = false,
+    this.strong = false,
+    this.dim = false,
     super.key,
   });
 
   final String label;
-  final String caption;
+  final String? caption;
   final TimelineDotState state;
   final bool last;
+  final bool strong;
+  final bool dim;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final type = theme.extension<AppTypography>()!;
-    final pending = state == TimelineDotState.upcoming;
+    final colors = context.appColors;
+    final type = context.appType;
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          SizedBox(
-            width: 14,
-            child: TimelineConnector(state: state, last: last),
-          ),
+          // MI-14 (D41): the 400ms connector draw + current-dot pulse live in
+          // the shared primitive.
+          TimelineConnector(state: state, last: last),
           const SizedBox(width: AppSpaceTokens.s12),
           Expanded(
             child: Padding(
-              padding: EdgeInsets.only(bottom: last ? 0 : AppSpaceTokens.s12),
+              padding: EdgeInsets.only(
+                bottom: last ? 0 : AppLayoutTokens.blockGap,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(
                     label,
-                    style: (pending ? type.body : type.bodyStrong).copyWith(
-                      color: pending
-                          ? colors.textSecondary
-                          : colors.textPrimary,
+                    style: (strong ? type.bodyStrong : type.body).copyWith(
+                      color: dim ? colors.textSecondary : colors.textPrimary,
                     ),
                   ),
-                  Text(
-                    caption,
-                    style: type.caption.copyWith(color: colors.textSecondary),
-                  ),
+                  if (caption != null) ...<Widget>[
+                    const SizedBox(height: AppSpaceTokens.s2),
+                    Text(
+                      caption!,
+                      style: type.caption.copyWith(
+                        color: colors.textSecondary,
+                        fontFeatures: const <FontFeature>[
+                          FontFeature.tabularFigures(),
+                        ],
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

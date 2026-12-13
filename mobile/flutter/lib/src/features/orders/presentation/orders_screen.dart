@@ -14,10 +14,11 @@ import 'package:apparule/src/core/ui/app_surface.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/order_card.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
-import 'package:apparule/src/core/ui/skeleton_image.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/status_pill.dart';
 import 'package:apparule/src/core/ui/trailing_cap.dart';
 import 'package:apparule/src/core/utils/money.dart';
@@ -88,10 +89,12 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
           role: _role ?? defaultOrderRole(value.items),
           onRole: (role) => setState(() => _role = role),
         ),
-        AsyncError() => AppLoadFailed(
-          message: l10n.screenLoadFailed,
-          retryLabel: l10n.screenRetry,
-          onRetry: () => ref.invalidate(ordersViewModelProvider),
+        AsyncError() => Center(
+          child: StateMessage.loadFailed(
+            context,
+            message: l10n.screenLoadFailed,
+            onRetry: () => ref.invalidate(ordersViewModelProvider),
+          ),
         ),
         _ => const _OrdersSkeleton(),
       },
@@ -135,7 +138,7 @@ const double _cardGap = AppLayoutTokens.itemGap;
 const double _thumb = 64;
 const EdgeInsets _cardPadding = EdgeInsets.all(AppLayoutTokens.cardPadding);
 
-/// One order card before it loads: [_OrderCard]'s surface, padding and
+/// One order card before it loads: [_OrderListItem]'s surface, padding and
 /// spacing around a 56 px thumbnail, two lines, the status pill and the
 /// action.
 class _OrderCardSkeleton extends StatelessWidget {
@@ -305,7 +308,7 @@ class _OrdersBody extends ConsumerWidget {
                     ref.read(ordersViewModelProvider.notifier).retry(),
                   ),
                   itemBuilder: (context, order, index) =>
-                      _OrderCard(order: order, disambiguate: disambiguate),
+                      _OrderListItem(order: order, disambiguate: disambiguate),
                 ),
         ),
       ],
@@ -313,8 +316,8 @@ class _OrdersBody extends ConsumerWidget {
   }
 }
 
-class _OrderCard extends StatelessWidget {
-  const _OrderCard({required this.order, required this.disambiguate});
+class _OrderListItem extends StatelessWidget {
+  const _OrderListItem({required this.order, required this.disambiguate});
 
   final Order order;
   final bool disambiguate;
@@ -350,10 +353,6 @@ class _OrderCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final radii = theme.extension<AppRadii>()!;
-    final typography = theme.extension<AppTypography>()!;
     final action = _action(context);
     final counterparty = order.viewerRole == OrderRole.customer
         ? l10n.ordersDesignerLine(order.designer.username)
@@ -362,99 +361,29 @@ class _OrderCard extends StatelessWidget {
 
     void open() => OrderDetailRoute(id: order.id).push<void>(context);
 
-    return AppSurface(
-      padding: _cardPadding,
+    return OrderCard(
+      title: order.post.caption,
+      titleLines: 2,
+      subtitle: counterparty,
+      price: amount == null
+          ? ''
+          : formatMoney(
+              amount,
+              currency: order.currency,
+              disambiguate: disambiguate,
+            ),
+      badge: AppTrailingCap(
+        child: StatusPill(status: statusPillOf(order.status)),
+      ),
+      image: order.post.thumbUrl.trim().isEmpty
+          ? null
+          : seedMediaImage(order.post.thumbUrl),
       onPressed: open,
       semanticLabel: '${order.orderNumber} ${order.post.caption}',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppSpaceTokens.s16,
-        children: <Widget>[
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: AppLayoutTokens.itemGap,
-            children: <Widget>[
-              ClipRRect(
-                borderRadius: BorderRadius.circular(radii.md),
-                child: SizedBox.square(
-                  dimension: _thumb,
-                  child: ColoredBox(
-                    color: colors.bgRaised,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: <Widget>[
-                        Center(
-                          child: Icon(
-                            AppIcons.shirt,
-                            size: 22,
-                            color: colors.textSecondary,
-                          ),
-                        ),
-                        if (order.post.thumbUrl.trim().isNotEmpty)
-                          SkeletonImage(
-                            image: seedMediaImage(order.post.thumbUrl),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      order.post.caption,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: typography.bodyStrong.copyWith(
-                        color: colors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpaceTokens.s2),
-                    Text(
-                      counterparty,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: typography.caption.copyWith(
-                        color: colors.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpaceTokens.s8),
-                    // The price and the state share a line, so the title and
-                    // the counterparty keep the card's width.
-                    Row(
-                      children: <Widget>[
-                        Expanded(
-                          child: Text(
-                            amount == null
-                                ? ''
-                                : formatMoney(
-                                    amount,
-                                    currency: order.currency,
-                                    disambiguate: disambiguate,
-                                  ),
-                            style: typography.bodyStrong.copyWith(
-                              color: colors.textPrimary,
-                              fontFeatures: const <FontFeature>[
-                                FontFeature.tabularFigures(),
-                              ],
-                            ),
-                          ),
-                        ),
-                        AppTrailingCap(
-                          child: StatusPill(status: statusPillOf(order.status)),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          if (action != null)
-            // The face is the standard 44; the target is 48.
-            ButtonTouchTarget(
+      action: action == null
+          // The face is the standard 44; the target is 48.
+          ? null
+          : ButtonTouchTarget(
               child: Button(
                 label: action.$1,
                 kind: action.$2,
@@ -462,8 +391,6 @@ class _OrderCard extends StatelessWidget {
                 onPressed: open,
               ),
             ),
-        ],
-      ),
     );
   }
 }

@@ -7,6 +7,7 @@ import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/rsvp_control.dart' as ui;
 import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_form.dart';
 import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -146,30 +147,6 @@ class LivePage extends StatelessWidget {
   }
 }
 
-/// A grey block of an exact size for a loading layout.
-class LiveBar extends StatelessWidget {
-  const LiveBar({
-    required this.width,
-    required this.height,
-    this.radius = 8,
-    this.round = false,
-    super.key,
-  });
-
-  final double width;
-  final double height;
-  final double radius;
-  final bool round;
-
-  @override
-  Widget build(BuildContext context) => Skeleton.block(
-    width: width,
-    height: height,
-    radius: radius,
-    round: round,
-  );
-}
-
 /// A form page before it loads, in the loaded page's layout: the 16 px page
 /// padding, an intro paragraph, [fields] 12 px apart and the save button.
 class LiveFormSkeleton extends StatelessWidget {
@@ -200,7 +177,7 @@ class LiveFormSkeleton extends StatelessWidget {
               if (intro > 0)
                 SkeletonParagraph(style: context.appType.body, lines: intro),
               ...fields,
-              const SkeletonPillButton(),
+              const SkeletonButton(),
             ],
           ),
         ),
@@ -246,7 +223,7 @@ class LiveChipsSkeleton extends StatelessWidget {
             spacing: AppSpaceTokens.s10,
             children: <Widget>[
               for (final w in shown)
-                LiveBar(
+                Skeleton.block(
                   width: w,
                   height: AppChip.faceHeight,
                   radius: AppChip.faceHeight / 2,
@@ -254,36 +231,6 @@ class LiveChipsSkeleton extends StatelessWidget {
             ],
           );
         },
-      ),
-    ),
-  );
-}
-
-/// A section head before it loads: the head's 48 px band, 16 px sides, a
-/// title bar and, with [action], the See All bar at the end.
-class LiveSectionHeadSkeleton extends StatelessWidget {
-  const LiveSectionHeadSkeleton({
-    this.width = 96,
-    this.action = false,
-    super.key,
-  });
-
-  final double width;
-  final bool action;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 48,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
-      child: Row(
-        children: <Widget>[
-          LiveBar(width: width, height: 16),
-          if (action) ...<Widget>[
-            const Spacer(),
-            const LiveBar(width: 48, height: 12),
-          ],
-        ],
       ),
     ),
   );

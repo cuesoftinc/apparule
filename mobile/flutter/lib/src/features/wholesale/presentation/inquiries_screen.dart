@@ -9,6 +9,7 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_form.dart';
 import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -43,7 +44,7 @@ class InquiriesScreen extends ConsumerWidget {
         AsyncValue(:final value?) => PagedChildrenView<Inquiry>(
           state: value,
           notifier: ref.read(inquiriesProvider.notifier),
-          skeleton: const SkeletonFlatRow(value: true),
+          skeleton: const AppFlatRowSkeleton(value: true),
           padding: EdgeInsets.zero,
           screenInsets: false,
           systemPadding: true,
@@ -65,7 +66,7 @@ class InquiriesScreen extends ConsumerWidget {
           title: l10n.inquiriesLoadFailedTitle,
           onRetry: () => ref.invalidate(inquiriesProvider),
         ),
-        _ => const SkeletonFlatRows(rows: 8, value: true),
+        _ => const AppFlatSkeleton(value: true),
       },
     );
   }
@@ -379,8 +380,8 @@ class _ThreadSkeleton extends StatelessWidget {
                 const Row(
                   spacing: AppSpaceTokens.s8,
                   children: <Widget>[
-                    Expanded(child: SkeletonPillButton()),
-                    SkeletonPillButton(width: 96),
+                    Expanded(child: SkeletonButton()),
+                    SkeletonButton(width: 96),
                   ],
                 ),
               ],

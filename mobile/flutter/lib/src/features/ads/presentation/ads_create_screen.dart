@@ -20,12 +20,15 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/currency_picker.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/money_input.dart';
 import 'package:apparule/src/core/ui/reel_grid_tile.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/step_indicator.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
@@ -717,10 +720,12 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
                           const DesignerOnboardingRoute().push<void>(context),
                     ))
             : _editFailed
-            ? AppLoadFailed(
-                message: context.l10n.copy022,
-                retryLabel: context.l10n.screenRetry,
-                onRetry: () => context.pop(),
+            ? Center(
+                child: StateMessage.loadFailed(
+                  context,
+                  message: context.l10n.copy022,
+                  onRetry: () => context.pop(),
+                ),
               )
             : _loadingEdit
             ? ListView(
@@ -735,11 +740,11 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
                   ),
                 ),
                 children: const <Widget>[
-                  AppBone(height: 24, width: 200),
+                  Skeleton.bone(height: 24, width: 200),
                   SizedBox(height: AppSpaceTokens.s16),
-                  AppBone(height: 160),
+                  Skeleton.bone(height: 160),
                   SizedBox(height: AppSpaceTokens.s16),
-                  AppBone(height: 48),
+                  Skeleton.bone(height: 48),
                 ],
               )
             : noPosts
@@ -875,7 +880,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
             retryLabel: context.l10n.screenRetry,
             onRetry: () => ref.invalidate(adsOwnPostsProvider),
           ),
-          _ => const AppBone(height: 160),
+          _ => const Skeleton.bone(height: 160),
         },
       const SizedBox(height: AppSpaceTokens.s16),
       AppTextField(
@@ -1071,7 +1076,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
   Widget _audienceSizeRow(BuildContext context) {
     final colors = context.appColors;
     final size = _audienceSize;
-    if (size == null && !_sizeFailed) return const AppBone(height: 20);
+    if (size == null && !_sizeFailed) return const Skeleton.bone(height: 20);
     final text = _sizeFailed || size == null
         ? context.l10n.adsAudienceSizeUnavailable
         : size.isUnder
@@ -1304,31 +1309,31 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
         ],
       ),
       const SizedBox(height: AppSpaceTokens.s16),
-      AdSummaryRow(label: context.l10n.copy035, value: audience),
-      AdSummaryRow(
-        label: context.l10n.copy013,
+      AppFlatRow.valueLine(title: context.l10n.copy035, value: audience),
+      AppFlatRow.valueLine(
+        title: context.l10n.copy013,
         value: context.l10n.adsReviewDates(
           '${_start.day}',
           _dateText(_end),
           startTime,
         ),
       ),
-      AdSummaryRow(
-        label: context.l10n.requestBudgetLabel,
+      AppFlatRow.valueLine(
+        title: context.l10n.requestBudgetLabel,
         value: formatMoney(minor, currency: _currency),
       ),
       if (!apple)
-        AdSummaryRow(
-          label: vatLabel(context.l10n, vat),
+        AppFlatRow.valueLine(
+          title: vatLabel(context.l10n, vat),
           value: formatMoney(vat.amountMinor, currency: _currency),
         ),
       if (split.used)
-        AdSummaryRow(
-          label: context.l10n.adsPromotionCredit,
+        AppFlatRow.valueLine(
+          title: context.l10n.adsPromotionCredit,
           value: '−${formatMoney(split.credit, currency: _currency)}',
         ),
-      AdSummaryRow(
-        label: context.l10n.ticketTotal,
+      AppFlatRow.valueLine(
+        title: context.l10n.ticketTotal,
         emphasis: true,
         value:
             applePrice ??

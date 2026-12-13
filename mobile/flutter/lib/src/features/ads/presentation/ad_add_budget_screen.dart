@@ -6,6 +6,7 @@ import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/money_input.dart';
 import 'package:apparule/src/core/ui/payment_box.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
 import 'package:apparule/src/features/ads/data/iap_store.dart';
@@ -201,11 +202,11 @@ class _AdAddBudgetScreenState extends ConsumerState<AdAddBudgetScreen> {
                           ),
                         ),
                         children: const <Widget>[
-                          AppBone(height: 56),
+                          Skeleton.bone(height: 56),
                           SizedBox(height: AppSpaceTokens.s16),
-                          AppBone(height: 48),
+                          Skeleton.bone(height: 48),
                           SizedBox(height: AppSpaceTokens.s24),
-                          AppBone(height: 80),
+                          Skeleton.bone(height: 80),
                         ],
                       ))
               : ListView(

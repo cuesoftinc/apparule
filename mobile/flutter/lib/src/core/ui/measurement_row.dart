@@ -6,6 +6,7 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_text.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// AppMeasurementRow — the Figma `Measurement Row` set (16:79): a 60 px row
@@ -42,7 +43,7 @@ class AppMeasurementRow extends StatelessWidget {
 
     final row = DecoratedBox(
       decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: colors.lineHairline)),
+        border: rowHairline(colors),
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: AppLayoutTokens.rowHeight),
@@ -128,7 +129,7 @@ class AppMeasurementRowSkeleton extends StatelessWidget {
     final typography = theme.extension<AppTypography>()!;
     return DecoratedBox(
       decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: colors.lineHairline)),
+        border: rowHairline(colors),
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: AppLayoutTokens.rowHeight),

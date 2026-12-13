@@ -11,12 +11,12 @@ import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/campaign_parts.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
-import 'package:apparule/src/core/ui/error_state.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/info_row.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/stat.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/money.dart';
@@ -101,12 +101,13 @@ class AdsCampaignScreen extends ConsumerWidget {
         AsyncError(:final error)
             when isNoAccess(error) || error is NotFoundError =>
           const EmptyStateBody(kind: EmptyStateKind.adsDesignerOnly),
-        AsyncError(:final error) => ErrorState(
-          kind: error is DioException && error.response == null
-              ? ErrorStateKind.offline
-              : ErrorStateKind.generic,
-          message: context.l10n.adsLoadFailed,
-          onRetry: () => ref.invalidate(adsCampaignProvider(id)),
+        AsyncError(:final error) => Center(
+          child: StateMessage.loadFailed(
+            context,
+            offline: error is DioException && error.response == null,
+            message: context.l10n.adsLoadFailed,
+            onRetry: () => ref.invalidate(adsCampaignProvider(id)),
+          ),
         ),
         _ => const CampaignDetailSkeleton(),
       },

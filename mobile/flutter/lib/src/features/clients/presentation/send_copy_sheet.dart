@@ -1,7 +1,7 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
@@ -69,18 +69,13 @@ class _SendCopyFormState extends State<_SendCopyForm> {
           ),
           null => l10n.clientCopyNoContact,
         }, style: type.body.copyWith(color: colors.textSecondary)),
-        Row(
-          spacing: AppSpaceTokens.s12,
-          children: <Widget>[
-            AppSwitch(
-              value: _agreed,
-              semanticLabel: agreed,
-              onChanged: kind == null
-                  ? null
-                  : (value) => setState(() => _agreed = value),
-            ),
-            Expanded(child: Text(agreed, style: type.body)),
-          ],
+        AppFlatRow.toggle(
+          title: agreed,
+          inset: 0,
+          value: _agreed,
+          onChanged: kind == null
+              ? null
+              : (value) => setState(() => _agreed = value),
         ),
         Button(
           label: l10n.clientShareSend,

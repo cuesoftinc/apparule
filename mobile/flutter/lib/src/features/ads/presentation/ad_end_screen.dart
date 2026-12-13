@@ -5,6 +5,7 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
@@ -148,18 +149,33 @@ class _Body extends StatelessWidget {
             style: const TextStyle(fontWeight: FontWeight.w600),
           ),
         ),
-        AdListRow(icon: AppIcons.eye, text: context.l10n.adsEndStopsNow),
-        AdListRow(
+        AppFlatRow(
+          icon: AppIcons.eye,
+          title: context.l10n.adsEndStopsNow,
+          chevron: false,
+          divider: true,
+          inset: AppSpaceTokens.s16,
+        ),
+        AppFlatRow(
           icon: AppIcons.creditCard,
-          text: c != null && c.returnsAsCredit && c.remainingMinor > 0
+          title: c != null && c.returnsAsCredit && c.remainingMinor > 0
               ? context.l10n.adsEndCredit(
                   formatMoney(c.remainingMinor, currency: c.currency),
                 )
               : refund == null
               ? context.l10n.adsEndNoRefund
               : context.l10n.adsEndRefund(refund),
+          chevron: false,
+          divider: true,
+          inset: AppSpaceTokens.s16,
         ),
-        AdListRow(icon: AppIcons.chart, text: context.l10n.adsEndResultsStay),
+        AppFlatRow(
+          icon: AppIcons.chart,
+          title: context.l10n.adsEndResultsStay,
+          chevron: false,
+          divider: true,
+          inset: AppSpaceTokens.s16,
+        ),
         const SizedBox(height: AppSpaceTokens.s16),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),

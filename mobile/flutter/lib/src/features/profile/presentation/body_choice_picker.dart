@@ -4,6 +4,7 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/choice_row.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_text.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/features/profile/domain/body_choice.dart';
 import 'package:apparule/src/features/profile/presentation/body_silhouette.dart';
 import 'package:material_ui/material_ui.dart';
@@ -76,7 +77,7 @@ class BodyChoicePickerSkeleton extends StatelessWidget {
                 vertical: AppSpaceTokens.s14,
               ),
               decoration: BoxDecoration(
-                border: Border(bottom: BorderSide(color: colors.lineHairline)),
+                border: rowHairline(colors),
               ),
               child: Row(
                 spacing: AppSpaceTokens.s12,

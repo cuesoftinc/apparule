@@ -1,7 +1,5 @@
-import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
-import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:flutter/rendering.dart' show RenderFittedBox;
@@ -164,49 +162,4 @@ class FitBone extends StatelessWidget {
       radius: radius,
     ),
   );
-}
-
-/// A message with one action, for the states the design is silent on
-/// (nothing to show yet, or a failed load). Same ground, type and button as
-/// the loaded screen.
-class FitStateMessage extends StatelessWidget {
-  const FitStateMessage({
-    required this.line,
-    required this.ctaLabel,
-    required this.onCta,
-    super.key,
-  });
-
-  final String line;
-  final String ctaLabel;
-  final VoidCallback onCta;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final typography = theme.extension<AppTypography>()!;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpaceTokens.s20,
-        AppSpaceTokens.s40,
-        AppSpaceTokens.s20,
-        0,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            line,
-            style: typography.body.copyWith(color: colors.textSecondary),
-          ),
-          const SizedBox(height: AppSpaceTokens.s16),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: Button(label: ctaLabel, onPressed: onCta),
-          ),
-        ],
-      ),
-    );
-  }
 }

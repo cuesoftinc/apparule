@@ -2,6 +2,7 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/confirm_sheet.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_image.dart';
@@ -448,49 +449,13 @@ class _ConsentBody extends StatelessWidget {
 Future<bool> showTryOnDeleteSheet(
   BuildContext context, {
   bool portrait = false,
-}) async {
-  final confirmed = await Sheet.show<bool>(
+}) {
+  final l10n = context.l10n;
+  return showConfirmSheet(
     context,
-    title: context.l10n.tryOnDeletePicture,
-    child: _DeleteBody(portrait: portrait),
+    title: l10n.tryOnDeletePicture,
+    body: portrait ? l10n.measurePortraitDeleteBody : l10n.tryOnDeleteBody,
+    confirmLabel: l10n.tryOnDeleteConfirm,
+    cancelLabel: l10n.tryOnDeleteCancel,
   );
-  return confirmed ?? false;
-}
-
-class _DeleteBody extends StatelessWidget {
-  const _DeleteBody({required this.portrait});
-
-  final bool portrait;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final colors = context.appColors;
-    final type = context.appType;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        Text(
-          portrait ? l10n.measurePortraitDeleteBody : l10n.tryOnDeleteBody,
-          textAlign: TextAlign.center,
-          style: type.body.copyWith(color: colors.textSecondary),
-        ),
-        const SizedBox(height: AppSpaceTokens.s16),
-        Button(
-          label: l10n.tryOnDeleteConfirm,
-          kind: ButtonKind.destructive,
-          expand: true,
-          onPressed: () => Navigator.of(context).pop(true),
-        ),
-        const SizedBox(height: AppSpaceTokens.s8),
-        Button(
-          label: l10n.tryOnDeleteCancel,
-          kind: ButtonKind.secondary,
-          expand: true,
-          onPressed: () => Navigator.of(context).pop(false),
-        ),
-      ],
-    );
-  }
 }

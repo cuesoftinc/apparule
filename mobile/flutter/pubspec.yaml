@@ -56,8 +56,6 @@ dependencies:
   # `MediaPickerService` seam; dev/CI ride `MediaPickerServiceFake`
   # (bundled §6 sample images, no photo library).
   image_picker: ^1.2.4
-  # The story camera's gallery tile shows the newest photo; images only.
-  photo_manager: ^3.12.0
   # iOS only: StoreKit 2 pays an iOS promotion (Apple guideline 3.1.1); Android and
   # the web never call it, and the Android billing permission it adds is removed.
   in_app_purchase: ^3.3.2
@@ -71,6 +69,8 @@ dependencies:
   # ledger. model-viewer (three.js PBR: clearcoat, sheen, HDRI lighting, ACES)
   # in a web view; maintained, renders the exact .glb the web viewer shows.
   model_viewer_plus: ^1.10.0
+  # The story camera's gallery tile shows the newest photo; images only.
+  photo_manager: ^3.12.0
   riverpod: any
   riverpod_annotation: ^4.0.3
   share_plus: ^13.3.1

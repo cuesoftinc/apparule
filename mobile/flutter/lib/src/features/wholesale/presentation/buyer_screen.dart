@@ -8,6 +8,7 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_form.dart';
 import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
@@ -42,17 +43,17 @@ class BuyerScreen extends ConsumerWidget {
         ),
         _ => LiveFormSkeleton(
           fields: <Widget>[
-            const SkeletonLabeledField(labelWidth: 88),
+            const SkeletonField(labelWidth: 88),
             SkeletonTextBar(style: context.appType.label, width: 72),
             Skeleton.block(
               width: double.infinity,
               height: 44,
               radius: context.appRadii.full,
             ),
-            const SkeletonLabeledField(labelWidth: 40),
-            const SkeletonLabeledField(labelWidth: 64),
-            const SkeletonLabeledField(labelWidth: 64),
-            SkeletonLabeledField(
+            const SkeletonField(labelWidth: 40),
+            const SkeletonField(labelWidth: 64),
+            const SkeletonField(labelWidth: 64),
+            SkeletonField(
               labelWidth: 56,
               height: LiveFormSkeleton.multilineHeight(context),
             ),

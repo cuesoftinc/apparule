@@ -8,12 +8,12 @@ import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
-import 'package:apparule/src/core/ui/app_screen.dart' show AppBone;
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -136,9 +136,9 @@ class _InfoHeadBones extends StatelessWidget {
     child: Column(
       spacing: AppLayoutTokens.itemGap,
       children: <Widget>[
-        AppBone(width: 98, height: 97, circle: true),
-        AppBone(width: 160, height: 14),
-        AppBone(width: 220, height: 10),
+        Skeleton.bone(width: 98, height: 97, circle: true),
+        Skeleton.bone(width: 160, height: 14),
+        Skeleton.bone(width: 220, height: 10),
       ],
     ),
   );

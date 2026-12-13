@@ -2,11 +2,11 @@ import 'dart:async';
 
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/sample/sample_people.dart';
-import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/reel_grid_tile.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/story_ring.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
 import 'package:apparule/src/core/utils/clock.dart';
@@ -230,7 +230,7 @@ void main() {
 
     expect(find.byType(NotFoundState), findsOneWidget);
     expect(find.text('This profile isn’t available'), findsOneWidget);
-    expect(find.byType(AppLoadFailed), findsNothing);
+    expect(_loadFailed, findsNothing);
   });
 
   testWidgets('an unknown username renders the not-found state', (
@@ -245,7 +245,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Back to Home'), findsWidgets);
-    expect(find.byType(AppLoadFailed), findsNothing);
+    expect(_loadFailed, findsNothing);
     expect(find.text('Retry'), findsNothing);
     expect(find.textContaining('Exception'), findsNothing);
     expect(find.textContaining('StateError'), findsNothing);
@@ -263,3 +263,7 @@ class _GatedPostRepository extends PostRepositoryFake {
   Future<void> setFollow(String username, {required bool follow}) =>
       _gate.future;
 }
+
+final Finder _loadFailed = find.byWidgetPredicate(
+  (w) => w is StateMessage && w.kind == StateMessageKind.error,
+);

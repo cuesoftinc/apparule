@@ -9,9 +9,10 @@ import 'package:apparule/src/core/paging/paged_views.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/person_row.dart';
+import 'package:apparule/src/core/ui/person_row_skeleton.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/tabs.dart';
-import 'package:apparule/src/core/ui/user_row.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/domain/user_summary.dart';
@@ -180,44 +181,43 @@ class _FollowList extends ConsumerWidget {
       final meta = row.isDesigner
           ? l10n.followListDesignerMeta(row.displayName)
           : row.displayName;
-      return UserRow(
+      return PersonRow(
         key: ValueKey<String>(row.username),
-        username: row.username,
+        name: row.username,
         meta: meta,
         image: seedMediaImageOrNull(row.avatarUrl),
         verified: row.verified,
-        trailing: !row.isDesigner
-            ? UserRowTrailing.none
-            : follows
-            ? UserRowTrailing.following
-            : UserRowTrailing.follow,
-        onTap: () =>
+        followLabel: l10n.exploreFollow,
+        followingLabel: l10n.exploreFollowing,
+        following: row.isDesigner ? follows : null,
+        onPressed: () =>
             PublicProfileRoute(username: row.username).push<void>(context),
         // Rollback + toast on failure ride runAction (CLASS 4) over
         // the controller's own overlay rollback.
-        onFollow: () => unawaited(
-          runAction(
-            context,
-            () => ref
-                .read(followGraphControllerProvider.notifier)
-                .setFollow(row.username, follow: true),
-          ),
-        ),
-        onFollowingTap: () async {
-          final confirmed = await showUnfollowConfirmSheet(
-            context,
-            username: row.username,
-            image: seedMediaImageOrNull(row.avatarUrl),
-          );
-          if (confirmed && context.mounted) {
-            await runAction(
-              context,
-              () => ref
-                  .read(followGraphControllerProvider.notifier)
-                  .setFollow(row.username, follow: false),
-            );
-          }
-        },
+        onFollowTap: follows
+            ? () async {
+                final confirmed = await showUnfollowConfirmSheet(
+                  context,
+                  username: row.username,
+                  image: seedMediaImageOrNull(row.avatarUrl),
+                );
+                if (confirmed && context.mounted) {
+                  await runAction(
+                    context,
+                    () => ref
+                        .read(followGraphControllerProvider.notifier)
+                        .setFollow(row.username, follow: false),
+                  );
+                }
+              }
+            : () => unawaited(
+                runAction(
+                  context,
+                  () => ref
+                      .read(followGraphControllerProvider.notifier)
+                      .setFollow(row.username, follow: true),
+                ),
+              ),
       );
     }
 
@@ -232,7 +232,7 @@ class _FollowList extends ConsumerWidget {
         onRefresh: refresh,
         onLoadMore: loadMore,
         onRetry: retry,
-        skeleton: const UserRowSkeleton(),
+        skeleton: const PersonRowSkeleton(),
         itemBuilder: (context, row, index) => person(context, index),
       );
     }
@@ -276,7 +276,7 @@ class _FollowList extends ConsumerWidget {
   }
 }
 
-/// One line of the iPad columns of people, each a [UserRowSkeleton].
+/// One line of the iPad columns of people, each a [PersonRowSkeleton].
 class _PeopleSkeletonLine extends StatelessWidget {
   const _PeopleSkeletonLine({required this.columns});
 
@@ -287,7 +287,7 @@ class _PeopleSkeletonLine extends StatelessWidget {
     spacing: AppSpaceTokens.s24,
     children: <Widget>[
       for (var k = 0; k < columns; k++)
-        const Expanded(child: UserRowSkeleton()),
+        const Expanded(child: PersonRowSkeleton()),
     ],
   );
 }
@@ -312,7 +312,7 @@ class _PeopleSkeleton extends StatelessWidget {
           physics: const NeverScrollableScrollPhysics(),
           padding: appScrollPadding(context, padding),
           itemBuilder: (context, index) => columns == 1
-              ? const UserRowSkeleton()
+              ? const PersonRowSkeleton()
               : _PeopleSkeletonLine(columns: columns),
         );
       },

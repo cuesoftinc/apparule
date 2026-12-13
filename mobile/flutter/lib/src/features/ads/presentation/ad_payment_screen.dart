@@ -4,8 +4,10 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/payment_box.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
@@ -256,21 +258,21 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
         : formatMoney(c.budgetMinor + vat.amountMinor, currency: c.currency);
     return <Widget>[
       const SizedBox(height: AppSpaceTokens.s8),
-      AdSummaryRow(
-        label: context.l10n.copy040,
+      AppFlatRow.valueLine(
+        title: context.l10n.copy040,
         value: formatMoney(
           c.budgetMinor,
           currency: c.currency,
         ),
       ),
       if (used)
-        AdSummaryRow(
-          label: context.l10n.adsPromotionCredit,
+        AppFlatRow.valueLine(
+          title: context.l10n.adsPromotionCredit,
           value: '−${formatMoney(split.credit, currency: c.currency)}',
         ),
       if (!apple && !(used && iap))
-        AdSummaryRow(
-          label: vatLabel(context.l10n, vat),
+        AppFlatRow.valueLine(
+          title: vatLabel(context.l10n, vat),
           value: formatMoney(vat.amountMinor, currency: c.currency),
         ),
       if (!apple && !(used && iap) && vatReasonLine(vat) != null)
@@ -286,8 +288,8 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
             style: type.caption.copyWith(color: colors.textSecondary),
           ),
         ),
-      AdSummaryRow(
-        label: context.l10n.ticketTotal,
+      AppFlatRow.valueLine(
+        title: context.l10n.ticketTotal,
         emphasis: true,
         value: amount,
       ),
@@ -368,13 +370,13 @@ class _Loading extends StatelessWidget {
       ),
     ),
     children: const <Widget>[
-      AppBone(height: 56),
+      Skeleton.bone(height: 56),
       SizedBox(height: AppSpaceTokens.s16),
-      AppBone(height: 44),
+      Skeleton.bone(height: 44),
       SizedBox(height: AppSpaceTokens.s8),
-      AppBone(height: 44),
+      Skeleton.bone(height: 44),
       SizedBox(height: AppSpaceTokens.s24),
-      AppBone(height: 120),
+      Skeleton.bone(height: 120),
     ],
   );
 }

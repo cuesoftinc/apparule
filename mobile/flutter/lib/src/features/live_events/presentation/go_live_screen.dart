@@ -6,12 +6,13 @@ import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_select.dart';
-import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_form.dart';
 import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -147,14 +148,14 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
         title: l10n.goLiveTitle,
         card: const SkeletonFill(),
         form: const _SetupSkeleton(scrolls: false),
-        action: const SkeletonPillButton(),
+        action: const SkeletonButton(),
       );
     }
     if (loading) {
       return LivePage(
         title: l10n.goLiveTitle,
         body: const _SetupSkeleton(),
-        actions: const <Widget>[SkeletonPillButton()],
+        actions: const <Widget>[SkeletonButton()],
       );
     }
     // A ticketed show waits for a tier; the server never refuses first.
@@ -227,10 +228,11 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
       ),
       if (_ticketedEvent case final event?) _TierSummary(event: event),
       const SizedBox(height: AppSpaceTokens.s8),
-      _SwitchRow(
+      AppFlatRow.toggle(
         icon: AppIcons.comment,
-        label: l10n.goLiveComments,
+        title: l10n.goLiveComments,
         value: _allowComments,
+        inset: AppSpaceTokens.s16,
         onChanged: (v) => setState(() => _allowComments = v),
       ),
       const SizedBox(height: AppSpaceTokens.s8),
@@ -455,42 +457,6 @@ class _TierSummary extends ConsumerWidget {
 }
 
 /// An icon, a label and a switch, the shape of the Figma setup rows.
-class _SwitchRow extends StatelessWidget {
-  const _SwitchRow({
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final IconData icon;
-  final String label;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
-      child: Row(
-        children: <Widget>[
-          const SizedBox(width: AppSpaceTokens.s16),
-          Icon(icon, size: AppIconTokens.sm, color: colors.textPrimary),
-          const SizedBox(width: AppSpaceTokens.s12),
-          Expanded(
-            child: Text(
-              label,
-              style: context.appType.body.copyWith(color: colors.textPrimary),
-            ),
-          ),
-          AppSwitch(value: value, onChanged: onChanged, semanticLabel: label),
-          const SizedBox(width: AppSpaceTokens.s8),
-        ],
-      ),
-    );
-  }
-}
 
 /// The camera preview of the setup page with its flip control.
 class _Preview extends StatelessWidget {
@@ -570,11 +536,11 @@ class _SetupSkeleton extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          const SkeletonLabeledField(labelWidth: 64),
+          const SkeletonField(labelWidth: 64),
           const SizedBox(height: AppSpaceTokens.s12),
-          const SkeletonLabeledField(labelWidth: 88),
+          const SkeletonField(labelWidth: 88),
           const SizedBox(height: AppSpaceTokens.s12),
-          const SkeletonLabeledField(labelWidth: 72),
+          const SkeletonField(labelWidth: 72),
           const SizedBox(height: AppSpaceTokens.s8),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),

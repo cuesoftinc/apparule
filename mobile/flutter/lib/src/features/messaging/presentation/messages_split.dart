@@ -5,7 +5,7 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/grounded_stream.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
-import 'package:apparule/src/core/ui/app_screen.dart' show AppBone;
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -169,14 +169,14 @@ class _ThreadSkeleton extends StatelessWidget {
                 child: Row(
                   spacing: AppSpaceTokens.s12,
                   children: <Widget>[
-                    AppBone(width: 36, height: 36, circle: true),
+                    Skeleton.bone(width: 36, height: 36, circle: true),
                     Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       spacing: AppSpaceTokens.s6,
                       children: <Widget>[
-                        AppBone(width: 120, height: 10),
-                        AppBone(width: 72, height: 8),
+                        Skeleton.bone(width: 120, height: 10),
+                        Skeleton.bone(width: 72, height: 8),
                       ],
                     ),
                   ],

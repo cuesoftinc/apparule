@@ -154,7 +154,7 @@ class ReviewCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: AppLayoutTokens.blockGap),
       decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: colors.lineHairline)),
+        border: rowHairline(colors),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

@@ -8,6 +8,7 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/skeleton_form.dart';
 import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
@@ -239,8 +240,8 @@ class _RequestSkeleton extends StatelessWidget {
           const Row(
             spacing: AppSpaceTokens.s8,
             children: <Widget>[
-              SkeletonPillButton(size: ButtonSize.sm, width: 96),
-              SkeletonPillButton(size: ButtonSize.sm, width: 96),
+              SkeletonButton(size: ButtonSize.sm, width: 96),
+              SkeletonButton(size: ButtonSize.sm, width: 96),
             ],
           ),
         ],
