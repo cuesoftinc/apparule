@@ -340,6 +340,22 @@ void main() {
     );
     expect(File('lib/src/core/ui/skeleton_parts.dart').existsSync(), isFalse);
   });
+
+  test('a model-viewer is handed its glb by LocalGlb, never a remote URL', () {
+    // The web view fetches a remote glb across origins and the storage
+    // bucket refuses it (the Measure 3D "could not be shown" on iOS).
+    final found = <String>[];
+    final viewer = RegExp(r'\bModelViewer\(');
+    final local = RegExp(r'\bLocalGlb\(');
+    for (final file in _libFiles()) {
+      final s = file.readAsStringSync();
+      final viewers = viewer.allMatches(s).length;
+      if (viewers > 0 && local.allMatches(s).length < viewers) {
+        found.add(_rel(file));
+      }
+    }
+    expect(found, isEmpty, reason: 'wrap ModelViewer in LocalGlb(builder:)');
+  });
 }
 
 void _expectNoClass(RegExp pattern, String reason) {

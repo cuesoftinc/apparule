@@ -8,10 +8,14 @@ import 'package:apparule/src/features/live_events/presentation/go_live_screen.da
 import 'package:apparule/src/features/live_events/presentation/my_events_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/guide_screen.dart';
+import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
 import 'package:apparule/src/features/profile/data/roles_repository.dart'
     show myRolesProvider, organiserRole;
 import 'package:apparule/src/features/profile/data/roles_repository_fake.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
+import 'package:apparule/src/features/profile/domain/profile.dart';
+import 'package:apparule/src/features/profile/presentation/roles_screen.dart';
+import 'package:apparule/src/features/stories/presentation/story_creator_screen.dart';
 import 'package:flutter/widgets.dart' show Navigator;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -32,6 +36,7 @@ void main() {
     Map<String, Object> preferences = const <String, Object>{},
     SignedInViewer? signedInViewer,
     Set<String> roles = const <String>{},
+    ProfileRepositoryFake? profileRepository,
   }) async {
     await pumpBootedApp(
       tester,
@@ -46,8 +51,18 @@ void main() {
       preferences: preferences,
       signedInViewer: signedInViewer,
       rolesRepository: rolesRepository ?? RolesRepositoryFake(roles: roles),
+      profileRepository: profileRepository,
     );
     await openCreateChooser(tester);
+  }
+
+  /// Taps a row of the open sheet and lets the sheet close and any network
+  /// answer land (bounded pumps: the viewfinder animates).
+  Future<void> tapRow(WidgetTester tester, String title) async {
+    await tester.tap(find.text(title));
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
   }
 
   testWidgets('the chooser sheet shows measure and post, and Go Live '
@@ -216,4 +231,81 @@ void main() {
 
     expect(find.text('Host an Event'), findsOneWidget);
   });
+
+  group('every row does something when tapped', () {
+    testWidgets('Take Measurements opens capture when the account answers '
+        'after the sheet has closed (a real network read)', (tester) async {
+      await bootAndOpenChooser(
+        tester,
+        profileRepository: _SlowProfile(const Duration(milliseconds: 900)),
+      );
+      await tapRow(tester, 'Take Measurements');
+      expect(tester.takeException(), isNull);
+      expect(find.byType(CaptureGuideScreen), findsOneWidget);
+    });
+
+    testWidgets('Post an Outfit opens become-a-designer', (tester) async {
+      await bootAndOpenChooser(tester);
+      await tapRow(tester, 'Post an Outfit');
+      expect(find.byType(DesignerOnboardingScreen), findsOneWidget);
+    });
+
+    testWidgets('Story opens the story camera', (tester) async {
+      await bootAndOpenChooser(tester);
+      await tapRow(tester, 'Story');
+      expect(find.byType(StoryCreatorScreen), findsOneWidget);
+    });
+
+    testWidgets('a closed Go Live says why and offers the roles', (
+      tester,
+    ) async {
+      await bootAndOpenChooser(tester);
+      await tapRow(tester, 'Go Live');
+      expect(find.byType(GoLiveScreen), findsNothing);
+      // The sheet closed and the reason shows as a toast with its way on.
+      expect(find.byType(ChoiceCard), findsNothing);
+      expect(find.text('Live is for designers and organisers'), findsOneWidget);
+      await tester.tap(find.text('Account Roles'));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.byType(RolesScreen), findsOneWidget);
+    });
+
+    testWidgets('an under-18 Go Live says why, with nowhere to go', (
+      tester,
+    ) async {
+      await bootAndOpenChooser(
+        tester,
+        signedInViewer: const SignedInViewer(
+          id: 'acct-ada',
+          username: 'ada.okafor',
+          displayName: 'Ada Okafor',
+          isDesigner: true,
+        ),
+      );
+      await tapRow(tester, 'Go Live');
+      expect(find.byType(GoLiveScreen), findsNothing);
+      expect(find.byType(ChoiceCard), findsNothing);
+      expect(
+        find.text('Live is for accounts aged 18 and over'),
+        findsOneWidget,
+      );
+      expect(find.text('Account Roles'), findsNothing);
+    });
+  });
+}
+
+/// The account read answers after [delay], as the API does, so the sheet
+/// that asked has long closed by then.
+class _SlowProfile extends ProfileRepositoryFake {
+  _SlowProfile(this.delay);
+
+  final Duration delay;
+
+  @override
+  Future<Profile?> me() async {
+    await Future<void>.delayed(delay);
+    return super.me();
+  }
 }

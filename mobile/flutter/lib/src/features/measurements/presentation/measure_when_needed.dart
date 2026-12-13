@@ -37,7 +37,7 @@ Future<bool> ensureMeasured(BuildContext context, WidgetRef ref) async {
   if (!context.mounted) return false;
   final returnTo = ref.read(captureReturnToProvider.notifier)
     ..set(GoRouterState.of(context).uri.toString());
-  await launchCaptureFlow(context, ref);
+  await launchCaptureFlow(context);
   // Left without saving: the next save goes to the vault as before.
   returnTo.set(null);
   return false;

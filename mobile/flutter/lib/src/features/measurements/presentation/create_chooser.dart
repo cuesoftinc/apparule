@@ -6,6 +6,7 @@ import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/choice_card.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_launcher.dart';
@@ -53,6 +54,29 @@ class _CreateChooserBody extends ConsumerWidget {
   /// pushed from it after the sheet closes.
   final BuildContext host;
 
+  /// Closes the sheet, then runs [go] from [host]: everything a row does
+  /// after the close uses the screen that opened the sheet, never the
+  /// sheet's own context or ref, which die with it.
+  void _open(BuildContext sheet, Future<void> Function(BuildContext) go) {
+    Navigator.of(sheet).pop();
+    unawaited(go(host));
+  }
+
+  /// A closed row: closes the sheet and says why on the screen beneath,
+  /// with the way to the roles when a role would open it.
+  void _explain(BuildContext sheet, String why, {required bool offerRoles}) {
+    final messenger = ScaffoldMessenger.of(host);
+    Navigator.of(sheet).pop();
+    showAppToastOn(
+      messenger,
+      why,
+      actionLabel: offerRoles ? host.l10n.rolesTitle : null,
+      onAction: offerRoles
+          ? () => unawaited(const RolesSettingsRoute().push<void>(host))
+          : null,
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
@@ -62,6 +86,7 @@ class _CreateChooserBody extends ConsumerWidget {
         ref.watch(signedInViewerProvider).value?.isDesigner ?? false;
 
     final access = ref.watch(hostAccessProvider);
+    final minor = access != null && !access.adult;
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpaceTokens.s20,
@@ -76,11 +101,8 @@ class _CreateChooserBody extends ConsumerWidget {
             icon: AppIcons.camera,
             title: l10n.createChooserMeasureTitle,
             subtitle: l10n.createChooserMeasureMeta,
-            onTap: () {
-              Navigator.of(context).pop();
-              // The guide-first-run branch lives in the shared launcher.
-              unawaited(launchCaptureFlow(host, ref));
-            },
+            // The guide-first-run branch lives in the shared launcher.
+            onTap: () => _open(context, launchCaptureFlow),
           ),
           // A look is offered only where the deployment takes photos.
           if (ref.capabilityAllows(Capability.uploadsImages)) ...<Widget>[
@@ -91,16 +113,14 @@ class _CreateChooserBody extends ConsumerWidget {
               subtitle: designer
                   ? l10n.createChooserPostMetaDesigner
                   : l10n.createChooserPostMetaNonDesigner,
-              onTap: () {
-                Navigator.of(context).pop();
-                // Designer-gated (M-11): designers compose (C15),
-                // everyone else lands on become-a-designer (C13).
-                unawaited(
-                  designer
-                      ? const ComposerRoute().push<void>(host)
-                      : const DesignerOnboardingRoute().push<void>(host),
-                );
-              },
+              // Designer-gated (M-11): designers compose (C15), everyone
+              // else lands on become-a-designer (C13).
+              onTap: () => _open(
+                context,
+                designer
+                    ? const ComposerRoute().push<void>
+                    : const DesignerOnboardingRoute().push<void>,
+              ),
             ),
           ],
           if (access != null && access.events) ...<Widget>[
@@ -109,10 +129,7 @@ class _CreateChooserBody extends ConsumerWidget {
               icon: AppIcons.calendarPlus,
               title: l10n.organiserHostEventTitle,
               subtitle: l10n.organiserHostEventMeta,
-              onTap: () {
-                Navigator.of(context).pop();
-                unawaited(const MyEventsRoute().push<void>(host));
-              },
+              onTap: () => _open(context, const MyEventsRoute().push<void>),
             ),
           ],
           // Go Live: open for designers and organisers aged 18 and over; the
@@ -124,10 +141,7 @@ class _CreateChooserBody extends ConsumerWidget {
                 icon: AppIcons.radio,
                 title: l10n.organiserGoLiveTitle,
                 subtitle: l10n.organiserGoLiveMeta,
-                onTap: () {
-                  Navigator.of(context).pop();
-                  unawaited(const GoLiveRoute().push<void>(host));
-                },
+                onTap: () => _open(context, const GoLiveRoute().push<void>),
               )
             else
               Opacity(
@@ -135,9 +149,18 @@ class _CreateChooserBody extends ConsumerWidget {
                 child: ChoiceCard(
                   icon: AppIcons.radio,
                   title: l10n.organiserGoLiveTitle,
-                  subtitle: access != null && !access.adult
+                  subtitle: minor
                       ? l10n.organiserGoLiveMinor
                       : l10n.organiserGoLiveNeedsRole,
+                  // A closed row still answers a tap: it says why, and
+                  // offers the roles when a role would open it.
+                  onTap: () => _explain(
+                    context,
+                    minor
+                        ? l10n.organiserGoLiveMinor
+                        : l10n.organiserGoLiveNeedsRole,
+                    offerRoles: !minor,
+                  ),
                 ),
               ),
           ],
@@ -147,10 +170,7 @@ class _CreateChooserBody extends ConsumerWidget {
               icon: AppIcons.imageAdd,
               title: l10n.storyModeStory,
               subtitle: l10n.miscShareStoryDetail,
-              onTap: () {
-                Navigator.of(context).pop();
-                unawaited(const StoryCreatorRoute().push<void>(host));
-              },
+              onTap: () => _open(context, const StoryCreatorRoute().push<void>),
             ),
           ],
           if (designer && ref.capabilityAllows(Capability.reels)) ...<Widget>[
@@ -159,10 +179,7 @@ class _CreateChooserBody extends ConsumerWidget {
               icon: AppIcons.reels,
               title: l10n.storyModeReel,
               subtitle: l10n.miscShareReelDetail,
-              onTap: () {
-                Navigator.of(context).pop();
-                unawaited(const ReelRecordRoute().push<void>(host));
-              },
+              onTap: () => _open(context, const ReelRecordRoute().push<void>),
             ),
           ],
         ],

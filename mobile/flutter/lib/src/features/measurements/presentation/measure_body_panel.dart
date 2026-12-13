@@ -142,8 +142,9 @@ class MeasureViewRow extends StatelessWidget {
 /// The body on the page: the cut-out picture or the 3D body, standing on the
 /// ground with no card, and the rings over it. The figure takes the stage's
 /// height less its inset and is centred; [rings] are drawn on it in the front
-/// view only.
-class MeasureBodyStage extends ConsumerWidget {
+/// view only, through the viewer's overlay slot, so they never stand over a
+/// skeleton, an error or the empty state.
+class MeasureBodyStage extends StatelessWidget {
   const MeasureBodyStage({
     required this.portrait,
     required this.angle,
@@ -187,7 +188,7 @@ class MeasureBodyStage extends ConsumerWidget {
   };
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, box) {
         final figureHeight = (box.maxHeight - 2 * kMeasureFigureInset).clamp(
@@ -201,12 +202,29 @@ class MeasureBodyStage extends ConsumerWidget {
         final photo = portrait.shownTab == TryOnTab.photo;
         final front = angle == BodyViewAngle.front;
         final render = photo ? _renderFor(angle) : null;
+        // The rings ride in the viewer's own overlay slot, so they show only
+        // over a drawn picture or a loaded body: never over a skeleton, an
+        // error or the empty state.
+        final ringsOverlay = Center(
+          child: SizedBox(
+            width: figureWidth,
+            height: figureHeight,
+            child: MeasureRings(
+              entries: rings,
+              selected: selected,
+              onSelect: onSelect,
+              allPills: allPills,
+            ),
+          ),
+        );
         final Widget body;
-        var ringsOn = false;
         if (portrait.checking) {
-          body = const Center(child: BodyFigureSkeleton(standing: true));
+          // The skeleton of the view that will land: the picture's frame or
+          // the standing body.
+          body = photo
+              ? TryOnPhotoBones(height: figureHeight)
+              : const Center(child: BodyFigureSkeleton(standing: true));
         } else if (photo) {
-          ringsOn = render == null && portrait.photo == TryOnPhotoPhase.ready;
           body = TryOnPhotoStage(
             phase: render != null ? TryOnPhotoPhase.ready : portrait.photo,
             imageUrl: render ?? portrait.photoUrl,
@@ -217,9 +235,9 @@ class MeasureBodyStage extends ConsumerWidget {
             height: figureHeight,
             fit: BoxFit.contain,
             cutOut: true,
+            overlay: render == null && front ? ringsOverlay : null,
           );
         } else {
-          ringsOn = front && !moved && ref.watch(body3dProvider).value != null;
           body = Body3D(
             height: figureHeight,
             angle: angle,
@@ -227,28 +245,11 @@ class MeasureBodyStage extends ConsumerWidget {
             onMoved: onMoved,
             onMeasure: onMeasure,
             surfaceBuilder: surfaceBuilder,
+            overlay: front && !moved ? ringsOverlay : null,
           );
         }
-        return Stack(
-          alignment: Alignment.center,
-          children: <Widget>[
-            Center(
-              child: SizedBox(height: figureHeight, child: body),
-            ),
-            if (ringsOn && front)
-              Center(
-                child: SizedBox(
-                  width: figureWidth,
-                  height: figureHeight,
-                  child: MeasureRings(
-                    entries: rings,
-                    selected: selected,
-                    onSelect: onSelect,
-                    allPills: allPills,
-                  ),
-                ),
-              ),
-          ],
+        return Center(
+          child: SizedBox(height: figureHeight, child: body),
         );
       },
     );
