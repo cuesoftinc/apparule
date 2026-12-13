@@ -5491,5 +5491,6 @@
   "webLinkCopiedNoMeasurements": "Link copiado. Você ainda não tem medidas",
   "webDeleteCommentLabel": "Excluir o comentário de {username}",
   "webUnblockToSeeProfile": "Desbloqueie para ver o perfil e os looks novamente.",
+  "webLivePreviewUnavailable": "Pré-visualização indisponível em transmissões de teste",
   "webSearchModelToTag": "Procure um modelo para marcar."
 }

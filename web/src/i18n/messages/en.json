@@ -5491,5 +5491,6 @@
   "webLinkCopiedNoMeasurements": "Link copied. You have no measurements yet",
   "webDeleteCommentLabel": "Delete {username}'s comment",
   "webUnblockToSeeProfile": "Unblock them to see their profile and looks again.",
+  "webLivePreviewUnavailable": "Preview unavailable on test streams",
   "webSearchModelToTag": "Search for a model to tag."
 }

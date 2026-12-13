@@ -16575,6 +16575,13 @@
     "sw": "Wafungulie ili uone wasifu na mitindo yao tena.",
     "ar": "ألغِ الحظر لترى ملفه وإطلالاته من جديد."
   },
+  "webLivePreviewUnavailable": {
+    "en": "Preview unavailable on test streams",
+    "fr": "Aperçu indisponible sur les flux de test",
+    "pt": "Pré-visualização indisponível em transmissões de teste",
+    "sw": "Onyesho halipatikani kwenye matangazo ya majaribio",
+    "ar": "المعاينة غير متاحة في البث التجريبي"
+  },
   "webSearchModelToTag": {
     "en": "Search for a model to tag.",
     "fr": "Recherchez un mannequin à identifier.",

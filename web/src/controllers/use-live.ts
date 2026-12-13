@@ -36,6 +36,9 @@ import {
 /** How often a room reads the viewer count and the chat while the socket is down. */
 export const ROOM_POLL_MS = 3000;
 
+/** The host's room rereads this often while the socket is up, in case a ping was lost. */
+export const HOST_SAFETY_POLL_MS = 10_000;
+
 export interface RunwaysData {
   home: LiveHome;
   weeks: FashionWeek[];
@@ -181,7 +184,9 @@ export function useLiveViewer(id: string) {
   useRealtimeFrames((frame) => {
     if (
       frame.live_id === id &&
-      (frame.t === "live.state" || frame.t === "live.comments")
+      (frame.t === "live.state" ||
+        frame.t === "live.comments" ||
+        frame.t === "subscribed")
     ) {
       reread.current?.();
     }
@@ -333,7 +338,7 @@ export interface GoLiveInput {
 export type GoLiveFailure =
   "already_active" | "denied" | "no_tiers" | "no_signal" | "failed";
 
-// The provider answers on the results lane, which the API reads once a minute.
+// The provider answers on the results lane, which the API reads on each of these polls.
 const SIGNAL_TRIES = 120;
 const SIGNAL_WAIT_MS = 1000;
 
@@ -512,7 +517,9 @@ export function useBroadcast(id: string) {
   useRealtimeFrames((frame) => {
     if (
       frame.live_id === id &&
-      (frame.t === "live.state" || frame.t === "live.comments")
+      (frame.t === "live.state" ||
+        frame.t === "live.comments" ||
+        frame.t === "subscribed")
     ) {
       reread.current?.();
     }
@@ -535,7 +542,10 @@ export function useBroadcast(id: string) {
       );
     };
     reread.current = tick;
-    const timer = setInterval(tick, pollEvery(connected, ROOM_POLL_MS));
+    const timer = setInterval(
+      tick,
+      connected ? HOST_SAFETY_POLL_MS : ROOM_POLL_MS,
+    );
     return () => {
       alive = false;
       reread.current = null;

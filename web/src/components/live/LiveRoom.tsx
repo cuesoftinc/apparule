@@ -84,23 +84,27 @@ export function RoomCard({
 export function RoomMedia({
   poster,
   manifest,
+  unavailable = false,
   dim,
   muted = true,
   children,
 }: {
   poster: string | null;
   manifest?: string;
+  /** A test stream: no player, a plain notice over the still. */
+  unavailable?: boolean;
   dim?: boolean;
   muted?: boolean;
   /** Drawn over the still: the host's camera. */
   children?: ReactNode;
 }) {
+  const t = useT();
   const supported = useHlsSupported();
   const [failed, setFailed] = useState(false);
   return (
     <>
       <div className="absolute inset-x-0 top-[72px] bottom-[210px] md:inset-y-0">
-        {manifest && supported && !failed ? (
+        {manifest && supported && !failed && !unavailable ? (
           <HlsVideo
             manifest={manifest}
             onFail={() => setFailed(true)}
@@ -119,6 +123,15 @@ export function RoomMedia({
             sizes="(max-width: 743px) 100vw, 462px"
             className="object-cover"
           />
+        ) : null}
+        {unavailable ? (
+          <p
+            role="status"
+            data-testid="preview-unavailable"
+            className="absolute inset-x-6 top-1/2 z-10 -translate-y-1/2 text-center text-body text-on-media-soft"
+          >
+            {t("Preview unavailable on test streams")}
+          </p>
         ) : null}
         {children}
       </div>

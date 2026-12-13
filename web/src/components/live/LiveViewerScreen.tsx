@@ -299,6 +299,7 @@ function LiveRoom({
         <RoomMedia
           poster={stream.cover_url}
           manifest={stream.playback?.manifest_url}
+          unavailable={stream.playback?.unavailable}
         />
         <HostHeader
           stream={stream}

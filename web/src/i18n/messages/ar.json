@@ -5491,5 +5491,6 @@
   "webLinkCopiedNoMeasurements": "تم نسخ الرابط. ليس لديك مقاسات بعد",
   "webDeleteCommentLabel": "حذف تعليق {username}",
   "webUnblockToSeeProfile": "ألغِ الحظر لترى ملفه وإطلالاته من جديد.",
+  "webLivePreviewUnavailable": "المعاينة غير متاحة في البث التجريبي",
   "webSearchModelToTag": "ابحث عن عارض أزياء لوسمه."
 }
