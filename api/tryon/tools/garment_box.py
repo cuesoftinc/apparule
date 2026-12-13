@@ -49,7 +49,9 @@ fp = D.get("floor_param")
 gap = D.get("hem_gap", 8.0)
 FLOOR = body["height"] - body["head_l"]
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from tryon.hem import MAX_PASSES, corrected_floor  # noqa: E402
+import numpy as np  # noqa: E402
+
+from tryon.hem import MAX_PASSES, corrected_floor, lift_lower, panel_of_each_vertex  # noqa: E402
 
 
 def fit_length(target):
@@ -80,6 +82,25 @@ def lowest_y(obj_path):
     return min(ys)
 
 
+def lift_lower_garment(obj_path):
+    """Moves the lower garment's vertices in the box mesh up so its waist ring starts at the body's waist level (see tryon.hem.lift_lower)."""
+    folder, name = Path(obj_path).parent, Path(obj_path).name.removesuffix("_boxmesh.obj")
+    labels = yaml.safe_load((folder / f"{name}_vertex_labels.yaml").read_text()) or {}
+    ring = [int(i) for i in labels.get("lower_interface") or []]
+    if not ring:
+        return 0.0
+    lines = open(obj_path).read().split("\n")
+    verts = np.array([[float(t) for t in ln.split()[1:4]] for ln in lines if ln.startswith("v ")])
+    segments = [ln.split(",")[0].strip() for ln in (folder / f"{name}_sim_segmentation.txt").read_text().splitlines()]
+    moved, lift = lift_lower(verts, panel_of_each_vertex(verts, segments, ring), ring, body["_waist_level"])
+    if lift:
+        it = iter(moved)
+        lines = ["v {:.6f} {:.6f} {:.6f}".format(*next(it)) if ln.startswith("v ") else ln for ln in lines]
+        open(obj_path, "w").write("\n".join(lines))
+    print("lower garment raised to the waist by", round(lift, 2))
+    return lift
+
+
 def draft(target):
     if fp:
         fit_length(target)
@@ -104,6 +125,7 @@ def draft(target):
     box = BoxMesh(paths.in_g_spec, a.res)
     box.load()
     box.serialize(paths, store_panels=False, uv_config=props["render"]["config"]["uv_texture"])
+    lift_lower_garment(paths.g_box_mesh)
     return g, paths.g_box_mesh
 
 

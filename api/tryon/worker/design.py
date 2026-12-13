@@ -68,11 +68,11 @@ def load_schema(garmentcode_dir: str | Path) -> dict[str, dict]:
 GUIDE = """How the settings read a garment (measured on GarmentCode's own body, `waist_line` is the neck-to-waist length, about 32 cm):
 - shirt.length is in waist lines: 1.0 reaches the waist, 1.3 the hip (a shirt), 1.5 the upper thigh (a blazer or jacket), 1.7 mid-thigh (a tunic or long shirt), 2.2 the knee, 3.5 the ankle (a shirt-cut gown or kaftan, with floor_param "shirt.length").
 - pants.length is the share of the leg: 0.5 the knee, 0.7 mid-calf, 0.8 the ankle. Skirt lengths (skirt, pencil-skirt, flare-skirt, levels-skirt) are the share of the leg from the hip: 0.4 the knee, 0.7 mid-calf, 0.95 the floor.
-- sleeve.length is the share of the arm: 0.3 a short sleeve, 0.5 the elbow, 0.75 three-quarter, 1.0 the wrist. A fitted long sleeve is sleeve.length 1.0 with sleeve.end_width 0.3; sleeve.end_width 1.0 and above opens the cuff like a bell or a wide kaftan sleeve.
-- A one-piece dress is meta.upper (FittedShirt for a fitted bodice) with shirt.length 1.0 and a skirt in meta.bottom; the skirt carries the length to the floor. A long top alone (a tunic, kaftan, abaya) is meta.upper with a long shirt.length and no meta.bottom.
+- sleeve.length is the share of the arm: 0.3 a short sleeve, 0.5 the elbow, 0.75 three-quarter, 1.0 the wrist. A fitted long sleeve to the wrist is sleeve.length 1.08 with sleeve.end_width 0.3 (the cuff then fits the wrist); sleeve.end_width 1.0 and above opens the cuff like a bell or a wide kaftan sleeve.
+- A one-piece dress is meta.upper (FittedShirt for a fitted bodice) with shirt.length 1.0 and a skirt in meta.bottom; the skirt carries the length to the floor. An A-line skirt (widening from the hip to a wide hem) is Skirt2 with skirt.flare 16 (clearly A-line) to 20 (8 is slight); the hem widens with it; a straight skirt is Skirt2 with skirt.flare 0 or PencilSkirt, and a pencil-skirt.flare of 1.0 keeps its hem as wide as the hip. Without a flare a long skirt hugs the legs and splits open at the sides when they spread. A long top alone (a tunic, kaftan, abaya) is meta.upper with a long shirt.length and no meta.bottom.
 - When the picture shows a top and a bottom that are separate garments (a blazer or jacket over trousers, a tunic over trousers, a shirt with a skirt, a two-piece set), answer `pieces` and leave `settings` out. A single `settings` object with both meta.upper and meta.bottom is sewn into one jumpsuit or dress.
 - A blazer or jacket is meta.upper Shirt with shirt.length 1.5, collar.component.style SimpleLapel, collar.f_collar VNeckHalf, a deep collar.fc_depth (1.2), a notch-sized collar.component.depth 4 and sleeve.sleeveless false with sleeve.length 1.0; shirt.width 1.1 gives room over another layer. Buttons, pockets and embroidery are not drafted.
-- Trousers or a skirt that reach the shoe or cover it are floor length: set floor_param. Trousers that stop at the ankle bone are pants.length 0.8 with floor_param null. Wide-leg trousers are Pants with pants.width 1.3 to 1.5 and pants.flare 1.0 to 1.2; cargo or loose trousers pants.width 1.3. Hijabs, scarves, bags and headwraps are not part of the garment.
+- Trousers or a skirt that reach the shoe or cover it are floor length: set floor_param. Trousers that stop at the ankle bone are pants.length 0.8 with floor_param null. Wide-leg trousers are Pants with pants.width 1.3 to 1.5 and pants.flare 1.0 to 1.2, and they are floor length (floor_param pants.length) unless the photo shows the ankle; cargo or loose trousers pants.width 1.3. Hijabs, scarves, bags and headwraps are not part of the garment.
 - A wrap or draped bodice has no GarmentCode part: use the nearest neckline (VNeckHalf with a deep fc_depth) and say so in the summary."""  # noqa: E501
 
 
@@ -136,8 +136,22 @@ def _json_object(text: str) -> dict:
 
 ROLE_KEYS = {"top": ("meta.bottom",), "bottom": ("meta.upper",)}  # what a separate piece may not set
 JOINED_SHIRT_MAX = 1.2  # a top sewn to a bottom ends at the waist or hip, where the bottom begins
-FITTED_CUFF = 0.3
+FITTED_CUFF = 0.3  # the cuff half-width in arm widths; GarmentCode never draws it narrower than half the wrist, so a sleeve that reaches the wrist ends fitted to it
 LONG_SLEEVE = 0.8
+WRIST_LENGTH = 1.08  # sleeve.length 1.0 stops mid-forearm (the opening takes part of the arm) and 1.15 runs past the wrist into a flap
+LONG_SKIRT = 0.8  # share of the leg
+MIN_LONG_FLARE = 16  # a long skirt with less hugs the legs and splits open at the sides when they spread
+
+
+def clamp(settings: dict, schema: dict[str, dict]) -> dict:
+    """Numbers the model put just outside a setting's range moved onto its edge: a reading that says 0.95 where the range ends at 0.9 means the longest."""
+    out = dict(settings)
+    for name, value in settings.items():
+        node = schema.get(name)
+        if node and node["type"] in ("float", "int") and isinstance(value, (int, float)) and not isinstance(value, bool):
+            low, high = node["range"]
+            out[name] = type(value)(min(max(value, low), high))
+    return out
 
 
 def sanitise(settings: dict, schema: dict[str, dict]) -> dict:
@@ -145,8 +159,14 @@ def sanitise(settings: dict, schema: dict[str, dict]) -> dict:
     out = dict(settings)
     if out.get("meta.upper") and out.get("meta.bottom") and out.get("shirt.length", 0) > JOINED_SHIRT_MAX:
         out["shirt.length"] = JOINED_SHIRT_MAX
-    if out.get("meta.upper") and out.get("sleeve.sleeveless") is False and "sleeve.end_width" not in out and out.get("sleeve.length", 0) >= LONG_SLEEVE:
-        out["sleeve.end_width"] = FITTED_CUFF
+    if out.get("meta.upper") and out.get("sleeve.sleeveless") is False and out.get("sleeve.length", 0) >= LONG_SLEEVE:
+        fitted = out.setdefault("sleeve.end_width", FITTED_CUFF) <= 0.6
+        if out["sleeve.length"] >= 0.95 and fitted:
+            out["sleeve.length"] = WRIST_LENGTH
+            out.setdefault("sleeve.cuff.type", "CuffBand")  # a band closes the sleeve end: the bare end opens into a flap at the wrist
+    if out.get("meta.bottom") == "Skirt2":
+        if out.get("skirt.length", 0) >= LONG_SKIRT and out.get("skirt.flare", 0) < MIN_LONG_FLARE:
+            out["skirt.flare"] = MIN_LONG_FLARE
     return out
 
 
@@ -161,7 +181,7 @@ def _piece(role: str, raw: object, schema: dict[str, dict]) -> dict:
         raise DesignError("The garment reading was not usable: a piece needs a role of top or bottom and its settings.")
     from tryon.post3d import check_design
 
-    settings = {k: v for k, v in raw["settings"].items() if k not in ROLE_KEYS[role]}
+    settings = clamp({k: v for k, v in raw["settings"].items() if k not in ROLE_KEYS[role]}, schema)
     wanted = "meta.upper" if role == "top" else "meta.bottom"
     if not settings.get(wanted):
         raise DesignError(f"The garment reading was not usable: the {role} piece sets no {wanted}.")
@@ -196,6 +216,7 @@ def parse_reading(text: str, schema: dict[str, dict], wearer_hint: str | None = 
             raise DesignError("The garment reading was not usable: separate garments need a top and a bottom.")
         design: dict = {"pieces": [by_role["bottom"], by_role["top"]]}
     else:
+        settings = clamp(settings, schema)
         problems = check_design(settings, schema)
         if problems:
             raise DesignError("The garment reading was not usable: " + "; ".join(problems[:3]))

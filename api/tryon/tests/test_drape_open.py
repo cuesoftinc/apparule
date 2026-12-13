@@ -103,12 +103,16 @@ def test_separate_garments_merge_into_one_mesh_with_their_indices_moved_past_the
     assert d.merge_pieces([piece(3, labels=None)])["lens"] is None
 
 
-def test_an_outer_garment_starts_outside_the_one_under_it_and_the_first_stays_put():
-    verts = np.array([[10.0, 50.0, 0.0], [10.0, 50.0, 0.0], [0.0, 80.0, -10.0]])
-    out = d.spread_layers(verts, np.array([0, 1, 1]), centre_z=0.0, gap=1.5)
-    assert out[0].tolist() == verts[0].tolist()
-    assert out[1] == pytest.approx([11.5, 50.0, 0.0]) and out[2] == pytest.approx([0.0, 80.0, -11.5])
-    assert d.spread_layers(verts, np.zeros(3, dtype=int), 0.0).tolist() == verts.tolist()
+def test_an_outer_garment_starts_outside_the_one_under_it_where_they_overlap_and_stays_put_elsewhere():
+    inner = np.array([[10.0, 50.0, 0.0], [0.0, 60.0, 10.0]])
+    outer = np.array([[8.0, 50.0, 0.0], [0.0, 61.0, 6.0], [0.0, 120.0, 6.0], [30.0, 50.0, 0.0]])
+    verts = np.concatenate([inner, outer])
+    groups = np.array([0, 0, 1, 1, 1, 1])
+    out = d.spread_layers(verts, groups, centre_z=0.0, gap=1.5)
+    assert out[:2].tolist() == inner.tolist()
+    assert out[2] == pytest.approx([11.5, 50.0, 0.0]) and out[3] == pytest.approx([0.0, 61.0, 11.5])  # moved out to the inner's reach plus the gap
+    assert out[4].tolist() == outer[2].tolist() and out[5].tolist() == outer[3].tolist()  # above it, and further out than it, nothing moves
+    assert d.spread_layers(verts, np.zeros(6, dtype=int), 0.0).tolist() == verts.tolist()
 
 
 def test_a_hem_that_starts_under_the_floor_is_squeezed_up_to_clear_it_and_the_waist_does_not_move():
@@ -141,3 +145,12 @@ def test_cloth_of_two_garments_is_kept_apart_where_the_cloth_of_one_garment_that
 
     assert gap(np.repeat([0, 1], len(a))) > 0.6
     assert gap(np.zeros(len(verts), dtype=int)) < 0.6
+
+
+def test_a_hold_moves_its_vertices_to_the_target_gently_and_never_jumps_them():
+    verts, faces = sheet(7, 8.0, 40.0)
+    holds = [(list(range(len(verts))), (0.0, 1.0, 0.0), 52.0)]
+    first = d.simulate(verts, faces, CUBE_V + np.array([100.0, 0, 0]), CUBE_F, set(), None, holds, steps=2, every=1, device="cpu", log=lambda *_: None)[0]
+    assert first[1][:, 1].max() < 41.0  # the first frame has barely moved
+    end = d.simulate(verts, faces, CUBE_V + np.array([100.0, 0, 0]), CUBE_F, set(), None, holds, steps=90, device="cpu", log=lambda *_: None)[0][-1]
+    assert np.abs(end[:, 1] - 52.0).max() < 0.5

@@ -46,6 +46,7 @@ RELEASE_FRAMES = 30
 STATIC_SPEED = 0.004  # cm per frame
 STATIC_FRAMES = 20
 PIN_STRENGTH = 0.5
+PIN_RAMP_FRAMES = 60  # a hold eases its vertices from where they start to its target: a drafted waist sits cm off the body's, and a jump sends the cloth below flying
 
 wp.config.quiet = True
 
@@ -147,9 +148,12 @@ def apply_corrections(x: wp.array(dtype=wp.vec3), dx: wp.array(dtype=wp.vec3), c
 
 
 @wp.kernel
-def pin(x: wp.array(dtype=wp.vec3), index: wp.array(dtype=wp.int32), direction: wp.vec3, target: float, strength: float):
-    i = index[wp.tid()]
-    x[i] = x[i] + direction * (target - wp.dot(x[i], direction)) * strength
+def pin(x: wp.array(dtype=wp.vec3), index: wp.array(dtype=wp.int32), start: wp.array(dtype=float), direction: wp.vec3, target: float, reached: float, strength: float):
+    """Holds a vertex along `direction` at its starting value moved `reached` (0 to 1) of the way to `target`."""
+    k = wp.tid()
+    i = index[k]
+    goal = start[k] + (target - start[k]) * reached
+    x[i] = x[i] + direction * (goal - wp.dot(x[i], direction)) * strength
 
 
 @wp.kernel
@@ -265,13 +269,37 @@ def merge_pieces(pieces: list[dict]) -> dict:
 
 
 def spread_layers(verts: np.ndarray, groups: np.ndarray, centre_z: float, gap: float = LAYER_GAP) -> np.ndarray:
-    """Each outer garment starts `gap` cm further from the body's upright axis than the one under it, so the layers do not begin inside each other."""
+    """Each outer garment starts `gap` cm outside the garments under it wherever they overlap, so it does not begin inside one (a jacket hem inside a trouser waistband
+    hangs on it); where nothing is under it, it stays put."""
     out = verts.copy()
+    ybin, tbin = 2.0, np.pi / 15
+    ny, nt = 120, 30
+
+    def polar(p):
+        radius = np.hypot(p[:, 0], p[:, 2] - centre_z)
+        y = np.clip((p[:, 1] // ybin).astype(int), 0, ny - 1)
+        t = (((np.arctan2(p[:, 0], p[:, 2] - centre_z) + np.pi) / tbin).astype(int)) % nt
+        return radius, y, t
+
     for g in range(1, int(groups.max()) + 1 if len(groups) else 1):
-        sel = groups == g
-        radial = out[sel][:, [0, 2]] - np.array([0.0, centre_z])
+        inner = out[groups < g]
+        sel = np.flatnonzero(groups == g)
+        if not len(inner) or not len(sel):
+            continue
+        r_in, y_in, t_in = polar(inner)
+        reach = np.zeros((ny, nt))
+        np.maximum.at(reach, (y_in, t_in), r_in)
+        near = reach.copy()
+        for dy in (-1, 0, 1):
+            for dt in (-1, 0, 1):
+                near = np.maximum(near, np.roll(np.roll(reach, dy, axis=0), dt, axis=1))
+        r, y, t = polar(out[sel])
+        need = near[y, t] + gap
+        move = (near[y, t] > 0) & (r < need)
+        idx = sel[move]
+        radial = out[idx][:, [0, 2]] - np.array([0.0, centre_z])
         norm = np.maximum(np.linalg.norm(radial, axis=1, keepdims=True), 1e-6)
-        out[np.ix_(sel, [0, 2])] += radial / norm * gap * g
+        out[np.ix_(idx, [0, 2])] += radial / norm * (need[move] - r[move])[:, None]
     return out
 
 
@@ -317,7 +345,15 @@ def simulate(cloth_v, faces, body_v, body_f, stitch, orig_lens, holds, steps: in
     bend_groups = [(wp.array(p, dtype=wp.int32, device=device), wp.array(r, dtype=float, device=device), len(p)) for p, r in colour(bend_pairs, bend_len)]
     body = wp.Mesh(points=wp.array(body_v.astype(np.float32), dtype=wp.vec3, device=device), indices=wp.array(body_f.astype(np.int32).reshape(-1), dtype=wp.int32, device=device))
     grid = wp.HashGrid(128, 128, 128, device=device)
-    pins = [(wp.array(np.asarray(idx, dtype=np.int32), dtype=wp.int32, device=device), wp.vec3(*direction), target) for idx, direction, target in holds]
+    pins = [
+        (
+            wp.array(np.asarray(idx, dtype=np.int32), dtype=wp.int32, device=device),
+            wp.array((cloth_v[np.asarray(idx, dtype=np.int64)] @ np.asarray(direction)).astype(np.float32), dtype=float, device=device),
+            wp.vec3(*direction),
+            target,
+        )
+        for idx, direction, target in holds
+    ]
     dt = 1.0 / FPS / SUBSTEPS
     frames = [cloth_v.astype(np.float32)]
     calm = 0
@@ -338,8 +374,10 @@ def simulate(cloth_v, faces, body_v, body_f, stitch, orig_lens, holds, steps: in
                 for pairs, rest, size in bend_groups:
                     wp.launch(project_pairs, dim=size, inputs=[x, pairs, rest, BEND_STIFFNESS], device=device)
             if hold > 0.0:
-                for index, direction, target in pins:
-                    wp.launch(pin, dim=len(index), inputs=[x, index, direction, target, PIN_STRENGTH * hold], device=device)
+                reached = min(1.0, frame / PIN_RAMP_FRAMES)
+                reached = reached * reached * (3.0 - 2.0 * reached)
+                for index, start_value, direction, target in pins:
+                    wp.launch(pin, dim=len(index), inputs=[x, index, start_value, direction, target, reached, PIN_STRENGTH * hold], device=device)
             grid.build(x, SELF_RADIUS * 2.0)
             wp.launch(repel, dim=n, inputs=[grid.id, x, start, group, SELF_RADIUS, SELF_SKIP, dx, count], device=device)
             wp.launch(apply_corrections, dim=n, inputs=[x, dx, count, 1.0], device=device)
@@ -404,7 +442,17 @@ def main(argv=None) -> None:
     cloth_v = spread_layers(merged["verts"], merged["groups"], float(body_v[:, 2].mean()))
     cloth_v = clear_floor(cloth_v, merged["groups"], floor, float(waist))
     frames, ran = simulate(
-        cloth_v, merged["faces"], body_v, body_f, merged["stitch"], merged["lens"], attachments(merged["labels"], body_info), a.steps, a.every, floor=floor, groups=merged["groups"]
+        cloth_v,
+        merged["faces"],
+        body_v,
+        body_f,
+        merged["stitch"],
+        merged["lens"],
+        attachments(merged["labels"], body_info),
+        a.steps,
+        a.every,
+        floor=floor,
+        groups=merged["groups"],
     )
     np.savez_compressed(
         a.out,
