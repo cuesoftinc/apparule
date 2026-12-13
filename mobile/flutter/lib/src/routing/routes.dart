@@ -432,7 +432,7 @@ class MeasurementSharingRoute extends GoRouteData
 }
 
 /// C4 — post detail, full-screen over the shell; the app-link target for
-/// `apparule.cuesoft.io/p/{post_id}` permalinks (§5). C11's comments
+/// `apparule.com/p/{post_id}` permalinks (§5). C11's comments
 /// route nests beneath so a comments deep link stacks the post under it.
 @TypedGoRoute<PostDetailRoute>(
   path: '/post/:id',

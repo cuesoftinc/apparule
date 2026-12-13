@@ -286,6 +286,17 @@ type Paystack struct {
 	PublicKey string
 }
 
+// DefaultPublicWebURL is the public origin of Apparule, the host every link a
+// person is sent to names, when neither PUBLIC_WEB_URL nor WEB_URL says
+// otherwise (scripts/check-public-host.py fails the build on another host).
+const DefaultPublicWebURL = "https://apparule.com"
+
+// publicWebURL is PUBLIC_WEB_URL, else WEB_URL (the deployment's own web app,
+// so staging sends people back to staging), else DefaultPublicWebURL.
+func publicWebURL() string {
+	return strings.TrimRight(or(os.Getenv("PUBLIC_WEB_URL"), or(os.Getenv("WEB_URL"), DefaultPublicWebURL)), "/")
+}
+
 // Ads: which currencies Paystack takes (every other one is Stripe's, D76), whether
 // Stripe checkouts exist yet (the owner's keys, C37) and where the text policy
 // runs. No ModerationURL means an ad cannot be submitted: it is never approved
@@ -509,7 +520,7 @@ func Load() (*Config, error) {
 				KeyID:        strings.TrimSpace(os.Getenv("APPLE_IAP_KEY_ID")),
 				PrivateKey:   os.Getenv("APPLE_IAP_PRIVATE_KEY"),
 			},
-			PublicWebURL:    strings.TrimRight(or(os.Getenv("PUBLIC_WEB_URL"), "https://apparule.cuesoft.io"), "/"),
+			PublicWebURL:    publicWebURL(),
 			ModerationURL:   strings.TrimRight(strings.TrimSpace(os.Getenv("MODERATION_URL")), "/"),
 			CampaignsPerDay: 10,
 			EstimatesPerMin: 60,

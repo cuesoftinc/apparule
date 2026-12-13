@@ -5,8 +5,10 @@
 import { formatCm } from "@/lib/format";
 import type { Measurement } from "@/models";
 import { humanizeMeasureName } from "@/components/ui/ManualMeasureRow";
+import { siteUrl } from "@/lib/site";
 
-export const APPARULE_LINK = "https://apparule.cuesoft.io";
+/** The product link the text ends with: this deployment's public origin. */
+export const APPARULE_LINK = siteUrl();
 
 /**
  * "My measurements (Apparule)" + one line per latest value + the link.

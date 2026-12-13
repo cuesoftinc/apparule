@@ -61,6 +61,7 @@ import { copyText } from "@/lib/copy-text";
 import { useT } from "@/i18n/I18nProvider";
 import { N_, tNow } from "@/i18n/marker";
 import { iconButtonClass } from "@/components/ui/IconButton";
+import { siteUrl } from "@/lib/site";
 
 export type PostDetailVariant = "dialog" | "page";
 
@@ -496,7 +497,7 @@ export function PostDetailView({
 
   const copyLink = async () => {
     try {
-      await copyText(`${window.location.origin}/p/${post.id}`);
+      await copyText(`${siteUrl()}/p/${post.id}`);
     } catch {
       // clipboard unavailable
     }

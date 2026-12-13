@@ -49,6 +49,7 @@ import { slowDownMessage } from "@/lib/slow-down";
 import { hideConversation } from "@/lib/hidden-conversations";
 import { useT } from "@/i18n/I18nProvider";
 import { tNow } from "@/i18n/marker";
+import { siteUrl } from "@/lib/site";
 
 /** One message's row inside the thread's scroll box. */
 function rowOf(list: HTMLElement, id: string): HTMLElement | null {
@@ -201,7 +202,7 @@ export function ChatPane({ id }: { id: string }) {
     const text =
       entry.message.body ??
       (entry.message.shared_ref
-        ? `${window.location.origin}/p/${entry.message.shared_ref.id}`
+        ? `${siteUrl()}/p/${entry.message.shared_ref.id}`
         : "");
     try {
       await copyText(text);

@@ -845,7 +845,7 @@
   "settingsBack": "Back",
   "designerOnboardingTitle": "Become a Designer",
   "designerOnboardingUsername": "Username",
-  "designerOnboardingUsernameHelper": "Your page: apparule.cuesoft.io/{username}",
+  "designerOnboardingUsernameHelper": "Your page: {host}/{username}",
   "designerOnboardingDisplayName": "Brand Name",
   "designerOnboardingBio": "Bio",
   "designerOnboardingBioHint": "Ankara & aso-oke, made to measure",
@@ -5540,5 +5540,6 @@
   "webText1723": "Let other guests see you on the guest list of events you go to",
   "webText1724": "Only the host and guests of this event see the guest list.",
   "webText1725": "Choose a country",
-  "webText1726": "Select a country"
+  "webText1726": "Select a country",
+  "webText1727": "Sign In to Follow"
 }

@@ -1,5 +1,5 @@
 // /{username}: the profile address the Settings helper shows. It opens the
-// profile at /dashboard/{username}; a reserved or impossible name is a 404.
+// profile at /u/{username}; a reserved or impossible name is a 404.
 // Static siblings (/dashboard, /docs, /signin, /p) win route precedence.
 import { notFound, redirect } from "next/navigation";
 import { profilePath } from "@/lib/profile-address";

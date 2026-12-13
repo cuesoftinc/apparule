@@ -325,6 +325,20 @@ jobs:
       - name: Run the production settings gate against fixture name lists
         run: make test-check-prod-settings
 
+  public-host:
+    name: links · apparule.com is the public host
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Check no user-facing string or link names apparule.cuesoft.io
+        run: make check-public-host
+
+      - name: Plant apparule.cuesoft.io in each scanned tree and require the check to fail
+        run: make test-public-host-check
+
   never-log:
     name: logs · no never-log field in a log call
     needs: changes
@@ -1233,7 +1247,7 @@ jobs:
   # The one required check: every job above passed or was skipped for want of a change.
   ci-done:
     name: CI done
-    needs: [changes, image-plan, images, release-identity, credential-scripts, never-log, audit-go, audit-python, audit-node, common, uploads, realtime, uploads-video-sandbox, segmentation, body3d, moderation, moderation-decode-memory, commerce, media, web, web-e2e, compose-journey, web-e2e-open-source, mobile, mobile-ios, terraform, helm, web-e2e-glyph]
+    needs: [changes, image-plan, images, release-identity, credential-scripts, public-host, never-log, audit-go, audit-python, audit-node, common, uploads, realtime, uploads-video-sandbox, segmentation, body3d, moderation, moderation-decode-memory, commerce, media, web, web-e2e, compose-journey, web-e2e-open-source, mobile, mobile-ios, terraform, helm, web-e2e-glyph]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

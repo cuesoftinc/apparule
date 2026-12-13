@@ -11,10 +11,10 @@ void main() {
       paths,
       containsAll(<String>['/p/:id', '/u/:username', '/e/:id', '/reels/:id']),
     );
-    expect(postShareLink('a'), 'https://apparule.cuesoft.io/p/a');
-    expect(reelShareLink('a'), 'https://apparule.cuesoft.io/reels/a');
-    expect(profileShareLink('ada'), 'https://apparule.cuesoft.io/u/ada');
-    expect(eventShareLink('e1'), 'https://apparule.cuesoft.io/e/e1');
+    expect(postShareLink('a'), 'https://apparule.com/p/a');
+    expect(reelShareLink('a'), 'https://apparule.com/reels/a');
+    expect(profileShareLink('ada'), 'https://apparule.com/u/ada');
+    expect(eventShareLink('e1'), 'https://apparule.com/e/e1');
     expect(reelLocation('r1'), '/reels/r1');
   });
 

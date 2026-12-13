@@ -170,7 +170,7 @@ services:
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
       STRIPE_API_BASE: ${STRIPE_API_BASE:-}
-      PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:-https://apparule.cuesoft.io}
+      PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:-}
       MODERATION_URL: ${MODERATION_URL:-http://moderation:8084}
       # Which optional parts this stack runs (GET /api/v1/capabilities): clips
       # (the same value on uploads), the api/media adapter and the live provider

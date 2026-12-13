@@ -775,7 +775,7 @@
   "settingsBack": "Rudi",
   "designerOnboardingTitle": "Kuwa mbunifu",
   "designerOnboardingUsername": "Jina la mtumiaji",
-  "designerOnboardingUsernameHelper": "Ukurasa wako: apparule.cuesoft.io/{username}",
+  "designerOnboardingUsernameHelper": "Ukurasa wako: {host}/{username}",
   "designerOnboardingDisplayName": "Jina la chapa",
   "designerOnboardingBio": "Wasifu mfupi",
   "designerOnboardingBioHint": "Ankara na aso-oke, kwa vipimo",
