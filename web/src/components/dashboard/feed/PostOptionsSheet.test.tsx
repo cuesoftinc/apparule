@@ -12,7 +12,6 @@ import {
 } from "@/controllers/model-tag-events";
 import {
   announcePostDeleted,
-  deletePost,
   useOnPostDeleted,
 } from "@/controllers/post-events";
 import { PostOptionsSheet } from "./PostOptionsSheet";
@@ -359,15 +358,5 @@ describe("Delete Post", () => {
     expect(heard).toEqual([]);
     expect(onDeleted).not.toHaveBeenCalled();
     void announcePostDeleted;
-  });
-
-  it("sends one delete however many times it is confirmed", async () => {
-    let finish!: () => void;
-    removePost.mockReturnValue(new Promise<void>((r) => (finish = r)));
-    const first = deletePost("p9", () => removePost("p9"));
-    const second = deletePost("p9", () => removePost("p9"));
-    finish();
-    await Promise.all([first, second]);
-    expect(removePost).toHaveBeenCalledTimes(1);
   });
 });

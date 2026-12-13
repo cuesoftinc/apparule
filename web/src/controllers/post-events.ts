@@ -4,40 +4,8 @@
 // here and every list holding it (feed, explore, profile grids) drops it.
 import { useEffect, useRef } from "react";
 import type { Post } from "@/models";
-import { createItemStore, runIntent, useStoreItems } from "@/lib/optimistic";
 
 const bus = new EventTarget();
-
-const deletingStore = createItemStore<{ deleting: boolean }>();
-
-/**
- * Deletes a post through the shared optimistic intent. A delete cannot be
- * taken back, so the post stays on every list, marked pending, until the API
- * confirms; a failure restores it and rejects. A second confirm while one is
- * out joins it, so the API sees one delete.
- */
-export function deletePost(
-  postId: string,
-  send: () => Promise<unknown>,
-): Promise<void> {
-  return runIntent<boolean, boolean>({
-    key: `delete:${postId}`,
-    desired: true,
-    read: () => false,
-    wireOf: (deleting) => deleting,
-    project: (_confirmed, want) => want,
-    apply: (deleting) => deletingStore.patch(postId, { deleting }),
-    send: async () => {
-      await send();
-    },
-  });
-}
-
-/** True while this post's delete is out; it reads the same on every screen. */
-export function useIsPostDeleting(postId: string | undefined): boolean {
-  const items = useStoreItems(deletingStore);
-  return postId !== undefined && items.get(postId)?.deleting === true;
-}
 
 export function announcePostDeleted(postId: string): void {
   bus.dispatchEvent(new CustomEvent("post-deleted", { detail: postId }));

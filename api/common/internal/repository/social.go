@@ -467,27 +467,9 @@ func PostOwner(ctx context.Context, tx pgx.Tx, postID string) (designerID string
 	return designerID, keys, err
 }
 
-// DeletePost removes a post; its comments, likes, saves and reposts go with it
-// by cascade, and the author's like and comment notifications about it go here.
-// A request keeps its frozen caption and picture and loses only its link.
 func DeletePost(ctx context.Context, tx pgx.Tx, postID string) error {
-	if _, err := tx.Exec(ctx, `DELETE FROM notification WHERE kind IN ('like', 'comment') AND payload_ref = $1`, postID); err != nil {
-		return err
-	}
 	_, err := tx.Exec(ctx, `DELETE FROM post WHERE id = $1`, postID)
 	return err
-}
-
-// PostPicturesStillShown returns those of keys that a request or a notification
-// still shows as its frozen picture: a deleted post's first image lives on for them.
-func PostPicturesStillShown(ctx context.Context, tx pgx.Tx, keys []string) (map[string]bool, error) {
-	held, err := ids(ctx, tx, `SELECT post_thumb_key FROM request WHERE post_thumb_key = ANY($1)
-		UNION SELECT thumb_key FROM notification WHERE thumb_key = ANY($1)`, keys)
-	out := make(map[string]bool, len(held))
-	for _, k := range held {
-		out[k] = true
-	}
-	return out, err
 }
 
 func HidePost(ctx context.Context, tx pgx.Tx, postID string) error {
