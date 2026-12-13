@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Events have a searchable Country field that starts from your own country.
+- Hosts can show the guest list to ticket and RSVP holders, off by default.
+- Privacy settings gain Appear on Guest Lists, on by default.
+- Not Interested hides a post at once, with Undo, on the feed, Explore and Reels.
+- For You ranks the designer and style of a post you hid lower for a while.
+
 ## [1.2.8] - 2026-12-13
 
 ### Fixed
