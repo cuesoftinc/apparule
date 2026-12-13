@@ -21,6 +21,7 @@ export const RESERVED_USERNAMES: readonly string[] = [
   "events",
   "explore",
   "favicon.ico",
+  "fonts",
   "icon.svg",
   "live",
   "llms.txt",
