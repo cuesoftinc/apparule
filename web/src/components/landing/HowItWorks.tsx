@@ -27,7 +27,7 @@ export function HowItWorks() {
       className="relative flex min-h-screen w-full scroll-mt-(--landing-nav-h) flex-col justify-center bg-ln-ground text-ln-text supports-[height:100svh]:min-h-svh"
     >
       <HowWalk />
-      <div className="relative hidden py-16 motion-reduce:block min-[744px]:py-24 min-[1180px]:py-32">
+      <div className="relative hidden py-16 still:block min-[744px]:py-24 min-[1180px]:py-32">
         <Container>
           <div className="flex flex-col gap-10">
             <SectionHeader {...copy} titleId="how-heading-static" />
