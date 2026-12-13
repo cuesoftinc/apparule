@@ -13,6 +13,7 @@ import { useRef, useState } from "react";
 import type { CapturePose } from "@/controllers/use-capture";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { iconButtonClass } from "@/components/ui/IconButton";
 
 export const ACCEPT_IMAGES = "image/jpeg,image/png,image/webp";
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
@@ -95,7 +96,7 @@ export function PoseDropzone({
           aria-label={t("Remove {label}", { label: label.toLowerCase() })}
           disabled={disabled}
           onClick={onRemove}
-          className="absolute end-2 top-2 grid size-9 cursor-pointer place-items-center rounded-pill bg-scrim/60 text-on-accent transition-colors duration-120 ease-standard hover:bg-scrim/80 active:bg-scrim disabled:cursor-not-allowed motion-reduce:transition-none"
+          className={iconButtonClass("sm", "scrim", "absolute end-2 top-2")}
         >
           <X size={18} aria-hidden />
         </Pressable>

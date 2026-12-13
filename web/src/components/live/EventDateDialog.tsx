@@ -19,11 +19,11 @@ import { useState } from "react";
 import { parseYmd, ymd } from "@/components/ads/calendar-days";
 import { Sheet } from "@/components/ui/Sheet";
 import { useT } from "@/i18n/I18nProvider";
+import { iconButtonClass } from "@/components/ui/IconButton";
 
 const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
 
-const NAV =
-  "grid size-9 cursor-pointer place-items-center rounded-pill bg-raised text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none";
+const NAV = iconButtonClass("sm", "raised");
 
 function DayPicker({
   initial,

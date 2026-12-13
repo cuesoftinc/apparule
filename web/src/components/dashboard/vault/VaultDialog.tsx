@@ -9,10 +9,7 @@ import clsx from "clsx";
 import { ChevronLeft, X } from "@/components/icons";
 import { useRef, type ReactNode } from "react";
 import { useT } from "@/i18n/I18nProvider";
-
-/** A 36 px round icon control with pointer, hover, pressed and focus states. */
-export const ICON_BUTTON =
-  "grid size-9 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-border/40 active:bg-border/70 motion-reduce:transition-none";
+import { iconButtonClass } from "@/components/ui/IconButton";
 
 export type VaultDialogSize = "sm" | "report" | "md" | "lg";
 
@@ -95,7 +92,7 @@ export function VaultDialog({
                 type="button"
                 onClick={onBack}
                 aria-label={t("Back")}
-                className={clsx(ICON_BUTTON, "-ms-1")}
+                className={iconButtonClass("sm", "default", "-ms-1")}
               >
                 <ChevronLeft size={24} aria-hidden />
               </Pressable>
@@ -116,7 +113,7 @@ export function VaultDialog({
               </RadixDialog.Title>
               <RadixDialog.Close
                 aria-label={t("Close")}
-                className={ICON_BUTTON}
+                className={iconButtonClass("sm")}
               >
                 <X size={24} aria-hidden />
               </RadixDialog.Close>

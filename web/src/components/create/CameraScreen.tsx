@@ -39,6 +39,7 @@ import type { CreatorKind } from "@/lib/creator-limits";
 import { LIMITS } from "@/lib/creator-limits";
 import { useT } from "@/i18n/I18nProvider";
 import { tNow } from "@/i18n/marker";
+import { iconButtonClass } from "@/components/ui/IconButton";
 
 type Camera = ReturnType<typeof useCamera>;
 
@@ -70,12 +71,7 @@ function Tool({
       aria-pressed={pressed}
       disabled={disabled}
       onClick={onClick}
-      className={clsx(
-        "grid size-11 place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard motion-reduce:transition-none",
-        "enabled:cursor-pointer enabled:hover:bg-media-pill enabled:active:bg-scrim/70",
-        "disabled:cursor-not-allowed disabled:opacity-40",
-        pressed && "bg-media-pill",
-      )}
+      className={iconButtonClass("md", "on-media", pressed && "bg-media-pill")}
     >
       <Icon
         size={20}
@@ -319,7 +315,11 @@ export function CameraScreen({
               type="button"
               aria-label={t("Close")}
               onClick={onClose}
-              className="absolute start-3 top-[44px] z-20 grid size-11 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-media-pill active:bg-scrim/70 motion-reduce:transition-none"
+              className={iconButtonClass(
+                "md",
+                "on-media",
+                "absolute start-3 top-[44px] z-20",
+              )}
             >
               <X
                 size={22}
@@ -430,7 +430,7 @@ export function CameraScreen({
                   aria-label={t("Gallery")}
                   disabled={!ready || recording}
                   onClick={() => fileInput.current?.click()}
-                  className="grid size-11 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-media-pill active:bg-scrim/70 disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
+                  className={iconButtonClass("md", "on-media")}
                 >
                   <ImageIcon
                     size={20}
@@ -475,7 +475,7 @@ export function CameraScreen({
                   aria-label={t("Flip camera")}
                   disabled={!ready || recording}
                   onClick={flip}
-                  className="grid size-11 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-media-pill active:bg-scrim/70 disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
+                  className={iconButtonClass("md", "on-media")}
                 >
                   <RefreshCw
                     size={20}

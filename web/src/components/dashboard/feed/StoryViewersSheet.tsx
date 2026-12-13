@@ -17,6 +17,7 @@ import { useStoryViewers } from "@/controllers/use-story-viewer";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useT } from "@/i18n/I18nProvider";
+import { iconButtonClass } from "@/components/ui/IconButton";
 
 export function StoryViewersSheet({
   open,
@@ -55,7 +56,7 @@ export function StoryViewersSheet({
         >
           <RadixDialog.Close
             aria-label={t("Close")}
-            className="absolute end-2 top-2 grid size-9 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+            className={iconButtonClass("sm", "default", "absolute end-2 top-2")}
           >
             <X size={20} aria-hidden />
           </RadixDialog.Close>

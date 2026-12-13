@@ -50,6 +50,7 @@ import { DateBlock } from "./live-parts";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 import { tNow } from "@/i18n/marker";
+import { iconButtonClass } from "@/components/ui/IconButton";
 
 const EVENTS_HOME = "/dashboard/events";
 
@@ -133,7 +134,7 @@ function PaneHeader({ title }: { title: string }) {
       <Link
         href={EVENTS_HOME}
         aria-label={t("Back to events")}
-        className="grid size-10 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+        className={iconButtonClass("md")}
       >
         <ChevronLeft size={24} aria-hidden />
       </Link>
@@ -278,7 +279,11 @@ function EventBody({
         <Link
           href={EVENTS_HOME}
           aria-label={t("Back to events")}
-          className="absolute start-3 top-4 grid size-10 cursor-pointer place-items-center rounded-pill text-on-media md:hidden transition-colors duration-120 ease-standard hover:bg-scrim/30 active:bg-scrim/50 motion-reduce:transition-none"
+          className={iconButtonClass(
+            "md",
+            "on-media",
+            "absolute start-3 top-4 md:hidden",
+          )}
         >
           <ChevronLeft size={24} aria-hidden />
         </Link>
@@ -287,7 +292,11 @@ function EventBody({
             type="button"
             aria-label={t("More")}
             onClick={() => setReporting(true)}
-            className="absolute end-3 top-4 grid size-10 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/30 active:bg-scrim/50 motion-reduce:transition-none"
+            className={iconButtonClass(
+              "md",
+              "on-media",
+              "absolute end-3 top-4",
+            )}
           >
             <Ellipsis size={24} aria-hidden />
           </Pressable>

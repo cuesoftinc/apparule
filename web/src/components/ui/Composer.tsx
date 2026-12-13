@@ -34,6 +34,7 @@ import {
 import { IconButton } from "./IconButton";
 import { BareTextarea, FileInput, MediaTextarea } from "./Input";
 import { Pressable } from "./Pressable";
+import { iconButtonClass } from "./IconButton";
 
 export const QUICK_REACTIONS = ["❤️", "😂", "😮", "😍", "👏", "🔥", "😢", "🙌"];
 
@@ -261,7 +262,7 @@ export function Composer({
                 type="button"
                 aria-label={t("Cancel reply")}
                 onClick={onCancelReply}
-                className="grid size-8 shrink-0 place-items-center rounded-pill text-text-2 hover:bg-hover active:bg-pressed"
+                className={iconButtonClass("sm", "muted")}
               >
                 <X size={16} aria-hidden />
               </Pressable>

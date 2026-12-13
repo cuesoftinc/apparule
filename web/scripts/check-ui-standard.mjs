@@ -160,6 +160,22 @@ const OFF_TOKEN = [
 
 const DUP_IGNORE = new Set(["default"]);
 
+/** One cheap text test per shared part: a class string that redraws it. Each
+ * part's own file is exempt (COPY_HOME). */
+const COPY_HOME =
+  /^src\/components\/ui\/(IconButton|Banner|StatusPill|Tabs|Sheet|ErrorState|EmptyState|CommentRow)\.tsx$/;
+const COPY_RULES = [
+  [
+    "icon-button-copy",
+    (s) =>
+      /\bplace-items-center\b/.test(s) &&
+      /\brounded-pill\b/.test(s) &&
+      /\b(size-(9|10|11|12)|min-h-11)\b/.test(s) &&
+      /\bhover:bg-/.test(s),
+    "round icon control drawn by hand; use IconButton or iconButtonClass",
+  ],
+];
+
 for (const file of files) {
   const rel = relative(ROOT, file).split(sep).join("/");
   const text = readFileSync(file, "utf8");
@@ -344,6 +360,16 @@ for (const file of files) {
         }
       }
     }
+    // hand-built copies of a shared part, found in any string of the class text
+    if (
+      (ts.isStringLiteralLike(node) || ts.isTemplateHead(node)) &&
+      !COPY_HOME.test(rel)
+    ) {
+      const str = node.text;
+      for (const [rule, test, msg] of COPY_RULES) {
+        if (test(str)) add(rule, file, node, sf, msg);
+      }
+    }
     // exported component names (duplicate rule)
     if (
       (ts.isFunctionDeclaration(node) || ts.isVariableStatement(node)) &&
@@ -449,6 +475,7 @@ const rules = [
   "lookalike",
   "duplicate",
   "icon-library",
+  ...COPY_RULES.map((r) => r[0]),
 ];
 console.log(
   `check:ui-standard — read ${files.length} files, ${sourceFiles.length} sources for imports`,

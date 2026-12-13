@@ -11,6 +11,7 @@ import clsx from "clsx";
 import { ChevronLeft, X } from "@/components/icons";
 import { useRef, type ReactNode } from "react";
 import { useT } from "@/i18n/I18nProvider";
+import { iconButtonClass } from "./IconButton";
 
 export interface SheetStepper {
   steps: string[];
@@ -182,10 +183,7 @@ export function Sheet({
             </RadixDialog.Title>
             <RadixDialog.Close
               aria-label={t("Close")}
-              className={clsx(
-                "grid shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
-                compact ? "size-11" : "size-9",
-              )}
+              className={iconButtonClass(compact ? "md" : "sm")}
             >
               <X size={24} />
             </RadixDialog.Close>

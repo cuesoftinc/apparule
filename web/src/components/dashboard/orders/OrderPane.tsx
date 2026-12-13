@@ -23,10 +23,14 @@ import { OrderActionSkeleton, OrderDetailSkeleton } from "./OrdersSkeletons";
 import { Bone } from "@/components/ui/Skeleton";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { iconButtonClass } from "@/components/ui/IconButton";
 
 /** The arrow button of a pane header: from 744 its glyph on the edge. */
-export const PANE_BACK =
-  "absolute start-3 top-2 grid size-10 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none md:static md:-ms-4";
+export const PANE_BACK = iconButtonClass(
+  "md",
+  "default",
+  "absolute start-3 top-2 md:static md:-ms-4",
+);
 
 /**
  * A heading inside a pane (Progress, Measurements, Delivery); `bled` when it

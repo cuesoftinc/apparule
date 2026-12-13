@@ -17,6 +17,7 @@ import {
   PageHeader,
   PageState,
 } from "@/components/dashboard/page-scaffold";
+import { iconButtonClass } from "@/components/ui/IconButton";
 
 interface Back {
   label: string;
@@ -144,7 +145,7 @@ export function ItemTitleRow({
         href={back.href}
         aria-label={back.label}
         className={clsx(
-          "grid size-10 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none md:-ms-4",
+          iconButtonClass("md", "default", "md:-ms-4"),
           phone === "hidden" && "max-md:hidden",
         )}
       >

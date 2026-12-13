@@ -35,6 +35,7 @@ import { actionPast } from "./labels";
 import { INSTANCE_QUEUE_PATH } from "@/lib/cloud";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { iconButtonClass } from "@/components/ui/IconButton";
 
 /** Under 744 the panel keeps the phone's 48 px under the tabs. */
 const PHONE_PANEL = "max-md:pt-12";
@@ -58,7 +59,11 @@ function ReportPaneHeader() {
       <Link
         href={MODERATION_HOME}
         aria-label={t("Back to reports")}
-        className="absolute start-3 top-2 grid size-10 cursor-pointer place-items-center rounded-pill md:size-11 text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none md:static md:-my-0.5 md:-ms-4.5 md:-me-0.5 min-[880px]:hidden"
+        className={iconButtonClass(
+          "md",
+          "default",
+          "absolute start-3 top-2 md:static md:-my-0.5 md:-ms-4.5 md:-me-0.5 min-[880px]:hidden",
+        )}
       >
         <ChevronLeft size={24} aria-hidden />
       </Link>

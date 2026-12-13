@@ -9,6 +9,7 @@ import clsx from "clsx";
 import { X } from "@/components/icons";
 import { useRef, type ReactNode } from "react";
 import { N_ } from "@/i18n/marker";
+import { iconButtonClass } from "@/components/ui/IconButton";
 
 export interface CreatorDialogProps {
   open: boolean;
@@ -84,7 +85,7 @@ export function CreatorDialog({
             </RadixDialog.Title>
             <RadixDialog.Close
               aria-label={closeLabel}
-              className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+              className={iconButtonClass("md")}
             >
               <X size={24} aria-hidden />
             </RadixDialog.Close>
