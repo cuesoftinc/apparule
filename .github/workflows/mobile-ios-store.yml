@@ -58,7 +58,7 @@ jobs:
           cat "$GITHUB_OUTPUT"
 
   skipped:
-    name: "mobile · iOS release skipped: ${{ needs.changes.outputs.reason }}"
+    name: mobile · iOS release skipped, app unchanged
     needs: changes
     if: ${{ github.event_name == 'release' && startsWith(github.ref, 'refs/tags/v') && needs.changes.outputs.mobile != 'true' }}
     runs-on: ubuntu-latest
@@ -68,7 +68,9 @@ jobs:
         env:
           REASON: ${{ needs.changes.outputs.reason }}
           RELEASE_TAG: ${{ github.event.release.tag_name }}
-        run: echo "### iOS ${RELEASE_TAG} not uploaded to TestFlight, ${REASON}" >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          echo "::notice::iOS ${RELEASE_TAG} not uploaded to TestFlight, ${REASON}"
+          echo "### iOS ${RELEASE_TAG} not uploaded to TestFlight, ${REASON}" >> "$GITHUB_STEP_SUMMARY"
 
   release:
     name: mobile · iOS archive to TestFlight

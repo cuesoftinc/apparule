@@ -607,7 +607,7 @@ registry or cloud sign-in comes before the gate:
    on `main` (`assert-production-release.sh`). The changes job then compares the tag with the newest earlier published
    release whose run of this workflow succeeded (`release-changes.sh`): when nothing under `api/`, `web/`,
    `docs/api/openapi.yaml`, `.github/scripts/` or this workflow changed, every later step is skipped and the job
-   `production · deploy skipped: <reason>` says why; the run still succeeds. A release whose run failed is never the
+   `production · deploy skipped, API and web unchanged` gives the reason in a notice and the run summary; the run still succeeds. A release whose run failed is never the
    base, so its changes ship with the next release. The job that holds the cloud credential also refuses unless `GCP_PROJECT_ID`
    and `FIREBASE_PROJECT_ID` are `apparule-website` and `FIREBASE_APPHOSTING_BACKEND_ID` is set
    (`assert-production-target.sh`).

@@ -82,14 +82,16 @@ Each names the build after the release (`v1.2.13` ships as `1.2.13`). Each first
 the tag (`assert-production-release.sh`: the release event, `vX.Y.Z`, a commit of `main`)
 and compares it with the newest earlier published release whose run of the same workflow
 succeeded (`release-changes.sh`). When nothing under `mobile/` or the two store workflows
-changed, it builds nothing and shows the job `mobile · Android release skipped: <reason>`
-(or the iOS one); the run still succeeds. The first tag run of each workflow builds.
+changed, it builds nothing and shows the job `mobile · Android release skipped, app unchanged`
+(or the iOS one), with the reason in a notice and the run summary; the run still succeeds. The first tag run of each workflow builds.
 `make check-production-release` fails the build if either workflow gains a manual or any
 other trigger, checks out anything but the gated release commit, or reads a store secret
 outside its one job in the `Store` environment.
 
 Both build jobs run in the `Store` environment, which admits only `v*` tags. cuesoft-iac
-declares it (the apparule stack) and writes every secret in it; none is a repository secret:
+declares it (the apparule stack) and writes every secret in it. The workflows read them
+only from `Store`; Doppler's GitHub sync still copies the whole `apparule` `ci` config
+into repository secrets, so the repository copies remain until the seven keys leave `ci`:
 
 | Where                     | Name                                                                                                                                          | For                                                                                                                         |
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |

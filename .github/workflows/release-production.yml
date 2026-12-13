@@ -66,7 +66,7 @@ jobs:
           cat "$GITHUB_OUTPUT"
 
   skipped:
-    name: "production · deploy skipped: ${{ needs.changes.outputs.reason }}"
+    name: production · deploy skipped, API and web unchanged
     needs: changes
     if: ${{ github.event_name == 'release' && startsWith(github.ref, 'refs/tags/v') && needs.changes.outputs.deploy != 'true' }}
     runs-on: ubuntu-latest
@@ -76,7 +76,9 @@ jobs:
         env:
           REASON: ${{ needs.changes.outputs.reason }}
           RELEASE_TAG: ${{ github.event.release.tag_name }}
-        run: echo "### Production ${RELEASE_TAG} not deployed, ${REASON}" >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          echo "::notice::Production ${RELEASE_TAG} not deployed, ${REASON}"
+          echo "### Production ${RELEASE_TAG} not deployed, ${REASON}" >> "$GITHUB_STEP_SUMMARY"
 
   promote:
     name: production · tested images
