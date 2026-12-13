@@ -25,11 +25,11 @@ beforeEach(() => {
 
 describe("useIsBlocked", () => {
   it("is true for an account the caller blocked, false for another", async () => {
-    const mine = renderHook(() => useIsBlocked("kemi.asoebi", true));
-    await waitFor(() => expect(mine.result.current.blocked).toBe(true));
-    const other = renderHook(() => useIsBlocked("ada", true));
+    const { result: mine } = renderHook(() => useIsBlocked("kemi.asoebi", true));
+    await waitFor(() => expect(mine.current.blocked).toBe(true));
+    const { result: other } = renderHook(() => useIsBlocked("ada", true));
     await waitFor(() => expect(blocked).toHaveBeenCalledTimes(2));
-    expect(other.result.current.blocked).toBe(false);
+    expect(other.current.blocked).toBe(false);
   });
 
   it("reads nothing while disabled", () => {
