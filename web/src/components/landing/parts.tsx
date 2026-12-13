@@ -127,7 +127,7 @@ export function LandingButton({
         variant === "link"
           ? clsx(
               "group inline-flex min-h-11 items-center gap-1 rounded-md hover:underline hover:underline-offset-4",
-              ty("lead", INK.text),
+              ty("lead", INK.accent),
               CONTROL,
               className,
             )
@@ -141,7 +141,8 @@ export function LandingButton({
               edge === "stacked" && EDGE.buttonStacked,
               variant === "primary" && STATE.primary,
               variant === "secondary" && STATE.secondary,
-              variant === "ghost" && clsx("text-ln-text", STATE.ghost),
+              variant === "ghost" &&
+                clsx("text-ln-accent-pressed", STATE.ghost),
               className,
             )
       }
@@ -152,7 +153,7 @@ export function LandingButton({
         <Glyph
           name="chevron-right"
           size={20}
-          ink="text-ln-text"
+          ink="text-ln-accent-pressed"
           className="transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none rtl:group-hover:-translate-x-0.5"
         />
       ) : null}

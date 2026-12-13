@@ -2,11 +2,11 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
-// The brand purple is for the primary buttons and the section grounds only: hovers, the active nav item, list marks,
-// icon circles, text links and player controls are neutral ink and grey; the scroll progress line stays purple (owner, 13 Dec 2026).
+// Small controls are neutral ink and grey: hover fills, the active nav item, list marks, icon circles and the film
+// control (owner, 13 Dec 2026). The progress line, the How It Works rail, eyebrows and text links stay purple.
 const ROOT = __dirname;
 const SMALL_PART_ACCENT =
-  /hover:bg-ln-accent-tint|active:bg-ln-accent-tint|aria-\[current[^\]]*\]:(bg|text)-ln-accent|INK\.accent|text-ln-accent-pressed|rounded-full bg-ln-accent/;
+  /hover:bg-ln-accent-tint|active:bg-ln-accent-tint|aria-\[current[^\]]*\]:(bg|text)-ln-accent|rounded-full bg-ln-accent/;
 /** Where the colour means something: the app's own screens drawn on the landing, the diagram's request legend. */
 const ALLOWED = [
   /^device\//,

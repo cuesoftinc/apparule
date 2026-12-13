@@ -551,7 +551,7 @@ html[data-ln-motion="off"] .landing [data-reveal] * {
     border-radius: var(--ln-r, 16px);
     background: radial-gradient(
       360px circle at var(--ln-hx, 50%) var(--ln-hy, 50%),
-      color-mix(in srgb, var(--ln-text) 6%, transparent),
+      color-mix(in srgb, var(--ln-accent) 18%, transparent),
       transparent 62%
     );
     opacity: var(--ln-lift, 0);

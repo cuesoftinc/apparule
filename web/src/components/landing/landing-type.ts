@@ -50,7 +50,7 @@ export type Ink = (typeof INK)[keyof typeof INK];
 // The ink each role is drawn in unless the caller names another; the Button
 // role takes its colour from its variant.
 const ROLE_INK: Record<TypeRole, Ink | null> = {
-  eyebrow: INK.text2,
+  eyebrow: INK.accent,
   hero: INK.text,
   section: INK.text,
   menuRow: INK.text,

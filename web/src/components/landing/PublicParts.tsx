@@ -236,7 +236,7 @@ export function TextLink({
       href={href}
       {...(external ? { target: "_blank", rel: "noreferrer" } : {})}
       className={clsx(
-        ty("bodyStrong", INK.text),
+        ty("bodyStrong", INK.accent),
         "-mx-2 inline-flex min-h-11 cursor-pointer items-center rounded-lg px-2 break-all",
         MOTION,
         FOCUS,
