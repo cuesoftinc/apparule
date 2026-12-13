@@ -39,7 +39,14 @@ NO_LOOK = "Your body look is not set yet."
 KEEP_RENDERED = 8
 BASE_CLOTHING = Path(__file__).resolve().parents[1] / "assets" / "base-clothing"
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
-PORTRAIT_CATEGORY = {"female": "one-pieces", "male": "auto"}  # the provider's garment category of the stock picture
+# The Measure portrait's stock base clothing for each wearer: `assets/base-clothing/<wearer>.jpg`, the provider's category for it, and its own
+# provider settings. Each stock picture is a full outfit laid flat, so it goes as one-pieces. Male is a fitted crew-neck tee above fitted shorts
+# (a folded tee beside loose shorts at category auto was drawn as a strapless dress), and FASHN takes the person's own clothes off first, or a
+# trouser leg stays under the shorts. Changing a picture or a setting here also bumps `portraitClothing` in api/common, so old portraits are drawn again.
+PORTRAIT_CLOTHING = {
+    "female": {"category": "one-pieces", "options": None},
+    "male": {"category": "one-pieces", "options": {"segmentation_free": False}},
+}
 
 
 def render_result(job: dict, status: str, image_key: str | None = None, reason: str | None = None) -> dict:
@@ -49,9 +56,10 @@ def render_result(job: dict, status: str, image_key: str | None = None, reason: 
 class _Guard:
     """Wraps the provider and the picture callables: a RenderError passes through with its message, anything else is logged by type and becomes a fixed sentence."""
 
-    def __init__(self, provider, job_id: str, category: str | None = None):
+    def __init__(self, provider, job_id: str, category: str | None = None, options: dict | None = None):
         self._provider = provider
         self._category = category
+        self._options = options
         self._job_id = job_id
         self.messages: set[str] = set()
         self.name = provider.name
@@ -75,6 +83,8 @@ class _Guard:
             raise RenderError(GENERIC) from None
 
     def render(self, person: bytes, garment: bytes, category: str = "auto", hints: dict | None = None) -> bytes:
+        if self._options:
+            return self.call(lambda *a: self._provider.render(*a, options=self._options), person, garment, self._category or category, hints)
         return self.call(self._provider.render, person, garment, self._category or category, hints)
 
 
@@ -172,8 +182,8 @@ class RenderHandler:
             prefix = self._environment.strip("/") if data["purpose"] == "portrait" else media_prefix([data["garment_image_key"]], self._environment)
             if not prefix:
                 raise JobRefused("The picture is outside this environment.")
-            if data["purpose"] == "portrait" and data["person"]["kind"] != "photo":
-                raise JobRefused("The request was not valid.")  # a portrait is drawn from a photo, never a body
+            if data["purpose"] == "portrait" and (data["person"]["kind"] != "photo" or data.get("wearer") not in PORTRAIT_CLOTHING):
+                raise JobRefused("The request was not valid.")  # a portrait is drawn from a photo, never a body, in the clothing of a known wearer
             if data["person"]["kind"] == "body" and not _usable_look(data.get("look")):
                 raise JobRefused(NO_LOOK)  # a drawn body without the shopper's look would be someone else
             person = data["person"]
@@ -298,7 +308,8 @@ class RenderHandler:
 
         from tryon import render
 
-        guard = _Guard(self._provider, data["job_id"], PORTRAIT_CATEGORY[data["wearer"]] if data["purpose"] == "portrait" else None)
+        clothing = PORTRAIT_CLOTHING[data["wearer"]] if data["purpose"] == "portrait" else {"category": None, "options": None}
+        guard = _Guard(self._provider, data["job_id"], clothing["category"], clothing["options"])
         ports = _Ports(data["person"]["key"], person)
 
         def garment_image(job: dict) -> bytes:

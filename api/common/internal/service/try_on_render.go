@@ -582,8 +582,15 @@ func (s *Services) portraitSource(ctx context.Context, tx pgx.Tx, p *Principal) 
 	if err != nil {
 		return nil, err
 	}
-	sex := bodySexOf(row.Choice, template, session.Template)
-	return &renderPerson{Kind: "photo", Key: front.Key, Version: front.ID, Wearer: wearerFromTemplate(&sex)}, nil
+	return &renderPerson{Kind: "photo", Key: front.Key, Version: front.ID, Wearer: portraitWearer(row.Choice, template, session.Template)}, nil
+}
+
+// portraitWearer is the base clothing a portrait is dressed in: the account's
+// body choice first (Settings > Body), then the customer's and the session's
+// template, as the 3D body reads them; the unisex body wears the women's set.
+func portraitWearer(choice, template, sessionTemplate *string) string {
+	sex := bodySexOf(choice, template, sessionTemplate)
+	return wearerFromTemplate(&sex)
 }
 
 // portraitPerson is portraitSource once the caller has agreed to the photo
@@ -603,11 +610,21 @@ func (s *Services) portraitPerson(ctx context.Context, tx pgx.Tx, p *Principal) 
 	return person, nil
 }
 
-// portraitVariantHash names one portrait: the photo and its version, and the
-// wearer the base clothing is picked for.
+// portraitClothing is the version of the stock base clothing the worker dresses
+// each wearer in (api/tryon assets/base-clothing): bumping one makes every
+// portrait of that wearer stale, so it is drawn again in the new clothing. Male
+// 2 is the fitted tee over fitted shorts that replaced the folded tee the
+// provider drew as a dress.
+var portraitClothing = map[string]string{"male": "2"}
+
+// portraitVariantHash names one portrait: the photo and its version, the
+// wearer the base clothing is picked for, and that clothing's version.
 func portraitVariantHash(person *renderPerson) string {
 	h := sha256.New()
 	fmt.Fprintf(h, "v1\nportrait\nkey=%s\nversion=%s\nwearer=%s\n", person.Key, person.Version, person.Wearer)
+	if v := portraitClothing[person.Wearer]; v != "" {
+		fmt.Fprintf(h, "clothing=%s\n", v)
+	}
 	return hex.EncodeToString(h.Sum(nil))
 }
 

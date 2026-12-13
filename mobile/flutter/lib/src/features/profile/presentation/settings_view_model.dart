@@ -1,5 +1,6 @@
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/body/data/body_repository.dart';
+import 'package:apparule/src/features/body/presentation/measure_portrait_view_model.dart';
 import 'package:apparule/src/features/body/presentation/your_body_view_model.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
@@ -36,7 +37,9 @@ class SettingsViewModel extends _$SettingsViewModel {
   }
 
   /// R118: the body the 3D models show — optimistic like the toggles (MI-18);
-  /// the 3D body is read again so Measure, Try On and the Vault draw it.
+  /// the 3D body is read again so Measure, Try On and the Vault draw it, and
+  /// the Measure portrait held in memory is dropped and asked for again, so a
+  /// man is never left in the picture dressed for the body he left.
   /// [record] writes the choice even when it is the body already read, so the
   /// account is no longer asked.
   Future<void> setBodyChoice(BodyChoice choice, {bool record = false}) async {
@@ -52,9 +55,11 @@ class SettingsViewModel extends _$SettingsViewModel {
       state = AsyncData(current);
       rethrow;
     } finally {
+      ref.read(measurePortraitCacheProvider).latest = null;
       ref
         ..invalidate(body3dProvider)
-        ..invalidate(yourBodyViewModelProvider);
+        ..invalidate(yourBodyViewModelProvider)
+        ..invalidate(measurePortraitViewModelProvider);
     }
   }
 
