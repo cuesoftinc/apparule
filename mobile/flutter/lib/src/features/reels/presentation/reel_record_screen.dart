@@ -9,6 +9,7 @@ import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/camera_card.dart';
 import 'package:apparule/src/core/ui/camera_chrome.dart';
+import 'package:apparule/src/core/ui/camera_gallery_photo.dart';
 import 'package:apparule/src/core/ui/creator_layouts.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/media_overlay.dart';
@@ -48,9 +49,13 @@ class _ReelCamera extends ConsumerStatefulWidget {
   ConsumerState<_ReelCamera> createState() => _ReelCameraState();
 }
 
-class _ReelCameraState extends ConsumerState<_ReelCamera> {
+class _ReelCameraState extends ConsumerState<_ReelCamera>
+    with WidgetsBindingObserver, CameraGalleryPhoto {
   static const Duration _limit = Duration(seconds: 20);
   static const Duration _least = Duration(seconds: 3);
+
+  @override
+  bool get cameraStarting => _camera == _CameraState.starting;
 
   _CameraState _camera = _CameraState.starting;
   late final CameraService _service;
@@ -69,6 +74,7 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
   void initState() {
     super.initState();
     _service = ref.read(cameraServiceProvider);
+    startLatestPhoto();
     // The camera opens once `GET /me` says the account is a designer.
     ref.listenManual<AsyncValue<DesignerStatus>>(designerStatusProvider, (
       _,
@@ -83,6 +89,7 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
 
   @override
   void dispose() {
+    stopLatestPhoto();
     _ticker?.cancel();
     unawaited(_service.release());
     super.dispose();
@@ -98,6 +105,8 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
     } on Object {
       if (mounted) setState(() => _camera = _CameraState.failed);
     }
+    // The photo prompt follows the camera's own, never beside it.
+    unawaited(loadLatestPhoto());
   }
 
   Future<void> _flipCamera() async {
@@ -509,6 +518,7 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
       onClose: _close,
       onFlip: _service.canFlip ? () => unawaited(_flipCamera()) : null,
       onGallery: () => unawaited(_pick()),
+      galleryImage: galleryImage,
       elapsedLabel: _clock(_elapsed),
       limitLabel: _clock(_limit),
       hint: l10n.reelCaptureHint,

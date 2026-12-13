@@ -16,6 +16,7 @@ import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/camera_card.dart';
 import 'package:apparule/src/core/ui/camera_chrome.dart';
+import 'package:apparule/src/core/ui/camera_gallery_photo.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/look_tag_chip.dart';
 import 'package:apparule/src/core/ui/media_overlay.dart';
@@ -66,8 +67,12 @@ class StoryCreatorScreen extends ConsumerStatefulWidget {
   ConsumerState<StoryCreatorScreen> createState() => _StoryCreatorScreenState();
 }
 
-class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
+class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen>
+    with WidgetsBindingObserver, CameraGalleryPhoto {
   static const int _maxText = 80;
+
+  @override
+  bool get cameraStarting => _camera == _CameraState.starting;
 
   _Stage _stage = _Stage.capture;
   _CameraState _camera = _CameraState.starting;
@@ -104,11 +109,14 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
   void initState() {
     super.initState();
     _cameraService = ref.read(cameraServiceProvider);
-    unawaited(_startCamera());
+    startLatestPhoto();
+    // The photo prompt follows the camera's own, never beside it.
+    unawaited(_startCamera().whenComplete(loadLatestPhoto));
   }
 
   @override
   void dispose() {
+    stopLatestPhoto();
     _ticker?.cancel();
     _textController.dispose();
     _textFocus.dispose();
@@ -702,6 +710,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
       onClose: _close,
       onFlip: _cameraService.canFlip ? () => unawaited(_flipCamera()) : null,
       onGallery: () => unawaited(_pick()),
+      galleryImage: galleryImage,
       elapsedLabel: video ? _clock(_clipLimit * _recorded) : null,
       limitLabel: video ? _clock(_clipLimit) : null,
       hint: video ? l10n.storyCaptureHint : l10n.storyCapturePhotoHint,
@@ -1170,6 +1179,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
       _poster = null;
       _photoFailed = false;
     });
+    unawaited(loadLatestPhoto());
   }
 
   void _startText() {

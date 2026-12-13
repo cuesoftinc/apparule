@@ -2,6 +2,7 @@ import 'package:apparule/src/app/di.dart';
 import 'package:apparule/src/app/provider_retry.dart';
 import 'package:apparule/src/core/data/persistence_service.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/media/latest_photo_service.dart';
 import 'package:apparule/src/core/sample/sample_viewer.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
@@ -61,6 +62,7 @@ extension PumpApp on WidgetTester {
     AgeConsentRepository? ageConsentRepository,
     CameraService? cameraService,
     MediaPickerService? mediaPickerService,
+    LatestPhotoService? latestPhotoService,
     MeasurementRepository? measurementRepository,
     PostRepository? postRepository,
     OrderRepository? orderRepository,
@@ -106,6 +108,7 @@ extension PumpApp on WidgetTester {
                 persistenceService ?? InMemoryPersistenceService(),
             cameraService: cameraService,
             mediaPickerService: mediaPickerService,
+            latestPhotoService: latestPhotoService,
             measurementRepository: measurementRepository,
             postRepository: postRepository,
             orderRepository: orderRepository,

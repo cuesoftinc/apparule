@@ -29,6 +29,8 @@ class PersistenceService {
   static const String _heightUnitKey = 'height_unit';
   static const String _captureGuideSeenKey = 'capture_guide_seen';
   static const String _onboardingSeenKey = 'onboarding_seen';
+  static const String _cameraPhotoAskedKey = 'camera_photo_access_asked';
+  static const String _storyPhotoAskedKey = 'story_photo_access_asked';
   static const String _firstSaveToastKey = 'first_save_toast_shown';
   static const String _recentSearchesKey = 'explore_recent_searches';
   static const String _fakeLikedPostIdsKey = 'fake_liked_post_ids';
@@ -167,6 +169,21 @@ class PersistenceService {
   Future<void> writeFirstSaveToastShown() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_firstSaveToastKey, true);
+  }
+
+  /// Whether a camera has asked for photo-library access once; the Story
+  /// and Reel cameras share the one ask. Reads the earlier Story-only key
+  /// too, so anyone already asked is not asked again.
+  Future<bool> readCameraPhotoAccessAsked() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_cameraPhotoAskedKey) ??
+        prefs.getBool(_storyPhotoAskedKey) ??
+        false;
+  }
+
+  Future<void> writeCameraPhotoAccessAsked() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_cameraPhotoAskedKey, true);
   }
 
   /// The C3 recent-searches list, newest first, capped at 5 by the
