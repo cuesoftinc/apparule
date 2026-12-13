@@ -11,13 +11,15 @@ const CLIP_DIR = join(__dirname, "../../../public/landing/clips");
 
 describe("landing phone clips", () => {
   it("every clip with a recording plays it", () => {
-    const stills = Object.values(CLIPS).filter(
-      (clip) =>
-        clip.id &&
-        existsSync(join(CLIP_DIR, `${clip.id}-light-704.mp4`)) &&
-        !OLD_BODY_RECORDING.has(clip.id) &&
-        clip.stage !== "recording",
-    ).map((clip) => clip.id);
+    const stills = Object.values(CLIPS)
+      .filter(
+        (clip) =>
+          clip.id &&
+          existsSync(join(CLIP_DIR, `${clip.id}-light-704.mp4`)) &&
+          !OLD_BODY_RECORDING.has(clip.id) &&
+          clip.stage !== "recording",
+      )
+      .map((clip) => clip.id);
     expect(stills).toEqual([]);
   });
 });

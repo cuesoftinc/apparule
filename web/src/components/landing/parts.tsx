@@ -141,8 +141,7 @@ export function LandingButton({
               edge === "stacked" && EDGE.buttonStacked,
               variant === "primary" && STATE.primary,
               variant === "secondary" && STATE.secondary,
-              variant === "ghost" &&
-                clsx("text-ln-text", STATE.ghost),
+              variant === "ghost" && clsx("text-ln-text", STATE.ghost),
               className,
             )
       }

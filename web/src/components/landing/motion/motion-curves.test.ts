@@ -38,7 +38,8 @@ describe("landing motion curves", () => {
 // frozen --ln-lvh and --ln-svh instead (motion/viewport.ts), so nothing changes height while the page scrolls.
 describe("landing screen heights", () => {
   it("no live viewport unit sizes anything that scrolls", () => {
-    const LIVE = /\b\d+(?:\.\d+)?(?:lvh|svh|dvh)\b|\bh-screen\b|\bmin-h-screen\b|\b(?:min-)?h-(?:lvh|svh|dvh)\b/;
+    const LIVE =
+      /\b\d+(?:\.\d+)?(?:lvh|svh|dvh)\b|\bh-screen\b|\bmin-h-screen\b|\b(?:min-)?h-(?:lvh|svh|dvh)\b/;
     const ALLOWED = [
       /^LandingPage\.tsx/, // the page wrapper: content is always taller than a screen
       /^PublicPage\.tsx/,
@@ -66,7 +67,9 @@ describe("landing screen heights", () => {
 describe("landing springs", () => {
   it("no spring is stepped by estimate", () => {
     const bad = files(ROOT).filter((file) =>
-      /\+=\s*\([^;]*OMEGA\s*\*\s*OMEGA[^;]*\)\s*\*\s*dt/.test(readFileSync(file, "utf8")),
+      /\+=\s*\([^;]*OMEGA\s*\*\s*OMEGA[^;]*\)\s*\*\s*dt/.test(
+        readFileSync(file, "utf8"),
+      ),
     );
     expect(bad).toEqual([]);
   });

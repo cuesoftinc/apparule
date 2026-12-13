@@ -8,7 +8,11 @@ const ROOT = __dirname;
 const SMALL_PART_ACCENT =
   /hover:bg-ln-accent-tint|active:bg-ln-accent-tint|aria-\[current[^\]]*\]:(bg|text)-ln-accent|INK\.accent|text-ln-accent-pressed|rounded-full bg-ln-accent/;
 /** Where the colour means something: the app's own screens drawn on the landing, the diagram's request legend. */
-const ALLOWED = [/^device\//, /^landing-type\.ts:\d+: accent: /, /^open-source\/ArchitectureDiagram\.tsx:.*request:/];
+const ALLOWED = [
+  /^device\//,
+  /^landing-type\.ts:\d+: accent: /,
+  /^open-source\/ArchitectureDiagram\.tsx:.*request:/,
+];
 
 function files(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((d) =>
