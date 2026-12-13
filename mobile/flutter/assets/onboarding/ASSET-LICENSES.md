@@ -10,4 +10,4 @@ Generated 2026-12-09. The same walk seeds the dev reel `reel-salimata-runway` (a
 
 | Files | Name | Source | Licence | Replace before commercial release |
 | --- | --- | --- | --- | --- |
-| body.jpg | Body capture picture, front, fitted grey tee and shorts | Rendered in Blender Cycles from the Apparule body3d export of the `chosen` preset (Anny, NAVER Labs, code Apache-2.0, assets CC0) | Apache-2.0 (code), CC0 (assets) | no |
+| body.jpg | Body capture picture, front, fitted grey tee and shorts: the baseline woman F1 (R154), byte for byte the landing's `models/photo-front.jpg` and the sample `seed/dev/demo/body-render-front.jpg` | Rendered in Blender Cycles from the Apparule body3d export of the `chosen` preset with the F1 head (Anny, NAVER Labs, code Apache-2.0, assets CC0) | Apache-2.0 (code), CC0 (assets) | no |

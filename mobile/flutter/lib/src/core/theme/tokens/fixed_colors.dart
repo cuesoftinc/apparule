@@ -46,7 +46,7 @@ abstract final class AppFixedColors {
   static const Color splashShimmerDark = Color(0xFFECE8FC);
 
   /// The wide-window backdrop behind the onboarding body picture.
-  static const Color onboardingBackdrop = Color(0xFFBEBDBB);
+  static const Color onboardingBackdrop = Color(0xFFBEBDC2);
 
   /// Fully clear.
   static const Color clear = Color(0x00000000);
