@@ -46,3 +46,16 @@ describe("landing springs", () => {
     expect(bad).toEqual([]);
   });
 });
+
+// Safari's scroll-driven animations snap back for a few frames around each swipe (owner, 13 Dec 2026: the
+// progress bar glitched on an iPhone), so nothing on the landing is driven by a CSS scroll or view timeline.
+describe("landing scroll effects", () => {
+  it("use no CSS scroll-driven animation", () => {
+    const bad = files(ROOT).filter((file) =>
+      /animation-timeline|scroll-timeline|view-timeline/.test(
+        readFileSync(file, "utf8"),
+      ),
+    );
+    expect(bad).toEqual([]);
+  });
+});

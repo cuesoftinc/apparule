@@ -311,18 +311,6 @@
   .landing[data-motion="on"] .ln-progress {
     display: block;
   }
-  @supports (animation-timeline: scroll()) {
-    .landing[data-motion="on"] .ln-progress {
-      animation: ln-progress linear both;
-      animation-timeline: scroll(root block);
-    }
-  }
-}
-
-@keyframes ln-progress {
-  to {
-    transform: scaleX(1);
-  }
 }
 
 /* ======================= hero entrance: pure CSS ========================== */
