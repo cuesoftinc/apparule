@@ -311,3 +311,15 @@ func TestAFailingFetchBacksOffUpToACap(t *testing.T) {
 		t.Fatalf("a base above the cap = %s; want the base itself", got)
 	}
 }
+
+func TestPayloadPrefixGivesTheLiveLaneItsOwnFolder(t *testing.T) {
+	for event, want := range map[string]string{
+		EventLiveRequested:    "apparule/stg/compute/live",
+		EventLiveState:        "apparule/stg/compute/live",
+		EventOrdersTransition: "apparule/stg/compute",
+	} {
+		if got := payloadPrefix("apparule/stg", event); got != want {
+			t.Errorf("%s: %s, want %s", event, got, want)
+		}
+	}
+}
