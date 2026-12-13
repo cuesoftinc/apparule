@@ -24,7 +24,7 @@ export function HowItWorks() {
       aria-labelledby="how-heading"
       data-section=""
       data-ground="sand"
-      className="relative flex min-h-[calc(100*var(--ln-svh))] w-full scroll-mt-(--landing-nav-h) flex-col justify-center bg-ln-ground text-ln-text"
+      className="relative flex min-h-screen w-full scroll-mt-(--landing-nav-h) flex-col justify-center bg-ln-ground text-ln-text supports-[height:100svh]:min-h-svh"
     >
       <HowWalk />
       <div className="hidden py-16 motion-reduce:block min-[744px]:py-24 min-[1180px]:py-32">

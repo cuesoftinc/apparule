@@ -34,33 +34,6 @@ describe("landing motion curves", () => {
   });
 });
 
-// Safari resizes its viewport units as its toolbar moves mid-scroll; every screen height on the landing comes from the
-// frozen --ln-lvh and --ln-svh instead (motion/viewport.ts), so nothing changes height while the page scrolls.
-describe("landing screen heights", () => {
-  it("no live viewport unit sizes anything that scrolls", () => {
-    const LIVE =
-      /\b\d+(?:\.\d+)?(?:lvh|svh|dvh)\b|\bh-screen\b|\bmin-h-screen\b|\b(?:min-)?h-(?:lvh|svh|dvh)\b/;
-    const ALLOWED = [
-      /^LandingPage\.tsx/, // the page wrapper: content is always taller than a screen
-      /^PublicPage\.tsx/,
-      /^EventPictures\.tsx/, // the picture viewer, a fixed overlay that does not scroll
-      /^motion\/viewport\.ts/, // the probes that measure the units
-      /^open-source\//,
-    ];
-    const bad: string[] = [];
-    for (const file of files(ROOT)) {
-      const rel = file.slice(ROOT.length + 1);
-      if (ALLOWED.some((a) => a.test(rel))) continue;
-      readFileSync(file, "utf8")
-        .split("\n")
-        .forEach((line, i) => {
-          const code = line.replace(/\/\/.*$|\/\*.*?\*\/|^\s*\*.*$/g, "");
-          if (LIVE.test(code)) bad.push(`${rel}:${i + 1}: ${line.trim()}`);
-        });
-    }
-    expect(bad).toEqual([]);
-  });
-});
 
 // A stepwise spring estimate (speed += accel * dt; at += speed * dt) swings back and forth when frames come slowly, as
 // they do on a phone in Low Power Mode or while the 3D draws: every spring on the landing takes the exact step.

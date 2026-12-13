@@ -191,7 +191,7 @@ export function HowWalk() {
       ref={track}
       data-track="how-it-works"
       className="hw-track motion-reduce:hidden"
-      style={{ height: `calc(${WALK_TRACK_SVH} * var(--ln-lvh))` }}
+      style={{ height: `${WALK_TRACK_SVH}lvh` }}
     >
       <div data-stage="how-it-works" className="hw-stage">
         <div ref={head} className="hw-head" data-walk="head">

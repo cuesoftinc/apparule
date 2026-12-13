@@ -21,13 +21,13 @@ export const SCENE_PHOTO_CLASS =
   "relative min-h-[24rem] overflow-hidden min-[1024px]:min-h-0 motion-reduce:min-[1024px]:min-h-[48rem]";
 export const SCENE_PHOTO_FLIP_CLASS = "min-[1024px]:order-2";
 export const SCENE_TEXT_CLASS =
-  "flex min-w-0 flex-col justify-center gap-3 px-5 pt-6 pb-[calc(1.5rem_+_100*var(--ln-lvh)_-_100*var(--ln-svh))] min-[744px]:gap-4 min-[744px]:px-8 min-[1024px]:gap-5 min-[1024px]:py-0 min-[1024px]:pb-0 min-[1024px]:pl-12 min-[1024px]:pr-[max(2rem,calc((100vw-1264px)/2+2rem))]";
+  "flex min-w-0 flex-col justify-center gap-3 px-5 pt-6 pb-[calc(1.5rem_+_100lvh_-_100svh)] min-[744px]:gap-4 min-[744px]:px-8 min-[1024px]:gap-5 min-[1024px]:py-0 min-[1024px]:pb-0 min-[1024px]:pl-12 min-[1024px]:pr-[max(2rem,calc((100vw-1264px)/2+2rem))]";
 export const SCENE_TEXT_FLIP_CLASS =
   "min-[1024px]:pl-[max(2rem,calc((100vw-1264px)/2+2rem))] min-[1024px]:pr-12";
 export const SCENE_STAGE_CLASS =
-  "sticky top-0 flex h-[calc(100*var(--ln-lvh))] items-stretch motion-reduce:static motion-reduce:h-auto";
+  "sticky top-0 flex h-screen items-stretch supports-[height:100lvh]:h-lvh motion-reduce:static motion-reduce:h-auto";
 export const SCENE_SCRUB_CLASS =
-  "h-[calc(140*var(--ln-lvh))] min-[744px]:h-[calc(200*var(--ln-lvh))] motion-reduce:hidden";
+  "h-[140lvh] min-[744px]:h-[200lvh] motion-reduce:hidden";
 
 const POSTER_THEMES = ["light", "dark"] as const;
 

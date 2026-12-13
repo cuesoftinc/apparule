@@ -44,10 +44,10 @@ describe("RunwayEvents", () => {
     const months = RUNWAY_EVENTS.map((e) => MONTHS.indexOf(e.month));
     expect(months.every((m) => m >= 0)).toBe(true);
     expect(months).toEqual([...months].sort((x, y) => x - y));
-    // 160 screens' hundredths of scroll per show and 60 more, in the frozen screen height
+    // 160lvh of scroll per show and 60lvh more
     const track = container.querySelector<HTMLElement>("[data-track]")!;
     expect(track.style.height).toBe(
-      `calc((${RUNWAY_EVENTS.length} * 160 + 60) * var(--ln-lvh))`,
+      `calc(${RUNWAY_EVENTS.length * 160 + 60}lvh)`,
     );
   });
 

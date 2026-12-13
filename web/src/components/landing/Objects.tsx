@@ -47,9 +47,9 @@ export interface Placement extends Position {
 // The layer fades out over the 9 svh at the top and bottom of its section, so an
 // object drifting across a seam dissolves instead of being cut off by the edge.
 const FADE_BOTH =
-  "linear-gradient(to bottom, transparent, #000 calc(9 * var(--ln-svh)), #000 calc(100% - calc(9 * var(--ln-svh))), transparent)";
+  "linear-gradient(to bottom, transparent, #000 9svh, #000 calc(100% - 9svh), transparent)";
 const FADE_BOTTOM =
-  "linear-gradient(to bottom, #000 calc(100% - calc(9 * var(--ln-svh))), transparent)";
+  "linear-gradient(to bottom, #000 calc(100% - 9svh), transparent)";
 
 // A picture is fetched once its section is within half a screen of the window,
 // so the objects of sections further down cost nothing at first load.

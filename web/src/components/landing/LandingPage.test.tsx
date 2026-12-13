@@ -129,9 +129,10 @@ describe("LandingPage", () => {
       expect(scrub.className).toBe(SCENE_SCRUB_CLASS);
       expect(scrub.getAttribute("aria-hidden")).toBe("true");
     });
-    // one screen tall, from the frozen screen height (never a live viewport unit)
+    // one screen tall: 100lvh, 100vh where lvh is not supported
     expect(SCENE_STAGE_CLASS).toContain("sticky top-0");
-    expect(SCENE_STAGE_CLASS).toContain("h-[calc(100*var(--ln-lvh))]");
+    expect(SCENE_STAGE_CLASS).toContain("h-screen");
+    expect(SCENE_STAGE_CLASS).toContain("supports-[height:100lvh]:h-lvh");
     expect(SCENE_STAGE_CLASS).not.toContain("pt-");
     expect(SCENE_STAGE_CLASS).toContain("motion-reduce:static");
     expect(SCENE_STAGE_CLASS).toContain("motion-reduce:h-auto");

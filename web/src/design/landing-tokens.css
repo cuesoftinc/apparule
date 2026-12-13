@@ -87,17 +87,6 @@
  * dark token set in either page theme, the light grounds change only the
  * ground. In the dark theme sand and soft take their dark counterparts.
  */
-/* one screen, frozen per width by freezeViewportUnits (motion/viewport.ts); these are the values before script */
-.landing {
-  --ln-lvh: 1vh;
-  --ln-svh: 1vh;
-}
-@supports (height: 1lvh) {
-  .landing {
-    --ln-lvh: 1lvh;
-    --ln-svh: 1svh;
-  }
-}
 .landing {
   --ln-g-purple: #6a58e6;
   --ln-g-sand: #f2eadf;
