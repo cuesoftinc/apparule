@@ -620,9 +620,19 @@ test("the check fails a back arrow on the New Message modal", async ({
   await page.goto("/dashboard/messages");
   await page.getByRole("button", { name: "New message", exact: true }).click();
   await expect(page.getByTestId("people-dialog")).toBeVisible();
+  // the New Message card draws no Back, so the broken card is built: a Back in the header, the Close hidden
+  await page.evaluate(() => {
+    const header = document.querySelector(
+      '[data-testid="people-dialog"] header',
+    );
+    const back = document.createElement("button");
+    back.setAttribute("aria-label", "Back");
+    back.style.cssText = "display:grid;width:24px;height:24px";
+    header?.prepend(back);
+  });
   await page.addStyleTag({
     content:
-      '[data-testid="people-dialog"] header button[aria-label="Back"]{display:grid!important}[data-testid="people-dialog"] header button[aria-label="Close"]{display:none!important}',
+      '[data-testid="people-dialog"] header button[aria-label="Close"]{display:none!important}',
   });
   await page.waitForTimeout(200);
   const modal = dialogFaults("first", await readDialog(page)).join("\n");
