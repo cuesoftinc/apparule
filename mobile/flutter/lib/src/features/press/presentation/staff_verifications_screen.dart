@@ -12,6 +12,7 @@ import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_form.dart';
 import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
@@ -343,8 +344,8 @@ class _QueueItemSkeleton extends StatelessWidget {
           const Row(
             spacing: AppSpaceTokens.s8,
             children: <Widget>[
-              SkeletonPillButton(size: ButtonSize.sm, width: 96),
-              SkeletonPillButton(size: ButtonSize.sm, width: 96),
+              SkeletonButton(size: ButtonSize.sm, width: 96),
+              SkeletonButton(size: ButtonSize.sm, width: 96),
             ],
           ),
         ],

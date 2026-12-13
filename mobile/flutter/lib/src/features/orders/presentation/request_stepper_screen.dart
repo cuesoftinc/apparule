@@ -21,6 +21,7 @@ import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/status_pill.dart';
 import 'package:apparule/src/core/ui/step_indicator.dart';
@@ -771,21 +772,21 @@ class _StepperSkeleton extends StatelessWidget {
           Row(
             spacing: AppSpaceTokens.s6,
             children: <Widget>[
-              Expanded(child: AppBone(height: 3)),
-              Expanded(child: AppBone(height: 3)),
-              Expanded(child: AppBone(height: 3)),
+              Expanded(child: Skeleton.bone(height: 3)),
+              Expanded(child: Skeleton.bone(height: 3)),
+              Expanded(child: Skeleton.bone(height: 3)),
             ],
           ),
           SizedBox(height: AppSpaceTokens.s8),
-          AppBone(height: 14, width: 120),
+          Skeleton.bone(height: 14, width: 120),
           SizedBox(height: AppLayoutTokens.blockGap),
-          AppBone(height: 20, width: 220),
+          Skeleton.bone(height: 20, width: 220),
           SizedBox(height: AppLayoutTokens.blockGap),
-          AppBone(height: 72),
+          Skeleton.bone(height: 72),
           SizedBox(height: AppLayoutTokens.itemGap),
-          AppBone(height: 72),
+          Skeleton.bone(height: 72),
           SizedBox(height: AppLayoutTokens.itemGap),
-          AppBone(height: 72),
+          Skeleton.bone(height: 72),
         ],
       ),
     );

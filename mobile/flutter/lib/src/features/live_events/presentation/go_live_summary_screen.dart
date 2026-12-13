@@ -10,6 +10,7 @@ import 'package:apparule/src/core/ui/focus_photo.dart';
 import 'package:apparule/src/core/ui/progress.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_form.dart';
 import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -124,8 +125,8 @@ class _GoLiveSummaryScreenState extends ConsumerState<GoLiveSummaryScreen> {
         if (data.value case final value?)
           ..._actions(context, value.summary)
         else if (!data.hasError) ...const <Widget>[
-          SkeletonPillButton(),
-          SkeletonPillButton(),
+          SkeletonButton(),
+          SkeletonButton(),
         ],
       ],
     );
@@ -140,7 +141,7 @@ class _GoLiveSummaryScreenState extends ConsumerState<GoLiveSummaryScreen> {
     final l10n = context.l10n;
     final buttons = value != null
         ? _actions(context, value.summary)
-        : const <Widget>[SkeletonPillButton(), SkeletonPillButton()];
+        : const <Widget>[SkeletonButton(), SkeletonButton()];
     return LiveMediaPage(
       title: l10n.summaryTitle,
       onBack: _leave,

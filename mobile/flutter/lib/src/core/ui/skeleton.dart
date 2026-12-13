@@ -8,7 +8,7 @@ import 'package:apparule/src/core/ui/reel_grid_tile.dart'
 import 'package:material_ui/material_ui.dart';
 
 /// The Figma `Skeleton` set's `kind` axis (54:464).
-enum SkeletonKind { line, avatar, media, card, tile, photo, block }
+enum SkeletonKind { line, avatar, media, card, tile, photo, block, bone }
 
 /// The Figma `Skeleton` Tone axis (274:874): Default on the page, On Media
 /// over a dark picture.
@@ -40,6 +40,18 @@ class Skeleton extends StatelessWidget {
   }) : kind = SkeletonKind.block,
        tone = SkeletonTone.defaultTone;
 
+  /// A placeholder block of a known [height] with the large corner (or a
+  /// [circle]), so a loading state mirrors the loaded layout.
+  const Skeleton.bone({
+    required double this.height,
+    this.width,
+    bool circle = false,
+    super.key,
+  }) : kind = SkeletonKind.bone,
+       tone = SkeletonTone.defaultTone,
+       radius = null,
+       round = circle;
+
   final SkeletonKind kind;
   final SkeletonTone tone;
   final double? width;
@@ -60,6 +72,15 @@ class Skeleton extends StatelessWidget {
           height: height,
           width: width,
           radius: round ? radii.pill : radius ?? 4,
+        );
+      case SkeletonKind.bone:
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(round ? radii.full : radii.lg),
+          child: SizedBox(
+            height: height,
+            width: width,
+            child: const Skeleton(),
+          ),
         );
       case SkeletonKind.line:
         return _Shimmer(height: 16, width: double.infinity, radius: radii.card);

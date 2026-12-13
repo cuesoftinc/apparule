@@ -4,13 +4,13 @@ import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
-import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/app_select.dart';
 import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/choice_row.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/status_pill.dart';
 import 'package:apparule/src/core/ui/step_indicator.dart';
@@ -599,18 +599,18 @@ class PadSnapshotLoading extends StatelessWidget {
             child: Row(
               spacing: AppSpaceTokens.s12,
               children: <Widget>[
-                AppBone(height: 44, width: 44, circle: true),
+                Skeleton.bone(height: 44, width: 44, circle: true),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     spacing: AppSpaceTokens.s8,
                     children: <Widget>[
-                      AppBone(height: 10, width: 160),
-                      AppBone(height: 10, width: 100),
+                      Skeleton.bone(height: 10, width: 160),
+                      Skeleton.bone(height: 10, width: 100),
                     ],
                   ),
                 ),
-                AppBone(height: 10, width: 24),
+                Skeleton.bone(height: 10, width: 24),
               ],
             ),
           ),

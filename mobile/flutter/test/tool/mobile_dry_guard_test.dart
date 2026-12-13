@@ -123,7 +123,7 @@ void main() {
       RegExp(
         'class (AppSectionLabel|AppListGroup|AppListRow|AppListSkeleton|'
         'MediaRow|SnapshotRow|EstimateCard|Countdown|SpringBadge|'
-        r'AppLookCard)\b',
+        r'AppLookCard|AppBone|LiveBar|SkeletonLabeledField|SkeletonPillButton)\b',
       ),
       'use the shared part or delete the new copy',
     );

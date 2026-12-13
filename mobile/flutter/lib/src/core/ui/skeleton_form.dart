@@ -17,11 +17,15 @@ class SkeletonField extends StatelessWidget {
     this.labelWidth = 80,
     this.lines = 1,
     this.helper = false,
+    this.height,
     super.key,
   });
 
   final double labelWidth;
   final int lines;
+
+  /// An exact box height, for a field the lines do not size.
+  final double? height;
   final bool helper;
 
   @override
@@ -36,9 +40,11 @@ class SkeletonField extends StatelessWidget {
           const SizedBox(height: AppSpaceTokens.s8),
           Skeleton.block(
             width: double.infinity,
-            height: lines <= 1
-                ? kFieldMinHeight
-                : kFieldMinHeight + (lines - 1) * line,
+            height:
+                height ??
+                (lines <= 1
+                    ? kFieldMinHeight
+                    : kFieldMinHeight + (lines - 1) * line),
             radius: context.appRadii.md,
           ),
           if (helper) ...<Widget>[

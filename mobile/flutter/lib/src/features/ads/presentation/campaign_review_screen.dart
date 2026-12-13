@@ -10,6 +10,7 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/campaign_parts.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
@@ -81,11 +82,11 @@ class CampaignReviewScreen extends ConsumerWidget {
                 ),
               ),
               children: const <Widget>[
-                AppBone(height: 56),
+                Skeleton.bone(height: 56),
                 SizedBox(height: AppSpaceTokens.s24),
-                AppBone(height: 120),
+                Skeleton.bone(height: 120),
                 SizedBox(height: AppSpaceTokens.s24),
-                AppBone(height: 20, width: 160),
+                Skeleton.bone(height: 20, width: 160),
               ],
             ),
           },

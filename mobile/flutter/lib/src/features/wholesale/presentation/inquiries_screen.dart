@@ -9,6 +9,7 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_form.dart';
 import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -379,8 +380,8 @@ class _ThreadSkeleton extends StatelessWidget {
                 const Row(
                   spacing: AppSpaceTokens.s8,
                   children: <Widget>[
-                    Expanded(child: SkeletonPillButton()),
-                    SkeletonPillButton(width: 96),
+                    Expanded(child: SkeletonButton()),
+                    SkeletonButton(width: 96),
                   ],
                 ),
               ],

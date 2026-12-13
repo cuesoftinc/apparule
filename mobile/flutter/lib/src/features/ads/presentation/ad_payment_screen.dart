@@ -5,6 +5,7 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/payment_box.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
@@ -259,13 +260,13 @@ class _Loading extends StatelessWidget {
       ),
     ),
     children: const <Widget>[
-      AppBone(height: 56),
+      Skeleton.bone(height: 56),
       SizedBox(height: AppSpaceTokens.s16),
-      AppBone(height: 44),
+      Skeleton.bone(height: 44),
       SizedBox(height: AppSpaceTokens.s8),
-      AppBone(height: 44),
+      Skeleton.bone(height: 44),
       SizedBox(height: AppSpaceTokens.s24),
-      AppBone(height: 120),
+      Skeleton.bone(height: 120),
     ],
   );
 }

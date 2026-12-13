@@ -19,6 +19,7 @@ import 'package:apparule/src/core/ui/person_row.dart';
 import 'package:apparule/src/core/ui/rsvp_control.dart' hide Rsvp;
 import 'package:apparule/src/core/ui/share_origin.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_form.dart';
 import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -778,13 +779,19 @@ class _EventSkeleton extends StatelessWidget {
   /// blocks for its parts, so the two match.
   Widget _wide(BuildContext context) {
     Widget line(double share, double height) => LayoutBuilder(
-      builder: (context, box) =>
-          LiveBar(width: box.maxWidth * share, height: height),
+      builder: (context, box) => Skeleton.block(
+        width: box.maxWidth * share,
+        height: height,
+        radius: 8,
+      ),
     );
     return _WideEvent(
       cover: LayoutBuilder(
-        builder: (context, box) =>
-            LiveBar(width: box.maxWidth, height: box.maxHeight, radius: 0),
+        builder: (context, box) => Skeleton.block(
+          width: box.maxWidth,
+          height: box.maxHeight,
+          radius: 0,
+        ),
       ),
       info: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -793,14 +800,14 @@ class _EventSkeleton extends StatelessWidget {
           const Row(
             spacing: AppSpaceTokens.s12,
             children: <Widget>[
-              LiveBar(width: 44, height: 48, radius: 12),
+              Skeleton.block(width: 44, height: 48, radius: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: AppSpaceTokens.s8,
                   children: <Widget>[
-                    LiveBar(width: 220, height: 22),
-                    LiveBar(width: 140, height: 14),
+                    Skeleton.block(width: 220, height: 22, radius: 8),
+                    Skeleton.block(width: 140, height: 14, radius: 8),
                   ],
                 ),
               ),
@@ -814,8 +821,8 @@ class _EventSkeleton extends StatelessWidget {
       answer: const Row(
         spacing: AppSpaceTokens.s8,
         children: <Widget>[
-          LiveBar(width: 96, height: 32, radius: 16),
-          LiveBar(width: 72, height: 32, radius: 16),
+          Skeleton.block(width: 96, height: 32, radius: 16),
+          Skeleton.block(width: 72, height: 32, radius: 16),
         ],
       ),
       attendees: null,
@@ -823,7 +830,7 @@ class _EventSkeleton extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: AppSpaceTokens.s12,
         children: <Widget>[
-          const LiveBar(width: 64, height: 16),
+          const Skeleton.block(width: 64, height: 16, radius: 8),
           line(1, 14),
           line(0.7, 14),
         ],
@@ -833,14 +840,14 @@ class _EventSkeleton extends StatelessWidget {
         child: Row(
           spacing: AppSpaceTokens.s12,
           children: <Widget>[
-            LiveBar(width: 44, height: 44, round: true),
+            Skeleton.block(width: 44, height: 44, round: true),
             Column(
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: AppSpaceTokens.s8,
               children: <Widget>[
-                LiveBar(width: 120, height: 14),
-                LiveBar(width: 80, height: 12),
+                Skeleton.block(width: 120, height: 14, radius: 8),
+                Skeleton.block(width: 80, height: 12, radius: 8),
               ],
             ),
           ],
@@ -922,7 +929,7 @@ class _EventSkeleton extends StatelessWidget {
               AppSpaceTokens.s16,
               0,
             ),
-            child: SkeletonPillButton(),
+            child: SkeletonButton(),
           ),
         ),
       ],

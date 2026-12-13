@@ -27,6 +27,7 @@ import 'package:apparule/src/core/ui/money_input.dart';
 import 'package:apparule/src/core/ui/reel_grid_tile.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/step_indicator.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
@@ -716,11 +717,11 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
                   ),
                 ),
                 children: const <Widget>[
-                  AppBone(height: 24, width: 200),
+                  Skeleton.bone(height: 24, width: 200),
                   SizedBox(height: AppSpaceTokens.s16),
-                  AppBone(height: 160),
+                  Skeleton.bone(height: 160),
                   SizedBox(height: AppSpaceTokens.s16),
-                  AppBone(height: 48),
+                  Skeleton.bone(height: 48),
                 ],
               )
             : noPosts
@@ -856,7 +857,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
             retryLabel: context.l10n.screenRetry,
             onRetry: () => ref.invalidate(adsOwnPostsProvider),
           ),
-          _ => const AppBone(height: 160),
+          _ => const Skeleton.bone(height: 160),
         },
       const SizedBox(height: AppSpaceTokens.s16),
       AppTextField(
@@ -1052,7 +1053,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
   Widget _audienceSizeRow(BuildContext context) {
     final colors = context.appColors;
     final size = _audienceSize;
-    if (size == null && !_sizeFailed) return const AppBone(height: 20);
+    if (size == null && !_sizeFailed) return const Skeleton.bone(height: 20);
     final text = _sizeFailed || size == null
         ? context.l10n.adsAudienceSizeUnavailable
         : size.isUnder

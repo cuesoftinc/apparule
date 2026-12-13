@@ -11,6 +11,7 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_form.dart';
 import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
@@ -260,9 +261,9 @@ class _OrderSkeleton extends StatelessWidget {
           const AppFlatRowSkeleton(value: true, end: AppFlatSkeletonEnd.none),
           const AppFlatRowSkeleton(value: true, end: AppFlatSkeletonEnd.none),
           const SizedBox(height: AppSpaceTokens.s16),
-          const SkeletonPillButton(),
+          const SkeletonButton(),
           const SizedBox(height: AppSpaceTokens.s8),
-          const SkeletonPillButton(),
+          const SkeletonButton(),
         ],
       ),
     );

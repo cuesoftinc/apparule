@@ -10,6 +10,7 @@ import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_form.dart';
 import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -310,7 +311,7 @@ class _TiersSkeleton extends StatelessWidget {
               SkeletonTextBar(style: type.bodyStrong, width: 64),
             ],
           ),
-          const SkeletonPillButton(),
+          const SkeletonButton(),
         ],
       ),
     );

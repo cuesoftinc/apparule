@@ -11,6 +11,7 @@ import 'package:apparule/src/core/ui/money_input.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_form.dart';
 import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -414,7 +415,7 @@ class _TiersSkeleton extends StatelessWidget {
             ),
           ),
         const SizedBox(height: AppSpaceTokens.s16),
-        const LiveButtonBox(child: SkeletonPillButton()),
+        const LiveButtonBox(child: SkeletonButton()),
       ],
     );
   }

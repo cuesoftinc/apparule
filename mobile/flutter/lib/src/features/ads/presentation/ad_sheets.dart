@@ -11,6 +11,7 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/sponsored_chip.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -342,7 +343,7 @@ class _AdWhyBodyState extends ConsumerState<AdWhyBody> {
               if (!snapshot.hasData) {
                 return const Padding(
                   padding: EdgeInsets.all(AppSpaceTokens.s16),
-                  child: AppBone(height: 80),
+                  child: Skeleton.bone(height: 80),
                 );
               }
               return Column(

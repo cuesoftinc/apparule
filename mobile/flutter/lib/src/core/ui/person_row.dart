@@ -36,10 +36,7 @@ class PersonRow extends StatelessWidget {
     this.divider = false,
     this.horizontalInset = AppLayoutTokens.pageMargin,
     super.key,
-  }) : assert(
-         following == null || (followLabel != '' && followingLabel != ''),
-         'a follow chip needs both labels',
-       );
+  }) : assert(following == null || (followLabel != '' && followingLabel != ''));
 
   final String name;
   final String? meta;

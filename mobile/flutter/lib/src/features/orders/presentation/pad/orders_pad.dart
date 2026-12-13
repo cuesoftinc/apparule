@@ -9,13 +9,13 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
-import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/app_surface.dart';
 import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/order_card.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/money.dart';
@@ -333,15 +333,15 @@ class _OrdersSkeleton extends StatelessWidget {
     child: Row(
       spacing: AppSpaceTokens.s12,
       children: <Widget>[
-        AppBone(height: 64, width: 64),
+        Skeleton.bone(height: 64, width: 64),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: AppSpaceTokens.s8,
             children: <Widget>[
-              AppBone(height: 10, width: 180),
-              AppBone(height: 10, width: 120),
-              AppBone(height: 10, width: 80),
+              Skeleton.bone(height: 10, width: 180),
+              Skeleton.bone(height: 10, width: 120),
+              Skeleton.bone(height: 10, width: 80),
             ],
           ),
         ),

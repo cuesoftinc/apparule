@@ -1,10 +1,4 @@
-import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
-import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/app_platform.dart';
-import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
-import 'package:apparule/src/core/ui/text_field.dart';
-import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The height a line of [style] takes.
@@ -60,57 +54,4 @@ class SkeletonParagraph extends StatelessWidget {
       ],
     ),
   );
-}
-
-/// An `AppTextField` before it loads: its label line, the 8 px gap and the
-/// [height] box ([kFieldMinHeight], or taller for a multi-line field).
-class SkeletonLabeledField extends StatelessWidget {
-  const SkeletonLabeledField({
-    this.labelWidth = 96,
-    this.height = kFieldMinHeight,
-    super.key,
-  });
-
-  final double labelWidth;
-  final double height;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: <Widget>[
-      SkeletonTextBar(style: context.appType.label, width: labelWidth),
-      const SizedBox(height: AppSpaceTokens.s8),
-      Skeleton.block(
-        width: double.infinity,
-        height: height,
-        radius: context.appRadii.md,
-      ),
-    ],
-  );
-}
-
-/// A `Button` before it loads: the [size]'s height, the corners the button
-/// draws on this platform, full width when `expand`.
-class SkeletonPillButton extends StatelessWidget {
-  const SkeletonPillButton({
-    this.size = ButtonSize.md,
-    this.width,
-    super.key,
-  });
-
-  final ButtonSize size;
-
-  /// Null fills the width.
-  final double? width;
-
-  @override
-  Widget build(BuildContext context) {
-    final radii = context.appRadii;
-    final ios = AppPlatform.resolve(context).isIos;
-    return Skeleton.block(
-      width: width ?? double.infinity,
-      height: size == ButtonSize.sm ? 44 : AppLayoutTokens.controlHeight,
-      radius: ios ? radii.md : radii.full,
-    );
-  }
 }

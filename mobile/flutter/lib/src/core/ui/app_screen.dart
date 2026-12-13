@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
@@ -12,7 +11,6 @@ import 'package:apparule/src/core/ui/docked_footer.dart';
 import 'package:apparule/src/core/ui/floating_composer_host.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
-import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -337,30 +335,6 @@ class _TopInset extends StatelessWidget {
         padding: media.padding.copyWith(top: top > 0 ? top : null),
       ),
       child: child,
-    );
-  }
-}
-
-/// AppBone — a shimmering placeholder block of a known [height], so a loading
-/// state can mirror the loaded layout.
-class AppBone extends StatelessWidget {
-  const AppBone({
-    required this.height,
-    this.width,
-    this.circle = false,
-    super.key,
-  });
-
-  final double height;
-  final double? width;
-  final bool circle;
-
-  @override
-  Widget build(BuildContext context) {
-    final radii = Theme.of(context).extension<AppRadii>()!;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(circle ? radii.full : radii.lg),
-      child: SizedBox(height: height, width: width, child: const Skeleton()),
     );
   }
 }

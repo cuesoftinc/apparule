@@ -18,6 +18,7 @@ import 'package:apparule/src/core/ui/focus_photo.dart';
 import 'package:apparule/src/core/ui/progress.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/clock.dart';
@@ -779,14 +780,15 @@ class _CreateSkeleton extends StatelessWidget {
     final children = <Widget>[
       LayoutBuilder(
         builder: (context, box) =>
-            LiveBar(width: box.maxWidth, height: 140, radius: 16),
+            Skeleton.block(width: box.maxWidth, height: 140, radius: 16),
       ),
       for (var i = 0; i < 4; i++) ...<Widget>[
         const SizedBox(height: AppSpaceTokens.s12),
-        const LiveBar(width: 80, height: 10),
+        const Skeleton.block(width: 80, height: 10, radius: 8),
         const SizedBox(height: AppSpaceTokens.s8),
         LayoutBuilder(
-          builder: (context, box) => LiveBar(width: box.maxWidth, height: 44),
+          builder: (context, box) =>
+              Skeleton.block(width: box.maxWidth, height: 44, radius: 8),
         ),
       ],
     ];
@@ -807,9 +809,10 @@ class _FieldBar extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     spacing: AppSpaceTokens.s8,
     children: <Widget>[
-      const LiveBar(width: 80, height: 10),
+      const Skeleton.block(width: 80, height: 10, radius: 8),
       LayoutBuilder(
-        builder: (context, box) => LiveBar(width: box.maxWidth, height: 44),
+        builder: (context, box) =>
+            Skeleton.block(width: box.maxWidth, height: 44, radius: 8),
       ),
     ],
   );

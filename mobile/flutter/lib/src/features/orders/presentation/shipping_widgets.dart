@@ -4,7 +4,6 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
-import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/app_surface.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -12,6 +11,7 @@ import 'package:apparule/src/core/ui/choice_row.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/timeline_connector.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -195,14 +195,14 @@ class TrackingTimelineSkeleton extends StatelessWidget {
       key: const ValueKey<String>('tracking-skeleton'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        const AppBone(height: 14, width: 180),
+        const Skeleton.bone(height: 14, width: 180),
         const SizedBox(height: AppSpaceTokens.s12),
         for (var i = 0; i < 4; i++) ...<Widget>[
           const Row(
             children: <Widget>[
-              AppBone(height: 14, width: 14, circle: true),
+              Skeleton.bone(height: 14, width: 14, circle: true),
               SizedBox(width: AppSpaceTokens.s12),
-              Expanded(child: AppBone(height: 16)),
+              Expanded(child: Skeleton.bone(height: 16)),
             ],
           ),
           const SizedBox(height: AppSpaceTokens.s16),
@@ -500,11 +500,11 @@ class _ShippingSkeleton extends StatelessWidget {
       key: ValueKey<String>('shipping-skeleton'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        AppBone(height: 56),
+        Skeleton.bone(height: 56),
         SizedBox(height: AppLayoutTokens.itemGap),
-        AppBone(height: 56),
+        Skeleton.bone(height: 56),
         SizedBox(height: AppLayoutTokens.itemGap),
-        AppBone(height: 14, width: 240),
+        Skeleton.bone(height: 14, width: 240),
       ],
     );
   }
@@ -684,7 +684,7 @@ class _PickupAddressCardState extends ConsumerState<PickupAddressCard> {
           const Column(
             key: ValueKey<String>('pickup-skeleton'),
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[AppBone(height: 56)],
+            children: <Widget>[Skeleton.bone(height: 56)],
           )
         else
           AppSurface(
