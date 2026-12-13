@@ -626,11 +626,11 @@ export function Section({
       </div>
       {objects ? <Objects items={objects} topFade={id !== "top"} /> : null}
       {bare ? (
-        <div className={clsx(objects && "relative z-10")}>{children}</div>
+        <div className="relative">{children}</div>
       ) : (
         <Container
           className={clsx(
-            objects && "relative z-10",
+            "relative",
             fill && "flex min-h-0 flex-1 flex-col",
           )}
         >

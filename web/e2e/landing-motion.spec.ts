@@ -275,3 +275,50 @@ test("Reduce Motion: phones rest on their last frame, offer Play and never float
   ).toEqual(["Play"]);
   await context.close();
 });
+
+// iOS Safari shakes a pinned (sticky) stage while the page scrolls when any ancestor between it and the page is a
+// stacking context (isolation, a z-index, a transform, a filter, opacity, will-change or contain); a stacking
+// context on the stage itself is harmless (owner, 13 Dec 2026: the steps and the 3D scenes shook on an iPhone).
+for (const width of [390, 1440]) {
+  test(`no pinned stage sits inside a stacking context (${width})`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 860 });
+    await page.goto("/");
+    const offenders = await page.evaluate(() => {
+      const found: string[] = [];
+      const stages = [...document.querySelectorAll<HTMLElement>("*")].filter(
+        (el) => getComputedStyle(el).position === "sticky",
+      );
+      for (const stage of stages) {
+        for (
+          let node = stage.parentElement;
+          node && node !== document.documentElement;
+          node = node.parentElement
+        ) {
+          const cs = getComputedStyle(node);
+          const parent = node.parentElement
+            ? getComputedStyle(node.parentElement).display
+            : "";
+          const why = [
+            cs.isolation === "isolate" && "isolation",
+            cs.zIndex !== "auto" &&
+              (cs.position !== "static" || /flex|grid/.test(parent)) &&
+              `z-index ${cs.zIndex}`,
+            cs.transform !== "none" && "transform",
+            cs.filter !== "none" && "filter",
+            parseFloat(cs.opacity) < 1 && "opacity",
+            cs.willChange !== "auto" && "will-change",
+            cs.contain !== "none" && "contain",
+          ].filter(Boolean);
+          if (why.length)
+            found.push(
+              `${node.tagName.toLowerCase()}#${node.id} .${String(node.className).slice(0, 40)}: ${why.join(", ")}`,
+            );
+        }
+      }
+      return found;
+    });
+    expect(offenders).toEqual([]);
+  });
+}

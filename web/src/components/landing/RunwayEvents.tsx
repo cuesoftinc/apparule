@@ -789,14 +789,14 @@ export function RunwayEvents() {
       className="relative flex min-h-screen w-full scroll-mt-(--landing-nav-h) flex-col justify-center bg-ln-ground text-ln-text pt-16 supports-[height:100svh]:min-h-svh min-[744px]:pt-24 min-[1180px]:pt-32 motion-reduce:pb-16 motion-reduce:min-[744px]:pb-24 motion-reduce:min-[1180px]:pb-32"
     >
       <Objects items={OBJECTS.events} />
-      <Container className="relative z-10">
+      <Container className="relative">
         <SectionHeader
           title={N_("Fashion Weeks and Runways")}
           titleId="fashion-weeks-heading"
           pattern="centred"
         />
       </Container>
-      <div className="mt-10">
+      <div className="relative mt-10">
         <Stage />
         <Container>
           <Gallery />

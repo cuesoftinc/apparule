@@ -214,10 +214,11 @@
     transition-delay: calc(var(--ln-i, 0) * var(--ln-step) + 360ms);
   }
 
-  /* a section's ground fades and grows in under its content */
+  /* a section's ground fades and grows in under its content. No stacking context here (no isolation, no z-index):
+     on iOS a pinned stage inside one shakes while the page scrolls (owner, 13 Dec 2026). The ground, the glow, the
+     objects and the content are all positioned at z-index auto and paint in that order, the order of the markup. */
   .landing [data-section] {
     position: relative;
-    isolation: isolate;
     overflow-x: clip;
   }
   .landing [data-section][data-tone="surface"] {
@@ -239,7 +240,6 @@
     content: "";
     position: absolute;
     inset: 0;
-    z-index: -2;
     background: var(--ln-tone);
     pointer-events: none;
   }
@@ -264,7 +264,6 @@
   .landing .ln-backdrop {
     position: absolute;
     inset: 0;
-    z-index: -1;
     overflow: clip;
     pointer-events: none;
   }
