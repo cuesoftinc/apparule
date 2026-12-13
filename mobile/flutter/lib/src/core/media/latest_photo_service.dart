@@ -29,5 +29,6 @@ abstract class LatestPhotoService {
 /// `LatestPhotoServiceFake`; prod swaps in `LatestPhotoServiceLive`.
 @Riverpod(keepAlive: true)
 LatestPhotoService latestPhotoService(Ref ref) => throw UnimplementedError(
+  // l10n-ok
   'latestPhotoService must be overridden with a live or fake implementation',
 );
