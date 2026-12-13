@@ -22,10 +22,22 @@ export const LANDING_PICTURES = {
 export type LandingPicture = keyof typeof LANDING_PICTURES;
 export const LANDING_WIDTHS = [480, 960] as const;
 
-// Phone screens of Figma file A, each in Light and Dark, laid out in the
+// Phone screens, each in Light and Dark (the feed from Figma file A; the rest taken from the app itself on an
+// iPhone 17 Pro over the sample world, 13 Dec 2026, mobile/flutter integration_test/landing_screens_test.dart), laid out in the
 // Phone Mockup's frame box: `phone-<screen>-<theme>.w411.webp` and
 // `.w822.webp`, 411 by 869 at 1x (scripts/generate-landing-images.mjs).
-export const PHONE_SCREENS = ["feed", "body", "try-on"] as const;
+export const PHONE_SCREENS = [
+  "feed",
+  "capture",
+  "measurements",
+  "body",
+  "try-on",
+  "request",
+  "designer-profile",
+  "orders",
+  "vault",
+  "reels",
+] as const;
 export type PhoneScreen = (typeof PHONE_SCREENS)[number];
 export const PHONE_THEMES = ["light", "dark"] as const;
 export const PHONE_WIDTHS = [411, 822] as const;

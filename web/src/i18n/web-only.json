@@ -14854,18 +14854,18 @@
     "ar": "شاشة تصوير الجسم: صورة أمامية مع دليل الإطار وعبارة «جاهز للالتقاط»"
   },
   "lnTheYourMeasurementsScreenA": {
-    "en": "The Your Measurements screen: a list of measurements and Save to Vault",
-    "fr": "L’écran Vos mensurations : la liste des mensurations et « Enregistrer dans le coffre »",
-    "pt": "O ecrã As tuas medidas: uma lista de medidas e Guardar no cofre",
-    "sw": "Skrini ya Vipimo vyako: orodha ya vipimo na Hifadhi kwenye hifadhi",
-    "ar": "شاشة مقاساتك: قائمة بالمقاسات وزر «حفظ في الخزنة»"
+    "en": "The Your Measurements sheet: 18 measurements in inches, one to verify, and Measure Again",
+    "fr": "La fiche Vos mensurations : 18 mensurations en pouces, une à vérifier, et « Mesurer à nouveau »",
+    "pt": "A folha As tuas medidas: 18 medidas em polegadas, uma por verificar, e Medir novamente",
+    "sw": "Karatasi ya Vipimo vyako: vipimo 18 kwa inchi, kimoja cha kuthibitisha, na Pima tena",
+    "ar": "ورقة مقاساتك: 18 مقاسًا بالبوصة، واحد منها للتحقق، وزر «قِس من جديد»"
   },
   "lnYourBodyThe3DBody": {
-    "en": "Your Body: the 3D body turning from the front to the side and back",
-    "fr": "Votre corps : le corps en 3D qui pivote de face vers le profil, puis le dos",
-    "pt": "O teu corpo: o corpo 3D a rodar de frente para o lado e para as costas",
-    "sw": "Mwili wako: mwili wa 3D ukigeuka kutoka mbele hadi pembeni na nyuma",
-    "ar": "جسمك: الجسم ثلاثي الأبعاد يدور من الأمام إلى الجانب ثم الخلف"
+    "en": "Your Body: the 3D body from the front with the bust, waist and hip lines and their values",
+    "fr": "Votre corps : le corps 3D de face avec les lignes de poitrine, de taille et de hanches et leurs valeurs",
+    "pt": "O teu corpo: o corpo 3D de frente com as linhas do busto, da cintura e da anca e os seus valores",
+    "sw": "Mwili wako: mwili wa 3D kwa mbele wenye mistari ya kifua, kiuno na nyonga na thamani zake",
+    "ar": "جسمك: الجسم ثلاثي الأبعاد من الأمام مع خطوط الصدر والخصر والورك وقيمها"
   },
   "lnTryOnALookPlaced": {
     "en": "Try On: a look placed on the 3D body with the fit of each area",
@@ -14875,18 +14875,18 @@
     "ar": "جرّب: إطلالة موضوعة على الجسم ثلاثي الأبعاد مع مدى ملاءمتها لكل منطقة"
   },
   "lnTheRequestAnOutfitScreen": {
-    "en": "The Request an Outfit screen: the request to review and a Submit Request button",
-    "fr": "L’écran Demander une tenue : la demande à vérifier et un bouton « Envoyer la demande »",
-    "pt": "O ecrã Pedir um look: o pedido para rever e um botão Enviar pedido",
-    "sw": "Skrini ya Omba vazi: ombi la kukagua na kitufe cha Tuma ombi",
-    "ar": "شاشة «اطلب إطلالة»: الطلب للمراجعة وزر «إرسال الطلب»"
+    "en": "The Request an Outfit screen: pick the measurement snapshot the designer will sew to",
+    "fr": "L’écran Demander une tenue : choisissez l’instantané de mensurations sur lequel le créateur coudra",
+    "pt": "O ecrã Pedir um traje: escolhe o registo de medidas com que o designer vai coser",
+    "sw": "Skrini ya Omba vazi: chagua picha ya vipimo ambayo mbunifu atashonea",
+    "ar": "شاشة اطلب زيًا: اختر لقطة المقاسات التي سيخيط عليها المصمم"
   },
   "lnADesignerProfileCountsFollow": {
-    "en": "A designer profile: counts, Follow and Message buttons and a grid of looks",
-    "fr": "Un profil de styliste : compteurs, boutons Suivre et Message, et une grille de looks",
-    "pt": "Um perfil de estilista: contagens, botões Seguir e Mensagem e uma grelha de looks",
-    "sw": "Wasifu wa mbunifu: idadi, vitufe vya Fuata na Ujumbe, na gridi ya mavazi",
-    "ar": "ملف مصمم: الأعداد وزرا «متابعة» و«رسالة» وشبكة إطلالات"
+    "en": "A designer profile: looks, followers, Follow and Message buttons and a grid of looks",
+    "fr": "Un profil de créateur : looks, abonnés, boutons « Suivre » et « Message » et une grille de looks",
+    "pt": "Um perfil de designer: looks, seguidores, botões Seguir e Mensagem e uma grelha de looks",
+    "sw": "Wasifu wa mbunifu: mitindo, wafuasi, vitufe vya Fuata na Ujumbe na gridi ya mitindo",
+    "ar": "ملف مصمم: الإطلالات والمتابعون وزرا «متابعة» و«رسالة» وشبكة من الإطلالات"
   },
   "lnTheOrdersScreenAList": {
     "en": "The Orders screen: a list of made-to-measure orders with their status",
@@ -14896,18 +14896,18 @@
     "ar": "شاشة الطلبات: قائمة بطلبات «حسب المقاس» مع حالة كل طلب"
   },
   "lnTheAccountAndDataScreen": {
-    "en": "The Account and Data screen, then the private Measurement Vault with its values",
-    "fr": "L’écran Compte et données, puis le Coffre de mesures privé avec ses valeurs",
-    "pt": "O ecrã Conta e dados, depois o Cofre de medidas privado com os respetivos valores",
-    "sw": "Skrini ya Akaunti na data, kisha Hifadhi ya vipimo ya faragha yenye thamani zake",
-    "ar": "شاشة «الحساب والبيانات»، ثم خزنة المقاسات الخاصة بقيمها"
+    "en": "The Account and Data screen: download your data, the Measurement Vault, privacy and consent, and measurement sharing",
+    "fr": "L’écran Compte et données : téléchargez vos données, le coffre des mensurations, la confidentialité et le consentement, et le partage des mensurations",
+    "pt": "O ecrã Conta e dados: transferir os teus dados, o cofre de medidas, privacidade e consentimento, e partilha de medidas",
+    "sw": "Skrini ya Akaunti na data: pakua data yako, hifadhi ya vipimo, faragha na ridhaa, na kushiriki vipimo",
+    "ar": "شاشة الحساب والبيانات: تنزيل بياناتك، وخزنة المقاسات، والخصوصية والموافقة، ومشاركة المقاسات"
   },
   "lnAReelOfALace": {
-    "en": "A Reel of a lace gown from Atelier Ifeoma with the Follow button and look tag, then a swipe to the next Reel",
-    "fr": "Un Reel d’une robe en dentelle d’Atelier Ifeoma avec le bouton Suivre et l’étiquette du look, puis un glissement vers le Reel suivant",
-    "pt": "Um Reel de um vestido de renda do Atelier Ifeoma com o botão Seguir e a etiqueta do look, depois um deslize para o Reel seguinte",
-    "sw": "Reel ya gauni la lesi kutoka Atelier Ifeoma ikiwa na kitufe cha Fuata na lebo ya vazi, kisha kutelezesha hadi Reel inayofuata",
-    "ar": "ريل لفستان من الدانتيل من Atelier Ifeoma مع زر المتابعة ووسم الإطلالة، ثم تمرير إلى الريل التالي"
+    "en": "A Reel of a lace gown from Atelier Ifeoma with the Follow button and the look tag",
+    "fr": "Un Reel d’une robe en dentelle d’Atelier Ifeoma avec le bouton « Suivre » et l’étiquette du look",
+    "pt": "Um Reel de um vestido de renda do Atelier Ifeoma com o botão Seguir e a etiqueta do look",
+    "sw": "Reel ya gauni la lesi kutoka Atelier Ifeoma yenye kitufe cha Fuata na lebo ya mtindo",
+    "ar": "مقطع Reel لفستان من الدانتيل من Atelier Ifeoma مع زر «متابعة» ووسم الإطلالة"
   },
   "lnTheApparuleFeedStoriesAnd": {
     "en": "The Apparule feed: stories and a designer's post",
