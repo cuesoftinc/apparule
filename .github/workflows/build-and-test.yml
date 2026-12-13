@@ -107,7 +107,7 @@ jobs:
               - *workflow
               - *contract
               - 'api/media/**'
-            # The unit tests read the Go services, the upload gate, the mobile strings and assets, and the compose and topic files.
+            # The unit tests read the Go services, the upload gate, the mobile strings, assets and landing clip recorder, and the compose and topic files.
             web:
               - *workflow
               - *contract
@@ -120,6 +120,7 @@ jobs:
               - 'api/uploads/src/moderation/**'
               - 'mobile/flutter/lib/**'
               - 'mobile/flutter/assets/**'
+              - 'mobile/flutter/tool/landing_clips.sh'
             web_e2e:
               - *workflow
               - *contract
