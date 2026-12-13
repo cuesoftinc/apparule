@@ -77,10 +77,12 @@ def make_atlas(radius_px: float, strands: int, seed: int, base_rgb: tuple[int, i
     return atlas
 
 
+N_EL, N_AZ = 56, 120  # the hair hull grid's elevations and azimuths (the same grid tools/character_hair.py writes)
+EL_MIN = np.radians(-12.0)
+
+
 def _lookup(grid: np.ndarray, d: np.ndarray) -> np.ndarray:
     """Bilinear lookup of an (el, az) grid at unit directions d (n, 3); azimuth 0 faces +z."""
-    from .tools.character_hair import EL_MIN, N_AZ, N_EL
-
     el = np.arcsin(np.clip(d[:, 1], -1, 1))
     az = np.mod(np.arctan2(d[:, 0], d[:, 2]), 2 * np.pi)
     fe = np.clip((el - EL_MIN) / (np.pi / 2 - EL_MIN) * (N_EL - 1), 0, N_EL - 1 - 1e-6)

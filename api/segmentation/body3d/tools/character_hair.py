@@ -16,11 +16,9 @@ from scipy import ndimage
 
 from ..body import build_geometry
 from ..character import Character, head_frame, load_neck, sculpt
+from ..haircards import EL_MIN, N_AZ, N_EL
 from ..params import PRESETS
 from .character_bake import build_cameras, load_lms
-
-N_EL, N_AZ = 56, 120
-EL_MIN = np.radians(-12.0)
 
 
 def directions() -> np.ndarray:
