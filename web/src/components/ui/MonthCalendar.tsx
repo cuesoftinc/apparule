@@ -145,7 +145,7 @@ export function MonthCalendar({
               <Pressable
                 type="button"
                 disabled={disabled}
-                aria-label={format(day, "d MMMM yyyy")}
+                aria-label={popover ? undefined : format(day, "d MMMM yyyy")}
                 aria-pressed={picked}
                 onClick={() => onPick(day)}
                 className={clsx(
