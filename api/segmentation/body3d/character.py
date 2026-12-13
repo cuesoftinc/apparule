@@ -192,7 +192,7 @@ def _mesh_average(geom: BodyGeometry):
     return sp.diags(1.0 / np.maximum(np.asarray(adj.sum(axis=1)).ravel(), 1)) @ adj
 
 
-def smooth_neck_surface(geom: BodyGeometry, chin: float, rounds: int = 30) -> None:
+def smooth_neck_surface(geom: BodyGeometry, chin: float, rounds: int = 60) -> None:
     """Relax the neck surface (Taubin: shrink then inflate) so the refined mesh leaves no ribs or strings down the neck where the new triangles meet the old."""
     y = geom.vertices[:, 1]
     w = _smooth((y - (chin - 0.2)) / 0.04) * (1.0 - _smooth((y - (chin - 0.012)) / 0.02))

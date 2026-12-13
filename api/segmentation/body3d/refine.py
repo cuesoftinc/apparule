@@ -31,7 +31,7 @@ def refine_head(geom: BodyGeometry, levels: int = 2) -> BodyGeometry:
     out = _refine_once(geom, None)
     for level in range(levels - 1):
         out = _refine_once(out, _canonical_face_region() if level == 0 else face_region(out))
-    out.head_face = out.head_face | head_face_mask(out, ("eye_cavity.L", "eye_cavity.R"))  # eye-socket faces left outside the head chart join it
+    out.head_face = out.head_face | _stray_face_faces(out)
     return out
 
 
@@ -42,6 +42,14 @@ def _canonical_face_region() -> np.ndarray:
     from .params import PRESETS
 
     return face_region(_refine_once(build_geometry(PRESETS["f1"], 172.0), None))
+
+
+def _stray_face_faces(geom: BodyGeometry) -> np.ndarray:
+    """Body faces inside the face's box that the subdivision left off the head chart (eye sockets, mouth lining): they join the head so none shows through its skin."""
+    eye = geom.vertices[np.unique(geom.faces[geom.part == 1])].mean(axis=0)
+    c = geom.vertices[geom.faces].mean(axis=1)
+    box = (c[:, 2] > eye[2] - 0.035) & (c[:, 1] > eye[1] - 0.14) & (c[:, 1] < eye[1] + 0.07) & (np.abs(c[:, 0]) < 0.085)
+    return box & (geom.part == 0)
 
 
 def face_region(geom: BodyGeometry) -> np.ndarray:

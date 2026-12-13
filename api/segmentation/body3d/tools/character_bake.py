@@ -340,6 +340,27 @@ def bake(character: str, preset: str, height_cm: float, lms_path: Path, fit_dir:
     final = (m * photo_adj + (1 - m) * proc * 1.0) * tone.view(3, 1, 1)
     hair_cov = sum(h * w for h, w in zip(hairs, weights, strict=True)) / sum(weights).clamp_min(1e-6)
     hair_cov = np.clip(hair_cov[0].cpu().numpy() * 255, 0, 255).astype(np.uint8)
+    # no hair cards grow below the nape line (the hair stage's lowest elevation): the photo's hair there is the hair behind the ear, not cards, so it stays skin
+    nape_y = origin[1] - 0.025 * unit / 0.11 - 0.012
+    pos_y = cv2.resize(np.ascontiguousarray(maps.position[..., 1]), (hair_cov.shape[1], hair_cov.shape[0]), interpolation=cv2.INTER_NEAREST)
+    print("nape cut", round(float(nape_y), 4), "texels below", int(((pos_y < nape_y) & (hair_cov > 0)).sum()), flush=True)
+    hair_cov = np.where(pos_y < nape_y, 0, hair_cov).astype(np.uint8)
+    # the body's procedural scalp tint reaches below where the hair cards end: behind the head, away from the hair, it takes the skin's own tone
+    width_px = final.shape[2]
+    u_px = torch.arange(width_px, device=DEVICE, dtype=torch.float32) / width_px
+    back = ((u_px < 0.14) | (u_px > 0.86)).float().view(1, 1, -1)
+    hair_t = torch.tensor(hair_cov.astype(np.float32) / 255.0, device=DEVICE)[None, None]
+    near_hair = tf.max_pool2d(hair_t, kernel_size=7, stride=1, padding=3)
+    away = gblur(1.0 - (near_hair[0] > 0.02).float(), 2.0)
+    lum_w = torch.tensor([0.2126, 0.7152, 0.0722], device=DEVICE).view(3, 1, 1)
+    f_lum = (final * lum_w).sum(0, keepdim=True)
+    pool = (away > 0.9) & (back > 0)
+    if pool.any():
+        ref_lum = torch.quantile(f_lum[pool], 0.6)
+        ref = (final * ((f_lum >= ref_lum) & pool).float()).sum(dim=(1, 2)) / ((f_lum >= ref_lum) & pool).float().sum().clamp_min(1)
+        dark = ((ref_lum - f_lum) / (0.08 * ref_lum)).clamp(0, 1)
+        k = away * back * dark
+        final = final * (1 - k) + ref.view(3, 1, 1) * k
     Image.fromarray(hair_cov).resize((1024, 512), Image.BILINEAR).save(out_dir / "hair_coverage.png")
     albedo = np.clip(linear_to_srgb(final.permute(1, 2, 0).cpu().numpy()) * 255 + 0.5, 0, 255).astype(np.uint8)
     # texels outside the head's UV islands take the nearest covered texel, so filtering never pulls in a wrong colour
@@ -388,7 +409,13 @@ def bake(character: str, preset: str, height_cm: float, lms_path: Path, fit_dir:
 def main() -> None:
     a = sys.argv[1:]
     size = int(a[7]) if len(a) > 7 else 4096
-    print(bake(a[0], a[1], float(a[2]), Path(a[3]), Path(a[4]), Path(a[5]), Path(a[6]), size))
+    try:
+        print(bake(a[0], a[1], float(a[2]), Path(a[3]), Path(a[4]), Path(a[5]), Path(a[6]), size))
+    except Exception:
+        import traceback
+
+        traceback.print_exc()
+        sys.exit(1)
 
 
 if __name__ == "__main__":
