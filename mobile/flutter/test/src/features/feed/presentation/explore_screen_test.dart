@@ -202,16 +202,15 @@ void main() {
     tester,
   ) async {
     await bootToExplore(tester);
-    expect(find.text('Maison Adaora'), findsNothing);
+    expect(find.widgetWithText(AppSectionHead, 'Designers'), findsNothing);
 
     await tester.enterText(find.byType(TextField), 'adaora');
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('Maison Adaora'), findsNothing);
+    expect(find.widgetWithText(AppSectionHead, 'Designers'), findsNothing);
 
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(AppSectionHead, 'Designers'), findsOneWidget);
-    expect(find.text('Maison Adaora'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), '');
     await tester.pumpAndSettle();

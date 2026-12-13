@@ -15,6 +15,7 @@ import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/profile/presentation/profile_view_model.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/shop/data/shop_repository.dart';
@@ -89,9 +90,20 @@ class ProfileTilesNotifier extends PagedNotifier<ProfileTileData> {
 
   @override
   Future<PagedState<ProfileTileData>> build() async {
-    // The own header's re-read (a save) re-reads the saved looks.
+    // The own header's re-read (a post, a save, a follow) re-reads the looks
+    // and the saved looks.
     if (key.tab == ProfileTab.saved) {
       await ref.watch(profileViewModelProvider.future);
+    } else if (key.tab == ProfileTab.looks) {
+      SignedInViewer? viewer;
+      try {
+        viewer = await ref.watch(signedInViewerProvider.future);
+      } on Object {
+        viewer = null;
+      }
+      if (viewer != null && viewer.owns(key.username)) {
+        await ref.watch(profileViewModelProvider.future);
+      }
     }
     return super.build();
   }

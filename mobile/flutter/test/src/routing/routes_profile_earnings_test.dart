@@ -121,7 +121,7 @@ void main() {
 
     // The brand name starts empty and Create waits for the terms.
     expect(find.widgetWithText(TextField, 'Temitope Adeyemi'), findsNothing);
-    await tester.enterText(find.byType(TextField).first, 'Temi Atelier');
+    await tester.enterText(find.byType(TextField).first, 'Temitope Adeyemi');
     await tester.pump();
     expect(
       tester

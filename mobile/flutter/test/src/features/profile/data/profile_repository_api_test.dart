@@ -458,6 +458,7 @@ void main() {
     expect(sent.keys.toSet(), <String>{
       'nearby_recommendations',
       'model_training',
+      'share_links',
     });
   });
 }
