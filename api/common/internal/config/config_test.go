@@ -247,18 +247,13 @@ func TestPlaybackFromEnv(t *testing.T) {
 	}
 }
 
-func TestPublicWebURLFallsBackToWebURLThenTheProductHost(t *testing.T) {
+func TestPublicWebURLIsTheDeploymentsOwnWebUnlessSet(t *testing.T) {
 	t.Setenv("PUBLIC_WEB_URL", "")
-	t.Setenv("WEB_URL", "")
-	if got := publicWebURL(); got != "https://apparule.com" {
+	if got := publicWebURL("https://apparule.com"); got != "https://apparule.com" {
 		t.Fatalf("unset = %q", got)
 	}
-	t.Setenv("WEB_URL", "https://staging.example.com/")
-	if got := publicWebURL(); got != "https://staging.example.com" {
-		t.Fatalf("WEB_URL = %q", got)
-	}
 	t.Setenv("PUBLIC_WEB_URL", "https://web.example.com/")
-	if got := publicWebURL(); got != "https://web.example.com" {
+	if got := publicWebURL("https://apparule.com"); got != "https://web.example.com" {
 		t.Fatalf("PUBLIC_WEB_URL = %q", got)
 	}
 }

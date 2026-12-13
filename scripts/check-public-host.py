@@ -2,7 +2,7 @@
 """Fails (exit 3) when a user-facing string or link in the app, the web or the API names apparule.cuesoft.io.
 
 apparule.com is the public host of Apparule: every link a person sees, shares or is sent to names it. Each codebase has one
-source for it (mobile/flutter/lib/src/core/public_origin.dart, web/src/lib/site.ts, DefaultPublicWebURL in
+source for it (mobile/flutter/lib/src/core/public_origin.dart, web/src/lib/site.ts, WEB_URL read by
 api/common/internal/config/config.go), and apparule.cuesoft.io is the staging and open-source deployment, never a link a
 person is given. Scans mobile/flutter/lib (Dart and the ARB catalogs), web/src and api; tests, generated code and
 dependencies are skipped. A contract schema's `$id` is an identifier the validators load from disk, never fetched, so it
@@ -92,7 +92,7 @@ def report(root):
     if findings or stale:
         print(
             f"\n{len(findings)} line(s) name {OLD_HOST}. Use the codebase's public origin: kPublicOrigin (Flutter), "
-            "siteUrl() (web), Config.Ads.PublicWebURL (Go).",
+            "siteUrl() (web), WEB_URL / Config.Ads.PublicWebURL (Go).",
             file=sys.stderr,
         )
         return 3
