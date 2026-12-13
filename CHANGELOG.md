@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Feed videos autoplay muted, one at a time, like Instagram.
+- One sound choice carries across every feed video.
+- Data saver and Low Power Mode keep feed videos on their poster.
+
+### Changed
+
+- The Reels tab now opens with sound on.
+
 ## [1.2.9] - 2026-12-13
 
 ### Fixed
