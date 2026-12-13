@@ -314,32 +314,37 @@ def test_a_request_is_a_server_span_that_ships_before_the_response_is_written(mo
     assert tracer.flushed == [[True]]
 
 
-def test_the_local_stage_drafts_free_hems_and_cuffs_longer_by_what_the_drape_showed_them_rise(tmp_path):
+def test_the_local_stage_drafts_free_hems_and_cuffs_to_what_the_drape_showed(tmp_path):
     import json
+
+    reports = [
+        {"jacket": {"hem": 9.0, "hem_y": 83.0, "girth": 100.0, "cuff": 0.4, "cuff_girth": 20.0}, "trousers": {"hem": 3.0, "hem_y": 2.0, "girth": 60.0}},
+        {"jacket": {"hem": 6.7, "hem_y": 83.0, "girth": 100.0, "cuff": 1.2}, "trousers": {"hem": 3.0}},
+        {"jacket": {"hem": 6.9, "hem_y": 76.3, "girth": 100.0, "cuff": 1.2}, "trousers": {"hem": 3.0}},
+    ]
 
     class Spy(Runner):
         def __init__(self):
             super().__init__()
-            self.boxed, self.drapes = [], 0
+            self.boxed, self.drapes = [], []
 
         def run(self, argv, what, limit, env=None):
             if "garment_box.py" in " ".join(argv):
                 self.boxed.append(json.loads(Path(argv[6]).read_text()))
                 return ""
-            self.drapes += 1
-            rises = {"jacket": {"hem": 9.0, "cuff": 0.4}, "trousers": {"hem": 3.0}} if self.drapes == 1 else {"jacket": {"hem": 0.3, "cuff": 0.1}, "trousers": {"hem": 3.0}}
-            return "log\nRESULT " + json.dumps({"ends": rises}) + "\n"
+            self.drapes.append(argv)
+            return "log\nRESULT " + json.dumps({"ends": reports[len(self.drapes) - 1]}) + "\n"
 
     spy = Spy()
     local = LocalDrapeStage(DrapeConfig(steps=300, box_python="gc-python", timeout_bin="timeout"), spy, tmp_path)
-    jacket = {"role": "top", "settings": {"meta.upper": "Shirt"}, "floor_param": None}
+    jacket = {"role": "top", "settings": {"meta.upper": "Shirt", "sleeve.sleeveless": False}, "floor_param": None}
     trousers = {"role": "bottom", "settings": {"meta.bottom": "Pants"}, "floor_param": "pants.length"}  # floor length: it rests on the floor, whatever it rose
     paths = [tmp_path / "design" / "t.json", tmp_path / "design" / "b.json"]
     paths[0].parent.mkdir()
     (tmp_path / "box" / "jacket").mkdir(parents=True)
     (tmp_path / "box" / "trousers").mkdir()
     local.calibrate([("jacket", jacket), ("trousers", trousers)], "f1", paths, tmp_path / "sim" / "n.npz")
-    assert jacket["hem_extra"] == 9.0 and jacket["length_param"] == "shirt.length" and "cuff_extra" not in jacket  # a cuff that rose under 0.8 cm is left
-    assert (
-        "hem_extra" not in trousers and [b.get("hem_extra") for b in spy.boxed] == [9.0] and spy.drapes == 2
-    )  # only the jacket was drafted again, and the second drape found it on length
+    assert jacket["hem_girth"] == 105.0 and jacket["cuff_girth"] == 23.0  # cut wide enough for the hips and the forearm first
+    assert jacket["hem_extra"] == 6.7 and jacket["length_param"] == "shirt.length"  # then as much longer as it still rose
+    assert jacket["cuff_extra"] == 1.2 and "hem_extra" not in trousers and "hem_girth" not in trousers
+    assert len(spy.drapes) == 3 and "--hem-at" not in spy.drapes[0] and spy.drapes[1][-1] == "jacket=83.0,trousers=2.0"

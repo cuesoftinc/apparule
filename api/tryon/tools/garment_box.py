@@ -2,7 +2,7 @@
 """GarmentCode pattern and box mesh from a design json for an Anny body (GarmentCode frame, cm).
 usage: garment_box.py <name> <body> <design.json> [--res CM]   (env GARMENTCODE_DIR, TRYON_G3D_ROOT)
 design.json: {"settings": {"meta.upper": ...}, "floor_param": "pencil-skirt.length" | null, "hem_gap": cm,
-"length_param": "shirt.length", "hem_extra": cm, "cuff_extra": cm, "hem_girth": cm}
+"length_param": "shirt.length", "hem_extra": cm, "cuff_extra": cm, "hem_girth": cm, "cuff_girth": cm}
 `hem_extra` and `cuff_extra` lengthen a free hem (through `length_param`) and the sleeves by what a drape of this pattern showed them to rise (tools/drape_open.py `free_ends`).
 Needs bodies/anny_<body>.{obj,yaml} and root/system.json under TRYON_G3D_ROOT; writes patterns/ and box/ there.
 Box meshes finer than 1.0 cm are the reliable ones; 2.0 fails on garments with short seams."""
@@ -52,6 +52,7 @@ gap = D.get("hem_gap", 8.0)
 ext_param, ext_cm = D.get("length_param"), float(D.get("hem_extra") or 0.0)
 cuff_cm = float(D.get("cuff_extra") or 0.0)
 hem_girth = float(D.get("hem_girth") or 0.0)
+cuff_girth = float(D.get("cuff_girth") or 0.0)
 FLOOR = body["height"] - body["head_l"]
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np  # noqa: E402
@@ -123,6 +124,35 @@ def widen_hem():
         print("shirt flare", round(design["shirt"]["flare"]["v"], 4))
 
 
+def cuff_circumference():
+    """The cuff band's circumference in the pattern: twice its longest side, cm; 0 when the pattern has no cuff."""
+    pat = MetaGarment(a.name, body, design).assembly()
+    sizes = []
+    for name, panel in pat.pattern["panels"].items():
+        if "cuff" in name:
+            v = np.array(panel["vertices"])
+            sizes.append(float((v.max(0) - v.min(0)).max()))
+    return 2.0 * max(sizes) if sizes else 0.0
+
+
+def widen_cuffs():
+    """The sleeve end widened (`sleeve.end_width`) until the cuff closes round the arm where it sits, never narrowed."""
+    if not cuff_girth or design["sleeve"]["sleeveless"]["v"] or not design["sleeve"]["cuff"]["type"]["v"]:
+        return
+    low, high = design["sleeve"]["end_width"]["v"], setting_range("sleeve.end_width")[1]
+    if cuff_circumference() >= cuff_girth:
+        return
+    for _ in range(14):
+        mid = (low + high) / 2
+        put("sleeve.end_width", mid)
+        if cuff_circumference() >= cuff_girth:
+            high = mid
+        else:
+            low = mid
+    put("sleeve.end_width", high)
+    print("sleeve end width", round(high, 4))
+
+
 def lengthen_sleeves():
     """The sleeves drafted longer (shorter when negative) by what the drape showed their cuffs to rise."""
     if cuff_cm and not design["sleeve"]["sleeveless"]["v"]:
@@ -162,6 +192,7 @@ def draft(target):
 
 
 widen_hem()
+widen_cuffs()
 lengthen_sleeves()
 target = FLOOR - gap - (0.0 if design["meta"]["upper"]["v"] else body["waist_line"])  # a bottom alone starts at the waist, not the neck
 for _ in range(MAX_PASSES if fp else 1):

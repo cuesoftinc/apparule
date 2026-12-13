@@ -225,8 +225,10 @@ def finish(x: wp.array(dtype=wp.vec3), prev: wp.array(dtype=wp.vec3), v: wp.arra
     v[i] = vi
 
 
-def attachments(labels: dict, body: dict) -> list[tuple[list[int], tuple[float, float, float], float]]:
-    """(vertices, direction, target) as GarmentCode holds them: the waist at its level, the collars at the neck width, the strapless top under the arm."""
+def attachments(labels: dict, body: dict) -> list[tuple[list[int], tuple[float, float, float], float, bool]]:
+    """(vertices, direction, target, kept) as GarmentCode holds them: the waist at its level, the collars at the neck width, the strapless top under the arm.
+
+    The waist is `kept` for the whole drape, as a belt keeps a skirt or trousers up: released, a long skirt's weight stretches its waist over the hips and it falls to the floor."""
     out = []
     waist = body.get("_waist_level", body["height"] - body["head_l"] - body["waist_line"])
     neck = body["neck_w"] - 2
@@ -239,7 +241,7 @@ def attachments(labels: dict, body: dict) -> list[tuple[list[int], tuple[float, 
     for label, (direction, target) in rules.items():
         verts = labels.get(label) or []
         if verts:
-            out.append(([int(i) for i in verts], direction, float(target)))
+            out.append(([int(i) for i in verts], direction, float(target), label == "lower_interface"))
     return out
 
 
@@ -327,8 +329,8 @@ END_BAND = 2.5  # cm above the lowest point of a free end, the vertices that cou
 
 
 def hull_perimeter(points: np.ndarray) -> float:
-    """Length of the convex outline of points seen from above (x, z), cm."""
-    p = np.unique(np.round(points[:, [0, 2]], 3), axis=0)
+    """Length of the convex outline of 2D points, cm."""
+    p = np.unique(np.round(points, 3), axis=0)
     if len(p) < 3:
         return 0.0
     p = p[np.lexsort((p[:, 1], p[:, 0]))]
@@ -347,6 +349,7 @@ def hull_perimeter(points: np.ndarray) -> float:
 
 
 GIRTH_BAND = 1.0  # cm above and below the hem's height, the slice of what the garment goes over
+ARM_REACH = 12.0  # cm from the sleeve's axis, the arm and no other part of the body
 TORSO_REACH = 30.0  # cm either side of the middle; further out are arms
 
 
@@ -381,13 +384,23 @@ def free_ends(
                 under = [body_v] + [final[groups == h] for h in range(g)]
                 slab = np.concatenate(under)
                 slab = slab[(np.abs(slab[:, 1] - y) < GIRTH_BAND) & (np.abs(slab[:, 0]) < TORSO_REACH)]
-                ends["girth"] = hull_perimeter(slab)
+                ends["girth"] = hull_perimeter(slab[:, [0, 2]])
         if sleeve.any():
             band = sleeve & (start[:, 1] < start[sleeve, 1].min() + END_BAND)
             top = sleeve & (start[:, 1] > start[sleeve, 1].max() - END_BAND)
             axis = start[top].mean(0) - start[band].mean(0)
             axis /= max(float(np.linalg.norm(axis)), 1e-9)
             ends["cuff"] = float((final[band].mean(0) - start[band].mean(0)) @ axis)
+            if body_v is not None:
+                centre = final[band].mean(0)
+                along = (body_v - centre) @ axis
+                radial = body_v - centre - along[:, None] * axis
+                arm = body_v[(np.abs(along) < GIRTH_BAND) & (np.linalg.norm(radial, axis=1) < ARM_REACH)]
+                if len(arm) > 8:
+                    side = np.cross(axis, [0.0, 0.0, 1.0] if abs(axis[2]) < 0.9 else [1.0, 0.0, 0.0])
+                    side /= np.linalg.norm(side)
+                    plane = np.stack([(arm - centre) @ side, (arm - centre) @ np.cross(axis, side)], 1)
+                    ends["cuff_girth"] = hull_perimeter(plane)
         out[name] = {k: round(v, 2) for k, v in ends.items()}
     return out
 
@@ -423,8 +436,10 @@ def simulate(cloth_v, faces, body_v, body_f, stitch, orig_lens, holds, steps: in
             wp.array((cloth_v[np.asarray(idx, dtype=np.int64)] @ np.asarray(direction)).astype(np.float32), dtype=float, device=device),
             wp.vec3(*direction),
             target,
+            len(hold) > 3 and hold[3],
         )
-        for idx, direction, target in holds
+        for hold in holds
+        for idx, direction, target in [hold[:3]]
     ]
     dt = 1.0 / FPS / SUBSTEPS
     frames = [cloth_v.astype(np.float32)]
@@ -445,11 +460,11 @@ def simulate(cloth_v, faces, body_v, body_f, stitch, orig_lens, holds, steps: in
                     wp.launch(project_pairs, dim=size, inputs=[x, pairs, rest, EDGE_STIFFNESS], device=device)
                 for pairs, rest, size in bend_groups:
                     wp.launch(project_pairs, dim=size, inputs=[x, pairs, rest, BEND_STIFFNESS], device=device)
-            if hold > 0.0:
-                reached = min(1.0, frame / PIN_RAMP_FRAMES)
-                reached = reached * reached * (3.0 - 2.0 * reached)
-                for index, start_value, direction, target in pins:
-                    wp.launch(pin, dim=len(index), inputs=[x, index, start_value, direction, target, reached, PIN_STRENGTH * hold], device=device)
+            reached = min(1.0, frame / PIN_RAMP_FRAMES)
+            reached = reached * reached * (3.0 - 2.0 * reached)
+            for index, start_value, direction, target, kept in pins:
+                if hold > 0.0 or kept:
+                    wp.launch(pin, dim=len(index), inputs=[x, index, start_value, direction, target, reached, PIN_STRENGTH * (1.0 if kept else hold)], device=device)
             grid.build(x, SELF_RADIUS * 2.0)
             wp.launch(repel, dim=n, inputs=[grid.id, x, start, group, SELF_RADIUS, SELF_SKIP, dx, count], device=device)
             wp.launch(apply_corrections, dim=n, inputs=[x, dx, count, 1.0], device=device)

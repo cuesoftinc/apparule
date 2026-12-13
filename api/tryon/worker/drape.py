@@ -155,6 +155,7 @@ class DrapeStage:
 
 CALIBRATION_STEPS = 220  # frames of the short drape that measures where the ends settle
 CALIBRATION_ROUNDS = 3
+CUFF_EASE = 1.15  # a cuff is cut this much wider than the arm it closes round
 HEM_EASE = 1.05  # a hem is cut this much wider than the girth it goes over
 END_TOLERANCE = 0.8  # cm: an end that rose or fell less than this is left as drafted
 
@@ -225,6 +226,9 @@ class LocalDrapeStage(DrapeStage):
                         moved = True
                     elif free and "hem" in rep and abs(rep["hem"] - float(design.get("hem_extra") or 0.0)) > END_TOLERANCE:
                         design["hem_extra"] = round(rep["hem"], 2)
+                        moved = True
+                    if round_ == 0 and rep.get("cuff_girth") and design.get("settings", {}).get("sleeve.sleeveless") is False:
+                        design["cuff_girth"] = round(rep["cuff_girth"] * CUFF_EASE, 1)  # the cuff must close round the arm where it sits
                         moved = True
                     if "cuff" in rep and abs(rep["cuff"] - float(design.get("cuff_extra") or 0.0)) > END_TOLERANCE:
                         design["cuff_extra"] = round(rep["cuff"], 2)

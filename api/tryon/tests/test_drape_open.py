@@ -55,11 +55,11 @@ def test_the_holds_follow_garmentcode():
     body = {"height": 160.0, "head_l": 20.0, "waist_line": 30.0, "neck_w": 16.0, "armscye_depth": 12.0}
     labels = {"lower_interface": [1, 2], "right_collar": [3], "left_collar": [4], "strapless_top": [5], "right_armhole": [6]}
     holds = d.attachments(labels, body)
-    assert [(v, dr, round(t, 1)) for v, dr, t in holds] == [
-        ([1, 2], (0.0, 1.0, 0.0), 110.0),
-        ([3], (1.0, 0.0, 0.0), -7.0),
-        ([4], (-1.0, 0.0, 0.0), -7.0),
-        ([5], (0.0, 1.0, 0.0), 128.0),
+    assert [(v, dr, round(t, 1), kept) for v, dr, t, kept in holds] == [
+        ([1, 2], (0.0, 1.0, 0.0), 110.0, True),  # the waist is kept for the whole drape
+        ([3], (1.0, 0.0, 0.0), -7.0, False),
+        ([4], (-1.0, 0.0, 0.0), -7.0, False),
+        ([5], (0.0, 1.0, 0.0), 128.0, False),
     ]
     assert d.attachments({}, body) == []
 
@@ -171,3 +171,14 @@ def test_a_hem_and_a_cuff_that_rose_are_reported_in_centimetres_along_their_own_
     assert ends["hem"] == pytest.approx(9.0, abs=0.01)
     assert ends["cuff"] == pytest.approx(7.5 * np.dot([-6.0, 4.5], [-40.0, 30.0]) / (7.5 * 50.0), abs=0.2)
     assert d.free_ends(start, start, panels, groups, names)["jacket"] == {"hem": 0.0, "cuff": 0.0}
+
+
+def test_the_girth_under_a_hem_is_the_outline_of_the_body_and_the_garments_under_it():
+    ring = np.array([[10.0 * np.cos(t), 85.0, 10.0 * np.sin(t)] for t in np.linspace(0, 2 * np.pi, 40, endpoint=False)])
+    assert d.hull_perimeter(ring[:, [0, 2]]) == pytest.approx(2 * np.pi * 10.0, rel=0.02)
+    start = np.concatenate([ring + [0, 0, 0], ring * [1.5, 1, 1.5] + [0, 0, 0]])
+    panels = np.array([""] * 40 + ["ftorso"] * 40, dtype=object)
+    groups = np.array([0] * 40 + [1] * 40)
+    out = d.free_ends(start, start, panels, groups, ["under", "over"], body_v=ring * [0.5, 1, 0.5])
+    assert out["over"]["girth"] == pytest.approx(2 * np.pi * 10.0, rel=0.02)  # the garment under it, not the body inside that
+    assert out["over"]["hem_y"] == 85.0
