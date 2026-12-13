@@ -40,8 +40,19 @@ VIEWS = ("front", "side")
 
 
 def blender(glb: str, prefix: str, view: str, hair: str, extra: list[str]) -> None:
-    command = [PY_BPY, str(HERE / "render_blender.py"), glb, prefix, "--hdri", HDRI, "--hair", hair, "--views", view, *extra]
-    subprocess.run(command, check=True, env={**os.environ, "BODY3D_DEVICE": "cpu"}, stdout=subprocess.DEVNULL)
+    command = [
+        PY_BPY,
+        str(HERE / "render_blender.py"),
+        glb,
+        prefix,
+        "--hdri",
+        HDRI,
+        *(["--hair", hair] if Path(hair).exists() else []),
+        "--views",
+        view,
+        *extra,
+    ]
+    subprocess.run(command, check=True, stdout=subprocess.DEVNULL)  # on the Mac GPU: BODY3D_DEVICE=cpu is the only way off it
 
 
 def body_box(mask_png: str, scale: float = 1.0) -> tuple[float, float, float, float]:

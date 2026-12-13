@@ -94,7 +94,7 @@ def _lookup(grid: np.ndarray, d: np.ndarray) -> np.ndarray:
     return grid[e0, a0] * (1 - te) * (1 - ta) + grid[e0 + 1, a0] * te * (1 - ta) + grid[e0, a1] * (1 - te) * ta + grid[e0 + 1, a1] * te * ta
 
 
-def build_cards(geom: BodyGeometry, ch: Character, seed: int = 11) -> HairCards | None:
+def build_cards(geom: BodyGeometry, ch: Character, seed: int = 11, rgb: tuple[int, int, int] | None = None) -> HairCards | None:
     spec = ch.hair
     if spec is None:
         return None
@@ -174,5 +174,5 @@ def build_cards(geom: BodyGeometry, ch: Character, seed: int = 11) -> HairCards 
         normals=np.concatenate(normals).astype(np.float32),
         uv=np.concatenate(uvs).astype(np.float32),
         indices=np.concatenate(indices).astype(np.uint32),
-        atlas=make_atlas(spec["coil_radius_px"], spec["strands"], spec["atlas_seed"], tuple(spec["rgb"])),
+        atlas=make_atlas(spec["coil_radius_px"], spec["strands"], spec["atlas_seed"], rgb or tuple(spec["rgb"])),
     )
