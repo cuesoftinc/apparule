@@ -252,9 +252,11 @@ async function startEngine() {
       item.dirty = true;
     });
     schedule();
-  } catch {
+  } catch (error) {
     loading = null;
     if (abort.signal.aborted) return;
+    // reported, so a scene that cannot draw names its cause in the console and in RUM
+    console.error("Landing 3D scenes failed to start", error);
     failed = true;
     live.forEach((item) => item.surface.onStatus("unavailable"));
   }

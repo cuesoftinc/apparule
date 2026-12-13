@@ -49,6 +49,9 @@ const naira = localFont({
   declarations: [{ prop: "unicode-range", value: "U+20A6" }],
   display: "swap",
   preload: false,
+  // No generated Arial fallback: it has no unicode-range, so it would catch every
+  // character and the faces after naira (Jakarta, Space Grotesk) would never load.
+  adjustFontFallback: false,
   variable: "--font-naira",
 });
 

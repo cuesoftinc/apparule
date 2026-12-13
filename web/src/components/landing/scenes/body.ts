@@ -284,7 +284,8 @@ export async function loadBody(
       Array.isArray(mesh.material) ? mesh.material : [mesh.material]
     ).map((m) => {
       const physical = toPhysical(m);
-      if (physical.name === "skin") {
+      // the body's skin and the head's own skin (skin_head) take the same tuning
+      if (physical.name.startsWith("skin")) {
         tuneSkin(physical);
       }
       if (physical.name === "cloth") {
@@ -299,7 +300,13 @@ export async function loadBody(
       m.clipShadows = true;
     });
     mesh.material = materials.length === 1 ? materials[0] : materials;
-    const isSkin = mesh.name === "body";
+    // a body exported in parts (one per material) loads as a "body" group of body_1, body_2 meshes
+    const isSkin = mesh.name === "body" || mesh.parent?.name === "body";
+    const bodySkin =
+      isSkin &&
+      (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).some(
+        (m) => m.name === "skin",
+      );
     const isCloth = mesh.name === "tee" || mesh.name === "shorts";
     const position = mesh.geometry.getAttribute("position");
     if (isSkin || isCloth) {
@@ -327,7 +334,8 @@ export async function loadBody(
     root.add(bound);
     bound.bind(skeleton);
     parts.push(bound);
-    if (isSkin) skin = bound;
+    // the skin is the part in the body's own skin material; any body part stands in when none is
+    if (bodySkin || (isSkin && !skin)) skin = bound;
     if (isCloth) clothes.push(bound);
   }
   if (!skin) throw new Error("The body model has no skin mesh.");
