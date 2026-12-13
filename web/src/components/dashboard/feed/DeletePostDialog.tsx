@@ -2,11 +2,7 @@
 
 // F3-2: the author's Delete Post asks first, then the post leaves every list.
 import type { Post } from "@/models";
-import {
-  announcePostDeleted,
-  deletePost,
-  useIsPostDeleting,
-} from "@/controllers/post-events";
+import { deletePost } from "@/controllers/post-events";
 import { postsRepo } from "@/models/repositories/posts-repo";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
@@ -26,20 +22,19 @@ export function DeletePostDialog({
 }) {
   const t = useT();
   const { showToast } = useToasts();
-  const busy = useIsPostDeleting(post?.id);
-
-  const confirm = async () => {
-    if (!post || busy) return;
-    try {
-      await deletePost(post.id, () => postsRepo.remove(post.id));
-    } catch {
-      showToast({ kind: "error", message: N_("Post not deleted. Try again.") });
-      return;
-    }
-    announcePostDeleted(post.id);
-    showToast({ kind: "success", message: N_("Post deleted") });
+  const confirm = () => {
+    if (!post) return;
+    // The post leaves every list now; a failure brings it back with a message.
     onOpenChange(false);
     onDeleted?.(post);
+    deletePost(post, () => postsRepo.remove(post.id)).then(
+      () => showToast({ kind: "success", message: N_("Post deleted") }),
+      () =>
+        showToast({
+          kind: "error",
+          message: N_("Post not deleted. Try again."),
+        }),
+    );
   };
 
   return (
@@ -64,12 +59,7 @@ export function DeletePostDialog({
           >
             {t("Cancel")}
           </Button>
-          <Button
-            kind="destructive"
-            className="flex-1"
-            loading={busy}
-            onClick={() => void confirm()}
-          >
+          <Button kind="destructive" className="flex-1" onClick={confirm}>
             {t("Delete Post")}
           </Button>
         </footer>

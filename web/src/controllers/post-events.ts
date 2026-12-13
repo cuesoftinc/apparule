@@ -1,42 +1,52 @@
 "use client";
 
-// The post-delete step on the web: once the API deletes a post it is announced
-// here and every list holding it (feed, explore, profile grids) drops it.
+// The post-delete step on the web: a deleted post is announced here and every
+// list holding it (feed, explore, profile grids) drops it; a failed delete is
+// announced as restored.
 import { useEffect, useRef } from "react";
 import type { Post } from "@/models";
-import { createItemStore, runIntent, useStoreItems } from "@/lib/optimistic";
+import { runIntent } from "@/lib/optimistic";
 
 const bus = new EventTarget();
 
-const deletingStore = createItemStore<{ deleting: boolean }>();
-
 /**
- * Deletes a post through the shared optimistic intent. A delete cannot be
- * taken back, so the post stays on every list, marked pending, until the API
- * confirms; a failure restores it and rejects. A second confirm while one is
+ * Deletes a post through the shared optimistic intent: it leaves every list at
+ * once, and a failure puts it back and rejects. A second confirm while one is
  * out joins it, so the API sees one delete.
  */
 export function deletePost(
-  postId: string,
+  post: Post,
   send: () => Promise<unknown>,
 ): Promise<void> {
   return runIntent<boolean, boolean>({
-    key: `delete:${postId}`,
+    key: `delete:${post.id}`,
     desired: true,
     read: () => false,
-    wireOf: (deleting) => deleting,
+    wireOf: (deleted) => deleted,
     project: (_confirmed, want) => want,
-    apply: (deleting) => deletingStore.patch(postId, { deleting }),
+    apply: (deleted) => {
+      if (deleted) announcePostDeleted(post.id);
+      else announcePostRestored(post);
+    },
     send: async () => {
       await send();
     },
+  }).then(() => {
+    bus.dispatchEvent(new CustomEvent("post-delete-settled"));
   });
 }
 
-/** True while this post's delete is out; it reads the same on every screen. */
-export function useIsPostDeleting(postId: string | undefined): boolean {
-  const items = useStoreItems(deletingStore);
-  return postId !== undefined && items.get(postId)?.deleting === true;
+/** The API confirmed a delete: counts that shown the post read again. */
+export function useOnPostDeleteSettled(listener: () => void) {
+  const ref = useRef(listener);
+  useEffect(() => {
+    ref.current = listener;
+  });
+  useEffect(() => {
+    const handler = () => ref.current();
+    bus.addEventListener("post-delete-settled", handler);
+    return () => bus.removeEventListener("post-delete-settled", handler);
+  }, []);
 }
 
 export function announcePostDeleted(postId: string): void {
@@ -53,6 +63,24 @@ export function useOnPostDeleted(listener: (postId: string) => void) {
       ref.current((event as CustomEvent<string>).detail);
     bus.addEventListener("post-deleted", handler);
     return () => bus.removeEventListener("post-deleted", handler);
+  }, []);
+}
+
+function announcePostRestored(post: Post): void {
+  bus.dispatchEvent(new CustomEvent("post-restored", { detail: post }));
+}
+
+/** A delete that failed: lists that dropped the post read again to bring it back. */
+export function useOnPostRestored(listener: (post: Post) => void) {
+  const ref = useRef(listener);
+  useEffect(() => {
+    ref.current = listener;
+  });
+  useEffect(() => {
+    const handler = (event: Event) =>
+      ref.current((event as CustomEvent<Post>).detail);
+    bus.addEventListener("post-restored", handler);
+    return () => bus.removeEventListener("post-restored", handler);
   }, []);
 }
 

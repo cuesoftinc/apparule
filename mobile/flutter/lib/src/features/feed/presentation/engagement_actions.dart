@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/async/intent_queue.dart';
+import 'package:apparule/src/features/feed/data/deleted_posts.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/comment.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
@@ -166,25 +167,23 @@ class EngagementActions extends _$EngagementActions {
     return post;
   }
 
-  /// A delete cannot be taken back, so it goes through the same intent seam
-  /// as the likes but stays pending: the post is on every list until the API
-  /// confirms, a repeated confirm joins the send in flight, and a failure
-  /// leaves the post and throws.
-  late final IntentQueue<bool, void> _deleteQueue = IntentQueue<bool, void>(
-    send: (postId, _) => ref.read(postRepositoryProvider).deletePost(postId),
-    onConfirmed: (postId, _, _, {required stale}) => ref
+  /// F3-2 delete: the post leaves every list at once, the API deletes it,
+  /// and every surface that lists it re-derives (the declared delete fan-out
+  /// above). A failure puts the post back and throws, so the caller can say so.
+  Future<void> deletePost(String postId) async {
+    final hidden = ref.read(deletedPostsProvider.notifier)..hide(postId);
+    try {
+      await ref.read(postRepositoryProvider).deletePost(postId);
+    } on Object {
+      hidden.restore(postId);
+      rethrow;
+    }
+    ref
       ..invalidate(homeFeedListProvider)
       ..invalidate(exploreViewModelProvider)
       ..invalidate(postDetailViewModelProvider(postId))
-      ..invalidate(profileViewModelProvider),
-  );
-
-  /// F3-2 delete — the author's post is gone, then every surface that
-  /// lists it re-derives (the declared delete fan-out above). The
-  /// post's own detail provider is invalidated too: nothing reads it
-  /// once the screen pops, and a listener sees the post as gone.
-  Future<void> deletePost(String postId) =>
-      _deleteQueue.request(postId, true, confirmed: false);
+      ..invalidate(profileViewModelProvider);
+  }
 
   /// Send a photo the upload gate was unsure about to our team
   /// (docs/flows/upload-gate.md). Nothing derived from the post corpus

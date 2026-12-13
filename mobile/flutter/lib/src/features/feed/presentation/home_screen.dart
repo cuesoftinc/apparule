@@ -30,6 +30,7 @@ import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/presentation/ad_sheets.dart';
 import 'package:apparule/src/features/ads/presentation/ad_tracking.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
+import 'package:apparule/src/features/feed/data/deleted_posts.dart';
 import 'package:apparule/src/features/feed/domain/feed_item.dart';
 import 'package:apparule/src/features/feed/presentation/curated_feed_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/feed_page_layout.dart';
@@ -177,6 +178,7 @@ class _HomeList extends ConsumerWidget {
     final feed = homeFeedWithoutBlocked(
       ref.watch(homeFeedListProvider(tab)),
       ref.watch(blockedAuthorsProvider),
+      deleted: ref.watch(deletedPostsProvider),
     );
     final trayEntries = ref.watch(homeStoryTrayProvider).value;
     final hiddenAds = ref.watch(hiddenStoryAdsProvider);

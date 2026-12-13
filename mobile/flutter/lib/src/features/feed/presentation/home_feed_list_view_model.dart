@@ -22,15 +22,17 @@ typedef HomeFeedPages = PagedState<FeedItem>;
 /// Reels and what they reposted), at once, whatever the re-read has reached.
 AsyncValue<HomeFeedPages> homeFeedWithoutBlocked(
   AsyncValue<HomeFeedPages> feed,
-  Set<String> hidden,
-) => withoutBlocked<HomeFeedPages>(
+  Set<String> hidden, {
+  Set<String> deleted = const <String>{},
+}) => withoutBlocked<HomeFeedPages>(
   feed,
   hidden,
   (pages, blocked) => pages.copyWith(
     items: <FeedItem>[
       for (final item in pages.items)
         if (!switch (item) {
-          FeedPostItem(:final post) => blocked(post.designer.username),
+          FeedPostItem(:final post) =>
+            blocked(post.designer.username) || deleted.contains(post.id),
           FeedReelItem(:final reel) => blocked(reel.designer),
           _ => false,
         })
