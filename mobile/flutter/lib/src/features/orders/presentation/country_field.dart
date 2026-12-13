@@ -78,6 +78,7 @@ class _CountryFieldState extends ConsumerState<CountryField> {
       final picked = await showAppSelectSheet<String>(
         context,
         title: context.l10n.requestCountry,
+        searchAbove: 0,
         selected: isoCountryCode(widget.controller.text, countries),
         options: <AppSelectOption<String>>[
           for (final country in countries)
