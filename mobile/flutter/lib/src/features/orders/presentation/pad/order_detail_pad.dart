@@ -1288,7 +1288,8 @@ class _OrderDisputePadState extends ConsumerState<OrderDisputePad> {
             title: l10n.padDisputeFailedTitle,
             message: l10n.padDisputeFailedBody,
           ),
-        PadSelectField(
+        AppSelectField(
+          underline: true,
           label: l10n.padDisputeReason,
           value: _reason == null ? null : disputeReasonLabel(context, _reason!),
           hintText: l10n.disputeReasonPlaceholder,
@@ -1310,6 +1311,7 @@ class _OrderDisputePadState extends ConsumerState<OrderDisputePad> {
         ),
         const SizedBox(height: AppLayoutTokens.blockGap),
         AppTextField(
+          underline: true,
           label: l10n.padDisputeDetails,
           controller: _detail,
           minLines: 1,

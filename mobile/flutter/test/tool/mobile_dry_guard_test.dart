@@ -202,6 +202,19 @@ void main() {
       'use AppTabs / AppMediaPill(tone: accent)',
     );
   });
+
+  test('text and select fields are AppTextField / AppSelectField', () {
+    _expectNoClass(RegExp(r'class PadSelectField\b'), 'use AppSelectField');
+    final found = <String>[
+      for (final file in _libFiles())
+        if (!_rel(file).startsWith('core/ui/') &&
+            _rel(file) !=
+                'features/stories/presentation/story_creator_screen.dart' &&
+            file.readAsStringSync().contains('InputDecoration('))
+          _rel(file),
+    ];
+    expect(found, isEmpty, reason: 'use AppTextField (underline: for iPad)');
+  });
 }
 
 void _expectNoClass(RegExp pattern, String reason) {

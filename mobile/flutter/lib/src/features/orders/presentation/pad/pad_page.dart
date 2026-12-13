@@ -1,10 +1,7 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/header.dart';
-import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -79,90 +76,6 @@ class PadScroll extends StatelessWidget {
         AppSpaceTokens.s32,
       ),
       children: children,
-    );
-  }
-}
-
-/// A pick field drawn like the underlined input: the label, the chosen
-/// value or the hint, a chevron and a hairline. Tapping opens the picker.
-class PadSelectField extends StatelessWidget {
-  const PadSelectField({
-    required this.label,
-    required this.onPressed,
-    this.value,
-    this.hintText,
-    this.errorText,
-    this.icon = AppIcons.chevronDown,
-    super.key,
-  });
-
-  final String label;
-  final String? value;
-  final String? hintText;
-
-  /// What the server found wrong with the choice, shown under the field.
-  final String? errorText;
-  final IconData icon;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    final type = context.appType;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Text(label, style: type.label.copyWith(color: colors.textPrimary)),
-        const SizedBox(height: AppSpaceTokens.s6),
-        AppPressable(
-          onPressed: onPressed,
-          semanticLabel: '$label ${value ?? hintText ?? ''}',
-          excludeSemantics: true,
-          builder: (context, state) => Stack(
-            clipBehavior: Clip.none,
-            children: <Widget>[
-              Container(
-                constraints: const BoxConstraints(minHeight: 52),
-                decoration: BoxDecoration(
-                  border: Border(
-                    bottom: BorderSide(color: colors.lineHairline),
-                  ),
-                ),
-                child: Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: Text(
-                        value ?? hintText ?? '',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: type.body.copyWith(
-                          color: value == null
-                              ? colors.textSecondary
-                              : colors.textPrimary,
-                        ),
-                      ),
-                    ),
-                    Icon(
-                      icon,
-                      size: AppIconTokens.sm,
-                      color: colors.textSecondary,
-                    ),
-                  ],
-                ),
-              ),
-              ...appControlOverlays(
-                context,
-                state,
-                radius: BorderRadius.circular(context.appRadii.sm),
-              ),
-            ],
-          ),
-        ),
-        if (errorText != null) ...<Widget>[
-          const SizedBox(height: AppSpaceTokens.s6),
-          Text(errorText!, style: type.caption.copyWith(color: colors.error)),
-        ],
-      ],
     );
   }
 }

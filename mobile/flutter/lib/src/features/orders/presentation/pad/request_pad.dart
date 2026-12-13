@@ -266,6 +266,7 @@ class PadDetailsStep extends StatelessWidget {
     }) => Padding(
       padding: const EdgeInsets.only(bottom: AppLayoutTokens.blockGap),
       child: AppTextField(
+        underline: true,
         label: label,
         controller: controller,
         hintText: hint,

@@ -19,6 +19,7 @@ import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/reel_grid_tile.dart'
     show photoGridDelegate;
 import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
@@ -290,7 +291,6 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
-    final radii = theme.extension<AppRadii>()!;
     final typography = theme.extension<AppTypography>()!;
 
     // The draft's tags live as long as the screen does: a suggestion that
@@ -309,12 +309,6 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
         _caption.text.trim().isNotEmpty &&
         !_posting &&
         _refusals.isEmpty;
-
-    OutlineInputBorder inputBorder(Color color, {double width = 1}) =>
-        OutlineInputBorder(
-          borderRadius: BorderRadius.circular(radii.md),
-          borderSide: BorderSide(color: color, width: width),
-        );
 
     void back() {
       if (context.canPop()) {
@@ -389,35 +383,14 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
       int? minLines = 2,
       int? maxLines = 5,
       bool expands = false,
-    }) => Builder(
-      builder: (context) => TextField(
-        controller: _caption,
-        readOnly: _posting,
-        minLines: expands ? null : minLines,
-        maxLines: expands ? null : maxLines,
-        expands: expands,
-        textAlignVertical: TextAlignVertical.top,
-        maxLength: 500,
-        style: typography.body.copyWith(color: colors.textPrimary),
-        cursorColor: colors.accentDefault,
-        decoration: InputDecoration(
-          hintText: l10n.composerCaptionHint,
-          hintStyle: typography.body.copyWith(color: colors.textSecondary),
-          isDense: true,
-          filled: true,
-          fillColor: colors.bgSurface,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: AppSpaceTokens.s12,
-            vertical: AppSpaceTokens.s12,
-          ),
-          border: inputBorder(colors.lineStrong),
-          enabledBorder: inputBorder(colors.lineStrong),
-          focusedBorder: inputBorder(colors.accentDefault, width: 2),
-          // The DS textarea's 0/500 counter is cropped out of the C15
-          // frames — the limit holds, the counter stays hidden.
-          counterText: '',
-        ),
-      ),
+    }) => AppTextField(
+      controller: _caption,
+      readOnly: _posting,
+      minLines: minLines,
+      maxLines: maxLines ?? 5,
+      expands: expands,
+      maxLength: 500,
+      hintText: l10n.composerCaptionHint,
     );
     final tagsStep = _media.isEmpty
         ? null
