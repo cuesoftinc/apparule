@@ -52,7 +52,7 @@ export function Trust() {
           stagger
           tilt
           radius={20}
-          className="m-0 flex list-none flex-col gap-2 rounded-[20px] border border-ln-line bg-ln-raised p-4 min-[744px]:self-center"
+          className="m-0 flex list-none flex-col gap-2 rounded-[20px] bg-ln-raised p-4 min-[744px]:self-center"
         >
           {TRUST_CHECKS.map((check, index) => (
             <li

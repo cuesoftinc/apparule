@@ -2,7 +2,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
+import { render } from "./test-render";
 import { PRIVACY_NOTICE_URL, SUPPORT_EMAIL, TERMS_URL } from "@/lib/support";
 import { ChildSafetyPage } from "./ChildSafetyPage";
 import { FOOTER } from "./landing-content";

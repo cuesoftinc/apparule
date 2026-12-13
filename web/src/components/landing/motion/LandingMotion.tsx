@@ -64,17 +64,11 @@ export function LandingMotion() {
     };
   }, []);
 
-  // Browsers with scroll-driven animations run the hairline on the
-  // compositor from the stylesheet; the others get it from the shared loop.
+  // The hairline follows the page from the shared loop in every browser: Safari's scroll-driven animation snaps
+  // the bar back to a third of its length for a few frames around each swipe (owner, 13 Dec 2026: the bar glitched).
   useEffect(() => {
     const el = bar.current;
-    if (
-      !el ||
-      motionMode() !== "on" ||
-      (typeof CSS !== "undefined" &&
-        CSS.supports?.("animation-timeline: scroll()"))
-    )
-      return;
+    if (!el || motionMode() !== "on") return;
     const write = () => {
       const max =
         document.documentElement.scrollHeight - stableViewportHeight();

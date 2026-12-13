@@ -73,7 +73,7 @@ export const CLIPS: Record<ClipId, Clip> = {
     id: "body",
     device: "iphone",
     alt: N_(
-      "Your Body: the 3D body turning from the front to the side and back",
+      "Your Body: the 3D body from the front with the bust, waist and hip lines and their values",
     ),
     stage: "picture",
     picture: "body",
@@ -94,7 +94,7 @@ export const CLIPS: Record<ClipId, Clip> = {
       "The Request an Outfit screen: the request to review and a Submit Request button",
     ),
     stage: "recording",
-    picture: null,
+    picture: "request",
     seconds: 6,
   },
   "designer-profile": {
@@ -104,7 +104,7 @@ export const CLIPS: Record<ClipId, Clip> = {
       "A designer profile: counts, Follow and Message buttons and a grid of looks",
     ),
     stage: "recording",
-    picture: null,
+    picture: "designer-profile",
     seconds: 8,
   },
   orders: {
@@ -114,7 +114,7 @@ export const CLIPS: Record<ClipId, Clip> = {
       "The Orders screen: a list of made-to-measure orders with their status",
     ),
     stage: "recording",
-    picture: null,
+    picture: "orders",
     seconds: 8,
   },
   vault: {
@@ -124,7 +124,7 @@ export const CLIPS: Record<ClipId, Clip> = {
       "The Account and Data screen, then the private Measurement Vault with its values",
     ),
     stage: "recording",
-    picture: null,
+    picture: "vault",
     seconds: 8,
   },
   "reels-ios": {
@@ -134,7 +134,7 @@ export const CLIPS: Record<ClipId, Clip> = {
       "A Reel of a lace gown from Atelier Ifeoma with the Follow button and look tag, then a swipe to the next Reel",
     ),
     stage: "recording",
-    picture: null,
+    picture: "reels",
     seconds: 6,
   },
   "feed-android": {

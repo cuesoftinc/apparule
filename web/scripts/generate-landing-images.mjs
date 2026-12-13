@@ -37,7 +37,17 @@ const PICTURES = {
 /** Phone Mockup variants of Figma file A (Components page): slug is `phone-<screen>-<theme>`, the source is `<slug>.png` exported at scale 2. */
 const PHONE_SCREENS = ["feed"];
 /** Screens of the iOS pages of file A that no Phone Mockup variant holds yet: the source `<slug>.png` is the 393 by 852 screen alone, laid into the frame box at the screen's place. */
-const SCREEN_ONLY = ["body", "try-on"];
+const SCREEN_ONLY = [
+  "capture",
+  "measurements",
+  "body",
+  "try-on",
+  "request",
+  "designer-profile",
+  "orders",
+  "vault",
+  "reels",
+];
 const PHONE_THEMES = ["light", "dark"];
 /** The screen inside the 411 by 869 frame box (src/components/landing/device/DeviceFrame.tsx SCREEN). */
 const SCREEN_BOX = { x: 9, y: 8, width: 393, height: 852 };

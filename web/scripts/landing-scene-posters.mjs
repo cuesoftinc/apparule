@@ -81,7 +81,7 @@ async function settled(page, id) {
 }
 
 let written = 0;
-const browser = await chromium.launch({ args: ARGS });
+const browser = await chromium.launch({ channel: "chrome", args: ARGS });
 try {
   for (const b of BANDS)
     for (const theme of ["light", "dark"]) {

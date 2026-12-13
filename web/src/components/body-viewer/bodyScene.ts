@@ -168,7 +168,22 @@ const DISPOSABLE_MAP_KEYS = [
 
 export function toPhysical(material: Material): MeshPhysicalMaterial {
   if (material instanceof MeshPhysicalMaterial) return material;
-  const source = material as MeshStandardMaterial;
+  // an unlit or basic material (the men and neutral models' measurement rings) has no PBR fields to copy:
+  // it keeps its colour, picture and blending on a physical material instead of crashing the load
+  if (!(material instanceof MeshStandardMaterial)) {
+    const basic = material as Material & {
+      color?: Color;
+      map?: Texture | null;
+    };
+    const physical = new MeshPhysicalMaterial();
+    Material.prototype.copy.call(physical, material);
+    if (basic.color) physical.color.copy(basic.color);
+    physical.map = basic.map ?? null;
+    physical.name = material.name;
+    material.dispose();
+    return physical;
+  }
+  const source = material;
   const physical = new MeshPhysicalMaterial();
   MeshStandardMaterial.prototype.copy.call(physical, source);
   physical.name = source.name;
@@ -303,9 +318,11 @@ async function fetchObjectUrl(
 export async function loadHdri(
   url: string,
   signal?: AbortSignal,
+  ready?: () => Promise<void>,
 ): Promise<Texture> {
   const objectUrl = await fetchObjectUrl(url, "HDRI", signal);
   try {
+    await ready?.();
     return await new Promise<Texture>((resolve, reject) => {
       new HDRLoader().load(objectUrl, resolve, undefined, (e) =>
         reject(e instanceof Error ? e : new Error(`HDRI failed: ${url}`)),
@@ -316,12 +333,15 @@ export async function loadHdri(
   }
 }
 
+/** `ready` is awaited once the file is here and before it is parsed, so a caller can hold the parse off a scrolling page. */
 export async function loadGltf(
   url: string,
   signal?: AbortSignal,
+  ready?: () => Promise<void>,
 ): Promise<Object3D> {
   const objectUrl = await fetchObjectUrl(url, "Model", signal);
   try {
+    await ready?.();
     return await new Promise<Object3D>((resolve, reject) => {
       new GLTFLoader().load(
         objectUrl,
@@ -506,7 +526,9 @@ export async function createBodyScene(
         Array.isArray(mesh.material) ? mesh.material : [mesh.material]
       ).map((m) => {
         const physical = toPhysical(m);
-        if (physical.name === "skin") tuneSkin(physical);
+        // the 13 Dec models carry the head on its own material
+        if (physical.name === "skin" || physical.name === "skin_head")
+          tuneSkin(physical);
         if (physical.name.startsWith("hair")) tuneHair(physical);
         return physical;
       });

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.11] - 2026-12-13
+
+### Fixed
+
+- Store builds pass the sample-data preflight; CI now runs the same check.
+
+## [1.2.10] - 2026-12-13
+
 ### Added
 
 - Events have a searchable Country field that starts from your own country.

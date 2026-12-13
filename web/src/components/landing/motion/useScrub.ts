@@ -1,7 +1,7 @@
 import { useLayoutEffect, type RefObject } from "react";
 import { motionMode } from "./env";
 import { stableViewportHeight } from "./viewport";
-import { requestScrollFrame, subscribeScroll } from "./scroll-loop";
+import { requestScrollFrame, scrollLag, subscribeScroll } from "./scroll-loop";
 
 // A scrubbed element is driven by where it sits on the screen, never by time:
 // `--ln-in` rises 0 to 1 as it enters from the bottom, it holds, and `--ln-out`
@@ -13,7 +13,6 @@ const ENTER_FROM = 0.98;
 const ENTER_SPAN = 0.34;
 const LEAVE_AT = 0.04;
 const LEAVE_SPAN = 0.28;
-const HOLD = 0.12;
 /** Children of a group arrive one after another: each starts this much later and runs faster. */
 const CHILD_LAG = 0.16;
 const CHILD_RATE = 1.8;
@@ -29,7 +28,7 @@ export function ease(t: number): number {
 }
 
 /** A pinned element keeps its place on screen while the page scrolls, so its position says nothing about the scroll. */
-function pinned(el: HTMLElement): boolean {
+export function pinned(el: HTMLElement): boolean {
   for (let node: HTMLElement | null = el; node; node = node.parentElement) {
     const position = getComputedStyle(node).position;
     if (position === "sticky" || position === "fixed") return true;
@@ -134,9 +133,16 @@ export function useScrub(
       ? ([...el.children] as HTMLElement[])
       : [];
     const read: Reader = () => {
-      const box = el.getBoundingClientRect();
+      // read where the eased scroll draws it, so its arrival and leave glide with the page
+      const lag = scrollLag();
+      const drawn = el.getBoundingClientRect();
+      const box = {
+        top: drawn.top + lag,
+        bottom: drawn.bottom + lag,
+        height: drawn.height,
+      };
       const vh = stableViewportHeight();
-      const scrollY = window.scrollY;
+      const scrollY = window.scrollY - lag;
       // where the box comes to rest when the page is scrolled to its end: an element near the foot cannot rise as far as a full arrival asks, so its arrival completes there
       const pageHeight = document.documentElement.scrollHeight;
       const rest = box.top + scrollY - (pageHeight - vh);
@@ -152,15 +158,11 @@ export function useScrub(
       );
       return () => {
         if (leaveOnly) {
-          // already on screen at the top of the page: it holds through the first 0.12 of a screen of scroll, then leaves by the time its foot reaches the top
-          const hold = vh * HOLD;
-          const end = Math.max(
-            box.bottom + scrollY - vh * LEAVE_AT,
-            hold + vh * LEAVE_SPAN,
-          );
+          // already on screen at the top of the page: it stays whole while most of it is in view and leaves only as its
+          // foot reaches the top, like every other element (owner, 13 Dec 2026: no fading while a large part is still seen)
           el.style.setProperty(
             "--ln-out",
-            ease(1 - (scrollY - hold) / (end - hold)).toFixed(3),
+            ease((box.bottom - vh * LEAVE_AT) / leaveSpan).toFixed(3),
           );
           return;
         }

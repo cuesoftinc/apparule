@@ -208,7 +208,7 @@ export function LandingNav({
                     "block rounded-lg px-[12px] py-[12px] whitespace-nowrap",
                     CONTROL,
                     STATE.link,
-                    "aria-[current=location]:bg-ln-accent-tint aria-[current=location]:text-ln-accent-pressed",
+                    "aria-[current=location]:bg-ln-pressed aria-[current=location]:text-ln-text",
                   )}
                 >
                   {link.label}

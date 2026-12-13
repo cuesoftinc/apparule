@@ -1,6 +1,7 @@
 import { useLayoutEffect, type RefObject } from "react";
 import { motionMode } from "./env";
 import { watch } from "./reveal-observer";
+import { pinned } from "./useScrub";
 
 // A reveal is three states on the element, kept in the DOM (never React
 // state, so nothing re-renders and the server HTML is the same markup):
@@ -30,7 +31,14 @@ export function useReveal(
   useLayoutEffect(() => {
     const el = ref.current;
     const mode = motionMode();
-    if (!el || on === "load" || mode === "off" || (scrubbed && mode === "on"))
+    // the scroll drives a scrubbed reveal, except inside a pinned stage, where
+    // useScrub cannot read the scroll: there it plays on arrival like any other
+    if (
+      !el ||
+      on === "load" ||
+      mode === "off" ||
+      (scrubbed && mode === "on" && !pinned(el))
+    )
       return;
     // Already on screen (or passed) at mount: it was painted from the server
     // HTML, so it stays as painted and never flashes hidden.

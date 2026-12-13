@@ -9,6 +9,8 @@ import { ty } from "./landing-type";
 import { Container, Section, SectionHeader } from "./parts";
 import { registerSurface, type SurfaceStatus } from "./scenes/sceneManager";
 import { OBJECTS } from "./landing-objects";
+import { Reveal } from "./motion/Reveal";
+import { SplitWords } from "./motion/SplitWords";
 
 // No card and no frame: under 1024 the render fills the stage's width above the text; from 1024 it fills its
 // half of the screen to the edge, top to bottom, with the text on the other half and the section's padding on the text side only.
@@ -119,11 +121,17 @@ function SceneStage({ scene, flip }: { scene: Scene; flip: boolean }) {
               </div>
             ) : null}
           </div>
+          {/* the title's words slide up and the sentence follows as the stage arrives, as every section header does */}
           <div
             className={clsx(SCENE_TEXT_CLASS, flip && SCENE_TEXT_FLIP_CLASS)}
           >
-            <h3 className={ty("section")}>{scene.title}</h3>
-            <p className={ty("lead")}>{scene.description}</p>
+            {/* the reveal is the words themselves, not the full-height column, so it plays as they come into view */}
+            <Reveal from="group" className="flex flex-col gap-[inherit]">
+              <h3 data-words="" className={ty("section")}>
+                <SplitWords text={scene.title} />
+              </h3>
+              <p className={ty("lead")}>{scene.description}</p>
+            </Reveal>
           </div>
         </div>
       </div>

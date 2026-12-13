@@ -845,6 +845,11 @@ jobs:
           # The show media is served from R2, not the repository (web/src/components/landing/media.ts).
           NEXT_PUBLIC_MEDIA_URL: https://staging-media.apparule.com
 
+      - name: No font fallback hides a web font
+        run: npm run check:font-faces
+      - name: Every picture of a body comes from the current model
+        run: npm run check:body-renders
+
       - name: Install Playwright browsers
         # The Azure apt mirror can stop resolving on hosted runners; fall back to the main archive, then to no system packages.
         run: |
