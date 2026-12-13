@@ -72,6 +72,8 @@ type TryOnLook struct {
 	// Render is the caller's own latest picture of themselves in the look:
 	// null before they asked for one, never anyone else's.
 	Render *TryOnRender `json:"render"`
+	// TakesRequests is false when the caller cannot request the look: their own, or a designer who is not verified or is paused.
+	TakesRequests bool `json:"takes_requests"`
 }
 
 // TryOnRender is a picture of the caller wearing a look (R59). Status is

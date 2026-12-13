@@ -16351,6 +16351,76 @@
     "sw": "Mzazi au mlezi",
     "ar": "الوالد أو الوصي"
   },
+  "webOrderDetailsLink": {
+    "en": "Order Details",
+    "fr": "Détails de la commande",
+    "pt": "Detalhes do pedido",
+    "sw": "Maelezo ya agizo",
+    "ar": "تفاصيل الطلب"
+  },
+  "webSelectState": {
+    "en": "Select a state",
+    "fr": "Choisissez un État",
+    "pt": "Selecione um estado",
+    "sw": "Chagua jimbo",
+    "ar": "اختر ولاية"
+  },
+  "webOrderDue": {
+    "en": "Due {date}",
+    "fr": "À rendre le {date}",
+    "pt": "Entrega em {date}",
+    "sw": "Inatakiwa {date}",
+    "ar": "موعد التسليم {date}"
+  },
+  "webStillNeeded": {
+    "en": "Still needed: {fields}",
+    "fr": "Encore requis : {fields}",
+    "pt": "Ainda falta: {fields}",
+    "sw": "Bado inahitajika: {fields}",
+    "ar": "لا يزال مطلوبًا: {fields}"
+  },
+  "webNoRequestsYet": {
+    "en": "This designer isn't taking requests yet",
+    "fr": "Ce créateur n’accepte pas encore de demandes",
+    "pt": "Este designer ainda não aceita pedidos",
+    "sw": "Mbunifu huyu bado hapokei maombi",
+    "ar": "هذا المصمم لا يقبل الطلبات بعد"
+  },
+  "webOrderDueToday": {
+    "en": "Due today",
+    "fr": "À rendre aujourd’hui",
+    "pt": "Entrega hoje",
+    "sw": "Inatakiwa leo",
+    "ar": "مستحق اليوم"
+  },
+  "webOrderOneDayLeft": {
+    "en": "1 day left",
+    "fr": "1 jour restant",
+    "pt": "falta 1 dia",
+    "sw": "siku 1 imebaki",
+    "ar": "باقي يوم واحد"
+  },
+  "webOrderDaysLeft": {
+    "en": "{count} days left",
+    "fr": "{count} jours restants",
+    "pt": "faltam {count} dias",
+    "sw": "siku {count} zimebaki",
+    "ar": "باقي {count} أيام"
+  },
+  "webOrderOneDayOverdue": {
+    "en": "1 day overdue",
+    "fr": "1 jour de retard",
+    "pt": "1 dia de atraso",
+    "sw": "siku 1 imepita",
+    "ar": "متأخر يوم واحد"
+  },
+  "webOrderDaysOverdue": {
+    "en": "{count} days overdue",
+    "fr": "{count} jours de retard",
+    "pt": "{count} dias de atraso",
+    "sw": "siku {count} zimepita",
+    "ar": "متأخر {count} أيام"
+  },
   "webAdsContinueHeadline": {
     "en": "Add a headline to continue.",
     "fr": "Ajoutez un titre pour continuer.",
@@ -16448,5 +16518,68 @@
     "pt": "Designers sugeridos",
     "sw": "Wabunifu wanaopendekezwa",
     "ar": "مصممون مقترحون"
+  },
+  "webEditPostTitle": {
+    "en": "Edit Post",
+    "fr": "Modifier la publication",
+    "pt": "Editar publicação",
+    "sw": "Hariri Chapisho",
+    "ar": "تعديل المنشور"
+  },
+  "webPostUpdated": {
+    "en": "Post updated",
+    "fr": "Publication mise à jour",
+    "pt": "Publicação atualizada",
+    "sw": "Chapisho kimesasishwa",
+    "ar": "تم تحديث المنشور"
+  },
+  "webPostUpdateFailed": {
+    "en": "Couldn't update the post",
+    "fr": "Impossible de mettre à jour la publication",
+    "pt": "Não foi possível atualizar a publicação",
+    "sw": "Imeshindwa kusasisha chapisho",
+    "ar": "تعذّر تحديث المنشور"
+  },
+  "webUnfollowAction": {
+    "en": "Unfollow",
+    "fr": "Ne plus suivre",
+    "pt": "Deixar de seguir",
+    "sw": "Acha Kufuata",
+    "ar": "إلغاء المتابعة"
+  },
+  "webUnfollowFailed": {
+    "en": "Couldn't unfollow",
+    "fr": "Impossible de ne plus suivre",
+    "pt": "Não foi possível deixar de seguir",
+    "sw": "Imeshindwa kuacha kufuata",
+    "ar": "تعذّر إلغاء المتابعة"
+  },
+  "webLinkCopiedNoMeasurements": {
+    "en": "Link copied. You have no measurements yet",
+    "fr": "Lien copié. Vous n’avez pas encore de mensurations",
+    "pt": "Link copiado. Você ainda não tem medidas",
+    "sw": "Kiungo kimenakiliwa. Bado huna vipimo",
+    "ar": "تم نسخ الرابط. ليس لديك مقاسات بعد"
+  },
+  "webDeleteCommentLabel": {
+    "en": "Delete {username}'s comment",
+    "fr": "Supprimer le commentaire de {username}",
+    "pt": "Excluir o comentário de {username}",
+    "sw": "Futa maoni ya {username}",
+    "ar": "حذف تعليق {username}"
+  },
+  "webUnblockToSeeProfile": {
+    "en": "Unblock them to see their profile and looks again.",
+    "fr": "Débloquez ce compte pour revoir son profil et ses créations.",
+    "pt": "Desbloqueie para ver o perfil e os looks novamente.",
+    "sw": "Wafungulie ili uone wasifu na mitindo yao tena.",
+    "ar": "ألغِ الحظر لترى ملفه وإطلالاته من جديد."
+  },
+  "webSearchModelToTag": {
+    "en": "Search for a model to tag.",
+    "fr": "Recherchez un mannequin à identifier.",
+    "pt": "Procure um modelo para marcar.",
+    "sw": "Tafuta mwanamitindo wa kumtambulisha.",
+    "ar": "ابحث عن عارض أزياء لوسمه."
   }
 }

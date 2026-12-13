@@ -249,6 +249,21 @@ func (c *chat) order(t *testing.T, customer, designer *chatUser, status string) 
 	return id
 }
 
+func TestAnOrderThreadMessagePingsTheOtherParty(t *testing.T) {
+	c := newChat(t)
+	kiki, amara := c.user(t, "kiki"), c.designer(t, "amara")
+	order := c.order(t, kiki, amara, "quoted")
+	c.pings.take()
+	msg, err := c.s.AddMessage(context.Background(), kiki.Principal, order, service.ThreadInput{Body: "Hem to the floor please"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := c.pings.take()
+	if len(got) != 1 || got[0].conversation != order || got[0].message != msg.ID || len(got[0].accounts) != 1 || got[0].accounts[0] != amara.AccountID {
+		t.Fatalf("a thread message pings the designer with the order id: %+v", got)
+	}
+}
+
 func TestInboxUnionsOrderThreadsWithTheOrderCard(t *testing.T) {
 	c := newChat(t)
 	kiki, amara, nneka := c.user(t, "kiki"), c.designer(t, "amara"), c.user(t, "nneka")

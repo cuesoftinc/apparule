@@ -758,8 +758,8 @@ func TestCommissionMoneyFlow(t *testing.T) {
 	_ = json.Unmarshal(raw, &in)
 
 	// A-2: no requests before the designer's KYC is verified.
-	if _, err := e.s.CreateRequest(ctx, customer, post.ID, in); code(err) != "post_unavailable" {
-		t.Fatalf("want post_unavailable, got %v", err)
+	if _, err := e.s.CreateRequest(ctx, customer, post.ID, in); code(err) != "post_unavailable" || !strings.Contains(err.Error(), "isn't taking requests yet") {
+		t.Fatalf("want post_unavailable naming the designer, got %v", err)
 	}
 	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `UPDATE account SET profile_location = '{"city":"Ikeja","state":"Lagos","country":"NG"}' WHERE id = $1`, designer.AccountID)

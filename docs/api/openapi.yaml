@@ -3503,6 +3503,7 @@ components:
       description: "A regular (non-designer) account's public face; followers_count and posts_count are 0, location is the owner's only."
       required: [username, display_name, avatar_url, bio, location, followers_count, following_count, posts_count]
       properties:
+        id: { type: string, format: uuid, description: "the account id a signed-in reader opens a chat with; omitted for a reader who is not signed in" }
         username: { type: string }
         display_name: { type: string }
         avatar_url: { type: [string, "null"], description: signed }
@@ -3740,6 +3741,7 @@ components:
         choice: { oneOf: [{ $ref: "#/components/schemas/TryOnChoice" }, { type: "null" }], description: "the caller's saved choice" }
         garment_3d: { oneOf: [{ $ref: "#/components/schemas/Garment3D" }, { type: "null" }], description: "null until the post has a garment row" }
         render: { oneOf: [{ $ref: "#/components/schemas/TryOnRender" }, { type: "null" }], description: "the caller's own latest picture of themselves in the look, only while it still shows them as they are now" }
+        takes_requests: { type: boolean, description: "false when the caller cannot request the look: their own, or a designer who is not verified or is paused" }
     MessageReactionSet:
       type: object
       properties:

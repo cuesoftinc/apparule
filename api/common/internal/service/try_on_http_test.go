@@ -45,6 +45,13 @@ func TestTryOnReadsThePostsGarmentAndSavesTheCallersChoice(t *testing.T) {
 		len(look["fabrics"].([]any)) != 0 || len(look["fit_points"].([]any)) != 0 || look["render_url"] != nil || look["choice"] != nil {
 		t.Fatalf("bare look: %d %v", st, look)
 	}
+	if look["takes_requests"] != false {
+		t.Fatalf("a designer without a verified payout takes no requests: %v", look["takes_requests"])
+	}
+	g.exec(t, `UPDATE designer_profile SET kyc_state = 'verified' WHERE account_id = $1`, ada.AccountID)
+	if _, look = g.call(t, viewer, "GET", "/posts/"+post+"/try-on", nil); look["takes_requests"] != true {
+		t.Fatalf("a verified designer takes requests: %v", look["takes_requests"])
+	}
 	if price := look["price"].(map[string]any); price["amount_minor"] != float64(14800000) || price["currency"] != "GHS" {
 		t.Fatalf("price: %v", look["price"])
 	}

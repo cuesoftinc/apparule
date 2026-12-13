@@ -427,4 +427,40 @@ describe("OrderDetailPane", () => {
       screen.queryByRole("button", { name: "Request Refund" }),
     ).not.toBeInTheDocument();
   });
+  it("shows the due date with the days left, to the designer and the shopper", () => {
+    const due = new Date();
+    due.setDate(due.getDate() + 15);
+    const dueAt = `${due.getFullYear()}-${String(due.getMonth() + 1).padStart(2, "0")}-${String(due.getDate()).padStart(2, "0")}T00:00:00Z`;
+    show(orderApi(orderAt("paid", { due_at: dueAt })));
+    expect(screen.getByTestId("order-due")).toHaveTextContent(
+      /^Due \d+ \w+15 days left$/,
+    );
+  });
+
+  it("an order with no due date shows no due row", () => {
+    show(orderApi(orderAt("paid", { due_at: null })));
+    expect(screen.queryByTestId("order-due")).not.toBeInTheDocument();
+  });
+
+  it("shows the tracking number the designer typed when shipping", () => {
+    show(orderApi(orderAt("shipped", { tracking: "E2E-TEST-0001" })));
+    expect(screen.getByTestId("order-tracking")).toHaveTextContent(
+      "E2E-TEST-0001",
+    );
+  });
+
+  it("links to the order details with a visible row", () => {
+    show(orderApi(orderAt("requested")));
+    expect(screen.getByRole("link", { name: "Order Details" })).toHaveAttribute(
+      "href",
+      "/dashboard/orders/req-1/details",
+    );
+  });
+
+  it("a requested order offers Message to both sides", () => {
+    show(orderApi(orderAt("requested")));
+    expect(
+      screen.getByRole("button", { name: "Message Designer" }),
+    ).toBeInTheDocument();
+  });
 });

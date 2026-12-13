@@ -164,7 +164,7 @@ test("Post an Outfit: keyboard reorder, a refused photo, then publish", async ({
   });
   await page.getByTestId("composer-publish").click();
   await expect(page.getByText("Outfit published")).toBeVisible();
-  await page.waitForURL("**/dashboard");
+  await page.waitForURL(/\/p\/[^/]+$/);
 });
 
 test("Post an Outfit: a server failure keeps the form and shows the banner", async ({

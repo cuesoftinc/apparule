@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { useInquiries, useInquiry } from "@/controllers/use-trade";
 import { PagedFooter } from "@/components/ui/PagedFooter";
-import { formatAgo, formatMoney, formatTimeUtc } from "@/lib/format";
+import { formatAgo, formatMoney, formatTimeLocal } from "@/lib/format";
 import { useT } from "@/i18n/I18nProvider";
 import type { Inquiry } from "@/models/entities/trade";
 import { PaneError, PaneHeader, RowsSkeleton } from "./PaneParts";
@@ -92,7 +92,7 @@ function Thread({
                 </p>
               ) : null}
               <span className="text-caption text-text-2">
-                {formatTimeUtc(message.created_at)}
+                {formatTimeLocal(message.created_at)}
               </span>
             </div>
           );
