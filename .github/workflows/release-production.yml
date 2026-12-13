@@ -8,6 +8,10 @@
 # service staging does not run gets the image built at the tested commit, and a missing digest or a service the stack does not
 # declare fails the release, never skips it. Once the services are verified it starts the App Hosting
 # rollout of the release commit on the backend the stack keeps with rollouts disabled, and reads it back.
+#
+# The changes job skips the whole deploy, as a named skipped job, when nothing under api/, web/, docs/api/openapi.yaml, the
+# deploy scripts or this workflow changed since the newest earlier release whose run of this workflow succeeded
+# (.github/scripts/release-changes.sh); the API and the web ship together, so a deploy always ends with both read back.
 name: release-production
 
 on:
@@ -28,9 +32,56 @@ env:
   STAGING_IMAGES_PROJECT: sandbox-e306a
 
 jobs:
+  changes:
+    name: production · changes since the last release
+    if: ${{ github.event_name == 'release' && startsWith(github.ref, 'refs/tags/v') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      deploy: ${{ steps.changes.outputs.changed }}
+      reason: ${{ steps.changes.outputs.reason }}
+    steps:
+      # Main's scripts decide, never the tag's; the release commit is read as git objects only.
+      - name: Checkout main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Check the release is a vX.Y.Z tag on main
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: .github/scripts/assert-production-release.sh "$RELEASE_TAG"
+
+      - name: Find whether the API or the web changed since the last release
+        id: changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          .github/scripts/release-changes.sh "$RELEASE_TAG" release-production.yml api/ web/ docs/api/openapi.yaml .github/scripts/ .github/workflows/release-production.yml >> "$GITHUB_OUTPUT"
+          cat "$GITHUB_OUTPUT"
+
+  skipped:
+    name: "production · deploy skipped: ${{ needs.changes.outputs.reason }}"
+    needs: changes
+    if: ${{ github.event_name == 'release' && startsWith(github.ref, 'refs/tags/v') && needs.changes.outputs.deploy != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Record why the deploy was skipped
+        env:
+          REASON: ${{ needs.changes.outputs.reason }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: echo "### Production ${RELEASE_TAG} not deployed, ${REASON}" >> "$GITHUB_STEP_SUMMARY"
+
   promote:
     name: production · tested images
-    if: ${{ github.event_name == 'release' && startsWith(github.ref, 'refs/tags/v') }}
+    needs: changes
+    if: ${{ github.event_name == 'release' && startsWith(github.ref, 'refs/tags/v') && needs.changes.outputs.deploy == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -72,8 +123,8 @@ jobs:
 
   deploy:
     name: deploy · Cloud Run (Production)
-    needs: promote
-    if: ${{ github.event_name == 'release' && startsWith(github.ref, 'refs/tags/v') }}
+    needs: [changes, promote]
+    if: ${{ github.event_name == 'release' && startsWith(github.ref, 'refs/tags/v') && needs.changes.outputs.deploy == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     environment: Production

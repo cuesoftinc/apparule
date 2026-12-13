@@ -1,18 +1,21 @@
-# iOS store release: a manual run from main archives the signed prod app under team NRV8VYHXC8 and uploads it to App Store Connect for TestFlight.
+# iOS store release: a published vX.Y.Z release (never a draft or prerelease; only the release-owners team can create v* tags)
+# archives the signed prod app from the release tag under team NRV8VYHXC8 and uploads it to App Store Connect for TestFlight.
 # It calls the repo's own make targets (docs/mobile-release.md); Xcode signs automatically with the App Store Connect API key, so no
-# certificate or provisioning profile is stored here.
+# certificate or provisioning profile is stored here. There is no manual run.
 #
-# Needs these repository secrets and variables (the owner creates them; none is created here):
-#   secrets   ASC_KEY_P8                      the App Store Connect API key (.p8 text)
-#             ASC_KEY_ID, ASC_ISSUER_ID       that key's id and its issuer id
-#   variables DD_APPLICATION_ID, DD_CLIENT_TOKEN  optional, public Datadog RUM values; RUM stays off without both
-#             FIREBASE_API_KEY, FIREBASE_PROJECT_ID, FIREBASE_MESSAGING_SENDER_ID, FIREBASE_APP_ID_IOS, FIREBASE_APP_ID_ANDROID  public push values; the build is refused without them
-# Blocked on the owner: an Apple Developer account with the app record io.cuesoft.apparule, and an Admin-role App Store Connect API key
-# (Xcode needs it to manage the distribution certificate and profile).
+# The changes job skips the build, as a named skipped job, when nothing under mobile/ or the store workflows changed since the
+# newest earlier release whose run of this workflow succeeded (.github/scripts/release-changes.sh); the first tag run builds.
+#
+# Runs in the Store environment, which admits only v* tags. cuesoft-iac declares it and publishes its secrets from Doppler apparule ci:
+#   ASC_KEY_P8                      the App Store Connect API key (.p8 text; Admin role, so Xcode can manage the distribution certificate and profile)
+#   ASC_KEY_ID, ASC_ISSUER_ID       that key's id and its issuer id
+# Repository variables (public): DD_APPLICATION_ID, DD_CLIENT_TOKEN (optional Datadog RUM; off without both) and
+#   FIREBASE_API_KEY, FIREBASE_PROJECT_ID, FIREBASE_MESSAGING_SENDER_ID, FIREBASE_APP_ID_IOS, FIREBASE_APP_ID_ANDROID (push; the build is refused without them).
 name: mobile-ios-store
 
 on:
-  workflow_dispatch:
+  release:
+    types: [released]
 
 permissions:
   contents: read
@@ -22,17 +25,64 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
-    name: mobile · iOS archive to TestFlight
-    if: github.ref == 'refs/heads/main'
-    runs-on: macos-latest
-    timeout-minutes: 90
+  changes:
+    name: mobile · iOS changes since the last release
+    if: ${{ github.event_name == 'release' && startsWith(github.ref, 'refs/tags/v') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      mobile: ${{ steps.changes.outputs.changed }}
+      reason: ${{ steps.changes.outputs.reason }}
     steps:
-      # The build number is the commit count of the checkout, so the history is needed.
-      - name: Checkout
+      - name: Checkout the release tag
         uses: actions/checkout@v7
         with:
+          ref: ${{ github.sha }}
           fetch-depth: 0
+
+      - name: Check the release is a vX.Y.Z tag on main
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: .github/scripts/assert-production-release.sh "$RELEASE_TAG"
+
+      - name: Find whether the app changed since the last release
+        id: changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          .github/scripts/release-changes.sh "$RELEASE_TAG" mobile-ios-store.yml mobile/ .github/workflows/mobile-android-store.yml .github/workflows/mobile-ios-store.yml >> "$GITHUB_OUTPUT"
+          cat "$GITHUB_OUTPUT"
+
+  skipped:
+    name: "mobile · iOS release skipped: ${{ needs.changes.outputs.reason }}"
+    needs: changes
+    if: ${{ github.event_name == 'release' && startsWith(github.ref, 'refs/tags/v') && needs.changes.outputs.mobile != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Record why the release was skipped
+        env:
+          REASON: ${{ needs.changes.outputs.reason }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: echo "### iOS ${RELEASE_TAG} not uploaded to TestFlight, ${REASON}" >> "$GITHUB_STEP_SUMMARY"
+
+  release:
+    name: mobile · iOS archive to TestFlight
+    needs: changes
+    if: ${{ github.event_name == 'release' && startsWith(github.ref, 'refs/tags/v') && needs.changes.outputs.mobile == 'true' }}
+    runs-on: macos-latest
+    environment: Store
+    timeout-minutes: 90
+    steps:
+      # The commit the changes job gated as the release tag on main.
+      - name: Checkout the release tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
 
       # macos-latest defaults to an older Xcode (26.6 on 13 Dec) whose Swift package graph crashed the archive;
       # local releases archive on Xcode 27, so take the newest stable Xcode on the image.
@@ -51,9 +101,14 @@ jobs:
         working-directory: mobile/flutter
         run: flutter pub get
 
-      # Store build numbers only rise; main's squashed history counts far below the 3504 already uploaded from local builds.
-      - name: Number the build above every earlier upload
-        run: echo "BUILD_NUMBER=$((4000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+      # The version name is the release (v1.2.13 ships as 1.2.13; common.sh refuses anything but MAJOR.MINOR.PATCH). Store
+      # build numbers only rise: 4000 plus the run number stays above the 3505 uploaded from local builds.
+      - name: Name the build after the release and number it above every earlier upload
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          echo "BUILD_NAME=${RELEASE_TAG#v}" >> "$GITHUB_ENV"
+          echo "BUILD_NUMBER=$((4000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
 
       - name: Write the prod environment file and refuse a build that carries dev switches
         env:

@@ -12,8 +12,8 @@
 | App id       | `io.cuesoft.apparule` on both platforms (the `prod` flavor)                                                                     |
 | Apple team   | `NRV8VYHXC8` (ruling C79), set in `ios/Flutter/prod.xcconfig`                                                                   |
 | Backend      | `API_URL` in `env/prod.json`, `https://api.apparule.com`                                                                        |
-| Version      | `version:` in `pubspec.yaml` (`MAJOR.MINOR.PATCH`)                                                                              |
-| Build number | the commit count of the checkout (`git rev-list --count HEAD`), one rising number for both stores; `BUILD_NUMBER=` overrides it. The store workflows set 4000 plus their run number, above the 3504 uploaded from local builds, because main's squashed history counts lower |
+| Version      | `version:` in `pubspec.yaml` (`MAJOR.MINOR.PATCH`); `BUILD_NAME=` overrides it, and the store workflows set it from the release tag (`v1.2.13` ships as `1.2.13`) |
+| Build number | locally, the commit count of the checkout (`git rev-list --count HEAD`); `BUILD_NUMBER=` overrides it. The store workflows set 4000 plus their own run number, above the 3504 (Play) and 3505 (TestFlight) uploaded from local builds; each store keeps its own rising sequence, and a re-run of a failed run reuses its number |
 
 `make mobile-store-env` writes `env/prod.json` with `API_URL` and
 `APPARULE_PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER`, and the Datadog RUM pair
@@ -69,25 +69,43 @@ local runs; `mobile-android-bundle` refuses a bundle the debug key signed.
 
 ### From GitHub Actions
 
-Both stores can also be released from a manual run on `main`, which calls the same
-`make` targets: `mobile-android-store.yml` (Actions, mobile-android-store, Run workflow;
-pick the Play track and release status) and `mobile-ios-store.yml`. Each needs these
-repository secrets and variables, created by the account owner and never by the workflow:
+There is no manual run. Publishing a `vX.Y.Z` release (never a draft or prerelease;
+only the `release-owners` team can create `v*` tags) starts both store workflows,
+which call the same `make` targets on the release commit:
 
-| Where                          | Name                                                                     | For                                                                                                                                                                                                               |
-| ------------------------------ | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Repository secrets             | `APPARULE_ANDROID_KEYSTORE_BASE64`, `APPARULE_ANDROID_KEYSTORE_PASSWORD` | the Android upload keystore                                                                                                                                                                                       |
-| Repository secrets             | `APPARULE_ANDROID_KEY_ALIAS`, `APPARULE_ANDROID_KEY_PASSWORD`            | its alias and key password                                                                                                                                                                                        |
-| Repository secret              | `ASC_KEY_P8`                                                             | the App Store Connect API key text                                                                                                                                                                                |
-| Repository variables           | `ASC_KEY_ID`, `ASC_ISSUER_ID`                                            | that key's id and issuer                                                                                                                                                                                          |
-| Production environment secrets | `PLAY_WORKLOAD_IDENTITY_PROVIDER`, `PLAY_SERVICE_ACCOUNT`                | written by cuesoft-iac: the Workload Identity provider that trusts this repo and the shared `cueprise-mobile-play@cuesoft-website.iam.gserviceaccount.com` account it impersonates (the Cueprise app uses it too) |
-| Repository variables, optional | `DD_APPLICATION_ID`, `DD_CLIENT_TOKEN`                                   | public Datadog RUM values; RUM stays off without both                                                                                                                                                             |
+| Workflow                   | Result                                                                                       |
+| -------------------------- | -------------------------------------------------------------------------------------------- |
+| `mobile-android-store.yml` | the signed bundle released to the Google Play `production` track as `completed`              |
+| `mobile-ios-store.yml`     | the signed archive uploaded to App Store Connect; it appears in TestFlight once processed     |
+
+Each names the build after the release (`v1.2.13` ships as `1.2.13`). Each first gates
+the tag (`assert-production-release.sh`: the release event, `vX.Y.Z`, a commit of `main`)
+and compares it with the newest earlier published release whose run of the same workflow
+succeeded (`release-changes.sh`). When nothing under `mobile/` or the two store workflows
+changed, it builds nothing and shows the job `mobile · Android release skipped: <reason>`
+(or the iOS one); the run still succeeds. The first tag run of each workflow builds.
+`make check-production-release` fails the build if either workflow gains a manual or any
+other trigger, checks out anything but the gated release commit, or reads a store secret
+outside its one job in the `Store` environment.
+
+Both build jobs run in the `Store` environment, which admits only `v*` tags. cuesoft-iac
+declares it (the apparule stack) and writes every secret in it; none is a repository secret:
+
+| Where                     | Name                                                                                                                                          | For                                                                                                                         |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Store environment secrets | `APPARULE_ANDROID_KEYSTORE_BASE64`, `APPARULE_ANDROID_KEYSTORE_PASSWORD`, `APPARULE_ANDROID_KEY_ALIAS`, `APPARULE_ANDROID_KEY_PASSWORD`         | the Android upload keystore, its passwords and alias, from Doppler `apparule` `ci`                                          |
+| Store environment secrets | `ASC_KEY_P8`, `ASC_KEY_ID`, `ASC_ISSUER_ID`                                                                                                   | the App Store Connect API key text, its id and issuer, from Doppler `apparule` `ci`                                         |
+| Store environment secrets | `PLAY_WORKLOAD_IDENTITY_PROVIDER`, `PLAY_SERVICE_ACCOUNT`                                                                                     | the Workload Identity provider that trusts this repo and the `apparule-mobile-play@apparule-website.iam.gserviceaccount.com` account it impersonates |
+| Repository variables      | `FIREBASE_API_KEY`, `FIREBASE_PROJECT_ID`, `FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_APP_ID_IOS`, `FIREBASE_APP_ID_ANDROID`                    | public push values; the build is refused without them                                                                       |
+| Repository variables      | `DD_APPLICATION_ID`, `DD_CLIENT_TOKEN`                                                                                                        | public Datadog RUM values, optional; RUM stays off without both                                                             |
 
 Still the owner's: the Play Console account with the app created, the upload keystore
 and its SHA-256 fingerprint registered, the service account invited to the console,
 and the Apple Developer account with the `io.cuesoft.apparule` record.
 
-Google Play takes only draft releases until the app is first published. If
+Google Play takes only draft releases until the app is first published, so the
+workflow's `completed` production release needs the app published (and the Play
+Console declarations, such as photo and video permissions, accepted) first. If
 the Play API cannot find the new app, upload the first bundle by hand in the
 Play Console (Test and release, Internal testing, Create new release); the API
 takes every one after it. Submitting for review stays a click in each console.
