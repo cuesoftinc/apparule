@@ -287,9 +287,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
         (state, blocked) => state.copyWith(
           items: <Post>[
             for (final p in state.items)
-              if (!blocked(p.designer.username) &&
-                  !deleted.contains(p.id))
-                p,
+              if (!blocked(p.designer.username) && !deleted.contains(p.id)) p,
           ],
         ),
       ),
