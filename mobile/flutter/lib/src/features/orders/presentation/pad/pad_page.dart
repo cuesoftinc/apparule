@@ -156,9 +156,7 @@ class PadNotice extends StatelessWidget {
     final type = context.appType;
     return DecoratedBox(
       decoration: BoxDecoration(
-        border: rule
-            ? Border(bottom: BorderSide(color: colors.lineHairline))
-            : null,
+        border: rule ? rowHairline(colors) : null,
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(

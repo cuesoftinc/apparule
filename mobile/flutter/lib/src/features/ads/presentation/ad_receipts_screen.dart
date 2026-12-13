@@ -7,6 +7,7 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/receipt_row.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
@@ -334,12 +335,12 @@ class _ReceiptBody extends StatelessWidget {
           style: type.caption.copyWith(color: colors.textSecondary),
         ),
         const SizedBox(height: AppSpaceTokens.s12),
-        AdSummaryRow(
-          label: context.l10n.copy040,
+        AppFlatRow.valueLine(
+          title: context.l10n.copy040,
           value: formatMoney(r.amountMinor, currency: r.currency),
         ),
-        AdSummaryRow(
-          label: vatLabel(context.l10n, r.vat),
+        AppFlatRow.valueLine(
+          title: vatLabel(context.l10n, r.vat),
           value: formatMoney(r.vat.amountMinor, currency: r.currency),
         ),
         if (reason != null)
@@ -358,8 +359,8 @@ class _ReceiptBody extends StatelessWidget {
         Row(
           children: <Widget>[
             Expanded(
-              child: AdSummaryRow(
-                label: context.l10n.ticketTotal,
+              child: AppFlatRow.valueLine(
+                title: context.l10n.ticketTotal,
                 emphasis: true,
                 value: formatMoney(r.totalMinor, currency: r.currency),
               ),

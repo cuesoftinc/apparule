@@ -9,11 +9,11 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_date_sheet.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_select.dart';
-import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/core/ui/app_time_sheet.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/confirm_sheet.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/focus_photo.dart';
 import 'package:apparule/src/core/ui/progress.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
@@ -332,9 +332,10 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
                 : null,
             onChanged: () => setState(() => _countryTouched = true),
           );
-    final guestList = _SwitchRow(
+    final guestList = AppFlatRow.toggle(
       title: l10n.eventCreateGuestList,
-      helper: l10n.eventCreateGuestListHelper,
+      detail: l10n.eventCreateGuestListHelper,
+      inset: 0,
       value: _guestList,
       onChanged: (v) => setState(() => _guestList = v),
     );
@@ -758,59 +759,6 @@ String defaultEventCountry({String? account, String? region}) {
 }
 
 /// A label, its helper line and a switch, as one tappable row.
-class _SwitchRow extends StatelessWidget {
-  const _SwitchRow({
-    required this.title,
-    required this.helper,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final String title;
-  final String helper;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    final type = context.appType;
-    return AppTapArea(
-      onPressed: () => onChanged(!value),
-      radius: BorderRadius.circular(context.appRadii.md),
-      semanticLabel: title,
-      builder: (context, state) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
-        child: Row(
-          spacing: AppSpaceTokens.s12,
-          children: <Widget>[
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: AppSpaceTokens.s4,
-                children: <Widget>[
-                  Text(
-                    title,
-                    style: type.label.copyWith(color: colors.textPrimary),
-                  ),
-                  Text(
-                    helper,
-                    style: type.caption.copyWith(color: colors.textSecondary),
-                  ),
-                ],
-              ),
-            ),
-            ExcludeSemantics(
-              child: IgnorePointer(
-                child: AppSwitch(value: value, onChanged: onChanged),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 class _CreateSkeleton extends StatelessWidget {
   const _CreateSkeleton({this.scrolls = true});

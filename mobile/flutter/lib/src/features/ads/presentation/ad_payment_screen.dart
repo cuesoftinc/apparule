@@ -2,6 +2,7 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/payment_box.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -169,12 +170,12 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
     );
     return <Widget>[
       const SizedBox(height: AppSpaceTokens.s8),
-      AdSummaryRow(
-        label: context.l10n.copy040,
+      AppFlatRow.valueLine(
+        title: context.l10n.copy040,
         value: formatMoney(c.budgetMinor, currency: c.currency),
       ),
-      AdSummaryRow(
-        label: vatLabel(context.l10n, vat),
+      AppFlatRow.valueLine(
+        title: vatLabel(context.l10n, vat),
         value: formatMoney(vat.amountMinor, currency: c.currency),
       ),
       if (vatReasonLine(vat) != null)
@@ -190,8 +191,8 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
             style: type.caption.copyWith(color: colors.textSecondary),
           ),
         ),
-      AdSummaryRow(
-        label: context.l10n.ticketTotal,
+      AppFlatRow.valueLine(
+        title: context.l10n.ticketTotal,
         emphasis: true,
         value: amount,
       ),

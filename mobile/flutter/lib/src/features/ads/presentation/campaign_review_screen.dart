@@ -8,6 +8,7 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/campaign_parts.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -304,7 +305,14 @@ class _Body extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpaceTokens.s8),
-          for (final (icon, text) in next) AdListRow(icon: icon, text: text),
+          for (final (icon, text) in next)
+            AppFlatRow(
+              icon: icon,
+              title: text,
+              chevron: false,
+              divider: true,
+              inset: AppSpaceTokens.s16,
+            ),
         ],
         const AppScreenTail(),
       ],

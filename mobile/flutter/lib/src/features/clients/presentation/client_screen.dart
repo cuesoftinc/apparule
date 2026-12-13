@@ -542,7 +542,7 @@ class _SessionRow extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 56),
       padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s12),
       decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: colors.lineHairline)),
+        border: rowHairline(colors),
       ),
       child: Row(
         children: <Widget>[

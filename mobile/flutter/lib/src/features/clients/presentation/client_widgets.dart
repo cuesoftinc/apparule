@@ -57,7 +57,7 @@ class ClientRow extends StatelessWidget {
               : state.hovered
               ? colors.overlayHover
               : Colors.transparent,
-          border: Border(bottom: BorderSide(color: colors.lineHairline)),
+          border: rowHairline(colors),
         ),
         child: Row(
           spacing: AppSpaceTokens.s12,
@@ -151,7 +151,7 @@ class ClientRowSkeleton extends StatelessWidget {
         vertical: AppSpaceTokens.s12,
       ),
       decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: colors.lineHairline)),
+        border: rowHairline(colors),
       ),
       child: const Row(
         spacing: AppSpaceTokens.s12,

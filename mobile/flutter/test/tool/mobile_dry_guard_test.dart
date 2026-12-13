@@ -73,6 +73,26 @@ void main() {
       );
     },
   );
+
+  test('list rows are AppFlatRow, switch rows are AppFlatRow.toggle', () {
+    _expectNoClass(
+      RegExp(r'class (AdListRow|AdSummaryRow|_GuestListRow)\b'),
+      'use AppFlatRow / AppFlatRow.valueLine',
+    );
+    const allowed = <String>{
+      'core/ui/flat_list.dart',
+      'core/ui/app_switch.dart',
+      'core/ui/list_group.dart',
+      'features/feed/presentation/composer_screen.dart',
+    };
+    final found = <String>[
+      for (final file in _libFiles())
+        if (!allowed.contains(_rel(file)) &&
+            file.readAsStringSync().contains('AppSwitch('))
+          _rel(file),
+    ];
+    expect(found, isEmpty, reason: 'a switch row is AppFlatRow.toggle');
+  });
 }
 
 void _expectNoClass(RegExp pattern, String reason) {

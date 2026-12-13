@@ -6,9 +6,9 @@ import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_select.dart';
-import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
@@ -227,10 +227,11 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
       ),
       if (_ticketedEvent case final event?) _TierSummary(event: event),
       const SizedBox(height: AppSpaceTokens.s8),
-      _SwitchRow(
+      AppFlatRow.toggle(
         icon: AppIcons.comment,
-        label: l10n.goLiveComments,
+        title: l10n.goLiveComments,
         value: _allowComments,
+        inset: AppSpaceTokens.s16,
         onChanged: (v) => setState(() => _allowComments = v),
       ),
       const SizedBox(height: AppSpaceTokens.s8),
@@ -455,42 +456,6 @@ class _TierSummary extends ConsumerWidget {
 }
 
 /// An icon, a label and a switch, the shape of the Figma setup rows.
-class _SwitchRow extends StatelessWidget {
-  const _SwitchRow({
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final IconData icon;
-  final String label;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
-      child: Row(
-        children: <Widget>[
-          const SizedBox(width: AppSpaceTokens.s16),
-          Icon(icon, size: AppIconTokens.sm, color: colors.textPrimary),
-          const SizedBox(width: AppSpaceTokens.s12),
-          Expanded(
-            child: Text(
-              label,
-              style: context.appType.body.copyWith(color: colors.textPrimary),
-            ),
-          ),
-          AppSwitch(value: value, onChanged: onChanged, semanticLabel: label),
-          const SizedBox(width: AppSpaceTokens.s8),
-        ],
-      ),
-    );
-  }
-}
 
 /// The camera preview of the setup page with its flip control.
 class _Preview extends StatelessWidget {

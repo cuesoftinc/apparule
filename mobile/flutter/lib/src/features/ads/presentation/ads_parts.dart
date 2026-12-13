@@ -1,7 +1,6 @@
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/campaign_row.dart';
 import 'package:apparule/src/core/ui/currency_picker.dart';
@@ -58,43 +57,6 @@ VoidCallback? campaignRowTap(
   return fallback;
 }
 
-/// A line of a list with an icon, the text and a hairline under it: the rows of
-/// What Happens Next, If You End It and How to Fix It.
-class AdListRow extends StatelessWidget {
-  const AdListRow({required this.icon, required this.text, super.key});
-
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    final type = context.appType;
-    return Container(
-      constraints: const BoxConstraints(minHeight: 56),
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpaceTokens.s16,
-        vertical: AppSpaceTokens.s8,
-      ),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: colors.lineHairline)),
-      ),
-      child: Row(
-        children: <Widget>[
-          Icon(icon, size: AppIconTokens.sm, color: colors.textPrimary),
-          const SizedBox(width: AppSpaceTokens.s12),
-          Expanded(
-            child: Text(
-              text,
-              style: type.body.copyWith(color: colors.textPrimary),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// The campaign row on top of the detail screens: picture, name, status and
 /// the spend line. Tapping goes to [onPressed] (the detail from the review
 /// screens), or nothing on the detail itself.
@@ -125,57 +87,6 @@ class CampaignHeaderRow extends ConsumerWidget {
     image: campaignImage(campaign),
     onPressed: onPressed,
   );
-}
-
-/// A label and a value on one line, under a hairline: the Review and Pay
-/// summary rows.
-class AdSummaryRow extends StatelessWidget {
-  const AdSummaryRow({
-    required this.label,
-    required this.value,
-    this.emphasis = false,
-    super.key,
-  });
-
-  final String label;
-  final String value;
-  final bool emphasis;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    final type = context.appType;
-    return Container(
-      constraints: const BoxConstraints(minHeight: 56),
-      padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: colors.lineHairline)),
-      ),
-      child: Row(
-        children: <Widget>[
-          Text(
-            label,
-            style: (emphasis ? type.label : type.body).copyWith(
-              color: emphasis ? colors.textPrimary : colors.textSecondary,
-            ),
-          ),
-          const SizedBox(width: AppSpaceTokens.s16),
-          Expanded(
-            child: Text(
-              value,
-              textAlign: TextAlign.end,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: (emphasis ? type.label : type.body).copyWith(
-                color: colors.textPrimary,
-                fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 /// "VAT 7.5%" and the reason, for an estimate, a payment or a receipt (C67).

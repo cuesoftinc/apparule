@@ -86,9 +86,7 @@ class PersonRow extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 68),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            border: divider
-                ? Border(bottom: BorderSide(color: colors.lineHairline))
-                : null,
+            border: divider ? rowHairline(colors) : null,
           ),
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: horizontalInset),

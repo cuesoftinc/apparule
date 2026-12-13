@@ -20,6 +20,7 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/currency_picker.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/money_input.dart';
@@ -1219,25 +1220,25 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
         ],
       ),
       const SizedBox(height: AppSpaceTokens.s16),
-      AdSummaryRow(label: context.l10n.copy035, value: audience),
-      AdSummaryRow(
-        label: context.l10n.copy013,
+      AppFlatRow.valueLine(title: context.l10n.copy035, value: audience),
+      AppFlatRow.valueLine(
+        title: context.l10n.copy013,
         value: context.l10n.adsReviewDates(
           '${_start.day}',
           _dateText(_end),
           startTime,
         ),
       ),
-      AdSummaryRow(
-        label: context.l10n.requestBudgetLabel,
+      AppFlatRow.valueLine(
+        title: context.l10n.requestBudgetLabel,
         value: formatMoney(minor, currency: _currency),
       ),
-      AdSummaryRow(
-        label: vatLabel(context.l10n, vat),
+      AppFlatRow.valueLine(
+        title: vatLabel(context.l10n, vat),
         value: formatMoney(vat.amountMinor, currency: _currency),
       ),
-      AdSummaryRow(
-        label: context.l10n.ticketTotal,
+      AppFlatRow.valueLine(
+        title: context.l10n.ticketTotal,
         emphasis: true,
         value: formatMoney(minor + vat.amountMinor, currency: _currency),
       ),
