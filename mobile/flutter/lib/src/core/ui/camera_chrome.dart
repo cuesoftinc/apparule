@@ -1,9 +1,10 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/camera_card.dart';
-import 'package:apparule/src/core/ui/media_action.dart';
+import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -161,10 +162,11 @@ class CameraMode extends StatelessWidget {
 
 /// CameraChrome — the Figma `Camera Chrome` set (277:2285): everything
 /// drawn over the live viewfinder for a Story (photo to 15 s) or a Reel
-/// (to 20 s). Close top left, the elapsed chip top centre, the tool stack
-/// under the close, the hint, the mode strip, the shutter ([shutter] slot,
-/// an `AppShutterButton`) with the gallery thumb and a flip control either
-/// side. A tool with no `onPressed`, or the flip with no [onFlip], is not
+/// (to 20 s). Close top left (the shared on-media [AppHeader]), the elapsed
+/// chip top centre, the tool stack under the close, the hint, then one row
+/// on one centre line (the gallery tile left, the [shutter] slot centred,
+/// the flip right) with the mode strip beneath it, as Instagram lays it out.
+/// A tool with no `onPressed`, or the flip with no [onFlip], is not
 /// drawn: a control that does nothing is left out. The viewfinder and its
 /// scrims are behind it. The bottom controls sit [bottomInset] above the
 /// screen edge (Figma 68 iOS, 131 Android).
@@ -217,9 +219,7 @@ class CameraChrome extends StatelessWidget {
   /// around the [CameraWindowLayout.card] instead of over it.
   final CameraWindowLayout? window;
 
-  Widget _close(BuildContext context) => MediaAction(
-    kind: MediaActionKind.close,
-    layout: MediaActionLayout.rail,
+  Widget _close(BuildContext context) => AppCloseButton(
     onPressed: onClose,
     semanticLabel: context.l10n.storyCloseLabel,
   );
@@ -288,25 +288,38 @@ class CameraChrome extends StatelessWidget {
   Widget _modes() =>
       CameraMode(modes: modes, selected: selectedMode, onSelect: onMode);
 
+  /// The last-photo tile Instagram puts bottom left: a rounded square, the
+  /// picture when there is one, the image glyph otherwise.
   Widget _gallery(BuildContext context) {
     final colors = context.appColors;
+    final radius = BorderRadius.circular(context.appRadii.md);
     return SizedBox.square(
       dimension: 48,
       child: AppTapArea(
         onPressed: onGallery,
-        radius: BorderRadius.circular(context.appRadii.full),
+        radius: radius,
         semanticLabel: context.l10n.storyGalleryLabel,
-        builder: (context, state) => SizedBox.square(
-          dimension: 48,
-          child: galleryImage == null
-              ? Icon(
-                  AppIcons.image,
-                  size: AppIconTokens.md,
-                  color: colors.textOnMedia,
-                )
-              : ClipOval(
-                  child: Image(image: galleryImage!, fit: BoxFit.cover),
-                ),
+        builder: (context, state) => DecoratedBox(
+          decoration: BoxDecoration(
+            color: colors.glassPill,
+            borderRadius: radius,
+            border: Border.all(color: colors.textOnMedia, width: 1.5),
+          ),
+          child: ClipRRect(
+            borderRadius: radius,
+            child: galleryImage == null
+                ? Icon(
+                    AppIcons.image,
+                    size: AppIconTokens.md,
+                    color: colors.textOnMedia,
+                  )
+                : Image(
+                    image: galleryImage!,
+                    fit: BoxFit.cover,
+                    width: 48,
+                    height: 48,
+                  ),
+          ),
         ),
       ),
     );
@@ -338,21 +351,25 @@ class CameraChrome extends StatelessWidget {
     if (layout != null) return _windowChrome(context, layout);
     return Stack(
       children: <Widget>[
-        PositionedDirectional(
-          start: 8,
-          top: topInset + 2,
-          child: _close(context),
+        Positioned(
+          left: 0,
+          right: 0,
+          top: topInset,
+          child: AppHeader(
+            style: AppHeaderStyle.onMedia,
+            leading: _close(context),
+          ),
         ),
         if (elapsedLabel != null)
           Positioned(
             left: 0,
             right: 0,
-            top: topInset + 12,
+            top: topInset + 15,
             child: Center(child: _elapsed(context)),
           ),
         PositionedDirectional(
-          start: 8,
-          top: topInset + 58,
+          start: AppLayoutTokens.topBarInset,
+          top: topInset + AppLayoutTokens.topBarHeight + 2,
           child: Column(
             spacing: AppSpaceTokens.s8,
             children: <Widget>[
@@ -373,8 +390,6 @@ class CameraChrome extends StatelessWidget {
                 _hint(context),
                 const SizedBox(height: 19),
               ],
-              _modes(),
-              const SizedBox(height: 18),
               SizedBox(
                 width: double.infinity,
                 height: 72,
@@ -384,10 +399,12 @@ class CameraChrome extends StatelessWidget {
                     shutter,
                     PositionedDirectional(start: 22, child: _gallery(context)),
                     if (onFlip != null)
-                      PositionedDirectional(end: 18, child: _flip(context)),
+                      PositionedDirectional(end: 22, child: _flip(context)),
                   ],
                 ),
               ),
+              const SizedBox(height: 12),
+              _modes(),
             ],
           ),
         ),

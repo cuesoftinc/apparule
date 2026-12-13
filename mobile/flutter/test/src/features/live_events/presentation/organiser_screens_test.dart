@@ -3,7 +3,7 @@ import 'package:apparule/src/core/data/height_unit_controller.dart'
 import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/event_card.dart';
-import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/features/live_events/data/live_repository_fake.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
@@ -94,7 +94,7 @@ Event _host(String id, EventStatus status, {DateTime? startsAt}) => event(
 );
 
 final Finder editEventControl = find.byWidgetPredicate(
-  (w) => w is AppTapArea && w.semanticLabel == 'Edit Event',
+  (w) => w is AppIconButton && w.semanticLabel == 'Edit Event',
 );
 
 void main() {

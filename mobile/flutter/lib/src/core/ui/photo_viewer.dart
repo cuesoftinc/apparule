@@ -1,8 +1,6 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
-import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/app_icons.dart';
-import 'package:apparule/src/core/ui/icon_button.dart';
+import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -70,27 +68,24 @@ class _PhotoViewerState extends State<PhotoViewer> {
             ),
           ),
           SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpaceTokens.s8),
-              child: Row(
-                children: <Widget>[
-                  AppIconButton(
-                    icon: AppIcons.close,
-                    size: AppIconButtonSize.l,
-                    style: AppIconButtonStyle.glass,
-                    semanticLabel: l10n.chatPhotoViewerClose,
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                  const Spacer(),
-                  if (widget.photos.length > 1)
-                    Text(
-                      l10n.chatPhotoIndex(_index + 1, widget.photos.length),
-                      style: const TextStyle(color: AppFixedColors.mediaWhite),
-                    ),
-                  const Spacer(),
-                  const SizedBox(width: 44),
-                ],
+            bottom: false,
+            child: AppHeader(
+              style: AppHeaderStyle.onMedia,
+              leading: AppCloseButton(
+                semanticLabel: l10n.chatPhotoViewerClose,
+                onPressed: () => Navigator.of(context).pop(),
               ),
+              center: widget.photos.length > 1
+                  ? Center(
+                      child: Text(
+                        l10n.chatPhotoIndex(_index + 1, widget.photos.length),
+                        style: const TextStyle(
+                          color: AppFixedColors.mediaWhite,
+                        ),
+                      ),
+                    )
+                  : null,
+              trailing: const SizedBox(width: 48),
             ),
           ),
         ],

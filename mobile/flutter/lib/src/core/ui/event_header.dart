@@ -5,6 +5,7 @@ import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/date_block.dart';
 import 'package:apparule/src/core/ui/focus_photo.dart';
+import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -111,7 +112,6 @@ class EventCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.appColors;
     return Stack(
       fit: StackFit.expand,
       children: <Widget>[
@@ -121,54 +121,28 @@ class EventCover extends StatelessWidget {
           AppPhoto(image: cover)
         else
           FocusPhoto(image: cover),
-        if (onBack != null)
-          PositionedDirectional(
-            start: AppSpaceTokens.s8,
+        if (onBack != null || onMore != null)
+          Positioned(
+            left: 0,
+            right: 0,
             top: 0,
-            bottom: 0,
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Semantics(
-                button: true,
-                label: backLabel ?? context.l10n.screenBackLabel,
-                child: AppTapArea(
-                  onPressed: onBack,
-                  radius: BorderRadius.circular(context.appRadii.full),
-                  semanticLabel: backLabel ?? context.l10n.screenBackLabel,
-                  builder: (context, state) => SizedBox(
-                    width: 44,
-                    height: 44,
-                    child: Icon(
-                      AppIcons.chevronLeft,
-                      size: AppIconTokens.md,
-                      color: colors.textOnMedia,
+            child: AppHeader(
+              style: AppHeaderStyle.onMedia,
+              leading: onBack == null
+                  ? null
+                  : AppBackButton(
+                      onMedia: true,
+                      semanticLabel: backLabel ?? context.l10n.screenBackLabel,
+                      onPressed: onBack,
                     ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        if (onMore != null)
-          PositionedDirectional(
-            end: AppSpaceTokens.s8,
-            top: 0,
-            bottom: 0,
-            child: Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: AppTapArea(
-                onPressed: onMore,
-                radius: BorderRadius.circular(context.appRadii.full),
-                semanticLabel: moreLabel ?? context.l10n.uiAMore,
-                builder: (context, state) => SizedBox(
-                  width: 44,
-                  height: 44,
-                  child: Icon(
-                    moreIcon,
-                    size: AppIconTokens.md,
-                    color: colors.textOnMedia,
-                  ),
-                ),
-              ),
+              trailing: onMore == null
+                  ? null
+                  : AppHeaderButton(
+                      icon: moreIcon,
+                      onMedia: true,
+                      semanticLabel: moreLabel ?? context.l10n.uiAMore,
+                      onPressed: onMore,
+                    ),
             ),
           ),
       ],

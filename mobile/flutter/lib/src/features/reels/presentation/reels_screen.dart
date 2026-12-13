@@ -721,10 +721,8 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
       style: AppHeaderStyle.reels,
       // The rail carries Create from medium windows up.
       leading: widget.standalone
-          ? AppIconButton(
-              icon: AppIcons.arrowBack,
-              size: AppIconButtonSize.l,
-              style: AppIconButtonStyle.bare,
+          ? AppBackButton(
+              onMedia: true,
               iconColor: ink,
               semanticLabel: l10n.screenBackLabel,
               onPressed: () => leaveScreen(context),

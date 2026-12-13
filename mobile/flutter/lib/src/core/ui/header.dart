@@ -36,6 +36,11 @@ enum AppHeaderStyle {
 
   /// Chat Group: back, stacked avatars with name and member count, more.
   chatGroup,
+
+  /// Over a picture or video (story creator and viewer, Reel and Live
+  /// capture, full-screen media): the same three slots in on-media ink, no
+  /// surface of its own.
+  onMedia,
 }
 
 /// AppHeader — the Figma `Header` set (18:223), Platform iOS and Android.
@@ -122,6 +127,20 @@ class AppHeader extends StatelessWidget {
   bool get _social =>
       style != AppHeaderStyle.largeTitle && style != AppHeaderStyle.inline;
 
+  /// Every top bar's leading and trailing control sits [AppLayoutTokens
+  /// .topBarInset] in from the edge, in a [AppLayoutTokens.touchTarget]
+  /// box centred on the row's [AppLayoutTokens.topBarHeight].
+  Widget _slot(Widget? child, {required bool end, double? width}) => SizedBox(
+    width: width ?? sideSlot,
+    height: AppLayoutTokens.topBarHeight,
+    child: Align(
+      alignment: end
+          ? AlignmentDirectional.centerEnd
+          : AlignmentDirectional.centerStart,
+      child: child,
+    ),
+  );
+
   /// The Figma chat `Header` (538:27627): 56 px on the surface with a
   /// hairline under it, the 44 px back button, the person or group and the
   /// 44 px more button, 4 px in from the left and 8 px from the right.
@@ -137,8 +156,8 @@ class AppHeader extends StatelessWidget {
         child: IntrinsicHeight(
           child: Padding(
             padding: const EdgeInsetsDirectional.only(
-              start: AppSpaceTokens.s4,
-              end: AppSpaceTokens.s8,
+              start: AppLayoutTokens.topBarInset,
+              end: AppLayoutTokens.topBarInset,
             ),
             child: Row(
               spacing: AppSpaceTokens.s4,
@@ -150,7 +169,7 @@ class AppHeader extends StatelessWidget {
                     semanticLabel: backLabel!,
                   )
                 else
-                  const SizedBox(width: AppSpaceTokens.s8),
+                  const SizedBox(width: AppLayoutTokens.touchTarget),
                 Expanded(
                   child: Align(
                     alignment: AlignmentDirectional.centerStart,
@@ -172,7 +191,8 @@ class AppHeader extends StatelessWidget {
     }
     final colors = Theme.of(context).extension<AppColors>()!;
     final typography = Theme.of(context).extension<AppTypography>()!;
-    final onMedia = style == AppHeaderStyle.reels;
+    final onMedia =
+        style == AppHeaderStyle.reels || style == AppHeaderStyle.onMedia;
     final chat =
         style == AppHeaderStyle.chat || style == AppHeaderStyle.chatGroup;
     final ink = onMedia ? colors.textOnMedia : colors.textPrimary;
@@ -210,29 +230,51 @@ class AppHeader extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 56),
         child: IntrinsicHeight(
           child: Padding(
-            padding: const EdgeInsetsDirectional.only(
-              start: AppSpaceTokens.s4,
-              end: AppSpaceTokens.s8,
+            padding: const EdgeInsetsDirectional.symmetric(
+              horizontal: AppLayoutTokens.topBarInset,
             ),
             child: Row(
               spacing: AppSpaceTokens.s4,
               children: <Widget>[
-                SizedBox(width: 44, child: lead),
+                _slot(lead, end: false, width: AppLayoutTokens.touchTarget),
                 Expanded(
                   child: Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: mid,
                   ),
                 ),
-                SizedBox(
-                  width: 44,
-                  child: Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: _chipped(context),
-                  ),
+                _slot(
+                  _chipped(context),
+                  end: true,
+                  width: AppLayoutTokens.touchTarget,
                 ),
               ],
             ),
+          ),
+        ),
+      );
+    }
+
+    // Over media: the leading control, the content from its left edge, the
+    // actions at the right; the trailing slot is as wide as its controls.
+    if (style == AppHeaderStyle.onMedia) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppLayoutTokens.topBarInset,
+        ),
+        child: SizedBox(
+          height: AppLayoutTokens.topBarHeight,
+          child: Row(
+            children: <Widget>[
+              _slot(lead, end: false, width: AppLayoutTokens.touchTarget),
+              Expanded(
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: mid,
+                ),
+              ),
+              ?trailing,
+            ],
           ),
         ),
       );
@@ -250,23 +292,15 @@ class AppHeader extends StatelessWidget {
       height: rowHeight,
       child: Row(
         children: <Widget>[
-          SizedBox(width: sideSlot, child: lead),
+          _slot(lead, end: false),
           Expanded(child: Center(child: mid)),
-          SizedBox(
-            width: sideSlot,
-            child: Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: _chipped(context),
-            ),
-          ),
+          _slot(_chipped(context), end: true),
         ],
       ),
     );
     return Padding(
       padding: EdgeInsets.symmetric(
-        horizontal: style == AppHeaderStyle.home
-            ? AppSpaceTokens.s4
-            : AppSpaceTokens.s8,
+        horizontal: AppLayoutTokens.topBarInset,
         vertical: profile ? AppSpaceTokens.s4 : 0,
       ),
       child: Column(
@@ -330,12 +364,11 @@ extension on AppHeader {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
     final typography = theme.extension<AppTypography>()!;
-    final ios = resolved.isIos;
     const slotHeight = AppLayoutTokens.topBarHeight;
     final fullSlot = trailingWidth < AppLayoutTokens.touchTarget
         ? AppLayoutTokens.touchTarget
         : trailingWidth;
-    final inset = ios ? AppSpaceTokens.s20 : AppSpaceTokens.s12;
+    const inset = AppLayoutTokens.topBarInset;
     final text =
         (style == AppHeaderStyle.largeTitle ? heading : null) ?? title ?? '';
     final titleStyle = typography.barTitle.copyWith(color: colors.textPrimary);
@@ -368,7 +401,7 @@ extension on AppHeader {
     return Padding(
       padding: EdgeInsets.symmetric(
         horizontal: inset,
-        vertical: ios ? 0 : AppSpaceTokens.s2,
+        vertical: resolved.isIos ? 0 : AppSpaceTokens.s2,
       ),
       // A pane mid-transition can be narrower than the two slots: they
       // share what is there (a third each at most) and never overflow.
@@ -617,9 +650,50 @@ Widget _dimWhenTappable({
   required Widget child,
 }) => enabled ? appDim(state, child) : child;
 
-/// AppBackButton — the one back button: on iOS a round glass chip with a
-/// hairline ring and a faint shadow, as iPhone Instagram draws it; on Android
-/// the bare arrow. [iconColor] is for ink on a picture.
+/// AppHeaderButton — the one leading or trailing control of every top bar: a
+/// [AppLayoutTokens.touchTarget] square holding one glyph. On iOS it is a
+/// round glass chip, as iPhone Instagram draws it; on Android and over media
+/// ([onMedia], on-media ink) the bare glyph. [iconColor] is for ink on a
+/// picture.
+class AppHeaderButton extends StatelessWidget {
+  const AppHeaderButton({
+    required this.icon,
+    required this.onPressed,
+    required this.semanticLabel,
+    this.platform,
+    this.iconColor,
+    this.onMedia = false,
+    super.key,
+  });
+
+  final IconData icon;
+  final VoidCallback? onPressed;
+  final String semanticLabel;
+  final AppPlatform? platform;
+  final Color? iconColor;
+  final bool onMedia;
+
+  @override
+  Widget build(BuildContext context) {
+    return _glassRound(
+      context,
+      platform,
+      onMedia: onMedia,
+      AppIconButton(
+        icon: icon,
+        plain: true,
+        size: AppIconButtonSize.l,
+        iconColor:
+            iconColor ?? (onMedia ? context.appColors.textOnMedia : null),
+        onPressed: onPressed,
+        semanticLabel: semanticLabel,
+      ),
+    );
+  }
+}
+
+/// AppBackButton — the one back button: the chevron on iOS, the arrow on
+/// Android.
 class AppBackButton extends StatelessWidget {
   const AppBackButton({
     required this.onPressed,
@@ -637,22 +711,42 @@ class AppBackButton extends StatelessWidget {
   final bool onMedia;
 
   @override
-  Widget build(BuildContext context) {
-    final ios = AppPlatform.resolve(context, platform).isIos;
-    return _glassRound(
-      context,
-      platform,
-      onMedia: onMedia,
-      AppIconButton(
-        icon: ios ? AppIcons.chevronLeft : AppIcons.arrowBack,
-        plain: true,
-        size: AppIconButtonSize.l,
-        iconColor: iconColor,
-        onPressed: onPressed,
-        semanticLabel: semanticLabel,
-      ),
-    );
-  }
+  Widget build(BuildContext context) => AppHeaderButton(
+    icon: AppPlatform.resolve(context, platform).isIos
+        ? AppIcons.chevronLeft
+        : AppIcons.arrowBack,
+    onPressed: onPressed,
+    semanticLabel: semanticLabel,
+    platform: platform,
+    iconColor: iconColor,
+    onMedia: onMedia,
+  );
+}
+
+/// AppCloseButton — the one close control of a top bar: the X in the leading
+/// slot of a full-screen flow.
+class AppCloseButton extends StatelessWidget {
+  const AppCloseButton({
+    required this.onPressed,
+    required this.semanticLabel,
+    this.platform,
+    this.onMedia = true,
+    super.key,
+  });
+
+  final VoidCallback? onPressed;
+  final String semanticLabel;
+  final AppPlatform? platform;
+  final bool onMedia;
+
+  @override
+  Widget build(BuildContext context) => AppHeaderButton(
+    icon: AppIcons.close,
+    onPressed: onPressed,
+    semanticLabel: semanticLabel,
+    platform: platform,
+    onMedia: onMedia,
+  );
 }
 
 /// On iOS a header button is a round chip of native Liquid Glass, as iPhone

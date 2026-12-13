@@ -4,7 +4,6 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -15,6 +14,7 @@ import 'package:apparule/src/core/ui/broadcast_parts.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/floating_composer_host.dart';
 import 'package:apparule/src/core/ui/focus_photo.dart';
+import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/live_badge.dart';
 import 'package:apparule/src/core/ui/live_chat_parts.dart';
 import 'package:apparule/src/core/ui/look_tag_chip.dart';
@@ -860,32 +860,17 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
     unawaited(_read());
   }
 
-  Widget _reportButton(BuildContext context, LiveStream stream) => AppTapArea(
-    onPressed: () => unawaited(_reportStream(stream)),
-    radius: BorderRadius.circular(context.appRadii.full),
-    semanticLabel: context.l10n.reportMoreLabel,
-    builder: (context, state) => SizedBox.square(
-      dimension: 44,
-      child: Icon(
-        AppIcons.more,
-        size: AppIconTokens.md,
-        color: context.appColors.textOnMedia,
-      ),
-    ),
-  );
+  Widget _reportButton(BuildContext context, LiveStream stream) =>
+      AppHeaderButton(
+        icon: AppIcons.more,
+        onMedia: true,
+        onPressed: () => unawaited(_reportStream(stream)),
+        semanticLabel: context.l10n.reportMoreLabel,
+      );
 
-  Widget _closeButton(BuildContext context) => AppTapArea(
+  Widget _closeButton(BuildContext context) => AppCloseButton(
     onPressed: () => leaveScreen(context),
-    radius: BorderRadius.circular(context.appRadii.full),
     semanticLabel: context.l10n.liveViewerClose,
-    builder: (context, state) => SizedBox.square(
-      dimension: 44,
-      child: Icon(
-        AppIcons.close,
-        size: AppIconTokens.md,
-        color: context.appColors.textOnMedia,
-      ),
-    ),
   );
 
   Widget _chat(BuildContext context, List<LiveComment> shown) {
