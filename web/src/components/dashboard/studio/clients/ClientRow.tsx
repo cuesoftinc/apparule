@@ -16,8 +16,8 @@ import {
 import { ListRow } from "@/components/ui/ListRow";
 import { useT } from "@/i18n/I18nProvider";
 
-const ROW =
-  "flex min-h-[72px] w-full items-center gap-3 border-b border-border px-page py-3 md:px-3";
+const ROW_BOX = "min-h-[72px] border-b border-border px-page py-3 md:px-3";
+const ROW = `flex w-full items-center gap-3 ${ROW_BOX}`;
 
 export function ClientRow({ client }: { client: Client }) {
   const badge = shareBadge(client);
@@ -25,7 +25,7 @@ export function ClientRow({ client }: { client: Client }) {
     <ListRow
       href={`/dashboard/studio/clients/${client.id}`}
       data-testid="client-row"
-      className={ROW}
+      className={ROW_BOX}
       leading={
         <span aria-hidden className="size-11 shrink-0">
           <DefaultAvatarArt />
