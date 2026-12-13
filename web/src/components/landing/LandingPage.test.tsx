@@ -54,6 +54,18 @@ describe("LandingPage", () => {
     ]);
   });
 
+  it("offers the five-language pick above the footer, and a forward chevron mirrors in RTL", () => {
+    const { container } = render(<LandingPage />);
+    const strip = screen.getByTestId("public-language");
+    expect(within(strip).getAllByRole("button")).toHaveLength(5);
+    expect(
+      strip.compareDocumentPosition(container.querySelector("footer")!) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const chevron = container.querySelector('[data-glyph="chevron-right"]');
+    expect(chevron?.getAttribute("class")).toContain("rtl:rotate-180");
+  });
+
   it("every in-page link lands on a section that exists", () => {
     const { container } = render(<LandingPage />);
     const anchors = [
