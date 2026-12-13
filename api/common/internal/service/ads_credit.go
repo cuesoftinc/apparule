@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log/slog"
 	"time"
 
@@ -217,8 +216,9 @@ func (s *Services) settleAdCredit(ctx context.Context, tx pgx.Tx, m outcomeMsg) 
 			return err
 		}
 	}
+	shown := adMoney(m.AdAmount.Amount, m.AdAmount.Currency)
 	return notify(ctx, tx, note{To: c.AccountID, Kind: "ad_ended", PayloadRef: c.ID, RefKind: "campaign", Money: m.AdAmount,
-		Text: ads.CreditReturned(adMoney(m.AdAmount.Amount, m.AdAmount.Currency), c.Name), Email: true})
+		Msg: func(lang string) string { return ads.CreditReturnedIn(lang, shown, c.Name) }, Email: true})
 }
 
 // clawBackCredit takes back the credit a charge returned when Apple then took
@@ -353,10 +353,10 @@ func (s *Services) cutCampaign(ctx context.Context, tx pgx.Tx, c *repository.AdC
 		left -= take
 	}
 	c.BudgetMinor = max(c.BudgetMinor-cut, c.SpentMinor, 1)
-	text := fmt.Sprintf("Apple refunded a purchase that paid for credit already used on %s, so the ad is paused", c.Name)
+	text := say("n.ad_credit_clawback_paused", "name", c.Name)
 	if c.BudgetMinor <= c.SpentMinor {
 		c.Status, c.PausedReason = "budget_used", nil
-		text = fmt.Sprintf("Apple refunded a purchase that paid for credit already used on %s, so its budget is used up", c.Name)
+		text = say("n.ad_credit_clawback_used", "name", c.Name)
 	} else {
 		paused := "dispute"
 		c.Status, c.PausedReason = "paused", &paused

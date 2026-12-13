@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"time"
@@ -388,13 +387,13 @@ func (s *Services) onAppleRefund(ctx context.Context, tx pgx.Tx, nid uuid.UUID, 
 	// A budget is at least one minor unit, so a campaign whose every payment was refunded keeps that one and has nothing left to serve.
 	c.BudgetMinor = max(c.BudgetMinor-back, c.SpentMinor, 1)
 	c.PendingBudgetMinor = nil
-	text := fmt.Sprintf("Apple refunded the payment for %s, so its budget was reduced", c.Name)
+	text := say("n.ad_apple_refund_reduced", "name", c.Name)
 	live := c.Status == "active" || c.Status == "scheduled" || c.Status == "paused"
 	switch {
 	case ch.Kind == "budget" && live:
 		paused := "dispute"
 		c.Status, c.PausedReason = "paused", &paused
-		text = fmt.Sprintf("Apple refunded the payment for %s, so the ad is paused", c.Name)
+		text = say("n.ad_apple_refund_paused", "name", c.Name)
 	case c.BudgetMinor <= c.SpentMinor && live:
 		c.Status, c.PausedReason = "budget_used", nil
 	}
