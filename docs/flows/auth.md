@@ -44,11 +44,13 @@
 - API calls send `Authorization: Bearer <JWT>` (HS256, `JWT_SECRET`, lifetime
   `JWT_ACCESS_TTL`) or the session cookie. Cookie requests must come from
   `WEB_URL` or a `WEB_ORIGINS` entry (Origin and Fetch Metadata check).
-- `POST /api/v1/auth/logout` clears the cookie and ends the session (the
-  account's session epoch moves on, only if the token's epoch is still the
-  account's: a token an earlier logout already ended clears the cookie and
-  changes nothing, so it cannot sign the person out of a newer session); the web
-  client then purges local caches. Unsaved capture drafts warn.
+- `POST /api/v1/auth/logout` clears the cookie and ends this device's session
+  only (the token's id is refused until the token and its clock leeway lapse),
+  so the person's other devices stay signed in; the web client then purges
+  local caches. `?scope=all` moves the account's session epoch instead and
+  ends every session, and answers `401 session_invalid` for a token whose
+  session was already ended or whose epoch is stale. Unsaved capture drafts
+  warn.
 - **Session restore [Decided 2026-07-22, platform-neutral]**: restore
   resolves **before either surface routes**: web calls `GET /api/v1/me` with
   the session cookie before dashboard routes render. A failed restore reads
