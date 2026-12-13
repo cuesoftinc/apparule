@@ -119,7 +119,11 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(_loadLatestPhoto());
+    // The camera's own prompt resumes the app too; the first read waits.
+    if (state == AppLifecycleState.resumed &&
+        _camera != _CameraState.starting) {
+      unawaited(_loadLatestPhoto());
+    }
   }
 
   /// Fills the gallery tile with the newest photo. The first open asks for
