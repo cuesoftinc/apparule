@@ -89,6 +89,9 @@ type Services struct {
 	// Presence counts live viewers and carries pings to api/realtime; nil uses a
 	// process-local one (no Redis).
 	Presence Presence
+	// SettleLive applies the live provider's answers waiting on the results lane, within a few seconds; nil
+	// where the consumers run on their own.
+	SettleLive func(ctx context.Context)
 	// Slotter is the ads domain's feed seam; nil serves no sponsored cards.
 	Slotter Slotter
 	// ServeCampaign turns an ad's serve id into its campaign id for a report;

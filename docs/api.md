@@ -152,6 +152,7 @@ WebSocket frames (JSON, pointer-only; the client always fetches the body over RE
 | server → client | `{"t":"typing","conversation_id","account_id"}` | ephemeral, never stored |
 | server → client | `{"t":"live.state","live_id","status","viewers"}` | stream status and the viewer count, at most once a second |
 | server → client | `{"t":"live.comments","live_id"}` | new comments exist; fetch since the cursor (coalesced to one a second) |
+| server → client | `{"t":"subscribed","live_id"}` | the room is listening: reread the stream and the comments, anything published before this was missed |
 | server → client | `{"t":"live.hearts","live_id","count"}` | ephemeral heart bursts |
 | server → client | `{"t":"goodbye","reason":"ticket_expired\|replaced\|blocked"}` | reconnect with a new ticket (or stop) |
 | client → server | `{"t":"typing","conversation_id"}` · `{"t":"subscribe","live_id"}` · `{"t":"unsubscribe","live_id"}` · `{"t":"hearts","live_id","count"}` | at most 4 frames a second per socket |

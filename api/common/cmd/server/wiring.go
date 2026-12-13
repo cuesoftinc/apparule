@@ -27,6 +27,7 @@ type lane interface {
 	Drain(ctx context.Context, budget time.Duration) (bool, error)
 	Running() bool
 	Run(ctx context.Context) error
+	Topic() string
 }
 
 // publisher is the outbox publisher as the server runs it: outbox.Publisher.

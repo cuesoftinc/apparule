@@ -72,6 +72,7 @@ type fakeLane struct {
 	caught  bool
 	err     error
 	running bool
+	topic   string
 	budgets []time.Duration
 	runs    int
 	// gate, when set, makes Drain wait until every lane's drain has started.
@@ -90,6 +91,8 @@ func (l *fakeLane) Drain(_ context.Context, budget time.Duration) (bool, error) 
 }
 
 func (l *fakeLane) Running() bool { return l.running }
+
+func (l *fakeLane) Topic() string { return l.topic }
 
 func (l *fakeLane) Run(ctx context.Context) error {
 	l.mu.Lock()
