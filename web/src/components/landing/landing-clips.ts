@@ -55,18 +55,18 @@ export const CLIPS: Record<ClipId, Clip> = {
     alt: N_(
       "The Body Capture screen: a front photo with the outline guide and Ready to Capture",
     ),
-    stage: "picture",
-    picture: "capture",
+    stage: "recording",
+    picture: null,
     seconds: 8,
   },
   measurements: {
     id: "measurements",
     device: "iphone",
     alt: N_(
-      "The Your Measurements sheet: 18 measurements in inches, one to verify, and Measure Again",
+      "The Your Measurements screen: a list of measurements and Save to Vault",
     ),
-    stage: "picture",
-    picture: "measurements",
+    stage: "recording",
+    picture: null,
     seconds: 8,
   },
   body: {

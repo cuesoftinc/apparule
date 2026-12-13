@@ -14854,11 +14854,11 @@
     "ar": "شاشة تصوير الجسم: صورة أمامية مع دليل الإطار وعبارة «جاهز للالتقاط»"
   },
   "lnTheYourMeasurementsScreenA": {
-    "en": "The Your Measurements sheet: 18 measurements in inches, one to verify, and Measure Again",
-    "fr": "La fiche Vos mensurations : 18 mensurations en pouces, une à vérifier, et « Mesurer à nouveau »",
-    "pt": "A folha As tuas medidas: 18 medidas em polegadas, uma por verificar, e Medir novamente",
-    "sw": "Karatasi ya Vipimo vyako: vipimo 18 kwa inchi, kimoja cha kuthibitisha, na Pima tena",
-    "ar": "ورقة مقاساتك: 18 مقاسًا بالبوصة، واحد منها للتحقق، وزر «قِس من جديد»"
+    "en": "The Your Measurements screen: a list of measurements and Save to Vault",
+    "fr": "L’écran Vos mensurations : la liste des mensurations et « Enregistrer dans le coffre »",
+    "pt": "O ecrã As tuas medidas: uma lista de medidas e Guardar no cofre",
+    "sw": "Skrini ya Vipimo vyako: orodha ya vipimo na Hifadhi kwenye hifadhi",
+    "ar": "شاشة مقاساتك: قائمة بالمقاسات وزر «حفظ في الخزنة»"
   },
   "lnYourBodyThe3DBody": {
     "en": "Your Body: the 3D body from the front with the bust, waist and hip lines and their values",
