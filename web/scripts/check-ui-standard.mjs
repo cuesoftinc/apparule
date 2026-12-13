@@ -169,7 +169,7 @@ const COPY_HOME =
  * declare it. */
 const FOLDED = {
   BannerRow: "src/components/ui/NoticeRow.tsx",
-  Notice: "src/components/reels/ReelsScreen.tsx",
+  Notice: "-",
   PaneError: "-",
   AdsState: "-",
   VaultDialog: "-",

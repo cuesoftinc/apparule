@@ -36,17 +36,6 @@
   }
 }
 
-@keyframes noticeIn {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 .slideNext {
   animation: slideNext 240ms var(--ap-ease-standard) both;
 }
@@ -59,15 +48,10 @@
   animation: heartBurst 700ms var(--ap-ease-standard) forwards;
 }
 
-.notice {
-  animation: noticeIn 200ms var(--ap-ease-standard) both;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .slideNext,
   .slidePrev,
-  .heart,
-  .notice {
+  .heart {
     animation: none;
   }
 }
