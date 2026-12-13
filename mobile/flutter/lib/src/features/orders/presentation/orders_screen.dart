@@ -18,6 +18,7 @@ import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_image.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/status_pill.dart';
 import 'package:apparule/src/core/ui/trailing_cap.dart';
 import 'package:apparule/src/core/utils/money.dart';
@@ -88,10 +89,12 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
           role: _role ?? defaultOrderRole(value.items),
           onRole: (role) => setState(() => _role = role),
         ),
-        AsyncError() => AppLoadFailed(
-          message: l10n.screenLoadFailed,
-          retryLabel: l10n.screenRetry,
-          onRetry: () => ref.invalidate(ordersViewModelProvider),
+        AsyncError() => Center(
+          child: StateMessage.loadFailed(
+            context,
+            message: l10n.screenLoadFailed,
+            onRetry: () => ref.invalidate(ordersViewModelProvider),
+          ),
         ),
         _ => const _OrdersSkeleton(),
       },

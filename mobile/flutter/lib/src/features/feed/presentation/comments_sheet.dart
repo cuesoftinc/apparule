@@ -6,8 +6,8 @@ import 'package:apparule/src/core/paging/paged_notifier.dart';
 import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/ui/comment_row.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
-import 'package:apparule/src/core/ui/error_state.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
@@ -141,9 +141,12 @@ class CommentsBody extends ConsumerWidget {
       ),
       error: (_, _) => SizedBox(
         height: 240,
-        child: ErrorState(
-          message: context.l10n.copy073,
-          onRetry: () => ref.invalidate(commentsForProvider(subject)),
+        child: Center(
+          child: StateMessage.loadFailed(
+            context,
+            message: context.l10n.copy073,
+            onRetry: () => ref.invalidate(commentsForProvider(subject)),
+          ),
         ),
       ),
       data: (pages) => pages.items.isEmpty

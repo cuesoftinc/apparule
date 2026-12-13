@@ -5,7 +5,6 @@ import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
-import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/bar_scroll.dart';
 import 'package:apparule/src/core/ui/button.dart';
@@ -338,58 +337,6 @@ class _TopInset extends StatelessWidget {
         padding: media.padding.copyWith(top: top > 0 ? top : null),
       ),
       child: child,
-    );
-  }
-}
-
-/// AppLoadFailed — the error state of a screen: a quiet alert glyph, one
-/// line and a secondary retry button, centred in the body.
-class AppLoadFailed extends StatelessWidget {
-  const AppLoadFailed({
-    required this.message,
-    required this.retryLabel,
-    required this.onRetry,
-    super.key,
-  });
-
-  final String message;
-  final String retryLabel;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final typography = theme.extension<AppTypography>()!;
-
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppLayoutTokens.pageMargin,
-          vertical: AppLayoutTokens.sectionGap,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          spacing: AppLayoutTokens.itemGap,
-          children: <Widget>[
-            Icon(
-              AppIcons.alert,
-              size: AppIconTokens.lg,
-              color: colors.stateDanger,
-            ),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: typography.body.copyWith(color: colors.textSecondary),
-            ),
-            Button(
-              label: retryLabel,
-              kind: ButtonKind.secondary,
-              onPressed: onRetry,
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

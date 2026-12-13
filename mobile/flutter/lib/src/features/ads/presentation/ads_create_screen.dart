@@ -26,6 +26,7 @@ import 'package:apparule/src/core/ui/money_input.dart';
 import 'package:apparule/src/core/ui/reel_grid_tile.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/step_indicator.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
@@ -694,10 +695,12 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
                           const DesignerOnboardingRoute().push<void>(context),
                     ))
             : _editFailed
-            ? AppLoadFailed(
-                message: context.l10n.copy022,
-                retryLabel: context.l10n.screenRetry,
-                onRetry: () => context.pop(),
+            ? Center(
+                child: StateMessage.loadFailed(
+                  context,
+                  message: context.l10n.copy022,
+                  onRetry: () => context.pop(),
+                ),
               )
             : _loadingEdit
             ? ListView(

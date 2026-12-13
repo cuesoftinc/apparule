@@ -26,6 +26,7 @@ import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_row.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/status_pill.dart';
 import 'package:apparule/src/core/ui/timeline_connector.dart';
 import 'package:apparule/src/core/ui/toast.dart';
@@ -118,10 +119,13 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
             onCta: () => const OrdersRoute().go(context),
             padding: const EdgeInsets.only(bottom: kHomeIndicatorZone),
           ),
-        AsyncError() => AppLoadFailed(
-          message: context.l10n.screenLoadFailed,
-          retryLabel: context.l10n.screenRetry,
-          onRetry: () => ref.invalidate(orderDetailViewModelProvider(orderId)),
+        AsyncError() => Center(
+          child: StateMessage.loadFailed(
+            context,
+            message: context.l10n.screenLoadFailed,
+            onRetry: () =>
+                ref.invalidate(orderDetailViewModelProvider(orderId)),
+          ),
         ),
         _ => const _OrderDetailSkeleton(),
       },

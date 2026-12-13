@@ -10,10 +10,10 @@ import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/error_state.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_text.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -103,10 +103,12 @@ class _MeasurementSharingScreenState
       final pages = shares.value;
       final items = pages?.items;
       if (shares.hasError && pages == null) {
-        return ErrorState(
-          message: l10n.sharingLoadError,
-          retryLabel: l10n.screenRetry,
-          onRetry: () => ref.invalidate(measurementSharesProvider),
+        return Center(
+          child: StateMessage.loadFailed(
+            context,
+            message: l10n.sharingLoadError,
+            onRetry: () => ref.invalidate(measurementSharesProvider),
+          ),
         );
       }
       if (pages == null || items == null) {

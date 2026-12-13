@@ -301,12 +301,13 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen> {
         kind: EmptyStateKind.tryOnBody,
         onCta: () => unawaited(_takeMeasurements()),
       ),
-      TryOnPhase.failed => FitStateMessage(
-        line: state.failure == TryOnFailure.timeout
+      TryOnPhase.failed => StateMessage.loadFailed(
+        context,
+        message: state.failure == TryOnFailure.timeout
             ? l10n.tryOnFitTimeoutLine
             : l10n.tryOnErrorLine,
-        ctaLabel: l10n.tryOnErrorCta,
-        onCta: _vm.reload,
+        retryLabel: l10n.tryOnErrorCta,
+        onRetry: _vm.reload,
       ),
       _ => null,
     };

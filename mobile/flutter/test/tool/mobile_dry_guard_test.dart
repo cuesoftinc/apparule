@@ -39,4 +39,19 @@ void main() {
       expect(found, isEmpty, reason: 'use showConfirmSheet / ConfirmSheet');
     },
   );
+
+  test('error and empty states are StateMessage, never a second class', () {
+    final found = <String>[];
+    final own = RegExp(
+      r'class (ErrorState|AppLoadFailed|FitStateMessage)\b',
+    );
+    for (final file in _libFiles()) {
+      if (own.hasMatch(file.readAsStringSync())) found.add(_rel(file));
+    }
+    expect(
+      found,
+      isEmpty,
+      reason: 'use StateMessage / StateMessage.loadFailed',
+    );
+  });
 }

@@ -10,13 +10,13 @@ import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/confirm_sheet.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
-import 'package:apparule/src/core/ui/error_state.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/share_origin.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_text.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
@@ -77,10 +77,13 @@ class ClientScreen extends ConsumerWidget {
                   kind: EmptyStateKind.clientNotFound,
                   onBack: back,
                 )
-              : ErrorState(
-                  message: l10n.clientDetailError,
-                  retryLabel: l10n.screenRetry,
-                  onRetry: () => ref.invalidate(clientDetailProvider(clientId)),
+              : Center(
+                  child: StateMessage.loadFailed(
+                    context,
+                    message: l10n.clientDetailError,
+                    onRetry: () =>
+                        ref.invalidate(clientDetailProvider(clientId)),
+                  ),
                 ),
         ),
       ),

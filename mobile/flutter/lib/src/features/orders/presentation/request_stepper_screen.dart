@@ -21,6 +21,7 @@ import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/list_group.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/status_pill.dart';
 import 'package:apparule/src/core/ui/step_indicator.dart';
 import 'package:apparule/src/core/ui/step_slide.dart';
@@ -489,11 +490,13 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
       actionPlacement: AppActionPlacement.endOfContent,
       body: switch (state) {
         AsyncData() => step!.body,
-        AsyncError() => AppLoadFailed(
-          message: l10n.screenLoadFailed,
-          retryLabel: l10n.screenRetry,
-          onRetry: () =>
-              ref.invalidate(requestViewModelProvider(widget.postId)),
+        AsyncError() => Center(
+          child: StateMessage.loadFailed(
+            context,
+            message: l10n.screenLoadFailed,
+            onRetry: () =>
+                ref.invalidate(requestViewModelProvider(widget.postId)),
+          ),
         ),
         _ => const _StepperSkeleton(),
       },
