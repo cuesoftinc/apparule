@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.9] - 2026-12-13
+
+### Fixed
+
+- Live comments, viewer counts and chat stay connected instead of dropping.
+
 ## [1.2.8] - 2026-12-13
 
 ### Fixed
