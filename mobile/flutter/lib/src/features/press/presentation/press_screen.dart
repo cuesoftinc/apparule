@@ -285,7 +285,7 @@ class _PressBodyState extends ConsumerState<_PressBody> {
     return PagedChildrenView<Accreditation>(
       state: loaded,
       notifier: ref.read(myAccreditationsProvider.notifier),
-      skeleton: const SkeletonFlatRow(),
+      skeleton: const AppFlatRowSkeleton(),
       screenInsets: false,
       children: children,
     );

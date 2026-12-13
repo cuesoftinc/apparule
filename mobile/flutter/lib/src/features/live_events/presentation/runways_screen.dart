@@ -511,16 +511,16 @@ class _RunwaysSkeleton extends StatelessWidget {
           section: (index, span) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              const LiveSectionHeadSkeleton(action: true),
+              const AppSectionHeadSkeleton(action: true),
               RunwayTilesSkeleton(across: span),
             ],
           ),
         )
       else ...const <Widget>[
-        LiveSectionHeadSkeleton(action: true),
+        AppSectionHeadSkeleton(action: true),
         RunwayTilesSkeleton(),
       ],
-      const LiveSectionHeadSkeleton(width: 120, action: true),
+      const AppSectionHeadSkeleton(action: true),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
         child: RunwayWeekGrid(

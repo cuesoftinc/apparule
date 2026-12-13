@@ -7,7 +7,6 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
-import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
@@ -113,7 +112,7 @@ class _Orders extends ConsumerWidget {
       AsyncValue(:final value?) => PagedChildrenView<WholesaleOrder>(
         state: value,
         notifier: ref.read(wholesaleOrdersProvider.notifier),
-        skeleton: const SkeletonFlatRow(value: true),
+        skeleton: const AppFlatRowSkeleton(value: true),
         padding: EdgeInsets.zero,
         screenInsets: false,
         systemPadding: true,
@@ -137,7 +136,7 @@ class _Orders extends ConsumerWidget {
         title: l10n.wholesaleOrdersLoadFailed,
         onRetry: () => ref.invalidate(wholesaleOrdersProvider),
       ),
-      _ => const SkeletonFlatRows(rows: 8, value: true),
+      _ => const AppFlatSkeleton(value: true),
     };
   }
 }
@@ -158,7 +157,7 @@ class _Samples extends ConsumerWidget {
       AsyncValue(:final value?) => PagedChildrenView<SampleRequest>(
         state: value,
         notifier: ref.read(sampleRequestsProvider.notifier),
-        skeleton: const SkeletonFlatRow(value: true),
+        skeleton: const AppFlatRowSkeleton(value: true),
         padding: EdgeInsets.zero,
         screenInsets: false,
         systemPadding: true,
@@ -184,7 +183,7 @@ class _Samples extends ConsumerWidget {
         title: l10n.wholesaleOrdersLoadFailed,
         onRetry: () => ref.invalidate(sampleRequestsProvider),
       ),
-      _ => const SkeletonFlatRows(rows: 8, value: true),
+      _ => const AppFlatSkeleton(value: true),
     };
   }
 }

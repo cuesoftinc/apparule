@@ -6,6 +6,7 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/choice_row.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
@@ -288,8 +289,8 @@ class _TiersSkeleton extends StatelessWidget {
           SkeletonTextBar(style: type.bodyStrong, width: 80),
           const Column(
             children: <Widget>[
-              SkeletonFlatRow(icon: false),
-              SkeletonFlatRow(icon: false),
+              AppFlatRowSkeleton(icon: false),
+              AppFlatRowSkeleton(icon: false),
             ],
           ),
           SizedBox(

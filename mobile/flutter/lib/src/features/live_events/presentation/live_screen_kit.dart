@@ -259,36 +259,6 @@ class LiveChipsSkeleton extends StatelessWidget {
   );
 }
 
-/// A section head before it loads: the head's 48 px band, 16 px sides, a
-/// title bar and, with [action], the See All bar at the end.
-class LiveSectionHeadSkeleton extends StatelessWidget {
-  const LiveSectionHeadSkeleton({
-    this.width = 96,
-    this.action = false,
-    super.key,
-  });
-
-  final double width;
-  final bool action;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 48,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
-      child: Row(
-        children: <Widget>[
-          LiveBar(width: width, height: 16),
-          if (action) ...<Widget>[
-            const Spacer(),
-            const LiveBar(width: 48, height: 12),
-          ],
-        ],
-      ),
-    ),
-  );
-}
-
 /// A seed or served picture as an image provider, or null when empty.
 ImageProvider<Object>? livePicture(String url) => seedMediaImageOrNull(url);
 

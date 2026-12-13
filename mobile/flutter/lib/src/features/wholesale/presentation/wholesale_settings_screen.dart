@@ -41,7 +41,7 @@ class WholesaleSettingsScreen extends ConsumerWidget {
         _ => LiveFormSkeleton(
           intro: 2,
           fields: <Widget>[
-            const SkeletonFlatRow(),
+            const AppFlatRowSkeleton(),
             const SkeletonLabeledField(),
             const SkeletonLabeledField(labelWidth: 80),
             SkeletonLabeledField(

@@ -43,7 +43,7 @@ class InquiriesScreen extends ConsumerWidget {
         AsyncValue(:final value?) => PagedChildrenView<Inquiry>(
           state: value,
           notifier: ref.read(inquiriesProvider.notifier),
-          skeleton: const SkeletonFlatRow(value: true),
+          skeleton: const AppFlatRowSkeleton(value: true),
           padding: EdgeInsets.zero,
           screenInsets: false,
           systemPadding: true,
@@ -65,7 +65,7 @@ class InquiriesScreen extends ConsumerWidget {
           title: l10n.inquiriesLoadFailedTitle,
           onRetry: () => ref.invalidate(inquiriesProvider),
         ),
-        _ => const SkeletonFlatRows(rows: 8, value: true),
+        _ => const AppFlatSkeleton(value: true),
       },
     );
   }

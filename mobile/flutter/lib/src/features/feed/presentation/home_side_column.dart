@@ -5,7 +5,6 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/person_row_skeleton.dart';
-import 'package:apparule/src/core/ui/section_head_skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -87,7 +86,7 @@ class HomeSideColumn extends ConsumerWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                const SectionHeadSkeleton(),
+                const AppSectionHeadSkeleton(),
                 for (var i = 0; i < _suggestedShown; i++)
                   const PersonRowSkeleton(),
               ],

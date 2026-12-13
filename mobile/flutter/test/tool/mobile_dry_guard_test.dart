@@ -61,6 +61,18 @@ void main() {
       'use PersonRow with a trailing slot',
     );
   });
+
+  test(
+    'flat-list skeletons are AppFlatRowSkeleton and AppSectionHeadSkeleton',
+    () {
+      _expectNoClass(
+        RegExp(
+          r'class (SkeletonFlatRows?|SectionHeadSkeleton|LiveSectionHeadSkeleton|_FlatRowSkeleton)\b',
+        ),
+        'use AppFlatRowSkeleton / AppSectionHeadSkeleton / AppFlatSkeleton',
+      );
+    },
+  );
 }
 
 void _expectNoClass(RegExp pattern, String reason) {

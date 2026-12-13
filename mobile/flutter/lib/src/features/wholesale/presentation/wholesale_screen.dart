@@ -647,7 +647,7 @@ class _CollectionSkeleton extends StatelessWidget {
     final type = context.appType;
     Widget look() => Column(
       children: <Widget>[
-        const SkeletonFlatRow(value: true, chevron: false),
+        const AppFlatRowSkeleton(value: true, end: AppFlatSkeletonEnd.none),
         Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(
             AppSpaceTokens.s16,
@@ -684,10 +684,10 @@ class _CollectionSkeleton extends StatelessWidget {
           SkeletonTextBar(style: type.body),
           const SizedBox(height: AppSpaceTokens.s16),
           const SkeletonPillButton(),
-          const LiveSectionHeadSkeleton(width: 72),
+          const AppSectionHeadSkeleton(width: 72),
           look(),
           look(),
-          const LiveSectionHeadSkeleton(),
+          const AppSectionHeadSkeleton(),
           SkeletonTextBar(style: type.body, width: 200),
           const SizedBox(height: AppSpaceTokens.s12),
           SkeletonLabeledField(
