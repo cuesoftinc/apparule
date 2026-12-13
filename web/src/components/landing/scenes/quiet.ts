@@ -40,12 +40,21 @@ export function pageIsQuiet(): boolean {
   return !touching && performance.now() - last >= QUIET_MS;
 }
 
-/** Resolves once the page is quiet (at once on a page that has not been touched), or when `signal` aborts. */
-export function whenScrollQuiet(signal?: AbortSignal): Promise<void> {
+/**
+ * Resolves once the page is quiet (at once on a page that has not been touched), when `signal` aborts, or
+ * after `maxWaitMs` at the latest: a visitor who scrolls without stopping still gets the scenes, not only
+ * their posters (owner, 13 Dec 2026).
+ */
+export function whenScrollQuiet(
+  signal?: AbortSignal,
+  maxWaitMs = Number.POSITIVE_INFINITY,
+): Promise<void> {
   attach();
+  const until = performance.now() + maxWaitMs;
   return new Promise((resolve) => {
     const check = () => {
-      if (signal?.aborted || pageIsQuiet()) resolve();
+      if (signal?.aborted || pageIsQuiet() || performance.now() >= until)
+        resolve();
       else setTimeout(check, POLL_MS);
     };
     // a macrotask first: the step before this one has finished and the page has painted

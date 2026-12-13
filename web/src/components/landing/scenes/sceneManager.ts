@@ -118,6 +118,10 @@ export function sceneProgress(track: HTMLElement, stage: HTMLElement): number {
   );
 }
 
+/** The longest the engine's start, and each step of its build, waits for the page to stop scrolling. */
+const START_WAIT_MS = 1500;
+const STEP_WAIT_MS = 400;
+
 const live = new Set<Live>();
 let engine: Engine | null = null;
 let loading: AbortController | null = null;
@@ -233,8 +237,8 @@ async function startEngine() {
   loading = abort;
   claimGl(glHolder);
   try {
-    // the engine's code and its models wait for a page that is not being scrolled
-    await whenScrollQuiet(abort.signal);
+    // the engine's code and its models wait for a page that is not being scrolled, a moment at most
+    await whenScrollQuiet(abort.signal, START_WAIT_MS);
     const { createEngine } = await import("./engine");
     const lite = matchMedia(PHONE_QUERY).matches;
     const created = await createEngine({
@@ -242,7 +246,7 @@ async function startEngine() {
       lite,
       onDirty: markAllDirty,
       signal: abort.signal,
-      ready: () => whenScrollQuiet(abort.signal),
+      ready: () => whenScrollQuiet(abort.signal, STEP_WAIT_MS),
     });
     if (abort.signal.aborted) {
       created.dispose();
@@ -301,6 +305,18 @@ function start() {
     },
     { rootMargin: "250% 0px 250% 0px" },
   );
+  // the engine and its models start once the page has loaded and gone idle, not when the scenes come near:
+  // a visitor scrolling down at reading pace reaches them before a build begun 2.5 screens ahead finishes
+  const idle = () => {
+    const run = () => {
+      if (live.size) void startEngine();
+    };
+    if ("requestIdleCallback" in window)
+      window.requestIdleCallback(run, { timeout: 2500 });
+    else setTimeout(run, 1200);
+  };
+  if (document.readyState === "complete") idle();
+  else window.addEventListener("load", idle, { once: true });
   resizer = new ResizeObserver(markAllDirty);
   const onScroll = () => schedule();
   const onTheme = () => markAllDirty();
