@@ -12,7 +12,7 @@ from PIL import Image
 from . import __version__
 from .assets import makehuman_dir
 from .body import BodyGeometry, build_geometry, compute_tangents, split_uv_vertices, vertex_normals
-from .character import head_frame, match_skin, sculpt
+from .character import head_frame, match_skin, meet_at_neck, retone, sculpt
 from .character import load as load_character
 from .garments import build_garments, knit_tile
 from .gltf import GltfBuilder
@@ -102,7 +102,7 @@ def _head_primitive(gltf, geom, faces, normals, character, texture_size, jpeg_qu
                 "roughnessFactor": 1.0,
                 "metallicRoughnessTexture": {"index": (orm := tex(character.orm, "skin_head_occlusion_roughness", jpeg_quality))},
             },
-            "normalTexture": {"index": tex(character.normal, "skin_head_normal", min(98, jpeg_quality + 4)), "scale": 1.0},
+            "normalTexture": {"index": tex(character.normal, "skin_head_normal", 82), "scale": 1.0},
             "occlusionTexture": {"index": orm, "strength": 0.9},
             "extensions": extensions,
         }
@@ -137,7 +137,7 @@ def build_glb(
     """Write the body to `path` and return its metadata (measurements, sizes, params)."""
     geom = geometry or build_geometry(params, height_cm)
     params = geom.params
-    character = load_character(params.character) if params.character else None
+    character = retone(load_character(params.character), params.skin_tone) if params.character else None
     if character is not None and geom.character is None:
         geom = sculpt(geom, character)
     body_faces = geom.faces[geom.part != 1]
@@ -148,6 +148,7 @@ def build_glb(
     skin = skin or make_skin_maps(geom, texture_size, ao=ao)
     if character is not None:
         skin.albedo = match_skin(skin.albedo, character)
+        character = meet_at_neck(character, skin.albedo)
     gltf = GltfBuilder(f"apparule body3d {__version__}")
 
     # --- skin ---
@@ -334,9 +335,11 @@ def build_glb(
         )
         pos = fit_proxy(lash, geom.full_vertices_native)
         children.append(gltf.add_node("eyelashes", mesh=gltf.add_mesh("eyelashes", [_proxy_primitive(lash, pos, mat)])))
-    cards = build_cards(geom, character) if (character is not None and hair) else None
+    cards = (
+        build_cards(geom, character, rgb=None if params.hair_colour == "black" else hair_rgb(params.hair_colour)) if (character is not None and hair and not params.hair) else None
+    )
     if cards is not None:
-        tex = gltf.add_texture(gltf.add_image(_png(Image.fromarray(cards.atlas, "RGBA")), "image/png", "hair_cards"))
+        tex = gltf.add_texture(gltf.add_image(_png(Image.fromarray(cards.atlas, "RGBA").quantize(colors=256, method=Image.Quantize.FASTOCTREE)), "image/png", "hair_cards"))
         mat = gltf.add_material(
             {
                 "name": "hair",

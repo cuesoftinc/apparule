@@ -2,6 +2,7 @@ import 'package:apparule/src/app/di.dart';
 import 'package:apparule/src/core/data/api_errors.dart' show NoAccessError;
 import 'package:apparule/src/core/ui/profile_tabs.dart' show ProfileTab;
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
+import 'package:apparule/src/features/feed/data/deleted_posts.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
 import 'package:apparule/src/features/feed/domain/feed_item.dart';
@@ -380,6 +381,19 @@ void main() {
         _posts(await container.read(_following.future)).map((p) => p.id),
         contains(created.id),
       );
+      expect(container.read(deletedPostsProvider), isNot(contains(created.id)));
+    });
+
+    test('a delete hides the post for every list from the tap', () async {
+      final created = await container
+          .read(engagementActionsProvider.notifier)
+          .createPost(caption: 'Gone at once', media: media);
+
+      final pending = container
+          .read(engagementActionsProvider.notifier)
+          .deletePost(created.id);
+      expect(container.read(deletedPostsProvider), contains(created.id));
+      await pending;
     });
   });
 }

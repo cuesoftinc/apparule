@@ -38,11 +38,15 @@ void main() {
     expect(find.text(first.displayName), findsWidgets);
     expect(find.text('Reels'), findsOneWidget);
     expect(find.text('Following'), findsWidgets);
-    expect(find.bySemanticsLabel('Sound off'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('Sound on'),
+      findsOneWidget,
+      reason: 'the Reels tab plays with sound, as Instagram does',
+    );
 
-    await tester.tap(find.bySemanticsLabel('Sound off'));
+    await tester.tap(find.bySemanticsLabel('Sound on'));
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.bySemanticsLabel('Sound on'), findsOneWidget);
+    expect(find.bySemanticsLabel('Sound off'), findsOneWidget);
 
     await tester.tap(find.bySemanticsLabel('Like').first);
     await tester.pump(const Duration(milliseconds: 100));

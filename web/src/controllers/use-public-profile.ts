@@ -30,7 +30,11 @@ import {
 import { postsRepo } from "@/models/repositories/posts-repo";
 import { profilesRepo } from "@/models/repositories/profiles-repo";
 import { useOnBlockChange } from "./block-events";
-import { useOnPostDeleted } from "./post-events";
+import {
+  useOnPostDeleted,
+  useOnPostDeleteSettled,
+  useOnPostRestored,
+} from "./post-events";
 import { useMorePages, type MorePagesView } from "./use-more-pages";
 import { usePagedList } from "./use-paged-list";
 
@@ -216,8 +220,10 @@ export function usePublicProfile(username: string, expectSelf = false) {
   useOnPostDeleted((postId) => {
     setPosts((prev) => prev.filter((p) => p.id !== postId));
     setSaved((prev) => prev.filter((p) => p.id !== postId));
-    setAttempt((n) => n + 1);
   });
+
+  // A delete that failed: the grids and counts read again.
+  useOnPostRestored(() => setAttempt((n) => n + 1));
 
   /** Re-read the header counts without a loading state (after a list follow). */
   const refresh = useCallback(async () => {
@@ -229,6 +235,8 @@ export function usePublicProfile(username: string, expectSelf = false) {
       // keep the drawn header; the next load converges it
     }
   }, [username]);
+
+  useOnPostDeleteSettled(() => void refresh());
 
   /** Optimistic follow/unfollow with follower-count tick (MI-7 + MI-18). */
   const toggleFollow = useCallback(async () => {
@@ -354,11 +362,14 @@ export function useProfileTiles(
     idOf: (tile) => `${tile.kind}-${tile.id}`,
     fetchPage: (cursor) => readTiles(username, tab, cursor),
   });
-  const { reload } = list;
+  const { reload, setItems } = list;
   // A block or unblock re-reads the tab: the server drops the blocked pair's
   // Reels and reposted looks.
   useOnBlockChange(reload);
-  useOnPostDeleted(reload);
+  useOnPostDeleted((postId) =>
+    setItems((tiles) => tiles.filter((t) => t.id !== postId)),
+  );
+  useOnPostRestored(reload);
 
   const state: ProfileTilesState = list.loading
     ? { status: "loading" }

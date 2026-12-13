@@ -9,11 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- Events have a searchable Country field that starts from your own country.
-- Hosts can show the guest list to ticket and RSVP holders, off by default.
-- Privacy settings gain Appear on Guest Lists, on by default.
-- Not Interested hides a post at once, with Undo, on the feed, Explore and Reels.
-- For You ranks the designer and style of a post you hid lower for a while.
+### Changed
+
+- The Reels tab now opens with sound on.
+
+### Fixed
+
+- Authors can delete their own posts on the app and web.
+- Deleting a post twice no longer reports an error.
+- Deleting a post removes its like and comment notifications.
+- Orders keep their picture after the designer deletes the post.
+- A declined order on a deleted post no longer offers another request.
+- Order cards show a placeholder when the look picture is missing.
 
 ## [1.2.9] - 2026-12-13
 

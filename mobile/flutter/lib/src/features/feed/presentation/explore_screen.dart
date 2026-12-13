@@ -27,6 +27,7 @@ import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/price_conversion.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
+import 'package:apparule/src/features/feed/data/deleted_posts.dart';
 import 'package:apparule/src/features/feed/domain/designer_summary.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/presentation/designer_row.dart';
@@ -278,6 +279,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     final type = context.appType;
     final searching = _query.isNotEmpty;
     final rail = ref.watch(runwayRailProvider);
+    final deleted = ref.watch(deletedPostsProvider);
     final explore = withoutNotInterestedValue<PagedState<Post>>(
       withoutBlocked<PagedState<Post>>(
         ref.watch(exploreViewModelProvider(_args)),
@@ -285,7 +287,9 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
         (state, blocked) => state.copyWith(
           items: <Post>[
             for (final p in state.items)
-              if (!blocked(p.designer.username)) p,
+              if (!blocked(p.designer.username) &&
+                  !deleted.contains(p.id))
+                p,
           ],
         ),
       ),
@@ -779,9 +783,7 @@ class _Results extends ConsumerWidget {
               _gridSides(
                 context,
                 SliverGrid(
-                  gridDelegate: photoGridDelegate(
-                    columns: _columnsOf(context),
-                  ),
+                  gridDelegate: photoGridDelegate(columns: _columnsOf(context)),
                   delegate: SliverChildBuilderDelegate(
                     childCount: value.items.length,
                     (context, index) => ReelGridTile(

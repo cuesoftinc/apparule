@@ -21,11 +21,12 @@ RUN if [ "$WITH_MODEL" = "true" ]; then \
 
 # Only weights.py is copied first, so the weights layer is rebuilt only when a pinned revision changes.
 COPY api/moderation/classifier/weights.py ./fetch_weights.py
-RUN if [ "$WITH_MODEL" = "true" ]; then python fetch_weights.py /models; fi && rm fetch_weights.py
+# The weights belong to the service user: the hub library reads and writes its tree cache under /models at load.
+RUN useradd -m -u 10001 appuser && mkdir -p /models && if [ "$WITH_MODEL" = "true" ]; then python fetch_weights.py /models; fi && chown -R appuser /models && rm fetch_weights.py
 
 COPY api/moderation/ ./
 COPY api/common/contract/*.schema.json ./contract/
-RUN useradd -m -u 10001 appuser && chown -R appuser /app
+RUN chown -R appuser /app
 COPY --from=gcr.io/datadoghq/serverless-init:1 /datadog-init /app/datadog-init
 USER appuser
 

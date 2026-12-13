@@ -25,10 +25,12 @@ import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/visible_fraction.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
+import 'package:apparule/src/core/video/feed_sound.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/presentation/ad_sheets.dart';
 import 'package:apparule/src/features/ads/presentation/ad_tracking.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
+import 'package:apparule/src/features/feed/data/deleted_posts.dart';
 import 'package:apparule/src/features/feed/domain/feed_item.dart';
 import 'package:apparule/src/features/feed/presentation/curated_feed_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/feed_page_layout.dart';
@@ -178,6 +180,7 @@ class _HomeList extends ConsumerWidget {
       homeFeedWithoutBlocked(
         ref.watch(homeFeedListProvider(tab)),
         ref.watch(blockedAuthorsProvider),
+        deleted: ref.watch(deletedPostsProvider),
       ),
       ref.watch(notInterestedPostsProvider),
       (pages, hidden) => pages.copyWith(
@@ -405,9 +408,8 @@ class _WideHomeList extends ConsumerWidget {
             onLoadMore: () => unawaited(
               ref.read(homeFeedListProvider(tab).notifier).loadMore(),
             ),
-            onRetry: () => unawaited(
-              ref.read(homeFeedListProvider(tab).notifier).retry(),
-            ),
+            onRetry: () =>
+                unawaited(ref.read(homeFeedListProvider(tab).notifier).retry()),
             itemBuilder: (context, item, index) =>
                 row(feedCard(item), first: index == 0),
           ),
@@ -527,16 +529,16 @@ class _ReelFeedCard extends ConsumerStatefulWidget {
 }
 
 /// A feed Reel plays once this share of its card shows.
-const double _playsFrom = 0.6;
+const double _playsFrom = 0.5;
 
 class _ReelFeedCardState extends ConsumerState<_ReelFeedCard> {
-  bool _muted = true;
   bool _hidden = false;
 
   @override
   Widget build(BuildContext context) {
     if (_hidden) return const SizedBox.shrink();
     final l10n = context.l10n;
+    final muted = ref.watch(feedSoundProvider) ?? true;
     final reel =
         ref.watch(reelEngagementProvider.select((m) => m[widget.reel.id])) ??
         widget.reel;
@@ -586,16 +588,18 @@ class _ReelFeedCardState extends ConsumerState<_ReelFeedCard> {
             poster: seedMediaImage(reel.posterAsset),
             url: reel.videoAsset,
             play: fraction >= _playsFrom,
-            muted: _muted,
+            muted: muted,
             priority: fraction,
             playLabel: l10n.reelsVideoPlay,
             retryLabel: l10n.reelsVideoRetry,
           ),
           duration: Duration(milliseconds: reel.durationMs),
-          state: _muted ? ReelCardState.muted : ReelCardState.playing,
+          state: muted ? ReelCardState.muted : ReelCardState.playing,
           onToggleSound: reel.videoAsset == null
               ? null
-              : () => setState(() => _muted = !_muted),
+              : () => ref
+                    .read(feedSoundProvider.notifier)
+                    .setMuted(muted: !muted),
           onTap: () => context.push<void>(reelLocation(reel.id)),
         ),
       ),

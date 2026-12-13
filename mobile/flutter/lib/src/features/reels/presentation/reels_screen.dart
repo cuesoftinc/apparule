@@ -29,6 +29,7 @@ import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
+import 'package:apparule/src/core/video/feed_sound.dart';
 import 'package:apparule/src/core/video/reel_video_pool.dart';
 import 'package:apparule/src/features/ads/presentation/boost_sheet.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
@@ -144,7 +145,12 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
   );
   ReelsTab _tab = ReelsTab.reels;
   int _index = 0;
-  bool _muted = true;
+  // Sound follows the session's choice; with none yet, the Reels tab plays
+  // with sound and an opened Reel starts muted, as Instagram does.
+  bool get _muted => ref.read(feedSoundProvider) ?? widget.standalone;
+
+  void _toggleSound() =>
+      ref.read(feedSoundProvider.notifier).setMuted(muted: !_muted);
   bool _held = false;
 
   /// Whether the comments are open: the panel beside the player on an
@@ -401,6 +407,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(feedSoundProvider);
     final dark = AppTheme.dark();
     final ground = context.windowClass.hasRail
         ? context.appColors.bgImmersive
@@ -880,7 +887,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
             followLabel: l10n.reelsFollow,
             soundOffLabel: l10n.reelsSoundOff,
             soundOnLabel: l10n.reelsSoundOn,
-            onTap: () => setState(() => _muted = !_muted),
+            onTap: _toggleSound,
             onDoubleTap: () {
               if (!reel.liked) {
                 unawaited(
@@ -956,7 +963,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
             onMenu: _withoutMenu(reel, viewer, buy: buy)
                 ? null
                 : () => unawaited(_menu(reel)),
-            onToggleSound: () => setState(() => _muted = !_muted),
+            onToggleSound: _toggleSound,
           ),
         );
       },
