@@ -11,7 +11,7 @@ import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_form.dart';
-import 'package:apparule/src/core/ui/skeleton_parts.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/money.dart';
@@ -287,7 +287,7 @@ class _TiersSkeleton extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpaceTokens.s12,
         children: <Widget>[
-          SkeletonTextBar(style: type.bodyStrong, width: 80),
+          SkeletonText(style: type.bodyStrong, width: 80),
           const Column(
             children: <Widget>[
               AppFlatRowSkeleton(icon: false),
@@ -298,7 +298,7 @@ class _TiersSkeleton extends StatelessWidget {
             height: AppIconButton.touchTarget,
             child: Row(
               children: <Widget>[
-                SkeletonTextBar(style: type.bodyStrong, width: 80),
+                SkeletonText(style: type.bodyStrong, width: 80),
                 const Spacer(),
                 const Skeleton.block(width: 124, height: 32, radius: 16),
               ],
@@ -306,9 +306,9 @@ class _TiersSkeleton extends StatelessWidget {
           ),
           Row(
             children: <Widget>[
-              SkeletonTextBar(style: type.body, width: 48),
+              SkeletonText(style: type.body, width: 48),
               const Spacer(),
-              SkeletonTextBar(style: type.bodyStrong, width: 64),
+              SkeletonText(style: type.bodyStrong, width: 64),
             ],
           ),
           const SkeletonButton(),

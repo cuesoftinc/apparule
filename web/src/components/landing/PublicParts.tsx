@@ -56,7 +56,7 @@ export function PublicHeader({
 const TITLE = "text-balance";
 
 const CARD =
-  "flex min-w-0 flex-col items-start gap-3 rounded-2xl border border-ln-line bg-ln-surface p-6";
+  "flex min-w-0 flex-col items-start gap-3 rounded-2xl bg-ln-surface p-6";
 
 /** A titled card of the public pages: the Feature Card's icon, title and line, then its own content. */
 export function InfoCard({
@@ -97,8 +97,8 @@ export function Steps({ steps }: { steps: readonly string[] }) {
           <span
             aria-hidden="true"
             className={clsx(
-              ty("label", INK.accent),
-              "grid size-6 shrink-0 place-items-center rounded-full bg-ln-accent-tint",
+              ty("label", INK.text),
+              "grid size-6 shrink-0 place-items-center rounded-full bg-ln-line",
             )}
           >
             {index + 1}
@@ -128,11 +128,11 @@ function ListMark({
       data-mark="dot"
       data-pop={pop ? "" : undefined}
       className={clsx(
-        "grid size-6 shrink-0 place-items-center rounded-full bg-ln-accent-tint",
+        "grid size-6 shrink-0 place-items-center rounded-full bg-ln-line",
         className,
       )}
     >
-      <span className="size-1.5 rounded-full bg-ln-accent" />
+      <span className="size-1.5 rounded-full bg-ln-text" />
     </span>
   );
 }
@@ -178,7 +178,7 @@ export function FactList({
       data-list="facts"
       aria-labelledby={labelledBy}
       className={clsx(
-        "m-0 flex list-none flex-col rounded-2xl border border-ln-line bg-ln-raised px-4 py-1",
+        "m-0 flex list-none flex-col rounded-2xl bg-ln-raised px-4 py-1",
         className,
       )}
     >
@@ -240,7 +240,7 @@ export function TextLink({
         "-mx-2 inline-flex min-h-11 cursor-pointer items-center rounded-lg px-2 break-all",
         MOTION,
         FOCUS,
-        "hover:bg-ln-accent-tint active:bg-ln-line",
+        "hover:bg-ln-hover active:bg-ln-pressed",
         className,
       )}
     >
@@ -262,7 +262,7 @@ export function LinkList({
     <Reveal
       as="ul"
       aria-labelledby={labelledBy}
-      className="m-0 flex list-none flex-col rounded-2xl border border-ln-line bg-ln-raised p-1"
+      className="m-0 flex list-none flex-col rounded-2xl bg-ln-raised p-1"
     >
       {links.map((link, index) => {
         const inner = (
@@ -293,7 +293,7 @@ export function LinkList({
                   "flex min-h-11 cursor-pointer items-center gap-3 rounded-2xl px-3 py-4",
                   MOTION,
                   FOCUS,
-                  "hover:bg-ln-accent-tint active:bg-ln-line",
+                  "hover:bg-ln-hover active:bg-ln-pressed",
                 )}
               >
                 {inner}

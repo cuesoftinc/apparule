@@ -65,6 +65,10 @@ jobs:
         working-directory: mobile/flutter
         run: flutter pub get
 
+      # Store build numbers only rise; main's squashed history counts far below the 3504 already uploaded from local builds.
+      - name: Number the build above every earlier upload
+        run: echo "BUILD_NUMBER=$((4000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+
       - name: Write the prod environment file and refuse a build that carries dev switches
         env:
           DD_APPLICATION_ID: ${{ vars.DD_APPLICATION_ID }}

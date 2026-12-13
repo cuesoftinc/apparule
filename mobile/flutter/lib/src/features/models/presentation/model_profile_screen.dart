@@ -8,6 +8,7 @@ import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/header.dart';
+import 'package:apparule/src/core/ui/person_row.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_form.dart';
@@ -100,42 +101,16 @@ class _ProfileBody extends ConsumerWidget {
         (l10n.modelDress, sizes.dress!),
     ];
     final children = <Widget>[
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
-        child: Row(
-          spacing: AppSpaceTokens.s16,
-          children: <Widget>[
-            Avatar(
-              name: profile.person.displayName,
-              size: AvatarSize.s64,
-              image: seedMediaImageOrNull(profile.person.avatarUrl),
-              hairline: true,
-            ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    profile.person.displayName,
-                    style: type.title.copyWith(color: colors.textPrimary),
-                  ),
-                  if (profile.headline.isNotEmpty)
-                    Text(
-                      profile.headline,
-                      style: type.body.copyWith(color: colors.textSecondary),
-                    ),
-                  if (profile.city case final city? when city.isNotEmpty)
-                    Text(
-                      city,
-                      style: type.caption.copyWith(
-                        color: colors.textSecondary,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
+      PersonRow(
+        name: profile.person.displayName,
+        meta: profile.headline.isEmpty ? null : profile.headline,
+        extraMeta: <String>[
+          if (profile.city case final city? when city.isNotEmpty) city,
+        ],
+        image: seedMediaImageOrNull(profile.person.avatarUrl),
+        avatarSize: AvatarSize.s64,
+        nameStyle: type.title,
+        horizontalInset: AppSpaceTokens.s16,
       ),
       const SizedBox(height: AppSpaceTokens.s16),
       Padding(

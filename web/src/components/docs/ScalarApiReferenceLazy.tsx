@@ -21,6 +21,7 @@ import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { Button } from "@/components/ui/Button";
 import { useT } from "@/i18n/I18nProvider";
+import { freshImport } from "@/lib/fresh-import";
 
 // One reserved box for every pre-mount state — placeholder and loading
 // fallback share the same geometry, so arming the gate shifts nothing.
@@ -37,7 +38,10 @@ function ReferenceLoading() {
 }
 
 const ScalarApiReference = dynamic(
-  () => import("./ScalarApiReference").then((m) => m.ScalarApiReference),
+  () =>
+    freshImport(() => import("./ScalarApiReference")).then(
+      (m) => m.ScalarApiReference,
+    ),
   {
     ssr: false,
     loading: () => <ReferenceLoading />,

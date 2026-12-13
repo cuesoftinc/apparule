@@ -63,7 +63,7 @@ export interface RevealProps extends Omit<
   stagger?: boolean;
   /** Pointer tilt, lift, shadow and highlight (fine pointers only). */
   tilt?: boolean;
-  /** Gentle shake on hover or tap (defaults to on with `tilt`). */
+  /** Gentle shake on hover or tap, off unless asked for (no card shakes). */
   wiggle?: boolean;
   /** `false` keeps the arrival of a reveal that holds a control (a phone's Play control); by default a reveal holding one fades plainly. */
   plain?: boolean;
@@ -77,7 +77,8 @@ export interface RevealProps extends Omit<
   children?: ReactNode;
 }
 
-// A reveal holding a control (read from the DOM on mount) fades in plainly and never tilts, shakes or slides out.
+// A reveal holding a control (read from the DOM on mount) fades in plainly and never shakes or slides out; it
+// still tilts toward the pointer like its neighbours, so a row of cards answers the hover alike.
 // The landing's reveal wrapper. It adds nothing to the markup but its own
 // element (`as` keeps list items, sections and headings what they were) and
 // never hides anything itself: the stylesheet hides it only once the page
@@ -110,8 +111,8 @@ export function Reveal({
   }, []);
   const plain = (forcePlain ?? holdsControls) && from !== "ground";
   const arrival: RevealFrom = plain ? "fade" : from;
-  const tilts = tilt && !plain;
-  const shakes = !plain && (wiggle ?? tilt);
+  const tilts = tilt && forcePlain !== true;
+  // no card shakes (owner, 13 Dec 2026): only a reveal that asks for it by name
   const scrubbed = on === "view" && from !== "ground";
   useReveal(ref, { on, index, ranked: from !== "ground", scrubbed });
   useScrub(ref, {
@@ -119,7 +120,7 @@ export function Reveal({
     leaveOnly: !scrubbed,
   });
   useTilt(ref, { enabled: tilts });
-  useWiggle(ref, { enabled: shakes });
+  useWiggle(ref, { enabled: !plain && wiggle === true });
   const Element = Component as ElementType;
   const merged: CSSProperties = {
     ...(index !== undefined ? { ["--ln-i" as string]: index } : null),

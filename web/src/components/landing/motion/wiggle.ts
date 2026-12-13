@@ -25,7 +25,7 @@ export function wiggle(el: HTMLElement): boolean {
   el.dataset.wiggling = "true";
   const run = el.animate(KEYFRAMES, {
     duration: WIGGLE_MS,
-    easing: "cubic-bezier(0.34, 1.32, 0.64, 1)",
+    easing: "cubic-bezier(0.22, 1, 0.36, 1)",
     composite: "add",
   });
   const release = () => delete el.dataset.wiggling;

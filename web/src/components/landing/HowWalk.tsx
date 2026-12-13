@@ -14,7 +14,7 @@ import { OBJECT_FILES } from "./object-files";
 import { ease } from "./motion/useScrub";
 import { motionMode } from "./motion/env";
 import { stableViewportHeight } from "./motion/viewport";
-import { subscribeScroll } from "./motion/scroll-loop";
+import { scrollLag, subscribeScroll } from "./motion/scroll-loop";
 import "./motion/how-walk.css";
 
 // How It Works, pinned (the Apple-style walk-through): the stage holds for
@@ -100,7 +100,8 @@ export function HowWalk() {
     const write = () => {
       const vh = stableViewportHeight() / 100;
       const vw = window.innerWidth / 100;
-      const u = -trackEl.getBoundingClientRect().top / vh;
+      // the eased scroll: the walk glides with the page instead of jumping with each scroll step
+      const u = -(trackEl.getBoundingClientRect().top + scrollLag()) / vh;
       const arrive = seg(u, -95, -15);
       const lift = seg(u, 28, 56);
       put(head.current, {
@@ -130,7 +131,8 @@ export function HowWalk() {
           y: vh * (9 * (1 - arrives) - 8 * leaves),
         });
         const shotIn = i === 0 ? seg(u, 50, 88) : seg(u, a + 4, a + 18);
-        const shotOut = last ? 0 : seg(u, b - 16, b - 4);
+        // the next screen fades in over this one, which leaves only once it is covered: the phone never shows an empty screen
+        const shotOut = last ? 0 : seg(u, b + 18, b + 20);
         const shot = shots.current[i];
         if (shot) {
           if (i === 0) {
@@ -188,7 +190,7 @@ export function HowWalk() {
     <div
       ref={track}
       data-track="how-it-works"
-      className="hw-track motion-reduce:hidden"
+      className="hw-track still:hidden"
       style={{ height: `${WALK_TRACK_SVH}lvh` }}
     >
       <div data-stage="how-it-works" className="hw-stage">

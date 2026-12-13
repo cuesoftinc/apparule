@@ -138,3 +138,10 @@ class AppPhoto extends StatelessWidget {
 Border rowHairline(AppColors colors, {bool top = false}) => top
     ? Border(top: BorderSide(color: colors.lineHairline))
     : Border(bottom: BorderSide(color: colors.lineHairline));
+
+/// A bottom sheet's hairline frame: top and sides, open at the bottom edge.
+Border sheetHairline(AppColors colors) => Border(
+  top: BorderSide(color: colors.lineHairline),
+  left: BorderSide(color: colors.lineHairline),
+  right: BorderSide(color: colors.lineHairline),
+);

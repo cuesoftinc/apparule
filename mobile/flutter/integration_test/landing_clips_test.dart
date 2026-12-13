@@ -10,6 +10,8 @@ import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/measurements/data/camera_service.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_fake.dart';
 import 'package:apparule/src/features/measurements/domain/capture_photo.dart';
+import 'package:apparule/src/features/orders/data/order_repository_fake.dart';
+import 'package:apparule/src/features/orders/data/request_draft_store.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:apparule/src/features/profile/domain/body_choice.dart';
 import 'package:flutter/widgets.dart';
@@ -21,14 +23,17 @@ import 'package:material_ui/material_ui.dart' show ThemeMode;
 import '../test/helpers/boot_app.dart';
 import '../test/helpers/in_memory_persistence.dart';
 
-/// Plays the landing's Body Capture and Measurements clips over the sample
-/// world while the host records the simulator (`tool/landing_clips.sh`). The
-/// host starts recording on `CLIPS READY` and releases the test with the go
-/// file; `CLIPS MARK` lines carry the epoch milliseconds the host trims on.
+/// Plays every recorded landing clip over the sample world while the host
+/// records the simulator (`tool/landing_clips.sh`). The host starts recording
+/// on `CLIPS READY` and releases the test with the go file; `CLIPS MARK` lines
+/// carry the epoch milliseconds the host trims on.
 const String _goFile = String.fromEnvironment(
   'CLIPS_GO',
   defaultValue: '/private/tmp/landing-clips.go',
 );
+
+/// Comma-separated clip ids to play; empty plays them all.
+const String _only = String.fromEnvironment('CLIPS_ONLY');
 
 /// The sample camera behind a wrapper, so the capture screen shows no dev
 /// QC selector.
@@ -87,7 +92,13 @@ Future<void> _waitFor(
   final stop = DateTime.now().add(Duration(milliseconds: timeoutMs));
   while (finder.evaluate().isEmpty) {
     if (DateTime.now().isAfter(stop)) {
-      throw StateError('not found: $finder');
+      final shown = find
+          .byType(Text)
+          .evaluate()
+          .map((e) => (e.widget as Text).data)
+          .whereType<String>()
+          .join(' | ');
+      throw StateError('not found: $finder; on screen: $shown');
     }
     await _wait(tester, 100);
   }
@@ -121,15 +132,50 @@ Future<void> _scroll(WidgetTester tester, double by, int ms, Offset at) async {
   await _wait(tester, 16);
 }
 
-Future<void> _boot(WidgetTester tester, {required bool dark}) async {
+/// The longest vertical scroll on screen: the page's own.
+ScrollPosition _page(WidgetTester tester) => find
+    .byType(Scrollable)
+    .evaluate()
+    .map((element) => (element as StatefulElement).state as ScrollableState)
+    .map((state) => state.position)
+    .where((position) => position.axis == Axis.vertical)
+    .reduce((a, b) => a.maxScrollExtent >= b.maxScrollExtent ? a : b);
+
+/// Flings the page by [by] until it rests at its end (or its top when [by]
+/// is negative), as a thumb would.
+Future<void> _flingToEdge(WidgetTester tester, double by, Offset at) async {
+  bool atEdge() {
+    final page = _page(tester);
+    return by > 0
+        ? page.pixels >= page.maxScrollExtent - 1
+        : page.pixels <= page.minScrollExtent + 1;
+  }
+
+  for (var i = 0; i < 8 && !atEdge(); i++) {
+    await _scroll(tester, by, 220, at);
+    await _wait(tester, 450);
+  }
+}
+
+Future<void> _boot(
+  WidgetTester tester, {
+  required bool dark,
+  String persona = 'shopper',
+  RequestDraft? draft,
+}) async {
   WidgetsApp.debugAllowBannerOverride = false;
   await tester.pumpWidget(const SizedBox.shrink());
   final persistence = InMemoryPersistenceService()
     ..sessionToken = AuthRepositoryFake.fakeSessionToken;
+  if (draft != null) await RequestDraftStore(persistence).write(draft);
   await pumpBootedApp(
     tester,
     settle: false,
-    viewerPersona: ViewerPersona.parse('shopper'),
+    viewerPersona: ViewerPersona.parse(persona),
+    // the seeded orders seen from the persona's own side
+    orderRepository: OrderRepositoryFake(
+      viewer: ViewerPersona.parse(persona).username,
+    ),
     cameraService: _RecordCamera(),
     persistenceService: persistence,
     preferences: <String, Object>{
@@ -147,7 +193,11 @@ Future<void> _boot(WidgetTester tester, {required bool dark}) async {
   await container
       .read(profileRepositoryProvider)
       .setBodyChoice(BodyChoice.women);
-  await _waitFor(tester, find.text('Maison Adaora'));
+  if (persona == 'shopper') {
+    await _waitFor(tester, find.text('Maison Adaora'));
+  } else {
+    await _wait(tester, 1500);
+  }
   await _wait(tester, 800);
 }
 
@@ -156,7 +206,12 @@ Future<void> _openCapture(WidgetTester tester) async {
   await _waitFor(tester, find.text('Ready to Capture'));
 }
 
-Future<void> _capture(WidgetTester tester, String clip) async {
+Future<void> _capture(
+  WidgetTester tester,
+  String clip, {
+  required bool dark,
+}) async {
+  await _boot(tester, dark: dark);
   await _openCapture(tester);
   await tester.runAsync(
     () => precacheImage(
@@ -177,7 +232,12 @@ Future<void> _capture(WidgetTester tester, String clip) async {
   _mark(clip, 'END');
 }
 
-Future<void> _measurements(WidgetTester tester, String clip) async {
+Future<void> _measurements(
+  WidgetTester tester,
+  String clip, {
+  required bool dark,
+}) async {
+  await _boot(tester, dark: dark);
   await _openCapture(tester);
   await _wait(tester, 800);
   await _tap(tester, find.bySemanticsLabel('Take Photo'));
@@ -186,15 +246,171 @@ Future<void> _measurements(WidgetTester tester, String clip) async {
   _mark(clip, 'START');
   await _wait(tester, 1000);
   await _tap(tester, find.bySemanticsLabel('Take Photo'));
-  await _waitFor(tester, find.text('Save to Vault'));
-  await _wait(tester, 1600);
-  await _scroll(tester, 280, 1000, const Offset(200, 500));
-  await _wait(tester, 600);
-  await _tap(tester, find.text('Save to Vault'));
-  await _waitFor(tester, find.text('Measured Today'));
+  await _waitFor(tester, find.text('Your Measurements'));
+  await _wait(tester, 1400);
+  // the page ends with its Save to Vault button (#685): scroll down to it
+  final save = find.bySemanticsLabel(RegExp('Save to Vault'));
+  await _flingToEdge(tester, 420, const Offset(200, 600));
+  await _wait(tester, 300);
+  await _tap(tester, save.hitTestable());
+  await _waitFor(tester, find.bySemanticsLabel(RegExp('Measured Today')));
   await _wait(tester, 1000);
   _mark(clip, 'END');
 }
+
+/// Review Your Request with Need By and Budget filled, Submit Request, then
+/// Request Sent. The app's own saved draft opens the stepper on its review.
+Future<void> _request(
+  WidgetTester tester,
+  String clip, {
+  required bool dark,
+}) async {
+  await _boot(
+    tester,
+    dark: dark,
+    draft: RequestDraft(
+      postId: 'post-ifeoma-lace-gown',
+      idempotencyKey: 'landing-clip-request',
+      step: 2,
+      notes:
+          'Long sleeves in the same lace, and a veil to the floor. '
+          'Fitting by video, please.',
+      budget: '2000',
+      needBy: DateTime(2027, 1, 22),
+    ),
+  );
+  unawaited(routerOf(tester).push<void>('/request/post-ifeoma-lace-gown'));
+  await _waitFor(tester, find.text('Submit Request'));
+  await _wait(tester, 1200);
+  _mark(clip, 'START');
+  await _wait(tester, 1700);
+  await _tap(tester, find.text('Submit Request'));
+  await _waitFor(tester, find.text('Request Sent'));
+  await _wait(tester, 2200);
+  _mark(clip, 'END');
+}
+
+/// Kemi Aso-Ebi House's profile: Follow turns to Following.
+Future<void> _designerProfile(
+  WidgetTester tester,
+  String clip, {
+  required bool dark,
+}) async {
+  await _boot(tester, dark: dark);
+  unawaited(routerOf(tester).push<void>('/profile/kemi.asoebi'));
+  await _waitFor(tester, find.text('Kemi Aso-Ebi House'));
+  await _waitFor(tester, find.text('Follow'));
+  await _wait(tester, 1500);
+  _mark(clip, 'START');
+  await _wait(tester, 2000);
+  await _tap(tester, find.text('Follow'));
+  await _waitFor(tester, find.text('Following'));
+  await _wait(tester, 3400);
+  _mark(clip, 'END');
+}
+
+/// Designer Orders (As Designer), the In Progress order, Mark Shipped, then
+/// the status moves to Shipped.
+Future<void> _orders(
+  WidgetTester tester,
+  String clip, {
+  required bool dark,
+}) async {
+  await _boot(tester, dark: dark, persona: 'designer');
+  routerOf(tester).go('/orders');
+  await _waitFor(tester, find.text('As Designer'));
+  await _tap(tester, find.text('As Designer'));
+  await _waitFor(tester, find.text('In Progress'));
+  await _wait(tester, 1500);
+  _mark(clip, 'START');
+  await _wait(tester, 500);
+  // the View Order of the card that carries the In Progress badge
+  final badgeY = tester.getCenter(find.text('In Progress').first).dy;
+  final views = find.text('View Order');
+  final view = views.evaluate().toList().indexWhere(
+    (element) => tester.getCenter(find.byWidget(element.widget)).dy > badgeY,
+  );
+  await _tap(tester, views.at(view));
+  await _waitFor(tester, find.text('Customer · temi.adeyemi'));
+  await _wait(tester, 600);
+  // the state's action ends the detail's content: scroll down to it
+  await _flingToEdge(tester, 420, const Offset(200, 600));
+  await _wait(tester, 300);
+  await _tap(tester, find.text('Mark Shipped').hitTestable());
+  await _waitFor(tester, find.text('Tracking Number (Optional)'));
+  await _wait(tester, 400);
+  _mark(clip, 'SHEET');
+  await _wait(tester, 800);
+  await _tap(tester, find.text('Mark Shipped').hitTestable().last);
+  final shipped = find.text('Mark Shipped');
+  final stop = DateTime.now().add(const Duration(seconds: 10));
+  while (shipped.evaluate().isNotEmpty && DateTime.now().isBefore(stop)) {
+    await _wait(tester, 100);
+  }
+  await _wait(tester, 250);
+  // back to the top, where the order's status now reads Shipped
+  await _flingToEdge(tester, -420, const Offset(200, 250));
+  await _wait(tester, 900);
+  _mark(clip, 'END');
+}
+
+/// Account and Data, Measurement Vault, scrolled to its end.
+Future<void> _vault(
+  WidgetTester tester,
+  String clip, {
+  required bool dark,
+}) async {
+  await _boot(tester, dark: dark);
+  routerOf(tester).go('/settings');
+  await _wait(tester, 300);
+  unawaited(routerOf(tester).push<void>('/settings/account'));
+  await _waitFor(tester, find.text('Measurement Vault'));
+  await _wait(tester, 1200);
+  _mark(clip, 'START');
+  await _wait(tester, 1500);
+  await _tap(tester, find.text('Measurement Vault'));
+  await _waitFor(tester, find.text('Your Measurements'));
+  await _wait(tester, 1400);
+  await _flingToEdge(tester, 380, const Offset(200, 600));
+  await _wait(tester, 1800);
+  _mark(clip, 'END');
+}
+
+/// Atelier Ifeoma's lace gown reel, then one swipe to Kemi Aso-Ebi House's.
+Future<void> _reels(
+  WidgetTester tester,
+  String clip, {
+  required bool dark,
+}) async {
+  await _boot(tester, dark: dark);
+  routerOf(tester).go('/reels');
+  await _waitFor(tester, find.text('Atelier Ifeoma'));
+  await _wait(tester, 1500);
+  _mark(clip, 'START');
+  await _wait(tester, 1700);
+  await _scroll(tester, 520, 260, const Offset(200, 520));
+  await _waitFor(tester, find.text('Kemi Aso-Ebi House').hitTestable());
+  await _wait(tester, 2600);
+  _mark(clip, 'END');
+}
+
+/// The clips in the order the host's loop encodes them.
+typedef _Walk =
+    Future<void> Function(
+      WidgetTester tester,
+      String clip, {
+      required bool dark,
+    });
+
+final Map<String, _Walk> _clips = <String, _Walk>{
+  'capture': _capture,
+  'measurements': _measurements,
+  'request': _request,
+  'designer-profile': _designerProfile,
+  'orders': _orders,
+  'vault': _vault,
+  'reels-ios': _reels,
+};
 
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -205,6 +421,7 @@ void main() {
 
   testWidgets('landing clips', (tester) async {
     final semantics = tester.ensureSemantics();
+    final only = _only.isEmpty ? _clips.keys.toSet() : _only.split(',').toSet();
     _log('READY');
     await tester.runAsync(() async {
       while (!File(_goFile).existsSync()) {
@@ -213,17 +430,14 @@ void main() {
     });
     for (final theme in <String>['light', 'dark']) {
       final dark = theme == 'dark';
-      // a warm pass settles the first-frame work before each recorded take
-      await _boot(tester, dark: dark);
-      await _capture(tester, 'warm-capture-$theme');
-      await _boot(tester, dark: dark);
-      await _measurements(tester, 'warm-measurements-$theme');
-      await _boot(tester, dark: dark);
-      await _capture(tester, 'capture-$theme');
-      await _boot(tester, dark: dark);
-      await _measurements(tester, 'measurements-$theme');
+      for (final MapEntry(key: clip, value: play) in _clips.entries) {
+        if (!only.contains(clip)) continue;
+        // a warm pass settles the first-frame work before each recorded take
+        await play(tester, 'warm-$clip-$theme', dark: dark);
+        await play(tester, '$clip-$theme', dark: dark);
+      }
     }
     _log('DONE');
     semantics.dispose();
-  }, timeout: const Timeout(Duration(minutes: 20)));
+  }, timeout: const Timeout(Duration(minutes: 60)));
 }

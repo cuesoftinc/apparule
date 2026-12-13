@@ -18,6 +18,9 @@ import {
   type SceneId,
 } from "./scene-math";
 import { claimGl, dropGl, type GlHolder } from "../gl-slot";
+import { whenScrollQuiet } from "./quiet";
+import { STILL_LAYOUT } from "../motion/env";
+import { freshImport } from "@/lib/fresh-import";
 
 export type SurfaceStatus = "loading" | "ready" | "unavailable";
 
@@ -117,6 +120,10 @@ export function sceneProgress(track: HTMLElement, stage: HTMLElement): number {
   );
 }
 
+/** The longest the engine's start, and each step of its build, waits for the page to stop scrolling. */
+const START_WAIT_MS = 1500;
+const STEP_WAIT_MS = 400;
+
 const live = new Set<Live>();
 let engine: Engine | null = null;
 let loading: AbortController | null = null;
@@ -144,9 +151,9 @@ function stickyTop(stage: HTMLElement): number {
   return Number.isFinite(value) ? value : 0;
 }
 
-const reducedQuery = () => matchMedia("(prefers-reduced-motion: reduce)");
+const reducedQuery = () => matchMedia(STILL_LAYOUT);
 
-/** The scene's time for a surface: the finished frame under Reduce Motion, else where the scroll has it. */
+/** The scene's time for a surface: the finished frame in the still layout, else where the scroll has it. */
 function timeOf(surface: Surface): number {
   if (reducedQuery().matches) return SCENE_WINDOWS[surface.id][1];
   return sceneTime(sceneProgress(surface.track, surface.stage), surface.id);
@@ -226,19 +233,28 @@ function markAllDirty() {
   schedule();
 }
 
+/** A scene is within a screen of the viewport: the visitor is about to see it, so its build may not wait longer. */
+function scenesOnScreen(): boolean {
+  for (const item of live) if (item.visible) return true;
+  return false;
+}
+
 async function startEngine() {
   if (engine || loading || failed) return;
   const abort = new AbortController();
   loading = abort;
   claimGl(glHolder);
   try {
-    const { createEngine } = await import("./engine");
+    // the engine's code and its models wait for a page that is not being scrolled, a moment at most
+    await whenScrollQuiet(abort.signal, START_WAIT_MS, scenesOnScreen);
+    const { createEngine } = await freshImport(() => import("./engine"));
     const lite = matchMedia(PHONE_QUERY).matches;
     const created = await createEngine({
       assets: SCENE_ASSETS,
       lite,
       onDirty: markAllDirty,
       signal: abort.signal,
+      ready: () => whenScrollQuiet(abort.signal, STEP_WAIT_MS, scenesOnScreen),
     });
     if (abort.signal.aborted) {
       created.dispose();
@@ -252,9 +268,17 @@ async function startEngine() {
       item.dirty = true;
     });
     schedule();
-  } catch {
+  } catch (error) {
     loading = null;
     if (abort.signal.aborted) return;
+    // reported, not swallowed: Datadog RUM records console errors, so a device that cannot draw the scenes says why
+    console.error(
+      `landing scenes: the 3D engine failed to start: ${
+        error instanceof Error
+          ? `${error.name}: ${error.message}`
+          : String(error)
+      }`,
+    );
     failed = true;
     live.forEach((item) => item.surface.onStatus("unavailable"));
   }
@@ -282,12 +306,13 @@ function start() {
     },
     { rootMargin: "100% 0px 100% 0px" },
   );
-  // the engine and its models start well ahead of the first scene, so the canvas is drawn by the time it is on screen
+  // the engine and its models start six screens ahead of the first scene: a visitor scrolling down at reading pace
+  // reaches the scenes after the build is done, and the first screens of the page load nothing of the 3D
   warm = new IntersectionObserver(
     (entries) => {
       if (entries.some((entry) => entry.isIntersecting)) void startEngine();
     },
-    { rootMargin: "250% 0px 250% 0px" },
+    { rootMargin: "600% 0px 600% 0px" },
   );
   resizer = new ResizeObserver(markAllDirty);
   const onScroll = () => schedule();

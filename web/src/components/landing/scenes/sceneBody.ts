@@ -352,15 +352,17 @@ export async function createBodyScene(kit: SceneKit): Promise<LandingScene> {
   manContact.position.x = ANCHOR;
 
   const accent = new Color("#6d5be8");
+  const woman = await buildPerson(
+    kit,
+    body,
+    { front: kit.urls.photoFront, side: kit.urls.photoSide },
+    -1,
+    scene,
+    accent,
+  );
+  await kit.ready();
   const people = [
-    await buildPerson(
-      kit,
-      body,
-      { front: kit.urls.photoFront, side: kit.urls.photoSide },
-      -1,
-      scene,
-      accent,
-    ),
+    woman,
     await buildPerson(
       kit,
       man,

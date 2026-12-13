@@ -5,6 +5,7 @@ import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
+import 'package:apparule/src/core/ui/person_row.dart';
 import 'package:apparule/src/core/ui/progress.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_text.dart';
@@ -160,30 +161,13 @@ class ReviewCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: AppLayoutTokens.itemGap,
         children: <Widget>[
-          Row(
-            spacing: AppSpaceTokens.s12,
-            children: <Widget>[
-              Avatar(name: review.reviewer, size: AvatarSize.s32),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      review.mine ? l10n.reviewByYou : review.reviewer,
-                      style: type.bodyStrong.copyWith(
-                        color: colors.textPrimary,
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    Text(
-                      formatMonthDay(review.createdAt),
-                      style: type.caption.copyWith(color: colors.textSecondary),
-                    ),
-                  ],
-                ),
-              ),
-              Stars(value: review.rating.toDouble()),
-            ],
+          PersonRow(
+            name: review.mine ? l10n.reviewByYou : review.reviewer,
+            avatarName: review.reviewer,
+            meta: formatMonthDay(review.createdAt),
+            avatarSize: AvatarSize.s32,
+            trailing: Stars(value: review.rating.toDouble()),
+            horizontalInset: 0,
           ),
           Text(
             review.body,
@@ -273,9 +257,7 @@ class ReviewCardSkeleton extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: AppLayoutTokens.blockGap),
         decoration: BoxDecoration(
-          border: Border(
-            bottom: BorderSide(color: context.appColors.lineHairline),
-          ),
+          border: rowHairline(context.appColors),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

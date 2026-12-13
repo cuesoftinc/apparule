@@ -165,7 +165,8 @@ test.describe("Landing: fashion weeks and runways", () => {
     }
     // inside the window the next show is part-way up over the one leaving, which stays whole; read before the settle
     for (let i = 0; i < N - 1; i++) {
-      await scrollToShows(page, i + 0.982);
+      // the middle of the cross-fade window (RunwayEvents WINDOW_START 0.9: the last tenth of each show)
+      await scrollToShows(page, i + 0.952);
       const [coming, leaving] = await page.evaluate(
         async ([from, to]) => {
           for (let f = 0; f < 3; f++)

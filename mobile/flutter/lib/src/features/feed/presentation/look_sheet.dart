@@ -9,14 +9,13 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/follow_chip.dart';
+import 'package:apparule/src/core/ui/person_row.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/price_conversion.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
-import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/presentation/feed_plate_providers.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_view_model.dart';
@@ -24,6 +23,8 @@ import 'package:apparule/src/features/feed/presentation/post_labels.dart';
 import 'package:apparule/src/features/measurements/presentation/measure_when_needed.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository.dart';
 import 'package:apparule/src/features/messaging/presentation/messaging_providers.dart';
+import 'package:apparule/src/features/profile/presentation/follow_control.dart';
+import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository.dart';
 import 'package:apparule/src/features/tryon/domain/try_on_look.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -67,8 +68,6 @@ class LookSheet extends ConsumerStatefulWidget {
 }
 
 class _LookSheetState extends ConsumerState<LookSheet> {
-  bool _followed = false;
-
   void _go(VoidCallback open) {
     Navigator.of(context).pop();
     if (widget.outer.mounted) open();
@@ -184,35 +183,32 @@ class _LookSheetState extends ConsumerState<LookSheet> {
             ),
           ),
         const SizedBox(height: AppSpaceTokens.s12),
-        Row(
-          children: <Widget>[
-            Avatar(
-              name: post.designer.username,
+        PersonRow(
+          name: post.designer.displayName,
+          avatarName: post.designer.username,
+          image: seedMediaImageOrNull(post.designer.avatarUrl),
+          avatarSize: AvatarSize.s32,
+          horizontalInset: 0,
+          following: ref.watch(
+            followGraphControllerProvider.select(
+              (graph) => graph[post.designer.username] ?? false,
+            ),
+          ),
+          followLabel: l10n.reelsFollow,
+          followingLabel: l10n.reelsFollowing,
+          onFollowTap: () => unawaited(
+            toggleFollow(
+              context,
+              ref,
+              username: post.designer.username,
+              follows:
+                  ref.read(
+                    followGraphControllerProvider,
+                  )[post.designer.username] ??
+                  false,
               image: seedMediaImageOrNull(post.designer.avatarUrl),
-              size: AvatarSize.s32,
             ),
-            const SizedBox(width: AppSpaceTokens.s12),
-            Expanded(
-              child: Text(
-                post.designer.displayName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: type.bodyStrong.copyWith(color: colors.textPrimary),
-              ),
-            ),
-            FollowChip(
-              label: _followed ? l10n.reelsFollowing : l10n.reelsFollow,
-              following: _followed,
-              onPressed: () {
-                setState(() => _followed = !_followed);
-                unawaited(
-                  ref
-                      .read(postRepositoryProvider)
-                      .setFollow(post.designer.username, follow: _followed),
-                );
-              },
-            ),
-          ],
+          ),
         ),
         const SizedBox(height: AppSpaceTokens.s8),
         Wrap(

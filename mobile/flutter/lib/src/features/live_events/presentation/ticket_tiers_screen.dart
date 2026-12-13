@@ -12,7 +12,7 @@ import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_form.dart';
-import 'package:apparule/src/core/ui/skeleton_parts.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/money.dart';
@@ -388,9 +388,9 @@ class _TiersSkeleton extends StatelessWidget {
         ),
       ),
       children: <Widget>[
-        SkeletonTextBar(style: type.bodyStrong, width: 96),
+        SkeletonText(style: type.bodyStrong, width: 96),
         const SizedBox(height: AppSpaceTokens.s4),
-        SkeletonTextBar(style: type.body, width: 180),
+        SkeletonText(style: type.body, width: 180),
         const SizedBox(height: AppSpaceTokens.s16),
         for (var i = 0; i < 3; i++)
           Padding(
@@ -401,8 +401,8 @@ class _TiersSkeleton extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      SkeletonTextBar(style: type.bodyStrong),
-                      SkeletonTextBar(style: type.caption, width: 200),
+                      SkeletonText(style: type.bodyStrong, width: 120),
+                      SkeletonText(style: type.caption, width: 200),
                     ],
                   ),
                 ),

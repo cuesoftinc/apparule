@@ -15,6 +15,11 @@ class ViewerCountChip extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     label: context.l10n.uiBWatching(count),
     excludeSemantics: true,
-    child: AppMediaPill(label: count, icon: AppIcons.eye, size: AppPillSize.sm),
+    child: AppMediaPill(
+      label: count,
+      icon: AppIcons.eye,
+      size: AppPillSize.sm,
+      tone: AppPillTone.scrim,
+    ),
   );
 }

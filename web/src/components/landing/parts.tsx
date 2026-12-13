@@ -64,7 +64,7 @@ export function IconWrap({
   return (
     <span
       className={clsx(
-        "grid shrink-0 place-items-center rounded-full bg-ln-accent-tint",
+        "grid shrink-0 place-items-center rounded-full bg-ln-line",
         size === 40 ? "size-10" : "size-9",
       )}
     >
@@ -233,7 +233,7 @@ export function SectionHeader({
 // ---- Cards -----------------------------------------------------------------
 
 const CARD =
-  "overflow-hidden rounded-(--ap-radius-xl) border border-(color:--ln-card-edge) bg-ln-surface shadow-(--ln-card-shadow)";
+  "overflow-hidden rounded-(--ap-radius-xl) bg-ln-surface shadow-(--ln-card-shadow)";
 
 /** The story ring of a sample post: the app's StoryRing, Unseen, size S, around a landing picture. */
 function LandingStoryRing({
@@ -292,13 +292,13 @@ export function FeedPost({
 }) {
   return (
     <article
+      data-app-card=""
       data-span={span || undefined}
       aria-label={tNow("Sample post by {designer}", {
         designer: post.designer,
       })}
       className={clsx(
         "flex min-w-0 flex-col overflow-hidden rounded-(--ap-radius-xl) bg-ln-surface shadow-(--ln-card-shadow)",
-        !peek && "border border-(color:--ln-card-edge)",
         className,
       )}
     >
@@ -408,7 +408,10 @@ export function LookCard({
   sizes: string;
 }) {
   return (
-    <article className={clsx(CARD, "flex h-full min-w-0 flex-col")}>
+    <article
+      data-app-card=""
+      className={clsx(CARD, "flex h-full min-w-0 flex-col")}
+    >
       <CardPhoto minHeight={imageHeight}>
         <LandingImage
           picture={look.picture}
@@ -448,7 +451,10 @@ export function DesignerCard({
   sizes: string;
 }) {
   return (
-    <article className={clsx(CARD, "flex h-full min-w-0 flex-col")}>
+    <article
+      data-app-card=""
+      className={clsx(CARD, "flex h-full min-w-0 flex-col")}
+    >
       <CardPhoto minHeight={imageHeight}>
         <LandingImage
           picture={designer.picture}
@@ -507,7 +513,7 @@ export function FeatureCard({
   return (
     <article
       className={clsx(
-        "flex min-w-0 flex-col items-start gap-3 rounded-[20px] border border-ln-line bg-ln-surface p-6",
+        "flex min-w-0 flex-col items-start gap-3 rounded-[20px] bg-ln-surface p-6",
         className,
       )}
     >
@@ -620,13 +626,10 @@ export function Section({
       </div>
       {objects ? <Objects items={objects} topFade={id !== "top"} /> : null}
       {bare ? (
-        <div className={clsx(objects && "relative z-10")}>{children}</div>
+        <div className="relative">{children}</div>
       ) : (
         <Container
-          className={clsx(
-            objects && "relative z-10",
-            fill && "flex min-h-0 flex-1 flex-col",
-          )}
+          className={clsx("relative", fill && "flex min-h-0 flex-1 flex-col")}
         >
           {children}
         </Container>

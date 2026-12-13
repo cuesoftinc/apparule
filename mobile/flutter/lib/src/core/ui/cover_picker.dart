@@ -5,6 +5,7 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/reel_grid_tile.dart'
     show photoGridDelegate;
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/ui/upload_slot.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// CoverPicker — the Figma `Cover Picker`: a head with the title and a hint,
@@ -80,21 +81,12 @@ class CoverPicker extends StatelessWidget {
               ),
               itemCount: count,
               itemBuilder: (context, i) => i == frames.length
-                  ? AppTapArea(
+                  ? UploadSlot(
+                      label: uploadLabel ?? context.l10n.reelCoverUpload,
                       onPressed: onUpload,
-                      radius: BorderRadius.zero,
-                      semanticLabel:
-                          uploadLabel ?? context.l10n.reelCoverUpload,
-                      builder: (context, state) => CustomPaint(
-                        painter: _DashedRect(color: colors.lineStrong),
-                        child: SizedBox.expand(
-                          child: Icon(
-                            AppIcons.plus,
-                            size: AppIconTokens.sm,
-                            color: colors.textSecondary,
-                          ),
-                        ),
-                      ),
+                      expand: true,
+                      showLabel: false,
+                      radius: 0,
                     )
                   : AppTapArea(
                       onPressed: () => onSelect(i),
@@ -134,29 +126,4 @@ class CoverPicker extends StatelessWidget {
       ],
     );
   }
-}
-
-class _DashedRect extends CustomPainter {
-  const _DashedRect({required this.color});
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final path = Path()..addRect((Offset.zero & size).deflate(0.5));
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-    for (final metric in path.computeMetrics()) {
-      var at = 0.0;
-      while (at < metric.length) {
-        canvas.drawPath(metric.extractPath(at, at + 4), paint);
-        at += 7;
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedRect old) => old.color != color;
 }

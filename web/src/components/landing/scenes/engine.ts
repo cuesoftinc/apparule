@@ -45,6 +45,8 @@ export interface EngineOptions {
   /** A scene has new content (a video frame) and needs drawing. */
   onDirty(): void;
   signal?: AbortSignal;
+  /** Resolves when the page can spare the main thread for the next heavy step (not while it is being scrolled). */
+  ready?(): Promise<void>;
 }
 
 export interface Engine {
@@ -70,6 +72,11 @@ function yieldToMain(): Promise<void> {
 
 export async function createEngine(options: EngineOptions): Promise<Engine> {
   const { assets, lite } = options;
+  // between the steps of the build the page gets its main thread back, and a page being scrolled keeps it
+  const pause = async () => {
+    await yieldToMain();
+    await options.ready?.();
+  };
   const renderer = new WebGLRenderer({
     antialias: true,
     alpha: true,
@@ -100,20 +107,20 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
   let garment: Awaited<ReturnType<typeof createGarment>> | null = null;
   try {
     const [hdri, loaded, loadedMan] = await Promise.all([
-      loadHdri(assets.hdri, options.signal),
-      loadBody(assets.model, options.signal),
-      loadBody(assets.modelMan, options.signal),
+      loadHdri(assets.hdri, options.signal, options.ready),
+      loadBody(assets.model, options.signal, options.ready),
+      loadBody(assets.modelMan, options.signal, options.ready),
     ]);
     body = loaded;
     man = loadedMan;
-    await yieldToMain();
+    await pause();
     hdri.mapping = EquirectangularReflectionMapping;
     const pmrem = new PMREMGenerator(renderer);
     const target = pmrem.fromEquirectangular(hdri);
     envTexture = target.texture;
     hdri.dispose();
     pmrem.dispose();
-    await yieldToMain();
+    await pause();
     garment = await createGarment({
       fabricUrl: assets.fabric,
       sketchUrl: assets.garmentSketch,
@@ -130,6 +137,7 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       garment,
       lite,
       invalidate: options.onDirty,
+      ready: pause,
       urls: {
         fabric: assets.fabric,
         photoFront: assets.photoFront,
@@ -138,11 +146,11 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
         manSide: assets.manSide,
       },
     };
-    await yieldToMain();
+    await pause();
     scenes.body = await createBodyScene(kit);
-    await yieldToMain();
+    await pause();
     scenes.garment = createGarmentScene(kit);
-    await yieldToMain();
+    await pause();
   } catch (error) {
     disposeAll();
     throw error instanceof Error ? error : new Error(String(error));

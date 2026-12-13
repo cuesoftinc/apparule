@@ -24,6 +24,7 @@
     "accent-default": { "light": "#6D5BE8", "dark": "#A296F4" },
     "accent-pressed": { "light": "#5B49D6", "dark": "#B4AAF8" },
     "accent-tint": { "light": "#ECE9FD", "dark": "#342F66" },
+    "accent-wash": { "light": "#F3F1FE", "dark": "#2A2E48" },
     "state-fits": { "light": "#1F7A4D", "dark": "#72D3A3" },
     "state-fits-tint": { "light": "#E3F5EC", "dark": "#1F3B33" },
     "state-tight": { "light": "#A34A14", "dark": "#F4A877" },

@@ -114,7 +114,7 @@ export function Objects({
     <div
       data-objects=""
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
+      className="pointer-events-none absolute inset-0 overflow-hidden"
       style={maskStyle}
     >
       {items.map((item, index) => {

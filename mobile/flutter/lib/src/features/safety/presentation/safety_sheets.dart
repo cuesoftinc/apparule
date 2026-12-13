@@ -2,12 +2,12 @@ import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/choice_row.dart';
+import 'package:apparule/src/core/ui/icon_disc.dart';
 import 'package:apparule/src/core/ui/person_row.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton_row.dart';
@@ -264,22 +264,7 @@ class _Sent extends StatelessWidget {
       spacing: AppSpaceTokens.s12,
       children: <Widget>[
         const SizedBox(height: AppSpaceTokens.s12),
-        Center(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: colors.accentTint,
-              shape: BoxShape.circle,
-            ),
-            child: SizedBox.square(
-              dimension: 64,
-              child: Icon(
-                AppIcons.check,
-                size: AppIconTokens.md,
-                color: colors.accentPressed,
-              ),
-            ),
-          ),
-        ),
+        const Center(child: IconDisc(icon: AppIcons.check, size: 64)),
         Text(
           l10n.reportSheetSentTitle,
           textAlign: TextAlign.center,

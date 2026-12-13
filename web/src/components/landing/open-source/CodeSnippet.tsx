@@ -31,7 +31,7 @@ const CHIP = clsx(
 );
 const CHIP_OFF = clsx(
   INK.text,
-  "border border-ln-line hover:bg-ln-accent-tint active:bg-ln-line",
+  "border border-ln-line hover:bg-ln-hover active:bg-ln-pressed",
 );
 const CHIP_ON = clsx(
   INK.onAccent,
@@ -102,7 +102,7 @@ export function CodeSnippet({
   return (
     <div
       className={clsx(
-        "flex min-w-0 flex-col rounded-2xl border border-ln-line bg-ln-raised",
+        "flex min-w-0 flex-col rounded-2xl bg-ln-raised",
         CARD_INSET,
         className,
       )}

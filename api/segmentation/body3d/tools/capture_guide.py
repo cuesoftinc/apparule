@@ -1,6 +1,7 @@
 """Frame a body in the Body Capture viewfinder and trace its silhouette into the dashed guide.
 
     python capture_guide.py render BODY.glb VIEW OUT_PREFIX --hair BODY_hair.npz --height-m 1.72 [--samples 48] [--ao ...]
+    python capture_guide.py trace FRAMES_DIR
     python capture_guide.py emit GUIDES_DIR
 
 `render` places the body so the outline drawn round it fills the guide rectangle the app uses (top and height as
@@ -9,6 +10,9 @@ camera serves) and `OUT_PREFIX_VIEW.guide.json`: the outline traced from that sa
 outside the body, as an SVG path of cubic curves in the frame's pixels. So the dashes follow her own contour, the
 photo and the guide cannot drift apart, and the gap is even all round.
 
+`trace` traces the guide of frames drawn elsewhere: `FRAMES_DIR/<body>/sample_<view>_mask.png` (the landing engine's
+renders of each body's own model file, web/scripts/landing-capture-frames.mjs, so the sample photos are the model the app's
+3D viewer draws) into `sample_<view>.guide.json` beside them.
 `emit` writes the traced paths of every body into `capture_outline_paths.dart` (the app) and `captureOutlines.ts` (the web).
 Runs under the body3d virtualenv (numpy, scipy, opencv, pillow) and calls the bpy virtualenv's `render_blender.py`.
 """
@@ -242,6 +246,17 @@ def wrap(path: str, width: int = 74) -> list[str]:
     return lines
 
 
+def trace_frames(args: argparse.Namespace) -> None:
+    for body in BODIES:
+        for view in VIEWS:
+            mask = str(Path(args.dir) / body / f"sample_{view}_mask.png")
+            guide = trace(mask, MARGIN)
+            x0, x1, y0, y1 = body_box(mask)
+            guide["body_box"] = [round(v, 1) for v in (x0, x1, y0, y1)]
+            (Path(args.dir) / body / f"sample_{view}.guide.json").write_text(json.dumps(guide, indent=1))
+            print(body, view, json.dumps({k: guide[k] for k in ("box", "gap_min", "gap_max", "segments", "body_box")}))
+
+
 def emit(args: argparse.Namespace) -> None:
     guides = {(b, v): json.loads((Path(args.dir) / b / f"sample_{v}.guide.json").read_text()) for b in BODIES for v in VIEWS}
     dart = [DART_HEAD]
@@ -271,12 +286,14 @@ def main() -> None:
     r.add_argument("--hair", required=True)
     r.add_argument("--height-m", type=float, required=True)
     r.add_argument("--samples", type=int, default=48)
+    t = sub.add_parser("trace")
+    t.add_argument("dir")
     e = sub.add_parser("emit")
     e.add_argument("dir")
     e.add_argument("--dart", default=str(ROOT / "mobile/flutter/lib/src/core/ui/capture_outline_paths.dart"))
     e.add_argument("--ts", default=str(ROOT / "web/src/components/ui/captureOutlines.ts"))
     args = parser.parse_args()
-    render(args) if args.cmd == "render" else emit(args)
+    {"render": render, "trace": trace_frames, "emit": emit}[args.cmd](args)
 
 
 if __name__ == "__main__":

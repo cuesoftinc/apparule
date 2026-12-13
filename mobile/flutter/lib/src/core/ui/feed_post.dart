@@ -378,7 +378,7 @@ class _FeedPostState extends State<FeedPost> {
           horizontal: AppLayoutTokens.pageMargin,
         ),
         decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: colors.lineHairline)),
+          border: rowHairline(colors),
         ),
         child: Row(
           children: <Widget>[

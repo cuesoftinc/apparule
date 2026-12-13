@@ -104,7 +104,7 @@ export const STATE = {
   /** Ghost button and text link: the hover fill, then the pressed fill. */
   ghost: "hover:bg-ln-hover active:bg-ln-pressed",
   /** Nav and footer links: the accent tint and accent-pressed ink, then the hairline fill. */
-  link: "hover:bg-ln-accent-tint hover:text-ln-accent-pressed active:bg-ln-line",
+  link: "hover:bg-ln-hover active:bg-ln-pressed",
   /** Device and video controls, Menu and Close: the raised fill under the hover, then the pressed overlay. */
   control: "bg-ln-raised ln-hover-overlay ln-press-overlay",
 } as const;

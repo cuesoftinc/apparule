@@ -2,11 +2,7 @@ import 'dart:async';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/banner.dart';
-import 'package:apparule/src/core/ui/chip.dart';
-import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:model_viewer_plus/model_viewer_plus.dart';
@@ -48,6 +44,7 @@ class BodyViewerSurfaceSpec {
     required this.angle,
     required this.onLoaded,
     required this.onFailed,
+    this.onMoved,
     this.resetCount = 0,
     this.reduceMotion = false,
   });
@@ -57,6 +54,9 @@ class BodyViewerSurfaceSpec {
   final BodyViewAngle angle;
   final VoidCallback onLoaded;
   final VoidCallback onFailed;
+
+  /// The person turned or zoomed the body by hand.
+  final VoidCallback? onMoved;
 
   /// Bumped by Reset View: the surface returns to the angle's own camera.
   final int resetCount;
@@ -71,7 +71,8 @@ typedef BodyViewerSurfaceBuilder =
 
 const String _channel = 'BodyViewer';
 
-// ACES filmic tone mapping and load/error reports from model-viewer. An
+// ACES filmic tone mapping, and load, error and hand-moved reports from
+// model-viewer. An
 // HDRI that cannot be fetched (offline) rejects inside model-viewer with a
 // network error or one naming the image and leaves the body unlit; the
 // built-in neutral environment replaces it. Other rejections are left alone.
@@ -81,6 +82,11 @@ const viewer = document.querySelector('model-viewer');
 viewer.setAttribute('tone-mapping', 'aces');
 viewer.addEventListener('load', () => $_channel.postMessage('load'));
 viewer.addEventListener('error', () => $_channel.postMessage('error'));
+viewer.addEventListener('camera-change', (event) => {
+  if (event.detail && event.detail.source === 'user-interaction') {
+    $_channel.postMessage('moved');
+  }
+});
 window.addEventListener('unhandledrejection', (event) => {
   const env = viewer.environmentImage;
   if (!env || env === 'neutral') return;
@@ -185,6 +191,7 @@ class _ModelViewerSurfaceState extends State<_ModelViewerSurface> {
               widget.spec.onLoaded();
             }
             if (message.message == 'error') widget.spec.onFailed();
+            if (message.message == 'moved') widget.spec.onMoved?.call();
           },
         ),
       },
@@ -195,9 +202,13 @@ class _ModelViewerSurfaceState extends State<_ModelViewerSurface> {
 /// BodyFigureSkeleton — the body-shaped [Skeleton] block of Figma Your Body ·
 /// Loading (1045:214310, 200 by 327 in the 353 by 440 stage) that stands in
 /// the stage while the 3D model downloads: centred, 74% of the stage tall,
-/// in the same ratio. Nothing here is announced.
+/// in the same ratio. [standing] is the Measure tab's: the whole stage tall,
+/// a 250 by 424 capsule (Figma Measure redesign, Body Skeleton). Nothing here
+/// is announced.
 class BodyFigureSkeleton extends StatelessWidget {
-  const BodyFigureSkeleton({super.key});
+  const BodyFigureSkeleton({this.standing = false, super.key});
+
+  final bool standing;
 
   @override
   Widget build(BuildContext context) {
@@ -205,12 +216,14 @@ class BodyFigureSkeleton extends StatelessWidget {
     return ExcludeSemantics(
       child: LayoutBuilder(
         builder: (context, box) {
-          final height = box.maxHeight.isFinite ? box.maxHeight * 0.74 : 327.0;
+          final height = box.maxHeight.isFinite
+              ? box.maxHeight * (standing ? 1 : 0.74)
+              : 327.0;
           return Center(
             child: Skeleton.block(
-              width: height * 200 / 327,
+              width: height * (standing ? 250 / 424 : 200 / 327),
               height: height,
-              radius: radii.lg,
+              radius: standing ? radii.full : radii.lg,
             ),
           );
         },
@@ -219,67 +232,45 @@ class BodyFigureSkeleton extends StatelessWidget {
   }
 }
 
-/// BodyViewer3D — the Figma `Art · 3D Stage` (29:297): the photoreal 3D body
-/// (.glb from the body3d exporter) on a rounded surface stage with the
-/// "3D Preview" tag and a Front / Side / Back segmented control; web sibling
-/// `BodyViewer.tsx`. [ringsModelSource] is the same body exported with the
-/// measurement rings; when given, a toggle swaps to it.
+/// BodyViewer3D — the photoreal 3D body (.glb from the body3d exporter) on the
+/// page ground, no card; web sibling `BodyViewer.tsx`. The camera is driven
+/// from outside: [angle] aims it at Front, Side or Back, a new [resetCount]
+/// frames it as first shown (also undoing a drag or a zoom), and [onMoved]
+/// reports a hand-turned or zoomed body.
 class BodyViewer3D extends StatefulWidget {
   const BodyViewer3D({
     required this.modelSource,
-    this.ringsModelSource,
     this.environmentImage = kBodyViewerHdriUrl,
-    this.initialAngle = BodyViewAngle.front,
+    this.angle = BodyViewAngle.front,
+    this.resetCount = 0,
+    this.onMoved,
     this.surfaceBuilder = modelViewerSurface,
     this.height = 440,
-    this.previewLabel,
-    this.flat = false,
     super.key,
   });
-
-  /// Edge to edge: no border, no radius, on the page ground.
-  final bool flat;
 
   /// An `assets/...` key, `file://` URI or `https://` URL of a .glb.
   final String modelSource;
 
-  final String? ringsModelSource;
-
   /// Equirectangular .hdr (or the built-in `neutral` / `legacy`).
   final String environmentImage;
 
-  final BodyViewAngle initialAngle;
+  final BodyViewAngle angle;
+  final int resetCount;
+  final VoidCallback? onMoved;
 
   final BodyViewerSurfaceBuilder surfaceBuilder;
 
   final double height;
-
-  /// The corner tag, exactly as Figma draws it.
-  final String? previewLabel;
 
   @override
   State<BodyViewer3D> createState() => _BodyViewer3DState();
 }
 
 class _BodyViewer3DState extends State<BodyViewer3D> {
-  late BodyViewAngle _angle = widget.initialAngle;
-  bool _rings = false;
   bool _loaded = false;
   bool _failed = false;
   int _attempt = 0;
-  int _reset = 0;
-
-  // Back to the front, framed as first shown (also undoes a drag or a zoom).
-  void _resetView() => setState(() {
-    _angle = BodyViewAngle.front;
-    _reset++;
-  });
-
-  // The camera moves inside the live web view; only a model swap reloads.
-  void _setAngle(BodyViewAngle angle) {
-    if (angle == _angle) return;
-    setState(() => _angle = angle);
-  }
 
   void _retry() {
     setState(() {
@@ -291,10 +282,6 @@ class _BodyViewer3DState extends State<BodyViewer3D> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final radii = theme.extension<AppRadii>()!;
-
     if (_failed) {
       return AppBanner(
         message: context.l10n.yourBodyViewerFailed,
@@ -304,94 +291,32 @@ class _BodyViewer3DState extends State<BodyViewer3D> {
       );
     }
 
-    final rings = widget.ringsModelSource;
-    final source = _rings && rings != null ? rings : widget.modelSource;
-    return Container(
+    return SizedBox(
       height: widget.height,
-      clipBehavior: Clip.antiAlias,
-      decoration: widget.flat
-          ? const BoxDecoration()
-          : BoxDecoration(
-              color: colors.bgSurface,
-              border: Border.all(color: colors.lineHairline),
-              borderRadius: BorderRadius.circular(radii.xl),
-            ),
-      child: Column(
+      child: Stack(
+        fit: StackFit.expand,
         children: <Widget>[
-          Expanded(
-            child: Stack(
-              fit: StackFit.expand,
-              children: <Widget>[
-                KeyedSubtree(
-                  key: ValueKey<int>(_attempt),
-                  child: widget.surfaceBuilder(
-                    context,
-                    BodyViewerSurfaceSpec(
-                      modelSource: source,
-                      environmentImage: widget.environmentImage,
-                      angle: _angle,
-                      resetCount: _reset,
-                      reduceMotion: MediaQuery.disableAnimationsOf(context),
-                      onLoaded: () {
-                        if (mounted) setState(() => _loaded = true);
-                      },
-                      onFailed: () {
-                        if (mounted) setState(() => _failed = true);
-                      },
-                    ),
-                  ),
-                ),
-                if (!_loaded) const BodyFigureSkeleton(),
-                PositionedDirectional(
-                  top: AppSpaceTokens.s12,
-                  end: AppSpaceTokens.s14,
-                  child: AppBadge(
-                    label:
-                        widget.previewLabel ?? context.l10n.yourBodyPreviewTag,
-                    kind: AppBadgeKind.preview3d,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpaceTokens.s12,
-              AppSpaceTokens.s8,
-              AppSpaceTokens.s12,
-              AppSpaceTokens.s12,
-            ),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: AppSpaceTokens.s8,
-                children: <Widget>[
-                  AppSegmentedControl<BodyViewAngle>(
-                    segments: <(BodyViewAngle, String)>[
-                      for (final angle in BodyViewAngle.values)
-                        (angle, angle.label(context.l10n)),
-                    ],
-                    selected: _angle,
-                    onChanged: _setAngle,
-                  ),
-                  AppSegmentedAction(
-                    label: context.l10n.yourBodyResetView,
-                    onPressed: _resetView,
-                  ),
-                  if (rings != null)
-                    AppChip(
-                      label: context.l10n.copy005,
-                      selected: _rings,
-                      onPressed: () => setState(() {
-                        _rings = !_rings;
-                        _loaded = false;
-                      }),
-                    ),
-                ],
+          KeyedSubtree(
+            key: ValueKey<int>(_attempt),
+            child: widget.surfaceBuilder(
+              context,
+              BodyViewerSurfaceSpec(
+                modelSource: widget.modelSource,
+                environmentImage: widget.environmentImage,
+                angle: widget.angle,
+                resetCount: widget.resetCount,
+                reduceMotion: MediaQuery.disableAnimationsOf(context),
+                onMoved: widget.onMoved,
+                onLoaded: () {
+                  if (mounted) setState(() => _loaded = true);
+                },
+                onFailed: () {
+                  if (mounted) setState(() => _failed = true);
+                },
               ),
             ),
           ),
+          if (!_loaded) const BodyFigureSkeleton(standing: true),
         ],
       ),
     );

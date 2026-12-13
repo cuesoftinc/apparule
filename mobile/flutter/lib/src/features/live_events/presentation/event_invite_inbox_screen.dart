@@ -5,7 +5,6 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/paging/paged_children_view.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
-import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/event_card.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -14,6 +13,7 @@ import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/events_screen.dart'
     show EventRowsFooterSkeleton, EventRowsSkeleton, eventGrid;
 import 'package:apparule/src/features/live_events/presentation/fashion_week_screen.dart';
+import 'package:apparule/src/features/live_events/presentation/invite_response.dart';
 import 'package:apparule/src/features/live_events/presentation/live_format.dart';
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
@@ -106,21 +106,9 @@ class InviteCard extends ConsumerWidget {
         if (invite.state == InviteState.pending)
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpaceTokens.s8),
-            child: Row(
-              spacing: AppSpaceTokens.s8,
-              children: <Widget>[
-                Button(
-                  label: l10n.inviteAccept,
-                  size: ButtonSize.sm,
-                  onPressed: () => unawaited(_answer(context, ref, true)),
-                ),
-                Button(
-                  label: l10n.inviteDecline,
-                  kind: ButtonKind.secondary,
-                  size: ButtonSize.sm,
-                  onPressed: () => unawaited(_answer(context, ref, false)),
-                ),
-              ],
+            child: InviteResponse(
+              onAccept: () => unawaited(_answer(context, ref, true)),
+              onDecline: () => unawaited(_answer(context, ref, false)),
             ),
           ),
       ],

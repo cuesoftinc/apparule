@@ -174,11 +174,11 @@ class PadSnapshotStep extends StatelessWidget {
         _StepHeading(l10n.requestStep1Heading, sub: l10n.padRequestStep1Sub),
         if (selected != null &&
             freshnessOf(selected, now) == StatusPillValue.stale)
-          PadNotice(
+          AppBannerRow(
             icon: AppIcons.alertCircle,
-            tone: colors.stateTight,
+            iconColor: colors.stateTight,
             title: l10n.requestStaleTitle,
-            body: l10n.requestStaleBody,
+            message: l10n.requestStaleBody,
           ),
         for (final session in sessions)
           ColoredBox(
@@ -266,6 +266,7 @@ class PadDetailsStep extends StatelessWidget {
     }) => Padding(
       padding: const EdgeInsets.only(bottom: AppLayoutTokens.blockGap),
       child: AppTextField(
+        underline: true,
         label: label,
         controller: controller,
         hintText: hint,
@@ -484,15 +485,15 @@ class _PadReviewStepState extends State<PadReviewStep> {
       children: <Widget>[
         _StepHeading(l10n.requestStep3Heading),
         if (widget.failure case final failure?)
-          PadNotice(
+          AppBannerRow(
             icon: AppIcons.alertCircle,
-            tone: failure == OrderErrorCode.duplicateRequest
+            iconColor: failure == OrderErrorCode.duplicateRequest
                 ? colors.stateTight
                 : colors.stateDanger,
             title: failure == OrderErrorCode.duplicateRequest
                 ? l10n.requestDuplicateFailed
                 : l10n.padRequestSendFailedTitle,
-            body: failure == OrderErrorCode.duplicateRequest
+            message: failure == OrderErrorCode.duplicateRequest
                 ? l10n.padRequestDuplicateBody
                 : l10n.padRequestSendFailedBody,
           ),
@@ -524,24 +525,10 @@ class _PadReviewStepState extends State<PadReviewStep> {
                   kPadInset,
                   AppSpaceTokens.s4,
                 ),
-                child: Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: Text(
-                        humanizeMeasureName(m.name, context.l10n),
-                        style: type.body.copyWith(color: colors.textSecondary),
-                      ),
-                    ),
-                    Text(
-                      formatCm(m.valueCm),
-                      style: type.bodyStrong.copyWith(
-                        color: colors.textPrimary,
-                        fontFeatures: const <FontFeature>[
-                          FontFeature.tabularFigures(),
-                        ],
-                      ),
-                    ),
-                  ],
+                child: AppValueLine(
+                  label: humanizeMeasureName(m.name, context.l10n),
+                  value: formatCm(m.valueCm),
+                  emphasis: AppValueLineEmphasis.value,
                 ),
               ),
         ],

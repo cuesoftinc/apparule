@@ -1,7 +1,10 @@
 # ruff: noqa: E402
 """GarmentCode pattern and box mesh from a design json for an Anny body (GarmentCode frame, cm).
 usage: garment_box.py <name> <body> <design.json> [--res CM]   (env GARMENTCODE_DIR, TRYON_G3D_ROOT)
-design.json: {"settings": {"meta.upper": ...}, "floor_param": "pencil-skirt.length" | null, "hem_gap": cm}
+design.json: {"settings": {"meta.upper": ...}, "floor_param": "pencil-skirt.length" | null, "hem_gap": cm,
+"length_param": "shirt.length", "hem_extra": cm, "cuff_extra": cm, "hem_girth": cm, "cuff_girth": cm}
+`hem_extra` and `cuff_extra` lengthen a hem (a free one through `length_param`, a floor-length one past the floor) and the sleeves by what a drape of this pattern
+showed them to rise (tools/drape_open.py `free_ends`); a negative `cuff_extra` shortens the sleeves.
 Needs bodies/anny_<body>.{obj,yaml} and root/system.json under TRYON_G3D_ROOT; writes patterns/ and box/ there.
 Box meshes finer than 1.0 cm are the reliable ones; 2.0 fails on garments with short seams."""
 
@@ -47,16 +50,31 @@ for k, v in D["settings"].items():
     put(k, v)
 fp = D.get("floor_param")
 gap = D.get("hem_gap", 8.0)
+ext_param, ext_cm = D.get("length_param"), float(D.get("hem_extra") or 0.0)
+cuff_cm = float(D.get("cuff_extra") or 0.0)
+hem_girth = float(D.get("hem_girth") or 0.0)
+cuff_girth = float(D.get("cuff_girth") or 0.0)
 FLOOR = body["height"] - body["head_l"]
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np  # noqa: E402
 
 from tryon.hem import MAX_PASSES, corrected_floor, lift_lower, panel_of_each_vertex  # noqa: E402
 
+PAST_RANGE = {"pants.length": 1.2}  # GarmentCode's range stops trousers 7 cm off the floor; its pattern drafts longer legs as well
 
-def fit_length(target):
-    """The floor setting whose garment is `target` cm long, found by bisection."""
+
+def setting_range(path):
+    n = design
+    for k in path.split("."):
+        n = n[k]
+    low, high = n["range"][:2]
+    return [low, max(high, PAST_RANGE.get(path, high))]
+
+
+def fit_length(target, fp):
+    """The setting `fp` whose garment is `target` cm long, found by bisection."""
     lo, hi = D.get("floor_lo", 0.2), D.get("floor_hi", 3.6)
+    lo, hi = max(lo, setting_range(fp)[0]), min(hi, setting_range(fp)[1])
 
     def total(v):
         put(fp, v)
@@ -101,9 +119,78 @@ def lift_lower_garment(obj_path):
     return lift
 
 
+def label_lapels(obj_path):
+    """Names a notched collar's parts in the box mesh's vertex labels for the drape, which turns them: `lapel` (the front panels, folded back over the chest)
+    and `collar_fall` (the back panel, folded down over the neckline unless it stands)."""
+    collar = design["collar"]["component"]
+    if collar["style"]["v"] != "SimpleLapel":
+        return
+    folder, name = Path(obj_path).parent, Path(obj_path).name.removesuffix("_boxmesh.obj")
+    segments = [ln.split(",")[0].strip() for ln in (folder / f"{name}_sim_segmentation.txt").read_text().splitlines()]
+    path = folder / f"{name}_vertex_labels.yaml"
+    labels = yaml.safe_load(path.read_text()) or {}
+    labels["lapel"] = [i for i, seg in enumerate(segments) if seg.endswith("collar_front")]
+    if not collar["lapel_standing"]["v"]:
+        labels["collar_fall"] = [i for i, seg in enumerate(segments) if seg.endswith("collar_back")]
+    path.write_text(yaml.safe_dump(labels))
+    print("lapel vertices", len(labels["lapel"]), "collar fall vertices", len(labels.get("collar_fall", [])))
+
+
+def widen_hem():
+    """A shirt's hem is `shirt.flare` times its bust width: widened to the girth it must go over, never narrowed."""
+    if hem_girth and design["meta"]["upper"]["v"] == "Shirt":
+        low, high = setting_range("shirt.flare")
+        base = design["shirt"]["width"]["v"] * body["bust"]
+        put("shirt.flare", min(high, max(low, design["shirt"]["flare"]["v"], hem_girth / base)))
+        print("shirt flare", round(design["shirt"]["flare"]["v"], 4))
+
+
+MAX_CUFF_OVER_WRIST = 1.6
+
+
+def cuff_circumference():
+    """The cuff band's circumference in the pattern: twice its longest side, cm; 0 when the pattern has no cuff."""
+    pat = MetaGarment(a.name, body, design).assembly()
+    sizes = []
+    for name, panel in pat.pattern["panels"].items():
+        if "cuff" in name:
+            v = np.array(panel["vertices"])
+            sizes.append(float((v.max(0) - v.min(0)).max()))
+    return 2.0 * max(sizes) if sizes else 0.0
+
+
+def widen_cuffs():
+    """The sleeve end widened (`sleeve.end_width`) until the cuff closes round the arm where it sits, never narrowed."""
+    if not cuff_girth or design["sleeve"]["sleeveless"]["v"] or not design["sleeve"]["cuff"]["type"]["v"]:
+        return
+    target = min(cuff_girth, MAX_CUFF_OVER_WRIST * body["wrist"])  # a slice that caught the hand or a hip is not the arm
+    low, high = design["sleeve"]["end_width"]["v"], setting_range("sleeve.end_width")[1]
+    if cuff_circumference() >= target:
+        return
+    for _ in range(14):
+        mid = (low + high) / 2
+        put("sleeve.end_width", mid)
+        if cuff_circumference() >= target:
+            high = mid
+        else:
+            low = mid
+    put("sleeve.end_width", high)
+    print("sleeve end width", round(high, 4))
+
+
+def lengthen_sleeves():
+    """The sleeves drafted longer (shorter when negative) by what the drape showed their cuffs to rise."""
+    if cuff_cm and not design["sleeve"]["sleeveless"]["v"]:
+        low, high = setting_range("sleeve.length")
+        put("sleeve.length", min(high, max(low, design["sleeve"]["length"]["v"] + cuff_cm / body["arm_length"])))
+        print("sleeve length", round(design["sleeve"]["length"]["v"], 4))
+
+
 def draft(target):
     if fp:
-        fit_length(target)
+        fit_length(target, fp)
+    elif ext_param and ext_cm:
+        fit_length(MetaGarment(a.name, body, design).length() + ext_cm, ext_param)
     g = MetaGarment(a.name, body, design)
     pat = g.assembly()
     print("length", round(g.length(), 1), "floor", round(FLOOR, 1), "self-intersecting", g.is_self_intersecting())
@@ -126,20 +213,25 @@ def draft(target):
     box.load()
     box.serialize(paths, store_panels=False, uv_config=props["render"]["config"]["uv_texture"])
     lift_lower_garment(paths.g_box_mesh)
+    label_lapels(paths.g_box_mesh)
     return g, paths.g_box_mesh
 
 
-target = FLOOR - gap - (0.0 if design["meta"]["upper"]["v"] else body["waist_line"])  # a bottom alone starts at the waist, not the neck
+widen_hem()
+widen_cuffs()
+lengthen_sleeves()
+box_gap = gap - ext_cm if fp else gap  # a floor-length hem the drape showed to hang short is drafted as much further down; the drape squeezes it off the floor
+target = FLOOR - box_gap - (0.0 if design["meta"]["upper"]["v"] else body["waist_line"])  # a bottom alone starts at the waist, not the neck
 for _ in range(MAX_PASSES if fp else 1):
     g, mesh_path = draft(target)
     if not fp:
         break
     low = lowest_y(mesh_path)
-    print("hem lowest", round(low, 2), "wanted", gap)
-    wanted = corrected_floor(target + gap, gap, low)
+    print("hem lowest", round(low, 2), "wanted", box_gap)
+    wanted = corrected_floor(target + box_gap, box_gap, low)
     if wanted is None:
         break
-    target = wanted - gap
-if fp and low > gap + 10.0:
+    target = wanted - box_gap
+if fp and low > box_gap + 10.0:
     print("WARNING: the hem stops more than 10 cm short of the floor; the setting is at the end of its range")
 print("box", mesh_path)

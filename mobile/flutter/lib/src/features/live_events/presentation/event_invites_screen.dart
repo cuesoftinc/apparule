@@ -121,8 +121,6 @@ class _EventInvitesScreenState extends ConsumerState<EventInvitesScreen> {
                     name: p.displayName,
                     meta: '@${p.username}',
                     image: livePicture(p.avatarAsset),
-                    followLabel: l10n.inviteSend,
-                    followingLabel: l10n.inviteSend,
                     onPressed: () => setState(() => _picked = p),
                   ),
               ],
@@ -145,8 +143,6 @@ class _EventInvitesScreenState extends ConsumerState<EventInvitesScreen> {
                   name: picked.displayName,
                   meta: '@${picked.username}',
                   image: livePicture(picked.avatarAsset),
-                  followLabel: l10n.inviteSend,
-                  followingLabel: l10n.inviteSend,
                 ),
                 if (_problem != null)
                   AppBannerRow(
@@ -259,8 +255,6 @@ class _InviteRow extends StatelessWidget {
           name: person?.displayName ?? '',
           meta: state,
           image: livePicture(person?.avatarAsset ?? ''),
-          followLabel: l10n.inviteSend,
-          followingLabel: l10n.inviteSend,
           onPressed: person == null
               ? null
               : () => unawaited(

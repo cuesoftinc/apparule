@@ -32,6 +32,7 @@ const Map<String, StoreDefine> appDefines = <String, StoreDefine>{
   'FIREBASE_MESSAGING_SENDER_ID': StoreDefine.required,
   'FIREBASE_PROJECT_ID': StoreDefine.required,
   'HIDE_SIGN_IN_PROVIDERS': StoreDefine.refused,
+  'LANDING_BARE': StoreDefine.refused,
   'SAMPLE_DISCOVER': StoreDefine.refused,
   'SAMPLE_MESSAGES': StoreDefine.refused,
   'SAMPLE_NOTIFICATIONS': StoreDefine.refused,

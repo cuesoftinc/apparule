@@ -1,7 +1,8 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
+import { render } from "./test-render";
 import { LandingPage } from "./LandingPage";
 import { StoreBadge, STORE_URLS } from "./StoreBadge";
 import { SCENE_SCRUB_CLASS, SCENE_STAGE_CLASS } from "./ScrollScenes";
@@ -36,6 +37,17 @@ import {
 const PUBLIC = join(__dirname, "../../../public/landing");
 
 describe("LandingPage", () => {
+  it("lists the nav links in the page's section order", () => {
+    const { container } = render(<LandingPage />);
+    const page = [...container.querySelectorAll("main > section[id]")].map(
+      (s) => `#${s.id}`,
+    );
+    const links = NAV_LINKS.map((link) => link.href as string);
+    const positions = links.map((href) => page.indexOf(href));
+    expect(positions).not.toContain(-1);
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+  });
+
   it("renders the frames' sections in order with one h1", () => {
     const { container } = render(<LandingPage />);
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
@@ -108,17 +120,19 @@ describe("LandingPage", () => {
     // The Runway Walk clip's play button is the one real control until a
     // device carries a recording, whose control is the device's own; the
     // nav's Menu is the nav's own; each show's picture thumbnails in Fashion
-    // Weeks and Runways open its pictures full screen.
+    // Weeks and Runways open its pictures full screen; the footer's theme
+    // switch is the page's own setting.
     const buttons = [...container.querySelectorAll("button")].filter(
       (b) =>
         !b.hasAttribute("data-device-control") &&
         !b.closest("[data-picture-strip]") &&
-        !b.closest("nav"),
+        !b.closest("nav") &&
+        !b.closest("[data-testid=public-theme]"),
     );
     expect(buttons.map((b) => b.dataset.testid)).toEqual(["runway-play"]);
   });
 
-  it("a scene stage is pinned one screen tall with the render running its full height under the nav, the scrub distance is a spacer, and Reduced Motion drops both", () => {
+  it("a scene stage is pinned one screen tall with the render running its full height under the nav, the scrub distance is a spacer, and the still layout (Reduce Motion or a phone in landscape) drops both", () => {
     const { container } = render(<LandingPage />);
     const stages = container.querySelectorAll("section[data-scene]");
     stages.forEach((track) => {
@@ -134,9 +148,9 @@ describe("LandingPage", () => {
     expect(SCENE_STAGE_CLASS).toContain("h-screen");
     expect(SCENE_STAGE_CLASS).toContain("supports-[height:100lvh]:h-lvh");
     expect(SCENE_STAGE_CLASS).not.toContain("pt-");
-    expect(SCENE_STAGE_CLASS).toContain("motion-reduce:static");
-    expect(SCENE_STAGE_CLASS).toContain("motion-reduce:h-auto");
-    expect(SCENE_SCRUB_CLASS).toContain("motion-reduce:hidden");
+    expect(SCENE_STAGE_CLASS).toContain("still:static");
+    expect(SCENE_STAGE_CLASS).toContain("still:h-auto");
+    expect(SCENE_SCRUB_CLASS).toContain("still:hidden");
   });
 });
 

@@ -63,8 +63,9 @@ def storage_env(config: Config) -> dict[str, str]:
 
 
 def build(config: Config):
-    """With TRYON_DRAPE_JOB the drape is a Cloud Run job (worker/remote.py); with DRAPE_HOST the GPU host
-    over ssh; with DRAPE_LOCAL the GPU of this machine; with none, None: no garment processor."""
+    """With TRYON_DRAPE_JOB the drape is a Cloud Run job (worker/remote.py); with DRAPE_HOST the GPU host over ssh; with DRAPE_LOCAL the GPU of this machine.
+
+    With none, None: no garment processor."""
     if not (config.jobs.drape or config.drape.host or config.drape.local):
         log.warning("no drape configured (TRYON_DRAPE_JOB or DRAPE_HOST): garment requests are not consumed, renders and fits still run")
         return None

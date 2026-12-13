@@ -7,21 +7,39 @@ import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The pill heights: 24 for the small status and count pills, 28 the Figma
-/// `Media Pill`, 32 for a pill that opens something.
+/// The pill heights the masters draw, rim included: 26 for the Duration and
+/// Sponsored chips, 30 for the Media Pill, 32 for the Look Tag Chip. The
+/// rimless tones stand 24 (live, count) and 32 (the accent pill).
 enum AppPillSize {
-  sm(AppSpaceTokens.s4, AppSpaceTokens.s8),
-  md(AppSpaceTokens.s6, AppSpaceTokens.s10),
-  lg(AppSpaceTokens.s8, AppSpaceTokens.s12);
+  sm(4, AppSpaceTokens.s10, 4, AppSpaceTokens.s8, AppSpaceTokens.s4),
+  md(6, AppSpaceTokens.s10, 6, AppSpaceTokens.s10, AppSpaceTokens.s6),
+  lg(7, AppSpaceTokens.s12, 8, AppSpaceTokens.s12, AppSpaceTokens.s8);
 
-  const AppPillSize(this.vertical, this.start);
+  const AppPillSize(
+    this.vertical,
+    this.start,
+    this.rimlessVertical,
+    this.rimlessStart,
+    this.gap,
+  );
 
+  /// The vertical and leading padding with the rim.
   final double vertical;
   final double start;
+
+  /// The same on a tone without a rim.
+  final double rimlessVertical;
+  final double rimlessStart;
+
+  /// The space between the glyph and the label.
+  final double gap;
 }
 
-/// The pill's fill: the dark media glass, or the red on-air pill.
-enum AppPillTone { media, live }
+/// The pill's fill: the dark media glass with its rim, the red on-air pill,
+/// the solid overlay scrim of the Viewer Count Chip and the Replay badge, or
+/// the accent pill of a choice made on a photo (the story audience). The
+/// last three have no rim.
+enum AppPillTone { media, live, scrim, accent }
 
 /// AppMediaPill — the Figma `Media Pill` (544:4440): a dark glass pill on a
 /// photo, a 14 px [icon] and a 12 px label in text/on-media over media/pill
@@ -30,8 +48,8 @@ enum AppPillTone { media, live }
 /// With [onPressed] the glyph and label are a button (pointer cursor, hover,
 /// pressed and focus ring, named [semanticLabel]); [trailing] is whatever
 /// sits after them in the pill, such as a clip's track and clock. [size] and
-/// [tone] cover the duration, count, Sponsored, Live and Try On pills; one
-/// media fill serves them all.
+/// [tone] cover the duration, count, Sponsored, Live, Replay and Try On
+/// pills.
 class AppMediaPill extends StatelessWidget {
   const AppMediaPill({
     required this.label,
@@ -73,34 +91,37 @@ class AppMediaPill extends StatelessWidget {
     final radii = theme.extension<AppRadii>()!;
     final typography = theme.extension<AppTypography>()!;
 
+    final ink = tone == AppPillTone.accent
+        ? colors.textOnAccent
+        : colors.textOnMedia;
     final content = Row(
       mainAxisSize: MainAxisSize.min,
-      spacing: AppSpaceTokens.s6,
+      spacing: size.gap,
       children: <Widget>[
         if (dot)
           Container(
             width: 6,
             height: 6,
             decoration: BoxDecoration(
-              color: colors.textOnMedia,
+              color: ink,
               shape: BoxShape.circle,
             ),
           )
         else if (icon != null)
-          Icon(icon, size: AppIconTokens.tiny, color: colors.textOnMedia),
+          Icon(icon, size: AppIconTokens.tiny, color: ink),
         Flexible(
           child: Text(
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: typography.label.copyWith(color: colors.textOnMedia),
+            style: typography.label.copyWith(color: ink),
           ),
         ),
         if (trailingIcon != null)
           Icon(
             trailingIcon,
             size: AppIconTokens.tiny,
-            color: colors.textOnMedia,
+            color: ink,
           ),
       ],
     );
@@ -124,17 +145,25 @@ class AppMediaPill extends StatelessWidget {
           )
         : tappable;
 
+    final rimmed = tone == AppPillTone.media;
+    final start = rimmed ? size.start : size.rimlessStart;
+    final vertical = rimmed ? size.vertical : size.rimlessVertical;
     final pill = Container(
       padding: EdgeInsetsDirectional.fromSTEB(
-        size.start,
-        hasTrailing ? 0 : size.vertical,
-        size == AppPillSize.md ? AppSpaceTokens.s12 : size.start,
-        hasTrailing ? 0 : size.vertical,
+        start,
+        hasTrailing ? 0 : vertical,
+        size == AppPillSize.md && rimmed ? AppSpaceTokens.s12 : start,
+        hasTrailing ? 0 : vertical,
       ),
       decoration: BoxDecoration(
-        color: tone == AppPillTone.live ? colors.stateLiveBadge : fill,
+        color: switch (tone) {
+          AppPillTone.media => fill,
+          AppPillTone.live => colors.stateLiveBadge,
+          AppPillTone.scrim => colors.overlayScrim,
+          AppPillTone.accent => colors.accentDefault,
+        },
         borderRadius: BorderRadius.circular(radii.full),
-        border: tone == AppPillTone.live ? null : Border.all(color: rim),
+        border: rimmed ? Border.all(color: rim) : null,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

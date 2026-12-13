@@ -39,6 +39,7 @@ import {
 } from "@/controllers/use-capabilities";
 import { FxRatesProvider } from "@/controllers/use-fx-rates";
 import { useT } from "@/i18n/I18nProvider";
+import { freshImport } from "@/lib/fresh-import";
 
 /** The pressed control: an element, or the click event a plain onClick passes. */
 function anchorOf(pressed: unknown): HTMLElement | null {
@@ -191,7 +192,7 @@ function ShellGate({ children }: { children: ReactNode }) {
 const LOADING_FRAMES: Record<string, ComponentType> = {
   "/dashboard/create": dynamic(
     () =>
-      import("./create/ComposerView").then((m) => ({
+      freshImport(() => import("./create/ComposerView")).then((m) => ({
         default: m.ComposerLoading,
       })),
     { loading: () => <ContentSkeleton /> },

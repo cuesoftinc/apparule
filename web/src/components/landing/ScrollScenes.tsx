@@ -9,6 +9,8 @@ import { ty } from "./landing-type";
 import { Container, Section, SectionHeader } from "./parts";
 import { registerSurface, type SurfaceStatus } from "./scenes/sceneManager";
 import { OBJECTS } from "./landing-objects";
+import { Reveal } from "./motion/Reveal";
+import { SplitWords } from "./motion/SplitWords";
 
 // No card and no frame: under 1024 the render fills the stage's width above the text; from 1024 it fills its
 // half of the screen to the edge, top to bottom, with the text on the other half and the section's padding on the text side only.
@@ -16,16 +18,16 @@ import { OBJECTS } from "./landing-objects";
 export const SCENE_ROW_CLASS =
   "grid h-full w-full grid-cols-1 grid-rows-[minmax(0,1fr)_auto] min-[1024px]:grid-cols-2 min-[1024px]:grid-rows-1 min-[1024px]:items-stretch";
 export const SCENE_PHOTO_CLASS =
-  "relative min-h-[24rem] overflow-hidden min-[1024px]:min-h-0 motion-reduce:min-[1024px]:min-h-[48rem]";
+  "relative min-h-[24rem] overflow-hidden min-[1024px]:min-h-0 still:min-[1024px]:min-h-[48rem]";
 export const SCENE_PHOTO_FLIP_CLASS = "min-[1024px]:order-2";
 export const SCENE_TEXT_CLASS =
   "flex min-w-0 flex-col justify-center gap-3 px-5 pt-6 pb-[calc(1.5rem_+_100lvh_-_100svh)] min-[744px]:gap-4 min-[744px]:px-8 min-[1024px]:gap-5 min-[1024px]:py-0 min-[1024px]:pb-0 min-[1024px]:pl-12 min-[1024px]:pr-[max(2rem,calc((100vw-1264px)/2+2rem))]";
 export const SCENE_TEXT_FLIP_CLASS =
   "min-[1024px]:pl-[max(2rem,calc((100vw-1264px)/2+2rem))] min-[1024px]:pr-12";
 export const SCENE_STAGE_CLASS =
-  "sticky top-0 flex h-screen items-stretch supports-[height:100lvh]:h-lvh motion-reduce:static motion-reduce:h-auto";
+  "sticky top-0 flex h-screen items-stretch supports-[height:100lvh]:h-lvh still:static still:h-auto";
 export const SCENE_SCRUB_CLASS =
-  "h-[140lvh] min-[744px]:h-[200lvh] motion-reduce:hidden";
+  "h-[140lvh] min-[744px]:h-[200lvh] still:hidden";
 
 const POSTER_THEMES = ["light", "dark"] as const;
 
@@ -119,11 +121,17 @@ function SceneStage({ scene, flip }: { scene: Scene; flip: boolean }) {
               </div>
             ) : null}
           </div>
+          {/* the title's words slide up and the sentence follows as the stage arrives, as every section header does */}
           <div
             className={clsx(SCENE_TEXT_CLASS, flip && SCENE_TEXT_FLIP_CLASS)}
           >
-            <h3 className={ty("section")}>{scene.title}</h3>
-            <p className={ty("lead")}>{scene.description}</p>
+            {/* the reveal is the words themselves, not the full-height column, so it plays as they come into view */}
+            <Reveal from="group" className="flex flex-col gap-[inherit]">
+              <h3 data-words="" className={ty("section")}>
+                <SplitWords text={scene.title} />
+              </h3>
+              <p className={ty("lead")}>{scene.description}</p>
+            </Reveal>
           </div>
         </div>
       </div>

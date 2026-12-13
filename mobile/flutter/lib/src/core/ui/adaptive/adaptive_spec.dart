@@ -148,6 +148,7 @@ AdaptiveSpec adaptiveSpecFor(
     active: _destinationOf(path, captureResults: results),
     immersive: immersive,
     grey:
+        _under(path, '/measure') ||
         (_under(path, '/capture') && !results) ||
         path == '/create/reel/posting' ||
         _isAdsForm(path) ||

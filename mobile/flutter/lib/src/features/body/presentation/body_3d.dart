@@ -1,15 +1,13 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/body_viewer.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
-import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/features/body/data/body_repository.dart';
 import 'package:apparule/src/features/body/presentation/body_look_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,13 +15,15 @@ import 'package:material_ui/material_ui.dart';
 
 // The API is documented on one line, so it runs past 80 columns.
 // ignore: lines_longer_than_80_chars
-/// Body3D({height = 440, onMeasure, surfaceBuilder}) — the signed-in person's own 3D body, fitted to their saved measurements: drag turns it, pinch zooms, Reset View frames it again; it draws a skeleton while it loads, a Retry banner on an error and the empty state (with [onMeasure] as its Take Measurements button) before the first scan.
+/// Body3D({height = 440, onMeasure, surfaceBuilder, angle, resetCount, onMoved}) — the signed-in person's own 3D body, fitted to their saved measurements: drag turns it, pinch zooms, [angle] and [resetCount] aim it from outside; it draws a skeleton while it loads, a Retry banner on an error and the empty state (with [onMeasure] as its Take Measurements button) before the first scan.
 class Body3D extends ConsumerWidget {
   const Body3D({
     this.height = 440,
     this.onMeasure,
     this.surfaceBuilder = modelViewerSurface,
-    this.flat = false,
+    this.angle = BodyViewAngle.front,
+    this.resetCount = 0,
+    this.onMoved,
     super.key,
   });
 
@@ -35,8 +35,14 @@ class Body3D extends ConsumerWidget {
 
   final BodyViewerSurfaceBuilder surfaceBuilder;
 
-  /// Edge to edge, with no card chrome (the Measure tab's stage).
-  final bool flat;
+  /// The preset view the camera is aimed at.
+  final BodyViewAngle angle;
+
+  /// A new count frames the body again as first shown.
+  final int resetCount;
+
+  /// The person turned or zoomed the body by hand.
+  final VoidCallback? onMoved;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -45,7 +51,6 @@ class Body3D extends ConsumerWidget {
         .when(
           loading: () => _Body3DSkeleton(
             height: height,
-            flat: flat,
             building: ref.watch(bodyBuildingProvider),
           ),
           error: (_, _) => AppBanner(
@@ -67,7 +72,9 @@ class Body3D extends ConsumerWidget {
                   modelSource: model.url,
                   height: height,
                   surfaceBuilder: surfaceBuilder,
-                  flat: flat,
+                  angle: angle,
+                  resetCount: resetCount,
+                  onMoved: onMoved,
                 ),
         );
   }
@@ -109,81 +116,38 @@ class BodyLookRow extends ConsumerWidget {
   }
 }
 
-/// The loading view of [Body3D]: the stage with the body-shaped block and the
-/// row of the Front, Side, Back and Reset View controls, so the loaded view
-/// lands on the same boxes.
+/// The loading view of [Body3D]: the body-shaped block in the stage, so the
+/// loaded body lands on the same box.
 class _Body3DSkeleton extends StatelessWidget {
-  const _Body3DSkeleton({
-    required this.height,
-    this.flat = false,
-    this.building = false,
-  });
+  const _Body3DSkeleton({required this.height, this.building = false});
 
   final double height;
-  final bool flat;
 
   /// The server is fitting the body: the stage says so.
   final bool building;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final radii = theme.extension<AppRadii>()!;
-    final typography = theme.extension<AppTypography>()!;
-    final stage = Container(
+    final colors = context.appColors;
+    final typography = context.appType;
+    return SizedBox(
       key: const Key('body3d-loading'),
       height: height,
-      clipBehavior: Clip.antiAlias,
-      decoration: flat
-          ? const BoxDecoration()
-          : BoxDecoration(
-              color: colors.bgSurface,
-              border: Border.all(color: colors.lineHairline),
-              borderRadius: BorderRadius.circular(radii.xl),
-            ),
-      child: Column(
+      child: Stack(
+        alignment: Alignment.center,
         children: <Widget>[
-          Expanded(
-            child: building
-                ? Stack(
-                    alignment: Alignment.center,
-                    children: <Widget>[
-                      const BodyFigureSkeleton(),
-                      Text(
-                        context.l10n.yourBodyBuilding,
-                        key: const Key('body3d-building'),
-                        textAlign: TextAlign.center,
-                        style: typography.bodyStrong.copyWith(
-                          color: colors.textSecondary,
-                        ),
-                      ),
-                    ],
-                  )
-                : const BodyFigureSkeleton(),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpaceTokens.s12,
-              AppSpaceTokens.s8,
-              AppSpaceTokens.s12,
-              AppSpaceTokens.s12,
-            ),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: AppSpaceTokens.s8,
-                children: <Widget>[
-                  Skeleton.block(width: 220, height: 36, radius: radii.pill),
-                  Skeleton.block(width: 96, height: 36, radius: radii.pill),
-                ],
+          const BodyFigureSkeleton(standing: true),
+          if (building)
+            Text(
+              context.l10n.yourBodyBuilding,
+              key: const Key('body3d-building'),
+              textAlign: TextAlign.center,
+              style: typography.bodyStrong.copyWith(
+                color: colors.textSecondary,
               ),
             ),
-          ),
         ],
       ),
     );
-    return stage;
   }
 }

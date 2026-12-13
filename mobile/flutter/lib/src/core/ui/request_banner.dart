@@ -44,7 +44,7 @@ class RequestBanner extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colors.bgSurface,
-        border: Border(top: BorderSide(color: colors.lineHairline)),
+        border: rowHairline(colors, top: true),
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(

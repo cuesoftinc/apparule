@@ -13,7 +13,7 @@ import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_form.dart';
-import 'package:apparule/src/core/ui/skeleton_parts.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -332,15 +332,15 @@ class _QueueItemSkeleton extends StatelessWidget {
             spacing: AppSpaceTokens.s8,
             children: <Widget>[
               Expanded(
-                child: SkeletonTextBar(style: type.bodyStrong, width: 180),
+                child: SkeletonText(style: type.bodyStrong, width: 180),
               ),
               const Skeleton.block(width: 72, height: 24, radius: 12),
             ],
           ),
-          SkeletonTextBar(style: type.body, width: 200),
-          SkeletonTextBar(style: type.body),
-          SkeletonTextBar(style: type.body, width: 160),
-          SkeletonTextBar(style: type.body, width: 140),
+          SkeletonText(style: type.body, width: 200),
+          SkeletonText(style: type.body, width: 120),
+          SkeletonText(style: type.body, width: 160),
+          SkeletonText(style: type.body, width: 140),
           const Row(
             spacing: AppSpaceTokens.s8,
             children: <Widget>[

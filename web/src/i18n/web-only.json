@@ -14861,11 +14861,11 @@
     "ar": "شاشة مقاساتك: قائمة بالمقاسات وزر «حفظ في الخزنة»"
   },
   "lnYourBodyThe3DBody": {
-    "en": "Your Body: the 3D body turning from the front to the side and back",
-    "fr": "Votre corps : le corps en 3D qui pivote de face vers le profil, puis le dos",
-    "pt": "O teu corpo: o corpo 3D a rodar de frente para o lado e para as costas",
-    "sw": "Mwili wako: mwili wa 3D ukigeuka kutoka mbele hadi pembeni na nyuma",
-    "ar": "جسمك: الجسم ثلاثي الأبعاد يدور من الأمام إلى الجانب ثم الخلف"
+    "en": "Your Body: the 3D body from the front with the bust, waist and hip lines and their values",
+    "fr": "Votre corps : le corps 3D de face avec les lignes de poitrine, de taille et de hanches et leurs valeurs",
+    "pt": "O teu corpo: o corpo 3D de frente com as linhas do busto, da cintura e da anca e os seus valores",
+    "sw": "Mwili wako: mwili wa 3D kwa mbele wenye mistari ya kifua, kiuno na nyonga na thamani zake",
+    "ar": "جسمك: الجسم ثلاثي الأبعاد من الأمام مع خطوط الصدر والخصر والورك وقيمها"
   },
   "lnTryOnALookPlaced": {
     "en": "Try On: a look placed on the 3D body with the fit of each area",

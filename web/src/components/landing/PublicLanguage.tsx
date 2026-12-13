@@ -29,7 +29,7 @@ export function PublicLanguage() {
                 "inline-flex min-h-11 items-center rounded-lg px-3",
                 MOTION,
                 FOCUS,
-                "hover:bg-ln-accent-tint active:bg-ln-line",
+                "hover:bg-ln-hover active:bg-ln-pressed",
               )}
             >
               {ENDONYMS[code]}

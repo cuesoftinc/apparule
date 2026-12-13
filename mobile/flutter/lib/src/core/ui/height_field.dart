@@ -4,6 +4,7 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/height_unit.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -304,7 +305,7 @@ class HeightReadout extends StatelessWidget {
       child: Container(
         height: 52,
         decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: colors.lineHairline)),
+          border: rowHairline(colors),
         ),
         child: LayoutBuilder(
           builder: (context, box) => FittedBox(
@@ -359,9 +360,7 @@ class HeightReadout extends StatelessWidget {
                   height: 52,
                   alignment: AlignmentDirectional.centerStart,
                   decoration: BoxDecoration(
-                    border: Border(
-                      bottom: BorderSide(color: colors.lineHairline),
-                    ),
+                    border: rowHairline(colors),
                   ),
                   child: Text(
                     l10n.captureHeightAdd,

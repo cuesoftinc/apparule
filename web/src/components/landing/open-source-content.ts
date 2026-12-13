@@ -4,19 +4,19 @@ import { N_, tNow } from "@/i18n/marker";
 import type { IconName } from "./parts";
 
 export const OPEN_SOURCE_NAV_LINKS = [
-  { label: N_("Self-Host"), href: "#self-host" },
   { label: N_("Developers"), href: "#developers" },
-  { label: N_("Community"), href: "#community" },
+  { label: N_("Self-Host"), href: "#self-host" },
   { label: N_("FAQ"), href: "#faq" },
+  { label: N_("Community"), href: "#community" },
 ] as const;
 
 export const OPEN_SOURCE_FOOTER_COLUMN = {
   heading: N_("Open Source"),
   links: [
-    { label: N_("Self-host"), href: "#self-host" },
     { label: N_("Developers"), href: "#developers" },
-    { label: N_("Community"), href: "#community" },
+    { label: N_("Self-host"), href: "#self-host" },
     { label: N_("FAQ"), href: "#faq" },
+    { label: N_("Community"), href: "#community" },
   ],
 } as const;
 

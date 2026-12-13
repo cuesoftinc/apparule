@@ -1,7 +1,6 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
-import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/ui/tabs.dart';
 import 'package:flutter/widgets.dart';
 
 /// The Figma `Profile Tabs` Selected axis (527:5149).
@@ -30,9 +29,8 @@ enum ProfileTab {
 }
 
 /// ProfileTabs — the Figma `Profile Tabs` set (527:5149), as Instagram's
-/// strip: icon tabs under the header on a hairline, the selected one in full
-/// ink with a 2 px underline across its whole tab. Each is a 48 px target
-/// with hover, pressed and focus states.
+/// strip: [AppTabs] with each [ProfileTab]'s icon, the selected one with the
+/// accent underline.
 class ProfileTabs extends StatelessWidget {
   const ProfileTabs({
     required this.selected,
@@ -47,50 +45,14 @@ class ProfileTabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.appColors;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: colors.lineHairline)),
-      ),
-      child: Row(
-        children: <Widget>[
-          for (final tab in tabs)
-            Expanded(
-              child: AppTapArea(
-                onPressed: () => onSelect(tab),
-                radius: BorderRadius.zero,
-                semanticLabel: tab.label(context.l10n),
-                selected: tab == selected,
-                builder: (context, state) => SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: <Widget>[
-                      Icon(
-                        tab.icon,
-                        size: AppSpaceTokens.s24,
-                        color: tab == selected
-                            ? colors.textPrimary
-                            : colors.textSecondary,
-                      ),
-                      if (tab == selected)
-                        Positioned(
-                          left: 0,
-                          right: 0,
-                          bottom: 0,
-                          child: Container(
-                            height: AppSpaceTokens.s2,
-                            color: colors.textPrimary,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
+    final l10n = context.l10n;
+    return AppTabs(
+      items: <AppTabItem>[
+        for (final tab in tabs)
+          AppTabItem.icon(tab.icon, semanticLabel: tab.label(l10n)),
+      ],
+      selected: tabs.indexOf(selected),
+      onSelect: (i) => onSelect(tabs[i]),
     );
   }
 }

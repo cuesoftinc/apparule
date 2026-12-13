@@ -55,11 +55,11 @@ def test_the_holds_follow_garmentcode():
     body = {"height": 160.0, "head_l": 20.0, "waist_line": 30.0, "neck_w": 16.0, "armscye_depth": 12.0}
     labels = {"lower_interface": [1, 2], "right_collar": [3], "left_collar": [4], "strapless_top": [5], "right_armhole": [6]}
     holds = d.attachments(labels, body)
-    assert [(v, dr, round(t, 1)) for v, dr, t in holds] == [
-        ([1, 2], (0.0, 1.0, 0.0), 110.0),
-        ([3], (1.0, 0.0, 0.0), -7.0),
-        ([4], (-1.0, 0.0, 0.0), -7.0),
-        ([5], (0.0, 1.0, 0.0), 128.0),
+    assert [(v, dr, round(t, 1), kept) for v, dr, t, kept in holds] == [
+        ([1, 2], (0.0, 1.0, 0.0), 110.0, True),  # the waist is kept for the whole drape
+        ([3], (1.0, 0.0, 0.0), -7.0, False),
+        ([4], (-1.0, 0.0, 0.0), -7.0, False),
+        ([5], (0.0, 1.0, 0.0), 128.0, False),
     ]
     assert d.attachments({}, body) == []
 
@@ -103,16 +103,22 @@ def test_separate_garments_merge_into_one_mesh_with_their_indices_moved_past_the
     assert d.merge_pieces([piece(3, labels=None)])["lens"] is None
 
 
-def test_an_outer_garment_starts_outside_the_one_under_it_where_they_overlap_and_stays_put_elsewhere():
-    inner = np.array([[10.0, 50.0, 0.0], [0.0, 60.0, 10.0]])
-    outer = np.array([[8.0, 50.0, 0.0], [0.0, 61.0, 6.0], [0.0, 120.0, 6.0], [30.0, 50.0, 0.0]])
-    verts = np.concatenate([inner, outer])
-    groups = np.array([0, 0, 1, 1, 1, 1])
+def test_an_outer_garment_starts_outside_the_one_under_it_by_a_smooth_push_and_stays_put_elsewhere():
+    angles = np.linspace(0, 2 * np.pi, 72, endpoint=False)
+    ring = [[10.0 * np.sin(t), y, 10.0 * np.cos(t)] for y in np.arange(40.0, 70.0, 1.0) for t in angles]
+    inner = np.array(ring)
+    column = np.array([[0.0, y, 8.0] for y in np.arange(50.0, 60.0, 0.5)])
+    far = np.array([[0.0, 120.0, 6.0], [30.0, 50.0, 0.0]])
+    verts = np.concatenate([inner, column, far])
+    groups = np.array([0] * len(inner) + [1] * (len(column) + 2))
     out = d.spread_layers(verts, groups, centre_z=0.0, gap=1.5)
-    assert out[:2].tolist() == inner.tolist()
-    assert out[2] == pytest.approx([11.5, 50.0, 0.0]) and out[3] == pytest.approx([0.0, 61.0, 11.5])  # moved out to the inner's reach plus the gap
-    assert out[4].tolist() == outer[2].tolist() and out[5].tolist() == outer[3].tolist()  # above it, and further out than it, nothing moves
-    assert d.spread_layers(verts, np.zeros(6, dtype=int), 0.0).tolist() == verts.tolist()
+    n = len(inner)
+    assert out[:n].tolist() == inner.tolist()
+    pushed = out[n : n + len(column)]
+    assert (np.hypot(pushed[:, 0], pushed[:, 2]) >= 11.4).all()  # out to the inner's reach plus the gap
+    assert np.abs(np.diff(np.hypot(pushed[:, 0], pushed[:, 2]))).max() < 0.6  # no step between neighbours
+    assert out[-2:].tolist() == far.tolist()  # above it, and further out than it, nothing moves
+    assert d.spread_layers(verts, np.zeros(len(verts), dtype=int), 0.0).tolist() == verts.tolist()
 
 
 def test_a_hem_that_starts_under_the_floor_is_squeezed_up_to_clear_it_and_the_waist_does_not_move():
@@ -154,3 +160,92 @@ def test_a_hold_moves_its_vertices_to_the_target_gently_and_never_jumps_them():
     assert first[1][:, 1].max() < 41.0  # the first frame has barely moved
     end = d.simulate(verts, faces, CUBE_V + np.array([100.0, 0, 0]), CUBE_F, set(), None, holds, steps=90, device="cpu", log=lambda *_: None)[0][-1]
     assert np.abs(end[:, 1] - 52.0).max() < 0.5
+
+
+def test_a_hem_and_a_cuff_that_rose_are_reported_in_centimetres_along_their_own_direction():
+    names = ["jacket"]
+    # a torso panel hanging from y=100 down to y=60, and a sleeve panel running out and down from (10, 100) to (50, 70)
+    torso = np.array([[0.0, y, 0.0] for y in (100.0, 80.0, 60.0, 60.5)])
+    sleeve = np.array([[10.0, 100.0, 0.0], [30.0, 85.0, 0.0], [50.0, 70.0, 0.0], [50.5, 70.5, 0.0]])
+    start = np.concatenate([torso, sleeve, [[5.0, 5.0, 5.0]]])
+    panels = np.array(["ftorso"] * 4 + ["left_sleeve_f"] * 4 + [""], dtype=object)
+    groups = np.zeros(9, dtype=int)
+    final = start.copy()
+    final[2:4, 1] += 9.0  # the hem rose 9 cm
+    final[6:8] += np.array([-6.0, 4.5, 0.0])  # the cuff moved 7.5 cm toward the shoulder
+    ends = d.free_ends(start, final, panels, groups, names)["jacket"]
+    assert ends["hem"] == pytest.approx(9.0, abs=0.01)
+    assert ends["cuff"] == pytest.approx(7.5 * np.dot([-6.0, 4.5], [-40.0, 30.0]) / (7.5 * 50.0), abs=0.2)
+    still = d.free_ends(start, start, panels, groups, names)["jacket"]
+    assert (still["hem"], still["cuff"]) == (0.0, 0.0)
+
+
+def test_the_girth_under_a_hem_is_the_outline_of_the_body_and_the_garments_under_it():
+    ring = np.array([[10.0 * np.cos(t), 85.0, 10.0 * np.sin(t)] for t in np.linspace(0, 2 * np.pi, 40, endpoint=False)])
+    assert d.hull_perimeter(ring[:, [0, 2]]) == pytest.approx(2 * np.pi * 10.0, rel=0.02)
+    start = np.concatenate([ring + [0, 0, 0], ring * [1.5, 1, 1.5] + [0, 0, 0]])
+    panels = np.array([""] * 40 + ["ftorso"] * 40, dtype=object)
+    groups = np.array([0] * 40 + [1] * 40)
+    out = d.free_ends(start, start, panels, groups, ["under", "over"], body_v=ring * [0.5, 1, 0.5])
+    assert out["over"]["girth"] == pytest.approx(2 * np.pi * 10.0, rel=0.02)  # the garment under it, not the body inside that
+    assert out["over"]["hem_y"] == 85.0
+
+
+def test_each_sleeve_is_measured_on_its_own_side_against_its_wrist():
+    # two arms out and down from shoulders at x = +-15, fingertips at x = +-60; the body is 100 cm tall, so the hand is 10.8 cm long
+    body = np.array([[s * x, 100.0 - (x - 15.0), 0.0] for s in (-1.0, 1.0) for x in np.linspace(15.0, 60.0, 46)] + [[0.0, 0.0, 0.0]])
+    left = np.array([[15.0 + t, 100.0 - t, 0.0] for t in np.linspace(0.0, 30.0, 31)])  # shoulder to 30 cm down the arm
+    right = left * [-1.0, 1.0, 1.0]
+    start = np.concatenate([left, right])
+    panels = np.array(["left_sleeve_f"] * 31 + ["right_sleeve_f"] * 31, dtype=object)
+    out = d.free_ends(start, start, panels, np.zeros(62, dtype=int), ["top"], body_v=body)["top"]
+    tip = 45.0 * np.sqrt(2)  # along the arm, from the shoulder to the fingertip
+    assert out["cuff"] == 0.0
+    assert out["cuff_wrist"] == pytest.approx(tip - 10.8 - 30.0 * np.sqrt(2), abs=0.3)  # the sleeve stops that far short of the wrist, on each side
+
+
+def test_a_start_moved_off_the_box_eases_back_to_the_box_lengths():
+    verts, faces = sheet(5, 8.0, 40.0)
+    squeezed = verts * [0.5, 1.0, 1.0]  # the start pressed to half its width
+    holds = [(list(range(len(verts))), (0.0, 1.0, 0.0), 40.0)]
+    away = CUBE_V + np.array([100.0, 0, 0])
+    kept = d.simulate(squeezed, faces, away, CUBE_F, set(), None, holds, steps=60, device="cpu", log=lambda *_: None)[0][-1]
+    eased = d.simulate(squeezed, faces, away, CUBE_F, set(), None, holds, steps=60, device="cpu", log=lambda *_: None, rest_v=verts)[0][-1]
+    assert np.ptp(kept[:, 0]) == pytest.approx(4.0, abs=0.3) and np.ptp(eased[:, 0]) > 7.0
+
+
+def test_a_stiff_panel_holds_its_shape_where_plain_cloth_folds():
+    verts, faces = sheet()
+    _, _, _, pairs, flat = d.edge_tables(faces, verts, set(), None)
+
+    def bent(end):
+        return float(np.abs(np.linalg.norm(end[pairs[:, 0]] - end[pairs[:, 1]], axis=1) - flat).mean())
+
+    limp = d.simulate(verts, faces, CUBE_V, CUBE_F, set(), None, [], steps=90, device="cpu", log=lambda *_: None)[0][-1]
+    firm = d.simulate(verts, faces, CUBE_V, CUBE_F, set(), None, [], steps=90, device="cpu", log=lambda *_: None, stiff=np.ones(len(verts), dtype=bool))[0][-1]
+    assert bent(firm) < 0.8 * bent(limp)  # draped over the same box, it folds less
+
+
+def test_a_notched_collar_turns_its_lapels_out_over_the_chest_and_its_back_down():
+    verts = np.array([[-6.0, 130.0, 10.0], [6.0, 130.0, 10.0], [0.0, 150.0, -8.0]])
+    (lapel, out), (fall, down) = d.collar_turns({"lapel": [0, 1], "collar_fall": [2]}, verts)
+    assert lapel.tolist() == [0, 1] and fall.tolist() == [2]
+    assert out[0][0] < 0 < out[1][0] and (out[:, 2] > 0).all()  # each to its own side, and forward
+    assert down[0][1] < 0 and down[0][2] < 0 and np.linalg.norm(out, axis=1) == pytest.approx([1.0, 1.0])
+    assert d.collar_turns({}, verts) == []
+
+
+def test_a_collar_part_turns_on_its_seam_like_a_hinge():
+    verts = np.array([[0.0, 150.0 - t, -8.0] for t in range(5)])  # vertex 0 is on the neckline seam, vertex 4 the free edge
+    ((_, down),) = d.collar_turns({"collar_fall": [1, 2, 3, 4]}, verts, {0})
+    push = np.linalg.norm(down, axis=1)
+    assert push.tolist() == pytest.approx([0.25, 0.5, 0.75, 1.0])  # nothing at the seam, all of it at the free edge
+
+
+def test_the_wrist_is_read_on_the_arm_and_not_on_a_foot_further_along_the_same_direction():
+    arm = [[x, 100.0 - (x - 15.0), 0.0] for x in np.linspace(15.0, 60.0, 46)]
+    foot = [[20.0, -60.0, 0.0]]  # far along the arm's direction, nowhere near the arm
+    body = np.array(arm + foot + [[0.0, 100.0, 0.0]])
+    sleeve = np.array([[15.0 + t, 100.0 - t, 0.0] for t in np.linspace(0.0, 30.0, 31)])
+    out = d.free_ends(sleeve, sleeve, np.array(["left_sleeve_f"] * 31, dtype=object), np.zeros(31, dtype=int), ["top"], body_v=body)["top"]
+    assert out["cuff_wrist"] == pytest.approx(15.0 * np.sqrt(2) - d.HAND_SHARE * 160.0, abs=0.3)

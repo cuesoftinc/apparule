@@ -1,7 +1,7 @@
 // A public page's nav and footer lead to the home page's sections: no anchor
 // points at a section of the support or deletion page that is not there.
 import { describe, expect, it } from "vitest";
-import { render } from "@testing-library/react";
+import { render } from "./test-render";
 import { DeleteAccountPage } from "./DeleteAccountPage";
 import { SupportPage } from "./SupportPage";
 

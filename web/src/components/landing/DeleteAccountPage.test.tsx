@@ -4,7 +4,8 @@
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
+import { render } from "./test-render";
 import { ACCOUNT_SECTION } from "@/components/dashboard/settings/settings-nav";
 import { DELETED, KEPT } from "@/lib/account-deletion";
 import { safeReturnPath } from "@/lib/return-path";

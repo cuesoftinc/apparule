@@ -2,6 +2,7 @@ import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_surface.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_image.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,9 +10,10 @@ import 'package:material_ui/material_ui.dart';
 /// OrderCard — the Figma `Order Card` (531:4219): the look, the title, who it
 /// is with, the price (through `formatMoney`, passed in) and the status
 /// [badge] the caller draws. One card for the phone Orders list and the iPad
-/// panes: [edge] false is the white pane card, [selected] the order open
-/// beside its list, and [action] a contextual button under the row. The
-/// price is never cut: the badge drops under it when the two do not fit.
+/// panes, 16 padded with no edge line as the master draws it: [selected] is
+/// the order open beside its list and [action] a contextual button 12 under
+/// the row. Cards stand [gap] apart. The price is never cut: the badge drops
+/// under it when the two do not fit.
 class OrderCard extends StatelessWidget {
   const OrderCard({
     required this.title,
@@ -22,7 +24,6 @@ class OrderCard extends StatelessWidget {
     this.onPressed,
     this.semanticLabel,
     this.selected = false,
-    this.edge = true,
     this.action,
     this.titleLines = 1,
     super.key,
@@ -38,23 +39,24 @@ class OrderCard extends StatelessWidget {
   final VoidCallback? onPressed;
   final String? semanticLabel;
   final bool selected;
-  final bool edge;
   final Widget? action;
   final int titleLines;
+
+  /// The space between two cards in a list: the master's 8 above and below.
+  static const double gap = AppSpaceTokens.s16;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final type = context.appType;
     return AppSurface(
-      padding: const EdgeInsets.all(AppLayoutTokens.cardPadding),
       onPressed: onPressed,
       semanticLabel: semanticLabel ?? title,
       selected: selected,
-      edge: edge,
+      edge: false,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppSpaceTokens.s16,
+        spacing: AppSpaceTokens.s12,
         children: <Widget>[
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -101,7 +103,6 @@ class OrderCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: type.caption.copyWith(color: colors.textSecondary),
                     ),
-                    const SizedBox(height: AppSpaceTokens.s2),
                     SizedBox(
                       width: double.infinity,
                       child: Wrap(
@@ -131,6 +132,56 @@ class OrderCard extends StatelessWidget {
           ),
           ?action,
         ],
+      ),
+    );
+  }
+}
+
+/// OrderCardSkeleton — an [OrderCard] before it loads: the same card, 64
+/// thumbnail, three lines and the status pill, and (with [action]) the
+/// button under them.
+class OrderCardSkeleton extends StatelessWidget {
+  const OrderCardSkeleton({this.action = false, super.key});
+
+  final bool action;
+
+  @override
+  Widget build(BuildContext context) {
+    final radii = context.appRadii;
+    return ExcludeSemantics(
+      child: AppSurface(
+        edge: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppSpaceTokens.s12,
+          children: <Widget>[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppLayoutTokens.itemGap,
+              children: <Widget>[
+                Skeleton.block(width: 64, height: 64, radius: radii.md),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: AppSpaceTokens.s8,
+                    children: <Widget>[
+                      Skeleton.block(width: 180, height: 14),
+                      Skeleton.block(width: 120, height: 12),
+                      Skeleton.block(width: 80, height: 14),
+                    ],
+                  ),
+                ),
+                Skeleton.block(width: 64, height: 24, radius: radii.pill),
+              ],
+            ),
+            if (action)
+              Skeleton.block(
+                width: double.infinity,
+                height: 48,
+                radius: radii.pill,
+              ),
+          ],
+        ),
       ),
     );
   }

@@ -12,6 +12,7 @@ import 'package:apparule/src/core/ui/confirm_sheet.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
+import 'package:apparule/src/core/ui/person_row.dart';
 import 'package:apparule/src/core/ui/share_origin.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
@@ -464,38 +465,21 @@ class _ClientCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: AppSpaceTokens.s12,
             children: <Widget>[
-              Row(
-                spacing: AppSpaceTokens.s12,
-                children: <Widget>[
-                  Avatar(name: client.name, size: AvatarSize.s56),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          client.contact.trim().isEmpty
-                              ? l10n.clientNoContact
-                              : client.contact,
-                          style: type.body.copyWith(
-                            color: colors.textSecondary,
-                          ),
-                        ),
-                        Text(
-                          '${clientMeasuredLine(context, client)} · '
-                          '${l10n.clientOrdersCount(client.orderCount)}',
-                          style: type.caption.copyWith(
-                            color: colors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  AppIconButton(
-                    icon: AppIcons.trash,
-                    semanticLabel: l10n.clientDelete,
-                    onPressed: onDelete,
-                  ),
-                ],
+              PersonRow(
+                name: client.contact.trim().isEmpty
+                    ? l10n.clientNoContact
+                    : client.contact,
+                avatarName: client.name,
+                meta:
+                    '${clientMeasuredLine(context, client)} · '
+                    '${l10n.clientOrdersCount(client.orderCount)}',
+                avatarSize: AvatarSize.s56,
+                horizontalInset: 0,
+                trailing: AppIconButton(
+                  icon: AppIcons.trash,
+                  semanticLabel: l10n.clientDelete,
+                  onPressed: onDelete,
+                ),
               ),
               if (client.notes.trim().isNotEmpty)
                 Text(
@@ -538,44 +522,26 @@ class _SessionRow extends StatelessWidget {
         '${w.toStringAsFixed(1)} ${l10n.weightUnitKg}',
       if (session.status == SessionStatus.pendingSave) l10n.clientNotSaved,
     ].join(' · ');
-    return Container(
-      constraints: const BoxConstraints(minHeight: 56),
-      padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s12),
-      decoration: BoxDecoration(
-        border: rowHairline(colors),
-      ),
-      child: Row(
-        children: <Widget>[
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  '$when · $source',
-                  style: type.body.copyWith(color: colors.textPrimary),
-                ),
-                Text(
-                  body,
-                  style: type.caption.copyWith(color: colors.textSecondary),
-                ),
-                if (session.lessAccurate)
-                  Text(
-                    l10n.clientLessAccurate,
-                    style: type.caption.copyWith(color: colors.stateTight),
-                  ),
-              ],
-            ),
-          ),
-          if (onDelete != null)
-            AppIconButton(
+    return AppFlatRow.trailing(
+      title: '$when · $source',
+      detail: body,
+      extra: session.lessAccurate
+          ? Text(
+              l10n.clientLessAccurate,
+              style: type.caption.copyWith(color: colors.stateTight),
+            )
+          : null,
+      divider: true,
+      inset: 0,
+      trailing: onDelete == null
+          ? const SizedBox.shrink()
+          : AppIconButton(
               semanticLabel: l10n.clientDelete,
               onPressed: onDelete,
               icon: AppIcons.trash,
               style: AppIconButtonStyle.bare,
               iconColor: colors.textSecondary,
             ),
-        ],
-      ),
     );
   }
 }

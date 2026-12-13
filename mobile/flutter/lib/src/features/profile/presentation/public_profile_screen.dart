@@ -24,11 +24,11 @@ import 'package:apparule/src/features/measurements/presentation/measure_when_nee
 import 'package:apparule/src/features/messaging/data/conversation_repository.dart';
 import 'package:apparule/src/features/profile/data/roles_repository.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
+import 'package:apparule/src/features/profile/presentation/follow_control.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/profile_parts.dart';
 import 'package:apparule/src/features/profile/presentation/profile_tiles.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_view_model.dart';
-import 'package:apparule/src/features/profile/presentation/unfollow_confirm_sheet.dart';
 import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/features/reviews/domain/review.dart';
 import 'package:apparule/src/features/reviews/presentation/review_sheets.dart';
@@ -294,29 +294,6 @@ class _PublicBody extends ConsumerWidget {
         ref.watch(followGraphControllerProvider)[profile.username] ??
         profile.viewerFollows;
 
-    Future<void> toggleFollow() async {
-      final controller = ref.read(followGraphControllerProvider.notifier);
-      if (viewerFollows) {
-        // MI-7: unfollow is never a blind toggle.
-        final confirmed = await showUnfollowConfirmSheet(
-          context,
-          username: profile.username,
-          image: seedMediaImageOrNull(profile.avatarUrl),
-        );
-        if (confirmed && context.mounted) {
-          await runAction(
-            context,
-            () => controller.setFollow(profile.username, follow: false),
-          );
-        }
-      } else {
-        await runAction(
-          context,
-          () => controller.setFollow(profile.username, follow: true),
-        );
-      }
-    }
-
     Future<void> openChat() async {
       final summary = await ref.read(conversationRepositoryProvider).create(
         <String>[profile.username],
@@ -394,7 +371,15 @@ class _PublicBody extends ConsumerWidget {
       primaryLabel: profile.isDesigner && !profile.viewerIsSelf
           ? (viewerFollows ? l10n.exploreFollowing : l10n.exploreFollow)
           : null,
-      onPrimary: () => unawaited(toggleFollow()),
+      onPrimary: () => unawaited(
+        toggleFollow(
+          context,
+          ref,
+          username: profile.username,
+          follows: viewerFollows,
+          image: seedMediaImageOrNull(profile.avatarUrl),
+        ),
+      ),
       secondaryLabel: l10n.profileMessage,
       onSecondary: profile.viewerIsSelf ? null : () => unawaited(openChat()),
     );

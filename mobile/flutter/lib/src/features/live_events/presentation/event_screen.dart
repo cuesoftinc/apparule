@@ -20,8 +20,8 @@ import 'package:apparule/src/core/ui/rsvp_control.dart' hide Rsvp;
 import 'package:apparule/src/core/ui/share_origin.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_form.dart';
-import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/ui/skeleton_row.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/money.dart';
@@ -29,6 +29,7 @@ import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/event_calendar.dart';
+import 'package:apparule/src/features/live_events/presentation/invite_response.dart';
 import 'package:apparule/src/features/live_events/presentation/live_format.dart';
 import 'package:apparule/src/features/live_events/presentation/live_layout.dart';
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
@@ -680,21 +681,9 @@ class _InviteCard extends StatelessWidget {
           title: l10n.inviteBannerTitle,
           message: l10n.inviteBannerBody(event.hostName),
         ),
-        Row(
-          spacing: AppSpaceTokens.s8,
-          children: <Widget>[
-            Button(
-              label: l10n.inviteAccept,
-              size: ButtonSize.sm,
-              onPressed: () => onAnswer(true),
-            ),
-            Button(
-              label: l10n.inviteDecline,
-              kind: ButtonKind.secondary,
-              size: ButtonSize.sm,
-              onPressed: () => onAnswer(false),
-            ),
-          ],
+        InviteResponse(
+          onAccept: () => onAnswer(true),
+          onDecline: () => onAnswer(false),
         ),
       ],
     );
@@ -725,8 +714,6 @@ class _Lineup extends StatelessWidget {
             name: person.displayName,
             meta: l10n.inviteLineupMeta,
             image: livePicture(person.avatarAsset),
-            followLabel: l10n.eventFollow,
-            followingLabel: l10n.eventFollowing,
             onPressed: () => unawaited(
               PublicProfileRoute(username: person.username).push<void>(context),
             ),
@@ -905,9 +892,9 @@ class _EventSkeleton extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    SkeletonTextBar(style: type.bodyStrong, width: 64),
+                    SkeletonText(style: type.bodyStrong, width: 64),
                     const SizedBox(height: AppSpaceTokens.s12),
-                    SkeletonParagraph(style: type.body),
+                    SkeletonText(style: type.body, lines: 3),
                   ],
                 ),
               ),

@@ -16,8 +16,9 @@ import { OBJECTS } from "./landing-objects";
 import {
   prefersReducedMotion,
   constrainedConnection,
+  stillLayout,
   supportsMotion,
-  watchReducedMotion,
+  watchStillLayout,
 } from "./motion/env";
 import {
   EVENT_PICTURES,
@@ -45,27 +46,27 @@ import { CONTROL, INK, ty } from "./landing-type";
 // 16:9 where the screen is wider than tall and portrait on phones and portrait
 // tablets (each show has a wide walk and a portrait walk of the same look).
 // The name, city and month sit bottom left with the streaming line and Remind
-// Me, the counter bottom right. The stage is at least one screen tall (100lvh: the largest viewport, so it fills behind a phone's floating or collapsing toolbar and never changes height while scrolling) and has no fixed height, so no strip of the section shows under it. The track is 60svh of scroll per show plus
-// 60svh; a show holds whole for the first 0.96 of its scroll and the next one
-// takes over in the last 0.04 (about 20 px), scrubbed directly by the scroll (no glide). A
-// scroll that stops inside that window eases to the nearer show in 300 ms, so
+// Me, the counter bottom right. The stage is at least one screen tall (100lvh: the largest viewport, so it fills behind a phone's floating or collapsing toolbar and never changes height while scrolling) and has no fixed height, so no strip of the section shows under it. The track is 160svh of scroll per show plus
+// 60svh, so a walk plays slowly under the scroll (owner, 13 Dec 2026: the walks played too fast); a show holds whole for the first 0.9 of its scroll and the next one
+// takes over in the last 0.1 (about 16% of a screen), scrubbed directly by the scroll (no glide). A
+// scroll that stops inside that window eases to the nearer show in 600 ms, so
 // at rest exactly one show is on screen at full strength. Everything the scroll drives is an opacity or a transform, so the page
 // never shifts. Only the active show and its neighbours load a walk. The
 // server renders the pinned stage and a swipeable gallery of stills, and a
 // Reduce Motion media query shows the gallery, so the first paint is right.
 
 /** Scroll per show and the track's extra, in svh (the slideshow's track rule). */
-const PER_EVENT_SVH = 60;
+const PER_EVENT_SVH = 160;
 const TRACK_EXTRA_SVH = 60;
-/** A show holds whole for the first 0.96 of its scroll; the next takes over in the last 0.04, a dissolve of about 20 px. */
-const WINDOW_START = 0.96;
+/** A show holds whole for the first 0.9 of its scroll; the next takes over in the last 0.1, a dissolve of about 16% of a screen. */
+const WINDOW_START = 0.9;
 /** A scroll that has stopped inside a window for this long eases to the nearer show. */
 const IDLE_MS = 140;
-const SETTLE_MS = 300;
+const SETTLE_MS = 600;
 /** The walk's time moves this far (seconds) before a new seek is asked for. */
 const SEEK_EPSILON = 1 / 60;
 /** Time constant of the follow, in seconds: the picture trails the scroll a little, never jumps. */
-const FOLLOW_S = 0.1;
+const FOLLOW_S = 0.22;
 
 /** A flick coasts on iOS without a scroll event for every frame: the stage is read this many frames (about half a second) after the page last moved. */
 const COAST_FRAMES = 30;
@@ -90,17 +91,15 @@ function crossfadePair(u: number, count: number) {
 }
 
 function mayRun(): boolean {
-  return (
-    supportsMotion() && !prefersReducedMotion() && !constrainedConnection()
-  );
+  return supportsMotion() && !stillLayout() && !constrainedConnection();
 }
 
 /** What a show's walk is told on every scroll step: how far along its walk it is and whether it is on screen. */
 type Walker = (frac: number, shown: boolean) => void;
 
 /**
- * The walk of one show, scrubbed: the file is fetched whole and played from
- * memory, a keyframe every 6th frame, so a seek decodes at most six pictures. Seeks run in
+ * The walk of one show, scrubbed: the file streams, a keyframe every 6th frame, so a
+ * seek inside what has loaded decodes at most six pictures. Seeks run in
  * one requestAnimationFrame loop, one at a time. `onFrame` fires when the video
  * holds a frame to show, `onFail` when the file cannot be played.
  */
@@ -127,8 +126,7 @@ function WalkVideo({
   useEffect(() => {
     const el = video.current;
     if (!el) return;
-    const abort = new AbortController();
-    let objectUrl = "";
+    let gone = false;
     let raf = 0;
     let ready = false;
     let shown = false;
@@ -217,22 +215,13 @@ function WalkVideo({
         setBroken(true);
         return;
       }
-      // the whole file is fetched first and played from memory, so a seek never waits on the network
-      fetch(url, { signal: abort.signal })
-        .then((response) => {
-          if (!response.ok) throw new Error(String(response.status));
-          return response.blob();
-        })
-        .then((blob) => {
-          if (objectUrl) URL.revokeObjectURL(objectUrl);
-          objectUrl = URL.createObjectURL(blob);
-          el.src = objectUrl;
-          el.load();
-        })
-        .catch(retry);
+      // the file streams: its first pictures show as soon as they arrive and the scroll scrubs what has
+      // loaded, instead of a 13 MB walk downloading whole before it shows a frame
+      el.src = url;
+      el.load();
     };
     const retry = () => {
-      if (abort.signal.aborted) return;
+      if (gone) return;
       attempt += 1;
       load();
     };
@@ -262,10 +251,9 @@ function WalkVideo({
       el.removeEventListener("loadeddata", onReady);
       el.removeEventListener("seeked", onSeeked);
       el.removeEventListener("error", onError);
-      abort.abort();
+      gone = true;
       el.removeAttribute("src");
       el.load();
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [src, fallback, seconds, index, walkers]);
 
@@ -344,7 +332,7 @@ function Stage() {
   useEffect(() => {
     const decide = () => setLive(mayRun());
     decide();
-    return watchReducedMotion(decide);
+    return watchStillLayout(decide);
   }, []);
 
   useEffect(() => {
@@ -412,7 +400,7 @@ function Stage() {
     const stageEl = stage.current;
     if (!trackEl || !stageEl) return;
     const p = sceneProgress(trackEl, stageEl);
-    // show i's walk is the scroll from i to i + 0.96 (in shows); it holds its last frame while the next show takes over
+    // show i's walk is the scroll from i to i + 0.9 (in shows); it holds its last frame while the next show takes over
     const u = p * total;
     RUNWAY_EVENTS.forEach((_, i) => {
       walkers.current.get(i)?.(clamp((u - i) / WINDOW_START, 0, 1), true);
@@ -535,7 +523,7 @@ function Stage() {
       ref={track}
       data-track="fashion-weeks"
       data-events=""
-      className="relative motion-reduce:hidden"
+      className="relative still:hidden"
       style={{
         height: `calc(${total} * ${PER_EVENT_SVH}lvh + ${TRACK_EXTRA_SVH}lvh)`,
       }}
@@ -715,7 +703,7 @@ function StreamingOnMedia({
 function Gallery() {
   const total = RUNWAY_EVENTS.length;
   return (
-    <div data-gallery="" className="hidden motion-reduce:block">
+    <div data-gallery="" className="hidden still:block">
       <ul
         aria-label={N_("Fashion weeks and runways")}
         className="m-0 flex list-none snap-x snap-mandatory gap-4 overflow-x-auto p-0 pb-4"
@@ -724,7 +712,7 @@ function Gallery() {
           <li
             key={event.id}
             data-gallery-card={event.id}
-            className="flex w-[300px] shrink-0 snap-start flex-col overflow-hidden rounded-3xl border border-ln-line bg-ln-ground min-[640px]:w-[480px] min-[1024px]:w-[760px]"
+            className="flex w-[300px] shrink-0 snap-start flex-col overflow-hidden rounded-3xl bg-ln-ground min-[640px]:w-[480px] min-[1024px]:w-[760px]"
           >
             <picture>
               <source
@@ -800,14 +788,14 @@ export function RunwayEvents() {
       className="relative flex min-h-screen w-full scroll-mt-(--landing-nav-h) flex-col justify-center bg-ln-ground text-ln-text pt-16 supports-[height:100svh]:min-h-svh min-[744px]:pt-24 min-[1180px]:pt-32 motion-reduce:pb-16 motion-reduce:min-[744px]:pb-24 motion-reduce:min-[1180px]:pb-32"
     >
       <Objects items={OBJECTS.events} />
-      <Container className="relative z-10">
+      <Container className="relative">
         <SectionHeader
           title={N_("Fashion Weeks and Runways")}
           titleId="fashion-weeks-heading"
           pattern="centred"
         />
       </Container>
-      <div className="mt-10">
+      <div className="relative mt-10">
         <Stage />
         <Container>
           <Gallery />

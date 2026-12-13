@@ -286,14 +286,23 @@ SKIN_RGB = (140, 97, 71)
 LIGHT = np.array([-0.35, 0.5, 0.8]) / np.linalg.norm([-0.35, 0.5, 0.8])  # from the front, upper left
 
 
-def preview_png(cloth_v: np.ndarray, cloth_f: np.ndarray, body_v: np.ndarray, body_f: np.ndarray, colour: str, size: tuple[int, int] = (480, 720)) -> bytes:
-    """Front view of the garment on its body as a PNG on a transparent ground: every triangle flat shaded, painted far to near.
+CLOTH_BIAS = 1.0  # cm; cloth lies on the skin, so where they overlap the cloth is painted last, whatever the sort of their centroids says
 
-    Frame as `write_glb` takes it (y up, +z front, cm); the camera looks down -z so +x is to the right.
+
+def preview_png(cloth_v: np.ndarray, cloth_f: np.ndarray, body_v: np.ndarray, body_f: np.ndarray, colour: str, size: tuple[int, int] = (480, 720), yaw: float = 0.0) -> bytes:
+    """View of the garment on its body as a PNG on a transparent ground: every triangle flat shaded, painted far to near.
+
+    Frame as `write_glb` takes it (y up, +z front, cm); the camera looks down -z so +x is to the right. `yaw` turns the body about its vertical axis in degrees
+    (0 front, 90 its left side to the camera, 180 back).
     """
     w, h = size
     ss = 2  # supersampled, then reduced, for smooth edges
     verts = np.vstack([body_v, cloth_v]).astype(float)
+    if yaw:
+        centre = body_v[:, [0, 2]].mean(0)
+        c, s = np.cos(np.radians(yaw)), np.sin(np.radians(yaw))
+        x, z = verts[:, 0] - centre[0], verts[:, 2] - centre[1]
+        verts = np.stack([x * c + z * s, verts[:, 1], -x * s + z * c], 1)
     faces = np.vstack([body_f, cloth_f + len(body_v)])
     base = np.vstack([np.tile(SKIN_RGB, (len(body_f), 1)), np.tile([int(colour[i : i + 2], 16) for i in (1, 3, 5)], (len(cloth_f), 1))]).astype(float)
     lo, hi = verts.min(0), verts.max(0)
@@ -308,7 +317,8 @@ def preview_png(cloth_v: np.ndarray, cloth_f: np.ndarray, body_v: np.ndarray, bo
     rgb = np.clip(base * shade[:, None], 0, 255).astype(int)
     img = Image.new("RGBA", (w * ss, h * ss), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
-    for i in np.argsort(tri[:, :, 2].mean(1)):
+    depth = tri[:, :, 2].mean(1) + np.where(np.arange(len(faces)) >= len(body_f), CLOTH_BIAS, 0.0)
+    for i in np.argsort(depth):
         fill = (*map(int, rgb[i]), 255)
         draw.polygon([(px[j], py[j]) for j in faces[i]], fill=fill, outline=fill)
     out = io.BytesIO()

@@ -220,6 +220,22 @@ describe("Reveal", () => {
     vi.useRealTimers();
   });
 
+  it("inside a pinned stage it is never left hidden: it plays on arrival, since the scroll cannot drive it", () => {
+    belowTheFold();
+    const { container } = render(
+      <div style={{ position: "sticky", top: 0 }}>
+        <Reveal from="group">
+          <h3>title</h3>
+          <p>line</p>
+        </Reveal>
+      </div>,
+    );
+    const el = container.querySelector("[data-reveal]") as HTMLElement;
+    expect(el.dataset.state).not.toBe("scrub");
+    act(() => observer().emit([{ target: el }]));
+    expect(el.dataset.state).toBe("in");
+  });
+
   it("fails safe: an element a jump put on screen shows once the scroll ends, though the observer never reports it", () => {
     vi.useFakeTimers({
       toFake: [
@@ -526,9 +542,24 @@ describe("wiggle", () => {
     vi.useRealTimers();
   });
 
-  it("a tilt card shakes on hover and releases everything on unmount", () => {
+  it("no card shakes: a tilt card only tilts on hover or tap (owner, 13 Dec 2026)", () => {
     const animate = stubAnimate();
     const { container, unmount } = render(<Reveal tilt>card</Reveal>);
+    const el = container.firstElementChild as HTMLElement;
+    expect(el.dataset.tilt).toBe("true");
+    fireEvent.pointerEnter(el, { pointerType: "mouse" });
+    fireEvent.pointerDown(el, { pointerType: "touch" });
+    expect(animate).not.toHaveBeenCalled();
+    unmount();
+  });
+
+  it("a reveal that asks for the shake shakes on hover and releases everything on unmount", () => {
+    const animate = stubAnimate();
+    const { container, unmount } = render(
+      <Reveal tilt wiggle>
+        card
+      </Reveal>,
+    );
     const el = container.firstElementChild as HTMLElement;
     expect(el.dataset.alt).toBe("true");
     fireEvent.pointerEnter(el, { pointerType: "mouse" });
@@ -536,9 +567,13 @@ describe("wiggle", () => {
     unmount();
   });
 
-  it("a tap shakes a card that hover never reached (touch)", () => {
+  it("a tap shakes a reveal that asks for it and that hover never reached (touch)", () => {
     const animate = stubAnimate();
-    const { container, unmount } = render(<Reveal tilt>card</Reveal>);
+    const { container, unmount } = render(
+      <Reveal tilt wiggle>
+        card
+      </Reveal>,
+    );
     const el = container.firstElementChild as HTMLElement;
     fireEvent.pointerEnter(el, { pointerType: "touch" });
     expect(animate).not.toHaveBeenCalled();
@@ -573,7 +608,7 @@ describe("LivePhone", () => {
     expect(phone.dataset.live).toBeUndefined();
   });
 
-  it("shakes on hover and on a tap, never by itself", () => {
+  it("never shakes, on hover, on a tap or by itself (owner, 13 Dec 2026)", () => {
     vi.useFakeTimers();
     const animate = stubAnimate();
     const { container, unmount } = render(
@@ -585,7 +620,8 @@ describe("LivePhone", () => {
     });
     expect(animate).not.toHaveBeenCalled();
     fireEvent.pointerEnter(phone, { pointerType: "mouse" });
-    expect(animate).toHaveBeenCalledTimes(1);
+    fireEvent.pointerDown(phone, { pointerType: "touch" });
+    expect(animate).not.toHaveBeenCalled();
     unmount();
     delete (HTMLElement.prototype as { animate?: unknown }).animate;
     vi.useRealTimers();

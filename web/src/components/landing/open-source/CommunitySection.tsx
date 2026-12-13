@@ -45,10 +45,10 @@ export function CommunitySection({
       <Reveal
         media
         data-testid="community-card"
-        className="mt-(--ln-header-gap) flex flex-col gap-5 rounded-(--ln-radius-card) border border-ln-line bg-ln-surface p-5 min-[744px]:flex-row min-[744px]:items-center min-[744px]:gap-6 min-[744px]:p-6"
+        className="mt-(--ln-header-gap) flex flex-col gap-5 rounded-(--ln-radius-card) bg-ln-surface p-5 min-[744px]:flex-row min-[744px]:items-center min-[744px]:gap-6 min-[744px]:p-6"
       >
         <div className="flex min-w-0 flex-1 items-center gap-4">
-          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-ln-accent-tint text-ln-text">
+          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-ln-line text-ln-text">
             <DiscordMark size={22} />
           </span>
           <div className="min-w-0">

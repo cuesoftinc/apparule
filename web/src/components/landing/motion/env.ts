@@ -6,6 +6,9 @@ export type MotionMode = "on" | "reduced" | "off";
 
 const REDUCED = "(prefers-reduced-motion: reduce)";
 const FINE_HOVER = "(hover: hover) and (pointer: fine)";
+/** The `still:` variant in globals.css: pinned stages lay out stacked, not pinned. */
+export const STILL_LAYOUT =
+  "(prefers-reduced-motion: reduce), (orientation: landscape) and (max-height: 540px)";
 
 function matches(query: string): boolean {
   return typeof window.matchMedia === "function"
@@ -23,6 +26,20 @@ export function supportsMotion(): boolean {
 
 export function prefersReducedMotion(): boolean {
   return typeof window !== "undefined" && matches(REDUCED);
+}
+
+/** Pinned stages lay out still: Reduce Motion, or a screen too short to pin one (a phone in landscape). */
+export function stillLayout(): boolean {
+  return typeof window !== "undefined" && matches(STILL_LAYOUT);
+}
+
+/** Calls `onChange` when the still layout starts or ends (Reduce Motion, a phone turned); returns the disposer. */
+export function watchStillLayout(onChange: () => void): () => void {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function")
+    return () => {};
+  const query = window.matchMedia(STILL_LAYOUT);
+  query.addEventListener?.("change", onChange);
+  return () => query.removeEventListener?.("change", onChange);
 }
 
 /** A mouse or trackpad that can hover (tilt needs one). */
