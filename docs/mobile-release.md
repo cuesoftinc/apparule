@@ -89,9 +89,9 @@ other trigger, checks out anything but the gated release commit, or reads a stor
 outside its one job in the `Store` environment.
 
 Both build jobs run in the `Store` environment, which admits only `v*` tags. cuesoft-iac
-declares it (the apparule stack) and writes every secret in it. The workflows read them
-only from `Store`; Doppler's GitHub sync still copies the whole `apparule` `ci` config
-into repository secrets, so the repository copies remain until the seven keys leave `ci`:
+declares it (the apparule stack) and writes every secret in it. Doppler `apparule` `ci`
+is not synced to GitHub; the stack publishes only named keys from it, the store keys into
+`Store` alone, so no repository secret carries them:
 
 | Where                     | Name                                                                                                                                          | For                                                                                                                         |
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
