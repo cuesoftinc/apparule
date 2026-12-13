@@ -30,7 +30,7 @@ log = logging.getLogger("tryon.worker")
 
 BODIES = Path(__file__).resolve().parents[1] / "assets" / "g3d" / "bodies"
 NO_WARP = "StageError: The cloth drape engine is not installed."
-BODY_FILES = ("anny_f_avg.obj", "anny_f_avg.yaml", "anny_m_avg.obj", "anny_m_avg.yaml", "ggg_body_segmentation.json")
+BODY_FILES = tuple(f"anny_{body}.{ext}" for body in ("f1", "m1", "f_avg", "m_avg") for ext in ("obj", "yaml")) + ("ggg_body_segmentation.json",)
 
 
 def prepare_root(root: Path, garmentcode_dir: str) -> None:

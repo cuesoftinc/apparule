@@ -41,21 +41,35 @@ def stage() -> DrapeStage:
 def test_the_box_command_runs_garment_box_under_timeout_with_its_env():
     s = stage()
     body, name = s.names({"wearer": "female"}, JOB)
-    assert (body, name) == ("f_avg", f"{JOB}__f_avg")
+    assert (body, name) == ("f1", f"{JOB}__f1")
     assert s.box_command(name, body, Path("/data/g3d/design/x.json")) == [
         "timeout",
         "900",
         s.cfg.box_python or __import__("sys").executable,
         str(TOOLS / "garment_box.py"),
         name,
-        "f_avg",
+        "f1",
         "/data/g3d/design/x.json",
         "--res",
         "1.0",
     ]
     env = s.box_env({"PATH": "/bin"})
     assert env == {"PATH": "/bin", "TRYON_G3D_ROOT": "/data/g3d", "GARMENTCODE_DIR": "/opt/GarmentCode"}
-    assert stage().names({"wearer": "male"}, JOB)[0] == BODIES["male"] == "m_avg"
+    assert stage().names({"wearer": "male"}, JOB)[0] == BODIES["male"] == "m1"
+    assert stage().names({"wearer": "female", "body": "reference"}, JOB)[0] == "f_avg"
+    assert stage().names({"wearer": "male", "body": "reference"}, JOB)[0] == "m_avg"
+
+
+def test_separate_garments_are_one_box_each_the_bottom_first():
+    design = {"pieces": [{"role": "bottom", "settings": {"meta.bottom": "Pants"}}, {"role": "top", "settings": {"meta.upper": "Shirt"}}]}
+    assert [n for n, _ in DrapeStage.pieces("job__f1", design)] == ["job__f1-bottom", "job__f1-top"]
+    assert DrapeStage.pieces("job__f1", {"settings": {}}) == [("job__f1", {"settings": {}})]
+
+
+def test_the_ssh_host_drapes_one_garment_and_says_so_for_separates():
+    design = {"pieces": [{"role": "bottom", "settings": {}}, {"role": "top", "settings": {}}]}
+    with pytest.raises(StageError, match="Separate garments"):
+        stage()({"design": design, "wearer": "female"}, JOB)
 
 
 def test_every_ssh_and_rsync_runs_under_timeout():
@@ -124,7 +138,7 @@ def test_the_local_stage_drapes_on_this_machine_without_ssh_or_a_host_to_clean(t
             ["timeout", "900", sys.executable, str(TOOLS / "drape_open.py"), str(tmp_path / "box"), "n", str(tmp_path / "root"), "anny_f_avg", str(result), "--steps", "300"],
         )
     ]
-    local._tidy("n", tmp_path / "d.json", result)
+    local._tidy(["n"], [tmp_path / "d.json"], result)
     assert len(spy.commands) == 1
     assert not any(a in ("ssh", "rsync") for _, argv in spy.commands for a in argv)
 
