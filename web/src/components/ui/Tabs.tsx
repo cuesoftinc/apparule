@@ -12,6 +12,8 @@ export interface TabsProps {
   labels?: [string, string];
   active: "first" | "second";
   onChange: (active: "first" | "second") => void;
+  /** Accessible names for the text and icon tab groups. */
+  groupLabels?: [string, string];
   className?: string;
 }
 
@@ -20,6 +22,7 @@ export function Tabs({
   labels = ["As customer", "As designer"],
   active,
   onChange,
+  groupLabels = ["Tabs", "Grid and Saved"],
   className,
 }: TabsProps) {
   const tabs =
@@ -46,7 +49,7 @@ export function Tabs({
       tabs={tabs}
       value={active}
       onChange={onChange}
-      label={kind === "text" ? "Tabs" : "Grid and Saved"}
+      label={kind === "text" ? groupLabels[0] : groupLabels[1]}
       layout="fill"
       indicator="underline"
       className={className}
