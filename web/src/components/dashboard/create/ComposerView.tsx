@@ -14,7 +14,6 @@ import { CircleAlert, User } from "@/components/icons";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/auth/AuthContext";
 import { payoutsAvailable } from "@/models";
-import { AppBar } from "@/components/ui/AppBar";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { Skeleton, SkeletonBlock } from "@/components/ui/Skeleton";
@@ -28,8 +27,8 @@ import {
   TagModelsDialog,
   TaggedModelsField,
 } from "@/components/models/TagModelsDialog";
-import { CreatorDialog } from "@/components/create/CreatorDialog";
-import { CreatorState } from "@/components/create/CreatorState";
+import { Sheet } from "@/components/ui/Sheet";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { CREATOR_FORM_GRID } from "@/components/create/CreatorPage";
 import { HangerIcon } from "@/components/icons/HangerIcon";
 import { TextAreaField, TextField } from "@/components/ui/FormFields";
@@ -67,9 +66,13 @@ const AUDIENCES: { value: PostAudience; label: string }[] = [
  */
 function ComposerHeader({ rules = true }: { rules?: boolean }) {
   const t = useT();
+  const router = useRouter();
   return (
     <>
-      <PageHeader title={t("Post an Outfit")} hideOnPhone />
+      <PageHeader
+        title={t("Post an Outfit")}
+        back={{ onBack: () => router.back(), hideFrom: "md" }}
+      />
       {rules ? (
         <p className="hidden text-body text-text-2 md:mt-1 md:block">
           {t(
@@ -81,19 +84,6 @@ function ComposerHeader({ rules = true }: { rules?: boolean }) {
   );
 }
 
-function PhoneHeader() {
-  const t = useT();
-  const router = useRouter();
-  return (
-    <AppBar
-      kind="sub"
-      title={t("Post an Outfit")}
-      onBack={() => router.back()}
-      className="md:hidden"
-    />
-  );
-}
-
 /**
  * Post an Outfit while the account loads: the page's own frame (headers,
  * the picture and the field column) with skeleton blocks. The shell draws it
@@ -102,7 +92,6 @@ function PhoneHeader() {
 export function ComposerLoading() {
   return (
     <AppPage>
-      <PhoneHeader />
       <ComposerHeader />
       <PageBody className="px-page pt-2 md:px-0 md:pt-0">
         <div
@@ -167,20 +156,19 @@ export function ComposerView() {
   if (!account.designer.enabled) {
     return (
       <AppPage>
-        <PhoneHeader />
         <ComposerHeader rules={false} />
         <PageState>
-          <CreatorState
-            kind="locked"
+          <EmptyState
+            context="notice"
+            role="status"
             icon={HangerIcon}
-            state="designer-upsell"
             title={t("Become a designer")}
-            body={t(
+            line={t(
               "Post outfits, take requests made to measure and get paid in Apparule.",
             )}
-            actionLabel={t("Become a Designer")}
-            actionHref="/dashboard/designer/onboarding"
-            actionTestId="become-designer"
+            ctaLabel={t("Become a Designer")}
+            ctaHref="/dashboard/designer/onboarding"
+            ctaTestId="become-designer"
             className="py-0"
           />
         </PageState>
@@ -196,7 +184,6 @@ export function ComposerView() {
 
   return (
     <AppPage>
-      <PhoneHeader />
       <ComposerHeader />
       <PageBody className="gap-4 px-page pb-6 max-md:pt-1 md:px-0 md:pb-0">
         {kycPending ? (
@@ -524,13 +511,15 @@ export function ComposerView() {
         onDone={composer.setModelTags}
       />
 
-      <CreatorDialog
+      <Sheet
+        centered
+        bare
         open={uploading}
         onOpenChange={(open) => {
           if (!open) composer.cancelPublish();
         }}
         title={t("Publishing")}
-        width="sm"
+        size="narrow"
         testId="publish-dialog"
         busy
       >
@@ -547,15 +536,17 @@ export function ComposerView() {
           onCancel={composer.cancelPublish}
           onTryAgain={() => void composer.publish()}
         />
-      </CreatorDialog>
+      </Sheet>
 
-      <CreatorDialog
+      <Sheet
+        centered
+        bare
         open={composer.phase === "refused" && refused !== null}
         onOpenChange={(open) => {
           if (!open) composer.closeRefusal();
         }}
         title={t("Not Accepted")}
-        width="sm"
+        size="narrow"
         testId="not-accepted-dialog"
       >
         {refused?.refusal ? (
@@ -576,7 +567,7 @@ export function ComposerView() {
             onTryAgain={() => void composer.publish()}
           />
         ) : null}
-      </CreatorDialog>
+      </Sheet>
     </AppPage>
   );
 }

@@ -4,17 +4,14 @@
 // next. The buyer cancels before the designer answers; the designer accepts
 // (confirming or adjusting unit prices and the lead time), declines with a
 // reason, and marks an accepted order fulfilled. No payment is shown.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Sheet } from "@/components/ui/Sheet";
-import {
-  PaneError,
-  PaneHeader,
-  RowsSkeleton,
-} from "@/components/dashboard/settings/PaneParts";
+import { RowsSkeleton } from "@/components/dashboard/settings/PaneParts";
 import { GroupTitle } from "@/components/dashboard/settings/SettingsRow";
 import { TextLine } from "@/components/dashboard/settings/TradeParts";
 import { useWholesaleOrder } from "@/controllers/use-wholesale-orders";
@@ -32,6 +29,7 @@ import {
   WHOLESALE_PATH,
   useWholesaleError,
 } from "./wholesale-parts";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 function AcceptSheet({
   order,
@@ -291,10 +289,9 @@ export function WholesaleOrderScreen({ id }: { id: string }) {
       className="mx-auto flex min-w-0 max-w-[640px] flex-1 flex-col"
       data-testid="wholesale-order-screen"
     >
-      <PaneHeader
+      <PageHeader
         title={t("Order")}
-        onBack={() => router.push(WHOLESALE_PATH)}
-        headingLevel={1}
+        back={{ onBack: () => router.push(WHOLESALE_PATH) }}
       />
       {desk.state.status === "loading" ? (
         <RowsSkeleton sections={[3]} />
@@ -303,7 +300,11 @@ export function WholesaleOrderScreen({ id }: { id: string }) {
           {t("This order isn’t available.")}
         </p>
       ) : desk.state.status === "error" ? (
-        <PaneError title={t("pressLoadFailedTitle")} onRetry={desk.reload} />
+        <ErrorState
+          fill
+          title={t("pressLoadFailedTitle")}
+          onRetry={desk.reload}
+        />
       ) : (
         <Detail order={desk.state.data} desk={desk} />
       )}

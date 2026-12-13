@@ -5,6 +5,7 @@
 // (shared from the client's account, typed by hand, or two photos taken on
 // their behalf with height and optional weight, R38), the history of every
 // session, and the client's orders with this designer.
+import { SectionHead } from "@/components/ui/SectionHead";
 import { Chip } from "@/components/ui/Chip";
 import { IconButton } from "@/components/ui/IconButton";
 import { useMemo, useState } from "react";
@@ -28,13 +29,7 @@ import { DefaultAvatarArt } from "@/components/ui/DefaultAvatarArt";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { humanizeMeasureName } from "@/components/ui/ManualMeasureRow";
 import { SkeletonBlock } from "@/components/ui/Skeleton";
-import {
-  AppPage,
-  PageBody,
-  PageHeader,
-  PageState,
-  SectionTitle,
-} from "../../page-scaffold";
+import { AppPage, PageBody, PageHeader, PageState } from "../../page-scaffold";
 import { useToasts } from "../../toast-context";
 import { CaptureFlow, type CaptureStage } from "../../vault/CaptureFlow";
 import { CaptureOptionsDialog } from "../../vault/CaptureOptionsDialog";
@@ -42,7 +37,6 @@ import { ManualEntryDialog } from "../../vault/ManualEntryDialog";
 
 import { swavesPasteText } from "../../vault/swaves-paste";
 import { valueText } from "../../vault/vault-data";
-import { VaultDialog } from "../../vault/VaultDialog";
 import { ClientFormDialog } from "./ClientFormDialog";
 import { SendCopyDialog } from "./SendCopyDialog";
 import { ShareRequestDialog } from "./ShareRequestDialog";
@@ -57,6 +51,8 @@ import {
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 import { pickLocale } from "@/i18n/active";
+import { Sheet } from "@/components/ui/Sheet";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
 /** "in_progress" reads "In progress". */
 const orderStatus = (status: string) =>
@@ -95,7 +91,7 @@ function Panel({
       aria-label={title}
       className={clsx("flex min-w-0 flex-col gap-3", className)}
     >
-      <SectionTitle actions={actions}>{title}</SectionTitle>
+      <SectionHead variant="title" actions={actions} title={title} />
       {children}
     </section>
   );
@@ -391,13 +387,15 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
         clientName={detail.name}
       />
       {pending ? (
-        <VaultDialog
+        <Sheet
+          centered
+          bare
           open={stage === null && dismissedId !== pending.id}
           onOpenChange={(open) => {
             if (!open) setDismissedId(pending.id);
           }}
           title={t("Save These Measurements?")}
-          size="sm"
+          size="narrow"
           testId="client-capture-review"
         >
           <ul className="flex max-h-[min(420px,calc(100dvh-280px))] flex-col overflow-y-auto px-page">
@@ -433,7 +431,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
               {t("Save")}
             </Button>
           </div>
-        </VaultDialog>
+        </Sheet>
       ) : null}
       {card === "edit" ? (
         <ClientFormDialog
@@ -475,76 +473,53 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
           }}
         />
       ) : null}
-      <VaultDialog
+      <ConfirmDialog
         open={card === "stop-copy"}
         onOpenChange={(open) => setCard(open ? "stop-copy" : null)}
         title={t("Stop Sharing Their Copy?")}
-        size="sm"
+        body={t(
+          "Links already sent to {name} stop showing their measurements. You can send a new copy any time.",
+          { name: detail.name },
+        )}
+        cancelLabel={t("Keep")}
+        confirmLabel={t("Stop Sharing")}
+        destructive
         testId="client-stop-copy-dialog"
-      >
-        <p className="p-4 text-body text-text-2">
-          {t(
-            "Links already sent to {name} stop showing their measurements. You can send a new copy any time.",
-            { name: detail.name },
-          )}
-        </p>
-        <div className="grid grid-cols-2 gap-4 border-t border-border p-4">
-          <Button kind="secondary" onClick={() => setCard(null)}>
-            {t("Keep")}
-          </Button>
-          <Button
-            kind="destructive"
-            data-testid="client-stop-copy-confirm"
-            onClick={() =>
-              void client.revokeCopies().then(
-                () => {
-                  setCard(null);
-                  showToast({
-                    kind: "success",
-                    message: N_("Sharing stopped"),
-                  });
-                },
-                fail(N_("Couldn’t stop sharing — try again.")),
-              )
-            }
-          >
-            {t("Stop Sharing")}
-          </Button>
-        </div>
-      </VaultDialog>
-      <VaultDialog
+        confirmTestId="client-stop-copy-confirm"
+        onConfirm={() =>
+          client.revokeCopies().then(
+            () => {
+              setCard(null);
+              showToast({
+                kind: "success",
+                message: N_("Sharing stopped"),
+              });
+            },
+            fail(N_("Couldn’t stop sharing — try again.")),
+          )
+        }
+      />
+      <ConfirmDialog
         open={card === "delete"}
         onOpenChange={(open) => setCard(open ? "delete" : null)}
         title={t("Delete This Client?")}
-        size="sm"
+        body={`${detail.name} ${t(
+          "and every measurement you took for them are deleted. Their own Apparule account is not touched.",
+        )}`}
+        cancelLabel={t("Keep")}
+        confirmLabel={t("Delete")}
+        destructive
         testId="client-delete-dialog"
-      >
-        <p className="p-4 text-body text-text-2">
-          {detail.name}{" "}
-          {t(
-            "and every measurement you took for them are deleted. Their own Apparule account is not touched.",
-          )}
-        </p>
-        <div className="grid grid-cols-2 gap-4 border-t border-border p-4">
-          <Button kind="secondary" onClick={() => setCard(null)}>
-            {t("Keep")}
-          </Button>
-          <Button
-            kind="destructive"
-            data-testid="client-delete-confirm"
-            onClick={() =>
-              void client
-                .remove()
-                .then(
-                  () => router.push("/dashboard/studio/clients"),
-                  fail("Couldn’t delete the client"),
-                )
-            }
-          >
-            {t("Delete")}
-          </Button>
-        </div>
-      </VaultDialog>
+        confirmTestId="client-delete-confirm"
+        onConfirm={() =>
+          client
+            .remove()
+            .then(
+              () => router.push("/dashboard/studio/clients"),
+              fail("Couldn’t delete the client"),
+            )
+        }
+      />
     </>
   );
 

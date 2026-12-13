@@ -19,7 +19,8 @@ Vision = Callable[[str, list[tuple[str, bytes]]], str]
 
 COLOUR = re.compile(r"^#[0-9a-fA-F]{6}$")
 WEARERS = ("female", "male")
-DEFAULT_HEM_GAP = 8.0
+DEFAULT_HEM_GAP = 2.0
+MIN_HEM_GAP = 1.5  # cm: the hem hangs clear of the floor plane the cloth rests on
 MEDIA_TYPES = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".gif": "image/gif"}
 NO_GARMENT = "No garment found in the picture."
 UNREADABLE = "The picture could not be read as a garment."
@@ -64,6 +65,17 @@ def load_schema(garmentcode_dir: str | Path) -> dict[str, dict]:
     return flat_schema(yaml.safe_load(path.read_text())["design"])
 
 
+GUIDE = """How the settings read a garment (measured on GarmentCode's own body, `waist_line` is the neck-to-waist length, about 32 cm):
+- shirt.length is in waist lines: 1.0 reaches the waist, 1.3 the hip (a shirt), 1.5 the upper thigh (a blazer or jacket), 1.7 mid-thigh (a tunic or long shirt), 2.2 the knee, 3.5 the ankle (a shirt-cut gown or kaftan, with floor_param "shirt.length").
+- pants.length is the share of the leg: 0.5 the knee, 0.7 mid-calf, 0.8 the ankle. Skirt lengths (skirt, pencil-skirt, flare-skirt, levels-skirt) are the share of the leg from the hip: 0.4 the knee, 0.7 mid-calf, 0.95 the floor.
+- sleeve.length is the share of the arm: 0.3 a short sleeve, 0.5 the elbow, 0.75 three-quarter, 1.0 the wrist. A fitted long sleeve to the wrist is sleeve.length 1.08 with sleeve.end_width 0.3 (the cuff then fits the wrist); sleeve.end_width 1.0 and above opens the cuff like a bell or a wide kaftan sleeve.
+- A one-piece dress is meta.upper (FittedShirt for a fitted bodice) with shirt.length 1.0 and a skirt in meta.bottom; the skirt carries the length to the floor. An A-line skirt (widening from the hip to a wide hem) is Skirt2 with skirt.flare 16 (clearly A-line) to 20 (8 is slight); the hem widens with it; a straight skirt is Skirt2 with skirt.flare 0 or PencilSkirt, and a pencil-skirt.flare of 1.0 keeps its hem as wide as the hip. Without a flare a long skirt hugs the legs and splits open at the sides when they spread. A long top alone (a tunic, kaftan, abaya) is meta.upper with a long shirt.length and no meta.bottom.
+- When the picture shows a top and a bottom that are separate garments (a blazer or jacket over trousers, a tunic over trousers, a shirt with a skirt, a two-piece set), answer `pieces` and leave `settings` out. A single `settings` object with both meta.upper and meta.bottom is sewn into one jumpsuit or dress.
+- A blazer or jacket is meta.upper Shirt with shirt.length 1.5, collar.component.style SimpleLapel, collar.f_collar VNeckHalf, a deep collar.fc_depth (1.2), a notch-sized collar.component.depth 4 and sleeve.sleeveless false with sleeve.length 1.0; shirt.width 1.1 gives room over another layer. Buttons, pockets and embroidery are not drafted.
+- Trousers or a skirt that reach the shoe or cover it are floor length: set floor_param. Trousers that stop at the ankle bone are pants.length 0.8 with floor_param null. Wide-leg trousers are Pants with pants.width 1.3 to 1.5 and pants.flare 1.0 to 1.2, and they are floor length (floor_param pants.length) unless the photo shows the ankle; cargo or loose trousers pants.width 1.3. Hijabs, scarves, bags and headwraps are not part of the garment.
+- A wrap or draped bodice has no GarmentCode part: use the nearest neckline (VNeckHalf with a deep fc_depth) and say so in the summary."""  # noqa: E501
+
+
 def build_prompt(schema: dict[str, dict], wearer_hint: str | None) -> str:
     rows = "\n".join(f"{name}: {node['type']} {json.dumps(node['range'])} (default {json.dumps(node['default'])})" for name, node in schema.items())
     hint = f"The garment is cut for a {wearer_hint}." if wearer_hint else "Say whom the garment is cut for."
@@ -72,14 +84,15 @@ def build_prompt(schema: dict[str, dict], wearer_hint: str | None) -> str:
         f"{hint}\n\n"
         "Settings you may use (name: type range (default)). `meta.upper` is the top, `meta.bottom` the skirt or trousers, `meta.wb` the waistband; "
         "set at least one of meta.upper and meta.bottom. Leave out what the default already says. A select takes one value of its range, a float or int a number inside it.\n"
-        f"{rows}\n\n"
+        f"{rows}\n\n{GUIDE}\n\n"
         "Answer with one JSON object and nothing else:\n"
         '{"garment": true, "wearer": "female" or "male", "base_colour": "#rrggbb" (the main fabric colour), "summary": "one plain sentence", '
-        '"settings": {"meta.upper": ..., ...}, '
+        '"settings": {"meta.upper": ..., ...} (one garment), or '
+        '"pieces": [{"role": "top" or "bottom", "settings": {...}, "floor_param": ..., "hem_gap": ...}, ...] (separate garments), '
         '"floor_param": "<the length setting of the skirt, trousers or top you chose: flare-skirt.length for SkirtCircle, AsymmSkirtCircle and SkirtManyPanels, '
         "skirt.length for Skirt2, pencil-skirt.length for PencilSkirt, levels-skirt.length for SkirtLevels, pants.length for Pants, "
-        'shirt.length for a dress cut as one top>" for a hem that reaches the floor (gowns, maxi and floor-length dresses), or null for any other hem, '
-        '"hem_gap": cm above the floor (default 8)}\n'
+        'shirt.length for a dress cut as one top>" for a hem that reaches the floor (gowns, maxi and floor-length dresses, floor-length trousers), or null for any other hem, '
+        '"hem_gap": cm above the floor (default 2)}\n'
         'If the picture shows no garment, answer {"garment": false}.'
     )
 
@@ -121,33 +134,101 @@ def _json_object(text: str) -> dict:
     return value
 
 
-def parse_reading(text: str, schema: dict[str, dict], wearer_hint: str | None = None) -> dict:
-    """The model's answer to {design, wearer, base_colour, summary} as `post3d.run_job` takes it; raises DesignError with plain words."""
+ROLE_KEYS = {"top": ("meta.bottom",), "bottom": ("meta.upper",)}  # what a separate piece may not set
+JOINED_SHIRT_MAX = 1.2  # a top sewn to a bottom ends at the waist or hip, where the bottom begins
+FITTED_CUFF = 0.3  # the cuff half-width in arm widths; GarmentCode never draws it narrower than half the wrist, so a sleeve that reaches the wrist ends fitted to it
+LONG_SLEEVE = 0.8
+WRIST_LENGTH = 1.08  # sleeve.length 1.0 stops mid-forearm (the opening takes part of the arm) and 1.15 runs past the wrist into a flap
+LONG_SKIRT = 0.8  # share of the leg
+MIN_LONG_FLARE = 16  # a long skirt with less hugs the legs and splits open at the sides when they spread
+
+
+def clamp(settings: dict, schema: dict[str, dict]) -> dict:
+    """Numbers the model put just outside a setting's range moved onto its edge: a reading that says 0.95 where the range ends at 0.9 means the longest."""
+    out = dict(settings)
+    for name, value in settings.items():
+        node = schema.get(name)
+        if node and node["type"] in ("float", "int") and isinstance(value, (int, float)) and not isinstance(value, bool):
+            low, high = node["range"]
+            out[name] = type(value)(min(max(value, low), high))
+    return out
+
+
+def sanitise(settings: dict, schema: dict[str, dict]) -> dict:
+    """The reading's settings with the two slips the pattern cannot take: a top sewn to a bottom cut as long as a dress, and a long sleeve left at the default bell cuff."""
+    out = dict(settings)
+    if out.get("meta.upper") and out.get("meta.bottom") and out.get("shirt.length", 0) > JOINED_SHIRT_MAX:
+        out["shirt.length"] = JOINED_SHIRT_MAX
+    if out.get("meta.upper") and out.get("sleeve.sleeveless") is False and out.get("sleeve.length", 0) >= LONG_SLEEVE:
+        fitted = out.setdefault("sleeve.end_width", FITTED_CUFF) <= 0.6
+        if out["sleeve.length"] >= 0.95 and fitted:
+            out["sleeve.length"] = WRIST_LENGTH
+            out.setdefault("sleeve.cuff.type", "CuffBand")  # a band closes the sleeve end: the bare end opens into a flap at the wrist
+    if out.get("meta.bottom") == "Skirt2":
+        if out.get("skirt.length", 0) >= LONG_SKIRT and out.get("skirt.flare", 0) < MIN_LONG_FLARE:
+            out["skirt.flare"] = MIN_LONG_FLARE
+    return out
+
+
+def _gap(value: object) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 40:
+        return DEFAULT_HEM_GAP
+    return max(float(value), MIN_HEM_GAP)
+
+
+def _piece(role: str, raw: object, schema: dict[str, dict]) -> dict:
+    if role not in ROLE_KEYS or not isinstance(raw, dict) or not isinstance(raw.get("settings"), dict):
+        raise DesignError("The garment reading was not usable: a piece needs a role of top or bottom and its settings.")
     from tryon.post3d import check_design
 
-    answer = _json_object(text)
-    settings = answer.get("settings")
-    if answer.get("garment") is False or not isinstance(settings, dict) or not settings:
-        raise DesignError(NO_GARMENT)
+    settings = clamp({k: v for k, v in raw["settings"].items() if k not in ROLE_KEYS[role]}, schema)
+    wanted = "meta.upper" if role == "top" else "meta.bottom"
+    if not settings.get(wanted):
+        raise DesignError(f"The garment reading was not usable: the {role} piece sets no {wanted}.")
     problems = check_design(settings, schema)
     if problems:
         raise DesignError("The garment reading was not usable: " + "; ".join(problems[:3]))
+    settings = sanitise(settings, schema)
+    floor_param = _floor_param({"floor_param": raw.get("floor_param")}, settings, schema)
+    return {"role": role, "settings": settings, "floor_param": floor_param, "hem_gap": _gap(raw.get("hem_gap", DEFAULT_HEM_GAP))}
+
+
+def parse_reading(text: str, schema: dict[str, dict], wearer_hint: str | None = None) -> dict:
+    """The model's answer to {design, wearer, base_colour, summary} as `post3d.run_job` takes it; raises DesignError with plain words.
+
+    A design is `{settings, floor_param, hem_gap}` (one garment) or `{pieces: [...]}`: separate garments, the inner one (the bottom) first, each its own
+    pattern, draped together in that order."""
+    from tryon.post3d import check_design
+
+    answer = _json_object(text)
+    pieces = answer.get("pieces")
+    settings = answer.get("settings")
+    if answer.get("garment") is False or not (isinstance(settings, dict) and settings) and not (isinstance(pieces, list) and pieces):
+        raise DesignError(NO_GARMENT)
+    if isinstance(pieces, list) and pieces:
+        by_role = {}
+        for raw in pieces:
+            role = raw.get("role") if isinstance(raw, dict) else None
+            if role in by_role:
+                raise DesignError("The garment reading was not usable: two pieces for one role.")
+            by_role[role] = _piece(role, raw, schema)
+        if set(by_role) != {"top", "bottom"}:
+            raise DesignError("The garment reading was not usable: separate garments need a top and a bottom.")
+        design: dict = {"pieces": [by_role["bottom"], by_role["top"]]}
+    else:
+        settings = clamp(settings, schema)
+        problems = check_design(settings, schema)
+        if problems:
+            raise DesignError("The garment reading was not usable: " + "; ".join(problems[:3]))
+        settings = sanitise(settings, schema)
+        design = {"settings": settings, "floor_param": _floor_param(answer, settings, schema), "hem_gap": _gap(answer.get("hem_gap", DEFAULT_HEM_GAP))}
     wearer = wearer_hint or answer.get("wearer")
     if wearer not in WEARERS:
         raise DesignError("Could not tell whom the garment is cut for.")
     colour = str(answer.get("base_colour", ""))
     if not COLOUR.match(colour):
         raise DesignError("Could not read the garment's colour.")
-    floor_param = _floor_param(answer, settings, schema)
-    gap = answer.get("hem_gap", DEFAULT_HEM_GAP)
-    if isinstance(gap, bool) or not isinstance(gap, (int, float)) or not 0 <= gap <= 40:
-        gap = DEFAULT_HEM_GAP
-    return {
-        "design": {"settings": settings, "floor_param": floor_param, "hem_gap": float(gap)},
-        "wearer": wearer,
-        "base_colour": colour.lower(),
-        "summary": " ".join(str(answer.get("summary", "")).split())[:200],
-    }
+    return {"design": design, "wearer": wearer, "base_colour": colour.lower(), "summary": " ".join(str(answer.get("summary", "")).split())[:200]}
 
 
 def _media_type(path: Path, data: bytes) -> str:

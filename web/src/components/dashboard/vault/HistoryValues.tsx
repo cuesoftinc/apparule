@@ -33,6 +33,7 @@ import {
   valueText,
   type MeasureRead,
 } from "./vault-data";
+import { PillBadge } from "@/components/ui/StatusPill";
 
 /** The API holds a value to 10 to 200 cm (flows/vault.md §2). */
 export const CORRECTION_MIN_CM = 10;
@@ -240,12 +241,12 @@ function ValueRow({
         <span className="flex items-center gap-2">
           <span className="text-body text-text">{name}</span>
           {corrected ? (
-            <span
+            <PillBadge
               data-testid={`corrected-chip-${read.name}`}
-              className="inline-flex h-6 items-center rounded-pill bg-accent-tint px-2 text-micro font-semibold text-accent-text"
+              tone="accent"
             >
               {t("Corrected")}
-            </span>
+            </PillBadge>
           ) : null}
         </span>
         {read.original ? (

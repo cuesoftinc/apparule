@@ -39,10 +39,6 @@ export function ModelsScreen() {
     <AppPage>
       <PageHeader
         title={t("Models")}
-        phoneBack={{
-          label: N_("Back to Explore"),
-          onBack: () => router.push("/dashboard/explore"),
-        }}
         back={{
           label: N_("Back to Explore"),
           onBack: () => router.push("/dashboard/explore"),
@@ -99,6 +95,7 @@ export function ModelsScreen() {
             failed={more.loadMoreFailed}
             onLoadMore={more.loadMore}
             count={state.data.length}
+            skeleton={<ModelGridSkeleton count={5} />}
             testId="models-footer"
           />
         </PageBody>

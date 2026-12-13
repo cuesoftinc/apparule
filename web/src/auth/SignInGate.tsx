@@ -5,13 +5,13 @@
 // signed-in user never sees the auth screen"). The web sibling of the
 // mobile router's reverse redirect: signed_in → replace(redirectTo), the
 // dashboard unless /signin?redirectTo= named a same-site path;
-// restore-in-flight → the same aria-busy spinner gate DashboardShell uses
+// restore-in-flight → the logo on its ground, as the app's boot screen is
 // (never the CTA); only signed_out renders the auth content. The page
 // stays a server component (metadata intact) and wraps its content here.
 import { useEffect, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/auth/AuthContext";
-import { Spinner } from "@/components/ui/Spinner";
+import { SplashGround } from "@/components/ui/SplashGround";
 import { DEFAULT_RETURN_PATH, safeReturnPath } from "@/lib/return-path";
 import { useT } from "@/i18n/I18nProvider";
 
@@ -38,16 +38,7 @@ export function SignInGate({
     // Covers both `loading` (restore in flight — TEST_MODE resolves without
     // network on a sessionStorage miss, so this beat is negligible) and
     // `signed_in` (the replace above is navigating).
-    return (
-      <div
-        aria-busy="true"
-        className="flex w-full items-center justify-center py-24"
-        data-testid="signin-gate"
-      >
-        <Spinner size={28} kind="gradient" />
-        <span className="sr-only">{t("Loading…")}</span>
-      </div>
-    );
+    return <SplashGround label={t("Loading…")} testId="signin-gate" />;
   }
 
   return <>{children}</>;

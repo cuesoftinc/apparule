@@ -1,0 +1,139 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+/// One purpose, one component: each test names a shared part and fails when
+/// a screen draws its own copy of it again.
+List<File> _libFiles() {
+  final files = Directory('lib/src')
+      .listSync(recursive: true)
+      .whereType<File>()
+      .where((f) => f.path.endsWith('.dart') && !f.path.endsWith('.g.dart'))
+      .toList();
+  expect(files, isNotEmpty);
+  return files;
+}
+
+String _rel(File f) => f.path.substring('lib/src/'.length);
+
+void main() {
+  test(
+    'confirm sheets are ConfirmSheet, never a hand-built destructive pair',
+    () {
+      const busyForms = <String>{
+        'core/ui/confirm_sheet.dart',
+        'features/safety/presentation/safety_sheets.dart',
+        'features/profile/presentation/delete_confirm_screen.dart',
+      };
+      final found = <String>[];
+      for (final file in _libFiles()) {
+        final rel = _rel(file);
+        if (busyForms.contains(rel)) continue;
+        final s = file.readAsStringSync();
+        if (s.contains('ButtonKind.destructive') &&
+            s.contains('pop(true)') &&
+            s.contains('pop(false)')) {
+          found.add(rel);
+        }
+      }
+      expect(found, isEmpty, reason: 'use showConfirmSheet / ConfirmSheet');
+    },
+  );
+
+  test('error and empty states are StateMessage, never a second class', () {
+    final found = <String>[];
+    final own = RegExp(
+      r'class (ErrorState|AppLoadFailed|FitStateMessage)\b',
+    );
+    for (final file in _libFiles()) {
+      if (own.hasMatch(file.readAsStringSync())) found.add(_rel(file));
+    }
+    expect(
+      found,
+      isEmpty,
+      reason: 'use StateMessage / StateMessage.loadFailed',
+    );
+  });
+
+  test('people rows are PersonRow, never a parallel row class', () {
+    _expectNoClass(
+      RegExp(r'class (UserRow|MemberRow|ViewerRow)\b'),
+      'use PersonRow with a trailing slot',
+    );
+  });
+
+  test(
+    'flat-list skeletons are AppFlatRowSkeleton and AppSectionHeadSkeleton',
+    () {
+      _expectNoClass(
+        RegExp(
+          r'class (SkeletonFlatRows?|SectionHeadSkeleton|LiveSectionHeadSkeleton|_FlatRowSkeleton)\b',
+        ),
+        'use AppFlatRowSkeleton / AppSectionHeadSkeleton / AppFlatSkeleton',
+      );
+    },
+  );
+
+  test('list rows are AppFlatRow, switch rows are AppFlatRow.toggle', () {
+    _expectNoClass(
+      RegExp(r'class (AdListRow|AdSummaryRow|_GuestListRow)\b'),
+      'use AppFlatRow / AppFlatRow.valueLine',
+    );
+    const allowed = <String>{
+      'core/ui/flat_list.dart',
+      'core/ui/app_switch.dart',
+      'features/feed/presentation/composer_screen.dart',
+    };
+    final found = <String>[
+      for (final file in _libFiles())
+        if (!allowed.contains(_rel(file)) &&
+            file.readAsStringSync().contains('AppSwitch('))
+          _rel(file),
+    ];
+    expect(found, isEmpty, reason: 'a switch row is AppFlatRow.toggle');
+  });
+
+  test('media pills are AppMediaPill presets, never their own decoration', () {
+    const presets = <String>[
+      'duration_chip',
+      'sponsored_chip',
+      'viewer_count_chip',
+      'live_badge',
+      'try_on_pill',
+    ];
+    final found = <String>[
+      for (final name in presets)
+        if (File(
+          'lib/src/core/ui/$name.dart',
+        ).readAsStringSync().contains('BoxDecoration'))
+          name,
+    ];
+    expect(found, isEmpty, reason: 'draw the pill with AppMediaPill');
+  });
+
+  test('order cards, timelines and pad surfaces are the shared parts', () {
+    _expectNoClass(
+      RegExp(r'class (_OrderCard|PadCard|_Timeline)\b'),
+      'use OrderCard / OrderTimeline / AppSurface(edge: false)',
+    );
+  });
+
+  test('parts nothing used and the deleted twins stay deleted', () {
+    _expectNoClass(
+      RegExp(
+        'class (AppSectionLabel|AppListGroup|AppListRow|AppListSkeleton|'
+        'MediaRow|SnapshotRow|EstimateCard|Countdown|SpringBadge|'
+        r'AppLookCard|AppBone|LiveBar|SkeletonLabeledField|SkeletonPillButton)\b',
+      ),
+      'use the shared part or delete the new copy',
+    );
+  });
+}
+
+void _expectNoClass(RegExp pattern, String reason) {
+  final found = <String>[
+    for (final file in _libFiles())
+      if (pattern.hasMatch(file.readAsStringSync())) _rel(file),
+  ];
+  expect(found, isEmpty, reason: reason);
+}

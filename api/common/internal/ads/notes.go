@@ -29,6 +29,15 @@ func RefundedIn(lang, amount, name string) string {
 	return amount + i18n.T(lang, "ads.refunded_for") + name
 }
 
+// CreditReturned is the notification of an ended ad whose unspent budget came
+// back as promotion credit: amount is that sum as shown, name the campaign's.
+func CreditReturned(amount, name string) string { return CreditReturnedIn(i18n.Default, amount, name) }
+
+// CreditReturnedIn is CreditReturned in lang.
+func CreditReturnedIn(lang, amount, name string) string {
+	return amount + i18n.T(lang, "ads.credit_returned_for") + name
+}
+
 // StoreText is a notification's text as a client that may not buy promotion
 // reads it: no prompt to pay and no ad amount, so nothing it shows names a
 // purchase. Every other text is unchanged. The text may be in any of the five
@@ -45,6 +54,11 @@ func StoreText(kind, text string) string {
 		for _, lang := range i18n.Languages {
 			if _, name, ok := strings.Cut(text, i18n.T(lang, "ads.refunded_for")); ok {
 				return i18n.T(lang, "n.ad_refunded_store", "name", name)
+			}
+		}
+		for _, lang := range i18n.Languages {
+			if _, name, ok := strings.Cut(text, i18n.T(lang, "ads.credit_returned_for")); ok {
+				return i18n.T(lang, "n.ad_credit_store", "name", name)
 			}
 		}
 	}

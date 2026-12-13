@@ -46,6 +46,7 @@ import { CameraVideo } from "./LiveRoom";
 import { RunningOrderSheet, entryOfPost } from "./RunningOrderSheet";
 import { useT } from "@/i18n/I18nProvider";
 import { N_, tNow } from "@/i18n/marker";
+import { iconButtonClass } from "@/components/ui/IconButton";
 
 const STILL = "/landing/look-ankara-suit.w960.webp";
 
@@ -93,7 +94,7 @@ function Preview({ camera }: { camera: ReturnType<typeof useCameraPreview> }) {
         type="button"
         aria-label={t("Flip camera")}
         onClick={camera.flip}
-        className="absolute bottom-3 end-3 grid size-9 cursor-pointer place-items-center rounded-pill bg-media-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/70 active:bg-scrim motion-reduce:transition-none"
+        className={iconButtonClass("sm", "scrim", "absolute bottom-3 end-3")}
       >
         <RefreshCw size={18} aria-hidden />
       </Pressable>
@@ -181,7 +182,7 @@ const HELPER = N_(
 );
 
 /** Starting: the form's own rows as skeletons, row for row (LV3). */
-function PaneFormSkeleton() {
+function GoLiveFormSkeleton() {
   const t = useT();
   return (
     <div
@@ -335,7 +336,7 @@ export function GoLiveScreen() {
     >
       <PageBody className="px-page pb-10 md:px-0 md:pb-0">
         {busy ? (
-          <PaneFormSkeleton />
+          <GoLiveFormSkeleton />
         ) : (
           <form
             className={CREATOR_PICTURE_FORM_GRID}

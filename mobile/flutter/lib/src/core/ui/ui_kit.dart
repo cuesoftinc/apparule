@@ -133,3 +133,8 @@ class AppPhoto extends StatelessWidget {
     );
   }
 }
+
+/// The one hairline under (or, with [top], over) a list row.
+Border rowHairline(AppColors colors, {bool top = false}) => top
+    ? Border(top: BorderSide(color: colors.lineHairline))
+    : Border(bottom: BorderSide(color: colors.lineHairline));

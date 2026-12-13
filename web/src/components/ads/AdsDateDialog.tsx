@@ -3,25 +3,13 @@
 // Select Dates (Figma): a designed month calendar in a centred dialog that
 // picks the first and the last day of the run. No native date control.
 import { Button } from "@/components/ui/Button";
-import { IconButton } from "@/components/ui/IconButton";
-import { Pressable } from "@/components/ui/Pressable";
-import clsx from "clsx";
-import {
-  addMonths,
-  eachDayOfInterval,
-  endOfMonth,
-  endOfWeek,
-  format,
-  startOfMonth,
-  startOfWeek,
-} from "date-fns";
-import { ChevronLeft, ChevronRight } from "@/components/icons";
+import { ButtonGroup } from "@/components/ui/ButtonGroup";
+import { MonthCalendar } from "@/components/ui/MonthCalendar";
 import { useState } from "react";
 import { Sheet } from "@/components/ui/Sheet";
 import { addDaysYmd, parseYmd, ymd } from "./calendar-days";
 import { useT } from "@/i18n/I18nProvider";
 
-const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
 export const MAX_RUN_DAYS = 30;
 
 function RangeCalendar({
@@ -40,119 +28,42 @@ function RangeCalendar({
   onDone: () => void;
 }) {
   const t = useT();
-  const [month, setMonth] = useState(() => startOfMonth(parseYmd(start)));
-  const days = eachDayOfInterval({
-    start: startOfWeek(startOfMonth(month)),
-    end: endOfWeek(endOfMonth(month)),
-  });
   const lastAllowed = end === null ? addDaysYmd(start, MAX_RUN_DAYS) : null;
-
   return (
-    <div
-      data-testid="date-range-calendar"
-      className="mx-auto w-[min(100%,300px)] rounded-card border border-border p-3"
-    >
-      <div className="mb-3 flex items-center justify-between">
-        <IconButton
-          size="sm"
-          type="button"
-          aria-label={t("Previous month")}
-          onClick={() => setMonth((m) => addMonths(m, -1))}
-          tone="raised"
-        >
-          <ChevronLeft size={18} aria-hidden />
-        </IconButton>
-        <span className="text-body font-semibold text-text">
-          {format(month, "MMMM yyyy")}
-        </span>
-        <IconButton
-          size="sm"
-          type="button"
-          aria-label={t("Next month")}
-          onClick={() => setMonth((m) => addMonths(m, 1))}
-          tone="raised"
-        >
-          <ChevronRight size={18} aria-hidden />
-        </IconButton>
-      </div>
-      <div
-        role="grid"
-        aria-label={t("Choose the run dates")}
-        className="grid grid-cols-7"
-      >
-        {WEEKDAYS.map((d, i) => (
-          <span
-            key={i}
-            role="columnheader"
-            className="grid h-8 place-items-center text-micro font-semibold text-text-2"
-          >
-            {d}
-          </span>
-        ))}
-        {days.map((day) => {
+    <div className="flex flex-col gap-3">
+      <MonthCalendar
+        testId="date-range-calendar"
+        label={t("Choose the run dates")}
+        initialMonth={parseYmd(start)}
+        onPick={(day) => onPick(ymd(day))}
+        isDisabled={(day) => {
           const id = ymd(day);
-          const outside = day.getMonth() !== month.getMonth();
-          const isStart = id === start;
-          const isEnd = end !== null && id === end;
-          const inside = end !== null && id > start && id < end;
-          const disabled =
-            id < today ||
-            (lastAllowed !== null && id > lastAllowed && id !== start);
           return (
-            <span
-              key={id}
-              role="gridcell"
-              className={clsx(
-                "grid h-10 place-items-center",
-                inside && "bg-accent-tint",
-                isStart && end !== null && "rounded-s-pill bg-accent-tint",
-                isEnd && "rounded-e-pill bg-accent-tint",
-              )}
-            >
-              <Pressable
-                type="button"
-                disabled={disabled}
-                aria-label={format(day, "d MMMM yyyy")}
-                aria-pressed={isStart || isEnd}
-                onClick={() => onPick(id)}
-                className={clsx(
-                  "tnum grid size-9 cursor-pointer place-items-center rounded-pill text-body",
-                  "transition-colors duration-120 ease-standard motion-reduce:transition-none",
-                  isStart || isEnd
-                    ? "bg-accent font-semibold text-on-accent"
-                    : clsx(
-                        outside ? "text-text-2" : "text-text",
-                        "hover:bg-hover active:bg-pressed",
-                      ),
-                  id === today && !(isStart || isEnd) && "border border-accent",
-                  "disabled:cursor-not-allowed disabled:text-text-2 disabled:opacity-40 disabled:hover:bg-transparent",
-                )}
-              >
-                {day.getDate()}
-              </Pressable>
-            </span>
+            id < today ||
+            (lastAllowed !== null && id > lastAllowed && id !== start)
           );
-        })}
-      </div>
-      <div className="mt-3 flex items-center justify-end gap-2">
-        <Pressable
-          type="button"
-          onClick={onCancel}
-          className="h-10 cursor-pointer rounded-card px-page text-body font-bold text-accent-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
-        >
+        }}
+        rangeMark={(day) => {
+          const id = ymd(day);
+          if (id === start) return end !== null ? "start" : "only";
+          if (end !== null && id === end) return "end";
+          if (end !== null && id > start && id < end) return "inside";
+          return null;
+        }}
+      />
+      <ButtonGroup className="justify-end">
+        <Button kind="ghost" type="button" onClick={onCancel}>
           {t("Cancel")}
-        </Pressable>
+        </Button>
         <Button
           kind="primary"
-          size="md"
           type="button"
           onClick={onDone}
           disabled={end === null}
-          className=""
         >
           {t("Done")}
         </Button>
-      </div>
+      </ButtonGroup>
     </div>
   );
 }

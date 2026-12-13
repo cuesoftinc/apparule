@@ -356,8 +356,8 @@ class _StoryPlayerState extends ConsumerState<StoryPlayer>
           ),
         ),
         Positioned(
-          left: AppSpaceTokens.s16,
-          right: AppSpaceTokens.s8,
+          left: 0,
+          right: 0,
           top: m.headerTop,
           child: StoryViewerHeader(
             name: item.displayName,

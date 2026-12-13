@@ -112,8 +112,10 @@ class _Orders extends ConsumerWidget {
       AsyncValue(:final value?) => PagedChildrenView<WholesaleOrder>(
         state: value,
         notifier: ref.read(wholesaleOrdersProvider.notifier),
+        skeleton: const AppFlatRowSkeleton(value: true),
         padding: EdgeInsets.zero,
         screenInsets: false,
+        systemPadding: true,
         children: <Widget>[
           for (final order in value.items)
             AppFlatRow(
@@ -134,7 +136,7 @@ class _Orders extends ConsumerWidget {
         title: l10n.wholesaleOrdersLoadFailed,
         onRetry: () => ref.invalidate(wholesaleOrdersProvider),
       ),
-      _ => const LiveRowsSkeleton(),
+      _ => const AppFlatSkeleton(value: true),
     };
   }
 }
@@ -155,8 +157,10 @@ class _Samples extends ConsumerWidget {
       AsyncValue(:final value?) => PagedChildrenView<SampleRequest>(
         state: value,
         notifier: ref.read(sampleRequestsProvider.notifier),
+        skeleton: const AppFlatRowSkeleton(value: true),
         padding: EdgeInsets.zero,
         screenInsets: false,
+        systemPadding: true,
         children: <Widget>[
           for (final sample in value.items)
             AppFlatRow(
@@ -179,7 +183,7 @@ class _Samples extends ConsumerWidget {
         title: l10n.wholesaleOrdersLoadFailed,
         onRetry: () => ref.invalidate(sampleRequestsProvider),
       ),
-      _ => const LiveRowsSkeleton(),
+      _ => const AppFlatSkeleton(value: true),
     };
   }
 }

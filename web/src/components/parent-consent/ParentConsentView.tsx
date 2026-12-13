@@ -15,6 +15,7 @@ import { useParentConsentLink } from "@/controllers/use-parent-consent";
 import type { ConsentDecision, ParentConsentLink } from "@/models";
 import { consentDate as longDate } from "./parent-consent-copy";
 import { useT } from "@/i18n/I18nProvider";
+import { EmptyState } from "@/components/ui/EmptyState";
 
 /**
  * The page at /parent-consent#<token>: the token is read from the fragment,
@@ -64,27 +65,36 @@ export function ParentConsentView({ token }: { token: string }) {
               <Skeleton className="h-24 w-full" />
             </div>
           ) : page.kind === "invalid" ? (
-            <Notice
-              icon={<CircleX size={28} aria-hidden />}
+            <EmptyState
+              context="profile"
+              as="h1"
+              tone="neutral"
+              icon={CircleX}
               title={t("This link is not valid")}
-              body={t(
+              line={t(
                 "Open the newest email from Apparule, or ask the person who gave your address to send a new link from Parent Approval in the app.",
               )}
             />
           ) : page.kind === "self" ? (
-            <Notice
-              icon={<ShieldCheck size={28} aria-hidden />}
+            <EmptyState
+              context="profile"
+              as="h1"
+              tone="neutral"
+              icon={ShieldCheck}
               title={t("Only your parent or guardian can answer this")}
-              body={t(
+              line={t(
                 "This browser is signed in to the account this link is about. If you are their parent or guardian, sign them out of Apparule on this device, or open the link from your own email on another device.",
               )}
             />
           ) : page.kind === "failed" ? (
             <div className="flex flex-col gap-4">
-              <Notice
-                icon={<CircleX size={28} aria-hidden />}
+              <EmptyState
+                context="profile"
+                as="h1"
+                tone="neutral"
+                icon={CircleX}
                 title={t("Couldn't load this link")}
-                body={t("Check your connection and try again.")}
+                line={t("Check your connection and try again.")}
               />
               <Button kind="secondary" onClick={() => void reload()}>
                 {t("Try Again")}
@@ -125,26 +135,6 @@ export function ParentConsentView({ token }: { token: string }) {
   );
 }
 
-function Notice({
-  icon,
-  title,
-  body,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  body: string;
-}) {
-  return (
-    <div className="flex flex-col items-center gap-3 text-center">
-      <span className="grid size-14 place-items-center rounded-pill bg-raised text-text-2">
-        {icon}
-      </span>
-      <h1 className="text-title font-bold text-text">{title}</h1>
-      <p className="text-body text-text-2">{body}</p>
-    </div>
-  );
-}
-
 function LinkBody({
   link,
   deciding,
@@ -162,10 +152,13 @@ function LinkBody({
   if (link.state === "approved") {
     return (
       <div className="flex flex-col gap-6">
-        <Notice
-          icon={<CircleCheck size={28} aria-hidden className="text-success" />}
+        <EmptyState
+          context="profile"
+          as="h1"
+          tone="success"
+          icon={CircleCheck}
           title={t("You approved {name}'s account", { name: name })}
-          body={t(
+          line={t(
             "{name} can now post, message, measure and order on Apparule. You can withdraw your approval here at any time; they then cannot use Apparule until they ask you again and you approve.",
             { name: name },
           )}
@@ -190,10 +183,13 @@ function LinkBody({
   }
   if (link.state === "declined") {
     return (
-      <Notice
-        icon={<CircleX size={28} aria-hidden />}
+      <EmptyState
+        context="profile"
+        as="h1"
+        tone="neutral"
+        icon={CircleX}
         title={t("You declined {name}'s account", { name: name })}
-        body={t(
+        line={t(
           "{name} cannot use Apparule. They can ask you again from Parent Approval in the app; only you can be asked.",
           { name: name },
         )}
@@ -202,10 +198,13 @@ function LinkBody({
   }
   if (link.state === "expired") {
     return (
-      <Notice
-        icon={<Clock size={28} aria-hidden />}
+      <EmptyState
+        context="profile"
+        as="h1"
+        tone="neutral"
+        icon={Clock}
         title={t("This link has expired")}
-        body={t(
+        line={t(
           "Ask {name} to send you a new one from Parent Approval in the app.",
           { name: name },
         )}
@@ -214,10 +213,13 @@ function LinkBody({
   }
   if (link.state === "replaced") {
     return (
-      <Notice
-        icon={<Clock size={28} aria-hidden />}
+      <EmptyState
+        context="profile"
+        as="h1"
+        tone="neutral"
+        icon={Clock}
         title={t("A newer link was sent")}
-        body={t(
+        line={t(
           "Use the newest email from Apparule. This link no longer approves anything.",
         )}
       />

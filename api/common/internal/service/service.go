@@ -21,6 +21,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/capability"
 	"github.com/cuesoftinc/apparule/api/common/internal/config"
 	"github.com/cuesoftinc/apparule/api/common/internal/hls"
+	"github.com/cuesoftinc/apparule/api/common/internal/iap"
 	"github.com/cuesoftinc/apparule/api/common/internal/liveprovider"
 	"github.com/cuesoftinc/apparule/api/common/internal/mail"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
@@ -110,6 +111,12 @@ type Services struct {
 	Connect ConnectAPI
 	// StripeHTTPClient is the same seam for Stripe.
 	StripeHTTPClient *http.Client
+	// IAPVerifier checks Apple's signed transactions; nil builds the production
+	// one from the AppleIAP settings.
+	IAPVerifier *iap.Verifier
+	// IAPLookup reads a transaction's current state from Apple; nil builds it
+	// from the App Store Server API key in the config.
+	IAPLookup iap.Lookup
 	// Ads is the ads domain's outside parts (counters, serve tokens, text policy).
 	Ads AdsDeps
 	// Capabilities says which optional parts this deployment runs; nil means

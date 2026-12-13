@@ -55,6 +55,13 @@
     "sw": " ya bajeti ambayo haijatumika imerejeshwa kwa ",
     "ar": " من الميزانية غير المنفقة تم استردادها لـ "
   },
+  "ads.credit_returned_for": {
+    "en": " of unspent budget was returned as promotion credit for ",
+    "fr": " de budget non dépensé ont été rendus en crédit de promotion pour ",
+    "pt": " de orçamento não gasto foram devolvidos como crédito de promoção para ",
+    "sw": " ya bajeti ambayo haijatumika imerudishwa kama mkopo wa tangazo kwa ",
+    "ar": " من الميزانية غير المنفقة أُعيدت رصيدًا للترويج لـ "
+  },
   "mail.amount": {
     "en": "Amount",
     "fr": "Montant",
@@ -586,6 +593,55 @@
     "pt": "{name} terminou. O orçamento não gasto é reembolsado em 1 dia útil",
     "sw": "{name} imeisha. Bajeti yako ambayo haijatumika inarejeshwa ndani ya siku 1 ya kazi",
     "ar": "انتهى {name}. تُسترد ميزانيتك غير المنفقة خلال يوم عمل واحد"
+  },
+  "n.ad_credit_store": {
+    "en": "Unspent budget was returned as promotion credit for {name}",
+    "fr": "Le budget non dépensé a été rendu en crédit de promotion pour {name}",
+    "pt": "O orçamento não gasto foi devolvido como crédito de promoção para {name}",
+    "sw": "Bajeti ambayo haijatumika imerudishwa kama mkopo wa tangazo kwa {name}",
+    "ar": "أُعيدت الميزانية غير المنفقة رصيدًا للترويج لـ {name}"
+  },
+  "n.ad_ended_store": {
+    "en": "{name} ended. Budget bought with the App Store isn't refunded by Apparule",
+    "fr": "{name} est terminée. Le budget acheté avec l’App Store n’est pas remboursé par Apparule",
+    "pt": "{name} terminou. O orçamento comprado com a App Store não é reembolsado pela Apparule",
+    "sw": "{name} imeisha. Bajeti iliyonunuliwa kwa App Store hairejeshwi na Apparule",
+    "ar": "انتهى {name}. لا تستردّ Apparule الميزانية المشتراة عبر App Store"
+  },
+  "n.ad_ended_credit": {
+    "en": "{name} ended. Your unspent budget comes back as promotion credit",
+    "fr": "{name} est terminée. Votre budget non dépensé revient en crédit de promotion",
+    "pt": "{name} terminou. O orçamento não gasto volta como crédito de promoção",
+    "sw": "{name} imeisha. Bajeti yako ambayo haijatumika inarudi kama mkopo wa tangazo",
+    "ar": "انتهى {name}. تعود ميزانيتك غير المنفقة رصيدًا للترويج"
+  },
+  "n.ad_apple_refund_reduced": {
+    "en": "Apple refunded the payment for {name}, so its budget was reduced",
+    "fr": "Apple a remboursé le paiement de {name}, son budget a donc été réduit",
+    "pt": "A Apple reembolsou o pagamento de {name}, por isso o orçamento foi reduzido",
+    "sw": "Apple imerejesha malipo ya {name}, kwa hiyo bajeti yake imepunguzwa",
+    "ar": "استردّت Apple دفعة {name}، لذلك خُفّضت ميزانيته"
+  },
+  "n.ad_apple_refund_paused": {
+    "en": "Apple refunded the payment for {name}, so the ad is paused",
+    "fr": "Apple a remboursé le paiement de {name}, l’annonce est donc en pause",
+    "pt": "A Apple reembolsou o pagamento de {name}, por isso o anúncio está em pausa",
+    "sw": "Apple imerejesha malipo ya {name}, kwa hiyo tangazo limesitishwa",
+    "ar": "استردّت Apple دفعة {name}، لذلك أُوقف الإعلان مؤقتًا"
+  },
+  "n.ad_credit_clawback_paused": {
+    "en": "Apple refunded a purchase that paid for credit already used on {name}, so the ad is paused",
+    "fr": "Apple a remboursé un achat qui finançait un crédit déjà utilisé sur {name}, l’annonce est donc en pause",
+    "pt": "A Apple reembolsou uma compra que pagou crédito já usado em {name}, por isso o anúncio está em pausa",
+    "sw": "Apple imerejesha ununuzi uliolipia mkopo uliokwisha tumika kwenye {name}, kwa hiyo tangazo limesitishwa",
+    "ar": "استردّت Apple عملية شراء موّلت رصيدًا استُخدم بالفعل في {name}، لذلك أُوقف الإعلان مؤقتًا"
+  },
+  "n.ad_credit_clawback_used": {
+    "en": "Apple refunded a purchase that paid for credit already used on {name}, so its budget is used up",
+    "fr": "Apple a remboursé un achat qui finançait un crédit déjà utilisé sur {name}, son budget est donc épuisé",
+    "pt": "A Apple reembolsou uma compra que pagou crédito já usado em {name}, por isso o orçamento está esgotado",
+    "sw": "Apple imerejesha ununuzi uliolipia mkopo uliokwisha tumika kwenye {name}, kwa hiyo bajeti yake imeisha",
+    "ar": "استردّت Apple عملية شراء موّلت رصيدًا استُخدم بالفعل في {name}، لذلك استُنفدت ميزانيته"
   },
   "n.ad_refunded_store": {
     "en": "Unspent budget was refunded for {name}",

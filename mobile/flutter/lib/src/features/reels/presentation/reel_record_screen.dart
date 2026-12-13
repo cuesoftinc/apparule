@@ -9,11 +9,12 @@ import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/camera_card.dart';
 import 'package:apparule/src/core/ui/camera_chrome.dart';
+import 'package:apparule/src/core/ui/camera_gallery_photo.dart';
 import 'package:apparule/src/core/ui/creator_layouts.dart';
-import 'package:apparule/src/core/ui/loading_state.dart';
-import 'package:apparule/src/core/ui/media_action.dart';
+import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/media_overlay.dart';
 import 'package:apparule/src/core/ui/shutter_button.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -48,9 +49,13 @@ class _ReelCamera extends ConsumerStatefulWidget {
   ConsumerState<_ReelCamera> createState() => _ReelCameraState();
 }
 
-class _ReelCameraState extends ConsumerState<_ReelCamera> {
+class _ReelCameraState extends ConsumerState<_ReelCamera>
+    with WidgetsBindingObserver, CameraGalleryPhoto {
   static const Duration _limit = Duration(seconds: 20);
   static const Duration _least = Duration(seconds: 3);
+
+  @override
+  bool get cameraStarting => _camera == _CameraState.starting;
 
   _CameraState _camera = _CameraState.starting;
   late final CameraService _service;
@@ -69,6 +74,7 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
   void initState() {
     super.initState();
     _service = ref.read(cameraServiceProvider);
+    startLatestPhoto();
     // The camera opens once `GET /me` says the account is a designer.
     ref.listenManual<AsyncValue<DesignerStatus>>(designerStatusProvider, (
       _,
@@ -83,6 +89,7 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
 
   @override
   void dispose() {
+    stopLatestPhoto();
     _ticker?.cancel();
     unawaited(_service.release());
     super.dispose();
@@ -98,6 +105,14 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
     } on Object {
       if (mounted) setState(() => _camera = _CameraState.failed);
     }
+    // The photo prompt follows the camera's own, never beside it.
+    unawaited(loadLatestPhoto());
+  }
+
+  Future<void> _flipCamera() async {
+    if (_recording) return;
+    await _service.flip();
+    if (mounted) setState(() {});
   }
 
   void _close() {
@@ -252,9 +267,7 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
                   actionLabel: l10n.homeTryAgain,
                   onAction: () => ref.invalidate(designerStatusProvider),
                 ),
-                close: MediaAction(
-                  kind: MediaActionKind.close,
-                  layout: MediaActionLayout.rail,
+                close: AppCloseButton(
                   onPressed: _close,
                   semanticLabel: l10n.storyCloseLabel,
                 ),
@@ -284,9 +297,7 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
                   onAction: () =>
                       const DesignerOnboardingRoute().push<void>(context),
                 ),
-                close: MediaAction(
-                  kind: MediaActionKind.close,
-                  layout: MediaActionLayout.rail,
+                close: AppCloseButton(
                   onPressed: _close,
                   semanticLabel: l10n.storyCloseLabel,
                 ),
@@ -319,9 +330,7 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
               return _takeover(
                 m,
                 message,
-                close: MediaAction(
-                  kind: MediaActionKind.close,
-                  layout: MediaActionLayout.rail,
+                close: AppCloseButton(
                   onPressed: _close,
                   semanticLabel: l10n.storyCloseLabel,
                 ),
@@ -347,7 +356,12 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
   Widget _takeover(StoryMetrics m, Widget message, {Widget? close}) => Stack(
     children: <Widget>[
       if (close != null)
-        PositionedDirectional(start: 8, top: m.top + 4, child: close),
+        Positioned(
+          left: 0,
+          right: 0,
+          top: m.top,
+          child: AppHeader(style: AppHeaderStyle.onMedia, leading: close),
+        ),
       Positioned(
         left: 0,
         right: 0,
@@ -425,7 +439,6 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
     double bottomInset = 68,
     CameraWindowLayout? window,
   }) {
-    final l10n = context.l10n;
     final ready = _camera == _CameraState.ready;
     return Stack(
       fit: StackFit.expand,
@@ -438,6 +451,14 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
                 width: size.width,
                 child: _service.buildPreview(),
               ),
+            ),
+          )
+        else if (_camera == _CameraState.starting)
+          Positioned.fill(
+            child: Semantics(
+              liveRegion: true,
+              label: context.l10n.storyCameraStarting,
+              child: const SkeletonFill(tone: SkeletonTone.onMedia),
             ),
           ),
         const Positioned(
@@ -454,16 +475,6 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
           height: size.height - 372,
           child: const MediaOverlay(kind: MediaOverlayKind.fadeBottom),
         ),
-        if (!ready)
-          Positioned(
-            left: 0,
-            right: 0,
-            top: window != null ? size.height / 2 - 40 : 390,
-            child: LoadingState(
-              label: l10n.storyCameraStarting,
-              tone: LoadingTone.onMedia,
-            ),
-          ),
         if (window == null)
           _chrome(context, topInset, bottomInset: bottomInset),
       ],
@@ -505,8 +516,9 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
         if (i == 0) const StoryCreatorRoute().pushReplacement(context);
       },
       onClose: _close,
-      onFlip: null,
+      onFlip: _service.canFlip ? () => unawaited(_flipCamera()) : null,
       onGallery: () => unawaited(_pick()),
+      galleryImage: galleryImage,
       elapsedLabel: _clock(_elapsed),
       limitLabel: _clock(_limit),
       hint: l10n.reelCaptureHint,

@@ -2,13 +2,11 @@ import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/paging/paged_children_view.dart';
-import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/event_card.dart';
-import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/events_screen.dart'
-    show eventGrid;
+    show EventRowsFooterSkeleton, EventRowsSkeleton, eventGrid;
 import 'package:apparule/src/features/live_events/presentation/fashion_week_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/live_format.dart';
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
@@ -43,6 +41,7 @@ class MyTicketsScreen extends ConsumerWidget {
           AsyncValue(:final value?) => PagedChildrenView<MyTicket>(
             state: value,
             notifier: ref.read(myTicketsProvider.notifier),
+            skeleton: const EventRowsFooterSkeleton(),
             children: eventRowsLayout(context, <Widget>[
               for (final t in value.items) TicketRow(ticket: t),
             ], grid: eventGrid(context)),
@@ -51,7 +50,7 @@ class MyTicketsScreen extends ConsumerWidget {
             title: l10n.eventsErrorTitle,
             onRetry: () => ref.invalidate(myTicketsProvider),
           ),
-          _ => const _TicketsSkeleton(),
+          _ => const EventRowsSkeleton(),
         },
       ),
     );
@@ -80,21 +79,4 @@ class TicketRow extends StatelessWidget {
       onPressed: () => unawaited(EventRoute(id: event.id).push<void>(context)),
     );
   }
-}
-
-class _TicketsSkeleton extends StatelessWidget {
-  const _TicketsSkeleton();
-
-  @override
-  Widget build(BuildContext context) => ListView(
-    physics: const NeverScrollableScrollPhysics(),
-    padding: appScrollPadding(
-      context,
-      const EdgeInsets.only(bottom: AppSpaceTokens.s24),
-    ),
-    children: eventRowsLayout(context, <Widget>[
-      for (var i = 0; i < (eventGrid(context) ? 6 : 4); i++)
-        const EventRowSkeleton(),
-    ], grid: eventGrid(context)),
-  );
 }

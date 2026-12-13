@@ -71,7 +71,7 @@ def test_the_designers_hint_wins_over_the_models_guess():
         ('{"garment": false}', NO_GARMENT),
         (answer(settings={}), NO_GARMENT),
         (answer(settings={"meta.upper": "Cape"}), "not usable"),
-        (answer(settings={"shirt.length": 9, "meta.upper": "Shirt"}), "outside"),
+        (answer(settings={"shirt.length": "nine", "meta.upper": "Shirt"}), "not a number"),
         (answer(settings={"nope": 1, "meta.upper": "Shirt"}), "unknown parameter nope"),
         (answer(wearer="child"), "whom"),
         (answer(base_colour="red"), "colour"),
@@ -84,8 +84,8 @@ def test_an_unusable_answer_fails_with_plain_words(text, reason):
 
 
 def test_a_missing_or_silly_hem_gap_falls_back_to_the_default():
-    assert parse_reading(answer(hem_gap=500), SCHEMA)["design"]["hem_gap"] == 8.0
-    assert parse_reading(json.dumps({k: v for k, v in GOOD.items() if k != "hem_gap"}), SCHEMA)["design"]["hem_gap"] == 8.0
+    assert parse_reading(answer(hem_gap=500), SCHEMA)["design"]["hem_gap"] == 2.0
+    assert parse_reading(json.dumps({k: v for k, v in GOOD.items() if k != "hem_gap"}), SCHEMA)["design"]["hem_gap"] == 2.0
 
 
 def test_the_reader_sends_the_pictures_with_their_media_types(tmp_path):
@@ -156,7 +156,7 @@ def test_a_gemini_reading_that_is_not_a_design_goes_to_claude(tmp_path):
     img = tmp_path / "a.png"
     img.write_bytes(b"\x89PNG\r\n\x1a\n" + b"0" * 8)
     claude_calls = []
-    bad_values = [answer(settings={"shirt.length": 99}), "I think it is a gown.", answer(base_colour="ivory")]
+    bad_values = [answer(settings={"shirt.length": "99"}), "I think it is a gown.", answer(base_colour="ivory")]
     for bad in bad_values:
         claude_calls.clear()
         reading = _chain_reader(bad, answer(summary="From Claude"), claude_calls)([img], None)
@@ -213,3 +213,138 @@ def test_the_floor_setting_is_the_one_that_moves_the_chosen_hem(settings, named,
 
 def test_the_prompt_tells_the_model_which_setting_each_skirt_takes():
     assert "flare-skirt.length for SkirtCircle" in build_prompt(SCHEMA, None)
+
+
+PIECES = {
+    "pieces": [
+        {"role": "top", "settings": {"meta.upper": "Shirt", "shirt.length": 1.3}, "floor_param": None},
+        {"role": "bottom", "settings": {"meta.bottom": "PencilSkirt", "pencil-skirt.length": 0.7}, "floor_param": "pencil-skirt.length", "hem_gap": 3},
+    ]
+}
+
+
+def pieces_answer(**changes) -> str:
+    return json.dumps({k: v for k, v in {**GOOD, **PIECES, **changes}.items() if k not in ("settings", "floor_param", "hem_gap")})
+
+
+def test_separate_garments_are_read_as_pieces_the_bottom_first():
+    design = parse_reading(pieces_answer(), SCHEMA)["design"]
+    assert [p["role"] for p in design["pieces"]] == ["bottom", "top"]
+    assert design["pieces"][0] == {"role": "bottom", "settings": {"meta.bottom": "PencilSkirt", "pencil-skirt.length": 0.7}, "floor_param": "pencil-skirt.length", "hem_gap": 3.0}
+    assert design["pieces"][1]["floor_param"] is None and design["pieces"][1]["hem_gap"] == 2.0
+
+
+def test_a_piece_may_not_set_the_other_garments_part():
+    both = {"pieces": [{"role": "top", "settings": {"meta.upper": "Shirt", "meta.bottom": "PencilSkirt"}}, PIECES["pieces"][1]]}
+    design = parse_reading(pieces_answer(**both), SCHEMA)["design"]
+    assert "meta.bottom" not in design["pieces"][1]["settings"]
+
+
+@pytest.mark.parametrize(
+    "pieces",
+    [
+        [PIECES["pieces"][0]],
+        [PIECES["pieces"][0], PIECES["pieces"][0]],
+        [PIECES["pieces"][0], {"role": "bottom", "settings": {"meta.upper": "Shirt"}}],
+        [PIECES["pieces"][0], {"role": "belt", "settings": {"meta.bottom": "Pants"}}],
+        [PIECES["pieces"][0], {"role": "bottom", "settings": {"meta.bottom": "Pants", "shirt.length": "99"}}],
+    ],
+)
+def test_pieces_that_are_not_a_top_and_a_bottom_are_not_a_reading(pieces):
+    with pytest.raises(DesignError):
+        parse_reading(pieces_answer(pieces=pieces), SCHEMA)
+
+
+def test_a_top_sewn_to_a_bottom_is_not_cut_as_long_as_a_dress():
+    settings = {"meta.upper": "Shirt", "meta.bottom": "PencilSkirt", "shirt.length": 3.0}
+    assert parse_reading(answer(settings=settings), SCHEMA)["design"]["settings"]["shirt.length"] == 1.2
+    assert parse_reading(answer(settings={"meta.upper": "Shirt", "shirt.length": 3.0}, floor_param=None), SCHEMA)["design"]["settings"]["shirt.length"] == 3.0
+
+
+SLEEVES = flat_schema(
+    {
+        **TREE,
+        "sleeve": {
+            "sleeveless": {"v": True, "range": [True, False], "type": "bool"},
+            "length": {"v": 0.3, "range": [0.1, 1.15], "type": "float"},
+            "end_width": {"v": 1.0, "range": [0.2, 2], "type": "float"},
+        },
+    }
+)
+
+
+@pytest.mark.parametrize(
+    ("sleeve", "end_width"),
+    [
+        ({"sleeve.sleeveless": False, "sleeve.length": 1.0}, 0.3),  # a long sleeve left at the default bell cuff is fitted
+        ({"sleeve.sleeveless": False, "sleeve.length": 1.0, "sleeve.end_width": 1.4}, 1.4),  # a wide cuff the model asked for stays
+        ({"sleeve.sleeveless": False, "sleeve.length": 0.3}, None),  # a short sleeve keeps its opening
+        ({"sleeve.sleeveless": True}, None),
+    ],
+)
+def test_a_long_sleeve_is_fitted_unless_the_reading_opens_it(sleeve, end_width):
+    settings = parse_reading(answer(settings={"meta.upper": "Shirt", **sleeve}, floor_param=None), SLEEVES)["design"]["settings"]
+    assert settings.get("sleeve.end_width") == end_width
+
+
+def test_the_hem_gap_keeps_the_hem_clear_of_the_floor():
+    assert parse_reading(answer(hem_gap=0), SCHEMA)["design"]["hem_gap"] == 1.5
+    assert parse_reading(answer(hem_gap=None), SCHEMA)["design"]["hem_gap"] == 2.0
+
+
+def test_the_prompt_teaches_lengths_separates_and_jackets():
+    prompt = build_prompt(SCHEMA, None)
+    for phrase in ("waist lines", "share of the arm", '"pieces"', "SimpleLapel", "one jumpsuit or dress", "floor length"):
+        assert phrase in prompt
+
+
+def test_a_long_fitted_sleeve_reaches_the_wrist_and_a_three_quarter_one_stays():
+    def sleeve(length):
+        return parse_reading(answer(settings={"meta.upper": "Shirt", "sleeve.sleeveless": False, "sleeve.length": length}, floor_param=None), SLEEVES)["design"]["settings"][
+            "sleeve.length"
+        ]
+
+    assert sleeve(1.0) == 1.08 and sleeve(0.85) == 0.85
+
+
+def test_a_long_skirt2_is_flared_at_least_enough_not_to_hug_the_legs_and_a_short_one_is_left_alone():
+    skirt = flat_schema(
+        {
+            **TREE,
+            "skirt": {"length": {"v": 0.2, "range": [-0.2, 0.95], "type": "float"}, "flare": {"v": 0, "range": [0, 20], "type": "int"}},
+            "meta": {**TREE["meta"], "bottom": {"v": None, "range": ["Skirt2", None], "type": "select_null"}},
+        }
+    )
+
+    def flare(**kw):
+        return parse_reading(answer(settings={"meta.bottom": "Skirt2", **kw}, floor_param=None), skirt)["design"]["settings"].get("skirt.flare")
+
+    assert flare(**{"skirt.length": 0.95, "skirt.flare": 5}) == 16 and flare(**{"skirt.length": 0.95}) == 16
+    assert flare(**{"skirt.length": 0.95, "skirt.flare": 18}) == 18 and flare(**{"skirt.length": 0.4}) is None
+
+
+def test_a_number_just_outside_its_range_is_moved_onto_the_edge_and_a_wrong_kind_still_fails():
+    assert parse_reading(answer(settings={"meta.upper": "Shirt", "shirt.length": 4.0}, floor_param=None), SCHEMA)["design"]["settings"]["shirt.length"] == 3.5
+    assert parse_reading(answer(settings={"meta.upper": "Shirt", "shirt.length": 0.1}, floor_param=None), SCHEMA)["design"]["settings"]["shirt.length"] == 0.5
+    with pytest.raises(DesignError):
+        parse_reading(answer(settings={"meta.upper": "Shirt", "shirt.length": "long"}, floor_param=None), SCHEMA)
+
+
+def test_a_fitted_long_sleeve_gets_a_cuff_band_unless_the_reading_names_another_cuff():
+    cuffs = flat_schema(
+        {
+            **TREE,
+            "sleeve": {
+                "sleeveless": {"v": True, "range": [True, False], "type": "bool"},
+                "length": {"v": 0.3, "range": [0.1, 1.15], "type": "float"},
+                "cuff": {"type": {"v": None, "range": ["CuffBand", "CuffSkirt", None], "type": "select_null"}},
+            },
+        }
+    )
+
+    def cuff(**kw):
+        return parse_reading(answer(settings={"meta.upper": "Shirt", "sleeve.sleeveless": False, "sleeve.length": 1.0, **kw}, floor_param=None), cuffs)["design"]["settings"][
+            "sleeve.cuff.type"
+        ]
+
+    assert cuff() == "CuffBand" and cuff(**{"sleeve.cuff.type": "CuffSkirt"}) == "CuffSkirt"

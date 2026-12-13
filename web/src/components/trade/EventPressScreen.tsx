@@ -2,21 +2,19 @@
 
 // Press at one event: a press account asks for a pass, the host approves or
 // declines the requests.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Newspaper } from "@/components/icons";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
-import {
-  PaneError,
-  PaneHeader,
-  RowsSkeleton,
-} from "@/components/dashboard/settings/PaneParts";
+import { RowsSkeleton } from "@/components/dashboard/settings/PaneParts";
 import { SettingsRow } from "@/components/dashboard/settings/SettingsRow";
 import { TextLine } from "@/components/dashboard/settings/TradeParts";
 import { useEventPress } from "@/controllers/use-trade";
 import { useT } from "@/i18n/I18nProvider";
 import type { AccreditationState } from "@/models/entities/trade";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 const STATE_KEY: Record<AccreditationState, string> = {
   requested: "accreditationRequested",
@@ -38,15 +36,18 @@ export function EventPressScreen({ id }: { id: string }) {
       className="mx-auto flex min-w-0 max-w-[640px] flex-1 flex-col"
       data-testid="event-press"
     >
-      <PaneHeader
+      <PageHeader
         title={t("pressAccreditationsTitle")}
-        onBack={back}
-        headingLevel={1}
+        back={{ onBack: back }}
       />
       {press.state.status === "loading" ? (
         <RowsSkeleton sections={[3]} />
       ) : press.state.status !== "ready" ? (
-        <PaneError title={t("pressLoadFailedTitle")} onRetry={press.reload} />
+        <ErrorState
+          fill
+          title={t("pressLoadFailedTitle")}
+          onRetry={press.reload}
+        />
       ) : press.isHost ? (
         <div className="flex flex-col pb-6">
           {press.failure ? (

@@ -10,6 +10,7 @@
 //   media    the dark glass over a photograph or video
 // `placement` docks it: inline in the flow, sticky above the foot of its
 // scroller, fixed at the screen's foot or absolute in its positioned parent.
+import { RemoveBadge } from "./RemoveBadge";
 import {
   useEffect,
   useImperativeHandle,
@@ -34,6 +35,7 @@ import {
 import { IconButton } from "./IconButton";
 import { BareTextarea, FileInput, MediaTextarea } from "./Input";
 import { Pressable } from "./Pressable";
+import { iconButtonClass } from "./IconButton";
 
 export const QUICK_REACTIONS = ["❤️", "😂", "😮", "😍", "👏", "🔥", "😢", "🙌"];
 
@@ -261,7 +263,7 @@ export function Composer({
                 type="button"
                 aria-label={t("Cancel reply")}
                 onClick={onCancelReply}
-                className="grid size-8 shrink-0 place-items-center rounded-pill text-text-2 hover:bg-hover active:bg-pressed"
+                className={iconButtonClass("sm", "muted")}
               >
                 <X size={16} aria-hidden />
               </Pressable>
@@ -286,14 +288,11 @@ export function Composer({
                     alt={t("Photo {number} to send", { number: i + 1 })}
                     className="size-16 rounded-card bg-raised object-cover"
                   />
-                  <Pressable
-                    type="button"
-                    aria-label={t("Remove photo {number}", { number: i + 1 })}
+                  <RemoveBadge
+                    variant="corner"
+                    label={t("Remove photo {number}", { number: i + 1 })}
                     onClick={() => removePhoto(i)}
-                    className="absolute -end-1.5 -top-1.5 grid size-6 place-items-center rounded-pill border border-border bg-bg text-text-2 hover:bg-hover active:bg-pressed"
-                  >
-                    <X size={14} aria-hidden />
-                  </Pressable>
+                  />
                 </li>
               ))}
             </ul>

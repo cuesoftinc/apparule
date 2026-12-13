@@ -1,6 +1,5 @@
-import 'package:apparule/src/core/ui/list_group.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:flutter/semantics.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/pump_component.dart';
@@ -12,14 +11,10 @@ void main() {
     final handle = tester.ensureSemantics();
     await pumpComponent(
       tester,
-      AppListGroup(
-        children: <Widget>[
-          AppListRow(
-            title: 'Become a Designer',
-            detail: 'Sell made to measure looks',
-            onPressed: () {},
-          ),
-        ],
+      AppFlatRow(
+        title: 'Become a Designer',
+        detail: 'Sell made to measure looks',
+        onPressed: () {},
       ),
     );
 

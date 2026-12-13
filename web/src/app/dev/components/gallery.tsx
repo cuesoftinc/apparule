@@ -48,7 +48,7 @@ import { Input } from "@/components/ui/Input";
 import { ManualMeasureRow } from "@/components/ui/ManualMeasureRow";
 import { MeasurementCard } from "@/components/ui/MeasurementCard";
 import { MediaDropzone, MediaUploadTile } from "@/components/ui/MediaDropzone";
-import { BannerRow } from "@/components/dashboard/safety/BannerRow";
+import { NoticeRow } from "@/components/ui/NoticeRow";
 import {
   ChoiceList,
   ChoiceListSkeleton,
@@ -785,7 +785,7 @@ export function ComponentGallery() {
       </Section>
 
       <Section title="CommentRow">
-        <div className="max-w-md">
+        <ul className="max-w-md">
           <CommentRow comment={sampleComment} onReply={() => {}} />
           <CommentRow
             comment={{
@@ -801,9 +801,9 @@ export function ComponentGallery() {
           />
           <CommentRow
             comment={{ ...sampleComment, id: "c4", body: "Reply row" }}
-            replyIndent
+            reply
           />
-        </div>
+        </ul>
       </Section>
 
       <Section title="NotificationRow">
@@ -835,9 +835,14 @@ export function ComponentGallery() {
 
       <Section title="Safety parts">
         <div className="flex max-w-xl flex-col gap-4">
-          <BannerRow tone="error" title="Couldn’t send your report">
-            Check your connection and try again.
-          </BannerRow>
+          <NoticeRow
+            bare
+            icon="alert"
+            tone="error"
+            role="alert"
+            title="Couldn’t send your report"
+            line="Check your connection and try again."
+          />
           <MessagingRestrictedBanner
             until="2026-12-12T09:00:00Z"
             onAskForReview={() => {}}

@@ -6,7 +6,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/auth/AuthContext";
-import { Spinner } from "@/components/ui/Spinner";
+import { ProfileHeaderSkeleton } from "@/components/ui/ProfileHeader";
 import { useT } from "@/i18n/I18nProvider";
 
 export function ProfileRedirect() {
@@ -21,8 +21,8 @@ export function ProfileRedirect() {
   }, [status, account, router]);
 
   return (
-    <div aria-busy="true" className="flex justify-center py-24">
-      <Spinner size={28} kind="gradient" />
+    <div aria-busy="true" role="status">
+      <ProfileHeaderSkeleton />
       <span className="sr-only">{t("Opening your profile…")}</span>
     </div>
   );

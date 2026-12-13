@@ -25,7 +25,6 @@ import type { CommissionRequest } from "@/models";
 import { Chip } from "@/components/ui/Chip";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
-import { FeedTabs } from "@/components/ui/FeedTabs";
 import { PagedFooter } from "@/components/ui/PagedFooter";
 import { RequestCard } from "@/components/ui/RequestCard";
 import {
@@ -46,6 +45,7 @@ import {
 } from "./orders-copy";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { TabList } from "@/components/ui/TabList";
 
 interface OrdersFrameValue {
   role: OrdersRole;
@@ -176,12 +176,13 @@ function FrameBody({ children }: { children: ReactNode }) {
     <PageToolbar className={clsx(!listless && "min-[880px]:mt-0")}>
       <div className="flex w-full flex-col md:gap-3">
         {designerEnabled ? (
-          <FeedTabs
+          <TabList
             tabs={ROLE_TABS}
             value={role}
             onChange={setRole}
             label={t("Orders")}
-            className="gap-6 py-1 md:-ms-1 md:justify-start md:py-0"
+            layout="fill"
+            indicator="underline"
           />
         ) : null}
         <div
@@ -214,7 +215,11 @@ function FrameBody({ children }: { children: ReactNode }) {
         >
           <PageHeader
             title={t("Orders")}
-            phoneBack={{ label: N_("Back to profile"), onBack: toProfile }}
+            back={{
+              hideFrom: "md",
+              label: N_("Back to profile"),
+              onBack: toProfile,
+            }}
           />
           <PausedBanner className="mx-4 mb-2 md:mx-0" />
           {listless ? toolbar : null}
@@ -290,6 +295,7 @@ function FrameBody({ children }: { children: ReactNode }) {
                       failed={more.loadMoreFailed}
                       onLoadMore={more.loadMore}
                       count={orders.length}
+                      skeleton={<OrdersListSkeleton />}
                       testId="orders-footer"
                     />
                   </>

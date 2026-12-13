@@ -28,5 +28,6 @@ abstract final class AppLayoutTokens {
   static const double composerHeight = 52;
   static const int composerMaxLines = 5;
   static const double topBarHeight = 56;
+  static const double topBarInset = 8;
   static const double feedMaxWidth = 640;
 }

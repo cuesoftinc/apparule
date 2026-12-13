@@ -3,7 +3,6 @@
 // Underline fields of the vault dialogs (Figma file A, Web pages 07): a label
 // above, the value on a hairline, the unit as a trailing label; the height
 // field adds the ft in or cm switch above it (C68).
-import { Chip } from "@/components/ui/Chip";
 import { UnitField } from "@/components/ui/FormFields";
 import clsx from "clsx";
 import { useId } from "react";
@@ -14,34 +13,6 @@ import {
 } from "@/lib/height";
 import { weightRangeText } from "@/lib/weight";
 import { useT } from "@/i18n/I18nProvider";
-
-/** The ft in and cm switch (C68): two chips, one pressed. */
-export function UnitSwitch({
-  system,
-  onChange,
-}: {
-  system: UnitSystem;
-  onChange: (system: UnitSystem) => void;
-}) {
-  const t = useT();
-  return (
-    <div role="group" aria-label={t("Height unit")} className="flex gap-1">
-      {(
-        [
-          ["imperial", "ft in"],
-          ["metric", "cm"],
-        ] as const
-      ).map(([value, label]) => (
-        <Chip
-          key={value}
-          kind={system === value ? "selected" : "default"}
-          label={label}
-          onClick={() => onChange(value)}
-        />
-      ))}
-    </div>
-  );
-}
 
 export function HeightField({
   system,

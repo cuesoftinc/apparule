@@ -1,14 +1,11 @@
 "use client";
 
 // Replays held for verified press: the list, and the one being played.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Play } from "@/components/icons";
-import {
-  PaneError,
-  PaneHeader,
-  RowsSkeleton,
-} from "@/components/dashboard/settings/PaneParts";
+import { RowsSkeleton } from "@/components/dashboard/settings/PaneParts";
 import { SettingsRow } from "@/components/dashboard/settings/SettingsRow";
 import { HlsVideo } from "@/components/media/HlsVideo";
 import { useHlsSupported } from "@/components/media/use-hls";
@@ -16,6 +13,7 @@ import { usePressReplays } from "@/controllers/use-trade";
 import { PagedFooter } from "@/components/ui/PagedFooter";
 import { useT } from "@/i18n/I18nProvider";
 import type { PressReplay } from "@/models/entities/trade";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 function Player({ replay }: { replay: PressReplay }) {
   const t = useT();
@@ -63,10 +61,9 @@ export function ReplaysScreen() {
       className="mx-auto flex min-w-0 max-w-[640px] flex-1 flex-col"
       data-testid="press-replays"
     >
-      <PaneHeader
+      <PageHeader
         title={t("pressReplaysTitle")}
-        onBack={() => router.back()}
-        headingLevel={1}
+        back={{ onBack: () => router.back() }}
       />
       {state.status === "loading" ? (
         <RowsSkeleton sections={[3]} />
@@ -75,7 +72,11 @@ export function ReplaysScreen() {
           {t("pressReplaysLocked")}
         </p>
       ) : state.status === "error" ? (
-        <PaneError title={t("pressLoadFailedTitle")} onRetry={replays.reload} />
+        <ErrorState
+          fill
+          title={t("pressLoadFailedTitle")}
+          onRetry={replays.reload}
+        />
       ) : state.data.length === 0 ? (
         <p className="px-page pt-2 text-body text-text-2">
           {t("pressReplaysEmpty")}
@@ -100,6 +101,7 @@ export function ReplaysScreen() {
             failed={replays.more.loadMoreFailed}
             onLoadMore={replays.more.loadMore}
             count={state.data.length}
+            skeleton={<RowsSkeleton sections={[2]} head={false} />}
             testId="replays-footer"
           />
         </div>

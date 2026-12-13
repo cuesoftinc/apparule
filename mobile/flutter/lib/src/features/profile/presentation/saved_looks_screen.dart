@@ -33,7 +33,10 @@ class SavedLooksScreen extends ConsumerWidget {
             ),
             Expanded(
               child: username == null
-                  ? const SizedBox.shrink()
+                  ? const CustomScrollView(
+                      physics: NeverScrollableScrollPhysics(),
+                      slivers: <Widget>[ProfileTilesSkeleton()],
+                    )
                   : AppRefreshScrollView(
                       screenInsets: false,
                       onRefresh: () => ref

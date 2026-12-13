@@ -8,6 +8,7 @@ import { ChevronLeft, ChevronRight, X } from "@/components/icons";
 import { useState } from "react";
 import type { MessageAttachment } from "@/models";
 import { useT } from "@/i18n/I18nProvider";
+import { iconButtonClass } from "@/components/ui/IconButton";
 
 export interface PhotoLightboxProps {
   photos: MessageAttachment[];
@@ -59,7 +60,7 @@ export function PhotoLightbox({ photos, index, onClose }: PhotoLightboxProps) {
           ) : null}
           <RadixDialog.Close
             aria-label={t("Close")}
-            className="absolute start-3 top-3 grid size-11 place-items-center rounded-pill bg-white/15 text-white transition-colors duration-120 ease-standard hover:bg-white/25 active:bg-white/35 motion-reduce:transition-none"
+            className={iconButtonClass("md", "media", "absolute start-3 top-3")}
           >
             <X size={22} aria-hidden />
           </RadixDialog.Close>

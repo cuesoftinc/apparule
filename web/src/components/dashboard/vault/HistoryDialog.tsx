@@ -14,8 +14,8 @@ import { PagedFooter } from "@/components/ui/PagedFooter";
 import type { MorePagesView } from "@/controllers/use-more-pages";
 import { HistoryValues, type HistoryValuesProps } from "./HistoryValues";
 import { currentMeasurements, valueText } from "./vault-data";
-import { VaultDialog } from "./VaultDialog";
 import { useT } from "@/i18n/I18nProvider";
+import { Sheet } from "@/components/ui/Sheet";
 
 export function sessionSummary(
   session: MeasurementSession,
@@ -78,7 +78,9 @@ export function HistoryDialog({
   const t = useT();
   const selected = sessions.find((s) => s.id === selectedId) ?? null;
   return (
-    <VaultDialog
+    <Sheet
+      centered
+      bare
       open={open}
       onOpenChange={onOpenChange}
       title={t("Measurement History")}
@@ -169,6 +171,23 @@ export function HistoryDialog({
               failed={more.loadMoreFailed}
               onLoadMore={more.loadMore}
               count={sessions.length}
+              skeleton={
+                <ul
+                  aria-hidden
+                  data-testid="history-footer-skeleton"
+                  className="flex flex-col gap-4 py-3"
+                >
+                  {[0, 1].map((i) => (
+                    <li key={i} className="flex items-center gap-4">
+                      <span className="size-[52px] shrink-0 rounded-card bg-border/50" />
+                      <span className="flex flex-col gap-2">
+                        <span className="h-3 w-40 rounded-card bg-border/50" />
+                        <span className="h-3 w-24 rounded-card bg-border/50" />
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              }
               testId="history-footer"
             />
           ) : null}
@@ -211,7 +230,7 @@ export function HistoryDialog({
           ) : null}
         </div>
       )}
-    </VaultDialog>
+    </Sheet>
   );
 }
 

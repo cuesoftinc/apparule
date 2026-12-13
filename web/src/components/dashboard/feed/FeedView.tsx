@@ -16,7 +16,6 @@ import { useStoryTray } from "@/controllers/use-story-tray";
 import type { FeedTab } from "@/models/repositories/feed-repo";
 import { CaughtUpDivider } from "@/components/ui/CaughtUpDivider";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { FeedTabs } from "@/components/ui/FeedTabs";
 import {
   UnfollowConfirmSheet,
   type UnfollowTarget,
@@ -39,6 +38,7 @@ import { useVault } from "@/controllers/use-vault";
 import { useMediaQuery } from "@/components/reels/use-media-query";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { TabList } from "@/components/ui/TabList";
 
 const TABS = [
   { key: "following", label: N_("Following") },
@@ -179,12 +179,12 @@ export function FeedView({
             unread={chrome.unread}
             messagesUnread={chrome.messagesUnread}
           />
-          <FeedTabs
+          <TabList
             tabs={TABS}
             value={tab}
             onChange={setTab}
             label={t("Feed tabs")}
-            className="md:-mb-1"
+            className="gap-5 md:-mb-1"
           />
           <MeasureNudge
             loaded={!vault.loading && vault.error === null}

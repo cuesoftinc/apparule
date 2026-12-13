@@ -8,6 +8,7 @@
 // at a time: the list at /dashboard/ads, the detail alone at its own route.
 // Loading mirrors that layout; empty, failed and not-available centre in
 // the space left. Under 744 the phone layout stands.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { ButtonLink } from "@/components/ui/Button";
 import clsx from "clsx";
 import { useState } from "react";
@@ -18,7 +19,6 @@ import { useAdCampaigns } from "@/controllers/use-ads";
 import { useCapability } from "@/controllers/use-capabilities";
 import { formatCount } from "@/lib/format";
 import { AdsHeaderAction } from "./AdsHeader";
-import { AdsPageHeader } from "./AdsPageHeader";
 import { AdsStateMessage } from "./AdsStateMessage";
 import { CampaignDetailSkeleton, ManagerListSkeleton } from "./AdsSkeleton";
 import { AdStats } from "./AdStats";
@@ -77,11 +77,11 @@ export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
   const loading = state.status === "loading";
 
   const header = (
-    <AdsPageHeader
+    <PageHeader
       title={t("Your Campaigns")}
-      backHref="/dashboard/profile"
-      backLabel={t("Back to your profile")}
+      back={{ href: "/dashboard/profile", label: t("Back to your profile") }}
       action={state.status === "denied" ? undefined : <ReceiptsAction />}
+      className="max-md:-mx-6"
     />
   );
   const caption = (
@@ -282,13 +282,14 @@ export function AdsManagerScreen({ selectedId }: { selectedId?: string }) {
                 data-state="loading"
                 className="flex min-h-full flex-1 flex-col min-[880px]:min-h-0"
               >
-                <AdsPageHeader
+                <PageHeader
                   title={t("Campaign Detail")}
-                  backHref={ADS_HOME}
-                  backLabel={t("Back to campaigns")}
+                  back={{
+                    href: ADS_HOME,
+                    label: t("Back to campaigns"),
+                    hideFrom: "split",
+                  }}
                   headingLevel={2}
-                  hideBackFrom="split"
-                  className="px-2 md:px-0"
                 />
                 <CampaignDetailSkeleton />
               </div>

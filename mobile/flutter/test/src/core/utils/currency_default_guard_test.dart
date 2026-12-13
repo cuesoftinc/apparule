@@ -31,8 +31,8 @@ const Map<String, int> _tables = <String, int>{
   'lib/src/core/sample/sample_prices.dart': 5,
   // The reference fake's sample rates and countries (dev flavor).
   'lib/src/core/data/reference_repository_fake.dart': 23,
-  // The ads fake's currencies (dev flavor).
-  'lib/src/features/ads/data/ads_repository_fake.dart': 4,
+  // The ads fake's currencies and its App Store catalog (dev flavor).
+  'lib/src/features/ads/data/ads_repository_fake.dart': 8,
   // TryOnRepositoryFake's sample look (dev flavor).
   'lib/src/features/tryon/data/try_on_repository_fake.dart': 1,
   // The orders fake's new request, in the dev set's currency, and the dollar

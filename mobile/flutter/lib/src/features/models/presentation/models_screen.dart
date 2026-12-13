@@ -130,6 +130,7 @@ class _ModelGrid extends StatelessWidget {
       builder: (context, box) => PagedSliversView<ModelSummary>(
         state: page,
         notifier: notifier,
+        skeleton: const ModelGridSkeleton(count: 4),
         padding: EdgeInsets.fromLTRB(margin, 0, margin, AppSpaceTokens.s24),
         slivers: <Widget>[
           SliverGrid(

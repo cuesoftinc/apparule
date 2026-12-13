@@ -1,5 +1,6 @@
 "use client";
 
+import { SkeletonBlock } from "@/components/ui/Skeleton";
 import { N_, tNow } from "@/i18n/marker";
 import { Pressable } from "@/components/ui/Pressable";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -134,11 +135,7 @@ function Viewer({
         className="absolute inset-0 size-full scale-125 object-cover opacity-50 blur-2xl"
       />
       {loaded ? null : (
-        <span
-          role="status"
-          aria-label={N_("Loading")}
-          className="absolute z-[1] size-8 animate-spin rounded-full border-2 border-white/30 border-t-white motion-reduce:animate-none"
-        />
+        <SkeletonBlock onMedia className="absolute inset-0 z-[1] opacity-40" />
       )}
       {/* eslint-disable-next-line @next/next/no-img-element -- the full-size picture */}
       <img

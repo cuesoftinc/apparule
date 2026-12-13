@@ -7,19 +7,21 @@ import math
 import numpy as np
 
 _R = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], float)  # Anny z up to y up
-_MODEL = None
+_MODELS: dict[bool, object] = {}
+SIX = ("gender", "age", "muscle", "weight", "height", "proportions")  # the phenotypes of Anny's default model; `cupsize` and the ethnic weights need the full one
 
 
-def _model():
-    global _MODEL
-    if _MODEL is None:
+def _model(phenotype: dict[str, float] | None = None):
+    """Anny's default model, or the one with every phenotype when `phenotype` sets more than the six (the baseline characters' bodies)."""
+    full = bool(phenotype) and any(k not in SIX for k in phenotype)
+    if full not in _MODELS:
         import torch
         from anny import Anny
 
         from .anny_body import NEUTRAL_MODEL
 
-        _MODEL = Anny(**NEUTRAL_MODEL).to(dtype=torch.float32)
-    return _MODEL
+        _MODELS[full] = Anny(**{**NEUTRAL_MODEL, "phenotypes": "all" if full else NEUTRAL_MODEL["phenotypes"]}).to(dtype=torch.float32)
+    return _MODELS[full]
 
 
 def _pose(model, deg: float):
@@ -53,7 +55,7 @@ def build(phenotype: dict[str, float], arm_deg: float = ARM_DEG) -> tuple[np.nda
     """Vertices (cm) and faces of the body for a phenotype {gender, age, muscle, weight, height, proportions}."""
     import torch
 
-    model = _model()
+    model = _model(phenotype)
     with torch.no_grad():
         out = model(pose_parameters=_pose(model, arm_deg), phenotype_kwargs=phenotype)
     v = out["vertices"][0].numpy().astype(float) @ _R.T
@@ -69,7 +71,7 @@ def _heads(phenotype: dict[str, float], arm_deg: float = ARM_DEG) -> dict[str, n
     """Every bone's head (cm) in the frame `build` returns, keyed by bone label."""
     import torch
 
-    model = _model()
+    model = _model(phenotype)
     with torch.no_grad():
         out = model(pose_parameters=_pose(model, arm_deg), phenotype_kwargs=phenotype)
     labels = list(model.bone_labels)

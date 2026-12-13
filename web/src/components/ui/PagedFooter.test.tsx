@@ -1,5 +1,5 @@
 // PagedFooter: the next page is asked for as the sentinel nears the screen, a
-// spinner shows while it loads, Try Again after a failure, nothing at the end.
+// skeleton shows while it loads, Try Again after a failure, nothing at the end.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { PagedFooter } from "./PagedFooter";
@@ -12,6 +12,7 @@ const base = {
   loading: false,
   failed: false,
   onLoadMore: vi.fn(),
+  skeleton: <div data-testid="rows" />,
 };
 
 describe("PagedFooter", () => {
@@ -30,10 +31,11 @@ describe("PagedFooter", () => {
     expect(watch.live()[0]?.options?.rootMargin).toBe("100% 0px 0px 0px");
   });
 
-  it("shows a spinner while loading and stops watching", () => {
+  it("shows the skeleton while loading, no spinner, and stops watching", () => {
     const watch = stubIntersection();
     render(<PagedFooter {...base} loading />);
-    expect(screen.getByRole("status")).toBeInTheDocument();
+    expect(screen.getByTestId("rows")).toBeInTheDocument();
+    expect(screen.queryByRole("status")).toBeNull();
     expect(watch.live()).toHaveLength(0);
   });
 

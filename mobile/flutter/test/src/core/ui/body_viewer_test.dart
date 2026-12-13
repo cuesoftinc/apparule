@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/ui/body_viewer.dart';
+import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -143,6 +144,74 @@ void main() {
 
       expect(tester.element(find.byKey(const Key('surface'))), before);
       expect(find.byType(BodyFigureSkeleton), findsNothing);
+    });
+
+    testWidgets('each Front, Side, Back and Reset tap asks for its own view', (
+      tester,
+    ) async {
+      final surface = _RecordingSurface();
+      await tester.pumpApp(
+        BodyViewer3D(modelSource: 'a.glb', surfaceBuilder: surface.build),
+      );
+      final seen = <(BodyViewAngle, int)>[];
+      Future<void> tap(String label) async {
+        await tester.tap(find.text(label));
+        await tester.pump();
+        seen.add((surface.specs.last.angle, surface.specs.last.resetCount));
+      }
+
+      await tap('Side');
+      await tap('Back');
+      await tap('Front');
+      await tap('Back');
+      await tap('Reset View');
+      expect(seen, <(BodyViewAngle, int)>[
+        (BodyViewAngle.side, 0),
+        (BodyViewAngle.back, 0),
+        (BodyViewAngle.front, 0),
+        (BodyViewAngle.back, 0),
+        (BodyViewAngle.front, 1),
+      ]);
+    });
+
+    testWidgets('Reset View is the segmented control family, same height', (
+      tester,
+    ) async {
+      await tester.pumpApp(
+        BodyViewer3D(
+          modelSource: 'a.glb',
+          surfaceBuilder: _RecordingSurface().build,
+        ),
+      );
+      expect(find.byType(AppSegmentedAction), findsOneWidget);
+      expect(
+        tester.getSize(find.byType(AppSegmentedAction)).height,
+        tester.getSize(find.byType(AppSegmentedControl<BodyViewAngle>)).height,
+      );
+    });
+  });
+
+  group('bodyViewerAimScript', () {
+    test('runs inside a function so every tap can run it again', () {
+      // A web view evaluates scripts in one global scope: a top-level const
+      // throws on its second run and the buttons go dead after the first tap.
+      for (final angle in BodyViewAngle.values) {
+        final script = bodyViewerAimScript(angle);
+        expect(script, startsWith('(function () {'));
+        expect(script, endsWith('})();'));
+        expect(script, isNot(contains('const ')));
+        expect(script, isNot(contains('let ')));
+        expect(script, contains("'${angle.theta}deg 84deg auto'"));
+        expect(script, contains("fieldOfView = '28deg'"));
+        expect(script, isNot(contains('jumpCameraToGoal')));
+      }
+    });
+
+    test('jumps the camera when motion is reduced', () {
+      expect(
+        bodyViewerAimScript(BodyViewAngle.side, instant: true),
+        contains('v.jumpCameraToGoal();'),
+      );
     });
   });
 }

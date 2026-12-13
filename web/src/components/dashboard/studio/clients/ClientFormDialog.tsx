@@ -11,9 +11,9 @@ import type { ClientInput } from "@/models/entities/client-book";
 import type { MeasurementTemplate } from "@/models/entities/measurement";
 
 import { Button } from "@/components/ui/Button";
-import { VaultDialog } from "@/components/dashboard/vault/VaultDialog";
 import { useT } from "@/i18n/I18nProvider";
 import { tNow } from "@/i18n/marker";
+import { Sheet } from "@/components/ui/Sheet";
 
 export function ClientFormDialog({
   open,
@@ -65,11 +65,13 @@ export function ClientFormDialog({
   };
 
   return (
-    <VaultDialog
+    <Sheet
+      centered
+      bare
       open={open}
       onOpenChange={onOpenChange}
       title={title}
-      size="sm"
+      size="narrow"
       testId="client-form-dialog"
     >
       <form
@@ -145,6 +147,6 @@ export function ClientFormDialog({
           </Button>
         </div>
       </form>
-    </VaultDialog>
+    </Sheet>
   );
 }

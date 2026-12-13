@@ -9,11 +9,16 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/app_select.dart';
+import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_form.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/features/profile/presentation/edit_profile_avatar.dart';
@@ -239,21 +244,17 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             retryLabel: l10n.screenRetry,
             onRetry: () => ref.invalidate(editProfileViewModelProvider),
           ),
-          _ => ListView(
-            physics: const NeverScrollableScrollPhysics(),
-            padding: appScrollPadding(
-              context,
-              const EdgeInsets.fromLTRB(
-                AppLayoutTokens.pageMargin,
-                AppSpaceTokens.s8,
-                AppLayoutTokens.pageMargin,
-                AppSpaceTokens.s24,
-              ),
-            ),
-            children: const <Widget>[
-              SkeletonForm(gap: AppLayoutTokens.blockGap),
-              AppScreenTail(),
-            ],
+          _ => _EditFormLayout(
+            photo: const _PhotoSkeleton(),
+            name: const SkeletonField(helper: true),
+            bio: isDesigner ? const SkeletonField(helper: true) : null,
+            city: const SkeletonField(),
+            state: const SkeletonField(),
+            country: const SkeletonField(helper: true),
+            wide: wide,
+            save: inline
+                ? youInlineActions(const <Widget>[SkeletonButton()])
+                : null,
           ),
         },
       ),
@@ -262,10 +263,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       actions: state.hasError
           ? const <Widget>[]
           : youActions(context, <Widget>[
-              if (profile == null && state.isLoading)
-                const SkeletonButton()
-              else if (save != null && !(inline && state is AsyncData))
-                save,
+              if (save != null && !(inline && state is AsyncData)) save,
             ]),
     );
     // An iPad window (C84): the phone page itself, its fields in columns
@@ -276,6 +274,36 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         ? YouInset(child: page)
         : page;
   }
+}
+
+/// The photo before the account loads: the 96 avatar over the Change Photo
+/// link's 44 slot.
+class _PhotoSkeleton extends StatelessWidget {
+  const _PhotoSkeleton();
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Skeleton.block(
+          width: AvatarSize.s96.dimension,
+          height: AvatarSize.s96.dimension,
+          round: true,
+        ),
+        const SizedBox(height: AppSpaceTokens.s4),
+        SizedBox(
+          height: AppIconButton.touchTarget,
+          child: Center(
+            child: SkeletonText(
+              style: context.appType.bodyStrong,
+              width: 100,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 class _EditForm extends StatelessWidget {
@@ -321,7 +349,6 @@ class _EditForm extends StatelessWidget {
     onHydrate(profile);
     final l10n = context.l10n;
 
-    const gap = SizedBox(height: AppLayoutTokens.blockGap);
     final name = AppTextField(
       label: l10n.editProfileDisplayName,
       hintText: l10n.fieldHintDisplayName,
@@ -355,6 +382,46 @@ class _EditForm extends StatelessWidget {
       helperText: l10n.editProfileLocationHelper,
       onPressed: onCountry,
     );
+    return _EditFormLayout(
+      photo: EditProfileAvatar(profile: profile),
+      name: name,
+      bio: showBio ? bioField : null,
+      city: cityField,
+      state: stateField,
+      country: countryField,
+      wide: wide,
+      save: save,
+    );
+  }
+}
+
+/// The edit form's layout, shared by the loaded form and its loading
+/// drawing, so a field sits where its bone did: the photo, then the fields
+/// stacked on a phone, or in two groups across an iPad window.
+class _EditFormLayout extends StatelessWidget {
+  const _EditFormLayout({
+    required this.photo,
+    required this.name,
+    required this.city,
+    required this.state,
+    required this.country,
+    required this.wide,
+    this.bio,
+    this.save,
+  });
+
+  final Widget photo;
+  final Widget name;
+  final Widget? bio;
+  final Widget city;
+  final Widget state;
+  final Widget country;
+  final bool wide;
+  final Widget? save;
+
+  @override
+  Widget build(BuildContext context) {
+    const gap = SizedBox(height: AppLayoutTokens.blockGap);
     final padding = appScrollPadding(
       context,
       const EdgeInsets.fromLTRB(
@@ -366,7 +433,7 @@ class _EditForm extends StatelessWidget {
     );
     final photo = Padding(
       padding: const EdgeInsets.only(bottom: AppLayoutTokens.blockGap),
-      child: EditProfileAvatar(profile: profile),
+      child: this.photo,
     );
     if (!wide) {
       return ListView(
@@ -375,12 +442,12 @@ class _EditForm extends StatelessWidget {
           photo,
           name,
           gap,
-          if (showBio) ...<Widget>[bioField, gap],
-          cityField,
+          if (bio != null) ...<Widget>[bio!, gap],
+          city,
           gap,
-          stateField,
+          state,
           gap,
-          countryField,
+          country,
           const AppScreenTail(),
         ],
       );
@@ -391,7 +458,7 @@ class _EditForm extends StatelessWidget {
     final about = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppLayoutTokens.blockGap,
-      children: <Widget>[name, if (showBio) bioField],
+      children: <Widget>[name, ?bio],
     );
     final location = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -401,11 +468,11 @@ class _EditForm extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: AppLayoutTokens.blockGap,
           children: <Widget>[
-            Expanded(child: cityField),
-            Expanded(child: stateField),
+            Expanded(child: city),
+            Expanded(child: state),
           ],
         ),
-        countryField,
+        country,
       ],
     );
     return ListView(

@@ -1,5 +1,7 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
@@ -24,6 +26,22 @@ class StateMessage extends StatelessWidget {
     this.onSecondary,
     super.key,
   });
+
+  /// A failed load: one plain sentence and one Retry, with the offline glyph
+  /// when there is no connection. Wrap it in a `Center` to centre it in a body.
+  factory StateMessage.loadFailed(
+    BuildContext context, {
+    required String message,
+    required VoidCallback? onRetry,
+    String? retryLabel,
+    bool offline = false,
+  }) => StateMessage(
+    kind: StateMessageKind.error,
+    icon: offline ? AppIcons.wifiOff : AppIcons.alert,
+    title: message,
+    actionLabel: retryLabel ?? context.l10n.screenRetry,
+    onAction: onRetry,
+  );
 
   final StateMessageKind kind;
   final IconData icon;

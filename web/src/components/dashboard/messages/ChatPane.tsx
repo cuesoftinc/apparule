@@ -32,7 +32,12 @@ import { moderationRepo } from "@/models/repositories/moderation-repo";
 import { useToasts } from "../toast-context";
 import { ChatBubble, DateDivider, TypingBubble } from "./ChatBubble";
 import { ChatHeader } from "./ChatHeader";
-import { ChatIntro, ChatSkeleton, StaleBanner } from "./ChatStates";
+import {
+  ChatBubblesSkeleton,
+  ChatIntro,
+  ChatSkeleton,
+  StaleBanner,
+} from "./ChatStates";
 import { GroupInfoPanel } from "./GroupInfoPanel";
 import { MessageActionsDialog } from "./MessageActionsDialog";
 import { MESSAGES_FRAME } from "./messages-frame";
@@ -354,6 +359,7 @@ export function ChatPane({ id }: { id: string }) {
               failed={chat.earlier === "failed"}
               onLoadMore={() => void loadEarlier()}
               count={listLength}
+              skeleton={<ChatBubblesSkeleton />}
               testId="chat-earlier"
             />
             {entries.map((entry, index) => {

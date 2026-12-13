@@ -11,6 +11,7 @@ import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/person_row.dart';
 import 'package:apparule/src/core/ui/search_field.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -93,6 +94,7 @@ class _EventInvitesScreenState extends ConsumerState<EventInvitesScreen> {
     return PagedChildrenView<EventInvite>(
       state: page,
       notifier: ref.read(eventInvitesProvider(widget.eventId).notifier),
+      skeleton: const _InviteRowSkeleton(),
       children: <Widget>[
         SearchField(
           controller: _search,
@@ -309,7 +311,7 @@ class _InvitesSkeleton extends StatelessWidget {
       LayoutBuilder(
         builder: (context, box) => Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
-          child: LiveBar(
+          child: Skeleton.block(
             width: box.maxWidth - 2 * AppSpaceTokens.s16,
             height: 44,
             radius: 12,
@@ -317,27 +319,34 @@ class _InvitesSkeleton extends StatelessWidget {
         ),
       ),
       const SizedBox(height: AppSpaceTokens.s16),
-      for (var i = 0; i < 3; i++)
-        const Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: AppSpaceTokens.s16,
-            vertical: AppSpaceTokens.s8,
-          ),
-          child: Row(
-            spacing: AppSpaceTokens.s12,
-            children: <Widget>[
-              LiveBar(width: 44, height: 44, round: true),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: AppSpaceTokens.s8,
-                children: <Widget>[
-                  LiveBar(width: 120, height: 14),
-                  LiveBar(width: 80, height: 12),
-                ],
-              ),
-            ],
-          ),
-        ),
+      for (var i = 0; i < 3; i++) const _InviteRowSkeleton(),
     ],
+  );
+}
+
+/// One invite row while it loads: the designer's picture and two lines.
+class _InviteRowSkeleton extends StatelessWidget {
+  const _InviteRowSkeleton();
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.symmetric(
+      horizontal: AppSpaceTokens.s16,
+      vertical: AppSpaceTokens.s8,
+    ),
+    child: Row(
+      spacing: AppSpaceTokens.s12,
+      children: <Widget>[
+        Skeleton.block(width: 44, height: 44, round: true),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: AppSpaceTokens.s8,
+          children: <Widget>[
+            Skeleton.block(width: 120, height: 14, radius: 8),
+            Skeleton.block(width: 80, height: 12, radius: 8),
+          ],
+        ),
+      ],
+    ),
   );
 }

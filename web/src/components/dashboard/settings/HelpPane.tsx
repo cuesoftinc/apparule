@@ -2,6 +2,7 @@
 
 // Help and Support (H-001): the public support page's contact lines and links
 // as a settings pane, so the signed-in app keeps its shell and its way back.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { useRouter } from "next/navigation";
 import {
   CircleHelp,
@@ -23,7 +24,6 @@ import {
   telHref,
 } from "@/lib/support";
 import { SUPPORT_PAGE } from "@/components/landing/public-pages-content";
-import { PaneHeader } from "./PaneParts";
 import { GroupTitle, SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 
@@ -54,10 +54,10 @@ export function HelpPane() {
       className="flex min-w-0 flex-1 flex-col"
       data-testid="help-pane"
     >
-      <PaneHeader
+      <PageHeader
         title={t("Help and Support")}
-        onBack={() => router.push(SETTINGS_HOME)}
-        hideBackOnWide
+        back={{ onBack: () => router.push(SETTINGS_HOME), hideFrom: "split" }}
+        headingLevel={2}
       />
       <div className="flex flex-col pb-6">
         <p className="px-page pt-2 text-body text-text-2">

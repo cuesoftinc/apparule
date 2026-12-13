@@ -4,10 +4,8 @@
 // side Action Rail, a comments panel beside it (a bottom sheet on a phone or
 // a narrow window), Previous and Next buttons, and keyboard, wheel and swipe
 // navigation. Controllers own state; this view only composes.
-import { Pressable } from "@/components/ui/Pressable";
 import {
   useCallback,
-  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -16,7 +14,6 @@ import {
 } from "react";
 import clsx from "clsx";
 import * as RadixDialog from "@radix-ui/react-dialog";
-import { Check, X } from "@/components/icons";
 import { useAuth } from "@/auth/AuthContext";
 import { useReels, type ReelNotice } from "@/controllers/use-reels";
 import type { ReelsTab } from "@/models/entities/reel";
@@ -28,10 +25,16 @@ import { ReelCommentsPanel } from "./ReelCommentsPanel";
 import { ReelNavigation } from "./ReelNavigation";
 import { ReelHeader, ReelPlayer } from "./ReelPlayer";
 import { ReelSideActions } from "./ReelSideActions";
-import { ReelsEmpty, ReelsError, ReelsLoading } from "./ReelStateMessage";
+import {
+  ReelsEmpty,
+  ReelsError,
+  ReelsLoading,
+  ReelsNavLoading,
+  ReelsRailLoading,
+} from "./ReelStateMessage";
 import { useMediaQuery } from "./use-media-query";
-import styles from "./reels.module.css";
 import { copyText } from "@/lib/copy-text";
+import { Toast } from "@/components/ui/Toast";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 
@@ -47,7 +50,7 @@ function isEditable(target: EventTarget | null): boolean {
   );
 }
 
-function Notice({
+function ReelToast({
   notice,
   onDismiss,
 }: {
@@ -55,52 +58,32 @@ function Notice({
   onDismiss: () => void;
 }) {
   const t = useT();
-  useEffect(() => {
-    const timer = setTimeout(onDismiss, NOTICE_MS);
-    return () => clearTimeout(timer);
-  }, [notice, onDismiss]);
-  const error = notice.kind === "error";
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      data-kind={notice.kind}
-      className={clsx(
-        "pointer-events-auto flex h-12 w-full max-w-[340px] items-center max-md:max-w-none gap-3 rounded-pill bg-raised/90 px-5 text-body text-text shadow-[0_4px_8px_rgba(0,0,0,0.25)]",
-        styles.notice,
-      )}
-    >
-      {error ? (
-        <X size={18} className="shrink-0 text-error" />
-      ) : (
-        <Check size={18} className="shrink-0 text-success" />
-      )}
-      <span className="flex-1 truncate">{notice.message}</span>
-      {notice.undo ? (
-        <Pressable
-          type="button"
-          onClick={() => {
-            notice.undo?.();
-            onDismiss();
-          }}
-          className="font-semibold text-accent-text hover:underline"
-        >
-          {t("Undo")}
-        </Pressable>
-      ) : null}
-      {error && notice.retry ? (
-        <Pressable
-          type="button"
-          onClick={() => {
-            notice.retry?.();
-            onDismiss();
-          }}
-          className="font-semibold text-accent-text hover:underline"
-        >
-          {t("Try Again")}
-        </Pressable>
-      ) : null}
-    </div>
+    <Toast
+      kind={notice.kind}
+      message={notice.message}
+      autoDismissMs={NOTICE_MS}
+      onDismiss={onDismiss}
+      action={
+        notice.undo
+          ? {
+              label: t("Undo"),
+              onClick: () => {
+                notice.undo?.();
+                onDismiss();
+              },
+            }
+          : notice.kind === "error" && notice.retry
+            ? {
+                label: t("Try Again"),
+                onClick: () => {
+                  notice.retry?.();
+                  onDismiss();
+                },
+              }
+            : undefined
+      }
+    />
   );
 }
 
@@ -250,14 +233,14 @@ export function ReelsScreen() {
   const header = <ReelHeader tab={tab} onTab={changeTab} showCreate={phone} />;
 
   const noticeNode = notice ? (
-    <Notice notice={notice} onDismiss={dismissNotice} />
+    <ReelToast notice={notice} onDismiss={dismissNotice} />
   ) : null;
 
   let stage: ReactNode;
   if (reels.loading) {
     stage = (
       <>
-        <ReelsLoading />
+        <ReelsLoading bleed={bleed} />
         {header}
       </>
     );
@@ -328,9 +311,12 @@ export function ReelsScreen() {
     );
   } else if (reels.loading || reels.error || !current) {
     stage = (
-      <div className="relative h-full min-w-0 shrink aspect-[9/16] overflow-hidden rounded-2xl bg-immersive">
-        {stage}
-      </div>
+      <>
+        <div className="relative h-full min-w-0 shrink aspect-[9/16] overflow-hidden rounded-2xl bg-immersive">
+          {stage}
+        </div>
+        {reels.loading ? <ReelsRailLoading /> : null}
+      </>
     );
   }
 
@@ -375,6 +361,10 @@ export function ReelsScreen() {
         {stage}
         {panel && !sheetComments ? panel : null}
       </div>
+
+      {!bleed && reels.loading ? (
+        <ReelsNavLoading className="absolute end-6 top-1/2 -translate-y-1/2" />
+      ) : null}
 
       {!bleed && !(commentsOpen && !sheetComments) && current ? (
         <ReelNavigation

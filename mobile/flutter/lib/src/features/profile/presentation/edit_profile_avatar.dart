@@ -2,14 +2,15 @@ import 'dart:async';
 
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/avatar_cropper.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
-import 'package:apparule/src/core/ui/progress.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
@@ -180,7 +181,6 @@ enum _Phase { idle, uploading, removing, failed }
 class _EditProfileAvatarState extends ConsumerState<EditProfileAvatar>
     with AutomaticKeepAliveClientMixin {
   _Phase _phase = _Phase.idle;
-  double _progress = 0;
   String? _error;
 
   /// The cropped square waiting on its upload (kept for Retry).
@@ -262,18 +262,12 @@ class _EditProfileAvatarState extends ConsumerState<EditProfileAvatar>
     if (path == null) return;
     setState(() {
       _phase = _Phase.uploading;
-      _progress = 0;
       _error = null;
     });
     try {
       await ref
           .read(editProfileViewModelProvider.notifier)
-          .setAvatar(
-            UploadSource(path),
-            onProgress: (fraction) {
-              if (mounted) setState(() => _progress = fraction);
-            },
-          );
+          .setAvatar(UploadSource(path));
       if (!mounted) return;
       _discardPending();
       setState(() => _phase = _Phase.idle);
@@ -324,7 +318,7 @@ class _EditProfileAvatarState extends ConsumerState<EditProfileAvatar>
     final colors = context.appColors;
     final type = context.appType;
     final pending = _pending;
-    // The chosen picture shows at once, under the progress, then the saved
+    // The chosen picture shows at once, under the sweep, then the saved
     // photo takes over.
     final image = _phase == _Phase.uploading && pending != null
         ? seedMediaImage(pending)
@@ -339,20 +333,14 @@ class _EditProfileAvatarState extends ConsumerState<EditProfileAvatar>
           alignment: Alignment.center,
           children: <Widget>[
             Avatar(name: widget.profile.displayName, size: size, image: image),
+            // While a photo goes up or comes off, a skeleton sweep runs over
+            // the avatar.
             if (_busy)
-              Container(
-                width: size.dimension,
-                height: size.dimension,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: colors.bgGround.withValues(alpha: 0.6),
-                ),
-                child: AppSpinner(
-                  size: AppSpaceTokens.s40,
-                  value: _phase == _Phase.uploading && _progress > 0
-                      ? _progress
-                      : null,
+              SizedBox.square(
+                dimension: size.dimension,
+                child: const SkeletonFill(
+                  tone: SkeletonTone.onMedia,
+                  radius: AppRadiusTokens.full,
                 ),
               ),
           ],

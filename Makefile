@@ -30,13 +30,15 @@ SEED_GARMENTS_DIR ?= $(HOME)/work/tryon-g3d/seed-garments
 # seed-sandbox and seed-sandbox-remove plan unless CONFIRM=sandbox; DATABASE_URL and STORAGE_* come from Doppler apparule/stg (ruling C76).
 SEED_SANDBOX_ENV = SEED_TARGET=sandbox SEED_GCP_PROJECT=sandbox-e306a SEED_IMAGES_DIR='$(SEED_IMAGES_DIR)' SEED_GARMENTS_DIR='$(SEED_GARMENTS_DIR)' \
 	SEED_MODE=$(if $(filter sandbox,$(CONFIRM)),write,dry-run) $(if $(filter sandbox,$(CONFIRM)),SEED_CONFIRM=write-sandbox-e306a)
-.PHONY: help apple-issuer up down build rebuild logs ps restart clean local-env mint-session test-compose tf-init tf-plan tf-apply tf-destroy \
+.PHONY: help apple-issuer up down build rebuild logs ps restart clean iap-storekit iap-sync iap-status local-env mint-session test-compose tf-init tf-plan tf-apply tf-destroy \
         test-ads-redis seed-images seed-reels-fetch seed-reels seed-local seed-sandbox seed-sandbox-remove review-account-production post-tags-backfill garment3d-backfill gen-currencies check-currencies email-header email-golden deps-up ticketkey run-common jobs sandbox-migrate-preflight run-uploads run-moderation run-moderation-model up-moderation-model up-measure up-stripe-emulator run-segmentation run-commerce run-web run-mobile brand-assets store-graphics mobile-store-env mobile-store-preflight mobile-ios-archive mobile-ios-upload mobile-ios-release mobile-android-bundle mobile-android-upload mobile-android-release mobile-datadog-symbols og og-check runway-poster runway-scrub runway-film landing-media-upload ankara-print \
         test-common-short check-dd-version check-observability check-python-telemetry-parity check-deploy-registry test-deploy-scripts check-production-release test-production-release-scripts check-secret-args test-credential-scripts check-prod-settings test-check-prod-settings check-api-contract test-check-api-contract check-never-log test-never-log-check test-dependency-audit verify verify-common verify-uploads verify-realtime check-video-sandbox seccomp-profile check-seccomp-profile check-helm check-decode-memory gate-time-image gate-time-clips measure-gate-time verify-moderation verify-segmentation verify-commerce verify-media check-video-pipeline verify-web \
         benchmark benchmark-synth benchmark-test golden-qc anny-fit-features anny-fit-train anny-fit-figure anny-fit-probe \
         body3d-assets body3d-export body3d-sample body3d-review verify-body3d \
         dataset-validation dataset-validation-fast dataset-validation-report dataset-validation-photos \
         measurement-retape measurement-refit measurement-accuracy-predict measurement-accuracy
+
+IAP_PY ?= python3
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z0-9_-]+:.*## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN{FS=":.*## "};{printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
@@ -234,6 +236,15 @@ mobile-store-env: ## Write mobile/flutter/env/prod.json for a store build (API_U
 
 mobile-store-preflight: ## Refuse a store build whose env carries dev switches or whose code shows sample data on prod paths (exit 3)
 	$(MOBILE_STORE) tool/store/preflight.sh
+
+iap-storekit: ## Write mobile/flutter/ios/Products.storekit from api/common/internal/iap/tiers.json
+	python3 mobile/flutter/tool/store/asc_iap.py storekit
+
+iap-sync: ## Create and price the promotion consumables in App Store Connect (doppler run --project apparule --config ci --; SCREENSHOT=path.png)
+	$(IAP_PY) mobile/flutter/tool/store/asc_iap.py sync $(if $(SCREENSHOT),--screenshot $(SCREENSHOT))
+
+iap-status: ## Read the promotion consumables back from App Store Connect (doppler run --project apparule --config ci --)
+	$(IAP_PY) mobile/flutter/tool/store/asc_iap.py status
 
 mobile-ios-archive: ## Signed prod iOS archive under team NRV8VYHXC8 (ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 or ASC_KEY_PATH)
 	$(MOBILE_STORE) tool/store/ios_release.sh archive

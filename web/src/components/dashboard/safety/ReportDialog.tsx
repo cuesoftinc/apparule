@@ -10,13 +10,13 @@ import { useState } from "react";
 import { useReport } from "@/controllers/use-moderation";
 import type { ReportSubjectKind } from "@/models";
 import { Button } from "@/components/ui/Button";
-import { VaultDialog } from "../vault/VaultDialog";
-import { BannerRow } from "./BannerRow";
 import { BlockDialog, type BlockTarget } from "./BlockDialog";
 import { ChoiceList, ChoiceListSkeleton } from "./ChoiceList";
 import { choicesFor, subjectCopy } from "./report-reasons";
 import { slowDownMessage } from "@/lib/slow-down";
 import { useT } from "@/i18n/I18nProvider";
+import { NoticeRow } from "@/components/ui/NoticeRow";
+import { Sheet } from "@/components/ui/Sheet";
 
 export interface ReportDialogProps {
   open: boolean;
@@ -85,7 +85,9 @@ export function ReportDialog({
 
   return (
     <>
-      <VaultDialog
+      <Sheet
+        centered
+        bare
         open={open && !blocking}
         onOpenChange={change}
         title={title}
@@ -131,13 +133,15 @@ export function ReportDialog({
               {t("? Your report is private.")}
             </p>
             {failed ? (
-              <BannerRow
+              <NoticeRow
+                bare
+                icon="alert"
                 tone="error"
+                role="alert"
                 title={t("Couldn’t send your report")}
+                line={slowDown ?? t("Check your connection and try again.")}
                 className="mb-3.5"
-              >
-                {slowDown ?? t("Check your connection and try again.")}
-              </BannerRow>
+              />
             ) : null}
             {sending ? (
               <ChoiceListSkeleton rows={choices.length} />
@@ -159,7 +163,7 @@ export function ReportDialog({
             </Button>
           </form>
         )}
-      </VaultDialog>
+      </Sheet>
       {blockTarget ? (
         <BlockDialog
           open={open && blocking}

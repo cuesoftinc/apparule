@@ -3,13 +3,13 @@
 // Go Live · Summary (LV5, pages.md D-4): who went live and for how long, the
 // viewer, comment and heart totals, the replay's progress, and Post as Reel
 // or Discard.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { ButtonGroup } from "@/components/ui/ButtonGroup";
 import clsx from "clsx";
 import { CircleAlert } from "@/components/icons";
 import Image from "next/image";
 import Link from "next/link";
 import { useToasts } from "@/components/dashboard/toast-context";
-import { AdsHeader } from "@/components/ads/AdsHeader";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
@@ -195,10 +195,9 @@ export function LiveSummaryScreen({ id }: { id: string }) {
   const { showToast } = useToasts();
   return (
     <LiveColumn testId="live-summary" state={state.status}>
-      <AdsHeader
+      <PageHeader
         title={t("Live Ended")}
-        backHref={HOME}
-        backLabel={t("Back to Home")}
+        back={{ href: HOME, label: t("Back to Home") }}
       />
       {state.status === "loading" ? (
         <>

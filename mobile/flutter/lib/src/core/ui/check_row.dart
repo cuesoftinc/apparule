@@ -2,6 +2,7 @@ import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Figma `Check Row` status axis.
@@ -37,7 +38,7 @@ class AppCheckRow extends StatelessWidget {
 
     return DecoratedBox(
       decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: colors.lineHairline)),
+        border: rowHairline(colors, top: true),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s12),

@@ -9,14 +9,16 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_date_sheet.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_select.dart';
-import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/core/ui/app_time_sheet.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/confirm_sheet.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/focus_photo.dart';
 import 'package:apparule/src/core/ui/progress.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/clock.dart';
@@ -33,8 +35,6 @@ import 'package:apparule/src/features/live_events/presentation/live_providers.da
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
 import 'package:apparule/src/features/live_events/presentation/live_wide_pages.dart';
 import 'package:apparule/src/features/orders/presentation/country_field.dart';
-import 'package:apparule/src/features/orders/presentation/order_action_sheets.dart'
-    show showOrderConfirmSheet;
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/routing/leave_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -171,14 +171,13 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
 
   Future<void> _confirmLeave() async {
     final l10n = context.l10n;
-    final sure = await showOrderConfirmSheet(
+    final sure = await showConfirmSheet(
       context,
       title: l10n.eventCreateDiscardTitle,
       body: l10n.eventCreateDiscardBody,
       confirmLabel: l10n.summaryDiscard,
-      destructive: true,
     );
-    if (sure == true && mounted) leaveScreen(context);
+    if (sure && mounted) leaveScreen(context);
   }
 
   @override
@@ -334,9 +333,10 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
                 : null,
             onChanged: () => setState(() => _countryTouched = true),
           );
-    final guestList = _SwitchRow(
+    final guestList = AppFlatRow.toggle(
       title: l10n.eventCreateGuestList,
-      helper: l10n.eventCreateGuestListHelper,
+      detail: l10n.eventCreateGuestListHelper,
+      inset: 0,
       value: _guestList,
       onChanged: (v) => setState(() => _guestList = v),
     );
@@ -760,59 +760,6 @@ String defaultEventCountry({String? account, String? region}) {
 }
 
 /// A label, its helper line and a switch, as one tappable row.
-class _SwitchRow extends StatelessWidget {
-  const _SwitchRow({
-    required this.title,
-    required this.helper,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final String title;
-  final String helper;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    final type = context.appType;
-    return AppTapArea(
-      onPressed: () => onChanged(!value),
-      radius: BorderRadius.circular(context.appRadii.md),
-      semanticLabel: title,
-      builder: (context, state) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
-        child: Row(
-          spacing: AppSpaceTokens.s12,
-          children: <Widget>[
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: AppSpaceTokens.s4,
-                children: <Widget>[
-                  Text(
-                    title,
-                    style: type.label.copyWith(color: colors.textPrimary),
-                  ),
-                  Text(
-                    helper,
-                    style: type.caption.copyWith(color: colors.textSecondary),
-                  ),
-                ],
-              ),
-            ),
-            ExcludeSemantics(
-              child: IgnorePointer(
-                child: AppSwitch(value: value, onChanged: onChanged),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 class _CreateSkeleton extends StatelessWidget {
   const _CreateSkeleton({this.scrolls = true});
@@ -833,14 +780,15 @@ class _CreateSkeleton extends StatelessWidget {
     final children = <Widget>[
       LayoutBuilder(
         builder: (context, box) =>
-            LiveBar(width: box.maxWidth, height: 140, radius: 16),
+            Skeleton.block(width: box.maxWidth, height: 140, radius: 16),
       ),
       for (var i = 0; i < 4; i++) ...<Widget>[
         const SizedBox(height: AppSpaceTokens.s12),
-        const LiveBar(width: 80, height: 10),
+        const Skeleton.block(width: 80, height: 10, radius: 8),
         const SizedBox(height: AppSpaceTokens.s8),
         LayoutBuilder(
-          builder: (context, box) => LiveBar(width: box.maxWidth, height: 44),
+          builder: (context, box) =>
+              Skeleton.block(width: box.maxWidth, height: 44, radius: 8),
         ),
       ],
     ];
@@ -861,9 +809,10 @@ class _FieldBar extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     spacing: AppSpaceTokens.s8,
     children: <Widget>[
-      const LiveBar(width: 80, height: 10),
+      const Skeleton.block(width: 80, height: 10, radius: 8),
       LayoutBuilder(
-        builder: (context, box) => LiveBar(width: box.maxWidth, height: 44),
+        builder: (context, box) =>
+            Skeleton.block(width: box.maxWidth, height: 44, radius: 8),
       ),
     ],
   );

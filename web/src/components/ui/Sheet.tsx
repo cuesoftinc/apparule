@@ -11,6 +11,7 @@ import clsx from "clsx";
 import { ChevronLeft, X } from "@/components/icons";
 import { useRef, type ReactNode } from "react";
 import { useT } from "@/i18n/I18nProvider";
+import { iconButtonClass } from "./IconButton";
 
 export interface SheetStepper {
   steps: string[];
@@ -20,7 +21,16 @@ export interface SheetStepper {
   current: number;
 }
 
-export type SheetSize = "default" | "wide" | "narrow" | "compact" | "filters";
+export type SheetSize =
+  | "default"
+  | "wide"
+  | "narrow"
+  | "report"
+  | "lg"
+  | "compact"
+  | "filters"
+  | "menu"
+  | "post";
 
 export interface SheetProps {
   open: boolean;
@@ -48,6 +58,21 @@ export interface SheetProps {
   fixedHeight?: boolean;
   /** Held under the scrolling content in its own row. */
   footer?: ReactNode;
+  /** The body draws its own insets (a card with rows that bleed to its edges). */
+  bare?: boolean;
+  testId?: string;
+  /** Stacked over another dialog: one layer higher. */
+  raised?: boolean;
+  /** A running job: assistive tech hears the dialog is busy. */
+  busy?: boolean;
+  /** Close control label when the screen words it differently. */
+  closeLabel?: string;
+  /** No header row: the title is read aloud only (the post dialog draws its own close). */
+  headless?: boolean;
+  /** Drawn in the dialog layer beside the card (a reaction bar over a message); `menu` size only. */
+  aside?: ReactNode;
+  /** Classes for the scrolling body. */
+  bodyClassName?: string;
   children: ReactNode;
   className?: string;
 }
@@ -57,10 +82,19 @@ export interface SheetProps {
 const SIZE_CLASSES: Record<SheetSize, string> = {
   default: "md:w-[480px]",
   narrow: "md:w-[480px]",
+  report: "md:w-[520px]",
+  lg: "md:w-[640px]",
   wide: "md:w-[min(56rem,calc(100vw-4rem))]",
   compact: "md:w-[408px]",
   filters: "md:w-[520px]",
+  menu: "md:w-[340px]",
+  post: "md:w-[min(1080px,calc(100vw-136px))] lg:h-[min(780px,calc(100vh-88px))] lg:max-h-none",
 };
+
+// A card that centres without a transform, so a fixed `aside` inside the
+// dialog is placed against the viewport.
+const MENU_CARD =
+  "inset-y-0 my-auto h-fit start-[calc(50%+var(--rail-half)-min(170px,50vw-16px))] w-[min(340px,calc(100vw-32px))] rounded-card shadow-lg";
 
 export function Sheet({
   open,
@@ -73,6 +107,14 @@ export function Sheet({
   fullOnPhone = false,
   fixedHeight = false,
   footer,
+  bare = false,
+  testId,
+  raised = false,
+  busy,
+  closeLabel,
+  headless = false,
+  aside,
+  bodyClassName,
   children,
   className,
 }: SheetProps) {
@@ -91,12 +133,16 @@ export function Sheet({
       <RadixDialog.Portal>
         <RadixDialog.Overlay
           className={clsx(
-            "fixed inset-0 z-40 motion-reduce:animate-none",
+            "fixed inset-0 motion-reduce:animate-none",
+            raised ? "z-[45]" : "z-40",
             compact ? "bg-black/[0.36]" : "bg-black/50",
           )}
         />
         <RadixDialog.Content
           aria-modal="true"
+          aria-describedby={undefined}
+          aria-busy={busy || undefined}
+          data-testid={testId}
           onOpenAutoFocus={() => {
             returnFocusRef.current =
               document.activeElement instanceof HTMLElement
@@ -112,89 +158,102 @@ export function Sheet({
           }}
           className={clsx(
             // z-40 sheet/modal layer; bottom sheet <md, centered modal ≥md
-            "fixed z-40 flex flex-col overflow-hidden bg-bg-elev",
+            "fixed flex flex-col overflow-hidden bg-bg-elev",
+            raised ? "z-50" : "z-40",
             fullPhone ? "md:max-h-[85vh]" : "max-h-[85vh]",
             card && !fullPhone && fixedHeight && "md:h-[min(44rem,85vh)]",
             fullPhone
               ? [
                   "inset-0 h-dvh w-full",
-                  "md:inset-auto md:start-[calc(50%+var(--rail-half))] md:top-1/2 md:w-[560px] md:-translate-x-1/2 md:rtl:translate-x-1/2 md:-translate-y-1/2 md:rounded-card md:shadow-lg",
+                  "md:inset-auto md:start-[calc(50%+var(--rail-half))] md:top-1/2 md:-translate-x-1/2 md:rtl:translate-x-1/2 md:-translate-y-1/2 md:rounded-card md:shadow-lg",
                   fixedHeight ? "md:h-[min(44rem,85vh)]" : "md:h-auto",
+                  size === "narrow" ||
+                  size === "report" ||
+                  size === "lg" ||
+                  size === "post"
+                    ? SIZE_CLASSES[size]
+                    : "md:w-[560px]",
                 ]
-              : card
-                ? [
-                    "start-[calc(50%+var(--rail-half))] top-1/2 -translate-x-1/2 rtl:translate-x-1/2 -translate-y-1/2",
-                    compact
-                      ? "w-[calc(100vw-32px)] rounded-2xl shadow-[0_4px_20px_rgba(14,18,32,0.14)] md:w-[420px]"
-                      : size === "filters"
-                        ? "w-[calc(100vw-32px)] rounded-card shadow-lg md:w-[520px]"
-                        : "w-[calc(100vw-48px)] rounded-card shadow-lg",
-                    size === "narrow"
-                      ? "md:w-[480px]"
-                      : !compact && size !== "filters" && "md:w-[560px]",
-                  ]
-                : [
-                    "w-full inset-x-0 bottom-0 rounded-t-card shadow-[0_-4px_8px_rgba(0,0,0,0.2)]",
-                    "md:inset-x-auto md:bottom-auto md:start-[calc(50%+var(--rail-half))] md:top-1/2 md:-translate-x-1/2 md:rtl:translate-x-1/2 md:-translate-y-1/2 md:rounded-card md:shadow-lg",
-                    SIZE_CLASSES[size],
-                  ],
+              : size === "menu"
+                ? MENU_CARD
+                : card
+                  ? [
+                      "start-[calc(50%+var(--rail-half))] top-1/2 -translate-x-1/2 rtl:translate-x-1/2 -translate-y-1/2",
+                      compact
+                        ? "w-[calc(100vw-32px)] rounded-2xl shadow-[0_4px_20px_rgba(14,18,32,0.14)] md:w-[420px]"
+                        : size === "filters"
+                          ? "w-[calc(100vw-32px)] rounded-card shadow-lg md:w-[520px]"
+                          : "w-[calc(100vw-48px)] rounded-card shadow-lg",
+                      size === "narrow" || size === "report" || size === "lg"
+                        ? SIZE_CLASSES[size]
+                        : !compact && size !== "filters" && "md:w-[560px]",
+                    ]
+                  : [
+                      "w-full inset-x-0 bottom-0 rounded-t-card shadow-[0_-4px_8px_rgba(0,0,0,0.2)]",
+                      "md:inset-x-auto md:bottom-auto md:start-[calc(50%+var(--rail-half))] md:top-1/2 md:-translate-x-1/2 md:rtl:translate-x-1/2 md:-translate-y-1/2 md:rounded-card md:shadow-lg",
+                      SIZE_CLASSES[size],
+                    ],
             className,
           )}
         >
+          {aside}
           {/* Figma master (50:296): mobile grabber, centered 16px title */}
-          {card ? null : (
+          {card || headless ? null : (
             <div className="flex justify-center pt-2 md:hidden" aria-hidden>
               <span className="h-1 w-9 rounded-xs bg-border" />
             </div>
           )}
-          <header
-            className={clsx(
-              "flex items-center",
-              compact ? "h-16 gap-2 ps-4 pe-3" : "gap-3 py-3",
-              card ? "border-b border-border" : "px-4",
-              card && !compact && "px-5",
-              fullPhone && "max-md:pt-[max(0.75rem,env(safe-area-inset-top))]",
-            )}
-          >
-            {onBack ? (
-              <IconButton
-                size="sm"
-                type="button"
-                aria-label={t("Back")}
-                onClick={onBack}
-                className="shrink-0"
+          {headless ? (
+            <RadixDialog.Title className="sr-only">{title}</RadixDialog.Title>
+          ) : (
+            <header
+              className={clsx(
+                "flex items-center",
+                compact ? "h-16 gap-2 ps-4 pe-3" : "gap-3 py-3",
+                card ? "border-b border-border" : "px-4",
+                card && !compact && "px-5",
+                fullPhone &&
+                  "max-md:pt-[max(0.75rem,env(safe-area-inset-top))]",
+              )}
+            >
+              {onBack ? (
+                <IconButton
+                  size="sm"
+                  type="button"
+                  aria-label={t("Back")}
+                  onClick={onBack}
+                  className="shrink-0"
+                >
+                  <ChevronLeft size={24} />
+                </IconButton>
+              ) : card ? null : (
+                <span className="size-9 shrink-0" aria-hidden />
+              )}
+              <RadixDialog.Title
+                className={clsx(
+                  "flex-1 font-display font-bold text-text",
+                  compact
+                    ? "truncate text-body-lg leading-[22px]"
+                    : "text-body-lg",
+                  card ? "text-start" : "text-center",
+                )}
               >
-                <ChevronLeft size={24} />
-              </IconButton>
-            ) : card ? null : (
-              <span className="size-9 shrink-0" aria-hidden />
-            )}
-            <RadixDialog.Title
-              className={clsx(
-                "flex-1 font-display font-bold text-text",
-                compact
-                  ? "truncate text-body-lg leading-[22px]"
-                  : "text-body-lg",
-                card ? "text-start" : "text-center",
-              )}
-            >
-              {title}
-            </RadixDialog.Title>
-            <RadixDialog.Close
-              aria-label={t("Close")}
-              className={clsx(
-                "grid shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
-                compact ? "size-11" : "size-9",
-              )}
-            >
-              <X size={24} />
-            </RadixDialog.Close>
-          </header>
+                {title}
+              </RadixDialog.Title>
+              <RadixDialog.Close
+                aria-label={closeLabel ?? t("Close")}
+                className={iconButtonClass(compact ? "md" : "sm")}
+              >
+                <X size={24} />
+              </RadixDialog.Close>
+            </header>
+          )}
           {stepper ? <StepperHeader stepper={stepper} /> : null}
           <div
             className={clsx(
               "min-h-0 flex-1 overflow-y-auto",
-              card ? (compact ? "" : "px-5 pb-5 pt-1") : "p-4",
+              bodyClassName,
+              card ? (compact || bare ? "" : "px-5 pb-5 pt-1") : "p-4",
             )}
           >
             {children}

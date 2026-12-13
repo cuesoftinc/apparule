@@ -2,15 +2,12 @@
 
 // One sample request (R122): the look and size asked for, and the designer's
 // Approve, Decline (with a reason) and Mark Shipped (with a shipping note).
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
-import {
-  PaneError,
-  PaneHeader,
-  RowsSkeleton,
-} from "@/components/dashboard/settings/PaneParts";
+import { RowsSkeleton } from "@/components/dashboard/settings/PaneParts";
 import { useSampleRequest } from "@/controllers/use-wholesale-orders";
 import { formatAgoPhrase } from "@/lib/format";
 import { useT } from "@/i18n/I18nProvider";
@@ -21,6 +18,7 @@ import {
   WHOLESALE_PATH,
   useWholesaleError,
 } from "./wholesale-parts";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 type Sheet = "approve" | "decline" | "ship";
 
@@ -136,10 +134,9 @@ export function WholesaleSampleScreen({ id }: { id: string }) {
       className="mx-auto flex min-w-0 max-w-[640px] flex-1 flex-col"
       data-testid="wholesale-sample-screen"
     >
-      <PaneHeader
+      <PageHeader
         title={t("Sample Request")}
-        onBack={() => router.push(WHOLESALE_PATH)}
-        headingLevel={1}
+        back={{ onBack: () => router.push(WHOLESALE_PATH) }}
       />
       {desk.state.status === "loading" ? (
         <RowsSkeleton sections={[3]} />
@@ -148,7 +145,11 @@ export function WholesaleSampleScreen({ id }: { id: string }) {
           {t("This sample request isn’t available.")}
         </p>
       ) : desk.state.status === "error" ? (
-        <PaneError title={t("pressLoadFailedTitle")} onRetry={desk.reload} />
+        <ErrorState
+          fill
+          title={t("pressLoadFailedTitle")}
+          onRetry={desk.reload}
+        />
       ) : (
         <Detail sample={desk.state.data} desk={desk} />
       )}

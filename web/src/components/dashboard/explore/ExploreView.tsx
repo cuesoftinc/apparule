@@ -7,7 +7,6 @@
 // results (Designers above Looks), loading and offline states, and the post
 // dialog. Render-only over useExplore and useLiveBoard.
 import { ButtonLink } from "@/components/ui/Button";
-import { Pressable } from "@/components/ui/Pressable";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -67,9 +66,11 @@ import {
 } from "../page-scaffold";
 import { useT } from "@/i18n/I18nProvider";
 import { tNow } from "@/i18n/marker";
+import { SectionHead } from "@/components/ui/SectionHead";
 
 /** Side padding of a section in the body: 16 on a phone, 32 from 744 to 1023 (the page bleeds), none from 1024. */
 const PAD = "px-page md:max-lg:px-8 lg:px-0";
+const HEAD = `h-12 md:mt-4 md:h-auto md:min-h-10 md:pb-2 ${PAD}`;
 /** The toolbar rows: the toolbar keeps its own gutter from 744. */
 const TOOLBAR_PAD = "px-page md:px-0";
 const GRID = `${PICTURE_GRID} grid-cols-3 md:grid-cols-4`;
@@ -81,9 +82,11 @@ const SKELETON_TILES = 12;
 function LooksSkeleton({
   testId,
   className,
+  count = SKELETON_TILES,
 }: {
   testId?: string;
   className?: string;
+  count?: number;
 }) {
   return (
     <ul
@@ -91,7 +94,7 @@ function LooksSkeleton({
       className={`${GRID} ${className ?? ""}`.trim()}
       data-testid={testId}
     >
-      {Array.from({ length: SKELETON_TILES }, (_, i) => (
+      {Array.from({ length: count }, (_, i) => (
         <li key={i}>
           <GridTile skeleton />
         </li>
@@ -113,39 +116,6 @@ function ModelsLink() {
       {t("Models")}
       <ChevronRight size={16} aria-hidden />
     </ButtonLink>
-  );
-}
-
-function SectionHead({
-  title,
-  seeAll,
-}: {
-  title: string;
-  seeAll?: { label?: string; href?: string; onClick?: () => void };
-}) {
-  const t = useT();
-  // From 744 the link's padding bleeds, so it ends on the content edge.
-  const link =
-    "flex h-9 cursor-pointer items-center gap-0.5 rounded-pill px-2 md:-me-2 text-micro font-medium text-text-2 transition-colors duration-120 ease-standard hover:bg-hover hover:text-text active:bg-pressed motion-reduce:transition-none";
-  return (
-    <div
-      className={`flex h-12 items-center justify-between md:mt-4 md:h-auto md:min-h-10 md:pb-2 ${PAD}`}
-    >
-      <h2 className="font-sans text-body font-semibold text-text md:font-display md:text-title">
-        {title}
-      </h2>
-      {seeAll?.href ? (
-        <Link href={seeAll.href} className={link}>
-          {seeAll.label ?? t("See All")}
-          <ChevronRight size={16} aria-hidden />
-        </Link>
-      ) : seeAll?.onClick ? (
-        <Pressable type="button" onClick={seeAll.onClick} className={link}>
-          {seeAll.label ?? t("See All")}
-          <ChevronRight size={16} aria-hidden />
-        </Pressable>
-      ) : null}
-    </div>
   );
 }
 
@@ -204,7 +174,7 @@ function ReelResults({
   }
   return (
     <>
-      <SectionHead title={t("Reels")} />
+      <SectionHead variant="display" className={HEAD} title={t("Reels")} />
       <ul className={GRID} data-testid="reel-results" data-query={query}>
         {reels.map((reel) => (
           <li key={reel.id}>
@@ -224,6 +194,7 @@ function ReelResults({
           failed={more.loadMoreFailed}
           onLoadMore={more.loadMore}
           count={reels.length}
+          skeleton={<LooksSkeleton count={4} />}
           testId="reel-results-footer"
         />
       ) : null}
@@ -260,7 +231,11 @@ function LiveResults({
   }
   return (
     <>
-      <SectionHead title={t("Runways and Events")} />
+      <SectionHead
+        variant="display"
+        className={HEAD}
+        title={t("Runways and Events")}
+      />
       <ul
         className={`flex flex-wrap gap-2 ${PAD}`}
         data-testid="live-results"
@@ -501,6 +476,8 @@ export function ExploreView() {
               {scope === "looks" ? null : (
                 <>
                   <SectionHead
+                    variant="display"
+                    className={HEAD}
                     title={t("Designers")}
                     seeAll={
                       scope === "top" &&
@@ -585,7 +562,11 @@ export function ExploreView() {
                 </>
               )}
               {scope === "designers" || noLooks ? null : (
-                <SectionHead title={looksTitle} />
+                <SectionHead
+                  variant="display"
+                  className={HEAD}
+                  title={looksTitle}
+                />
               )}
             </>
           ) : (
@@ -593,6 +574,8 @@ export function ExploreView() {
               {live.loading || tiles.length > 0 ? (
                 <>
                   <SectionHead
+                    variant="display"
+                    className={HEAD}
                     title={t("Runways and Events")}
                     seeAll={{ href: "/dashboard/live" }}
                   />
@@ -641,7 +624,11 @@ export function ExploreView() {
                   </ul>
                 </>
               ) : null}
-              <SectionHead title={looksTitle} />
+              <SectionHead
+                variant="display"
+                className={HEAD}
+                title={looksTitle}
+              />
             </>
           )}
 
@@ -678,15 +665,13 @@ export function ExploreView() {
               {grid}
               <PagedFooter
                 hasMore={!caughtUp}
-                loading={false}
+                loading={explore.loadingMore}
+                skeleton={<LooksSkeleton className="pt-0.5" />}
                 failed={explore.loadMoreError}
                 onLoadMore={() => void loadMore()}
                 count={explore.posts.length}
                 testId="explore-footer"
               />
-              {explore.loadingMore ? (
-                <LooksSkeleton className="pt-0.5" />
-              ) : null}
             </>
           )}
         </PageBody>

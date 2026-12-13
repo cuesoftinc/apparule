@@ -6,11 +6,14 @@ import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_select.dart';
-import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_form.dart';
+import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/money.dart';
@@ -143,20 +146,16 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
     if (loading && wide) {
       return LiveCardFormPage(
         title: l10n.goLiveTitle,
-        card: const SizedBox.shrink(),
+        card: const SkeletonFill(),
         form: const _SetupSkeleton(scrolls: false),
-        action: Button(
-          label: l10n.goLiveStart,
-          kind: ButtonKind.secondary,
-          expand: true,
-          onPressed: null,
-        ),
+        action: const SkeletonButton(),
       );
     }
     if (loading) {
       return LivePage(
         title: l10n.goLiveTitle,
         body: const _SetupSkeleton(),
+        actions: const <Widget>[SkeletonButton()],
       );
     }
     // A ticketed show waits for a tier; the server never refuses first.
@@ -229,10 +228,11 @@ class _GoLiveScreenState extends ConsumerState<GoLiveScreen> {
       ),
       if (_ticketedEvent case final event?) _TierSummary(event: event),
       const SizedBox(height: AppSpaceTokens.s8),
-      _SwitchRow(
+      AppFlatRow.toggle(
         icon: AppIcons.comment,
-        label: l10n.goLiveComments,
+        title: l10n.goLiveComments,
         value: _allowComments,
+        inset: AppSpaceTokens.s16,
         onChanged: (v) => setState(() => _allowComments = v),
       ),
       const SizedBox(height: AppSpaceTokens.s8),
@@ -457,42 +457,6 @@ class _TierSummary extends ConsumerWidget {
 }
 
 /// An icon, a label and a switch, the shape of the Figma setup rows.
-class _SwitchRow extends StatelessWidget {
-  const _SwitchRow({
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final IconData icon;
-  final String label;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
-      child: Row(
-        children: <Widget>[
-          const SizedBox(width: AppSpaceTokens.s16),
-          Icon(icon, size: AppIconTokens.sm, color: colors.textPrimary),
-          const SizedBox(width: AppSpaceTokens.s12),
-          Expanded(
-            child: Text(
-              label,
-              style: context.appType.body.copyWith(color: colors.textPrimary),
-            ),
-          ),
-          AppSwitch(value: value, onChanged: onChanged, semanticLabel: label),
-          const SizedBox(width: AppSpaceTokens.s8),
-        ],
-      ),
-    );
-  }
-}
 
 /// The camera preview of the setup page with its flip control.
 class _Preview extends StatelessWidget {
@@ -556,6 +520,9 @@ class _Preview extends StatelessWidget {
   }
 }
 
+/// The setup page while it loads, in the loaded page's layout: the 361:200
+/// preview card, the title, pinned look and access fields, the comments
+/// switch row and the note.
 class _SetupSkeleton extends StatelessWidget {
   const _SetupSkeleton({this.scrolls = true});
 
@@ -563,43 +530,72 @@ class _SetupSkeleton extends StatelessWidget {
   /// scrolls the fields itself.
   final bool scrolls;
 
-  @override
-  Widget build(BuildContext context) {
-    if (!scrolls) {
-      return Column(
+  Widget _fields(BuildContext context) {
+    final type = context.appType;
+    return ExcludeSemantics(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          for (var i = 0; i < 2; i++) ...<Widget>[
-            const LiveBar(width: 60, height: 10),
-            const SizedBox(height: AppSpaceTokens.s8),
-            LayoutBuilder(
-              builder: (context, box) =>
-                  LiveBar(width: box.maxWidth, height: 44),
+          const SkeletonField(labelWidth: 64),
+          const SizedBox(height: AppSpaceTokens.s12),
+          const SkeletonField(labelWidth: 88),
+          const SizedBox(height: AppSpaceTokens.s12),
+          const SkeletonField(labelWidth: 72),
+          const SizedBox(height: AppSpaceTokens.s8),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
+            child: Row(
+              children: <Widget>[
+                const SizedBox(width: AppSpaceTokens.s16),
+                const Skeleton.block(
+                  width: AppIconTokens.sm,
+                  height: AppIconTokens.sm,
+                  radius: 6,
+                ),
+                const SizedBox(width: AppSpaceTokens.s12),
+                Expanded(child: SkeletonTextBar(style: type.body)),
+                const SizedBox(
+                  height: AppIconButton.touchTarget,
+                  child: Center(
+                    child: Skeleton.block(width: 48, height: 28, radius: 14),
+                  ),
+                ),
+                const SizedBox(width: AppSpaceTokens.s8),
+              ],
             ),
-            const SizedBox(height: AppSpaceTokens.s12),
-          ],
+          ),
+          const SizedBox(height: AppSpaceTokens.s8),
+          SkeletonParagraph(style: type.caption, lines: 2),
         ],
-      );
-    }
-    return _phone();
+      ),
+    );
   }
 
-  Widget _phone() => ListView(
-    physics: const NeverScrollableScrollPhysics(),
-    padding: const EdgeInsets.all(AppSpaceTokens.s16),
-    children: <Widget>[
-      LayoutBuilder(
-        builder: (context, box) =>
-            LiveBar(width: box.maxWidth, height: 200, radius: 16),
-      ),
-      for (var i = 0; i < 2; i++) ...<Widget>[
-        const SizedBox(height: AppSpaceTokens.s12),
-        const LiveBar(width: 60, height: 10),
-        const SizedBox(height: AppSpaceTokens.s8),
-        LayoutBuilder(
-          builder: (context, box) => LiveBar(width: box.maxWidth, height: 44),
+  @override
+  Widget build(BuildContext context) {
+    if (!scrolls) return _fields(context);
+    return ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: appScrollPadding(
+        context,
+        const EdgeInsets.fromLTRB(
+          AppSpaceTokens.s16,
+          0,
+          AppSpaceTokens.s16,
+          AppSpaceTokens.s24,
         ),
+      ),
+      children: <Widget>[
+        AspectRatio(
+          aspectRatio: 361 / 200,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(context.appRadii.lg),
+            child: const SkeletonFill(),
+          ),
+        ),
+        const SizedBox(height: AppSpaceTokens.s12),
+        _fields(context),
       ],
-    ],
-  );
+    );
+  }
 }

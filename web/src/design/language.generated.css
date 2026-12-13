@@ -42,6 +42,7 @@
   --ap-layout-composer-height: 52px;
   --ap-layout-composer-max-lines: 5;
   --ap-layout-top-bar-height: 56px;
+  --ap-layout-top-bar-inset: 8px;
   --ap-layout-feed-max-width: 640px;
   --ap-radius-xs: 4px;
   --ap-radius-sm: 8px;

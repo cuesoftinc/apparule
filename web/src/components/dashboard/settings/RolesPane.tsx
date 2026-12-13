@@ -2,6 +2,7 @@
 
 // Account Roles (R2, R23, R24): Organiser (18 and over, a quiet reason for a
 // minor) and Model, each a switch. Turning Model on points to the portfolio.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CalendarDays, Camera, Newspaper, Store } from "@/components/icons";
@@ -11,9 +12,10 @@ import { useCapability } from "@/controllers/use-capabilities";
 import { ROLE_BLURB, ROLE_LABEL, useRoles } from "@/controllers/use-roles";
 import { useT } from "@/i18n/I18nProvider";
 import type { AccountRole } from "@/models/entities/account";
-import { PaneError, PaneHeader, RowsSkeleton } from "./PaneParts";
+import { RowsSkeleton } from "./PaneParts";
 import { GroupTitle, SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 const ICON = {
   organiser: CalendarDays,
@@ -36,15 +38,16 @@ export function RolesPane() {
       className="flex min-w-0 flex-1 flex-col"
       data-testid="roles-pane"
     >
-      <PaneHeader
+      <PageHeader
         title={t("Account Roles")}
-        onBack={() => router.push(SETTINGS_HOME)}
-        hideBackOnWide
+        back={{ onBack: () => router.push(SETTINGS_HOME), hideFrom: "split" }}
+        headingLevel={2}
       />
       {state.status === "loading" ? (
         <RowsSkeleton sections={[2]} trailing="switch" />
       ) : state.status !== "ready" ? (
-        <PaneError
+        <ErrorState
+          fill
           title={t("Couldn't load your roles")}
           onRetry={() => roles.reload()}
         />

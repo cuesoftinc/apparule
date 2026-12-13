@@ -18,10 +18,13 @@ import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
+import 'package:apparule/src/features/ads/data/iap_store.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/ads_parts.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
+import 'package:apparule/src/features/ads/presentation/iap_providers.dart';
+import 'package:apparule/src/features/ads/presentation/iap_tier_picker.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
@@ -127,6 +130,15 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
       final card = await _rateCard(post.currency);
       // An account that cannot advertise is refused here, not at Boost.
       await ref.read(adsRepositoryProvider).campaigns();
+      // On iOS the budget is one of the App Store's tiers, priced by the store.
+      var offers = const <IapOffer>[];
+      if (ref.read(iapActiveProvider)) {
+        try {
+          offers = (await ref.read(iapOffersProvider.future)).offers;
+        } on Object {
+          // The sheet then says the App Store is unavailable.
+        }
+      }
       if (!mounted) return;
       setState(() {
         _post = post;
@@ -134,7 +146,9 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
         // No currency of the advertiser's own: they choose one first.
         _budget = card.currency.isEmpty
             ? null
-            : (card.minimumMinor * 2).toDouble();
+            : (offers.isEmpty
+                  ? (card.minimumMinor * 2).toDouble()
+                  : _nearestTier(offers, card.minimumMinor * 2));
       });
       if (card.currency.isNotEmpty) await _estimateNow();
     } on Object catch (error) {
@@ -144,6 +158,17 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
         _noAccess = isNoAccess(error);
       });
     }
+  }
+
+  /// The tier whose budget is closest to [wanted].
+  static double _nearestTier(List<IapOffer> offers, int wanted) {
+    final sorted = <IapOffer>[...offers]
+      ..sort(
+        (a, b) => (a.budgetMinor - wanted).abs().compareTo(
+          (b.budgetMinor - wanted).abs(),
+        ),
+      );
+    return sorted.first.budgetMinor.toDouble();
   }
 
   /// The rate card in the post's currency, or the advertiser's own when ads
@@ -422,8 +447,29 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
       return const _BoostLoading();
     }
     final cur = card.currency;
-    final vat = _estimate?.vat ?? AdVat.none;
-    final total = budget.round() + vat.amountMinor;
+    final apple = ref.watch(iapActiveProvider);
+    final offers = apple
+        ? (ref.watch(iapOffersProvider).value?.offers ?? const <IapOffer>[])
+        : const <IapOffer>[];
+    final split = creditSplitFor(
+      ref,
+      currency: cur,
+      budgetMinor: budget.round(),
+      vatRateBps: _estimate?.vat.rateBps ?? 0,
+      apple: apple,
+    );
+    // Credit that pays a tier whole needs no store price.
+    final price = apple && !split.used
+        ? offers
+              .where((o) => o.budgetMinor == budget.round())
+              .firstOrNull
+              ?.price
+        : null;
+    // The App Store collects any tax on iOS: no VAT line, and its own price.
+    final vat = apple ? AdVat.none : (_estimate?.vat ?? AdVat.none);
+    final total = split.used
+        ? split.cash + (apple ? 0 : split.vatMinor)
+        : budget.round() + vat.amountMinor;
     final max = (card.minimumMinor * 4).toDouble();
     final controls = <Widget>[
       Row(
@@ -467,51 +513,76 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
         ],
       ),
       const SizedBox(height: AppSpaceTokens.s16),
-      Row(
-        children: <Widget>[
+      if (apple) ...<Widget>[
+        Text(
+          context.l10n.copy032,
+          style: type.label.copyWith(color: colors.textPrimary),
+        ),
+        const SizedBox(height: AppSpaceTokens.s8),
+        if (offers.isEmpty)
           Text(
-            context.l10n.copy032,
-            style: type.label.copyWith(color: colors.textPrimary),
+            context.l10n.adsIapUnavailable,
+            style: type.caption.copyWith(color: colors.stateDanger),
+          )
+        else
+          IapTierPicker(
+            offers: offers,
+            budgetMinor: budget.round(),
+            enabled: !_sending,
+            onChanged: (o) {
+              setState(() => _budget = o.budgetMinor.toDouble());
+              _changed();
+            },
           ),
-          const Spacer(),
-          Text(
-            formatMoney(budget.round(), currency: cur),
-            style: type.label.copyWith(
-              color: colors.textPrimary,
-              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+      ] else ...<Widget>[
+        Row(
+          children: <Widget>[
+            Text(
+              context.l10n.copy032,
+              style: type.label.copyWith(color: colors.textPrimary),
             ),
-          ),
-        ],
-      ),
-      AppSlider(
-        value: budget,
-        min: card.minimumMinor.toDouble(),
-        max: max,
-        divisions: 12,
-        semanticLabel: context.l10n.copy054,
-        labelFor: (v) => formatMoney(v.round(), currency: cur),
-        onChanged: _sending
-            ? null
-            : (v) {
-                setState(() => _budget = v);
-                _changed();
-              },
-      ),
-      Row(
-        children: <Widget>[
-          Text(
-            context.l10n.adsMinAmount(
-              formatMoney(card.minimumMinor, currency: cur),
+            const Spacer(),
+            Text(
+              formatMoney(budget.round(), currency: cur),
+              style: type.label.copyWith(
+                color: colors.textPrimary,
+                fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+              ),
             ),
-            style: type.caption.copyWith(color: colors.textSecondary),
-          ),
-          const Spacer(),
-          Text(
-            context.l10n.adsMaxAmount(formatMoney(max.round(), currency: cur)),
-            style: type.caption.copyWith(color: colors.textSecondary),
-          ),
-        ],
-      ),
+          ],
+        ),
+        AppSlider(
+          value: budget,
+          min: card.minimumMinor.toDouble(),
+          max: max,
+          divisions: 12,
+          semanticLabel: context.l10n.copy054,
+          labelFor: (v) => formatMoney(v.round(), currency: cur),
+          onChanged: _sending
+              ? null
+              : (v) {
+                  setState(() => _budget = v);
+                  _changed();
+                },
+        ),
+        Row(
+          children: <Widget>[
+            Text(
+              context.l10n.adsMinAmount(
+                formatMoney(card.minimumMinor, currency: cur),
+              ),
+              style: type.caption.copyWith(color: colors.textSecondary),
+            ),
+            const Spacer(),
+            Text(
+              context.l10n.adsMaxAmount(
+                formatMoney(max.round(), currency: cur),
+              ),
+              style: type.caption.copyWith(color: colors.textSecondary),
+            ),
+          ],
+        ),
+      ],
       const SizedBox(height: AppSpaceTokens.s12),
       Row(
         spacing: AppSpaceTokens.s8,
@@ -536,6 +607,13 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
         budgetMinor: budget.round(),
         estimate: _estimate,
         loading: _estimating && _estimate == null,
+        price: price,
+        credit: split,
+      ),
+      AdCreditNote(
+        currency: cur,
+        budgetMinor: budget.round(),
+        vatRateBps: _estimate?.vat.rateBps ?? 0,
       ),
       if (_error != null) ...<Widget>[
         const SizedBox(height: AppSpaceTokens.s8),
@@ -546,10 +624,17 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
       ],
     ];
     final boost = Button(
-      label: context.l10n.adsBoostFor(formatMoney(total, currency: cur)),
+      label: split.covers
+          ? context.l10n.adsBoostWithCredit
+          : context.l10n.adsBoostFor(
+              price ?? formatMoney(total, currency: cur),
+            ),
       expand: true,
       loading: _sending,
-      onPressed: _sending || _estimating ? null : _boost,
+      onPressed:
+          _sending || _estimating || (apple && !split.used && price == null)
+          ? null
+          : _boost,
     );
     if (widget.wide) {
       // The budget and dates beside the estimate where both fit.

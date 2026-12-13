@@ -6,7 +6,9 @@ import 'package:material_ui/material_ui.dart';
 /// AppSurface — the Figma card surface the frames use for grouped content
 /// (the Delete Account list, the Look Card): the surface fill, a hairline
 /// border and the large radius. With [onPressed] it is a tappable row that
-/// takes the pointer cursor, hover, pressed and focus states.
+/// takes the pointer cursor, hover, pressed and focus states. [selected] is
+/// the card open beside its list, on the accent tint; [edge] false draws the
+/// white card of the iPad panes with no edge line.
 class AppSurface extends StatelessWidget {
   const AppSurface({
     required this.child,
@@ -14,6 +16,8 @@ class AppSurface extends StatelessWidget {
     this.onPressed,
     this.semanticLabel,
     this.focusNode,
+    this.selected = false,
+    this.edge = true,
     super.key,
   });
 
@@ -24,6 +28,8 @@ class AppSurface extends StatelessWidget {
   final VoidCallback? onPressed;
   final String? semanticLabel;
   final FocusNode? focusNode;
+  final bool selected;
+  final bool edge;
 
   @override
   Widget build(BuildContext context) {
@@ -33,9 +39,9 @@ class AppSurface extends StatelessWidget {
 
     Widget surface() => DecoratedBox(
       decoration: BoxDecoration(
-        color: colors.bgSurface,
+        color: selected ? colors.accentTint : colors.bgSurface,
         borderRadius: radius,
-        border: Border.all(color: colors.lineHairline),
+        border: edge ? Border.all(color: colors.lineHairline) : null,
       ),
       child: Padding(padding: padding, child: child),
     );
@@ -46,6 +52,7 @@ class AppSurface extends StatelessWidget {
       onPressed: onPressed,
       focusNode: focusNode,
       semanticLabel: semanticLabel,
+      selected: selected ? true : null,
       builder: (context, state) => Stack(
         clipBehavior: Clip.none,
         children: <Widget>[
@@ -54,8 +61,8 @@ class AppSurface extends StatelessWidget {
             context,
             state,
             radius: radius,
-            layerInset: 1,
-            ringInset: 1,
+            layerInset: edge ? 1 : 0,
+            ringInset: edge ? 1 : 0,
           ),
         ],
       ),

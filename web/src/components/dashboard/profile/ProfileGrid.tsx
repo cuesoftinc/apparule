@@ -241,6 +241,15 @@ export function ProfileGrid({
               failed={more.loadMoreFailed}
               onLoadMore={more.loadMore}
               count={state.tiles.length}
+              skeleton={
+                <ul className={GRID} data-testid="profile-footer-skeleton">
+                  {Array.from({ length: 4 }, (_, index) => (
+                    <li key={index}>
+                      <GridTile skeleton />
+                    </li>
+                  ))}
+                </ul>
+              }
               testId="profile-footer"
             />
           ) : null}

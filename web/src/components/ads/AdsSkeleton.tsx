@@ -1,18 +1,9 @@
 "use client";
 
 // Loading skeletons of the console: bones in the loaded layout.
-import { Bone } from "@/components/ui/Skeleton";
+import { Bone, LineBone } from "@/components/ui/Skeleton";
 import clsx from "clsx";
 import { useT } from "@/i18n/I18nProvider";
-
-/** A text line's box at its line height, holding a bone of the given width. */
-export function LineBone({ line, bone }: { line: string; bone: string }) {
-  return (
-    <span className={clsx("flex items-center", line)}>
-      <Bone className={clsx("h-2.5", bone)} />
-    </span>
-  );
-}
 
 /** AdStats loading: a caption over a Title/24 figure, three across. */
 export function StatTilesSkeleton({ className }: { className?: string }) {

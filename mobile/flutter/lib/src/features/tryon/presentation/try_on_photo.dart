@@ -2,6 +2,7 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/confirm_sheet.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_image.dart';
@@ -25,14 +26,22 @@ const double kTryOnPhotoMaxWidth = 360;
 /// With a [height] the frame is that high and as wide as the room (the
 /// Measure tab's portrait, in the rectangle of its 3D stage).
 class TryOnPhotoFrame extends StatelessWidget {
-  const TryOnPhotoFrame({required this.child, this.height, super.key});
+  const TryOnPhotoFrame({
+    required this.child,
+    this.height,
+    this.bare = false,
+    super.key,
+  });
 
   final Widget child;
   final double? height;
 
+  /// No card: the child stands on the page's own ground.
+  final bool bare;
+
   @override
   Widget build(BuildContext context) {
-    final card = TryOnStageCard(child: child);
+    final card = bare ? child : TryOnStageCard(child: child);
     final fixed = height;
     return fixed == null
         ? Center(
@@ -79,6 +88,7 @@ class TryOnPhotoStage extends StatelessWidget {
     this.onImageFailed,
     this.height,
     this.fit = BoxFit.cover,
+    this.cutOut = false,
     this.platform,
     super.key,
   });
@@ -100,23 +110,34 @@ class TryOnPhotoStage extends StatelessWidget {
   /// A fixed frame height, in place of the portrait ratio.
   final double? height;
   final BoxFit fit;
+
+  /// The ready picture is the person alone, drawn on the page's ground with
+  /// no card (the Measure tab). A picture the server cut out (a PNG) shows
+  /// as is; an older opaque one has its edges feathered into the page.
+  final bool cutOut;
   final AppPlatform? platform;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final url = imageUrl;
+    final standing = cutOut && phase == TryOnPhotoPhase.ready && url != null;
     return TryOnPhotoFrame(
       height: height,
+      bare: standing,
       child: switch (phase) {
         TryOnPhotoPhase.ready when url != null => Semantics(
           label: semanticLabel,
           image: true,
-          child: SkeletonImage(
-            image: seedMediaImage(url),
-            fit: fit,
-            gapless: true,
-            onError: onImageFailed,
+          child: _Standing(
+            cutOut: standing,
+            transparent: isCutOutPicture(url),
+            child: SkeletonImage(
+              image: seedMediaImage(url),
+              fit: fit,
+              gapless: true,
+              onError: onImageFailed,
+            ),
           ),
         ),
         TryOnPhotoPhase.failed => _Message(
@@ -144,6 +165,58 @@ class TryOnPhotoStage extends StatelessWidget {
         ),
         _ => _Rendering(previousUrl: url, fit: fit),
       },
+    );
+  }
+}
+
+/// True for a picture the server cut out of its backdrop: a PNG (the older
+/// pictures are opaque JPEGs).
+bool isCutOutPicture(String url) =>
+    (Uri.tryParse(url)?.path ?? url).toLowerCase().endsWith('.png');
+
+/// The portrait on the page's ground: a cut-out as it is; an opaque picture
+/// with its four edges faded out, so no box shows until it is made again.
+class _Standing extends StatelessWidget {
+  const _Standing({
+    required this.cutOut,
+    required this.transparent,
+    required this.child,
+  });
+
+  final bool cutOut;
+  final bool transparent;
+  final Widget child;
+
+  static const List<Color> _fade = <Color>[
+    Color(0x00FFFFFF),
+    Color(0xFFFFFFFF),
+    Color(0xFFFFFFFF),
+    Color(0x00FFFFFF),
+  ];
+  static const List<double> _stops = <double>[0, 0.12, 0.88, 1];
+
+  Widget _feather(
+    Widget child,
+    AlignmentGeometry begin,
+    AlignmentGeometry end,
+  ) => ShaderMask(
+    blendMode: BlendMode.dstIn,
+    shaderCallback: (bounds) => LinearGradient(
+      begin: begin,
+      end: end,
+      colors: _fade,
+      stops: _stops,
+    ).createShader(bounds),
+    child: child,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    if (!cutOut || transparent) return child;
+    return _feather(
+      _feather(child, Alignment.centerLeft, Alignment.centerRight),
+      Alignment.topCenter,
+      Alignment.bottomCenter,
     );
   }
 }
@@ -376,49 +449,13 @@ class _ConsentBody extends StatelessWidget {
 Future<bool> showTryOnDeleteSheet(
   BuildContext context, {
   bool portrait = false,
-}) async {
-  final confirmed = await Sheet.show<bool>(
+}) {
+  final l10n = context.l10n;
+  return showConfirmSheet(
     context,
-    title: context.l10n.tryOnDeletePicture,
-    child: _DeleteBody(portrait: portrait),
+    title: l10n.tryOnDeletePicture,
+    body: portrait ? l10n.measurePortraitDeleteBody : l10n.tryOnDeleteBody,
+    confirmLabel: l10n.tryOnDeleteConfirm,
+    cancelLabel: l10n.tryOnDeleteCancel,
   );
-  return confirmed ?? false;
-}
-
-class _DeleteBody extends StatelessWidget {
-  const _DeleteBody({required this.portrait});
-
-  final bool portrait;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final colors = context.appColors;
-    final type = context.appType;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        Text(
-          portrait ? l10n.measurePortraitDeleteBody : l10n.tryOnDeleteBody,
-          textAlign: TextAlign.center,
-          style: type.body.copyWith(color: colors.textSecondary),
-        ),
-        const SizedBox(height: AppSpaceTokens.s16),
-        Button(
-          label: l10n.tryOnDeleteConfirm,
-          kind: ButtonKind.destructive,
-          expand: true,
-          onPressed: () => Navigator.of(context).pop(true),
-        ),
-        const SizedBox(height: AppSpaceTokens.s8),
-        Button(
-          label: l10n.tryOnDeleteCancel,
-          kind: ButtonKind.secondary,
-          expand: true,
-          onPressed: () => Navigator.of(context).pop(false),
-        ),
-      ],
-    );
-  }
 }

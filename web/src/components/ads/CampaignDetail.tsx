@@ -2,6 +2,7 @@
 
 // Campaign Detail pane (AD13): the status, the Spend Bar, the stats, the
 // Daily Chart, the details and the actions of one campaign.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -17,7 +18,6 @@ import { useAdCampaign } from "@/controllers/use-ads";
 import { formatCount } from "@/lib/format";
 import type { AdCampaign, AdReport } from "@/models/entities/ads";
 import { AdsHeaderAction } from "./AdsHeader";
-import { AdsPageHeader } from "./AdsPageHeader";
 import { AdsStateMessage } from "./AdsStateMessage";
 import { CampaignDetailSkeleton } from "./AdsSkeleton";
 import { AdStats } from "./AdStats";
@@ -29,34 +29,9 @@ import { formatReach, placementSummary } from "./ads-format";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 import { tNow } from "@/i18n/marker";
+import { NoticeRow } from "@/components/ui/NoticeRow";
 
 const ADS_HOME = "/dashboard/ads";
-
-function Notice({
-  icon: Icon,
-  tone,
-  title,
-  body,
-}: {
-  icon: IconComponent;
-  tone: "warn" | "accent";
-  title: string;
-  body: string;
-}) {
-  return (
-    <div className="flex items-center gap-3 border-b border-border px-3 pb-3 md:px-0">
-      <Icon
-        size={22}
-        aria-hidden
-        className={tone === "warn" ? "text-warn" : "text-accent"}
-      />
-      <div className="flex flex-col">
-        <p className="text-body font-semibold text-text">{title}</p>
-        <p className="text-caption text-text-2">{body}</p>
-      </div>
-    </div>
-  );
-}
 
 function DetailRow({
   icon: Icon,
@@ -121,14 +96,15 @@ export function CampaignDetailPane({
   );
 
   const header = (action?: ReactNode) => (
-    <AdsPageHeader
+    <PageHeader
       title={t("Campaign Detail")}
-      backHref={ADS_HOME}
-      backLabel={t("Back to campaigns")}
+      back={{
+        href: ADS_HOME,
+        label: t("Back to campaigns"),
+        hideFrom: "split",
+      }}
       action={action}
       headingLevel={2}
-      hideBackFrom="split"
-      className="px-2 md:px-0"
     />
   );
 
@@ -227,19 +203,23 @@ export function CampaignDetailPane({
           }
         />
         {campaign.status === "paused" ? (
-          <Notice
+          <NoticeRow
+            bare
+            flush
             icon={CircleAlert}
             tone="warn"
             title={t("Your ad is paused")}
-            body={t("People cannot see it until you resume.")}
+            line={t("People cannot see it until you resume.")}
           />
         ) : null}
         {campaign.status === "budget_used" ? (
-          <Notice
+          <NoticeRow
+            bare
+            flush
             icon={Bell}
             tone="accent"
             title={t("Your budget is used")}
-            body={t("Add budget to keep your ad running.")}
+            line={t("Add budget to keep your ad running.")}
           />
         ) : null}
         <div className="px-3 md:px-0">

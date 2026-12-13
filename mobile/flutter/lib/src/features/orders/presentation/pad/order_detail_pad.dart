@@ -8,14 +8,15 @@ import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
-import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/app_select.dart';
+import 'package:apparule/src/core/ui/app_surface.dart';
 import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/confirm_sheet.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
-import 'package:apparule/src/core/ui/timeline_connector.dart';
 import 'package:apparule/src/core/ui/trailing_cap.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
@@ -27,6 +28,7 @@ import 'package:apparule/src/features/orders/presentation/order_action_sheets.da
 import 'package:apparule/src/features/orders/presentation/order_clock_copy.dart';
 import 'package:apparule/src/features/orders/presentation/order_detail_view_model.dart';
 import 'package:apparule/src/features/orders/presentation/order_settlement_copy.dart';
+import 'package:apparule/src/features/orders/presentation/order_timeline.dart';
 import 'package:apparule/src/features/orders/presentation/orders_screen.dart';
 import 'package:apparule/src/features/orders/presentation/orders_view_model.dart';
 import 'package:apparule/src/features/orders/presentation/pad/orders_pad.dart';
@@ -266,13 +268,45 @@ class _OrderColumns extends StatelessWidget {
 class PadOrderDetailSkeleton extends StatelessWidget {
   const PadOrderDetailSkeleton({super.key});
 
+  static const Widget _step = Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: AppSpaceTokens.s16,
+    children: <Widget>[
+      Skeleton.block(width: 12, height: 12, round: true),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: AppSpaceTokens.s8,
+        children: <Widget>[
+          Skeleton.block(width: 160, height: 14),
+          Skeleton.block(width: 110, height: 12),
+        ],
+      ),
+    ],
+  );
+
+  static const Widget _detailRow = Row(
+    spacing: AppSpaceTokens.s16,
+    children: <Widget>[
+      Skeleton.block(width: 24, height: 24, radius: 6),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: AppSpaceTokens.s8,
+        children: <Widget>[
+          Skeleton.block(width: 180, height: 14),
+          Skeleton.block(width: 120, height: 12),
+        ],
+      ),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
+    final radii = context.appRadii;
     const lines = <Widget>[
       SizedBox(height: AppSpaceTokens.s4),
-      AppBone(height: 12, width: 180),
-      AppBone(height: 10, width: 120),
-      AppBone(height: 12, width: 80),
+      Skeleton.block(width: 180, height: 14),
+      Skeleton.block(width: 120, height: 12),
+      Skeleton.block(width: 80, height: 14),
     ];
     return _OrderColumns(
       physics: const NeverScrollableScrollPhysics(),
@@ -280,37 +314,76 @@ class PadOrderDetailSkeleton extends StatelessWidget {
       below: const Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpaceTokens.s16,
-        children: <Widget>[AppBone(height: 200), AppBone(height: 96)],
+        children: <Widget>[
+          AppSurface(
+            padding: EdgeInsets.all(AppLayoutTokens.cardPadding),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppSpaceTokens.s24,
+              children: <Widget>[
+                Skeleton.block(width: 140, height: 14),
+                _detailRow,
+                _detailRow,
+                _detailRow,
+                _detailRow,
+              ],
+            ),
+          ),
+        ],
       ),
       look: ({required fill}) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: AppSpaceTokens.s8,
         children: <Widget>[
           if (fill)
-            const Expanded(child: AppBone(height: double.infinity))
+            Expanded(
+              child: Skeleton.block(
+                width: double.infinity,
+                height: double.infinity,
+                radius: radii.md,
+              ),
+            )
           else
             const AspectRatio(
               aspectRatio: 4 / 5,
-              child: AppBone(height: double.infinity),
+              child: Skeleton.block(
+                width: double.infinity,
+                height: double.infinity,
+              ),
             ),
           ...lines,
         ],
       ),
-      story: const Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      story: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpaceTokens.s16,
         children: <Widget>[
-          AppBone(height: 10, width: 200),
-          AppBone(height: 10, width: 260),
-          SizedBox(height: AppSpaceTokens.s8),
-          AppBone(height: 10, width: 120),
-          AppBone(height: 10, width: 120),
-          AppBone(height: 10, width: 120),
-          AppBone(height: 10, width: 120),
-          AppBone(height: 10, width: 120),
-          AppBone(height: 10, width: 120),
-          SizedBox(height: AppSpaceTokens.s8),
-          AppBone(height: 52, width: 240),
+          const Row(
+            spacing: AppSpaceTokens.s12,
+            children: <Widget>[
+              Skeleton.block(width: 24, height: 24, radius: 6),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: AppSpaceTokens.s8,
+                  children: <Widget>[
+                    Skeleton.block(width: 200, height: 14),
+                    Skeleton.block(width: double.infinity, height: 12),
+                    Skeleton.block(width: 260, height: 12),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpaceTokens.s8),
+          const Skeleton.block(width: 100, height: 14),
+          for (var i = 0; i < 6; i++) _step,
+          Skeleton.block(
+            width: double.infinity,
+            height: 48,
+            radius: radii.pill,
+          ),
+          const Center(child: Skeleton.block(width: 160, height: 12)),
         ],
       ),
     );
@@ -361,7 +434,7 @@ class _OrderPage extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: AppLayoutTokens.blockGap),
-          _Timeline(order: order),
+          OrderTimeline(order: order, pad: true),
           const SizedBox(height: AppLayoutTokens.sectionGap),
           Align(
             alignment: AlignmentDirectional.centerStart,
@@ -438,7 +511,8 @@ class PadOrderLook extends StatelessWidget {
           ? SizedBox(key: mediaKey, width: double.infinity, child: photo)
           : AspectRatio(key: mediaKey, aspectRatio: 4 / 5, child: photo),
     );
-    return PadCard(
+    return AppSurface(
+      edge: false,
       padding: EdgeInsets.zero,
       onPressed: onPressed,
       semanticLabel: '${order.orderNumber} ${order.post.caption}',
@@ -516,7 +590,9 @@ class PadOrderSummary extends StatelessWidget {
         ? l10n.ordersDesignerLine(order.designer.username)
         : l10n.ordersCustomerLine(order.customer.username);
     final amount = order.displayAmountCents;
-    return PadCard(
+    return AppSurface(
+      edge: false,
+      padding: const EdgeInsets.all(AppLayoutTokens.cardPadding),
       onPressed: onPressed,
       semanticLabel: '${order.orderNumber} ${order.post.caption}',
       child: Row(
@@ -707,143 +783,6 @@ class _Notice extends StatelessWidget {
   }
 }
 
-/// The progress timeline: every event so far and the steps still to come.
-class _Timeline extends StatelessWidget {
-  const _Timeline({required this.order});
-
-  final Order order;
-
-  static const List<OrderStatus> _happyPath = <OrderStatus>[
-    OrderStatus.requested,
-    OrderStatus.quoted,
-    OrderStatus.paid,
-    OrderStatus.inProgress,
-    OrderStatus.shipped,
-    OrderStatus.delivered,
-  ];
-
-  static const Set<String> _errorKinds = <String>{
-    'declined',
-    'disputed',
-    'refunded',
-    'cancelled',
-  };
-
-  static const Set<OrderStatus> _settled = <OrderStatus>{
-    OrderStatus.delivered,
-    OrderStatus.refunded,
-    OrderStatus.declined,
-    OrderStatus.cancelled,
-  };
-
-  TimelineDotState _dotOf(OrderEvent event, {required bool last}) {
-    if (!last) return TimelineDotState.done;
-    if (_errorKinds.contains(event.kind) &&
-        order.status != OrderStatus.disputed) {
-      return TimelineDotState.current;
-    }
-    return _settled.contains(order.status)
-        ? TimelineDotState.done
-        : TimelineDotState.current;
-  }
-
-  String _label(BuildContext context, String kind) {
-    final l10n = context.l10n;
-    return switch (kind) {
-      'requested' => l10n.timelineRequested,
-      'quoted' => l10n.padTimelineQuoted,
-      'paid' => l10n.padTimelinePaid,
-      'in_progress' => l10n.padTimelineInProgress,
-      'shipped' => l10n.timelineShipped,
-      'delivered' => l10n.timelineDelivered,
-      'disputed' => l10n.padTimelineDisputed,
-      'declined' => l10n.timelineDeclined,
-      'refunded' => l10n.timelineRefunded,
-      'cancelled' => l10n.timelineCancelled,
-      final other => clockEventLabel(l10n, other) ?? other,
-    };
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final colors = context.appColors;
-    final type = context.appType;
-    final index = _happyPath.indexOf(order.status);
-    final pending = index < 0
-        ? const <OrderStatus>[]
-        : _happyPath.sublist(index + 1);
-
-    Widget row({
-      required TimelineDotState dot,
-      required String label,
-      required String meta,
-      required bool last,
-      bool strong = false,
-      bool dim = false,
-    }) {
-      return IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            TimelineConnector(state: dot, last: last),
-            const SizedBox(width: AppSpaceTokens.s12),
-            Expanded(
-              child: Padding(
-                padding: EdgeInsets.only(
-                  bottom: last ? 0 : AppLayoutTokens.blockGap,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      label,
-                      style: (strong ? type.bodyStrong : type.body).copyWith(
-                        color: dim ? colors.textSecondary : colors.textPrimary,
-                      ),
-                    ),
-                    Text(
-                      meta,
-                      style: type.caption.copyWith(
-                        color: colors.textSecondary,
-                        fontFeatures: const <FontFeature>[
-                          FontFeature.tabularFigures(),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    final events = order.events;
-    return Column(
-      children: <Widget>[
-        for (final (i, event) in events.indexed)
-          row(
-            dot: _dotOf(event, last: i == events.length - 1),
-            label: _label(context, event.kind),
-            meta: formatDateClock(event.createdAt),
-            strong: i == events.length - 1,
-            last: i == events.length - 1 && pending.isEmpty,
-          ),
-        for (final (i, status) in pending.indexed)
-          row(
-            dot: TimelineDotState.upcoming,
-            label: _label(context, status.wireName),
-            meta: l10n.timelinePending,
-            last: i == pending.length - 1,
-            dim: true,
-          ),
-      ],
-    );
-  }
-}
-
 /// The actions each state offers this side, under the timeline.
 class _Actions extends StatelessWidget {
   const _Actions({
@@ -864,27 +803,27 @@ class _Actions extends StatelessWidget {
   Future<void> _withdraw(BuildContext context) async {
     final l10n = context.l10n;
     final quoted = order.status == OrderStatus.quoted;
-    final confirmed = await showOrderConfirmSheet(
+    final confirmed = await showConfirmSheet(
       context,
       title: quoted ? l10n.rejectQuoteSheetTitle : l10n.withdrawSheetTitle,
       body: quoted ? l10n.rejectQuoteSheetBody : l10n.withdrawSheetBody,
       confirmLabel: quoted ? l10n.orderRejectQuote : l10n.orderWithdraw,
-      destructive: true,
     );
-    if ((confirmed ?? false) && context.mounted) {
+    if (confirmed && context.mounted) {
       await runAction(context, viewModel.withdraw);
     }
   }
 
   Future<void> _requestRefund(BuildContext context) async {
     final l10n = context.l10n;
-    final confirmed = await showOrderConfirmSheet(
+    final confirmed = await showConfirmSheet(
       context,
       title: l10n.requestRefundTitle,
       body: l10n.requestRefundBody(order.designer.username),
       confirmLabel: l10n.requestRefundButton,
+      destructive: false,
     );
-    if ((confirmed ?? false) && context.mounted) {
+    if (confirmed && context.mounted) {
       await runAction(
         context,
         () => viewModel.openDispute(DisputeReason.overdue),
@@ -894,13 +833,14 @@ class _Actions extends StatelessWidget {
 
   Future<void> _confirmDelivery(BuildContext context) async {
     final l10n = context.l10n;
-    final confirmed = await showOrderConfirmSheet(
+    final confirmed = await showConfirmSheet(
       context,
       title: l10n.confirmDeliveryTitle,
       body: l10n.confirmDeliveryBody(order.designer.username),
       confirmLabel: l10n.ordersConfirmDelivery,
+      destructive: false,
     );
-    if ((confirmed ?? false) && context.mounted) {
+    if (confirmed && context.mounted) {
       await runAction(context, viewModel.confirmDelivery);
     }
   }
@@ -1200,7 +1140,8 @@ class _Details extends StatelessWidget {
 
     // Each part is a card across the page, so the details use the pane's
     // width (C84); a wide card sets its measurements in two columns.
-    Widget card(String title, List<Widget> rows) => PadCard(
+    Widget card(String title, List<Widget> rows) => AppSurface(
+      edge: false,
       padding: const EdgeInsets.fromLTRB(
         AppLayoutTokens.cardPadding,
         AppLayoutTokens.itemGap,

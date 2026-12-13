@@ -2,16 +2,18 @@
 
 // Account and Data (B7): Download My Data, Measurement Vault, Connected
 // Accounts and Delete Account. The B4 rights links resolve here.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { useRouter } from "next/navigation";
 import { Ban, Link2, Ruler, Send } from "@/components/icons";
 import { Banner } from "@/components/ui/Banner";
 import { useToasts } from "../toast-context";
-import { PaneError, PaneHeader, RowsSkeleton } from "./PaneParts";
+import { RowsSkeleton } from "./PaneParts";
 import { GroupTitle, SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 const METHOD_LABEL = { google: "Google", apple: "Apple", email: "Email" };
 
@@ -42,15 +44,16 @@ export function AccountDataPane() {
       className="flex min-w-0 flex-1 flex-col"
       data-testid="account-pane"
     >
-      <PaneHeader
+      <PageHeader
         title={t("Account and Data")}
-        onBack={() => router.push(SETTINGS_HOME)}
-        hideBackOnWide
+        back={{ onBack: () => router.push(SETTINGS_HOME), hideFrom: "split" }}
+        headingLevel={2}
       />
       {settings.loading ? (
         <RowsSkeleton sections={[3, 1]} />
       ) : settings.error || !account ? (
-        <PaneError
+        <ErrorState
+          fill
           title={t("Couldn't load your account")}
           onRetry={() => void settings.reload()}
         />

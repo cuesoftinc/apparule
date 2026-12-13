@@ -5,7 +5,6 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/loading_state.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/features/profile/presentation/settings_view_model.dart';
@@ -86,7 +85,6 @@ class _DeleteConfirmScreenState extends ConsumerState<DeleteConfirmScreen> {
           if (armed != _armed) setState(() => _armed = armed);
         },
       ),
-      if (_deleting) LoadingState(label: l10n.deleteConfirmLoading),
     ];
     final actions = <Widget>[
       Button(

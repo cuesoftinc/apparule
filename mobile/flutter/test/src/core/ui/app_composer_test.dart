@@ -133,12 +133,11 @@ void main() {
         expect(find.bySemanticsLabel('Send message'), findsNothing);
       });
 
-      testWidgets('Sending shows the spinner and blocks a second send', (
+      testWidgets('Sending blocks a second send', (
         tester,
       ) async {
         controller.text = 'On its way';
         await pump(tester, state: AppComposerState.sending);
-        expect(find.byType(CircularProgressIndicator), findsOneWidget);
         await tester.tap(
           find.bySemanticsLabel('Send message'),
           warnIfMissed: false,

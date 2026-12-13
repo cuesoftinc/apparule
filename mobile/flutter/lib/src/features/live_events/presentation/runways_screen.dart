@@ -163,6 +163,7 @@ class _Loaded extends StatelessWidget {
       return PagedChildrenView<LiveStream>(
         state: page,
         notifier: notifier,
+        skeleton: const RunwayTilesSkeleton(),
         children: <Widget>[
           Padding(
             padding: const EdgeInsets.only(top: AppSpaceTokens.s4),
@@ -212,6 +213,7 @@ class _Loaded extends StatelessWidget {
     return PagedChildrenView<LiveStream>(
       state: page,
       notifier: notifier,
+      skeleton: const RunwayTilesSkeleton(),
       children: <Widget>[
         Padding(
           padding: const EdgeInsets.only(top: AppSpaceTokens.s4),
@@ -509,13 +511,16 @@ class _RunwaysSkeleton extends StatelessWidget {
           section: (index, span) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              const LiveSectionHeadSkeleton(),
+              const AppSectionHeadSkeleton(action: true),
               RunwayTilesSkeleton(across: span),
             ],
           ),
         )
-      else ...const <Widget>[LiveSectionHeadSkeleton(), RunwayTilesSkeleton()],
-      const LiveSectionHeadSkeleton(width: 120),
+      else ...const <Widget>[
+        AppSectionHeadSkeleton(action: true),
+        RunwayTilesSkeleton(),
+      ],
+      const AppSectionHeadSkeleton(action: true),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
         child: RunwayWeekGrid(

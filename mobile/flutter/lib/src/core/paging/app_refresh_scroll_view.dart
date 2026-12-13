@@ -1,11 +1,8 @@
+import 'package:apparule/src/core/paging/tick_spinner.dart';
 import 'package:apparule/src/core/ui/app_haptics.dart';
-import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
-import 'package:flutter/cupertino.dart'
-    show
-        CupertinoActivityIndicator,
-        CupertinoSliverRefreshControl,
-        RefreshIndicatorMode;
+import 'package:flutter/cupertino.dart' show CupertinoSliverRefreshControl;
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// How far from the end a list asks for its next page: one screen ahead.
@@ -13,9 +10,9 @@ bool nearEnd(ScrollMetrics metrics) =>
     metrics.extentAfter < metrics.viewportDimension;
 
 /// The scroll shell every feed, timeline and list uses: a [CustomScrollView]
-/// with the platform's own pull to refresh (the Cupertino control on iOS, the
-/// Material indicator on Android) and a near-end trigger that fires one screen
-/// before the last row, again each time the content grows while still near it.
+/// with the one pull to refresh both platforms share (Instagram's tick
+/// spinner) and a near-end trigger that fires one screen before the last row,
+/// again each time the content grows while still near it.
 ///
 /// [padding] is the content's base padding; the screen's header and bar
 /// insets are added to it ([appScrollPadding]).
@@ -28,6 +25,7 @@ class AppRefreshScrollView extends StatelessWidget {
     this.controller,
     this.reverse = false,
     this.screenInsets = true,
+    this.systemPadding = false,
     super.key,
   });
 
@@ -48,32 +46,60 @@ class AppRefreshScrollView extends StatelessWidget {
   /// for a list that already stands clear of them.
   final bool screenInsets;
 
+  /// Stands clear of the system padding the screen leaves, as a plain
+  /// ListView with no padding of its own does (below a floating header).
+  final bool systemPadding;
+
   @override
   Widget build(BuildContext context) {
-    final ios = AppPlatform.resolve(context).isIos;
+    final system = MediaQuery.paddingOf(context);
     final resolved =
-        (screenInsets ? appScrollPadding(context, padding) : padding).resolve(
-          Directionality.of(context),
-        );
+        (screenInsets
+                ? appScrollPadding(context, padding)
+                : systemPadding
+                ? padding.add(
+                    EdgeInsets.only(top: system.top, bottom: system.bottom),
+                  )
+                : padding)
+            .resolve(Directionality.of(context));
     final refresh = onRefresh;
     Future<void> refreshed() async {
       AppHaptics.light();
       await refresh!();
     }
 
-    final view = CustomScrollView(
+    final shell = CustomScrollView(
       controller: controller,
       reverse: reverse,
-      physics: ios
-          ? const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics())
-          : const AlwaysScrollableScrollPhysics(),
+      physics: const AlwaysScrollableScrollPhysics(
+        parent: BouncingScrollPhysics(),
+      ),
       slivers: <Widget>[
-        // First, as the Cupertino control needs to be: it reads the overscroll.
-        if (ios && refresh != null)
+        // First, as the control needs to be: it reads the overscroll. Its
+        // spinner is drawn one top inset lower, in the gap the pull opens
+        // between the screen's top bar and the content.
+        if (refresh != null)
           CupertinoSliverRefreshControl(
             onRefresh: refreshed,
-            builder: _cupertinoIndicator,
+            refreshTriggerPullDistance: triggerPull,
+            refreshIndicatorExtent: holdExtent,
+            builder: (context, mode, pulled, trigger, extent) =>
+                Transform.translate(
+                  offset: Offset(0, resolved.top),
+                  child: KeyedSubtree(
+                    key: const ValueKey('app-refresh-spinner'),
+                    child: tickRefreshBuilder(
+                      context,
+                      mode,
+                      pulled,
+                      trigger,
+                      extent,
+                    ),
+                  ),
+                ),
           ),
+        // The top inset scrolls with the content, so a bar that slides away
+        // leaves no band behind.
         SliverToBoxAdapter(child: SizedBox(height: resolved.top)),
         SliverPadding(
           padding: EdgeInsets.only(
@@ -85,43 +111,33 @@ class AppRefreshScrollView extends StatelessWidget {
         ),
       ],
     );
-    final shell = !ios && refresh != null
-        ? RefreshIndicator(
-            onRefresh: refreshed,
-            edgeOffset: resolved.top,
-            child: view,
-          )
-        : view;
-    final ask = onNearEnd;
+    // Rows drawn here need a Material ancestor wherever the list is placed.
+    final scroller = Material(type: MaterialType.transparency, child: shell);
+    final onEnd = onNearEnd;
+    // A scroll can end during layout (the content grew under the position);
+    // the page is asked for once the frame is done, never while it builds.
+    void ask() {
+      if (onEnd == null) return;
+      final phase = SchedulerBinding.instance.schedulerPhase;
+      if (phase == SchedulerPhase.persistentCallbacks) {
+        SchedulerBinding.instance.addPostFrameCallback((_) => onEnd());
+      } else {
+        onEnd();
+      }
+    }
+
     return NotificationListener<ScrollNotification>(
       onNotification: (n) {
-        if (ask != null && n.depth == 0 && nearEnd(n.metrics)) ask();
+        if (onEnd != null && n.depth == 0 && nearEnd(n.metrics)) ask();
         return false;
       },
       child: NotificationListener<ScrollMetricsNotification>(
         onNotification: (n) {
-          if (ask != null && n.depth == 0 && nearEnd(n.metrics)) ask();
+          if (onEnd != null && n.depth == 0 && nearEnd(n.metrics)) ask();
           return false;
         },
-        child: shell,
+        child: scroller,
       ),
     );
   }
-}
-
-Widget _cupertinoIndicator(
-  BuildContext context,
-  RefreshIndicatorMode mode,
-  double pulled,
-  double triggerDistance,
-  double indicatorExtent,
-) {
-  final progress = (pulled / triggerDistance).clamp(0.0, 1.0);
-  return Center(
-    child:
-        mode == RefreshIndicatorMode.refresh ||
-            mode == RefreshIndicatorMode.armed
-        ? const CupertinoActivityIndicator()
-        : CupertinoActivityIndicator.partiallyRevealed(progress: progress),
-  );
 }

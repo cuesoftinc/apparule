@@ -8,54 +8,18 @@
 // list column of a split page.
 import { ChevronLeft } from "@/components/icons";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import clsx from "clsx";
-import { AdsHeader } from "@/components/ads/AdsHeader";
 import {
   AppPage,
   PageHeader,
   PageState,
 } from "@/components/dashboard/page-scaffold";
+import { iconButtonClass } from "@/components/ui/IconButton";
 
 interface Back {
   label: string;
   href: string;
-}
-
-/**
- * The page's title row: the phone's own centred header (back arrow 16 px in,
- * an action on the right) under 744, the scaffold's left-aligned title with
- * the drill-in arrow and the actions from 744.
- */
-export function LivePageHeader({
-  title,
-  back,
-  action,
-}: {
-  title: string;
-  back: Back;
-  action?: ReactNode;
-}) {
-  const router = useRouter();
-  return (
-    <>
-      <AdsHeader
-        title={title}
-        backHref={back.href}
-        backLabel={back.label}
-        action={action}
-        bar
-        className="px-3 md:hidden"
-      />
-      <PageHeader
-        title={title}
-        hideOnPhone
-        back={{ label: back.label, onBack: () => router.push(back.href) }}
-        actions={action}
-      />
-    </>
-  );
 }
 
 /**
@@ -105,7 +69,7 @@ export function StatePage({
         data-state={state}
         className="flex flex-1 flex-col"
       >
-        <LivePageHeader title={title} back={back} />
+        <PageHeader title={title} back={back} />
         <LiveState>{children}</LiveState>
       </div>
     </AppPage>
@@ -144,7 +108,7 @@ export function ItemTitleRow({
         href={back.href}
         aria-label={back.label}
         className={clsx(
-          "grid size-10 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none md:-ms-4",
+          iconButtonClass("md", "default", "md:-ms-4"),
           phone === "hidden" && "max-md:hidden",
         )}
       >

@@ -23,11 +23,13 @@ import { useNotifications } from "@/controllers/use-notifications";
 import { usePost } from "@/controllers/use-post";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
-import { NotificationRow } from "@/components/ui/NotificationRow";
+import {
+  NotificationRow,
+  NotificationRowSkeleton,
+} from "@/components/ui/NotificationRow";
 import { PagedFooter } from "@/components/ui/PagedFooter";
 import { PostCard } from "@/components/ui/PostCard";
 import { useMediaQuery } from "@/components/reels/use-media-query";
-import { ListSkeleton } from "@/components/dashboard/settings/PaneParts";
 import {
   AppPage,
   PageHeader,
@@ -38,16 +40,9 @@ import { useToasts } from "../toast-context";
 import { postOf, routeOf } from "./notification-routes";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { SectionHead } from "@/components/ui/SectionHead";
 
 const SPLIT = "(min-width: 880px)";
-
-function SectionHead({ children }: { children: string }) {
-  return (
-    <h2 className="px-page pb-1 pt-4 text-body font-semibold text-text first:pt-4 md:first:pt-0">
-      {children}
-    </h2>
-  );
-}
 
 function PostPane({ postId }: { postId: string }) {
   const t = useT();
@@ -184,7 +179,8 @@ export function NotificationsView() {
     <AppPage fill={!listless}>
       <PageHeader
         title={t("Notifications")}
-        phoneBack={{
+        back={{
+          hideFrom: "md",
           label: N_("Back to home"),
           onBack: () => router.push("/dashboard"),
         }}
@@ -231,21 +227,41 @@ export function NotificationsView() {
               <>
                 {/* the loaded list's first head, so its rows load in place */}
                 <div aria-hidden="true">
-                  <SectionHead>{t("New")}</SectionHead>
+                  <SectionHead
+                    className="px-page pb-1 pt-4 md:first:pt-0"
+                    title={t("New")}
+                  />
                 </div>
-                <ListSkeleton rows={8} />
+                {[0, 1].map((i) => (
+                  <NotificationRowSkeleton key={i} />
+                ))}
+                <div aria-hidden="true">
+                  <SectionHead
+                    className="px-page pb-1 pt-4 md:first:pt-0"
+                    title={t("Earlier")}
+                  />
+                </div>
+                {[0, 1, 2, 3].map((i) => (
+                  <NotificationRowSkeleton key={i} />
+                ))}
               </>
             ) : (
               <>
                 {fresh.length > 0 ? (
                   <>
-                    <SectionHead>{t("New")}</SectionHead>
+                    <SectionHead
+                      className="px-page pb-1 pt-4 md:first:pt-0"
+                      title={t("New")}
+                    />
                     <ul className="flex flex-col">{fresh.map(row)}</ul>
                   </>
                 ) : null}
                 {earlier.length > 0 ? (
                   <>
-                    <SectionHead>{t("Earlier")}</SectionHead>
+                    <SectionHead
+                      className="px-page pb-1 pt-4 md:first:pt-0"
+                      title={t("Earlier")}
+                    />
                     <ul className="flex flex-col">{earlier.map(row)}</ul>
                   </>
                 ) : null}
@@ -255,6 +271,13 @@ export function NotificationsView() {
                   failed={loadMoreFailed}
                   onLoadMore={loadMore}
                   count={notifications.length}
+                  skeleton={
+                    <>
+                      <NotificationRowSkeleton />
+                      <NotificationRowSkeleton />
+                      <NotificationRowSkeleton />
+                    </>
+                  }
                   testId="notifications-footer"
                 />
               </>

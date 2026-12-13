@@ -39,6 +39,8 @@ import { IconControl, Segments, SideCard } from "./story-viewer-parts";
 import { usePrefersReducedMotion } from "@/components/reels/use-media-query";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { iconButtonClass } from "@/components/ui/IconButton";
+import { MenuItem } from "@/components/ui/Popover";
 
 const PHOTO_MS = 5000;
 const TICK_MS = 50;
@@ -574,7 +576,11 @@ function ViewerBody({
           type="button"
           aria-label={t("Close")}
           onClick={onClose}
-          className="absolute end-6 top-6 z-30 grid size-11 cursor-pointer place-items-center rounded-pill text-on-media-soft transition-colors duration-120 ease-standard hover:bg-on-media/10 hover:text-on-media active:bg-on-media/20 motion-reduce:transition-none"
+          className={iconButtonClass(
+            "md",
+            "on-media",
+            "absolute end-6 top-6 z-30",
+          )}
         >
           <X size={24} aria-hidden />
         </Pressable>
@@ -632,8 +638,6 @@ function StoryMenu({
   onReport: () => void;
 }) {
   const t = useT();
-  const item =
-    "flex h-11 w-full cursor-pointer items-center px-4 text-start text-body transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none";
   return (
     <div
       role="menu"
@@ -641,32 +645,11 @@ function StoryMenu({
       className="absolute end-4 top-16 z-30 w-56 overflow-hidden rounded-card bg-bg text-text shadow-lg"
     >
       {isOwn ? (
-        <Pressable
-          role="menuitem"
-          type="button"
-          className={item}
-          onClick={onViewers}
-        >
-          {t("Viewers")}
-        </Pressable>
+        <MenuItem label={t("Viewers")} onSelect={onViewers} />
       ) : (
-        <Pressable
-          role="menuitem"
-          type="button"
-          className={clsx(item, "text-error")}
-          onClick={onReport}
-        >
-          {t("Report Story")}
-        </Pressable>
+        <MenuItem label={t("Report Story")} onSelect={onReport} destructive />
       )}
-      <Pressable
-        role="menuitem"
-        type="button"
-        className={item}
-        onClick={onClose}
-      >
-        {t("Cancel")}
-      </Pressable>
+      <MenuItem label={t("Cancel")} onSelect={onClose} />
     </div>
   );
 }

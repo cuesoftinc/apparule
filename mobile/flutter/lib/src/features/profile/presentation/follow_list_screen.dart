@@ -6,14 +6,13 @@ import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/paging/paged_views.dart';
-import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/person_row.dart';
+import 'package:apparule/src/core/ui/person_row_skeleton.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
-import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/tabs.dart';
-import 'package:apparule/src/core/ui/user_row.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/domain/user_summary.dart';
@@ -132,21 +131,7 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
                       )),
                     ),
                   ),
-                  _ => ListView(
-                    padding: appScrollPadding(
-                      context,
-                      const EdgeInsets.symmetric(
-                        horizontal: AppLayoutTokens.pageMargin,
-                        vertical: AppSpaceTokens.s8,
-                      ),
-                    ),
-                    children: const <Widget>[
-                      _RowSkeleton(),
-                      _RowSkeleton(),
-                      _RowSkeleton(),
-                      _RowSkeleton(),
-                    ],
-                  ),
+                  _ => const _PeopleSkeleton(),
                 },
               ),
             ],
@@ -196,44 +181,43 @@ class _FollowList extends ConsumerWidget {
       final meta = row.isDesigner
           ? l10n.followListDesignerMeta(row.displayName)
           : row.displayName;
-      return UserRow(
+      return PersonRow(
         key: ValueKey<String>(row.username),
-        username: row.username,
+        name: row.username,
         meta: meta,
         image: seedMediaImageOrNull(row.avatarUrl),
         verified: row.verified,
-        trailing: !row.isDesigner
-            ? UserRowTrailing.none
-            : follows
-            ? UserRowTrailing.following
-            : UserRowTrailing.follow,
-        onTap: () =>
+        followLabel: l10n.exploreFollow,
+        followingLabel: l10n.exploreFollowing,
+        following: row.isDesigner ? follows : null,
+        onPressed: () =>
             PublicProfileRoute(username: row.username).push<void>(context),
         // Rollback + toast on failure ride runAction (CLASS 4) over
         // the controller's own overlay rollback.
-        onFollow: () => unawaited(
-          runAction(
-            context,
-            () => ref
-                .read(followGraphControllerProvider.notifier)
-                .setFollow(row.username, follow: true),
-          ),
-        ),
-        onFollowingTap: () async {
-          final confirmed = await showUnfollowConfirmSheet(
-            context,
-            username: row.username,
-            image: seedMediaImageOrNull(row.avatarUrl),
-          );
-          if (confirmed && context.mounted) {
-            await runAction(
-              context,
-              () => ref
-                  .read(followGraphControllerProvider.notifier)
-                  .setFollow(row.username, follow: false),
-            );
-          }
-        },
+        onFollowTap: follows
+            ? () async {
+                final confirmed = await showUnfollowConfirmSheet(
+                  context,
+                  username: row.username,
+                  image: seedMediaImageOrNull(row.avatarUrl),
+                );
+                if (confirmed && context.mounted) {
+                  await runAction(
+                    context,
+                    () => ref
+                        .read(followGraphControllerProvider.notifier)
+                        .setFollow(row.username, follow: false),
+                  );
+                }
+              }
+            : () => unawaited(
+                runAction(
+                  context,
+                  () => ref
+                      .read(followGraphControllerProvider.notifier)
+                      .setFollow(row.username, follow: true),
+                ),
+              ),
       );
     }
 
@@ -248,6 +232,7 @@ class _FollowList extends ConsumerWidget {
         onRefresh: refresh,
         onLoadMore: loadMore,
         onRetry: retry,
+        skeleton: const PersonRowSkeleton(),
         itemBuilder: (context, row, index) => person(context, index),
       );
     }
@@ -272,6 +257,7 @@ class _FollowList extends ConsumerWidget {
           onRefresh: refresh,
           onLoadMore: loadMore,
           onRetry: retry,
+          skeleton: _PeopleSkeletonLine(columns: columns),
           itemBuilder: (context, line, index) => Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: AppSpaceTokens.s24,
@@ -290,21 +276,46 @@ class _FollowList extends ConsumerWidget {
   }
 }
 
-/// The loading drawing of a [UserRow]: avatar and two lines.
-class _RowSkeleton extends StatelessWidget {
-  const _RowSkeleton();
+/// One line of the iPad columns of people, each a [PersonRowSkeleton].
+class _PeopleSkeletonLine extends StatelessWidget {
+  const _PeopleSkeletonLine({required this.columns});
+
+  final int columns;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    spacing: AppSpaceTokens.s24,
+    children: <Widget>[
+      for (var k = 0; k < columns; k++)
+        const Expanded(child: PersonRowSkeleton()),
+    ],
+  );
+}
+
+/// The list before its first page: people rows in the loaded list's own
+/// padding and columns, as many as fill the screen.
+class _PeopleSkeleton extends StatelessWidget {
+  const _PeopleSkeleton();
 
   @override
   Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.symmetric(vertical: AppSpaceTokens.s12),
-      child: Row(
-        spacing: AppSpaceTokens.s12,
-        children: <Widget>[
-          Skeleton(kind: SkeletonKind.avatar),
-          Expanded(child: Skeleton()),
-        ],
-      ),
+    const padding = EdgeInsets.symmetric(vertical: AppSpaceTokens.s8);
+    return LayoutBuilder(
+      builder: (context, box) {
+        final columns = isYouWide(context)
+            ? YouMetrics.columnsFor(
+                box.maxWidth,
+                min: YouMetrics.scaledMin(context, 340),
+              )
+            : 1;
+        return ListView.builder(
+          physics: const NeverScrollableScrollPhysics(),
+          padding: appScrollPadding(context, padding),
+          itemBuilder: (context, index) => columns == 1
+              ? const PersonRowSkeleton()
+              : _PeopleSkeletonLine(columns: columns),
+        );
+      },
     );
   }
 }

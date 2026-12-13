@@ -4,8 +4,9 @@
 // try-on provider (once), and delete their pictures of this look.
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
-import { VaultDialog } from "@/components/dashboard/vault/VaultDialog";
 import { tNow, N_ } from "@/i18n/marker";
+import { Sheet } from "@/components/ui/Sheet";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
 export const CONSENT_COPY = N_(
   "Your photo is sent to our try-on provider to make this picture. Only you can see it, and you can delete it any time.",
@@ -42,13 +43,15 @@ export function TryOnConsentDialog({
     }
   };
   return (
-    <VaultDialog
+    <Sheet
+      centered
+      bare
       open={open}
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
       title={title}
-      size="sm"
+      size="narrow"
       testId="try-on-consent"
     >
       <div className="flex flex-col gap-5 p-6">
@@ -74,7 +77,7 @@ export function TryOnConsentDialog({
           </Button>
         </div>
       </div>
-    </VaultDialog>
+    </Sheet>
   );
 }
 
@@ -93,44 +96,22 @@ export function TryOnDeleteDialog({
   onOpenChange: (open: boolean) => void;
   onConfirm: () => Promise<void>;
 }) {
-  const [busy, setBusy] = useState(false);
   return (
-    <VaultDialog
+    <ConfirmDialog
       open={open}
       onOpenChange={onOpenChange}
       title={tNow("Delete This Picture")}
-      size="sm"
+      body={body}
+      confirmLabel={tNow("Delete")}
+      destructive
       testId="try-on-delete"
-    >
-      <div className="flex flex-col gap-5 p-6">
-        <p className="text-body text-text">{body}</p>
-        <div className="flex flex-col gap-3 sm:flex-row-reverse">
-          <Button
-            kind="destructive"
-            className="flex-1"
-            loading={busy}
-            onClick={async () => {
-              setBusy(true);
-              try {
-                await onConfirm();
-              } finally {
-                setBusy(false);
-                onOpenChange(false);
-              }
-            }}
-          >
-            {tNow("Delete")}
-          </Button>
-          <Button
-            kind="secondary"
-            className="flex-1"
-            disabled={busy}
-            onClick={() => onOpenChange(false)}
-          >
-            {tNow("Cancel")}
-          </Button>
-        </div>
-      </div>
-    </VaultDialog>
+      onConfirm={async () => {
+        try {
+          await onConfirm();
+        } finally {
+          onOpenChange(false);
+        }
+      }}
+    />
   );
 }

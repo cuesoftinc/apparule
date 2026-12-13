@@ -5,10 +5,10 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
-import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/choice_row.dart';
+import 'package:apparule/src/core/ui/person_row.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/toast.dart';
@@ -416,31 +416,11 @@ class _BlockBodyState extends ConsumerState<_BlockBody> {
             icon: AppIcons.alertCircle,
             tone: BannerTone.error,
           ),
-        Row(
-          spacing: AppSpaceTokens.s12,
-          children: <Widget>[
-            Avatar(name: widget.name, image: widget.image, hairline: true),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: AppSpaceTokens.s2,
-                children: <Widget>[
-                  Text(
-                    widget.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: type.bodyStrong.copyWith(color: colors.textPrimary),
-                  ),
-                  Text(
-                    handle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: type.caption.copyWith(color: colors.textSecondary),
-                  ),
-                ],
-              ),
-            ),
-          ],
+        PersonRow(
+          name: widget.name,
+          meta: handle,
+          image: widget.image,
+          horizontalInset: 0,
         ),
         Text(
           l10n.blockSheetBody,

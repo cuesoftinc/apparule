@@ -8,10 +8,11 @@ import { useBlockedAccounts } from "@/controllers/use-moderation";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { useToasts } from "../toast-context";
-import { ListSkeleton, PaneError } from "./PaneParts";
+import { ListSkeleton } from "./PaneParts";
 import { GroupTitle } from "./SettingsRow";
 import { useT } from "@/i18n/I18nProvider";
 import { tNow } from "@/i18n/marker";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 export function BlockedAccountsSection() {
   const t = useT();
@@ -47,7 +48,8 @@ export function BlockedAccountsSection() {
       {loading ? (
         <ListSkeleton rows={3} />
       ) : error ? (
-        <PaneError
+        <ErrorState
+          fill
           title={t("Couldn’t load blocked accounts")}
           onRetry={() => void reload()}
         />

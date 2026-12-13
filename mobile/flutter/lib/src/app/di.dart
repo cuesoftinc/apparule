@@ -3,12 +3,15 @@ import 'package:apparule/src/core/data/persistence_service.dart';
 import 'package:apparule/src/core/data/reference_repository.dart';
 import 'package:apparule/src/core/data/reference_repository_api.dart';
 import 'package:apparule/src/core/data/reference_repository_fake.dart';
+import 'package:apparule/src/core/media/latest_photo_service.dart';
+import 'package:apparule/src/core/media/latest_photo_service_fake.dart';
 import 'package:apparule/src/core/sample/sample_viewer.dart';
 import 'package:apparule/src/core/sample/viewer_persona_provider.dart';
 import 'package:apparule/src/core/utils/app_flavor.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
 import 'package:apparule/src/features/ads/data/ads_repository_api.dart';
 import 'package:apparule/src/features/ads/data/ads_repository_fake.dart';
+import 'package:apparule/src/features/ads/data/iap_store.dart';
 import 'package:apparule/src/features/auth/data/age_consent_repository.dart';
 import 'package:apparule/src/features/auth/data/age_consent_repository_api.dart';
 import 'package:apparule/src/features/auth/data/age_consent_repository_fake.dart';
@@ -196,10 +199,11 @@ Dio _socialDio(Ref ref) {
 /// hardware); prod passes `CameraServiceLive` for the real viewfinder
 /// while its measurements still ride this fake set (a provider must not
 /// be overridden twice in one scope, hence the parameter rather than a
-/// second override). [mediaPickerService] is the C15 composer's device-
-/// picker seam on the same pattern — fake bundled samples here, the
-/// real `image_picker` sheet on prod. [measurementRepository] likewise
-/// lets tests seed the measurement fake differently (empty vault, zero
+/// second override). [latestPhotoService] is the story camera's
+/// gallery-tile photo seam on the same pattern. [mediaPickerService] is
+/// the C15 composer's device-picker seam, likewise: fake bundled samples
+/// here, the real `image_picker` sheet on prod. [measurementRepository]
+/// likewise lets tests seed the measurement fake differently (empty vault, zero
 /// processing delay);
 /// [postRepository]/[orderRepository]/[notificationRepository] let tests
 /// pin the fake's clock, empty its bundle, or switch the seeded viewer
@@ -220,6 +224,7 @@ List<Override> fakeRepositoryOverrides({
   CameraService? cameraService,
   BroadcastService? broadcastService,
   MediaPickerService? mediaPickerService,
+  LatestPhotoService? latestPhotoService,
   MeasurementRepository? measurementRepository,
   PostRepository? postRepository,
   OrderRepository? orderRepository,
@@ -240,6 +245,7 @@ List<Override> fakeRepositoryOverrides({
   LiveScaleRepository? liveScaleRepository,
   EventRepository? eventRepository,
   AdsRepository? adsRepository,
+  IapStore? iapStore,
   SafetyRepository? safetyRepository,
   TryOnRepository? tryOnRepository,
   PortraitRepository? portraitRepository,
@@ -307,6 +313,9 @@ List<Override> fakeRepositoryOverrides({
   ),
   mediaPickerServiceProvider.overrideWith(
     (ref) => mediaPickerService ?? MediaPickerServiceFake(),
+  ),
+  latestPhotoServiceProvider.overrideWith(
+    (ref) => latestPhotoService ?? LatestPhotoServiceFake(),
   ),
   postRepositoryProvider.overrideWith(
     // The default fake binds the persistence seam: the viewer's like/save
@@ -516,7 +525,11 @@ List<Override> fakeRepositoryOverrides({
             ? AdsRepositoryApi(dio: _socialDio(ref), store: store)
             : AdsRepositoryFake(
                 viewer: ref.watch(viewerPersonaProvider).username,
+                apple: isIosApp,
               )),
+  ),
+  iapStoreProvider.overrideWith(
+    (ref) => iapStore ?? (apiSocial ? IapStoreStoreKit() : IapStoreFake()),
   ),
   feedRepositoryProvider.overrideWith(
     (ref) =>

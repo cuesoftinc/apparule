@@ -10,8 +10,8 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/flat_list.dart' show AppSectionHead;
 import 'package:apparule/src/core/ui/header.dart';
-import 'package:apparule/src/core/ui/member_row.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
+import 'package:apparule/src/core/ui/person_row.dart';
 import 'package:apparule/src/core/ui/recipient_chip.dart';
 import 'package:apparule/src/core/ui/search_field.dart';
 import 'package:apparule/src/core/ui/sheet.dart' show Sheet, sheetCardWidth;
@@ -409,10 +409,10 @@ class _PeopleCardState extends ConsumerState<PeopleCard> {
             if ((!_designersOnly || p.isDesigner) &&
                 !widget.current.contains(p.username) &&
                 !_selected.any((s) => s.username == p.username))
-              MemberRow(
+              PersonRow(
                 key: ValueKey<String>(p.username),
                 name: p.displayName,
-                handle: p.isDesigner
+                meta: p.isDesigner
                     ? (p.city.isEmpty
                           ? l10n.sendToDesigner
                           : l10n.newMessageDesigner(p.city))

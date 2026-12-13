@@ -3,7 +3,6 @@
 // Pieces the wholesale order and sample screens share: the state pill, the
 // words for a refusal, and the note sheet the decisions ask through.
 import { useState } from "react";
-import clsx from "clsx";
 import { ApiError } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
 import { belowMinimumOf } from "@/controllers/use-wholesale-orders";
@@ -13,6 +12,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 import type { OrderState, SampleState } from "@/models/entities/trade";
+import { PillBadge, type PillTone } from "@/components/ui/StatusPill";
 
 /** The sizes a buyer picks from; the API takes any label. */
 export const SIZE_LABELS = ["XS", "S", "M", "L", "XL", "XXL"] as const;
@@ -29,29 +29,26 @@ const STATE_LABEL: Record<OrderState | SampleState, string> = {
   cancelled: N_("Cancelled"),
 };
 
-const STATE_TONE: Record<OrderState | SampleState, string> = {
-  requested: "bg-raised text-text-2-text",
-  accepted: "bg-fits-tint text-success-text",
-  approved: "bg-fits-tint text-success-text",
-  shipped: "bg-fits-tint text-success-text",
-  fulfilled: "bg-fits-tint text-success-text",
-  declined: "bg-error/14 text-error",
-  cancelled: "border border-border text-text-2-text",
+const STATE_TONE: Record<OrderState | SampleState, PillTone> = {
+  requested: "neutral",
+  accepted: "success",
+  approved: "success",
+  shipped: "success",
+  fulfilled: "success",
+  declined: "error",
+  cancelled: "outline",
 };
 
 export function StatePill({ state }: { state: OrderState | SampleState }) {
   const t = useT();
   return (
-    <span
+    <PillBadge
       data-testid="wholesale-state"
       data-state={state}
-      className={clsx(
-        "inline-flex h-6 shrink-0 items-center whitespace-nowrap rounded-pill px-2 text-micro font-semibold",
-        STATE_TONE[state],
-      )}
+      tone={STATE_TONE[state]}
     >
       {t(STATE_LABEL[state])}
-    </span>
+    </PillBadge>
   );
 }
 

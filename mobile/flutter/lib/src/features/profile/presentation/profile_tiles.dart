@@ -349,6 +349,8 @@ class ProfileTabSliver extends ConsumerWidget {
           ),
           PagedFooter<ProfileTileData>(
             state: state,
+            gridDelegate: photoGridDelegate(columns: _columns),
+            skeleton: const Skeleton(kind: SkeletonKind.tile),
             onRetry: () =>
                 unawaited(ref.read(profileTilesProvider(key).notifier).retry()),
           ),

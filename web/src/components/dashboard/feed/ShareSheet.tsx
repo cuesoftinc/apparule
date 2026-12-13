@@ -38,6 +38,7 @@ import { measurementsShareText } from "../vault/measurements-share";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 import { tNow } from "@/i18n/marker";
+import { MenuItem } from "@/components/ui/Popover";
 
 type SendStatus = "idle" | "sending" | "failed";
 
@@ -63,8 +64,6 @@ function subtitle(r: Recipient, designer: boolean): string {
 }
 
 const SECTION = "flex h-12 items-center px-1 text-body font-semibold text-text";
-const ROW_LINK =
-  "flex h-12 w-full cursor-pointer items-center gap-3 rounded-card px-1 text-start text-body text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none";
 
 export interface ShareSheetProps {
   post: Post | null;
@@ -298,28 +297,18 @@ export function ShareSheet({ post, onOpenChange, onCopied }: ShareSheetProps) {
               aria-label={t("Share outside the app")}
               className="mt-1 border-t border-border pt-1"
             >
-              <Pressable
-                type="button"
-                role="menuitem"
-                data-testid="share-link-only"
-                onClick={() => void copy(false)}
-                className={ROW_LINK}
-              >
-                <Link2 size={20} aria-hidden />
-
-                {t("Share Link")}
-              </Pressable>
-              <Pressable
-                type="button"
-                role="menuitem"
-                data-testid="share-link-with-measurements"
-                onClick={() => void copy(true)}
-                className={ROW_LINK}
-              >
-                <Ruler size={20} aria-hidden />
-
-                {t("Share Link + My Measurements")}
-              </Pressable>
+              <MenuItem
+                testId="share-link-only"
+                icon={Link2}
+                label={t("Share Link")}
+                onSelect={() => void copy(false)}
+              />
+              <MenuItem
+                testId="share-link-with-measurements"
+                icon={Ruler}
+                label={t("Share Link + My Measurements")}
+                onSelect={() => void copy(true)}
+              />
             </div>
           ) : (
             <div className="mt-1 flex flex-col gap-3 border-t border-border pt-3">

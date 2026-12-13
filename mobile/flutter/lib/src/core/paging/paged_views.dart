@@ -2,16 +2,27 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/paging/app_refresh_scroll_view.dart';
 import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/progress.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The foot of a paged list: a spinner while the next page loads, a retry when
-/// it failed, and nothing at the end (no "end of list" line).
+/// The foot of a paged list: [skeleton] (the rows or tiles the list is made
+/// of, in its own layout) while the next page loads, a retry when it failed,
+/// and nothing at the end (no "end of list" line). With a [gridDelegate] the
+/// skeleton is [skeletonCount] tiles in the grid's own columns.
 class PagedFooter<T> extends StatelessWidget {
-  const PagedFooter({required this.state, required this.onRetry, super.key});
+  const PagedFooter({
+    required this.state,
+    required this.onRetry,
+    required this.skeleton,
+    this.gridDelegate,
+    this.skeletonCount = 6,
+    super.key,
+  });
 
   final PagedState<T> state;
   final VoidCallback onRetry;
+  final Widget skeleton;
+  final SliverGridDelegate? gridDelegate;
+  final int skeletonCount;
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +37,17 @@ class PagedFooter<T> extends StatelessWidget {
         ),
       );
     } else if (state.loadingMore) {
-      child = const Center(child: AppSpinner(size: 22));
+      final grid = gridDelegate;
+      if (grid != null) {
+        return SliverGrid(
+          gridDelegate: grid,
+          delegate: SliverChildBuilderDelegate(
+            (context, index) => skeleton,
+            childCount: skeletonCount,
+          ),
+        );
+      }
+      return SliverToBoxAdapter(child: skeleton);
     } else {
       return const SliverToBoxAdapter(child: SizedBox.shrink());
     }
@@ -50,12 +71,14 @@ class PagedListView<T> extends StatelessWidget {
     required this.itemBuilder,
     required this.onLoadMore,
     required this.onRetry,
+    required this.skeleton,
     this.onRefresh,
     this.header,
     this.separatorBuilder,
     this.padding = EdgeInsets.zero,
     this.reverse = false,
     this.screenInsets = true,
+    this.systemPadding = false,
     this.controller,
     super.key,
   });
@@ -64,8 +87,13 @@ class PagedListView<T> extends StatelessWidget {
   final Widget Function(BuildContext context, T item, int index) itemBuilder;
   final Widget Function(BuildContext context, int index)? separatorBuilder;
   final bool screenInsets;
+  final bool systemPadding;
   final VoidCallback onLoadMore;
   final VoidCallback onRetry;
+
+  /// The loaded rows' own loading layout, drawn under the last row while the
+  /// next page loads.
+  final Widget skeleton;
   final Future<void> Function()? onRefresh;
   final Widget? header;
   final EdgeInsetsGeometry padding;
@@ -81,6 +109,7 @@ class PagedListView<T> extends StatelessWidget {
       reverse: reverse,
       padding: padding,
       screenInsets: screenInsets,
+      systemPadding: systemPadding,
       onRefresh: onRefresh,
       onNearEnd: _asks(state) ? onLoadMore : null,
       slivers: <Widget>[
@@ -101,7 +130,7 @@ class PagedListView<T> extends StatelessWidget {
                 : (count * 2 - 1).clamp(0, count * 2),
           ),
         ),
-        PagedFooter<T>(state: state, onRetry: onRetry),
+        PagedFooter<T>(state: state, onRetry: onRetry, skeleton: skeleton),
       ],
     );
   }
@@ -115,6 +144,7 @@ class PagedGridView<T> extends StatelessWidget {
     required this.gridDelegate,
     required this.onLoadMore,
     required this.onRetry,
+    required this.skeleton,
     this.onRefresh,
     this.header,
     this.padding = EdgeInsets.zero,
@@ -127,6 +157,10 @@ class PagedGridView<T> extends StatelessWidget {
   final SliverGridDelegate gridDelegate;
   final VoidCallback onLoadMore;
   final VoidCallback onRetry;
+
+  /// One tile's loading layout, drawn in the grid's columns while the next
+  /// page loads.
+  final Widget skeleton;
   final Future<void> Function()? onRefresh;
   final Widget? header;
   final EdgeInsetsGeometry padding;
@@ -147,7 +181,12 @@ class PagedGridView<T> extends StatelessWidget {
           childCount: state.items.length,
         ),
       ),
-      PagedFooter<T>(state: state, onRetry: onRetry),
+      PagedFooter<T>(
+        state: state,
+        onRetry: onRetry,
+        skeleton: skeleton,
+        gridDelegate: gridDelegate,
+      ),
     ],
   );
 }

@@ -65,6 +65,7 @@ class Campaign {
     this.pausedReason,
     this.paid = true,
     this.vat = AdVat.none,
+    this.paidVia,
     this.audience,
     this.ctaKey,
     this.mediaId,
@@ -101,11 +102,23 @@ class Campaign {
   /// VAT on the budget (C67), zero until the engine computes it.
   final AdVat vat;
 
+  /// How the budget was first paid (`paystack`, `stripe` or `apple_iap`).
+  final String? paidVia;
+
   /// The audience rule, the button key and the story photo's media id: what
   /// Edit Ad puts back in the form. Null on the sample campaigns.
   final AudienceDraft? audience;
   final String? ctaKey;
   final String? mediaId;
+
+  /// Paid with the App Store: Apple, not Apparule, returns what is unspent.
+  bool get paidWithApple => paidVia == 'apple_iap';
+
+  /// Paid with promotion credit alone.
+  bool get paidWithCredit => paidVia == 'promo_credit';
+
+  /// Its unspent budget comes back as promotion credit, never as money.
+  bool get returnsAsCredit => paidWithApple || paidWithCredit;
 
   int get remainingMinor => budgetMinor - spentMinor;
 
@@ -142,6 +155,7 @@ class Campaign {
     pausedReason: pausedReason,
     paid: paid,
     vat: vat,
+    paidVia: paidVia,
     audience: audience,
     ctaKey: ctaKey,
     mediaId: mediaId,
@@ -162,6 +176,7 @@ class Receipt {
     this.vat = AdVat.none,
     this.provider,
     this.pdfUrl,
+    this.creditMinor = 0,
   });
 
   final String campaignId;
@@ -177,8 +192,19 @@ class Receipt {
   final String? provider;
   final String? pdfUrl;
 
-  /// The budget and the VAT on top: what the advertiser paid.
-  int get totalMinor => amountMinor + vat.amountMinor;
+  /// The part of the budget promotion credit paid (all of [amountMinor] when
+  /// [paidWithCredit]).
+  final int creditMinor;
+
+  bool get paidWithCredit => provider == 'promo_credit';
+
+  /// The whole budget the receipt bought: the cash part and the credit part.
+  int get budgetMinor =>
+      paidWithCredit ? amountMinor : amountMinor + creditMinor;
+
+  /// What the advertiser paid in cash: the cash part and the VAT on top,
+  /// nothing for a payment the credit made.
+  int get totalMinor => paidWithCredit ? 0 : amountMinor + vat.amountMinor;
 }
 
 /// The audience estimate for a budget.
