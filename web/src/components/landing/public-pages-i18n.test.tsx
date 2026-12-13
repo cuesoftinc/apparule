@@ -3,13 +3,8 @@
 // page shows the language the visitor picked, and the picker on the page is the
 // same pick the dashboard keeps.
 import { beforeEach, describe, expect, it } from "vitest";
-import {
-  act,
-  configure,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { act, configure, screen, waitFor } from "@testing-library/react";
+import { render } from "./test-render";
 import { I18nProvider } from "@/i18n/I18nProvider";
 import { LOCALE_STORAGE_KEY, LOCALES, type Locale } from "@/i18n/config";
 import { ENGLISH, keyForEnglish } from "@/i18n/messages";

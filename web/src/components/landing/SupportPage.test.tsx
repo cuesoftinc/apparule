@@ -1,6 +1,7 @@
 // The support page: the Apparule Terms' own contact line, the deletion page and the legal pages.
 import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
+import { render } from "./test-render";
 import {
   DELETE_ACCOUNT_PATH,
   SUPPORT_EMAIL,

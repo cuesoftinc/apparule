@@ -8,6 +8,7 @@ import { FOOTER } from "./landing-content";
 import { CONTROL, ty } from "./landing-type";
 import { Reveal } from "./motion/Reveal";
 import { OPEN_SOURCE_FOOTER_COLUMN } from "./open-source-content";
+import { PublicTheme } from "./PublicTheme";
 import { Container } from "./parts";
 
 // Landing Footer (Figma): brand block and three link columns (Explore, Legal,
@@ -85,7 +86,7 @@ export function LandingFooter({
           from="fade"
           className={clsx(
             ty("caption"),
-            "flex flex-col justify-between gap-2 min-[744px]:flex-row",
+            "flex flex-col justify-between gap-2 min-[744px]:flex-row min-[744px]:items-center",
           )}
         >
           <p className="m-0 text-pretty">
@@ -105,6 +106,7 @@ export function LandingFooter({
             </a>
             {legal.after}
           </p>
+          <PublicTheme className="-ms-3 min-[744px]:ms-0 min-[744px]:-me-3" />
         </Reveal>
       </Container>
     </footer>

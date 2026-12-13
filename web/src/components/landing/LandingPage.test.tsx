@@ -1,7 +1,8 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
+import { render } from "./test-render";
 import { LandingPage } from "./LandingPage";
 import { StoreBadge, STORE_URLS } from "./StoreBadge";
 import { SCENE_SCRUB_CLASS, SCENE_STAGE_CLASS } from "./ScrollScenes";
@@ -108,12 +109,14 @@ describe("LandingPage", () => {
     // The Runway Walk clip's play button is the one real control until a
     // device carries a recording, whose control is the device's own; the
     // nav's Menu is the nav's own; each show's picture thumbnails in Fashion
-    // Weeks and Runways open its pictures full screen.
+    // Weeks and Runways open its pictures full screen; the footer's theme
+    // switch is the page's own setting.
     const buttons = [...container.querySelectorAll("button")].filter(
       (b) =>
         !b.hasAttribute("data-device-control") &&
         !b.closest("[data-picture-strip]") &&
-        !b.closest("nav"),
+        !b.closest("nav") &&
+        !b.closest("[data-testid=public-theme]"),
     );
     expect(buttons.map((b) => b.dataset.testid)).toEqual(["runway-play"]);
   });

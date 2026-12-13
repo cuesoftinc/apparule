@@ -4,7 +4,8 @@
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
+import { render } from "./test-render";
 import { DELETION_GRACE_DAYS } from "@/lib/account-deletion";
 import {
   DELETE_ACCOUNT_PATH,
