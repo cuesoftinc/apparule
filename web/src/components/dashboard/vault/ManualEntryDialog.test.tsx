@@ -82,7 +82,7 @@ describe("ManualEntryDialog", () => {
   it("switching to cm converts what was typed and keeps the same body", async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     render(<Dialog onSave={onSave} />);
-    fireEvent.click(screen.getByRole("button", { name: "cm" }));
+    fireEvent.click(screen.getByRole("radio", { name: "cm" }));
     expect(screen.getByTestId("manual-shoulder")).toHaveValue("38.1");
     expect(screen.getByTestId("manual-height-cm")).toHaveValue("173");
     fireEvent.click(screen.getByTestId("manual-save"));
@@ -178,7 +178,7 @@ describe("ManualEntryDialog", () => {
     fireEvent.change(screen.getByTestId("manual-weight-input"), {
       target: { value: "150" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "cm" }));
+    fireEvent.click(screen.getByRole("radio", { name: "cm" }));
     expect(screen.getByTestId("manual-weight-input")).toHaveValue("68");
     fireEvent.click(screen.getByTestId("manual-save"));
     await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
