@@ -11,6 +11,7 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -121,7 +122,8 @@ class ReviewsList extends ConsumerWidget {
       _ => const Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          AppBone(height: 72),
+          RatingSummarySkeleton(),
+          SizedBox(height: AppSpaceTokens.s12),
           ReviewCardSkeleton(),
           ReviewCardSkeleton(),
         ],
@@ -139,7 +141,7 @@ class ReviewsList extends ConsumerWidget {
     final children = <Widget>[
       switch (rating) {
         AsyncData(:final value) => RatingSummaryView(rating: value),
-        _ => const AppBone(height: 72),
+        _ => const RatingSummarySkeleton(),
       },
       const SizedBox(height: AppSpaceTokens.s12),
       for (final review in page.items)
@@ -244,12 +246,9 @@ class ReviewsEntry extends ConsumerWidget {
         ),
       ),
       AsyncError() => const SizedBox.shrink(),
-      _ => const Padding(
-        padding: EdgeInsets.symmetric(vertical: AppSpaceTokens.s12),
-        child: Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: AppBone(height: 16, width: 140),
-        ),
+      _ => Padding(
+        padding: const EdgeInsets.all(AppSpaceTokens.s12),
+        child: SkeletonTextLine(style: type.body, width: 140),
       ),
     };
   }

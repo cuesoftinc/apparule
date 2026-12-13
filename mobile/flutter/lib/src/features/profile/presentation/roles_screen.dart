@@ -61,10 +61,7 @@ class RolesScreen extends ConsumerWidget {
             onAction: () => ref.invalidate(myRolesProvider),
           ),
         ),
-        _ => const SingleChildScrollView(
-          physics: NeverScrollableScrollPhysics(),
-          child: AppFlatSkeleton(),
-        ),
+        _ => AppFlatListSkeleton(items: _loadingItems()),
       },
     );
   }
@@ -238,3 +235,15 @@ class _RolesBody extends ConsumerWidget {
 /// Whether [error] is the API refusing the organiser role for a minor.
 bool isOrganiserAgeRefusal(Object error) =>
     error is NoAccessError && error.reason == 'age_band';
+
+/// The loading drawing of the page: its heads and rows, as loaded.
+List<AppFlatSkeletonItem> _loadingItems() => <AppFlatSkeletonItem>[
+  AppFlatSkeletonItem.note(
+    body: true,
+    top: AppSpaceTokens.s8,
+  ),
+  AppFlatSkeletonItem.row(detail: true, end: AppFlatSkeletonEnd.toggle),
+  AppFlatSkeletonItem.row(detail: true, end: AppFlatSkeletonEnd.toggle),
+  AppFlatSkeletonItem.row(detail: true),
+  AppFlatSkeletonItem.row(detail: true),
+];

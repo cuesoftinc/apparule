@@ -54,10 +54,7 @@ class NotificationSettingsScreen extends ConsumerWidget {
             onAction: () => ref.invalidate(settingsViewModelProvider),
           ),
         ),
-        _ => const SingleChildScrollView(
-          physics: NeverScrollableScrollPhysics(),
-          child: AppFlatSkeleton(),
-        ),
+        _ => AppFlatListSkeleton(items: _loadingItems()),
       },
     );
   }
@@ -159,3 +156,23 @@ class _PrefsList extends ConsumerWidget {
     );
   }
 }
+
+/// The loading drawing of the page: its heads and rows, as loaded.
+List<AppFlatSkeletonItem> _loadingItems() => <AppFlatSkeletonItem>[
+  AppFlatSkeletonItem.head(),
+  AppFlatSkeletonItem.row(end: AppFlatSkeletonEnd.toggle),
+  AppFlatSkeletonItem.row(end: AppFlatSkeletonEnd.toggle),
+  AppFlatSkeletonItem.row(end: AppFlatSkeletonEnd.toggle),
+  AppFlatSkeletonItem.row(end: AppFlatSkeletonEnd.toggle),
+  AppFlatSkeletonItem.gap(AppLayoutTokens.blockGap),
+  AppFlatSkeletonItem.head(),
+  AppFlatSkeletonItem.row(end: AppFlatSkeletonEnd.toggle),
+  AppFlatSkeletonItem.row(end: AppFlatSkeletonEnd.toggle),
+  AppFlatSkeletonItem.gap(AppLayoutTokens.blockGap),
+  AppFlatSkeletonItem.head(),
+  AppFlatSkeletonItem.row(end: AppFlatSkeletonEnd.toggle),
+  AppFlatSkeletonItem.note(
+    top: AppLayoutTokens.itemGap,
+    bottom: AppLayoutTokens.sectionGap,
+  ),
+];

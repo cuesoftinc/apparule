@@ -3,6 +3,8 @@ import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/date_block.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -133,6 +135,56 @@ class NotificationRow extends StatelessWidget {
                     ),
                   ),
                 ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The loading drawing of a [NotificationRow]: the 80 px row with its 44
+/// avatar, the name line over two lines of sentence, and the 44 thumb, so
+/// the list keeps its rhythm when the rows land.
+class NotificationRowSkeleton extends StatelessWidget {
+  const NotificationRowSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final type = context.appType;
+    return ExcludeSemantics(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 80),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppLayoutTokens.pageMargin,
+            vertical: AppSpaceTokens.s12,
+          ),
+          child: Row(
+            spacing: AppSpaceTokens.s16,
+            children: <Widget>[
+              const Skeleton(kind: SkeletonKind.avatar),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: AppSpaceTokens.s2,
+                  children: <Widget>[
+                    SkeletonTextLine(style: type.name, width: 140),
+                    Column(
+                      children: <Widget>[
+                        SkeletonTextLine(style: type.caption),
+                        SkeletonTextLine(style: type.caption, width: 160),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              Skeleton.block(
+                width: 44,
+                height: 44,
+                radius: context.appRadii.xs,
+              ),
             ],
           ),
         ),

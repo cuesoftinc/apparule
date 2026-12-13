@@ -55,10 +55,7 @@ class AppearanceScreen extends ConsumerWidget {
             onAction: () => ref.invalidate(settingsViewModelProvider),
           ),
         ),
-        _ => const SingleChildScrollView(
-          physics: NeverScrollableScrollPhysics(),
-          child: AppFlatSkeleton(),
-        ),
+        _ => const _AppearanceSkeleton(),
       },
     );
   }
@@ -173,6 +170,78 @@ class _AppearanceBody extends ConsumerWidget {
               ),
             ]
           : <Widget>[for (final group in groupsFor(stacked: true)) ...group],
+    );
+  }
+}
+
+/// The loading drawing of the page: the heads and choice rows of
+/// [_AppearanceBody], stacked on a phone and in columns on an iPad window.
+class _AppearanceSkeleton extends StatelessWidget {
+  const _AppearanceSkeleton();
+
+  static List<List<AppFlatSkeletonItem>> _groups({required bool stacked}) =>
+      <List<AppFlatSkeletonItem>>[
+        <AppFlatSkeletonItem>[
+          AppFlatSkeletonItem.head(),
+          for (var i = 0; i < 3; i++)
+            AppFlatSkeletonItem.row(icon: false, end: AppFlatSkeletonEnd.check),
+        ],
+        <AppFlatSkeletonItem>[
+          AppFlatSkeletonItem.head(spaced: stacked),
+          for (var i = 0; i < 1 + appLanguageCodes.length; i++)
+            AppFlatSkeletonItem.row(icon: false, end: AppFlatSkeletonEnd.check),
+        ],
+        <AppFlatSkeletonItem>[
+          AppFlatSkeletonItem.head(spaced: stacked),
+          AppFlatSkeletonItem.row(
+            icon: false,
+            detail: true,
+            end: AppFlatSkeletonEnd.check,
+          ),
+          AppFlatSkeletonItem.row(icon: false, end: AppFlatSkeletonEnd.check),
+        ],
+      ];
+
+  @override
+  Widget build(BuildContext context) {
+    if (!isYouWide(context)) {
+      return AppFlatListSkeleton(
+        items: <AppFlatSkeletonItem>[
+          for (final g in _groups(stacked: true)) ...g,
+        ],
+      );
+    }
+    return ExcludeSemantics(
+      child: ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: appScrollPadding(context, EdgeInsets.zero),
+        children: <Widget>[
+          LayoutBuilder(
+            builder: (context, box) {
+              const minColumn = 260.0;
+              final stacked =
+                  YouMetrics.columnsFor(
+                    box.maxWidth,
+                    min: YouMetrics.scaledMin(context, minColumn),
+                  ) ==
+                  1;
+              return YouColumns(
+                minColumn: minColumn,
+                gap: 0,
+                children: <Widget>[
+                  for (final group in _groups(stacked: stacked))
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        for (final item in group) item.build(context),
+                      ],
+                    ),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
     );
   }
 }

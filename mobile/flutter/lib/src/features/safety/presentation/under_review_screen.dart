@@ -17,6 +17,7 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/step_indicator.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -169,7 +170,7 @@ class _UnderReviewScreenState extends ConsumerState<UnderReviewScreen> {
     if (AdaptiveMetrics.isLandscape(window)) {
       final copy = ready
           ? _Ready(item: _item, wide: true)
-          : const _Skeletons(wide: true);
+          : const _ReadySkeleton(wide: true);
       return AdaptiveMediaPage(
         topRow: header,
         ground: context.pageGround,
@@ -236,7 +237,10 @@ class _UnderReviewScreenState extends ConsumerState<UnderReviewScreen> {
                                   wide: true,
                                   part: _ReadyPart.status,
                                 )
-                              : const _Skeletons(wide: true),
+                              : const _ReadySkeleton(
+                                  wide: true,
+                                  part: _ReadyPart.status,
+                                ),
                         ),
                         const SizedBox(
                           width:
@@ -254,7 +258,10 @@ class _UnderReviewScreenState extends ConsumerState<UnderReviewScreen> {
                                   part: _ReadyPart.next,
                                 )
                               else
-                                const _NextSkeletons(),
+                                const _ReadySkeleton(
+                                  wide: true,
+                                  part: _ReadyPart.next,
+                                ),
                               const SizedBox(height: AppSpaceTokens.s24),
                               Padding(
                                 padding: const EdgeInsets.symmetric(
@@ -295,8 +302,12 @@ class _UnderReviewScreenState extends ConsumerState<UnderReviewScreen> {
       body: Builder(
         builder: (context) => switch (_page) {
           _Page.loading => ListView(
-            padding: appScrollPadding(context, EdgeInsets.zero),
-            children: const <Widget>[_Skeletons(), AppScreenTail()],
+            physics: const NeverScrollableScrollPhysics(),
+            padding: appScrollPadding(
+              context,
+              const EdgeInsets.only(top: AppSpaceTokens.s8),
+            ),
+            children: const <Widget>[_ReadySkeleton(), AppScreenTail()],
           ),
           _Page.ready => ListView(
             padding: appScrollPadding(
@@ -315,58 +326,176 @@ class _UnderReviewScreenState extends ConsumerState<UnderReviewScreen> {
   }
 }
 
-class _Skeletons extends StatelessWidget {
-  const _Skeletons({this.wide = false});
+/// The loading drawing of [_Ready], part for part: the banner row, the item's
+/// row (no thumbnail beside the picture), the step track, and the three "what
+/// happens next" lines, in the same paddings.
+class _ReadySkeleton extends StatelessWidget {
+  const _ReadySkeleton({this.wide = false, this.part = _ReadyPart.all});
 
-  /// Beside the picture on a medium or expanded window: no thumbnail.
   final bool wide;
+  final _ReadyPart part;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(AppLayoutTokens.pageMargin),
-    child: Column(
+  Widget build(BuildContext context) {
+    final type = context.appType;
+    final status = part != _ReadyPart.next;
+    final upNext = part != _ReadyPart.status;
+    Widget next(int lines) => Row(
       crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: AppSpaceTokens.s16,
+      spacing: AppSpaceTokens.s12,
       children: <Widget>[
-        const Skeleton.block(width: 320, height: 44, radius: 8),
-        Row(
-          spacing: AppSpaceTokens.s12,
-          children: <Widget>[
-            if (!wide) const Skeleton.block(width: 56, height: 56, radius: 8),
-            const Skeleton.block(width: 220, height: 14, radius: 6),
-          ],
+        const Skeleton.block(
+          width: AppIconTokens.sm,
+          height: AppIconTokens.sm,
+          radius: 6,
         ),
-        const Skeleton.block(width: 340, height: 3, radius: 2),
-        const Skeleton.block(width: 150, height: 12, radius: 6),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              for (var i = 0; i < lines; i++)
+                SkeletonTextLine(
+                  style: type.body,
+                  width: i == lines - 1 && lines > 1 ? 200 : null,
+                ),
+            ],
+          ),
+        ),
       ],
-    ),
-  );
-}
-
-/// The loading form of the "what happens next" column of a wide portrait
-/// page: its heading and the three lines.
-class _NextSkeletons extends StatelessWidget {
-  const _NextSkeletons();
-
-  @override
-  Widget build(BuildContext context) => const Padding(
-    padding: EdgeInsets.fromLTRB(
-      AppLayoutTokens.pageMargin,
-      AppSpaceTokens.s8,
-      AppLayoutTokens.pageMargin,
-      0,
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: AppSpaceTokens.s16,
-      children: <Widget>[
-        Skeleton.block(width: 140, height: 14, radius: 6),
-        Skeleton.block(width: 260, height: 12, radius: 6),
-        Skeleton.block(width: 240, height: 12, radius: 6),
-        Skeleton.block(width: 250, height: 12, radius: 6),
-      ],
-    ),
-  );
+    );
+    return ExcludeSemantics(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          if (status) ...<Widget>[
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s4),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(color: context.appColors.lineHairline),
+                  ),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppLayoutTokens.pageMargin,
+                    vertical: AppLayoutTokens.itemGap,
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: AppSpaceTokens.s12,
+                    children: <Widget>[
+                      const Skeleton.block(
+                        width: AppIconTokens.md,
+                        height: AppIconTokens.md,
+                        round: true,
+                      ),
+                      Expanded(
+                        child: Column(
+                          spacing: AppSpaceTokens.s2,
+                          children: <Widget>[
+                            SkeletonTextLine(
+                              style: type.bodyStrong,
+                              width: 180,
+                            ),
+                            Column(
+                              children: <Widget>[
+                                SkeletonTextLine(style: type.caption),
+                                SkeletonTextLine(
+                                  style: type.caption,
+                                  width: 200,
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppLayoutTokens.pageMargin,
+                AppLayoutTokens.itemGap,
+                AppLayoutTokens.pageMargin,
+                0,
+              ),
+              child: Row(
+                spacing: AppSpaceTokens.s12,
+                children: <Widget>[
+                  if (!wide)
+                    Skeleton.block(
+                      width: 56,
+                      height: 56,
+                      radius: context.appRadii.md,
+                    ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: AppSpaceTokens.s2,
+                      children: <Widget>[
+                        SkeletonTextLine(style: type.bodyStrong, width: 200),
+                        SkeletonTextLine(style: type.caption, width: 100),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppLayoutTokens.pageMargin,
+                AppLayoutTokens.blockGap,
+                AppLayoutTokens.pageMargin,
+                0,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: AppSpaceTokens.s8,
+                children: <Widget>[
+                  Row(
+                    spacing: AppSpaceTokens.s6,
+                    children: <Widget>[
+                      for (var i = 0; i < 2; i++)
+                        const Expanded(
+                          child: Skeleton.block(
+                            width: double.infinity,
+                            height: 3,
+                            radius: 2,
+                          ),
+                        ),
+                    ],
+                  ),
+                  SkeletonTextLine(style: type.body, width: 120),
+                ],
+              ),
+            ),
+          ],
+          if (upNext)
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                AppLayoutTokens.pageMargin,
+                status ? AppLayoutTokens.sectionGap : AppSpaceTokens.s8,
+                AppLayoutTokens.pageMargin,
+                0,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: AppSpaceTokens.s16,
+                children: <Widget>[
+                  SkeletonTextLine(style: type.bodyStrong, width: 140),
+                  next(2),
+                  next(1),
+                  next(1),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Which of the ready page's copy to draw: all of it, or one of the two

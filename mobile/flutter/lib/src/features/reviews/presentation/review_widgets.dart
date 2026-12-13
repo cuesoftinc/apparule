@@ -7,6 +7,8 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/progress.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
@@ -259,36 +261,58 @@ class ReviewCard extends StatelessWidget {
   }
 }
 
-/// A review at its loaded size: avatar row, two text lines and a photo row.
+/// A review before it loads, as [ReviewCard] lays it out: the 32 avatar with
+/// the name over the date and the stars, two lines of words, and the 44 tall
+/// action row, between the same 20 above and below and the hairline.
 class ReviewCardSkeleton extends StatelessWidget {
   const ReviewCardSkeleton({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.symmetric(vertical: AppLayoutTokens.blockGap),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: AppLayoutTokens.itemGap,
-        children: <Widget>[
-          Row(
-            spacing: AppSpaceTokens.s12,
-            children: <Widget>[
-              AppBone(height: 32, width: 32, circle: true),
-              Expanded(child: AppBone(height: 28)),
-              AppBone(height: 16, width: 88),
-            ],
+    final type = context.appType;
+    return ExcludeSemantics(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: AppLayoutTokens.blockGap),
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(color: context.appColors.lineHairline),
           ),
-          AppBone(height: 14),
-          AppBone(height: 14, width: 240),
-          Row(
-            spacing: AppSpaceTokens.s8,
-            children: <Widget>[
-              AppBone(height: 80, width: 80),
-              AppBone(height: 80, width: 80),
-            ],
-          ),
-        ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: AppLayoutTokens.itemGap,
+          children: <Widget>[
+            Row(
+              spacing: AppSpaceTokens.s12,
+              children: <Widget>[
+                const Skeleton.block(width: 32, height: 32, round: true),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      SkeletonTextLine(style: type.bodyStrong, width: 120),
+                      SkeletonTextLine(style: type.caption, width: 72),
+                    ],
+                  ),
+                ),
+                const Skeleton.block(width: 88, height: 16),
+              ],
+            ),
+            Column(
+              children: <Widget>[
+                SkeletonTextLine(style: type.body),
+                SkeletonTextLine(style: type.body, width: 240),
+              ],
+            ),
+            const SizedBox(
+              height: AppLayoutTokens.touchTarget,
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Skeleton.block(width: 64, height: 14),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -367,6 +391,59 @@ class RatingSummaryView extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The summary before it loads, as [RatingSummaryView] lays it out: the
+/// average over the stars and the count, and a bar for each star count.
+class RatingSummarySkeleton extends StatelessWidget {
+  const RatingSummarySkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final type = context.appType;
+    return ExcludeSemantics(
+      child: Row(
+        spacing: AppSpaceTokens.s20,
+        children: <Widget>[
+          Column(
+            children: <Widget>[
+              SkeletonTextLine(style: type.title, width: 48),
+              const Skeleton.block(width: 88, height: 16),
+              SkeletonTextLine(style: type.caption, width: 56),
+            ],
+          ),
+          Expanded(
+            child: Column(
+              spacing: AppSpaceTokens.s4,
+              children: <Widget>[
+                for (var n = 5; n >= 1; n--)
+                  Row(
+                    spacing: AppSpaceTokens.s8,
+                    children: <Widget>[
+                      SizedBox(
+                        width: 12,
+                        child: SkeletonTextLine(style: type.caption, width: 8),
+                      ),
+                      const Expanded(
+                        child: Skeleton.block(
+                          width: double.infinity,
+                          height: 6,
+                          radius: 3,
+                        ),
+                      ),
+                      SizedBox(
+                        width: 24,
+                        child: SkeletonTextLine(style: type.caption, width: 16),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

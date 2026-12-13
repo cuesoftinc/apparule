@@ -52,9 +52,15 @@ class BodySettingsScreen extends ConsumerWidget {
             onAction: () => ref.invalidate(settingsViewModelProvider),
           ),
         ),
-        _ => const SingleChildScrollView(
-          physics: NeverScrollableScrollPhysics(),
-          child: AppFlatSkeleton(),
+        _ => Builder(
+          builder: (context) => SingleChildScrollView(
+            physics: const NeverScrollableScrollPhysics(),
+            padding: appScrollPadding(
+              context,
+              const EdgeInsets.all(AppSpaceTokens.s16),
+            ),
+            child: const BodyChoicePickerSkeleton(),
+          ),
         ),
       },
     );

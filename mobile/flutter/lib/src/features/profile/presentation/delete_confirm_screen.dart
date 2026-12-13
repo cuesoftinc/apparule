@@ -86,7 +86,6 @@ class _DeleteConfirmScreenState extends ConsumerState<DeleteConfirmScreen> {
           if (armed != _armed) setState(() => _armed = armed);
         },
       ),
-      if (_deleting) LoadingState(label: l10n.deleteConfirmLoading),
     ];
     final actions = <Widget>[
       Button(

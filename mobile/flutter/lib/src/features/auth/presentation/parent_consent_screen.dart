@@ -265,10 +265,7 @@ class _ParentConsentScreenState extends ConsumerState<ParentConsentScreen>
               onAction: () => ref.invalidate(parentConsentStatusProvider),
             ),
           ),
-          _ => const SingleChildScrollView(
-            physics: NeverScrollableScrollPhysics(),
-            child: AppFlatSkeleton(),
-          ),
+          _ => AppFlatListSkeleton(items: _loadingItems()),
         },
       ),
       actions: <Widget>[
@@ -486,3 +483,20 @@ List<Widget> heldRows(
     ),
   ];
 }
+
+/// The loading drawing of the page: the banner, the sent-to row, the resend
+/// head and its two fields, as an account waiting on approval is shown.
+List<AppFlatSkeletonItem> _loadingItems() => <AppFlatSkeletonItem>[
+  AppFlatSkeletonItem.block(height: 84),
+  AppFlatSkeletonItem.row(
+    detail: true,
+    detailLines: 3,
+    end: AppFlatSkeletonEnd.none,
+  ),
+  AppFlatSkeletonItem.head(),
+  AppFlatSkeletonItem.field(bottom: AppSpaceTokens.s4 + AppSpaceTokens.s2),
+  AppFlatSkeletonItem.field(
+    helper: true,
+    top: AppSpaceTokens.s4 + AppSpaceTokens.s2,
+  ),
+];

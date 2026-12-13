@@ -19,7 +19,6 @@ import 'package:apparule/src/core/ui/follow_chip.dart';
 import 'package:apparule/src/core/ui/live_badge.dart';
 import 'package:apparule/src/core/ui/notification_row.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
-import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/clock.dart';
@@ -126,18 +125,28 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   }
 }
 
-/// The Figma `Notifications · Loading` frame: eight skeleton rows.
+/// The list before its first page: the "New" head over three rows, the
+/// "Earlier" head, then rows to the foot of the screen, in the loaded list's
+/// scroll padding.
 class _NotificationsSkeleton extends StatelessWidget {
   const _NotificationsSkeleton();
+
+  static const int _fresh = 3;
 
   @override
   Widget build(BuildContext context) {
     return ListView.builder(
       physics: const NeverScrollableScrollPhysics(),
-      padding: EdgeInsets.zero,
-      itemCount: 8,
-      itemBuilder: (context, index) =>
-          const SkeletonRow(kind: SkeletonRowKind.notification),
+      padding: appScrollPadding(context, EdgeInsets.zero),
+      itemBuilder: (context, index) {
+        if (index == 0 || index == _fresh + 2) {
+          return AppFlatSkeletonItem.head().build(context);
+        }
+        if (index == _fresh + 1) {
+          return const SizedBox(height: AppLayoutTokens.blockGap);
+        }
+        return const NotificationRowSkeleton();
+      },
     );
   }
 }
@@ -227,7 +236,7 @@ class _NotificationsBody extends ConsumerWidget {
         ),
         PagedFooter<AppNotification>(
           state: notifications,
-          skeleton: const SkeletonRow(kind: SkeletonRowKind.notification),
+          skeleton: const NotificationRowSkeleton(),
           onRetry: () => unawaited(model.retry()),
         ),
       ],

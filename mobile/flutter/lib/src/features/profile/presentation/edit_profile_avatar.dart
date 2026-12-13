@@ -8,8 +8,8 @@ import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/avatar_cropper.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
-import 'package:apparule/src/core/ui/progress.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
@@ -180,7 +180,6 @@ enum _Phase { idle, uploading, removing, failed }
 class _EditProfileAvatarState extends ConsumerState<EditProfileAvatar>
     with AutomaticKeepAliveClientMixin {
   _Phase _phase = _Phase.idle;
-  double _progress = 0;
   String? _error;
 
   /// The cropped square waiting on its upload (kept for Retry).
@@ -262,18 +261,12 @@ class _EditProfileAvatarState extends ConsumerState<EditProfileAvatar>
     if (path == null) return;
     setState(() {
       _phase = _Phase.uploading;
-      _progress = 0;
       _error = null;
     });
     try {
       await ref
           .read(editProfileViewModelProvider.notifier)
-          .setAvatar(
-            UploadSource(path),
-            onProgress: (fraction) {
-              if (mounted) setState(() => _progress = fraction);
-            },
-          );
+          .setAvatar(UploadSource(path));
       if (!mounted) return;
       _discardPending();
       setState(() => _phase = _Phase.idle);
@@ -323,40 +316,20 @@ class _EditProfileAvatarState extends ConsumerState<EditProfileAvatar>
     final l10n = context.l10n;
     final colors = context.appColors;
     final type = context.appType;
-    final pending = _pending;
-    // The chosen picture shows at once, under the progress, then the saved
-    // photo takes over.
-    final image = _phase == _Phase.uploading && pending != null
-        ? seedMediaImage(pending)
-        : seedMediaImageOrNull(
-            _phase == _Phase.removing ? null : widget.profile.avatarUrl,
-          );
+    final image = seedMediaImageOrNull(widget.profile.avatarUrl);
     const size = AvatarSize.s96;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        Stack(
-          alignment: Alignment.center,
-          children: <Widget>[
-            Avatar(name: widget.profile.displayName, size: size, image: image),
-            if (_busy)
-              Container(
-                width: size.dimension,
-                height: size.dimension,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: colors.bgGround.withValues(alpha: 0.6),
-                ),
-                child: AppSpinner(
-                  size: AppSpaceTokens.s40,
-                  value: _phase == _Phase.uploading && _progress > 0
-                      ? _progress
-                      : null,
-                ),
-              ),
-          ],
-        ),
+        // While a photo uploads or goes, the avatar is its own skeleton.
+        if (_busy)
+          Skeleton.block(
+            width: size.dimension,
+            height: size.dimension,
+            round: true,
+          )
+        else
+          Avatar(name: widget.profile.displayName, size: size, image: image),
         const SizedBox(height: AppSpaceTokens.s4),
         AppTapArea(
           onPressed: _busy ? null : () => unawaited(_change()),

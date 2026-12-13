@@ -11,7 +11,7 @@ import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
-import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_form.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -108,7 +108,7 @@ class _BlockedRowSkeleton extends StatelessWidget {
     lineGap: AppSpaceTokens.s2,
     trailing: SizedBox(
       height: AppLayoutTokens.touchTarget,
-      child: Center(child: Skeleton.block(width: 84, height: 36, radius: 12)),
+      child: Center(child: SkeletonButton(size: ButtonSize.sm, width: 84)),
     ),
   );
 }
