@@ -5446,5 +5446,9 @@
   "webText1717": "O teu retrato foi removido dos nossos servidores. Podes criar um novo quando quiseres.",
   "webParentNameRule": "Introduz o nome do teu pai ou encarregado de educação (2 a 80 carateres).",
   "webParentNameChars": "Usa letras, espaços, apóstrofos e hífenes no nome do teu pai ou encarregado de educação.",
-  "webParentOrGuardian": "Pai ou encarregado de educação"
+  "webParentOrGuardian": "Pai ou encarregado de educação",
+  "webSearchBanks": "Procurar bancos",
+  "webCheckingPaystack": "A verificar esta conta com a Paystack…",
+  "webReadDesignerTerms": "Ler os termos para designers",
+  "webOpenOrdersBlockDelete": "Conclua ou cancele os seus pedidos em aberto antes de eliminar a sua conta."
 }

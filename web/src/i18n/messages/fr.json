@@ -5446,5 +5446,9 @@
   "webText1717": "Votre portrait est supprimé de nos serveurs. Vous pouvez en créer un nouveau à tout moment.",
   "webParentNameRule": "Saisissez le nom de votre parent ou tuteur (2 à 80 caractères).",
   "webParentNameChars": "Utilisez des lettres, des espaces, des apostrophes et des traits d’union dans le nom de votre parent ou tuteur.",
-  "webParentOrGuardian": "Parent ou tuteur"
+  "webParentOrGuardian": "Parent ou tuteur",
+  "webSearchBanks": "Rechercher une banque",
+  "webCheckingPaystack": "Vérification de ce compte auprès de Paystack…",
+  "webReadDesignerTerms": "Lire les conditions des créateurs",
+  "webOpenOrdersBlockDelete": "Terminez ou annulez vos commandes en cours avant de supprimer votre compte."
 }

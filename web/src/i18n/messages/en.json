@@ -5446,5 +5446,9 @@
   "webText1717": "Your portrait is removed from our servers. You can make a new one any time.",
   "webParentNameRule": "Enter your parent or guardian's name (2 to 80 characters).",
   "webParentNameChars": "Use letters, spaces, apostrophes and hyphens in your parent or guardian's name.",
-  "webParentOrGuardian": "Parent or Guardian"
+  "webParentOrGuardian": "Parent or Guardian",
+  "webSearchBanks": "Search banks",
+  "webCheckingPaystack": "Checking this account with Paystack…",
+  "webReadDesignerTerms": "Read the Designer terms",
+  "webOpenOrdersBlockDelete": "Finish or cancel your open orders before deleting your account."
 }

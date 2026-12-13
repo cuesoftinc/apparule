@@ -5446,5 +5446,9 @@
   "webText1717": "أُزيلت صورتك الشخصية من خوادمنا. يمكنك إنشاء صورة جديدة في أي وقت.",
   "webParentNameRule": "أدخل اسم والدك أو وصيّك (من حرفين إلى 80 حرفًا).",
   "webParentNameChars": "استخدم الحروف والمسافات والفواصل العليا والواصلات في اسم والدك أو وصيّك.",
-  "webParentOrGuardian": "الوالد أو الوصي"
+  "webParentOrGuardian": "الوالد أو الوصي",
+  "webSearchBanks": "ابحث عن بنك",
+  "webCheckingPaystack": "جارٍ التحقق من هذا الحساب لدى Paystack…",
+  "webReadDesignerTerms": "اقرأ شروط المصممين",
+  "webOpenOrdersBlockDelete": "أنهِ طلباتك المفتوحة أو ألغها قبل حذف حسابك."
 }
