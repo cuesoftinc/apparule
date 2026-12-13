@@ -87,7 +87,13 @@ Future<void> _waitFor(
   final stop = DateTime.now().add(Duration(milliseconds: timeoutMs));
   while (finder.evaluate().isEmpty) {
     if (DateTime.now().isAfter(stop)) {
-      throw StateError('not found: $finder');
+      final shown = find
+          .byType(Text)
+          .evaluate()
+          .map((e) => (e.widget as Text).data)
+          .whereType<String>()
+          .join(' | ');
+      throw StateError('not found: $finder; on screen: $shown');
     }
     await _wait(tester, 100);
   }
@@ -186,12 +192,17 @@ Future<void> _measurements(WidgetTester tester, String clip) async {
   _mark(clip, 'START');
   await _wait(tester, 1000);
   await _tap(tester, find.bySemanticsLabel('Take Photo'));
-  await _waitFor(tester, find.text('Save to Vault'));
+  await _waitFor(tester, find.text('Your Measurements'));
   await _wait(tester, 1600);
-  await _scroll(tester, 280, 1000, const Offset(200, 500));
-  await _wait(tester, 600);
-  await _tap(tester, find.text('Save to Vault'));
-  await _waitFor(tester, find.text('Measured Today'));
+  // the page ends with its Save to Vault button (#685): scroll down to it
+  final save = find.bySemanticsLabel(RegExp('Save to Vault'));
+  for (var i = 0; i < 6 && save.hitTestable().evaluate().isEmpty; i++) {
+    await _scroll(tester, 280, 1000, const Offset(200, 500));
+    await _wait(tester, 400);
+  }
+  await _wait(tester, 400);
+  await _tap(tester, save.hitTestable());
+  await _waitFor(tester, find.bySemanticsLabel(RegExp('Measured Today')));
   await _wait(tester, 1000);
   _mark(clip, 'END');
 }

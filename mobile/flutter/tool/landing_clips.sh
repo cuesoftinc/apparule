@@ -6,10 +6,14 @@
 set -e
 OUT=${1:?out dir}; W=$(mktemp -d ~/work/landing-clips.XXXXXX); GO=/private/tmp/landing-clips.go
 export PATH=$HOME/fvm/versions/3.44.7/bin:$PATH
-U=$(xcrun simctl create "Landing clips iPhone 17 Pro" com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro com.apple.CoreSimulator.SimRuntime.iOS-27-2)
-cleanup() { [ -n "$TP" ] && kill $TP 2>/dev/null; [ -n "$RP" ] && kill -INT $RP 2>/dev/null; xcrun simctl shutdown $U 2>/dev/null; xcrun simctl delete $U; rm -f $GO; rm -rf $W; }
+# the one reused iPhone, never a new device per run
+NAME="Apparule iPhone"
+U=$(xcrun simctl list devices | grep "$NAME" | grep -oE "[0-9A-F-]{36}" | head -1)
+[ -z "$U" ] && U=$(xcrun simctl create "$NAME" com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro com.apple.CoreSimulator.SimRuntime.iOS-27-2)
+cleanup() { pkill -INT -f "simctl io $U recordVideo" 2>/dev/null; [ -n "$TP" ] && kill $TP 2>/dev/null; [ -n "$RP" ] && kill -INT $RP 2>/dev/null; rm -f $GO; cp $W/test.log ~/work/landing-clips-test.log 2>/dev/null; rm -rf $W; }
 trap cleanup EXIT
-xcrun simctl boot $U; xcrun simctl bootstatus $U -b >/dev/null
+exec 3>&1; echo "work dir $W"
+xcrun simctl bootstatus $U -b >/dev/null
 xcrun simctl status_bar $U override --time "9:41" --dataNetwork 5g --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --operatorName "" --batteryState discharging --batteryLevel 100
 rm -f $GO
 flutter test integration_test/landing_clips_test.dart -d $U --flavor dev --dart-define=CLIPS_GO=$GO > $W/test.log 2>&1 &

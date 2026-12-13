@@ -16,6 +16,8 @@ import 'package:material_ui/material_ui.dart';
 /// qc-hint (QCHintChip slot, first-failure-only).
 enum CaptureGuide { searching, ready, aligned, countdown, qcHint }
 
+const bool _landingBare = bool.fromEnvironment('LANDING_BARE');
+
 /// CaptureOverlay — the guide drawn over the camera viewport, after the
 /// Figma `Art · Camera View` (27:331): an unscrimmed viewport on a rounded
 /// hairline card, four 24 px corner marks in the secondary text colour, a
@@ -109,7 +111,8 @@ class CaptureOverlay extends StatelessWidget {
         ),
         // Below the over-media bar and clear of the notch (Alignment y =
         // 2 * 0.175 - 1).
-        if (guide == CaptureGuide.searching || guide == CaptureGuide.ready)
+        if (!_landingBare &&
+            (guide == CaptureGuide.searching || guide == CaptureGuide.ready))
           Align(
             alignment: card ? Alignment.topCenter : const Alignment(0, -0.65),
             child: Padding(
@@ -125,7 +128,9 @@ class CaptureOverlay extends StatelessWidget {
               ),
             ),
           ),
-        if (tooDark)
+        if (_landingBare)
+          const SizedBox.shrink()
+        else if (tooDark)
           Align(
             alignment: Alignment.bottomCenter,
             child: Padding(
