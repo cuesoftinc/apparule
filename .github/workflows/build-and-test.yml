@@ -1145,6 +1145,11 @@ jobs:
       - name: Analyze
         run: flutter analyze --fatal-infos
 
+      # The store preflight's sample-data scan, run on every change so a fake
+      # outside a _fake.dart file fails here instead of at a store release.
+      - name: No sample data on prod paths
+        run: dart run tool/store/check_sample_reach.dart
+
       - name: Test
         run: flutter test
 
