@@ -163,7 +163,7 @@ export function LandingButton({
           name="chevron-right"
           size={20}
           ink="text-ln-accent-pressed"
-          className="transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none"
+          className="transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none rtl:group-hover:-translate-x-0.5"
         />
       ) : null}
     </a>

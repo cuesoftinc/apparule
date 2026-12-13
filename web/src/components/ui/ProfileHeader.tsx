@@ -23,6 +23,8 @@ import type { ReactNode } from "react";
 import { useT } from "@/i18n/I18nProvider";
 
 export interface ProfileStat {
+  /** Names the stat in tests; the lower-cased label when absent. */
+  id?: string;
   label: string;
   figure: number;
   /** Absent: the stat is plain text (Looks). */
@@ -68,6 +70,31 @@ function ActionButton({ action }: { action: ProfileAction }) {
     >
       {action.label}
     </Button>
+  );
+}
+
+const URL_IN_TEXT = /(https?:\/\/[^\s]+)/g;
+
+/** A bio's web addresses as links, the rest as text. */
+function LinkedText({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(URL_IN_TEXT).map((part, i) =>
+        i % 2 === 1 ? (
+          <a
+            key={i}
+            href={part}
+            target="_blank"
+            rel="noopener noreferrer nofollow"
+            className="cursor-pointer font-semibold text-link hover:underline"
+          >
+            {part.replace(/^https?:\/\//, "").replace(/\/$/, "")}
+          </a>
+        ) : (
+          part
+        ),
+      )}
+    </>
   );
 }
 
@@ -130,11 +157,14 @@ export function ProfileHeader({
         )}
         <ul className="flex min-w-0 flex-1 items-center md:col-start-2 md:row-start-1 md:flex-none md:gap-2 md:-ms-3">
           {stats.map((stat) => (
-            <li key={stat.label} className="min-w-0 flex-1 md:flex-none">
+            <li
+              key={stat.id ?? stat.label}
+              className="min-w-0 flex-1 md:flex-none"
+            >
               {stat.onClick ? (
                 <Pressable
                   type="button"
-                  data-testid={`stat-${stat.label.toLowerCase()}`}
+                  data-testid={`stat-${stat.id ?? stat.label.toLowerCase()}`}
                   onClick={stat.onClick}
                   aria-label={`${formatCount(stat.figure)} ${translateMarked(stat.label)}`}
                   className="flex h-11 w-full cursor-pointer flex-col items-center justify-center gap-0.5 rounded-card transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none md:flex-row md:items-baseline md:gap-1.5 md:px-3"
@@ -143,7 +173,7 @@ export function ProfileHeader({
                 </Pressable>
               ) : (
                 <div
-                  data-testid={`stat-${stat.label.toLowerCase()}`}
+                  data-testid={`stat-${stat.id ?? stat.label.toLowerCase()}`}
                   className="flex h-11 w-full flex-col items-center justify-center gap-0.5 md:flex-row md:items-baseline md:gap-1.5 md:px-3"
                 >
                   <StatBody stat={stat} />
@@ -162,7 +192,7 @@ export function ProfileHeader({
         </div>
         {bio ? (
           <p className="line-clamp-3 text-body leading-[21px] text-text">
-            {bio}
+            <LinkedText text={bio} />
           </p>
         ) : null}
         {meta ? (

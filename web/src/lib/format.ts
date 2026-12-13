@@ -242,8 +242,9 @@ export function formatAgo(iso: string, now: Date = new Date()): string {
   }
   const days = Math.floor(ms / (24 * 60 * 60 * 1000));
   if (days <= 0) {
-    const hours = Math.floor(ms / (60 * 60 * 1000));
-    return hours <= 0 ? "now" : `${hours}h`;
+    const minutes = Math.floor(ms / 60_000);
+    if (minutes < 1) return "now";
+    return minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h`;
   }
   if (days < 7) return `${days}d`;
   if (days < 30) return `${Math.floor(days / 7)}w`;

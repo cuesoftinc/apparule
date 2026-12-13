@@ -26,6 +26,11 @@ vi.mock("@/models/repositories/profiles-repo", () => ({
   },
 }));
 
+const shopGet = vi.fn();
+vi.mock("@/models/repositories/shop-repo", () => ({
+  shopRepo: { get: (...a: unknown[]) => shopGet(...a) },
+}));
+
 const postGet = vi.fn();
 vi.mock("@/models/repositories/posts-repo", () => ({
   postsRepo: {
@@ -40,6 +45,7 @@ import {
   postTile,
   reelTile,
   useFollowList,
+  useHasShop,
   useProfileTiles,
   usePublicProfile,
 } from "./use-public-profile";
@@ -409,5 +415,22 @@ describe("profile paging", () => {
     act(() => result.current.more.loadMore());
     await waitFor(() => expect(result.current.rows).toHaveLength(2));
     expect(profileFollowers).toHaveBeenLastCalledWith("amara.designs", "c2");
+  });
+});
+
+describe("useHasShop", () => {
+  beforeEach(() => shopGet.mockReset());
+
+  it("never asks for the shop of an account that is not a designer", () => {
+    const { result } = renderHook(() => useHasShop("shopper.one", false));
+    expect(shopGet).not.toHaveBeenCalled();
+    expect(result.current).toBe(false);
+  });
+
+  it("asks a designer's profile for its connected shop", async () => {
+    shopGet.mockResolvedValue({ connected: true, items: [] });
+    const { result } = renderHook(() => useHasShop("amara.designs", true));
+    await waitFor(() => expect(result.current).toBe(true));
+    expect(shopGet).toHaveBeenCalledWith("amara.designs");
   });
 });

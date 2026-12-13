@@ -1,6 +1,11 @@
 // The profile address: this deployment's host plus the username, and the page it opens.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { profileAddress, profileName, profilePath } from "./profile-address";
+import {
+  liveHost,
+  profileAddress,
+  profileName,
+  profilePath,
+} from "./profile-address";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -18,6 +23,21 @@ describe("profileAddress", () => {
   it("follows a self-hosted origin", () => {
     vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://atelier.example");
     expect(profileAddress("kiki.studio")).toBe("atelier.example/kiki.studio");
+  });
+});
+
+describe("the host in use", () => {
+  it("is the live host, not the edition's, off a dev machine", () => {
+    const staging = {
+      host: "staging.apparule.com",
+      hostname: "staging.apparule.com",
+    };
+    expect(profileAddress("ibukun", liveHost(staging) ?? undefined)).toBe(
+      "staging.apparule.com/ibukun",
+    );
+    expect(
+      liveHost({ host: "localhost:3000", hostname: "localhost" }),
+    ).toBeNull();
   });
 });
 

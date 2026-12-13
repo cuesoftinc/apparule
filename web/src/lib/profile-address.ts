@@ -26,8 +26,15 @@ const SITE_WORDS: ReadonlySet<string> = new Set([
 ]);
 
 /** The address the Settings helper shows, without the scheme: host/username. */
-export function profileAddress(username: string): string {
-  return `${siteHost()}/${username}`;
+export function profileAddress(username: string, host = siteHost()): string {
+  return `${host}/${username}`;
+}
+
+/** The host the visitor is on (staging, a preview, a self-host), or null on a dev machine. */
+export function liveHost(location: Pick<Location, "host" | "hostname">) {
+  return /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)
+    ? null
+    : location.host;
 }
 
 /** The username an address segment names, or null for one no account can hold. */
