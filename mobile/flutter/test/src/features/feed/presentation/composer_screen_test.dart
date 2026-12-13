@@ -137,9 +137,9 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    // Canvas 552:2 — every tile carries the strip, the top bar check spins
-    // (it swaps its icon for the spinner, so assert the widget's loading
-    // cell directly).
+    // Canvas 552:2 — every tile carries the strip, the top bar Post keeps
+    // its dimmed busy face (no spinner, so assert the widget's loading flag
+    // directly).
     expect(find.text('Uploading…'), findsNWidgets(3));
     expect(
       tester.widget<AppTopBarAction>(topBarAction('Post')).loading,
@@ -152,6 +152,9 @@ void main() {
     // …and the snapshot switch renders disabled.
     expect(tester.widget<AppSwitch>(find.byType(AppSwitch)).onChanged, isNull);
 
+    // The busy Post has no running animation to keep frames coming, so the
+    // clock is moved past the fake's 900 ms upload explicitly.
+    await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
 
     // Success → the author lands on the feed the post now leads.

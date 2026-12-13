@@ -73,6 +73,8 @@ void main() {
     expect(find.text('Tag Models'), findsOneWidget);
     await tagInes(tester);
     await tester.tap(topBarAction('Post'));
+    // A busy Post runs no animation, so move the clock past the 900 ms upload.
+    await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
 
     expect(models.saved, hasLength(1));
@@ -89,6 +91,8 @@ void main() {
     await tester.enterText(find.byType(TextField), 'Gown');
     await tester.pump();
     await tester.tap(topBarAction('Post'));
+    // A busy Post runs no animation, so move the clock past the 900 ms upload.
+    await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
 
     expect(models.saved, isEmpty);
@@ -102,6 +106,8 @@ void main() {
 
     await tagInes(tester);
     await tester.tap(topBarAction('Post'));
+    // A busy Post runs no animation, so move the clock past the 900 ms upload.
+    await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
 
     expect(

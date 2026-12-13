@@ -175,12 +175,15 @@ class _StaffVerificationsScreenState
                   onRetry: () => ref.invalidate(staffQueueProvider),
                 ),
                 _ => const ExcludeSemantics(
-                  child: Column(
-                    children: <Widget>[
-                      _QueueItemSkeleton(),
-                      _QueueItemSkeleton(),
-                      _QueueItemSkeleton(),
-                    ],
+                  child: SingleChildScrollView(
+                    physics: NeverScrollableScrollPhysics(),
+                    child: Column(
+                      children: <Widget>[
+                        _QueueItemSkeleton(),
+                        _QueueItemSkeleton(),
+                        _QueueItemSkeleton(),
+                      ],
+                    ),
                   ),
                 ),
               },

@@ -2,6 +2,7 @@ import 'package:apparule/src/core/paging/tick_spinner.dart';
 import 'package:apparule/src/core/ui/app_haptics.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:flutter/cupertino.dart' show CupertinoSliverRefreshControl;
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// How far from the end a list asks for its next page: one screen ahead.
@@ -112,15 +113,27 @@ class AppRefreshScrollView extends StatelessWidget {
     );
     // Rows drawn here need a Material ancestor wherever the list is placed.
     final scroller = Material(type: MaterialType.transparency, child: shell);
-    final ask = onNearEnd;
+    final onEnd = onNearEnd;
+    // A scroll can end during layout (the content grew under the position);
+    // the page is asked for once the frame is done, never while it builds.
+    void ask() {
+      if (onEnd == null) return;
+      final phase = SchedulerBinding.instance.schedulerPhase;
+      if (phase == SchedulerPhase.persistentCallbacks) {
+        SchedulerBinding.instance.addPostFrameCallback((_) => onEnd());
+      } else {
+        onEnd();
+      }
+    }
+
     return NotificationListener<ScrollNotification>(
       onNotification: (n) {
-        if (ask != null && n.depth == 0 && nearEnd(n.metrics)) ask();
+        if (onEnd != null && n.depth == 0 && nearEnd(n.metrics)) ask();
         return false;
       },
       child: NotificationListener<ScrollMetricsNotification>(
         onNotification: (n) {
-          if (ask != null && n.depth == 0 && nearEnd(n.metrics)) ask();
+          if (onEnd != null && n.depth == 0 && nearEnd(n.metrics)) ask();
           return false;
         },
         child: scroller,
