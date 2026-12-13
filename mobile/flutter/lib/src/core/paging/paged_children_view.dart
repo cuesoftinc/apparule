@@ -7,7 +7,6 @@ import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/paging/paged_views.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/progress.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// A page's content that pages: [slivers] (the chips, cards, rows or tiles the
@@ -26,6 +25,7 @@ class PagedSliversView<T> extends StatelessWidget {
     required this.state,
     required this.notifier,
     required this.slivers,
+    required this.skeleton,
     this.onRefresh,
     this.padding = const EdgeInsets.only(bottom: AppSpaceTokens.s24),
     this.screenInsets = true,
@@ -35,6 +35,10 @@ class PagedSliversView<T> extends StatelessWidget {
   final PagedState<T> state;
   final PagedNotifier<T> notifier;
   final List<Widget> slivers;
+
+  /// The loaded rows' own loading layout, drawn under the last one while the
+  /// next page loads.
+  final Widget skeleton;
 
   /// What a pull re-reads when it is more than the list itself.
   final Future<void> Function()? onRefresh;
@@ -49,7 +53,11 @@ class PagedSliversView<T> extends StatelessWidget {
     onNearEnd: () => unawaited(Future<void>.microtask(notifier.loadMore)),
     slivers: <Widget>[
       ...slivers,
-      PagedFooter<T>(state: state, onRetry: notifier.retry),
+      PagedFooter<T>(
+        state: state,
+        onRetry: notifier.retry,
+        skeleton: skeleton,
+      ),
     ],
   );
 }
@@ -60,6 +68,7 @@ class PagedChildrenView<T> extends StatelessWidget {
     required this.state,
     required this.notifier,
     required this.children,
+    required this.skeleton,
     this.onRefresh,
     this.padding = const EdgeInsets.only(bottom: AppSpaceTokens.s24),
     this.screenInsets = true,
@@ -69,6 +78,7 @@ class PagedChildrenView<T> extends StatelessWidget {
   final PagedState<T> state;
   final PagedNotifier<T> notifier;
   final List<Widget> children;
+  final Widget skeleton;
   final Future<void> Function()? onRefresh;
   final EdgeInsetsGeometry padding;
   final bool screenInsets;
@@ -77,6 +87,7 @@ class PagedChildrenView<T> extends StatelessWidget {
   Widget build(BuildContext context) => PagedSliversView<T>(
     state: state,
     notifier: notifier,
+    skeleton: skeleton,
     onRefresh: onRefresh,
     padding: padding,
     screenInsets: screenInsets,
@@ -88,27 +99,32 @@ class PagedChildrenView<T> extends StatelessWidget {
 
 /// What stands where a filter shows nothing of the pages loaded so far while
 /// more pages exist: the next page is asked for until a row matches or the
-/// pages end, with a spinner meanwhile and Try Again when one fails.
+/// pages end, with [skeleton] meanwhile and Try Again when one fails.
 class PagedFillMore<T> extends StatelessWidget {
-  const PagedFillMore({required this.state, required this.notifier, super.key});
+  const PagedFillMore({
+    required this.state,
+    required this.notifier,
+    required this.skeleton,
+    super.key,
+  });
 
   final PagedState<T> state;
   final PagedNotifier<T> notifier;
+  final Widget skeleton;
 
   @override
   Widget build(BuildContext context) {
     if (state.hasMore && !state.loadingMore && state.loadMoreError == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => notifier.loadMore());
     }
+    if (state.loadMoreError == null) return skeleton;
     return Center(
-      child: state.loadMoreError != null
-          ? Button(
-              label: context.l10n.homeTryAgain,
-              kind: ButtonKind.secondary,
-              size: ButtonSize.sm,
-              onPressed: notifier.retry,
-            )
-          : const AppSpinner(size: 22),
+      child: Button(
+        label: context.l10n.homeTryAgain,
+        kind: ButtonKind.secondary,
+        size: ButtonSize.sm,
+        onPressed: notifier.retry,
+      ),
     );
   }
 }

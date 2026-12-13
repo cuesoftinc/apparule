@@ -12,6 +12,7 @@ class EmbeddedPagedList<T> extends StatelessWidget {
     required this.itemBuilder,
     required this.onLoadMore,
     required this.onRetry,
+    required this.skeleton,
     super.key,
   });
 
@@ -19,6 +20,7 @@ class EmbeddedPagedList<T> extends StatelessWidget {
   final Widget Function(BuildContext context, T item) itemBuilder;
   final VoidCallback onLoadMore;
   final VoidCallback onRetry;
+  final Widget skeleton;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -33,7 +35,7 @@ class EmbeddedPagedList<T> extends StatelessWidget {
             itemBuilder: (context, index) =>
                 itemBuilder(context, state.items[index]),
           ),
-          PagedFooter<T>(state: state, onRetry: onRetry),
+          PagedFooter<T>(state: state, onRetry: onRetry, skeleton: skeleton),
         ],
       ),
       _AncestorNearEnd(

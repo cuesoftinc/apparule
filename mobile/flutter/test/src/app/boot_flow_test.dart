@@ -169,18 +169,18 @@ void main() {
   });
 
   group('boot frame', () {
-    testWidgets('shows no spinner before ~300ms and one after, while the '
-        'restore is still pending', (tester) async {
+    testWidgets('shows the logo alone, never a spinner, while the restore '
+        'is still pending', (tester) async {
       final gate = _PendingRestoreAuthRepository();
       await pumpBootedApp(tester, authRepository: gate, settle: false);
 
       expect(find.byType(BootScreen), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsNothing);
 
-      await tester.pump(kBootSpinnerDelay + const Duration(milliseconds: 50));
+      await tester.pump(const Duration(seconds: 2));
 
       expect(find.byType(BootScreen), findsOneWidget);
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
 
       gate.complete(null);
       await tester.pumpAndSettle();
