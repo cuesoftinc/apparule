@@ -125,7 +125,8 @@ export function FollowListDialog({
         value={active}
         onChange={onKindChange}
         label={t("Followers and Following")}
-        className="gap-6 pt-1"
+        layout="fill"
+        indicator="underline"
       />
       <div
         id="follow-panel"

@@ -41,7 +41,9 @@ export function QueueTabs({
       value={tab}
       onChange={onChange}
       label={t("Reports")}
-      className="gap-6 px-page pt-3 md:-ms-2.5 md:px-0 md:pt-0"
+      layout="fill"
+      indicator="underline"
+      className="px-page md:px-0"
     />
   );
 }

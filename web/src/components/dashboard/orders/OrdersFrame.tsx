@@ -181,7 +181,8 @@ function FrameBody({ children }: { children: ReactNode }) {
             value={role}
             onChange={setRole}
             label={t("Orders")}
-            className="gap-6 py-1 md:-ms-1 md:justify-start md:py-0"
+            layout="fill"
+            indicator="underline"
           />
         ) : null}
         <div
