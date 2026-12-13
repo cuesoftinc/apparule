@@ -208,7 +208,7 @@ void main() {
         await tester.tap(find.text('Boost with Credit'));
         await tester.pumpAndSettle();
         expect(find.text('Campaign Payment'), findsOneWidget);
-        expect(find.text('Promotion credit'), findsOneWidget);
+        expect(find.text('Promotion Credit'), findsOneWidget);
         await tester.tap(find.text('Pay with Credit'));
         for (var i = 0; i < 10; i++) {
           await tester.pump(const Duration(milliseconds: 100));
@@ -296,7 +296,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Promotion credit'), findsNWidgets(2));
+      expect(find.text('Promotion Credit'), findsNWidgets(2));
       expect(find.text(r'−$15'), findsOneWidget);
       expect(find.text(r'$0'), findsOneWidget);
       expect(find.textContaining('VAT'), findsNothing);

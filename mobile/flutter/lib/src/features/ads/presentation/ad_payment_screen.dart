@@ -199,7 +199,13 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
                         children: <Widget>[
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: _summary(context, c, apple, amount, split),
+                            children: _summary(
+                              context,
+                              c,
+                              apple,
+                              amount,
+                              split,
+                            ),
                           ),
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
