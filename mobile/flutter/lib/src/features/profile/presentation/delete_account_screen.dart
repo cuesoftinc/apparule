@@ -9,7 +9,6 @@ import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/info_row.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
-import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/features/profile/presentation/delete_confirm_screen.dart';
 import 'package:apparule/src/features/profile/presentation/settings_view_model.dart';
@@ -99,7 +98,10 @@ class DeleteAccountScreen extends ConsumerWidget {
         ),
       ),
       if (loading)
-        for (var i = 0; i < 4; i++) const _SkeletonRow()
+        for (var i = 0; i < rows.length; i++)
+          AppInfoRowSkeleton(
+            detailLines: wide || i == rows.length - 1 ? 1 : 2,
+          )
       else
         ...rows,
       Padding(
@@ -202,21 +204,4 @@ class DeleteAccountScreen extends ConsumerWidget {
     // region's margins, the list at the readable width in one column.
     return wide ? YouInset(child: page) : page;
   }
-}
-
-/// One row of the loading list: a round mark and a bar, as the loaded row.
-class _SkeletonRow extends StatelessWidget {
-  const _SkeletonRow();
-
-  @override
-  Widget build(BuildContext context) => const SizedBox(
-    height: 54,
-    child: Row(
-      spacing: AppSpaceTokens.s12,
-      children: <Widget>[
-        Skeleton.block(width: 22, height: 22, round: true),
-        Skeleton.block(width: 190, height: 12, radius: 6),
-      ],
-    ),
-  );
 }

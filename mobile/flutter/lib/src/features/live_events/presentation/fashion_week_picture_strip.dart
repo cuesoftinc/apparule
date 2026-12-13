@@ -5,6 +5,7 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/photo_viewer.dart';
 import 'package:apparule/src/core/ui/reel_grid_tile.dart'
     show portraitCardAspect;
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
@@ -70,6 +71,45 @@ class FashionWeekPictureStrip extends StatelessWidget {
 }
 
 const double _tileWidth = 96;
+
+/// The strip while the week loads: the same padding, box and four 3:4 tiles.
+class FashionWeekPictureStripSkeleton extends StatelessWidget {
+  const FashionWeekPictureStripSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = context.appRadii.md;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpaceTokens.s16,
+        AppSpaceTokens.s12,
+        AppSpaceTokens.s16,
+        0,
+      ),
+      child: LiveCardBox(
+        child: SizedBox(
+          height: _tileWidth / portraitCardAspect,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            physics: const NeverScrollableScrollPhysics(),
+            children: <Widget>[
+              for (var i = 0; i < 4; i++) ...<Widget>[
+                if (i > 0) const SizedBox(width: AppSpaceTokens.s8),
+                SizedBox(
+                  width: _tileWidth,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(radius),
+                    child: const Skeleton(kind: SkeletonKind.media),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 /// The slot's name as people read it.
 String _label(AppLocalizations l10n, FashionWeekPictureKind kind) =>

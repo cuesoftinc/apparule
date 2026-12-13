@@ -5,9 +5,10 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/choice_row.dart';
-import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/page_lead.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_form.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/features/earnings/presentation/designer_onboarding_view_model.dart';
 import 'package:apparule/src/features/earnings/presentation/earnings_view_model.dart';
@@ -169,7 +170,7 @@ class _DesignerOnboardingScreenState
         backLabel: l10n.screenBackLabel,
         onBack: back,
         lead: AppPageLead(subtitle: l10n.designerOnboardingLead),
-        fields: loading ? const AppFlatSkeleton() : fields,
+        fields: loading ? const _FormSkeleton() : fields,
         actions: <Widget>[create],
       );
     }
@@ -183,12 +184,22 @@ class _DesignerOnboardingScreenState
       actionPlacement: AppActionPlacement.endOfContent,
       body: Builder(
         builder: (context) => switch (prefill) {
-          AsyncLoading() when !_hydrated => const SingleChildScrollView(
-            physics: NeverScrollableScrollPhysics(),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[AppFlatSkeleton(), AppScreenTail()],
-            ),
+          AsyncLoading() when !_hydrated => ListView(
+            physics: const NeverScrollableScrollPhysics(),
+            padding: appScrollPadding(context, EdgeInsets.zero),
+            children: <Widget>[
+              AppPageLead(subtitle: l10n.designerOnboardingLead),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(
+                  AppSpaceTokens.s16,
+                  AppSpaceTokens.s8,
+                  AppSpaceTokens.s16,
+                  AppSpaceTokens.s12,
+                ),
+                child: _FormSkeleton(),
+              ),
+              const AppScreenTail(),
+            ],
           ),
           _ => ListView(
             padding: appScrollPadding(context, EdgeInsets.zero),
@@ -207,6 +218,34 @@ class _DesignerOnboardingScreenState
             ],
           ),
         },
+      ),
+    );
+  }
+}
+
+/// The onboarding form loading: the label and field of the username, the
+/// display name and the bio, then the terms row, in the loaded form's order.
+class _FormSkeleton extends StatelessWidget {
+  const _FormSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return const ExcludeSemantics(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpaceTokens.s16,
+        children: <Widget>[
+          SkeletonField(),
+          SkeletonField(labelWidth: 112),
+          SkeletonField(labelWidth: 48),
+          Row(
+            spacing: AppSpaceTokens.s12,
+            children: <Widget>[
+              Skeleton.block(width: 24, height: 24, radius: 6),
+              Expanded(child: Skeleton.block(width: 200, height: 12)),
+            ],
+          ),
+        ],
       ),
     );
   }

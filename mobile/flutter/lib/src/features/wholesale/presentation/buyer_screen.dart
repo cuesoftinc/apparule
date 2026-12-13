@@ -7,6 +7,8 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -38,7 +40,24 @@ class BuyerScreen extends ConsumerWidget {
           title: l10n.buyerLoadFailedTitle,
           onRetry: () => ref.invalidate(myBuyerProvider),
         ),
-        _ => const LiveRowsSkeleton(),
+        _ => LiveFormSkeleton(
+          fields: <Widget>[
+            const SkeletonLabeledField(labelWidth: 88),
+            SkeletonTextBar(style: context.appType.label, width: 72),
+            Skeleton.block(
+              width: double.infinity,
+              height: 44,
+              radius: context.appRadii.full,
+            ),
+            const SkeletonLabeledField(labelWidth: 40),
+            const SkeletonLabeledField(labelWidth: 64),
+            const SkeletonLabeledField(labelWidth: 64),
+            SkeletonLabeledField(
+              labelWidth: 56,
+              height: LiveFormSkeleton.multilineHeight(context),
+            ),
+          ],
+        ),
       },
     );
   }

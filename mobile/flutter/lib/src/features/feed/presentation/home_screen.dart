@@ -280,6 +280,7 @@ class _HomeList extends ConsumerWidget {
             unawaited(ref.read(homeFeedListProvider(tab).notifier).loadMore()),
         onRetry: () =>
             unawaited(ref.read(homeFeedListProvider(tab).notifier).retry()),
+        skeleton: const SkeletonRow(kind: SkeletonRowKind.feedPost),
         itemBuilder: (context, item, index) =>
             _FeedCard(item: item, tray: tray),
       ),
@@ -407,8 +408,10 @@ class _WideHomeList extends ConsumerWidget {
             onLoadMore: () => unawaited(
               ref.read(homeFeedListProvider(tab).notifier).loadMore(),
             ),
-            onRetry: () =>
-                unawaited(ref.read(homeFeedListProvider(tab).notifier).retry()),
+            onRetry: () => unawaited(
+              ref.read(homeFeedListProvider(tab).notifier).retry(),
+            ),
+            skeleton: const SkeletonRow(kind: SkeletonRowKind.feedPost),
             itemBuilder: (context, item, index) =>
                 row(feedCard(item), first: index == 0),
           ),

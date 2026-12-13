@@ -16,7 +16,6 @@ import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/camera_card.dart';
 import 'package:apparule/src/core/ui/camera_chrome.dart';
-import 'package:apparule/src/core/ui/loading_state.dart';
 import 'package:apparule/src/core/ui/look_tag_chip.dart';
 import 'package:apparule/src/core/ui/media_overlay.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
@@ -503,6 +502,14 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                 ),
               ),
             ),
+          )
+        else if (_camera == _CameraState.starting)
+          Positioned.fill(
+            child: Semantics(
+              liveRegion: true,
+              label: context.l10n.storyCameraStarting,
+              child: const SkeletonFill(tone: SkeletonTone.onMedia),
+            ),
           ),
         Positioned.fromRect(
           rect: layout.card,
@@ -545,6 +552,14 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                 ),
               ),
             ),
+          )
+        else if (_camera == _CameraState.starting)
+          Positioned.fill(
+            child: Semantics(
+              liveRegion: true,
+              label: context.l10n.storyCameraStarting,
+              child: const SkeletonFill(tone: SkeletonTone.onMedia),
+            ),
           ),
         Positioned.fromRect(
           rect: layout.card,
@@ -582,8 +597,6 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
     required double topInset,
     CameraWindowLayout? window,
   }) {
-    final l10n = context.l10n;
-    final m = StoryMetrics(context);
     final ready = _camera == _CameraState.ready;
     return Stack(
       fit: StackFit.expand,
@@ -596,6 +609,14 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                 width: size.width,
                 child: _cameraService.buildPreview(),
               ),
+            ),
+          )
+        else if (_camera == _CameraState.starting)
+          Positioned.fill(
+            child: Semantics(
+              liveRegion: true,
+              label: context.l10n.storyCameraStarting,
+              child: const SkeletonFill(tone: SkeletonTone.onMedia),
             ),
           ),
         const Positioned(
@@ -612,16 +633,6 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
           height: size.height - 372,
           child: const MediaOverlay(kind: MediaOverlayKind.fadeBottom),
         ),
-        if (!ready)
-          Positioned(
-            left: 0,
-            right: 0,
-            top: window != null ? size.height / 2 - 40 : (m.ios ? 366 : 398),
-            child: LoadingState(
-              label: l10n.storyCameraStarting,
-              tone: LoadingTone.onMedia,
-            ),
-          ),
         if (window == null) _captureChrome(context, topInset),
       ],
     );

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_date_sheet.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -12,6 +13,7 @@ import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_form.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -49,6 +51,13 @@ class ModelEditorScreen extends ConsumerWidget {
       ),
       _ => LivePage(
         title: l10n.modelEditorTitle,
+        actions: const <Widget>[
+          Skeleton.block(
+            width: double.infinity,
+            height: AppLayoutTokens.controlHeight,
+            round: true,
+          ),
+        ],
         body: const ModelEditorSkeleton(),
       ),
     };
@@ -63,14 +72,27 @@ class ModelEditorSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListView(
     physics: const NeverScrollableScrollPhysics(),
-    padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+    padding: appScrollPadding(
+      context,
+      const EdgeInsets.fromLTRB(
+        AppSpaceTokens.s16,
+        0,
+        AppSpaceTokens.s16,
+        AppSpaceTokens.s24,
+      ),
+    ),
     children: <Widget>[
-      for (var i = 0; i < 5; i++)
-        const Padding(
-          padding: EdgeInsets.only(bottom: AppSpaceTokens.s12),
-          child: Skeleton.block(width: double.infinity, height: 52),
-        ),
+      const SkeletonField(labelWidth: 96),
       const SizedBox(height: AppSpaceTokens.s12),
+      const SkeletonField(labelWidth: 40, lines: 3),
+      for (var i = 0; i < 7; i++) ...const <Widget>[
+        SizedBox(height: AppSpaceTokens.s12),
+        SkeletonField(),
+      ],
+      const SizedBox(height: AppSpaceTokens.s12),
+      const SkeletonField(labelWidth: 64, lines: 3),
+      const AppFlatRowSkeleton(),
+      const AppSectionHeadSkeleton(),
       const ModelGridSkeleton(count: 4),
     ],
   );

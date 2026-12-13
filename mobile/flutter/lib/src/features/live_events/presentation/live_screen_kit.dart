@@ -7,7 +7,7 @@ import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/rsvp_control.dart' as ui;
 import 'package:apparule/src/core/ui/skeleton.dart';
-import 'package:apparule/src/core/ui/skeleton_row.dart';
+import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
@@ -170,34 +170,66 @@ class LiveBar extends StatelessWidget {
   );
 }
 
-/// A list screen before it loads: four loading rows.
-class LiveRowsSkeleton extends StatelessWidget {
-  const LiveRowsSkeleton({super.key});
+/// A form page before it loads, in the loaded page's layout: the 16 px page
+/// padding, an intro paragraph, [fields] 12 px apart and the save button.
+class LiveFormSkeleton extends StatelessWidget {
+  const LiveFormSkeleton({required this.fields, this.intro = 3, super.key});
+
+  final List<Widget> fields;
+
+  /// The intro paragraph's lines; 0 draws none.
+  final int intro;
+
+  /// The box of a three-line `AppTextField`: the lines and the 12 px padding
+  /// above and below them.
+  static double multilineHeight(BuildContext context) =>
+      3 * skeletonLineHeight(context.appType.body) + 2 * AppSpaceTokens.s12;
 
   @override
-  Widget build(BuildContext context) => const Column(
-    children: <Widget>[
-      SkeletonRow(kind: SkeletonRowKind.person),
-      SkeletonRow(kind: SkeletonRowKind.person),
-      SkeletonRow(kind: SkeletonRowKind.person),
-      SkeletonRow(kind: SkeletonRowKind.person),
-    ],
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.only(bottom: AppSpaceTokens.s24),
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsets.all(AppSpaceTokens.s16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppSpaceTokens.s12,
+            children: <Widget>[
+              if (intro > 0)
+                SkeletonParagraph(style: context.appType.body, lines: intro),
+              ...fields,
+              const SkeletonPillButton(),
+            ],
+          ),
+        ),
+      ],
+    ),
   );
 }
 
 /// The chip row before it loads: `ChipRow`'s 48 px band, 20 px sides and 10 px
 /// gaps, a chip face high pill for each of [widths].
 class LiveChipsSkeleton extends StatelessWidget {
-  const LiveChipsSkeleton({required this.widths, super.key});
+  const LiveChipsSkeleton({
+    required this.widths,
+    this.end = AppLayoutTokens.pageMargin,
+    super.key,
+  });
 
   final List<double> widths;
+
+  /// The row's end padding; 0 where another widget fills the rest of the bar.
+  final double end;
 
   @override
   Widget build(BuildContext context) => SizedBox(
     height: AppLayoutTokens.touchTarget,
     child: Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppLayoutTokens.pageMargin,
+      padding: EdgeInsetsDirectional.only(
+        start: AppLayoutTokens.pageMargin,
+        end: end,
       ),
       child: LayoutBuilder(
         builder: (context, box) {
@@ -227,21 +259,31 @@ class LiveChipsSkeleton extends StatelessWidget {
   );
 }
 
-/// A section head before it loads: the head's 48 px band, 16 px sides and a
-/// title bar.
+/// A section head before it loads: the head's 48 px band, 16 px sides, a
+/// title bar and, with [action], the See All bar at the end.
 class LiveSectionHeadSkeleton extends StatelessWidget {
-  const LiveSectionHeadSkeleton({this.width = 96, super.key});
+  const LiveSectionHeadSkeleton({
+    this.width = 96,
+    this.action = false,
+    super.key,
+  });
 
   final double width;
+  final bool action;
 
   @override
   Widget build(BuildContext context) => SizedBox(
     height: 48,
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
-      child: Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: LiveBar(width: width, height: 16),
+      child: Row(
+        children: <Widget>[
+          LiveBar(width: width, height: 16),
+          if (action) ...<Widget>[
+            const Spacer(),
+            const LiveBar(width: 48, height: 12),
+          ],
+        ],
       ),
     ),
   );

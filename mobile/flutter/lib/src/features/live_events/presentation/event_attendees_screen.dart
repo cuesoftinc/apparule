@@ -4,12 +4,18 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/paging/paged_children_view.dart';
 import 'package:apparule/src/core/paging/paged_state.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/chip_row.dart';
 import 'package:apparule/src/core/ui/person_row.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/search_field.dart';
 import 'package:apparule/src/core/ui/share_origin.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_row.dart';
+import 'package:apparule/src/core/ui/text_field.dart' show kFieldMinHeight;
+import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
@@ -170,6 +176,7 @@ class _EventAttendeesScreenState extends ConsumerState<EventAttendeesScreen> {
     return PagedChildrenView<EventAttendee>(
       state: page,
       notifier: notifier,
+      skeleton: const _AttendeeRowsSkeleton(rows: 1),
       children: <Widget>[
         if (LiveLayout.wide(context)) ...<Widget>[
           // The chips and the search share one bar across the page.
@@ -227,85 +234,101 @@ class _EventAttendeesScreenState extends ConsumerState<EventAttendeesScreen> {
   }
 }
 
+/// The attendees page while it loads, in the loaded page's layout: the chips
+/// and the search (side by side on the iPad), then the rows of people.
 class _AttendeesSkeleton extends StatelessWidget {
   const _AttendeesSkeleton();
 
   @override
-  Widget build(BuildContext context) =>
-      LiveLayout.wide(context) ? _wide() : _phone();
-
-  /// The rows as the grid the loaded list fills.
-  Widget _wide() => ListView(
-    physics: const NeverScrollableScrollPhysics(),
-    padding: const EdgeInsets.all(AppSpaceTokens.s16),
-    children: <Widget>[
-      LayoutBuilder(
-        builder: (context, box) {
-          final columns = LiveLayout.columns(
-            box.maxWidth,
-            min: LiveLayout.minRow,
-            gap: AppSpaceTokens.s32,
-            least: 2,
-            most: 4,
-          );
-          final w = LiveLayout.cell(
-            box.maxWidth,
-            columns,
-            gap: AppSpaceTokens.s32,
-          );
-          return Wrap(
-            spacing: AppSpaceTokens.s32,
-            children: <Widget>[
-              for (var i = 0; i < columns * 8; i++)
+  Widget build(BuildContext context) {
+    final wide = LiveLayout.wide(context);
+    final search = Skeleton.block(
+      width: double.infinity,
+      height: kFieldMinHeight,
+      radius: context.appRadii.md,
+    );
+    final chips = LiveChipsSkeleton(
+      widths: const <double>[96, 116],
+      end: wide ? 0 : AppLayoutTokens.pageMargin,
+    );
+    return ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: appScrollPadding(
+        context,
+        const EdgeInsets.only(bottom: AppSpaceTokens.s24),
+      ),
+      children: <Widget>[
+        if (wide) ...<Widget>[
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpaceTokens.s16),
+            child: Row(
+              children: <Widget>[
+                Expanded(child: chips),
                 Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpaceTokens.s16),
+                  padding: const EdgeInsetsDirectional.only(
+                    end: AppSpaceTokens.s16,
+                  ),
                   child: SizedBox(
-                    width: w,
-                    child: const Row(
-                      spacing: AppSpaceTokens.s12,
-                      children: <Widget>[
-                        LiveBar(width: 44, height: 44, round: true),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: AppSpaceTokens.s8,
-                          children: <Widget>[
-                            LiveBar(width: 160, height: AppSpaceTokens.s14),
-                            LiveBar(width: 100, height: AppSpaceTokens.s12),
-                          ],
-                        ),
-                      ],
-                    ),
+                    width: _EventAttendeesScreenState.searchWidth,
+                    child: search,
                   ),
                 ),
-            ],
-          );
-        },
-      ),
-    ],
-  );
+              ],
+            ),
+          ),
+          const _AttendeeRowsSkeleton(rows: 8),
+        ] else ...<Widget>[
+          chips,
+          Padding(
+            padding: const EdgeInsets.all(AppSpaceTokens.s16),
+            child: search,
+          ),
+          const _AttendeeRowsSkeleton(rows: 8),
+        ],
+      ],
+    );
+  }
+}
 
-  Widget _phone() => ListView(
-    physics: const NeverScrollableScrollPhysics(),
-    padding: const EdgeInsets.all(AppSpaceTokens.s16),
-    children: <Widget>[
-      for (var i = 0; i < 8; i++)
-        const Padding(
-          padding: EdgeInsets.only(bottom: AppSpaceTokens.s16),
-          child: Row(
-            spacing: AppSpaceTokens.s12,
+/// [rows] rows of people while they load: one column of rows on a phone, the
+/// loaded grid's columns on the iPad.
+class _AttendeeRowsSkeleton extends StatelessWidget {
+  const _AttendeeRowsSkeleton({required this.rows});
+
+  final int rows;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!LiveLayout.wide(context)) {
+      return ExcludeSemantics(
+        child: Column(
+          children: <Widget>[
+            for (var i = 0; i < rows; i++)
+              const SkeletonRow(kind: SkeletonRowKind.person),
+          ],
+        ),
+      );
+    }
+    return LayoutBuilder(
+      builder: (context, box) {
+        final columns = LiveLayout.columns(
+          box.maxWidth,
+          min: LiveLayout.minRow,
+          gap: 0,
+          least: 2,
+          most: 4,
+        );
+        return ExcludeSemantics(
+          child: LiveGrid(
+            columns: columns,
+            gap: 0,
             children: <Widget>[
-              LiveBar(width: 44, height: 44, round: true),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: AppSpaceTokens.s8,
-                children: <Widget>[
-                  LiveBar(width: 220, height: 14),
-                  LiveBar(width: 140, height: 12),
-                ],
-              ),
+              for (var i = 0; i < columns * (rows ~/ 2).clamp(1, 8); i++)
+                const SkeletonRow(kind: SkeletonRowKind.person),
             ],
           ),
-        ),
-    ],
-  );
+        );
+      },
+    );
+  }
 }

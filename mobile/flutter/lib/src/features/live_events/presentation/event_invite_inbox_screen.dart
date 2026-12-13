@@ -7,13 +7,12 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/event_card.dart';
-import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/events_screen.dart'
-    show eventGrid;
+    show EventRowsFooterSkeleton, EventRowsSkeleton, eventGrid;
 import 'package:apparule/src/features/live_events/presentation/fashion_week_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/live_format.dart';
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
@@ -48,6 +47,7 @@ class EventInviteInboxScreen extends ConsumerWidget {
           AsyncValue(:final value?) => PagedChildrenView<EventInvite>(
             state: value,
             notifier: ref.read(myInvitesProvider.notifier),
+            skeleton: const EventRowsFooterSkeleton(),
             children: <Widget>[
               ...eventRowsLayout(context, <Widget>[
                 for (final i in value.items) InviteCard(invite: i),
@@ -58,7 +58,7 @@ class EventInviteInboxScreen extends ConsumerWidget {
             title: l10n.eventsErrorTitle,
             onRetry: () => ref.invalidate(myInvitesProvider),
           ),
-          _ => const _InboxSkeleton(),
+          _ => const EventRowsSkeleton(),
         },
       ),
     );
@@ -151,21 +151,4 @@ class InviteCard extends ConsumerWidget {
 String eventSummaryMeta(EventSummary event) {
   final day = liveDay(event.startsAt);
   return event.place.isEmpty ? day : '${event.place} · $day';
-}
-
-class _InboxSkeleton extends StatelessWidget {
-  const _InboxSkeleton();
-
-  @override
-  Widget build(BuildContext context) => ListView(
-    physics: const NeverScrollableScrollPhysics(),
-    padding: appScrollPadding(
-      context,
-      const EdgeInsets.only(bottom: AppSpaceTokens.s24),
-    ),
-    children: eventRowsLayout(context, <Widget>[
-      for (var i = 0; i < (eventGrid(context) ? 6 : 4); i++)
-        const EventRowSkeleton(),
-    ], grid: eventGrid(context)),
-  );
 }

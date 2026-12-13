@@ -15,6 +15,7 @@ import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/share_origin.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
@@ -32,6 +33,7 @@ import 'package:apparule/src/features/measurements/domain/measurement_share.dart
 import 'package:apparule/src/features/measurements/domain/measurement_template.dart';
 import 'package:apparule/src/features/measurements/domain/swaves_paste.dart';
 import 'package:apparule/src/features/measurements/presentation/icon_action_row.dart';
+import 'package:apparule/src/features/measurements/presentation/measurements_skeleton.dart';
 import 'package:apparule/src/features/measurements/presentation/measurements_view.dart';
 import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -84,19 +86,13 @@ class ClientScreen extends ConsumerWidget {
       loading: () => Scaffold(
         backgroundColor: context.pageGround,
         body: SafeArea(
-          child: Column(
-            children: <Widget>[
-              const ClientCardSkeleton(),
-              Expanded(
-                child: ListView(
-                  physics: const NeverScrollableScrollPhysics(),
-                  children: List<Widget>.generate(
-                    9,
-                    (_) => const ClientMeasureRowSkeleton(),
-                  ),
-                ),
-              ),
-            ],
+          child: YouInset(
+            child: MeasurementsSkeleton(
+              title: '\u00A0',
+              heading: '\u00A0',
+              onBack: back,
+              top: const ClientCardSkeleton(),
+            ),
           ),
         ),
       ),
@@ -738,47 +734,46 @@ class _DeleteConfirm extends StatelessWidget {
   }
 }
 
-/// The loading card: the loaded card's avatar and lines (R35).
+/// The loading card: the loaded card's own frame, avatar, contact line and
+/// measured line, and delete button slot (R35).
 class ClientCardSkeleton extends StatelessWidget {
   const ClientCardSkeleton({super.key});
 
   @override
-  Widget build(BuildContext context) => const Padding(
-    padding: EdgeInsets.all(AppSpaceTokens.s20),
-    child: Row(
-      spacing: AppSpaceTokens.s12,
-      children: <Widget>[
-        Skeleton.block(width: 56, height: 56, round: true),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: AppSpaceTokens.s8,
-          children: <Widget>[
-            Skeleton.block(width: 160, height: 16),
-            Skeleton.block(width: 110, height: 12),
-          ],
+  Widget build(BuildContext context) {
+    final type = context.appType;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpaceTokens.s20,
+        AppSpaceTokens.s8,
+        AppSpaceTokens.s20,
+        AppSpaceTokens.s8,
+      ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border.all(color: context.appColors.lineHairline),
+          borderRadius: BorderRadius.circular(context.appRadii.md),
         ),
-      ],
-    ),
-  );
-}
-
-/// A loading measure row: the name and value of a Measurement Row.
-class ClientMeasureRowSkeleton extends StatelessWidget {
-  const ClientMeasureRowSkeleton({super.key});
-
-  @override
-  Widget build(BuildContext context) => Container(
-    constraints: const BoxConstraints(minHeight: 56),
-    padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
-    decoration: BoxDecoration(
-      border: Border(bottom: BorderSide(color: context.appColors.lineHairline)),
-    ),
-    child: const Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: <Widget>[
-        Skeleton.block(width: 120, height: 14),
-        Skeleton.block(width: 56, height: 14),
-      ],
-    ),
-  );
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpaceTokens.s16),
+          child: Row(
+            spacing: AppSpaceTokens.s12,
+            children: <Widget>[
+              const Skeleton.block(width: 56, height: 56, round: true),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    SkeletonText(style: type.body, width: 160),
+                    SkeletonText(style: type.caption, width: 110),
+                  ],
+                ),
+              ),
+              const Skeleton.block(width: 40, height: 40, round: true),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

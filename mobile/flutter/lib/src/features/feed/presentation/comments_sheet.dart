@@ -8,7 +8,6 @@ import 'package:apparule/src/core/ui/comment_row.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/error_state.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
-import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
@@ -137,8 +136,7 @@ class CommentsBody extends ConsumerWidget {
       loading: () => Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          for (var i = 0; i < 5; i++)
-            const SkeletonRow(kind: SkeletonRowKind.notification),
+          for (var i = 0; i < 5; i++) const CommentRowSkeleton(),
         ],
       ),
       error: (_, _) => SizedBox(
@@ -157,6 +155,7 @@ class CommentsBody extends ConsumerWidget {
               state: pages,
               onLoadMore: () => unawaited(ref.read(notifier).loadMore()),
               onRetry: () => unawaited(ref.read(notifier).retry()),
+              skeleton: const CommentRowSkeleton(),
               itemBuilder: (context, row) => CommentRow(
                 name: row.name,
                 image: row.avatar,

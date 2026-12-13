@@ -6,6 +6,8 @@ import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/follow_chip.dart';
 import 'package:apparule/src/core/ui/morph_swap.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/trailing_cap.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -154,6 +156,49 @@ class UserRow extends StatelessWidget {
             radius: BorderRadius.circular(radii.md),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The loading drawing of a [UserRow]: the same 20 x 12 padding, the 44
+/// avatar, the username line (Body Strong) over the meta line (Caption), and
+/// an optional [trailing] slot for the loaded row's trailing control, so a
+/// row keeps its height and every bone sits where the text lands.
+class UserRowSkeleton extends StatelessWidget {
+  const UserRowSkeleton({this.trailing, this.lineGap = 0, super.key});
+
+  final Widget? trailing;
+
+  /// The space between the two text lines (a row that spaces them).
+  final double lineGap;
+
+  @override
+  Widget build(BuildContext context) {
+    final type = Theme.of(context).extension<AppTypography>()!;
+    return ExcludeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppLayoutTokens.pageMargin,
+          vertical: AppSpaceTokens.s12,
+        ),
+        child: Row(
+          spacing: AppSpaceTokens.s12,
+          children: <Widget>[
+            const Skeleton(kind: SkeletonKind.avatar),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: lineGap,
+                children: <Widget>[
+                  SkeletonText(style: type.bodyStrong, width: 120),
+                  SkeletonText(style: type.caption, width: 80),
+                ],
+              ),
+            ),
+            ?trailing,
+          ],
+        ),
       ),
     );
   }

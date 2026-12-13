@@ -6,12 +6,10 @@ import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/paging/paged_views.dart';
-import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
-import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/tabs.dart';
 import 'package:apparule/src/core/ui/user_row.dart';
 import 'package:apparule/src/core/utils/formats.dart';
@@ -132,21 +130,7 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
                       )),
                     ),
                   ),
-                  _ => ListView(
-                    padding: appScrollPadding(
-                      context,
-                      const EdgeInsets.symmetric(
-                        horizontal: AppLayoutTokens.pageMargin,
-                        vertical: AppSpaceTokens.s8,
-                      ),
-                    ),
-                    children: const <Widget>[
-                      _RowSkeleton(),
-                      _RowSkeleton(),
-                      _RowSkeleton(),
-                      _RowSkeleton(),
-                    ],
-                  ),
+                  _ => const _PeopleSkeleton(),
                 },
               ),
             ],
@@ -248,6 +232,7 @@ class _FollowList extends ConsumerWidget {
         onRefresh: refresh,
         onLoadMore: loadMore,
         onRetry: retry,
+        skeleton: const UserRowSkeleton(),
         itemBuilder: (context, row, index) => person(context, index),
       );
     }
@@ -272,6 +257,7 @@ class _FollowList extends ConsumerWidget {
           onRefresh: refresh,
           onLoadMore: loadMore,
           onRetry: retry,
+          skeleton: _PeopleSkeletonLine(columns: columns),
           itemBuilder: (context, line, index) => Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: AppSpaceTokens.s24,
@@ -290,21 +276,46 @@ class _FollowList extends ConsumerWidget {
   }
 }
 
-/// The loading drawing of a [UserRow]: avatar and two lines.
-class _RowSkeleton extends StatelessWidget {
-  const _RowSkeleton();
+/// One line of the iPad columns of people, each a [UserRowSkeleton].
+class _PeopleSkeletonLine extends StatelessWidget {
+  const _PeopleSkeletonLine({required this.columns});
+
+  final int columns;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    spacing: AppSpaceTokens.s24,
+    children: <Widget>[
+      for (var k = 0; k < columns; k++)
+        const Expanded(child: UserRowSkeleton()),
+    ],
+  );
+}
+
+/// The list before its first page: people rows in the loaded list's own
+/// padding and columns, as many as fill the screen.
+class _PeopleSkeleton extends StatelessWidget {
+  const _PeopleSkeleton();
 
   @override
   Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.symmetric(vertical: AppSpaceTokens.s12),
-      child: Row(
-        spacing: AppSpaceTokens.s12,
-        children: <Widget>[
-          Skeleton(kind: SkeletonKind.avatar),
-          Expanded(child: Skeleton()),
-        ],
-      ),
+    const padding = EdgeInsets.symmetric(vertical: AppSpaceTokens.s8);
+    return LayoutBuilder(
+      builder: (context, box) {
+        final columns = isYouWide(context)
+            ? YouMetrics.columnsFor(
+                box.maxWidth,
+                min: YouMetrics.scaledMin(context, 340),
+              )
+            : 1;
+        return ListView.builder(
+          physics: const NeverScrollableScrollPhysics(),
+          padding: appScrollPadding(context, padding),
+          itemBuilder: (context, index) => columns == 1
+              ? const UserRowSkeleton()
+              : _PeopleSkeletonLine(columns: columns),
+        );
+      },
     );
   }
 }

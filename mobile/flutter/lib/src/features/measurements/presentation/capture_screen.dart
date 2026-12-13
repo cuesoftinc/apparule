@@ -30,11 +30,11 @@ import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/height_field.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/processing_constellation.dart';
-import 'package:apparule/src/core/ui/progress.dart';
 import 'package:apparule/src/core/ui/qc_hint_chip.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/shutter_button.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/step_indicator.dart';
 import 'package:apparule/src/core/ui/tip.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -1547,9 +1547,18 @@ class _DevScenarioList extends ConsumerWidget {
         ],
       ),
       AsyncError() => const SizedBox.shrink(),
-      _ => const Padding(
-        padding: EdgeInsets.all(AppSpaceTokens.s24),
-        child: Center(child: AppSpinner()),
+      _ => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          for (var i = 0; i < 4; i++)
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpaceTokens.s16,
+                vertical: AppSpaceTokens.s10,
+              ),
+              child: SkeletonText(style: typography.body14, width: 160),
+            ),
+        ],
       ),
     };
   }

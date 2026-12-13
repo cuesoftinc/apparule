@@ -17,6 +17,9 @@ import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/person_row.dart';
 import 'package:apparule/src/core/ui/rsvp_control.dart' hide Rsvp;
 import 'package:apparule/src/core/ui/share_origin.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_parts.dart';
+import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/money.dart';
@@ -877,61 +880,79 @@ class _EventSkeleton extends StatelessWidget {
     );
   }
 
-  Widget _phone(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: <Widget>[
-      Expanded(
-        child: ListView(
-          physics: const NeverScrollableScrollPhysics(),
-          padding: EdgeInsets.zero,
-          children: <Widget>[
-            AspectRatio(
-              aspectRatio: 393 / 220,
-              child: LayoutBuilder(
-                builder: (context, box) => LiveBar(
-                  width: box.maxWidth,
-                  height: box.maxHeight,
-                  radius: 0,
+  Widget _phone(BuildContext context) {
+    final type = context.appType;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Expanded(
+          child: ListView(
+            physics: const NeverScrollableScrollPhysics(),
+            padding: EdgeInsets.zero,
+            children: <Widget>[
+              const EventHeaderSkeleton(),
+              // The answer: the RSVP pills in their 44 px touch target.
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpaceTokens.s16,
+                  AppSpaceTokens.s16,
+                  AppSpaceTokens.s16,
+                  0,
+                ),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: SizedBox(
+                    height: 44,
+                    child: Center(
+                      child: Skeleton.block(
+                        width: 150,
+                        height: 32,
+                        radius: context.appRadii.pill,
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ),
-            const Padding(
-              padding: EdgeInsets.all(AppSpaceTokens.s16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: AppSpaceTokens.s12,
-                children: <Widget>[
-                  LiveBar(width: 120, height: 14),
-                  LiveBar(width: 80, height: 12),
-                  LiveBar(width: 240, height: 14),
-                  LiveBar(width: 280, height: 14),
-                  LiveBar(width: 180, height: 14),
-                ],
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpaceTokens.s16,
+                  AppSpaceTokens.s24,
+                  AppSpaceTokens.s16,
+                  0,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    SkeletonTextBar(style: type.bodyStrong, width: 64),
+                    const SizedBox(height: AppSpaceTokens.s12),
+                    SkeletonParagraph(style: type.body),
+                  ],
+                ),
               ),
+              const Padding(
+                padding: EdgeInsets.all(AppSpaceTokens.s16),
+                child: SkeletonRow(kind: SkeletonRowKind.person),
+              ),
+              const SizedBox(height: AppSpaceTokens.s8),
+            ],
+          ),
+        ),
+        const SafeArea(
+          top: false,
+          minimum: EdgeInsets.only(bottom: AppSpaceTokens.s24),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              AppSpaceTokens.s16,
+              AppSpaceTokens.s8,
+              AppSpaceTokens.s16,
+              0,
             ),
-          ],
-        ),
-      ),
-      SafeArea(
-        top: false,
-        minimum: const EdgeInsets.only(bottom: AppSpaceTokens.s24),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpaceTokens.s16,
-            AppSpaceTokens.s8,
-            AppSpaceTokens.s16,
-            0,
-          ),
-          child: Button(
-            label: context.l10n.eventAddToCalendar,
-            kind: ButtonKind.secondary,
-            expand: true,
-            onPressed: null,
+            child: SkeletonPillButton(),
           ),
         ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 }
 
 /// The event cover's height on the iPad: 220 in the detail pane (the

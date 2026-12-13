@@ -4,6 +4,7 @@ import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/default_avatar.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
@@ -267,8 +268,8 @@ void main() {
     expect(repository.uploads, isEmpty);
   });
 
-  testWidgets('while it goes up the avatar shows the picture and the '
-      'progress, and Change Photo waits', (tester) async {
+  testWidgets('while it goes up the avatar shows the picture under a '
+      'skeleton sweep, and Change Photo waits', (tester) async {
     final repository = await boot(tester);
     repository
       ..gate = Completer<void>()
@@ -281,10 +282,8 @@ void main() {
     await tester.pump();
 
     expect(find.text('Uploading photo…'), findsOneWidget);
-    final ring = tester.widget<CircularProgressIndicator>(
-      find.byType(CircularProgressIndicator),
-    );
-    expect(ring.value, 0.4);
+    expect(find.byType(SkeletonFill), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(avatar(tester).image, isA<FileImage>());
     expect(changePhotoEnabled(tester), isFalse);
 
@@ -292,7 +291,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Uploading photo…'), findsNothing);
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(SkeletonFill), findsNothing);
     expect(changePhotoEnabled(tester), isTrue);
     expect(find.text('Profile photo updated'), findsOneWidget);
   });

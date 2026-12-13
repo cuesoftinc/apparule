@@ -93,6 +93,7 @@ class _EventInvitesScreenState extends ConsumerState<EventInvitesScreen> {
     return PagedChildrenView<EventInvite>(
       state: page,
       notifier: ref.read(eventInvitesProvider(widget.eventId).notifier),
+      skeleton: const _InviteRowSkeleton(),
       children: <Widget>[
         SearchField(
           controller: _search,
@@ -317,27 +318,34 @@ class _InvitesSkeleton extends StatelessWidget {
         ),
       ),
       const SizedBox(height: AppSpaceTokens.s16),
-      for (var i = 0; i < 3; i++)
-        const Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: AppSpaceTokens.s16,
-            vertical: AppSpaceTokens.s8,
-          ),
-          child: Row(
-            spacing: AppSpaceTokens.s12,
-            children: <Widget>[
-              LiveBar(width: 44, height: 44, round: true),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: AppSpaceTokens.s8,
-                children: <Widget>[
-                  LiveBar(width: 120, height: 14),
-                  LiveBar(width: 80, height: 12),
-                ],
-              ),
-            ],
-          ),
-        ),
+      for (var i = 0; i < 3; i++) const _InviteRowSkeleton(),
     ],
+  );
+}
+
+/// One invite row while it loads: the designer's picture and two lines.
+class _InviteRowSkeleton extends StatelessWidget {
+  const _InviteRowSkeleton();
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.symmetric(
+      horizontal: AppSpaceTokens.s16,
+      vertical: AppSpaceTokens.s8,
+    ),
+    child: Row(
+      spacing: AppSpaceTokens.s12,
+      children: <Widget>[
+        LiveBar(width: 44, height: 44, round: true),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: AppSpaceTokens.s8,
+          children: <Widget>[
+            LiveBar(width: 120, height: 14),
+            LiveBar(width: 80, height: 12),
+          ],
+        ),
+      ],
+    ),
   );
 }

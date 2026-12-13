@@ -60,10 +60,7 @@ class PrivacySettingsScreen extends ConsumerWidget {
             onAction: () => ref.invalidate(settingsViewModelProvider),
           ),
         ),
-        _ => const SingleChildScrollView(
-          physics: NeverScrollableScrollPhysics(),
-          child: AppFlatSkeleton(),
-        ),
+        _ => AppFlatListSkeleton(items: _loadingItems()),
       },
     );
   }
@@ -203,3 +200,24 @@ class _PrivacyBody extends ConsumerWidget {
     );
   }
 }
+
+/// The loading drawing of the page: its heads and rows, as loaded.
+List<AppFlatSkeletonItem> _loadingItems() => <AppFlatSkeletonItem>[
+  AppFlatSkeletonItem.head(),
+  AppFlatSkeletonItem.row(end: AppFlatSkeletonEnd.toggle),
+  AppFlatSkeletonItem.note(),
+  AppFlatSkeletonItem.head(spaced: true),
+  AppFlatSkeletonItem.note(lines: 3),
+  AppFlatSkeletonItem.head(spaced: true),
+  AppFlatSkeletonItem.row(end: AppFlatSkeletonEnd.toggle),
+  AppFlatSkeletonItem.note(),
+  AppFlatSkeletonItem.head(spaced: true),
+  AppFlatSkeletonItem.row(end: AppFlatSkeletonEnd.toggle),
+  AppFlatSkeletonItem.note(),
+  AppFlatSkeletonItem.head(spaced: true),
+  AppFlatSkeletonItem.row(detail: true),
+  AppFlatSkeletonItem.head(spaced: true),
+  AppFlatSkeletonItem.row(end: AppFlatSkeletonEnd.none),
+  AppFlatSkeletonItem.row(end: AppFlatSkeletonEnd.none),
+  AppFlatSkeletonItem.row(),
+];

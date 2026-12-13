@@ -722,14 +722,10 @@ class AppTopBarAction extends StatelessWidget {
         label: label,
         child: SizedBox.square(
           dimension: AppLayoutTokens.touchTarget,
-          child: Center(
-            child: SizedBox.square(
-              dimension: 20,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: colors.accentDefault,
-              ),
-            ),
+          child: Icon(
+            AppIcons.check,
+            size: 22,
+            color: colors.textSecondary,
           ),
         ),
       );

@@ -1,6 +1,8 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// AppInfoRow — the Figma `Info Row` (63:793): a 36 px accent-tint circle
@@ -68,6 +70,46 @@ class AppInfoRow extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The loading drawing of an [AppInfoRow]: the 36 disc, the title line over
+/// [detailLines] lines of detail.
+class AppInfoRowSkeleton extends StatelessWidget {
+  const AppInfoRowSkeleton({this.detailLines = 2, super.key});
+
+  final int detailLines;
+
+  @override
+  Widget build(BuildContext context) {
+    final typography = Theme.of(context).extension<AppTypography>()!;
+    return ExcludeSemantics(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 38),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: AppSpaceTokens.s12,
+          children: <Widget>[
+            const Skeleton.block(width: 36, height: 36, round: true),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: AppSpaceTokens.s2,
+                children: <Widget>[
+                  SkeletonText(style: typography.bodyStrong, width: 160),
+                  for (var i = 0; i < detailLines; i++)
+                    SkeletonText(
+                      style: typography.caption,
+                      width: i == detailLines - 1 ? 200 : null,
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

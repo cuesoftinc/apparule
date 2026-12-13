@@ -188,6 +188,10 @@ class _OrdersPadListState extends ConsumerState<OrdersPadList> {
           final notifier = ref.read(ordersViewModelProvider.notifier);
           return PagedListView<int>(
             state: rows,
+            skeleton: Padding(
+              padding: const EdgeInsets.only(top: AppLayoutTokens.itemGap),
+              child: _OrdersSkeleton.row(columns),
+            ),
             screenInsets: false,
             padding: const EdgeInsets.fromLTRB(
               kPadInset,
@@ -313,6 +317,14 @@ class _OrdersSkeleton extends StatelessWidget {
 
   final bool inPanes;
 
+  /// One row of [columns] skeleton cards, as one loaded row of cards.
+  static Widget row(int columns) => Row(
+    spacing: AppLayoutTokens.itemGap,
+    children: <Widget>[
+      for (var i = 0; i < columns; i++) const Expanded(child: _card),
+    ],
+  );
+
   static const Widget _card = PadCard(
     child: Row(
       spacing: AppSpaceTokens.s12,
@@ -351,12 +363,7 @@ class _OrdersSkeleton extends StatelessWidget {
           itemCount: 12,
           separatorBuilder: (context, index) =>
               const SizedBox(height: AppLayoutTokens.itemGap),
-          itemBuilder: (context, row) => Row(
-            spacing: AppLayoutTokens.itemGap,
-            children: <Widget>[
-              for (var i = 0; i < columns; i++) const Expanded(child: _card),
-            ],
-          ),
+          itemBuilder: (context, row) => _OrdersSkeleton.row(columns),
         );
       },
     );

@@ -14,6 +14,8 @@ import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/share_origin.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_parts.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -53,7 +55,7 @@ class WholesaleScreen extends ConsumerWidget {
           icon: AppIcons.bag,
           title: l10n.wholesaleClosed,
         ),
-        _ => const LiveRowsSkeleton(),
+        _ => const _CollectionSkeleton(),
       },
     );
   }
@@ -630,6 +632,72 @@ class _InquiryFormState extends State<InquiryForm> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The designer's collection while it loads, in the loaded layout: the name,
+/// the terms lines, Ask, the Looks head, two looks with their size steppers
+/// and Request Sample, then the order summary and Send Order.
+class _CollectionSkeleton extends StatelessWidget {
+  const _CollectionSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final type = context.appType;
+    Widget look() => Column(
+      children: <Widget>[
+        const SkeletonFlatRow(value: true, chevron: false),
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s4,
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s12,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: AppSpaceTokens.s8,
+            children: <Widget>[
+              Wrap(
+                spacing: AppSpaceTokens.s12,
+                runSpacing: AppSpaceTokens.s4,
+                children: <Widget>[
+                  for (var i = 0; i < wholesaleSizes.length; i++)
+                    const Skeleton.block(width: 140, height: 40, radius: 8),
+                ],
+              ),
+              const SkeletonPillButton(size: ButtonSize.sm, width: 160),
+            ],
+          ),
+        ),
+      ],
+    );
+    return ExcludeSemantics(
+      child: ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(AppSpaceTokens.s16),
+        children: <Widget>[
+          SkeletonTextBar(style: type.heading, width: 200),
+          const SizedBox(height: AppSpaceTokens.s8),
+          SkeletonTextBar(style: type.body, width: 160),
+          SkeletonTextBar(style: type.body),
+          const SizedBox(height: AppSpaceTokens.s16),
+          const SkeletonPillButton(),
+          const LiveSectionHeadSkeleton(width: 72),
+          look(),
+          look(),
+          const LiveSectionHeadSkeleton(),
+          SkeletonTextBar(style: type.body, width: 200),
+          const SizedBox(height: AppSpaceTokens.s12),
+          SkeletonLabeledField(
+            labelWidth: 72,
+            height: 2 * skeletonLineHeight(type.body) + 2 * AppSpaceTokens.s12,
+          ),
+          const SizedBox(height: AppSpaceTokens.s12),
+          const SkeletonPillButton(),
+        ],
+      ),
     );
   }
 }
