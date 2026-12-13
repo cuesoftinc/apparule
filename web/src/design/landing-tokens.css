@@ -9,7 +9,9 @@
  * choice is set.
  */
 
-.landing {
+/* A sample card from the app ([data-app-card]) keeps the app's own colours on any ground. */
+.landing,
+.landing [data-ground] [data-app-card] {
   --ln-ground: #eef1f6; /* bg/ground */
   --ln-surface: #ffffff; /* bg/surface */
   --ln-raised: #f5f7fa; /* bg/raised */
@@ -30,7 +32,8 @@
   --ln-pressed: rgb(30 36 51 / 0.12); /* overlay/pressed */
 }
 
-[data-theme="dark"] .landing {
+[data-theme="dark"] .landing,
+[data-theme="dark"] .landing [data-ground] [data-app-card] {
   --ln-ground: #1b2130;
   --ln-surface: #242b3b;
   --ln-raised: #2c3447;
@@ -52,7 +55,11 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]):not([data-theme="dark"]) .landing {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) .landing,
+  :root:not([data-theme="light"]):not([data-theme="dark"])
+    .landing
+    [data-ground]
+    [data-app-card] {
     --ln-ground: #1b2130;
     --ln-surface: #242b3b;
     --ln-raised: #2c3447;
@@ -461,4 +468,10 @@ html[data-i18n="loading"] .landing {
   --color-text-2-text: var(--ln-text-2);
   --color-success: var(--ln-fits);
   --color-success-text: var(--ln-fits);
+}
+
+/* the app's card on a ground: no hairline, a soft lift so it stands off the colour */
+.landing [data-ground] [data-app-card] {
+  --ln-card-edge: transparent;
+  --ln-card-shadow: 0 12px 32px rgb(24 18 72 / 0.22);
 }

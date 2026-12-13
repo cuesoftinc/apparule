@@ -27,6 +27,7 @@
     "test:e2e": "playwright test",
     "check:i18n": "node scripts/check-i18n-literals.mjs",
     "check:ui-standard": "node scripts/check-ui-standard.mjs",
+    "check:font-faces": "node scripts/check-font-faces.mjs",
     "check:observability": "observability-check nextjs"
   },
   "repository": {

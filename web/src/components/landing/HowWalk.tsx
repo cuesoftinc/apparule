@@ -130,7 +130,8 @@ export function HowWalk() {
           y: vh * (9 * (1 - arrives) - 8 * leaves),
         });
         const shotIn = i === 0 ? seg(u, 50, 88) : seg(u, a + 4, a + 18);
-        const shotOut = last ? 0 : seg(u, b - 16, b - 4);
+        // the next screen fades in over this one, which leaves only once it is covered: the phone never shows an empty screen
+        const shotOut = last ? 0 : seg(u, b + 18, b + 20);
         const shot = shots.current[i];
         if (shot) {
           if (i === 0) {

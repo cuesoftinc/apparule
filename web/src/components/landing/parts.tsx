@@ -292,6 +292,7 @@ export function FeedPost({
 }) {
   return (
     <article
+      data-app-card=""
       data-span={span || undefined}
       aria-label={tNow("Sample post by {designer}", {
         designer: post.designer,
@@ -408,7 +409,10 @@ export function LookCard({
   sizes: string;
 }) {
   return (
-    <article className={clsx(CARD, "flex h-full min-w-0 flex-col")}>
+    <article
+      data-app-card=""
+      className={clsx(CARD, "flex h-full min-w-0 flex-col")}
+    >
       <CardPhoto minHeight={imageHeight}>
         <LandingImage
           picture={look.picture}
@@ -448,7 +452,10 @@ export function DesignerCard({
   sizes: string;
 }) {
   return (
-    <article className={clsx(CARD, "flex h-full min-w-0 flex-col")}>
+    <article
+      data-app-card=""
+      className={clsx(CARD, "flex h-full min-w-0 flex-col")}
+    >
       <CardPhoto minHeight={imageHeight}>
         <LandingImage
           picture={designer.picture}

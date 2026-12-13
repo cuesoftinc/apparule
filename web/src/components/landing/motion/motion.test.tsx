@@ -526,9 +526,24 @@ describe("wiggle", () => {
     vi.useRealTimers();
   });
 
-  it("a tilt card shakes on hover and releases everything on unmount", () => {
+  it("no card shakes: a tilt card only tilts on hover or tap (owner, 13 Dec 2026)", () => {
     const animate = stubAnimate();
     const { container, unmount } = render(<Reveal tilt>card</Reveal>);
+    const el = container.firstElementChild as HTMLElement;
+    expect(el.dataset.tilt).toBe("true");
+    fireEvent.pointerEnter(el, { pointerType: "mouse" });
+    fireEvent.pointerDown(el, { pointerType: "touch" });
+    expect(animate).not.toHaveBeenCalled();
+    unmount();
+  });
+
+  it("a reveal that asks for the shake shakes on hover and releases everything on unmount", () => {
+    const animate = stubAnimate();
+    const { container, unmount } = render(
+      <Reveal tilt wiggle>
+        card
+      </Reveal>,
+    );
     const el = container.firstElementChild as HTMLElement;
     expect(el.dataset.alt).toBe("true");
     fireEvent.pointerEnter(el, { pointerType: "mouse" });
@@ -536,9 +551,13 @@ describe("wiggle", () => {
     unmount();
   });
 
-  it("a tap shakes a card that hover never reached (touch)", () => {
+  it("a tap shakes a reveal that asks for it and that hover never reached (touch)", () => {
     const animate = stubAnimate();
-    const { container, unmount } = render(<Reveal tilt>card</Reveal>);
+    const { container, unmount } = render(
+      <Reveal tilt wiggle>
+        card
+      </Reveal>,
+    );
     const el = container.firstElementChild as HTMLElement;
     fireEvent.pointerEnter(el, { pointerType: "touch" });
     expect(animate).not.toHaveBeenCalled();

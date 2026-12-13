@@ -99,8 +99,8 @@ function mayRun(): boolean {
 type Walker = (frac: number, shown: boolean) => void;
 
 /**
- * The walk of one show, scrubbed: the file is fetched whole and played from
- * memory, a keyframe every 6th frame, so a seek decodes at most six pictures. Seeks run in
+ * The walk of one show, scrubbed: the file streams, a keyframe every 6th frame, so a
+ * seek inside what has loaded decodes at most six pictures. Seeks run in
  * one requestAnimationFrame loop, one at a time. `onFrame` fires when the video
  * holds a frame to show, `onFail` when the file cannot be played.
  */
@@ -127,8 +127,7 @@ function WalkVideo({
   useEffect(() => {
     const el = video.current;
     if (!el) return;
-    const abort = new AbortController();
-    let objectUrl = "";
+    let gone = false;
     let raf = 0;
     let ready = false;
     let shown = false;
@@ -217,22 +216,13 @@ function WalkVideo({
         setBroken(true);
         return;
       }
-      // the whole file is fetched first and played from memory, so a seek never waits on the network
-      fetch(url, { signal: abort.signal })
-        .then((response) => {
-          if (!response.ok) throw new Error(String(response.status));
-          return response.blob();
-        })
-        .then((blob) => {
-          if (objectUrl) URL.revokeObjectURL(objectUrl);
-          objectUrl = URL.createObjectURL(blob);
-          el.src = objectUrl;
-          el.load();
-        })
-        .catch(retry);
+      // the file streams: its first pictures show as soon as they arrive and the scroll scrubs what has
+      // loaded, instead of a 13 MB walk downloading whole before it shows a frame
+      el.src = url;
+      el.load();
     };
     const retry = () => {
-      if (abort.signal.aborted) return;
+      if (gone) return;
       attempt += 1;
       load();
     };
@@ -262,10 +252,9 @@ function WalkVideo({
       el.removeEventListener("loadeddata", onReady);
       el.removeEventListener("seeked", onSeeked);
       el.removeEventListener("error", onError);
-      abort.abort();
+      gone = true;
       el.removeAttribute("src");
       el.load();
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [src, fallback, seconds, index, walkers]);
 
