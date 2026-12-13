@@ -148,7 +148,6 @@ class _ApparuleAppState extends ConsumerState<ApparuleApp> {
         supportedLocales: AppLocalizations.supportedLocales,
         builder: _formatLocaleBuilder,
         home: BootScreen(
-          restoring: restoring || !_capabilitiesReady,
           unreachable: unreachable && !restoring && _splashSettled,
         ),
       );

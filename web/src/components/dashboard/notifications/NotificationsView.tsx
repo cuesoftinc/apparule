@@ -23,11 +23,13 @@ import { useNotifications } from "@/controllers/use-notifications";
 import { usePost } from "@/controllers/use-post";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
-import { NotificationRow } from "@/components/ui/NotificationRow";
+import {
+  NotificationRow,
+  NotificationRowSkeleton,
+} from "@/components/ui/NotificationRow";
 import { PagedFooter } from "@/components/ui/PagedFooter";
 import { PostCard } from "@/components/ui/PostCard";
 import { useMediaQuery } from "@/components/reels/use-media-query";
-import { ListSkeleton } from "@/components/dashboard/settings/PaneParts";
 import {
   AppPage,
   PageHeader,
@@ -233,7 +235,15 @@ export function NotificationsView() {
                 <div aria-hidden="true">
                   <SectionHead>{t("New")}</SectionHead>
                 </div>
-                <ListSkeleton rows={8} />
+                {[0, 1].map((i) => (
+                  <NotificationRowSkeleton key={i} />
+                ))}
+                <div aria-hidden="true">
+                  <SectionHead>{t("Earlier")}</SectionHead>
+                </div>
+                {[0, 1, 2, 3].map((i) => (
+                  <NotificationRowSkeleton key={i} />
+                ))}
               </>
             ) : (
               <>
@@ -255,6 +265,13 @@ export function NotificationsView() {
                   failed={loadMoreFailed}
                   onLoadMore={loadMore}
                   count={notifications.length}
+                  skeleton={
+                    <>
+                      <NotificationRowSkeleton />
+                      <NotificationRowSkeleton />
+                      <NotificationRowSkeleton />
+                    </>
+                  }
                   testId="notifications-footer"
                 />
               </>

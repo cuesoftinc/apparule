@@ -10,7 +10,7 @@ import Link from "next/link";
 import { CalendarDays, Eye } from "@/components/icons";
 import { formatCount } from "@/lib/format";
 import { Avatar } from "./Avatar";
-import { Skeleton } from "./Skeleton";
+import { SkeletonBlock } from "./Skeleton";
 import { useT } from "@/i18n/I18nProvider";
 
 export type LiveTileKind = "live" | "upcoming" | "replay";
@@ -48,8 +48,7 @@ export function LiveTile({
   const t = useT();
   if (skeleton) {
     return (
-      <Skeleton
-        kind="media"
+      <SkeletonBlock
         className={clsx("h-[260px] w-[170px] shrink-0 rounded-2xl", className)}
       />
     );

@@ -117,6 +117,32 @@ function HostAction() {
   );
 }
 
+function EventRowSkeleton() {
+  return (
+    <div
+      data-testid="event-row-skeleton"
+      className="flex items-center gap-3 px-1 py-2 md:-mx-1"
+    >
+      <span className="flex w-11 shrink-0 flex-col items-center gap-1.5">
+        <SkeletonBlock className="h-2 w-6 rounded-pill" />
+        <SkeletonBlock className="h-5 w-7 rounded-md" />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="flex h-5 items-center">
+          <SkeletonBlock className="h-2.5 w-[70%] rounded-pill" />
+        </span>
+        <span className="flex h-[18px] items-center">
+          <SkeletonBlock className="h-2 w-[55%] rounded-pill" />
+        </span>
+        <span className="flex h-[18px] items-center">
+          <SkeletonBlock className="h-2 w-[60px] rounded-pill" />
+        </span>
+      </span>
+      <SkeletonBlock className="size-14 shrink-0 rounded-xl" />
+    </div>
+  );
+}
+
 function ListSkeleton() {
   // Mirrors the loaded list box for box: the next event's card (cover, the
   // title and line, the going count with the Interested and Going chips),
@@ -128,28 +154,7 @@ function ListSkeleton() {
       <EventCardSkeleton />
       <div className="mt-5 flex flex-col md:grid md:grid-cols-2 md:gap-x-6 min-[880px]:flex">
         {[0, 1, 2, 3].map((i) => (
-          <div
-            key={i}
-            data-testid="event-row-skeleton"
-            className="flex items-center gap-3 px-1 py-2 md:-mx-1"
-          >
-            <span className="flex w-11 shrink-0 flex-col items-center gap-1.5">
-              <SkeletonBlock className="h-2 w-6 rounded-pill" />
-              <SkeletonBlock className="h-5 w-7 rounded-md" />
-            </span>
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="flex h-5 items-center">
-                <SkeletonBlock className="h-2.5 w-[70%] rounded-pill" />
-              </span>
-              <span className="flex h-[18px] items-center">
-                <SkeletonBlock className="h-2 w-[55%] rounded-pill" />
-              </span>
-              <span className="flex h-[18px] items-center">
-                <SkeletonBlock className="h-2 w-[60px] rounded-pill" />
-              </span>
-            </span>
-            <SkeletonBlock className="size-14 shrink-0 rounded-xl" />
-          </div>
+          <EventRowSkeleton key={i} />
         ))}
       </div>
     </div>
@@ -349,6 +354,12 @@ export function EventsScreen({
                     failed={list.more.loadMoreFailed}
                     onLoadMore={list.more.loadMore}
                     count={ready.length}
+                    skeleton={
+                      <div className="flex flex-col md:grid md:grid-cols-2 md:gap-x-6 min-[880px]:flex">
+                        <EventRowSkeleton />
+                        <EventRowSkeleton />
+                      </div>
+                    }
                     testId="events-footer"
                   />
                 </>

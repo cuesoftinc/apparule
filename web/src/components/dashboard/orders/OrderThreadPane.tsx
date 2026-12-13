@@ -38,6 +38,7 @@ import { Composer } from "@/components/ui/Composer";
 import { PaneError } from "@/components/dashboard/settings/PaneParts";
 import { OrderPaneNoAccess, OrderPaneNotFound } from "./OrderPane";
 import { Bone } from "@/components/ui/Skeleton";
+import { CardBone } from "./OrdersSkeletons";
 import { PagedFooter } from "@/components/ui/PagedFooter";
 import { TrackingTimeline, TrackingTimelineSkeleton } from "./TrackingTimeline";
 import { useViewerRole } from "./order-pane-data";
@@ -74,6 +75,15 @@ function Pill({ children }: { children: string }) {
   );
 }
 
+function ThreadRowsSkeleton() {
+  return (
+    <div aria-hidden="true" className="flex flex-col gap-4 pt-4">
+      <Bone className="h-12 w-[55%] rounded-2xl" />
+      <Bone className="h-10 w-[40%] self-end rounded-2xl" />
+    </div>
+  );
+}
+
 function ThreadSkeleton() {
   const t = useT();
   return (
@@ -81,12 +91,14 @@ function ThreadSkeleton() {
       role="status"
       aria-busy="true"
       aria-label={t("Loading")}
-      className="flex flex-col gap-4 px-page pt-4"
+      className="flex flex-col gap-3"
     >
-      <Bone className="h-3 w-16 self-center rounded-pill" />
-      <Bone className="h-12 w-[55%] rounded-2xl" />
+      <Bone className="h-6 w-20 self-center rounded-pill" />
+      <div className="flex items-end gap-2">
+        <Bone className="size-8 shrink-0 rounded-pill" />
+        <Bone className="h-12 w-[40%] rounded-2xl" />
+      </div>
       <Bone className="h-10 w-[40%] self-end rounded-2xl" />
-      <Bone className="h-12 w-[50%] rounded-2xl" />
     </div>
   );
 }
@@ -210,17 +222,24 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
                 : order.customer.avatar_url
             }
           />
-        ) : null}
-        <div className="flex min-w-0 flex-1 flex-col pb-0.5 md:flex-row md:items-baseline md:gap-2 md:pb-0">
-          <h2 className="truncate text-body font-semibold leading-5 text-text md:shrink-0 md:font-display md:text-title md:leading-[26px]">
-            {counterparty || t("Order thread")}
-          </h2>
-          {order ? (
+        ) : (
+          <Bone className="size-8 shrink-0 rounded-pill" />
+        )}
+        {order ? (
+          <div className="flex min-w-0 flex-1 flex-col pb-0.5 md:flex-row md:items-baseline md:gap-2 md:pb-0">
+            <h2 className="truncate text-body font-semibold leading-5 text-text md:shrink-0 md:font-display md:text-title md:leading-[26px]">
+              {counterparty || t("Order thread")}
+            </h2>
             <p className="truncate text-micro text-text-2 md:text-body">
               {t("Order")} {order.order_number}
             </p>
-          ) : null}
-        </div>
+          </div>
+        ) : (
+          <div className="flex min-w-0 flex-1 items-center md:h-[26px]">
+            <h2 className="sr-only">{t("Order thread")}</h2>
+            <Bone className="h-3.5 w-28 rounded-pill" />
+          </div>
+        )}
         <Popover
           trigger={
             <IconButton
@@ -259,6 +278,10 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
               href={`/dashboard/orders/${orderId}/details`}
               className="max-w-[361px] md:max-w-none"
             />
+          </div>
+        ) : detail.loading ? (
+          <div className="md:-mx-4">
+            <CardBone widths={["w-[128px]", "w-[86px]", "w-[56px]"]} />
           </div>
         ) : null}
         {thread.loading || (detail.loading && !order) ? (
@@ -359,6 +382,7 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
               failed={thread.more.loadMoreFailed}
               onLoadMore={thread.more.loadMore}
               count={thread.messages.length}
+              skeleton={<ThreadRowsSkeleton />}
               testId="order-thread-footer"
             />
             {order?.shipping?.tracking_number ? (

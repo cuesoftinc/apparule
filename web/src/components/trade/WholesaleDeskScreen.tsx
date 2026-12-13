@@ -121,6 +121,7 @@ function List<T extends { id: string }>({
         failed={list.moreFailed}
         onLoadMore={() => void list.more()}
         count={items.length}
+        skeleton={<RowsSkeleton sections={[2]} head={false} />}
         testId="wholesale-footer"
       />
     </>

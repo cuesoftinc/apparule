@@ -225,6 +225,7 @@ export function BookingsScreen() {
             failed={bookings.more.loadMoreFailed}
             onLoadMore={bookings.more.loadMore}
             count={state.data.length}
+            skeleton={<BookingRowsSkeleton rows={2} />}
             testId="bookings-footer"
           />
         </PageBody>

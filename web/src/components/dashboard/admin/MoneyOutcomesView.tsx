@@ -317,6 +317,7 @@ export function MoneyOutcomesView() {
               failed={more.loadMoreFailed}
               onLoadMore={more.loadMore}
               count={outcomes.length}
+              skeleton={<MoneySkeleton />}
               testId="money-footer"
             />
           )}

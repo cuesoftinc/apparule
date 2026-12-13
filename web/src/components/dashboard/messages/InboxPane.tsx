@@ -340,6 +340,13 @@ export function InboxPane({
                   failed={loadMoreFailed}
                   onLoadMore={onLoadMore}
                   count={items.length}
+                  skeleton={
+                    <>
+                      <ConversationRowSkeleton />
+                      <ConversationRowSkeleton />
+                      <ConversationRowSkeleton />
+                    </>
+                  }
                   testId="inbox-footer"
                 />
               </>

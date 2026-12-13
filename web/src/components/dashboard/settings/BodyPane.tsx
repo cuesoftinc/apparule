@@ -8,13 +8,9 @@ import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import { BodyChoiceOptions } from "@/components/body-choice/BodyChoiceOptions";
 import { bodyChoiceOf, type BodyChoice } from "@/models/entities/account";
+import { Bone } from "@/components/ui/Skeleton";
 import { useToasts } from "../toast-context";
-import {
-  PaneError,
-  PaneFormSkeleton,
-  PaneHeader,
-  PANE_FORM,
-} from "./PaneParts";
+import { PaneError, PaneHeader, PANE_FORM } from "./PaneParts";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
 import { useT } from "@/i18n/I18nProvider";
@@ -52,7 +48,33 @@ export function BodyPane() {
         hideBackOnWide
       />
       {loading ? (
-        <PaneFormSkeleton intro={2} fields={3} />
+        <div
+          role="status"
+          aria-busy="true"
+          aria-label={t("Loading")}
+          className={clsx(
+            "flex flex-col gap-3 px-4 pb-8 pt-2 md:pt-6",
+            PANE_FORM,
+          )}
+        >
+          <div className="flex flex-col">
+            {[0, 1].map((i) => (
+              <span key={i} className="flex h-[22px] items-center">
+                <Bone
+                  className={clsx(
+                    "h-3.5 rounded-pill",
+                    i === 1 ? "w-3/5" : "w-full",
+                  )}
+                />
+              </span>
+            ))}
+          </div>
+          <div className="flex flex-col gap-2">
+            {[0, 1, 2].map((i) => (
+              <Bone key={i} className="h-[94px] rounded-card" />
+            ))}
+          </div>
+        </div>
       ) : error || !account ? (
         <PaneError
           title={t("Couldn't load your body")}

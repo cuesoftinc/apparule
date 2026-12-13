@@ -11,7 +11,10 @@ import { useAuth } from "@/auth/AuthContext";
 import { PostOptionsSheet } from "@/components/dashboard/feed/PostOptionsSheet";
 import { RequestStepperSheet } from "@/components/dashboard/feed/RequestStepperSheet";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
-import { PostDetailView } from "@/components/dashboard/post/PostDetailView";
+import {
+  PostDetailView,
+  PostSkeleton,
+} from "@/components/dashboard/post/PostDetailView";
 import { ToastProvider } from "@/components/dashboard/toast-context";
 import { LandingNav } from "@/components/landing/LandingNav";
 import {
@@ -19,7 +22,6 @@ import {
   landingDisplay,
 } from "@/components/landing/landing-fonts";
 import { GetTheAppBanner } from "@/components/ui/GetTheAppBanner";
-import { Spinner } from "@/components/ui/Spinner";
 import { useT } from "@/i18n/I18nProvider";
 
 function PostBody({ postId, signedIn }: { postId: string; signedIn: boolean }) {
@@ -76,13 +78,8 @@ export function PostPermalink({ postId }: { postId: string }) {
 
   if (status === "loading") {
     return (
-      <main
-        id="main"
-        tabIndex={-1}
-        aria-busy="true"
-        className="flex min-h-screen items-center justify-center"
-      >
-        <Spinner size={28} kind="gradient" />
+      <main id="main" tabIndex={-1} aria-busy="true" className="min-h-screen">
+        <PostSkeleton variant="page" signedOut />
         <span className="sr-only">{t("Loading…")}</span>
       </main>
     );

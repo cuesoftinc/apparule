@@ -1,7 +1,7 @@
 // The loading frame mirrors the loaded layout (Figma file A, Web pages 07
 // "Vault · Loading"): the 3D Body column with its summary card (avatar, two
 // lines, Retake) and the preview, the Measurements column with its banner,
-// switches, rows on the loaded 47 px pitch with their rules and the Save
+// accuracy line and note, switches, rows on the loaded 47 px pitch with their rules and the Save
 // block; the page and phone headers draw above it, as when loaded.
 import { PREVIEW_ROW, STATS_GRID } from "./BodyPanel";
 import { useT } from "@/i18n/I18nProvider";
@@ -67,9 +67,15 @@ export function VaultSkeleton() {
             </span>
           </span>
         </div>
+        <span className="flex h-[18px] items-center">
+          <span className={`h-2.5 w-3/4 ${BLOCK}`} />
+        </span>
+        <div className="flex h-9 items-center rounded-card border border-border px-3">
+          <span className={`h-2.5 w-40 ${BLOCK}`} />
+        </div>
         <div className="flex justify-between">
-          <div className="h-9 w-32 rounded-pill bg-border/50" />
-          <div className="h-9 w-24 rounded-pill bg-border/50" />
+          <div className="h-8 w-[120px] rounded-pill bg-border/50" />
+          <div className="h-8 w-[81px] rounded-pill bg-border/50" />
         </div>
         <ul className="flex flex-col">
           {Array.from({ length: 10 }, (_, i) => (

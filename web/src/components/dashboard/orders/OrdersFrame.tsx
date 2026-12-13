@@ -290,6 +290,7 @@ function FrameBody({ children }: { children: ReactNode }) {
                       failed={more.loadMoreFailed}
                       onLoadMore={more.loadMore}
                       count={orders.length}
+                      skeleton={<OrdersListSkeleton />}
                       testId="orders-footer"
                     />
                   </>

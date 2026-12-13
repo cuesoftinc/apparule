@@ -16,6 +16,7 @@ import { RoleBadges } from "@/components/ui/VerifiedBadge";
 import { ReportDialog } from "@/components/dashboard/safety/ReportDialog";
 import { Button } from "@/components/ui/Button";
 import { PagedFooter } from "@/components/ui/PagedFooter";
+import { Bone } from "@/components/ui/Skeleton";
 import { formatAgo } from "@/lib/format";
 import {
   COMMENT_MAX,
@@ -163,10 +164,25 @@ function Row({
   );
 }
 
+/** Three comment rows as the panel draws them: the avatar and two lines. */
+function CommentRowsSkeleton() {
+  return (
+    <div className="flex flex-col gap-5 px-page py-3" aria-hidden="true">
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="flex items-start gap-3">
+          <Bone className="size-10 shrink-0 rounded-pill" />
+          <div className="flex flex-1 flex-col gap-2 pt-1">
+            <Bone className="h-3 w-full rounded-pill" />
+            <Bone className="h-3 w-1/3 rounded-pill" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function Skeleton() {
   const t = useT();
-  const bone =
-    "animate-pulse rounded-pill bg-border motion-reduce:animate-none";
   return (
     <div
       role="status"
@@ -176,10 +192,10 @@ function Skeleton() {
     >
       {[0, 1, 2].map((i) => (
         <div key={i} className="flex items-start gap-3">
-          <span className={`size-10 shrink-0 ${bone}`} />
+          <Bone className="size-10 shrink-0 rounded-pill" />
           <div className="flex flex-1 flex-col gap-2 pt-1">
-            <span className={`h-3 w-full ${bone}`} />
-            <span className={`h-3 w-1/3 ${bone}`} />
+            <Bone className="h-3 w-full rounded-pill" />
+            <Bone className="h-3 w-1/3 rounded-pill" />
           </div>
         </div>
       ))}
@@ -355,6 +371,7 @@ export function ReelCommentsPanel({
           failed={comments.loadMoreFailed}
           onLoadMore={comments.loadMore}
           count={threadCount}
+          skeleton={<CommentRowsSkeleton />}
           testId="reel-comments-footer"
         />
         {reporting ? (

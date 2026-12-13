@@ -164,13 +164,29 @@ export function EventDetailSkeleton() {
   const t = useT();
   return (
     <div data-testid="event-skeleton" className={PANE}>
-      <SkeletonBlock className={clsx(COVER, "w-full")} />
+      <SkeletonBlock className={clsx(COVER, "w-full shrink-0")} />
       <div className="flex flex-1 flex-col px-page pt-5 md:px-0 md:pt-6">
-        <SkeletonBlock className="h-3 w-[130px] rounded-pill" />
-        <SkeletonBlock className="mt-3 h-2.5 w-[84px] rounded-pill" />
-        <SkeletonBlock className="mt-5 h-2.5 rounded-pill" />
-        <SkeletonBlock className="mt-3 h-2.5 rounded-pill" />
-        <SkeletonBlock className="mt-3 h-2.5 w-[170px] rounded-pill" />
+        <div className="flex h-[54px] flex-col justify-center gap-2">
+          <SkeletonBlock className="h-4 w-[180px] rounded-pill" />
+          <SkeletonBlock className="h-3 w-[120px] rounded-pill" />
+        </div>
+        <div className="mt-4 flex flex-col gap-3">
+          {[0, 1, 2].map((i) => (
+            <span key={i} className="flex h-5 items-center gap-2">
+              <SkeletonBlock className="size-4 shrink-0 rounded-md" />
+              <SkeletonBlock className="h-2.5 w-[170px] rounded-pill" />
+            </span>
+          ))}
+        </div>
+        <div className="mt-4 flex gap-2">
+          <SkeletonBlock className="h-8 w-[88px] rounded-pill" />
+          <SkeletonBlock className="h-8 w-[64px] rounded-pill" />
+        </div>
+        <span className="mt-8 flex h-5 items-center">
+          <SkeletonBlock className="h-3 w-14 rounded-pill" />
+        </span>
+        <SkeletonBlock className="mt-4 h-2.5 rounded-pill" />
+        <SkeletonBlock className="mt-3 h-2.5 w-3/4 rounded-pill" />
         <div className="mt-6 md:mb-6 md:mt-auto min-[880px]:mb-0">
           <Button kind="secondary" className="w-full" disabled>
             {t("Add to Calendar")}
