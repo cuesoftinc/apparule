@@ -3,7 +3,9 @@ import 'dart:io';
 
 import 'package:apparule/src/core/app_settings.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/data/persistence_service.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/media/latest_photo_service.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
@@ -44,6 +46,7 @@ import 'package:apparule/src/features/stories/domain/story.dart';
 import 'package:apparule/src/features/stories/presentation/story_providers.dart';
 import 'package:apparule/src/features/stories/presentation/story_states.dart';
 import 'package:apparule/src/routing/routes.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -66,7 +69,8 @@ class StoryCreatorScreen extends ConsumerStatefulWidget {
   ConsumerState<StoryCreatorScreen> createState() => _StoryCreatorScreenState();
 }
 
-class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
+class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen>
+    with WidgetsBindingObserver {
   static const int _maxText = 80;
 
   _Stage _stage = _Stage.capture;
@@ -96,6 +100,10 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
   bool _cancelled = false;
   late final CameraService _cameraService;
 
+  /// The newest photo for the gallery tile; null keeps the image glyph.
+  Uint8List? _latestPhoto;
+  bool _readingLatestPhoto = false;
+
   /// Whether the camera opened the microphone: only where the deployment
   /// takes clips, so a photo-only story never asks for it.
   bool _withSound = false;
@@ -104,11 +112,51 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
   void initState() {
     super.initState();
     _cameraService = ref.read(cameraServiceProvider);
-    unawaited(_startCamera());
+    WidgetsBinding.instance.addObserver(this);
+    // The photo prompt follows the camera's own, never beside it.
+    unawaited(_startCamera().whenComplete(_loadLatestPhoto));
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(_loadLatestPhoto());
+  }
+
+  /// Fills the gallery tile with the newest photo. The first open asks for
+  /// photo access once; later reads only check what the person gave, so a
+  /// grant made in Settings shows without asking again. Denied, an empty
+  /// library or a failed read leaves the image glyph.
+  Future<void> _loadLatestPhoto() async {
+    if (_readingLatestPhoto || !mounted) return;
+    _readingLatestPhoto = true;
+    try {
+      final photos = ref.read(latestPhotoServiceProvider);
+      final store = ref.read(persistenceServiceProvider);
+      final LatestPhotoAccess access;
+      if (await store.readStoryPhotoAccessAsked()) {
+        access = await photos.status();
+      } else {
+        await store.writeStoryPhotoAccessAsked();
+        access = await photos.request();
+      }
+      final thumbnail = access == LatestPhotoAccess.denied
+          ? null
+          : await photos.latestThumbnail();
+      if (mounted && !listEquals(thumbnail, _latestPhoto)) {
+        setState(() => _latestPhoto = thumbnail);
+      }
+    } on Object {
+      if (mounted && _latestPhoto != null) {
+        setState(() => _latestPhoto = null);
+      }
+    } finally {
+      _readingLatestPhoto = false;
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _ticker?.cancel();
     _textController.dispose();
     _textFocus.dispose();
@@ -702,6 +750,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
       onClose: _close,
       onFlip: _cameraService.canFlip ? () => unawaited(_flipCamera()) : null,
       onGallery: () => unawaited(_pick()),
+      galleryImage: _latestPhoto == null ? null : MemoryImage(_latestPhoto!),
       elapsedLabel: video ? _clock(_clipLimit * _recorded) : null,
       limitLabel: video ? _clock(_clipLimit) : null,
       hint: video ? l10n.storyCaptureHint : l10n.storyCapturePhotoHint,
@@ -1170,6 +1219,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
       _poster = null;
       _photoFailed = false;
     });
+    unawaited(_loadLatestPhoto());
   }
 
   void _startText() {
