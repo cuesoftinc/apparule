@@ -68,7 +68,14 @@ void main() {
     tester,
   ) async {
     final source = await boot(tester);
-    source.reads.single.completeError(StateError('offline'));
+    // A first read that fails fast is tried twice more before it gives up.
+    for (var attempt = 0; attempt < 3; attempt++) {
+      await tester.pump(const Duration(seconds: 2));
+      expect(source.reads, hasLength(attempt + 1));
+      expect(find.text('Couldn’t reach Apparule'), findsNothing);
+      source.reads.last.completeError(StateError('offline'));
+      await tester.pump();
+    }
     await tester.pumpAndSettle();
     expect(find.byType(AppShell), findsNothing);
     expect(find.text('Couldn’t reach Apparule'), findsOneWidget);
@@ -76,7 +83,7 @@ void main() {
 
     await tester.tap(find.text('Try Again'));
     await tester.pump();
-    expect(source.reads, hasLength(2));
+    expect(source.reads, hasLength(4));
     source.reads.last.complete(Capabilities.all);
     await tester.pumpAndSettle();
     expect(find.text('Couldn’t reach Apparule'), findsNothing);

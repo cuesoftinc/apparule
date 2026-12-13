@@ -55,11 +55,11 @@ void main() {
     expect(find.text('Privacy Policy'), findsOneWidget);
   });
 
-  testWidgets('there is no AI-processing switch: two switches, no photo '
+  testWidgets('there is no AI-processing switch: three switches, no photo '
       'processing copy', (tester) async {
     await pump(tester);
 
-    expect(find.byType(AppSwitch), findsNWidgets(2));
+    expect(find.byType(AppSwitch), findsNWidgets(3));
     expect(
       find.text('Process My Photos to Estimate Measurements'),
       findsNothing,

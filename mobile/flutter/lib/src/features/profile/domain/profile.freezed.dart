@@ -816,7 +816,7 @@ as bool,
 /// @nodoc
 mixin _$PrivacyPrefs {
 
- bool get nearbyRecommendations; bool get modelTraining;
+ bool get nearbyRecommendations; bool get modelTraining; bool get shareLinks;
 /// Create a copy of PrivacyPrefs
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -827,16 +827,16 @@ $PrivacyPrefsCopyWith<PrivacyPrefs> get copyWith => _$PrivacyPrefsCopyWithImpl<P
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PrivacyPrefs&&(identical(other.nearbyRecommendations, nearbyRecommendations) || other.nearbyRecommendations == nearbyRecommendations)&&(identical(other.modelTraining, modelTraining) || other.modelTraining == modelTraining));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PrivacyPrefs&&(identical(other.nearbyRecommendations, nearbyRecommendations) || other.nearbyRecommendations == nearbyRecommendations)&&(identical(other.modelTraining, modelTraining) || other.modelTraining == modelTraining)&&(identical(other.shareLinks, shareLinks) || other.shareLinks == shareLinks));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,nearbyRecommendations,modelTraining);
+int get hashCode => Object.hash(runtimeType,nearbyRecommendations,modelTraining,shareLinks);
 
 @override
 String toString() {
-  return 'PrivacyPrefs(nearbyRecommendations: $nearbyRecommendations, modelTraining: $modelTraining)';
+  return 'PrivacyPrefs(nearbyRecommendations: $nearbyRecommendations, modelTraining: $modelTraining, shareLinks: $shareLinks)';
 }
 
 
@@ -847,7 +847,7 @@ abstract mixin class $PrivacyPrefsCopyWith<$Res>  {
   factory $PrivacyPrefsCopyWith(PrivacyPrefs value, $Res Function(PrivacyPrefs) _then) = _$PrivacyPrefsCopyWithImpl;
 @useResult
 $Res call({
- bool nearbyRecommendations, bool modelTraining
+ bool nearbyRecommendations, bool modelTraining, bool shareLinks
 });
 
 
@@ -864,10 +864,11 @@ class _$PrivacyPrefsCopyWithImpl<$Res>
 
 /// Create a copy of PrivacyPrefs
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? nearbyRecommendations = null,Object? modelTraining = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? nearbyRecommendations = null,Object? modelTraining = null,Object? shareLinks = null,}) {
   return _then(PrivacyPrefs(
 nearbyRecommendations: null == nearbyRecommendations ? _self.nearbyRecommendations : nearbyRecommendations // ignore: cast_nullable_to_non_nullable
 as bool,modelTraining: null == modelTraining ? _self.modelTraining : modelTraining // ignore: cast_nullable_to_non_nullable
+as bool,shareLinks: null == shareLinks ? _self.shareLinks : shareLinks // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }
@@ -953,10 +954,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool nearbyRecommendations,  bool modelTraining)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool nearbyRecommendations,  bool modelTraining,  bool shareLinks)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _PrivacyPrefs() when $default != null:
-return $default(_that.nearbyRecommendations,_that.modelTraining);case _:
+return $default(_that.nearbyRecommendations,_that.modelTraining,_that.shareLinks);case _:
   return orElse();
 
 }
@@ -974,10 +975,10 @@ return $default(_that.nearbyRecommendations,_that.modelTraining);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool nearbyRecommendations,  bool modelTraining)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool nearbyRecommendations,  bool modelTraining,  bool shareLinks)  $default,) {final _that = this;
 switch (_that) {
 case _PrivacyPrefs():
-return $default(_that.nearbyRecommendations,_that.modelTraining);case _:
+return $default(_that.nearbyRecommendations,_that.modelTraining,_that.shareLinks);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -994,10 +995,10 @@ return $default(_that.nearbyRecommendations,_that.modelTraining);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool nearbyRecommendations,  bool modelTraining)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool nearbyRecommendations,  bool modelTraining,  bool shareLinks)?  $default,) {final _that = this;
 switch (_that) {
 case _PrivacyPrefs() when $default != null:
-return $default(_that.nearbyRecommendations,_that.modelTraining);case _:
+return $default(_that.nearbyRecommendations,_that.modelTraining,_that.shareLinks);case _:
   return null;
 
 }
@@ -1009,11 +1010,12 @@ return $default(_that.nearbyRecommendations,_that.modelTraining);case _:
 
 
 class _PrivacyPrefs implements PrivacyPrefs {
-  const _PrivacyPrefs({this.nearbyRecommendations = true, this.modelTraining = false});
+  const _PrivacyPrefs({this.nearbyRecommendations = true, this.modelTraining = false, this.shareLinks = false});
   
 
 @override@JsonKey() final  bool nearbyRecommendations;
 @override@JsonKey() final  bool modelTraining;
+@override@JsonKey() final  bool shareLinks;
 
 /// Create a copy of PrivacyPrefs
 /// with the given fields replaced by the non-null parameter values.
@@ -1025,16 +1027,16 @@ _$PrivacyPrefsCopyWith<_PrivacyPrefs> get copyWith => __$PrivacyPrefsCopyWithImp
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _PrivacyPrefs&&(identical(other.nearbyRecommendations, nearbyRecommendations) || other.nearbyRecommendations == nearbyRecommendations)&&(identical(other.modelTraining, modelTraining) || other.modelTraining == modelTraining));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _PrivacyPrefs&&(identical(other.nearbyRecommendations, nearbyRecommendations) || other.nearbyRecommendations == nearbyRecommendations)&&(identical(other.modelTraining, modelTraining) || other.modelTraining == modelTraining)&&(identical(other.shareLinks, shareLinks) || other.shareLinks == shareLinks));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,nearbyRecommendations,modelTraining);
+int get hashCode => Object.hash(runtimeType,nearbyRecommendations,modelTraining,shareLinks);
 
 @override
 String toString() {
-  return 'PrivacyPrefs(nearbyRecommendations: $nearbyRecommendations, modelTraining: $modelTraining)';
+  return 'PrivacyPrefs(nearbyRecommendations: $nearbyRecommendations, modelTraining: $modelTraining, shareLinks: $shareLinks)';
 }
 
 
@@ -1045,7 +1047,7 @@ abstract mixin class _$PrivacyPrefsCopyWith<$Res> implements $PrivacyPrefsCopyWi
   factory _$PrivacyPrefsCopyWith(_PrivacyPrefs value, $Res Function(_PrivacyPrefs) _then) = __$PrivacyPrefsCopyWithImpl;
 @override @useResult
 $Res call({
- bool nearbyRecommendations, bool modelTraining
+ bool nearbyRecommendations, bool modelTraining, bool shareLinks
 });
 
 
@@ -1062,10 +1064,11 @@ class __$PrivacyPrefsCopyWithImpl<$Res>
 
 /// Create a copy of PrivacyPrefs
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? nearbyRecommendations = null,Object? modelTraining = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? nearbyRecommendations = null,Object? modelTraining = null,Object? shareLinks = null,}) {
   return _then(_PrivacyPrefs(
 nearbyRecommendations: null == nearbyRecommendations ? _self.nearbyRecommendations : nearbyRecommendations // ignore: cast_nullable_to_non_nullable
 as bool,modelTraining: null == modelTraining ? _self.modelTraining : modelTraining // ignore: cast_nullable_to_non_nullable
+as bool,shareLinks: null == shareLinks ? _self.shareLinks : shareLinks // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }

@@ -253,9 +253,6 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
       liked: post.liked,
       saved: post.saved,
       likeCount: formatCount(post.likeCount),
-      likedLine: post.likeCount > 0
-          ? l10n.uiBLikeCount(formatCount(post.likeCount))
-          : null,
       commentCount: formatCount(post.commentCount),
       reposted: post.reposted,
       repostCount: formatCount(post.repostCount),

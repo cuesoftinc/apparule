@@ -97,7 +97,9 @@ void main() {
       // Shop joins only a profile whose designer has a store connected.
       expect(
         on.read(profileTabsProvider),
-        ProfileTab.values.where((tab) => tab != ProfileTab.shop),
+        ProfileTab.values.where(
+          (tab) => tab != ProfileTab.shop && tab != ProfileTab.saved,
+        ),
       );
     });
 

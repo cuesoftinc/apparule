@@ -1,12 +1,15 @@
 import 'dart:async';
 
+import 'package:apparule/src/features/auth/data/age_gate.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
+import 'package:apparule/src/features/auth/data/parent_consent_status.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_view_model.dart';
 import 'package:apparule/src/features/orders/presentation/orders_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/notifications_view_model.dart';
 import 'package:apparule/src/features/push/data/push_registrar.dart';
 import 'package:apparule/src/features/push/data/push_service.dart';
 import 'package:apparule/src/features/push/presentation/push_route.dart';
+import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -52,7 +55,60 @@ class _PushHostState extends ConsumerState<PushHost> {
     }, fireImmediately: true);
   }
 
+  /// The steps before the app (sign-in, age, body, parent approval): the
+  /// notification prompt waits until the person is past them.
+  late final Set<String> _beforeApp = <String>{
+    const SignInRoute().location,
+    const EmailCodeRoute().location,
+    const AgeConsentRoute().location,
+    const BodyChoiceRoute().location,
+    const ParentHoldRoute().location,
+    const OnboardingRoute().location,
+  };
+
+  bool get _approvalCleared {
+    final status = ref.read(parentConsentStatusProvider);
+    return status.hasValue && !(status.value?.waiting ?? false);
+  }
+
+  bool get _inApp {
+    final age = ref.read(ageGateProvider);
+    return !_beforeApp.contains(
+          widget.router.routerDelegate.currentConfiguration.uri.path,
+        ) &&
+        !age.isLoading &&
+        (age.value ?? true) &&
+        !(ref.read(bodyGateProvider).value ?? false) &&
+        _approvalCleared;
+  }
+
+  Future<void> _untilInApp() {
+    if (_inApp) return Future<void>.value();
+    final done = Completer<void>();
+    final subscriptions = <ProviderSubscription<Object?>>[];
+    void check() {
+      if (done.isCompleted) return;
+      if (_inApp || !mounted || _uid == null) {
+        widget.router.routerDelegate.removeListener(check);
+        for (final subscription in subscriptions) {
+          subscription.close();
+        }
+        done.complete();
+      }
+    }
+
+    widget.router.routerDelegate.addListener(check);
+    subscriptions
+      ..add(ref.listenManual(ageGateProvider, (_, _) => check()))
+      ..add(ref.listenManual(bodyGateProvider, (_, _) => check()))
+      ..add(ref.listenManual(parentConsentStatusProvider, (_, _) => check()));
+    return done.future;
+  }
+
   Future<void> _signedIn() async {
+    final uid = _uid;
+    await _untilInApp();
+    if (!mounted || _uid != uid || uid == null) return;
     await ref.read(pushRegistrarProvider).start();
     final initial = await ref.read(pushServiceProvider).initialMessage();
     if (initial != null && mounted) _open(initial);

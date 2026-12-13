@@ -246,6 +246,11 @@ class PostRepositoryApi implements PostRepository {
   }
 
   @override
+  Future<void> deleteComment(String commentId) async {
+    await _dio.delete<void>('/api/v1/comments/$commentId');
+  }
+
+  @override
   Future<PagedPage<Post>> savedPostsPage({String? cursor}) =>
       _postsPage('/api/v1/me/saved', cursor: cursor);
 

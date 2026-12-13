@@ -29,6 +29,7 @@ class AdaptiveFormPage extends StatelessWidget {
     required this.actions,
     this.portraitMediaShare = 0.5,
     this.ground,
+    this.singleColumn = false,
     super.key,
   });
 
@@ -41,6 +42,10 @@ class AdaptiveFormPage extends StatelessWidget {
 
   /// The page ground; the Surface when null.
   final Color? ground;
+
+  /// Portrait keeps the lead above the form in one centred column, however
+  /// wide the window: a lead beside the form is too narrow for its sentence.
+  final bool singleColumn;
 
   /// The phone parts' own side inset.
   static const double partInset = AppLayoutTokens.pageMargin;
@@ -103,7 +108,7 @@ class AdaptiveFormPage extends StatelessWidget {
         ? 0.0
         : (window.height * portraitMediaShare).roundToDouble();
     final content = window.width - 2 * margin;
-    final twoColumns = content >= twoColumnMin;
+    final twoColumns = !singleColumn && content >= twoColumnMin;
     final leadWidth = (content * 0.4).clamp(240.0, 400.0).roundToDouble();
 
     final Widget form = twoColumns
@@ -125,15 +130,23 @@ class AdaptiveFormPage extends StatelessWidget {
               ),
             ],
           )
-        : Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              lead,
-              Padding(
-                padding: const EdgeInsetsDirectional.only(start: partInset),
-                child: _formColumn(),
+        : Align(
+            alignment: AlignmentDirectional.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: AdaptiveMetrics.readableWidth + partInset,
               ),
-            ],
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  lead,
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(start: partInset),
+                    child: _formColumn(),
+                  ),
+                ],
+              ),
+            ),
           );
 
     return SafeArea(

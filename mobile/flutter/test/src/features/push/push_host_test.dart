@@ -1,6 +1,8 @@
 import 'dart:ui' show Size;
 
+import 'package:apparule/src/features/auth/data/age_consent_repository_fake.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
+import 'package:apparule/src/features/auth/presentation/age_consent_screen.dart';
 import 'package:apparule/src/features/orders/presentation/order_detail_screen.dart';
 import 'package:apparule/src/features/profile/presentation/notifications_screen.dart';
 import 'package:apparule/src/features/push/data/device_repository_fake.dart';
@@ -107,5 +109,40 @@ void main() {
 
     expect(find.byType(OrderDetailScreen), findsNothing);
     expect(find.byType(NotificationsScreen), findsNothing);
+  });
+
+  testWidgets('the notification prompt waits until the age step is answered', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(390, 844)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final push = PushServiceFake();
+    await pumpBootedApp(
+      tester,
+      authRepository: AuthRepositoryFake(
+        initialSession: AuthRepositoryFake.seedSession,
+      ),
+      reducedMotion: true,
+      pushService: push,
+      deviceRepository: DeviceRepositoryFake(),
+      preferences: <String, Object>{
+        AgeConsentRepositoryFake.doneKeyFor(AuthRepositoryFake.seedSession.uid):
+            false,
+      },
+    );
+
+    expect(find.byType(AgeConsentScreen), findsOneWidget);
+    expect(push.permissionAsks, 0);
+
+    await tester.tap(find.text('I am 18 or older'));
+    await tester.pump();
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(push.permissionAsks, 0);
+    await tester.tap(find.text('Skip'));
+    await tester.pumpAndSettle();
+    expect(push.permissionAsks, 1);
   });
 }

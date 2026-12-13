@@ -136,6 +136,7 @@ class ProfileRepositoryApi implements ProfileRepository {
         'privacy_prefs': <String, bool>{
           'nearby_recommendations': prefs.nearbyRecommendations,
           'model_training': prefs.modelTraining,
+          'share_links': prefs.shareLinks,
         },
       });
 
@@ -209,6 +210,7 @@ class ProfileRepositoryApi implements ProfileRepository {
               nearbyRecommendations:
                   privacy['nearby_recommendations'] as bool? ?? true,
               modelTraining: privacy['model_training'] as bool? ?? false,
+              shareLinks: privacy['share_links'] as bool? ?? false,
             ),
       consent: <ConsentRecord>[
         for (final record in json['consent'] as List<dynamic>? ?? <dynamic>[])

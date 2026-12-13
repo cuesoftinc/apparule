@@ -21,13 +21,16 @@ import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/sheet.dart' show kModalDim, sheetCardWidth;
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
+import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/domain/comment.dart';
+import 'package:apparule/src/features/feed/presentation/comment_delete_confirm.dart';
 import 'package:apparule/src/features/feed/presentation/comments_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_view_model.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/profile/presentation/viewer_composer_avatar.dart';
 import 'package:apparule/src/features/safety/data/blocked_authors.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
@@ -346,6 +349,39 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
     );
   }
 
+  /// Long-press: Delete for the comment's author or the post's author, else
+  /// the Report sheet (a report on one's own comment is refused).
+  Future<void> _comment(
+    BuildContext context,
+    PostComment comment,
+    String? postAuthor,
+  ) async {
+    final container = ProviderScope.containerOf(context);
+    final mayDelete =
+        !isPendingComment(comment) &&
+        (await viewerOwns(container, comment.author.username) ||
+            (postAuthor != null && await viewerOwns(container, postAuthor)));
+    if (!context.mounted) return;
+    if (!mayDelete) {
+      await reportComment(
+        context,
+        id: comment.id,
+        author: comment.author.username,
+      );
+      return;
+    }
+    if (!await showCommentDeleteConfirm(context) || !context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final failed = context.l10n.commentDeleteFailed;
+    try {
+      await ref
+          .read(commentsViewModelProvider(widget.postId).notifier)
+          .deleteComment(comment.id);
+    } on Object {
+      showAppToastOn(messenger, failed, kind: ToastKind.error);
+    }
+  }
+
   CommentRow _row(
     BuildContext context,
     PostComment comment,
@@ -379,13 +415,7 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
       liked: comment.liked,
       likeCount: comment.likeCount > 0 ? formatCount(comment.likeCount) : null,
       onAuthor: () => _openProfile(comment.author.username),
-      onLongPress: () => unawaited(
-        reportComment(
-          context,
-          id: comment.id,
-          author: comment.author.username,
-        ),
-      ),
+      onLongPress: () => unawaited(_comment(context, comment, authorUsername)),
       onReply: () => widget.showComposer
           ? _armReply(comment)
           : unawaited(showPostComments(context, widget.postId)),
@@ -489,6 +519,9 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
             )
           else
             Expanded(child: content),
+          // The page has no composer of its own: this row opens the one in
+          // the comments sheet.
+          _AddCommentRow(postId: widget.postId),
         ],
       );
     }
@@ -582,6 +615,44 @@ class _CommentsSkeleton extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// The row under a comment list with no composer: the viewer's avatar and
+/// Add a comment, opening the comments sheet.
+class _AddCommentRow extends StatelessWidget {
+  const _AddCommentRow({required this.postId});
+
+  final String postId;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return AppTapArea(
+      onPressed: () => unawaited(showPostComments(context, postId)),
+      radius: BorderRadius.circular(context.appRadii.md),
+      semanticLabel: l10n.postAddComment,
+      builder: (context, state) => Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppLayoutTokens.pageMargin,
+          vertical: AppSpaceTokens.s12,
+        ),
+        child: Row(
+          spacing: AppLayoutTokens.itemGap,
+          children: <Widget>[
+            const ViewerComposerAvatar(),
+            Expanded(
+              child: Text(
+                l10n.postAddComment,
+                style: context.appType.body.copyWith(
+                  color: context.appColors.textSecondary,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

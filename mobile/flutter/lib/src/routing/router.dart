@@ -139,6 +139,11 @@ GoRouter router(Ref ref) {
       // Held, or not read yet for an account this device has not seen
       // cleared: Parent Approval only (parentHeld fails closed).
       if (parentHeld(ref)) {
+        // A new sign-in waits on its first read where it is: the hold is for
+        // an account that read as needing approval, not a loading skeleton.
+        if (signingIn && ref.read(parentConsentStatusProvider).isLoading) {
+          return null;
+        }
         return state.matchedLocation == holdLocation ? null : holdLocation;
       }
       // Every account that has not answered the age question answers it

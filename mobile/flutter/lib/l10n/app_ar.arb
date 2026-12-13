@@ -3114,5 +3114,14 @@
   "fieldHintModelBust": "مثال: 88",
   "fieldHintModelWaist": "مثال: 66",
   "fieldHintModelHip": "مثال: 94",
-  "fieldHintModelShoe": "مثال: 38"
+  "fieldHintModelShoe": "مثال: 38",
+  "commentDeleteTitle": "حذف التعليق؟",
+  "commentDeleteBody": "سيُحذف للجميع مع جميع الردود عليه.",
+  "commentDeleteAction": "حذف التعليق",
+  "commentDeleteFailed": "لم يُحذف التعليق. حاول مرة أخرى.",
+  "privacyNearbySection": "التوصيات القريبة",
+  "privacySharingSection": "المشاركة",
+  "privacyShareLinksToggle": "روابط المشاركة",
+  "privacyShareLinksHelper": "اسمح للناس بفتح الإطلالات التي تشاركها عبر الرابط.",
+  "designerOnboardingTerms": "أوافق على شروط المصمم"
 }

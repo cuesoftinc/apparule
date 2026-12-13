@@ -130,6 +130,7 @@ class _PrivacyBody extends ConsumerWidget {
         ),
         AppSectionHead(l10n.privacyRetentionSection, spaced: true),
         helper(l10n.privacyRetentionBody),
+        AppSectionHead(l10n.privacyNearbySection, spaced: true),
         AppFlatRow.toggle(
           icon: AppIcons.mapPin,
           title: l10n.privacyNearbyToggle,
@@ -139,6 +140,16 @@ class _PrivacyBody extends ConsumerWidget {
               .setPrivacyPrefs(prefs.copyWith(nearbyRecommendations: v)),
         ),
         helper(l10n.privacyNearbyHelper),
+        AppSectionHead(l10n.privacySharingSection, spaced: true),
+        AppFlatRow.toggle(
+          icon: AppIcons.link,
+          title: l10n.privacyShareLinksToggle,
+          value: prefs.shareLinks,
+          onChanged: (v) => ref
+              .read(settingsViewModelProvider.notifier)
+              .setPrivacyPrefs(prefs.copyWith(shareLinks: v)),
+        ),
+        helper(l10n.privacyShareLinksHelper),
         AppSectionHead(l10n.privacySafetySection, spaced: true),
         AppFlatRow(
           icon: AppIcons.block,

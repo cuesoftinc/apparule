@@ -387,6 +387,24 @@ void main() {
       container.dispose();
     });
 
+    testWidgets('a first read that fails fast is tried again before the retry '
+        'state shows', (tester) async {
+      final source = _FlakySource(failures: 2);
+      final container = _container(source);
+      await tester.pump();
+      await tester.pump();
+      expect(container.read(capabilitiesProvider).settled, isFalse);
+
+      await tester.pump(CapabilitiesController.firstReadRetries[0]);
+      await tester.pump(CapabilitiesController.firstReadRetries[1]);
+      await tester.pump();
+      final report = container.read(capabilitiesProvider);
+      expect(source.fetches, 3);
+      expect(report.confirmed, isTrue);
+      expect(report.answer(Capability.reels), CapabilityAnswer.on);
+      container.dispose();
+    });
+
     testWidgets('Try Again while a read runs joins it', (tester) async {
       final source = ScriptedCapabilitiesSource();
       final container = _container(source);
@@ -555,4 +573,26 @@ class _Source implements CapabilitiesSource {
   @override
   Future<void> writeCached(Capabilities capabilities) async =>
       written.add(capabilities);
+}
+
+class _FlakySource implements CapabilitiesSource {
+  _FlakySource({required this.failures});
+
+  final int failures;
+  int fetches = 0;
+
+  @override
+  Duration get refreshEvery => const Duration(minutes: 5);
+
+  @override
+  Future<Capabilities> fetch() async {
+    if (fetches++ < failures) throw StateError('network not up yet');
+    return Capabilities.all;
+  }
+
+  @override
+  Future<Capabilities?> readCached() async => null;
+
+  @override
+  Future<void> writeCached(Capabilities capabilities) async {}
 }

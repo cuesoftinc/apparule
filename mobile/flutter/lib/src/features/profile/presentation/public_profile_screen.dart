@@ -407,7 +407,6 @@ class _PublicBody extends ConsumerWidget {
       username: profile.username,
       tab: tab,
       own: false,
-      shopperLooksAreSaved: false,
       isPrivate: profile.isPrivate,
     );
     // A designer's rating sits under the header: the average, the stars and

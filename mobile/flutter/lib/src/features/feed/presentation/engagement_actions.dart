@@ -131,6 +131,12 @@ class EngagementActions extends _$EngagementActions {
     }
   }
 
+  /// Deletes a comment; the post's count and lists read again once it is gone.
+  Future<void> deleteComment(String postId, String commentId) async {
+    await ref.read(postRepositoryProvider).deleteComment(commentId);
+    _fanOut(postId);
+  }
+
   /// C11 comment heart, sent as the wanted state.
   Future<PostComment> setCommentLiked(String commentId, {required bool on}) =>
       ref.read(postRepositoryProvider).setCommentLiked(commentId, on: on);

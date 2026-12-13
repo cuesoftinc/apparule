@@ -198,6 +198,25 @@ void main() {
     expect(find.text('Follow'), findsOneWidget);
   });
 
+  testWidgets('results follow the typing after a pause, with no submit', (
+    tester,
+  ) async {
+    await bootToExplore(tester);
+    expect(find.widgetWithText(AppSectionHead, 'Designers'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'adaora');
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.widgetWithText(AppSectionHead, 'Designers'), findsNothing);
+
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(AppSectionHead, 'Designers'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), '');
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(AppSectionHead, 'Designers'), findsNothing);
+  });
+
   testWidgets('a designer search row opens the C9 profile', (tester) async {
     await bootToExplore(tester);
     await search(tester, 'bridal');

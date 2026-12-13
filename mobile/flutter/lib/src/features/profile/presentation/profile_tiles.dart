@@ -88,12 +88,13 @@ class ProfileTilesNotifier extends PagedNotifier<ProfileTileData> {
 
   final ProfileTilesKey key;
 
-  /// The Looks tab of a shopper's own profile lists the saved looks.
-  bool _saved = false;
-
   @override
   Future<PagedState<ProfileTileData>> build() async {
-    if (key.tab == ProfileTab.looks) {
+    // The own header's re-read (a post, a save, a follow) re-reads the looks
+    // and the saved looks.
+    if (key.tab == ProfileTab.saved) {
+      await ref.watch(profileViewModelProvider.future);
+    } else if (key.tab == ProfileTab.looks) {
       SignedInViewer? viewer;
       try {
         viewer = await ref.watch(signedInViewerProvider.future);
@@ -101,9 +102,7 @@ class ProfileTilesNotifier extends PagedNotifier<ProfileTileData> {
         viewer = null;
       }
       if (viewer != null && viewer.owns(key.username)) {
-        // The own header's re-read (a save, a follow) re-reads the looks.
         await ref.watch(profileViewModelProvider.future);
-        _saved = !viewer.isDesigner;
       }
     }
     return super.build();
@@ -135,11 +134,9 @@ class ProfileTilesNotifier extends PagedNotifier<ProfileTileData> {
       case ProfileTab.tagged:
         return _tiles(await posts.taggedPage(key.username, cursor: cursor));
       case ProfileTab.looks:
-        return _tiles(
-          _saved
-              ? await posts.savedPostsPage(cursor: cursor)
-              : await posts.postsPage(key.username, cursor: cursor),
-        );
+        return _tiles(await posts.postsPage(key.username, cursor: cursor));
+      case ProfileTab.saved:
+        return _tiles(await posts.savedPostsPage(cursor: cursor));
       case ProfileTab.shop:
         return const PagedPage<ProfileTileData>(<ProfileTileData>[]);
     }
@@ -211,7 +208,6 @@ class ProfileTabSliver extends ConsumerWidget {
     required this.username,
     required this.tab,
     required this.own,
-    required this.shopperLooksAreSaved,
     this.isPrivate = false,
     this.aboveTabBar = false,
     super.key,
@@ -222,9 +218,6 @@ class ProfileTabSliver extends ConsumerWidget {
 
   /// The viewer's own profile: copy speaks to "you".
   final bool own;
-
-  /// The Looks tab lists saved looks (a shopper's own profile).
-  final bool shopperLooksAreSaved;
 
   /// A private account the viewer does not follow: nothing is listed.
   final bool isPrivate;
@@ -312,6 +305,7 @@ class ProfileTabSliver extends ConsumerWidget {
       ProfileTab.reposts => l10n.profileTilesNameReposts,
       ProfileTab.tagged => l10n.profileTilesNameTagged,
       ProfileTab.shop => l10n.profileTilesNameShop,
+      ProfileTab.saved => l10n.youShortcutSaved,
     };
   }
 
@@ -359,9 +353,7 @@ class ProfileTabSliver extends ConsumerWidget {
   }
 
   EmptyState _empty(BuildContext context) => switch (tab) {
-    ProfileTab.looks when shopperLooksAreSaved => const EmptyState(
-      kind: EmptyStateKind.saved,
-    ),
+    ProfileTab.saved => const EmptyState(kind: EmptyStateKind.saved),
     ProfileTab.looks => const EmptyState(kind: EmptyStateKind.looks),
     ProfileTab.reels => const EmptyState(kind: EmptyStateKind.profileReels),
     ProfileTab.reposts => EmptyState(

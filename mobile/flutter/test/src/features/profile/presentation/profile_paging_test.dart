@@ -235,7 +235,8 @@ void main() {
   });
 
   group('the own profile', () {
-    testWidgets("a shopper's Looks grid pages the saved looks", (tester) async {
+    testWidgets("a shopper's Looks grid lists their own looks, not the saved "
+        'ones', (tester) async {
       final posts = PagedPosts();
       await _pump(tester, const ProfileScreen(), posts: posts);
       await expectWalk(
@@ -243,9 +244,21 @@ void main() {
         ProfileScreen,
         'temi.adeyemi',
         ProfileTab.looks,
-        posts.saved,
+        posts.looks,
       );
-      expect(posts.looks.asked, isEmpty);
+      expect(posts.saved.asked, isEmpty);
+    });
+
+    testWidgets('the Saved shortcut opens the saved looks and pages them', (
+      tester,
+    ) async {
+      final posts = PagedPosts();
+      await _pump(tester, const ProfileScreen(), posts: posts);
+      await tester.tap(find.text('Saved'));
+      await tester.pumpAndSettle();
+      await _scrollDown(tester, times: 3);
+      expect(posts.saved.asked.first, isNull);
+      expect(posts.saved.asked.length, greaterThan(1));
     });
 
     testWidgets("a designer's Looks grid pages the published looks and pulls "
@@ -280,6 +293,8 @@ void main() {
       final posts = PagedPosts();
       posts.saved.failOnce = '20';
       await _pump(tester, const ProfileScreen(), posts: posts);
+      await tester.tap(find.text('Saved'));
+      await tester.pumpAndSettle();
       await _scrollDown(tester, times: 3);
       expect(find.text('Try Again'), findsOneWidget);
 

@@ -280,6 +280,7 @@ void main() {
       'privacy_prefs': <String, bool>{
         'nearby_recommendations': true,
         'model_training': false,
+        'share_links': false,
       },
     });
     // A fresh repository reads the saved values back from the account.
@@ -458,6 +459,7 @@ void main() {
     expect(sent.keys.toSet(), <String>{
       'nearby_recommendations',
       'model_training',
+      'share_links',
     });
   });
 }

@@ -114,24 +114,41 @@ func (s *Services) RedeemSSOHandoff(ctx context.Context, code, channel, verifier
 // match, so a revoke ends every older token. It returns auth.ErrSessionInvalid
 // for a stale token and the principal otherwise.
 func (s *Services) ResolveSession(ctx context.Context, claims *auth.Claims) (*Principal, error) {
-	state, p, err := repository.ReadSession(ctx, s.DB, claims.Subject)
+	state, p, err := repository.ReadSession(ctx, s.DB, claims.Subject, claims.ID)
 	if errors.Is(err, repository.ErrNotFound) {
 		return nil, auth.ErrSessionInvalid
 	}
-	if err == nil && state.Epoch != claims.SessionEpoch {
+	if err == nil && (state.Epoch != claims.SessionEpoch || state.Revoked) {
 		return nil, auth.ErrSessionInvalid
 	}
 	return p, err
 }
 
-// RevokeSession ends every session of the account (logout) when the token's
-// epoch is the account's current one, and does nothing for a token that an
-// earlier revoke already ended, so it cannot sign the person out of a newer
-// session. It reports whether sessions were ended.
-func (s *Services) RevokeSession(ctx context.Context, accountID string, epoch int64) (bool, error) {
+// RevokeSessionToken ends only the session the token belongs to (logout), so
+// the person's other devices stay signed in.
+func (s *Services) RevokeSessionToken(ctx context.Context, claims *auth.Claims) error {
+	now := s.Now()
+	expires := now.Add(24 * time.Hour)
+	if claims.ExpiresAt != nil {
+		expires = claims.ExpiresAt.Time
+	}
+	expires = expires.Add(auth.TokenLeeway)
+	return s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+		return repository.RevokeSessionToken(ctx, tx, claims.ID, expires, now)
+	})
+}
+
+// RevokeSession ends every session of the account (sign out everywhere) when
+// the token is still the account's current one: its epoch matches and its own
+// session was not logged out. It reports whether sessions were ended.
+func (s *Services) RevokeSession(ctx context.Context, claims *auth.Claims) (bool, error) {
 	var revoked bool
-	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) (err error) {
-		revoked, err = repository.BumpSessionEpochFrom(ctx, tx, accountID, epoch)
+	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+		gone, err := repository.SessionTokenRevoked(ctx, tx, claims.ID)
+		if err != nil || gone {
+			return err
+		}
+		revoked, err = repository.BumpSessionEpochFrom(ctx, tx, claims.Subject, claims.SessionEpoch)
 		return err
 	})
 	return revoked, err

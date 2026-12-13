@@ -77,9 +77,11 @@ class MediaAction extends StatelessWidget {
     final colors = context.appColors;
     final rail = layout == MediaActionLayout.rail;
     final ink = rail ? colors.textOnMedia : colors.textPrimary;
-    final activeInk = kind == MediaActionKind.repost
-        ? colors.violetSoft
-        : colors.accentDefault;
+    final activeInk = switch (kind) {
+      MediaActionKind.repost => colors.violetSoft,
+      MediaActionKind.like => colors.like,
+      _ => colors.accentDefault,
+    };
     final glyphColor = active ? activeInk : ink;
     // Instagram draws action glyphs in a 24 box, stroke 1.5.
     const art = AppIconTokens.md;

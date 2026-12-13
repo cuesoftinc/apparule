@@ -39,6 +39,7 @@ class AuthStepScaffold extends StatelessWidget {
         lead: lead,
         body: body,
         actions: actions,
+        singleColumn: true,
       );
     }
     return Scaffold(

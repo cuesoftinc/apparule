@@ -161,7 +161,6 @@ describe("Apparule Child Safety Standards", () => {
       /ReportSubject\(\s*(live \? ReportSubjectKind\.liveComment : )?ReportSubjectKind\.comment,\s+id,?\s*\)/,
     );
     for (const file of [
-      "feed/presentation/comments_screen.dart",
       "feed/presentation/comments_sheet.dart",
       "reels/presentation/reel_comments_sheet.dart",
     ])
@@ -169,6 +168,12 @@ describe("Apparule Child Safety Standards", () => {
         // A line the person just sent (content safety branch) has no Report.
         /onLongPress: (_mine\.contains\(row\)\s+\? null\s+: )?\(\) => unawaited\(\s+reportComment\(/,
       );
+    // Post comments: a long press deletes one's own, else files a report.
+    const postComments = read(`${lib}/feed/presentation/comments_screen.dart`);
+    expect(postComments).toMatch(
+      /onLongPress: \(\) => unawaited\(\s*_comment\(/,
+    );
+    expect(postComments).toMatch(/await reportComment\(/);
     expect(
       read(`${lib}/messaging/presentation/group_info_screen.dart`),
     ).toContain("ReportSubject(ReportSubjectKind.account, member.username)");
@@ -571,7 +576,7 @@ describe("Apparule Child Safety Standards", () => {
     // The app moves a held account to its Parent Approval screen from every
     // route, and that screen sends a new link.
     expect(APP("src/routing/router.dart")).toMatch(
-      /if \(parentHeld\(ref\)\) \{\s+return state\.matchedLocation == holdLocation \? null : holdLocation;/,
+      /if \(parentHeld\(ref\)\) \{[\s\S]*?return state\.matchedLocation == holdLocation \? null : holdLocation;/,
     );
     expect(APP("src/routing/routes.dart")).toMatch(
       /@TypedGoRoute<ParentHoldRoute>\(path: '\/parent-approval'\)[\s\S]*?ParentConsentScreen\(held: true\)/,

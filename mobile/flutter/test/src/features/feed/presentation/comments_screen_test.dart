@@ -81,13 +81,27 @@ void main() {
     expect(safety.filedReports.single.subject.id, id);
   });
 
-  testWidgets("a long press on the viewer's own comment opens nothing", (
-    tester,
-  ) async {
-    await bootToComments(tester, safety: SafetyRepositoryFake());
+  testWidgets("a long press on the viewer's own comment offers Delete "
+      'Comment, and confirming removes it', (tester) async {
+    final repository = PostRepositoryFake();
+    await bootToComments(
+      tester,
+      postRepository: repository,
+      safety: SafetyRepositoryFake(),
+    );
     await tester.longPress(find.textContaining('Obsessed with this print'));
     await tester.pumpAndSettle();
     expect(find.text('Report Comment'), findsNothing);
+    expect(find.text('Delete Comment?'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(Button, 'Delete Comment'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Obsessed with this print'), findsNothing);
+    final left = (await repository.commentsPage(
+      'post-adaora-ivory-mermaid',
+    )).items;
+    expect(left.any((c) => c.body.contains('Obsessed with this print')), false);
   });
 
   testWidgets('the composer appends through the repository (MI-18) and '

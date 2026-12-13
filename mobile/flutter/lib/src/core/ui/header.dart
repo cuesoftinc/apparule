@@ -244,36 +244,23 @@ class AppHeader extends StatelessWidget {
     // 44 px (iOS) or 48 px (Android) row.
     final profile = style == AppHeaderStyle.profile;
     const rowHeight = AppLayoutTokens.topBarHeight;
-    // Home: the logo at the left, every action grouped at the right.
+    // Home, Reels and Profile: the control at the left, the content centred,
+    // the actions at the right (R16: Create, wordmark, heart and messages).
     final bar = SizedBox(
       height: rowHeight,
-      child: style == AppHeaderStyle.home
-          ? Row(
-              children: <Widget>[
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(
-                    start: AppSpaceTokens.s12,
-                  ),
-                  child: mid,
-                ),
-                const Spacer(),
-                ?lead,
-                ?_chipped(context),
-              ],
-            )
-          : Row(
-              children: <Widget>[
-                SizedBox(width: sideSlot, child: lead),
-                Expanded(child: Center(child: mid)),
-                SizedBox(
-                  width: sideSlot,
-                  child: Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: _chipped(context),
-                  ),
-                ),
-              ],
+      child: Row(
+        children: <Widget>[
+          SizedBox(width: sideSlot, child: lead),
+          Expanded(child: Center(child: mid)),
+          SizedBox(
+            width: sideSlot,
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: _chipped(context),
             ),
+          ),
+        ],
+      ),
     );
     return Padding(
       padding: EdgeInsets.symmetric(
