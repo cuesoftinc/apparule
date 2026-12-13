@@ -135,9 +135,13 @@ class _GoLiveBroadcastScreenState extends ConsumerState<GoLiveBroadcastScreen> {
     if (!_live || _ending || !mounted) return;
     var every = ref.read(liveRoomPollProvider);
     if (every <= Duration.zero) return;
-    const safety = Duration(seconds: 60);
-    if (ref.read(realtimeClientProvider).connected && every < safety) {
+    // Keep the count and chat within a couple of seconds either way.
+    const safety = Duration(seconds: 10);
+    const fallback = Duration(milliseconds: 1500);
+    if (ref.read(realtimeClientProvider).connected) {
       every = safety;
+    } else if (every > fallback) {
+      every = fallback;
     }
     _timer = Timer.periodic(every, (_) => unawaited(_poll()));
   }

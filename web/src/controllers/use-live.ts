@@ -38,6 +38,8 @@ export const ROOM_POLL_MS = 3000;
 
 /** The host's room rereads this often while the socket is up, in case a ping was lost. */
 export const HOST_SAFETY_POLL_MS = 10_000;
+/** The host's room rereads this often while the socket is down, so the count and chat stay within a couple of seconds. */
+export const HOST_FALLBACK_POLL_MS = 1_500;
 
 export interface RunwaysData {
   home: LiveHome;
@@ -544,7 +546,7 @@ export function useBroadcast(id: string) {
     reread.current = tick;
     const timer = setInterval(
       tick,
-      connected ? HOST_SAFETY_POLL_MS : ROOM_POLL_MS,
+      connected ? HOST_SAFETY_POLL_MS : HOST_FALLBACK_POLL_MS,
     );
     return () => {
       alive = false;
