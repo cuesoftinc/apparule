@@ -43,6 +43,7 @@ class InquiriesScreen extends ConsumerWidget {
           notifier: ref.read(inquiriesProvider.notifier),
           padding: EdgeInsets.zero,
           screenInsets: false,
+          systemPadding: true,
           children: <Widget>[
             for (final inquiry in value.items)
               AppFlatRow(

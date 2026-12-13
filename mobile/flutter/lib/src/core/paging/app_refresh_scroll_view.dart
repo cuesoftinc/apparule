@@ -1,11 +1,7 @@
+import 'package:apparule/src/core/paging/tick_spinner.dart';
 import 'package:apparule/src/core/ui/app_haptics.dart';
-import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
-import 'package:flutter/cupertino.dart'
-    show
-        CupertinoActivityIndicator,
-        CupertinoSliverRefreshControl,
-        RefreshIndicatorMode;
+import 'package:flutter/cupertino.dart' show CupertinoSliverRefreshControl;
 import 'package:material_ui/material_ui.dart';
 
 /// How far from the end a list asks for its next page: one screen ahead.
@@ -13,9 +9,9 @@ bool nearEnd(ScrollMetrics metrics) =>
     metrics.extentAfter < metrics.viewportDimension;
 
 /// The scroll shell every feed, timeline and list uses: a [CustomScrollView]
-/// with the platform's own pull to refresh (the Cupertino control on iOS, the
-/// Material indicator on Android) and a near-end trigger that fires one screen
-/// before the last row, again each time the content grows while still near it.
+/// with the one pull to refresh both platforms share (Instagram's tick
+/// spinner) and a near-end trigger that fires one screen before the last row,
+/// again each time the content grows while still near it.
 ///
 /// [padding] is the content's base padding; the screen's header and bar
 /// insets are added to it ([appScrollPadding]).
@@ -28,6 +24,7 @@ class AppRefreshScrollView extends StatelessWidget {
     this.controller,
     this.reverse = false,
     this.screenInsets = true,
+    this.systemPadding = false,
     super.key,
   });
 
@@ -48,33 +45,45 @@ class AppRefreshScrollView extends StatelessWidget {
   /// for a list that already stands clear of them.
   final bool screenInsets;
 
+  /// Stands clear of the system padding the screen leaves, as a plain
+  /// ListView with no padding of its own does (below a floating header).
+  final bool systemPadding;
+
   @override
   Widget build(BuildContext context) {
-    final ios = AppPlatform.resolve(context).isIos;
+    final system = MediaQuery.paddingOf(context);
     final resolved =
-        (screenInsets ? appScrollPadding(context, padding) : padding).resolve(
-          Directionality.of(context),
-        );
+        (screenInsets
+                ? appScrollPadding(context, padding)
+                : systemPadding
+                ? padding.add(
+                    EdgeInsets.only(top: system.top, bottom: system.bottom),
+                  )
+                : padding)
+            .resolve(Directionality.of(context));
     final refresh = onRefresh;
     Future<void> refreshed() async {
       AppHaptics.light();
       await refresh!();
     }
 
-    final view = CustomScrollView(
+    final shell = CustomScrollView(
       controller: controller,
       reverse: reverse,
-      physics: ios
-          ? const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics())
-          : const AlwaysScrollableScrollPhysics(),
+      physics: const AlwaysScrollableScrollPhysics(
+        parent: BouncingScrollPhysics(),
+      ),
       slivers: <Widget>[
-        // First, as the Cupertino control needs to be: it reads the overscroll.
-        if (ios && refresh != null)
+        // First, as the control needs to be: it reads the overscroll. The
+        // content (stories row included) moves down with the pull; the top
+        // bar is outside the scroll view and stays.
+        if (refresh != null)
           CupertinoSliverRefreshControl(
             onRefresh: refreshed,
-            builder: _cupertinoIndicator,
+            refreshTriggerPullDistance: triggerPull,
+            refreshIndicatorExtent: holdExtent,
+            builder: tickRefreshBuilder,
           ),
-        SliverToBoxAdapter(child: SizedBox(height: resolved.top)),
         SliverPadding(
           padding: EdgeInsets.only(
             left: resolved.left,
@@ -85,13 +94,14 @@ class AppRefreshScrollView extends StatelessWidget {
         ),
       ],
     );
-    final shell = !ios && refresh != null
-        ? RefreshIndicator(
-            onRefresh: refreshed,
-            edgeOffset: resolved.top,
-            child: view,
-          )
-        : view;
+    // Rows drawn here need a Material ancestor wherever the list is placed.
+    // The list starts under the screen's top bar, so the pull opens its gap
+    // there (a spinner drawn under the bar would never show) and the content
+    // moves down with it while the bar stays.
+    final scroller = Padding(
+      padding: EdgeInsets.only(top: resolved.top),
+      child: Material(type: MaterialType.transparency, child: shell),
+    );
     final ask = onNearEnd;
     return NotificationListener<ScrollNotification>(
       onNotification: (n) {
@@ -103,25 +113,8 @@ class AppRefreshScrollView extends StatelessWidget {
           if (ask != null && n.depth == 0 && nearEnd(n.metrics)) ask();
           return false;
         },
-        child: shell,
+        child: scroller,
       ),
     );
   }
-}
-
-Widget _cupertinoIndicator(
-  BuildContext context,
-  RefreshIndicatorMode mode,
-  double pulled,
-  double triggerDistance,
-  double indicatorExtent,
-) {
-  final progress = (pulled / triggerDistance).clamp(0.0, 1.0);
-  return Center(
-    child:
-        mode == RefreshIndicatorMode.refresh ||
-            mode == RefreshIndicatorMode.armed
-        ? const CupertinoActivityIndicator()
-        : CupertinoActivityIndicator.partiallyRevealed(progress: progress),
-  );
 }

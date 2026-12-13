@@ -254,6 +254,7 @@ class _HomeList extends ConsumerWidget {
       AsyncValue(:final value?) => PagedListView<FeedItem>(
         state: value,
         screenInsets: false,
+        systemPadding: true,
         header: trayWidget(StoryTrayState.defaultState),
         onRefresh: () => runAction(
           context,

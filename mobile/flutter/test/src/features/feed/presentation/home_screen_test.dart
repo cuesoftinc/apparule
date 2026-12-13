@@ -103,6 +103,26 @@ void main() {
     );
   });
 
+  testWidgets('the stories row is fully visible at rest, under the top bar', (
+    tester,
+  ) async {
+    await boot(tester);
+    final list = tester.state<ScrollableState>(
+      find
+          .ancestor(
+            of: find.byType(StoryTray),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    final tray = tester.getRect(find.byType(StoryTray));
+    final viewport = tester.getRect(find.byWidget(list.widget).first);
+    final bar = tester.getRect(find.text('Following'));
+    expect(list.position.pixels, 0);
+    expect(tray.top, greaterThanOrEqualTo(bar.bottom));
+    expect(tray.bottom, lessThanOrEqualTo(viewport.bottom));
+  });
+
   testWidgets('For You swaps the list', (tester) async {
     await boot(tester);
     await tester.tap(find.text('For You'));
