@@ -333,7 +333,8 @@ export interface GoLiveInput {
 export type GoLiveFailure =
   "already_active" | "denied" | "no_tiers" | "no_signal" | "failed";
 
-const SIGNAL_TRIES = 30;
+// The provider answers on the results lane, which the API reads once a minute.
+const SIGNAL_TRIES = 120;
 const SIGNAL_WAIT_MS = 1000;
 
 /** Starts the stream once the provider reports the encoder; waits for it to connect. */
