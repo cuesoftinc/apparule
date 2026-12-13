@@ -64,7 +64,7 @@ export function PostDialog({
     <Sheet
       open={postId !== null}
       onOpenChange={onOpenChange}
-      title={t("Post details")}
+      title={t("Post Details")}
       centered
       headless
       bare
