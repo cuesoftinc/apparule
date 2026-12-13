@@ -238,6 +238,23 @@ void main() {
       );
     },
   );
+
+  test('blurred picture backdrops are BlurredBackdrop', () {
+    final found = <String>[
+      for (final file in _libFiles())
+        if (_rel(file) != 'core/ui/blurred_backdrop.dart' &&
+            RegExp(
+              r'ImageFilter\.blur|CameraWindowBackdrop',
+            ).hasMatch(file.readAsStringSync()) &&
+            file.readAsStringSync().contains('ImageFiltered('))
+          _rel(file),
+    ];
+    expect(found, isEmpty, reason: 'use BlurredBackdrop(scrim:)');
+    _expectNoClass(
+      RegExp(r'class CameraWindowBackdrop\b'),
+      'use BlurredBackdrop',
+    );
+  });
 }
 
 void _expectNoClass(RegExp pattern, String reason) {

@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
-import 'dart:ui' as ui;
 
 import 'package:apparule/src/core/app_settings.dart';
 import 'package:apparule/src/core/data/height_unit_controller.dart';
@@ -18,6 +17,7 @@ import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_haptics.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
+import 'package:apparule/src/core/ui/blurred_backdrop.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/capture_outline_paths.dart'
     show CaptureBody;
@@ -1096,17 +1096,14 @@ class _ProcessingStep extends StatelessWidget {
             fit: StackFit.expand,
             children: <Widget>[
               // The front photo, soft behind the landmark card.
-              if (photo != null) ...<Widget>[
-                ImageFiltered(
-                  imageFilter: ui.ImageFilter.blur(sigmaX: 40, sigmaY: 40),
+              if (photo != null)
+                BlurredBackdrop(
                   child: Image(
                     image: MemoryImage(photo),
                     fit: BoxFit.cover,
                     excludeFromSemantics: true,
                   ),
                 ),
-                ColoredBox(color: colors.overlayScrim),
-              ],
               LayoutBuilder(
                 builder: (context, box) => Center(
                   child: SizedBox(

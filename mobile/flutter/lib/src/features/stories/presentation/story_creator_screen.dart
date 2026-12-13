@@ -11,6 +11,7 @@ import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
+import 'package:apparule/src/core/ui/blurred_backdrop.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/camera_card.dart';
 import 'package:apparule/src/core/ui/camera_chrome.dart';
@@ -506,7 +507,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
       children: <Widget>[
         if (ready)
           Positioned.fill(
-            child: CameraWindowBackdrop(
+            child: BlurredBackdrop(
               child: FittedBox(
                 fit: BoxFit.cover,
                 clipBehavior: Clip.hardEdge,
@@ -556,7 +557,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
       children: <Widget>[
         if (ready)
           Positioned.fill(
-            child: CameraWindowBackdrop(
+            child: BlurredBackdrop(
               child: FittedBox(
                 fit: BoxFit.cover,
                 clipBehavior: Clip.hardEdge,
@@ -1006,7 +1007,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
               children: <Widget>[
                 if ((!isVideoPath(_path!) || _poster != null) && !_photoFailed)
                   Positioned.fill(
-                    child: CameraWindowBackdrop(
+                    child: BlurredBackdrop(
                       child: Image(
                         image: seedMediaImage(_poster ?? _path!),
                         fit: BoxFit.cover,
