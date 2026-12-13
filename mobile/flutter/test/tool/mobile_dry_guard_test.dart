@@ -111,6 +111,13 @@ void main() {
     ];
     expect(found, isEmpty, reason: 'draw the pill with AppMediaPill');
   });
+
+  test('order cards, timelines and pad surfaces are the shared parts', () {
+    _expectNoClass(
+      RegExp(r'class (_OrderCard|PadCard|_Timeline)\b'),
+      'use OrderCard / OrderTimeline / AppSurface(edge: false)',
+    );
+  });
 }
 
 void _expectNoClass(RegExp pattern, String reason) {

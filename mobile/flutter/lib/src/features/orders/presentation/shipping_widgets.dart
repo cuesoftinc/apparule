@@ -65,46 +65,13 @@ class TrackingTimeline extends StatelessWidget {
       required String label,
       required String? meta,
       required bool last,
-    }) {
-      return IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            TimelineConnector(state: dot, last: last),
-            const SizedBox(width: AppSpaceTokens.s12),
-            Expanded(
-              child: Padding(
-                padding: EdgeInsets.only(
-                  bottom: last ? 0 : AppLayoutTokens.blockGap,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      label,
-                      style:
-                          (dot == TimelineDotState.current
-                                  ? context.appType.bodyStrong
-                                  : context.appType.body)
-                              .copyWith(color: context.appColors.textPrimary),
-                    ),
-                    if (meta != null) ...<Widget>[
-                      const SizedBox(height: AppSpaceTokens.s2),
-                      Text(
-                        meta,
-                        style: context.appType.caption.copyWith(
-                          color: context.appColors.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
+    }) => TimelineStep(
+      state: dot,
+      label: label,
+      caption: meta,
+      strong: dot == TimelineDotState.current,
+      last: last,
+    );
 
     return Column(
       key: const ValueKey<String>('tracking-timeline'),

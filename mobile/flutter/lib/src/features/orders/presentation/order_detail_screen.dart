@@ -28,7 +28,6 @@ import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/status_pill.dart';
-import 'package:apparule/src/core/ui/timeline_connector.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/trailing_cap.dart';
 import 'package:apparule/src/core/ui/typing_bubble.dart';
@@ -44,6 +43,7 @@ import 'package:apparule/src/features/orders/presentation/order_clock_copy.dart'
 import 'package:apparule/src/features/orders/presentation/order_currency_note.dart';
 import 'package:apparule/src/features/orders/presentation/order_detail_view_model.dart';
 import 'package:apparule/src/features/orders/presentation/order_settlement_copy.dart';
+import 'package:apparule/src/features/orders/presentation/order_timeline.dart';
 import 'package:apparule/src/features/orders/presentation/orders_screen.dart';
 import 'package:apparule/src/features/orders/presentation/pad/order_detail_pad.dart';
 import 'package:apparule/src/features/orders/presentation/pad/orders_pad.dart';
@@ -478,7 +478,7 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
       children: <Widget>[
         _SummaryCard(order: order),
         const SizedBox(height: AppLayoutTokens.sectionGap),
-        _Timeline(order: order),
+        OrderTimeline(order: order),
         if (order.shipping?.trackingNumber != null) ...<Widget>[
           const SizedBox(height: AppLayoutTokens.sectionGap),
           AppSectionLabel(context.l10n.trackingHeading),
@@ -813,172 +813,6 @@ class _SummaryCard extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// MI-14 — the vertical event timeline over the TimelineConnector ladder
-/// (D41): done dots in success, the current event on the accent gradient
-/// with the §4 pulse, connectors drawing 400ms, the next happy-path step
-/// pending (hollow), and declined/disputed/refunded/cancelled events on
-/// the terminal-error rung — never a green ✓ (web OrderDetailView
-/// ERROR_KINDS parity).
-class _Timeline extends StatelessWidget {
-  const _Timeline({required this.order});
-
-  final Order order;
-
-  static const List<OrderStatus> _happyPath = <OrderStatus>[
-    OrderStatus.requested,
-    OrderStatus.quoted,
-    OrderStatus.paid,
-    OrderStatus.inProgress,
-    OrderStatus.shipped,
-    OrderStatus.delivered,
-  ];
-
-  /// Event kinds that wear the terminal-error dot (web ERROR_KINDS).
-  static const Set<String> _errorKinds = <String>{
-    'declined',
-    'disputed',
-    'refunded',
-    'cancelled',
-  };
-
-  /// Statuses whose latest event is settled — `done`, not `current`
-  /// (web TERMINAL; disputed stays `current`, it can still move).
-  static const Set<OrderStatus> _terminal = <OrderStatus>{
-    OrderStatus.delivered,
-    OrderStatus.refunded,
-    OrderStatus.declined,
-    OrderStatus.cancelled,
-  };
-
-  /// The web dot mapping, verbatim: error kinds are terminal-error at any
-  /// position; the last event is `current` unless the order is settled.
-  TimelineDotState _dotOf(OrderEvent event, {required bool lastEvent}) {
-    if (_errorKinds.contains(event.kind)) {
-      return TimelineDotState.terminalError;
-    }
-    if (!lastEvent) return TimelineDotState.done;
-    return _terminal.contains(order.status)
-        ? TimelineDotState.done
-        : TimelineDotState.current;
-  }
-
-  String _labelOf(BuildContext context, OrderEvent event) {
-    final l10n = context.l10n;
-    return switch (event.kind) {
-      'requested' => l10n.timelineRequested,
-      'quoted' =>
-        order.quoteCents == null
-            ? l10n.timelineQuotedPending
-            : l10n.timelineQuoted(
-                formatMoney(order.quoteCents!, currency: order.currency),
-              ),
-      'paid' => l10n.timelinePaid,
-      'in_progress' => l10n.timelineInProgress,
-      'shipped' =>
-        order.tracking == null
-            ? l10n.timelineShipped
-            : l10n.timelineShippedTracking(order.tracking!),
-      'delivered' => l10n.timelineDelivered,
-      'disputed' => l10n.timelineDisputed,
-      'declined' => l10n.timelineDeclined,
-      'refunded' => l10n.timelineRefunded,
-      'cancelled' => l10n.timelineCancelled,
-      final other => clockEventLabel(l10n, other) ?? other,
-    };
-  }
-
-  String? _pendingLabel(BuildContext context) {
-    final l10n = context.l10n;
-    final index = _happyPath.indexOf(order.status);
-    if (index < 0 || index == _happyPath.length - 1) return null;
-    return switch (_happyPath[index + 1]) {
-      OrderStatus.quoted => l10n.timelineQuotedPending,
-      OrderStatus.paid => l10n.timelinePaid,
-      OrderStatus.inProgress => l10n.timelineInProgress,
-      OrderStatus.shipped => l10n.timelineShipped,
-      OrderStatus.delivered => l10n.timelineDelivered,
-      _ => null,
-    };
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final typography = theme.extension<AppTypography>()!;
-    final pending = _pendingLabel(context);
-
-    Widget row({
-      required TimelineDotState dot,
-      required String label,
-      required String meta,
-      required bool last,
-      bool emphasize = false,
-    }) {
-      return IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            // MI-14 (D41): the 400ms connector draw + current-dot pulse
-            // live in the shared primitive.
-            TimelineConnector(state: dot, last: last),
-            const SizedBox(width: AppSpaceTokens.s12),
-            Expanded(
-              child: Padding(
-                padding: EdgeInsets.only(
-                  bottom: last ? 0 : AppLayoutTokens.blockGap,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      label,
-                      style:
-                          (emphasize ? typography.bodyStrong : typography.body)
-                              .copyWith(color: colors.textPrimary),
-                    ),
-                    const SizedBox(height: AppSpaceTokens.s2),
-                    Text(
-                      meta,
-                      style: typography.caption.copyWith(
-                        color: colors.textSecondary,
-                        fontFeatures: const <FontFeature>[
-                          FontFeature.tabularFigures(),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return Column(
-      children: <Widget>[
-        for (final (index, event) in order.events.indexed)
-          row(
-            dot: _dotOf(event, lastEvent: index == order.events.length - 1),
-            label: _labelOf(context, event),
-            meta: formatDateClock(event.createdAt),
-            emphasize: index == order.events.length - 1,
-            last: index == order.events.length - 1 && pending == null,
-          ),
-        if (pending != null)
-          row(
-            dot: TimelineDotState.upcoming,
-            label: pending,
-            meta: l10n.timelinePending,
-            last: true,
-          ),
-      ],
     );
   }
 }

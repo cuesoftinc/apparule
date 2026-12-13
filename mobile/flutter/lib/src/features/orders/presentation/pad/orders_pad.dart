@@ -10,9 +10,11 @@ import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
+import 'package:apparule/src/core/ui/app_surface.dart';
 import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/order_card.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -325,7 +327,9 @@ class _OrdersSkeleton extends StatelessWidget {
     ],
   );
 
-  static const Widget _card = PadCard(
+  static const Widget _card = AppSurface(
+    edge: false,
+    padding: EdgeInsets.all(AppLayoutTokens.cardPadding),
     child: Row(
       spacing: AppSpaceTokens.s12,
       children: <Widget>[
@@ -379,8 +383,8 @@ int ordersColumns(double width, {required bool inPanes}) => inPanes
           .floor()
           .clamp(1, 4);
 
-/// One order on the iPad Orders list: the look, the title, who it is with,
-/// the price and the state badge.
+/// One order on the iPad Orders list: the shared [OrderCard] in the white
+/// pane card, with the state badge.
 class PadOrderCard extends StatelessWidget {
   const PadOrderCard({
     required this.order,
@@ -400,83 +404,29 @@ class PadOrderCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final colors = context.appColors;
-    final type = context.appType;
     final counterparty = order.viewerRole == OrderRole.customer
         ? l10n.ordersDesignerLine(order.designer.username)
         : l10n.ordersCustomerLine(order.customer.username);
     final amount = order.displayAmountCents;
-    return PadCard(
-      onPressed: onPressed,
-      selected: selected,
-      semanticLabel: '${order.orderNumber} ${order.post.caption}',
-      child: Row(
-        spacing: AppSpaceTokens.s12,
-        children: <Widget>[
-          ClipRRect(
-            borderRadius: BorderRadius.circular(context.appRadii.md),
-            child: Image(
-              image: seedMediaImage(order.post.thumbUrl),
-              width: 64,
-              height: 64,
-              fit: BoxFit.cover,
+    return OrderCard(
+      title: order.post.caption,
+      subtitle: counterparty,
+      price: amount == null
+          ? ''
+          : formatMoney(
+              amount,
+              currency: order.currency,
+              disambiguate: disambiguate,
             ),
-          ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  order.post.caption,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: type.bodyStrong.copyWith(color: colors.textPrimary),
-                ),
-                Text(
-                  counterparty,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: type.caption.copyWith(color: colors.textSecondary),
-                ),
-                const SizedBox(height: AppSpaceTokens.s4),
-                // The price is never cut: the badge drops under it when the
-                // two do not fit on one line.
-                SizedBox(
-                  width: double.infinity,
-                  child: Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: AppSpaceTokens.s8,
-                    runSpacing: AppSpaceTokens.s4,
-                    children: <Widget>[
-                      Text(
-                        amount == null
-                            ? ''
-                            : formatMoney(
-                                amount,
-                                currency: order.currency,
-                                disambiguate: disambiguate,
-                              ),
-                        maxLines: 1,
-                        style: type.price.copyWith(
-                          color: colors.textPrimary,
-                          fontFeatures: const <FontFeature>[
-                            FontFeature.tabularFigures(),
-                          ],
-                        ),
-                      ),
-                      AppBadge(
-                        label: statusPillOf(order.status).label(context.l10n),
-                        kind: padBadgeOf(order.status),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+      badge: AppBadge(
+        label: statusPillOf(order.status).label(l10n),
+        kind: padBadgeOf(order.status),
       ),
+      image: seedMediaImage(order.post.thumbUrl),
+      edge: false,
+      selected: selected,
+      onPressed: onPressed,
+      semanticLabel: '${order.orderNumber} ${order.post.caption}',
     );
   }
 }
