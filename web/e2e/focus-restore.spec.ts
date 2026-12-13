@@ -23,7 +23,7 @@ test("post-options sheet returns focus to its trigger on Escape", async ({
     .getByRole("button", { name: "More options" });
   await trigger.click();
 
-  const dialog = page.getByRole("dialog", { name: "Post options" });
+  const dialog = page.getByRole("dialog", { name: "Post Options" });
   await expect(dialog).toBeVisible();
   // The dialog is announced as modal (audit: ariaModal was null).
   await expect(dialog).toHaveAttribute("aria-modal", "true");

@@ -1,0 +1,57 @@
+# The never-log list (docs/engineering.md section 5). `category | words`: a log argument is a finding when its name
+# ends in those words, split on case and underscores (session_token, sessionToken and req.Token end in "token").
+# Plurals match too. An accepted use goes in never-log-allowlist.txt with its reason.
+credential | token
+credential | password
+credential | passwd
+credential | secret
+credential | api key
+credential | apikey
+credential | private key
+credential | authorization
+credential | bearer
+credential | cookie
+credential | jwt
+credential | upload ticket
+credential | raw ticket
+credential | handoff
+credential | handoff code
+credential | auth code
+credential | oauth code
+credential | login code
+credential | verification code
+credential | email code
+credential | otp
+measurement | measurement
+measurement | value cm
+measurement | height cm
+measurement | weight kg
+measurement | girth
+measurement | bust
+measurement | waist
+measurement | inseam
+capture | image bytes
+capture | photo bytes
+capture | image data
+capture | image base64
+capture | signed url
+capture | presigned url
+capture | capture url
+capture | capture image
+payment | provider payload
+payment | payment payload
+payment | webhook payload
+payment | webhook body
+payment | raw payload
+payment | raw body
+payment | card number
+payment | cvv
+message | message body
+message | message text
+message | chat message
+message | comment body
+message | body text
+identity | email
+identity | email address
+identity | phone
+identity | phone number

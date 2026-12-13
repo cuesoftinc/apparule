@@ -1,0 +1,14 @@
+{
+  "type": "apparule.ads.spend_batch",
+  "version": "1.0",
+  "id": "00000000-0000-4000-8000-0000000a0008",
+  "request_id": "5e4d3c2b-1a09-4f8e-9d7c-6b5a49382716",
+  "produced_at": "2026-12-05T12:01:00Z",
+  "data": {
+    "batch_id": "5e4d3c2b-1a09-4f8e-9d7c-6b5a49382716",
+    "campaign_id": "44444444-4444-4444-8444-444444444444",
+    "currency": "USD",
+    "impressions": { "feed": 3200, "story": 0 },
+    "cpm_minor": { "feed": 200 }
+  }
+}

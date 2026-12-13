@@ -10,7 +10,7 @@ abstract class DesignerSummary with _$DesignerSummary {
     required String username,
     required String displayName,
 
-    /// "City, State" meta line (canvas: "Amara Okafor · Lagos Island"
+    /// "City, State" meta line (canvas: "Adaora Okafor · Lagos Island"
     /// composes display name · locality).
     required String locality,
     String? avatarUrl,

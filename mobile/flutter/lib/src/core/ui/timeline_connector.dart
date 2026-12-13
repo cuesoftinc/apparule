@@ -1,9 +1,10 @@
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:flutter/material.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:material_ui/material_ui.dart';
 
-/// The MI-14 timeline dot ladder — done (success fill), current (gradient
+/// The MI-14 timeline dot ladder — done (success fill), current (accent fill
 /// + pulse), upcoming (hairline ring) and the terminal-error rung the C8
 /// timeline was missing (D41: declined/disputed/refunded/cancelled must
 /// not wear a green ✓).
@@ -20,11 +21,7 @@ enum TimelineDotState { done, current, upcoming, terminalError }
 /// §4 exact value; easing rides the token curves. Reduced motion renders
 /// the connector fully drawn and the pulse still (design.md §5).
 class TimelineConnector extends StatefulWidget {
-  const TimelineConnector({
-    required this.state,
-    this.last = false,
-    super.key,
-  });
+  const TimelineConnector({required this.state, this.last = false, super.key});
 
   /// The §4 connector draw duration — exact MI value.
   static const Duration drawDuration = Duration(milliseconds: 400);
@@ -102,19 +99,20 @@ class _TimelineConnectorState extends State<TimelineConnector>
     final colors = Theme.of(context).extension<AppColors>()!;
 
     final dot = switch (widget.state) {
-      TimelineDotState.done => _dot(color: colors.success),
-      TimelineDotState.current => _dot(gradient: colors.accentGradient),
-      TimelineDotState.upcoming => _dot(ring: colors.border),
-      TimelineDotState.terminalError => _dot(color: colors.error),
+      TimelineDotState.done => _dot(color: colors.stateFits),
+      TimelineDotState.current => _dot(color: colors.accentDefault),
+      TimelineDotState.upcoming => _dot(ring: colors.lineStrong),
+      TimelineDotState.terminalError => _dot(color: colors.stateDanger),
     };
 
     return Column(
       children: <Widget>[
         if (widget.state == TimelineDotState.current)
           ScaleTransition(
-            scale: Tween<double>(begin: 1, end: 1.06).animate(
-              CurvedAnimation(parent: _pulse, curve: Curves.easeInOut),
-            ),
+            scale: Tween<double>(
+              begin: 1,
+              end: 1.06,
+            ).animate(CurvedAnimation(parent: _pulse, curve: Curves.easeInOut)),
             child: dot,
           )
         else
@@ -132,7 +130,7 @@ class _TimelineConnectorState extends State<TimelineConnector>
                 animation: _draw,
                 builder: (context, _) => CustomPaint(
                   painter: ConnectorDrawPainter(
-                    color: colors.border,
+                    color: colors.lineStrong,
                     progress: _draw.value,
                   ),
                 ),
@@ -143,12 +141,11 @@ class _TimelineConnectorState extends State<TimelineConnector>
     );
   }
 
-  Widget _dot({Color? color, Gradient? gradient, Color? ring}) => Container(
+  Widget _dot({Color? color, Color? ring}) => Container(
     width: 14,
     height: 14,
     decoration: BoxDecoration(
       color: color,
-      gradient: gradient,
       shape: BoxShape.circle,
       border: ring == null ? null : Border.all(color: ring, width: 2),
     ),
@@ -177,4 +174,64 @@ class ConnectorDrawPainter extends CustomPainter {
   @override
   bool shouldRepaint(ConnectorDrawPainter oldDelegate) =>
       oldDelegate.color != color || oldDelegate.progress != progress;
+}
+
+/// TimelineStep — the Figma `Timeline Step` set (531:4242): a
+/// [TimelineConnector] dot and line beside the step name and its date or
+/// "Pending". Done and Current read primary, Pending secondary.
+class TimelineStep extends StatelessWidget {
+  const TimelineStep({
+    required this.label,
+    required this.caption,
+    required this.state,
+    this.last = false,
+    super.key,
+  });
+
+  final String label;
+  final String caption;
+  final TimelineDotState state;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.extension<AppColors>()!;
+    final type = theme.extension<AppTypography>()!;
+    final pending = state == TimelineDotState.upcoming;
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          SizedBox(
+            width: 14,
+            child: TimelineConnector(state: state, last: last),
+          ),
+          const SizedBox(width: AppSpaceTokens.s12),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(bottom: last ? 0 : AppSpaceTokens.s12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    label,
+                    style: (pending ? type.body : type.bodyStrong).copyWith(
+                      color: pending
+                          ? colors.textSecondary
+                          : colors.textPrimary,
+                    ),
+                  ),
+                  Text(
+                    caption,
+                    style: type.caption.copyWith(color: colors.textSecondary),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

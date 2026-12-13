@@ -4,13 +4,6 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-// Apply Google Services only when the gitignored google-services.json is
-// present (local device builds / release CI), so keyless CI emulator builds
-// still compile cleanly using Dart-side DefaultFirebaseOptions.
-if (file("google-services.json").exists()) {
-    apply(plugin = "com.google.gms.google-services")
-}
-
 // Release signing — keystore reaches the build via environment variables
 // (CI-provisioned; mobile-implementation.md §11 replaces the legacy
 // DEBUG-key release config with this stub). No keystore or password is ever
@@ -85,6 +78,10 @@ android {
             }
         }
     }
+}
+
+dependencies {
+    implementation("com.google.android.play:integrity:1.6.0")
 }
 
 kotlin {

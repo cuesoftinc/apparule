@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/data/fail_next_seam.dart';
 import 'package:apparule/src/core/data/seed_json.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/profile/data/notification_repository.dart';
 import 'package:apparule/src/features/profile/domain/app_notification.dart';
 import 'package:flutter/services.dart';
@@ -14,11 +15,11 @@ class NotificationRepositoryFake
     with FailNextSeam
     implements NotificationRepository {
   /// [audienceIds] scopes the seed to a viewer — defaults to the §6 test
-  /// user; tests pass `{'des-tunde'}` to walk the designer-side rows.
+  /// user; tests pass `{'des-iyabo'}` to walk the designer-side rows.
   NotificationRepositoryFake({
     AssetBundle? bundle,
     DateTime Function()? now,
-    this.audienceIds = const <String>{'acc-kiki'},
+    this.audienceIds = const <String>{'acc-temi'},
   }) : _bundle = bundle ?? PlatformAssetBundle(),
        _now = now ?? DateTime.now;
 
@@ -77,9 +78,9 @@ class NotificationRepositoryFake
   }
 
   @override
-  Future<List<AppNotification>> notifications() async {
+  Future<PagedPage<AppNotification>> notificationsPage({String? cursor}) async {
     await _ensureLoaded();
-    return List<AppNotification>.unmodifiable(_notifications);
+    return pageOfList(_notifications, cursor);
   }
 
   @override

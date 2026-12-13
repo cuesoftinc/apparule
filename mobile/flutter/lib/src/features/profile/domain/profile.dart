@@ -1,8 +1,10 @@
 import 'package:apparule/src/features/measurements/domain/measurement_template.dart';
+import 'package:apparule/src/features/profile/domain/body_choice.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 export 'package:apparule/src/features/measurements/domain/measurement_template.dart'
     show MeasurementTemplate;
+export 'package:apparule/src/features/profile/domain/body_choice.dart';
 
 part 'profile.freezed.dart';
 
@@ -44,15 +46,32 @@ abstract class NotificationPrefs with _$NotificationPrefs {
   }) = _NotificationPrefs;
 }
 
-/// Privacy toggles — the B7-mobile Privacy & consent canvas (207:7155):
-/// AI processing consent (camera capture requires it; manual entry stays
-/// available without) and the nearby-recommendations location use.
+/// Privacy toggles — the B7-mobile Privacy & consent canvas (207:7155): the
+/// nearby-recommendations location use and the opt-in to train the
+/// measurement model on the person's photos (off until granted; read from
+/// the API's `model_training` consent record, the latest decision wins).
 @freezed
 abstract class PrivacyPrefs with _$PrivacyPrefs {
   const factory PrivacyPrefs({
-    @Default(true) bool aiProcessing,
     @Default(true) bool nearbyRecommendations,
+    @Default(false) bool modelTraining,
+    @Default(false) bool shareLinks,
   }) = _PrivacyPrefs;
+}
+
+/// How the account signs in, as the API's `sign_in_method` names it.
+enum SignInMethod {
+  emailCode,
+  google,
+  apple;
+
+  /// Null for a value the API does not name.
+  static SignInMethod? fromWire(Object? value) => switch (value) {
+    'email' => SignInMethod.emailCode,
+    'google' => SignInMethod.google,
+    'apple' => SignInMethod.apple,
+    _ => null,
+  };
 }
 
 /// The signed-in account (C9 own / B7 settings) — the web `Account`
@@ -76,5 +95,15 @@ abstract class Profile with _$Profile {
 
     /// A-10 manual-entry field set; null → the chooser interposes.
     MeasurementTemplate? measurementTemplate,
+
+    /// The body the 3D models show (R118); Unisex until the account chooses.
+    @Default(BodyChoice.neutral) BodyChoice bodyChoice,
+
+    /// Null when the API does not say how the account signs in.
+    SignInMethod? signInMethod,
+
+    /// Whether the account is 13 to 17 (`age_band` `13_17`): the model
+    /// training opt-in is never available to it.
+    @Default(false) bool isTeen,
   }) = _Profile;
 }

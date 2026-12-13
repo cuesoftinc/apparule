@@ -1,0 +1,632 @@
+// Messages is designed for the screen it is on [7 Dec 2026]: "it's like you
+// didn't take time to really design the platform for each screen size". The
+// Messages frame (components/dashboard/messages/messages-frame.ts) is the
+// edge-to-edge split variant of the page scaffold, as the Figma Web Messages
+// master and Instagram's web inbox draw it. This fails when the frame is a
+// column centred between empty bands, when the inbox is not 400 beside the
+// open pane, when the title is not left-aligned 16 px in on the scaffold's
+// title line, when a chat bar is off that line, keeps its back arrow beside
+// the inbox or is an empty strip, when an empty, error or no-access state is
+// not centred in the space its pane leaves under its bars, when two states
+// side by side are not on one line, when Group Info does not sit beside the
+// chat with an X, and when the New Message modal closes with a back arrow.
+import { expect, test, type Page, type Route } from "@playwright/test";
+
+const RAIL = 72;
+const LIST_WIDTH = 400;
+/** The scaffold's title centre line: 24 + 28. */
+const TITLE_CENTRE = 52;
+
+const width = 1440;
+
+async function signIn(page: Page) {
+  await page.goto("/signin");
+  await page.getByRole("button", { name: /continue with google/i }).click();
+  await page.waitForURL("**/dashboard");
+}
+
+const fail = (route: Route) =>
+  route.fulfill({
+    status: 500,
+    json: { error: { code: "internal", message: "boom" } },
+  });
+const none = (route: Route) =>
+  route.fulfill({ json: { items: [], next_cursor: null } });
+const hang = () => undefined;
+
+interface Box {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+  width: number;
+  height: number;
+}
+
+interface StateReading {
+  area: Box;
+  block: Box;
+  /** The tops of the block's icon and title rows. */
+  iconTop: number;
+  titleTop: number;
+  above: number;
+  pane: "list" | "detail" | "frame";
+}
+
+interface Reading {
+  main: Box;
+  frame: Box;
+  list: Box | null;
+  detail: Box | null;
+  title: Box | null;
+  bars: Box[];
+  chatBar: Box | null;
+  backVisible: boolean;
+  emptyBars: number;
+  intro: { area: Box; content: Box; composerTop: number } | null;
+  states: StateReading[];
+  /** The top of the inbox's body (under its search and tabs) and of the
+   *  "Your messages" prompt's state area beside it. */
+  inboxBodyTop: number | null;
+  promptTop: number | null;
+}
+
+const read = (page: Page) =>
+  page.evaluate((): Reading => {
+    const box = (el: Element | null | undefined): Box | null => {
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) return null;
+      return {
+        left: r.left,
+        right: r.right,
+        top: r.top,
+        bottom: r.bottom,
+        width: r.width,
+        height: r.height,
+      };
+    };
+    const q = (s: string) => document.querySelector(s);
+    const seen = (el: Element) => box(el) !== null;
+    const section =
+      '[data-testid="chat-pane"] section[aria-label="Conversation"]';
+    const chatHeaders = [...document.querySelectorAll(`${section} > header`)];
+    const back = q(`${section} > header button[aria-label="Back"]`);
+    // a bar a person can see that holds nothing: no words, no control, no
+    // skeleton standing in for them
+    const emptyBars = chatHeaders.filter(
+      (h) =>
+        seen(h) &&
+        ((h as HTMLElement).innerText ?? "").trim() === "" &&
+        ![...h.querySelectorAll("button, a, img, [data-skeleton]")].some(seen),
+    ).length;
+    const introEl = q('[data-testid="chat-intro"]');
+    const composer = q(`${section} form`);
+    let intro: Reading["intro"] = null;
+    if (introEl && seen(introEl) && composer) {
+      const kids = [...introEl.children].map((c) => c.getBoundingClientRect());
+      const top = Math.min(...kids.map((k) => k.top));
+      const bottom = Math.max(...kids.map((k) => k.bottom));
+      const a = box(introEl)!;
+      intro = {
+        area: a,
+        content: { ...a, top, bottom, height: bottom - top },
+        composerTop: composer.getBoundingClientRect().top,
+      };
+    }
+    const states = [...document.querySelectorAll("[data-messages-state]")]
+      .map((el): StateReading | null => {
+        const area = box(el);
+        const block = box(el.firstElementChild);
+        if (!area || !block) return null;
+        const rows = el.firstElementChild!.children;
+        const iconTop = rows[0]?.getBoundingClientRect().top ?? block.top;
+        const titleTop = rows[1]?.getBoundingClientRect().top ?? block.top;
+        // what sits above the state in its pane: its bar or toolbar
+        const prev =
+          el.previousElementSibling ??
+          el.parentElement?.previousElementSibling ??
+          null;
+        const bottom = prev ? prev.getBoundingClientRect().bottom : 0;
+        // a pane beside it (the inbox next to the prompt) is not above it
+        const above = bottom <= area.top + 2 ? bottom : 0;
+        const pane = el.closest("[data-messages-list]")
+          ? "list"
+          : el.closest("[data-messages-detail]")
+            ? "detail"
+            : "frame";
+        return { area, block, iconTop, titleTop, above, pane };
+      })
+      .filter((s): s is StateReading => s !== null);
+    const firstBar = chatHeaders.find(seen);
+    const inboxBody = q("[data-messages-list] [data-inbox-body]");
+    const prompt = q('[data-testid="no-chat-selected"] [data-messages-state]');
+    return {
+      inboxBodyTop:
+        inboxBody && seen(inboxBody)
+          ? inboxBody.getBoundingClientRect().top
+          : null,
+      promptTop:
+        prompt && seen(prompt) ? prompt.getBoundingClientRect().top : null,
+      main: box(q("main"))!,
+      frame: box(q("[data-messages-frame]"))!,
+      list: box(q("[data-messages-list]")),
+      detail: box(q("[data-messages-detail]")),
+      title: box(q("[data-messages-bar] h1")),
+      bars: [...document.querySelectorAll("[data-messages-bar]")]
+        .map((el) => box(el))
+        .filter((b): b is Box => b !== null),
+      chatBar: box(firstBar),
+      backVisible: !!back && seen(back),
+      emptyBars,
+      intro,
+      states,
+    };
+  });
+
+type Scene =
+  | "inbox"
+  | "chat"
+  | "chat-group"
+  | "chat-error"
+  | "chat-loading"
+  | "chat-empty"
+  | "chat-request"
+  | "chat-locked"
+  | "error"
+  | "requests-empty"
+  | "requests-error"
+  | "search-none"
+  | "bare";
+
+const isChat = (s: Scene) => s.startsWith("chat");
+/** Scenes whose state blocks are measured. */
+const STATE_SCENES: Scene[] = [
+  "chat-error",
+  "error",
+  "requests-empty",
+  "requests-error",
+  "search-none",
+  "bare",
+];
+
+const near = (a: number, b: number, tol = 1) => Math.abs(a - b) <= tol;
+
+function faults(scene: Scene, r: Reading): string[] {
+  const out: string[] = [];
+  if (!near(r.frame.left, r.main.left) || !near(r.frame.right, r.main.right))
+    out.push(
+      `the frame is ${Math.round(r.frame.width)} wide inside a ${Math.round(r.main.width)} main: a column with bands`,
+    );
+  if (!near(r.main.left, RAIL)) out.push(`main starts at ${r.main.left}`);
+  if (!r.title) {
+    out.push("no Messages title");
+  } else {
+    const edge = scene === "bare" || !r.list ? r.frame.left : r.list.left;
+    if (!near(r.title.left, edge + 16))
+      out.push(`the title starts ${r.title.left - edge} px in, not 16`);
+    const cy = r.title.top + r.title.height / 2;
+    if (!near(cy, TITLE_CENTRE, 1.5))
+      out.push(
+        `the title centre is at ${cy}, the scaffold's at ${TITLE_CENTRE}`,
+      );
+  }
+  if (r.emptyBars > 0) out.push(`${r.emptyBars} empty bar(s) over the chat`);
+  if (scene !== "bare") {
+    if (isChat(scene)) {
+      if (!r.detail) out.push("no chat pane");
+      if (!r.list) out.push("the inbox is not beside the chat");
+      // a failed chat beside the inbox has nothing for a bar to hold
+      const wantsBar = scene !== "chat-error";
+      if (r.chatBar) {
+        if (!wantsBar) out.push("a bar over the failed chat beside the inbox");
+        const barTop = r.bars[0]?.top ?? null;
+        if (barTop !== null && !near(r.chatBar.top, barTop))
+          out.push(
+            `the chat bar starts at ${r.chatBar.top}, the inbox bar at ${barTop}`,
+          );
+        if (!near(r.chatBar.height, 56))
+          out.push(`chat bar ${r.chatBar.height} tall`);
+      } else if (wantsBar) out.push("no chat bar");
+      if (r.backVisible) out.push("a back arrow beside the inbox");
+    } else {
+      if (!r.list) out.push("no inbox");
+      if (!r.detail) out.push("no pane beside the inbox");
+    }
+    if (r.list && !near(r.list.width, LIST_WIDTH))
+      out.push(`inbox ${r.list.width} wide, the frame gives ${LIST_WIDTH}`);
+  }
+  if (scene === "chat-empty") {
+    if (!r.intro) out.push("no Say hello intro");
+    else {
+      const gapTop = r.chatBar ? r.chatBar.bottom : r.frame.top;
+      const want = (gapTop + r.intro.composerTop) / 2;
+      const got = (r.intro.content.top + r.intro.content.bottom) / 2;
+      if (!near(got, want, 2))
+        out.push(
+          `the intro sits ${Math.round(got - want)} y off the centre between the bar and the composer`,
+        );
+    }
+  }
+  // the prompt starts where the inbox's body starts, whatever the inbox
+  // shows, so it never moves when only the inbox changed
+  if (
+    r.promptTop !== null &&
+    r.inboxBodyTop !== null &&
+    !near(r.promptTop, r.inboxBodyTop, 1)
+  )
+    out.push(
+      `the prompt's area starts at ${Math.round(r.promptTop)}, the inbox body at ${Math.round(r.inboxBodyTop)}`,
+    );
+  if (!STATE_SCENES.includes(scene)) return out;
+  if (r.states.length < 1) out.push("no state area");
+  for (const s of r.states) {
+    const cx = (s.area.left + s.area.right) / 2;
+    const cy = (s.area.top + s.area.bottom) / 2;
+    const bx = (s.block.left + s.block.right) / 2;
+    const by = (s.block.top + s.block.bottom) / 2;
+    if (!near(bx, cx, 2) || !near(by, cy, 2))
+      out.push(
+        `a state sits ${Math.round(bx - cx)} x, ${Math.round(by - cy)} y off the centre of its area`,
+      );
+    if (s.above && (s.area.top < s.above - 1 || s.area.top - s.above > 1))
+      out.push(`a state area starts ${s.area.top - s.above} px under its bars`);
+    if (s.area.bottom < r.frame.bottom - 1)
+      out.push(
+        `a state area ends ${r.frame.bottom - s.area.bottom} px short of the frame`,
+      );
+  }
+  // two states side by side (the inbox's and the pane's) share one line
+  const inList = r.states.find((s) => s.pane === "list");
+  const inDetail = r.states.find((s) => s.pane === "detail");
+  if (inList && inDetail) {
+    const a = (inList.block.top + inList.block.bottom) / 2;
+    const b = (inDetail.block.top + inDetail.block.bottom) / 2;
+    if (!near(a, b, 2))
+      out.push(
+        `the states side by side do not share one line: ${Math.round(a)} and ${Math.round(b)}`,
+      );
+    // their rows, not only their centres: the icons and the titles
+    if (!near(inList.iconTop, inDetail.iconTop, 2))
+      out.push(
+        `the states side by side do not share one line: icons at ${Math.round(inList.iconTop)} and ${Math.round(inDetail.iconTop)}`,
+      );
+    if (!near(inList.titleTop, inDetail.titleTop, 2))
+      out.push(
+        `the states side by side do not share one line: titles at ${Math.round(inList.titleTop)} and ${Math.round(inDetail.titleTop)}`,
+      );
+  }
+  if (scene === "bare") {
+    const s = r.states[0];
+    if (s && !near(s.area.width, r.frame.width, 1))
+      out.push(`the bare state area is ${s.area.width} of ${r.frame.width}`);
+  }
+  return out;
+}
+
+const CHAT_URL: Partial<Record<Scene, string>> = {
+  chat: "conv-nneka",
+  "chat-group": "conv-atelier-fans",
+  "chat-error": "conv-tunde",
+  "chat-loading": "conv-tunde",
+  "chat-empty": "conv-tunde",
+  "chat-request": "conv-request-tolu",
+  "chat-locked": "conv-lfw-crew",
+};
+
+async function open(page: Page, scene: Scene) {
+  if (scene === "error")
+    await page.route("**/api/mock/v1/inbox?folder=primary**", fail);
+  if (scene === "bare") {
+    await page.route("**/api/mock/v1/inbox?folder=primary**", none);
+    await page.route("**/api/mock/v1/inbox?folder=requests**", none);
+  }
+  if (scene === "requests-empty")
+    await page.route("**/api/mock/v1/inbox?folder=requests**", none);
+  if (scene === "requests-error")
+    await page.route("**/api/mock/v1/inbox?folder=requests**", fail);
+  if (scene === "chat-error")
+    await page.route("**/api/mock/v1/conversations/conv-tunde**", fail);
+  if (scene === "chat-loading")
+    await page.route("**/api/mock/v1/conversations/conv-tunde**", hang);
+  if (scene === "chat-empty")
+    await page.route(
+      "**/api/mock/v1/conversations/conv-tunde/messages**",
+      none,
+    );
+  if (scene === "chat-locked")
+    await page.route(
+      "**/api/mock/v1/conversations/conv-lfw-crew",
+      async (route) => {
+        const res = await route.fetch();
+        route.fulfill({
+          response: res,
+          json: { ...(await res.json()), locked: true },
+        });
+      },
+    );
+  const chat = CHAT_URL[scene];
+  await page.goto(chat ? `/dashboard/messages/${chat}` : "/dashboard/messages");
+  const pane = page.getByTestId("chat-pane");
+  if (scene === "chat" || scene === "chat-group" || scene === "chat-request")
+    await expect(pane.getByRole("log")).toBeVisible();
+  else if (scene === "chat-error")
+    await expect(page.getByText("Couldn’t load this chat")).toBeVisible();
+  else if (scene === "chat-loading")
+    await expect(page.getByTestId("chat-skeleton")).toBeVisible();
+  else if (scene === "chat-empty")
+    await expect(page.getByTestId("chat-intro")).toBeVisible();
+  else if (scene === "chat-locked")
+    await expect(
+      pane.getByPlaceholder("You’re no longer in this group"),
+    ).toBeVisible();
+  else if (scene === "bare")
+    await expect(page.getByText("No messages yet")).toBeVisible();
+  else if (scene === "error")
+    await expect(page.getByText("Couldn’t load your inbox")).toBeVisible();
+  else {
+    await expect(
+      page.getByTestId("inbox-pane").getByRole("link").first(),
+    ).toBeVisible();
+    if (scene === "requests-empty" || scene === "requests-error") {
+      await page.getByRole("tab", { name: "Requests" }).click();
+      await expect(
+        page.getByText(
+          scene === "requests-empty"
+            ? "No requests"
+            : "Couldn’t load your requests",
+        ),
+      ).toBeVisible();
+    }
+    if (scene === "search-none") {
+      await page
+        .getByRole("searchbox", { name: "Search messages" })
+        .fill("zzqx");
+      await expect(page.getByText("No conversations match")).toBeVisible();
+    }
+  }
+  await page.waitForTimeout(400);
+}
+
+const SCENES: Scene[] = [
+  "inbox",
+  "chat",
+  "chat-group",
+  "chat-error",
+  "chat-loading",
+  "chat-empty",
+  "chat-request",
+  "chat-locked",
+  "error",
+  "requests-empty",
+  "requests-error",
+  "search-none",
+  "bare",
+];
+
+async function widthPage(
+  browser: import("@playwright/test").Browser,
+  width: number,
+) {
+  const context = await browser.newContext({
+    viewport: { width, height: 900 },
+  });
+  const page = await context.newPage();
+  await signIn(page);
+  return { context, page };
+}
+
+// -- Group Info ---------------------------------------------------------------
+
+interface InfoReading {
+  chat: Box | null;
+  panel: Box | null;
+  panelBar: Box | null;
+  chatBar: Box | null;
+  backVisible: boolean;
+  closeVisible: boolean;
+}
+
+const readInfo = (page: Page) =>
+  page.evaluate((): InfoReading => {
+    const box = (el: Element | null | undefined) => {
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) return null;
+      const { left, right, top, bottom, width, height } = r;
+      return { left, right, top, bottom, width, height };
+    };
+    const q = (s: string) => document.querySelector(s);
+    return {
+      chat: box(q('section[aria-label="Conversation"]')),
+      panel: box(q('aside[aria-label="Group"]')),
+      panelBar: box(q('section[aria-label="Group info"] > header')),
+      chatBar: box(q('section[aria-label="Conversation"] > header')),
+      backVisible: !!box(q('button[aria-label="Back to chat"]')),
+      closeVisible: !!box(q('button[aria-label="Close Group Info"]')),
+    };
+  });
+
+function infoFaults(r: InfoReading): string[] {
+  const out: string[] = [];
+  if (!r.panel || !r.panelBar) return ["no Group Info panel"];
+  if (!near(r.panelBar.height, 56))
+    out.push(`panel bar ${r.panelBar.height} tall`);
+  if (!r.chat) out.push("the chat is hidden beside Group Info");
+  if (!near(r.panel.width, 360)) out.push(`the panel is ${r.panel.width} wide`);
+  if (r.chatBar && !near(r.panelBar.top, r.chatBar.top))
+    out.push(
+      `the panel bar is ${r.panelBar.top - r.chatBar.top} off the chat bar`,
+    );
+  if (!r.closeVisible) out.push("no X beside the chat");
+  if (r.backVisible) out.push("a back arrow beside the chat");
+  return out;
+}
+
+async function openInfo(page: Page) {
+  await page.goto("/dashboard/messages/conv-atelier-fans");
+  await page.getByRole("button", { name: "Group info" }).click();
+  await expect(page.getByTestId("group-info")).toBeVisible();
+  await page.waitForTimeout(300);
+}
+
+test(`${width}: Group Info sits beside the chat`, async ({ browser }) => {
+  const { context, page } = await widthPage(browser, width);
+  await openInfo(page);
+  const found = infoFaults(await readInfo(page));
+  const close = page.getByRole("button", {
+    name: "Close Group Info",
+  });
+  await close.click();
+  await expect(page.getByTestId("group-info")).toHaveCount(0);
+  await context.close();
+  expect(found).toEqual([]);
+});
+
+// -- New Message --------------------------------------------------------------
+
+const readDialog = (page: Page) =>
+  page.evaluate(() => {
+    const d = document.querySelector('[data-testid="people-dialog"]');
+    const seen = (s: string) => {
+      const el = d?.querySelector(s);
+      if (!el) return false;
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    };
+    return {
+      back: seen('header button[aria-label="Back"]'),
+      close: seen('header button[aria-label="Close"]'),
+    };
+  });
+
+function dialogFaults(
+  step: "first" | "group",
+  r: { back: boolean; close: boolean },
+): string[] {
+  const out: string[] = [];
+  if (step === "group") {
+    if (!r.back) out.push("New Group has no way back to New Message");
+    return out;
+  }
+  if (!r.close) out.push("no X on the modal");
+  if (r.back) out.push("a back arrow on the modal");
+  return out;
+}
+
+test(`${width}: New Message closes as a modal`, async ({ browser }) => {
+  const { context, page } = await widthPage(browser, width);
+  await page.goto("/dashboard/messages");
+  await page.getByRole("button", { name: "New message", exact: true }).click();
+  const dialog = page.getByTestId("people-dialog");
+  await expect(dialog).toBeVisible();
+  const found = dialogFaults("first", await readDialog(page));
+  await dialog.getByRole("button", { name: /Create a Group/ }).click();
+  await expect(dialog).toHaveAttribute("data-mode", "group");
+  found.push(...dialogFaults("group", await readDialog(page)));
+  await dialog.getByRole("button", { name: "Back" }).click();
+  await expect(dialog).toHaveAttribute("data-mode", "message");
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(dialog).toHaveCount(0);
+  await context.close();
+  expect(found).toEqual([]);
+});
+
+// -- the checks fail what they guard -----------------------------------------
+
+test("the check fails the inbox lifted into a centred column", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  await open(page, "bare");
+  // as before 7 Dec: a 680 column in the middle, the title centred over it,
+  // the state lifted 96 px for a tab bar that is not there
+  await page.addStyleTag({
+    content:
+      "[data-messages-frame]{max-width:680px!important;margin:0 auto!important}[data-messages-bar] h1{text-align:center}[data-messages-state]{padding-bottom:96px!important}",
+  });
+  await page.waitForTimeout(200);
+  const found = faults("bare", await read(page)).join("\n");
+  expect(found).toContain("a column with bands");
+  expect(found).toContain("off the centre of its area");
+});
+
+test("the check fails an empty bar over a failed chat", async ({ browser }) => {
+  const { context, page } = await widthPage(browser, 1280);
+  await open(page, "chat-error");
+  await page.addStyleTag({
+    content:
+      'section[aria-label="Conversation"] > header{display:flex!important}section[aria-label="Conversation"] > header button{display:none!important}',
+  });
+  await page.waitForTimeout(200);
+  const wide = faults("chat-error", await read(page)).join("\n");
+  expect(wide).toContain("empty bar");
+  expect(wide).toContain("a bar over the failed chat");
+  await context.close();
+});
+
+test("the check fails two states side by side on different lines", async ({
+  browser,
+}) => {
+  const { context, page } = await widthPage(browser, 1280);
+  await open(page, "requests-empty");
+  await page.addStyleTag({
+    content: '[data-testid="no-chat-selected"]{padding-top:0!important}',
+  });
+  await page.waitForTimeout(200);
+  expect(faults("requests-empty", await read(page)).join("\n")).toContain(
+    "do not share one line",
+  );
+  await context.close();
+});
+
+test("the check fails side-by-side states whose rows differ though their centres match", async ({
+  browser,
+}) => {
+  const { context, page } = await widthPage(browser, 1280);
+  await open(page, "requests-empty");
+  // as before 8 Dec: each block only as tall as its copy, centred
+  await page.addStyleTag({
+    content:
+      "[data-messages-block]{min-height:0!important;justify-content:center!important}",
+  });
+  await page.waitForTimeout(200);
+  expect(faults("requests-empty", await read(page)).join("\n")).toContain(
+    "icons at",
+  );
+  await context.close();
+});
+
+test("the check fails a prompt that moves with the inbox", async ({
+  browser,
+}) => {
+  const { context, page } = await widthPage(browser, 1280);
+  await open(page, "inbox");
+  await page.addStyleTag({
+    content: '[data-testid="no-chat-selected"]{padding-top:0!important}',
+  });
+  await page.waitForTimeout(200);
+  expect(faults("inbox", await read(page)).join("\n")).toContain(
+    "the prompt's area starts",
+  );
+  await context.close();
+});
+
+test("the check fails a back arrow on the New Message modal", async ({
+  browser,
+}) => {
+  const { context, page } = await widthPage(browser, 1280);
+  await page.goto("/dashboard/messages");
+  await page.getByRole("button", { name: "New message", exact: true }).click();
+  await expect(page.getByTestId("people-dialog")).toBeVisible();
+  await page.addStyleTag({
+    content:
+      '[data-testid="people-dialog"] header button[aria-label="Back"]{display:grid!important}[data-testid="people-dialog"] header button[aria-label="Close"]{display:none!important}',
+  });
+  await page.waitForTimeout(200);
+  const modal = dialogFaults("first", await readDialog(page)).join("\n");
+  expect(modal).toContain("no X on the modal");
+  expect(modal).toContain("a back arrow on the modal");
+  await context.close();
+});

@@ -88,3 +88,19 @@ attribution and license.
 - "Afri Art Fashion Show Model 2024.jpg" by Thehopemonger, CC BY-SA 4.0, via Wikimedia Commons
 - Source: https://commons.wikimedia.org/wiki/File:Afri_Art_Fashion_Show_Model_2024.jpg
 - Used by: seed `post-evening-gown` (maisonbisi); marketing eveningwear order thumb + maisonbisi avatar; dev gallery GridTile exemplar
+
+## body-render-front.jpg, body-render-side.jpg, body-render-back.jpg
+
+The body preview fixtures of the vault's 3D Body panel, copied unchanged from
+`mobile/flutter/assets/seed/dev/demo/` so the web and the app show the same
+render in TEST_MODE: rendered in Blender Cycles from the Apparule body3d
+export of the `chosen` preset (Anny, NAVER Labs, code Apache-2.0, assets CC0),
+the one chosen model.
+
+## welcome-hero.jpg
+
+- The Figma file A `Photo slot · Welcome Hero` photograph, the same file as
+  `mobile/flutter/assets/images/welcome_hero.jpg`, resized to 960 px wide with
+  its WebP variants; the photographer and licence are not recorded in the file
+- Owed: confirm the photographer and licence before this ships in a production build
+- Used by: the sign-in and age step picture on tablet and desktop

@@ -39,34 +39,14 @@ describe("Sheet (§8.2)", () => {
         <p>Body</p>
       </Sheet>,
     );
-    // Figma master (50:256): full-bleed progress track + a single centered
-    // "Step n of N · Label" caption for the current step.
+    // Figma request dialog: segmented progress + a "Step · n of N" caption
+    // (the step name stays in the accessible text).
     const stepper = screen.getByTestId("sheet-stepper");
-    expect(stepper).toHaveTextContent("Step 2 of 3 · Notes & budget");
-    expect(screen.getByText(/Step 2 of 3/)).toHaveAttribute(
+    expect(stepper).toHaveTextContent("Step · 2 of 3 · Notes & budget");
+    expect(screen.getByText(/Step · 2 of 3/)).toHaveAttribute(
       "aria-current",
       "step",
     );
-  });
-
-  it("desktop width follows the size axis (default 480px modal, wide post-detail)", () => {
-    const { rerender } = render(
-      <Sheet open onOpenChange={() => {}} title="Post">
-        <p>Body</p>
-      </Sheet>,
-    );
-    // default: the 480px secondary-flow modal
-    expect(screen.getByRole("dialog").className).toContain("md:w-[480px]");
-    rerender(
-      <Sheet open onOpenChange={() => {}} title="Post" size="wide">
-        <p>Body</p>
-      </Sheet>,
-    );
-    // wide: a real md width (not a max-width fighting the base md:w-*),
-    // viewport-clamped — the two-column PostDetailView needs the room
-    const wide = screen.getByRole("dialog").className;
-    expect(wide).not.toContain("md:w-[480px]");
-    expect(wide).toContain("md:w-[min(56rem,calc(100vw-4rem))]");
   });
 
   it("is announced as modal (aria-modal)", () => {

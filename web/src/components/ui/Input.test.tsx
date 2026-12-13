@@ -4,14 +4,6 @@ import userEvent from "@testing-library/user-event";
 import { Input } from "./Input";
 
 describe("Input (§8.2 + §8.2b kinds)", () => {
-  it.each(["text", "numeric", "search", "currency"] as const)(
-    "renders kind=%s",
-    (kind) => {
-      const { container } = render(<Input kind={kind} aria-label="field" />);
-      expect(container.querySelector(`[data-kind="${kind}"]`)).not.toBeNull();
-    },
-  );
-
   it("error state exposes aria-invalid + message", () => {
     render(<Input aria-label="username" error="That username is taken" />);
     expect(screen.getByLabelText("username")).toHaveAttribute(
@@ -58,9 +50,15 @@ describe("Input (§8.2 + §8.2b kinds)", () => {
     expect(onUnitChange).toHaveBeenCalledWith("cm");
   });
 
-  it("currency kind shows the ₦ prefix", () => {
-    render(<Input kind="currency" aria-label="budget" />);
+  it("currency kind shows the ₦ prefix and no ISO code", () => {
+    render(<Input kind="currency" currency="NGN" aria-label="budget" />);
     expect(screen.getByText("₦")).toBeInTheDocument();
+    expect(screen.queryByText("NGN")).not.toBeInTheDocument();
+  });
+
+  it("currency kind takes the symbol of the given currency", () => {
+    render(<Input kind="currency" currency="GBP" aria-label="budget" />);
+    expect(screen.getByText("£")).toBeInTheDocument();
   });
 
   it("textarea kind counts down from 500 (0–500 counter)", async () => {

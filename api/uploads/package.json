@@ -7,33 +7,38 @@
     "node": ">=24"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && observability-stamp-git dist",
     "start": "node dist/main.js",
     "dev": "tsc -p tsconfig.build.json && node --env-file=.env dist/main.js",
     "typecheck": "tsc --noEmit",
-    "lint": "npm run prettier:check && eslint .",
+    "lint": "npm run prettier:check && eslint . && npm run check:observability",
     "prettier:cli": "prettier \"**/*.{ts,tsx,js,jsx,mjs,cjs}\"",
     "prettier:check": "npm run prettier:cli -- -l",
     "prettier:fix": "npm run prettier:cli -- --write",
-    "test": "jest"
+    "test": "jest",
+    "test:coverage": "jest --coverage",
+    "check:observability": "bash ../../scripts/check-observability-node.sh ."
   },
   "dependencies": {
-    "@google-cloud/storage": "^8.4.0",
-    "@nestjs/common": "^11.2.8",
-    "@nestjs/core": "^11.2.8",
-    "@nestjs/platform-express": "^11.2.8",
+    "@cuesoftinc/observability-core": "2.25.0",
+    "@cuesoftinc/observability-node": "2.25.0",
+    "@google-cloud/storage": "^9.0.0",
+    "@nestjs/common": "^11.2.12",
+    "@nestjs/core": "^11.2.12",
+    "@nestjs/platform-express": "^11.2.12",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
+    "dd-trace": "^6.27.0",
     "kafkajs": "^2.2.4",
     "minio": "^8.0.7",
     "multer": "^2.5.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
-    "sharp": "^0.35.5"
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "@eslint/js": "^10",
-    "@nestjs/testing": "^11.2.8",
+    "@nestjs/testing": "^11.2.12",
     "@types/express": "^5.0.6",
     "@types/jest": "^30.0.0",
     "@types/multer": "^2.3.0",
@@ -41,11 +46,11 @@
     "@types/supertest": "^7.2.1",
     "eslint": "^10",
     "jest": "^30.5.2",
-    "prettier": "^3.9.10",
-    "supertest": "^7.3.1",
+    "prettier": "^3.10.2",
+    "supertest": "^7.3.2",
     "ts-jest": "^29.4.15",
     "typescript": "^5.9.3",
-    "typescript-eslint": "^8.72.0"
+    "typescript-eslint": "^8.75.0"
   },
   "jest": {
     "testEnvironment": "node",
@@ -53,12 +58,45 @@
       "<rootDir>/src"
     ],
     "transform": {
-      "^.+\\.ts$": "ts-jest"
+      "^.+\\.ts$": "ts-jest",
+      "^.+\\.m?js$": [
+        "ts-jest",
+        {
+          "tsconfig": {
+            "allowJs": true,
+            "module": "commonjs"
+          }
+        }
+      ]
     },
     "moduleFileExtensions": [
       "ts",
       "js",
-      "json"
+      "json",
+      "mjs"
+    ],
+    "collectCoverageFrom": [
+      "src/**/*.ts",
+      "!src/**/*.spec.ts",
+      "!src/main.ts",
+      "!src/testing/**"
+    ],
+    "coverageReporters": [
+      "text-summary",
+      "json-summary"
+    ],
+    "coverageThreshold": {
+      "global": {
+        "lines": 88
+      }
+    },
+    "transformIgnorePatterns": [
+      "/node_modules/(?!(decode-uri-component)/)"
     ]
+  },
+  "overrides": {
+    "glob": "^14.0.6",
+    "minimatch": "^11.0.10",
+    "decode-uri-component": "^0.5.1"
   }
 }

@@ -3,26 +3,78 @@
 // semantics (MI-18) — controllers flip UI state first, then call these.
 import { env } from "@/config/env";
 import { ApiError, apiFetch, type Page } from "@/lib/api";
+import type { PostAudience, TagVocabulary } from "@/lib/post-tags";
 import type { Comment, Post } from "../entities/post";
-import { pollUntil, uploadWithTicket, type UploadTicket } from "./upload";
+import {
+  pollUntil,
+  throughColdStart,
+  uploadWithTicket,
+  type UploadTicket,
+} from "./upload";
 
 interface MediaBatch {
   id: string;
-  status: "awaiting_upload" | "ready";
+  status: "awaiting_upload" | "ready" | "in_review" | "refused";
   items: { id: string; url: string; width: number; height: number }[];
   upload?: UploadTicket;
 }
+
+/** POST /v1/media/appeals: the photo now waits for staff. */
+export interface AppealResult {
+  batch_id: string;
+  status: "in_review";
+  message: string;
+}
+
+/** The upload gate's refusal codes (docs/flows/upload-gate.md); a 422. */
+export const GATE_REFUSALS = [
+  "refused_not_fashion",
+  "refused_unsure",
+  "refused_unsafe",
+] as const;
+
+/** What an upload is for: a post's photos, a story, a Reel's video, a garment sketch, an event cover or a profile photo. */
+export type MediaKind =
+  "post" | "story" | "reel" | "sketch" | "event_cover" | "avatar";
 
 export interface PostCreate {
   caption: string;
   style_tags: string[];
   base_price_cents: number | null;
+  /** The price with its currency: the API never assumes one for a bare amount. */
+  price: { amount_minor: number; currency: string } | null;
   turnaround_days: number;
   /** `media_id` names an uploaded image on the real backend (§6.1). */
   media: { url: string; alt_text: string; media_id?: string }[];
 }
 
+/** POST /v1/posts/tag-suggestions: the suggested audience and tags for a post's pictures (R120). */
+export interface TagSuggestion {
+  /** Null when the server could not tell. */
+  audience: PostAudience | null;
+  tags: string[];
+  vocabulary: TagVocabulary;
+}
+
 export const postsRepo = {
+  /** POST /v1/posts/{id}/repost — idempotent (C43). */
+  repost: (id: string) =>
+    apiFetch<{ reposted: boolean; repost_count: number }>(
+      `/v1/posts/${id}/repost`,
+      { method: "POST" },
+    ),
+  unrepost: (id: string) =>
+    apiFetch<{ reposted: boolean; repost_count: number }>(
+      `/v1/posts/${id}/repost`,
+      { method: "DELETE" },
+    ),
+
+  /** POST /v1/posts/{id}/share — counts one share per account (the link copied or sent). */
+  share: (id: string) =>
+    apiFetch<{ share_count: number }>(`/v1/posts/${id}/share`, {
+      method: "POST",
+    }),
+
   /** GET /api/v1/posts/{id} — public permalink /p/{id}. */
   get: (id: string) => apiFetch<Post>(`/v1/posts/${id}`),
 
@@ -31,13 +83,31 @@ export const postsRepo = {
    * stand-in). Real backend: reserve a media batch (ticket) → upload to
    * api/uploads → poll until stored; `url` is a short-lived preview.
    */
-  uploadMedia: async (image: File): Promise<{ id: string; url: string }> => {
+  uploadMedia: async (
+    image: File,
+    options: {
+      kind?: MediaKind;
+      durationMs?: number;
+      /** The share of the file sent, 0 to 1. */
+      onProgress?: (fraction: number) => void;
+      /** The file is up and the gate is judging it. */
+      onChecking?: () => void;
+      /** The safety check is starting after a quiet spell; the file goes again. */
+      onSafetyCheckStarting?: () => void;
+    } = {},
+  ): Promise<{ id: string; url: string }> => {
+    const kind = options.kind ?? "post";
     if (!env.testMode) {
       const batch = await apiFetch<MediaBatch>("/v1/media/tickets", {
         method: "POST",
-        json: { count: 1 },
+        json: { kind, count: 1 },
       });
-      await uploadWithTicket(batch.upload!, [["images", image]]);
+      const upload = batch.upload!;
+      await throughColdStart(
+        () => uploadWithTicket(upload, [["images", image]], options.onProgress),
+        options.onSafetyCheckStarting,
+      );
+      options.onChecking?.();
       const ready = await pollUntil(
         () => apiFetch<MediaBatch>(`/v1/media/batches/${batch.id}`),
         (b) => b.status === "ready",
@@ -50,15 +120,61 @@ export const postsRepo = {
     }
     const form = new FormData();
     form.set("image", image);
-    return apiFetch<{ id: string; url: string }>("/v1/media", {
-      method: "POST",
-      body: form,
-    });
+    form.set("kind", kind);
+    if (options.durationMs) form.set("duration_ms", String(options.durationMs));
+    const uploaded = await throughColdStart(
+      () =>
+        apiFetch<{ id: string; url: string }>("/v1/media", {
+          method: "POST",
+          body: form,
+          onUploadProgress: options.onProgress,
+        }),
+      options.onSafetyCheckStarting,
+    );
+    options.onChecking?.();
+    return uploaded;
   },
+
+  /**
+   * Ask staff to look at a photo the gate was unsure about. `token` is the
+   * `details.appeal_token` of the refused_unsure error.
+   */
+  askForReview: (token: string) =>
+    apiFetch<AppealResult>("/v1/media/appeals", {
+      method: "POST",
+      json: { appeal_token: token },
+    }),
 
   /** POST /api/v1/posts (designer, KYC-gated). */
   create: (input: PostCreate) =>
     apiFetch<Post>("/v1/posts", { method: "POST", json: input }),
+
+  /**
+   * POST /api/v1/posts/tag-suggestions: the audience and tags the server reads
+   * from [mediaIds] (1 to 4 pictures already uploaded for the post) and the
+   * [caption]. It answers audience null and no tags, never an error, when the
+   * model is off.
+   */
+  tagSuggestions: (mediaIds: string[], caption: string, signal?: AbortSignal) =>
+    apiFetch<TagSuggestion>("/v1/posts/tag-suggestions", {
+      method: "POST",
+      signal,
+      json: {
+        media: mediaIds.map((media_id) => ({ media_id })),
+        caption: caption.trim() || undefined,
+      },
+    }),
+
+  /** PATCH /api/v1/posts/{id}: the author's caption, price and turnaround. */
+  update: (
+    id: string,
+    patch: {
+      caption?: string;
+      price?: { amount_minor: number; currency: string };
+      clear_price?: boolean;
+      turnaround_days?: number;
+    },
+  ) => apiFetch<Post>(`/v1/posts/${id}`, { method: "PATCH", json: patch }),
 
   /** DELETE /api/v1/posts/{id} */
   remove: (id: string) =>

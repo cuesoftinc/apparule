@@ -15,7 +15,9 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$CommentAuthor {
 
- String get id; String get username; String? get avatarUrl;
+ String get id; String get username; String? get avatarUrl;/// Holds the press role and staff verified it.
+ bool get pressVerified;/// Holds the buyer role and staff verified it.
+ bool get buyerVerified;
 /// Create a copy of CommentAuthor
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -26,16 +28,16 @@ $CommentAuthorCopyWith<CommentAuthor> get copyWith => _$CommentAuthorCopyWithImp
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CommentAuthor&&(identical(other.id, id) || other.id == id)&&(identical(other.username, username) || other.username == username)&&(identical(other.avatarUrl, avatarUrl) || other.avatarUrl == avatarUrl));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CommentAuthor&&(identical(other.id, id) || other.id == id)&&(identical(other.username, username) || other.username == username)&&(identical(other.avatarUrl, avatarUrl) || other.avatarUrl == avatarUrl)&&(identical(other.pressVerified, pressVerified) || other.pressVerified == pressVerified)&&(identical(other.buyerVerified, buyerVerified) || other.buyerVerified == buyerVerified));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,id,username,avatarUrl);
+int get hashCode => Object.hash(runtimeType,id,username,avatarUrl,pressVerified,buyerVerified);
 
 @override
 String toString() {
-  return 'CommentAuthor(id: $id, username: $username, avatarUrl: $avatarUrl)';
+  return 'CommentAuthor(id: $id, username: $username, avatarUrl: $avatarUrl, pressVerified: $pressVerified, buyerVerified: $buyerVerified)';
 }
 
 
@@ -46,7 +48,7 @@ abstract mixin class $CommentAuthorCopyWith<$Res>  {
   factory $CommentAuthorCopyWith(CommentAuthor value, $Res Function(CommentAuthor) _then) = _$CommentAuthorCopyWithImpl;
 @useResult
 $Res call({
- String id, String username, String? avatarUrl
+ String id, String username, String? avatarUrl, bool pressVerified, bool buyerVerified
 });
 
 
@@ -63,12 +65,14 @@ class _$CommentAuthorCopyWithImpl<$Res>
 
 /// Create a copy of CommentAuthor
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? username = null,Object? avatarUrl = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? username = null,Object? avatarUrl = freezed,Object? pressVerified = null,Object? buyerVerified = null,}) {
   return _then(CommentAuthor(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,username: null == username ? _self.username : username // ignore: cast_nullable_to_non_nullable
 as String,avatarUrl: freezed == avatarUrl ? _self.avatarUrl : avatarUrl // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,pressVerified: null == pressVerified ? _self.pressVerified : pressVerified // ignore: cast_nullable_to_non_nullable
+as bool,buyerVerified: null == buyerVerified ? _self.buyerVerified : buyerVerified // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 
@@ -153,10 +157,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String username,  String? avatarUrl)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String username,  String? avatarUrl,  bool pressVerified,  bool buyerVerified)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _CommentAuthor() when $default != null:
-return $default(_that.id,_that.username,_that.avatarUrl);case _:
+return $default(_that.id,_that.username,_that.avatarUrl,_that.pressVerified,_that.buyerVerified);case _:
   return orElse();
 
 }
@@ -174,10 +178,10 @@ return $default(_that.id,_that.username,_that.avatarUrl);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String username,  String? avatarUrl)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String username,  String? avatarUrl,  bool pressVerified,  bool buyerVerified)  $default,) {final _that = this;
 switch (_that) {
 case _CommentAuthor():
-return $default(_that.id,_that.username,_that.avatarUrl);case _:
+return $default(_that.id,_that.username,_that.avatarUrl,_that.pressVerified,_that.buyerVerified);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -194,10 +198,10 @@ return $default(_that.id,_that.username,_that.avatarUrl);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String username,  String? avatarUrl)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String username,  String? avatarUrl,  bool pressVerified,  bool buyerVerified)?  $default,) {final _that = this;
 switch (_that) {
 case _CommentAuthor() when $default != null:
-return $default(_that.id,_that.username,_that.avatarUrl);case _:
+return $default(_that.id,_that.username,_that.avatarUrl,_that.pressVerified,_that.buyerVerified);case _:
   return null;
 
 }
@@ -209,12 +213,16 @@ return $default(_that.id,_that.username,_that.avatarUrl);case _:
 
 
 class _CommentAuthor implements CommentAuthor {
-  const _CommentAuthor({required this.id, required this.username, this.avatarUrl});
+  const _CommentAuthor({required this.id, required this.username, this.avatarUrl, this.pressVerified = false, this.buyerVerified = false});
   
 
 @override final  String id;
 @override final  String username;
 @override final  String? avatarUrl;
+/// Holds the press role and staff verified it.
+@override@JsonKey() final  bool pressVerified;
+/// Holds the buyer role and staff verified it.
+@override@JsonKey() final  bool buyerVerified;
 
 /// Create a copy of CommentAuthor
 /// with the given fields replaced by the non-null parameter values.
@@ -226,16 +234,16 @@ _$CommentAuthorCopyWith<_CommentAuthor> get copyWith => __$CommentAuthorCopyWith
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _CommentAuthor&&(identical(other.id, id) || other.id == id)&&(identical(other.username, username) || other.username == username)&&(identical(other.avatarUrl, avatarUrl) || other.avatarUrl == avatarUrl));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _CommentAuthor&&(identical(other.id, id) || other.id == id)&&(identical(other.username, username) || other.username == username)&&(identical(other.avatarUrl, avatarUrl) || other.avatarUrl == avatarUrl)&&(identical(other.pressVerified, pressVerified) || other.pressVerified == pressVerified)&&(identical(other.buyerVerified, buyerVerified) || other.buyerVerified == buyerVerified));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,id,username,avatarUrl);
+int get hashCode => Object.hash(runtimeType,id,username,avatarUrl,pressVerified,buyerVerified);
 
 @override
 String toString() {
-  return 'CommentAuthor(id: $id, username: $username, avatarUrl: $avatarUrl)';
+  return 'CommentAuthor(id: $id, username: $username, avatarUrl: $avatarUrl, pressVerified: $pressVerified, buyerVerified: $buyerVerified)';
 }
 
 
@@ -246,7 +254,7 @@ abstract mixin class _$CommentAuthorCopyWith<$Res> implements $CommentAuthorCopy
   factory _$CommentAuthorCopyWith(_CommentAuthor value, $Res Function(_CommentAuthor) _then) = __$CommentAuthorCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String username, String? avatarUrl
+ String id, String username, String? avatarUrl, bool pressVerified, bool buyerVerified
 });
 
 
@@ -263,12 +271,14 @@ class __$CommentAuthorCopyWithImpl<$Res>
 
 /// Create a copy of CommentAuthor
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? username = null,Object? avatarUrl = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? username = null,Object? avatarUrl = freezed,Object? pressVerified = null,Object? buyerVerified = null,}) {
   return _then(_CommentAuthor(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,username: null == username ? _self.username : username // ignore: cast_nullable_to_non_nullable
 as String,avatarUrl: freezed == avatarUrl ? _self.avatarUrl : avatarUrl // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,pressVerified: null == pressVerified ? _self.pressVerified : pressVerified // ignore: cast_nullable_to_non_nullable
+as bool,buyerVerified: null == buyerVerified ? _self.buyerVerified : buyerVerified // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 

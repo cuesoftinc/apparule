@@ -9,9 +9,13 @@
 // back-only bar the old layout sat ~22px right of true center).
 // Leading/trailing slots stay in-flow at the edges; the title's horizontal
 // padding reserves the widest slot. `root` (left wordmark) is exempt.
+import { IconButton } from "./IconButton";
+import { useHideOnScroll } from "./useHideOnScroll";
 import type { ReactNode } from "react";
 import clsx from "clsx";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft } from "@/components/icons";
+import { BrandWordmark } from "./BrandWordmark";
+import { useT } from "@/i18n/I18nProvider";
 
 export type AppBarKind = "root" | "sub" | "over-media";
 
@@ -32,37 +36,41 @@ export function AppBar({
   trailing,
   className,
 }: AppBarProps) {
+  const t = useT();
+  // Root and sub bars slide away on scroll down and return on scroll up; the
+  // over-media bar stays over its picture.
+  const { barProps } = useHideOnScroll({ disabled: kind === "over-media" });
   return (
     <header
+      {...barProps}
       data-kind={kind}
       className={clsx(
-        "relative flex h-14 items-center gap-2 px-4",
+        "flex h-top-bar items-center gap-2 px-page",
+        kind === "over-media" ? "relative" : "sticky top-0 z-10",
         kind === "over-media"
           ? // On-media capture/photo chrome — raw white on a scrim is the
             // documented token exception (web-implementation.md §3 note).
             "bg-gradient-to-b from-black/40 to-transparent text-white"
-          : "border-b border-border bg-bg text-text",
+          : "ap-glass-top text-text",
         className,
       )}
     >
       {kind !== "root" && onBack ? (
-        <button
+        <IconButton
+          size="md"
           type="button"
-          aria-label="Back"
+          aria-label={t("Back")}
           onClick={onBack}
-          className={clsx(
-            "-ml-2 grid size-11 place-items-center rounded-pill",
-            "transition-colors duration-120 ease-standard motion-reduce:transition-none",
-            kind === "over-media" ? "hover:bg-white/10" : "hover:bg-border/30",
-          )}
+          tone={kind === "over-media" ? "bare-media" : "default"}
+          className="-ms-2"
         >
           <ChevronLeft size={24} />
-        </button>
+        </IconButton>
       ) : null}
       {kind === "root" ? (
-        // Figma master (85:994): root paints the gradient wordmark, left.
-        <div className="min-w-0 flex-1 truncate bg-accent-gradient bg-clip-text text-title font-semibold text-transparent">
-          {title}
+        // Figma master (85:994): root paints the wordmark, left.
+        <div className="min-w-0 flex-1">
+          <BrandWordmark title={title} className="block h-7 w-auto" />
         </div>
       ) : (
         // M-9: the 16px title centers on the full bar width — an absolute
@@ -77,7 +85,7 @@ export function AppBar({
         </div>
       )}
       {trailing ? (
-        <div className="ml-auto flex shrink-0 items-center gap-1">
+        <div className="ms-auto flex shrink-0 items-center gap-1">
           {trailing}
         </div>
       ) : null}

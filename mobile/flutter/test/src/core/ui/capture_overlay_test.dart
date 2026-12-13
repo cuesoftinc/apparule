@@ -1,17 +1,14 @@
 import 'package:apparule/src/core/ui/capture_overlay.dart';
 import 'package:apparule/src/core/ui/countdown_ring.dart';
 import 'package:apparule/src/core/ui/qc_hint_chip.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../helpers/pump_app.dart';
 
 void main() {
   group('CaptureOverlay', () {
-    Future<void> pumpGuide(
-      WidgetTester tester,
-      CaptureOverlay overlay,
-    ) async {
+    Future<void> pumpGuide(WidgetTester tester, CaptureOverlay overlay) async {
       await tester.pumpApp(
         SingleChildScrollView(
           child: Center(child: SizedBox(width: 270, child: overlay)),
@@ -26,15 +23,28 @@ void main() {
         tester,
         const CaptureOverlay(guide: CaptureGuide.searching),
       );
-      expect(find.text('Stand inside the outline'), findsOneWidget);
+      expect(find.text('Fit your whole body in the outline'), findsOneWidget);
+      expect(find.text('Ready to Capture'), findsNothing);
     });
 
-    testWidgets('aligned flips the copy to hold-still', (tester) async {
+    testWidgets('aligned swaps the pill for the Ready Chip', (tester) async {
       await pumpGuide(
         tester,
         const CaptureOverlay(guide: CaptureGuide.aligned),
       );
-      expect(find.text('Perfect — hold still'), findsOneWidget);
+      expect(find.text('Ready to Capture'), findsOneWidget);
+      expect(find.text('Fit your whole body in the outline'), findsNothing);
+    });
+
+    testWidgets('too dark asks for better light in place of Ready', (
+      tester,
+    ) async {
+      await pumpGuide(
+        tester,
+        const CaptureOverlay(guide: CaptureGuide.ready, tooDark: true),
+      );
+      expect(find.text('Too dark'), findsOneWidget);
+      expect(find.text('Ready to Capture'), findsNothing);
     });
 
     testWidgets('countdown guide hosts the CountdownRing', (tester) async {
@@ -58,10 +68,9 @@ void main() {
         ),
       );
       expect(find.byType(QCHintChip), findsOneWidget);
-      expect(
-        find.text('Move closer — fill more of the frame'),
-        findsOneWidget,
-      );
+      expect(find.text('Move closer — fill more of the frame'), findsOneWidget);
     });
   });
+
+  group('outline placement', () {});
 }

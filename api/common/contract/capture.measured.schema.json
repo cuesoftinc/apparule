@@ -40,6 +40,7 @@
       "additionalProperties": false,
       "properties": {
         "height_suspect": { "type": "boolean" },
+        "weight_missing": { "type": "boolean", "description": "True when the request carried no weight_kg: the girths are less accurate." },
         "pose_model": { "type": "string" },
         "segmentation_model": { "type": "string" },
         "ms": { "type": "integer", "minimum": 0 }

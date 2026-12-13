@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:flutter/material.dart';
+import 'package:apparule/src/core/ui/toast.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The one mutation-failure seam for screens (the audit's CLASS 4 lock —
 /// the mobile mirror of web's `run()`): await the [action]; on failure
@@ -7,7 +8,7 @@ import 'package:flutter/material.dart';
 /// input (composers clear ONLY on success).
 ///
 /// Order of operations on failure: [rollback] first (the surface returns
-/// to its pre-action truth), then the SnackBar toast ([failureText],
+/// to its pre-action truth), then the toast ([failureText],
 /// defaulting to the shared l10n copy). Errors are swallowed after the
 /// toast — `runAction` IS the handler; nothing rethrows into the zone.
 /// The catch is deliberately `on Object`: fake repositories signal
@@ -25,8 +26,10 @@ Future<bool> runAction(
   } on Object {
     rollback?.call();
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(failureText ?? context.l10n.actionFailedToast)),
+      showAppToast(
+        context,
+        failureText ?? context.l10n.actionFailedToast,
+        kind: ToastKind.error,
       );
     }
     return false;

@@ -21,8 +21,9 @@ abstract class EarningsRepository {
     String? bio,
   });
 
-  /// The C13 bank Select options (web store `BANK_NAMES` parity).
-  Future<List<BankOption>> banks();
+  /// Where the designer is paid out and the C13 bank Select options: the
+  /// country is the profile's own, never the phone's.
+  Future<PayoutBanks> banks();
 
   /// Paystack account resolution (pages.md B8 scripted states): a
   /// 10-digit number resolves to the holder's registered name; numbers
@@ -38,10 +39,27 @@ abstract class EarningsRepository {
     String accountNumber,
   );
 
+  /// The Stripe Connect payout status where the designer's country is paid
+  /// through Stripe (`route` stripe of [banks]).
+  Future<ConnectStatus> connectStatus();
+
+  /// Opens (or reopens) the designer's Stripe onboarding: a one-time Stripe
+  /// page to open in the browser, which returns to the web app when done.
+  Future<Uri> startConnectOnboarding();
+
+  /// A one-time link into the designer's Stripe Express dashboard (balance,
+  /// payouts, bank details), to open in the browser.
+  Future<Uri> connectDashboardLink();
+
   /// The C14 summary + ledger. Throws `designer_profile_required` for
   /// non-designers (web 403 parity — C14 renders the become-a-designer
   /// empty state).
   Future<Earnings> earnings();
+
+  /// Whether the ellipsis early-payout control exists: the engine releases
+  /// each payout by itself when delivery is confirmed, so it has no route to
+  /// ask for one.
+  bool get canRequestPayout => true;
 
   /// Requests an early payout of the released balance: the fake mutates
   /// honestly — available moves into a processing payout row, never a

@@ -1,7 +1,7 @@
 // MEASUREMENT_SESSION / MEASUREMENT entities — data-model.md §2, flows/vault.md.
 
 export type MeasurementMethod =
-  "mediapipe_2d" | "mediapipe_2d_v2" | "smpl_v1" | "manual";
+  "mediapipe_2d" | "mediapipe_2d_v2" | "anny_fit_v1" | "smpl_v1" | "manual";
 
 export type SessionStatus = "pending_save" | "complete" | "failed";
 
@@ -25,6 +25,10 @@ export interface MeasurementSession {
    * tape values.
    */
   input_height_cm: number | null;
+  /** R38: the optional weight typed beside the height; absent or null without one. */
+  input_weight_kg?: number | null;
+  /** True for a scan measured without a weight; always false for a tape entry. */
+  weight_missing?: boolean;
   status: SessionStatus;
   measurements: Measurement[];
   pipeline_meta: Record<string, unknown>;
@@ -48,7 +52,7 @@ export interface ManualMetricSpec {
 
 /**
  * The canonical A-10 templates — flows/vault.md §2 [Decided 2026-07-25:
- * field list collected from a practicing Nigerian tailor]. The 7 measures
+ * field list collected from a practicing Nigerian tailor]. The 8 measures
  * shared by both templates carry identical ranges. Labels render by
  * humanizing the snake_case name.
  */
@@ -62,6 +66,7 @@ export const MANUAL_TEMPLATES: Record<
     { name: "under_bust", min: 55, max: 140 },
     { name: "bust_span", min: 12, max: 30 },
     { name: "waist", min: 50, max: 150 },
+    { name: "hip", min: 70, max: 160 },
     { name: "shoulder_to_bust_point", min: 18, max: 40 },
     { name: "shoulder_to_under_bust", min: 25, max: 50 },
     { name: "shoulder_to_waist", min: 30, max: 60 },

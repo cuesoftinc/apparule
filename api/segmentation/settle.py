@@ -36,25 +36,33 @@ def _error(status: int, code: str, message: str) -> JSONResponse:
     return JSONResponse({"error": {"code": code, "message": message, "details": {}}}, status_code=status)
 
 
+async def authorize(request: Request, audience: str, invokers: Sequence[str], verify=verify_google_token) -> JSONResponse | None:
+    """None when the caller is allowed, else the refusal to send back."""
+    if not audience or not invokers:
+        log.error("internal auth not configured")
+        return _error(503, "unavailable", "Internal auth is not configured")
+    scheme, _, token = request.headers.get("authorization", "").partition(" ")
+    if scheme.lower() != "bearer" or not token.strip():
+        return _error(401, "unauthorized", "Missing bearer token")
+    try:
+        claims = await asyncio.to_thread(verify, token.strip(), audience.rstrip("/"))
+    except Exception:
+        log.warning("internal token rejected")
+        return _error(401, "unauthorized", "Invalid token")
+    if not claims.get("email_verified") or claims.get("email") not in invokers:
+        return _error(403, "forbidden", "Caller is not allowed")
+    return None
+
+
 def router(run: Callable[[float], Awaitable[dict]], audience: str, invokers: Sequence[str], verify=verify_google_token) -> APIRouter:
     """`run(budget)` does one settle and answers {"caught_up": bool, ...}."""
     r = APIRouter()
 
     @r.post("/internal/settle")
     async def settle(request: Request):
-        if not audience or not invokers:
-            log.error("settle auth not configured")
-            return _error(503, "unavailable", "Internal auth is not configured")
-        scheme, _, token = request.headers.get("authorization", "").partition(" ")
-        if scheme.lower() != "bearer" or not token.strip():
-            return _error(401, "unauthorized", "Missing bearer token")
-        try:
-            claims = await asyncio.to_thread(verify, token.strip(), audience.rstrip("/"))
-        except Exception:
-            log.warning("settle token rejected")
-            return _error(401, "unauthorized", "Invalid token")
-        if not claims.get("email_verified") or claims.get("email") not in invokers:
-            return _error(403, "forbidden", "Caller is not allowed")
+        denied = await authorize(request, audience, invokers, verify)
+        if denied is not None:
+            return denied
         started = time.monotonic()
         try:
             out = await run(BUDGET_SECONDS)

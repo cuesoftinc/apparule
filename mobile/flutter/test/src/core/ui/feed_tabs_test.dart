@@ -1,0 +1,76 @@
+import 'package:apparule/src/core/ui/feed_tabs.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../helpers/pump_component.dart';
+
+const _tabs = <(String, String)>[
+  ('following', 'Following'),
+  ('forYou', 'For You'),
+  ('runways', 'Runways'),
+];
+
+Widget _feedTabs(String selected, ValueChanged<String> onChanged) =>
+    AppFeedTabs<String>(tabs: _tabs, selected: selected, onChanged: onChanged);
+
+void main() {
+  group('AppFeedTabs', () {
+    testWidgets('tabs are 48 high with 12 px sides, the underline below', (
+      tester,
+    ) async {
+      await pumpComponent(tester, _feedTabs('following', (_) {}));
+      final label = tester.getRect(find.text('Following'));
+      final next = tester.getRect(find.text('For You'));
+      // 12 + label + 12 beside 12 + label + 12: the labels sit 24 apart.
+      expect(next.left - label.right, 24);
+      final tab = tester.getSize(
+        find
+            .ancestor(
+              of: find.text('Following'),
+              matching: find.byWidgetPredicate(
+                (w) => w is SizedBox && w.height == 48,
+              ),
+            )
+            .first,
+      );
+      expect(tab.height, 48);
+      final underline = tester.getRect(
+        find
+            .byWidgetPredicate(
+              (w) =>
+                  w is Container &&
+                  w.constraints?.maxWidth == 24 &&
+                  w.constraints?.maxHeight == 3,
+            )
+            .first,
+      );
+      expect(underline.top, greaterThanOrEqualTo(label.bottom));
+    });
+
+    testWidgets('tapping a tab reports its value', (tester) async {
+      final picked = <String>[];
+      await pumpComponent(tester, _feedTabs('following', picked.add));
+      await tester.tap(find.text('Runways'));
+      expect(picked, <String>['runways']);
+    });
+
+    testWidgets('exposes selected semantics', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpComponent(tester, _feedTabs('forYou', (_) {}));
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('For You')),
+        matchesSemantics(
+          label: 'For You',
+          isButton: true,
+          isSelected: true,
+          isEnabled: true,
+          hasEnabledState: true,
+          hasSelectedState: true,
+          isFocusable: true,
+          hasTapAction: true,
+        ),
+      );
+      handle.dispose();
+    });
+  });
+}

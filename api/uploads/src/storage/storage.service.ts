@@ -57,15 +57,28 @@ export class StorageService {
     }
   }
 
-  /** tmp/<kind>/<target id>/<ticket id>/<pose or index>.jpg. No client file
-   * name in the key: names can carry personal data. */
+  /** tmp/<kind>/<target id>/<ticket id>/<pose or index>.jpg (.mp4 for a clip).
+   * No client file name in the key: names can carry personal data. */
   tmpKey(
     kind: string,
     targetId: string,
     ticketId: string,
     name: string,
+    extension: "jpg" | "mp4" = "jpg",
   ): string {
-    return `${this.prefix}/tmp/${kind}/${targetId}/${ticketId}/${name}.jpg`;
+    return `${this.prefix}/tmp/${kind}/${targetId}/${ticketId}/${name}.${extension}`;
+  }
+
+  /** review/<kind>/<target id>/<decision id>/<index>.jpg: the copies of an
+   * "unsure" upload that staff look at if the person asks for a review. */
+  reviewKey(
+    kind: string,
+    targetId: string,
+    decisionId: string,
+    index: number,
+    extension: "jpg" | "mp4" = "jpg",
+  ): string {
+    return `${this.prefix}/review/${kind}/${targetId}/${decisionId}/${index}.${extension}`;
   }
 
   async store(

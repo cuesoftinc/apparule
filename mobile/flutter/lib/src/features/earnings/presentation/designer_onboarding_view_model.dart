@@ -1,6 +1,7 @@
 import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
 import 'package:apparule/src/features/earnings/presentation/earnings_view_model.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/profile/presentation/profile_view_model.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -50,6 +51,7 @@ class DesignerOnboardingViewModel extends _$DesignerOnboardingViewModel {
     ref
       ..invalidate(designerStatusProvider)
       ..invalidate(earningsViewModelProvider)
-      ..invalidate(profileViewModelProvider);
+      ..invalidate(profileViewModelProvider)
+      ..invalidate(signedInViewerProvider);
   }
 }

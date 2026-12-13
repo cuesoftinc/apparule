@@ -1,0 +1,36 @@
+// The clay tailoring objects in public/landing/objects: width and height of each WebP in px.
+// Rendered at 2048 px in Higgsfield (GPT Image 2.6, clay, transparent), trimmed and served at up to 800 px, twice the largest size shown.
+export const OBJECT_FILES = {
+  "comm-chat": [800, 738],
+  "comm-handshake": [800, 382],
+  "comm-heart": [800, 710],
+  "comm-megaphone": [800, 786],
+  "designers-bolt": [800, 656],
+  "designers-dressform": [272, 800],
+  "designers-sketchbook": [748, 800],
+  "dev-brackets": [800, 526],
+  "dev-terminal": [800, 706],
+  "faq-question": [512, 800],
+  "faq-speech": [800, 746],
+  "final-gift": [730, 800],
+  "final-popper": [670, 800],
+  "get-notification": [800, 762],
+  "get-phone": [430, 800],
+  "hero-scissors": [800, 436],
+  "hero-spool": [564, 800],
+  "hero-tape": [736, 800],
+  "how-camera": [416, 800],
+  "how-lens": [800, 642],
+  "market-bag": [686, 800],
+  "market-hanger": [800, 752],
+  "scenes-clapperboard": [736, 800],
+  "scenes-spotlight": [658, 800],
+  "self-cloud": [800, 636],
+  "self-server": [800, 694],
+  "trust-padlock": [616, 800],
+  "trust-shield": [672, 800],
+  "weeks-light": [800, 708],
+  "weeks-ticket": [800, 428],
+} as const;
+
+export type ObjectKind = keyof typeof OBJECT_FILES;

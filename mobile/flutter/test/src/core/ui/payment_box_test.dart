@@ -1,7 +1,7 @@
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/payment_box.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../helpers/pump_app.dart';
 
@@ -18,6 +18,7 @@ void main() {
         child: SizedBox(
           width: 360,
           child: PaymentBox(
+            currency: 'NGN',
             state: state,
             role: role,
             quoteCents: 4500000,
@@ -29,9 +30,17 @@ void main() {
       );
     }
 
-    testWidgets('quoted × customer itemizes the fee and pays', (
-      tester,
-    ) async {
+    testWidgets('its words follow the chosen language', (tester) async {
+      await tester.pumpApp(
+        box(state: PaymentBoxState.disputeFrozen, role: PaymentRole.customer),
+        locale: const Locale('ar'),
+      );
+
+      expect(find.text('Funds frozen'), findsNothing);
+      expect(find.text('الأموال مجمّدة'), findsOneWidget);
+    });
+
+    testWidgets('quoted × customer itemizes the fee and pays', (tester) async {
       var pays = 0;
       await tester.pumpApp(
         box(
@@ -42,10 +51,7 @@ void main() {
       );
 
       expect(find.text('Quote · ₦45,000'), findsOneWidget);
-      expect(
-        find.text('Includes 10% platform fee · ₦4,500'),
-        findsOneWidget,
-      );
+      expect(find.text('Includes 10% platform fee · ₦4,500'), findsOneWidget);
 
       await tester.tap(find.text('Pay ₦45,000'));
       await tester.pump(const Duration(milliseconds: 200));
@@ -158,9 +164,46 @@ void main() {
         ),
       );
 
-      expect(find.text('₦45,000 held in escrow'), findsOneWidget);
+      expect(
+        find.text('Your payment is held until you receive your order'),
+        findsOneWidget,
+      );
       expect(
         find.textContaining('Your money stays with Apparule'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('escrow-held tells each side when the money moves', (
+      tester,
+    ) async {
+      await tester.pumpApp(
+        box(state: PaymentBoxState.escrowHeld, role: PaymentRole.customer),
+      );
+      expect(
+        find.text('Your payment is held until you receive your order'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('14 days after shipping'),
+        findsOneWidget,
+      );
+
+      await tester.pumpApp(
+        box(state: PaymentBoxState.escrowHeld, role: PaymentRole.designer),
+      );
+      expect(find.text('₦40,500 is pending until delivery'), findsOneWidget);
+    });
+
+    testWidgets('a disputed payment stays held until support decides', (
+      tester,
+    ) async {
+      await tester.pumpApp(
+        box(state: PaymentBoxState.disputeFrozen, role: PaymentRole.customer),
+      );
+      expect(find.text('Funds frozen'), findsOneWidget);
+      expect(
+        find.text('Your payment stays held while support reviews the dispute'),
         findsOneWidget,
       );
     });

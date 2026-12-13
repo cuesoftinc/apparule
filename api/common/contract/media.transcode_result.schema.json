@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apparule.cuesoft.io/contract/media.transcode_result.schema.json",
+  "title": "apparule.media.transcode_result",
+  "description": "api/media -> common, on cuelabs.results. The end of a transcode job: ready with the ladder's prefix, or failed with a code. common keeps the first result per request_id and then sets the post's playback_state. Key: job id.",
+  "type": "object",
+  "required": ["job_id", "post_id", "state"],
+  "additionalProperties": false,
+  "properties": {
+    "job_id": { "$ref": "defs.schema.json#/$defs/id" },
+    "post_id": { "$ref": "defs.schema.json#/$defs/id" },
+    "state": { "enum": ["ready", "failed"] },
+    "provider_job": { "type": "string", "description": "The Transcoder job name or the ffmpeg run id." },
+    "hls_prefix": { "type": "string", "minLength": 1 },
+    "poster": { "$ref": "defs.schema.json#/$defs/object_ref" },
+    "duration_ms": { "type": "integer", "minimum": 1 },
+    "error_code": { "enum": ["transcode_failed", "unsupported_codec", "provider_unavailable"] }
+  },
+  "allOf": [
+    { "if": { "properties": { "state": { "const": "ready" } } }, "then": { "required": ["hls_prefix", "poster", "duration_ms"], "not": { "required": ["error_code"] } }, "else": { "required": ["error_code"] } }
+  ]
+}

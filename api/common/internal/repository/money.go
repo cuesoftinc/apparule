@@ -13,19 +13,44 @@ import (
 // StartPayment creates the pending charge of an order, or points a pending
 // one at a new checkout reference, and records the attempt with its amount.
 func StartPayment(ctx context.Context, tx pgx.Tx, requestID, reference, currency string, amount int64) (string, error) {
+	return StartPaymentVia(ctx, tx, requestID, reference, currency, amount, "paystack")
+}
+
+// StartPaymentVia is StartPayment for a named provider; a pending payment
+// moves to the provider of its newest checkout.
+func StartPaymentVia(ctx context.Context, tx pgx.Tx, requestID, reference, currency string, amount int64, provider string) (string, error) {
 	var ref string
-	err := tx.QueryRow(ctx, `INSERT INTO payment (request_id, state, reference, currency, amount_cents) VALUES ($1, 'pending', $2, $3, $4)
+	err := tx.QueryRow(ctx, `INSERT INTO payment (request_id, state, reference, currency, amount_cents, provider) VALUES ($1, 'pending', $2, $3, $4, $5)
 		ON CONFLICT (request_id) DO UPDATE SET
 			reference = CASE WHEN payment.state = 'pending' THEN EXCLUDED.reference ELSE payment.reference END,
 			amount_cents = CASE WHEN payment.state = 'pending' THEN EXCLUDED.amount_cents ELSE payment.amount_cents END,
+			provider = CASE WHEN payment.state = 'pending' THEN EXCLUDED.provider ELSE payment.provider END,
+			last_verification_at = CASE WHEN payment.state = 'pending' THEN NULL ELSE payment.last_verification_at END,
+			abandoned_at = CASE WHEN payment.state = 'pending' THEN NULL ELSE payment.abandoned_at END,
 			updated_at = now()
-		RETURNING reference`, requestID, reference, currency, amount).Scan(&ref)
+		RETURNING reference`, requestID, reference, currency, amount, provider).Scan(&ref)
 	if err != nil || ref != reference {
 		return ref, err
 	}
-	_, err = tx.Exec(ctx, `INSERT INTO payment_attempt (reference, request_id, amount_cents, currency) VALUES ($1, $2, $3, $4)`,
-		reference, requestID, amount, currency)
+	_, err = tx.Exec(ctx, `INSERT INTO payment_attempt (reference, request_id, amount_cents, currency, provider) VALUES ($1, $2, $3, $4, $5)`,
+		reference, requestID, amount, currency, provider)
 	return ref, err
+}
+
+// SetPaymentCheckout records the hosted checkout a provider opened for an attempt.
+func SetPaymentCheckout(ctx context.Context, tx pgx.Tx, reference, checkoutID, checkoutURL string) error {
+	_, err := tx.Exec(ctx, `UPDATE payment_attempt SET checkout_id = $2, checkout_url = $3 WHERE reference = $1`, reference, checkoutID, checkoutURL)
+	return err
+}
+
+// PaymentAttemptCheckout is the provider and hosted checkout id behind a reference.
+func PaymentAttemptCheckout(ctx context.Context, tx pgx.Tx, reference string) (provider, checkoutID string, err error) {
+	var id *string
+	err = tx.QueryRow(ctx, `SELECT provider, checkout_id FROM payment_attempt WHERE reference = $1`, reference).Scan(&provider, &id)
+	if id != nil {
+		checkoutID = *id
+	}
+	return provider, checkoutID, translate(err)
 }
 
 // CountPaymentAttempts counts an order's checkout references so far.
@@ -42,6 +67,126 @@ func PaymentAttemptAmount(ctx context.Context, tx pgx.Tx, reference string) (int
 	var currency string
 	err := tx.QueryRow(ctx, `SELECT amount_cents, currency FROM payment_attempt WHERE reference = $1`, reference).Scan(&amount, &currency)
 	return amount, currency, translate(err)
+}
+
+// PendingPaymentReferences returns a bounded mix of never-checked and due-for-retry
+// Apparule checkout attempts. Current and superseded references are included only
+// while their order remains quoted and its payment remains pending.
+func PendingPaymentReferences(ctx context.Context, tx pgx.Tx, limit int) ([]string, error) {
+	if limit < 1 {
+		return []string{}, nil
+	}
+	rows, err := tx.Query(ctx, `WITH eligible AS (
+			SELECT a.reference, a.created_at, a.last_verification_at
+			FROM payment_attempt a JOIN payment p ON p.request_id = a.request_id
+			JOIN request r ON r.id = a.request_id
+			WHERE p.provider = 'paystack' AND p.state = 'pending' AND r.status = 'quoted' AND left(a.reference, 4) = 'apr_'
+		), recent AS (
+			SELECT reference, created_at, last_verification_at FROM eligible
+			WHERE last_verification_at IS NULL AND created_at >= now() - interval '1 day'
+			AND created_at < now() - interval '1 minute'
+			ORDER BY created_at DESC, reference
+			LIMIT $1
+		), stale AS (
+			SELECT reference, created_at, last_verification_at FROM eligible
+			WHERE last_verification_at IS NULL AND created_at < now() - interval '1 day'
+			ORDER BY created_at, reference
+			LIMIT $1
+		), retries AS (
+			SELECT reference, created_at, last_verification_at FROM eligible
+			WHERE last_verification_at < now() - interval '30 minutes'
+			ORDER BY last_verification_at, created_at DESC, reference
+			LIMIT $1
+		)
+		SELECT reference FROM (
+			SELECT reference, 0 AS priority, created_at, last_verification_at FROM (
+				SELECT reference, created_at, last_verification_at FROM recent
+					ORDER BY created_at DESC, reference
+				LIMIT CASE WHEN $1 > 1 THEN greatest($1 - 2 * greatest(1, $1 / 10), 0) ELSE $1 END
+			) current_attempts
+			UNION ALL
+			SELECT reference, 1 AS priority, created_at, last_verification_at FROM (
+				SELECT reference, created_at, last_verification_at FROM stale
+				ORDER BY created_at, reference
+				LIMIT CASE WHEN $1 > 1 THEN greatest(1, $1 / 10) ELSE 0 END
+			) reserved_stale
+			UNION ALL
+			SELECT reference, 2 AS priority, created_at, last_verification_at FROM (
+				SELECT reference, created_at, last_verification_at FROM retries
+				ORDER BY last_verification_at, created_at DESC, reference
+				LIMIT CASE WHEN $1 > 1 THEN greatest(1, $1 / 10) ELSE 0 END
+			) reserved_retries
+			UNION ALL
+			SELECT reference, 3 AS priority, created_at, last_verification_at FROM (
+				SELECT reference, created_at, last_verification_at FROM recent
+					ORDER BY created_at DESC, reference
+				OFFSET CASE WHEN $1 > 1 THEN greatest($1 - 2 * greatest(1, $1 / 10), 0) ELSE $1 END
+				LIMIT $1
+			) additional_current_attempts
+			UNION ALL
+			SELECT reference, 4 AS priority, created_at, last_verification_at FROM (
+				SELECT reference, created_at, last_verification_at FROM stale
+				ORDER BY created_at, reference
+				OFFSET CASE WHEN $1 > 1 THEN greatest(1, $1 / 10) ELSE 0 END
+				LIMIT $1
+			) additional_stale_attempts
+			UNION ALL
+			SELECT reference, 5 AS priority, created_at, last_verification_at FROM (
+				SELECT reference, created_at, last_verification_at FROM retries
+				ORDER BY last_verification_at, created_at DESC, reference
+				OFFSET CASE WHEN $1 > 1 THEN greatest(1, $1 / 10) ELSE 0 END
+				LIMIT $1
+			) additional_retry_attempts
+		) candidates
+			ORDER BY priority, last_verification_at NULLS FIRST, created_at DESC, reference
+		LIMIT $1`, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var refs []string
+	for rows.Next() {
+		var ref string
+		if err := rows.Scan(&ref); err != nil {
+			return nil, err
+		}
+		refs = append(refs, ref)
+	}
+	return refs, rows.Err()
+}
+
+// ClaimPaymentVerification atomically throttles a reference across return
+// requests, sweep workers and application instances.
+func ClaimPaymentVerification(ctx context.Context, tx pgx.Tx, reference string) (bool, error) {
+	return ClaimPaymentVerificationWithin(ctx, tx, reference, time.Minute)
+}
+
+// ClaimPaymentVerificationWithin is ClaimPaymentVerification with the window
+// the provider's own limits allow: Stripe's session read is cheap and the app
+// polls it every few seconds.
+func ClaimPaymentVerificationWithin(ctx context.Context, tx pgx.Tx, reference string, window time.Duration) (bool, error) {
+	tag, err := tx.Exec(ctx, `WITH claimed AS (
+			UPDATE payment_attempt a SET last_verification_at = now()
+			FROM payment p JOIN request r ON r.id = p.request_id
+			WHERE a.reference = $1 AND p.reference = a.reference AND p.request_id = a.request_id
+			AND p.state = 'pending' AND r.status = 'quoted'
+			AND (a.last_verification_at IS NULL OR a.last_verification_at < now() - make_interval(secs => $2))
+			RETURNING p.request_id
+		)
+		UPDATE payment p SET last_verification_at = now()
+		FROM claimed c WHERE p.request_id = c.request_id`, reference, window.Seconds())
+	return tag.RowsAffected() == 1, err
+}
+
+// ClaimPendingPaymentAttempt coordinates sweep work per retained reference,
+// including superseded attempts, using a DB conditional update.
+func ClaimPendingPaymentAttempt(ctx context.Context, tx pgx.Tx, reference string) (bool, error) {
+	tag, err := tx.Exec(ctx, `UPDATE payment_attempt a SET last_verification_at = now()
+		FROM payment p JOIN request r ON r.id = p.request_id
+		WHERE a.reference = $1 AND left(a.reference, 4) = 'apr_' AND p.request_id = a.request_id
+		AND p.provider = 'paystack' AND p.state = 'pending' AND r.status = 'quoted'
+		AND (a.last_verification_at IS NULL OR a.last_verification_at < now() - interval '30 minutes')`, reference)
+	return tag.RowsAffected() == 1, err
 }
 
 // SettlePayment moves a pending payment to held under the reference that
@@ -62,6 +207,12 @@ func SetPaymentState(ctx context.Context, tx pgx.Tx, requestID, state string, fe
 	return err
 }
 
+// AddPaymentRefund records a partial refund that went back to the shopper.
+func AddPaymentRefund(ctx context.Context, tx pgx.Tx, requestID string, cents int64) error {
+	_, err := tx.Exec(ctx, `UPDATE payment SET refunded_cents = refunded_cents + $2, updated_at = now() WHERE request_id = $1`, requestID, cents)
+	return err
+}
+
 func UpsertPayout(ctx context.Context, tx pgx.Tx, requestID, designerID, currency, state string, amount int64, transferRef *string) error {
 	_, err := tx.Exec(ctx, `INSERT INTO payout (request_id, designer_id, amount_cents, currency, state, provider_transfer_ref)
 		VALUES ($1, $2, $3, $4, $5, $6)
@@ -73,11 +224,44 @@ func UpsertPayout(ctx context.Context, tx pgx.Tx, requestID, designerID, currenc
 
 // ── Provider events (S-12) ──────────────────────────────────────────────
 
-// InsertProviderEvent stores a webhook once; a redelivery returns the
-// existing row's id and stored = false.
+// ProviderEventFields are the fields of a provider's event data that the
+// money flow reads (commerce's settle and ads handlers, the late-duplicate
+// check). Nothing else is stored or passed on, so no payer's name, email,
+// phone, card or bank account stays behind (flows/auth.md §4).
+var ProviderEventFields = []string{"amount", "currency", "domain", "id", "provider_ref", "reference", "status", "transfer_code"}
+
+// MoneyFields is a provider's event data with only ProviderEventFields; data
+// that is not an object becomes {}.
+func MoneyFields(data json.RawMessage) json.RawMessage {
+	var all map[string]json.RawMessage
+	if err := json.Unmarshal(data, &all); err != nil || all == nil {
+		return json.RawMessage(`{}`)
+	}
+	kept := make(map[string]json.RawMessage, len(ProviderEventFields))
+	for _, k := range ProviderEventFields {
+		if v, ok := all[k]; ok {
+			kept[k] = v
+		}
+	}
+	out, _ := json.Marshal(kept)
+	return out
+}
+
+// ScrubProviderEvents cuts every stored event down to ProviderEventFields;
+// it returns how many rows still carried more.
+func ScrubProviderEvents(ctx context.Context, tx pgx.Tx) (int64, error) {
+	tag, err := tx.Exec(ctx, `UPDATE provider_event SET payload = (SELECT coalesce(jsonb_object_agg(k, v), '{}'::jsonb)
+			FROM jsonb_each(CASE jsonb_typeof(payload) WHEN 'object' THEN payload ELSE '{}' END) AS e(k, v) WHERE k = ANY($1))
+		WHERE jsonb_typeof(payload) <> 'object'
+			OR EXISTS (SELECT 1 FROM jsonb_object_keys(payload) k WHERE k <> ALL($1))`, ProviderEventFields)
+	return tag.RowsAffected(), err
+}
+
+// InsertProviderEvent stores a webhook once, with only its MoneyFields; a
+// redelivery returns the existing row's id and stored = false.
 func InsertProviderEvent(ctx context.Context, tx pgx.Tx, provider, key, event string, payload json.RawMessage) (id string, receivedAt time.Time, stored bool, err error) {
 	err = tx.QueryRow(ctx, `INSERT INTO provider_event (provider, provider_key, event, payload) VALUES ($1, $2, $3, $4)
-		ON CONFLICT (provider, provider_key) DO NOTHING RETURNING id, received_at`, provider, key, event, []byte(payload)).Scan(&id, &receivedAt)
+		ON CONFLICT (provider, provider_key) DO NOTHING RETURNING id, received_at`, provider, key, event, []byte(MoneyFields(payload))).Scan(&id, &receivedAt)
 	if err == pgx.ErrNoRows {
 		err = tx.QueryRow(ctx, `SELECT id, received_at FROM provider_event WHERE provider = $1 AND provider_key = $2`, provider, key).Scan(&id, &receivedAt)
 		return id, receivedAt, false, err
@@ -88,6 +272,24 @@ func InsertProviderEvent(ctx context.Context, tx pgx.Tx, provider, key, event st
 func MarkProviderEvent(ctx context.Context, tx pgx.Tx, id, outcome string) error {
 	_, err := tx.Exec(ctx, `UPDATE provider_event SET processed_at = now(), outcome = $2 WHERE id = $1`, id, outcome)
 	return err
+}
+
+// AcknowledgeDuplicateProviderEvent marks a validated late duplicate charge
+// as processed without recording another payment outcome. The event payload,
+// original checkout attempt, and held payment must all describe the same
+// successful Paystack transaction.
+func AcknowledgeDuplicateProviderEvent(ctx context.Context, tx pgx.Tx, eventID, requestID, reference, providerRef string, amount int64, currency string) (bool, error) {
+	tag, err := tx.Exec(ctx, `UPDATE provider_event e SET processed_at = now(), outcome = 'charge_duplicate'
+		FROM payment p JOIN request r ON r.id = p.request_id
+		JOIN payment_attempt a ON a.request_id = p.request_id AND a.reference = $3
+		WHERE e.id = $1 AND e.provider = 'paystack' AND e.event = 'charge.success' AND e.processed_at IS NULL
+		AND e.payload->>'status' = 'success' AND e.payload->>'reference' = $3
+		AND e.payload->>'id' = $4 AND e.payload->'amount' = to_jsonb($5::bigint)
+		AND e.payload->>'currency' = $6
+		AND p.request_id = $2 AND p.provider = 'paystack' AND p.state = 'held' AND r.status = 'paid'
+		AND p.reference = $3 AND p.provider_ref = $4 AND p.amount_cents = $5 AND p.currency = $6
+		AND a.amount_cents = $5 AND a.currency = $6`, eventID, requestID, reference, providerRef, amount, currency)
+	return tag.RowsAffected() == 1, err
 }
 
 // ── Outcomes and the ledger (§5.2, §6.3) ────────────────────────────────
@@ -105,10 +307,23 @@ func RecordOutcome(ctx context.Context, tx pgx.Tx, outcomeID, kind string, reque
 	return tag.RowsAffected() > 0, err
 }
 
+// CloseOutcome closes a stored outcome that needs nobody, the queue deals with it.
+func CloseOutcome(ctx context.Context, tx pgx.Tx, outcomeID string) error {
+	_, err := tx.Exec(ctx, `UPDATE payment_outcome SET resolved_at = now() WHERE outcome_id = $1 AND resolved_at IS NULL`, outcomeID)
+	return err
+}
+
 // FlagOutcome marks a stored outcome for a human (refund_needed).
 func FlagOutcome(ctx context.Context, tx pgx.Tx, outcomeID, attention, reason string) error {
 	_, err := tx.Exec(ctx, `UPDATE payment_outcome SET attention = $2, reason = coalesce(reason, $3) WHERE outcome_id = $1`,
 		outcomeID, attention, reason)
+	return err
+}
+
+// FlagOutcomeAs marks a stored outcome for a human and says why, replacing the
+// reason it was stored with.
+func FlagOutcomeAs(ctx context.Context, tx pgx.Tx, outcomeID, attention, reason string) error {
+	_, err := tx.Exec(ctx, `UPDATE payment_outcome SET attention = $2, reason = $3 WHERE outcome_id = $1`, outcomeID, attention, reason)
 	return err
 }
 
@@ -141,10 +356,11 @@ func LedgerBalance(ctx context.Context, tx pgx.Tx, account string) (int64, error
 
 // Movement is one provider-facing movement for reconciliation (§6.4).
 type Movement struct {
-	RequestID string `json:"request_id"`
-	Kind      string `json:"kind"`
-	Reference string `json:"reference"`
-	Amount    struct {
+	RequestID   string `json:"request_id"`
+	Kind        string `json:"kind"`
+	Reference   string `json:"reference"`
+	ProviderRef string `json:"provider_ref,omitempty"`
+	Amount      struct {
 		Amount   int64  `json:"amount"`
 		Currency string `json:"currency"`
 	} `json:"amount"`
@@ -155,7 +371,8 @@ type Movement struct {
 func Movements(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]Movement, error) {
 	rows, err := tx.Query(ctx, `SELECT o.request_id::text,
 			CASE o.kind WHEN 'charge_settled' THEN 'charge' WHEN 'payout_released' THEN 'payout' ELSE 'refund' END,
-			coalesce(o.payload->>'provider_ref', o.payload->>'reference', ''),
+			coalesce(o.payload->>'reference', o.payload->>'provider_ref', ''),
+			coalesce(o.payload->>'provider_ref', ''),
 			(o.payload->'amount'->>'amount')::bigint, o.payload->'amount'->>'currency', o.created_at
 		FROM payment_outcome o
 		WHERE o.kind IN ('charge_settled', 'payout_released', 'refund_issued') AND o.created_at >= $1 AND o.created_at < $2
@@ -165,7 +382,7 @@ func Movements(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]Movement, 
 	}
 	return collect(rows, func(r pgx.Row) (*Movement, error) {
 		var m Movement
-		err := r.Scan(&m.RequestID, &m.Kind, &m.Reference, &m.Amount.Amount, &m.Amount.Currency, &m.At)
+		err := r.Scan(&m.RequestID, &m.Kind, &m.Reference, &m.ProviderRef, &m.Amount.Amount, &m.Amount.Currency, &m.At)
 		m.At = m.At.UTC()
 		return &m, err
 	})
@@ -173,45 +390,100 @@ func Movements(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]Movement, 
 
 // ── Earnings (pages.md B9) ──────────────────────────────────────────────
 
-// Earnings derives a designer's balance, pending escrow and history from
-// stored payments and payouts.
-func Earnings(ctx context.Context, tx pgx.Tx, designerID string) (*model.Earnings, error) {
-	e := &model.Earnings{Currency: "NGN", Transactions: []model.EarningsEntry{}}
-	rows, err := tx.Query(ctx, `SELECT r.id, r.order_number, p.state, p.currency, p.amount_cents, p.platform_fee_cents,
+// Earnings derives a designer's balance, pending escrow, frozen escrow and
+// history from stored payments and payouts. A held payment counts as pending
+// until the order is disputed, then as frozen; a dispute settled in part
+// counts only what is left for the designer after the refund.
+func Earnings(ctx context.Context, tx pgx.Tx, designerID string, releaseAfter time.Duration) (*model.Earnings, error) {
+	e := &model.Earnings{Transactions: []model.EarningsEntry{}}
+	rows, err := tx.Query(ctx, `SELECT r.id, r.order_number, p.state, p.currency, p.amount_cents - p.shipping_cents, p.platform_fee_cents,
 			po.provider_transfer_ref, po.state,
 			coalesce((SELECT max(created_at) FROM order_event ev WHERE ev.request_id = r.id AND ev.kind = 'paid'), p.created_at),
-			coalesce(po.updated_at, p.updated_at)
+			coalesce(po.updated_at, p.updated_at), r.status, coalesce(r.carrier_delivered_at, r.shipped_at), r.refund_cents, p.refunded_cents, p.chargeback
 		FROM payment p JOIN request r ON r.id = p.request_id LEFT JOIN payout po ON po.request_id = r.id
 		WHERE r.designer_id = $1 AND p.state IN ('held', 'released')`, designerID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
+	type line struct {
+		id, number, state, currency, status, chargeback string
+		amount, net, fee, refunded                      int64
+		transferRef                                     *string
+		paidAt, releasedAt                              time.Time
+		shippedAt                                       *time.Time
+	}
+	var lines []line
 	for rows.Next() {
-		var id, number, state, currency string
-		var amount, fee int64
-		var transferRef, payoutState *string
-		var paidAt, releasedAt time.Time
-		if err := rows.Scan(&id, &number, &state, &currency, &amount, &fee, &transferRef, &payoutState, &paidAt, &releasedAt); err != nil {
+		var l line
+		var payoutState *string
+		var agreed int64
+		var chargebackState *string
+		if err := rows.Scan(&l.id, &l.number, &l.state, &l.currency, &l.amount, &l.fee, &l.transferRef, &payoutState, &l.paidAt, &l.releasedAt,
+			&l.status, &l.shippedAt, &agreed, &l.refunded, &chargebackState); err != nil {
 			return nil, err
 		}
-		net := amount - fee
-		ref := "#" + number
-		if state == "held" {
-			e.PendingCents += net
-			e.Transactions = append(e.Transactions, model.EarningsEntry{ID: "txn-held-" + id, Kind: "escrow_held", AmountCents: net,
-				Currency: currency, OrderNumber: ref, CreatedAt: paidAt})
-			continue
+		if chargebackState != nil {
+			l.chargeback = *chargebackState
 		}
-		e.BalanceCents += net
-		e.Transactions = append(e.Transactions,
-			model.EarningsEntry{ID: "txn-payout-" + id, Kind: "payout", AmountCents: net, Currency: currency, OrderNumber: ref,
-				ProviderRef: transferRef, CreatedAt: releasedAt},
-			model.EarningsEntry{ID: "txn-fee-" + id, Kind: "fee_line", AmountCents: -fee, Currency: currency, OrderNumber: ref,
-				CreatedAt: releasedAt})
+		if l.state == "held" {
+			// Not paid out yet: what the designer will get is the charge less
+			// what a settlement already gave back, less the fee on the rest.
+			agreed = max(agreed, l.refunded)
+			if agreed > 0 && agreed < l.amount {
+				l.fee = l.fee * (l.amount - agreed) / l.amount
+				l.refunded = agreed
+			}
+		}
+		l.net = l.amount - l.refunded - l.fee
+		lines = append(lines, l)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
+	}
+	// The headline totals are in the currency of the designer's newest
+	// payment; a ledger row in another currency keeps its own currency and
+	// joins no total.
+	var newest time.Time
+	for _, l := range lines {
+		if l.paidAt.After(newest) {
+			newest, e.Currency = l.paidAt, l.currency
+		}
+	}
+	for _, l := range lines {
+		ref := "#" + l.number
+		if l.state == "held" {
+			entry := model.EarningsEntry{ID: "txn-held-" + l.id, Kind: "escrow_held", AmountCents: l.net,
+				Currency: l.currency, OrderNumber: ref, CreatedAt: l.paidAt}
+			frozen := l.status == "disputed" || l.chargeback == "open"
+			if frozen {
+				entry.ID, entry.Kind = "txn-frozen-"+l.id, "escrow_frozen"
+			} else if l.status == "shipped" && l.shippedAt != nil {
+				at := l.shippedAt.Add(releaseAfter)
+				entry.ReleaseAt = &at
+			}
+			if l.currency == e.Currency {
+				if frozen {
+					e.FrozenCents += l.net
+				} else {
+					e.PendingCents += l.net
+				}
+			}
+			e.Transactions = append(e.Transactions, entry)
+			continue
+		}
+		if l.currency == e.Currency {
+			e.BalanceCents += l.net
+		}
+		e.Transactions = append(e.Transactions,
+			model.EarningsEntry{ID: "txn-payout-" + l.id, Kind: "payout", AmountCents: l.net, Currency: l.currency, OrderNumber: ref,
+				ProviderRef: l.transferRef, CreatedAt: l.releasedAt},
+			model.EarningsEntry{ID: "txn-fee-" + l.id, Kind: "fee_line", AmountCents: -l.fee, Currency: l.currency, OrderNumber: ref,
+				CreatedAt: l.releasedAt})
+		if l.refunded > 0 {
+			e.Transactions = append(e.Transactions, model.EarningsEntry{ID: "txn-refund-" + l.id, Kind: "refund", AmountCents: -l.refunded,
+				Currency: l.currency, OrderNumber: ref, CreatedAt: l.releasedAt})
+		}
 	}
 	sortEntries(e.Transactions)
 	return e, nil
@@ -223,4 +495,19 @@ func sortEntries(list []model.EarningsEntry) {
 			list[j], list[j-1] = list[j-1], list[j]
 		}
 	}
+}
+
+// PaymentByProviderRef finds the order a provider's transaction id (a Paystack
+// transaction, a Stripe payment intent) or a checkout reference belongs to.
+func PaymentByProviderRef(ctx context.Context, tx pgx.Tx, providerRef, reference string) (string, error) {
+	var id string
+	err := tx.QueryRow(ctx, `SELECT request_id::text FROM payment WHERE (provider_ref = $1 AND $1 <> '') OR (reference = $2 AND $2 <> '') LIMIT 1`,
+		providerRef, reference).Scan(&id)
+	return id, translate(err)
+}
+
+// SetChargeback records where a card dispute stands on a payment.
+func SetChargeback(ctx context.Context, tx pgx.Tx, requestID, state string) error {
+	_, err := tx.Exec(ctx, `UPDATE payment SET chargeback = $2, chargeback_at = now(), updated_at = now() WHERE request_id = $1`, requestID, state)
+	return err
 }

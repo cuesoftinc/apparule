@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apparule.cuesoft.io/contract/ads.campaign_state.schema.json",
+  "title": "apparule.ads.campaign_state",
+  "description": "commerce -> common, on cuelabs.results. The budget state of a campaign after a charge or a spend batch. common only reads it (D77): serving needs `active`, and with no state or `budget_used` no ad is served. `spent` is cumulative and per placement so common can write ad_rollup.spend_minor. Key: campaign id.",
+  "type": "object",
+  "required": ["campaign_id", "state", "spent", "as_of"],
+  "additionalProperties": false,
+  "properties": {
+    "campaign_id": { "$ref": "defs.schema.json#/$defs/id" },
+    "state": { "enum": ["active", "budget_used"] },
+    "spent": {
+      "type": "object",
+      "required": ["total", "feed", "story"],
+      "additionalProperties": false,
+      "properties": {
+        "total": { "$ref": "defs.schema.json#/$defs/money_any" },
+        "feed": { "type": "integer", "minimum": 0 },
+        "story": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "batch_id": { "$ref": "defs.schema.json#/$defs/id", "description": "The ads.spend_batch this answers; absent after a charge." },
+    "as_of": { "type": "string", "format": "date-time" }
+  }
+}

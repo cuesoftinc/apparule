@@ -83,3 +83,29 @@ func TestEveryEventRidesASharedLane(t *testing.T) {
 		}
 	}
 }
+
+// A delivered order names who is paid: a Paystack recipient or a Stripe
+// Connect account, never both and never neither.
+func TestPayoutRecipientNamesOneRoute(t *testing.T) {
+	c, err := LoadContract()
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := func(recipient string) []byte {
+		return []byte(`{"request_id":"7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d","transition_id":"3c4d5e6f-7081-4a92-8b3c-4d5e6f708192","from":"shipped","to":"delivered","actor":"customer","occurred_at":"2026-10-19T12:00:00Z","payout_recipient":` + recipient + `}`)
+	}
+	for recipient, ok := range map[string]bool{
+		`{"recipient_code":"RCP_1"}`:                                           true,
+		`{"provider":"stripe","account_id":"acct_1Abc"}`:                       true,
+		`{"provider":"stripe"}`:                                                false,
+		`{"account_id":"acct_1Abc"}`:                                           false,
+		`{"recipient_code":"RCP_1","provider":"stripe","account_id":"acct_1"}`: false,
+		`{"provider":"paypal","account_id":"acct_1"}`:                          false,
+		`{"provider":"stripe","account_id":"bank_1"}`:                          false,
+		`{}`: false,
+	} {
+		if err := c.Validate(EventOrdersTransition, base(recipient)); (err == nil) != ok {
+			t.Errorf("%s: accepted=%v, want %v (%v)", recipient, err == nil, ok, err)
+		}
+	}
+}

@@ -1,104 +1,127 @@
 "use client";
 
-// Post-detail controller — powers the B2 post modal and the /p/{id}
-// permalink: post + comments, optimistic like/save/comment (MI-18), report.
-import { useCallback, useEffect, useState } from "react";
-import type { Comment, Post, ReportReason } from "@/models";
+// Post-detail controller: powers the post dialog, the /p/{id} permalink and
+// the phone post page: the post, optimistic like, save and repost (MI-18),
+// the counted share and the comment count the thread keeps in step. The
+// thread itself is use-reel-comments (one endpoint for posts and Reels).
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type { Post, ReportReason } from "@/models";
+import { ApiError } from "@/lib/api";
+import {
+  engagementStore,
+  seedEngagement,
+  setEngagement,
+  useStoreItems,
+  withEngagement,
+} from "@/lib/optimistic";
 import { moderationRepo } from "@/models/repositories/moderation-repo";
 import { postsRepo } from "@/models/repositories/posts-repo";
+import { useOnBlockChange } from "./block-events";
+import { useOnPostEdited, withEdit } from "./post-events";
+import { useOnModelTags, withModelTags } from "./model-tag-events";
 
 export function usePost(id: string | null) {
-  const [post, setPost] = useState<Post | null>(null);
-  const [comments, setComments] = useState<Comment[]>([]);
+  const [fetched, setPost] = useState<Post | null>(null);
+  const local = useStoreItems(engagementStore);
+  const post = useMemo(
+    () => (fetched ? withEngagement(fetched, local) : null),
+    [fetched, local],
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [notFound, setNotFound] = useState(false);
 
-  // Consumers mount one instance per post id (modal keyed by id, permalink
-  // route) — loading starts true and only promise callbacks set state
+  // Consumers mount one instance per post id (dialog keyed by id, permalink
+  // route): loading starts true and only promise callbacks set state
   // (react-hooks/set-state-in-effect).
-  useEffect(() => {
-    if (!id) return;
-    let cancelled = false;
-    Promise.all([postsRepo.get(id), postsRepo.comments(id)]).then(
-      ([fetchedPost, commentPage]) => {
-        if (cancelled) return;
-        setPost(fetchedPost);
-        setComments(commentPage.items);
+  const load = useCallback(() => {
+    if (!id) return Promise.resolve();
+    return postsRepo.get(id).then(
+      (loaded) => {
+        seedEngagement([loaded]);
+        setPost(loaded);
+        setError(null);
+        setNotFound(false);
         setLoading(false);
       },
       (e: unknown) => {
-        if (cancelled) return;
+        setNotFound(e instanceof ApiError && e.status === 404);
         setError(e instanceof Error ? e.message : "Failed to load post");
         setLoading(false);
       },
     );
-    return () => {
-      cancelled = true;
-    };
   }, [id]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  /** Event-handler retry: shows the skeleton again, then refetches. */
+  const retry = useCallback(() => {
+    setLoading(true);
+    setError(null);
+    setNotFound(false);
+    void load();
+  }, [load]);
+
+  // The post-block step: a blocked author's look reads as unavailable.
+  useOnBlockChange(() => void load());
+  useOnModelTags((change) =>
+    setPost((p) => (p ? withModelTags(p, change) : p)),
+  );
+  useOnPostEdited((edited) => setPost((p) => (p ? withEdit(p, edited) : p)));
 
   /** Optimistic like (MI-1/2 + MI-18 rollback). */
   const toggleLike = useCallback(async () => {
     if (!post) return;
-    const was = post;
-    const liked = !was.liked;
-    setPost({
-      ...was,
-      liked,
-      like_count: was.like_count + (liked ? 1 : -1),
-    });
-    try {
-      await (liked ? postsRepo.like(was.id) : postsRepo.unlike(was.id));
-    } catch {
-      setPost((p) =>
-        p ? { ...p, liked: was.liked, like_count: was.like_count } : p,
-      );
-      throw new Error("like_failed");
-    }
+    await setEngagement(
+      "like",
+      post,
+      !post.liked,
+      (on) => (on ? postsRepo.like(post.id) : postsRepo.unlike(post.id)),
+      () => new Error("like_failed"),
+    );
   }, [post]);
 
   /** Optimistic save (MI-3 + MI-18 rollback). */
   const toggleSave = useCallback(async () => {
     if (!post) return;
-    const was = post;
-    setPost({ ...was, saved: !was.saved });
-    try {
-      await (was.saved ? postsRepo.unsave(was.id) : postsRepo.save(was.id));
-    } catch {
-      setPost((p) => (p ? { ...p, saved: was.saved } : p));
-      throw new Error("save_failed");
-    }
+    await setEngagement(
+      "save",
+      post,
+      !post.saved,
+      (on) => (on ? postsRepo.save(post.id) : postsRepo.unsave(post.id)),
+      () => new Error("save_failed"),
+    );
   }, [post]);
 
-  /** Optimistic comment post (MI-18) — replaced by the server row. */
-  const addComment = useCallback(
-    async (body: string) => {
-      if (!id) return;
-      const optimistic: Comment = {
-        id: `optimistic-${Date.now()}`,
-        post_id: id,
-        author: { id: "me", username: "you", avatar_url: null },
-        body,
-        like_count: 0,
-        liked: false,
-        hidden_by_moderation: false,
-        created_at: new Date().toISOString(),
-      };
-      setComments((prev) => [...prev, optimistic]);
-      setPost((p) => (p ? { ...p, comment_count: p.comment_count + 1 } : p));
-      try {
-        const saved = await postsRepo.addComment(id, body);
-        setComments((prev) =>
-          prev.map((c) => (c.id === optimistic.id ? saved : c)),
-        );
-      } catch {
-        setComments((prev) => prev.filter((c) => c.id !== optimistic.id));
-        setPost((p) => (p ? { ...p, comment_count: p.comment_count - 1 } : p));
-        throw new Error("comment_failed");
-      }
-    },
-    [id],
-  );
+  /** Optimistic repost (C43 + MI-18 rollback). */
+  const toggleRepost = useCallback(async () => {
+    if (!post) return;
+    await setEngagement(
+      "repost",
+      post,
+      !post.reposted,
+      async (on) =>
+        (await (on ? postsRepo.repost(post.id) : postsRepo.unrepost(post.id)))
+          .repost_count,
+      () => new Error("repost_failed"),
+    );
+  }, [post]);
+
+  /** Counts one share (the link was copied or sent). */
+  const share = useCallback(async () => {
+    if (!id) return;
+    const answer = await postsRepo.share(id);
+    setPost((p) => (p ? { ...p, share_count: answer.share_count } : p));
+  }, [id]);
+
+  /** The thread posted or failed a comment: keep the header count in step. */
+  const bumpComments = useCallback((delta: number) => {
+    setPost((p) =>
+      p ? { ...p, comment_count: Math.max(0, p.comment_count + delta) } : p,
+    );
+  }, []);
 
   /** Report post (SOC-009) — PostCard ⋯ overflow. */
   const report = useCallback(
@@ -111,12 +134,16 @@ export function usePost(id: string | null) {
 
   return {
     post,
-    comments,
     loading,
     error,
+    /** The API answered 404: the post is gone, private or hidden from this viewer. */
+    notFound,
+    retry,
     toggleLike,
     toggleSave,
-    addComment,
+    toggleRepost,
+    share,
+    bumpComments,
     report,
   };
 }

@@ -1,6 +1,9 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// ChoiceCard — the create chooser's choice-card language (Figma
 /// `choice-card/*`, 548:2750/2759; C1b card idiom): 28px glyph · Body/16
@@ -44,18 +47,18 @@ class ChoiceCard extends StatelessWidget {
       child: GestureDetector(
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.fromLTRB(20, 20, 16, 20),
+          padding: const EdgeInsetsDirectional.fromSTEB(20, 20, 16, 20),
           decoration: BoxDecoration(
             color: colors.bgElev,
             border: primary
                 ? Border.all(color: colors.accentStart, width: 1.5)
                 : Border.all(color: colors.border),
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppRadiusTokens.md),
           ),
           child: Row(
             children: <Widget>[
-              Icon(icon, size: 28, color: colors.text),
-              const SizedBox(width: 14),
+              Icon(icon, size: AppIconTokens.lg, color: colors.text),
+              const SizedBox(width: AppSpaceTokens.s14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -66,18 +69,20 @@ class ChoiceCard extends StatelessWidget {
                         color: colors.text,
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: AppSpaceTokens.s4),
                     Text(
                       subtitle,
-                      style: typography.caption13.copyWith(
-                        color: colors.text2,
-                      ),
+                      style: typography.caption13.copyWith(color: colors.text2),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 14),
-              Icon(LucideIcons.chevronRight, size: 20, color: colors.text),
+              const SizedBox(width: AppSpaceTokens.s14),
+              Icon(
+                AppIcons.chevronRight,
+                size: AppIconTokens.sm,
+                color: colors.text,
+              ),
             ],
           ),
         ),

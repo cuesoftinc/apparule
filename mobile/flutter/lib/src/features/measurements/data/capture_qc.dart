@@ -35,6 +35,8 @@ class QcThresholds {
     this.offFrontalFactor = 0.85,
     this.sharpLaplacianVariance = 120,
     this.softSharpnessFactor = 0.9,
+    this.minArmAngleDegrees = 12.3,
+    this.maxArmAngleDegrees = 80,
     this.version = 'qc-2026-07-22',
   });
 
@@ -84,6 +86,14 @@ class QcThresholds {
   final double sharpLaplacianVariance;
   final double softSharpnessFactor;
 
+  /// §4 estimator envelope: the front view's arms, measured from the
+  /// downward vertical, must lie in the range the model was trained on
+  /// (low edge from training; the high edge is the ceiling, 80°, below a
+  /// T-pose). Outside it the estimator refuses (`not_measurable`) rather
+  /// than guess — the server twin is `anny_fit.envelope`.
+  final double minArmAngleDegrees;
+  final double maxArmAngleDegrees;
+
   /// §5: echoed per session so historical sessions stay interpretable
   /// after tuning.
   final String version;
@@ -109,6 +119,7 @@ class CaptureFrameMetrics {
     this.bodyHeightPx = 1100,
     this.shoulderWidthPx = 300,
     this.hipWidthPx = 250,
+    this.armAngleDegrees = 35,
     this.landmarkVisibility = const <String, double>{
       'shoulder_width': 0.92,
       'hip_width': 0.62,
@@ -137,10 +148,7 @@ class CaptureFrameMetrics {
       decodable: json['decodable'] as bool? ?? defaults.decodable,
       shortEdgePx: read('short_edge_px', defaults.shortEdgePx),
       meanLuma: read('mean_luma', defaults.meanLuma),
-      laplacianVariance: read(
-        'laplacian_variance',
-        defaults.laplacianVariance,
-      ),
+      laplacianVariance: read('laplacian_variance', defaults.laplacianVariance),
       posesDetected:
           (json['poses_detected'] as num?)?.toInt() ?? defaults.posesDetected,
       minKeyVisibility: read('min_key_visibility', defaults.minKeyVisibility),
@@ -162,6 +170,7 @@ class CaptureFrameMetrics {
       bodyHeightPx: read('body_height_px', defaults.bodyHeightPx),
       shoulderWidthPx: read('shoulder_width_px', defaults.shoulderWidthPx),
       hipWidthPx: read('hip_width_px', defaults.hipWidthPx),
+      armAngleDegrees: read('arm_angle_degrees', defaults.armAngleDegrees),
       landmarkVisibility:
           (json['landmark_visibility'] as Map<String, dynamic>?)?.map(
             (name, vis) => MapEntry(name, (vis as num).toDouble()),
@@ -185,6 +194,10 @@ class CaptureFrameMetrics {
   final double bodyHeightPx;
   final double shoulderWidthPx;
   final double hipWidthPx;
+
+  /// The larger of the two arms' angles from the downward vertical, as the
+  /// estimator reads them off the front frame's shoulder and wrist landmarks.
+  final double armAngleDegrees;
 
   /// Mean landmark visibility per measurement name (§4 `mean_vis(m)`).
   final Map<String, double> landmarkVisibility;
@@ -210,7 +223,11 @@ String? firstQcFailure(
   if (m.meanLuma < t.minMeanLuma || m.meanLuma > t.maxMeanLuma) {
     return 'poor_lighting';
   }
-  if (m.laplacianVariance < t.minLaplacianVariance) return 'blurry';
+  // Blur is judged on the person: with nobody in the frame there is
+  // nothing to be sharp or soft, so the frame goes on to `no_body`.
+  if (m.posesDetected >= 1 && m.laplacianVariance < t.minLaplacianVariance) {
+    return 'blurry';
+  }
   // §2 pose QC (after detection) — the shared body rows.
   if (m.posesDetected < 1) return 'no_body';
   if (m.posesDetected > 1) return 'multiple_bodies';
@@ -246,6 +263,22 @@ String? firstQcFailure(
       }
   }
   if (m.bodyHeightFraction < t.minBodyHeightFraction) return 'too_far';
+  return null;
+}
+
+/// The estimator's envelope check on the accepted FRONT frame, after both
+/// poses passed QC: `not_measurable` when the arms sit outside the trained
+/// range (hanging flush, or raised toward a T-pose), else `null`. One
+/// refusal covers both photos, so the retake is both poses.
+String? estimatorRefusal(
+  CaptureFrameMetrics front, {
+  QcThresholds thresholds = const QcThresholds(),
+}) {
+  final arms = front.armAngleDegrees;
+  if (arms < thresholds.minArmAngleDegrees ||
+      arms > thresholds.maxArmAngleDegrees) {
+    return 'not_measurable';
+  }
   return null;
 }
 

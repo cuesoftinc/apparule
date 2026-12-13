@@ -10,15 +10,20 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
-	"slices"
 	"strings"
 	"syscall"
 	"time"
 
+	"github.com/DataDog/dd-trace-go/v2/ddtrace/tracer"
+	"github.com/cuesoftinc/observability/go/ddlog"
+	"github.com/cuesoftinc/observability/go/obs"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"golang.org/x/sync/errgroup"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/app"
@@ -26,20 +31,49 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/config"
 	"github.com/cuesoftinc/apparule/api/common/internal/handler"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
+	"github.com/cuesoftinc/apparule/api/common/internal/logging"
+	"github.com/cuesoftinc/apparule/api/common/internal/metrics"
 	"github.com/cuesoftinc/apparule/api/common/internal/middleware"
-	"github.com/cuesoftinc/apparule/api/common/internal/outbox"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
-	"github.com/cuesoftinc/apparule/api/common/internal/router"
-	"github.com/cuesoftinc/apparule/api/common/internal/wake"
+	"github.com/cuesoftinc/apparule/api/common/internal/repository"
+	"github.com/cuesoftinc/apparule/api/common/internal/service"
+	_ "github.com/cuesoftinc/apparule/api/common/internal/tracerlog"
 	"github.com/cuesoftinc/apparule/api/common/migrations"
 )
 
 func main() {
-	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
+	// Contract records on stdout, tracer messages included, or Datadog files them as debug.
+	log := logging.New(os.Stdout, os.Getenv("LOG_LEVEL"), logging.ServiceCommon)
+	slog.SetDefault(log)
+	tracer.UseLogger(ddlog.New(log))
+	if err := obs.Init(obs.Options{Service: logging.ServiceCommon, Env: logging.Env(), Version: logging.Version()}); err != nil {
+		log.Warn("datadog tracer init failed", "event", "dd.tracer_init_failed", "error", err)
+	}
+	defer obs.Stop()
+	stopMetrics, err := metrics.Setup(logging.ServiceCommon, logging.Env(), logging.Version())
+	if err != nil {
+		log.Warn("dogstatsd client init failed; no metrics are sent", "event", "dd.metrics_init_failed", "error", err)
+	}
+	defer stopMetrics()
 	if err := run(); err != nil {
 		slog.Error("exiting", "error", err)
+		stopMetrics()
+		obs.Stop()
 		os.Exit(1)
 	}
+}
+
+// prepareStore readies the database before the server takes traffic: it waits
+// for the database to answer (a full or slow shared database is retried inside
+// the startup window), applies the migrations, then refuses a review address another account holds.
+func prepareStore(ctx context.Context, db *repository.DB, a config.Auth) error {
+	if err := db.WaitReachable(ctx, repository.StartupConnect); err != nil {
+		return err
+	}
+	if err := migrations.Apply(ctx, db.Pool); err != nil {
+		return err
+	}
+	return service.CheckReviewAddress(ctx, db, a)
 }
 
 func run() error {
@@ -53,13 +87,20 @@ func run() error {
 	if err := cfg.RequireAuth(); err != nil {
 		return err
 	}
+	for _, w := range cfg.AuthWarnings() {
+		slog.Warn(w)
+	}
+	if cfg.Auth.ReviewSignInEnabled() {
+		slog.Info("review sign-in enabled: one address signs in with a fixed code", "event", "auth.review_signin.enabled")
+	}
+	slog.Info("capabilities", "report", cfg.CapabilityReport())
 	a, err := app.New(ctx, cfg)
 	if err != nil {
 		return err
 	}
 	defer a.Close()
 
-	if err := migrations.Apply(ctx, a.DB.Pool); err != nil {
+	if err := prepareStore(ctx, a.DB, cfg.Auth); err != nil {
 		return err
 	}
 
@@ -68,112 +109,37 @@ func run() error {
 		return err
 	}
 	defer producer.Close()
-	waker := wake.New()
-	wakeFor := func(event string) string {
-		if event == kafka.EventCaptureReady {
-			return cfg.Wake.Segmentation
-		}
-		return cfg.Wake.Commerce // every other request goes to commerce
-	}
-	// On request-based CPU nothing runs between requests: the publisher and
-	// the consumers work inside a request or a settle, and a flush settles
-	// the services it published for. Where CPU is always allocated they loop.
-	settleOnRequest := cfg.OnCloudRun
-	publisher := &outbox.Publisher{DB: a.DB, Producer: producer, Interval: time.Second}
-	if settleOnRequest {
-		publisher.Wake = func(ctx context.Context, events []string) {
-			bases := make([]string, 0, len(events))
-			for _, event := range events {
-				bases = append(bases, wakeFor(event))
-			}
-			waker.SettleAll(ctx, strings.Join(events, ","), bases...)
-		}
-	}
-
 	s := a.Services
-	consumers := map[string]map[string]kafka.Handler{
-		kafka.TopicUploads: {
-			kafka.EventCaptureUploaded: s.OnCaptureUploaded,
-			kafka.EventMediaUploaded:   s.OnMediaUploaded,
-		},
-		kafka.TopicResults: {
-			kafka.EventCaptureMeasured: s.OnCaptureMeasured,
-			kafka.EventPaymentsOutcome: s.OnPaymentOutcome,
-		},
-	}
-	failures := map[string]kafka.Failure{
-		kafka.EventCaptureUploaded: s.OnCaptureUploadedFailed,
-		kafka.EventCaptureMeasured: s.OnCaptureMeasuredFailed,
-		kafka.EventPaymentsOutcome: s.OnPaymentOutcomeFailed,
-	}
-	var running []*kafka.Consumer
+	consumers, failures := a.Consumers()
+	var running []lane
 	for topic, handlers := range consumers {
 		c, err := kafka.NewConsumer(cfg.Kafka, "apparule-common", topic, handlers, failures, a.Contract, a.Store)
 		if err != nil {
 			return err
 		}
+		c.SetDeadLetter(keepDeadMessage(a.DB))
 		running = append(running, c)
 	}
 
-	sso := handler.NewAuthHandler(cfg, s, ratelimit.NewSSOStore(a.Limiter), auth.NewGoogleSSO(cfg.Auth.GoogleClientID, cfg.Auth.GoogleClientSecret))
-	ready := func(ctx context.Context) error {
-		if err := a.DB.Ping(ctx); err != nil {
-			return err
-		}
-		if settleOnRequest {
-			return nil // consumers run inside a settle, not between requests
-		}
-		for _, c := range running {
-			if !c.Running() {
-				return errors.New("consumer stopped")
-			}
-		}
-		return nil
+	ssoStore := ratelimit.NewSSOStore(a.Limiter)
+	sso, err := newAuthHandler(cfg, s, ssoStore, auth.NewGoogleSSO(cfg.Auth.GoogleClientID, cfg.Auth.GoogleClientSecret), a.DB, a.Limiter)
+	if err != nil {
+		return err
 	}
-	settle := settler{
-		drain: func(ctx context.Context, budget time.Duration) bool {
-			caughtUp := make([]bool, len(running))
-			var dg errgroup.Group
-			for i, c := range running {
-				dg.Go(func() error {
-					ok, err := c.Drain(ctx, budget)
-					if err != nil {
-						slog.WarnContext(ctx, "consumer not caught up; the next pass continues", "step", "settle", "error", err)
-					}
-					caughtUp[i] = ok
-					return nil
-				})
-			}
-			_ = dg.Wait()
-			return !slices.Contains(caughtUp, false)
-		},
-		flush:  publisher.Flush,
-		budget: settleBudget,
+	if a.Apple != nil {
+		sso.WithApple(a.Apple)
 	}
-	jobs := &handler.Jobs{Run: a.Jobs(false, func(ctx context.Context) {
-		if !settle.run(ctx) {
-			slog.WarnContext(ctx, "settle did not catch up; the next pass continues", "step", "settle")
-		}
-	}), Verifier: handler.NewGoogleVerifier(), Audience: cfg.SchedulerAudience, Invoker: cfg.SchedulerInvokerEmail}
-	settles := &handler.Settle{Run: settle.run, Verifier: handler.NewGoogleVerifier(), Audience: cfg.SchedulerAudience,
-		Invokers: append([]string{cfg.SchedulerInvokerEmail}, cfg.SettleInvokerEmails...)}
-	var api http.Handler = router.New(&handler.Handlers{S: s}, sso, middleware.Authenticate(cfg, s), cfg.CORSOrigins, ready, jobs, settles)
-	if settleOnRequest {
-		api = flushBeforeResponse(api, func(ctx context.Context) {
-			if _, err := publisher.Flush(ctx); err != nil {
-				slog.WarnContext(ctx, "outbox flush failed; the next pass retries", "step", "outbox", "error", err)
-			}
-		})
+	parts := newSettleWiring(cfg, a.DB, producer, running, a)
+	if cfg.OnCloudRun {
+		s.SettleLive = liveSettle(running)
 	}
-	srv := &http.Server{Addr: ":" + cfg.Port, Handler: api, ReadHeaderTimeout: 10 * time.Second}
+	if cfg.OnCloudRun {
+		parts.holdUntilWarm(ctx, warmSteps(a.DB, producer, running))
+	}
+	srv := &http.Server{Addr: ":" + cfg.Port, Handler: parts.handler(&handler.Handlers{S: s, RealtimeGuard: handler.InternalGuard(handler.NewGoogleVerifier(), cfg.SchedulerAudience, []string{cfg.RealtimeInvokerEmail})}, sso, middleware.Authenticate(cfg, s), cfg.CORSOrigins), ReadHeaderTimeout: 10 * time.Second}
 
 	g, gctx := errgroup.WithContext(ctx)
-	if !settleOnRequest {
-		g.Go(func() error { publisher.Run(gctx); return nil })
-		for _, c := range running {
-			g.Go(func() error { return c.Run(gctx) })
-		}
-	}
+	parts.start(gctx, g)
 	g.Go(func() error {
 		slog.Info("listening", "addr", srv.Addr)
 		if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
@@ -190,4 +156,27 @@ func run() error {
 	// Consumers return only when gctx ends: a failing message is retried,
 	// recorded and committed, never a reason to take the HTTP API down.
 	return g.Wait()
+}
+
+// keepDeadMessage stores what identifies a message a consumer gave up on, so
+// it can be found and replayed from its source instead of lost. A value the
+// database refuses (invalid input or a constraint, SQLSTATE class 22 or 23)
+// is reported as kafka.ErrUnstorable so the consumer stops retrying it.
+func keepDeadMessage(db *repository.DB) kafka.DeadLetter {
+	return func(ctx context.Context, m kafka.DeadMessage) error {
+		cause := ""
+		if m.Cause != nil {
+			cause = m.Cause.Error()
+		}
+		err := db.AsSystem(ctx, func(tx pgx.Tx) error {
+			return repository.SaveDeadMessage(ctx, tx, repository.DeadMessage{
+				Topic: m.Topic, Event: m.Event, RequestID: m.RequestID, Envelope: m.Envelope, Cause: cause, Attempts: m.Attempts,
+			})
+		})
+		var pg *pgconn.PgError
+		if errors.As(err, &pg) && (strings.HasPrefix(pg.Code, "22") || strings.HasPrefix(pg.Code, "23")) {
+			return fmt.Errorf("%w: %v", kafka.ErrUnstorable, err)
+		}
+		return err
+	}
 }

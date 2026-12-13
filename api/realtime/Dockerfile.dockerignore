@@ -1,0 +1,10 @@
+# BuildKit per-Dockerfile ignore (repo-root context: docker build -f
+# api/realtime/Dockerfile .).
+*
+!api/realtime
+
+api/realtime/node_modules
+api/realtime/dist
+api/realtime/coverage
+api/realtime/.env
+api/realtime/.env.*

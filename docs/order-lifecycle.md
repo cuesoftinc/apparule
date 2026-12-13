@@ -40,7 +40,8 @@ Rules:
   action, after two reminders — protects designer payout from ghosting
   **[Decided, A-7]**.
 - **Dispute window** ends at delivery confirmation; disputes freeze payout
-  and open a support thread (routes to `clients.cuesoft.io` when live).
+  and open a support thread (either party reaches us through the support
+  page, `/support`).
 - **Escrow never waits forever [Decided]**: `paid` with no `in_progress`
   within **14 days** auto-refunds (system transition; designer notified +
   strike recorded); an order past `due_at + 14 days` without `shipped`
@@ -60,7 +61,8 @@ Rules:
 | confirm delivery | ✓ | —   | auto-confirm T+14 |
 | open dispute | ✓ | ✓ | —   |
 | resolve dispute | —   | —   | support/admin only |
-| view snapshot values | ✓ (own) | ✓ (this order only) | —   |
+| read the order, snapshot and thread of a dispute; write into its thread | — | — | support/admin only; every read and write is kept in `staff_read_audit`, and the message reaches both parties marked as support's |
+| view snapshot values | ✓ (own) | ✓ (this order only) | disputed orders only, audited |
 
 The snapshot-visibility rule is the privacy core: a designer sees a
 customer's measurements **only inside an order that customer initiated**,
@@ -72,7 +74,7 @@ and only that frozen copy.
 | --- | --- |
 | `paid` | full quote captured to platform escrow; `PAYMENT.state = held` |
 | `delivered` | payout = quote − platform fee → designer payout account; `released` |
-| `refunded` | platform triggers the Paystack refund from the ledger within **1 business day** of the resolving event; full-amount refunds only in v1 (no partials); the platform absorbs provider refund fees **[Decided]** |
+| `refunded` | platform triggers the Paystack refund from the ledger within **1 business day** of the resolving event; full refunds on `refunded`; a dispute settled in part (`partial_refund`) refunds the part first and releases the rest less the fee on the rest; the platform absorbs provider refund fees **[Decided]** |
 
 Platform fee: **10% of quote** (A-1, ratified); payout timing: **on delivery
 confirmation** — no instant payout in v1 (A-1). Provider: Paystack for NG
@@ -102,5 +104,7 @@ email mirrors only money events (paid, payout, refund) **[Proposed]**.
 Each request carries one message thread (SOC-005), open from `requested`
 until 30 days after terminal state. Attachments: images only (reference
 photos, progress shots). No payment links in threads (anti-fee-evasion +
-safety); the pay CTA is only ever the order's own payment box. Full DMs
-outside orders remain out of scope (SOC-010).
+safety); the pay CTA is only ever the order's own payment box. On the phone
+the thread is a row of kind Order in the Messages Inbox, next to direct
+conversations (D71, C43), and keeps its own tables and endpoints; full DMs
+outside orders are SOC-010 (Phase 8).

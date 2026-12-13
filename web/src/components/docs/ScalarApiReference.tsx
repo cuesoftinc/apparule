@@ -15,6 +15,7 @@ import { useSyncExternalStore } from "react";
 import { ApiReferenceReact } from "@scalar/api-reference-react";
 import "@scalar/api-reference-react/style.css";
 import { useTheme } from "@/design/ThemeProvider";
+import { tNow } from "@/i18n/marker";
 
 // Hydration probe: false for the server/hydration render, true after.
 const emptySubscribe = () => () => {};
@@ -43,6 +44,19 @@ export function ScalarApiReference() {
       key={resolvedTheme}
       configuration={{
         url: "/docs/api/openapi.yaml",
+        // the reference calls the deployment it is read on first: its own /api/v1 proxy reaches that deployment's backend
+        servers: [
+          { url: window.location.origin, description: tNow("This site") },
+          { url: "https://api.apparule.com", description: "production" },
+          {
+            url: "https://staging-api.apparule.com",
+            description: "staging",
+          },
+          {
+            url: "http://localhost:8080",
+            description: "a local api/common (make run-common)",
+          },
+        ],
         forceDarkModeState: resolvedTheme,
         hideDarkModeToggle: true,
         withDefaultFonts: false,

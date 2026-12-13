@@ -1,12 +1,27 @@
 "use client";
 
-// GridTile — design.md §8.2b: ratio 1:1 · state default / hover-stats
-// (♥ + 💬 counts overlay, 120ms fade) / skeleton · corner badge: none /
-// carousel. Explore masonry + profile grids.
+// GridTile and PICTURE_GRID: the one picture grid of the product (Figma Reel
+// Grid Tile 129.67 x 172 and the Grid frames' 2 px gap, on every platform).
+// Every grid of pictures uses PICTURE_GRID plus its column count, and every
+// cell is a GridTile, so tile shape and gaps are the same on every screen.
+// State default / hover-stats (likes and comments overlay, 120ms fade) /
+// skeleton; a Reel draws its view count in a glass chip at the bottom left, a
+// repost its glyph at the top right, a carousel its glyph at the top right.
+import { Pressable } from "./Pressable";
 import clsx from "clsx";
 import Image from "next/image";
-import { Camera, Copy, Heart, MessageCircle } from "lucide-react";
+import {
+  Camera,
+  Copy,
+  Heart,
+  MessageCircle,
+  Play,
+  Repeat2,
+} from "@/components/icons";
+import { formatCount } from "@/lib/format";
+import { TILE_ASPECT } from "./tile-shape";
 import { Skeleton } from "./Skeleton";
+import { useT } from "@/i18n/I18nProvider";
 
 export interface GridTileProps {
   src?: string;
@@ -14,10 +29,20 @@ export interface GridTileProps {
   likeCount?: number;
   commentCount?: number;
   carousel?: boolean;
+  /** A Reel: the view count chip at the bottom left. */
+  views?: number;
+  /** Shown on the Reposts tab: the repost glyph at the top right. */
+  reposted?: boolean;
   skeleton?: boolean;
   onClick?: () => void;
   className?: string;
 }
+
+/** The one picture grid: 2 px between columns and rows; add the column count. */
+export const PICTURE_GRID = "grid gap-0.5";
+
+/** The one tile shape: 129.667 wide to 172 tall. */
+export const PICTURE_TILE_RATIO = 129.667 / 172;
 
 export function GridTile({
   src,
@@ -25,22 +50,25 @@ export function GridTile({
   likeCount = 0,
   commentCount = 0,
   carousel = false,
+  views,
+  reposted = false,
   skeleton = false,
   onClick,
   className,
 }: GridTileProps) {
+  const t = useT();
   if (skeleton) {
-    return (
-      <Skeleton kind="media" className={clsx("rounded-none", className)} />
-    );
+    return <Skeleton kind="tile" className={clsx("rounded-none", className)} />;
   }
   return (
-    <button
+    <Pressable
       type="button"
       onClick={onClick}
+      aria-label={alt || undefined}
       data-carousel={carousel || undefined}
       className={clsx(
-        "group relative aspect-square w-full overflow-hidden bg-border/30",
+        "group relative block w-full cursor-pointer overflow-hidden bg-border/30",
+        TILE_ASPECT,
         className,
       )}
     >
@@ -49,7 +77,7 @@ export function GridTile({
           src={src}
           alt={alt}
           fill
-          sizes="(max-width: 768px) 33vw, 300px"
+          sizes="(max-width: 743px) 33vw, 300px"
           className="object-cover"
         />
       ) : (
@@ -58,32 +86,46 @@ export function GridTile({
           <Camera size={24} aria-hidden />
         </span>
       )}
-      {carousel ? (
+      {carousel || reposted ? (
+        <span className="absolute end-2 top-2 flex flex-col items-end gap-1.5 text-white drop-shadow">
+          {reposted ? (
+            <span data-testid="repost-badge">
+              <Repeat2 size={16} aria-hidden />
+            </span>
+          ) : null}
+          {carousel ? (
+            <span data-testid="carousel-badge">
+              <Copy size={16} className="scale-x-[-1]" aria-hidden />
+            </span>
+          ) : null}
+        </span>
+      ) : null}
+      {views !== undefined ? (
         <span
-          data-testid="carousel-badge"
-          className="absolute right-2 top-2 text-white drop-shadow"
+          data-testid="views-chip"
+          className="absolute bottom-2 start-2 flex items-center gap-1 rounded-pill bg-media-pill px-2 py-1 text-micro font-semibold text-on-media"
         >
-          <Copy size={16} className="scale-x-[-1]" />
+          <Play size={12} aria-hidden />
+          {formatCount(views)}
+          <span className="sr-only"> {t("views")}</span>
         </span>
       ) : null}
       {/* hover-stats overlay — 120ms fade */}
       <span
         data-testid="hover-stats"
         className={clsx(
-          "absolute inset-0 flex items-center justify-center gap-6 bg-black/40 text-white",
+          "absolute inset-0 flex items-center justify-center gap-6 bg-black/50 text-white",
           "opacity-0 transition-opacity duration-120 ease-standard group-hover:opacity-100 group-focus-visible:opacity-100",
           "motion-reduce:transition-none",
         )}
       >
         <span className="tnum flex items-center gap-1.5 font-semibold">
-          <Heart size={18} className="fill-white" />{" "}
-          {likeCount.toLocaleString("en-NG")}
+          <Heart size={18} filled /> {formatCount(likeCount)}
         </span>
         <span className="tnum flex items-center gap-1.5 font-semibold">
-          <MessageCircle size={18} className="fill-white" />{" "}
-          {commentCount.toLocaleString("en-NG")}
+          <MessageCircle size={18} filled /> {formatCount(commentCount)}
         </span>
       </span>
-    </button>
+    </Pressable>
   );
 }

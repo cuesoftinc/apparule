@@ -1,0 +1,19 @@
+{
+  "type": "apparule.live.state",
+  "version": "1.0",
+  "id": "00000000-0000-4000-8000-0000000a0006",
+  "request_id": "9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d:create",
+  "produced_at": "2026-12-05T18:00:04Z",
+  "data": {
+    "stream_id": "9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+    "state": "channel_ready",
+    "at": "2026-12-05T18:00:04Z",
+    "provider": "mediamtx",
+    "provider_channel": "live/9b8a7c6d",
+    "ingest": {
+      "url": "rtmp://localhost:1935/live/9b8a7c6d",
+      "stream_key": "k3Jx9f2LmQ7vT0aZ"
+    },
+    "playback_manifest": "http://localhost:8888/live/9b8a7c6d/"
+  }
+}

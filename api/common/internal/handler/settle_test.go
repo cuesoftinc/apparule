@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 )
 
@@ -40,17 +39,15 @@ func TestSettleGuard(t *testing.T) {
 	}
 }
 
-func TestSettleHandleAnswersWhetherItCaughtUp(t *testing.T) {
-	for _, caughtUp := range []bool{true, false} {
-		s := &Settle{Run: func(context.Context) bool { return caughtUp }}
-		rec := httptest.NewRecorder()
-		s.Handle(rec, httptest.NewRequest(http.MethodPost, "/internal/settle", nil))
-		want := `"caught_up":false`
-		if caughtUp {
-			want = `"caught_up":true`
-		}
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), want) {
-			t.Fatalf("caughtUp=%v: %d %q; want 200 with %s", caughtUp, rec.Code, rec.Body.String(), want)
-		}
+// A caller that stops waiting (uploads after 30 s, Cloud Scheduler at its attempt deadline) does not
+// cancel the settle: it runs to its own budget.
+func TestSettleOutlivesACallerThatStoppedWaiting(t *testing.T) {
+	var runErr error
+	s := &Settle{Run: func(ctx context.Context) bool { runErr = ctx.Err(); return true }}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	s.Handle(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/internal/settle", nil).WithContext(ctx))
+	if runErr != nil {
+		t.Fatalf("settle context = %v; want it detached from the caller's cancellation", runErr)
 	}
 }

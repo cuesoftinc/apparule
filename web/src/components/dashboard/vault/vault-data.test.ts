@@ -1,0 +1,94 @@
+import { describe, expect, it } from "vitest";
+import type { Measurement, MeasurementSession } from "@/models";
+import {
+  currentMeasurements,
+  isCorrection,
+  latestByName,
+  sessionReads,
+} from "./vault-data";
+
+const row = (
+  id: string,
+  name: string,
+  value_cm: number,
+  source: Measurement["source"] = "pipeline",
+): Measurement => ({
+  id,
+  session_id: "s",
+  name,
+  value_cm,
+  source,
+  confidence: source === "pipeline" ? 0.9 : null,
+});
+
+const session = (
+  id: string,
+  created_at: string,
+  measurements: Measurement[],
+): MeasurementSession => ({
+  id,
+  customer_id: "acc",
+  method: "mediapipe_2d_v2",
+  input_height_cm: 168,
+  status: "complete",
+  measurements,
+  pipeline_meta: {},
+  created_at,
+});
+
+describe("sessionReads", () => {
+  it("keeps the scan's read as the original once a correction is appended", () => {
+    const reads = sessionReads(
+      session("s", "2026-12-01T10:00:00Z", [
+        row("a", "waist", 74),
+        row("b", "bust", 92),
+        row("c", "waist", 76.5, "manual_correction"),
+      ]),
+    );
+    expect(reads.map((r) => r.name)).toEqual(["waist", "bust"]);
+    expect(reads[0]!.current.value_cm).toBe(76.5);
+    expect(isCorrection(reads[0]!.current)).toBe(true);
+    expect(reads[0]!.original?.value_cm).toBe(74);
+    expect(reads[1]!.current.value_cm).toBe(92);
+    expect(reads[1]!.original).toBeNull();
+  });
+
+  it("the latest of several corrections is the value in use", () => {
+    const [read] = sessionReads(
+      session("s", "2026-12-01T10:00:00Z", [
+        row("a", "waist", 74),
+        row("b", "waist", 75, "manual_correction"),
+        row("c", "waist", 76, "manual_correction"),
+      ]),
+    );
+    expect(read!.current.value_cm).toBe(76);
+    expect(read!.original?.value_cm).toBe(74);
+  });
+
+  it("counts a corrected measure once", () => {
+    const list = currentMeasurements(
+      session("s", "2026-12-01T10:00:00Z", [
+        row("a", "waist", 74),
+        row("b", "waist", 76, "manual_correction"),
+      ]),
+    );
+    expect(list).toHaveLength(1);
+  });
+});
+
+describe("latestByName", () => {
+  it("takes the corrected value of the newest session that has the measure", () => {
+    const newest = session("new", "2026-12-05T10:00:00Z", [
+      row("a", "waist", 74),
+      row("b", "waist", 76, "manual_correction"),
+    ]);
+    const older = session("old", "2026-11-01T10:00:00Z", [
+      row("c", "waist", 70),
+      row("d", "hip", 100),
+    ]);
+    const values = latestByName([newest, older]);
+    expect(values.get("waist")?.value_cm).toBe(76);
+    expect(values.get("waist")?.source).toBe("manual_correction");
+    expect(values.get("hip")?.value_cm).toBe(100);
+  });
+});

@@ -5,12 +5,15 @@
 // posting-optimistic (MI-18) / reply-indent. Entity-navigation rule
 // (Decided 2026-07-22): consumers pass authorHref so the avatar and
 // username are real links; gallery renders omit it.
+import { Pressable } from "./Pressable";
 import clsx from "clsx";
 import Link from "next/link";
-import { Heart } from "lucide-react";
+import { Heart } from "@/components/icons";
 import type { Comment } from "@/models";
 import { formatAgo } from "@/lib/format";
 import { Avatar } from "./Avatar";
+import { RoleBadges } from "./VerifiedBadge";
+import { useT } from "@/i18n/I18nProvider";
 
 export interface CommentRowProps {
   comment: Comment;
@@ -33,13 +36,14 @@ export function CommentRow({
   onReply,
   className,
 }: CommentRowProps) {
+  const t = useT();
   return (
     <div
       data-posting={posting || undefined}
       data-liked={comment.liked || undefined}
       className={clsx(
         "flex items-start gap-3 py-2",
-        replyIndent && "pl-11",
+        replyIndent && "ps-11",
         posting && "opacity-50",
         className,
       )}
@@ -47,7 +51,9 @@ export function CommentRow({
       {authorHref ? (
         <Link
           href={authorHref}
-          aria-label={`${comment.author.username}'s profile`}
+          aria-label={t("{username}'s profile", {
+            username: comment.author.username,
+          })}
           data-testid="comment-author-avatar"
           className="shrink-0"
         >
@@ -75,35 +81,38 @@ export function CommentRow({
           ) : (
             <span className="font-semibold">{comment.author.username}</span>
           )}{" "}
+          <RoleBadges person={comment.author} className="align-text-bottom" />{" "}
           {comment.body}
         </p>
         <div className="mt-1 flex items-center gap-4 text-micro text-text-2">
           {posting ? (
-            <span>Posting…</span>
+            <span>{t("Posting…")}</span>
           ) : (
             <>
               <time dateTime={comment.created_at}>
                 {formatAgo(comment.created_at)}
               </time>
               {comment.like_count > 0 ? (
-                <span className="tnum">{comment.like_count} likes</span>
+                <span className="tnum">
+                  {comment.like_count} {t("likes")}
+                </span>
               ) : null}
               {onReply ? (
-                <button
+                <Pressable
                   type="button"
                   onClick={onReply}
                   className="font-semibold"
                 >
-                  Reply
-                </button>
+                  {t("Reply")}
+                </Pressable>
               ) : null}
             </>
           )}
         </div>
       </div>
-      <button
+      <Pressable
         type="button"
-        aria-label={comment.liked ? "Unlike comment" : "Like comment"}
+        aria-label={comment.liked ? t("Unlike comment") : t("Like comment")}
         aria-pressed={comment.liked}
         onClick={onToggleLike}
         disabled={posting}
@@ -111,9 +120,10 @@ export function CommentRow({
       >
         <Heart
           size={14}
-          className={comment.liked ? "fill-like text-like" : undefined}
+          filled={comment.liked}
+          className={comment.liked ? "text-like" : undefined}
         />
-      </button>
+      </Pressable>
     </div>
   );
 }

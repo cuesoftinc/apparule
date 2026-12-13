@@ -1,31 +1,43 @@
 import 'package:apparule/src/core/ui/avatar.dart';
+import 'package:apparule/src/core/ui/default_avatar.dart';
+import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/pump_app.dart';
 
 void main() {
   group('Avatar', () {
-    testWidgets('renders initials when no image is provided', (tester) async {
-      await tester.pumpApp(const Avatar(name: 'Eniola Stitches'));
-      expect(find.text('ES'), findsOneWidget);
-    });
-
-    testWidgets('username separators drive the initials split', (
+    testWidgets('draws the default silhouette when no image is provided', (
       tester,
     ) async {
-      await tester.pumpApp(const Avatar(name: 'eniola.stitches'));
-      expect(find.text('ES'), findsOneWidget);
+      await tester.pumpApp(const Avatar(name: 'Aisha Garba Atelier'));
+      expect(find.byType(DefaultAvatarArt), findsOneWidget);
+      expect(find.text('AG'), findsNothing);
+    });
+
+    testWidgets('a failed photo leaves the silhouette, not a blank', (
+      tester,
+    ) async {
+      await tester.pumpApp(
+        const Avatar(
+          name: 'Aisha Garba Atelier',
+          image: AssetImage('assets/seed/dev/missing.jpg'),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(find.byType(DefaultAvatarArt), findsOneWidget);
     });
 
     testWidgets('semantics label is the name', (tester) async {
-      await tester.pumpApp(const Avatar(name: 'Eniola Stitches'));
-      expect(find.bySemanticsLabel('Eniola Stitches'), findsOneWidget);
+      await tester.pumpApp(const Avatar(name: 'Aisha Garba Atelier'));
+      expect(find.bySemanticsLabel('Aisha Garba Atelier'), findsOneWidget);
     });
 
     testWidgets('designer-verified badge is announced', (tester) async {
       await tester.pumpApp(
         const Avatar(
-          name: 'Eniola Stitches',
+          name: 'Aisha Garba Atelier',
           badge: AvatarBadge.designerVerified,
         ),
       );

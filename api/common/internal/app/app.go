@@ -4,16 +4,29 @@ package app
 
 import (
 	"context"
+	"log/slog"
+	"net/http"
 	"time"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/ads"
+	"github.com/cuesoftinc/apparule/api/common/internal/auth"
 	"github.com/cuesoftinc/apparule/api/common/internal/config"
+	"github.com/cuesoftinc/apparule/api/common/internal/hls"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
+	"github.com/cuesoftinc/apparule/api/common/internal/liveprovider"
+	"github.com/cuesoftinc/apparule/api/common/internal/mail"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
+	"github.com/cuesoftinc/apparule/api/common/internal/realtime"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
+	"github.com/cuesoftinc/apparule/api/common/internal/shipping"
+	"github.com/cuesoftinc/apparule/api/common/internal/sms"
 	"github.com/cuesoftinc/apparule/api/common/internal/storage"
 	"github.com/cuesoftinc/apparule/api/common/internal/sweep"
+	"github.com/cuesoftinc/apparule/api/common/internal/tagging"
 	"github.com/cuesoftinc/apparule/api/common/internal/ticket"
+	"github.com/cuesoftinc/apparule/api/common/internal/tryon"
+	"github.com/cuesoftinc/apparule/api/common/internal/wake"
 	"github.com/cuesoftinc/apparule/api/common/migrations"
 )
 
@@ -24,6 +37,10 @@ type App struct {
 	Limiter  *ratelimit.Limiter
 	Contract *kafka.Contract
 	Services *service.Services
+	// Apple is the Sign in with Apple client; nil where Apple is off.
+	Apple *auth.Apple
+	// Rooms is the Redis live presence; nil where Redis is off.
+	Rooms *ratelimit.Presence
 }
 
 func New(ctx context.Context, cfg *config.Config) (*App, error) {
@@ -41,17 +58,124 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 	}
 	limiter := ratelimit.New(cfg.Redis)
 	signer := ticket.NewSigner(cfg.Ticket.KeyID, cfg.Ticket.PrivateKey, cfg.Ticket.TTL)
-	return &App{
-		Config: cfg, DB: db, Store: store, Limiter: limiter, Contract: contract,
-		Services: &service.Services{DB: db, Store: store, Tickets: signer, Limiter: limiter, Config: cfg, Now: time.Now},
-	}, nil
+	var appleClient *auth.Apple
+	report := cfg.CapabilityReport()
+	services := &service.Services{DB: db, Store: store, Tickets: signer, Limiter: limiter, Config: cfg, Now: time.Now, Mailer: mailer(cfg), SMS: smsSender(cfg), Capabilities: &report}
+	if pb := cfg.Playback; pb.APIURL != "" && len(cfg.Auth.JWTSecret) >= 16 {
+		services.HLS = &hls.Gateway{Store: store, APIURL: pb.APIURL, Secret: []byte(cfg.Auth.JWTSecret), TTL: 15 * time.Minute,
+			CDN: storage.CDN{Host: pb.CDNHost, KeyName: pb.CDNKeyName, Key: pb.CDNKey}}
+	}
+	if pings := realtime.New(cfg.Redis); pings != nil {
+		services.Pings = pings
+	}
+	// Live rooms count in Redis where it is configured, else in process.
+	var rooms *ratelimit.Presence
+	if rooms = ratelimit.NewPresence(cfg.Redis, service.PresenceWindow); rooms != nil {
+		services.Presence = rooms
+	}
+	shipCfg := shipping.Config{Carrier: cfg.Shipping.Carrier, APIKey: cfg.Shipping.APIKey, APISecret: cfg.Shipping.APISecret,
+		AccountNumber: cfg.Shipping.AccountNumber, BaseURL: cfg.Shipping.BaseURL, WebhookSecret: cfg.Shipping.WebhookSecret,
+		With: map[string]shipping.Credentials{}}
+	for name, c := range cfg.Shipping.With {
+		shipCfg.With[name] = shipping.Credentials{APIKey: c.APIKey, APISecret: c.APISecret, AccountNumber: c.AccountNumber, BaseURL: c.BaseURL, WebhookSecret: c.WebhookSecret, Origins: c.Origins}
+	}
+	carrier, err := shipping.Open(shipCfg)
+	if err != nil {
+		return nil, err
+	}
+	services.Shipping = carrier
+	if u, ok := carrier.(*shipping.Router); ok && u.Unverified() {
+		slog.Warn("a shipping carrier adapter has not been run against the live carrier", "step", "startup", "carriers", cfg.Shipping.Carrier, "unverified", u.UnverifiedNames())
+	}
+	if cfg.LiveSigning.KeyID != "" || cfg.LiveSigning.PEM != "" {
+		signer, err := liveprovider.NewSigner(cfg.LiveSigning.KeyID, cfg.LiveSigning.PEM)
+		if err != nil {
+			return nil, err
+		}
+		services.LiveSigner = signer
+	}
+	if cfg.Tagging.Enabled() {
+		services.Tagger = &tagging.Tagger{Model: tagging.NewClaude(cfg.Tagging.APIKey, cfg.Tagging.Model, "", nil)}
+	}
+	if cfg.TryOn.URL != "" {
+		services.TryOnFitter = tryon.NewAuthenticated(cfg.TryOn.URL)
+	}
+	if cfg.Wake.Live != "" {
+		live, waker := cfg.Wake.Live, wake.New()
+		services.LiveWebhook = func(ctx context.Context, body []byte, auth http.Header) (*wake.Answer, error) {
+			header := auth.Clone()
+			header.Set("Content-Type", "application/json")
+			return waker.Forward(ctx, live, "/webhook", body, header, 20*time.Second)
+		}
+	}
+	services.Ads = adsDeps(cfg, limiter)
+	services.Slotter = service.NewAdsSlotter(services)
+	services.ServeCampaign = services.ServeCampaignOf
+	// The server signs in with Apple and the retention job revokes Apple on
+	// purge, so both get the client.
+	if cfg.Auth.AppleEnabled() {
+		apple, err := auth.NewApple(auth.AppleConfig{
+			ClientID: cfg.Auth.AppleClientID, TeamID: cfg.Auth.AppleTeamID, KeyID: cfg.Auth.AppleKeyID,
+			PrivateKey: cfg.Auth.ApplePrivateKey, RedirectURI: cfg.Auth.AppleRedirectURI,
+			BaseURL: cfg.Auth.AppleAuthBaseURL, Audiences: cfg.Auth.AppleAudiences,
+		})
+		if err != nil {
+			return nil, err
+		}
+		services.Apple, appleClient = apple, apple
+	}
+	return &App{Config: cfg, DB: db, Store: store, Limiter: limiter, Contract: contract, Services: services, Apple: appleClient, Rooms: rooms}, nil
+}
+
+// adsDeps wires the ads domain's outside parts. Without Redis nothing is
+// counted or served (fails closed); without a moderation URL nothing is submitted.
+func adsDeps(cfg *config.Config, limiter *ratelimit.Limiter) service.AdsDeps {
+	var deps service.AdsDeps
+	if client, prefix := limiter.Client(); client != nil {
+		deps.Counters = ads.NewRedis(client, prefix)
+	}
+	deps.Serve = ads.NewSigner(cfg.Ticket.PrivateKey)
+	if cfg.Ads.ModerationURL != "" {
+		deps.Policy = service.NewAdPolicyHTTP(cfg.Ads.ModerationURL)
+	}
+	return deps
+}
+
+// mailer is Brevo when its key is set, the logging stub only when a local run
+// asks for it with MAIL_LOG_ONLY, and nothing otherwise: a deployment never
+// logs a sign-in code, and without a sender email sign-in answers that it is
+// unavailable.
+func mailer(cfg *config.Config) mail.Sender {
+	switch {
+	case cfg.Mail.BrevoAPIKey != "":
+		return mail.NewBrevo(cfg.Mail.BrevoAPIKey, cfg.Mail.BrevoFromEmail, cfg.Mail.BrevoFromName, cfg.Mail.BrevoURL)
+	case cfg.Mail.LogOnly && !cfg.OnCloudRun:
+		return mail.Log{}
+	}
+	return nil
+}
+
+// smsSender is Brevo's transactional SMS when the Brevo key is set, and nothing
+// otherwise: phone sign-in then answers that it is unavailable and
+// /auth/providers does not report phone.
+func smsSender(cfg *config.Config) sms.Sender {
+	if cfg.Mail.BrevoAPIKey == "" {
+		return nil
+	}
+	return sms.NewBrevo(cfg.Mail.BrevoAPIKey, cfg.Mail.BrevoSMSSender, cfg.Mail.BrevoSMSURL)
 }
 
 // Jobs is the job map for cmd/jobs (withMigrate) and POST /internal/jobs/{name}.
 // settle is what the captures job runs after its sweep to publish the outbox
 // and drain the consumers; nil where a running server does that itself.
 func (a *App) Jobs(withMigrate bool, settle func(context.Context)) map[string]func(context.Context) error {
-	sweeper := &sweep.Sweeper{DB: a.DB, Store: a.Store, Services: a.Services, Now: time.Now, Settle: settle, Limits: a.Config.Limits}
+	// A scheduled job answers inside 50 s, so retention stops starting accounts
+	// at 40 s and resumes next run; the manual runner has no deadline.
+	budget := 40 * time.Second
+	if withMigrate {
+		budget = 0
+	}
+	sweeper := &sweep.Sweeper{DB: a.DB, Store: a.Store, Services: a.Services, Now: time.Now, Settle: settle, Limits: a.Config.Limits, Budget: budget}
 	jobs := sweeper.Jobs()
 	if withMigrate {
 		jobs["migrate"] = func(ctx context.Context) error { return migrations.Apply(ctx, a.DB.Pool) }
@@ -62,4 +186,7 @@ func (a *App) Jobs(withMigrate bool, settle func(context.Context)) map[string]fu
 func (a *App) Close() {
 	a.DB.Close()
 	_ = a.Limiter.Close()
+	if a.Rooms != nil {
+		_ = a.Rooms.Close()
+	}
 }

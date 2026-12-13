@@ -4,7 +4,8 @@
 // removable. Removable renders a trailing ✕ affordance (filter chips, tags).
 import { type ButtonHTMLAttributes } from "react";
 import clsx from "clsx";
-import { X } from "lucide-react";
+import { X } from "@/components/icons";
+import { useT } from "@/i18n/I18nProvider";
 
 export type ChipKind = "default" | "selected" | "removable";
 
@@ -18,13 +19,12 @@ export interface ChipProps extends Omit<
   onRemove?: () => void;
 }
 
-// Figma master (41:19): 13px semibold label; selected = solid text-token
-// fill (reads as active filter, not an action). whitespace-nowrap: a chip
+// Figma master (48:1065): 12px semibold label; selected = accent fill. whitespace-nowrap: a chip
 // is a fixed-height pill — wrapped labels clip out of it in constrained
 // rows (walkthrough mini-screens).
 const PILL_CLASSES = [
-  "inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-pill border px-3 text-caption font-semibold",
-  "transition-colors duration-120 ease-standard motion-reduce:transition-none",
+  "inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-pill border px-3 text-micro font-semibold",
+  "transition-[color,background-color,border-color,transform] duration-120 ease-standard motion-reduce:transition-none",
 ];
 
 export function Chip({
@@ -35,6 +35,7 @@ export function Chip({
   disabled,
   ...rest
 }: ChipProps) {
+  const t = useT();
   if (kind === "removable") {
     // Removable = two REAL buttons in a pill container — a button may not
     // own interactive descendants, and the ✕ must be keyboard-reachable
@@ -61,16 +62,16 @@ export function Chip({
         </button>
         <button
           type="button"
-          aria-label={`Remove ${label}`}
+          aria-label={t("Remove {label}", { label: label })}
           disabled={disabled}
           onClick={(e) => {
             e.stopPropagation();
             if (disabled) return;
             onRemove?.();
           }}
-          className="-mr-1 grid size-4 place-items-center rounded-pill text-text-2 hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
+          className="-me-1 grid size-4 place-items-center rounded-pill text-text-2 hover:text-text disabled:cursor-not-allowed disabled:opacity-40"
         >
-          <X size={14} strokeWidth={2.5} />
+          <X size={14} />
         </button>
       </span>
     );
@@ -79,13 +80,14 @@ export function Chip({
     <button
       type="button"
       data-kind={kind}
-      aria-pressed={kind === "selected" || undefined}
+      aria-pressed={kind === "selected"}
       disabled={disabled}
       className={clsx(
         PILL_CLASSES,
         kind === "selected"
-          ? "border-transparent bg-text text-bg"
-          : "border-border bg-bg-elev text-text",
+          ? "border-transparent bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100"
+          : "border-border bg-bg-elev text-text hover:bg-hover active:bg-pressed",
+        "cursor-pointer",
         "disabled:cursor-not-allowed disabled:opacity-40",
         className,
       )}

@@ -23,6 +23,7 @@ import (
 	"github.com/segmentio/kafka-go/sasl/scram"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/config"
+	"github.com/cuesoftinc/apparule/api/common/internal/metrics"
 )
 
 // Events (system-design.md §5.3): the envelope's type, and the schema its
@@ -30,6 +31,7 @@ import (
 const (
 	EventCaptureUploaded       = "apparule.capture.uploaded"
 	EventMediaUploaded         = "apparule.media.uploaded"
+	EventModerationDecided     = "apparule.moderation.decided"
 	EventCaptureReady          = "apparule.capture.ready"
 	EventOrdersTransition      = "apparule.orders.transition"
 	EventPaymentsProviderEvent = "apparule.payments.provider_event"
@@ -38,6 +40,28 @@ const (
 	EventNotificationsCreated  = "apparule.notifications.created"
 	EventCaptureMeasured       = "apparule.capture.measured"
 	EventPaymentsOutcome       = "apparule.payments.outcome"
+
+	// The social set (docs/social-contract.md): transcoding, live channels, ads.
+	EventMediaTranscodeRequested = "apparule.media.transcode_requested"
+	EventMediaTranscodeResult    = "apparule.media.transcode_result"
+	EventLiveRequested           = "apparule.live.requested"
+	EventLiveState               = "apparule.live.state"
+	EventAdsSpendBatch           = "apparule.ads.spend_batch"
+	EventAdsCampaignState        = "apparule.ads.campaign_state"
+	EventAdsRefundRequested      = "apparule.ads.refund_requested"
+
+	// Post to 3D and Try On: a 3D garment made from a post or a sketch.
+	EventTryOnGarmentRequested = "apparule.tryon.garment_requested"
+	EventTryOnGarmentResult    = "apparule.tryon.garment_result"
+
+	// Try On pictures (R59): one photo-realistic render of a shopper in a look.
+	EventTryOnRenderRequested = "apparule.tryon.render_requested"
+	EventTryOnRenderResult    = "apparule.tryon.render_result"
+
+	EventBodyMeshRequested = "apparule.body.mesh_requested"
+	EventBodyMeshResult    = "apparule.body.mesh_result"
+	// Post categories (R120): common reads a published post's pictures into tags itself.
+	EventSocialPostTagRequested = "apparule.social.post_tag_requested"
 )
 
 // Topics are the lanes of the CueLABS shared message bus, which every
@@ -56,6 +80,7 @@ const Product = "apparule."
 var TopicFor = map[string]string{
 	EventCaptureUploaded:       TopicUploads,
 	EventMediaUploaded:         TopicUploads,
+	EventModerationDecided:     TopicUploads,
 	EventCaptureReady:          TopicRequests,
 	EventOrdersTransition:      TopicRequests,
 	EventPaymentsProviderEvent: TopicRequests,
@@ -64,6 +89,24 @@ var TopicFor = map[string]string{
 	EventNotificationsCreated:  TopicRequests,
 	EventCaptureMeasured:       TopicResults,
 	EventPaymentsOutcome:       TopicResults,
+
+	EventMediaTranscodeRequested: TopicRequests,
+	EventMediaTranscodeResult:    TopicResults,
+	EventLiveRequested:           TopicRequests,
+	EventLiveState:               TopicResults,
+	EventAdsSpendBatch:           TopicRequests,
+	EventAdsCampaignState:        TopicResults,
+	EventAdsRefundRequested:      TopicRequests,
+
+	EventTryOnGarmentRequested: TopicRequests,
+	EventTryOnGarmentResult:    TopicResults,
+
+	EventTryOnRenderRequested: TopicRequests,
+	EventTryOnRenderResult:    TopicResults,
+
+	EventBodyMeshRequested:      TopicRequests,
+	EventBodyMeshResult:         TopicResults,
+	EventSocialPostTagRequested: TopicRequests,
 }
 
 // Producers send envelopeVersion; consumers accept supportedMajor only.
@@ -149,6 +192,13 @@ func NewProducer(cfg config.Kafka, contract *Contract, blobs Blobs) (*Producer, 
 
 func (p *Producer) Close() error { return p.writer.Close() }
 
+// Warm opens the producer's broker connections with a metadata read on the writer's own transport.
+func (p *Producer) Warm(ctx context.Context) error {
+	c := &kgo.Client{Addr: p.writer.Addr, Transport: p.writer.Transport, Timeout: 10 * time.Second}
+	_, err := c.Metadata(ctx, &kgo.MetadataRequest{})
+	return err
+}
+
 // Message builds a validated envelope for an event, addressed to its lane.
 // The data goes to compute/ in storage and the message carries the pointer:
 // every product can read the lanes (shared-messaging.md rule 3). requestID
@@ -163,7 +213,7 @@ func (p *Producer) Message(ctx context.Context, event, key, requestID string, da
 	}
 	env := Envelope{Type: event, Version: envelopeVersion, ID: uuid.NewString(), ProducedAt: time.Now().UTC().Format(time.RFC3339Nano),
 		RequestID: requestID}
-	objKey := fmt.Sprintf("%s/compute/%s.json", p.blobs.Prefix(), env.ID)
+	objKey := fmt.Sprintf("%s/%s.json", payloadPrefix(p.blobs.Prefix(), event), env.ID)
 	if err := p.blobs.Put(ctx, objKey, data, "application/json"); err != nil {
 		return kgo.Message{}, err
 	}
@@ -178,6 +228,15 @@ func (p *Producer) Message(ctx context.Context, event, key, requestID string, da
 	return kgo.Message{Topic: topic, Key: []byte(key), Value: raw}, nil
 }
 
+// payloadPrefix is where an event's payload object waits: the live lane has its own folder, so the live
+// provider's account never needs the other jobs' payloads.
+func payloadPrefix(root, event string) string {
+	if strings.HasPrefix(event, "apparule.live.") {
+		return root + "/compute/live"
+	}
+	return root + "/compute"
+}
+
 func (p *Producer) Write(ctx context.Context, msgs ...kgo.Message) error {
 	return p.writer.WriteMessages(ctx, msgs...)
 }
@@ -189,6 +248,27 @@ type Handler func(ctx context.Context, data json.RawMessage) error
 // Failure records, where the handler's domain allows, a message whose
 // handler kept failing; the message is then committed (rule 10).
 type Failure func(ctx context.Context, data json.RawMessage, cause error) error
+
+// DeadMessage identifies a message the consumer gave up on. Envelope is the
+// raw message, which carries ids and a pointer to the payload, never the
+// payload; the store keeps it only when it is small valid JSON.
+type DeadMessage struct {
+	Topic, Event, RequestID string
+	Envelope                []byte
+	Cause                   error
+	Attempts                int
+}
+
+// DeadLetter stores a DeadMessage durably; an error means it is not stored
+// yet, and one wrapping ErrUnstorable means this message can never be stored.
+type DeadLetter func(ctx context.Context, m DeadMessage) error
+
+// ErrUnstorable marks a DeadLetter failure that retrying cannot cure, such as
+// a value the database refuses.
+var ErrUnstorable = errors.New("message cannot be stored")
+
+// SetDeadLetter sets where a message that can never be handled is kept.
+func (c *Consumer) SetDeadLetter(d DeadLetter) { c.dead = d }
 
 type requestIDKey struct{}
 
@@ -230,13 +310,24 @@ type Consumer struct {
 	blobs    Blobs
 	attempts int
 	backoff  time.Duration
-	running  atomic.Bool
-	// draining keeps two settles from fetching on one reader at once.
-	draining sync.Mutex
+	// keepAttempts and keepBudget cap how long keep retries a store that is
+	// away; zero uses keepAttemptsMax and keepBudgetMax.
+	keepAttempts int
+	keepBudget   time.Duration
+	// dead receives a message that can never be handled, so it is kept
+	// instead of dropped; nil only where nothing stores it.
+	dead    DeadLetter
+	running atomic.Bool
+	// drainSlot keeps two settles from fetching on one reader at once; a settle waits for it no longer than its budget.
+	drainSlot     chan struct{}
+	drainSlotOnce sync.Once
 	// idle overrides drainIdle (tests).
 	idle time.Duration
 	// caughtUp answers whether the group has committed everything on the topic.
 	caughtUp func(ctx context.Context) (bool, error)
+	// lastLag is the lag the latest check read; lagKnown is false until one has.
+	lastLag  atomic.Int64
+	lagKnown atomic.Bool
 }
 
 func NewConsumer(cfg config.Kafka, group, topic string, handlers map[string]Handler, failures map[string]Failure, contract *Contract, blobs Blobs) (*Consumer, error) {
@@ -262,12 +353,22 @@ func NewConsumer(cfg config.Kafka, group, topic string, handlers map[string]Hand
 	return c, nil
 }
 
+// Topic is the topic the consumer reads.
+func (c *Consumer) Topic() string { return c.topic }
+
+// Warm opens the consumer's broker and group-coordinator connections by reading the lag once.
+func (c *Consumer) Warm(ctx context.Context) error {
+	_, err := c.Lag(ctx)
+	return err
+}
+
 func (c *Consumer) Running() bool { return c.running.Load() }
 
 // Run blocks until ctx ends; nothing else stops it.
 func (c *Consumer) Run(ctx context.Context) error {
 	c.running.Store(true)
 	defer func() { c.running.Store(false); _ = c.reader.Close() }()
+	failed := 0
 	for {
 		msg, err := c.reader.FetchMessage(ctx)
 		if err != nil {
@@ -275,11 +376,13 @@ func (c *Consumer) Run(ctx context.Context) error {
 				return nil
 			}
 			slog.Warn("fetch failed; retrying", "topic", c.topic, "error", err)
-			if !sleep(ctx, c.backoff) {
+			if !sleep(ctx, fetchBackoff(c.backoff, failed)) {
 				return nil
 			}
+			failed++
 			continue
 		}
+		failed = 0
 		if !c.process(ctx, msg.Offset, msg.Value) {
 			return nil // ctx ended mid-work: leave the offset for redelivery
 		}
@@ -297,21 +400,28 @@ const drainIdle = 2 * time.Second
 // whether it caught up. While Run consumes (CPU always allocated) it only
 // waits for Run to catch up.
 func (c *Consumer) Drain(ctx context.Context, budget time.Duration) (bool, error) {
+	defer c.reportLag()
 	if c.Running() {
 		if err := c.WaitCaughtUp(ctx, budget); err != nil {
 			return false, err
 		}
 		return true, nil
 	}
-	c.draining.Lock()
-	defer c.draining.Unlock()
 	bctx, cancel := context.WithTimeout(ctx, budget)
 	defer cancel()
+	c.drainSlotOnce.Do(func() { c.drainSlot = make(chan struct{}, 1) })
+	select {
+	case c.drainSlot <- struct{}{}:
+		defer func() { <-c.drainSlot }()
+	case <-bctx.Done():
+		return false, nil // another settle held the reader for the whole budget
+	}
 	idle := c.idle
 	if idle == 0 {
 		idle = drainIdle
 	}
 	var lastErr error
+	failed := 0
 	for {
 		ok, err := c.caughtUp(bctx)
 		if err == nil && ok {
@@ -325,6 +435,7 @@ func (c *Consumer) Drain(ctx context.Context, budget time.Duration) (bool, error
 		stop()
 		switch {
 		case err == nil:
+			failed = 0
 			if !c.process(ctx, msg.Offset, msg.Value) {
 				return false, nil // ctx ended mid-work: leave the offset for redelivery
 			}
@@ -338,9 +449,10 @@ func (c *Consumer) Drain(ctx context.Context, budget time.Duration) (bool, error
 		default:
 			lastErr = err
 			slog.Warn("fetch failed; retrying", "topic", c.topic, "error", err)
-			if !sleep(bctx, c.backoff) {
+			if !sleep(bctx, fetchBackoff(c.backoff, failed)) {
 				return false, lastErr
 			}
+			failed++
 		}
 	}
 }
@@ -348,12 +460,20 @@ func (c *Consumer) Drain(ctx context.Context, budget time.Duration) (bool, error
 // CaughtUp reports whether the group has committed every message now on
 // the topic, across all partitions and whichever instance holds them.
 func (c *Consumer) CaughtUp(ctx context.Context) (bool, error) {
+	lag, err := c.Lag(ctx)
+	return err == nil && lag == 0, err
+}
+
+// Lag is how many messages on the topic the group has not committed, summed
+// across all partitions. The last value read is what Drain reports as the
+// consumer-lag metric.
+func (c *Consumer) Lag(ctx context.Context) (int64, error) {
 	meta, err := c.client.Metadata(ctx, &kgo.MetadataRequest{Topics: []string{c.topic}})
 	if err != nil {
-		return false, err
+		return 0, err
 	}
 	if len(meta.Topics) != 1 || meta.Topics[0].Error != nil {
-		return false, fmt.Errorf("metadata for %s: %v", c.topic, meta.Topics)
+		return 0, fmt.Errorf("metadata for %s: %v", c.topic, meta.Topics)
 	}
 	ids := make([]int, 0, len(meta.Topics[0].Partitions))
 	reqs := make([]kgo.OffsetRequest, 0, 2*len(meta.Topics[0].Partitions))
@@ -363,35 +483,47 @@ func (c *Consumer) CaughtUp(ctx context.Context) (bool, error) {
 	}
 	offsets, err := c.client.ListOffsets(ctx, &kgo.ListOffsetsRequest{Topics: map[string][]kgo.OffsetRequest{c.topic: reqs}})
 	if err != nil {
-		return false, err
+		return 0, err
 	}
 	committed, err := c.client.OffsetFetch(ctx, &kgo.OffsetFetchRequest{GroupID: c.group, Topics: map[string][]int{c.topic: ids}})
 	if err != nil {
-		return false, err
+		return 0, err
 	}
 	if committed.Error != nil {
-		return false, committed.Error
+		return 0, committed.Error
 	}
 	at := map[int]int64{}
 	for _, p := range committed.Topics[c.topic] {
 		if p.Error != nil {
-			return false, p.Error
+			return 0, p.Error
 		}
 		at[p.Partition] = p.CommittedOffset
 	}
+	var lag int64
 	for _, p := range offsets.Topics[c.topic] {
 		if p.Error != nil {
-			return false, p.Error
+			return 0, p.Error
 		}
 		next, ok := at[p.Partition]
 		if !ok || next < 0 {
 			next = p.FirstOffset // never committed: the group starts at the first offset
 		}
 		if next < p.LastOffset {
-			return false, nil
+			lag += p.LastOffset - next
 		}
 	}
-	return true, nil
+	c.lastLag.Store(lag)
+	c.lagKnown.Store(true)
+	return lag, nil
+}
+
+// reportLag emits the last lag a check read, once per drain, as the lane's
+// consumer-lag gauge; nothing is emitted before a check has read one.
+func (c *Consumer) reportLag() {
+	if !c.lagKnown.Load() {
+		return
+	}
+	metrics.Gauge(metrics.ConsumerLag, float64(c.lastLag.Load()), "lane:"+c.topic, "group:"+c.group)
 }
 
 // WaitCaughtUp polls CaughtUp until it holds or max passes.
@@ -421,16 +553,16 @@ func (c *Consumer) process(ctx context.Context, offset int64, raw []byte) bool {
 	}
 	if err != nil {
 		// Can never succeed; never log the payload (never-log list).
-		slog.Error("dropping invalid message", "topic", c.topic, "offset", offset, "error", err)
-		return true
+		slog.Error("dead-lettering invalid message", "topic", c.topic, "offset", offset, "error", err)
+		return c.keep(ctx, DeadMessage{Topic: c.topic, Event: typeOf(raw), Envelope: raw, Cause: err, Attempts: 1})
 	}
 	ctx = WithRequestID(ctx, env.RequestID)
 	var data json.RawMessage
 	for attempt := 1; ; attempt++ {
 		data, err = c.load(ctx, env)
 		if errors.Is(err, ErrContract) {
-			slog.Error("dropping invalid message", "topic", c.topic, "event", env.Type, "offset", offset, "request_id", env.RequestID, "error", err)
-			return true
+			slog.Error("dead-lettering invalid message", "topic", c.topic, "event", env.Type, "offset", offset, "request_id", env.RequestID, "error", err)
+			return c.keep(ctx, DeadMessage{Topic: c.topic, Event: env.Type, RequestID: env.RequestID, Envelope: raw, Cause: err, Attempts: attempt})
 		}
 		if err == nil {
 			if err = c.handlers[env.Type](ctx, data); err == nil {
@@ -449,14 +581,86 @@ func (c *Consumer) process(ctx context.Context, offset int64, raw []byte) bool {
 			return false
 		}
 	}
-	slog.Error("handler kept failing; recorded and skipped", "topic", c.topic, "event", env.Type, "offset", offset,
+	slog.Error("handler kept failing; dead-lettered and skipped", "topic", c.topic, "event", env.Type, "offset", offset,
 		"request_id", env.RequestID, "attempts", c.attempts, "error", err)
 	if fail := c.failures[env.Type]; fail != nil && data != nil {
 		if ferr := fail(ctx, data, err); ferr != nil {
 			slog.Error("recording the failure failed", "event", env.Type, "offset", offset, "request_id", env.RequestID, "error", ferr)
 		}
 	}
-	return ctx.Err() == nil
+	return c.keep(ctx, DeadMessage{Topic: c.topic, Event: env.Type, RequestID: env.RequestID, Envelope: raw, Cause: err, Attempts: c.attempts})
+}
+
+const (
+	keepAttemptsMax = 10
+	keepBudgetMax   = 2 * time.Minute
+)
+
+// keep stores a dead message and reports whether its offset may be committed.
+// A store that is away is retried, by count and by time, because committing
+// first would lose the message. One that refuses the message for good is tried
+// once more with the envelope left out; if that is refused too, or the retries
+// run out, the message is logged by identifiers only and committed, so one
+// poison message never stalls the lane.
+func (c *Consumer) keep(ctx context.Context, m DeadMessage) bool {
+	if c.dead == nil {
+		return ctx.Err() == nil
+	}
+	attempts, budget := c.keepAttempts, c.keepBudget
+	if attempts == 0 {
+		attempts = keepAttemptsMax
+	}
+	if budget == 0 {
+		budget = keepBudgetMax
+	}
+	started := time.Now()
+	for attempt := 1; ; attempt++ {
+		err := c.dead(ctx, m)
+		if err == nil {
+			return true
+		}
+		if ctx.Err() != nil {
+			return false
+		}
+		if errors.Is(err, ErrUnstorable) && m.Envelope != nil {
+			m.Envelope = nil
+			continue
+		}
+		if errors.Is(err, ErrUnstorable) || attempt >= attempts || time.Since(started) > budget {
+			slog.Error("dead message not stored; committed without it", "topic", m.Topic, "event", m.Event, "request_id", m.RequestID,
+				"attempts", attempt, "unstorable", errors.Is(err, ErrUnstorable))
+			return true
+		}
+		slog.Error("keeping the dead message failed; retrying", "topic", m.Topic, "event", m.Event, "request_id", m.RequestID, "error", err)
+		if !sleep(ctx, min(time.Duration(attempt)*c.backoff, 30*time.Second)) {
+			return false
+		}
+	}
+}
+
+// typeOf is the envelope type of a raw message, "" when unreadable.
+func typeOf(raw []byte) string {
+	var head struct {
+		Type string `json:"type"`
+	}
+	_ = json.Unmarshal(raw, &head)
+	return head.Type
+}
+
+// fetchMaxBackoff caps the wait between failed fetches.
+const fetchMaxBackoff = 8 * time.Second
+
+// fetchBackoff is the wait after the failed-th failed fetch in a row: base, then doubling to fetchMaxBackoff, so a
+// broker that cannot be dialled is not redialled every second from every lane (each unanswered dial holds one of the
+// instance's few NAT ports for 30 s, and a retry storm keeps them all taken).
+func fetchBackoff(base time.Duration, failed int) time.Duration {
+	if failed < 0 {
+		failed = 0
+	}
+	if failed > 8 {
+		failed = 8
+	}
+	return min(base<<failed, max(fetchMaxBackoff, base))
 }
 
 func sleep(ctx context.Context, d time.Duration) bool {

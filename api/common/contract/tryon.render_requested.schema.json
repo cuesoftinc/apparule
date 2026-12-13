@@ -1,0 +1,292 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apparule.cuesoft.io/contract/tryon.render_requested.schema.json",
+  "title": "apparule.tryon.render_requested",
+  "description": "common (outbox) -> api/tryon, on cuelabs.requests. Make one photo-realistic picture of a person. purpose try_on: the shopper wearing a look, a virtual try-on from the post photo onto the shopper's own photo (person.kind photo, person.key the storage key of that photo) or onto a render of their 3D body (person.kind body, person.key an opaque id of the measure set, never a storage key; measures and look say how to draw it: the shopper's own chosen body look, never a default person). purpose portrait (the Measure tab's body panel): the shopper's own photo in the worker's stock fitted base clothing picked by wearer; person.kind is photo, post_id and every garment field are null. Carries storage keys in common's bucket, never bytes. The picture is private to account_id. Key: job id.",
+  "type": "object",
+  "required": [
+    "job_id",
+    "purpose",
+    "post_id",
+    "account_id",
+    "person",
+    "garment_image_key",
+    "garment_glb_key",
+    "fabric_id",
+    "colour_id",
+    "colour_hex",
+    "measures",
+    "look",
+    "wearer"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "job_id": {
+      "$ref": "defs.schema.json#/$defs/id"
+    },
+    "purpose": {
+      "enum": [
+        "try_on",
+        "portrait"
+      ]
+    },
+    "post_id": {
+      "oneOf": [
+        {
+          "$ref": "defs.schema.json#/$defs/id"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "account_id": {
+      "$ref": "defs.schema.json#/$defs/id"
+    },
+    "person": {
+      "type": "object",
+      "required": [
+        "kind",
+        "key"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "photo",
+            "body"
+          ]
+        },
+        "key": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "garment_image_key": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "description": "Storage key of the post photo to take the garment from; null for a portrait."
+    },
+    "garment_glb_key": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "description": "Storage key of the post's 3D garment, when it has one."
+    },
+    "fabric_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "maxLength": 40
+    },
+    "colour_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "maxLength": 40
+    },
+    "colour_hex": {
+      "oneOf": [
+        {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "measures": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "height",
+            "bust",
+            "waist",
+            "hips"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "height": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "bust": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "waist": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "hips": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The shopper's latest vault values in cm for a body render; null for a photo."
+    },
+    "wearer": {
+      "enum": [
+        "female",
+        "male"
+      ],
+      "description": "Whom the garment is cut for (the garment_3d wearer)."
+    },
+    "look": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "sex",
+            "hair",
+            "hair_colour",
+            "skin_tone"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "sex": {
+              "enum": [
+                "female",
+                "male"
+              ]
+            },
+            "hair": {
+              "type": "string",
+              "minLength": 1
+            },
+            "hair_colour": {
+              "type": "string",
+              "minLength": 1
+            },
+            "skin_tone": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The body look the shopper chose (sex from their measurement template, hair style and colour, skin tone) for a body render; null for a photo and for a portrait."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "purpose": {
+            "const": "portrait"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "post_id": {
+            "type": "null"
+          },
+          "garment_image_key": {
+            "type": "null"
+          },
+          "garment_glb_key": {
+            "type": "null"
+          },
+          "fabric_id": {
+            "type": "null"
+          },
+          "colour_id": {
+            "type": "null"
+          },
+          "colour_hex": {
+            "type": "null"
+          },
+          "measures": {
+            "type": "null"
+          },
+          "person": {
+            "properties": {
+              "kind": {
+                "const": "photo"
+              }
+            }
+          },
+          "look": {
+            "type": "null"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "post_id": {
+            "type": "string"
+          },
+          "garment_image_key": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "purpose": {
+            "const": "try_on"
+          },
+          "person": {
+            "properties": {
+              "kind": {
+                "const": "body"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "measures": {
+            "type": "object"
+          },
+          "look": {
+            "type": "object"
+          }
+        }
+      },
+      "else": {
+        "if": {
+          "properties": {
+            "purpose": {
+              "const": "try_on"
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "measures": {
+              "type": "null"
+            },
+            "look": {
+              "type": "null"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

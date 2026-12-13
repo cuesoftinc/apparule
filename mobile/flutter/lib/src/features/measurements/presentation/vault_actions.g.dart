@@ -14,6 +14,7 @@ part of 'vault_actions.dart';
 ///
 /// DECLARED invalidation fan-out — save/delete ⇒
 ///   · [vaultViewModelProvider] (C7 list),
+///   · [vaultHistoryProvider] (the History sheet's paged list),
 ///   · [profileViewModelProvider] (C9 header's MI-11 freshness ring —
 ///     D16: the ring must re-derive after every capture/delete).
 /// The two-surface contract test pins this list; extending the fan-out
@@ -31,6 +32,7 @@ final vaultActionsProvider = VaultActionsProvider._();
 ///
 /// DECLARED invalidation fan-out — save/delete ⇒
 ///   · [vaultViewModelProvider] (C7 list),
+///   · [vaultHistoryProvider] (the History sheet's paged list),
 ///   · [profileViewModelProvider] (C9 header's MI-11 freshness ring —
 ///     D16: the ring must re-derive after every capture/delete).
 /// The two-surface contract test pins this list; extending the fan-out
@@ -45,6 +47,7 @@ final class VaultActionsProvider extends $NotifierProvider<VaultActions, void> {
   ///
   /// DECLARED invalidation fan-out — save/delete ⇒
   ///   · [vaultViewModelProvider] (C7 list),
+  ///   · [vaultHistoryProvider] (the History sheet's paged list),
   ///   · [profileViewModelProvider] (C9 header's MI-11 freshness ring —
   ///     D16: the ring must re-derive after every capture/delete).
   /// The two-surface contract test pins this list; extending the fan-out
@@ -79,7 +82,7 @@ final class VaultActionsProvider extends $NotifierProvider<VaultActions, void> {
   }
 }
 
-String _$vaultActionsHash() => r'2aed595a09196a064c58b499925d5ecad32f6bbd';
+String _$vaultActionsHash() => r'150296648f6e07e960e00cd18a6f8382ba13cea9';
 
 /// The vault mutation façade (the interaction audit's CLASS 1 lock):
 /// every session save/delete routes through here, and ONLY here —
@@ -87,6 +90,7 @@ String _$vaultActionsHash() => r'2aed595a09196a064c58b499925d5ecad32f6bbd';
 ///
 /// DECLARED invalidation fan-out — save/delete ⇒
 ///   · [vaultViewModelProvider] (C7 list),
+///   · [vaultHistoryProvider] (the History sheet's paged list),
 ///   · [profileViewModelProvider] (C9 header's MI-11 freshness ring —
 ///     D16: the ring must re-derive after every capture/delete).
 /// The two-surface contract test pins this list; extending the fan-out

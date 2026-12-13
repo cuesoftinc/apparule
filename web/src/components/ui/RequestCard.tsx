@@ -1,140 +1,112 @@
 "use client";
 
-// RequestCard — design.md §3/§8.2: outfit thumb · status pill (×10 states,
-// MI-14) · designer/customer (role view) · price · next-action button.
-// As-built fix (2026-07-18 QA): the title truncates to 1 line so the price
-// is always visible.
+// RequestCard — Figma Order Card: 64 px outfit thumb, title, "Designer ·
+// name" (or "Customer ·" for the designer), price and the status badge. The
+// whole card opens the order. A card whose content is 448 px or wider (a tablet list, a wide
+// pane) lays its text out as one row, the price and the badge together at
+// the right, so the badge never stands apart from the order it belongs to.
+// `selected` marks the order open in the pane beside the list (from 880).
 import clsx from "clsx";
 import Image from "next/image";
-import type { CommissionRequest, OrderStatus } from "@/models";
-import { formatNaira } from "@/lib/format";
-import { Button } from "./Button";
+import Link from "next/link";
+import type { CommissionRequest } from "@/models";
+import { formatMoney, type MoneyOptions } from "@/lib/format";
+import { SELECTED_ROW } from "./selected-row";
 import { StatusPill } from "./StatusPill";
+import { useT } from "@/i18n/I18nProvider";
 
 export type RequestCardRole = "customer" | "designer";
 
-/** Next action per role per state — the full ×10 matrix drawn in the
- * RequestCard masters (53:614); `primary` actions paint the gradient. */
-const NEXT_ACTION: Record<
-  RequestCardRole,
-  Partial<Record<OrderStatus, { label: string; primary?: boolean }>>
-> = {
-  customer: {
-    requested: { label: "Cancel request" },
-    quoted: { label: "Pay", primary: true },
-    paid: { label: "View order" },
-    in_progress: { label: "View updates" },
-    shipped: { label: "Confirm delivery", primary: true },
-    delivered: { label: "View order" },
-    refunded: { label: "View details" },
-    declined: { label: "Find similar" },
-    disputed: { label: "View dispute" },
-    cancelled: { label: "View details" },
-  },
-  designer: {
-    requested: { label: "Send quote", primary: true },
-    quoted: { label: "Edit quote" },
-    paid: { label: "Start work", primary: true },
-    in_progress: { label: "Mark shipped", primary: true },
-    shipped: { label: "Add tracking" },
-    delivered: { label: "View payout" },
-    refunded: { label: "View details" },
-    declined: { label: "View request" },
-    disputed: { label: "Respond", primary: true },
-    cancelled: { label: "View details" },
-  },
-};
-
-export interface RequestCardProps {
+export interface RequestCardProps extends MoneyOptions {
   order: CommissionRequest;
   role: RequestCardRole;
-  onOpen?: () => void;
-  onAction?: (actionLabel: string) => void;
+  /** Link target; without it the card is plain content (the order summary). */
+  href?: string;
+  /** The order open beside the list (shown from 880, where they sit together). */
+  selected?: boolean;
   className?: string;
 }
 
 export function RequestCard({
   order,
   role,
-  onOpen,
-  onAction,
+  href,
+  selected = false,
   className,
+  disambiguate,
 }: RequestCardProps) {
+  const t = useT();
   const counterparty =
     role === "customer" ? order.designer.username : order.customer.username;
-  let action = NEXT_ACTION[role][order.status];
-  // "Add tracking" only makes sense while tracking is missing — once the
-  // shipment carries a ref the row's shortcut is just "View order".
-  if (
-    role === "designer" &&
-    order.status === "shipped" &&
-    order.tracking !== null
-  ) {
-    action = { label: "View order" };
-  }
   const amount = order.quote_cents ?? order.budget_cents;
-  const price = amount !== null ? formatNaira(amount, order.currency) : null;
-
-  return (
-    <div
-      data-role={role}
-      data-status={order.status}
-      className={clsx(
-        // Figma master (53:614): p 12 / gap 12, 64px thumb, title/meta/price
-        // column, pill + action stacked at the trailing edge.
-        "flex items-start gap-3 rounded-card border border-border bg-bg-elev p-3",
-        className,
-      )}
-    >
-      <button
-        type="button"
-        onClick={onOpen}
-        aria-label={`Open order ${order.order_number}`}
-        className="relative size-16 shrink-0 overflow-hidden rounded-card bg-border/40"
-      >
+  const price =
+    amount !== null
+      ? formatMoney(amount, order.currency, { disambiguate })
+      : null;
+  const classes = clsx(
+    "@container flex w-full items-start gap-3 rounded-2xl bg-bg-elev p-4 text-start",
+    "transition-colors duration-120 ease-standard motion-reduce:transition-none",
+    href &&
+      "cursor-pointer hover:bg-raised active:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+    selected && SELECTED_ROW,
+    className,
+  );
+  const body = (
+    <>
+      <span className="relative size-16 shrink-0 overflow-hidden rounded-card bg-border/40">
         <Image
           src={order.post.thumb_url}
-          alt={order.post.caption}
+          alt=""
           fill
           sizes="64px"
           className="object-cover"
         />
-      </button>
-      <div className="flex min-w-0 flex-1 flex-col gap-[2px]">
-        {/* 1-line truncation keeps the price visible (as-built fix) */}
-        <button
-          type="button"
-          onClick={onOpen}
-          className="min-w-0 truncate text-left text-body font-semibold text-text"
-        >
-          {order.post.caption}
-        </button>
-        <p className="truncate text-caption text-text-2">
-          #{order.order_number} · {role === "customer" ? "by" : "for"}{" "}
-          {counterparty}
-        </p>
-        {price !== null ? (
-          <span className="tnum text-body font-semibold text-text">
-            {price}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5 self-stretch @md:flex-row @md:items-center @md:gap-6">
+        <span className="flex min-w-0 flex-col gap-0.5 @md:flex-1">
+          <span className="truncate text-body font-semibold text-text">
+            {order.post.caption}
           </span>
-        ) : (
-          <span className="text-caption text-text-2">quote on request</span>
-        )}
-      </div>
-      <div className="flex shrink-0 flex-col items-end gap-2">
-        <StatusPill status={order.status} />
-        {action ? (
-          <Button
-            kind={action.primary ? "gradient-primary" : "quiet"}
-            size="sm"
-            onClick={() => onAction?.(action.label)}
-          >
-            {action.label === "Pay" && price !== null
-              ? `Pay ${price}`
-              : action.label}
-          </Button>
-        ) : null}
-      </div>
+          <span className="truncate text-micro text-text-2">
+            {role === "customer" ? t("Designer") : t("Customer")} ·{" "}
+            {counterparty}
+          </span>
+        </span>
+        <span className="flex items-center justify-between gap-2 @md:shrink-0 @md:justify-end @md:gap-4">
+          {price !== null ? (
+            <span className="tnum font-display text-body-lg font-bold text-text @md:min-w-28 @md:text-end">
+              {price}
+            </span>
+          ) : (
+            <span className="text-micro text-text-2">
+              {t("Quote on request")}
+            </span>
+          )}
+          {/* one badge column in a row layout, so the prices line up */}
+          <span className="flex shrink-0 justify-end @md:w-28">
+            <StatusPill status={order.status} />
+          </span>
+        </span>
+      </span>
+      <span className="sr-only">
+        {t("Order {orderNumber}", { orderNumber: order.order_number })}
+      </span>
+    </>
+  );
+  return href ? (
+    <Link
+      href={href}
+      data-role={role}
+      data-status={order.status}
+      data-selected={selected || undefined}
+      aria-current={selected ? "true" : undefined}
+      className={classes}
+    >
+      {body}
+    </Link>
+  ) : (
+    <div data-role={role} data-status={order.status} className={classes}>
+      {body}
     </div>
   );
 }

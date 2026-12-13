@@ -2,10 +2,12 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:apparule/src/core/data/fail_next_seam.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/utils/capture_pose.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/measurements/data/capture_qc.dart';
 import 'package:apparule/src/features/measurements/data/capture_sample_catalog.dart';
+import 'package:apparule/src/features/measurements/data/capture_sample_catalog_fake.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
 import 'package:apparule/src/features/measurements/domain/capture_photo.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_exception.dart';
@@ -40,6 +42,7 @@ kScanResultsCm =
         (name: 'under_bust', cm: 86.2, confidence: 0.88),
         (name: 'bust_span', cm: 17.6, confidence: 0.84),
         (name: 'waist', cm: 78.1, confidence: 0.68),
+        (name: 'hip', cm: 100.4, confidence: 0.9),
         (name: 'shoulder_to_bust_point', cm: 26.1, confidence: 0.86),
         (name: 'shoulder_to_under_bust', cm: 34.6, confidence: 0.85),
         (name: 'shoulder_to_waist', cm: 41.2, confidence: 0.9),
@@ -131,6 +134,7 @@ class MeasurementRepositoryFake
       method: json['method'] as String,
       status: SessionStatus.fromWireName(json['status'] as String),
       inputHeightCm: (json['input_height_cm'] as num?)?.toDouble(),
+      inputWeightKg: (json['input_weight_kg'] as num?)?.toDouble(),
       createdAt: _now().subtract(Duration(days: daysAgo)),
       measurements: <Measurement>[
         for (final row in json['measurements'] as List<dynamic>)
@@ -148,7 +152,10 @@ class MeasurementRepositoryFake
   Future<CaptureSampleCatalog> _ensureCatalog() async {
     if (_catalog case final catalog?) return catalog;
     try {
-      return _catalog = await CaptureSampleCatalog.load(bundle: _bundle);
+      return _catalog = await CaptureSampleCatalog.load(
+        asset: captureSamplesAsset,
+        bundle: _bundle,
+      );
       // Missing-asset FlutterError, as in _ensureVault: no dev seed in
       // the bundle (prod flavor) → every capture evaluates as the
       // passing defaults.
@@ -170,6 +177,11 @@ class MeasurementRepositoryFake
   }
 
   @override
+  Future<PagedPage<MeasurementSession>> vaultSessionsPage({
+    String? cursor,
+  }) async => pageOfList(await vaultSessions(), cursor);
+
+  @override
   Future<double?> lastInputHeightCm() async {
     final sessions = await vaultSessions();
     for (final session in sessions) {
@@ -184,6 +196,9 @@ class MeasurementRepositoryFake
     required CapturePhoto side,
     required double userHeightCm,
     required MeasurementTemplate template,
+    double? userWeightKg,
+    void Function()? onSafetyCheckStarting,
+    String? idempotencyKey,
   }) async {
     maybeFailNext();
     await _ensureVault();
@@ -205,6 +220,11 @@ class MeasurementRepositoryFake
     if (firstQcFailure(sideMetrics, pose: CapturePose.side) case final code?) {
       throw CaptureQcException(code, pose: CapturePose.side);
     }
+    // Both frames passed QC; the estimator's own envelope can still refuse
+    // the pair (arms outside the trained range) — one code for both photos.
+    if (estimatorRefusal(metrics) case final code?) {
+      throw CaptureQcException(code, pose: CapturePose.front);
+    }
 
     // A-10b: a scan maps the customer's FULL template (web mock parity —
     // deterministic reference cm at 168, scaled by the entered height;
@@ -219,6 +239,8 @@ class MeasurementRepositoryFake
       method: 'mediapipe_2d_v2',
       status: SessionStatus.pendingSave,
       inputHeightCm: userHeightCm,
+      inputWeightKg: userWeightKg,
+      heightSuspectFlag: catalog.heightSuspectFor(front.sampleId),
       createdAt: _now(),
       measurements: <Measurement>[
         for (final (:name, :cm, :confidence) in kScanResultsCm[template]!)
@@ -247,6 +269,13 @@ class MeasurementRepositoryFake
     return saved;
   }
 
+  /// The fake never stops waiting on a session, so there is none to resume.
+  @override
+  Future<MeasurementSession> resumeCapture(String sessionId) async {
+    maybeFailNext();
+    throw const CaptureUnavailableException('gone', CaptureProblem.measuring);
+  }
+
   @override
   Future<void> discardSession(String sessionId) async {
     maybeFailNext();
@@ -255,8 +284,10 @@ class MeasurementRepositoryFake
 
   @override
   Future<MeasurementSession> saveManualEntry(
-    Map<String, double> valuesCm,
-  ) async {
+    Map<String, double> valuesCm, {
+    double? heightCm,
+    double? weightKg,
+  }) async {
     maybeFailNext();
     final vault = await _ensureVault();
     final id = 'sess-local-${++_localSequence}';
@@ -265,6 +296,8 @@ class MeasurementRepositoryFake
       method: 'manual',
       status: SessionStatus.complete,
       createdAt: _now(),
+      inputHeightCm: heightCm,
+      inputWeightKg: weightKg,
       measurements: <Measurement>[
         for (final MapEntry(key: name, value: valueCm) in valuesCm.entries)
           Measurement(
@@ -277,6 +310,39 @@ class MeasurementRepositoryFake
     );
     vault.insert(0, session);
     return session;
+  }
+
+  @override
+  Future<MeasurementSession> correctMeasurement({
+    required String sessionId,
+    required String name,
+    required double valueCm,
+  }) async {
+    maybeFailNext();
+    final vault = await _ensureVault();
+    MeasurementSession corrected(MeasurementSession session) {
+      return session.copyWith(
+        measurements: <Measurement>[
+          for (final measurement in session.measurements)
+            if (measurement.name == name)
+              Measurement(
+                id: measurement.id,
+                name: name,
+                valueCm: valueCm,
+                source: 'manual_correction',
+              )
+            else
+              measurement,
+        ],
+      );
+    }
+
+    if (_pending[sessionId] case final pending?) {
+      return _pending[sessionId] = corrected(pending);
+    }
+    final index = vault.indexWhere((session) => session.id == sessionId);
+    if (index < 0) throw StateError('No session $sessionId to correct');
+    return vault[index] = corrected(vault[index]);
   }
 
   @override
@@ -306,7 +372,10 @@ class MeasurementRepositoryFake
   }
 
   @override
-  Future<Uint8List> exportSessionPdf(String sessionId) async {
+  Future<Uint8List> exportSessionPdf(
+    String sessionId, {
+    MeasureUnit? unit,
+  }) async {
     maybeFailNext();
     final vault = await _ensureVault();
     final session = vault.firstWhere(
@@ -339,9 +408,10 @@ class MeasurementRepositoryFake
     ];
     for (final measurement in session.measurements) {
       final label = humanizeMeasureName(measurement.name);
-      final inches = (measurement.valueCm / cmPerInch).toStringAsFixed(1);
-      final cm = measurement.valueCm.toStringAsFixed(1);
-      lines.add('$label: $inches in ($cm cm)');
+      final value = unit == MeasureUnit.cm
+          ? '${measurement.valueCm.toStringAsFixed(1)} cm'
+          : '${(measurement.valueCm / cmPerInch).toStringAsFixed(1)} in';
+      lines.add('$label: $value');
     }
     lines.addAll(<String>['', kApparuleLink]);
     return minimalPdf(lines);

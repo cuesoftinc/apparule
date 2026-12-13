@@ -11,6 +11,10 @@
  */
 
 import { serverEnv } from "@/config/env";
+import {
+  CLIENT_ADDRESS_HEADER,
+  clientAddressHeader,
+} from "@/lib/client-address";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +30,11 @@ const FORWARD_REQUEST = [
   "idempotency-key",
   "upload-ticket",
   "x-request-id",
+  // The language the page is in: server text for the account (the sign-in email, notifications) follows it.
+  "accept-language",
+  // The app store a native build came from: common sells promotion to it
+  // only where that store allows (buy_promotion).
+  "x-apparule-store",
 ];
 /** Response headers the client reads. */
 const FORWARD_RESPONSE = [
@@ -36,8 +45,11 @@ const FORWARD_RESPONSE = [
   "location",
 ];
 
-const backendUnavailable = () =>
-  Response.json(
+// The proxy's own answer carries the caller's request id, as the API's does,
+// so a call that never reached the API still joins the browser's report.
+const backendUnavailable = (request: Request) => {
+  const id = request.headers.get("x-request-id")?.trim();
+  return Response.json(
     {
       error: {
         code: "backend_unavailable",
@@ -45,17 +57,27 @@ const backendUnavailable = () =>
         details: {},
       },
     },
-    { status: 502 },
+    {
+      status: 502,
+      ...(id && id.length <= 64 ? { headers: { "x-request-id": id } } : {}),
+    },
   );
+};
 
 const proxy = async (
   request: Request,
   { params }: { params: Promise<{ path: string[] }> },
 ) => {
   const { path } = await params;
-  const { apiUrl, uploadsUrl } = serverEnv();
+  const {
+    apiUrl,
+    uploadsUrl,
+    trustedProxyHops,
+    clientAddressSecret,
+    originProofSecret,
+  } = serverEnv();
   const base = path[0] === "uploads" ? uploadsUrl : apiUrl;
-  if (!base) return backendUnavailable();
+  if (!base) return backendUnavailable(request);
   const incoming = new URL(request.url);
   const target = `${base}/api/v1/${path.map(encodeURIComponent).join("/")}${incoming.search}`;
 
@@ -67,6 +89,18 @@ const proxy = async (
 
   // The uploads gateway authenticates by ticket and never sees the session cookie.
   if (path[0] === "uploads") headers.delete("cookie");
+
+  // Common sees this server's egress as the caller, so it is told the real
+  // address, signed. A browser can never send this header: it is not in
+  // FORWARD_REQUEST.
+  const caller = clientAddressHeader(
+    request.headers,
+    trustedProxyHops,
+    clientAddressSecret,
+    originProofSecret,
+  );
+  if (caller && path[0] !== "uploads")
+    headers.set(CLIENT_ADDRESS_HEADER, caller);
 
   const hasBody = request.method !== "GET" && request.method !== "HEAD";
   let upstream: Response;
@@ -81,8 +115,12 @@ const proxy = async (
       redirect: "manual",
     } as RequestInit);
   } catch {
-    return backendUnavailable();
+    return backendUnavailable(request);
   }
+
+  // a page load asking who is signed in: no session is an empty 204, so a visitor's console shows no failed request
+  if (request.headers.get("x-session-probe") === "1" && upstream.status === 401)
+    return new Response(null, { status: 204 });
 
   const responseHeaders = new Headers();
   for (const name of FORWARD_RESPONSE) {

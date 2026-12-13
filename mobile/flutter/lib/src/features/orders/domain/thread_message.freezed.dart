@@ -16,7 +16,9 @@ T _$identity<T>(T value) => value;
 mixin _$ThreadMessage {
 
  String get id; String get orderId; String get authorId; String get body; DateTime get createdAt;/// Whether the signed-in viewer authored it (drives bubble side).
- bool get own; String? get imageUrl;
+ bool get own;/// The message's photos, in order (a device or bundled path while it is
+/// sending, the signed media URL once the API has it).
+ List<String> get imageUrls;
 /// Create a copy of ThreadMessage
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -27,16 +29,16 @@ $ThreadMessageCopyWith<ThreadMessage> get copyWith => _$ThreadMessageCopyWithImp
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ThreadMessage&&(identical(other.id, id) || other.id == id)&&(identical(other.orderId, orderId) || other.orderId == orderId)&&(identical(other.authorId, authorId) || other.authorId == authorId)&&(identical(other.body, body) || other.body == body)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.own, own) || other.own == own)&&(identical(other.imageUrl, imageUrl) || other.imageUrl == imageUrl));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ThreadMessage&&(identical(other.id, id) || other.id == id)&&(identical(other.orderId, orderId) || other.orderId == orderId)&&(identical(other.authorId, authorId) || other.authorId == authorId)&&(identical(other.body, body) || other.body == body)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.own, own) || other.own == own)&&const DeepCollectionEquality().equals(other.imageUrls, imageUrls));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,id,orderId,authorId,body,createdAt,own,imageUrl);
+int get hashCode => Object.hash(runtimeType,id,orderId,authorId,body,createdAt,own,const DeepCollectionEquality().hash(imageUrls));
 
 @override
 String toString() {
-  return 'ThreadMessage(id: $id, orderId: $orderId, authorId: $authorId, body: $body, createdAt: $createdAt, own: $own, imageUrl: $imageUrl)';
+  return 'ThreadMessage(id: $id, orderId: $orderId, authorId: $authorId, body: $body, createdAt: $createdAt, own: $own, imageUrls: $imageUrls)';
 }
 
 
@@ -47,7 +49,7 @@ abstract mixin class $ThreadMessageCopyWith<$Res>  {
   factory $ThreadMessageCopyWith(ThreadMessage value, $Res Function(ThreadMessage) _then) = _$ThreadMessageCopyWithImpl;
 @useResult
 $Res call({
- String id, String orderId, String authorId, String body, DateTime createdAt, bool own, String? imageUrl
+ String id, String orderId, String authorId, String body, DateTime createdAt, bool own, List<String> imageUrls
 });
 
 
@@ -64,7 +66,7 @@ class _$ThreadMessageCopyWithImpl<$Res>
 
 /// Create a copy of ThreadMessage
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? orderId = null,Object? authorId = null,Object? body = null,Object? createdAt = null,Object? own = null,Object? imageUrl = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? orderId = null,Object? authorId = null,Object? body = null,Object? createdAt = null,Object? own = null,Object? imageUrls = null,}) {
   return _then(ThreadMessage(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,orderId: null == orderId ? _self.orderId : orderId // ignore: cast_nullable_to_non_nullable
@@ -72,8 +74,8 @@ as String,authorId: null == authorId ? _self.authorId : authorId // ignore: cast
 as String,body: null == body ? _self.body : body // ignore: cast_nullable_to_non_nullable
 as String,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime,own: null == own ? _self.own : own // ignore: cast_nullable_to_non_nullable
-as bool,imageUrl: freezed == imageUrl ? _self.imageUrl : imageUrl // ignore: cast_nullable_to_non_nullable
-as String?,
+as bool,imageUrls: null == imageUrls ? _self.imageUrls : imageUrls // ignore: cast_nullable_to_non_nullable
+as List<String>,
   ));
 }
 
@@ -158,10 +160,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String orderId,  String authorId,  String body,  DateTime createdAt,  bool own,  String? imageUrl)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String orderId,  String authorId,  String body,  DateTime createdAt,  bool own,  List<String> imageUrls)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ThreadMessage() when $default != null:
-return $default(_that.id,_that.orderId,_that.authorId,_that.body,_that.createdAt,_that.own,_that.imageUrl);case _:
+return $default(_that.id,_that.orderId,_that.authorId,_that.body,_that.createdAt,_that.own,_that.imageUrls);case _:
   return orElse();
 
 }
@@ -179,10 +181,10 @@ return $default(_that.id,_that.orderId,_that.authorId,_that.body,_that.createdAt
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String orderId,  String authorId,  String body,  DateTime createdAt,  bool own,  String? imageUrl)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String orderId,  String authorId,  String body,  DateTime createdAt,  bool own,  List<String> imageUrls)  $default,) {final _that = this;
 switch (_that) {
 case _ThreadMessage():
-return $default(_that.id,_that.orderId,_that.authorId,_that.body,_that.createdAt,_that.own,_that.imageUrl);case _:
+return $default(_that.id,_that.orderId,_that.authorId,_that.body,_that.createdAt,_that.own,_that.imageUrls);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -199,10 +201,10 @@ return $default(_that.id,_that.orderId,_that.authorId,_that.body,_that.createdAt
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String orderId,  String authorId,  String body,  DateTime createdAt,  bool own,  String? imageUrl)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String orderId,  String authorId,  String body,  DateTime createdAt,  bool own,  List<String> imageUrls)?  $default,) {final _that = this;
 switch (_that) {
 case _ThreadMessage() when $default != null:
-return $default(_that.id,_that.orderId,_that.authorId,_that.body,_that.createdAt,_that.own,_that.imageUrl);case _:
+return $default(_that.id,_that.orderId,_that.authorId,_that.body,_that.createdAt,_that.own,_that.imageUrls);case _:
   return null;
 
 }
@@ -214,7 +216,7 @@ return $default(_that.id,_that.orderId,_that.authorId,_that.body,_that.createdAt
 
 
 class _ThreadMessage implements ThreadMessage {
-  const _ThreadMessage({required this.id, required this.orderId, required this.authorId, required this.body, required this.createdAt, required this.own, this.imageUrl});
+  const _ThreadMessage({required this.id, required this.orderId, required this.authorId, required this.body, required this.createdAt, required this.own,  List<String> imageUrls = const <String>[]}): _imageUrls = imageUrls;
   
 
 @override final  String id;
@@ -224,7 +226,17 @@ class _ThreadMessage implements ThreadMessage {
 @override final  DateTime createdAt;
 /// Whether the signed-in viewer authored it (drives bubble side).
 @override final  bool own;
-@override final  String? imageUrl;
+/// The message's photos, in order (a device or bundled path while it is
+/// sending, the signed media URL once the API has it).
+ final  List<String> _imageUrls;
+/// The message's photos, in order (a device or bundled path while it is
+/// sending, the signed media URL once the API has it).
+@override@JsonKey() List<String> get imageUrls {
+  if (_imageUrls is EqualUnmodifiableListView) return _imageUrls;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_imageUrls);
+}
+
 
 /// Create a copy of ThreadMessage
 /// with the given fields replaced by the non-null parameter values.
@@ -236,16 +248,16 @@ _$ThreadMessageCopyWith<_ThreadMessage> get copyWith => __$ThreadMessageCopyWith
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ThreadMessage&&(identical(other.id, id) || other.id == id)&&(identical(other.orderId, orderId) || other.orderId == orderId)&&(identical(other.authorId, authorId) || other.authorId == authorId)&&(identical(other.body, body) || other.body == body)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.own, own) || other.own == own)&&(identical(other.imageUrl, imageUrl) || other.imageUrl == imageUrl));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ThreadMessage&&(identical(other.id, id) || other.id == id)&&(identical(other.orderId, orderId) || other.orderId == orderId)&&(identical(other.authorId, authorId) || other.authorId == authorId)&&(identical(other.body, body) || other.body == body)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.own, own) || other.own == own)&&const DeepCollectionEquality().equals(other._imageUrls, _imageUrls));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,id,orderId,authorId,body,createdAt,own,imageUrl);
+int get hashCode => Object.hash(runtimeType,id,orderId,authorId,body,createdAt,own,const DeepCollectionEquality().hash(_imageUrls));
 
 @override
 String toString() {
-  return 'ThreadMessage(id: $id, orderId: $orderId, authorId: $authorId, body: $body, createdAt: $createdAt, own: $own, imageUrl: $imageUrl)';
+  return 'ThreadMessage(id: $id, orderId: $orderId, authorId: $authorId, body: $body, createdAt: $createdAt, own: $own, imageUrls: $imageUrls)';
 }
 
 
@@ -256,7 +268,7 @@ abstract mixin class _$ThreadMessageCopyWith<$Res> implements $ThreadMessageCopy
   factory _$ThreadMessageCopyWith(_ThreadMessage value, $Res Function(_ThreadMessage) _then) = __$ThreadMessageCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String orderId, String authorId, String body, DateTime createdAt, bool own, String? imageUrl
+ String id, String orderId, String authorId, String body, DateTime createdAt, bool own, List<String> imageUrls
 });
 
 
@@ -273,7 +285,7 @@ class __$ThreadMessageCopyWithImpl<$Res>
 
 /// Create a copy of ThreadMessage
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? orderId = null,Object? authorId = null,Object? body = null,Object? createdAt = null,Object? own = null,Object? imageUrl = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? orderId = null,Object? authorId = null,Object? body = null,Object? createdAt = null,Object? own = null,Object? imageUrls = null,}) {
   return _then(_ThreadMessage(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,orderId: null == orderId ? _self.orderId : orderId // ignore: cast_nullable_to_non_nullable
@@ -281,8 +293,8 @@ as String,authorId: null == authorId ? _self.authorId : authorId // ignore: cast
 as String,body: null == body ? _self.body : body // ignore: cast_nullable_to_non_nullable
 as String,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime,own: null == own ? _self.own : own // ignore: cast_nullable_to_non_nullable
-as bool,imageUrl: freezed == imageUrl ? _self.imageUrl : imageUrl // ignore: cast_nullable_to_non_nullable
-as String?,
+as bool,imageUrls: null == imageUrls ? _self._imageUrls : imageUrls // ignore: cast_nullable_to_non_nullable
+as List<String>,
   ));
 }
 

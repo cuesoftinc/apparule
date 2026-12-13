@@ -1,9 +1,18 @@
-// TEST_MODE auth provider: no Google redirect. Sign-in resolves the
+// TEST_MODE auth provider: no Google or Apple redirect and no email. Sign-in resolves the
 // seeded mock account (kiki.adeyemi) from the in-app mock server via the
 // account repository; a sessionStorage entry makes the session sticky across
 // reloads within the tab.
 import { accountRepo } from "@/models/repositories/account-repo";
-import type { AuthProviderAdapter, AuthSession, SignInResult } from "./types";
+import type {
+  AuthProviderAdapter,
+  AuthSession,
+  EmailCodeRequestResult,
+  SignInResult,
+} from "./types";
+import { N_ } from "@/i18n/marker";
+
+/** The code the TEST_MODE provider accepts for any address. */
+export const TEST_MODE_EMAIL_CODE = "123456";
 
 // Key convention: `<product>.test-session`
 // in sessionStorage, JSON user payload — one shape across e2e
@@ -31,6 +40,33 @@ export class TestModeAuthProvider implements AuthProviderAdapter {
         message: "Could not reach the mock server.",
       };
     }
+  }
+
+  signInWithApple(): Promise<SignInResult> {
+    return this.signInWithGoogle();
+  }
+
+  async requestEmailCode(): Promise<EmailCodeRequestResult> {
+    return { ok: true, expiresIn: 600, resendAfter: 30 };
+  }
+
+  async requestPhoneCode(): Promise<EmailCodeRequestResult> {
+    return { ok: true, expiresIn: 600, resendAfter: 30 };
+  }
+
+  async verifyPhoneCode(_phone: string, code: string): Promise<SignInResult> {
+    return this.verifyEmailCode("", code);
+  }
+
+  async verifyEmailCode(_email: string, code: string): Promise<SignInResult> {
+    if (code !== TEST_MODE_EMAIL_CODE) {
+      return {
+        ok: false,
+        code: "code_invalid",
+        message: N_("That code is wrong or has expired. Request a new one."),
+      };
+    }
+    return this.signInWithGoogle();
   }
 
   async signOut(): Promise<void> {

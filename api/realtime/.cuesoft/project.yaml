@@ -1,0 +1,14 @@
+schemaVersion: 1
+name: apparule-api-realtime
+profile: cuelabs
+
+surfaces:
+  node-api: active
+
+capabilities:
+  observabilityNode: active
+
+deployment:
+  api: cloud-run
+
+deviations: []

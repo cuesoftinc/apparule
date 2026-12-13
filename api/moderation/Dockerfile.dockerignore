@@ -1,0 +1,13 @@
+# BuildKit per-Dockerfile ignore (repo-root context: docker build -f
+# api/moderation/Dockerfile .). Only this service and the contract schemas
+# ship into the context.
+*
+!api/moderation
+!api/common/contract/*.schema.json
+
+api/moderation/tests
+api/moderation/**/__pycache__
+api/moderation/.pytest_cache
+api/moderation/.ruff_cache
+api/moderation/.env
+api/moderation/.env.*

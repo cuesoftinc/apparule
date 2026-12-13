@@ -24,6 +24,11 @@ export class UploadController {
   @HttpCode(HttpStatus.ACCEPTED)
   @UseInterceptors(TicketUploadInterceptor)
   upload(@Req() request: TicketedRequest): Promise<UploadAccepted> {
-    return this.uploads.accept(request.ticket, request.images);
+    return this.uploads.accept(
+      request.ticket,
+      request.images,
+      request.clipEdit,
+      request.cover,
+    );
   }
 }

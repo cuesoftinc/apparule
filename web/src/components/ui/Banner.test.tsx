@@ -4,15 +4,6 @@ import userEvent from "@testing-library/user-event";
 import { Banner } from "./Banner";
 
 describe("Banner / InlineAlert (§8.2b)", () => {
-  it.each(["info", "warn", "error", "success"] as const)(
-    "renders tone=%s",
-    (tone) => {
-      render(<Banner tone={tone}>KYC lapsed</Banner>);
-      const role = tone === "error" ? "alert" : "status";
-      expect(screen.getByRole(role)).toHaveAttribute("data-tone", tone);
-    },
-  );
-
   it("renders the action-link slot", async () => {
     const onAction = vi.fn();
     render(

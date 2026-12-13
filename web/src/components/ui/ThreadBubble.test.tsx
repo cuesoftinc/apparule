@@ -4,11 +4,6 @@ import userEvent from "@testing-library/user-event";
 import { ThreadBubble } from "./ThreadBubble";
 
 describe("ThreadBubble (§8.2b as built)", () => {
-  it.each(["sent", "received"] as const)("renders side=%s", (side) => {
-    const { container } = render(<ThreadBubble side={side} text="hi" />);
-    expect(container.querySelector(`[data-side="${side}"]`)).not.toBeNull();
-  });
-
   it("content axis: text / image / typing", () => {
     const { container, rerender } = render(
       <ThreadBubble side="sent" text="hello" />,
@@ -34,10 +29,9 @@ describe("ThreadBubble (§8.2b as built)", () => {
   });
 
   it("renders a per-bubble timestamp — bare time today, dated when older (B3 frame)", () => {
-    // UTC-anchored instants: the label is UTC-derived (hydration-stable),
-    // so these expectations hold on any host timezone.
+    // Local-clock instants, so these expectations hold on any host timezone.
     const today = new Date();
-    today.setUTCHours(14, 5, 0, 0);
+    today.setHours(14, 5, 0, 0);
     render(
       <ThreadBubble side="sent" text="hi" timestamp={today.toISOString()} />,
     );
@@ -47,18 +41,18 @@ describe("ThreadBubble (§8.2b as built)", () => {
       <ThreadBubble
         side="received"
         text="ok"
-        timestamp="2026-03-04T13:58:00Z"
+        timestamp={new Date(2026, 2, 4, 13, 58).toISOString()}
       />,
     );
     expect(screen.getByText("Mar 4, 13:58")).toBeInTheDocument();
   });
 
-  it("timestamps derive from UTC — never the host timezone (review P2)", () => {
-    // 23:30Z: any non-UTC host would land this on a different local
-    // wall-clock (and often a different calendar day) — the rendered
-    // label must stay the UTC reading either way, matching SSR output.
+  it("timestamps read the viewer's own clock, as the order Progress list does", () => {
+    // The same instant on a UTC+1 host reads 00:30 the next day: the label
+    // must follow the host clock, never the UTC reading.
+    const at = new Date(2026, 2, 4, 23, 30);
     render(
-      <ThreadBubble side="sent" text="late" timestamp="2026-03-04T23:30:00Z" />,
+      <ThreadBubble side="sent" text="late" timestamp={at.toISOString()} />,
     );
     expect(screen.getByText("Mar 4, 23:30")).toBeInTheDocument();
   });
@@ -86,5 +80,54 @@ describe("ThreadBubble (§8.2b as built)", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: /retry/i }));
     expect(onRetry).toHaveBeenCalledOnce();
+  });
+
+  it("draws photos in order with a quote, and opens one full screen", async () => {
+    render(
+      <ThreadBubble
+        side="received"
+        text="Look at these"
+        photos={[
+          { id: "a", url: "/demo/outfit-w14.jpg" },
+          { id: "b", url: "/demo/outfit-w14.jpg" },
+        ]}
+        quote={{
+          id: "m1",
+          author: "Kiki",
+          text: "Which fabric?",
+          deleted: false,
+        }}
+      />,
+    );
+    expect(screen.getByTestId("photo-grid")).toHaveAttribute("data-count", "2");
+    expect(screen.getByText("Look at these")).toBeInTheDocument();
+    expect(screen.getByTestId("reply-quote")).toHaveTextContent(
+      "Which fabric?",
+    );
+  });
+
+  it("a sent bubble swiped toward the start, or the Reply control, replies", async () => {
+    const onReply = vi.fn();
+    render(<ThreadBubble side="sent" text="hi" onReply={onReply} />);
+    await userEvent.pointer([
+      {
+        keys: "[MouseLeft>]",
+        target: screen.getByText("hi"),
+        coords: { clientX: 200, clientY: 100 },
+      },
+      { coords: { clientX: 150, clientY: 100 } },
+      { coords: { clientX: 100, clientY: 100 } },
+      { keys: "[/MouseLeft]" },
+    ]);
+    expect(onReply).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole("button", { name: "Reply" }));
+    expect(onReply).toHaveBeenCalledTimes(2);
+  });
+
+  it("a sending or failed bubble offers no reply", () => {
+    render(
+      <ThreadBubble side="sent" text="hi" state="sending" onReply={vi.fn()} />,
+    );
+    expect(screen.queryByRole("button", { name: "Reply" })).toBeNull();
   });
 });

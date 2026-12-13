@@ -11,12 +11,19 @@
 // hamburger disclosure; the bar keeps the Try Cloud CTA beside the
 // hamburger and the panel carries the links + ThemeToggle + Sign in
 // [Revised 2026-07-19 canon].
+import { Pressable } from "./Pressable";
+import { useHideOnScroll } from "./useHideOnScroll";
 import { useEffect, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import Link from "next/link";
-import { Menu, Star, X } from "lucide-react";
-import { Button } from "./Button";
+import { Menu, Star, X } from "@/components/icons";
+import { BrandWordmark } from "./BrandWordmark";
+import { Button, ButtonLink } from "./Button";
 import { GitHubMark } from "@/components/icons/GitHubMark";
+import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
+import { pickLocale } from "@/i18n/active";
+import { tNow } from "@/i18n/marker";
 
 export interface MarketingNavLink {
   label: string;
@@ -30,7 +37,7 @@ export interface MarketingNavProps {
   starCount?: number | null;
   /** Analytics seam: `github_click` fires here (pages.md A1). */
   onGithubClick?: () => void;
-  /** Try Cloud handoff (→ /signin) — `try_cloud_click` fires here. */
+  /** Try Cloud handoff (sign in, then the Cloud page) — `try_cloud_click` fires here. */
   onTryCloud?: () => void;
   /**
    * Trailing slot before Sign in — the page mounts the theme toggle here
@@ -43,9 +50,9 @@ export interface MarketingNavProps {
 }
 
 const DEFAULT_LINKS: MarketingNavLink[] = [
-  { label: "Features", href: "#product" },
-  { label: "For designers", href: "#designers" },
-  { label: "Docs", href: "https://cuesoft.gitbook.io/apparule" },
+  { label: N_("Features"), href: "#product" },
+  { label: N_("For designers"), href: "#designers" },
+  { label: N_("Docs"), href: "https://cuesoft.gitbook.io/apparule" },
 ];
 
 // Shared badge contents (icon + star glyph + live count) — desktop wraps
@@ -53,12 +60,15 @@ const DEFAULT_LINKS: MarketingNavLink[] = [
 // both read starCount off the same useGithubStars seam, neutral "Star" in
 // TEST_MODE/failure (accuracy standard: no invented counts).
 function StarBadgeLabel({ starCount }: { starCount: number | null }) {
+  const t = useT();
   return (
     <>
       <GitHubMark size={14} />
       <Star size={12} className="text-warn" />
       <span className="tnum">
-        {starCount === null ? "Star" : starCount.toLocaleString("en-NG")}
+        {starCount === null
+          ? t("Star")
+          : starCount.toLocaleString(pickLocale("en-NG"))}
       </span>
     </>
   );
@@ -87,9 +97,13 @@ export function MarketingNav({
   trailing,
   className,
 }: MarketingNavProps) {
+  const t = useT();
   const [stuck, setStuck] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const githubAriaLabel = `Star ${githubRepoSlug(githubHref)} on GitHub`;
+  const { barProps } = useHideOnScroll({ disabled: menuOpen });
+  const githubAriaLabel = tNow("Star {githubRepoSlug} on GitHub", {
+    githubRepoSlug: githubRepoSlug(githubHref),
+  });
 
   useEffect(() => {
     const onScroll = () => setStuck(window.scrollY > 8);
@@ -110,14 +124,14 @@ export function MarketingNav({
 
   return (
     <nav
+      {...barProps}
       data-state={stuck ? "stuck-blurred" : "top"}
-      aria-label="Home"
+      aria-label={t("Home")}
       className={clsx(
-        "sticky top-0 z-10 h-16 px-6 transition-colors duration-200 ease-standard",
+        "sticky top-0 z-10 h-16 px-6",
         stuck || menuOpen
           ? "border-b border-border bg-bg/80 backdrop-blur-md"
           : "bg-transparent",
-        "motion-reduce:transition-none",
         className,
       )}
     >
@@ -125,11 +139,8 @@ export function MarketingNav({
           column (design.md container canon — x 180–1260 at 1440) so the
           logo and CTAs line up with every section edge (W2.1 live-QA). */}
       <div className="mx-auto flex h-full w-full max-w-[1080px] items-center gap-6">
-        <Link
-          href="/"
-          className="bg-accent-gradient bg-clip-text text-title font-bold text-transparent"
-        >
-          Apparule
+        <Link href="/">
+          <BrandWordmark className="block h-7 w-auto" />
         </Link>
         <div className="hidden items-center gap-5 md:flex">
           {links.map((link) => (
@@ -142,41 +153,42 @@ export function MarketingNav({
             </a>
           ))}
           {/* link 4/4 — GitHub as the compact star badge (canon revision) */}
-          <a
+          <ButtonLink
+            kind="secondary"
+            size="sm"
             href={githubHref}
             target="_blank"
             rel="noreferrer"
             data-testid="star-badge"
             aria-label={githubAriaLabel}
             onClick={onGithubClick}
-            className="flex h-9 items-center gap-2 rounded-pill border border-border px-3 text-caption font-semibold text-text hover:bg-border/30"
           >
             <StarBadgeLabel starCount={starCount} />
-          </a>
+          </ButtonLink>
         </div>
-        <div className="ml-auto hidden items-center gap-3 md:flex">
+        <div className="ms-auto hidden items-center gap-3 md:flex">
           {trailing}
           <Link
             href="/signin"
             className="whitespace-nowrap text-body font-semibold text-text hover:text-text-2"
           >
-            Sign in
+            {t("Sign in")}
           </Link>
           {/* the one primary CTA — Try Cloud on apparule's gradient */}
-          <Button kind="gradient-primary" size="sm" onClick={onTryCloud}>
-            Try Cloud
+          <Button kind="primary" size="sm" onClick={onTryCloud}>
+            {t("Try Cloud")}
           </Button>
         </div>
         {/* <md [Revised 2026-07-19 canon]: the bar keeps the Try Cloud CTA
             beside the hamburger; the text links collapse into the
             disclosure panel. */}
-        <div className="ml-auto flex items-center gap-2 md:hidden">
-          <Button kind="gradient-primary" size="sm" onClick={onTryCloud}>
-            Try Cloud
+        <div className="ms-auto flex items-center gap-2 md:hidden">
+          <Button kind="primary" size="sm" onClick={onTryCloud}>
+            {t("Try Cloud")}
           </Button>
-          <button
+          <Pressable
             type="button"
-            aria-label={menuOpen ? "Close menu" : "Open menu"}
+            aria-label={menuOpen ? t("Close menu") : t("Open menu")}
             aria-expanded={menuOpen}
             aria-controls="home-nav-menu"
             data-testid="nav-menu-button"
@@ -184,7 +196,7 @@ export function MarketingNav({
             className="grid size-11 place-items-center rounded-card text-text"
           >
             {menuOpen ? <X size={24} /> : <Menu size={24} />}
-          </button>
+          </Pressable>
         </div>
       </div>
       {menuOpen ? (
@@ -231,7 +243,7 @@ export function MarketingNav({
               onClick={() => setMenuOpen(false)}
               className="whitespace-nowrap text-body font-semibold text-text hover:text-text-2"
             >
-              Sign in
+              {t("Sign in")}
             </Link>
           </div>
         </div>

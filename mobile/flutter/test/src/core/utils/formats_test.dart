@@ -2,26 +2,6 @@ import 'package:apparule/src/core/utils/formats.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  group('formatNaira', () {
-    test('renders whole naira with thousands grouping', () {
-      expect(formatNaira(4500000), '₦45,000');
-      expect(formatNaira(0), '₦0');
-      expect(formatNaira(123456700), '₦1,234,567');
-    });
-
-    test('keeps kobo decimals when present', () {
-      expect(formatNaira(4500050), '₦45,000.50');
-    });
-
-    test('negative amounts carry the minus sign', () {
-      expect(formatNaira(-4500000), '−₦45,000');
-    });
-
-    test('non-NGN currencies prefix the code', () {
-      expect(formatNaira(4500000, currency: 'USD'), 'USD 45,000');
-    });
-  });
-
   group('formatCm', () {
     test('defaults to inches display (A-9), always one decimal', () {
       expect(formatCm(42.5), '16.7 in');

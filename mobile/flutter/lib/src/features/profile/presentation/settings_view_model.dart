@@ -1,4 +1,6 @@
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
+import 'package:apparule/src/features/body/data/body_repository.dart';
+import 'package:apparule/src/features/body/presentation/your_body_view_model.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/features/profile/presentation/profile_view_model.dart';
@@ -30,6 +32,29 @@ class SettingsViewModel extends _$SettingsViewModel {
     } catch (_) {
       state = AsyncData(current);
       rethrow;
+    }
+  }
+
+  /// R118: the body the 3D models show — optimistic like the toggles (MI-18);
+  /// the 3D body is read again so Measure, Try On and the Vault draw it.
+  /// [record] writes the choice even when it is the body already read, so the
+  /// account is no longer asked.
+  Future<void> setBodyChoice(BodyChoice choice, {bool record = false}) async {
+    // The onboarding step saves before anything has read the account.
+    final current = state.value ?? await future;
+    if (current == null || (!record && current.bodyChoice == choice)) return;
+    state = AsyncData(current.copyWith(bodyChoice: choice));
+    try {
+      state = AsyncData(
+        await ref.read(profileRepositoryProvider).setBodyChoice(choice),
+      );
+    } catch (_) {
+      state = AsyncData(current);
+      rethrow;
+    } finally {
+      ref
+        ..invalidate(body3dProvider)
+        ..invalidate(yourBodyViewModelProvider);
     }
   }
 
@@ -68,11 +93,18 @@ class SettingsViewModel extends _$SettingsViewModel {
 
   /// The armed rung of the danger ladder — only the typed-confirm sheet
   /// calls this.
+  ///
+  /// The API ends every session with the request ("You will be signed out
+  /// everywhere"), so the app signs out here too, whatever else the request
+  /// touched; the router then lands on the sign-in screen.
   Future<void> requestDeletion() async {
-    state = AsyncData(
-      await ref.read(profileRepositoryProvider).requestDeletion(),
-    );
-    ref.invalidate(profileViewModelProvider);
+    final profile = await ref.read(profileRepositoryProvider).requestDeletion();
+    try {
+      state = AsyncData(profile);
+      ref.invalidate(profileViewModelProvider);
+    } finally {
+      await signOut();
+    }
   }
 
   /// B7 Account & data "Log out" — the router redirect owns navigation

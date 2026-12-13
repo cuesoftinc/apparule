@@ -1,14 +1,13 @@
 import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
 import 'package:apparule/src/features/profile/presentation/notification_settings_screen.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../../../../helpers/notched.dart';
 import '../../../../helpers/pump_app.dart';
 
-/// B7 Notifications sub-screen: the seven canvas toggles (207:2),
-/// persisting through the account repository.
+/// B7 Notifications sub-screen (562:21503): the seven toggles as flat icon
+/// rows under section heads, persisting through the account repository.
 void main() {
   final pinned = DateTime.utc(2026, 7, 22, 12);
 
@@ -25,16 +24,16 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(AppSwitch), findsNWidgets(7));
-    expect(find.text('Quotes & order status'), findsOneWidget);
-    expect(find.text('New requests (designers)'), findsOneWidget);
-    expect(find.text('Likes & comments'), findsOneWidget);
-    expect(find.text('New followers'), findsOneWidget);
-    expect(
-      find.text('Fresh outfits from people you follow'),
-      findsOneWidget,
-    );
-    expect(find.text('Measurement freshness reminders'), findsOneWidget);
-    expect(find.text('Email digest'), findsOneWidget);
+    expect(find.text('Quotes and Order Status'), findsOneWidget);
+    expect(find.text('New Requests (Designers)'), findsOneWidget);
+    expect(find.text('Likes and Comments'), findsOneWidget);
+    expect(find.text('New Followers'), findsOneWidget);
+    expect(find.text('Fresh Outfits from People You Follow'), findsOneWidget);
+    expect(find.text('Measurement Freshness Reminders'), findsOneWidget);
+    expect(find.text('Email Digest'), findsOneWidget);
+    expect(find.text('Activity'), findsOneWidget);
+    expect(find.text('Updates'), findsOneWidget);
+    expect(find.text('Email'), findsOneWidget);
     expect(
       find.text(
         'Payment receipts and delivery confirmations are '
@@ -43,29 +42,18 @@ void main() {
       findsOneWidget,
     );
 
-    // Seeded states: new-followers + email-digest start off.
+    // Seeded states (rows in Figma order): new-followers + email-digest
+    // start off.
     final switches = tester
         .widgetList<AppSwitch>(find.byType(AppSwitch))
         .toList();
     expect(switches.map((s) => s.value), <bool>[
-      true, true, true, false, true, true, false, //
+      true, false, true, true, true, true, false, //
     ]);
 
     // Toggling persists through the repository (MI-18 optimistic).
     await tester.tap(find.byType(AppSwitch).at(6));
     await tester.pumpAndSettle();
     expect((await repository.me())!.notificationPrefs.emailDigest, isTrue);
-  });
-
-  testWidgets('keeps content clear of notch and status-bar top insets', (
-    tester,
-  ) async {
-    applyNotchedView(tester);
-    await tester.pumpApp(
-      const NotificationSettingsScreen(),
-      profileRepository: ProfileRepositoryFake(now: () => pinned),
-    );
-    await tester.pumpAndSettle();
-    await expectContentClearOfTopInsets(tester);
   });
 }

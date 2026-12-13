@@ -2,12 +2,26 @@
 // data-model §6.1: the vault IS the self-customer's sessions).
 import { env } from "@/config/env";
 import { ApiError, apiFetch, type Page } from "@/lib/api";
+import type {
+  BodyLook,
+  BodyLookInput,
+  BodyModel,
+} from "../entities/body-model";
 import type { Measurement, MeasurementSession } from "../entities/measurement";
-import { pollUntil, uploadWithTicket, type UploadTicket } from "./upload";
+import { afterConsent } from "./consent";
+import {
+  pollUntil,
+  throughColdStart,
+  uploadWithTicket,
+  type UploadTicket,
+} from "./upload";
 
-/** api/common's answer to a capture create or a retake ticket (§6.1). */
+/**
+ * api/common's answer to a capture create or a retake ticket (§6.1). A retried
+ * create of a session past awaiting_upload carries no ticket.
+ */
 interface CaptureStarted extends MeasurementSession {
-  upload: UploadTicket;
+  upload?: UploadTicket;
 }
 
 /** A capture still being measured, as GET /sessions/{id} reports it. */
@@ -28,17 +42,40 @@ interface CaptureStatus extends Omit<MeasurementSession, "status"> {
 
 /**
  * The session whose last attempt failed QC: the next upload retakes only its
- * failing pose (flows/vault.md §1: an accepted pose is never re-sent).
+ * failing pose (flows/vault.md §1: an accepted pose is never re-sent). A
+ * refusal about both photos together (not_measurable, capture-qc.md §4)
+ * leaves nothing to retake: the next capture starts fresh with both photos.
  */
 let retake: { sessionId: string; pose: "front" | "side" } | null = null;
 
 const MEASURED = new Set(["pending_save", "complete", "failed_qc", "failed"]);
+
+/** common fails a capture still processing after 180 s; the wait sits above it. */
+export const MEASURING_WAIT_MS = 200_000;
+
+/** Reads of a measuring capture that may fail in a row before it is given up. */
+export const RESULT_READ_FAILURES = 5;
+
+/** A capture whose photos are in is deleted once it can no longer be measured. */
+function discardQuietly(id: string): void {
+  void apiFetch<void>(`/v1/sessions/${id}`, { method: "DELETE" }).catch(
+    () => undefined, // the sweep removes what a failed delete leaves
+  );
+}
+
+/** A designer capturing on a client's behalf (R21): the session joins that client's book. */
+export interface CaptureTarget {
+  clientId: string;
+}
 
 async function captureOnBackend(
   imageFront: File,
   imageSide: File,
   inputHeightCm: number,
   idempotencyKey: string,
+  onSafetyCheckStarting?: () => void,
+  inputWeightKg: number | null = null,
+  target?: CaptureTarget,
 ): Promise<MeasurementSession> {
   let started: CaptureStarted | null = null;
   let files: [string, File][] = [
@@ -57,27 +94,79 @@ async function captureOnBackend(
   }
   retake = null;
   if (!started) {
-    started = await apiFetch<CaptureStarted>("/v1/me/sessions", {
-      method: "POST",
-      json: { method: "capture", input_height_cm: inputHeightCm },
-      headers: { "Idempotency-Key": idempotencyKey },
-    });
+    started = await afterConsent(() =>
+      apiFetch<CaptureStarted>(
+        target
+          ? `/v1/designer/clients/${target.clientId}/sessions`
+          : "/v1/me/sessions",
+        {
+          method: "POST",
+          json: {
+            method: "capture",
+            input_height_cm: inputHeightCm,
+            ...(inputWeightKg !== null
+              ? { input_weight_kg: inputWeightKg }
+              : {}),
+          },
+          headers: { "Idempotency-Key": idempotencyKey },
+        },
+      ),
+    );
   }
-  await uploadWithTicket(started.upload, files);
+  // A retried create of a session already past its upload has no ticket:
+  // its photos are in, so only the result is read.
+  if (started.upload) {
+    const upload = started.upload;
+    await throughColdStart(
+      () => uploadWithTicket(upload, files),
+      onSafetyCheckStarting,
+    );
+  }
   const id = started.id;
+  // The photos are in from here: a read that fails is a lost result, not a
+  // lost upload, and is read again before it is given up.
+  let failures = 0;
+  const read = async (): Promise<CaptureStatus | null> => {
+    try {
+      const status = await apiFetch<CaptureStatus>(`/v1/sessions/${id}`);
+      failures = 0;
+      return status;
+    } catch {
+      if (++failures < RESULT_READ_FAILURES) return null;
+      throw new ApiError(
+        "results_unreachable",
+        "Couldn’t read the result of your photos",
+        0,
+      );
+    }
+  };
   const result = await pollUntil(
-    () => apiFetch<CaptureStatus>(`/v1/sessions/${id}`),
-    (s) => MEASURED.has(s.status),
+    read,
+    (s) => s !== null && MEASURED.has(s.status),
+    { timeoutMs: MEASURING_WAIT_MS },
   );
+  if (result === null) {
+    throw new ApiError(
+      "results_unreachable",
+      "Couldn’t read the result of your photos",
+      0,
+    );
+  }
   if (result.status === "failed_qc" && result.qc) {
     // The same 422 shape the mock answers with, so use-capture is unchanged.
-    retake = { sessionId: id, pose: result.qc.pose };
+    retake =
+      result.qc.code === "not_measurable"
+        ? null
+        : { sessionId: id, pose: result.qc.pose };
     throw new ApiError(result.qc.code, result.qc.guidance, 422, {
       guidance: result.qc.guidance,
       pose: result.qc.pose,
     });
   }
   if (result.status !== "pending_save" && result.status !== "complete") {
+    // Failed or still not measured: this session is done with, and the next
+    // try is a new attempt with a new key (flows/vault.md, pipeline down).
+    discardQuietly(id);
     throw new ApiError(
       "pipeline_busy",
       "Measuring took too long — try again",
@@ -89,12 +178,26 @@ async function captureOnBackend(
 
 export interface ManualSessionCreate {
   method: "manual";
-  // No height field: manual sessions carry `input_height_cm: null`
-  // (flows/vault.md §2 — height is a capture-pipeline input).
   measurements: { name: string; value_cm: number }[];
+  /** R130: the form requires it; the API accepts a session without one. */
+  input_height_cm?: number;
+  input_weight_kg?: number;
 }
 
+/** The length unit an export is written in. */
+export type ExportUnit = "cm" | "in";
+
 export const vaultRepo = {
+  /** GET /api/v1/me/body — the 3D body fitted to the newest saved measurements. */
+  body: () => apiFetch<BodyModel>("/v1/me/body"),
+
+  /** PUT /api/v1/me/body/look — the hair, hair colour and skin tone the body wears; the next read builds it again. */
+  setBodyLook: (input: BodyLookInput) =>
+    apiFetch<BodyLook>("/v1/me/body/look", {
+      method: "PUT",
+      json: input,
+    }),
+
   /** GET /api/v1/me/sessions — own measurement history. */
   sessions: (cursor?: string) =>
     apiFetch<Page<MeasurementSession>>(
@@ -107,11 +210,13 @@ export const vaultRepo = {
    * accepts JSON manual sessions (capture kit is mobile-first).
    */
   createManualSession: (input: ManualSessionCreate, idempotencyKey: string) =>
-    apiFetch<MeasurementSession>("/v1/me/sessions", {
-      method: "POST",
-      json: input,
-      headers: { "Idempotency-Key": idempotencyKey },
-    }),
+    afterConsent(() =>
+      apiFetch<MeasurementSession>("/v1/me/sessions", {
+        method: "POST",
+        json: input,
+        headers: { "Idempotency-Key": idempotencyKey },
+      }),
+    ),
 
   /** GET /api/v1/sessions/{id} */
   session: (id: string) => apiFetch<MeasurementSession>(`/v1/sessions/${id}`),
@@ -149,6 +254,9 @@ export const vaultRepo = {
     imageSide: File,
     inputHeightCm: number,
     idempotencyKey: string,
+    onSafetyCheckStarting?: () => void,
+    inputWeightKg: number | null = null,
+    target?: CaptureTarget,
   ) => {
     if (!env.testMode) {
       return captureOnBackend(
@@ -156,17 +264,33 @@ export const vaultRepo = {
         imageSide,
         inputHeightCm,
         idempotencyKey,
+        onSafetyCheckStarting,
+        inputWeightKg,
+        target,
       );
     }
     const form = new FormData();
     form.set("image_front", imageFront);
     form.set("image_side", imageSide);
     form.set("input_height_cm", String(inputHeightCm));
-    return apiFetch<MeasurementSession>("/v1/me/sessions", {
-      method: "POST",
-      body: form,
-      headers: { "Idempotency-Key": idempotencyKey },
-    });
+    if (inputWeightKg !== null)
+      form.set("input_weight_kg", String(inputWeightKg));
+    return throughColdStart(
+      () =>
+        afterConsent(() =>
+          apiFetch<MeasurementSession>(
+            target
+              ? `/v1/designer/clients/${target.clientId}/sessions`
+              : "/v1/me/sessions",
+            {
+              method: "POST",
+              body: form,
+              headers: { "Idempotency-Key": idempotencyKey },
+            },
+          ),
+        ),
+      onSafetyCheckStarting,
+    );
   },
 
   /** POST /api/v1/sessions/{id}/save — pending_save → complete. */
@@ -175,11 +299,18 @@ export const vaultRepo = {
       method: "POST",
     }),
 
-  /** POST /api/v1/sessions/{id}/exports — pdf/csv → signed URL (PLAT-004). */
-  exportSession: (id: string, format: "csv" | "pdf" = "csv") =>
+  /**
+   * POST /api/v1/sessions/{id}/exports — pdf/csv → signed URL (PLAT-004).
+   * The PDF writes every value in `unit`, the length unit the person picked.
+   */
+  exportSession: (
+    id: string,
+    format: "csv" | "pdf" = "csv",
+    unit: ExportUnit = "in",
+  ) =>
     apiFetch<{ url: string; format: string }>(`/v1/sessions/${id}/exports`, {
       method: "POST",
-      json: { format },
+      json: { format, unit },
     }),
 };
 

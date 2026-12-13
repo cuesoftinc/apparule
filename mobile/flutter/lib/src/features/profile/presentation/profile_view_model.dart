@@ -1,92 +1,53 @@
-import 'package:apparule/src/core/utils/clock.dart';
-import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
-import 'package:apparule/src/features/feed/domain/post.dart';
-import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
-import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:flutter/foundation.dart' show immutable;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-part 'profile_view_model.freezed.dart';
 part 'profile_view_model.g.dart';
 
-/// The C9 own-profile view state — identity from the account repository,
-/// counts from the social graph, grids from the post projections, the
-/// MI-11 vault-freshness ring from the newest session, and the
-/// designer-side flag from the earnings repository (each repository
-/// stays the single source of truth for its domain; the ViewModel is
-/// the composition point — mobile-implementation.md §3/§4).
-@freezed
-abstract class OwnProfileState with _$OwnProfileState {
-  const factory OwnProfileState({
-    required Profile profile,
-    @Default(0) int followersCount,
-    @Default(0) int followingCount,
-    @Default(0) int postsCount,
-    @Default(false) bool designerEnabled,
+/// The own-profile header state: identity from the account repository, the
+/// counts the server states (one source with the public profile), the
+/// designer-side flag from the signed-in account. The grids below the header
+/// load a page at a time on their own (`profileTilesProvider`).
+@immutable
+class OwnProfileState {
+  const OwnProfileState({
+    required this.profile,
+    this.postsCount = 0,
+    this.followersCount = 0,
+    this.followingCount = 0,
+    this.designerEnabled = false,
+  });
 
-    /// MI-11 ladder value (`fresh`/`aging`/`stale`), or null with an
-    /// empty vault — the ring is the C7 entry affordance either way.
-    String? vaultFreshness,
-
-    /// Days since the newest vault session — the MI-11 tooltip's
-    /// "Measured N days ago — retake?" value (null with an empty vault).
-    int? vaultMeasuredDaysAgo,
-
-    /// First grid tab: the designer side's published posts; a regular
-    /// user's liked grid (pages.md C9 "grid of liked/saved").
-    @Default(<Post>[]) List<Post> gridPosts,
-
-    /// Second tab: saved looks — viewer-private by construction.
-    @Default(<Post>[]) List<Post> savedPosts,
-  }) = _OwnProfileState;
+  final Profile profile;
+  final int postsCount;
+  final int followersCount;
+  final int followingCount;
+  final bool designerEnabled;
 }
 
-/// C9 own — null when signed out (the router redirect owns that case).
+/// The signed-in account's profile; null when signed out (the router
+/// redirect owns that case).
 @riverpod
 class ProfileViewModel extends _$ProfileViewModel {
   @override
   Future<OwnProfileState?> build() async {
     final profile = await ref.watch(profileRepositoryProvider).me();
     if (profile == null) return null;
-    final posts = ref.watch(postRepositoryProvider);
-    final status = await ref.watch(earningsRepositoryProvider).status();
-    final followers = await posts.followersOf(profile.username);
-    final following = await posts.followingOf(profile.username);
-    final gridPosts = status.enabled
-        ? await posts.postsBy(profile.username)
-        : await posts.likedPosts();
-    final saved = await posts.savedPosts();
-    final sessions = await ref
-        .watch(measurementRepositoryProvider)
-        .vaultSessions();
-
-    String? freshness;
-    int? measuredDaysAgo;
-    if (sessions.isNotEmpty) {
-      final newest = sessions
-          .map((session) => session.createdAt)
-          .reduce((a, b) => a.isAfter(b) ? a : b);
-      final days = ref.watch(clockProvider)().difference(newest).inDays;
-      measuredDaysAgo = days;
-      freshness = days < 30
-          ? 'fresh'
-          : days < 90
-          ? 'aging'
-          : 'stale';
-    }
-
+    final designer = (await ref.watch(
+      signedInViewerProvider.future,
+    )).isDesigner;
+    final counts = await ref
+        .watch(postRepositoryProvider)
+        .publicProfile(profile.username);
     return OwnProfileState(
       profile: profile,
-      followersCount: followers.length,
-      followingCount: following.length,
-      postsCount: status.enabled ? gridPosts.length : 0,
-      designerEnabled: status.enabled,
-      vaultFreshness: freshness,
-      vaultMeasuredDaysAgo: measuredDaysAgo,
-      gridPosts: gridPosts,
-      savedPosts: saved,
+      postsCount: counts.postsCount,
+      followersCount: counts.followersCount,
+      followingCount: counts.followingCount,
+      designerEnabled: designer,
     );
   }
 }

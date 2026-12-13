@@ -56,6 +56,52 @@ void main() {
     });
   });
 
+  group('blur is judged on the person', () {
+    test('a soft frame with nobody in it is no_body, never blurry', () {
+      expect(
+        firstQcFailure(
+          const CaptureFrameMetrics(laplacianVariance: 5, posesDetected: 0),
+        ),
+        'no_body',
+      );
+      expect(
+        firstQcFailure(const CaptureFrameMetrics(laplacianVariance: 5)),
+        'blurry',
+      );
+    });
+
+    test('a frame with nobody in it is still too dark or too bright', () {
+      expect(
+        firstQcFailure(
+          const CaptureFrameMetrics(meanLuma: 20, posesDetected: 0),
+        ),
+        'poor_lighting',
+      );
+    });
+  });
+
+  group('estimatorRefusal — the trained arm range', () {
+    test('arms inside [12.3, 80] degrees are measured', () {
+      for (final arms in <double>[12.3, 35, 80]) {
+        expect(
+          estimatorRefusal(CaptureFrameMetrics(armAngleDegrees: arms)),
+          isNull,
+          reason: '$arms degrees',
+        );
+      }
+    });
+
+    test('arms flush with the body or near a T-pose are refused', () {
+      for (final arms in <double>[0, 12.2, 80.1, 89]) {
+        expect(
+          estimatorRefusal(CaptureFrameMetrics(armAngleDegrees: arms)),
+          'not_measurable',
+          reason: '$arms degrees',
+        );
+      }
+    });
+  });
+
   group('firstQcFailure — §2 pose QC', () {
     test('no body', () {
       expect(

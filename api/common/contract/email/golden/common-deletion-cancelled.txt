@@ -1,0 +1,16 @@
+Account Update
+
+Your account deletion was cancelled
+
+You signed in, so your account deletion was cancelled and your account stays open. To delete it, request deletion again in Settings.
+
+If this was not you, secure the account you sign in with.
+
+--
+APPARULE BY CUESOFT
+You get this email because you signed in to an account that was waiting to be deleted.
+Cuesoft Inc., 8 The Green, Suite 300, Dover, DE 19901, United States
+Cuesoft Nigeria Limited, 39 Alfred Rewane Road, 3rd Floor Mulliner Towers, Ikoyi, Lagos, Nigeria
+Privacy: https://privacy.cuesoft.io/apparule/
+Terms: https://terms.cuesoft.io/apparule/
+Questions? Write to hello@cuesoft.io.

@@ -1,4 +1,29 @@
 import "@testing-library/jest-dom/vitest";
+import { vi } from "vitest";
+
+// next/font/google only resolves inside the Next build; its loaders return a class name and a variable.
+vi.mock("next/font/google", () => {
+  const loader = (name: string) => () => ({
+    className: `font-${name}`,
+    variable: `--font-${name}`,
+    style: { fontFamily: name },
+  });
+  return {
+    Space_Grotesk: loader("space-grotesk"),
+    Plus_Jakarta_Sans: loader("plus-jakarta-sans"),
+    JetBrains_Mono: loader("jetbrains-mono"),
+    IBM_Plex_Sans_Arabic: loader("ibm-plex-sans-arabic"),
+  };
+});
+
+// next/font/local is the same: the Next build owns it.
+vi.mock("next/font/local", () => ({
+  default: () => ({
+    className: "font-local",
+    variable: "--font-local",
+    style: { fontFamily: "local" },
+  }),
+}));
 
 // Node ≥22 defines an experimental global `localStorage` (undefined unless
 // --localstorage-file is passed) that shadows jsdom's implementation under
@@ -59,3 +84,23 @@ for (const name of ["localStorage", "sessionStorage"] as const) {
     });
   }
 }
+
+// A server component asks `getT()` for the request's language; a test has no
+// request, so it reads English. `translatorFor` reads the named language's catalog.
+vi.mock("@/i18n/server", async () => {
+  const { ENGLISH, keyForEnglish, loadMessages, render } =
+    await import("@/i18n/messages");
+  const translatorFor = async (locale: "en" | "fr" | "pt" | "sw" | "ar") => {
+    const messages = await loadMessages(locale);
+    return (text: string, args?: Record<string, string | number>) => {
+      const key = Object.hasOwn(ENGLISH, text) ? text : keyForEnglish(text);
+      if (key === undefined) return text;
+      return render(messages[key] ?? ENGLISH[key], locale, args);
+    };
+  };
+  return {
+    requestLocale: async () => "en",
+    getT: async () => translatorFor("en"),
+    translatorFor,
+  };
+});

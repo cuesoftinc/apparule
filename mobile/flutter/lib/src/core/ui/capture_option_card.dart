@@ -1,6 +1,9 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The Figma `CaptureOptionCard` set's `mode` axis (66:721) — canonical
 /// copy rides the enum (the Figma masters carry it). `photo-upload` was
@@ -9,22 +12,22 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 /// is the mobile C7 string, web B4 instances override to upload
 /// phrasing); the subtitle carries the two-photo canon (M-10).
 enum CaptureOptionMode {
-  photoUpload(
-    LucideIcons.camera,
-    'Use your camera',
-    'Two photos — we measure automatically',
-  ),
-  manualEntry(
-    LucideIcons.pencilRuler,
-    'Enter manually',
-    'Tape-measure your key metrics',
-  );
+  photoUpload(AppIcons.camera),
+  manualEntry(AppIcons.pencilRuler);
 
-  const CaptureOptionMode(this.icon, this.title, this.body);
+  const CaptureOptionMode(this.icon);
 
   final IconData icon;
-  final String title;
-  final String body;
+
+  String title(AppLocalizations l10n) => switch (this) {
+    photoUpload => l10n.measureOptionCameraTitle,
+    manualEntry => l10n.measureOptionManualTitle,
+  };
+
+  String body(AppLocalizations l10n) => switch (this) {
+    photoUpload => l10n.measureOptionCameraBody,
+    manualEntry => l10n.measureOptionManualBody,
+  };
 }
 
 /// CaptureOptionCard — the Figma `CaptureOptionCard` set (66:721); web
@@ -50,7 +53,7 @@ class CaptureOptionCard extends StatelessWidget {
       child: GestureDetector(
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppSpaceTokens.s16),
           decoration: BoxDecoration(
             color: colors.bgElev,
             border: Border.all(color: colors.border),
@@ -65,32 +68,38 @@ class CaptureOptionCard extends StatelessWidget {
                   color: colors.accentStart.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(radii.pill),
                 ),
-                child: Icon(mode.icon, size: 20, color: colors.accentStart),
+                child: Icon(
+                  mode.icon,
+                  size: AppIconTokens.sm,
+                  color: colors.accentStart,
+                ),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: AppSpaceTokens.s16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      mode.title,
+                      mode.title(context.l10n),
                       style: typography.body14.copyWith(
                         fontWeight: FontWeight.w600,
                         color: colors.text,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: AppSpaceTokens.s2),
                     Text(
-                      mode.body,
-                      style: typography.caption13.copyWith(
-                        color: colors.text2,
-                      ),
+                      mode.body(context.l10n),
+                      style: typography.caption13.copyWith(color: colors.text2),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
-              Icon(LucideIcons.chevronRight, size: 16, color: colors.text2),
+              const SizedBox(width: AppSpaceTokens.s8),
+              Icon(
+                AppIcons.chevronRight,
+                size: AppIconTokens.small,
+                color: colors.text2,
+              ),
             ],
           ),
         ),

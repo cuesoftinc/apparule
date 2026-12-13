@@ -9,6 +9,9 @@ import { defineConfig, devices } from "@playwright/test";
  * first and runs against `next start`; local runs use the dev server.
  */
 const PORT = Number(process.env.PW_PORT ?? 3311);
+// The show media is served from R2 (web/src/components/landing/media.ts): the server and the specs read the same host, as the CI build does.
+const MEDIA_URL = (process.env.NEXT_PUBLIC_MEDIA_URL ??=
+  "https://staging-media.apparule.com");
 
 export default defineConfig({
   testDir: "./e2e",
@@ -21,7 +24,13 @@ export default defineConfig({
     baseURL: `http://127.0.0.1:${PORT}`,
     trace: "on-first-retry",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  // One project: Desktop Chrome, light, the desktop screen (the org's browser suites run no other).
+  projects: [
+    {
+      name: "chromium",
+      use: { ...devices["Desktop Chrome"], colorScheme: "light" },
+    },
+  ],
   webServer: {
     command: process.env.CI
       ? `npm run start -- -p ${PORT} --hostname 127.0.0.1`
@@ -36,6 +45,7 @@ export default defineConfig({
     timeout: 120_000,
     env: {
       NEXT_PUBLIC_TEST_MODE: "true",
+      NEXT_PUBLIC_MEDIA_URL: MEDIA_URL,
     },
   },
 });

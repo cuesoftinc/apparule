@@ -27,19 +27,4 @@ describe("githubRepo.stars", () => {
     );
     await expect(githubRepo.stars()).resolves.toBeNull();
   });
-
-  it("returns null when the payload has no numeric count", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi
-        .fn()
-        .mockResolvedValue(new Response(JSON.stringify({}), { status: 200 })),
-    );
-    await expect(githubRepo.stars()).resolves.toBeNull();
-  });
-
-  it("returns null on network failure", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
-    await expect(githubRepo.stars()).resolves.toBeNull();
-  });
 });

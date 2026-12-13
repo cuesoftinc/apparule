@@ -16,6 +16,7 @@ const REASONS: DisputeReason[] = [
   "not_as_described",
   "size_wrong",
   "other",
+  "overdue",
 ];
 
 export async function POST(request: Request, { params }: Params) {

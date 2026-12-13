@@ -57,7 +57,9 @@ def example(name: str) -> dict:
 W, H = 1000, 1600
 
 
-def person(pose: str = "front", **moves: tuple[float, float]) -> Detection:
+def person(pose: str = "front", *, size: tuple[int, int] = (W, H), **moves: tuple[float, float]) -> Detection:
+    """`size` is the image (width, height) the figure is drawn in; every position is a fraction of it."""
+    w, h = size
     side = pose == "side"
     half_shoulder = 0.05 if side else 0.11
     half_hip = 0.07 if side else 0.08
@@ -86,20 +88,20 @@ def person(pose: str = "front", **moves: tuple[float, float]) -> Detection:
             z = 0.0
         landmarks[i] = Landmark(x, y, z, 0.95)
 
-    mask = np.zeros((H, W), dtype=bool)
+    mask = np.zeros((h, w), dtype=bool)
     torso = 0.08 if side else 0.12
-    mask[int(0.08 * H) : int(0.17 * H), int(0.46 * W) : int(0.54 * W)] = True  # head
-    mask[int(0.17 * H) : int(0.22 * H), int(0.47 * W) : int(0.53 * W)] = True  # neck
-    mask[int(0.22 * H) : int(0.60 * H), int((0.5 - torso) * W) : int((0.5 + torso) * W)] = True  # torso
+    mask[int(0.08 * h) : int(0.17 * h), int(0.46 * w) : int(0.54 * w)] = True  # head
+    mask[int(0.17 * h) : int(0.22 * h), int(0.47 * w) : int(0.53 * w)] = True  # neck
+    mask[int(0.22 * h) : int(0.60 * h), int((0.5 - torso) * w) : int((0.5 + torso) * w)] = True  # torso
     leg = 0.035 if not side else 0.05
     for cx in (0.5,) if side else (0.42, 0.58):
-        mask[int(0.60 * H) : int(0.94 * H), int((cx - leg) * W) : int((cx + leg) * W)] = True  # legs
+        mask[int(0.60 * h) : int(0.94 * h), int((cx - leg) * w) : int((cx + leg) * w)] = True  # legs
     if not side:
         for sign in (1, -1):  # arms, clear of the torso
             x0 = 0.5 + sign * 0.17
             lo, hi = sorted((x0 - 0.025, x0 + 0.025))
-            mask[int(0.25 * H) : int(0.55 * H), int(lo * W) : int(hi * W)] = True
-    return Detection(W, H, 1, landmarks, mask)
+            mask[int(0.25 * h) : int(0.55 * h), int(lo * w) : int(hi * w)] = True
+    return Detection(w, h, 1, landmarks, mask)
 
 
 class FakeAnalyzer:

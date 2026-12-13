@@ -1,0 +1,451 @@
+/**
+ * apparule.com landing tokens: the Figma file A variables (Landing · apparule.com),
+ * Light and Dark, scoped to the `.landing` wrapper so the dashboard's
+ * `--ap-*` layer is untouched. Values are the variables' own: nothing is
+ * darkened or lightened here.
+ *
+ * Theming follows tokens.css: Light on `.landing`, Dark on
+ * `[data-theme="dark"] .landing`, and the system preference when no manual
+ * choice is set.
+ */
+
+.landing {
+  --ln-ground: #eef1f6; /* bg/ground */
+  --ln-surface: #ffffff; /* bg/surface */
+  --ln-raised: #f5f7fa; /* bg/raised */
+  --ln-line: #dde2eb; /* line/hairline */
+  --ln-text: #1e2433; /* text/primary */
+  --ln-text-2: #5a6478; /* text/secondary */
+  --ln-accent: #6d5be8; /* accent/default */
+  --ln-accent-pressed: #5b49d6; /* accent/pressed */
+  --ln-accent-tint: #ece9fd; /* accent/tint */
+  --ln-on-accent: #ffffff; /* text/on-accent */
+  --ln-fits: #1f7a4d; /* state/fits */
+  --ln-fits-tint: #e3f5ec; /* state/fits-tint */
+  --ln-scrim: #1e2433; /* overlay/scrim */
+  --ln-on-media: #ffffff; /* text/on-media */
+  --ln-badge-rim: #a6a6a6; /* store/badge-rim */
+  --ln-line-strong: #b9c2d2; /* line/strong */
+  --ln-hover: rgb(30 36 51 / 0.06); /* overlay/hover */
+  --ln-pressed: rgb(30 36 51 / 0.12); /* overlay/pressed */
+}
+
+[data-theme="dark"] .landing {
+  --ln-ground: #1b2130;
+  --ln-surface: #242b3b;
+  --ln-raised: #2c3447;
+  --ln-line: #3a4358;
+  --ln-text: #eef1f6;
+  --ln-text-2: #aeb8cb;
+  --ln-accent: #a296f4;
+  --ln-accent-pressed: #b4aaf8;
+  --ln-accent-tint: #342f66;
+  --ln-on-accent: #141824;
+  --ln-fits: #72d3a3;
+  --ln-fits-tint: #1f3b33;
+  --ln-scrim: #0e1220;
+  --ln-on-media: #ffffff;
+  --ln-badge-rim: #a6a6a6;
+  --ln-line-strong: #56627c;
+  --ln-hover: rgb(238 241 246 / 0.08);
+  --ln-pressed: rgb(238 241 246 / 0.14);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) .landing {
+    --ln-ground: #1b2130;
+    --ln-surface: #242b3b;
+    --ln-raised: #2c3447;
+    --ln-line: #3a4358;
+    --ln-text: #eef1f6;
+    --ln-text-2: #aeb8cb;
+    --ln-accent: #a296f4;
+    --ln-accent-pressed: #b4aaf8;
+    --ln-accent-tint: #342f66;
+    --ln-on-accent: #141824;
+    --ln-fits: #72d3a3;
+    --ln-fits-tint: #1f3b33;
+    --ln-scrim: #0e1220;
+    --ln-on-media: #ffffff;
+    --ln-badge-rim: #a6a6a6;
+    --ln-line-strong: #56627c;
+    --ln-hover: rgb(238 241 246 / 0.08);
+    --ln-pressed: rgb(238 241 246 / 0.14);
+  }
+}
+
+/*
+ * Section grounds (the Apple-style landing): purple, warm sand, ink and soft
+ * white. A section sets `data-ground`; the dark grounds (purple, ink) carry the
+ * dark token set in either page theme, the light grounds change only the
+ * ground. In the dark theme sand and soft take their dark counterparts.
+ */
+.landing {
+  --ln-g-purple: #6a58e6;
+  --ln-g-sand: #f2eadf;
+  --ln-g-ink: #1e2433;
+  --ln-g-soft: #f7f8fb;
+}
+[data-theme="dark"] .landing {
+  --ln-g-purple: #4538b4;
+  --ln-g-sand: #171d2c;
+  --ln-g-ink: #141824;
+  --ln-g-soft: #1b2130;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) .landing {
+    --ln-g-purple: #4538b4;
+    --ln-g-sand: #171d2c;
+    --ln-g-ink: #141824;
+    --ln-g-soft: #1b2130;
+  }
+}
+.landing [data-ground="purple"] {
+  --ln-ground: var(--ln-g-purple);
+}
+.landing [data-ground="sand"] {
+  --ln-ground: var(--ln-g-sand);
+}
+.landing [data-ground="ink"] {
+  --ln-ground: var(--ln-g-ink);
+}
+.landing [data-ground="soft"] {
+  --ln-ground: var(--ln-g-soft);
+}
+.landing [data-ground="purple"],
+.landing [data-ground="ink"] {
+  --ln-surface: #5a49d6;
+  --ln-raised: #6657e0;
+  --ln-line: rgb(255 255 255 / 0.2);
+  --ln-line-strong: rgb(255 255 255 / 0.4);
+  --ln-text: #ffffff;
+  --ln-text-2: rgb(255 255 255 / 0.96);
+  --ln-accent: #ffffff;
+  --ln-accent-pressed: #f6f4ff;
+  --ln-accent-tint: rgb(255 255 255 / 0.14);
+  --ln-on-accent: #3d2fb0;
+  --ln-hover: rgb(255 255 255 / 0.1);
+  --ln-pressed: rgb(255 255 255 / 0.18);
+  --ln-card-edge: rgb(255 255 255 / 0.16);
+  --ln-card-shadow: none;
+  --ln-device-shadow: none;
+}
+.landing [data-ground="ink"] {
+  --ln-text-2: #aeb8cb;
+  --ln-accent: #a296f4;
+  --ln-accent-pressed: #b4aaf8;
+  --ln-on-accent: #141824;
+  --ln-surface: #2a3144;
+  --ln-raised: #323a50;
+}
+.landing [data-ground="purple"] {
+  --ln-surface: #5a49d6;
+  --ln-raised: #6657e0;
+}
+/* Every hand-off between two grounds is one eased blend of about a third of a
+   screen (32svh). Each side carries half of it: the ground above runs a
+   smootherstep curve (11 stops) into a soft middle tone and the ground below
+   continues the same curve out of it, so no edge shows. The last section hands
+   off to the footer the same way. Each half is capped at half its section so
+   a short section never lets the two halves overlap. The blends are the
+   sections' own background layers, so no section gains a stacking context. */
+.landing {
+  --ln-blend: 16vh;
+  --ln-footer: var(--ln-surface);
+}
+@supports (height: 1svh) {
+  .landing {
+    --ln-blend: 16svh;
+  }
+}
+.landing [data-section][data-ground] {
+  --ln-self: var(--ln-ground);
+}
+.landing main + footer {
+  --ln-self: var(--ln-footer);
+  border-top-width: 0;
+}
+.landing [data-ground="purple"] + [data-section],
+.landing main:has(> [data-ground="purple"]:last-child) + footer {
+  --ln-prev: var(--ln-g-purple);
+}
+.landing [data-ground="sand"] + [data-section],
+.landing main:has(> [data-ground="sand"]:last-child) + footer {
+  --ln-prev: var(--ln-g-sand);
+}
+.landing [data-ground="ink"] + [data-section],
+.landing main:has(> [data-ground="ink"]:last-child) + footer {
+  --ln-prev: var(--ln-g-ink);
+}
+.landing [data-ground="soft"] + [data-section],
+.landing main:has(> [data-ground="soft"]:last-child) + footer {
+  --ln-prev: var(--ln-g-soft);
+}
+.landing [data-section]:has(+ [data-ground="purple"]) {
+  --ln-next: var(--ln-g-purple);
+}
+.landing [data-section]:has(+ [data-ground="sand"]) {
+  --ln-next: var(--ln-g-sand);
+}
+.landing [data-section]:has(+ [data-ground="ink"]) {
+  --ln-next: var(--ln-g-ink);
+}
+.landing [data-section]:has(+ [data-ground="soft"]) {
+  --ln-next: var(--ln-g-soft);
+}
+.landing main > [data-section][data-ground]:last-child {
+  --ln-next: var(--ln-footer);
+}
+.landing [data-section][data-ground],
+.landing main + footer {
+  background-image: linear-gradient(
+    in oklab to bottom,
+    color-mix(in oklab, var(--ln-prev, var(--ln-self)) 50%, var(--ln-self)),
+    color-mix(in oklab, var(--ln-prev, var(--ln-self)) 40.7%, var(--ln-self)),
+    color-mix(in oklab, var(--ln-prev, var(--ln-self)) 31.7%, var(--ln-self)),
+    color-mix(in oklab, var(--ln-prev, var(--ln-self)) 23.5%, var(--ln-self)),
+    color-mix(in oklab, var(--ln-prev, var(--ln-self)) 16.3%, var(--ln-self)),
+    color-mix(in oklab, var(--ln-prev, var(--ln-self)) 10.4%, var(--ln-self)),
+    color-mix(in oklab, var(--ln-prev, var(--ln-self)) 5.8%, var(--ln-self)),
+    color-mix(in oklab, var(--ln-prev, var(--ln-self)) 2.7%, var(--ln-self)),
+    color-mix(in oklab, var(--ln-prev, var(--ln-self)) 0.9%, var(--ln-self)),
+    color-mix(in oklab, var(--ln-prev, var(--ln-self)) 0.1%, var(--ln-self)),
+    var(--ln-self)
+  );
+  background-size: 100% calc(min(var(--ln-blend), 50%) + 1px);
+  background-position: left top;
+  background-repeat: no-repeat;
+}
+.landing [data-section][data-ground] {
+  background-image:
+    linear-gradient(
+      in oklab to bottom,
+      color-mix(in oklab, var(--ln-prev, var(--ln-self)) 50%, var(--ln-self)),
+      color-mix(in oklab, var(--ln-prev, var(--ln-self)) 40.7%, var(--ln-self)),
+      color-mix(in oklab, var(--ln-prev, var(--ln-self)) 31.7%, var(--ln-self)),
+      color-mix(in oklab, var(--ln-prev, var(--ln-self)) 23.5%, var(--ln-self)),
+      color-mix(in oklab, var(--ln-prev, var(--ln-self)) 16.3%, var(--ln-self)),
+      color-mix(in oklab, var(--ln-prev, var(--ln-self)) 10.4%, var(--ln-self)),
+      color-mix(in oklab, var(--ln-prev, var(--ln-self)) 5.8%, var(--ln-self)),
+      color-mix(in oklab, var(--ln-prev, var(--ln-self)) 2.7%, var(--ln-self)),
+      color-mix(in oklab, var(--ln-prev, var(--ln-self)) 0.9%, var(--ln-self)),
+      color-mix(in oklab, var(--ln-prev, var(--ln-self)) 0.1%, var(--ln-self)),
+      var(--ln-self)
+    ),
+    linear-gradient(
+      in oklab to bottom,
+      var(--ln-self),
+      color-mix(in oklab, var(--ln-next, var(--ln-self)) 0.1%, var(--ln-self)),
+      color-mix(in oklab, var(--ln-next, var(--ln-self)) 0.9%, var(--ln-self)),
+      color-mix(in oklab, var(--ln-next, var(--ln-self)) 2.7%, var(--ln-self)),
+      color-mix(in oklab, var(--ln-next, var(--ln-self)) 5.8%, var(--ln-self)),
+      color-mix(in oklab, var(--ln-next, var(--ln-self)) 10.4%, var(--ln-self)),
+      color-mix(in oklab, var(--ln-next, var(--ln-self)) 16.3%, var(--ln-self)),
+      color-mix(in oklab, var(--ln-next, var(--ln-self)) 23.5%, var(--ln-self)),
+      color-mix(in oklab, var(--ln-next, var(--ln-self)) 31.7%, var(--ln-self)),
+      color-mix(in oklab, var(--ln-next, var(--ln-self)) 40.7%, var(--ln-self)),
+      color-mix(in oklab, var(--ln-next, var(--ln-self)) 50%, var(--ln-self))
+    );
+  background-size: 100% calc(min(var(--ln-blend), 50%) + 1px);
+  background-position:
+    left top,
+    left bottom -1px;
+}
+
+/*
+ * The landing's shared system (spec C85 §1): the grid, the rhythm, the
+ * shapes and the device sizes, per band. Phone under 744, tablet 744 to 1179,
+ * desktop from 1180. Sections read these; nothing restates a value.
+ */
+.landing {
+  /* grid (§1.1): columns, gutter and the side margin of the content */
+  --ln-cols: 4;
+  --ln-gutter: 16px;
+  --ln-margin: 20px;
+  /* rhythm (§1.2) */
+  --ln-section-y: 88px;
+  --ln-header-gap: 40px;
+  --ln-block-gap: 64px;
+  --ln-eyebrow-gap: 12px;
+  --ln-title-gap: 16px;
+  --ln-lead-gap: 24px;
+  --ln-card-gap: 16px;
+  --ln-device-gap: 16px;
+  /* Row height of the nav: sticky stages and anchors sit under it. */
+  --landing-nav-h: 56px;
+  /* shapes (§1.4) */
+  --ln-radius-card: 20px;
+  --ln-radius-film: 24px;
+  --ln-radius-button: 999px;
+  /* cards: no hard edge in Light, a soft lift instead (R127) */
+  --ln-card-edge: transparent;
+  --ln-card-shadow:
+    0 1px 2px rgb(30 36 51 / 0.04), 0 22px 44px -24px rgb(30 36 51 / 0.24);
+  /* devices (§1.7): frame widths; the height follows the bezel */
+  --ln-device-single: 260px;
+  --ln-device-pair: 260px;
+  --ln-device-shadow: 0 30px 60px -30px rgb(30 36 51 / 0.3);
+  /* the reveal's rise (§1.5) */
+  --ln-rise: 16px;
+}
+
+@media (min-width: 744px) {
+  .landing {
+    --ln-cols: 8;
+    --ln-gutter: 20px;
+    --ln-margin: 40px;
+    --ln-section-y: 120px;
+    --ln-header-gap: 48px;
+    --ln-block-gap: 80px;
+    --ln-eyebrow-gap: 16px;
+    --ln-title-gap: 20px;
+    --ln-lead-gap: 32px;
+    --ln-card-gap: 20px;
+    --ln-device-gap: 40px;
+    --landing-nav-h: 64px;
+    --ln-device-single: 300px;
+    --ln-device-pair: 280px;
+    --ln-rise: 20px;
+  }
+}
+
+@media (min-width: 1180px) {
+  .landing {
+    --ln-cols: 12;
+    --ln-gutter: 24px;
+    --ln-section-y: 160px;
+    --ln-header-gap: 64px;
+    --ln-block-gap: 120px;
+    --ln-title-gap: 24px;
+    --ln-card-gap: 24px;
+    --ln-device-gap: 48px;
+    /* 340, or less where the viewport under the nav cannot hold the frame,
+       its 56 px control row and 16 px above and below */
+    --ln-device-single: min(
+      340px,
+      calc((100svh - var(--landing-nav-h) - 56px - 32px) * 411 / 869)
+    );
+    --ln-device-pair: 300px;
+    --ln-rise: 24px;
+  }
+}
+
+[data-theme="dark"] .landing {
+  --ln-device-shadow: none;
+  --ln-card-edge: var(--ln-line);
+  --ln-card-shadow: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) .landing {
+    --ln-device-shadow: none;
+    --ln-card-edge: var(--ln-line);
+    --ln-card-shadow: none;
+  }
+}
+
+/* A device in a row (§1.7): at desktop min(300, (span − gaps) / n), never
+   under 260, measured on the row's own width. */
+.landing [data-device-row] {
+  container-type: inline-size;
+}
+@media (min-width: 1180px) {
+  .landing [data-device-row] {
+    --ln-device-pair: max(
+      260px,
+      min(
+        300px,
+        calc(
+          (100cqw - (var(--ln-row-n, 2) - 1) * var(--ln-device-gap)) /
+            var(--ln-row-n, 2)
+        )
+      )
+    );
+  }
+}
+
+/* One grid utility (§1.1): every section lays its blocks on these columns. */
+.landing .ln-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--ln-cols), minmax(0, 1fr));
+  column-gap: var(--ln-gutter);
+}
+
+/* Pressed and hover overlays (§1.6): the overlay token laid over the fill,
+   so a filled control darkens or lightens by the Figma overlay itself. */
+@media (hover: hover) {
+  .landing .ln-hover-overlay:hover {
+    background-image: linear-gradient(var(--ln-hover), var(--ln-hover));
+  }
+}
+.landing .ln-press-overlay:active {
+  background-image: linear-gradient(var(--ln-pressed), var(--ln-pressed));
+}
+
+/* A picture or clip per theme: the one matching the page theme is shown, so
+   the first paint is right and the hidden one is never fetched. */
+.landing [data-ln-theme="dark"] {
+  display: none;
+}
+[data-theme="dark"] .landing [data-ln-theme="light"] {
+  display: none;
+}
+[data-theme="dark"] .landing [data-ln-theme="dark"] {
+  display: block;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"])
+    .landing
+    [data-ln-theme="light"] {
+    display: none;
+  }
+  :root:not([data-theme="light"]):not([data-theme="dark"])
+    .landing
+    [data-ln-theme="dark"] {
+    display: block;
+  }
+}
+
+/* Architecture map illustrations: the one that matches the page theme is shown. */
+.landing .landing-arch-icon[data-icon-theme="dark"] {
+  display: none;
+}
+[data-theme="dark"] .landing .landing-arch-icon[data-icon-theme="light"] {
+  display: none;
+}
+[data-theme="dark"] .landing .landing-arch-icon[data-icon-theme="dark"] {
+  display: block;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"])
+    .landing
+    .landing-arch-icon[data-icon-theme="light"] {
+    display: none;
+  }
+  :root:not([data-theme="light"]):not([data-theme="dark"])
+    .landing
+    .landing-arch-icon[data-icon-theme="dark"] {
+    display: block;
+  }
+}
+
+/* the ground blend replaces the corner glow, whose box ends in a hard edge at the top of a section */
+.landing [data-ground] .ln-glow {
+  display: none;
+}
+
+/* a page in another language waits for its words (the init script marks it) instead of showing English in a translated frame; four seconds at most */
+html[data-i18n="loading"] .landing {
+  visibility: hidden;
+  animation: ln-i18n-show 0s linear 4s forwards;
+}
+@keyframes ln-i18n-show {
+  to {
+    visibility: visible;
+  }
+}
+
+/* the landing's own faces carry size-adjusted fallbacks that would draw Arabic: Arabic takes the Arabic face first */
+:root:lang(ar) .landing .font-ln-body,
+:root:lang(ar) .landing .font-ln-display {
+  font-family: var(--ap-font-sans);
+}

@@ -1,8 +1,12 @@
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/ui/guide_page.dart';
+import 'package:apparule/src/core/ui/page_dots.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/guide_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
+import 'package:flutter/widgets.dart' show Size;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -17,9 +21,14 @@ void main() {
   Future<void> bootToGuide(
     WidgetTester tester, {
     Map<String, Object> preferences = const <String, Object>{},
+    Size size = const Size(390, 844),
   }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
     await pumpBootedApp(
       tester,
+      reducedMotion: true,
       authRepository: AuthRepositoryFake(
         initialSession: AuthRepositoryFake.seedSession,
       ),
@@ -31,6 +40,55 @@ void main() {
 
   GuideStep stepOf(WidgetTester tester) =>
       tester.widget<GuidePage>(find.byType(GuidePage)).step;
+
+  for (final size in const <Size>[Size(744, 1133), Size(1366, 1024)]) {
+    testWidgets('an iPad at $size keeps the title, copy and Next on screen', (
+      tester,
+    ) async {
+      await bootToGuide(tester, size: size);
+      expect(find.byType(GuidePage), findsNothing);
+      expect(find.text('Guide A-Z'), findsOneWidget);
+      final illustration = tester.getRect(find.byType(GuideIllustration).first);
+      expect(
+        illustration.width,
+        lessThanOrEqualTo(GuideIllustration.maxWidth + 0.5),
+      );
+      for (final text in <String>['Guide A-Z', 'Next']) {
+        final rect = tester.getRect(find.text(text));
+        expect(rect.bottom, lessThanOrEqualTo(size.height), reason: text);
+      }
+      expect(tester.getRect(find.text('Next')).width, lessThan(420));
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+      expect(find.text('Get Ready'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('Next ends each page above the page dots, and the '
+      'illustration card keeps the 20 margin', (tester) async {
+    await bootToGuide(tester);
+
+    expect(
+      find.descendant(
+        of: find.byType(AppScreenTail),
+        matching: find.text('Next'),
+      ),
+      findsOneWidget,
+    );
+    final tail = tester.getRect(find.byType(AppScreenTail));
+    final dots = tester.getRect(find.byType(AppPageDots));
+    final card = tester.getRect(find.byType(GuideIllustration).first);
+    expect(tail.top, greaterThanOrEqualTo(card.bottom));
+    expect(tail.bottom, lessThanOrEqualTo(dots.top));
+    expect(dots.bottom, lessThan(844));
+    expect(card.left - AppLayoutTokens.pageMargin, closeTo(1, 1.5));
+    expect(tester.getSize(find.text('Next')).height, greaterThan(0));
+    expect(
+      tester.getSize(find.byType(AppScreenTail)).height,
+      greaterThanOrEqualTo(AppLayoutTokens.touchTarget),
+    );
+  });
 
   testWidgets('pages through the five canvas steps (M-10: side pose is '
       'step 5)', (tester) async {
@@ -50,12 +108,19 @@ void main() {
 
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
-    expect(find.text('Get ready'), findsOneWidget);
+    expect(find.text('Get Ready'), findsOneWidget);
     expect(stepOf(tester), GuideStep.ready);
+    // The clothing rule the upload gate's safety check enforces.
+    expect(
+      find.text(
+        'Keep your clothes on — a photo that shows nudity can’t be used.',
+      ),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
-    expect(find.text('Set your phone up'), findsOneWidget);
+    expect(find.text('Set Your Phone Up'), findsOneWidget);
     expect(stepOf(tester), GuideStep.setup);
     // The NEW canvas lighting bullet — teaches the poor_lighting/blurry
     // QC checks before the camera opens (529:8935).
@@ -68,13 +133,13 @@ void main() {
 
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
-    expect(find.text('Strike the pose'), findsOneWidget);
+    expect(find.text('Strike the Pose'), findsOneWidget);
     expect(stepOf(tester), GuideStep.poseFront);
 
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
     // The side pose is the LAST step (540:9172 — M-10 two-pose canon).
-    expect(find.text('Turn to the side'), findsOneWidget);
+    expect(find.text('Turn to the Side'), findsOneWidget);
     expect(stepOf(tester), GuideStep.poseSide);
     expect(
       find.text('Turn right 90 degrees — your side to the camera.'),
@@ -85,7 +150,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.bySemanticsLabel('Step 5 of 5'), findsOneWidget);
-    expect(find.text('Start capture'), findsOneWidget);
+    expect(find.text('Start Capture'), findsOneWidget);
     expect(find.text('Next'), findsNothing);
   });
 
@@ -98,7 +163,7 @@ void main() {
       await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
     }
-    await tester.tap(find.text('Start capture'));
+    await tester.tap(find.text('Start Capture'));
     // The replacement opens on the viewfinder — pump past the camera
     // init microtask AND the route transition (MI-12 pulses forever;
     // never settle).

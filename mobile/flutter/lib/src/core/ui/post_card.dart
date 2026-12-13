@@ -1,14 +1,20 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/action_row.dart';
 import 'package:apparule/src/core/ui/app_haptics.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/edge_resist_physics.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_image.dart';
+import 'package:apparule/src/core/ui/user_text.dart';
 import 'package:flutter/gestures.dart' show TapGestureRecognizer;
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderProxyBox;
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// PostCard — the Figma `PostCard` set (52:462); web sibling
 /// `PostCard.tsx`. Axes: `media` single/carousel (dots) · `cta`
@@ -122,13 +128,16 @@ class _PostCardState extends State<PostCard> {
         border: Border(bottom: BorderSide(color: colors.border)),
       ),
       child: Padding(
-        padding: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.only(bottom: AppSpaceTokens.s12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             // Header — Figma master: px 12 / py 8 / gap 8.
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpaceTokens.s12,
+                vertical: AppSpaceTokens.s8,
+              ),
               child: Row(
                 children: <Widget>[
                   Expanded(
@@ -147,7 +156,7 @@ class _PostCardState extends State<PostCard> {
                     const SizedBox(width: 36, height: 36)
                   else
                     Semantics(
-                      label: 'More options',
+                      label: context.l10n.postOptionsLabel,
                       button: true,
                       child: InkResponse(
                         onTap: widget.onOverflow,
@@ -156,8 +165,8 @@ class _PostCardState extends State<PostCard> {
                           width: 36,
                           height: 36,
                           child: Icon(
-                            LucideIcons.ellipsis,
-                            size: 24,
+                            AppIcons.more,
+                            size: AppIconTokens.md,
                             color: colors.text,
                           ),
                         ),
@@ -186,32 +195,39 @@ class _PostCardState extends State<PostCard> {
                               setState(() => _slide = index),
                           children: <Widget>[
                             for (final provider in media)
-                              Image(image: provider, fit: BoxFit.cover),
+                              SkeletonImage(image: provider),
                           ],
                         ),
                       )
                     else if (media.isNotEmpty)
-                      Image(image: media[slide], fit: BoxFit.cover),
+                      _ZeroIntrinsics(
+                        child: SkeletonImage(image: media[slide]),
+                      ),
                     if (_bigHeart)
                       const Center(
                         // MI-1 heart burst — on-media white by design.
                         child: Icon(
                           Icons.favorite,
                           size: 96,
-                          color: Color(0xFFFFFFFF),
+                          color: AppFixedColors.mediaWhite,
                           shadows: <Shadow>[
-                            Shadow(blurRadius: 12, color: Color(0x66000000)),
+                            Shadow(
+                              blurRadius: 12,
+                              color: AppFixedColors.shadowGlyph,
+                            ),
                           ],
                         ),
                       ),
                     if (carousel)
-                      Positioned(
+                      PositionedDirectional(
                         // MI-4 count pill (Figma 52:368) — inverse surface.
                         top: 12,
-                        right: 12,
+                        end: 12,
                         child: Container(
                           height: 22,
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpaceTokens.s8,
+                          ),
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
                             color: colors.text,
@@ -236,7 +252,7 @@ class _PostCardState extends State<PostCard> {
             // Figma master: progress dots sit below the media, not over it.
             if (carousel)
               Padding(
-                padding: const EdgeInsets.only(top: 10),
+                padding: const EdgeInsets.only(top: AppSpaceTokens.s10),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: <Widget>[
@@ -244,7 +260,9 @@ class _PostCardState extends State<PostCard> {
                       Container(
                         width: i == slide ? 6 : 4,
                         height: i == slide ? 6 : 4,
-                        margin: const EdgeInsets.symmetric(horizontal: 2),
+                        margin: const EdgeInsets.symmetric(
+                          horizontal: AppSpaceTokens.s2,
+                        ),
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           gradient: i == slide ? colors.accentGradient : null,
@@ -255,7 +273,10 @@ class _PostCardState extends State<PostCard> {
                 ),
               ),
             Padding(
-              padding: const EdgeInsets.only(left: 6, top: 4),
+              padding: const EdgeInsetsDirectional.only(
+                start: AppSpaceTokens.s6,
+                top: AppSpaceTokens.s4,
+              ),
               child: ActionRow(
                 liked: widget.liked,
                 saved: widget.saved,
@@ -269,12 +290,14 @@ class _PostCardState extends State<PostCard> {
             // Like count + caption + comments + CTA + timestamp — one
             // px-16 column at 4px rhythm.
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpaceTokens.s16,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(
-                    '${_groupedCount(widget.likeCount)} likes',
+                    context.l10n.uiBLikeCount(_groupedCount(widget.likeCount)),
                     style: typography.body14.copyWith(
                       fontWeight: FontWeight.w600,
                       color: colors.text,
@@ -283,7 +306,7 @@ class _PostCardState extends State<PostCard> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: AppSpaceTokens.s4),
                   _Caption(
                     username: widget.username,
                     caption: widget.caption,
@@ -293,11 +316,11 @@ class _PostCardState extends State<PostCard> {
                   ),
                   if (widget.commentCount > 0)
                     Padding(
-                      padding: const EdgeInsets.only(top: 4),
+                      padding: const EdgeInsets.only(top: AppSpaceTokens.s4),
                       child: GestureDetector(
                         onTap: widget.onComment,
                         child: Text(
-                          'View all ${widget.commentCount} comments',
+                          context.l10n.postViewAllComments(widget.commentCount),
                           style: typography.body14.copyWith(
                             color: colors.text2,
                           ),
@@ -306,17 +329,17 @@ class _PostCardState extends State<PostCard> {
                     ),
                   if (widget.onRequest != null)
                     Padding(
-                      padding: const EdgeInsets.only(top: 8),
+                      padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
                       child: Button(
-                        label: 'Request this outfit',
-                        kind: ButtonKind.quiet,
+                        label: context.l10n.postRequestCta,
+                        kind: ButtonKind.secondary,
                         onPressed: widget.onRequest,
                         expand: true,
                       ),
                     ),
                   if (widget.timestampLabel != null)
                     Padding(
-                      padding: const EdgeInsets.only(top: 8),
+                      padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
                       child: Text(
                         widget.timestampLabel!.toUpperCase(),
                         style: typography.micro12.copyWith(
@@ -376,7 +399,7 @@ class _HeaderIdentity extends StatelessWidget {
           image: avatarImage,
           badge: verified ? AvatarBadge.designerVerified : AvatarBadge.none,
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: AppSpaceTokens.s8),
         Expanded(
           child: Text(
             username,
@@ -400,7 +423,7 @@ class _HeaderIdentity extends StatelessWidget {
       // pattern) — the inner username text is visual.
       container: true,
       excludeSemantics: true,
-      label: 'View $username profile',
+      label: context.l10n.feedViewProfile(username),
       button: true,
       onTap: onTap,
       child: InkWell(onTap: onTap, child: identity),
@@ -463,19 +486,20 @@ class _CaptionState extends State<_Caption> {
     return GestureDetector(
       onTap: showMore ? widget.onMore : null,
       child: Text.rich(
+        textDirection: contentDirection(widget.caption),
         TextSpan(
           children: <InlineSpan>[
             TextSpan(
               text: '${widget.username} ',
               recognizer: linkedUsername ? _usernameRecognizer : null,
               semanticsLabel: linkedUsername
-                  ? 'View ${widget.username} profile'
+                  ? context.l10n.feedViewProfile(widget.username)
                   : null,
             ),
             TextSpan(text: widget.caption),
             if (showMore)
               TextSpan(
-                text: ' more',
+                text: ' ${context.l10n.homeCaptionMore}',
                 style: style.copyWith(
                   fontWeight: FontWeight.w400,
                   color: colors.text2,
@@ -491,11 +515,12 @@ class _CaptionState extends State<_Caption> {
   }
 }
 
-/// Shields the carousel's [PageView] from intrinsic-dimension queries —
-/// viewports cannot answer them (they would have to instantiate every
-/// lazy child), which breaks intrinsics-driven hosts (tables, golden
-/// grids). The media zone's size always comes from the enclosing
-/// [AspectRatio], so the honest intrinsic contribution is zero.
+/// Shields the media from intrinsic-dimension queries — a carousel's
+/// [PageView] cannot answer them (it would have to instantiate every lazy
+/// child) and a [SkeletonImage] fills an unbounded slot, which breaks
+/// intrinsics-driven hosts (tables, golden grids). The media zone's size
+/// always comes from the enclosing [AspectRatio], so the honest intrinsic
+/// contribution is zero.
 class _ZeroIntrinsics extends SingleChildRenderObjectWidget {
   const _ZeroIntrinsics({required Widget super.child});
 

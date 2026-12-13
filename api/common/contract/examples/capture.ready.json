@@ -37,6 +37,11 @@
         "max": 150
       },
       {
+        "name": "hip",
+        "min": 70,
+        "max": 160
+      },
+      {
         "name": "shoulder_to_bust_point",
         "min": 18,
         "max": 40

@@ -7,7 +7,7 @@ Anything else is rejected with a reason for a human.
 Transfer and refund webhooks confirm or fail what commerce started.
 """
 
-from payments import money, outcome_id, platform_fee
+from payments import ads, money, outcome_id, platform_fee
 
 
 def decide(msg: dict, fee_bps: int) -> dict | None:
@@ -16,6 +16,8 @@ def decide(msg: dict, fee_bps: int) -> dict | None:
     source = msg["provider_event_id"]
     base = {"provider_event_id": source}
     if event == "charge.success":
+        if str(data.get("reference", "")).startswith("adc_"):
+            return ads.charge(msg)
         return _charge(msg, data, base, fee_bps)
     if event in ("transfer.failed", "transfer.reversed"):
         request_id = _request_from_reference(data.get("reference", ""))
@@ -37,39 +39,87 @@ def decide(msg: dict, fee_bps: int) -> dict | None:
     return None
 
 
-def _charge(msg: dict, data: dict, base: dict, fee_bps: int) -> dict:
+def _charge(msg: dict, data: dict, base: dict, fee_bps: int) -> dict | None:
     source = msg["provider_event_id"]
     order = msg.get("order")
     reference = str(data.get("reference", ""))
+    # Paystack assigns the same immutable transaction id to its verification
+    # response and eventual webhook. Using it makes both ingress paths converge
+    # on one durable payment outcome. A Stripe charge is the paid Checkout
+    # Session {id, provider_ref}: the session id keys the outcome and the
+    # payment intent is the transaction a refund names.
+    if msg.get("provider") == "stripe":
+        intent = data.get("provider_ref")
+        valid_transaction_id = isinstance(intent, str) and intent != ""
+        transaction_id = intent
+        outcome_source = str(data.get("id") or source)
+    else:
+        transaction_id = data.get("id")
+        valid_transaction_id = isinstance(transaction_id, int) and not isinstance(transaction_id, bool) and 0 < transaction_id <= 9_223_372_036_854_775_807
+        outcome_source = str(transaction_id) if valid_transaction_id else source
 
     def reject(reason: str) -> dict:
-        out = {**base, "outcome_id": outcome_id("charge_rejected", source), "kind": "charge_rejected", "reference": reference, "reason": reason}
+        out = {
+            **base,
+            "outcome_id": outcome_id("charge_rejected", outcome_source),
+            "kind": "charge_rejected",
+            "reference": reference,
+            "reason": reason,
+        }
         if order:
             out["request_id"] = order["request_id"]
         return out
 
+    if not reference.startswith("apr_"):
+        return reject("unknown_reference")
+    if data.get("status") != "success":
+        return reject("provider_error")
+    if not valid_transaction_id:
+        return reject("invalid_transaction_id")
     if not order:
         return reject("unknown_reference")
-    if order["status"] != "quoted":
-        return reject("order_not_payable")
+    if order.get("reference") != reference:
+        return reject("unknown_reference")
     # The amount the checkout was started for; the quote may differ since.
     expected = order.get("payment")
     if not expected:
         return reject("unknown_reference")
     if data.get("currency") != expected["currency"]:
         return reject("currency_mismatch")
-    amount = int(data.get("amount", -1))
+    amount = data.get("amount")
+    if not isinstance(amount, int) or isinstance(amount, bool):
+        return reject("amount_mismatch")
     if amount != expected["amount"]:
         return reject("amount_mismatch")
+    if order["status"] == "paid":
+        # A delayed duplicate from Paystack after this exact transaction was
+        # already settled is explicitly acknowledged by common. A different
+        # transaction ID stays visible as a rejected charge for human review.
+        if order.get("provider_ref") == str(transaction_id):
+            return {
+                **base,
+                "outcome_id": outcome_id("charge_duplicate", str(transaction_id)),
+                "kind": "charge_duplicate",
+                "request_id": order["request_id"],
+                "reference": reference,
+                "provider_ref": str(transaction_id),
+                "amount": money(amount, expected["currency"]),
+            }
+        return reject("order_not_payable")
+    if order["status"] != "quoted":
+        return reject("order_not_payable")
     currency = expected["currency"]
-    fee = platform_fee(amount, fee_bps)
+    ship = order.get("shipping")
+    shipping = ship["amount"] if ship and ship["currency"] == currency else 0
+    # The fee is a share of the goods: shipping pays the carrier, not the platform or the designer.
+    fee = platform_fee(amount - shipping, fee_bps)
     return {
         **base,
-        "outcome_id": outcome_id("charge_settled", source),
+        "outcome_id": outcome_id("charge_settled", outcome_source),
         "kind": "charge_settled",
         "request_id": order["request_id"],
         "reference": reference,
-        "provider_ref": str(data.get("id", "")),
+        "provider_ref": str(transaction_id),
         "amount": money(amount, currency),
         "fee": money(fee, currency),
         "ledger": [{"account": "escrow", "amount": amount}, {"account": "customer_funds", "amount": -amount}],

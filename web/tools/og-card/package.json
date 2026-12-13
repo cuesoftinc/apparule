@@ -1,0 +1,14 @@
+{
+  "name": "apparule-og-card",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Renders the Apparule link cards in the site's own fonts and landing button. Kept apart from the web app so installing the web app needs no Playwright browser.",
+  "scripts": {
+    "og": "node render.mjs --config commercial.config.mjs && node render.mjs --config open-source.config.mjs",
+    "og:check": "node render.mjs --config commercial.config.mjs --check && node render.mjs --config open-source.config.mjs --check"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1"
+  }
+}

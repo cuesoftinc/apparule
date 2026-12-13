@@ -1,26 +1,67 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:apparule/src/core/async/run_action.dart';
+import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:apparule/src/core/ui/action_row.dart' show LucideHeart;
-import 'package:apparule/src/core/ui/avatar.dart';
+import 'package:apparule/src/core/paging/embedded_paged_list.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
+import 'package:apparule/src/core/paging/paged_views.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/adaptive/modal_host.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/app_composer.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/app_platform.dart';
+import 'package:apparule/src/core/ui/comment_row.dart';
+import 'package:apparule/src/core/ui/docked_footer.dart';
+import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/sheet.dart' show kModalDim, sheetCardWidth;
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
+import 'package:apparule/src/core/ui/toast.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/domain/comment.dart';
+import 'package:apparule/src/features/feed/presentation/comment_delete_confirm.dart';
 import 'package:apparule/src/features/feed/presentation/comments_view_model.dart';
+import 'package:apparule/src/features/feed/presentation/post_detail_view_model.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
+import 'package:apparule/src/features/profile/presentation/viewer_composer_avatar.dart';
+import 'package:apparule/src/features/safety/data/blocked_authors.dart';
+import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
 import 'package:apparule/src/routing/routes.dart';
-import 'package:flutter/gestures.dart' show TapGestureRecognizer;
-import 'package:flutter/material.dart';
+import 'package:cupertino_native_better/cupertino_native_better.dart'
+    show CNTabBarRouteObserver;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
-/// C11 — the comments sheet at full height (pages.md [Specified
-/// 2026-07-18]): CommentRow list with like hearts and reply-indent,
-/// composer pinned above the keyboard, optimistic post (MI-18).
-/// Rendered as a transparent route over C4 (routes.dart), so the post
-/// dims beneath the sheet; the grabber drags to dismiss (D37).
+/// Opens the comments of a post: the full-height route on a phone, and from
+/// medium windows up a card on the window-wide modal host, centred on the
+/// whole window.
+Future<void> showPostComments(BuildContext context, String postId) {
+  if (context.windowClass.isCompact) {
+    return PostCommentsRoute(id: postId).push<void>(context);
+  }
+  return showGeneralDialog<void>(
+    context: ModalHost.contextFor(context),
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    barrierColor: kModalDim,
+    pageBuilder: (context, animation, secondaryAnimation) =>
+        CommentsScreen(postId: postId),
+  );
+}
+
+/// The Figma `Comments Sheet State` (Context Feed): a 20 dp top radius
+/// sheet over the dimmed screen with a handle, the title, the comment list
+/// (or Loading, Empty, Error), the quick reactions and the composer.
+/// Rendered as a transparent route (routes.dart), so what opened it stays
+/// visible beneath the dim; the handle zone drags to dismiss.
 class CommentsScreen extends ConsumerStatefulWidget {
   const CommentsScreen({required this.postId, super.key});
 
@@ -31,50 +72,21 @@ class CommentsScreen extends ConsumerStatefulWidget {
 }
 
 class _CommentsScreenState extends ConsumerState<CommentsScreen> {
-  final TextEditingController _composer = TextEditingController();
-  final FocusNode _composerFocus = FocusNode();
-
-  /// Armed reply target (D27): the composer posts under this parent.
-  PostComment? _replyTo;
-
-  /// Grabber drag offset — the sheet follows the finger down (D37).
+  /// Handle drag offset: the sheet follows the finger down.
   double _dragOffset = 0;
 
   @override
+  void initState() {
+    super.initState();
+    // A transparent route the observer cannot see: the native tab bar steps
+    // aside while this sheet covers it.
+    CNTabBarRouteObserver.markAnyModalActive();
+  }
+
+  @override
   void dispose() {
-    _composer.dispose();
-    _composerFocus.dispose();
+    CNTabBarRouteObserver.markAnyModalInactive();
     super.dispose();
-  }
-
-  Future<void> _send() async {
-    if (_composer.text.trim().isEmpty) return;
-    final body = _composer.text;
-    // Replies to replies thread under the top-level parent (one indent
-    // level, the IG idiom the web CommentRow mirrors).
-    final parentId = _replyTo?.parentId ?? _replyTo?.id;
-    // CLASS 4: the composer clears ONLY after a successful post — a
-    // failed send toasts and the user's text stays put.
-    final ok = await runAction(
-      context,
-      () => ref
-          .read(commentsViewModelProvider(widget.postId).notifier)
-          .addComment(body, parentId: parentId),
-    );
-    if (!ok || !mounted) return;
-    _composer.clear();
-    setState(() => _replyTo = null);
-  }
-
-  /// D27: Reply prefills the composer with the author handle and arms
-  /// the parent target.
-  void _armReply(PostComment comment) {
-    setState(() => _replyTo = comment);
-    _composer.text = '@${comment.author.username} ';
-    _composer.selection = TextSelection.collapsed(
-      offset: _composer.text.length,
-    );
-    _composerFocus.requestFocus();
   }
 
   void _handleDragUpdate(DragUpdateDetails details) {
@@ -92,462 +104,555 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
     }
   }
 
-  /// Threads the flat list: top-level rows oldest-first, each followed
-  /// by its replies oldest-first (reply-indent, D27).
-  List<PostComment> _threaded(List<PostComment> comments) {
-    final topLevel = <PostComment>[
-      for (final comment in comments)
-        if (comment.parentId == null) comment,
-    ];
-    final byParent = <String, List<PostComment>>{};
-    for (final comment in comments) {
-      if (comment.parentId case final parent?) {
-        byParent.putIfAbsent(parent, () => <PostComment>[]).add(comment);
-      }
-    }
-    return <PostComment>[
-      for (final parent in topLevel) ...<PostComment>[
-        parent,
-        ...byParent[parent.id] ?? const <PostComment>[],
-      ],
-    ];
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final radii = theme.extension<AppRadii>()!;
-    final typography = theme.extension<AppTypography>()!;
-    final state = ref.watch(commentsViewModelProvider(widget.postId));
-    final comments = _threaded(state.value ?? const <PostComment>[]);
+    final colors = context.appColors;
+    final type = context.appType;
+    final ios = AppPlatform.resolve(context).isIos;
+    final media = MediaQuery.of(context);
+    final keyboard = media.viewInsets.bottom;
+    // Figma sheet: 581 dp of content over the system inset (the frame's 24 dp
+    // safe area), never taller than the screen below the status bar.
+    // From medium windows up it is a centred card, 553 high with every
+    // corner 20 and no handle (the iPad frames), 540 wide at the mini and 580
+    // at the 11 inch.
+    final card = context.windowClass.hasRail;
+    final inset = keyboard > 0 || card ? 0.0 : media.padding.bottom;
+    final height = card
+        ? math.min<double>(553, media.size.height - keyboard - 2 * 32)
+        : math.min(
+            640 + inset,
+            media.size.height -
+                keyboard -
+                media.padding.top -
+                AppSpaceTokens.s12,
+          );
+    // The card centres on the whole window, as the cards of the modal host
+    // do, also when this route sits in the region beside the rail.
+    final window = WindowInfo.maybeOf(context)?.size ?? media.size;
+    final shift = (window.width - media.size.width).clamp(0.0, window.width);
+    final cardWidth = sheetCardWidth(window);
+    final cardLeft = card ? (window.width - cardWidth) / 2 - shift : 0.0;
+    final cardRight = card ? media.size.width - cardLeft - cardWidth : 0.0;
+    final cardBottom = card
+        ? keyboard + math.max(32.0, (media.size.height - keyboard - height) / 2)
+        : keyboard;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: SafeArea(
-        // The sheet fills 88% — the dimmed post peeks above (canvas).
-        child: Column(
-          children: <Widget>[
-            Expanded(
-              flex: 12,
-              child: GestureDetector(
-                // Tapping the exposed post scrim closes the sheet.
-                onTap: () => Navigator.of(context).pop(),
-              ),
+      resizeToAvoidBottomInset: false,
+      body: Stack(
+        children: <Widget>[
+          Positioned(
+            top: media.padding.top,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => Navigator.of(context).pop(),
             ),
-            Expanded(
-              flex: 88,
-              child: Transform.translate(
-                offset: Offset(0, _dragOffset),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.vertical(
-                    top: Radius.circular(radii.card),
-                  ),
-                  child: ColoredBox(
-                    color: colors.bgElev,
-                    child: Column(
-                      children: <Widget>[
-                        // Grabber + centred title + close (Sheet
-                        // anatomy); the zone drags to dismiss (D37).
-                        GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onVerticalDragUpdate: _handleDragUpdate,
-                          onVerticalDragEnd: _handleDragEnd,
-                          child: Column(
-                            children: <Widget>[
-                              Padding(
-                                padding: const EdgeInsets.only(top: 8),
-                                child: Container(
-                                  width: 36,
-                                  height: 4,
-                                  decoration: BoxDecoration(
-                                    color: colors.border,
-                                    borderRadius: BorderRadius.circular(2),
-                                  ),
-                                ),
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 12,
-                                ),
-                                child: Row(
-                                  children: <Widget>[
-                                    const SizedBox(width: 36, height: 36),
-                                    Expanded(
-                                      child: Text(
-                                        l10n.commentsTitle(comments.length),
-                                        textAlign: TextAlign.center,
-                                        style: typography.body16SemiBold
-                                            .copyWith(color: colors.text),
-                                      ),
-                                    ),
-                                    Semantics(
-                                      // Own boundary — never merged
-                                      // into the sheet title's node.
-                                      container: true,
-                                      label: 'Close',
-                                      button: true,
-                                      child: InkResponse(
-                                        onTap: () =>
-                                            Navigator.of(context).pop(),
-                                        radius: 18,
-                                        child: SizedBox(
-                                          width: 36,
-                                          height: 36,
-                                          child: Icon(
-                                            LucideIcons.x,
-                                            size: 24,
-                                            color: colors.text,
+          ),
+          PositionedDirectional(
+            start: cardLeft,
+            end: cardRight,
+            bottom: cardBottom,
+            height: height,
+            child: Transform.translate(
+              offset: Offset(0, _dragOffset),
+              child: ClipRRect(
+                borderRadius: card
+                    ? BorderRadius.circular(context.appRadii.xl)
+                    : BorderRadius.vertical(
+                        top: Radius.circular(context.appRadii.xl),
+                      ),
+                child: ColoredBox(
+                  color: colors.bgSurface,
+                  child: Column(
+                    children: <Widget>[
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onVerticalDragUpdate: _handleDragUpdate,
+                        onVerticalDragEnd: _handleDragEnd,
+                        child: Column(
+                          children: <Widget>[
+                            SizedBox(
+                              height: card
+                                  ? 1
+                                  : ios
+                                  ? 32
+                                  : 48,
+                              child: card
+                                  ? null
+                                  : Align(
+                                      alignment: Alignment.topCenter,
+                                      child: Padding(
+                                        padding: EdgeInsets.only(
+                                          top: ios
+                                              ? AppSpaceTokens.s12
+                                              : AppSpaceTokens.s24,
+                                        ),
+                                        child: Container(
+                                          width: ios ? 36 : 32,
+                                          height: ios ? 5 : 4,
+                                          decoration: BoxDecoration(
+                                            color: colors.lineStrong,
+                                            borderRadius: BorderRadius.circular(
+                                              context.appRadii.full,
+                                            ),
                                           ),
                                         ),
                                       ),
                                     ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Expanded(
-                          // Value-preserving switch (CLASS 2): posting
-                          // re-derives siblings, never this list — but a
-                          // refresh must keep rendered rows regardless.
-                          child: switch (state) {
-                            AsyncValue(hasValue: true) => ListView.builder(
+                            ),
+                            Container(
+                              height: AppLayoutTokens.topBarHeight,
+                              alignment: Alignment.center,
                               padding: const EdgeInsets.symmetric(
-                                vertical: 8,
+                                horizontal: AppLayoutTokens.pageMargin,
                               ),
-                              itemCount: comments.length,
-                              itemBuilder: (context, index) => _CommentRow(
-                                key: ValueKey<String>(comments[index].id),
-                                comment: comments[index],
-                                postId: widget.postId,
-                                onReply: _armReply,
-                              ),
-                            ),
-                            AsyncError(:final error) => Center(
-                              child: Text('$error'),
-                            ),
-                            _ => const Center(
-                              child: CircularProgressIndicator(),
-                            ),
-                          },
-                        ),
-                        // Replying-to chip — cancel disarms (D27).
-                        if (_replyTo case final replyTo?)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 6,
-                            ),
-                            color: colors.bg,
-                            child: Row(
-                              children: <Widget>[
-                                Expanded(
-                                  child: Text(
-                                    l10n.commentsReplyingTo(
-                                      replyTo.author.username,
-                                    ),
-                                    style: typography.caption13.copyWith(
-                                      color: colors.text2,
-                                    ),
-                                  ),
-                                ),
-                                Semantics(
-                                  label: l10n.commentsCancelReply,
-                                  button: true,
-                                  child: InkResponse(
-                                    onTap: () =>
-                                        setState(() => _replyTo = null),
-                                    radius: 14,
-                                    child: SizedBox(
-                                      width: 28,
-                                      height: 28,
-                                      child: Icon(
-                                        LucideIcons.x,
-                                        size: 16,
-                                        color: colors.text2,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        // Composer pinned above the keyboard (MI-18).
-                        // Scaffold already resizes its body for viewInsets;
-                        // adding viewInsets.bottom again doubles the inset
-                        // and overflows when the keyboard is open.
-                        Container(
-                          padding: const EdgeInsets.only(
-                            left: 16,
-                            right: 8,
-                            top: 8,
-                            bottom: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            border: Border(
-                              top: BorderSide(color: colors.border),
-                            ),
-                          ),
-                          child: Row(
-                            children: <Widget>[
-                              Expanded(
-                                child: TextField(
-                                  controller: _composer,
-                                  focusNode: _composerFocus,
-                                  onSubmitted: (_) => unawaited(_send()),
-                                  textInputAction: TextInputAction.send,
-                                  style: typography.body14.copyWith(
-                                    color: colors.text,
-                                  ),
-                                  decoration: InputDecoration(
-                                    hintText: l10n.postAddComment,
-                                    hintStyle: typography.body14.copyWith(
-                                      color: colors.text2,
-                                    ),
-                                    isDense: true,
-                                    filled: true,
-                                    fillColor: colors.bg,
-                                    contentPadding: const EdgeInsets.symmetric(
-                                      horizontal: 16,
-                                      vertical: 12,
-                                    ),
-                                    border: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(
-                                        radii.card,
-                                      ),
-                                      borderSide: BorderSide(
-                                        color: colors.border,
-                                      ),
-                                    ),
-                                    enabledBorder: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(
-                                        radii.card,
-                                      ),
-                                      borderSide: BorderSide(
-                                        color: colors.border,
-                                      ),
-                                    ),
-                                  ),
+                              child: Text(
+                                l10n.commentsSheetTitle,
+                                style: type.heading.copyWith(
+                                  color: colors.textPrimary,
                                 ),
                               ),
-                              Semantics(
-                                label: l10n.commentsSendLabel,
-                                button: true,
-                                child: InkResponse(
-                                  onTap: () => unawaited(_send()),
-                                  radius: 22,
-                                  child: SizedBox(
-                                    width: 44,
-                                    height: 44,
-                                    child: Icon(
-                                      LucideIcons.send,
-                                      size: 22,
-                                      color: colors.text,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _CommentRow extends ConsumerStatefulWidget {
-  const _CommentRow({
-    required this.comment,
-    required this.postId,
-    required this.onReply,
-    super.key,
-  });
-
-  final PostComment comment;
-  final String postId;
-  final ValueChanged<PostComment> onReply;
-
-  @override
-  ConsumerState<_CommentRow> createState() => _CommentRowState();
-}
-
-class _CommentRowState extends ConsumerState<_CommentRow> {
-  // Owned here (not build-scoped) so the arena entry is disposed.
-  final TapGestureRecognizer _authorRecognizer = TapGestureRecognizer();
-
-  @override
-  void initState() {
-    super.initState();
-    _authorRecognizer.onTap = _openAuthorProfile;
-  }
-
-  @override
-  void dispose() {
-    _authorRecognizer.dispose();
-    super.dispose();
-  }
-
-  /// Commenter avatar/name → the author's C9 profile (live-QA sweep:
-  /// every entity reference navigates to its entity screen).
-  void _openAuthorProfile() {
-    unawaited(
-      PublicProfileRoute(
-        username: widget.comment.author.username,
-      ).push<void>(context),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final typography = theme.extension<AppTypography>()!;
-    final comment = widget.comment;
-    // Reply-indent (D27): replies nest one avatar column deep.
-    final indent = comment.parentId != null ? 44.0 : 0.0;
-
-    return Padding(
-      padding: EdgeInsets.fromLTRB(16 + indent, 8, 16, 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Semantics(
-            // One node (the StoryRailItem pattern) — the avatar's own
-            // name semantics fold into the affordance announcement.
-            container: true,
-            excludeSemantics: true,
-            label: 'View ${comment.author.username} profile',
-            button: true,
-            onTap: _openAuthorProfile,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: _openAuthorProfile,
-              child: Avatar(
-                name: comment.author.username,
-                size: AvatarSize.s32,
-                image: seedMediaImageOrNull(comment.author.avatarUrl),
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text.rich(
-                  TextSpan(
-                    children: <InlineSpan>[
-                      TextSpan(
-                        text: '${comment.author.username} ',
-                        recognizer: _authorRecognizer,
-                        semanticsLabel:
-                            'View ${comment.author.username} profile',
-                        style: typography.body14.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: colors.text,
+                            ),
+                          ],
                         ),
                       ),
-                      TextSpan(text: comment.body),
+                      Expanded(
+                        child: MediaQuery(
+                          // The sheet already rides above the keyboard and
+                          // ends at the system inset, so the floating
+                          // composer answers to neither again.
+                          data: media.copyWith(
+                            viewInsets: media.viewInsets.copyWith(bottom: 0),
+                            viewPadding: media.viewPadding.copyWith(
+                              bottom: inset > 0 ? media.viewPadding.bottom : 0,
+                            ),
+                            padding: media.padding.copyWith(bottom: 0),
+                          ),
+                          child: CommentsPanel(postId: widget.postId),
+                        ),
+                      ),
                     ],
-                  ),
-                  style: typography.body14.copyWith(color: colors.text),
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  children: <Widget>[
-                    Text(
-                      <String>[
-                        formatAgo(
-                          comment.createdAt,
-                          now: ref.watch(clockProvider)(),
-                        ),
-                        if (comment.likeCount > 0)
-                          l10n.commentsLikeCount(comment.likeCount),
-                      ].join('   '),
-                      style: typography.micro12.copyWith(color: colors.text2),
-                    ),
-                    const SizedBox(width: 12),
-                    // A real reply affordance (D27) — prefills the
-                    // composer and arms the parent target. One node
-                    // (the avatar pattern): the visual "Reply" text
-                    // folds into the labelled affordance.
-                    Semantics(
-                      container: true,
-                      excludeSemantics: true,
-                      label: l10n.commentsReplyLabel(comment.author.username),
-                      button: true,
-                      onTap: () => widget.onReply(comment),
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => widget.onReply(comment),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          child: Text(
-                            l10n.commentsReply,
-                            style: typography.micro12.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: colors.text2,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          Semantics(
-            // Own boundary — the heart must never merge into the meta
-            // line's node (named-control canon).
-            container: true,
-            label: comment.liked
-                ? l10n.commentsUnlikeLabel
-                : l10n.commentsLikeLabel,
-            button: true,
-            toggled: comment.liked,
-            child: InkResponse(
-              // CLASS 4: a failed heart rolls back at the repository and
-              // toasts.
-              onTap: () => unawaited(
-                runAction(
-                  context,
-                  () => ref
-                      .read(commentsViewModelProvider(widget.postId).notifier)
-                      .toggleCommentLike(comment.id),
-                ),
-              ),
-              radius: 18,
-              child: SizedBox(
-                width: 36,
-                height: 36,
-                child: Center(
-                  // The DS Lucide heart fill idiom (D60) — Material's
-                  // favorite glyph is off-catalog.
-                  child: LucideHeart(
-                    color: comment.liked ? colors.like : colors.text2,
-                    filled: comment.liked,
-                    size: 18,
                   ),
                 ),
               ),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The comment list with the reply strip, the quick reactions and the
+/// composer: the body of the comments sheet and the comments pane beside a
+/// post on an expanded window.
+class CommentsPanel extends ConsumerStatefulWidget {
+  const CommentsPanel({
+    required this.postId,
+    this.showComposer = true,
+    this.inScroll = false,
+    super.key,
+  });
+
+  final String postId;
+
+  /// Laid out at its own height inside a page that scrolls (a post on an
+  /// iPad in portrait): the rows do not scroll on their own.
+  final bool inScroll;
+
+  /// False beside a post on the iPad (the Figma pane has no composer): Reply
+  /// and the comments link open the card, which has one.
+  final bool showComposer;
+
+  @override
+  ConsumerState<CommentsPanel> createState() => _CommentsPanelState();
+}
+
+class _CommentsPanelState extends ConsumerState<CommentsPanel> {
+  final TextEditingController _composer = TextEditingController();
+  final FocusNode _composerFocus = FocusNode();
+  final ScrollController _scroll = ScrollController();
+
+  /// Armed reply target: the composer posts under this parent.
+  PostComment? _replyTo;
+
+  @override
+  void dispose() {
+    _composer.dispose();
+    _composerFocus.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    if (_composer.text.trim().isEmpty) return;
+    final body = _composer.text;
+    // Replies to replies thread under the top-level parent.
+    final parentId = _replyTo?.parentId ?? _replyTo?.id;
+    // The row shows and the composer clears at once; the text returns if
+    // the send fails.
+    final sending = runAction(
+      context,
+      () => ref
+          .read(commentsViewModelProvider(widget.postId).notifier)
+          .addComment(body, parentId: parentId),
+    );
+    _composer.clear();
+    setState(() => _replyTo = null);
+    // Show the row that was just posted.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scroll.hasClients) {
+        unawaited(
+          _scroll.animateTo(
+            _scroll.position.maxScrollExtent,
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeOut,
+          ),
+        );
+      }
+    });
+    final ok = await sending;
+    if (!ok && mounted && _composer.text.isEmpty) _composer.text = body;
+  }
+
+  /// Opens a commenter's profile; the card on the modal host closes first so
+  /// the profile is not left under it.
+  void _openProfile(String username) {
+    final router = GoRouter.of(context);
+    final navigator = Navigator.of(context);
+    if (navigator == ModalHost.navigatorKey.currentState) navigator.pop();
+    unawaited(
+      router.push<void>(PublicProfileRoute(username: username).location),
+    );
+  }
+
+  void _armReply(PostComment comment) {
+    setState(() => _replyTo = comment);
+    _composer.text = '@${comment.author.username} ';
+    _composer.selection = TextSelection.collapsed(
+      offset: _composer.text.length,
+    );
+    _composerFocus.requestFocus();
+  }
+
+  void _react(String emoji) {
+    final text = _composer.text + emoji;
+    _composer.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+  }
+
+  /// Long-press: Delete for the comment's author or the post's author, else
+  /// the Report sheet (a report on one's own comment is refused).
+  Future<void> _comment(
+    BuildContext context,
+    PostComment comment,
+    String? postAuthor,
+  ) async {
+    final container = ProviderScope.containerOf(context);
+    final mayDelete =
+        !isPendingComment(comment) &&
+        (await viewerOwns(container, comment.author.username) ||
+            (postAuthor != null && await viewerOwns(container, postAuthor)));
+    if (!context.mounted) return;
+    if (!mayDelete) {
+      await reportComment(
+        context,
+        id: comment.id,
+        author: comment.author.username,
+      );
+      return;
+    }
+    if (!await showCommentDeleteConfirm(context) || !context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final failed = context.l10n.commentDeleteFailed;
+    try {
+      await ref
+          .read(commentsViewModelProvider(widget.postId).notifier)
+          .deleteComment(comment.id);
+    } on Object {
+      showAppToastOn(messenger, failed, kind: ToastKind.error);
+    }
+  }
+
+  CommentRow _row(
+    BuildContext context,
+    PostComment comment,
+    DateTime now,
+    String? authorUsername,
+  ) {
+    final l10n = context.l10n;
+    return CommentRow(
+      key: ValueKey<String>(comment.id),
+      name: comment.author.username,
+      image: seedMediaImageOrNull(comment.author.avatarUrl),
+      text: comment.body,
+      age: formatAgo(comment.createdAt, now: now),
+      kind: comment.author.username == authorUsername
+          ? CommentKind.author
+          : comment.parentId != null
+          ? CommentKind.reply
+          : CommentKind.comment,
+      indent: comment.parentId != null,
+      authorLabel: l10n.commentsAuthorTag,
+      replyText: l10n.commentsReply,
+      replyLabel: l10n.commentsReplyLabel(comment.author.username),
+      profileLabel: l10n.feedViewProfile(comment.author.username),
+      pressVerified: comment.author.pressVerified,
+      buyerVerified: comment.author.buyerVerified,
+      onPressVerified: () => unawaited(
+        PressProfileRoute(
+          username: comment.author.username,
+        ).push<void>(context),
+      ),
+      liked: comment.liked,
+      likeCount: comment.likeCount > 0 ? formatCount(comment.likeCount) : null,
+      onAuthor: () => _openProfile(comment.author.username),
+      onLongPress: () => unawaited(_comment(context, comment, authorUsername)),
+      onReply: () => widget.showComposer
+          ? _armReply(comment)
+          : unawaited(showPostComments(context, widget.postId)),
+      onLike: () => unawaited(
+        runAction(
+          context,
+          () => ref
+              .read(commentsViewModelProvider(widget.postId).notifier)
+              .toggleCommentLike(comment.id),
+        ),
+      ),
+    );
+  }
+
+  Widget _content(
+    BuildContext context,
+    AsyncValue<PagedState<PostComment>> state,
+    PagedState<PostComment>? pages,
+    String? authorUsername,
+  ) {
+    final l10n = context.l10n;
+    final now = ref.watch(clockProvider)();
+    final notifier = commentsViewModelProvider(widget.postId).notifier;
+    return switch (state) {
+      AsyncValue(hasValue: true) when pages!.items.isEmpty => Center(
+        child: StateMessage(
+          kind: StateMessageKind.empty,
+          icon: AppIcons.comment,
+          title: l10n.commentsEmptyTitle,
+          body: l10n.commentsEmptyBody,
+        ),
+      ),
+      AsyncValue(hasValue: true) when widget.inScroll =>
+        EmbeddedPagedList<PostComment>(
+          state: pages!,
+          onLoadMore: () => unawaited(ref.read(notifier).loadMore()),
+          onRetry: () => unawaited(ref.read(notifier).retry()),
+          itemBuilder: (context, comment) =>
+              _row(context, comment, now, authorUsername),
+        ),
+      AsyncValue(hasValue: true) => PagedListView<PostComment>(
+        state: pages!,
+        controller: _scroll,
+        screenInsets: widget.showComposer,
+        onRefresh: () => runAction(context, ref.read(notifier).refresh),
+        onLoadMore: () => unawaited(ref.read(notifier).loadMore()),
+        onRetry: () => unawaited(ref.read(notifier).retry()),
+        itemBuilder: (context, comment, index) =>
+            _row(context, comment, now, authorUsername),
+      ),
+      AsyncError(:final error) when isNotFound(error) || isNoAccess(error) =>
+        Center(
+          child: EmptyState(
+            kind: EmptyStateKind.postUnavailable,
+            onCta: () => const HomeRoute().go(context),
+          ),
+        ),
+      AsyncError() => Center(
+        child: StateMessage(
+          kind: StateMessageKind.error,
+          icon: AppIcons.alertCircle,
+          title: l10n.commentsErrorTitle,
+          body: l10n.homeErrorBody,
+          actionLabel: l10n.homeTryAgain,
+          onAction: () =>
+              ref.invalidate(commentsViewModelProvider(widget.postId)),
+        ),
+      ),
+      _ => const _CommentsSkeleton(),
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final state = commentPagesWithoutBlocked(
+      ref.watch(commentsViewModelProvider(widget.postId)),
+      ref.watch(blockedAuthorsProvider),
+    );
+    final loaded = state.value;
+    final pages = loaded?.copyWith(items: threadComments(loaded.items));
+    final comments = pages?.items ?? const <PostComment>[];
+    final authorUsername = ref
+        .watch(postDetailViewModelProvider(widget.postId))
+        .value
+        ?.designer
+        .username;
+    final content = Builder(
+      builder: (context) => _content(context, state, pages, authorUsername),
+    );
+    if (!widget.showComposer) {
+      return Column(
+        mainAxisSize: widget.inScroll ? MainAxisSize.min : MainAxisSize.max,
+        children: <Widget>[
+          if (widget.inScroll)
+            Padding(
+              padding: EdgeInsets.symmetric(
+                vertical: comments.isEmpty ? AppSpaceTokens.s32 : 0,
+              ),
+              child: content,
+            )
+          else
+            Expanded(child: content),
+          // The page has no composer of its own: this row opens the one in
+          // the comments sheet.
+          _AddCommentRow(postId: widget.postId),
+        ],
+      );
+    }
+    return DockedFooterHost(
+      body: content,
+      ground: context.appColors.bgSurface,
+      footer: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppLayoutTokens.itemGap,
+        children: <Widget>[
+          if (_replyTo case final replyTo?)
+            AppComposerReplyChip(
+              label: l10n.commentsReplyingTo(replyTo.author.username),
+              cancelLabel: l10n.commentsCancelReply,
+              onCancel: () => setState(() => _replyTo = null),
+            ),
+          // The reactions sit above the composer only with a list of
+          // comments (not in Loading, Empty or Error).
+          if (state.hasValue && comments.isNotEmpty)
+            AppComposerReactions(
+              reactions: const <String>[
+                '❤️',
+                '😂',
+                '😮',
+                '😍',
+                '👏',
+                '🔥',
+                '😢',
+                '🙌',
+              ],
+              onReact: _react,
+            ),
+          AppComposer(
+            controller: _composer,
+            focusNode: _composerFocus,
+            hint: l10n.postAddComment,
+            sendLabel: l10n.commentsSendLabel,
+            outside: const <Widget>[ViewerComposerAvatar()],
+            sendText: l10n.composerPost,
+            onSend: (_) => unawaited(_send()),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The Figma `Comment Skeleton` rows: a 44 dp avatar beside two lines, five
+/// of them from the top of the list on a 20 dp gap, as the loaded rows sit.
+class _CommentsSkeleton extends StatelessWidget {
+  const _CommentsSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    // Clipped, never overflowing, where the panel is shorter than five rows.
+    return SingleChildScrollView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: AppLayoutTokens.blockGap,
+        children: <Widget>[
+          for (var i = 0; i < 5; i++)
+            const Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: AppLayoutTokens.pageMargin,
+              ),
+              child: SizedBox(
+                height: 44,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Skeleton(kind: SkeletonKind.avatar),
+                    SizedBox(width: AppLayoutTokens.itemGap),
+                    Expanded(
+                      child: SizedBox(
+                        height: 32,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Skeleton.block(width: double.infinity, height: 12),
+                            SizedBox(height: AppSpaceTokens.s8),
+                            Skeleton.block(width: 140, height: 12),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The row under a comment list with no composer: the viewer's avatar and
+/// Add a comment, opening the comments sheet.
+class _AddCommentRow extends StatelessWidget {
+  const _AddCommentRow({required this.postId});
+
+  final String postId;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return AppTapArea(
+      onPressed: () => unawaited(showPostComments(context, postId)),
+      radius: BorderRadius.circular(context.appRadii.md),
+      semanticLabel: l10n.postAddComment,
+      builder: (context, state) => Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppLayoutTokens.pageMargin,
+          vertical: AppSpaceTokens.s12,
+        ),
+        child: Row(
+          spacing: AppLayoutTokens.itemGap,
+          children: <Widget>[
+            const ViewerComposerAvatar(),
+            Expanded(
+              child: Text(
+                l10n.postAddComment,
+                style: context.appType.body.copyWith(
+                  color: context.appColors.textSecondary,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

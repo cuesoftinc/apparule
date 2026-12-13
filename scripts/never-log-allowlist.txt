@@ -1,0 +1,2 @@
+# Accepted uses of a never-log name, one per row: `path | name | reason`. A row that matches no log call fails the check.
+api/commerce/app/main.py | email | a boolean: whether the mail provider is configured, no address

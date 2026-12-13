@@ -2,6 +2,7 @@
 // (design.md §4). Once per browser — saved state itself lives server-side;
 // this only gates the one-time toast.
 import type { ToastInput } from "./toast-context";
+import { N_ } from "@/i18n/marker";
 
 const KEY = "apparule.first-save-toast";
 
@@ -17,10 +18,10 @@ export function maybeFirstSaveToast(
   }
   showToast({
     kind: "success",
-    message: "Saved to your looks",
+    message: N_("Saved to your looks"),
     link: {
       href: username ? `/dashboard/${username}` : "/dashboard/profile",
-      label: "View",
+      label: N_("View"),
     },
   });
 }

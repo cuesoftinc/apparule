@@ -1,0 +1,31 @@
+{
+ "id": "thandi-wedding-guest",
+ "wearer": "female",
+ "colour": "#2f8a42",
+ "summary": "Emerald satin wrap dress with puff sleeves and a tiered gathered skirt",
+ "floor_param": "skirt.length",
+ "floor_lo": 0.2,
+ "floor_hi": 0.95,
+ "hem_gap": 12.0,
+ "settings": {
+  "meta.upper": "FittedShirt",
+  "meta.wb": null,
+  "shirt.width": 1.0,
+  "collar.fc_depth": 1.2,
+  "collar.bc_depth": 0.3,
+  "shirt.length": 1.0,
+  "collar.f_collar": "VNeckHalf",
+  "collar.b_collar": "CircleNeckHalf",
+  "collar.width": 0.3,
+  "sleeve.sleeveless": false,
+  "sleeve.length": 0.25,
+  "sleeve.end_width": 1.1,
+  "sleeve.connecting_width": 0.5,
+  "sleeve.sleeve_angle": 20,
+  "meta.bottom": "Skirt2",
+  "skirt.rise": 1.0,
+  "skirt.ruffle": 1.6,
+  "skirt.flare": 6
+ },
+ "fabric": "satin"
+}

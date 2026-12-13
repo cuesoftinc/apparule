@@ -1,0 +1,245 @@
+{
+  "fixtures": [
+    {
+      "id": "common-sign-in-code",
+      "slots": {
+        "title": "Your sign-in code",
+        "preheader": "Use the code inside to sign in. It expires in 10 minutes.",
+        "eyebrow": "Sign-In Code",
+        "headline": "Your sign-in code",
+        "paragraphs": ["Use this code to sign in to Apparule. It works once."],
+        "code": {
+          "value": "482913",
+          "caption": "Expires in 10 minutes"
+        },
+        "notes": [
+          "If you did not ask for this code, you can ignore this email."
+        ],
+        "reason": "You get this email because someone asked to sign in to Apparule with this address."
+      }
+    },
+    {
+      "id": "common-deletion-cancelled",
+      "slots": {
+        "title": "Your account deletion was cancelled",
+        "preheader": "You signed in, so your Apparule account stays open.",
+        "eyebrow": "Account Update",
+        "headline": "Your account deletion was cancelled",
+        "paragraphs": [
+          "You signed in, so your account deletion was cancelled and your account stays open. To delete it, request deletion again in Settings.",
+          "If this was not you, secure the account you sign in with."
+        ],
+        "reason": "You get this email because you signed in to an account that was waiting to be deleted."
+      }
+    },
+    {
+      "id": "common-parent-consent",
+      "slots": {
+        "title": "Approve an Apparule account for someone in your care",
+        "preheader": "Someone in your care asked to use Apparule. Approve or decline with one link.",
+        "eyebrow": "Parent Approval",
+        "headline": "Approve an account for someone in your care",
+        "paragraphs": [
+          "Someone aged 13 to 17 gave this address as their parent or guardian when they joined Apparule, the fashion social app by Cuesoft. The page behind the button shows who asked.",
+          "Apparule lets people follow designers, post looks, message each other, measure their body with the phone camera and order clothes made to their measurements.",
+          "Until you approve, they cannot use Apparule, and nothing of theirs is shown to anyone."
+        ],
+        "button": {
+          "label": "Approve or Decline",
+          "href": "https://apparule.com/parent-consent#q7Rk2vNn5xW0aEoPz3JdYtL8mBcGfH1uSi4VeXw"
+        },
+        "notes": [
+          "You can answer once, and the link expires on 17 December 2026. If you approve, you can withdraw your approval at any time from the same link. If you do not know who asked, decline or ignore this email."
+        ],
+        "reason": "You get this email because someone gave this address as their parent or guardian on Apparule."
+      }
+    },
+    {
+      "id": "common-parent-consent-asked-again",
+      "slots": {
+        "title": "Asked again: Approve an Apparule account for someone in your care",
+        "preheader": "Someone in your care asked to use Apparule. Approve or decline with one link.",
+        "eyebrow": "Parent Approval",
+        "headline": "Approve an account for someone in your care",
+        "paragraphs": [
+          "Someone aged 13 to 17 gave this address as their parent or guardian when they joined Apparule, the fashion social app by Cuesoft. The page behind the button shows who asked.",
+          "You declined this account on 4 December 2026. They asked you again; you can approve now, decline again or ignore this email.",
+          "Apparule lets people follow designers, post looks, message each other, measure their body with the phone camera and order clothes made to their measurements.",
+          "Until you approve, they cannot use Apparule, and nothing of theirs is shown to anyone."
+        ],
+        "button": {
+          "label": "Approve or Decline",
+          "href": "https://apparule.com/parent-consent#q7Rk2vNn5xW0aEoPz3JdYtL8mBcGfH1uSi4VeXw"
+        },
+        "notes": [
+          "You can answer once, and the link expires on 17 December 2026. If you approve, you can withdraw your approval at any time from the same link. If you do not know who asked, decline or ignore this email."
+        ],
+        "reason": "You get this email because someone gave this address as their parent or guardian on Apparule."
+      }
+    },
+    {
+      "id": "commerce-new-quote",
+      "slots": {
+        "title": "New quote",
+        "preheader": "@adaeze.designs sent you a quote",
+        "eyebrow": "New Quote",
+        "headline": "@adaeze.designs sent you a quote",
+        "paragraphs": [
+          "Hi Tolu, a designer sent you a quote. Open it to review."
+        ],
+        "rows": [
+          {
+            "label": "Amount",
+            "value": "₦45,000"
+          }
+        ],
+        "button": {
+          "label": "View Quote",
+          "href": "https://apparule.com/dashboard/orders/7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d"
+        },
+        "reason": "You get this email because a designer sent you a quote on Apparule."
+      }
+    },
+    {
+      "id": "commerce-payment-received",
+      "slots": {
+        "title": "Order update",
+        "preheader": "Payment received for order #1042",
+        "eyebrow": "Order Update",
+        "headline": "Payment received for order #1042",
+        "paragraphs": ["Hi Tolu, here is the latest on your order."],
+        "rows": [
+          {
+            "label": "Amount",
+            "value": "₦45,000"
+          }
+        ],
+        "button": {
+          "label": "View Order",
+          "href": "https://apparule.com/dashboard/orders/7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d"
+        },
+        "reason": "You get this email because it is about money on your Apparule order."
+      }
+    },
+    {
+      "id": "commerce-order-funded",
+      "slots": {
+        "title": "Order update",
+        "preheader": "Order #1042 is funded — start work",
+        "eyebrow": "Order Update",
+        "headline": "Order #1042 is funded — start work",
+        "paragraphs": ["Hi Tolu, here is the latest on your order."],
+        "rows": [
+          {
+            "label": "Amount",
+            "value": "₦45,000"
+          }
+        ],
+        "button": {
+          "label": "View Order",
+          "href": "https://apparule.com/dashboard/orders/7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d"
+        },
+        "reason": "You get this email because it is about money on your Apparule order."
+      }
+    },
+    {
+      "id": "commerce-order-refunded",
+      "slots": {
+        "title": "Order update",
+        "preheader": "Order #1042 was refunded",
+        "eyebrow": "Order Update",
+        "headline": "Order #1042 was refunded",
+        "paragraphs": ["Hi Tolu, here is the latest on your order."],
+        "rows": [
+          {
+            "label": "Amount",
+            "value": "₦45,000"
+          }
+        ],
+        "button": {
+          "label": "View Order",
+          "href": "https://apparule.com/dashboard/orders/7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d"
+        },
+        "reason": "You get this email because it is about money on your Apparule order."
+      }
+    },
+    {
+      "id": "commerce-order-part-refunded",
+      "slots": {
+        "title": "Order update",
+        "preheader": "Part of your payment for order #1042 was refunded",
+        "eyebrow": "Order Update",
+        "headline": "Part of your payment for order #1042 was refunded",
+        "paragraphs": ["Hi Tolu, here is the latest on your order."],
+        "rows": [
+          {
+            "label": "Amount",
+            "value": "£42.50"
+          }
+        ],
+        "button": {
+          "label": "View Order",
+          "href": "https://apparule.com/dashboard/orders/7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d"
+        },
+        "reason": "You get this email because it is about money on your Apparule order."
+      }
+    },
+    {
+      "id": "commerce-payout-released",
+      "slots": {
+        "title": "Payout released",
+        "preheader": "Payout released for order #1042",
+        "eyebrow": "Payout Released",
+        "headline": "Payout released for order #1042",
+        "paragraphs": ["Hi Tolu, here is an update on your payout."],
+        "rows": [
+          {
+            "label": "Amount",
+            "value": "₦40,500"
+          }
+        ],
+        "button": {
+          "label": "View Order",
+          "href": "https://apparule.com/dashboard/orders/7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d"
+        },
+        "reason": "You get this email because it is about a payout on your Apparule account."
+      }
+    },
+    {
+      "id": "commerce-payouts-on",
+      "slots": {
+        "title": "Payouts are on",
+        "preheader": "Payouts are on. Your earnings will now be paid to your Stripe account.",
+        "eyebrow": "Payouts Are On",
+        "headline": "Payouts are on. Your earnings will now be paid to your Stripe account.",
+        "paragraphs": ["Hi Tolu, your payout account is ready."],
+        "button": {
+          "label": "View Earnings",
+          "href": "https://apparule.com/dashboard/earnings"
+        },
+        "reason": "You get this email because payouts were turned on for your Apparule account."
+      }
+    },
+    {
+      "id": "commerce-ad-refund",
+      "slots": {
+        "title": "Apparule",
+        "preheader": "$12.50 of unspent budget was refunded for Lace",
+        "eyebrow": "Ad Update",
+        "headline": "$12.50 of unspent budget was refunded for Lace",
+        "paragraphs": ["Hi Tolu, your ad has ended."],
+        "rows": [
+          {
+            "label": "Amount",
+            "value": "$12.50"
+          }
+        ],
+        "button": {
+          "label": "View Ad",
+          "href": "https://apparule.com/dashboard/ads/c0ffee00-1e2f-4a3b-8c4d-5e6f7a8b9c0d"
+        },
+        "reason": "You get this email because it is about the budget of your Apparule ad."
+      }
+    }
+  ]
+}

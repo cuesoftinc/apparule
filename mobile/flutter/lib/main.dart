@@ -1,22 +1,22 @@
-import 'package:apparule/firebase_options.dart';
 import 'package:apparule/src/app/bootstrap.dart';
-import 'package:apparule/src/app/di.dart';
+import 'package:apparule/src/app/prod_overrides.dart';
 import 'package:apparule/src/core/utils/app_flavor.dart';
-import 'package:apparule/src/features/feed/data/media_picker_service_live.dart';
-import 'package:apparule/src/features/measurements/data/camera_service_live.dart';
+import 'package:apparule/src/features/push/data/push_config.dart';
 
-/// prod entrypoint: bare applicationId `io.cuesoft.apparule`.
+/// prod entrypoint (the default): bare applicationId
+/// `io.cuesoft.apparule`, env from your secrets manager
+/// (`--dart-define-from-file=env/prod.json`, see env/README.md).
 ///
-/// Phase 4 (api.md / mobile-implementation.md §1 & §6): overrides every
-/// repository with its real remote API implementation over apiClientProvider,
-/// including Google SSO auth, FCM push notifications, the live camera
-/// viewfinder, and photo picker.
-/// The dev entrypoint (main_dev.dart) stays entirely on fakes.
+/// That file also carries `APPARULE_PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER`,
+/// which the emailed-code device check on Android reads.
 Future<void> main() => bootstrap(
   flavor: AppFlavor.prod,
-  firebaseOptions: DefaultFirebaseOptions.currentPlatform,
-  overrides: prodRepositoryOverrides(
-    cameraService: CameraServiceLive(),
-    mediaPickerService: MediaPickerServiceLive(),
+  overrides: prodOverrides(
+    apiUrl: const String.fromEnvironment('API_URL'),
+    // ignore: avoid_redundant_argument_values, the define is unset in a store build.
+    socialFake: const String.fromEnvironment('SOCIAL_FAKE'),
+    // ignore: avoid_redundant_argument_values, the define is unset in a store build.
+    capturePhotos: const String.fromEnvironment('CAPTURE_PHOTOS'),
+    push: PushConfig.fromEnvironment(),
   ),
 );

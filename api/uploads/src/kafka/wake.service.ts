@@ -1,11 +1,9 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
+import { googleIdToken } from "../auth/id-token";
 import { CONFIG, type Config } from "../config/config";
 
-/** The upload waits at most this long; common's captures job finishes the rest. */
+/** The upload waits at most this long; common finishes its settle regardless and its next pass catches up. */
 const SETTLE_TIMEOUT_MS = 30_000;
-
-const METADATA_IDENTITY =
-  "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity";
 
 /**
  * Settles api/common after an upload event is sent (scale to zero,
@@ -14,7 +12,8 @@ const METADATA_IDENTITY =
  * consumer read the message and publish what that causes. Awaited inside the
  * upload request, because this service's CPU is only allocated while a
  * request runs. Best-effort: a missed settle leaves the message in Kafka, and
- * common's captures job settles it within a minute.
+ * common's next captures pass settles it. A call that was sent and got no
+ * answer in time is dispatched, not failed: common finishes it.
  */
 @Injectable()
 export class WakeService {
@@ -31,11 +30,13 @@ export class WakeService {
     // No URL: compose and Helm run common all the time.
     if (!this.base) return;
     const target = new URL(this.base).host;
+    let requestStarted = false;
     try {
       const headers: Record<string, string> = {};
       if (this.onCloudRun) {
-        headers.Authorization = `Bearer ${await this.idToken()}`;
+        headers.Authorization = `Bearer ${await googleIdToken(this.base)}`;
       }
+      requestStarted = true;
       const res = await fetch(`${this.base}/internal/settle`, {
         method: "POST",
         headers,
@@ -53,6 +54,17 @@ export class WakeService {
         caught_up: answer.caught_up ?? false,
       });
     } catch (error) {
+      // The connect timeout (10 s) is shorter than ours, so a TimeoutError on the settle call means the request was
+      // sent; a TimeoutError from the ID token fetch means nothing was sent.
+      if (requestStarted && (error as Error).name === "TimeoutError") {
+        this.logger.log({
+          message: "settle dispatched; common finishes it",
+          step: "settle",
+          target,
+          reason,
+        });
+        return;
+      }
       this.logger.warn({
         message: "settle failed",
         step: "settle",
@@ -61,18 +73,5 @@ export class WakeService {
         error: (error as Error).message,
       });
     }
-  }
-
-  /** The service account's ID token for common's URL, which Cloud Run checks. */
-  private async idToken(): Promise<string> {
-    const res = await fetch(
-      `${METADATA_IDENTITY}?audience=${encodeURIComponent(this.base)}`,
-      {
-        headers: { "Metadata-Flavor": "Google" },
-        signal: AbortSignal.timeout(5_000),
-      },
-    );
-    if (!res.ok) throw new Error(`id token: status ${res.status}`);
-    return (await res.text()).trim();
   }
 }

@@ -17,6 +17,15 @@ abstract class PublicProfile with _$PublicProfile {
     String? locality,
     @Default(false) bool isDesigner,
     @Default(false) bool verified,
+
+    /// Holds the press role and staff verified it.
+    @Default(false) bool pressVerified,
+
+    /// Holds the buyer role and staff verified it.
+    @Default(false) bool buyerVerified,
+
+    /// A private account the viewer does not follow lists nothing.
+    @Default(false) bool isPrivate,
     @Default(0) int postsCount,
     @Default(0) int followersCount,
     @Default(0) int followingCount,

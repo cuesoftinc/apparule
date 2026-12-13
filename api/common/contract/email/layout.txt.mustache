@@ -1,0 +1,22 @@
+{{#eyebrow}}{{.}}
+
+{{/eyebrow}}{{headline}}
+
+{{#paragraphs}}{{.}}
+
+{{/paragraphs}}{{#code}}Code: {{value}}
+{{caption}}
+
+{{/code}}{{#rows}}{{label}}: {{value}}
+{{#_last}}
+{{/_last}}{{/rows}}{{#button}}{{label}}: {{href}}
+
+{{/button}}{{#notes}}{{.}}
+
+{{/notes}}--
+{{brand.line}}
+{{#reason}}{{.}}
+{{/reason}}{{#brand.addresses}}{{.}}
+{{/brand.addresses}}{{footer.privacy}}{{^footer.privacy}}Privacy{{/footer.privacy}}: {{brand.privacy}}
+{{footer.terms}}{{^footer.terms}}Terms{{/footer.terms}}: {{brand.terms}}
+{{footer.questions}}{{^footer.questions}}Questions? Write to{{/footer.questions}} {{brand.mailbox}}.

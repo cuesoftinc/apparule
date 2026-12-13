@@ -1,17 +1,17 @@
-// NavRail state sweep [Specified 2026-07-19]: the dashboard chrome is a
-// viewport-driven rail — collapsed 72px below 1264, expanded 244px at
-// ≥1264 — with NO user toggle and NO persisted expanded state. Two duties:
+// NavRail state sweep [Specified 2026-12-06, C84]: the dashboard chrome is
+// ONE rail — a 72px
+// icon rail at rest that opens to 244px (icons and labels) only while the
+// pointer is on it or keyboard focus is inside it, as an overlay: the content
+// never moves. Duties:
 //
-// 1. Mobile (<md): an expanded rail must NEVER squeeze the main content.
-//    Apparule's shape makes that structurally impossible (the expanded
-//    rail is display-hidden below 1264 and nothing can re-enable it);
-//    this spec pins the shape so a future toggle/persistence change that
-//    leaks an expanded rail into mobile fails CI.
-// 2. Desktop ≥1264: the expanded rail squeezes the content column hardest
-//    at 1264 — every dashboard route must reflow cleanly in BOTH states
-//    (no document side-scroll, no element escaping the viewport outside a
-//    fitting scroll container).
+// Desktop ≥1264: rest 72, hover and focus open 244 over the content,
+//    leaving closes it, <main> keeps its box in every state; every
+//    dashboard route reflows cleanly (no document side-scroll, no element
+//    escaping the viewport outside a fitting scroll container).
 import { expect, test, type Page } from "@playwright/test";
+import { answerPhotoConsent } from "./photo-consent";
+
+const width = 1440;
 
 const DASHBOARD_ROUTES = [
   "/dashboard",
@@ -31,15 +31,8 @@ const DASHBOARD_ROUTES = [
   "/dashboard/earnings",
 ];
 
-// The widest screens — screenshotted in both rail states for the report.
-const WORST_OFFENDERS = [
-  "/dashboard/orders/req-apr-1042",
-  "/dashboard/explore",
-  "/dashboard/admin/moderation",
-  "/dashboard/earnings",
-];
-
 async function signIn(page: Page) {
+  await answerPhotoConsent(page);
   await page.goto("/signin");
   await page.getByRole("button", { name: /continue with google/i }).click();
   await page.waitForURL("**/dashboard");
@@ -102,81 +95,69 @@ const contentColumnViolations = (page: Page) =>
     return violations;
   });
 
-test("mobile 390: only the collapsed 72px rail exists — an expanded rail cannot squeeze content", async ({
+test(`desktop ${width}: rest 72, hover and focus open 244 over the content, <main> never moves`, async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width, height: 900 });
   await signIn(page);
-  for (const route of ["/dashboard", "/dashboard/orders", "/dashboard/vault"]) {
+  await settle(page, "/dashboard");
+  const rail = visibleRail(page);
+  const mainBox = async () => {
+    const box = (await page.locator("main").boundingBox())!;
+    return { x: box.x, width: box.width };
+  };
+  const rest = await mainBox();
+
+  await expect(rail).toHaveAttribute("data-expanded", "false");
+  expect((await rail.boundingBox())!.width).toBeCloseTo(72, 0);
+  expect(rest.x).toBeCloseTo(72, 0);
+  await expect(rail.getByText("Reels", { exact: true })).toHaveCount(0);
+
+  await rail.hover();
+  await expect(rail).toHaveAttribute("data-expanded", "true");
+  await expect(rail.getByText("Reels", { exact: true })).toBeVisible();
+  await page.waitForTimeout(300);
+  expect((await rail.boundingBox())!.width).toBeCloseTo(244, 0);
+  expect(await mainBox(), "hover: <main> keeps its box").toEqual(rest);
+
+  await page.mouse.move(width - 40, 400);
+  await expect(rail).toHaveAttribute("data-expanded", "false");
+  await page.waitForTimeout(300);
+  expect((await rail.boundingBox())!.width).toBeCloseTo(72, 0);
+
+  await page.locator("main").click({ position: { x: 400, y: 5 } });
+  await page.keyboard.press("Shift+Tab");
+  for (let i = 0; i < 40; i++) {
+    if (await rail.evaluate((el) => el.contains(document.activeElement))) break;
+    await page.keyboard.press("Shift+Tab");
+  }
+  await expect(rail).toHaveAttribute("data-expanded", "true");
+  expect(await mainBox(), "focus: <main> keeps its box").toEqual(rest);
+  await page.keyboard.press("Escape");
+  await expect(rail).toHaveAttribute("data-expanded", "false");
+});
+
+test(`desktop ${width}: every dashboard route reflows beside the 72px rail`, async ({
+  page,
+}) => {
+  await page.setViewportSize({ width, height: 900 });
+  await signIn(page);
+  for (const route of DASHBOARD_ROUTES) {
     await settle(page, route);
     const rail = visibleRail(page);
     await expect(rail, `${route}: one visible rail`).toHaveCount(1);
     await expect(rail).toHaveAttribute("data-expanded", "false");
-    const railBox = (await rail.boundingBox())!;
-    expect(railBox.width, `${route}: collapsed rail width`).toBeLessThanOrEqual(
-      72,
-    );
-    // the expanded (244px) rail is display-hidden, not merely offscreen
-    await expect(
-      page.locator('nav[aria-label^="Primary"][data-expanded="true"]'),
-    ).toBeHidden();
-    // main takes the rest of the viewport — content is never squeezed
-    const mainBox = (await page.locator("main").boundingBox())!;
     expect(
-      mainBox.width,
-      `${route}: content column width`,
-    ).toBeGreaterThanOrEqual(390 - 72 - 2);
+      (await rail.boundingBox())!.width,
+      `${route}: rest rail width`,
+    ).toBeCloseTo(72, 0);
     expect(
       await docOverflow(page),
-      `${route}: no side-scroll`,
+      `${route}: no horizontal document scroll at ${width}`,
     ).toBeLessThanOrEqual(2);
-  }
-});
-
-for (const width of [1264, 1440]) {
-  test(`expanded rail at ${width}: every dashboard route reflows inside the squeezed content column`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width, height: 900 });
-    await signIn(page);
-    for (const route of DASHBOARD_ROUTES) {
-      await settle(page, route);
-      const rail = visibleRail(page);
-      await expect(rail, `${route}: one visible rail`).toHaveCount(1);
-      await expect(rail).toHaveAttribute("data-expanded", "true");
-      expect(
-        (await rail.boundingBox())!.width,
-        `${route}: expanded rail width`,
-      ).toBeGreaterThanOrEqual(243);
-      expect(
-        await docOverflow(page),
-        `${route}: no horizontal document scroll at ${width}`,
-      ).toBeLessThanOrEqual(2);
-      expect(
-        await contentColumnViolations(page),
-        `${route}: content containment at ${width}`,
-      ).toEqual([]);
-    }
-  });
-}
-
-test("worst offenders screenshot in both rail states (1263 collapsed / 1264 expanded)", async ({
-  page,
-}, testInfo) => {
-  await signIn(page);
-  for (const route of WORST_OFFENDERS) {
-    for (const width of [1263, 1264]) {
-      await page.setViewportSize({ width, height: 900 });
-      await settle(page, route);
-      const state = width >= 1264 ? "expanded" : "collapsed";
-      await expect(visibleRail(page)).toHaveAttribute(
-        "data-expanded",
-        String(width >= 1264),
-      );
-      await testInfo.attach(`${route.replaceAll("/", "_")}@${width}-${state}`, {
-        body: await page.screenshot({ fullPage: true }),
-        contentType: "image/png",
-      });
-    }
+    expect(
+      await contentColumnViolations(page),
+      `${route}: content containment at ${width}`,
+    ).toEqual([]);
   }
 });

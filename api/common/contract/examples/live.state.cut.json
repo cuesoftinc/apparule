@@ -1,0 +1,14 @@
+{
+  "type": "apparule.live.state",
+  "version": "1.0",
+  "id": "00000000-0000-4000-8000-0000000a0007",
+  "request_id": "9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d:cut",
+  "produced_at": "2026-12-05T18:20:11Z",
+  "data": {
+    "stream_id": "9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+    "state": "cut",
+    "at": "2026-12-05T18:20:11Z",
+    "reason": "unsafe_frame",
+    "frame_decision_id": "6d5c4b3a-2f1e-4d0c-9b8a-7f6e5d4c3b2a"
+  }
+}

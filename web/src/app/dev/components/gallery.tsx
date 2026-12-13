@@ -3,7 +3,7 @@
 // The QA-loop gallery body — renders every W1 component in its variant
 // axes. Sample data mirrors the mock-server seed narrative.
 import { useState, type ReactNode } from "react";
-import { MoreHorizontal, Ruler } from "lucide-react";
+import { Ellipsis, Ruler } from "@/components/icons";
 import type {
   Comment,
   CommissionRequest,
@@ -12,7 +12,6 @@ import type {
   Notification,
   OrderStatus,
   Post,
-  Report,
 } from "@/models";
 import { ActionRow } from "@/components/ui/ActionRow";
 import { AddressFieldset } from "@/components/ui/AddressFieldset";
@@ -26,6 +25,7 @@ import { CaptureResults } from "@/components/ui/CaptureResults";
 import { CaughtUpDivider } from "@/components/ui/CaughtUpDivider";
 import { CountdownRing } from "@/components/ui/CountdownRing";
 import { Chip } from "@/components/ui/Chip";
+import { Composer } from "@/components/ui/Composer";
 import { CodeSnippetBlock } from "@/components/ui/CodeSnippetBlock";
 import { CodeSnippetTabs } from "@/components/ui/CodeSnippetTabs";
 import { CommentRow } from "@/components/ui/CommentRow";
@@ -40,7 +40,7 @@ import { EmptyState, type EmptyStateContext } from "@/components/ui/EmptyState";
 import { FAQGroup, FAQItem } from "@/components/ui/FAQItem";
 import { FormRow } from "@/components/ui/FormRow";
 import { GoogleAuthButton } from "@/components/ui/GoogleAuthButton";
-import { GridTile } from "@/components/ui/GridTile";
+import { GridTile, PICTURE_GRID } from "@/components/ui/GridTile";
 import { MarketingFooter } from "@/components/ui/MarketingFooter";
 import { MarketingNav } from "@/components/ui/MarketingNav";
 import { IconButton } from "@/components/ui/IconButton";
@@ -48,11 +48,16 @@ import { Input } from "@/components/ui/Input";
 import { ManualMeasureRow } from "@/components/ui/ManualMeasureRow";
 import { MeasurementCard } from "@/components/ui/MeasurementCard";
 import { MediaDropzone, MediaUploadTile } from "@/components/ui/MediaDropzone";
-import { ModerationQueueRow } from "@/components/ui/ModerationQueueRow";
+import { BannerRow } from "@/components/dashboard/safety/BannerRow";
+import {
+  ChoiceList,
+  ChoiceListSkeleton,
+} from "@/components/dashboard/safety/ChoiceList";
+import { MessagingRestrictedBanner } from "@/components/dashboard/safety/MessagingRestricted";
+import { StatePanel } from "@/components/dashboard/safety/StatePanel";
 import { NavRail } from "@/components/ui/NavRail";
 import { NotificationRow } from "@/components/ui/NotificationRow";
 import { OrderTimelineRow } from "@/components/ui/OrderTimelineRow";
-import { PaymentBox, type PaymentBoxState } from "@/components/ui/PaymentBox";
 import { Popover, MenuItem } from "@/components/ui/Popover";
 import { PostCard } from "@/components/ui/PostCard";
 import { ProcessingConstellation } from "@/components/ui/ProcessingConstellation";
@@ -226,25 +231,6 @@ const sampleNotification: Notification = {
   created_at: daysAgo(0.2),
 };
 
-const sampleReport: Report = {
-  id: "rep-1",
-  reporter: { id: "acc-tunde", username: "tunde.o" },
-  subject_kind: "comment",
-  subject_id: "cmt-spam-1",
-  subject_preview: {
-    text: "🔥🔥 Buy followers cheap — link in bio",
-    thumb_url: null,
-    author_username: null,
-  },
-  reason: "spam",
-  detail: null,
-  status: "open",
-  action: null,
-  actioned_by: null,
-  actioned_at: null,
-  created_at: daysAgo(1),
-};
-
 const sampleEarnings: Earnings = {
   balance_cents: 5_580_000,
   pending_cents: 4_050_000,
@@ -329,7 +315,6 @@ export function ComponentGallery() {
   const [address, setAddress] = useState<Record<string, string>>({});
   const [liked, setLiked] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [payState, setPayState] = useState<PaymentBoxState>("quoted");
 
   return (
     <main
@@ -347,22 +332,22 @@ export function ComponentGallery() {
 
       <Section title="Button">
         <Row label="kind × default">
-          <Button kind="gradient-primary">Request this outfit</Button>
-          <Button kind="quiet">Following</Button>
+          <Button kind="primary">Request this outfit</Button>
+          <Button kind="secondary">Following</Button>
           <Button kind="destructive">Delete session</Button>
           {/* danger ladder: quiet-danger = row rung; filled destructive
               only on armed/confirm surfaces (Figma 501:2) */}
-          <Button kind="quiet-danger">Delete all</Button>
-          <Button kind="link">View order</Button>
+          <Button kind="quietDanger">Delete all</Button>
+          <Button kind="ghost">View order</Button>
         </Row>
         <Row label="size sm · loading · disabled">
-          <Button kind="gradient-primary" size="sm">
+          <Button kind="primary" size="sm">
             Follow
           </Button>
-          <Button kind="gradient-primary" loading>
+          <Button kind="primary" loading>
             Paying…
           </Button>
-          <Button kind="quiet" disabled>
+          <Button kind="secondary" disabled>
             Unavailable
           </Button>
         </Row>
@@ -389,7 +374,12 @@ export function ComponentGallery() {
             unit={unit}
             onUnitChange={setUnit}
           />
-          <Input kind="currency" placeholder="45,000" aria-label="Budget" />
+          <Input
+            kind="currency"
+            currency="NGN"
+            placeholder="45,000"
+            aria-label="Budget"
+          />
           <Input
             placeholder="Username"
             error="That username is taken"
@@ -418,13 +408,13 @@ export function ComponentGallery() {
       <Section title="IconButton">
         <Row>
           <IconButton aria-label="More options">
-            <MoreHorizontal size={24} />
+            <Ellipsis size={24} />
           </IconButton>
           <IconButton aria-label="More options" size="sm">
-            <MoreHorizontal size={24} />
+            <Ellipsis size={24} />
           </IconButton>
           <IconButton aria-label="Disabled" disabled>
-            <MoreHorizontal size={24} />
+            <Ellipsis size={24} />
           </IconButton>
         </Row>
       </Section>
@@ -514,7 +504,7 @@ export function ComponentGallery() {
       </Section>
 
       <Section title="Sheet">
-        <Button kind="quiet" onClick={() => setSheetOpen(true)}>
+        <Button kind="secondary" onClick={() => setSheetOpen(true)}>
           Open sheet (stepper header)
         </Button>
         <Sheet
@@ -602,7 +592,11 @@ export function ComponentGallery() {
 
       <Section title="NavRail">
         <div className="flex h-96 gap-6 overflow-hidden rounded-card border border-border">
-          <NavRail activeKey="home" ariaLabel="Primary (collapsed demo)" />
+          <NavRail
+            activeKey="home"
+            hoverExpand
+            ariaLabel="Primary (hover demo)"
+          />
           <NavRail
             activeKey="orders"
             expanded
@@ -619,7 +613,7 @@ export function ComponentGallery() {
               title="Apparule"
               trailing={
                 <IconButton aria-label="More">
-                  <MoreHorizontal size={24} />
+                  <Ellipsis size={24} />
                 </IconButton>
               }
             />
@@ -631,7 +625,7 @@ export function ComponentGallery() {
               onBack={() => {}}
               trailing={
                 <IconButton aria-label="More">
-                  <MoreHorizontal size={24} />
+                  <Ellipsis size={24} />
                 </IconButton>
               }
             />
@@ -643,7 +637,7 @@ export function ComponentGallery() {
       </Section>
 
       <Section title="TabBar">
-        <div className="max-w-sm overflow-hidden rounded-card border border-border">
+        <div className="max-w-sm">
           <TabBar activeKey={tabBarKey} ordersBadge={2} />
         </div>
         <Row label="active tab ×5 — click to move; Orders badge: count">
@@ -651,7 +645,7 @@ export function ComponentGallery() {
             (k) => (
               <Button
                 key={k}
-                kind="quiet"
+                kind="secondary"
                 size="sm"
                 onClick={() => setTabBarKey(k)}
               >
@@ -660,6 +654,22 @@ export function ComponentGallery() {
             ),
           )}
         </Row>
+      </Section>
+
+      <Section title="Composer">
+        <div className="flex max-w-sm flex-col gap-4">
+          <Composer onSend={() => {}} />
+          <Composer
+            variant="comment"
+            label="Add a comment"
+            placeholder="Add a comment…"
+            sendLabel="Post comment"
+            onSend={() => {}}
+          />
+          <div className="rounded-card bg-immersive p-4">
+            <Composer variant="media" onSend={() => {}} />
+          </div>
+        </div>
       </Section>
 
       <Section title="Tabs">
@@ -672,7 +682,7 @@ export function ComponentGallery() {
       </Section>
 
       <Section title="GridTile">
-        <div className="grid max-w-xl grid-cols-3 gap-1">
+        <div className={`${PICTURE_GRID} max-w-xl grid-cols-3`}>
           <GridTile
             src="/demo/outfit-w19.jpg"
             alt="Outfit"
@@ -751,30 +761,6 @@ export function ComponentGallery() {
         </div>
       </Section>
 
-      <Section title="PaymentBox">
-        <div className="grid max-w-2xl gap-4 md:grid-cols-2">
-          <PaymentBox
-            state={payState}
-            role="customer"
-            quoteCents={4_500_000}
-            showEscrowExplainer={payState === "escrow-held"}
-            onPay={() => {
-              setPayState("paying");
-              setTimeout(() => setPayState("escrow-held"), 1200);
-            }}
-          />
-          <PaymentBox state="released" role="designer" quoteCents={6_200_000} />
-        </div>
-        <div className="grid max-w-2xl gap-4 md:grid-cols-2">
-          <PaymentBox
-            state="dispute-frozen"
-            role="designer"
-            quoteCents={4_500_000}
-          />
-          <PaymentBox state="refunded" role="customer" quoteCents={4_500_000} />
-        </div>
-      </Section>
-
       <Section title="ThreadBubble">
         <div className="flex max-w-md flex-col gap-2">
           <ThreadBubble
@@ -847,18 +833,30 @@ export function ComponentGallery() {
         </div>
       </Section>
 
-      <Section title="ModerationQueueRow">
-        <div className="flex max-w-xl flex-col gap-3">
-          <ModerationQueueRow report={sampleReport} />
-          <ModerationQueueRow
-            report={{
-              ...sampleReport,
-              id: "rep-2",
-              status: "actioned",
-              action: "hide_post",
-              actioned_by: { id: "acc-staff", username: "staff.ops" },
-              actioned_at: daysAgo(0.5),
-            }}
+      <Section title="Safety parts">
+        <div className="flex max-w-xl flex-col gap-4">
+          <BannerRow tone="error" title="Couldn’t send your report">
+            Check your connection and try again.
+          </BannerRow>
+          <MessagingRestrictedBanner
+            until="2026-12-12T09:00:00Z"
+            onAskForReview={() => {}}
+          />
+          <Composer lockedReason="Messaging is restricted" onSend={() => {}} />
+          <ChoiceList
+            label="Reason"
+            choices={[
+              { key: "a", label: "Not fashion" },
+              { key: "b", label: "Spam or scam" },
+            ]}
+            value="b"
+            onChange={() => {}}
+          />
+          <ChoiceListSkeleton rows={2} />
+          <StatePanel
+            kind="empty"
+            title="No open reports"
+            body="New reports show up here."
           />
         </div>
       </Section>
@@ -916,7 +914,7 @@ export function ComponentGallery() {
           {([3, 2, 1] as const).map((v) => (
             <Button
               key={v}
-              kind="quiet"
+              kind="secondary"
               size="sm"
               onClick={() => setCountdown(v)}
             >
@@ -1042,7 +1040,7 @@ export function ComponentGallery() {
             </span>
           </Tooltip>
           <Tooltip label="Below" placement="bottom">
-            <Button kind="quiet" size="sm">
+            <Button kind="secondary" size="sm">
               hover me
             </Button>
           </Tooltip>
@@ -1052,7 +1050,7 @@ export function ComponentGallery() {
       <Section title="Popover + MenuItem">
         <Popover
           trigger={
-            <Button kind="quiet" size="sm">
+            <Button kind="secondary" size="sm">
               Post overflow ⋯
             </Button>
           }

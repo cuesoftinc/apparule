@@ -28,7 +28,8 @@ import { fileURLToPath } from "node:url";
 // names; every entry ships in every repo so the file stays identical.
 // ─────────────────────────────────────────────────────────────────────────
 const REPO_RULES = {
-  apparule: [legacyImport()],
+  apparule: [legacyImport(), nativeControls()],
+  "apparule-website": [legacyImport(), nativeControls()],
   consoless: [
     legacyImport(),
     viewBoundaries({
@@ -144,6 +145,32 @@ function legacyImport() {
       lines.forEach((line, i) => {
         if (pattern.test(line)) {
           fail(i + 1, "legacy-import", "imports from src/legacy (quarantined)");
+        }
+      });
+    },
+  };
+}
+
+/** No native select, datalist, option, date, time, datetime-local, month,
+ *  week or search control in live code: each is a designed part
+ *  (components/ui); a search input draws the browser's own clear glyph, so
+ *  search fields are text inputs with SearchClearButton. */
+function nativeControls() {
+  const element =
+    /<(select|datalist|option)\b(?!\.)|createElement\(\s*["'](select|datalist|option)["']/;
+  const input =
+    /\btype\s*[=:]\s*\{?\s*["'](date|time|datetime-local|month|week|search)["']/;
+  return {
+    check({ path, lines }, fail) {
+      if (isTestFile(path)) return;
+      lines.forEach((line, i) => {
+        if (isPureComment(line)) return;
+        if (element.test(line) || input.test(line)) {
+          fail(
+            i + 1,
+            "native-control",
+            "native select, datalist, date/time or search input: use the designed part (components/ui)",
+          );
         }
       });
     },

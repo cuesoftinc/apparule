@@ -7,7 +7,7 @@
     },
     {
       "name": "anonymous",
-      "actions": ["Read:apparule-local/apparule/local/media"]
+      "actions": ["Read:apparule-local/apparule/local/media/*"]
     }
   ]
 }

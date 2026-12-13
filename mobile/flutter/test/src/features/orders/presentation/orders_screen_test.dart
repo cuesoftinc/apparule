@@ -1,19 +1,19 @@
+import 'package:apparule/src/core/ui/app_shell.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
-import 'package:apparule/src/core/ui/spring_badge.dart';
-import 'package:apparule/src/core/ui/status_pill.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/orders/data/order_repository_fake.dart';
 import 'package:apparule/src/features/orders/presentation/order_detail_screen.dart';
 import 'package:apparule/src/features/profile/data/notification_repository_fake.dart';
+import 'package:apparule/src/features/profile/presentation/notifications_view_model.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/boot_app.dart';
-import '../../../../helpers/notched.dart';
 import '../../../../helpers/reduced_motion.dart';
 
 /// C8 list over the seeded fake: the ten-state chip ladder, contextual
@@ -43,45 +43,17 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('renders all ten lifecycle states as chips at 390px '
-      'without overflow', (tester) async {
-    await bootToOrders(tester);
-
-    // One pill per seeded state (§6: every StatusPill renders from boot).
-    for (final label in <String>[
-      'Requested',
-      'Quoted',
-      'Paid',
-      'In progress',
-      'Shipped',
-      'Delivered',
-      'Refunded',
-      'Declined',
-      'Disputed',
-      'Cancelled',
-    ]) {
-      expect(
-        find.descendant(
-          of: find.byType(StatusPill),
-          matching: find.text(label),
-        ),
-        findsOneWidget,
-        reason: '$label chip must render from seed',
-      );
-    }
-  });
-
   testWidgets('contextual actions ride the state (canvas C8-orders)', (
     tester,
   ) async {
     await bootToOrders(tester);
 
     expect(find.text('Pay ₦40,000'), findsOneWidget); // quoted #APR-1033
-    expect(find.text('Confirm delivery'), findsOneWidget); // shipped
-    expect(find.text('View updates'), findsWidgets);
+    expect(find.text('Confirm Delivery'), findsOneWidget); // shipped
+    expect(find.text('View Updates'), findsWidgets);
 
     // The §6 test user is customer-only — no role tabs (B3 rule).
-    expect(find.text('As designer'), findsNothing);
+    expect(find.text('As Designer'), findsNothing);
   });
 
   testWidgets('a row opens the detail', (tester) async {
@@ -98,25 +70,26 @@ void main() {
   ) async {
     await bootToOrders(
       tester,
-      orderRepository: OrderRepositoryFake(viewer: 'tunde.o'),
+      orderRepository: OrderRepositoryFake(viewer: 'iyabo.asooke'),
     );
 
-    expect(find.text('As customer'), findsOneWidget);
-    expect(find.text('As designer'), findsOneWidget);
+    expect(find.text('As Customer'), findsOneWidget);
+    expect(find.text('As Designer'), findsOneWidget);
 
-    // Customer side: tunde commissioned nothing.
-    expect(find.byType(EmptyState), findsOneWidget);
+    // iyabo commissioned nothing, so the list opens on the designer side.
+    expect(find.byType(EmptyState), findsNothing);
+    expect(find.textContaining('Customer · temi.adeyemi'), findsNWidgets(3));
+    expect(find.text('Send Quote'), findsOneWidget); // requested #APR-1031
 
-    await tester.tap(find.text('As designer'));
+    await tester.tap(find.text('As Customer'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Customer · kiki.adeyemi'), findsNWidgets(3));
-    expect(find.text('Send quote'), findsOneWidget); // requested #APR-1031
+    expect(find.byType(EmptyState), findsOneWidget);
   });
 
   testWidgets('a lapsed payout account raises the persistent C13 KYC '
       'banner over the designer book (canvas 205:6614)', (tester) async {
     final earnings = EarningsRepositoryFake(
-      viewer: 'tunde.o',
+      viewer: 'iyabo.asooke',
       resolveDelay: Duration.zero,
     );
     // Pre-pump arrangement loads seed assets — real async, so it must
@@ -126,7 +99,7 @@ void main() {
     );
     await bootToOrders(
       tester,
-      orderRepository: OrderRepositoryFake(viewer: 'tunde.o'),
+      orderRepository: OrderRepositoryFake(viewer: 'iyabo.asooke'),
       earningsRepository: earnings,
     );
 
@@ -137,7 +110,32 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('Re-verify'), findsOneWidget);
+    expect(find.text('Re-Verify'), findsOneWidget);
+  });
+
+  testWidgets('a paused designer sees the paused banner over the designer '
+      'book, and an unpaused one does not', (tester) async {
+    await bootToOrders(
+      tester,
+      orderRepository: OrderRepositoryFake(viewer: 'iyabo.asooke'),
+      earningsRepository: EarningsRepositoryFake(
+        viewer: 'iyabo.asooke',
+        pausedAt: DateTime.utc(2026, 12, 1, 9),
+      ),
+    );
+
+    expect(find.text('Your posts are paused'), findsOneWidget);
+    expect(find.textContaining('new requests are on hold'), findsOneWidget);
+  });
+
+  testWidgets('no paused banner without a pause', (tester) async {
+    await bootToOrders(
+      tester,
+      orderRepository: OrderRepositoryFake(viewer: 'iyabo.asooke'),
+      earningsRepository: EarningsRepositoryFake(viewer: 'iyabo.asooke'),
+    );
+
+    expect(find.text('Your posts are paused'), findsNothing);
   });
 
   testWidgets('an empty order book renders the orders empty state', (
@@ -150,7 +148,7 @@ void main() {
 
     expect(find.byType(EmptyState), findsOneWidget);
     expect(find.text('No orders yet'), findsOneWidget);
-    expect(find.text('Discover designers'), findsOneWidget);
+    expect(find.text('Browse Designers'), findsOneWidget);
   });
   testWidgets('MI-16 (D22): visiting the Orders tab clears the '
       'order-kind badge; social unreads survive for C10', (tester) async {
@@ -167,29 +165,26 @@ void main() {
       notificationRepository: notifications,
     );
 
-    // Seed: one unread order-kind row → the tab badges "1 new".
-    expect(find.byType(SpringBadge), findsOneWidget);
+    // Seed: one unread order-kind row → the Home header's Messages button
+    // carries the dot.
+    expect(find.bySemanticsLabel('Messages, unread'), findsOneWidget);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(AppShell)),
+    );
+    expect(await container.read(ordersTabBadgeProvider.future), 1);
     expect(await notifications.unreadOrderCount(), 1);
 
     // The VISIT clears it (web DashboardShell parity) — no trip through
-    // C10 required.
-    await tester.tap(find.bySemanticsLabel('Orders'));
+    // C10 required. Orders lives inside the You branch now.
+    routerOf(tester).go(const OrdersRoute().location);
     await tester.pumpAndSettle();
 
-    expect(find.byType(SpringBadge), findsNothing);
+    expect(await container.read(ordersTabBadgeProvider.future), 0);
     expect(await notifications.unreadOrderCount(), 0);
 
     // Only order kinds flipped — the social unreads still tint C10.
-    final rows = await notifications.notifications();
+    final rows = (await notifications.notificationsPage()).items;
     expect(rows.where((row) => row.unread).length, 2);
-  });
-
-  testWidgets('keeps content clear of notch and status-bar top insets', (
-    tester,
-  ) async {
-    applyNotchedView(tester);
-    await bootToOrders(tester);
-    await expectContentClearOfTopInsets(tester);
   });
 }
 

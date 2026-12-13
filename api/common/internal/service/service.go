@@ -12,16 +12,27 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/capability"
 	"github.com/cuesoftinc/apparule/api/common/internal/config"
+	"github.com/cuesoftinc/apparule/api/common/internal/hls"
+	"github.com/cuesoftinc/apparule/api/common/internal/liveprovider"
+	"github.com/cuesoftinc/apparule/api/common/internal/mail"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
+	"github.com/cuesoftinc/apparule/api/common/internal/shipping"
+	"github.com/cuesoftinc/apparule/api/common/internal/sms"
 	"github.com/cuesoftinc/apparule/api/common/internal/storage"
+	"github.com/cuesoftinc/apparule/api/common/internal/tagging"
 	"github.com/cuesoftinc/apparule/api/common/internal/ticket"
+	"github.com/cuesoftinc/apparule/api/common/internal/tryon"
+	"github.com/cuesoftinc/apparule/api/common/internal/wake"
 )
 
 // Error is a client-facing error with a stable code (engineering.md §1).
@@ -59,12 +70,75 @@ type Principal = repository.Principal
 
 // Services is every domain service, sharing one set of dependencies.
 type Services struct {
-	DB      *repository.DB
-	Store   storage.Store
+	DB    *repository.DB
+	Store storage.Store
+	// HLS serves Reel playlists with signed segments; nil keeps a single signed URL of the master.
+	HLS     *hls.Gateway
 	Tickets *ticket.Signer
 	Limiter *ratelimit.Limiter
 	Config  *config.Config
-	Now     func() time.Time
+	// Mailer sends the sign-in code; nil where no sender is configured.
+	Mailer mail.Sender
+	// SMS texts the phone sign-in code; nil until a provider is chosen.
+	SMS sms.Sender
+	// Apple revokes Apple authorizations on account deletion; nil where Apple
+	// sign-in is off.
+	Apple AppleRevoker
+	// Pings sends the realtime pointer after a message; nil where there is no Redis.
+	Pings Pinger
+	// Presence counts live viewers and carries pings to api/realtime; nil uses a
+	// process-local one (no Redis).
+	Presence Presence
+	// SettleLive applies the live provider's answers waiting on the results lane, within a few seconds; nil
+	// where the consumers run on their own.
+	SettleLive func(ctx context.Context)
+	// Slotter is the ads domain's feed seam; nil serves no sponsored cards.
+	Slotter Slotter
+	// ServeCampaign turns an ad's serve id into its campaign id for a report;
+	// nil accepts campaign and creative ids only.
+	ServeCampaign func(ctx context.Context, viewerID, serveID string) (string, error)
+	Now           func() time.Time
+	// PaystackHTTPClient and PaystackBaseURL allow deterministic provider
+	// tests; production uses the bounded default client and official API URL.
+	PaystackHTTPClient *http.Client
+	PaystackBaseURL    string
+	// Tagger reads a post's pictures into its category tags (R120); nil means none are suggested or added.
+	Tagger *tagging.Tagger
+	// Shipping is the carrier seam of cross-border orders; nil means shipping quotes are off.
+	Shipping shipping.Carrier
+	// Connect is the Stripe Connect seam of designer payouts; nil uses Stripe's own API.
+	Connect ConnectAPI
+	// StripeHTTPClient is the same seam for Stripe.
+	StripeHTTPClient *http.Client
+	// Ads is the ads domain's outside parts (counters, serve tokens, text policy).
+	Ads AdsDeps
+	// Capabilities says which optional parts this deployment runs; nil means
+	// every part is on (tests, fakes), and app.New always sets it.
+	Capabilities *capability.Report
+	// TryOnFitter fits a shopper's body to a 3D garment; nil where TRYON_URL is
+	// not set (POST /posts/{id}/try-on/fit then answers capability_unavailable).
+	TryOnFitter tryon.Client
+
+	// Cueprise reads a connected Cueprise store; nil uses its public HTTP API.
+	Cueprise CuepriseClient
+
+	// LiveWebhook passes the channel provider's webhook (raw body and signature) to the live provider service;
+	// nil where there is none.
+	LiveWebhook func(ctx context.Context, body []byte, auth http.Header) (*wake.Answer, error)
+	// LiveSigner signs Cloudflare Stream playback tokens; nil leaves live playback unsigned.
+	LiveSigner *liveprovider.Signer
+	// LiveTickets decides who enters a ticketed live room; nil reads the ticket table.
+	LiveTickets TicketGate
+	// LiveLoad sets where a live room starts to degrade; zero values use the defaults.
+	LiveLoad LiveLoadPolicy
+	// joins spreads a surge of viewers joining one room.
+	joins joinBuckets
+
+	// pace is how long sign-in emails take to send, which a review code
+	// request waits out (review_signin.go).
+	pace sendPace
+	// banks keeps the provider's payout bank lists for a few hours.
+	banks bankCache
 }
 
 // mediaTTL is how long a signed image URL stays valid.
@@ -73,12 +147,52 @@ const mediaTTL = time.Hour
 // mediaURL signs post images: every object is private (system-design.md I-8).
 func (s *Services) mediaURL(ctx context.Context) func(string) string {
 	return func(key string) string {
+		// The local seed stores public avatar URLs where a key goes.
+		if strings.HasPrefix(key, "http://") || strings.HasPrefix(key, "https://") {
+			return key
+		}
 		u, err := s.Store.SignedURL(ctx, key, mediaTTL)
 		if err != nil {
 			slog.WarnContext(ctx, "media url not signed", "key", key, "error", err)
 			return ""
 		}
 		return u
+	}
+}
+
+// signPosts signs the image keys a post read left in PostMedia.URL; it runs
+// after the transaction closes.
+func (s *Services) signPosts(ctx context.Context, posts []model.Post) {
+	sign := s.mediaURL(ctx)
+	for i := range posts {
+		for j := range posts[i].Media {
+			posts[i].Media[j].URL = sign(posts[i].Media[j].URL)
+		}
+	}
+}
+
+// dropUnreferenced deletes copies a failed transaction left behind, except the
+// ones a row now points at (a commit whose answer was lost, or a concurrent
+// request that saved the same object). Objects it cannot check are kept for
+// the retention sweep.
+func (s *Services) dropUnreferenced(ctx context.Context, keys ...string) {
+	if len(keys) == 0 {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
+	var held map[string]bool
+	if err := s.DB.AsSystem(ctx, func(tx pgx.Tx) (err error) {
+		held, err = repository.ReferencedKeys(ctx, tx, keys)
+		return err
+	}); err != nil {
+		slog.WarnContext(ctx, "copies kept: could not check what references them", "error", err)
+		return
+	}
+	for _, k := range keys {
+		if !held[k] {
+			_ = s.Store.Delete(ctx, k)
+		}
 	}
 }
 
@@ -95,6 +209,16 @@ func (s *Services) thumb(ctx context.Context, key *string) *string {
 func (s *Services) orderOut(ctx context.Context, o *repository.OrderRow) *model.Order {
 	if o.PostThumbKey != "" {
 		o.Post.ThumbURL = s.mediaURL(ctx)(o.PostThumbKey)
+	}
+	o.RefundOpen = refundOpen(o)
+	if sh := o.Shipping; sh != nil {
+		sh.LabelURL, sh.InvoiceURL = s.documentLink(ctx, sh.LabelURL), s.documentLink(ctx, sh.InvoiceURL)
+	}
+	if o.Status == "shipped" {
+		if start := ReleaseClockStart(o.ShippedAt, o.CarrierDeliveredAt); start != nil {
+			at := start.Add(AutoReleaseAfter)
+			o.AutoReleaseAt = &at
+		}
 	}
 	return &o.Order
 }
@@ -166,11 +290,36 @@ func Idempotent[T any](ctx context.Context, s *Services, p *Principal, scope, ke
 	return out, nil
 }
 
-// paging reads ?cursor= and ?limit= (api.md §4: default 50, max 100). The
-// cursor is an opaque offset for unranked lists.
+// Page sizes (api.md §4): default 20, max 50.
+const (
+	DefaultPageLimit = 20
+	MaxPageLimit     = 50
+)
+
+// ClampN returns the default for a missing or non-positive size and the
+// maximum for an oversized one.
+func ClampN(n int) int {
+	if n <= 0 {
+		return DefaultPageLimit
+	}
+	return min(n, MaxPageLimit)
+}
+
+// ClampLimit reads a ?limit= value through ClampN.
+func ClampLimit(raw string) int {
+	n, _ := strconv.Atoi(raw)
+	return ClampN(n)
+}
+
+// Paging reads ?cursor= and ?limit=. The cursor is an opaque offset for
+// unranked lists.
 type Paging struct {
 	Offset int
 	Limit  int
+	// Anchor is when the scroll began: a newest-first list drops rows made
+	// after it, so an insert mid-scroll never shifts a later page. Zero
+	// means no bound.
+	Anchor time.Time
 }
 
 func page[T any](items []T, p Paging) (out struct {
@@ -182,9 +331,19 @@ func page[T any](items []T, p Paging) (out struct {
 	}
 	if len(items) > p.Limit {
 		items = items[:p.Limit]
-		next := encodeOffset(p.Offset + p.Limit)
+		next := encodeCursor(p.Offset+p.Limit, p.Anchor)
 		out.NextCursor = &next
 	}
 	out.Items = items
 	return out
+}
+
+// Constructors for the handler tests, which cannot reach the unexported ones.
+
+func NewValidationError(message string) *Error { return invalid(message) }
+
+func NewRateLimitError(wait time.Duration) *Error { return rateLimited(wait, "Too many requests") }
+
+func NewUnavailableError() *Error {
+	return newErr(http.StatusServiceUnavailable, "email_unavailable", "Email sign-in is not available right now")
 }

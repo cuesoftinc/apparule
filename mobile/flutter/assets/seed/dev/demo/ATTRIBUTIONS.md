@@ -1,84 +1,12 @@
-# Demo photo attributions (mobile seed pool)
+# Demo fixtures
 
-CC-licensed outfit photography rendered by the seeded `*Fake` repositories
-(mobile-implementation.md §6) — byte-identical copies of the web mock
-server's pool (`web/public/demo/ATTRIBUTIONS.md`, design.md §8.3 sourcing
-decision: Openverse/Wikimedia Commons; same pool as the Figma Assets page),
-so the phone and the dashboard render the same story over the same media.
-Dev-flavor-scoped: these never ship in prod bundles.
+`body-render-*.jpg` and `try-on-render.jpg` are the fixtures of the body viewer and try-on screens
+(mobile-implementation.md §6). People, looks and post photographs are in `social/`.
 
-All images are derivatives of the Commons originals: resized to ≤900 px on
-the longest side and JPEG-recompressed (≤~200 KB); `outfit-w00.jpg` is
-additionally rotated to its upright orientation.
+## Credits
 
-## outfit-w00.jpg
+- `body-render-front.jpg`, `body-render-side.jpg`, `body-render-back.jpg`, and the fake camera's `../sample_frontal.png` and `../sample_side.png`: rendered in Blender Cycles from the Apparule body3d export of the `chosen` preset (Anny, NAVER Labs, code Apache-2.0, assets CC0), the baseline woman F1 (R154): a sculpted, photo-textured head on the measurable body, deep brown skin. The body renders carry the chest, waist and hip rings placed on the mesh, and the anchors where each ring meets the body (`body_repository_fake.dart`) start the leader lines. The camera frames of each body (`../sample_frontal*.png`, `../sample_side*.png`: the woman, `_men`, `_neutral`) are made by `api/segmentation/body3d/tools/capture_guide.py`, which also traces that body's silhouette into the Body Capture guide (`capture_outline_paths.dart`), so the dashes follow the body in the photo all round.
 
-- "AFRICA FASHION WEEK (2023) - IMG 1962.jpg" by Bárbara Jadeh, CC BY-SA 4.0, via Wikimedia Commons
-- Source: https://commons.wikimedia.org/wiki/File:AFRICA_FASHION_WEEK_(2023)_-_IMG_1962.jpg
-- Used by: seed `post-bridal-gown` (maisonbisi)
+- `body-sample.glb`: the sample body of the landing page (preset `f1`, the Apparule body3d export, Anny: NAVER Labs, code Apache-2.0, assets CC0; head photos: the product owner's), the dev build's stand-in for a body fitted to a person.
 
-## outfit-w01.jpg
-
-- "Afri Art Fashion Show Model.jpg" by Thehopemonger, CC BY-SA 4.0, via Wikimedia Commons
-- Source: https://commons.wikimedia.org/wiki/File:Afri_Art_Fashion_Show_Model.jpg
-- Used by: seed `post-ankara-gown` (amara.designs) + order #APR-1042 thumb/thread inspiration shot + notifications
-
-## outfit-w05.jpg
-
-- "Recorte moderno no maio da Água de Coco @ São Paulo Fashion Week em Junho de 2011.jpg" by O Boticário SPFW, CC BY 2.0, via Wikimedia Commons
-- Source: https://commons.wikimedia.org/wiki/File:Recorte_moderno_no_maio_da_Água_de_Coco_@_São_Paulo_Fashion_Week_em_Junho_de_2011.jpg
-- Used by: seed `post-runway-orange` (maisonbisi) + notification thumb
-
-## outfit-w06.jpg
-
-- "University students perform a dance during an event to showcase traditional Somali culture week at Bosaso University.jpg" by Faaris Adam, CC BY-SA 4.0, via Wikimedia Commons
-- Source: https://commons.wikimedia.org/wiki/File:University_students_perform_a_dance_during_an_event_to_showcase_traditional_Somali_culture_week_at_Bosaso_University.jpg
-- Used by: seed `post-dance-troupe` (tunde.o) + order #APR-1018 thumb
-
-## outfit-w10.jpg
-
-- "A Nigerian fashion designer making clothes.jpg" by ClintAmerica, CC BY-SA 4.0, via Wikimedia Commons
-- Source: https://commons.wikimedia.org/wiki/File:A_Nigerian_fashion_designer_making_clothes.jpg
-- Used by: seed `post-fabric-drop` second media (amara.designs) + order #APR-1042 progress-shot thread message
-
-## outfit-w13.jpg
-
-- "Obasanjo traditional wear.IMG 4251.JPG" by IRENE GAOUDA, CC BY-SA 4.0, via Wikimedia Commons
-- Source: https://commons.wikimedia.org/wiki/File:Obasanjo_traditional_wear.IMG_4251.JPG
-- Used by: seed `post-asooke-set` (maisonbisi) + order #APR-1058 thumb + notifications
-
-## outfit-w14.jpg
-
-- "AFRICAN FABRIC ON DISPLAY.jpg" by Nyuso Za Nairobi, CC BY-SA 4.0, via Wikimedia Commons
-- Source: https://commons.wikimedia.org/wiki/File:AFRICAN_FABRIC_ON_DISPLAY.jpg
-- Used by: seed `post-fabric-drop` lead media (amara.designs) + order #APR-1012 thumb
-
-## outfit-w15.jpg
-
-- "African print brothers.jpg" by Zediajaab, CC BY-SA 4.0, via Wikimedia Commons
-- Source: https://commons.wikimedia.org/wiki/File:African_print_brothers.jpg
-- Used by: tunde.o avatar (his own published post) + seed `post-print-brothers` + order #APR-1044
-
-## outfit-w16.jpg
-
-- "African print couple love.jpg" by Zediajaab, CC BY-SA 4.0, via Wikimedia Commons
-- Source: https://commons.wikimedia.org/wiki/File:African_print_couple_love.jpg
-- Used by: seed `post-print-couple` (amara.designs) + quote notification thumb + order #APR-1033
-
-## outfit-w17.jpg
-
-- "Man Wearing Agbada.jpg" by Reflect photo, CC BY-SA 4.0, via Wikimedia Commons
-- Source: https://commons.wikimedia.org/wiki/File:Man_Wearing_Agbada.jpg
-- Used by: seed `post-agbada` (tunde.o) + request notification thumb + order #APR-1031
-
-## outfit-w18.jpg
-
-- "A Tailor Sewing Clothes in Her Shop.jpg" by Meritkosy, CC BY-SA 4.0, via Wikimedia Commons
-- Source: https://commons.wikimedia.org/wiki/File:A_Tailor_Sewing_Clothes_in_Her_Shop.jpg
-- Used by: eniola.stitches avatar (her own published post) + seed `post-atelier-abuja`
-
-## outfit-w19.jpg
-
-- "Afri Art Fashion Show Model 2024.jpg" by Thehopemonger, CC BY-SA 4.0, via Wikimedia Commons
-- Source: https://commons.wikimedia.org/wiki/File:Afri_Art_Fashion_Show_Model_2024.jpg
-- Used by: seed `post-evening-gown` (maisonbisi) + order #APR-1005 thumb
+- `body-render-*-men.jpg`, `body-render-*-neutral.jpg`, `body-sample-men.glb` and `body-sample-neutral.glb`: the baseline characters on a man's body (M1) and on the unisex Anny body (F1's head, `gender` 0.5; body3d export), the dev build's stand-ins for the body of an account that chose Man or the Unisex body (R118).

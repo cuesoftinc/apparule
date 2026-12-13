@@ -9,6 +9,12 @@ abstract class CommentAuthor with _$CommentAuthor {
     required String id,
     required String username,
     String? avatarUrl,
+
+    /// Holds the press role and staff verified it.
+    @Default(false) bool pressVerified,
+
+    /// Holds the buyer role and staff verified it.
+    @Default(false) bool buyerVerified,
   }) = _CommentAuthor;
 }
 

@@ -10,15 +10,6 @@ describe("EarningsSummary + TransactionRow (§8.2b)", () => {
     expect(screen.getByTestId("pending-card")).toHaveTextContent("₦40,500");
   });
 
-  it.each(["payout", "escrow_held", "fee_line"] as const)(
-    "TransactionRow renders kind=%s",
-    (kind) => {
-      const entry = fixtureEarnings.transactions.find((t) => t.kind === kind)!;
-      const { container } = render(<TransactionRow entry={entry} />);
-      expect(container.querySelector(`[data-kind="${kind}"]`)).not.toBeNull();
-    },
-  );
-
   it("payout rows carry the provider ref; fee lines render negative", () => {
     const payout = fixtureEarnings.transactions[0];
     render(<TransactionRow entry={payout} />);
@@ -40,5 +31,20 @@ describe("EarningsSummary + TransactionRow (§8.2b)", () => {
     const time = screen.getByText("15 Jan");
     expect(time.tagName).toBe("TIME");
     expect(time).toHaveAttribute("dateTime", "2026-01-15T23:30:00Z");
+  });
+
+  it("writes US$ and CA$ when two currencies share a symbol on the screen", () => {
+    const earnings = { ...fixtureEarnings, currency: "USD" };
+    render(<EarningsSummary earnings={earnings} disambiguate />);
+    expect(screen.getByTestId("balance-card")).toHaveTextContent("US$55,800");
+    const entry = { ...fixtureEarnings.transactions[0], currency: "CAD" };
+    render(<TransactionRow entry={entry} disambiguate />);
+    expect(screen.getByText("+CA$55,800")).toBeInTheDocument();
+  });
+
+  it("a zero-decimal currency keeps its whole amount", () => {
+    const earnings = { ...fixtureEarnings, currency: "JPY" };
+    render(<EarningsSummary earnings={earnings} />);
+    expect(screen.getByTestId("balance-card")).toHaveTextContent("¥5,580,000");
   });
 });

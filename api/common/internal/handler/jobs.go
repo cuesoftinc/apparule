@@ -42,11 +42,20 @@ type Jobs struct {
 	Verifier Verifier
 	Audience string
 	Invoker  string
+	// Deadline ends a job's context, sweep and settle alike, before the scheduler stops waiting for the
+	// answer; zero leaves the request's own.
+	Deadline time.Duration
 }
 
 // Guard passes only the scheduler's invoker: unset configuration fails closed.
 func (j *Jobs) Guard(next http.Handler) http.Handler {
 	return guardInvokers(j.Verifier, j.Audience, []string{j.Invoker}, next)
+}
+
+// InternalGuard passes only a Google ID token for audience from one of
+// invokers; it is the guard of a route that has its own caller list.
+func InternalGuard(verifier Verifier, audience string, invokers []string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler { return guardInvokers(verifier, audience, invokers, next) }
 }
 
 // guardInvokers passes only a verified Google ID token for audience whose
@@ -94,12 +103,18 @@ func (j *Jobs) Handle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	start := time.Now()
-	if err := run(r.Context()); err != nil {
-		slog.ErrorContext(r.Context(), "job failed", "job", name, "error", err)
+	ctx := r.Context()
+	if j.Deadline > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, j.Deadline)
+		defer cancel()
+	}
+	if err := run(ctx); err != nil {
+		slog.ErrorContext(r.Context(), "job failed", "job", name, "ms", time.Since(start).Milliseconds(), "error", err)
 		writeError(w, http.StatusInternalServerError, "internal", "Something went wrong", nil)
 		return
 	}
 	ms := time.Since(start).Milliseconds()
-	slog.InfoContext(r.Context(), "job done", "job", name, "ms", ms)
+	slog.DebugContext(r.Context(), "job done", "job", name, "ms", ms)
 	writeJSON(w, http.StatusOK, map[string]any{"job": name, "ms": ms})
 }

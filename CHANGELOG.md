@@ -9,6 +9,342 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Feed videos autoplay muted, one at a time, like Instagram.
+- One sound choice carries across every feed video.
+- Data saver and Low Power Mode keep feed videos on their poster.
+
+### Changed
+
+- The Reels tab now opens with sound on.
+
+## [1.2.9] - 2026-12-13
+
+### Fixed
+
+- Live comments, viewer counts and chat stay connected instead of dropping.
+
+## [1.2.8] - 2026-12-13
+
+### Fixed
+
+- Go Live no longer hangs waiting for the stream to open.
+- Live stream state is settled within a minute.
+
+## [1.2.7] - 2026-12-13
+
+### Added
+
+- Age question refuses anyone under 13 and stores nothing.
+- Parent or guardian name is asked with their email.
+- Teens cannot switch on photo use for model training.
+- Comments can be deleted by their author or the post owner.
+- Posts can be edited: caption, price and turnaround.
+- Photos are checked for low light before measuring.
+- Go Live waits for the stream to open before starting.
+- Press kit pictures show as thumbnails with Remove.
+
+### Changed
+
+- Feeds, grids, inboxes, threads and lists load 20 at a time as you scroll.
+- Pull to refresh uses the iOS and Android native control on every list.
+- Older messages load as you scroll up, keeping your place.
+- Web lists refresh when you return to the tab.
+- Likes, saves, reposts, follows and comments show at once and settle behind.
+- Rapid taps on a like or follow end on the last one.
+- Measurements PDF uses the Apparule email branding and your chosen unit.
+- Your chosen unit is saved to your account and used for every export.
+- Measurements PDF no longer shows confidence or technical details.
+- Missing profiles, messages and exports show clear not-found and slow-down messages.
+- Event times show in your own time zone.
+- Order pages show due date, tracking number and all measurements.
+- Order threads update live and show local times.
+- Home header puts Create left, wordmark centred, heart and messages right.
+
+### Removed
+
+- The separate photo processing switch in Privacy settings.
+
+### Fixed
+
+- A retried comment send no longer posts twice.
+- Message Designer opens the chat from a look.
+- Log Out ends only this device's session.
+- Event cover uploads no longer refused for organisers.
+- Blocked designers leave the feed at once.
+- Deleted accounts no longer appear in For You.
+- Studio, ads, client copy and measure portrait defects.
+- Liked heart is red and the like count shows once.
+
+## [1.2.6] - 2026-12-12
+
+### Added
+
+- Profiles without a photo show a default silhouette avatar.
+- The tab bar collapses on scroll, like Instagram on iPhone.
+
+### Changed
+
+- Icons are rounder, at Instagram's size and stroke.
+- The app header wordmark is set in Space Grotesk Medium.
+- Profile shortcut pills align to the left.
+- Only bars float; pages end with their actions and comments dock.
+
+### Fixed
+
+- Blocked accounts leave your feed, Explore, Reels and comments at once.
+- Blocked accounts no longer show in followers, following or notifications.
+- Deleting your account signs you out of every session.
+- Requests and addresses start on your saved country.
+- Profile photos fill their circle; rings show only for real stories.
+- Live stream events from Cloudflare reach the live provider.
+- Store builds require the push notification settings.
+
+## [1.2.5] - 2026-12-12
+
+### Fixed
+
+- Landing show and scene stages fill the screen on iPhone and iPad Safari.
+- Landing sections stop jumping while scrolling on iOS Safari.
+- Try On photos start sooner; the body model is ready in the image.
+- A slow 3D fit answers as processing instead of timing out.
+- Garment requests no handler can take are kept, not dropped.
+- Moderation loads its model offline.
+- The live provider no longer logs lost traces.
+
+## [1.2.4] - 2026-12-12
+
+### Fixed
+
+- Landing sections hand off colour with long, smooth blends.
+- Scenes renders run their scene's full height and meet edge to edge.
+
+## [1.2.3] - 2026-12-12
+
+### Added
+
+- Garments drape in parallel, waiting their turn when GPU quota is busy.
+- The drape job can run in its own project and region.
+- A worker can drape on its own machine's GPU.
+
+### Fixed
+
+- Fashion Weeks walks follow touch scrolling and fill phone and iPad screens.
+- Scenes renders run edge to edge with the text beside them.
+- Link cards use the site's own fonts and pill button.
+- Every landing section fills the screen and never clips.
+- How It Works step 1 shows the front photo, then the side.
+- Phone hero cards show whole in a swipe strip.
+- Labels inside copy objects are translated.
+- The fitted body wears the shopper's hair.
+- Try On body look matches Measure, and 3D shows your own body.
+- Signed-in and signed-out layouts are fixed on iPad, phone and Dark.
+- Landing reveals fail safe on touch and after jumps.
+
+## [1.2.2] - 2026-12-12
+
+### Fixed
+
+- Every page shows the chosen language on the live site, not only titles.
+- Try On pictures show the whole person, head to feet.
+- Choose Body Look scrolls straight to the look picker.
+- The app's push device store keeps its test double out of store builds.
+
+## [1.2.1] - 2026-12-12
+
+### Fixed
+
+- Database updates move data past row-level security, so the API starts.
+
+## [1.2.0] - 2026-12-12
+
+### Added
+
+- Landing has a colour per section, scrubbed motion and clay objects.
+- Fashion week shows play their walks at 1080p and follow the scroll.
+- Arabic pages use an Arabic typeface and announce every language to search.
+- Capture guides trace the 3D body's own outline.
+- Designers' published looks are converted to 3D garments for Try On.
+- Reels and live video play through HLS on the web.
+- Choose Body Look takes a shopper from Try On to the look picker.
+
+### Changed
+
+- Try On keeps waiting while a fit is made instead of giving up.
+- Try On names the real next step: choose a body look or add a photo.
+- Settings, post detail and events keep one edge and one width.
+- Event covers keep faces in the frame.
+
+### Fixed
+
+- Feed, Explore and profile media run edge to edge on iPad.
+- Post detail stacks in one column on iPad with the comment bar clear of comments.
+- Request dialog is full screen on phones with Continue below the form.
+- Country picker searches, lists real countries in order and selects with Enter.
+- 3D body tab stops waiting after two minutes and offers Try Again.
+- Measure and Vault show Height, Shoulder and Trouser in one balanced row.
+- Settings rows wrap long titles; Buyer and Press say when the role is off.
+- Help and Support opens inside the app with a back path.
+- Reels viewer is full bleed on iPad.
+- Empty story and Reels messages no longer ask followers to follow designers.
+- Sign-in names the wait when too many codes are requested.
+- Feed, profile and shell requests load in a lighter order.
+- Web writes from every listed first-party origin pass the cookie check.
+- Video check scores the frames before and after every cut.
+- Video with too many scene changes is told to trim it or use fewer cuts.
+- Video check never runs past its 90 second deadline.
+- Messages a worker cannot handle are kept as identifiers, not dropped.
+- Outbox rows that can never be sent are parked, not retried.
+- Daily retention stops starting account purges once its time budget passes.
+- 3D garments keep their colour, floor length and a hem above the floor.
+- Try On's worker drains its queue before shutting down.
+- Orders on iOS load, and the iPad home keeps one left edge.
+- Signed-out pages fit every width, including French and Arabic navigation.
+- Uploads from the web post through the site, not the ticket address.
+
+## [1.1.7] - 2026-12-11
+
+### Fixed
+
+- Try On pictures finish instead of failing at the provider download.
+
+## [1.1.6] - 2026-12-11
+
+### Fixed
+
+- Hand-entered measurements store height and weight and build the 3D body.
+
+## [1.1.5] - 2026-12-11
+
+### Fixed
+
+- Store review sign-in takes more code requests and locks after wrong guesses.
+
+## [1.1.4] - 2026-12-11
+
+### Fixed
+
+- Portrait Reels keep their shape; silent clips transcode.
+
+## [1.1.3] - 2026-12-11
+
+### Fixed
+
+- Reels play in production; every playlist and segment loads signed.
+
+## [1.1.2] - 2026-12-11
+
+### Fixed
+
+- Reels finish processing in production; every release deploys the media service.
+
+## [1.1.1] - 2026-12-10
+
+### Fixed
+
+- Apple and Google sign-in on Android returns to the app signed in.
+- Uploads reach the event bus instead of timing out.
+- The try-on worker waits for the event bus instead of exiting.
+
+## [1.1.0] - 2026-12-10
+
+### Added
+
+- Fashion week shows stream live, with replays, tickets and runway looks.
+- Organisers run fashion weeks, castings, schedules and model bookings.
+- Models keep portfolios, comp cards and booking calendars.
+- Designers keep a client book with measurements, notes and orders.
+- Photo-real Try On puts a look on the shopper's own photo.
+- Photo-real body portrait and 3D body on Measure, matched to gender.
+- Cross-border shipping with live carrier rates, tracking and insured parcels.
+- Payment is held until delivery, then released to the seller.
+- Shoppers review orders with photos once they arrive.
+- Payouts to designers through Stripe Connect.
+- Phone number sign-in with a text message code.
+- Photos, videos and files in chat messages.
+- Press accreditation and wholesale buyer accounts with quotes.
+- French, Portuguese, Swahili and Arabic, with right-to-left layout.
+- Landing page shows real fashion weeks in a wide scroll show.
+- Datadog traces, contract logs and release versions on every API service.
+- Datadog RUM, browser logs and sourcemaps on the web app and the mobile app.
+- A public version route on every API service.
+
+### Changed
+
+- "Copy Measurements" shares measurements with any storefront.
+- Grids and cards keep one 3:4 shape at every screen size.
+- Loading skeletons match the content they load.
+- Every input is boxed and every screen has one main action.
+- Chat and caption text follows the direction of its own language.
+
+## [1.0.1] - 2026-12-08
+
+### Added
+
+- Staff remove a reported chat message for everyone in the chat.
+- Staff restrict, suspend or remove members named in chat and group reports.
+- Child Safety report reason in the app and on the web.
+- Child Safety reports sit at the top of the staff queue.
+- Staff console shows held messages and ends live streams, hides events, pauses ads.
+- Staff console hides a reported live stream chat comment.
+
+### Fixed
+
+- New web accounts can measure and enter measurements after signing in.
+
+### Security
+
+- Adults no longer find unconnected teen accounts in search, Explore or lists.
+- The app asks each new account its age, not only each device.
+- Unanswered accounts no longer find teen accounts in search or lists.
+- Story look cards no longer show an unconnected teen's look.
+
+## [1.0.0] - 2026-12-08
+
+### Added
+
+- iPhone and iPad sign in with Apple through the system sheet.
+- Report and Block on profiles, posts, Reels, comments, stories, live and events.
+- Blocked Accounts in Privacy settings lists blocked people with Unblock.
+- A block takes the person's content off every screen at once.
+- Each block tells the trust and safety team, never the blocked person.
+- Reporters get a notification once staff decide on their report.
+- Measurement photos pass a safety check before anything is stored.
+- Capture names paused uploads, limits and a starting safety check.
+- Uploads wait up to two minutes while the safety check starts.
+- Teen accounts wait on Parent Approval until a parent approves by email.
+- Parents approve, decline or later withdraw consent from an emailed link.
+- Parent approval answers show in activity and on Parent Approval.
+- App Store and Google Play icons and the Play feature graphic.
+- Public Child Safety Standards page at `/child-safety`.
+- Posts publish and ask for review through the API in store builds.
+- A post sends its measurement snapshot only where the server accepts one.
+- Web boost offers a currency choice when the advertiser has none.
+- Store reviewers sign in with a review address and a fixed code.
+- The store review account can design but never takes payouts.
+- `GET /me` says whether the account takes payouts.
+- Public Support and Delete Account pages, linked from sign-in and Settings.
+- Try On reads each look's fabrics, colours and fit points from the API.
+- Advertisers choose a priced currency when their country has none.
+- Store release scripts for iPhone, iPad and Android, with a check that no secret is passed on a command line.
+- Link cards use Apparule violet, the wordmark and a look photo.
+- Landing page adds a fashion weeks calendar linking to event pages.
+- Upload gate refuses non-fashion and unsafe photos and videos before storing them.
+- Video check scores every 0.5 seconds and every cut to a new picture.
+- Five refused uploads in an hour pause that account's uploads for an hour.
+- Video uploads wait 105 seconds for the gate, then fail closed.
+- Video sandbox runs under a narrow seccomp profile, never unconfined.
+- Sandboxed ffmpeg cannot make namespaces or mount filesystems.
+- Video check scores a cut that only looks like a safe frame at thumbnail size.
+- Unreadable or oversized uploads are refused plainly, not told to retry later.
+- Ask for Review sends an unsure photo to the staff moderation queue.
+- Composer shows refused photos as Not accepted on web and mobile.
+- Sign in with Apple on web and mobile.
+- `GET /api/v1/auth/providers` reports which sign-in methods are configured; web hides Apple until it is.
+- Sign in with an emailed one-time code on web and mobile.
+- Proof of a person on the code request: Turnstile, Play Integrity, App Attest.
+- Account deletion revokes the Apple token and keeps a 30-day grace period.
+- Server-side Paystack reference verification on checkout return and scheduled
+  recovery, with idempotent settlement and shared-account reconciliation.
 - Google sign-in through the API with a PKCE handoff on web and mobile.
 - `APP_RETURN_URLS` allowlist for the mobile app's sign-in return link.
 - `POST /internal/jobs/<name>` on api/common, guarded by scheduler OIDC token.
@@ -174,6 +510,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Child Safety page states parent approval, profile reports and unblocking.
+- Store builds offer no boost or ad purchase; the web still sells them.
+- Store builds show existing campaigns and results read only.
+- Store build notifications and pushes name no ad amount or payment prompt.
+- The app reads the signed-in account from the API, never a sample persona.
+- Ads, Boost, Go Live and Everyone stories open only to adult designers.
+- Ads and boosts reach the account’s own country, never an assumed one.
+- Web prices and Discover bands use the API’s exchange rates.
+- Location, venue and address forms preselect no country.
+- A post without a price names no currency.
+- Account deletion erases order addresses, measurements and payer details.
+- Reports never delay a deletion; kept report previews last 30 days.
+- Privacy and terms links open the Apparule pages.
+- `support` is reserved and cannot be taken as a username.
+- Reel creation and Reel comments use the real API in store builds.
+- Your Body and the events avatar read the signed-in account from the API.
+- Payout banks come from the API for the country on the profile.
+- Prices show in the look's own currency, never an assumed one.
+- Picture grids share one tile shape and a 2 px gap on web and app.
+- Landing card pictures are equal height in every grid.
+- Buttons stay still; cards holding controls fade in plainly.
+- Each web element uses one text colour and one background.
+- Footer legal line now credits Cuesoft Inc. as the maker of Apparule™.
 - `NEXT_PUBLIC_TEST_MODE` is switched on with `true` instead of `1`.
 - Docs describe provisioning without naming internal repositories.
 - Release workflow deploys the API services on merge to main, not tags.
@@ -489,6 +848,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The app hides Reels, live, uploads and ads the server does not run.
+- The splash waits for the server's answer, then offers Try Again.
+- Create menus wait while reading, never claiming a part is off.
+- Ads Manager and Boost say ads are off only once the server says.
+- Event pages say no Live where the server runs no live.
+- Camera, microphone and photo prompts name only what the app offers.
+- The story camera asks for the microphone only where videos are on.
+- Your own Reels show no Follow and no empty options menu.
+- Story and Reel cameras drop Flash, Timer, Effects and Flip, which did nothing.
+- Try Again on your own story reads it again after a failed load.
+- Following or blocking someone refreshes the story tray from the server.
+- Story posting, Reel posting and the ad form fill the iPad screen.
+- An ad photo that did not upload says why, not "pick another".
+- Web Campaign Review result titles use Title Case like the app.
+- Ad refund notices in USD, GBP or EUR now reach push and email.
+- Landing hero fills the first screen with the nav floating over it.
+- Landing nav keeps its links and Get the App on screen at large text.
+- Deleting a designer who bought a boost now finishes.
+- Sign-in refuses a return path that leads to another site.
+- Messages switch in Settings silences direct, group and request messages.
+- A profile address opens that profile on the web.
+- Scheduled jobs answer inside the scheduler's 60 s deadline.
+- Rate limits count each visitor by their own address.
+- Kafka clients redial quietly while the network comes up.
+- Deploys pull service images from Artifact Registry by digest.
+- Late settle answers are logged as dispatched and confirmed by a later pass.
+- Commerce and segmentation connect to Kafka as soon as the network is up.
+- Commerce and segmentation Kafka connects take a bounded share of NAT ports.
+- Settle passes always keep time to confirm and report unhandled rows.
+- Uploads logs a failed ID token fetch as a failed settle.
+- Published outbox rows from before the upgrade count as settled.
+- Release deploys also retry while the region is out of CPU quota.
+- Retention sweep reports attempted, deleted, absent, failed and oldest outstanding deletions.
+- Partial retention sweeps fail with HTTP 500 instead of reporting success.
+- Uploads sent at once can no longer outrun the refusal pause.
+- `PrivacySettingsView` shows a retry-able error instead of looking like an
+  empty consent history when it fails to load, and `AccountDataView` shows a
+  loading skeleton (previously a matching error state) while account data is
+  fetching, so export/delete don't render with a stale or unknown
+  `deletion_state` (#455).
 - Deploys retry image pull errors for 45 minutes instead of 20.
 - Outbox, wakes and consumer work finish inside requests, not after responses.
 - Release deploys retry while Cloud Run cannot pull a fresh image.
@@ -1233,4 +1632,9 @@ guide4`, tightened legacy copy; the five copy-pasted `Page1..Page5`
 
 ### Security
 
+- An upload ticket from before an upload pause never reaches the gate.
+- Emailed code requests and verifies are limited per address, source and overall.
+- Logout from an ended session no longer signs out a newer session.
+- Cloud Run refuses short or equal `JWT_SECRET` and `SESSION_SECRET` values.
+- Cloud Run refuses to start without a proxy hop count and client address secret.
 - Pinned `postcss` (XSS advisory) and updated `js-yaml`.

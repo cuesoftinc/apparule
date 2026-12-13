@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apparule.cuesoft.io/contract/tryon.garment_requested.schema.json",
+  "title": "apparule.tryon.garment_requested",
+  "description": "common (outbox) -> api/tryon, on cuelabs.requests. Make a 3D garment (a .glb) from the pictures of a published photo post or from a designer's sketch. Carries storage keys in common's bucket, never bytes. Exactly one of post_id and sketch_id is set. Key: job id.",
+  "type": "object",
+  "required": ["job_id", "post_id", "sketch_id", "source", "images", "wearer_hint", "title"],
+  "additionalProperties": false,
+  "properties": {
+    "job_id": { "$ref": "defs.schema.json#/$defs/id" },
+    "post_id": { "oneOf": [{ "$ref": "defs.schema.json#/$defs/id" }, { "type": "null" }] },
+    "sketch_id": { "oneOf": [{ "$ref": "defs.schema.json#/$defs/id" }, { "type": "null" }] },
+    "source": { "enum": ["post", "sketch"] },
+    "images": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "items": { "type": "string", "minLength": 1 },
+      "description": "Storage keys of the pictures, in order: a post's first images, or the one sketch."
+    },
+    "wearer_hint": { "oneOf": [{ "enum": ["female", "male"] }, { "type": "null" }], "description": "Whom the garment is cut for, when the designer said; null lets the worker decide." },
+    "title": { "type": "string", "maxLength": 80 }
+  },
+  "allOf": [
+    { "if": { "properties": { "source": { "const": "post" } } },
+      "then": { "properties": { "post_id": { "type": "string" }, "sketch_id": { "type": "null" } } },
+      "else": { "properties": { "sketch_id": { "type": "string" }, "post_id": { "type": "null" } } } }
+  ]
+}

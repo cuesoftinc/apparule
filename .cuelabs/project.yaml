@@ -8,6 +8,7 @@ surfaces:
     common: active
     segmentation: active
     uploads: active
+    moderation: active
     commerce: active
   mobile:
     flutter: active

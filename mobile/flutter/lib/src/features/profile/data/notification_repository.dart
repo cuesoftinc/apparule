@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/profile/domain/app_notification.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -8,8 +9,9 @@ part 'notification_repository.g.dart';
 /// bell affordance / the C2 top-bar bell). Read state is a REAL mutation
 /// that persists for the session (the web `/notifications/read` seam).
 abstract class NotificationRepository {
-  /// The signed-in user's activity, newest first (SOC-008).
-  Future<List<AppNotification>> notifications();
+  /// One page of the signed-in user's activity, newest first (SOC-008); the
+  /// first when [cursor] is null.
+  Future<PagedPage<AppNotification>> notificationsPage({String? cursor});
 
   /// Marks everything read — opening C10 clears the unread state the
   /// next visit renders (and the MI-16 Orders-tab badge).
@@ -25,6 +27,18 @@ abstract class NotificationRepository {
 
   /// Unread order-kind rows — the MI-16 Orders tab badge count.
   Future<int> unreadOrderCount();
+}
+
+/// A repository whose last read could not load the order updates: the list
+/// shows its other rows under the Figma `Banner Row`.
+abstract interface class NotificationOrdersStatus {
+  bool get orderUpdatesFailed;
+}
+
+/// A repository told each time the Notifications screen opens a read, apart
+/// from the Home bell's own reads (the sample states step per visit).
+abstract interface class NotificationVisits {
+  void beginVisit();
 }
 
 /// Overridden per entrypoint (di.dart) — no default implementation exists

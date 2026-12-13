@@ -1,8 +1,10 @@
-// Mock: GET /api/v1/explore?q&tags&price_band&max_turnaround_days&near_me
+// Mock: GET /api/v1/explore?q&tags&category&price_band&max_turnaround_days&near_me
 // (api.md §5 — bands: budget <25k, mid 25–100k, premium >100k NGN;
 // max_turnaround_days + near_me are the 2026-07-19 filter-chip extension —
-// near_me proximity-ranks by designer profile_location vs the caller's).
+// near_me proximity-ranks by designer profile_location vs the caller's;
+// category follows the server's rules, R120).
 import { actorUsername, handle, jsonResponse, parseLimit } from "@/mocks/http";
+import { parseCategory } from "@/mocks/post-category";
 import { getStore } from "@/mocks/store";
 
 export async function GET(request: Request) {
@@ -10,6 +12,7 @@ export async function GET(request: Request) {
     const url = new URL(request.url);
     const q = url.searchParams.get("q") ?? undefined;
     const tags = url.searchParams.get("tags")?.split(",").filter(Boolean);
+    const category = parseCategory(url.searchParams.get("category"));
     const bandRaw = url.searchParams.get("price_band");
     const priceBand =
       bandRaw === "budget" || bandRaw === "mid" || bandRaw === "premium"
@@ -33,6 +36,7 @@ export async function GET(request: Request) {
       "explore",
       q ?? "",
       (tags ?? []).join(","),
+      category ?? "",
       priceBand ?? "",
       maxTurnaroundDays ?? "",
       nearMe ? "1" : "",
@@ -42,7 +46,15 @@ export async function GET(request: Request) {
         actor,
         fingerprint,
         () =>
-          store.explore(actor, q, tags, priceBand, maxTurnaroundDays, nearMe),
+          store.explore(
+            actor,
+            q,
+            tags,
+            priceBand,
+            maxTurnaroundDays,
+            nearMe,
+            category,
+          ),
         url.searchParams.get("cursor"),
         parseLimit(url),
       ),

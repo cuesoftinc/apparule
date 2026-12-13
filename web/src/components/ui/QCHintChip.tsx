@@ -1,10 +1,18 @@
-// QCHintChip — design.md §8.2b: code ×12, one actionable guidance line each.
+// QCHintChip — design.md §8.2b: one actionable guidance line per code.
 // Fail codes from capture-qc.md §1–2 (per-pose QC, M-10: the side pose adds
-// `not_side_profile` and swaps the `arms_position` copy); canonical retake
-// copy from the flows/vault.md QC-failures row (the same strings the 422
-// envelope carries).
+// `not_side_profile` and swaps the `arms_position` copy) plus the upload
+// gate's `refused_unsafe`; canonical retake copy from the flows/vault.md
+// QC-failures row (the same strings the 422 envelope carries).
 import clsx from "clsx";
-import { Camera, Ruler, Search, User, X, type LucideIcon } from "lucide-react";
+import {
+  Camera,
+  Ruler,
+  Search,
+  User,
+  X,
+  type IconComponent,
+} from "@/components/icons";
+import { N_ } from "@/i18n/marker";
 
 export type QcFailCode =
   | "no_body"
@@ -18,22 +26,30 @@ export type QcFailCode =
   | "not_side_profile"
   | "camera_tilt"
   | "arms_position"
-  | "too_far";
+  | "too_far"
+  | "not_measurable"
+  | "refused_unsafe";
 
 /** Canonical guidance copy — flows/vault.md QC-failures row, verbatim. */
 export const QC_GUIDANCE: Record<QcFailCode, string> = {
-  no_body: "Make sure your whole body is visible",
-  multiple_bodies: "Make sure you're alone in frame",
-  partial_body: "Include head to ankles",
-  undecodable_image: "That image couldn't be read — try another photo",
-  low_resolution: "Move closer or use a higher-quality camera",
-  poor_lighting: "Find better lighting — avoid strong backlight",
-  blurry: "Hold steady and retake",
-  not_frontal: "Face the camera straight on",
-  not_side_profile: "Turn your right side to the camera",
-  camera_tilt: "Hold the phone upright",
-  arms_position: "Keep arms slightly away from your body",
-  too_far: "Move closer — fill more of the frame",
+  no_body: N_("Make sure your whole body is visible"),
+  multiple_bodies: N_("Make sure you're alone in frame"),
+  partial_body: N_("Include head to ankles"),
+  undecodable_image: N_("That image couldn't be read — try another photo"),
+  low_resolution: N_("Move closer or use a higher-quality camera"),
+  poor_lighting: N_("Find better lighting — avoid strong backlight"),
+  blurry: N_("Hold steady and retake"),
+  not_frontal: N_("Face the camera straight on"),
+  not_side_profile: N_("Turn your right side to the camera"),
+  camera_tilt: N_("Hold the phone upright"),
+  arms_position: N_("Keep arms slightly away from your body"),
+  too_far: N_("Move closer — fill more of the frame"),
+  not_measurable: N_(
+    "We couldn't read your measurements — retake in fitted clothes, arms slightly away, plain background",
+  ),
+  refused_unsafe: N_(
+    "This photo can't be used for measuring. It may show nudity, violence or hateful symbols. Retake it in fitted clothes.",
+  ),
 };
 
 /**
@@ -41,7 +57,7 @@ export const QC_GUIDANCE: Record<QcFailCode, string> = {
  * guidance is per pose — arms hang relaxed on the side pose.
  */
 export const QC_GUIDANCE_SIDE: Partial<Record<QcFailCode, string>> = {
-  arms_position: "Let your arms hang relaxed at your sides",
+  arms_position: N_("Let your arms hang relaxed at your sides"),
 };
 
 /** The pose-aware guidance line (flows/vault.md: arms copy is per pose). */
@@ -53,7 +69,7 @@ export function qcGuidance(
 }
 
 /** Figma masters (62:634): the leading glyph names the failure family. */
-const QC_ICON: Record<QcFailCode, LucideIcon> = {
+const QC_ICON: Record<QcFailCode, IconComponent> = {
   no_body: User,
   multiple_bodies: User,
   partial_body: Ruler,
@@ -66,6 +82,8 @@ const QC_ICON: Record<QcFailCode, LucideIcon> = {
   camera_tilt: Camera,
   arms_position: User,
   too_far: Search,
+  not_measurable: Camera,
+  refused_unsafe: X,
 };
 
 export interface QCHintChipProps {

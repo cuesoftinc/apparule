@@ -34,7 +34,7 @@ v1.<claims>.<signature>
 | `kid` | Which signing key; lets keys rotate without downtime. |
 | `jti` | Ticket id. Single use: `common` records it as used when it consumes the upload event, and ignores a second upload under the same id. |
 | `account_id` | The account the upload belongs to. |
-| `target` | `capture` (a measurement session), `post_media` (a designer's media batch) or `attachment` (an order thread), and its id. The target exists before the ticket is issued. |
+| `target` | `capture` (a measurement session), `post_media` (a designer's media batch), `attachment` (an order thread), `sketch` (a designer's garment sketch; safety check only) or `avatar` (an account's profile photo, one square image; safety check only), and its id. The target exists before the ticket is issued. |
 | `poses` | Captures only: the poses this ticket accepts. A first upload allows `front` and `side`; a retake ticket (`POST /sessions/{id}/poses/{pose}/ticket`) allows one. |
 | `max_files` | How many images the request may carry (2 for a capture, 1 for a retake or an attachment, up to 10 for post media). |
 | `max_bytes` | The size cap per image (10 MB). |
@@ -75,6 +75,13 @@ Success is `202 {"target": {kind, id}, "status": "processing"}` for a capture,
 7. Magic bytes are JPEG, PNG, WebP or HEIC: else `415 unsupported_type`
    (with `pose`).
 8. The image decodes: else `422 undecodable_image` (with `pose`).
+9. The upload gate (post media and attachments only; never captures): the
+   cleaned images go to `api/moderation` before anything is stored. A refusal
+   is `422` with the code `refused_not_fashion`, `refused_unsure` or
+   `refused_unsafe`, and `details {outcome, index, decision_id}` (plus
+   `appeal_token` for `refused_unsure`); the gate being slow or away is
+   `503 service_unavailable` (`details.reason: moderation_unavailable`), never
+   an allow. Every decision is published as `apparule.moderation.decided`.
 
 Then the gateway strips EXIF and GPS, re-encodes to JPEG at ≤ 2048 px on the
 long edge, writes `apparule/<env>/tmp/<kind>/<target id>/<jti>/<field>.jpg`,

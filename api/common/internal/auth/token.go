@@ -39,10 +39,14 @@ func IssueToken(secret string, ttl time.Duration, accountID, email string, epoch
 	return jwt.NewWithClaims(jwt.SigningMethodHS256, c).SignedString([]byte(secret))
 }
 
+// TokenLeeway is the clock skew ParseToken accepts past a token's expiry; a
+// revoked token stays refused that long after it.
+const TokenLeeway = 30 * time.Second
+
 // ParseToken verifies signature, algorithm and expiry.
 func ParseToken(secret, raw string) (*Claims, error) {
 	var c Claims
-	_, err := jwt.NewParser(jwt.WithValidMethods([]string{"HS256"}), jwt.WithLeeway(30*time.Second), jwt.WithExpirationRequired()).
+	_, err := jwt.NewParser(jwt.WithValidMethods([]string{"HS256"}), jwt.WithLeeway(TokenLeeway), jwt.WithExpirationRequired()).
 		ParseWithClaims(raw, &c, func(*jwt.Token) (any, error) { return []byte(secret), nil })
 	switch {
 	case errors.Is(err, jwt.ErrTokenExpired):
@@ -55,3 +59,9 @@ func ParseToken(secret, raw string) (*Claims, error) {
 
 // ErrSessionInvalid is a well-formed token the account no longer honours.
 var ErrSessionInvalid = errors.New("session invalid")
+
+// Sign-in refusals that name the account's state.
+var (
+	ErrAccountDisabled      = errors.New("account disabled")
+	ErrAppleAccountConflict = errors.New("account is linked to another apple id")
+)

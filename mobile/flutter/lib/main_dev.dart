@@ -1,4 +1,3 @@
-import 'package:apparule/firebase_options_dev.dart';
 import 'package:apparule/src/app/bootstrap.dart';
 import 'package:apparule/src/app/di.dart';
 import 'package:apparule/src/core/utils/app_flavor.dart';
@@ -11,8 +10,14 @@ import 'package:apparule/src/core/utils/app_flavor.dart';
 /// persists its session, so later launches restore straight into the tab
 /// shell; sign out (Settings → Account & data) purges it and lands back
 /// on C1.
+///
+/// With `API_URL` set, orders and designer earnings ride the engine.
 Future<void> main() => bootstrap(
   flavor: AppFlavor.dev,
-  firebaseOptions: DefaultFirebaseOptions.currentPlatform,
-  overrides: fakeRepositoryOverrides(),
+  overrides: fakeRepositoryOverrides(
+    // ignore: avoid_redundant_argument_values, unset API_URL leaves the fake.
+    apiOrders: const String.fromEnvironment('API_URL') != '',
+    // ignore: avoid_redundant_argument_values, unset API_URL leaves the fake.
+    apiEarnings: const String.fromEnvironment('API_URL') != '',
+  ),
 );

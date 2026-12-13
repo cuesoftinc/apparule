@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/pending_morph.dart';
 import '../../../../helpers/pump_app.dart';
@@ -19,7 +19,7 @@ void main() {
       'repository future is still pending', (tester) async {
     final gate = Completer<void>();
     await tester.pumpApp(
-      const Scaffold(body: Center(child: _FollowProbe('tunde.o'))),
+      const Scaffold(body: Center(child: _FollowProbe('iyabo.asooke'))),
       postRepository: _GatedPostRepository(gate),
     );
     expect(find.text('Follow'), findsOneWidget);

@@ -8,6 +8,7 @@ import { ApiError } from "@/lib/api";
 const sessions = vi.fn();
 const listOrders = vi.fn();
 const createRequest = vi.fn();
+const lookOptions = vi.fn();
 vi.mock("@/models/repositories/vault-repo", () => ({
   vaultRepo: { sessions: (...a: unknown[]) => sessions(...a) },
 }));
@@ -15,6 +16,7 @@ vi.mock("@/models/repositories/orders-repo", () => ({
   ordersRepo: {
     list: (...a: unknown[]) => listOrders(...a),
     create: (...a: unknown[]) => createRequest(...a),
+    lookOptions: (...a: unknown[]) => lookOptions(...a),
   },
 }));
 
@@ -59,6 +61,12 @@ beforeEach(() => {
   sessions.mockReset();
   listOrders.mockReset();
   createRequest.mockReset();
+  lookOptions.mockReset();
+  lookOptions.mockResolvedValue({
+    fabrics: ["Aso Oke", "Ankara"],
+    colours: ["Indigo"],
+    takesRequests: true,
+  });
   sessions.mockResolvedValue({
     items: [
       session("s-new", 5),
@@ -81,6 +89,36 @@ describe("useRequestStepper", () => {
     await waitFor(() =>
       expect(result.current.details.delivery.recipient_name).toBe("Kiki"),
     );
+  });
+
+  it("fills the form from the account when there is no earlier order", async () => {
+    listOrders.mockResolvedValue({ items: [], next_cursor: null });
+    const { result } = renderHook(() =>
+      useRequestStepper(post, {
+        recipient_name: "Kiki Adeyemi",
+        city: "Lagos",
+        state: "Lagos",
+        country: "NG",
+      }),
+    );
+    await waitFor(() =>
+      expect(result.current.details.delivery.city).toBe("Lagos"),
+    );
+    expect(result.current.details.delivery.recipient_name).toBe("Kiki Adeyemi");
+    // the street address and phone are still the person's to type
+    expect(result.current.canContinue).toBe(true);
+    act(() => result.current.next());
+    expect(result.current.canContinue).toBe(false);
+  });
+
+  it("a failed read of the snapshots is an error, and reading again recovers", async () => {
+    sessions.mockRejectedValueOnce(new Error("offline"));
+    const { result } = renderHook(() => useRequestStepper(post));
+    await waitFor(() => expect(result.current.sessionsError).toBe(true));
+    expect(result.current.sessionsLoading).toBe(false);
+    act(() => result.current.reloadSessions());
+    await waitFor(() => expect(result.current.sessions.length).toBe(2));
+    expect(result.current.sessionsError).toBe(false);
   });
 
   it("warns on stale (>90d) selections — warning, not block", async () => {
@@ -107,14 +145,52 @@ describe("useRequestStepper", () => {
     expect(result.current.canContinue).toBe(true);
   });
 
+  it("names the required delivery fields still empty", async () => {
+    listOrders.mockResolvedValue({ items: [], next_cursor: null });
+    const { result } = renderHook(() => useRequestStepper(post));
+    await waitFor(() => expect(result.current.sessions.length).toBe(2));
+    expect(result.current.missingDelivery).toEqual([
+      "Recipient name",
+      "Phone",
+      "Address line 1",
+      "City",
+      "State",
+      "Country",
+    ]);
+    act(() =>
+      result.current.setDetails({
+        ...result.current.details,
+        delivery: { ...delivery, state: "" },
+      }),
+    );
+    expect(result.current.missingDelivery).toEqual(["State"]);
+  });
+
+  it("a look whose designer takes no requests cannot be continued from step 1", async () => {
+    lookOptions.mockResolvedValue({
+      fabrics: [],
+      colours: [],
+      takesRequests: false,
+    });
+    const { result } = renderHook(() => useRequestStepper(post));
+    await waitFor(() => expect(result.current.sessions.length).toBe(2));
+    await waitFor(() => expect(result.current.look.takesRequests).toBe(false));
+    expect(result.current.canContinue).toBe(false);
+  });
+
   it("submits with one idempotency key and surfaces the created order", async () => {
     createRequest.mockResolvedValue({ id: "req-1", order_number: "APR-1100" });
     const { result } = renderHook(() => useRequestStepper(post));
     await waitFor(() => expect(result.current.sessions.length).toBe(2));
+    await waitFor(() => expect(result.current.details.fabric).toBe("Aso Oke"));
     act(() =>
       result.current.setDetails({ ...result.current.details, delivery }),
     );
     await act(() => result.current.submit());
+    expect(createRequest.mock.calls[0][1]).toMatchObject({
+      fabric: "Aso Oke",
+      colour: "Indigo",
+    });
     expect(result.current.createdOrder?.id).toBe("req-1");
     const key = createRequest.mock.calls[0][2];
     expect(typeof key).toBe("string");
@@ -154,5 +230,47 @@ describe("useRequestStepper", () => {
     await act(() => result.current.submit());
     expect(result.current.step).toBe(0);
     expect(result.current.failure?.code).toBe("snapshot_invalid");
+  });
+
+  it("address_invalid returns to the delivery step with the API's field errors", async () => {
+    createRequest.mockRejectedValue(
+      new ApiError(
+        "address_invalid",
+        "The delivery address needs fixing",
+        422,
+        {
+          fields: [
+            { field: "postal_code", message: "Required, for example 100001" },
+          ],
+        },
+      ),
+    );
+    const { result } = renderHook(() => useRequestStepper(post));
+    await waitFor(() => expect(result.current.sessions.length).toBe(2));
+    act(() =>
+      result.current.setDetails({ ...result.current.details, delivery }),
+    );
+    act(() => result.current.next());
+    act(() => result.current.next());
+    await act(() => result.current.submit());
+    expect(result.current.step).toBe(1);
+    expect(result.current.addressErrors).toEqual({
+      postal_code: "Required, for example 100001",
+    });
+    act(() =>
+      result.current.setDelivery({ ...delivery, postal_code: "100001" }),
+    );
+    expect(result.current.addressErrors).toEqual({});
+  });
+
+  it("a country an earlier order typed as a name is sent as its ISO code", async () => {
+    listOrders.mockResolvedValue({
+      items: [{ delivery: { ...delivery, country: "Nigeria" } }],
+      next_cursor: null,
+    });
+    const { result } = renderHook(() => useRequestStepper(post));
+    await waitFor(() =>
+      expect(result.current.details.delivery.country).toBe("NG"),
+    );
   });
 });

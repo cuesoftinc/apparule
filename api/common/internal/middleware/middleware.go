@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/cuesoftinc/apparule/api/common/internal/i18n"
 )
 
 type ctxKey int
@@ -46,19 +48,48 @@ func (s *statusWriter) WriteHeader(code int) {
 	s.ResponseWriter.WriteHeader(code)
 }
 
-// Logger writes one line per request: ids and timings only, never bodies
-// or query strings (the never-log list, engineering.md §5).
+// Logger writes one line per request: ids and timings only, never bodies,
+// query strings or a credential in the path (the never-log list,
+// engineering.md §5). A signed-in request adds its account id, never the email. The route is the matched template (Route); the path
+// fills it in without the secret values.
 func Logger(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		sw := &statusWriter{ResponseWriter: w, status: http.StatusOK}
-		next.ServeHTTP(sw, r)
+		ctx, rt := withRoute(r.Context())
+		next.ServeHTTP(sw, r.WithContext(ctx))
 		if r.URL.Path == "/health" || r.URL.Path == "/ready" {
 			return
 		}
-		slog.Info("request", "method", r.Method, "path", r.URL.Path, "status", sw.status,
-			"ms", time.Since(start).Milliseconds(), "request_id", r.Context().Value(requestIDKey))
+		matched := r
+		if rt.r != nil {
+			matched = rt.r
+		}
+		route, path := RouteOf(matched)
+		attrs := []any{"method", r.Method, "route", route, "path", path, "status", sw.status,
+			"ms", time.Since(start).Milliseconds(), "request_id", r.Context().Value(requestIDKey)}
+		if rt.account != "" {
+			attrs = append(attrs, "account_id", rt.account)
+		}
+		slog.Log(r.Context(), requestLevel(r.Method, sw.status, route), "request", attrs...)
 	})
+}
+
+// requestLevel: a 5xx is an error, a 4xx a warning, a CORS preflight debug and any other request info;
+// a 404 on no route is a scanner probe and info.
+func requestLevel(method string, status int, route string) slog.Level {
+	switch {
+	case status == http.StatusNotFound && route == "":
+		return slog.LevelInfo
+	case status >= http.StatusInternalServerError:
+		return slog.LevelError
+	case status >= http.StatusBadRequest:
+		return slog.LevelWarn
+	case method == http.MethodOptions:
+		return slog.LevelDebug
+	default:
+		return slog.LevelInfo
+	}
 }
 
 func Recover(next http.Handler) http.Handler {
@@ -105,4 +136,15 @@ func bearer(r *http.Request) string {
 		return ""
 	}
 	return strings.TrimSpace(token)
+}
+
+// Language carries the language the request's Accept-Language header asks for to the services (i18n.FromContext); a
+// request that names none of the five interface languages carries none.
+func Language(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if lang := i18n.FromAcceptLanguage(r.Header.Get("Accept-Language")); lang != "" {
+			r = r.WithContext(i18n.WithLanguage(r.Context(), lang))
+		}
+		next.ServeHTTP(w, r)
+	})
 }

@@ -1,5 +1,7 @@
+from types import SimpleNamespace
+
 from kafka import topics
-from kafka.consumer import Dispatcher
+from kafka.consumer import Consumer, Dispatcher
 from tests.conftest import example
 
 
@@ -46,3 +48,10 @@ async def test_a_bad_message_is_dropped_unhandled(contract, store):
     await dispatcher(contract, store, calls).handle(topics.TOPIC_REQUESTS, example("capture.ready") | {"version": "2.0"})
     await dispatcher(contract, store, calls).handle(topics.TOPIC_REQUESTS, {"type": "expendit.import.ready"})
     assert calls.handled == [] and calls.failures == []
+
+
+async def test_the_member_outlives_a_stalled_heartbeat_during_a_long_fit():
+    settings = SimpleNamespace(kafka_group="g", kafka_broker_list=["kafka:9092"], kafka_username="")
+    consumer = Consumer("capture", {topics.CAPTURE_READY: lambda msg, rid: None}, settings, None, None)
+    assert consumer._consumer._session_timeout_ms == 45_000 > 4 * consumer._consumer._heartbeat_interval_ms
+    await consumer._consumer.stop()

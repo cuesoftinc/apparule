@@ -30,7 +30,7 @@ async def verify(paystack: Paystack, msg: dict) -> dict:
         return {**base, "outcome_id": outcome_id("recipient_failed", attempt), "kind": "recipient_failed", "reason": reason}
 
     try:
-        resolved = await paystack.resolve_account(msg["account_number"], msg["bank_code"])
+        resolved = await paystack.resolve_account(msg["account_number"], msg["bank_code"], msg["account_holder"])
     except PaystackError:
         return failed("account_invalid")
     except PaystackUnavailable:

@@ -1,77 +1,172 @@
-import 'dart:math' as math;
+import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
+import 'package:material_ui/material_ui.dart';
 
-import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:apparule/src/core/ui/button.dart';
-import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+/// The Figma home indicator zone under a screen: an empty state centres in
+/// the body above it.
+const double kHomeIndicatorZone = 40;
 
-/// The Figma `EmptyState` set's `kind` axis (54:459) — every list defines
-/// one. Canonical copy and CTA kinds ride the enum (web sibling parity);
-/// primary CTAs paint the gradient, recovery/secondary ones stay quiet.
+/// What an empty list says: the glyph, the title, the body and the one
+/// optional action. Copy is the Figma `Empty State` instances' own; a kind
+/// whose screen has no Figma frame keeps the same voice.
 enum EmptyStateKind {
-  feed(
-    LucideIcons.house,
-    'Follow designers to fill your feed',
-    'Explore outfits',
-    ButtonKind.gradientPrimary,
-  ),
-  vault(
-    LucideIcons.ruler,
-    'No measurements yet — take your first scan',
-    'Take measurement',
-    ButtonKind.gradientPrimary,
-  ),
-  orders(
-    LucideIcons.package,
-    'No orders yet',
-    'Discover designers',
-    ButtonKind.quiet,
-  ),
-  explore(
-    LucideIcons.search,
-    'Nothing matches that search',
-    'Clear search',
-    ButtonKind.quiet,
-  ),
-  notifications(
-    LucideIcons.bell,
-    "You're all caught up",
-    'Back to feed',
-    ButtonKind.quiet,
-  ),
-  cameraPermission(
-    LucideIcons.camera,
-    'Camera access is off — enable it in Settings to measure automatically',
-    'Open Settings',
-    ButtonKind.gradientPrimary,
-    secondaryCta: 'Enter manually instead',
-  );
+  followingFeed(AppIcons.users),
+  forYouFeed(AppIcons.sparkles),
+  discover(AppIcons.search),
+  notifications(AppIcons.bell),
+  orders(AppIcons.bag),
+  measurements(AppIcons.ruler),
+  vault(AppIcons.ruler),
+  comments(AppIcons.comment),
+  looks(AppIcons.tryOn),
+  profileReels(AppIcons.play),
+  tagged(AppIcons.user),
+  reposts(AppIcons.repost),
+  privateAccount(AppIcons.block),
+  orderThread(AppIcons.comment),
+  liked(AppIcons.heart),
+  saved(AppIcons.bookmark),
+  followers(AppIcons.users),
+  following(AppIcons.users),
+  earningsDesigner(AppIcons.wallet),
+  earningsLedger(AppIcons.wallet),
+  earningsLedgerUnpaid(AppIcons.wallet),
+  yourBody(AppIcons.user),
+  tryOnBody(AppIcons.tryOn),
+  cameraPermission(AppIcons.camera),
+  postUnavailable(AppIcons.lock),
+  profileUnavailable(AppIcons.lock),
+  adsNoCampaigns(AppIcons.megaphone),
+  adsDesignerOnly(AppIcons.megaphone),
+  adsMinor(AppIcons.lock),
+  adsNoPosts(AppIcons.megaphone),
+  adReceipts(AppIcons.receipt),
+  campaignNoResults(AppIcons.megaphone),
+  orderUnavailable(AppIcons.lock),
+  orderNotFound(AppIcons.lock),
+  clientNotFound(AppIcons.lock);
 
-  const EmptyStateKind(
-    this.icon,
-    this.line,
-    this.cta,
-    this.ctaKind, {
-    this.secondaryCta,
-  });
+  const EmptyStateKind(this.icon);
 
   final IconData icon;
-  final String line;
-  final String cta;
-  final ButtonKind ctaKind;
 
-  /// camera-permission carries a quiet secondary CTA (Figma 98:1274).
-  final String? secondaryCta;
+  String title(AppLocalizations l10n) => switch (this) {
+    EmptyStateKind.followingFeed => l10n.uiAEmptyFollowingFeedTitle,
+    EmptyStateKind.forYouFeed => l10n.uiAEmptyForYouFeedTitle,
+    EmptyStateKind.discover => l10n.uiAEmptyDiscoverTitle,
+    EmptyStateKind.notifications => l10n.uiAEmptyNotificationsTitle,
+    EmptyStateKind.orders => l10n.uiAEmptyOrdersTitle,
+    EmptyStateKind.measurements => l10n.uiAEmptyNoMeasurementsTitle,
+    EmptyStateKind.vault => l10n.uiAEmptyNoMeasurementsTitle,
+    EmptyStateKind.comments => l10n.uiAEmptyCommentsTitle,
+    EmptyStateKind.looks => l10n.uiAEmptyLooksTitle,
+    EmptyStateKind.profileReels => l10n.uiAEmptyProfileReelsTitle,
+    EmptyStateKind.tagged => l10n.uiAEmptyTaggedTitle,
+    EmptyStateKind.reposts => l10n.uiAEmptyRepostsTitle,
+    EmptyStateKind.privateAccount => l10n.uiAEmptyPrivateAccountTitle,
+    EmptyStateKind.orderThread => l10n.uiAEmptyOrderThreadTitle,
+    EmptyStateKind.liked => l10n.uiAEmptyLikedTitle,
+    EmptyStateKind.saved => l10n.uiAEmptySavedTitle,
+    EmptyStateKind.followers => l10n.uiAEmptyFollowersTitle,
+    EmptyStateKind.following => l10n.uiAEmptyFollowingTitle,
+    EmptyStateKind.earningsDesigner => l10n.uiAEmptyEarningsDesignerTitle,
+    EmptyStateKind.earningsLedger => l10n.uiAEmptyNoActivityTitle,
+    EmptyStateKind.earningsLedgerUnpaid => l10n.uiAEmptyNoActivityTitle,
+    EmptyStateKind.yourBody => l10n.uiAEmptyNo3dBodyTitle,
+    EmptyStateKind.tryOnBody => l10n.uiAEmptyNo3dBodyTitle,
+    EmptyStateKind.cameraPermission => l10n.uiAEmptyCameraPermissionTitle,
+    EmptyStateKind.postUnavailable => l10n.uiAEmptyPostUnavailableTitle,
+    EmptyStateKind.profileUnavailable => l10n.uiAEmptyProfileUnavailableTitle,
+    EmptyStateKind.adsNoCampaigns => l10n.uiAEmptyAdsNoCampaignsTitle,
+    EmptyStateKind.adsDesignerOnly => l10n.uiAEmptyAdsDesignerOnlyTitle,
+    EmptyStateKind.adsMinor => l10n.uiAEmptyAdsMinorTitle,
+    EmptyStateKind.adsNoPosts => l10n.uiAEmptyAdsNoPostsTitle,
+    EmptyStateKind.adReceipts => l10n.uiAEmptyAdReceiptsTitle,
+    EmptyStateKind.campaignNoResults => l10n.uiAEmptyCampaignNoResultsTitle,
+    EmptyStateKind.orderUnavailable => l10n.uiAEmptyOrderUnavailableTitle,
+    EmptyStateKind.orderNotFound => l10n.uiAEmptyOrderNotFoundTitle,
+    EmptyStateKind.clientNotFound => l10n.uiAEmptyClientNotFoundTitle,
+  };
+
+  String body(AppLocalizations l10n) => switch (this) {
+    EmptyStateKind.followingFeed => l10n.uiAEmptyFollowingFeedBody,
+    EmptyStateKind.forYouFeed => l10n.uiAEmptyForYouFeedBody,
+    EmptyStateKind.discover => l10n.uiAEmptyDiscoverBody,
+    EmptyStateKind.notifications => l10n.uiAEmptyNotificationsBody,
+    EmptyStateKind.orders => l10n.uiAEmptyOrdersBody,
+    EmptyStateKind.measurements => l10n.uiAEmptyMeasurementsBody,
+    EmptyStateKind.vault => l10n.uiAEmptyVaultBody,
+    EmptyStateKind.comments => l10n.uiAEmptyCommentsBody,
+    EmptyStateKind.looks => l10n.uiAEmptyLooksBody,
+    EmptyStateKind.profileReels => l10n.uiAEmptyProfileReelsBody,
+    EmptyStateKind.tagged => l10n.uiAEmptyTaggedBody,
+    EmptyStateKind.reposts => l10n.uiAEmptyRepostsBody,
+    EmptyStateKind.privateAccount => l10n.uiAEmptyPrivateAccountBody,
+    EmptyStateKind.orderThread => l10n.uiAEmptyOrderThreadBody,
+    EmptyStateKind.liked => l10n.uiAEmptyLikedBody,
+    EmptyStateKind.saved => l10n.uiAEmptySavedBody,
+    EmptyStateKind.followers => l10n.uiAEmptyFollowersBody,
+    EmptyStateKind.following => l10n.uiAEmptyFollowingBody,
+    EmptyStateKind.earningsDesigner => l10n.uiAEmptyEarningsDesignerBody,
+    EmptyStateKind.earningsLedger => l10n.uiAEmptyEarningsLedgerBody,
+    EmptyStateKind.earningsLedgerUnpaid =>
+      l10n.uiAEmptyEarningsLedgerUnpaidBody,
+    EmptyStateKind.yourBody => l10n.uiAEmptyYourBodyBody,
+    EmptyStateKind.tryOnBody => l10n.uiAEmptyTryOnBodyBody,
+    EmptyStateKind.cameraPermission => l10n.uiAEmptyCameraPermissionBody,
+    EmptyStateKind.postUnavailable => l10n.uiAEmptyUnavailableBody,
+    EmptyStateKind.profileUnavailable => l10n.uiAEmptyUnavailableBody,
+    EmptyStateKind.adsNoCampaigns => l10n.uiAEmptyAdsNoCampaignsBody,
+    EmptyStateKind.adsDesignerOnly => l10n.uiAEmptyAdsDesignerOnlyBody,
+    EmptyStateKind.adsMinor => l10n.uiAEmptyAdsMinorBody,
+    EmptyStateKind.adsNoPosts => l10n.uiAEmptyAdsNoPostsBody,
+    EmptyStateKind.adReceipts => l10n.uiAEmptyAdReceiptsBody,
+    EmptyStateKind.campaignNoResults => l10n.uiAEmptyCampaignNoResultsBody,
+    EmptyStateKind.orderUnavailable => l10n.uiAEmptyOrderUnavailableBody,
+    EmptyStateKind.orderNotFound => l10n.uiAEmptyOrderNotFoundBody,
+    EmptyStateKind.clientNotFound => l10n.uiAEmptyClientNotFoundBody,
+  };
+
+  String? cta(AppLocalizations l10n) => switch (this) {
+    EmptyStateKind.followingFeed => l10n.uiAEmptyFindDesignersCta,
+    EmptyStateKind.forYouFeed => l10n.uiAEmptyExploreLooksCta,
+    EmptyStateKind.discover => l10n.uiAEmptyClearFiltersCta,
+    EmptyStateKind.orders => l10n.uiAEmptyBrowseDesignersCta,
+    EmptyStateKind.measurements => l10n.uiAEmptyTakeMeasurementsCta,
+    EmptyStateKind.vault => l10n.uiAEmptyTakeMeasurementsCta,
+    EmptyStateKind.earningsDesigner => l10n.uiAEmptyBecomeDesignerCta,
+    EmptyStateKind.yourBody => l10n.uiAEmptyTakeMeasurementsCta,
+    EmptyStateKind.tryOnBody => l10n.uiAEmptyTakeMeasurementsCta,
+    EmptyStateKind.cameraPermission => l10n.uiAEmptyOpenSettingsCta,
+    EmptyStateKind.postUnavailable => l10n.uiAEmptyBackToHomeCta,
+    EmptyStateKind.profileUnavailable => l10n.uiAEmptyBackToHomeCta,
+    EmptyStateKind.adsNoCampaigns => l10n.uiAEmptyBoostALookCta,
+    EmptyStateKind.adsDesignerOnly => l10n.uiAEmptyBecomeDesignerCta,
+    EmptyStateKind.adsNoPosts => l10n.uiAEmptyCreateAPostCta,
+    EmptyStateKind.orderUnavailable => l10n.uiAEmptyBackToOrdersCta,
+    EmptyStateKind.orderNotFound => l10n.uiAEmptyBackToOrdersCta,
+    EmptyStateKind.clientNotFound => l10n.uiAEmptyBackToClientsCta,
+    _ => null,
+  };
+
+  String? secondaryCta(AppLocalizations l10n) => switch (this) {
+    EmptyStateKind.cameraPermission => l10n.uiAEmptyEnterManuallyCta,
+    _ => null,
+  };
 }
 
-/// EmptyState — the Figma `EmptyState` set (54:459); web sibling
-/// `EmptyState.tsx`. Pattern-bg illustration (a 4–6% geometric line
-/// stand-in until the Afrocentric pattern asset ships, design.md §2) +
-/// 88px dashed ring + one-liner + one CTA.
+/// EmptyState — the Figma `Empty State` instance for one [kind]: the shared
+/// [StateMessage] with the kind's glyph and copy. The button shows only when
+/// the kind has one and the screen gives it an [onCta]; a button that does
+/// nothing is never drawn.
 class EmptyState extends StatelessWidget {
   const EmptyState({
     required this.kind,
-    this.line,
+    this.title,
+    this.body,
     this.ctaLabel,
     this.onCta,
     this.onSecondaryCta,
@@ -80,8 +175,9 @@ class EmptyState extends StatelessWidget {
 
   final EmptyStateKind kind;
 
-  /// Copy overrides for screens that spec their own line/CTA.
-  final String? line;
+  /// Copy overrides for a screen that names its own words.
+  final String? title;
+  final String? body;
   final String? ctaLabel;
 
   final VoidCallback? onCta;
@@ -89,132 +185,90 @@ class EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final radii = theme.extension<AppRadii>()!;
-    final typography = theme.extension<AppTypography>()!;
+    final l10n = context.l10n;
+    return StateMessage(
+      kind: StateMessageKind.empty,
+      icon: kind.icon,
+      title: title ?? kind.title(l10n),
+      body: body ?? kind.body(l10n),
+      actionLabel: ctaLabel ?? kind.cta(l10n),
+      onAction: onCta,
+      secondaryLabel: kind.secondaryCta(l10n),
+      onSecondary: onSecondaryCta,
+    );
+  }
+}
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(radii.card),
-      child: Stack(
-        children: <Widget>[
-          // Pattern background — 4–6% opacity geometric lines.
-          Positioned.fill(
-            child: CustomPaint(
-              painter: _LinePatternPainter(
-                color: colors.text.withValues(alpha: 0.05),
-              ),
-            ),
+/// A screen's empty state centred in its body, scrolling when the text is
+/// scaled past the space.
+class EmptyStateBody extends StatelessWidget {
+  const EmptyStateBody({
+    required this.kind,
+    this.title,
+    this.body,
+    this.ctaLabel,
+    this.onCta,
+    this.onSecondaryCta,
+    this.padding = EdgeInsets.zero,
+    this.aboveTabBar = false,
+    super.key,
+  });
+
+  final EmptyStateKind kind;
+  final String? title;
+  final String? body;
+  final String? ctaLabel;
+  final VoidCallback? onCta;
+  final VoidCallback? onSecondaryCta;
+
+  /// Insets around the state, for a body that reserves room (a bottom bar).
+  final EdgeInsets padding;
+
+  /// The body is a tab screen: the state centres in the gap above the floating
+  /// tab bar, not down to the screen's bottom edge.
+  final bool aboveTabBar;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: SingleChildScrollView(
+        padding: aboveTabBar
+            ? padding + EdgeInsets.only(bottom: tabBarClearance(context))
+            : padding,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+          child: EmptyState(
+            kind: kind,
+            title: title,
+            body: body,
+            ctaLabel: ctaLabel,
+            onCta: onCta,
+            onSecondaryCta: onSecondaryCta,
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 48),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                // Figma master: 88px dashed ring, 32px text-2 glyph.
-                SizedBox(
-                  width: 88,
-                  height: 88,
-                  child: CustomPaint(
-                    painter: _DashedCirclePainter(color: colors.border),
-                    child: Center(
-                      child: Icon(kind.icon, size: 32, color: colors.text2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 320),
-                  child: Text(
-                    line ?? kind.line,
-                    textAlign: TextAlign.center,
-                    style: typography.caption13.copyWith(color: colors.text2),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Button(
-                  label: ctaLabel ?? kind.cta,
-                  kind: kind.ctaKind,
-                  size: ButtonSize.sm,
-                  onPressed: onCta ?? () {},
-                ),
-                if (kind.secondaryCta != null) ...<Widget>[
-                  const SizedBox(height: 16),
-                  Button(
-                    label: kind.secondaryCta!,
-                    kind: ButtonKind.quiet,
-                    size: ButtonSize.sm,
-                    onPressed: onSecondaryCta ?? () {},
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
 }
 
-/// The stand-in geometric pattern — 24px diagonal line grid (web sibling's
-/// SVG `<pattern>`).
-class _LinePatternPainter extends CustomPainter {
-  const _LinePatternPainter({required this.color});
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = 1;
-    const step = 24.0;
-    final diagonal = size.width + size.height;
-    for (var d = -size.height; d < diagonal; d += step) {
-      canvas.drawLine(
-        Offset(d, size.height),
-        Offset(d + size.height, 0),
-        paint,
+/// NotFoundState — the screen state of a profile, post, order or list that
+/// does not exist (a 404): the [EmptyState] for an unavailable [kind] with
+/// one way back, centred in the body. No retry, since asking again cannot
+/// find it.
+class NotFoundState extends StatelessWidget {
+  const NotFoundState({required this.kind, required this.onBack, super.key})
+    : assert(
+        kind == EmptyStateKind.postUnavailable ||
+            kind == EmptyStateKind.profileUnavailable ||
+            kind == EmptyStateKind.orderNotFound ||
+            kind == EmptyStateKind.clientNotFound,
+        'NotFoundState takes an unavailable kind', // l10n-ok
       );
-    }
-  }
+
+  final EmptyStateKind kind;
+  final VoidCallback onBack;
 
   @override
-  bool shouldRepaint(_LinePatternPainter oldDelegate) =>
-      oldDelegate.color != color;
-}
-
-class _DashedCirclePainter extends CustomPainter {
-  const _DashedCirclePainter({required this.color});
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-    final center = size.center(Offset.zero);
-    final radius = (math.min(size.width, size.height) - 1) / 2;
-    const dash = 4.0;
-    const gap = 4.0;
-    final circumference = 2 * math.pi * radius;
-    final count = (circumference / (dash + gap)).floor();
-    final dashAngle = dash / radius;
-    final stepAngle = 2 * math.pi / count;
-    for (var i = 0; i < count; i++) {
-      canvas.drawArc(
-        Rect.fromCircle(center: center, radius: radius),
-        i * stepAngle,
-        dashAngle,
-        false,
-        paint,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedCirclePainter oldDelegate) =>
-      oldDelegate.color != color;
+  Widget build(BuildContext context) =>
+      EmptyStateBody(kind: kind, onCta: onBack);
 }

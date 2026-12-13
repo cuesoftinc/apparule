@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'package:apparule/src/core/data/api_errors.dart';
 
 import 'package:apparule/src/core/ui/app_haptics.dart';
 import 'package:apparule/src/features/orders/data/order_repository.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
+import 'package:apparule/src/features/orders/domain/shipping.dart';
 import 'package:apparule/src/features/orders/domain/thread_message.dart';
 import 'package:apparule/src/features/orders/presentation/orders_view_model.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -109,15 +111,31 @@ class OrderDetailViewModel extends _$OrderDetailViewModel {
 
   Future<void> withdraw() => _apply(() => _repository.cancel(orderId));
 
-  Future<void> openDispute(DisputeReason reason, {String? detail}) => _apply(
-    () => _repository.openDispute(orderId, reason, detail: detail),
-  );
+  Future<void> openDispute(DisputeReason reason, {String? detail}) =>
+      _apply(() => _repository.openDispute(orderId, reason, detail: detail));
 
   Future<void> decline(DeclineReason reason, {String? note}) =>
       _apply(() => _repository.decline(orderId, reason, note: note));
 
   Future<void> sendQuote(int quoteCents, {required DateTime dueAt}) =>
       _apply(() => _repository.quote(orderId, quoteCents, dueAt: dueAt));
+
+  /// R48: ask the carrier for rates; refusals (an OrderException) go to the
+  /// shipping section, which words them.
+  Future<void> quoteShipping() =>
+      _apply(() => _repository.quoteShipping(orderId));
+
+  Future<void> selectShipping(String rateId) =>
+      _apply(() => _repository.selectShipping(orderId, rateId));
+
+  Future<void> setShippingParcel(ShippingParcel parcel) =>
+      _apply(() => _repository.setShippingParcel(orderId, parcel));
+
+  Future<void> setShippingCustoms(List<CustomsItem> items) =>
+      _apply(() => _repository.setShippingCustoms(orderId, items));
+
+  Future<void> updateDelivery(DeliveryAddress delivery) =>
+      _apply(() => _repository.updateDelivery(orderId, delivery));
 
   Future<void> startProgress() =>
       _apply(() => _repository.startProgress(orderId));
@@ -131,10 +149,19 @@ class OrderDetailViewModel extends _$OrderDetailViewModel {
   /// never discards the message (web `use-thread.ts` parity). The
   /// scripted counterparty reply is held back behind the MI-17 typing
   /// pulse (D13) instead of popping in the send's own frame.
-  Future<void> sendMessage(String body) async {
+  ///
+  /// [photoPaths] send up to ten photos in one message with [body] as the
+  /// caption; photos may go with no text. Resolves true when the API asked
+  /// the app to slow down (a 429), so the screen can say so.
+  Future<bool> sendMessage(
+    String body, {
+    List<String> photoPaths = const <String>[],
+  }) async {
     final trimmed = body.trim();
     final current = state.value;
-    if (trimmed.isEmpty || current == null) return;
+    if ((trimmed.isEmpty && photoPaths.isEmpty) || current == null) {
+      return false;
+    }
     final order = current.order;
     final ownParty = order.viewerRole == OrderRole.designer
         ? order.designer
@@ -146,13 +173,16 @@ class OrderDetailViewModel extends _$OrderDetailViewModel {
       body: trimmed,
       own: true,
       createdAt: DateTime.now(),
+      imageUrls: photoPaths,
     );
     _emitMessages(<ThreadEntry>[
       ...current.messages,
       ThreadEntry(message: optimistic, sendState: ThreadSendState.sending),
     ]);
     try {
-      final saved = await _repository.sendMessage(orderId, trimmed);
+      final saved = photoPaths.isEmpty
+          ? await _repository.sendMessage(orderId, trimmed)
+          : await _repository.sendPhotos(orderId, photoPaths, body: trimmed);
       _knownIds.add(saved.id);
       _swapEntry(optimistic.id, ThreadEntry(message: saved));
       final all = await _repository.messages(orderId);
@@ -166,21 +196,23 @@ class OrderDetailViewModel extends _$OrderDetailViewModel {
         _typingTimer?.cancel();
         _typingTimer = Timer(typingHoldBack, () => _reveal(incoming));
       }
-    } on Object {
+      return false;
+    } on Object catch (error) {
       // The failed bubble + retry IS the feedback (web parity — no
       // toast); the text survives on stage.
       _swapEntry(
         optimistic.id,
         ThreadEntry(message: optimistic, sendState: ThreadSendState.failed),
       );
+      return isRateLimited(error);
     }
   }
 
   /// D40: retry a failed bubble — drop it and re-run the optimistic send
   /// with the same body.
-  Future<void> retryMessage(String failedMessageId) async {
+  Future<bool> retryMessage(String failedMessageId) async {
     final current = state.value;
-    if (current == null) return;
+    if (current == null) return false;
     ThreadEntry? failed;
     for (final entry in current.messages) {
       if (entry.message.id == failedMessageId &&
@@ -188,12 +220,15 @@ class OrderDetailViewModel extends _$OrderDetailViewModel {
         failed = entry;
       }
     }
-    if (failed == null) return;
+    if (failed == null) return false;
     _emitMessages(<ThreadEntry>[
       for (final entry in current.messages)
         if (entry.message.id != failedMessageId) entry,
     ]);
-    await sendMessage(failed.message.body);
+    return sendMessage(
+      failed.message.body,
+      photoPaths: failed.message.imageUrls,
+    );
   }
 
   void _reveal(List<ThreadMessage> incoming) {

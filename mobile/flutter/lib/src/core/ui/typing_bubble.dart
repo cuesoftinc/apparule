@@ -1,14 +1,16 @@
 import 'dart:async' show unawaited;
 
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:flutter/material.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// TypingBubble — the MI-17 responding pulse (design.md §4: "request
 /// thread shows designer 'responding…' three-dot pulse"): an incoming
 /// thread bubble carrying three dots that pulse in a staggered wave.
 ///
-/// The bubble chrome mirrors the C8 thread's incoming bubbles (bg-elev,
-/// hairline border, card radius). Reduced motion renders the dots
+/// The chrome is the Figma received bubble (hairline fill, 4 px tail
+/// corner) with violet dots. Reduced motion renders the dots
 /// statically (design.md §5 — a repeating pulse has no ≤150ms fallback).
 class TypingBubble extends StatefulWidget {
   const TypingBubble({super.key});
@@ -52,20 +54,27 @@ class _TypingBubbleState extends State<TypingBubble>
     final radii = theme.extension<AppRadii>()!;
 
     return Semantics(
-      label: 'Responding',
+      label: context.l10n.copy007,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpaceTokens.s14,
+          vertical: AppSpaceTokens.s12,
+        ),
         decoration: BoxDecoration(
-          color: colors.bgElev,
-          border: Border.all(color: colors.border),
-          borderRadius: BorderRadius.circular(radii.card),
+          color: colors.lineHairline,
+          borderRadius: BorderRadiusDirectional.only(
+            topStart: Radius.circular(radii.xl),
+            topEnd: Radius.circular(radii.xl),
+            bottomEnd: Radius.circular(radii.xl),
+            bottomStart: Radius.circular(radii.xs),
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             for (var dot = 0; dot < 3; dot++) ...<Widget>[
-              if (dot > 0) const SizedBox(width: 4),
-              _PulsingDot(wave: _wave, index: dot, color: colors.text2),
+              if (dot > 0) const SizedBox(width: AppSpaceTokens.s4),
+              _PulsingDot(wave: _wave, index: dot, color: colors.accentDefault),
             ],
           ],
         ),
@@ -91,11 +100,7 @@ class _PulsingDot extends StatelessWidget {
     // apart — the classic wave.
     final animation = CurvedAnimation(
       parent: wave,
-      curve: Interval(
-        index * 0.2,
-        index * 0.2 + 0.4,
-        curve: Curves.easeInOut,
-      ),
+      curve: Interval(index * 0.2, index * 0.2 + 0.4, curve: Curves.easeInOut),
     );
     return FadeTransition(
       opacity: TweenSequence<double>(<TweenSequenceItem<double>>[
@@ -104,7 +109,10 @@ class _PulsingDot extends StatelessWidget {
       ]).animate(animation),
       child: DecoratedBox(
         decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        child: const SizedBox(width: 6, height: 6),
+        child: const SizedBox(
+          width: AppSpaceTokens.s6,
+          height: AppSpaceTokens.s6,
+        ),
       ),
     );
   }

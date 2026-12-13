@@ -6,20 +6,23 @@ import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository_fake.dart';
 import 'package:apparule/src/features/orders/data/order_repository_fake.dart';
+import 'package:apparule/src/features/orders/data/request_draft_store.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:apparule/src/features/orders/domain/order_exception.dart';
 import 'package:apparule/src/features/orders/presentation/order_detail_screen.dart';
 import 'package:apparule/src/features/orders/presentation/orders_screen.dart';
 import 'package:apparule/src/features/orders/presentation/request_stepper_screen.dart';
+import 'package:apparule/src/features/profile/presentation/own_country.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/boot_app.dart';
 import '../../../../helpers/button_state.dart';
-import '../../../../helpers/notched.dart';
+import '../../../../helpers/in_memory_persistence.dart';
 import '../../../../helpers/reduced_motion.dart';
 
 /// C5 over the seeded fakes: the vault snapshot picker (C6/C7
@@ -34,6 +37,9 @@ void main() {
     WidgetTester tester, {
     MeasurementRepositoryFake? measurementRepository,
     OrderRepositoryFake? orderRepository,
+    InMemoryPersistenceService? persistence,
+    String postId = 'post-adaora-ivory-mermaid',
+    List<Override> overrides = const <Override>[],
   }) async {
     disableTestAnimations(tester);
     tester.view.physicalSize = const Size(390, 1800);
@@ -47,18 +53,16 @@ void main() {
       ),
       orderRepository: orders,
       measurementRepository: measurementRepository,
+      persistenceService: persistence,
+      overrides: overrides,
     );
-    routerOf(
-      tester,
-    ).go(const RequestRoute(postId: 'post-ankara-gown').location);
+    routerOf(tester).go(RequestRoute(postId: postId).location);
     await tester.pumpAndSettle();
     return orders;
   }
 
-  Finder pillText(String label) => find.descendant(
-    of: find.byType(StatusPill),
-    matching: find.text(label),
-  );
+  Finder pillText(String label) =>
+      find.descendant(of: find.byType(StatusPill), matching: find.text(label));
 
   testWidgets('step 1 lists the vault sessions across the freshness '
       'ladder with the newest PRESELECTED (D63); stale selections warn', (
@@ -66,14 +70,17 @@ void main() {
   ) async {
     await bootToStepper(tester);
 
-    expect(find.text('New request · 1 of 3'), findsOneWidget);
-    expect(find.text('Pick a measurement snapshot'), findsOneWidget);
+    expect(find.text('New Request · 1 of 3'), findsOneWidget);
+    expect(find.text('Pick a Measurement Snapshot'), findsOneWidget);
     // The three seeded sessions (web vault parity): fresh scan, aging
     // manual, stale scan.
     expect(pillText('Fresh'), findsOneWidget);
     expect(pillText('Aging'), findsOneWidget);
     expect(pillText('Stale'), findsOneWidget);
-    expect(find.textContaining('shoulder 42.5 · bust 96.5'), findsOneWidget);
+    expect(
+      find.textContaining(RegExp(r'shoulder [\d.]+ in · bust [\d.]+ in')),
+      findsWidgets,
+    );
 
     // D63 (web parity): the newest session starts selected — Continue
     // starts ready, and the MI-10 StepSlide hosts the step body.
@@ -84,10 +91,7 @@ void main() {
     await tester.tap(pillText('Stale'));
     await tester.pumpAndSettle();
     expect(find.byType(AppBanner), findsOneWidget);
-    expect(
-      find.textContaining('over 90 days old'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('over 90 days old'), findsOneWidget);
   });
 
   testWidgets('the full journey: pick → details (pre-filled §6.3) → '
@@ -101,7 +105,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Step 2 — delivery pre-fills from the most recent order.
-    expect(find.text('New request · 2 of 3'), findsOneWidget);
+    expect(find.text('New Request · 2 of 3'), findsOneWidget);
     expect(find.text('14 Adeola Odeku St'), findsOneWidget);
     expect(find.text('Lagos'), findsWidgets);
     await tester.enterText(
@@ -112,39 +116,40 @@ void main() {
     await tester.pumpAndSettle();
 
     // Step 3 — review.
-    expect(find.text('Review your request'), findsOneWidget);
+    expect(find.text('Review Your Request'), findsOneWidget);
     expect(
       find.text(
-        'Ankara maxi skirt with structured waistband — amara.designs',
+        'Ivory crepe mermaid with a hand-beaded illusion back, finished for a '
+        'Victoria Island ceremony last Saturday. Two fittings, one very happy '
+        'bride. Books open from February, made to your measurements only.',
       ),
       findsOneWidget,
     );
-    expect(find.textContaining('scan · 17 measurements'), findsOneWidget);
+    expect(find.text('maisonadaora'), findsOneWidget);
+    expect(find.textContaining('scan · 18 measurements'), findsOneWidget);
     expect(find.text('Slightly longer sleeves, please'), findsOneWidget);
 
     // Submit — the snapshot freezes into a requested order.
-    await tester.tap(find.text('Submit request'));
+    await tester.tap(find.text('Submit Request'));
     await tester.pumpAndSettle();
-    expect(find.text('Request sent'), findsOneWidget);
-    expect(
-      find.textContaining('amara.designs usually replies'),
-      findsOneWidget,
-    );
+    expect(find.text('Request Sent'), findsOneWidget);
+    expect(find.textContaining('maisonadaora usually replies'), findsOneWidget);
 
-    final created = (await orders.orders()).singleWhere(
-      (order) => order.orderNumber == 'APR-1059',
-    );
+    final created = (await orders.ordersPage(OrderRole.customer)).items
+        .singleWhere(
+          (order) => order.orderNumber == 'APR-1059',
+        );
     expect(created.status, OrderStatus.requested);
     expect(created.snapshot.method, 'mediapipe_2d_v2');
     expect(created.snapshot.measurements.first.valueCm, 42.5);
     expect(created.delivery?.line1, '14 Adeola Odeku St');
     // D15: the recipient rides the (pre-filled) form field, never a
     // hardcoded fallback.
-    expect(created.delivery?.recipientName, 'Kiki Adeyemi');
+    expect(created.delivery?.recipientName, 'Temitope Adeyemi');
     expect(created.notes, 'Slightly longer sleeves, please');
 
     // Success → C8 detail of the new order.
-    await tester.tap(find.text('View order'));
+    await tester.tap(find.text('View Order'));
     await tester.pumpAndSettle();
     expect(find.byType(OrderDetailScreen), findsOneWidget);
     expect(pillText('Requested'), findsOneWidget);
@@ -161,10 +166,14 @@ void main() {
     );
 
     expect(find.byType(EmptyState), findsOneWidget);
+    expect(find.text('No measurements yet'), findsOneWidget);
     expect(
-      find.textContaining('You need a measurement session'),
+      find.text(
+        'You need a measurement session before you can request an outfit.',
+      ),
       findsOneWidget,
     );
+    expect(find.text('Take Measurements'), findsOneWidget);
   });
 
   testWidgets('D14: with no pre-fill, step 2 Continue stays disabled '
@@ -174,27 +183,31 @@ void main() {
     await bootToStepper(
       tester,
       orderRepository: OrderRepositoryFake(bundle: _EmptyAssetBundle()),
+      // No saved location and no device region: no country is assumed.
+      overrides: <Override>[ownCountryProvider.overrideWithValue(null)],
     );
 
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
-    expect(find.text('New request · 2 of 3'), findsOneWidget);
+    expect(find.text('New Request · 2 of 3'), findsOneWidget);
 
     // Blank form: the CTA is dead — a blank address can never submit.
     expect(buttonEnabled(tester, 'Continue'), isFalse);
 
     // D15: the recipient field is part of the form now.
-    expect(find.text('Recipient name'), findsOneWidget);
+    expect(find.text('Recipient Name'), findsOneWidget);
 
     // Fill five of six — still gated.
     final fields = find.byType(TextField);
-    // Order: notes · budget · recipient · line1 · city · state ·
-    // country · phone.
-    await tester.enterText(fields.at(2), 'Kiki Adeyemi');
+    // Text fields: notes · budget · recipient · line1 · city · state ·
+    // postal code (optional, never gates) · phone; the country is a picker.
+    await tester.enterText(fields.at(2), 'Temitope Adeyemi');
     await tester.enterText(fields.at(3), '14 Adeola Odeku St');
     await tester.enterText(fields.at(4), 'Lagos');
     await tester.enterText(fields.at(5), 'Lagos');
-    await tester.enterText(fields.at(6), 'NG');
+    await tester.tap(find.text('Select your country'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nigeria'));
     await tester.pumpAndSettle();
     expect(buttonEnabled(tester, 'Continue'), isFalse);
 
@@ -204,6 +217,46 @@ void main() {
     expect(buttonEnabled(tester, 'Continue'), isTrue);
   });
 
+  testWidgets('with no earlier delivery the country starts on the own '
+      'account country or the device region, never a fixed one', (
+    tester,
+  ) async {
+    await bootToStepper(
+      tester,
+      orderRepository: OrderRepositoryFake(bundle: _EmptyAssetBundle()),
+      overrides: <Override>[ownCountryProvider.overrideWithValue('KE')],
+    );
+
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(find.text('New Request · 2 of 3'), findsOneWidget);
+
+    expect(find.text('Kenya'), findsOneWidget);
+    expect(find.text('Nigeria'), findsNothing);
+    expect(find.text('Select your country'), findsNothing);
+  });
+
+  testWidgets('a refused address returns to the delivery step with the '
+      "server's field errors beside the fields", (tester) async {
+    final orders = await bootToStepper(tester);
+
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+
+    orders.failNext = const OrderException(
+      OrderErrorCode.addressInvalid,
+      'The delivery address needs fixing',
+      <String, String>{'postal_code': 'Required, for example 100001'},
+    );
+    await tester.tap(find.text('Submit Request'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('New Request · 2 of 3'), findsOneWidget);
+    expect(find.text('Required, for example 100001'), findsOneWidget);
+  });
+
   testWidgets('D44: a budget below the designer base price raises the '
       'soft warning — warn, never block', (tester) async {
     await bootToStepper(tester);
@@ -211,16 +264,13 @@ void main() {
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
 
-    // post-ankara-gown's base price is ₦45,000 — 40,000 undercuts it.
+    // post-adaora-ivory-mermaid's base price is ₦2,450,000; 40,000 is below.
     await tester.enterText(find.byType(TextField).at(1), '40,000');
     await tester.pumpAndSettle();
-    expect(
-      find.textContaining('below the designer'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('below the designer'), findsOneWidget);
     expect(buttonEnabled(tester, 'Continue'), isTrue); // soft — not a gate
 
-    await tester.enterText(find.byType(TextField).at(1), '50,000');
+    await tester.enterText(find.byType(TextField).at(1), '3,000,000');
     await tester.pumpAndSettle();
     expect(find.textContaining('below the designer'), findsNothing);
   });
@@ -241,6 +291,7 @@ void main() {
       likeCount: 0,
       commentCount: 0,
       createdAt: now,
+      currency: 'USD',
       turnaroundDays: 14,
     );
     expect(turnaroundTight(post, now.add(const Duration(days: 7)), now), true);
@@ -264,22 +315,22 @@ void main() {
 
     // Generic failure first: the shared "try again" banner.
     orders.failNext = Exception('network down');
-    await tester.tap(find.text('Submit request'));
+    await tester.tap(find.text('Submit Request'));
     await tester.pumpAndSettle();
     expect(find.text('Something went wrong — try again.'), findsOneWidget);
-    expect(find.text('Review your request'), findsOneWidget); // state kept
+    expect(find.text('Review Your Request'), findsOneWidget); // state kept
 
     // duplicate_request (flows/request.md §1): named copy + the jump.
     orders.failNext = const OrderException(OrderErrorCode.duplicateRequest);
-    await tester.tap(find.text('Submit request'));
+    await tester.tap(find.text('Submit Request'));
     await tester.pumpAndSettle();
     expect(
       find.text('You already have an open request for this outfit.'),
       findsOneWidget,
     );
-    expect(find.text('View orders'), findsOneWidget);
+    expect(find.text('View Orders'), findsOneWidget);
 
-    await tester.tap(find.text('View orders'));
+    await tester.tap(find.text('View Orders'));
     await tester.pumpAndSettle();
     expect(find.byType(OrdersScreen), findsOneWidget);
   });
@@ -293,23 +344,137 @@ void main() {
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Snapshot · 17 values'), findsOneWidget);
+    // The newest scan's 18 values, hip included (C24).
+    expect(find.text('Snapshot · 18 values'), findsOneWidget);
     expect(find.text('16.7 in'), findsNothing);
 
     // Canonical 42.5/96.5 cm — inches display by default (A-9).
-    await tester.tap(find.text('Snapshot · 17 values'));
+    await tester.tap(find.text('Snapshot · 18 values'));
     await tester.pumpAndSettle();
     expect(find.text('Shoulder'), findsOneWidget);
     expect(find.text('16.7 in'), findsOneWidget);
     expect(find.text('38.0 in'), findsOneWidget);
   });
 
-  testWidgets('keeps content clear of notch and status-bar top insets', (
-    tester,
-  ) async {
-    applyNotchedView(tester);
-    await bootToStepper(tester);
-    await expectContentClearOfTopInsets(tester);
+  group('the request draft survives the app being killed (#389)', () {
+    RequestDraft draft({
+      String postId = 'post-adaora-ivory-mermaid',
+      String? sessionId = 'sess-recent-scan',
+      int step = 1,
+    }) => RequestDraft(
+      postId: postId,
+      idempotencyKey: 'key-from-before-the-kill',
+      sessionId: sessionId,
+      step: step,
+      notes: 'Slightly longer sleeves, please',
+      delivery: const DeliveryAddress(
+        recipientName: 'Temitope Adeyemi',
+        phone: '+2348012345678',
+        line1: '14 Adeola Odeku St',
+        city: 'Lagos',
+        state: 'Lagos',
+        country: 'Nigeria',
+        postalCode: '101241',
+      ),
+    );
+
+    testWidgets('a draft reopens on its step with the typed notes and the '
+        'same key, and the order sends under it', (tester) async {
+      final persistence = InMemoryPersistenceService();
+      await RequestDraftStore(persistence).write(draft());
+      final orders = await bootToStepper(tester, persistence: persistence);
+
+      expect(find.text('New Request · 2 of 3'), findsOneWidget);
+      expect(find.text('Slightly longer sleeves, please'), findsOneWidget);
+
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Submit Request'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Request Sent'), findsOneWidget);
+      expect(orders.requestKeys, <String?>['key-from-before-the-kill']);
+      // The order exists: the draft is gone.
+      expect(persistence.requestDraft, isNull);
+    });
+
+    testWidgets('a country saved as its name is kept as its ISO code', (
+      tester,
+    ) async {
+      final persistence = InMemoryPersistenceService();
+      await RequestDraftStore(persistence).write(draft());
+      await bootToStepper(tester, persistence: persistence);
+
+      expect(find.text('Nigeria'), findsOneWidget);
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+      final saved = await RequestDraftStore(persistence).read();
+      expect(saved?.delivery?.country, 'NG');
+    });
+
+    testWidgets('typing is kept on the phone under one key', (tester) async {
+      final persistence = InMemoryPersistenceService();
+      await bootToStepper(tester, persistence: persistence);
+
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'Hem to the knee');
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+
+      final saved = await RequestDraftStore(persistence).read();
+      expect(saved?.postId, 'post-adaora-ivory-mermaid');
+      expect(saved?.step, 1);
+      expect(saved?.notes, 'Hem to the knee');
+      expect(saved?.sessionId, isNotNull);
+      expect(saved?.idempotencyKey, isNotEmpty);
+    });
+
+    testWidgets('a draft for another look is left alone', (tester) async {
+      final persistence = InMemoryPersistenceService();
+      await RequestDraftStore(
+        persistence,
+      ).write(draft(postId: 'post-another-look'));
+      await bootToStepper(tester, persistence: persistence);
+
+      expect(find.text('New Request · 1 of 3'), findsOneWidget);
+      expect(find.text('Slightly longer sleeves, please'), findsNothing);
+    });
+
+    testWidgets('a deleted session returns to the picker with the newest '
+        'preselected, and the notes stay', (tester) async {
+      final persistence = InMemoryPersistenceService();
+      await RequestDraftStore(
+        persistence,
+      ).write(draft(sessionId: 'sess-deleted', step: 2));
+      await bootToStepper(tester, persistence: persistence);
+
+      expect(find.text('New Request · 1 of 3'), findsOneWidget);
+      expect(buttonEnabled(tester, 'Continue'), isTrue);
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(find.text('Slightly longer sleeves, please'), findsOneWidget);
+    });
+
+    testWidgets('a look that is gone shows the load error and drops the '
+        'draft', (tester) async {
+      final persistence = InMemoryPersistenceService();
+      await RequestDraftStore(persistence).write(draft(postId: 'post-removed'));
+      await bootToStepper(
+        tester,
+        persistence: persistence,
+        postId: 'post-removed',
+      );
+
+      expect(find.text('We couldn’t load this. Try again.'), findsOneWidget);
+      expect(persistence.requestDraft, isNull);
+    });
+
+    testWidgets('a draft that cannot be read is no draft', (tester) async {
+      final persistence = InMemoryPersistenceService()
+        ..requestDraft = '{not json';
+      await bootToStepper(tester, persistence: persistence);
+
+      expect(find.text('New Request · 1 of 3'), findsOneWidget);
+    });
   });
 }
 

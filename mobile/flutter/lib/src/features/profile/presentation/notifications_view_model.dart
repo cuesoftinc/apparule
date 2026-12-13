@@ -1,7 +1,13 @@
+import 'package:apparule/src/core/paging/paged_notifier.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
+import 'package:apparule/src/features/auth/data/parent_consent_status.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/profile/data/notification_repository.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:apparule/src/features/profile/domain/app_notification.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart'
+    show AsyncNotifierProvider;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'notifications_view_model.g.dart';
@@ -26,29 +32,84 @@ Future<Set<String>> viewerFollowingSet(Ref ref) async {
   return <String>{for (final user in following) user.username};
 }
 
-/// C10's ViewModel — the activity list. Opening the sheet marks all rows
-/// read in the REPOSITORY (persisting for the session) without touching
-/// the loaded snapshot, so unread tints stay visible for this visit and
-/// are gone on the next (the IG read-model).
-@riverpod
-class NotificationsViewModel extends _$NotificationsViewModel {
+/// Whether a notification of [kind] is listed: a live start only where the
+/// deployment runs live (its row would open a viewer that is not there).
+bool notificationShown(NotificationKind kind, {required bool live}) =>
+    kind != NotificationKind.liveStarted || live;
+
+/// C10's ViewModel — the activity list, a page at a time. Opening the sheet
+/// marks all rows read in the REPOSITORY (persisting for the session)
+/// without touching the loaded snapshot, so unread tints stay visible for
+/// this visit and are gone on the next (the IG read-model).
+final AsyncNotifierProvider<NotificationsViewModel, PagedState<AppNotification>>
+notificationsViewModelProvider =
+    AsyncNotifierProvider.autoDispose<
+      NotificationsViewModel,
+      PagedState<AppNotification>
+    >(NotificationsViewModel.new);
+
+class NotificationsViewModel extends PagedNotifier<AppNotification> {
+  /// Rows cleared by swipe whose delete may still be in flight: a refresh
+  /// does not bring them back.
+  final Set<String> _cleared = <String>{};
+
   @override
-  Future<List<AppNotification>> build() =>
-      ref.watch(notificationRepositoryProvider).notifications();
+  Future<PagedState<AppNotification>> build() {
+    ref.watch(capabilityShownProvider(Capability.live));
+    final repository = ref.watch(notificationRepositoryProvider);
+    if (repository is NotificationVisits) {
+      (repository as NotificationVisits).beginVisit();
+    }
+    _cleared.clear();
+    return super.build();
+  }
+
+  @override
+  Future<PagedPage<AppNotification>> fetchPage(String? cursor) async {
+    final live = ref.read(capabilityShownProvider(Capability.live));
+    final page = await ref
+        .read(notificationRepositoryProvider)
+        .notificationsPage(cursor: cursor);
+    ref.read(parentConsentNoticesProvider.notifier).seen(page.items);
+    return PagedPage<AppNotification>(<AppNotification>[
+      for (final notification in page.items)
+        if (notificationShown(notification.kind, live: live)) notification,
+    ], page.nextCursor);
+  }
+
+  @override
+  Object keyOf(AppNotification item) => item.id;
+
+  @override
+  List<AppNotification> reconcile(
+    List<AppNotification> fresh,
+    List<AppNotification> current,
+  ) => <AppNotification>[
+    for (final notification in fresh)
+      if (!_cleared.contains(notification.id)) notification,
+  ];
 
   Future<void> markAllRead() async {
     await ref.read(notificationRepositoryProvider).markAllRead();
     ref.invalidate(ordersTabBadgeProvider);
   }
 
-  /// C10 swipe-to-clear.
+  /// C10 swipe-to-clear: the row leaves the list at once (a dismissed row
+  /// cannot stay in the tree), then the repository deletes it; the caller
+  /// reloads the list when the delete fails.
   Future<void> clear(String id) async {
-    await ref.read(notificationRepositoryProvider).remove(id);
-    if (state.value case final current?) {
-      state = AsyncData(<AppNotification>[
-        for (final notification in current)
+    _cleared.add(id);
+    mutate(
+      (items) => <AppNotification>[
+        for (final notification in items)
           if (notification.id != id) notification,
-      ]);
+      ],
+    );
+    try {
+      await ref.read(notificationRepositoryProvider).remove(id);
+    } on Object {
+      _cleared.remove(id);
+      rethrow;
     }
     ref.invalidate(ordersTabBadgeProvider);
   }

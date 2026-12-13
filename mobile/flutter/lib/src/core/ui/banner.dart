@@ -1,6 +1,11 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/pressable.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The Figma `Banner` set's `tone` axis (95:1220).
 enum BannerTone { info, warn, error, success }
@@ -57,9 +62,9 @@ class _AppBannerState extends State<AppBanner> {
 
     // Figma master: info=circled-i, warn/error=triangle, success=check.
     final icon = switch (widget.tone) {
-      BannerTone.info => LucideIcons.info,
-      BannerTone.warn || BannerTone.error => LucideIcons.triangleAlert,
-      BannerTone.success => LucideIcons.circleCheck,
+      BannerTone.info => AppIcons.info,
+      BannerTone.warn || BannerTone.error => AppIcons.alert,
+      BannerTone.success => AppIcons.circleCheck,
     };
     final hue = switch (widget.tone) {
       BannerTone.info => colors.link,
@@ -80,7 +85,10 @@ class _AppBannerState extends State<AppBanner> {
     return Semantics(
       liveRegion: widget.tone == BannerTone.error,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpaceTokens.s16,
+          vertical: AppSpaceTokens.s12,
+        ),
         decoration: BoxDecoration(
           color: hue.withValues(alpha: 0.10),
           border: Border.all(color: hue.withValues(alpha: 0.40)),
@@ -90,8 +98,11 @@ class _AppBannerState extends State<AppBanner> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Padding(
-              padding: const EdgeInsets.only(top: 2, right: 12),
-              child: Icon(icon, size: 20, color: hue),
+              padding: const EdgeInsetsDirectional.only(
+                top: AppSpaceTokens.s2,
+                end: AppSpaceTokens.s12,
+              ),
+              child: Icon(icon, size: AppIconTokens.sm, color: hue),
             ),
             Expanded(
               child: Text(
@@ -101,7 +112,9 @@ class _AppBannerState extends State<AppBanner> {
             ),
             if (widget.actionLabel != null)
               Padding(
-                padding: const EdgeInsets.only(left: 12),
+                padding: const EdgeInsetsDirectional.only(
+                  start: AppSpaceTokens.s12,
+                ),
                 child: GestureDetector(
                   onTap: widget.onAction,
                   child: Text(
@@ -115,12 +128,14 @@ class _AppBannerState extends State<AppBanner> {
               ),
             if (widget.dismissable)
               Padding(
-                padding: const EdgeInsets.only(left: 12),
+                padding: const EdgeInsetsDirectional.only(
+                  start: AppSpaceTokens.s12,
+                ),
                 child: Semantics(
                   // Own node — assistive tech activates it separately
                   // from the banner copy (named-control canon).
                   container: true,
-                  label: 'Dismiss',
+                  label: context.l10n.copy009,
                   button: true,
                   child: InkResponse(
                     onTap: () {
@@ -128,12 +143,178 @@ class _AppBannerState extends State<AppBanner> {
                       widget.onDismiss?.call();
                     },
                     radius: 16,
-                    child: Icon(LucideIcons.x, size: 16, color: colors.text2),
+                    child: Icon(
+                      AppIcons.close,
+                      size: AppIconTokens.small,
+                      color: colors.text2,
+                    ),
                   ),
                 ),
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The Figma `Banner Row` (700:4373): a full-width strip with a tone icon,
+/// one message and an optional action, used by Under Review and Messaging
+/// Restricted. It is the same [BannerTone] set as [AppBanner] without the
+/// rounded card.
+class AppBannerRow extends StatelessWidget {
+  const AppBannerRow({
+    required this.message,
+    this.title,
+    this.icon,
+    this.tone = BannerTone.info,
+    this.actionLabel,
+    this.onAction,
+    super.key,
+  });
+
+  final String message;
+
+  /// A title makes the Figma `Banner Row` (700:4346): a 24 px glyph, the
+  /// title in Body Strong over the message in Caption, a hairline under it.
+  final String? title;
+
+  /// The glyph of the titled row; the tone's glyph when null.
+  final IconData? icon;
+  final BannerTone tone;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.extension<AppColors>()!;
+    final typography = theme.extension<AppTypography>()!;
+    final (Color tint, Color ink, IconData glyph) = switch (tone) {
+      BannerTone.info => (
+        colors.accentTint,
+        colors.accentPressed,
+        AppIcons.info,
+      ),
+      BannerTone.warn => (
+        colors.stateTightTint,
+        colors.stateTight,
+        AppIcons.alert,
+      ),
+      BannerTone.error => (colors.bgRaised, colors.stateDanger, AppIcons.alert),
+      BannerTone.success => (
+        colors.stateFitsTint,
+        colors.stateFits,
+        AppIcons.circleCheck,
+      ),
+    };
+    if (title != null) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s4),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: colors.lineHairline)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppLayoutTokens.pageMargin,
+              vertical: AppLayoutTokens.itemGap,
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Icon(icon ?? glyph, size: AppIconTokens.md, color: ink),
+                const SizedBox(width: AppSpaceTokens.s12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        title!,
+                        style: typography.bodyStrong.copyWith(
+                          color: colors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpaceTokens.s2),
+                      Text(
+                        message,
+                        style: typography.caption.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                      // The action sits under the text, so the title and
+                      // message keep the whole row.
+                      if (actionLabel != null)
+                        AppPressable(
+                          onPressed: onAction,
+                          semanticLabel: actionLabel,
+                          excludeSemantics: true,
+                          builder: (context, state) => appDim(
+                            state,
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                minHeight: 44,
+                                minWidth: 44,
+                              ),
+                              child: Align(
+                                alignment: AlignmentDirectional.centerStart,
+                                widthFactor: 1,
+                                child: Text(
+                                  actionLabel!,
+                                  style: typography.label.copyWith(color: ink),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+    return Container(
+      constraints: const BoxConstraints(minHeight: 44),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpaceTokens.s16,
+        vertical: AppSpaceTokens.s8,
+      ),
+      color: tint,
+      child: Row(
+        children: <Widget>[
+          Icon(glyph, size: AppIconTokens.compact, color: ink),
+          const SizedBox(width: AppSpaceTokens.s8),
+          Expanded(
+            child: Text(
+              message,
+              style: typography.caption.copyWith(color: colors.textPrimary),
+            ),
+          ),
+          if (actionLabel != null)
+            AppPressable(
+              onPressed: onAction,
+              semanticLabel: actionLabel,
+              excludeSemantics: true,
+              builder: (context, state) => appDim(
+                state,
+                ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: 44,
+                    minWidth: 44,
+                  ),
+                  child: Center(
+                    child: Text(
+                      actionLabel!,
+                      style: typography.label.copyWith(color: ink),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

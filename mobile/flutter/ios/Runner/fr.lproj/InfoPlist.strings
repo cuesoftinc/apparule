@@ -1,0 +1,4 @@
+"NSCameraUsageDescription" = "Apparule utilise l’appareil photo pour prendre les photos en pied qui deviennent vos mensurations, ainsi que les photos et vidéos que vous choisissez de publier. Les photos de mensurations restent privées et sont supprimées au bout de 30 jours ; les mensurations ne sont partagées que dans une commande que vous passez.";
+"NSMicrophoneUsageDescription" = "Apparule utilise le microphone pour le son des vidéos que vous filmez et partagez.";
+"NSLocalNetworkUsageDescription" = "Apparule se connecte au serveur de développement de votre réseau local pour charger votre compte et vos looks.";
+"NSPhotoLibraryUsageDescription" = "Apparule ouvre votre photothèque pour que vous puissiez choisir les photos et vidéos à publier. Seuls les éléments que vous sélectionnez sont joints.";

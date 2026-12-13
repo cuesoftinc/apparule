@@ -1,0 +1,228 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/cuesoftinc/apparule/api/common/internal/auth"
+	"github.com/cuesoftinc/apparule/api/common/internal/config"
+	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
+	"github.com/cuesoftinc/apparule/api/common/internal/repository"
+	"github.com/cuesoftinc/apparule/api/common/internal/service"
+	"github.com/cuesoftinc/apparule/api/common/internal/testpg"
+)
+
+const (
+	reviewAddr = "appreview@cuesoft.io"
+	reviewCode = "271828"
+)
+
+// lockedBuffer collects log lines written from handler goroutines.
+type lockedBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *lockedBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+// reviewLines installs a JSON logger and returns the review audit lines
+// written so far, as event/reason pairs, and the whole log.
+func reviewLines(t *testing.T) func() ([]string, string) {
+	t.Helper()
+	b := &lockedBuffer{}
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(b, nil)))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+	return func() ([]string, string) {
+		b.mu.Lock()
+		defer b.mu.Unlock()
+		var out []string
+		for _, line := range strings.Split(b.buf.String(), "\n") {
+			var rec map[string]any
+			if json.Unmarshal([]byte(line), &rec) != nil {
+				continue
+			}
+			if ev, _ := rec["event"].(string); strings.HasPrefix(ev, "auth.review_signin.") {
+				reason, _ := rec["reason"].(string)
+				out = append(out, ev+"/"+reason)
+			}
+		}
+		return out, b.buf.String()
+	}
+}
+
+// The store review address takes the human-proof check every address takes: in
+// enforce its code request without a proof is refused before the service, and
+// in off or monitor it goes through as any other. A refusal at the review
+// address writes one request_refused line; at any other address none.
+func TestTheReviewAddressTakesTheSameProofCheck(t *testing.T) {
+	for mode, want := range map[string]int{config.ProofEnforce: http.StatusForbidden, config.ProofMonitor: http.StatusAccepted, config.ProofOff: http.StatusAccepted} {
+		cfg := proofConfig(mode)
+		cfg.Auth.ReviewSignInEmail, cfg.Auth.ReviewSignInCode = reviewAddr, reviewCode
+		for _, addr := range []string{reviewAddr, "AppReview@cuesoft.io", "a@example.com"} {
+			lines := reviewLines(t)
+			sink := &codeSink{}
+			h, err := newAuthHandler(cfg, sink, ratelimit.NewMemorySSOStore(), nil, nil, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/email/code",
+				strings.NewReader(`{"email":"`+addr+`","binding":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}`))
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("Origin", webOrigin)
+			rec := httptest.NewRecorder()
+			h.EmailCodeRequest(rec, req)
+			reached := 0
+			if want == http.StatusAccepted {
+				reached = 1
+			}
+			if rec.Code != want || sink.codes != reached || (want == http.StatusForbidden && !strings.Contains(rec.Body.String(), "human_proof_required")) {
+				t.Errorf("%s %s: %d %s, %d codes", mode, addr, rec.Code, rec.Body, sink.codes)
+			}
+			got, text := lines()
+			wantLines := 0
+			if want == http.StatusForbidden && addr != "a@example.com" {
+				wantLines = 1
+			}
+			if len(got) != wantLines || (wantLines == 1 && got[0] != service.EventReviewRequestRefused+"/"+service.ReviewRefusalHumanProof) {
+				t.Errorf("%s %s: review lines %v, want %d request_refused/human_proof", mode, addr, got, wantLines)
+			}
+			if strings.Contains(strings.ToLower(text), reviewAddr) {
+				t.Errorf("%s %s: a log line carries the review address", mode, addr)
+			}
+		}
+	}
+}
+
+// wrongVerify answers every guess as a wrong code.
+type wrongVerify struct{ codeSink }
+
+func (wrongVerify) VerifyEmailCode(context.Context, string, string, string) (string, error) {
+	return "", auth.ErrEmailCodeInvalid
+}
+
+// A guess at the review address the verify limit refuses writes one failed
+// line with reason verify_limit; at any other address none.
+func TestTheReviewAddressLogsAGuessTheVerifyLimitRefuses(t *testing.T) {
+	for _, addr := range []string{reviewAddr, "a@example.com"} {
+		lines := reviewLines(t)
+		cfg := proofConfig(config.ProofOff)
+		cfg.Auth.ReviewSignInEmail, cfg.Auth.ReviewSignInCode = reviewAddr, reviewCode
+		cfg.Auth.EmailVerifySourceHour, cfg.Auth.EmailVerifyGlobalHour = 1, 100
+		h, err := newAuthHandler(cfg, &wrongVerify{}, ratelimit.NewMemorySSOStore(), nil, nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		codes := []int{}
+		for i := 0; i < 2; i++ {
+			req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/email/verify",
+				strings.NewReader(`{"email":"`+addr+`","code":"000001","binding":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}`))
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("Origin", webOrigin)
+			rec := httptest.NewRecorder()
+			h.EmailCodeVerify(rec, req)
+			codes = append(codes, rec.Code)
+		}
+		if codes[0] != http.StatusUnauthorized || codes[1] != http.StatusTooManyRequests {
+			t.Fatalf("%s: answers %v, want 401 then 429", addr, codes)
+		}
+		got, _ := lines()
+		want := []string{}
+		if addr == reviewAddr {
+			want = []string{service.EventReviewFailed + "/" + service.ReviewFailedVerifyLimit}
+		}
+		if strings.Join(got, ",") != strings.Join(want, ",") {
+			t.Fatalf("%s: review lines %v, want %v", addr, got, want)
+		}
+	}
+}
+
+// emptyDB is a new database on an embedded Postgres (or TEST_DATABASE_URL, a
+// superuser URL, when set), owned by the non-superuser role and not migrated.
+func emptyDB(t *testing.T) *repository.DB {
+	t.Helper()
+	if testing.Short() {
+		t.Skip("integration test")
+	}
+	ctx := context.Background()
+	superURL := os.Getenv("TEST_DATABASE_URL")
+	if strings.HasSuffix(strings.SplitN(superURL, "?", 2)[0], "/apparule") {
+		t.Fatal("TEST_DATABASE_URL names the local stack's apparule database: tests never write there")
+	}
+	testpg.SweepTemp()
+	if superURL == "" {
+		pg, err := testpg.StartEmbedded("apparule-server-pg-")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = pg.Stop() })
+		superURL = pg.URL
+	}
+	if _, err := testpg.Sweep(ctx, superURL, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := testpg.EnsureAppRole(ctx, superURL); err != nil {
+		t.Fatal(err)
+	}
+	name := testpg.Name(testpg.Server)
+	testpg.Create(t, superURL, name, ``)
+	appURL := strings.Replace(superURL, "postgres:postgres@", "apparule_app:app@", 1)
+	appURL = appURL[:strings.LastIndex(appURL, "/")+1] + name + "?sslmode=disable"
+	pool, err := pgxpool.New(ctx, appURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	return &repository.DB{Pool: pool}
+}
+
+// The server's store step migrates a new database, and stops with
+// ErrReviewAddressTaken, naming neither the address nor the code, once an
+// account the seed did not mark holds the review address.
+func TestPrepareStoreRefusesAReviewAddressAnotherAccountHolds(t *testing.T) {
+	db := emptyDB(t)
+	ctx := context.Background()
+	on := config.Auth{ReviewSignInEmail: reviewAddr, ReviewSignInCode: reviewCode}
+	if err := prepareStore(ctx, db, on); err != nil {
+		t.Fatalf("new database, free address: %v", err)
+	}
+	var accounts int
+	if err := db.AsSystem(ctx, func(tx pgx.Tx) error {
+		if _, err := repository.CreateAccount(ctx, tx, repository.NewAccount{Email: reviewAddr, Username: "holder", DisplayName: "Holder"}); err != nil {
+			return err
+		}
+		return tx.QueryRow(ctx, `SELECT count(*) FROM account`).Scan(&accounts)
+	}); err != nil {
+		t.Fatalf("the migrated database takes no account: %v", err)
+	}
+	if accounts != 1 {
+		t.Fatalf("%d accounts, want 1", accounts)
+	}
+	err := prepareStore(ctx, db, on)
+	if !errors.Is(err, service.ErrReviewAddressTaken) {
+		t.Fatalf("held address = %v, want ErrReviewAddressTaken", err)
+	}
+	if msg := strings.ToLower(err.Error()); strings.Contains(msg, reviewAddr) || strings.Contains(msg, reviewCode) {
+		t.Fatalf("the refusal prints a secret: %v", err)
+	}
+	if err := prepareStore(ctx, db, config.Auth{}); err != nil {
+		t.Fatalf("with the review sign-in off: %v", err)
+	}
+}

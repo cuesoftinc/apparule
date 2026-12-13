@@ -1,194 +1,312 @@
 "use client";
 
-// PostCard ⋯ overflow — copy link (MI-9 share target /p/{id}), author delete
-// (F3-2 / #373), and report (SOC-009 reason enum). Secondary flows live in
-// sheets (design.md §3).
-import { useState } from "react";
-import type { Post, ReportReason } from "@/models";
-import { postsRepo } from "@/models/repositories/posts-repo";
+// PostCard ⋯ overflow — copy link (MI-9 share target /p/{id}) + report
+// (SOC-009). Secondary flows live in sheets (design.md §3); Report Post opens
+// the centred Report dialog of Figma Web 12.
+import { useEffect, useMemo, useState } from "react";
+import type { Post } from "@/models";
 import { useAuth } from "@/auth/AuthContext";
-import { useReport } from "@/controllers/use-moderation";
-import { Button } from "@/components/ui/Button";
+import * as RadixPopover from "@radix-ui/react-popover";
 import { MenuItem } from "@/components/ui/Popover";
-import { Select } from "@/components/ui/Select";
+import { useMediaQuery } from "@/components/reels/use-media-query";
 import { Sheet } from "@/components/ui/Sheet";
-import { Input } from "@/components/ui/Input";
+import { TagModelsDialog } from "@/components/models/TagModelsDialog";
+import { announceModelTags } from "@/controllers/model-tag-events";
+import type { ModelSummary } from "@/models/entities/modelling";
+import { modelTagsRepo } from "@/models/repositories/models-repo";
+import { profilesRepo } from "@/models/repositories/profiles-repo";
+import { postsRepo } from "@/models/repositories/posts-repo";
+import { setFollow, followStore, useStoreItems } from "@/lib/optimistic";
+import {
+  UnfollowConfirmSheet,
+  type UnfollowTarget,
+} from "../UnfollowConfirmSheet";
+import { ReportDialog } from "../safety/ReportDialog";
+import { DeletePostDialog } from "./DeletePostDialog";
+import { EditPostDialog } from "./EditPostDialog";
 import { useToasts } from "../toast-context";
+import { copyText } from "@/lib/copy-text";
+import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
-const REPORT_REASONS: { value: ReportReason; label: string }[] = [
-  { value: "spam", label: "Spam" },
-  { value: "inappropriate", label: "Inappropriate content" },
-  { value: "counterfeit", label: "Counterfeit item" },
-  { value: "harassment", label: "Harassment" },
-  { value: "other", label: "Other" },
-];
+/** A tagged person as the picker lists them (the post carries no headline or city). */
+export function summaryOfTag(
+  tag: NonNullable<Post["model_tags"]>[number],
+): ModelSummary {
+  return {
+    person: {
+      id: tag.id,
+      username: tag.username,
+      display_name: tag.display_name,
+      avatar_url: tag.avatar_url,
+      is_designer: tag.is_designer,
+    },
+    headline: "",
+    city: null,
+    height_cm: null,
+    bookable: true,
+    cover_url: null,
+  };
+}
 
 export interface PostOptionsSheetProps {
   post: Post | null;
+  /** The control that opened it: from 744 the menu opens beside it, not centred. */
+  anchor?: HTMLElement | null;
   onOpenChange: (open: boolean) => void;
   /** MI-9: the view flashes the card's gradient border on copy. */
   onCopied?: (postId: string) => void;
-  /** F3-2 (#373): called after the author deletes the post via DELETE /v1/posts/{id}. */
-  onDeleted?: (postId: string) => void;
+  /** Figma Share Look: Send in Message opens the Send To picker. */
+  onSend?: (post: Post) => void;
+  /**
+   * The author was blocked from the report's Sent state; lists reload on
+   * their own (block-events), a page that is only this post leaves.
+   */
+  onBlocked?: () => void;
+  /** The author deleted the post; a page that is only this post leaves. */
+  onDeleted?: (post: Post) => void;
 }
 
 export function PostOptionsSheet({
   post,
+  anchor = null,
   onOpenChange,
   onCopied,
+  onSend,
+  onBlocked,
   onDeleted,
 }: PostOptionsSheetProps) {
-  const { account } = useAuth();
+  const t = useT();
   const { showToast } = useToasts();
-  const { submitting, fileReport } = useReport();
-  const [reporting, setReporting] = useState(false);
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const [reason, setReason] = useState<ReportReason | undefined>();
-  const [detail, setDetail] = useState("");
+  const { account } = useAuth();
+  const wide = useMediaQuery("(min-width: 744px)");
+  const anchorRef = useMemo(() => ({ current: anchor }), [anchor]);
+  const [reportPost, setReportPost] = useState<Post | null>(null);
+  const [tagPost, setTagPost] = useState<Post | null>(null);
+  const [deletePost, setDeletePost] = useState<Post | null>(null);
+  const [editPost, setEditPost] = useState<Post | null>(null);
 
-  const close = (open: boolean) => {
-    onOpenChange(open);
-    if (!open) {
-      setReporting(false);
-      setConfirmingDelete(false);
-      setDeleting(false);
-      setReason(undefined);
-      setDetail("");
+  const [unfollowTarget, setUnfollowTarget] = useState<UnfollowTarget | null>(
+    null,
+  );
+  const follows = useStoreItems(followStore);
+  const authorName = post?.designer.username ?? null;
+  const ownPost = authorName !== null && authorName === account?.username;
+  useEffect(() => {
+    if (!authorName || ownPost || !account) return;
+    let live = true;
+    void profilesRepo.get(authorName).then(
+      (p) => {
+        if (live && p.kind === "designer") {
+          followStore.seed(authorName, { viewer_follows: p.viewer_follows });
+        }
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [authorName, ownPost, account]);
+  const followed =
+    authorName !== null && follows.get(authorName)?.viewer_follows === true;
+
+  const saveTags = async (target: Post, picked: ModelSummary[]) => {
+    try {
+      const saved = await modelTagsRepo.set(
+        target.id,
+        picked.map((m) => m.person.username),
+      );
+      announceModelTags({ postId: target.id, modelTags: saved.model_tags });
+      showToast({ kind: "success", message: N_("Tags updated") });
+    } catch {
+      showToast({ kind: "error", message: N_("Couldn't update the tags") });
     }
   };
 
-  if (!post) return null;
-
-  const isAuthor =
-    Boolean(account?.username) && account?.username === post.designer.username;
-
   const copyLink = async () => {
+    if (!post) return;
     const url = `${window.location.origin}/p/${post.id}`;
     try {
-      await navigator.clipboard.writeText(url);
+      await copyText(url);
     } catch {
       // clipboard unavailable — still surface the link via toast
     }
-    showToast({ kind: "neutral", message: "Link copied" });
+    showToast({ kind: "neutral", message: N_("Link copied") });
     onCopied?.(post.id);
-    close(false);
+    onOpenChange(false);
   };
 
-  const submitReport = async () => {
-    if (!reason) return;
-    try {
-      await fileReport("post", post.id, reason, detail || undefined);
-      showToast({ kind: "success", message: "Report sent — thank you" });
-      close(false);
-    } catch {
-      showToast({ kind: "error", message: "Couldn't send the report" });
-    }
-  };
+  const own = reportPost?.designer.username === account?.username;
+  // A person never sees Report on their own post.
+  const canReport =
+    post !== null && post.designer.username !== account?.username;
+  const canEditTags =
+    post !== null &&
+    account != null &&
+    post.designer.username === account.username;
+  // Edit Tags and Delete are the author's; the same test gates both.
+  const canDelete = canEditTags;
 
-  const confirmDelete = async () => {
-    if (deleting) return;
-    setDeleting(true);
-    try {
-      await postsRepo.remove(post.id);
-      showToast({ kind: "success", message: "Post deleted" });
-      onDeleted?.(post.id);
-      close(false);
-    } catch {
-      setDeleting(false);
-      showToast({ kind: "error", message: "Couldn't delete the post" });
-    }
-  };
-
-  const title = reporting
-    ? "Report post"
-    : confirmingDelete
-      ? "Delete post?"
-      : "Post options";
+  // role="menu": MenuItem renders role="menuitem", which ARIA requires to be
+  // owned by a menu container (system QA a11y fix).
+  const menu = (
+    <div role="menu" aria-label={t("Post options")}>
+      {onSend ? (
+        <MenuItem
+          label={t("Send in Message")}
+          onSelect={() => {
+            onOpenChange(false);
+            onSend(post!);
+          }}
+        />
+      ) : null}
+      {canEditTags ? (
+        <MenuItem
+          label={t("Edit Post")}
+          onSelect={() => {
+            setEditPost(post);
+            onOpenChange(false);
+          }}
+        />
+      ) : null}
+      {canEditTags ? (
+        <MenuItem
+          label={t("Tag Models")}
+          onSelect={() => {
+            setTagPost(post);
+            onOpenChange(false);
+          }}
+        />
+      ) : null}
+      {followed && post && !ownPost ? (
+        <MenuItem
+          label={t("Unfollow")}
+          onSelect={() => {
+            const username = post.designer.username;
+            setUnfollowTarget({
+              username,
+              unfollow: () =>
+                setFollow(
+                  username,
+                  { viewer_follows: true },
+                  false,
+                  () => postsRepo.unfollow(username),
+                  () => new Error("follow_failed"),
+                ).catch(() =>
+                  showToast({
+                    kind: "error",
+                    message: N_("Couldn't unfollow"),
+                  }),
+                ),
+            });
+            onOpenChange(false);
+          }}
+        />
+      ) : null}
+      <MenuItem label={t("Copy Link")} onSelect={() => void copyLink()} />
+      {canReport ? (
+        <MenuItem
+          label={t("Report Post")}
+          destructive
+          onSelect={() => {
+            setReportPost(post);
+            onOpenChange(false);
+          }}
+        />
+      ) : null}
+      {canDelete ? (
+        <MenuItem
+          label={t("Delete Post")}
+          destructive
+          onSelect={() => {
+            setDeletePost(post);
+            onOpenChange(false);
+          }}
+        />
+      ) : null}
+    </div>
+  );
+  const beside = wide && anchor !== null;
 
   return (
-    <Sheet open={post !== null} onOpenChange={close} title={title}>
-      {reporting ? (
-        <form
-          className="flex flex-col gap-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void submitReport();
-          }}
-        >
-          <Select
-            aria-label="Report reason"
-            placeholder="Why are you reporting this?"
-            options={REPORT_REASONS}
-            value={reason}
-            onValueChange={(v) => setReason(v as ReportReason)}
-          />
-          <Input
-            kind="textarea"
-            aria-label="Report details"
-            placeholder="Anything the moderators should know (optional)"
-            maxLength={500}
-            value={detail}
-            onChange={(e) => setDetail(e.target.value)}
-          />
-          <footer className="flex justify-end gap-2">
-            <Button kind="quiet" onClick={() => setReporting(false)}>
-              Back
-            </Button>
-            <Button
-              kind="destructive"
-              disabled={!reason}
-              loading={submitting}
-              type="submit"
+    <>
+      {beside ? (
+        <RadixPopover.Root open={post !== null} onOpenChange={onOpenChange}>
+          <RadixPopover.Anchor virtualRef={anchorRef} />
+          <RadixPopover.Portal>
+            <RadixPopover.Content
+              side="bottom"
+              align="end"
+              sideOffset={4}
+              collisionPadding={12}
+              onCloseAutoFocus={(event) => {
+                event.preventDefault();
+                if (anchor.isConnected) anchor.focus();
+              }}
+              aria-label={t("Post Options")}
+              className="z-40 w-[min(240px,calc(100vw-24px))] overflow-hidden rounded-2xl border border-border bg-bg-elev py-1 shadow-lg outline-none"
             >
-              Report
-            </Button>
-          </footer>
-        </form>
-      ) : confirmingDelete ? (
-        <div className="flex flex-col gap-4">
-          <p className="text-body text-text-2">
-            This removes the post from feed, explore, and your profile. Open
-            requests keep their saved copy of the outfit.
-          </p>
-          <footer className="flex justify-end gap-2">
-            <Button
-              kind="quiet"
-              disabled={deleting}
-              onClick={() => setConfirmingDelete(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              kind="destructive"
-              loading={deleting}
-              data-testid="confirm-delete-post"
-              onClick={() => void confirmDelete()}
-            >
-              Delete post
-            </Button>
-          </footer>
-        </div>
+              {menu}
+            </RadixPopover.Content>
+          </RadixPopover.Portal>
+        </RadixPopover.Root>
       ) : (
-        // role="menu": MenuItem renders role="menuitem", which ARIA
-        // requires to be owned by a menu container (system QA a11y fix).
-        <div role="menu" aria-label="Post options">
-          <MenuItem label="Copy link" onSelect={() => void copyLink()} />
-          {isAuthor ? (
-            <MenuItem
-              label="Delete post"
-              destructive
-              onSelect={() => setConfirmingDelete(true)}
-            />
-          ) : (
-            <MenuItem
-              label="Report post"
-              destructive
-              onSelect={() => setReporting(true)}
-            />
-          )}
-        </div>
+        <Sheet
+          open={post !== null}
+          onOpenChange={onOpenChange}
+          title={t("Post Options")}
+          size="compact"
+        >
+          {menu}
+        </Sheet>
       )}
-    </Sheet>
+      <UnfollowConfirmSheet
+        target={unfollowTarget}
+        onOpenChange={(open) => {
+          if (!open) setUnfollowTarget(null);
+        }}
+      />
+      <EditPostDialog
+        post={editPost}
+        onOpenChange={(open) => {
+          if (!open) setEditPost(null);
+        }}
+      />
+      <DeletePostDialog
+        post={deletePost}
+        onOpenChange={(open) => {
+          if (!open) setDeletePost(null);
+        }}
+        onDeleted={onDeleted}
+      />
+      <TagModelsDialog
+        open={tagPost !== null}
+        onOpenChange={(open) => {
+          if (!open) setTagPost(null);
+        }}
+        value={(tagPost?.model_tags ?? []).map(summaryOfTag)}
+        onDone={(picked) => tagPost && void saveTags(tagPost, picked)}
+      />
+      {reportPost ? (
+        <ReportDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setReportPost(null);
+          }}
+          subject={{ kind: "post", id: reportPost.id }}
+          onBlocked={onBlocked}
+          blockTarget={
+            own
+              ? null
+              : {
+                  username: reportPost.designer.username,
+                  name: reportPost.designer.display_name,
+                  location: reportPost.designer.city,
+                  avatarUrl: reportPost.designer.avatar_url,
+                }
+          }
+        />
+      ) : null}
+    </>
   );
 }

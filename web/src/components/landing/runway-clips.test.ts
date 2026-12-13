@@ -1,0 +1,25 @@
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { RUNWAY_EVENTS } from "./runway-events";
+
+const RUNWAY_CLIPS = RUNWAY_EVENTS.map((event) => event.clip);
+
+const PUBLIC = join(__dirname, "../../../public");
+
+describe("runway clips", () => {
+  it("lists the scrub files and poster of every show in the licence table as the owner's paid clip", async () => {
+    const { readFileSync } = await import("node:fs");
+    const licence = readFileSync(
+      join(PUBLIC, "landing/events/ASSET-LICENSES.md"),
+      "utf8",
+    );
+    for (const clip of RUNWAY_CLIPS) {
+      for (const size of [720, 480])
+        for (const ext of ["mp4", "webm"])
+          expect(licence).toContain(`${clip.id}-${size}.${ext}`);
+      expect(licence).toContain(`${clip.id}-first.avif`);
+    }
+    expect(licence).toContain("Kling 4.0");
+    expect(licence).toContain("2026-12-11, owner-paid");
+  });
+});

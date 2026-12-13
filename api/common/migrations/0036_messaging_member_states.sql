@@ -1,0 +1,79 @@
+-- Social set, block 0030-0039: the state an owner may write for another member
+-- (security review round 3).
+--
+-- Another account joins Requests, and only accepting its request makes it
+-- Active; the service writes an Active row for a follower or an order partner
+-- with the policy lifted after checking the relationship, so raw SQL as the
+-- owner can no longer skip the consent step.
+SET LOCAL lock_timeout = '10s';
+
+CREATE OR REPLACE FUNCTION conversation_member_guard() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+  is_owner boolean;
+BEGIN
+  IF app_bypass() THEN
+    RETURN NEW;
+  END IF;
+  IF NEW.conversation_id <> OLD.conversation_id OR NEW.account_id <> OLD.account_id THEN
+    RAISE EXCEPTION 'a member row cannot move' USING ERRCODE = '42501';
+  END IF;
+  -- Set once, by the owner putting the account in Requests; never moved or cleared.
+  IF NEW.request_started_at IS DISTINCT FROM OLD.request_started_at
+     AND NOT (OLD.request_started_at IS NULL AND NEW.request_started_at = now() AND NEW.state = 'requested'
+              AND NEW.account_id <> app_account()) THEN
+    RAISE EXCEPTION 'request_started_at is not a member''s to change' USING ERRCODE = '42501';
+  END IF;
+  IF NEW.added_by IS DISTINCT FROM OLD.added_by
+     AND (NEW.account_id = app_account() OR NEW.added_by IS DISTINCT FROM app_account()) THEN
+    RAISE EXCEPTION 'added_by is not a member''s to change' USING ERRCODE = '42501';
+  END IF;
+  is_owner := app_conversation_owner(NEW.conversation_id);
+  IF NEW.account_id <> app_account() THEN
+    -- Someone else's row: only the group's owner, never their mute or read marker,
+    -- and the owner puts a member back or out as of now, never at another time.
+    IF NOT is_owner OR NEW.muted_until IS DISTINCT FROM OLD.muted_until
+       OR (NEW.last_read_message_id IS DISTINCT FROM OLD.last_read_message_id AND NEW.last_read_message_id IS NOT NULL) THEN
+      RAISE EXCEPTION 'only the group owner changes another member' USING ERRCODE = '42501';
+    END IF;
+    -- The owner puts a member out, or back into Requests; accepting is the member's.
+    IF NEW.state IS DISTINCT FROM OLD.state
+       AND NOT ((OLD.state IN ('active', 'requested') AND NEW.state = 'removed')
+                OR (OLD.state IN ('left', 'removed') AND NEW.state = 'requested')) THEN
+      RAISE EXCEPTION 'an owner puts another member out or into Requests, never into Active' USING ERRCODE = '42501';
+    END IF;
+    IF (NEW.joined_at IS DISTINCT FROM OLD.joined_at AND NEW.joined_at <> now())
+       OR (NEW.left_at IS DISTINCT FROM OLD.left_at AND NEW.left_at IS NOT NULL AND NEW.left_at <> now()) THEN
+      RAISE EXCEPTION 'a join or a leave is recorded as now' USING ERRCODE = '42501';
+    END IF;
+    RETURN NEW;
+  END IF;
+  IF NEW.role IS DISTINCT FROM OLD.role AND NOT is_owner THEN
+    RAISE EXCEPTION 'only the group owner changes a role' USING ERRCODE = '42501';
+  END IF;
+  IF NEW.joined_at IS DISTINCT FROM OLD.joined_at THEN
+    RAISE EXCEPTION 'joined_at is not the member''s to change' USING ERRCODE = '42501';
+  END IF;
+  IF NEW.state IS DISTINCT FROM OLD.state THEN
+    -- A member accepts a request, declines it, or leaves; coming back is the owner's or the service's.
+    IF NOT ((OLD.state = 'requested' AND NEW.state IN ('active', 'left')) OR (OLD.state = 'active' AND NEW.state = 'left')) THEN
+      RAISE EXCEPTION 'that state change is not the member''s' USING ERRCODE = '42501';
+    END IF;
+    IF NEW.state = 'left' AND NEW.left_at IS DISTINCT FROM now() THEN
+      RAISE EXCEPTION 'leaving is recorded as now' USING ERRCODE = '42501';
+    END IF;
+    IF NEW.state = 'active' AND NEW.left_at IS NOT NULL THEN
+      RAISE EXCEPTION 'left_at is not the member''s to change' USING ERRCODE = '42501';
+    END IF;
+  ELSIF NEW.left_at IS DISTINCT FROM OLD.left_at THEN
+    RAISE EXCEPTION 'left_at is not the member''s to change' USING ERRCODE = '42501';
+  END IF;
+  RETURN NEW;
+END $$;
+
+DROP POLICY conversation_member_peers_insert ON conversation_member;
+CREATE POLICY conversation_member_peers_insert ON conversation_member FOR INSERT
+  WITH CHECK (app_bypass() OR ((app_conversation_owner(conversation_id)
+              OR EXISTS (SELECT 1 FROM conversation c WHERE c.id = conversation_id AND c.created_by = app_account() AND c.created_at = now()))
+              AND joined_at = now() AND left_at IS NULL AND last_read_message_id IS NULL
+              AND (state = 'requested' OR (account_id = app_account() AND state = 'active'))));

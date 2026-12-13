@@ -1,0 +1,2231 @@
+{
+ "schema": 1,
+ "order": [
+  "undecodable_image",
+  "low_resolution",
+  "poor_lighting",
+  "blurry",
+  "no_body",
+  "multiple_bodies",
+  "partial_body",
+  "not_frontal",
+  "not_side_profile",
+  "camera_tilt",
+  "arms_position",
+  "too_far"
+ ],
+ "cases": [
+  {
+   "id": "front-undecodable_image",
+   "note": "a file that is no picture",
+   "front": {
+    "shows": "front",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": true
+    }
+   },
+   "side": {
+    "shows": "side",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "expect": {
+    "status": "failed_qc",
+    "poses": {
+     "front": "failed",
+     "side": "accepted"
+    },
+    "qc": {
+     "code": "undecodable_image",
+     "pose": "front"
+    }
+   }
+  },
+  {
+   "id": "side-undecodable_image",
+   "note": "a file that is no picture",
+   "front": {
+    "shows": "front",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "side": {
+    "shows": "side",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": true
+    }
+   },
+   "expect": {
+    "status": "failed_qc",
+    "poses": {
+     "front": "accepted",
+     "side": "failed"
+    },
+    "qc": {
+     "code": "undecodable_image",
+     "pose": "side"
+    }
+   }
+  },
+  {
+   "id": "front-low_resolution",
+   "note": "short edge 300 px, under 480",
+   "front": {
+    "shows": "front",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      300,
+      400
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "side": {
+    "shows": "side",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "expect": {
+    "status": "failed_qc",
+    "poses": {
+     "front": "failed",
+     "side": "accepted"
+    },
+    "qc": {
+     "code": "low_resolution",
+     "pose": "front"
+    }
+   }
+  },
+  {
+   "id": "side-low_resolution",
+   "note": "short edge 360 px, under 480",
+   "front": {
+    "shows": "front",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "side": {
+    "shows": "side",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      360,
+      480
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "expect": {
+    "status": "failed_qc",
+    "poses": {
+     "front": "accepted",
+     "side": "failed"
+    },
+    "qc": {
+     "code": "low_resolution",
+     "pose": "side"
+    }
+   }
+  },
+  {
+   "id": "front-poor_lighting-dark",
+   "note": "the person is far too dark",
+   "front": {
+    "shows": "front",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 12,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "side": {
+    "shows": "side",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "expect": {
+    "status": "failed_qc",
+    "poses": {
+     "front": "failed",
+     "side": "accepted"
+    },
+    "qc": {
+     "code": "poor_lighting",
+     "pose": "front"
+    }
+   }
+  },
+  {
+   "id": "front-poor_lighting-bright",
+   "note": "the person is blown out",
+   "front": {
+    "shows": "front",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 248,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "side": {
+    "shows": "side",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "expect": {
+    "status": "failed_qc",
+    "poses": {
+     "front": "failed",
+     "side": "accepted"
+    },
+    "qc": {
+     "code": "poor_lighting",
+     "pose": "front"
+    }
+   }
+  },
+  {
+   "id": "side-poor_lighting-dark",
+   "note": "the person is far too dark",
+   "front": {
+    "shows": "front",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "side": {
+    "shows": "side",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 12,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "expect": {
+    "status": "failed_qc",
+    "poses": {
+     "front": "accepted",
+     "side": "failed"
+    },
+    "qc": {
+     "code": "poor_lighting",
+     "pose": "side"
+    }
+   }
+  },
+  {
+   "id": "side-poor_lighting-bright",
+   "note": "the person is blown out",
+   "front": {
+    "shows": "front",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "side": {
+    "shows": "side",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 248,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "expect": {
+    "status": "failed_qc",
+    "poses": {
+     "front": "accepted",
+     "side": "failed"
+    },
+    "qc": {
+     "code": "poor_lighting",
+     "pose": "side"
+    }
+   }
+  },
+  {
+   "id": "front-blurry",
+   "note": "a soft photo",
+   "front": {
+    "shows": "front",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": true,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "side": {
+    "shows": "side",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "expect": {
+    "status": "failed_qc",
+    "poses": {
+     "front": "failed",
+     "side": "accepted"
+    },
+    "qc": {
+     "code": "blurry",
+     "pose": "front"
+    }
+   }
+  },
+  {
+   "id": "side-blurry",
+   "note": "a soft photo",
+   "front": {
+    "shows": "front",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "side": {
+    "shows": "side",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": true,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "expect": {
+    "status": "failed_qc",
+    "poses": {
+     "front": "accepted",
+     "side": "failed"
+    },
+    "qc": {
+     "code": "blurry",
+     "pose": "side"
+    }
+   }
+  },
+  {
+   "id": "front-no_body",
+   "note": "a landscape with nobody in it",
+   "front": {
+    "shows": "front",
+    "people": 0,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "side": {
+    "shows": "side",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "expect": {
+    "status": "failed_qc",
+    "poses": {
+     "front": "failed",
+     "side": "accepted"
+    },
+    "qc": {
+     "code": "no_body",
+     "pose": "front"
+    }
+   }
+  },
+  {
+   "id": "side-no_body",
+   "note": "a landscape with nobody in it",
+   "front": {
+    "shows": "front",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "side": {
+    "shows": "side",
+    "people": 0,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "expect": {
+    "status": "failed_qc",
+    "poses": {
+     "front": "accepted",
+     "side": "failed"
+    },
+    "qc": {
+     "code": "no_body",
+     "pose": "side"
+    }
+   }
+  },
+  {
+   "id": "front-multiple_bodies",
+   "note": "two people in the frame",
+   "front": {
+    "shows": "front",
+    "people": 2,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "side": {
+    "shows": "side",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "expect": {
+    "status": "failed_qc",
+    "poses": {
+     "front": "failed",
+     "side": "accepted"
+    },
+    "qc": {
+     "code": "multiple_bodies",
+     "pose": "front"
+    }
+   }
+  },
+  {
+   "id": "side-multiple_bodies",
+   "note": "two people in the frame",
+   "front": {
+    "shows": "front",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "side": {
+    "shows": "side",
+    "people": 2,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "expect": {
+    "status": "failed_qc",
+    "poses": {
+     "front": "accepted",
+     "side": "failed"
+    },
+    "qc": {
+     "code": "multiple_bodies",
+     "pose": "side"
+    }
+   }
+  },
+  {
+   "id": "front-partial_body",
+   "note": "the feet are out of frame",
+   "front": {
+    "shows": "front",
+    "people": 1,
+    "faults": [
+     "partial_body"
+    ],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "side": {
+    "shows": "side",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "expect": {
+    "status": "failed_qc",
+    "poses": {
+     "front": "failed",
+     "side": "accepted"
+    },
+    "qc": {
+     "code": "partial_body",
+     "pose": "front"
+    }
+   }
+  },
+  {
+   "id": "side-partial_body",
+   "note": "the feet are out of frame",
+   "front": {
+    "shows": "front",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "side": {
+    "shows": "side",
+    "people": 1,
+    "faults": [
+     "partial_body"
+    ],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "expect": {
+    "status": "failed_qc",
+    "poses": {
+     "front": "accepted",
+     "side": "failed"
+    },
+    "qc": {
+     "code": "partial_body",
+     "pose": "side"
+    }
+   }
+  },
+  {
+   "id": "front-not_frontal",
+   "note": "a side-on photo where the front one belongs",
+   "front": {
+    "shows": "side",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "side": {
+    "shows": "side",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "expect": {
+    "status": "failed_qc",
+    "poses": {
+     "front": "failed",
+     "side": "accepted"
+    },
+    "qc": {
+     "code": "not_frontal",
+     "pose": "front"
+    }
+   }
+  },
+  {
+   "id": "side-not_side_profile",
+   "note": "a face-on photo where the side one belongs",
+   "front": {
+    "shows": "front",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "side": {
+    "shows": "front",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "expect": {
+    "status": "failed_qc",
+    "poses": {
+     "front": "accepted",
+     "side": "failed"
+    },
+    "qc": {
+     "code": "not_side_profile",
+     "pose": "side"
+    }
+   }
+  },
+  {
+   "id": "front-camera_tilt",
+   "note": "the camera is tipped past 15 degrees",
+   "front": {
+    "shows": "front",
+    "people": 1,
+    "faults": [
+     "camera_tilt"
+    ],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "side": {
+    "shows": "side",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "expect": {
+    "status": "failed_qc",
+    "poses": {
+     "front": "failed",
+     "side": "accepted"
+    },
+    "qc": {
+     "code": "camera_tilt",
+     "pose": "front"
+    }
+   }
+  },
+  {
+   "id": "side-camera_tilt",
+   "note": "the camera is tipped past 15 degrees",
+   "front": {
+    "shows": "front",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "side": {
+    "shows": "side",
+    "people": 1,
+    "faults": [
+     "camera_tilt"
+    ],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "expect": {
+    "status": "failed_qc",
+    "poses": {
+     "front": "accepted",
+     "side": "failed"
+    },
+    "qc": {
+     "code": "camera_tilt",
+     "pose": "side"
+    }
+   }
+  },
+  {
+   "id": "front-arms_position",
+   "note": "the arms are against the body",
+   "front": {
+    "shows": "front",
+    "people": 1,
+    "faults": [
+     "arms_position"
+    ],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "side": {
+    "shows": "side",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "expect": {
+    "status": "failed_qc",
+    "poses": {
+     "front": "failed",
+     "side": "accepted"
+    },
+    "qc": {
+     "code": "arms_position",
+     "pose": "front"
+    }
+   }
+  },
+  {
+   "id": "side-arms_position",
+   "note": "the near arm is held away from the hip",
+   "front": {
+    "shows": "front",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "side": {
+    "shows": "side",
+    "people": 1,
+    "faults": [
+     "arms_position"
+    ],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "expect": {
+    "status": "failed_qc",
+    "poses": {
+     "front": "accepted",
+     "side": "failed"
+    },
+    "qc": {
+     "code": "arms_position",
+     "pose": "side"
+    }
+   }
+  },
+  {
+   "id": "front-too_far",
+   "note": "the body fills under 40% of the frame height",
+   "front": {
+    "shows": "front",
+    "people": 1,
+    "faults": [
+     "too_far"
+    ],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "side": {
+    "shows": "side",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "expect": {
+    "status": "failed_qc",
+    "poses": {
+     "front": "failed",
+     "side": "accepted"
+    },
+    "qc": {
+     "code": "too_far",
+     "pose": "front"
+    }
+   }
+  },
+  {
+   "id": "side-too_far",
+   "note": "the body fills under 40% of the frame height",
+   "front": {
+    "shows": "front",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "side": {
+    "shows": "side",
+    "people": 1,
+    "faults": [
+     "too_far"
+    ],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "expect": {
+    "status": "failed_qc",
+    "poses": {
+     "front": "accepted",
+     "side": "failed"
+    },
+    "qc": {
+     "code": "too_far",
+     "pose": "side"
+    }
+   }
+  },
+  {
+   "id": "front-first-image-row-wins",
+   "note": "low resolution hides every later row",
+   "front": {
+    "shows": "front",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      300,
+      400
+     ],
+     "luma": 12,
+     "blur": true,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "side": {
+    "shows": "side",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "expect": {
+    "status": "failed_qc",
+    "poses": {
+     "front": "failed",
+     "side": "accepted"
+    },
+    "qc": {
+     "code": "low_resolution",
+     "pose": "front"
+    }
+   }
+  },
+  {
+   "id": "front-blurry-before-pose-rows",
+   "note": "blurry outranks every pose fault",
+   "front": {
+    "shows": "side",
+    "people": 1,
+    "faults": [
+     "partial_body",
+     "camera_tilt",
+     "arms_position"
+    ],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": true,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "side": {
+    "shows": "side",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "expect": {
+    "status": "failed_qc",
+    "poses": {
+     "front": "failed",
+     "side": "accepted"
+    },
+    "qc": {
+     "code": "blurry",
+     "pose": "front"
+    }
+   }
+  },
+  {
+   "id": "front-lighting-before-pose-rows",
+   "note": "poor lighting outranks every pose fault",
+   "front": {
+    "shows": "front",
+    "people": 1,
+    "faults": [
+     "partial_body",
+     "arms_position"
+    ],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 248,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "side": {
+    "shows": "side",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "expect": {
+    "status": "failed_qc",
+    "poses": {
+     "front": "failed",
+     "side": "accepted"
+    },
+    "qc": {
+     "code": "poor_lighting",
+     "pose": "front"
+    }
+   }
+  },
+  {
+   "id": "front-multiple_bodies-before-partial",
+   "note": "two people outrank the pose faults",
+   "front": {
+    "shows": "front",
+    "people": 2,
+    "faults": [
+     "partial_body",
+     "camera_tilt",
+     "arms_position"
+    ],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "side": {
+    "shows": "side",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "expect": {
+    "status": "failed_qc",
+    "poses": {
+     "front": "failed",
+     "side": "accepted"
+    },
+    "qc": {
+     "code": "multiple_bodies",
+     "pose": "front"
+    }
+   }
+  },
+  {
+   "id": "front-partial_body-first",
+   "note": "partial_body, not_frontal, camera_tilt and arms_position at once",
+   "front": {
+    "shows": "side",
+    "people": 1,
+    "faults": [
+     "partial_body",
+     "camera_tilt",
+     "arms_position"
+    ],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "side": {
+    "shows": "side",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "expect": {
+    "status": "failed_qc",
+    "poses": {
+     "front": "failed",
+     "side": "accepted"
+    },
+    "qc": {
+     "code": "partial_body",
+     "pose": "front"
+    }
+   }
+  },
+  {
+   "id": "front-not_frontal-first",
+   "note": "not_frontal, camera_tilt and arms_position at once",
+   "front": {
+    "shows": "side",
+    "people": 1,
+    "faults": [
+     "camera_tilt",
+     "arms_position"
+    ],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "side": {
+    "shows": "side",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "expect": {
+    "status": "failed_qc",
+    "poses": {
+     "front": "failed",
+     "side": "accepted"
+    },
+    "qc": {
+     "code": "not_frontal",
+     "pose": "front"
+    }
+   }
+  },
+  {
+   "id": "front-camera_tilt-first",
+   "note": "camera_tilt and arms_position at once",
+   "front": {
+    "shows": "front",
+    "people": 1,
+    "faults": [
+     "camera_tilt",
+     "arms_position"
+    ],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "side": {
+    "shows": "side",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "expect": {
+    "status": "failed_qc",
+    "poses": {
+     "front": "failed",
+     "side": "accepted"
+    },
+    "qc": {
+     "code": "camera_tilt",
+     "pose": "front"
+    }
+   }
+  },
+  {
+   "id": "front-arms_position-first",
+   "note": "arms_position and too_far at once",
+   "front": {
+    "shows": "front",
+    "people": 1,
+    "faults": [
+     "arms_position",
+     "too_far"
+    ],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "side": {
+    "shows": "side",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "expect": {
+    "status": "failed_qc",
+    "poses": {
+     "front": "failed",
+     "side": "accepted"
+    },
+    "qc": {
+     "code": "arms_position",
+     "pose": "front"
+    }
+   }
+  },
+  {
+   "id": "side-blurry-before-pose-rows",
+   "note": "blurry outranks every pose fault",
+   "front": {
+    "shows": "front",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "side": {
+    "shows": "front",
+    "people": 1,
+    "faults": [
+     "partial_body",
+     "camera_tilt",
+     "arms_position"
+    ],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": true,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "expect": {
+    "status": "failed_qc",
+    "poses": {
+     "front": "accepted",
+     "side": "failed"
+    },
+    "qc": {
+     "code": "blurry",
+     "pose": "side"
+    }
+   }
+  },
+  {
+   "id": "side-partial_body-first",
+   "note": "partial_body, not_side_profile, camera_tilt and arms_position at once",
+   "front": {
+    "shows": "front",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "side": {
+    "shows": "front",
+    "people": 1,
+    "faults": [
+     "partial_body",
+     "camera_tilt",
+     "arms_position"
+    ],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "expect": {
+    "status": "failed_qc",
+    "poses": {
+     "front": "accepted",
+     "side": "failed"
+    },
+    "qc": {
+     "code": "partial_body",
+     "pose": "side"
+    }
+   }
+  },
+  {
+   "id": "side-not_side_profile-first",
+   "note": "not_side_profile, camera_tilt and arms_position at once",
+   "front": {
+    "shows": "front",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "side": {
+    "shows": "front",
+    "people": 1,
+    "faults": [
+     "camera_tilt",
+     "arms_position"
+    ],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "expect": {
+    "status": "failed_qc",
+    "poses": {
+     "front": "accepted",
+     "side": "failed"
+    },
+    "qc": {
+     "code": "not_side_profile",
+     "pose": "side"
+    }
+   }
+  },
+  {
+   "id": "side-camera_tilt-first",
+   "note": "camera_tilt and arms_position at once",
+   "front": {
+    "shows": "front",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "side": {
+    "shows": "side",
+    "people": 1,
+    "faults": [
+     "camera_tilt",
+     "arms_position"
+    ],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "expect": {
+    "status": "failed_qc",
+    "poses": {
+     "front": "accepted",
+     "side": "failed"
+    },
+    "qc": {
+     "code": "camera_tilt",
+     "pose": "side"
+    }
+   }
+  },
+  {
+   "id": "side-arms_position-first",
+   "note": "arms_position and too_far at once",
+   "front": {
+    "shows": "front",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "side": {
+    "shows": "side",
+    "people": 1,
+    "faults": [
+     "arms_position",
+     "too_far"
+    ],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "expect": {
+    "status": "failed_qc",
+    "poses": {
+     "front": "accepted",
+     "side": "failed"
+    },
+    "qc": {
+     "code": "arms_position",
+     "pose": "side"
+    }
+   }
+  },
+  {
+   "id": "both-fail-front-reported",
+   "note": "front arms_position and side too_far: front is reported",
+   "front": {
+    "shows": "front",
+    "people": 1,
+    "faults": [
+     "arms_position"
+    ],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "side": {
+    "shows": "side",
+    "people": 1,
+    "faults": [
+     "too_far"
+    ],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "expect": {
+    "status": "failed_qc",
+    "poses": {
+     "front": "failed",
+     "side": "failed"
+    },
+    "qc": {
+     "code": "arms_position",
+     "pose": "front"
+    }
+   }
+  },
+  {
+   "id": "both-fail-front-image-row-reported",
+   "note": "front blurry and side no_body: front is reported",
+   "front": {
+    "shows": "front",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": true,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "side": {
+    "shows": "side",
+    "people": 0,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "expect": {
+    "status": "failed_qc",
+    "poses": {
+     "front": "failed",
+     "side": "failed"
+    },
+    "qc": {
+     "code": "blurry",
+     "pose": "front"
+    }
+   }
+  },
+  {
+   "id": "both-fail-front-read-first",
+   "note": "front too_far outranks side low_resolution because the front is read first",
+   "front": {
+    "shows": "front",
+    "people": 1,
+    "faults": [
+     "too_far"
+    ],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "side": {
+    "shows": "side",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      300,
+      400
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "expect": {
+    "status": "failed_qc",
+    "poses": {
+     "front": "failed",
+     "side": "failed"
+    },
+    "qc": {
+     "code": "too_far",
+     "pose": "front"
+    }
+   }
+  },
+  {
+   "id": "pass-1-reference",
+   "note": "the reference figure",
+   "front": {
+    "shows": "front",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "side": {
+    "shows": "side",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "expect": {
+    "status": "measured",
+    "poses": {
+     "front": "accepted",
+     "side": "accepted"
+    }
+   }
+  },
+  {
+   "id": "pass-2-small-dim",
+   "note": "smallest accepted size, dim light",
+   "front": {
+    "shows": "front",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      480,
+      768
+     ],
+     "luma": 70,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "side": {
+    "shows": "side",
+    "people": 1,
+    "faults": [],
+    "moves": {
+     "15": [
+      0.56,
+      0.53
+     ]
+    },
+    "image": {
+     "size": [
+      480,
+      768
+     ],
+     "luma": 70,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "expect": {
+    "status": "measured",
+    "poses": {
+     "front": "accepted",
+     "side": "accepted"
+    }
+   }
+  },
+  {
+   "id": "pass-3-bright",
+   "note": "bright light, head a little forward",
+   "front": {
+    "shows": "front",
+    "people": 1,
+    "faults": [],
+    "moves": {},
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 190,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "side": {
+    "shows": "side",
+    "people": 1,
+    "faults": [],
+    "moves": {
+     "0": [
+      0.55,
+      0.12
+     ]
+    },
+    "image": {
+     "size": [
+      600,
+      960
+     ],
+     "luma": 190,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "expect": {
+    "status": "measured",
+    "poses": {
+     "front": "accepted",
+     "side": "accepted"
+    }
+   }
+  },
+  {
+   "id": "pass-4-wide-hips",
+   "note": "hips wide for the shoulders, nose off centre, still under the tilt limit",
+   "front": {
+    "shows": "front",
+    "people": 1,
+    "faults": [],
+    "moves": {
+     "23": [
+      0.6,
+      0.52
+     ],
+     "24": [
+      0.4,
+      0.52
+     ],
+     "0": [
+      0.56,
+      0.12
+     ]
+    },
+    "image": {
+     "size": [
+      540,
+      864
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "side": {
+    "shows": "side",
+    "people": 1,
+    "faults": [],
+    "moves": {
+     "0": [
+      0.62,
+      0.12
+     ],
+     "15": [
+      0.59,
+      0.53
+     ]
+    },
+    "image": {
+     "size": [
+      540,
+      864
+     ],
+     "luma": 128,
+     "blur": false,
+     "ext": "jpg",
+     "undecodable": false
+    }
+   },
+   "expect": {
+    "status": "measured",
+    "poses": {
+     "front": "accepted",
+     "side": "accepted"
+    }
+   }
+  },
+  {
+   "id": "pass-5-narrow-hips-png",
+   "note": "narrow hips, arms wide, PNG files",
+   "front": {
+    "shows": "front",
+    "people": 1,
+    "faults": [],
+    "moves": {
+     "23": [
+      0.565,
+      0.52
+     ],
+     "24": [
+      0.435,
+      0.52
+     ],
+     "15": [
+      0.75,
+      0.53
+     ],
+     "16": [
+      0.25,
+      0.53
+     ]
+    },
+    "image": {
+     "size": [
+      500,
+      800
+     ],
+     "luma": 100,
+     "blur": false,
+     "ext": "png",
+     "undecodable": false
+    }
+   },
+   "side": {
+    "shows": "side",
+    "people": 1,
+    "faults": [],
+    "moves": {
+     "15": [
+      0.575,
+      0.53
+     ]
+    },
+    "image": {
+     "size": [
+      500,
+      800
+     ],
+     "luma": 100,
+     "blur": false,
+     "ext": "png",
+     "undecodable": false
+    }
+   },
+   "expect": {
+    "status": "measured",
+    "poses": {
+     "front": "accepted",
+     "side": "accepted"
+    }
+   }
+  }
+ ]
+}

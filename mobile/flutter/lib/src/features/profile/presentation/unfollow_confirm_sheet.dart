@@ -1,9 +1,11 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// MI-7: unfollow always goes through a confirm sheet (prevents
 /// accidental) — web sibling `UnfollowConfirmSheet`. Resolves true when
@@ -38,23 +40,23 @@ class _UnfollowConfirm extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         Avatar(name: username, image: image, size: AvatarSize.s56),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpaceTokens.s12),
         Text(
           l10n.unfollowBody,
           textAlign: TextAlign.center,
-          style: typography.body14.copyWith(color: colors.text2),
+          style: typography.body.copyWith(color: colors.textSecondary),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: AppLayoutTokens.blockGap),
         Button(
           label: l10n.unfollowConfirm(username),
           kind: ButtonKind.destructive,
           expand: true,
           onPressed: () => Navigator.of(context).pop(true),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppLayoutTokens.itemGap),
         Button(
           label: l10n.unfollowCancel,
-          kind: ButtonKind.quiet,
+          kind: ButtonKind.secondary,
           expand: true,
           onPressed: () => Navigator.of(context).pop(false),
         ),

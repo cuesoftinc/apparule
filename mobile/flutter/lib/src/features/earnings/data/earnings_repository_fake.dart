@@ -7,7 +7,7 @@ import 'package:apparule/src/features/earnings/domain/payout.dart';
 import 'package:flutter/services.dart';
 
 /// Seed-backed fake (mobile-implementation.md §6): the designer-
-/// monetization story over `earnings.json` — `amara.designs` carries the
+/// monetization story over `earnings.json` — `maisonadaora` carries the
 /// ratified C14 canvas ledger (₦82,500 available / ₦45,000 escrow) — with
 /// the web store's SEMANTICS as real mutations: `enableDesigner` opens
 /// the designer surface, the Paystack resolution script fails
@@ -18,15 +18,18 @@ import 'package:flutter/services.dart';
 /// lifetime.
 class EarningsRepositoryFake with FailNextSeam implements EarningsRepository {
   /// [viewer] switches the seeded perspective over the same narrative:
-  /// the default §6 test user (`kiki.adeyemi`) is a non-designer — dev
-  /// walks C13 to open the surface; tests/goldens pass `amara.designs`
+  /// the default §6 test user (`temi.adeyemi`) is a non-designer — dev
+  /// walks C13 to open the surface; tests/goldens pass `maisonadaora`
   /// to render the populated C14 story. [resolveDelay] paces the C13
-  /// "Checking with your bank…" state (zero in tests).
+  /// "Checking with your bank…" state (zero in tests). [pausedAt] marks the
+  /// designer viewer as paused after three escrow-timeout strikes (the
+  /// paused banner fixture).
   EarningsRepositoryFake({
     AssetBundle? bundle,
     DateTime Function()? now,
-    this.viewer = 'kiki.adeyemi',
+    this.viewer = 'temi.adeyemi',
     this.resolveDelay = const Duration(milliseconds: 1200),
+    this.pausedAt,
   }) : _bundle = bundle ?? PlatformAssetBundle(),
        _now = now ?? DateTime.now;
 
@@ -34,7 +37,7 @@ class EarningsRepositoryFake with FailNextSeam implements EarningsRepository {
   static const String _designersAsset = 'assets/seed/dev/designers.json';
   static const String _earningsAsset = 'assets/seed/dev/earnings.json';
 
-  /// Web store `BANK_NAMES` parity.
+  /// The dev set's banks (web store `BANK_NAMES` parity).
   static const List<BankOption> bankOptions = <BankOption>[
     BankOption(code: '058', name: 'GTBank'),
     BankOption(code: '044', name: 'Access Bank'),
@@ -47,6 +50,7 @@ class EarningsRepositoryFake with FailNextSeam implements EarningsRepository {
   final DateTime Function() _now;
   final String viewer;
   final Duration resolveDelay;
+  final DateTime? pausedAt;
 
   /// The one in-flight load — concurrent first callers (two providers
   /// watching one keepAlive fake) must all await the SAME parse instead
@@ -66,7 +70,7 @@ class EarningsRepositoryFake with FailNextSeam implements EarningsRepository {
   DesignerStatus _status = const DesignerStatus();
   String _viewerDisplayName = '';
   int _availableCents = 0;
-  String _currency = 'NGN';
+  String _currency = '';
   final List<EarningsEntry> _transactions = <EarningsEntry>[];
   int _payoutSequence = 0;
 
@@ -96,6 +100,7 @@ class EarningsRepositoryFake with FailNextSeam implements EarningsRepository {
             username: viewer,
             displayName: json['display_name'] as String,
             bio: json['bio'] as String?,
+            pausedAt: pausedAt,
           );
         }
       }
@@ -111,14 +116,12 @@ class EarningsRepositoryFake with FailNextSeam implements EarningsRepository {
               bankName: account['bank_name'] as String,
               accountLast4: account['account_last4'] as String,
               accountName: account['account_name'] as String,
-              kycState: KycState.values.byName(
-                account['kyc_state'] as String,
-              ),
+              kycState: KycState.values.byName(account['kyc_state'] as String),
             ),
           );
         }
         _availableCents = (story['available_cents'] as num).toInt();
-        _currency = story['currency'] as String? ?? 'NGN';
+        _currency = story['currency'] as String? ?? '';
         for (final entry in story['transactions'] as List<dynamic>) {
           final json = entry as Map<String, dynamic>;
           _transactions.add(
@@ -128,10 +131,12 @@ class EarningsRepositoryFake with FailNextSeam implements EarningsRepository {
                 'payout' => EarningsEntryKind.payout,
                 'escrow_held' => EarningsEntryKind.escrowHeld,
                 'fee_line' => EarningsEntryKind.feeLine,
+                'escrow_frozen' => EarningsEntryKind.escrowFrozen,
+                'refund' => EarningsEntryKind.refund,
                 final kind => throw StateError('Unknown entry kind: $kind'),
               },
               amountCents: (json['amount_cents'] as num).toInt(),
-              currency: json['currency'] as String? ?? 'NGN',
+              currency: json['currency'] as String? ?? _currency,
               label: json['label'] as String?,
               orderNumber: json['order_number'] as String?,
               providerRef: json['provider_ref'] as String?,
@@ -186,7 +191,34 @@ class EarningsRepositoryFake with FailNextSeam implements EarningsRepository {
   }
 
   @override
-  Future<List<BankOption>> banks() async => bankOptions;
+  Future<PayoutBanks> banks() async =>
+      const PayoutBanks(country: null, available: true, banks: bankOptions);
+
+  /// The Stripe Connect state the fake walks: each onboarding opened moves it
+  /// one step (not set up, pending, active), so a walk can reach every state.
+  ConnectState connectState = ConnectState.none;
+
+  @override
+  Future<ConnectStatus> connectStatus() async =>
+      ConnectStatus(state: connectState);
+
+  @override
+  Future<Uri> startConnectOnboarding() async {
+    maybeFailNext();
+    connectState = switch (connectState) {
+      ConnectState.none => ConnectState.pending,
+      ConnectState.pending ||
+      ConnectState.needsInfo ||
+      ConnectState.active => ConnectState.active,
+    };
+    return Uri.parse('https://connect.stripe.test/setup');
+  }
+
+  @override
+  Future<Uri> connectDashboardLink() async {
+    maybeFailNext();
+    return Uri.parse('https://connect.stripe.test/express');
+  }
 
   @override
   Future<BankResolution> resolveBank(
@@ -263,6 +295,9 @@ class EarningsRepositoryFake with FailNextSeam implements EarningsRepository {
     }
     return _earningsView();
   }
+
+  @override
+  bool get canRequestPayout => true;
 
   @override
   Future<Earnings> requestPayout() async {

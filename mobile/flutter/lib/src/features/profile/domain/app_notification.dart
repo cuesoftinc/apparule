@@ -9,7 +9,40 @@ enum NotificationKind {
   like('like'),
   follow('follow'),
   statusChange('status_change'),
-  payout('payout');
+  payout('payout'),
+
+  /// Stripe turned a designer's payouts on: the row opens the payout screen.
+  payoutReady('payout_ready'),
+  storyReply('story_reply'),
+  eventReminder('event_reminder'),
+  liveStarted('live_started'),
+  message('message'),
+  messageRequest('message_request'),
+  adReview('ad_review'),
+  adBudgetUsed('ad_budget_used'),
+  adEnded('ad_ended'),
+  parentConsentApproved('parent_consent_approved'),
+  parentConsentDeclined('parent_consent_declined'),
+  parentConsentExpired('parent_consent_expired'),
+
+  /// A designer asked to see the person's measurements, or stopped reading
+  /// them: the row opens Measurement Sharing (R5).
+  measurementShareRequest('measurement_share_request'),
+  measurementShareRevoked('measurement_share_revoked'),
+
+  /// What staff decided on a report the person filed (Report Sent's "let
+  /// you know what we decide").
+  reportUpdate('report_update'),
+
+  /// A buyer sent a wholesale order, or the designer decided on it: the row
+  /// opens the order.
+  wholesaleOrder('wholesale_order'),
+  wholesaleOrderDecision('wholesale_order_decision'),
+
+  /// A buyer asked for a sample, or the designer answered: the row opens the
+  /// request.
+  sampleRequest('sample_request'),
+  sampleDecision('sample_decision');
 
   const NotificationKind(this.wireName);
 
@@ -26,7 +59,35 @@ enum NotificationKind {
     NotificationKind.payout => true,
     NotificationKind.comment ||
     NotificationKind.like ||
-    NotificationKind.follow => false,
+    NotificationKind.follow ||
+    NotificationKind.storyReply ||
+    NotificationKind.eventReminder ||
+    NotificationKind.liveStarted ||
+    NotificationKind.message ||
+    NotificationKind.messageRequest ||
+    NotificationKind.adReview ||
+    NotificationKind.adBudgetUsed ||
+    NotificationKind.adEnded ||
+    NotificationKind.payoutReady ||
+    NotificationKind.parentConsentApproved ||
+    NotificationKind.parentConsentDeclined ||
+    NotificationKind.parentConsentExpired ||
+    NotificationKind.measurementShareRequest ||
+    NotificationKind.measurementShareRevoked ||
+    NotificationKind.reportUpdate ||
+    NotificationKind.wholesaleOrder ||
+    NotificationKind.wholesaleOrderDecision ||
+    NotificationKind.sampleRequest ||
+    NotificationKind.sampleDecision => false,
+  };
+
+  /// A parent or guardian approved or declined the account, or the link
+  /// expired: the row opens Parent Approval and the approval is read again.
+  bool get isParentConsentKind => switch (this) {
+    NotificationKind.parentConsentApproved ||
+    NotificationKind.parentConsentDeclined ||
+    NotificationKind.parentConsentExpired => true,
+    _ => false,
   };
 }
 
@@ -47,6 +108,11 @@ abstract class AppNotification with _$AppNotification {
 
     /// `null` = unread (tinted row + dot).
     DateTime? readAt,
+
+    /// What the row is laid out from without reading [text], which the
+    /// server writes in the account's language: an event reminder's `event`
+    /// title and the `when` it starts (`today` or `tomorrow`).
+    @Default(<String, String>{}) Map<String, String> params,
   }) = _AppNotification;
 
   const AppNotification._();

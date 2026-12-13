@@ -29,8 +29,46 @@ class InMemoryPersistenceService extends PersistenceService {
   @override
   Future<void> writeSessionToken(String token) async => sessionToken = token;
 
+  /// The capture draft's secure-storage parts, in memory.
+  ({String? meta, String? front, String? side}) captureDraft = (
+    meta: null,
+    front: null,
+    side: null,
+  );
+
+  /// The request stepper's draft, in memory.
+  String? requestDraft;
+
   @override
-  Future<void> clearSessionToken() async => sessionToken = null;
+  Future<void> clearSessionToken() async {
+    sessionToken = null;
+    await clearCaptureDraft();
+    await clearRequestDraft();
+  }
+
+  @override
+  Future<String?> readRequestDraft() async => requestDraft;
+
+  @override
+  Future<void> writeRequestDraft(String json) async => requestDraft = json;
+
+  @override
+  Future<void> clearRequestDraft() async => requestDraft = null;
+
+  @override
+  Future<({String? meta, String? front, String? side})>
+  readCaptureDraft() async => captureDraft;
+
+  @override
+  Future<void> writeCaptureDraft({
+    required String meta,
+    String? front,
+    String? side,
+  }) async => captureDraft = (meta: meta, front: front, side: side);
+
+  @override
+  Future<void> clearCaptureDraft() async =>
+      captureDraft = (meta: null, front: null, side: null);
 
   @override
   Future<List<String>> readRecentSearches() async => recentSearches;
@@ -41,11 +79,8 @@ class InMemoryPersistenceService extends PersistenceService {
 
   @override
   Future<({List<String>? liked, List<String>? saved, List<String>? follows})>
-  readFakeEngagement() async => (
-    liked: fakeLikedPostIds,
-    saved: fakeSavedPostIds,
-    follows: fakeFollows,
-  );
+  readFakeEngagement() async =>
+      (liked: fakeLikedPostIds, saved: fakeSavedPostIds, follows: fakeFollows);
 
   @override
   Future<void> writeFakeLikedPostIds(List<String> ids) async =>

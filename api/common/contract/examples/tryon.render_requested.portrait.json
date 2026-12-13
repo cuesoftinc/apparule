@@ -1,0 +1,25 @@
+{
+  "type": "apparule.tryon.render_requested",
+  "version": "1.0",
+  "id": "00000000-0000-4000-8000-0000000a0205",
+  "request_id": "9cadebf0-1425-4304-b5c6-d7e8f9011223",
+  "produced_at": "2026-12-09T10:12:00Z",
+  "data": {
+    "job_id": "9cadebf0-1425-4304-b5c6-d7e8f9011223",
+    "purpose": "portrait",
+    "post_id": null,
+    "account_id": "1e2f3a4b-5c6d-4e7f-8091-a2b3c4d5e6f7",
+    "person": {
+      "kind": "photo",
+      "key": "apparule/local/captures/2f3a4b5c-6d7e-4f80-91a2-b3c4d5e6f7a8/front.jpg"
+    },
+    "garment_image_key": null,
+    "garment_glb_key": null,
+    "fabric_id": null,
+    "colour_id": null,
+    "colour_hex": null,
+    "measures": null,
+    "look": null,
+    "wearer": "male"
+  }
+}

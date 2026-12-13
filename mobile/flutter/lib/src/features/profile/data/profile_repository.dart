@@ -1,4 +1,6 @@
 import 'package:apparule/src/features/profile/domain/profile.dart';
+import 'package:apparule/src/features/reels/data/media_upload.dart'
+    show UploadSource;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'profile_repository.g.dart';
@@ -19,15 +21,43 @@ abstract class ProfileRepository {
     bool clearLocation = false,
   });
 
+  /// Sets the account photo from [photo], a square picture: uploads it as an
+  /// avatar, then saves its media id on the account. [onProgress] gets the
+  /// share sent (0 to 1) while it goes up. The account comes back with its
+  /// new `avatarUrl`.
+  Future<Profile> setAvatar(
+    UploadSource photo, {
+    void Function(double fraction)? onProgress,
+  });
+
+  /// Removes the account photo; the account shows its initials again.
+  Future<Profile> removeAvatar();
+
   /// A-10: persists the manual-entry field set — set once by the manual
   /// sheet's chooser, editable in Settings; never clearable back to null.
   Future<Profile> setMeasurementTemplate(MeasurementTemplate template);
+
+  /// R118: the body the 3D models show (Woman, Man or Unisex), asked once in
+  /// onboarding and changeable in Settings.
+  Future<Profile> setBodyChoice(BodyChoice choice);
+
+  /// The length unit the person picked, `cm` or `in`: the one the measurements
+  /// PDF is written in when an export names none.
+  Future<void> setMeasurementUnit(String unit);
+
+  /// The length unit saved on the account (`cm` or `in`); null until one is.
+  Future<String?> measurementUnit();
+
+  /// Saves the interface language (`en`, `fr`, `pt`, `sw` or `ar`) on the
+  /// account, so its notifications, push and emails are written in it. A
+  /// signed-out call is refused by the API and ignored.
+  Future<void> setLanguage(String code);
 
   /// B7 Notifications sub-screen — persists the per-event toggle set
   /// (MI-18 optimistic at the ViewModel; the PATCH /me analogue).
   Future<Profile> setNotificationPrefs(NotificationPrefs prefs);
 
-  /// B7 Privacy & consent sub-screen — AI-processing + nearby toggles.
+  /// B7 Privacy & consent sub-screen — nearby and model-training switches.
   Future<Profile> setPrivacyPrefs(PrivacyPrefs prefs);
 
   /// "Download my data" (B7 Account & data): the export bundle —

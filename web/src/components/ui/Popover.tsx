@@ -4,9 +4,11 @@
 // with-icon · contexts: PostCard ⋯ overflow (report/share), copy-link
 // (MI-9 desktop), recent-searches dropdown. Desktop popover; mobile
 // surfaces reuse rows inside a Sheet. Radix popover supplies behavior.
+import { Pressable } from "./Pressable";
 import * as RadixPopover from "@radix-ui/react-popover";
 import clsx from "clsx";
-import { type ComponentType, type ReactNode } from "react";
+import { type ReactNode } from "react";
+import type { IconComponent } from "@/components/icons";
 
 export interface PopoverProps {
   trigger: ReactNode;
@@ -15,6 +17,9 @@ export interface PopoverProps {
   align?: "start" | "center" | "end";
   /** Test/gallery hook. */
   defaultOpen?: boolean;
+  /** Controlled: the caller closes it when a row is chosen. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 export function Popover({
@@ -23,9 +28,15 @@ export function Popover({
   side = "bottom",
   align = "end",
   defaultOpen,
+  open,
+  onOpenChange,
 }: PopoverProps) {
   return (
-    <RadixPopover.Root defaultOpen={defaultOpen}>
+    <RadixPopover.Root
+      defaultOpen={defaultOpen}
+      open={open}
+      onOpenChange={onOpenChange}
+    >
       <RadixPopover.Trigger asChild>{trigger}</RadixPopover.Trigger>
       <RadixPopover.Portal>
         <RadixPopover.Content
@@ -50,8 +61,9 @@ export interface MenuItemProps {
   label: string;
   onSelect?: () => void;
   destructive?: boolean;
-  icon?: ComponentType<{ size?: number | string; className?: string }>;
+  icon?: IconComponent;
   disabled?: boolean;
+  testId?: string;
 }
 
 export function MenuItem({
@@ -60,22 +72,24 @@ export function MenuItem({
   destructive = false,
   icon: Icon,
   disabled,
+  testId,
 }: MenuItemProps) {
   return (
-    <button
+    <Pressable
       type="button"
       role="menuitem"
+      data-testid={testId}
       disabled={disabled}
       onClick={onSelect}
       data-destructive={destructive || undefined}
       className={clsx(
-        "flex w-full items-center gap-3 px-4 py-2.5 text-left text-body",
-        "hover:bg-border/30 disabled:opacity-50",
+        "flex w-full items-center gap-3 px-4 py-2.5 text-start text-body",
+        "transition-colors duration-120 ease-standard hover:bg-border/30 active:bg-pressed disabled:opacity-50",
         destructive ? "text-error" : "text-text",
       )}
     >
       {Icon ? <Icon size={18} className="shrink-0" /> : null}
       {label}
-    </button>
+    </Pressable>
   );
 }

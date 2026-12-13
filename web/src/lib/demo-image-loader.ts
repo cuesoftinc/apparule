@@ -13,7 +13,7 @@
 // untouched — the browser then treats every srcset candidate as the same URL.
 
 /** Variant width buckets — keep in sync with scripts/generate-demo-image-variants.mjs. */
-const VARIANT_WIDTHS = [128, 384, 640, 960];
+export const VARIANT_WIDTHS = [128, 384, 640, 960];
 
 export default function demoImageLoader({
   src,

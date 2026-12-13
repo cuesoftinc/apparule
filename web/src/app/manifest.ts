@@ -3,24 +3,24 @@ import type { MetadataRoute } from "next";
 // Web app manifest (SEO plumbing): installability identity served at
 // /manifest.webmanifest, linked automatically from every route's <head>.
 // Identity mirrors the home metadata (page.tsx); colors are the design.md §2
-// light tokens — `bg` #ffffff, `accent-start` #e1306c (light-primary
-// product; manifest colors can't bind CSS vars, so the hexes mirror
-// src/design/tokens.css and must move with it). Icons are the committed
-// set: the multi-size favicon.ico plus the 180×180 apple-icon.png.
+// Story brand ground and accent — Mist #EEF1F6 and Violet #6D5BE8
+// (design.md §2; manifest colors can't bind CSS vars, so the hexes are
+// quoted by value). Icons are the committed set: the multi-size
+// favicon.ico plus the 180×180 apple-icon.png.
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Apparule — Two photos. A perfect fit.",
     short_name: "Apparule",
     description:
-      "Apparule turns two phone photos into a complete, private body-measurement profile. Commission Lagos designers who sew to your measurements — no size charts, no guesswork.",
+      "Apparule turns two phone photos into a complete, private body-measurement profile. Commission designers who sew to your measurements — no size charts, no guesswork.",
     start_url: "/",
     display: "standalone",
-    background_color: "#ffffff",
-    theme_color: "#e1306c",
+    background_color: "#EEF1F6",
+    theme_color: "#6D5BE8",
     icons: [
       {
         src: "/favicon.ico",
-        sizes: "16x16 32x32 48x48 256x256",
+        sizes: "16x16 32x32 48x48",
         type: "image/x-icon",
       },
       {

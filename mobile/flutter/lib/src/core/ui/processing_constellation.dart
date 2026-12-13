@@ -1,8 +1,12 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The Figma `ProcessingConstellation` set's `state` axis (64:748).
 enum ProcessingState { processing, success, failed }
@@ -39,16 +43,20 @@ class ProcessingConstellation extends StatelessWidget {
     final typography = theme.extension<AppTypography>()!;
 
     final (IconData? icon, Color statusColor, String status) = switch (state) {
-      ProcessingState.processing => (null, colors.text2, 'Measuring…'),
+      ProcessingState.processing => (
+        null,
+        colors.text2,
+        context.l10n.captureProcessingTitle,
+      ),
       ProcessingState.success => (
-        LucideIcons.check,
+        AppIcons.check,
         colors.success,
-        'Done',
+        context.l10n.measureStatusDone,
       ),
       ProcessingState.failed => (
-        LucideIcons.x,
+        AppIcons.close,
         colors.error,
-        "Couldn't measure — retake",
+        context.l10n.measureStatusFailed,
       ),
     };
 
@@ -62,10 +70,9 @@ class ProcessingConstellation extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: <Widget>[
-                const ColoredBox(color: Color(0xFF000000)),
+                const ColoredBox(color: AppFixedColors.mediaBlack),
                 if (image != null)
-                  // Paint-level opacity (not an Opacity layer) so the dim
-                  // survives alchemist's blocked-text golden pass.
+                  // Paint-level opacity (not an Opacity layer).
                   Image(
                     image: image!,
                     fit: BoxFit.cover,
@@ -88,7 +95,7 @@ class ProcessingConstellation extends StatelessWidget {
           ),
         ),
         if (showStatus) ...<Widget>[
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpaceTokens.s8),
           Semantics(
             liveRegion: true,
             child: Row(
@@ -96,8 +103,14 @@ class ProcessingConstellation extends StatelessWidget {
               children: <Widget>[
                 if (icon != null)
                   Padding(
-                    padding: const EdgeInsets.only(right: 4),
-                    child: Icon(icon, size: 14, color: statusColor),
+                    padding: const EdgeInsetsDirectional.only(
+                      end: AppSpaceTokens.s4,
+                    ),
+                    child: Icon(
+                      icon,
+                      size: AppIconTokens.tiny,
+                      color: statusColor,
+                    ),
                   ),
                 Flexible(
                   child: Text(

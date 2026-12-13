@@ -1,0 +1,13 @@
+/// The public links the app shares; each opens in the app when it is
+/// installed (universal and app links) and on the web otherwise.
+const String kShareOrigin = 'https://apparule.cuesoft.io';
+
+String postShareLink(String postId) => '$kShareOrigin/p/$postId';
+
+String reelShareLink(String reelId) => '$kShareOrigin/reels/$reelId';
+
+String profileShareLink(String username) => '$kShareOrigin/u/$username';
+
+String storyShareLink(String username) => '$kShareOrigin/stories/$username';
+
+String eventShareLink(String eventId) => '$kShareOrigin/e/$eventId';

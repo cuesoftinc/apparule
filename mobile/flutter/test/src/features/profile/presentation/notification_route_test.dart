@@ -13,9 +13,9 @@ void main() {
   AppNotification notification(NotificationKind kind) => AppNotification(
     id: 'ntf-test',
     kind: kind,
-    payloadRef: kind.isOrderKind ? 'ord-1033' : 'post-asooke-set',
+    payloadRef: kind.isOrderKind ? 'ord-1033' : 'post-ytc-ankara-bomber',
     text: 'test',
-    actorUsername: 'amara.designs',
+    actorUsername: 'maisonadaora',
     createdAt: DateTime.utc(2026, 7, 22, 12),
   );
 
@@ -36,18 +36,85 @@ void main() {
         expect(route, isA<EarningsRoute>());
         expect(route, isNot(isA<OrderDetailRoute>()));
       },
+      // Payouts turning on opens the payout screen.
+      NotificationKind.payoutReady: (route) {
+        expect(route, isA<PayoutAccountRoute>());
+      },
       NotificationKind.follow: (route) {
         route as PublicProfileRoute;
-        expect(route.username, 'amara.designs');
+        expect(route.username, 'maisonadaora');
       },
       NotificationKind.comment: (route) {
         route as PostDetailRoute;
-        expect(route.id, 'post-asooke-set');
+        expect(route.id, 'post-ytc-ankara-bomber');
       },
       NotificationKind.like: (route) {
         route as PostDetailRoute;
-        expect(route.id, 'post-asooke-set');
+        expect(route.id, 'post-ytc-ankara-bomber');
       },
+      // The messaging kinds open the chat the payload names.
+      for (final kind in <NotificationKind>[
+        NotificationKind.storyReply,
+        NotificationKind.message,
+        NotificationKind.messageRequest,
+      ])
+        kind: (route) {
+          route as ChatRoute;
+          expect(route.id, 'post-ytc-ankara-bomber');
+        },
+      NotificationKind.eventReminder: (route) {
+        route as EventRoute;
+        expect(route.id, 'post-ytc-ankara-bomber');
+      },
+      NotificationKind.liveStarted: (route) {
+        route as LiveViewerRoute;
+        expect(route.id, 'post-ytc-ankara-bomber');
+      },
+      // The ad kinds open the campaign the payload names.
+      for (final kind in <NotificationKind>[
+        NotificationKind.adReview,
+        NotificationKind.adBudgetUsed,
+        NotificationKind.adEnded,
+      ])
+        kind: (route) {
+          route as AdsCampaignRoute;
+          expect(route.id, 'post-ytc-ankara-bomber');
+        },
+      // A parent's answer, or an expired link, opens Parent Approval.
+      for (final kind in <NotificationKind>[
+        NotificationKind.parentConsentApproved,
+        NotificationKind.parentConsentDeclined,
+        NotificationKind.parentConsentExpired,
+      ])
+        kind: (route) => expect(route, isA<ParentApprovalRoute>()),
+      // A designer's request or stop opens Measurement Sharing (R5).
+      for (final kind in <NotificationKind>[
+        NotificationKind.measurementShareRequest,
+        NotificationKind.measurementShareRevoked,
+      ])
+        kind: (route) => expect(route, isA<MeasurementSharingRoute>()),
+      // A report decision opens Help and Support.
+      NotificationKind.reportUpdate: (route) {
+        expect(route, isA<HelpSupportRoute>());
+      },
+      // A wholesale order, or its answer, opens the order; a sample request,
+      // or its answer, opens the request.
+      for (final kind in <NotificationKind>[
+        NotificationKind.wholesaleOrder,
+        NotificationKind.wholesaleOrderDecision,
+      ])
+        kind: (route) {
+          route as WholesaleOrderRoute;
+          expect(route.id, 'post-ytc-ankara-bomber');
+        },
+      for (final kind in <NotificationKind>[
+        NotificationKind.sampleRequest,
+        NotificationKind.sampleDecision,
+      ])
+        kind: (route) {
+          route as SampleRequestRoute;
+          expect(route.id, 'post-ytc-ankara-bomber');
+        },
     };
 
     expect(

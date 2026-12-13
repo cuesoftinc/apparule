@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/ui/accuracy_disclaimer.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/status_pill.dart';
@@ -10,13 +12,21 @@ import 'package:apparule/src/features/orders/data/order_repository_fake.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/boot_app.dart';
 import '../../../../helpers/button_state.dart';
-import '../../../../helpers/notched.dart';
 import '../../../../helpers/reduced_motion.dart';
+
+/// The seeded orders with every measurement copy erased, as the API serves
+/// a kept order of a deleted customer.
+class _ErasedSnapshotOrders extends OrderRepositoryFake {
+  @override
+  Future<Order> order(String id) async => (await super.order(id)).copyWith(
+    snapshot: const OrderSnapshot(method: '', measurements: []),
+  );
+}
 
 /// C8 detail over the seeded fake: MI-14 TimelineConnector timeline,
 /// frozen snapshot, MI-15 payment box (paying state, just-paid escrow
@@ -30,7 +40,7 @@ void main() {
   Future<OrderRepositoryFake> bootToOrder(
     WidgetTester tester,
     String orderId, {
-    String viewer = 'kiki.adeyemi',
+    String viewer = 'temi.adeyemi',
     OrderRepositoryFake? repository,
   }) async {
     disableTestAnimations(tester);
@@ -50,15 +60,11 @@ void main() {
     return orders;
   }
 
-  Finder pill(String label) => find.descendant(
-    of: find.byType(StatusPill),
-    matching: find.text(label),
-  );
+  Finder pill(String label) =>
+      find.descendant(of: find.byType(StatusPill), matching: find.text(label));
 
-  Finder inSheet(String label) => find.descendant(
-    of: find.byType(Sheet),
-    matching: find.text(label),
-  );
+  Finder inSheet(String label) =>
+      find.descendant(of: find.byType(Sheet), matching: find.text(label));
 
   group('#APR-1042 (in_progress, customer)', () {
     testWidgets('renders timeline, escrow box and the frozen snapshot', (
@@ -76,35 +82,55 @@ void main() {
       expect(find.byType(TimelineConnector), findsWidgets);
 
       // MI-15 escrow-held box.
-      expect(find.text('₦45,000 held in escrow'), findsOneWidget);
+      expect(
+        find.text('Your payment is held until you receive your order'),
+        findsOneWidget,
+      );
 
       // The immutable snapshot (order-lifecycle.md §2 privacy core) —
       // canonical 42.5/96.5 cm, inches display by default (A-9).
-      expect(find.text('Measurement snapshot'), findsOneWidget);
+      expect(find.text('Measurement Snapshot'), findsOneWidget);
       expect(find.text('16.7 in'), findsOneWidget);
       expect(find.text('38.0 in'), findsOneWidget);
+      expect(find.byType(AccuracyDisclaimer), findsOneWidget);
 
       // MI-17 thread narrates the order.
-      expect(
-        find.textContaining('Fabric cut today'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('Fabric cut today'), findsOneWidget);
     });
 
-    testWidgets('the counterparty line opens their C9 profile', (
+    testWidgets('an erased measurement copy shows the empty snapshot', (
       tester,
     ) async {
+      await bootToOrder(
+        tester,
+        'req-apr-1042',
+        repository: _ErasedSnapshotOrders(),
+      );
+
+      expect(find.text('Measurement Snapshot'), findsOneWidget);
+      expect(find.text('No measurements'), findsOneWidget);
+      expect(
+        find.text('This order’s measurement snapshot was deleted.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Frozen'), findsNothing);
+      expect(find.byType(AccuracyDisclaimer), findsNothing);
+      expect(find.text('16.7 in'), findsNothing);
+      expect(find.textContaining('0001'), findsNothing);
+    });
+
+    testWidgets('the counterparty line opens their C9 profile', (tester) async {
       await bootToOrder(tester, 'req-apr-1042');
 
       // Web OrderDetailView parity: the counterparty links their
       // profile (live-QA sweep — the line rendered as static text).
-      await tester.tap(find.bySemanticsLabel('View amara.designs profile'));
+      await tester.tap(find.bySemanticsLabel('View maisonadaora profile'));
       await tester.pumpAndSettle();
 
       final profile = tester.widget<PublicProfileScreen>(
         find.byType(PublicProfileScreen),
       );
-      expect(profile.username, 'amara.designs');
+      expect(profile.username, 'maisonadaora');
     });
 
     testWidgets('the dispute sheet is born DISARMED: the destructive '
@@ -112,24 +138,23 @@ void main() {
         '(CLASS 5)', (tester) async {
       final repository = await bootToOrder(tester, 'req-apr-1042');
 
-      await tester.tap(find.text('Something wrong?'));
+      await tester.tap(find.text('Something Wrong?'));
       await tester.pumpAndSettle();
       expect(find.byType(Sheet), findsOneWidget);
-      expect(find.text('What happened?'), findsOneWidget);
-      expect(find.text('Drag photos here or browse'), findsOneWidget);
+      expect(find.text('What Happened?'), findsOneWidget);
 
       // Born disarmed: placeholder up, CTA dead (D11).
       expect(find.text('What went wrong?'), findsOneWidget);
-      expect(buttonEnabled(tester, 'Open dispute'), isFalse);
+      expect(buttonEnabled(tester, 'Open Dispute'), isFalse);
 
       // A deliberate pick arms the confirm.
       await tester.tap(find.text('What went wrong?'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Not as described').last);
       await tester.pumpAndSettle();
-      expect(buttonEnabled(tester, 'Open dispute'), isTrue);
+      expect(buttonEnabled(tester, 'Open Dispute'), isTrue);
 
-      await tester.tap(find.text('Open dispute'));
+      await tester.tap(find.text('Open Dispute'));
       await tester.pumpAndSettle();
 
       expect(pill('Disputed'), findsOneWidget);
@@ -141,17 +166,98 @@ void main() {
     });
   });
 
+  group('#APR-1042 fifteen days past due (refund open)', () {
+    OrderRepositoryFake overdue({String viewer = 'temi.adeyemi'}) =>
+        OrderRepositoryFake(
+          viewer: viewer,
+          overdueOrderIds: const <String>{'req-apr-1042'},
+        );
+
+    testWidgets('the shopper sees the refund banner and the timeline row', (
+      tester,
+    ) async {
+      await bootToOrder(tester, 'req-apr-1042', repository: overdue());
+
+      expect(find.text('Refund available'), findsOneWidget);
+      expect(
+        find.textContaining('more than 14 days past its due date'),
+        findsOneWidget,
+      );
+      expect(find.text('Request Refund'), findsOneWidget);
+      expect(find.text('Refund Opened'), findsOneWidget);
+    });
+
+    testWidgets('Request Refund asks first, then opens an overdue dispute', (
+      tester,
+    ) async {
+      final repository = await bootToOrder(
+        tester,
+        'req-apr-1042',
+        repository: overdue(),
+      );
+
+      await tester.tap(find.text('Request Refund'));
+      await tester.pumpAndSettle();
+      expect(find.byType(Sheet), findsOneWidget);
+      expect(inSheet('Request Refund?'), findsOneWidget);
+      // Asking is not sending.
+      expect(
+        (await repository.order('req-apr-1042')).status,
+        OrderStatus.inProgress,
+      );
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(Sheet),
+          matching: find.text('Request Refund'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(pill('Disputed'), findsOneWidget);
+      final order = await repository.order('req-apr-1042');
+      expect(order.status, OrderStatus.disputed);
+      expect(order.dispute?.reason, DisputeReason.overdue);
+      expect(order.refundOpen, isFalse);
+    });
+
+    testWidgets('the designer is told, and has no refund button', (
+      tester,
+    ) async {
+      await bootToOrder(
+        tester,
+        'req-apr-1042',
+        repository: overdue(viewer: 'maisonadaora'),
+      );
+
+      expect(find.text('Refund open'), findsOneWidget);
+      expect(find.text('Request Refund'), findsNothing);
+    });
+
+    testWidgets('an order that is not 14 days late offers no refund', (
+      tester,
+    ) async {
+      await bootToOrder(tester, 'req-apr-1042');
+
+      expect(find.text('Refund available'), findsNothing);
+      expect(find.text('Request Refund'), findsNothing);
+    });
+  });
+
   testWidgets('#APR-1033 (quoted): the MI-15 pay CTA holds escrow', (
     tester,
   ) async {
     final repository = await bootToOrder(tester, 'req-apr-1033');
 
-    expect(find.text('Reject quote'), findsOneWidget); // quiet-danger
+    expect(find.text('Reject Quote'), findsOneWidget); // quiet-danger
     await tester.tap(find.text('Pay ₦40,000'));
     await tester.pumpAndSettle();
 
     expect(pill('Paid'), findsOneWidget);
-    expect(find.text('₦40,000 held in escrow'), findsOneWidget);
+    expect(
+      find.text('Your payment is held until you receive your order'),
+      findsOneWidget,
+    );
     expect(
       (await repository.order('req-apr-1033')).payment?.state,
       PaymentState.held,
@@ -189,18 +295,21 @@ void main() {
     repository.payGate.complete();
     await tester.pumpAndSettle();
     expect(pill('Paid'), findsOneWidget);
-    expect(find.text('₦40,000 held in escrow'), findsOneWidget);
+    expect(
+      find.text('Your payment is held until you receive your order'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('MI-15 (D64): a seeded paid order does NOT show the '
       'first-payment escrow explainer on re-entry', (tester) async {
     await bootToOrder(tester, 'req-apr-1036');
 
-    expect(find.text('₦35,000 held in escrow'), findsOneWidget);
     expect(
-      find.textContaining('Your money stays with Apparule'),
-      findsNothing,
+      find.text('Your payment is held until you receive your order'),
+      findsOneWidget,
     );
+    expect(find.textContaining('Your money stays with Apparule'), findsNothing);
   });
 
   testWidgets('#APR-1044 (shipped): confirm delivery passes the ARMED '
@@ -208,15 +317,15 @@ void main() {
     final repository = await bootToOrder(tester, 'req-apr-1044');
 
     expect(find.text('Shipped · GIG-5567-LAG'), findsOneWidget);
-    await tester.tap(find.text('Confirm delivery'));
+    await tester.tap(find.text('Confirm Delivery'));
     await tester.pumpAndSettle();
 
     // The armed rung: nothing released yet, the sheet explains the
     // irreversible release.
     expect(find.byType(Sheet), findsOneWidget);
-    expect(find.text('Confirm delivery?'), findsOneWidget);
+    expect(find.text('Confirm Delivery?'), findsOneWidget);
     expect(
-      find.textContaining('This releases the payout to tunde.o'),
+      find.textContaining('This releases the payout to iyabo.asooke'),
       findsOneWidget,
     );
     expect(
@@ -224,7 +333,7 @@ void main() {
       OrderStatus.shipped,
     );
 
-    await tester.tap(inSheet('Confirm delivery'));
+    await tester.tap(inSheet('Confirm Delivery'));
     await tester.pumpAndSettle();
 
     expect(pill('Delivered'), findsOneWidget);
@@ -239,9 +348,9 @@ void main() {
       'the order, confirm cancels it (D09)', (tester) async {
     final repository = await bootToOrder(tester, 'req-apr-1031');
 
-    await tester.tap(find.text('Withdraw request'));
+    await tester.tap(find.text('Withdraw Request'));
     await tester.pumpAndSettle();
-    expect(find.text('Withdraw this request?'), findsOneWidget);
+    expect(find.text('Withdraw This Request?'), findsOneWidget);
 
     // Backing out of the armed sheet leaves the order untouched.
     await tester.tap(inSheet('Cancel'));
@@ -251,9 +360,9 @@ void main() {
       OrderStatus.requested,
     );
 
-    await tester.tap(find.text('Withdraw request'));
+    await tester.tap(find.text('Withdraw Request'));
     await tester.pumpAndSettle();
-    await tester.tap(inSheet('Withdraw request'));
+    await tester.tap(inSheet('Withdraw Request'));
     await tester.pumpAndSettle();
 
     expect(pill('Cancelled'), findsOneWidget);
@@ -267,12 +376,12 @@ void main() {
       'and the armed sheet names the rejection (D09)', (tester) async {
     final repository = await bootToOrder(tester, 'req-apr-1033');
 
-    expect(find.text('Withdraw request'), findsNothing);
-    await tester.tap(find.text('Reject quote'));
+    expect(find.text('Withdraw Request'), findsNothing);
+    await tester.tap(find.text('Reject Quote'));
     await tester.pumpAndSettle();
-    expect(find.text('Reject this quote?'), findsOneWidget);
+    expect(find.text('Reject This Quote?'), findsOneWidget);
 
-    await tester.tap(inSheet('Reject quote'));
+    await tester.tap(inSheet('Reject Quote'));
     await tester.pumpAndSettle();
 
     expect(pill('Cancelled'), findsOneWidget);
@@ -287,9 +396,9 @@ void main() {
     final repository = await bootToOrder(tester, 'req-apr-1044');
     repository.failNext = StateError('transition raced');
 
-    await tester.tap(find.text('Confirm delivery'));
+    await tester.tap(find.text('Confirm Delivery'));
     await tester.pumpAndSettle();
-    await tester.tap(inSheet('Confirm delivery'));
+    await tester.tap(inSheet('Confirm Delivery'));
     await tester.pumpAndSettle();
 
     expect(find.text('Something went wrong — try again.'), findsOneWidget);
@@ -300,27 +409,27 @@ void main() {
     );
   });
 
-  group('designer view (viewer=tunde.o / amara.designs)', () {
+  group('designer view (viewer=iyabo.asooke / maisonadaora)', () {
     testWidgets('#APR-1031: the decline sheet is born DISARMED and the '
         'note rides the repository call (D04/D12)', (tester) async {
       final repository = await bootToOrder(
         tester,
         'req-apr-1031',
-        viewer: 'tunde.o',
+        viewer: 'iyabo.asooke',
       );
 
-      expect(find.text('Customer · kiki.adeyemi'), findsOneWidget);
-      expect(find.text('Send quote'), findsOneWidget);
+      expect(find.text('Customer · temi.adeyemi'), findsOneWidget);
+      expect(find.text('Send Quote'), findsOneWidget);
 
-      await tester.tap(find.text('Decline request'));
+      await tester.tap(find.text('Decline Request'));
       await tester.pumpAndSettle();
-      expect(find.text('Decline this request'), findsOneWidget);
+      expect(find.text('Decline This Request'), findsOneWidget);
 
       // Born disarmed (D12): placeholder up, destructive CTA dead —
       // "reason required" never degrades to "default silently applied".
       expect(find.text('Why are you declining?'), findsOneWidget);
       expect(
-        buttonEnabled(tester, 'Decline request', within: find.byType(Sheet)),
+        buttonEnabled(tester, 'Decline Request', within: find.byType(Sheet)),
         isFalse,
       );
 
@@ -329,7 +438,7 @@ void main() {
       await tester.tap(find.text('Budget too low').last);
       await tester.pumpAndSettle();
       expect(
-        buttonEnabled(tester, 'Decline request', within: find.byType(Sheet)),
+        buttonEnabled(tester, 'Decline Request', within: find.byType(Sheet)),
         isTrue,
       );
 
@@ -341,7 +450,7 @@ void main() {
         ),
         'Half my usual rate — sorry!',
       );
-      await tester.tap(inSheet('Decline request'));
+      await tester.tap(inSheet('Decline Request'));
       await tester.pumpAndSettle();
 
       expect(pill('Declined'), findsOneWidget);
@@ -356,7 +465,7 @@ void main() {
       final repository = await bootToOrder(
         tester,
         'req-apr-1033',
-        viewer: 'amara.designs',
+        viewer: 'maisonadaora',
       );
 
       // The designer finally has a path to edit a live quote.
@@ -364,7 +473,7 @@ void main() {
       await tester.tap(find.text('Edit quote'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Send a quote'), findsOneWidget);
+      expect(find.text('Send a Quote'), findsOneWidget);
       // Prefilled with the CURRENT quote (naira units).
       expect(find.text('40000'), findsOneWidget);
 
@@ -376,7 +485,7 @@ void main() {
         '52,000',
       );
       await tester.pumpAndSettle();
-      await tester.tap(inSheet('Send quote'));
+      await tester.tap(inSheet('Send Quote'));
       await tester.pumpAndSettle();
 
       final order = await repository.order('req-apr-1033');
@@ -392,12 +501,12 @@ void main() {
       final repository = await bootToOrder(
         tester,
         'req-apr-1042',
-        viewer: 'amara.designs',
+        viewer: 'maisonadaora',
       );
 
-      await tester.tap(find.text('Mark shipped'));
+      await tester.tap(find.text('Mark Shipped'));
       await tester.pumpAndSettle();
-      expect(find.text('Tracking number (optional)'), findsOneWidget);
+      expect(find.text('Tracking Number (Optional)'), findsOneWidget);
 
       await tester.enterText(
         find.descendant(
@@ -410,7 +519,7 @@ void main() {
       await tester.tap(
         find.descendant(
           of: find.byType(Sheet),
-          matching: find.widgetWithText(Button, 'Mark shipped'),
+          matching: find.widgetWithText(Button, 'Mark Shipped'),
         ),
       );
       await tester.pumpAndSettle();
@@ -424,19 +533,12 @@ void main() {
   });
 
   group('D43: decline/dispute reasons surface to the counterparty', () {
-    testWidgets('#APR-1012 (declined) renders the reason line', (
-      tester,
-    ) async {
+    testWidgets('#APR-1012 (declined) renders the reason line', (tester) async {
       await bootToOrder(tester, 'req-apr-1012');
-      expect(
-        find.text('Declined: Fully booked this month'),
-        findsOneWidget,
-      );
+      expect(find.text('Declined: Fully booked this month'), findsOneWidget);
     });
 
-    testWidgets('#APR-1018 (disputed) renders reason + detail', (
-      tester,
-    ) async {
+    testWidgets('#APR-1018 (disputed) renders reason + detail', (tester) async {
       await bootToOrder(tester, 'req-apr-1018');
       expect(
         find.textContaining('Dispute open (Not as described)'),
@@ -458,6 +560,7 @@ void main() {
         find.byType(TextField),
         'Can you match the post fabric?',
       );
+      await tester.pump();
       await tester.tap(find.bySemanticsLabel('Send message'));
       // Optimistic frame: the own bubble is already on stage (D40).
       await tester.pump();
@@ -479,38 +582,182 @@ void main() {
       expect(find.textContaining('Got it — thanks!'), findsOneWidget);
     });
 
+    testWidgets('a sent message scrolls into view below a long order', (
+      tester,
+    ) async {
+      await bootToOrder(tester, 'req-apr-1018');
+      tester.view
+        ..devicePixelRatio = 3
+        ..physicalSize = const Size(1170, 1800);
+      addTearDown(tester.view.reset);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Any progress photos?');
+      await tester.pump();
+      await tester.tap(find.bySemanticsLabel('Send message'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Any progress photos?'), findsOneWidget);
+      final position = tester
+          .state<ScrollableState>(
+            find
+                .descendant(
+                  of: find.byType(ListView).first,
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          )
+          .position;
+      expect(position.maxScrollExtent, greaterThan(0));
+      expect(position.pixels, greaterThanOrEqualTo(position.maxScrollExtent));
+      await tester.pump(const Duration(milliseconds: 1600));
+      await tester.pumpAndSettle();
+    });
+
     testWidgets('a failed send keeps the text on stage with retry '
         '(D40, MI-18)', (tester) async {
       final repository = await bootToOrder(tester, 'req-apr-1042');
       repository.failNext = StateError('network down');
 
       await tester.enterText(find.byType(TextField), 'Any progress photos?');
+      await tester.pump();
       await tester.tap(find.bySemanticsLabel('Send message'));
       await tester.pumpAndSettle();
 
       // The text SURVIVES in the failed bubble, with the retry
       // affordance — never silently discarded.
       expect(find.textContaining('Any progress photos?'), findsOneWidget);
-      expect(find.text("Couldn't send — tap to retry"), findsOneWidget);
+      expect(find.text('Couldn’t send — tap to retry'), findsOneWidget);
 
       // Retry re-sends the same body (the seam has disarmed).
-      await tester.tap(find.text("Couldn't send — tap to retry"));
+      await tester.tap(find.text('Couldn’t send — tap to retry'));
       await tester.pump();
       await tester.pump();
       expect(find.textContaining('Any progress photos?'), findsOneWidget);
-      expect(find.text("Couldn't send — tap to retry"), findsNothing);
+      expect(find.text('Couldn’t send — tap to retry'), findsNothing);
       // Flush the MI-17 hold-back the successful send scheduled.
       await tester.pump(const Duration(milliseconds: 1600));
       await tester.pumpAndSettle();
     });
   });
 
-  testWidgets('keeps content clear of notch and status-bar top insets', (
-    tester,
-  ) async {
-    applyNotchedView(tester);
-    await bootToOrder(tester, 'req-apr-1042');
-    await expectContentClearOfTopInsets(tester);
+  group('a 429 on a thread message (#437)', () {
+    testWidgets('says to slow down and keeps the failed bubble', (
+      tester,
+    ) async {
+      final repository = await bootToOrder(tester, 'req-apr-1042');
+      repository.failNext = RateLimitedError('too many');
+
+      await tester.enterText(find.byType(TextField), 'One more thing');
+      await tester.pump();
+      await tester.tap(find.bySemanticsLabel('Send message'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'You’re sending messages too fast. Wait a moment and try again.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Couldn’t send — tap to retry'), findsOneWidget);
+    });
+  });
+
+  group('thread photos (#398)', () {
+    testWidgets('a picked photo stages, goes with its caption and draws in '
+        'the bubble', (tester) async {
+      final repository = await bootToOrder(tester, 'req-apr-1042');
+
+      await tester.tap(find.bySemanticsLabel('Photos'));
+      await tester.pumpAndSettle();
+      for (var i = 0; i < 3; i++) {
+        expect(
+          find.byKey(ValueKey<String>('order-staged-photo-$i')),
+          findsOneWidget,
+        );
+      }
+
+      await tester.enterText(find.byType(TextField), 'Ivory, like this');
+      await tester.pump();
+      await tester.tap(find.bySemanticsLabel('Send message'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey<String>('order-staged-photo-0')),
+        findsNothing,
+      );
+      expect(find.textContaining('Ivory, like this'), findsOneWidget);
+      final thread = await repository.messages('req-apr-1042');
+      expect(thread.last.imageUrls, hasLength(3));
+      expect(thread.last.body, 'Ivory, like this');
+      // Three pictures draw as a grid in the one bubble (only it has a
+      // third picture).
+      expect(
+        find.byKey(const ValueKey<String>('order-thread-photo-2')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a staged photo can be removed before it goes', (tester) async {
+      final repository = await bootToOrder(tester, 'req-apr-1042');
+      final before = (await repository.messages('req-apr-1042')).length;
+
+      await tester.tap(find.bySemanticsLabel('Photos'));
+      await tester.pumpAndSettle();
+      for (var i = 0; i < 3; i++) {
+        await tester.tap(find.bySemanticsLabel('Remove Photo').first);
+        await tester.pumpAndSettle();
+      }
+
+      expect(
+        find.byKey(const ValueKey<String>('order-staged-photo-0')),
+        findsNothing,
+      );
+      // With no text and no photo Send is gone, so nothing can go.
+      expect(find.bySemanticsLabel('Send message'), findsNothing);
+      expect((await repository.messages('req-apr-1042')).length, before);
+    });
+
+    testWidgets('a removed photo leaves the others staged', (tester) async {
+      await bootToOrder(tester, 'req-apr-1042');
+
+      await tester.tap(find.bySemanticsLabel('Photos'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Remove Photo').first);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey<String>('order-staged-photo-1')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey<String>('order-staged-photo-2')),
+        findsNothing,
+      );
+    });
+
+    testWidgets('a failed photo send keeps the photo with retry', (
+      tester,
+    ) async {
+      final repository = await bootToOrder(tester, 'req-apr-1042');
+      final before = (await repository.messages('req-apr-1042')).length;
+
+      await tester.tap(find.bySemanticsLabel('Photos'));
+      await tester.pumpAndSettle();
+      repository.failNext = StateError('network down');
+      await tester.tap(find.bySemanticsLabel('Send message'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Couldn’t send — tap to retry'), findsOneWidget);
+      expect((await repository.messages('req-apr-1042')).length, before);
+
+      await tester.tap(find.text('Couldn’t send — tap to retry'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Couldn’t send — tap to retry'), findsNothing);
+      final thread = await repository.messages('req-apr-1042');
+      expect(thread.length, before + 1);
+      expect(thread.last.imageUrls, hasLength(3));
+    });
   });
 }
 

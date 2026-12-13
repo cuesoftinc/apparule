@@ -9,6 +9,13 @@
       "pose": "front"
     },
     {
+      "id": "pass_height_suspect",
+      "label": "Pass — results do not fit the typed height",
+      "metrics": {},
+      "height_suspect": true,
+      "pose": "front"
+    },
+    {
       "id": "qc_undecodable_image",
       "label": "QC fail — undecodable image",
       "metrics": {
@@ -93,6 +100,14 @@
       "label": "QC fail — too far (body 28% of frame < 40%)",
       "metrics": {
         "body_height_fraction": 0.28
+      },
+      "pose": "front"
+    },
+    {
+      "id": "qc_not_measurable",
+      "label": "Estimator refusal — arms near level with the shoulders (89° > 80° ceiling)",
+      "metrics": {
+        "arm_angle_degrees": 89
       },
       "pose": "front"
     },

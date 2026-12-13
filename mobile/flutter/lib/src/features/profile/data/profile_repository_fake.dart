@@ -1,7 +1,11 @@
+import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/fail_next_seam.dart';
 import 'package:apparule/src/core/data/seed_json.dart';
+import 'package:apparule/src/core/sample/sample_people.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
+import 'package:apparule/src/features/reels/data/media_upload.dart'
+    show UploadSource;
 import 'package:flutter/services.dart';
 
 /// Seed-backed fake (mobile-implementation.md §6): the me.json account
@@ -10,12 +14,27 @@ import 'package:flutter/services.dart';
 /// request all persist for the provider's keepAlive lifetime, so the B7
 /// banner state survives navigation the way the web mock's PATCH does.
 class ProfileRepositoryFake with FailNextSeam implements ProfileRepository {
-  ProfileRepositoryFake({AssetBundle? bundle, DateTime Function()? now})
+  ProfileRepositoryFake({
+    AssetBundle? bundle,
+    DateTime Function()? now,
+    this.viewer,
+    this.teen = false,
+  })
     // Instance-scoped bundle, never the global rootBundle — its string
     // cache pins futures to the zone that first loaded them, which
     // deadlocks later widget tests (C6 wave finding).
     : _bundle = bundle ?? PlatformAssetBundle(),
-      _now = now ?? DateTime.now;
+       _now = now ?? DateTime.now;
+
+  /// The signed-in sample person (the TEST_MODE persona). When it is not
+  /// the seed account, the account keeps the seed's settings and takes the
+  /// person's own name, avatar, bio and city, so the designer persona's own
+  /// profile is the designer's, not the shopper's.
+  final String? viewer;
+
+  /// Makes the account a 13 to 17 one (tests and previews), whatever the
+  /// seed says.
+  final bool teen;
 
   static const String _meAsset = 'assets/seed/dev/me.json';
 
@@ -71,7 +90,7 @@ class ProfileRepositoryFake with FailNextSeam implements ProfileRepository {
           ),
           _ => const NotificationPrefs(),
         },
-        // A-10: the seed carries the template (web seed parity — kiki is
+        // A-10: the seed carries the template (web seed parity — temi is
         // "women"); tests override to null to reach the chooser.
         measurementTemplate: switch (me['measurement_template']) {
           'women' => MeasurementTemplate.women,
@@ -80,9 +99,10 @@ class ProfileRepositoryFake with FailNextSeam implements ProfileRepository {
         },
         privacyPrefs: switch (me['privacy_prefs']) {
           final Map<String, dynamic> prefs => PrivacyPrefs(
-            aiProcessing: prefs['ai_processing'] as bool? ?? true,
             nearbyRecommendations:
                 prefs['nearby_recommendations'] as bool? ?? true,
+            modelTraining: prefs['model_training'] as bool? ?? false,
+            shareLinks: prefs['share_links'] as bool? ?? false,
           ),
           _ => const PrivacyPrefs(),
         },
@@ -92,14 +112,31 @@ class ProfileRepositoryFake with FailNextSeam implements ProfileRepository {
             ConsentRecord(
               document: (entry as Map<String, dynamic>)['document'] as String,
               version: entry['version'] as String,
-              acceptedAt: seedDaysAgo(
-                now,
-                entry['accepted_days_ago'] as num,
-              ),
+              acceptedAt: seedDaysAgo(now, entry['accepted_days_ago'] as num),
             ),
         ],
         deletionPending: me['deletion_state'] == 'deletion_pending',
+        signInMethod: SignInMethod.fromWire(me['sign_in_method']),
+        bodyChoice: BodyChoice.fromWire(me['body_choice']),
+        isTeen: teen || me['age_band'] == '13_17',
       );
+      final seeded = _me!;
+      final viewer = this.viewer;
+      if (viewer != null && viewer != seeded.username) {
+        final person = sampleOf(viewer);
+        _me = seeded.copyWith(
+          id: person.username,
+          username: person.username,
+          displayName: person.displayName,
+          email: '${person.username}@example.com',
+          bio: person.bio,
+          avatarUrl: '/social/avatars/${person.username}.jpg',
+          location: seeded.location?.copyWith(city: person.city),
+          measurementTemplate: person.isDesigner
+              ? null
+              : seeded.measurementTemplate,
+        );
+      }
     }
   }
 
@@ -133,12 +170,70 @@ class ProfileRepositoryFake with FailNextSeam implements ProfileRepository {
     return _loadedMe;
   }
 
+  /// Whether the person has set or removed the photo since the seed: the
+  /// signed-in viewer follows the account only from then on.
+  bool avatarChanged = false;
+
+  /// The photo is the picked file itself: the fake has no upload service, so
+  /// the account's `avatarUrl` is the file's path, which `seedMediaImage`
+  /// draws like any device file.
+  @override
+  Future<Profile> setAvatar(
+    UploadSource photo, {
+    void Function(double fraction)? onProgress,
+  }) async {
+    await _ensureLoaded();
+    maybeFailNext();
+    onProgress?.call(1);
+    avatarChanged = true;
+    _me = _loadedMe.copyWith(avatarUrl: photo.path);
+    return _loadedMe;
+  }
+
+  @override
+  Future<Profile> removeAvatar() async {
+    await _ensureLoaded();
+    maybeFailNext();
+    avatarChanged = true;
+    _me = _loadedMe.copyWith(avatarUrl: null);
+    return _loadedMe;
+  }
+
   @override
   Future<Profile> setMeasurementTemplate(MeasurementTemplate template) async {
     await _ensureLoaded();
     maybeFailNext();
     _me = _loadedMe.copyWith(measurementTemplate: template);
     return _loadedMe;
+  }
+
+  @override
+  Future<Profile> setBodyChoice(BodyChoice choice) async {
+    await _ensureLoaded();
+    maybeFailNext();
+    _me = _loadedMe.copyWith(bodyChoice: choice);
+    return _loadedMe;
+  }
+
+  /// The length unit last saved on the account; null until one is.
+  String? measurementUnit_;
+
+  @override
+  Future<String?> measurementUnit() async => measurementUnit_;
+
+  @override
+  Future<void> setMeasurementUnit(String unit) async {
+    maybeFailNext();
+    measurementUnit_ = unit;
+  }
+
+  /// The language last saved on the account; null until one is.
+  String? language;
+
+  @override
+  Future<void> setLanguage(String code) async {
+    maybeFailNext();
+    language = code;
   }
 
   @override
@@ -153,7 +248,33 @@ class ProfileRepositoryFake with FailNextSeam implements ProfileRepository {
   Future<Profile> setPrivacyPrefs(PrivacyPrefs prefs) async {
     await _ensureLoaded();
     maybeFailNext();
-    _me = _loadedMe.copyWith(privacyPrefs: prefs);
+    final before = _loadedMe;
+    // A 13 to 17 account can never grant the model-training opt-in.
+    if (before.isTeen && prefs.modelTraining) {
+      throw ApiFailure(
+        'Model training is not available to 13 to 17 accounts',
+        status: 403,
+        code: 'model_training_unavailable',
+      );
+    }
+    // A change of the model-training opt-in is a new consent record; the
+    // latest decision wins (the API's rule).
+    final trainingChanged =
+        prefs.modelTraining != before.privacyPrefs.modelTraining;
+    _me = before.copyWith(
+      privacyPrefs: prefs,
+      consent: trainingChanged
+          ? <ConsentRecord>[
+              for (final record in before.consent)
+                if (record.document != 'model_training') record,
+              ConsentRecord(
+                document: 'model_training',
+                version: '1',
+                acceptedAt: _now(),
+              ),
+            ]
+          : before.consent,
+    );
     return _loadedMe;
   }
 

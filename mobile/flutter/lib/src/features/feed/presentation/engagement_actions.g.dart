@@ -13,15 +13,18 @@ part of 'engagement_actions.dart';
 /// through here, and ONLY here — `ref.invalidate` on engagement surfaces
 /// outside this façade is banned.
 ///
-/// DECLARED invalidation fan-out — like/save/comment ⇒
-///   · [homeFeedViewModelProvider] (C2 feed + rail),
+/// DECLARED invalidation fan-out (once a post's sends settle, not per tap) —
+/// like/save/repost/comment ⇒
+///   · [homeFeedListProvider] (the Home list, every tab),
 ///   · [postDetailViewModelProvider] for the mutated post (C4),
 ///   · [profileViewModelProvider] (C9 liked/saved grids).
 /// DECLARED create fan-out — the C15 publish ⇒
-///   · [homeFeedViewModelProvider] (the post leads the author's C2 feed),
+///   · [homeFeedListProvider] (the Home list, every tab),
 ///   · [exploreViewModelProvider] (the whole family — C3's recency grid),
 ///   · [profileViewModelProvider] (the C9 own-profile grid + posts count);
 /// no [postDetailViewModelProvider] member exists for a brand-new id.
+/// DECLARED delete fan-out — the F3-2 delete ⇒ the create surfaces plus
+/// [postDetailViewModelProvider] for the deleted post.
 /// The two-surface contract test pins both lists; extending a fan-out
 /// means extending the test.
 ///
@@ -40,15 +43,18 @@ final engagementActionsProvider = EngagementActionsProvider._();
 /// through here, and ONLY here — `ref.invalidate` on engagement surfaces
 /// outside this façade is banned.
 ///
-/// DECLARED invalidation fan-out — like/save/comment ⇒
-///   · [homeFeedViewModelProvider] (C2 feed + rail),
+/// DECLARED invalidation fan-out (once a post's sends settle, not per tap) —
+/// like/save/repost/comment ⇒
+///   · [homeFeedListProvider] (the Home list, every tab),
 ///   · [postDetailViewModelProvider] for the mutated post (C4),
 ///   · [profileViewModelProvider] (C9 liked/saved grids).
 /// DECLARED create fan-out — the C15 publish ⇒
-///   · [homeFeedViewModelProvider] (the post leads the author's C2 feed),
+///   · [homeFeedListProvider] (the Home list, every tab),
 ///   · [exploreViewModelProvider] (the whole family — C3's recency grid),
 ///   · [profileViewModelProvider] (the C9 own-profile grid + posts count);
 /// no [postDetailViewModelProvider] member exists for a brand-new id.
+/// DECLARED delete fan-out — the F3-2 delete ⇒ the create surfaces plus
+/// [postDetailViewModelProvider] for the deleted post.
 /// The two-surface contract test pins both lists; extending a fan-out
 /// means extending the test.
 ///
@@ -65,15 +71,18 @@ final class EngagementActionsProvider
   /// through here, and ONLY here — `ref.invalidate` on engagement surfaces
   /// outside this façade is banned.
   ///
-  /// DECLARED invalidation fan-out — like/save/comment ⇒
-  ///   · [homeFeedViewModelProvider] (C2 feed + rail),
+  /// DECLARED invalidation fan-out (once a post's sends settle, not per tap) —
+  /// like/save/repost/comment ⇒
+  ///   · [homeFeedListProvider] (the Home list, every tab),
   ///   · [postDetailViewModelProvider] for the mutated post (C4),
   ///   · [profileViewModelProvider] (C9 liked/saved grids).
   /// DECLARED create fan-out — the C15 publish ⇒
-  ///   · [homeFeedViewModelProvider] (the post leads the author's C2 feed),
+  ///   · [homeFeedListProvider] (the Home list, every tab),
   ///   · [exploreViewModelProvider] (the whole family — C3's recency grid),
   ///   · [profileViewModelProvider] (the C9 own-profile grid + posts count);
   /// no [postDetailViewModelProvider] member exists for a brand-new id.
+  /// DECLARED delete fan-out — the F3-2 delete ⇒ the create surfaces plus
+  /// [postDetailViewModelProvider] for the deleted post.
   /// The two-surface contract test pins both lists; extending a fan-out
   /// means extending the test.
   ///
@@ -110,22 +119,25 @@ final class EngagementActionsProvider
   }
 }
 
-String _$engagementActionsHash() => r'6fc986f4bae7b5722bb777ffbb0c36d3467cfd12';
+String _$engagementActionsHash() => r'189bd105a73bced54ccb335388049072faadf50b';
 
 /// The engagement mutation façade (the interaction audit's CLASS 1 lock):
 /// every like/save/comment/publish mutation on the post corpus routes
 /// through here, and ONLY here — `ref.invalidate` on engagement surfaces
 /// outside this façade is banned.
 ///
-/// DECLARED invalidation fan-out — like/save/comment ⇒
-///   · [homeFeedViewModelProvider] (C2 feed + rail),
+/// DECLARED invalidation fan-out (once a post's sends settle, not per tap) —
+/// like/save/repost/comment ⇒
+///   · [homeFeedListProvider] (the Home list, every tab),
 ///   · [postDetailViewModelProvider] for the mutated post (C4),
 ///   · [profileViewModelProvider] (C9 liked/saved grids).
 /// DECLARED create fan-out — the C15 publish ⇒
-///   · [homeFeedViewModelProvider] (the post leads the author's C2 feed),
+///   · [homeFeedListProvider] (the Home list, every tab),
 ///   · [exploreViewModelProvider] (the whole family — C3's recency grid),
 ///   · [profileViewModelProvider] (the C9 own-profile grid + posts count);
 /// no [postDetailViewModelProvider] member exists for a brand-new id.
+/// DECLARED delete fan-out — the F3-2 delete ⇒ the create surfaces plus
+/// [postDetailViewModelProvider] for the deleted post.
 /// The two-surface contract test pins both lists; extending a fan-out
 /// means extending the test.
 ///

@@ -1,0 +1,4 @@
+"NSCameraUsageDescription" = "Apparule hutumia kamera kupiga picha za mwili mzima zinazokuwa vipimo vyako, na picha na video unazochagua kuchapisha. Picha za vipimo hubaki za faragha na hufutwa baada ya siku 30; vipimo hushirikiwa tu ndani ya oda unayoweka.";
+"NSMicrophoneUsageDescription" = "Apparule hutumia maikrofoni kwa sauti ya video unazopiga na kushiriki.";
+"NSLocalNetworkUsageDescription" = "Apparule huunganishwa na seva ya maendeleo kwenye mtandao wako wa ndani ili kupakia akaunti yako na mavazi yako.";
+"NSPhotoLibraryUsageDescription" = "Apparule hufungua maktaba yako ya picha ili uchague picha na video za kuchapisha. Ni vipengee unavyochagua tu vinavyoambatishwa.";

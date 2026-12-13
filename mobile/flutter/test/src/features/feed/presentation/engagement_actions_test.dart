@@ -1,12 +1,17 @@
 import 'package:apparule/src/app/di.dart';
+import 'package:apparule/src/core/data/api_errors.dart' show NoAccessError;
+import 'package:apparule/src/core/ui/profile_tabs.dart' show ProfileTab;
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
+import 'package:apparule/src/features/feed/domain/feed_item.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
+import 'package:apparule/src/features/feed/presentation/curated_feed_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/engagement_actions.dart';
 import 'package:apparule/src/features/feed/presentation/explore_view_model.dart';
-import 'package:apparule/src/features/feed/presentation/home_feed_view_model.dart';
+import 'package:apparule/src/features/feed/presentation/home_feed_list_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_view_model.dart';
+import 'package:apparule/src/features/profile/presentation/profile_tiles.dart';
 import 'package:apparule/src/features/profile/presentation/profile_view_model.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,15 +20,52 @@ import '../../../../helpers/in_memory_persistence.dart';
 
 /// EngagementActions two-surface contract (CLASS 1 lock): ONE container,
 /// keep-alive listeners on the mutated provider and EVERY declared
-/// derivation — homeFeed, postDetail(id), profile — one mutation, all
+/// derivation — the Home Following list, postDetail(id), profile — one
+/// mutation, all
 /// rebuild with the new state. This is the shape the always-mounted
 /// shell exercises on device (Riverpod 3 pauses, never disposes).
 /// The C15 publish carries its own declared fan-out (feed + explore +
 /// own-profile grid) — pinned by the `createPost` group below.
+/// The posts on the Home list's loaded pages.
+List<Post> _posts(HomeFeedPages pages) => <Post>[
+  for (final item in pages.items)
+    if (item is FeedPostItem) item.post,
+];
+
+final HomeFeedListProvider _following = homeFeedListProvider(FeedTab.following);
+
+/// The ids on the own profile's Looks grid, read from its first page.
+Future<List<String>> _lookIds(ProviderContainer container) async {
+  final profile = await container.read(profileViewModelProvider.future);
+  final tiles = await container.read(
+    profileTilesProvider((
+      username: profile!.profile.username,
+      tab: ProfileTab.looks,
+    )).future,
+  );
+  return <String>[for (final tile in tiles.items) tile.id];
+}
+
+Future<List<String>> _savedIds(ProviderContainer container) async {
+  final profile = await container.read(profileViewModelProvider.future);
+  final tiles = await container.read(
+    profileTilesProvider((
+      username: profile!.profile.username,
+      tab: ProfileTab.saved,
+    )).future,
+  );
+  return <String>[for (final tile in tiles.items) tile.id];
+}
+
+Future<Post> _raw(ProviderContainer container) =>
+    container.read(postDetailViewModelProvider(_postId).future);
+
+const _postId = 'post-adaora-lace-aso-ebi';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  const postId = 'post-print-couple';
+  const postId = _postId;
 
   late ProviderContainer container;
   late int feedRebuilds;
@@ -47,7 +89,7 @@ void main() {
     // Keep-alive listeners on every declared fan-out surface — the
     // paused-sibling stand-ins.
     container
-      ..listen(homeFeedViewModelProvider, (previous, next) {
+      ..listen(_following, (previous, next) {
         if (next.hasValue) feedRebuilds++;
       })
       ..listen(postDetailViewModelProvider(postId), (previous, next) {
@@ -58,7 +100,7 @@ void main() {
       });
 
     // Settle the initial derivations.
-    await container.read(homeFeedViewModelProvider.future);
+    await container.read(_following.future);
     await container.read(postDetailViewModelProvider(postId).future);
     await container.read(profileViewModelProvider.future);
     feedRebuilds = 0;
@@ -66,38 +108,40 @@ void main() {
     profileRebuilds = 0;
   });
 
-  test('toggleLike: one mutation, all three surfaces re-derive', () async {
-    await container.read(engagementActionsProvider.notifier).toggleLike(postId);
+  test('setLiked: one mutation, all three surfaces re-derive', () async {
+    await container
+        .read(engagementActionsProvider.notifier)
+        .setLiked(await _raw(container), on: true);
 
-    final feed = await container.read(homeFeedViewModelProvider.future);
+    final feed = _posts(await container.read(_following.future));
     final detail = await container.read(
       postDetailViewModelProvider(postId).future,
     );
-    final profile = await container.read(profileViewModelProvider.future);
+    await container.read(profileViewModelProvider.future);
 
-    final fromFeed = feed.posts.singleWhere((post) => post.id == postId);
+    final fromFeed = feed.singleWhere((post) => post.id == postId);
     expect(fromFeed.liked, isTrue);
     expect(fromFeed.likeCount, 19);
     expect(detail.liked, isTrue);
-    // The C9 liked grid (non-designer first tab) gained the post — the
-    // on-device D01 defect surface.
-    expect(profile?.gridPosts.map((post) => post.id), contains(postId));
 
     expect(feedRebuilds, greaterThanOrEqualTo(1));
     expect(detailRebuilds, greaterThanOrEqualTo(1));
     expect(profileRebuilds, greaterThanOrEqualTo(1));
   });
 
-  test('toggleSave: the C9 saved-looks grid re-derives', () async {
-    await container.read(engagementActionsProvider.notifier).toggleSave(postId);
+  test('setSaved: the C9 saved-looks grid re-derives', () async {
+    await container
+        .read(engagementActionsProvider.notifier)
+        .setSaved(await _raw(container), on: true);
 
-    final profile = await container.read(profileViewModelProvider.future);
+    await container.read(profileViewModelProvider.future);
     final detail = await container.read(
       postDetailViewModelProvider(postId).future,
     );
 
     expect(detail.saved, isTrue);
-    expect(profile?.savedPosts.map((post) => post.id), contains(postId));
+    // The Saved looks list re-derives.
+    expect(await _savedIds(container), contains(postId));
     expect(profileRebuilds, greaterThanOrEqualTo(1));
   });
 
@@ -112,14 +156,14 @@ void main() {
           .read(engagementActionsProvider.notifier)
           .addComment(postId, 'Beautiful drape!');
 
-      final feed = await container.read(homeFeedViewModelProvider.future);
+      final feed = _posts(await container.read(_following.future));
       final detail = await container.read(
         postDetailViewModelProvider(postId).future,
       );
 
       expect(detail.commentCount, before.commentCount + 1);
       expect(
-        feed.posts.singleWhere((post) => post.id == postId).commentCount,
+        feed.singleWhere((post) => post.id == postId).commentCount,
         before.commentCount + 1,
       );
       expect(feedRebuilds, greaterThanOrEqualTo(1));
@@ -132,18 +176,23 @@ void main() {
           ..failNext = Exception('server 500');
 
     await expectLater(
-      container.read(engagementActionsProvider.notifier).toggleLike(postId),
+      container
+          .read(engagementActionsProvider.notifier)
+          .setLiked(await _raw(container), on: true),
       throwsException,
     );
 
-    final feed = await container.read(homeFeedViewModelProvider.future);
-    expect(feed.posts.singleWhere((post) => post.id == postId).liked, isFalse);
+    final feed = _posts(await container.read(_following.future));
+    expect(feed.singleWhere((post) => post.id == postId).liked, isFalse);
     expect(repository.failNext, isNull);
   });
 
   group('createPost (C15) — the declared create fan-out', () {
     const media = <PostMedia>[
-      PostMedia(url: '/demo/outfit-w16.jpg', altText: 'Outfit by Kiki'),
+      PostMedia(
+        url: '/social/looks/adaora-lace-aso-ebi.jpg',
+        altText: 'Outfit by Temitope',
+      ),
     ];
 
     late ProviderContainer container;
@@ -165,7 +214,7 @@ void main() {
           // from `postsBy(viewer)` only while the earnings side says
           // designer (the chooser's C15 gate).
           earningsRepository: EarningsRepositoryFake(
-            viewer: 'amara.designs',
+            viewer: 'maisonadaora',
             resolveDelay: Duration.zero,
           ),
         ),
@@ -176,18 +225,23 @@ void main() {
       exploreRebuilds = 0;
       profileRebuilds = 0;
       container
-        ..listen(homeFeedViewModelProvider, (previous, next) {
+        ..listen(_following, (previous, next) {
           if (next.hasValue) feedRebuilds++;
         })
-        ..listen(exploreViewModelProvider(), (previous, next) {
+        ..listen(exploreViewModelProvider(const ExploreArgs()), (
+          previous,
+          next,
+        ) {
           if (next.hasValue) exploreRebuilds++;
         })
         ..listen(profileViewModelProvider, (previous, next) {
           if (next.hasValue) profileRebuilds++;
         });
 
-      await container.read(homeFeedViewModelProvider.future);
-      await container.read(exploreViewModelProvider().future);
+      await container.read(_following.future);
+      await container.read(
+        exploreViewModelProvider(const ExploreArgs()).future,
+      );
       await container.read(profileViewModelProvider.future);
       feedRebuilds = 0;
       exploreRebuilds = 0;
@@ -204,18 +258,19 @@ void main() {
             snapshotSessionId: 'ms-vault-latest',
           );
 
-      final feed = await container.read(homeFeedViewModelProvider.future);
-      final explore = await container.read(exploreViewModelProvider().future);
-      final profile = await container.read(profileViewModelProvider.future);
+      final feed = _posts(await container.read(_following.future));
+      final explore = await container.read(
+        exploreViewModelProvider(const ExploreArgs()).future,
+      );
+      await container.read(profileViewModelProvider.future);
 
       // The two-surface acceptance: feed top + own-profile grid.
-      expect(feed.posts.first.id, created.id);
-      expect(profile?.gridPosts.map((post) => post.id), contains(created.id));
-      expect(profile?.postsCount, greaterThanOrEqualTo(1));
+      expect(feed.first.id, created.id);
+      expect(await _lookIds(container), contains(created.id));
       // Explore's recency grid gained it too (declared member #3).
-      expect(explore.posts.map((post) => post.id), contains(created.id));
+      expect(explore.items.map((post) => post.id), contains(created.id));
       // The publish carries the vault snapshot ref (M-11 differentiator).
-      expect(feed.posts.first.snapshotSessionId, 'ms-vault-latest');
+      expect(feed.first.snapshotSessionId, 'ms-vault-latest');
 
       expect(feedRebuilds, greaterThanOrEqualTo(1));
       expect(exploreRebuilds, greaterThanOrEqualTo(1));
@@ -232,44 +287,99 @@ void main() {
         throwsException,
       );
 
-      final feed = await container.read(homeFeedViewModelProvider.future);
-      expect(
-        feed.posts.map((post) => post.caption),
-        isNot(contains('Never lands')),
-      );
+      final feed = _posts(await container.read(_following.future));
+      expect(feed.map((post) => post.caption), isNot(contains('Never lands')));
       expect(repository.failNext, isNull);
     });
+  });
 
-    test('one delete — removes the post from feed, explore, and own profile '
-        'and invalidates every surface (F3-2 / #374)', () async {
+  group('deletePost (F3-2) — the declared delete fan-out', () {
+    const media = <PostMedia>[
+      PostMedia(
+        url: '/social/looks/adaora-lace-aso-ebi.jpg',
+        altText: 'Outfit by Temitope',
+      ),
+    ];
+
+    late ProviderContainer container;
+    late PostRepositoryFake repository;
+
+    setUp(() async {
+      repository = PostRepositoryFake(
+        now: () => DateTime.utc(2026, 7, 22, 12),
+        uploadDelay: Duration.zero,
+      );
+      container = ProviderContainer(
+        overrides: fakeRepositoryOverrides(
+          persistenceService: InMemoryPersistenceService(),
+          postRepository: repository,
+          earningsRepository: EarningsRepositoryFake(
+            viewer: 'maisonadaora',
+            resolveDelay: Duration.zero,
+          ),
+        ),
+      );
+      addTearDown(container.dispose);
+      container
+        ..listen(_following, (previous, next) {})
+        ..listen(
+          exploreViewModelProvider(const ExploreArgs()),
+          (previous, next) {},
+        )
+        ..listen(profileViewModelProvider, (previous, next) {});
+    });
+
+    test('one delete — the post leaves the feed, explore and the own-profile '
+        'grid', () async {
       final created = await container
           .read(engagementActionsProvider.notifier)
-          .createPost(caption: 'Delete me', media: media);
-
-      await container.read(homeFeedViewModelProvider.future);
-      await container.read(exploreViewModelProvider().future);
-      await container.read(profileViewModelProvider.future);
-      feedRebuilds = 0;
-      exploreRebuilds = 0;
-      profileRebuilds = 0;
+          .createPost(caption: 'Fresh agbada drop', media: media);
+      expect(
+        _posts(await container.read(_following.future)).first.id,
+        created.id,
+      );
 
       await container
           .read(engagementActionsProvider.notifier)
           .deletePost(created.id);
 
-      final feed = await container.read(homeFeedViewModelProvider.future);
-      final explore = await container.read(exploreViewModelProvider().future);
-      final profile = await container.read(profileViewModelProvider.future);
-
-      expect(feed.posts.map((p) => p.id), isNot(contains(created.id)));
-      expect(explore.posts.map((p) => p.id), isNot(contains(created.id)));
-      expect(
-        profile?.gridPosts.map((p) => p.id),
-        isNot(contains(created.id)),
+      final feed = _posts(await container.read(_following.future));
+      final explore = await container.read(
+        exploreViewModelProvider(const ExploreArgs()).future,
       );
-      expect(feedRebuilds, greaterThanOrEqualTo(1));
-      expect(exploreRebuilds, greaterThanOrEqualTo(1));
-      expect(profileRebuilds, greaterThanOrEqualTo(1));
+      await container.read(profileViewModelProvider.future);
+      expect(feed.map((post) => post.id), isNot(contains(created.id)));
+      expect(explore.items.map((post) => post.id), isNot(contains(created.id)));
+      expect(await _lookIds(container), isNot(contains(created.id)));
+      await expectLater(repository.post(created.id), throwsA(isA<Error>()));
+    });
+
+    test("someone else's post is refused and stays", () async {
+      await expectLater(
+        container.read(engagementActionsProvider.notifier).deletePost(postId),
+        throwsA(isA<NoAccessError>()),
+      );
+      final feed = _posts(await container.read(_following.future));
+      expect(feed.map((post) => post.id), contains(postId));
+    });
+
+    test('a failed delete leaves the post where it was', () async {
+      final created = await container
+          .read(engagementActionsProvider.notifier)
+          .createPost(caption: 'Stays put', media: media);
+      repository.failNext = Exception('server 500');
+
+      await expectLater(
+        container
+            .read(engagementActionsProvider.notifier)
+            .deletePost(created.id),
+        throwsException,
+      );
+
+      expect(
+        _posts(await container.read(_following.future)).map((p) => p.id),
+        contains(created.id),
+      );
     });
   });
 }

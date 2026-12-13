@@ -6,8 +6,8 @@
 // mode plus the mode a press switches to. Rendered as an IconButton in
 // the marketing nav; NavRail reuses the cycle/icon/label primitives with
 // its own rail-item styling.
-import { Monitor, Moon, Sun } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { N_ } from "@/i18n/marker";
+import { Monitor, Moon, Sun, type IconComponent } from "@/components/icons";
 import { IconButton } from "@/components/ui/IconButton";
 import { useTheme, type ThemePreference } from "@/design/ThemeProvider";
 
@@ -18,15 +18,21 @@ export const THEME_CYCLE: Record<ThemePreference, ThemePreference> = {
   system: "light",
 };
 
-export const THEME_ICONS: Record<ThemePreference, LucideIcon> = {
+export const THEME_ICONS: Record<ThemePreference, IconComponent> = {
   light: Sun,
   dark: Moon,
   system: Monitor,
 };
 
 /** Accessible name: announces the active mode and the next one. */
+const TOGGLE_LABEL: Record<ThemePreference, string> = {
+  light: N_("Theme: light — switch to dark"),
+  dark: N_("Theme: dark — switch to system"),
+  system: N_("Theme: system — switch to light"),
+};
+
 export function themeToggleLabel(preference: ThemePreference): string {
-  return `Theme: ${preference} — switch to ${THEME_CYCLE[preference]}`;
+  return TOGGLE_LABEL[preference];
 }
 
 export function ThemeToggle({ size = "sm" }: { size?: "md" | "sm" }) {

@@ -2,9 +2,16 @@ package outbox
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
 	"testing"
+
+	kgo "github.com/segmentio/kafka-go"
+
+	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
+	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 )
 
 type batch struct {
@@ -59,5 +66,35 @@ func TestFlushStillWakesForWhatWasSentBeforeAFailure(t *testing.T) {
 	}
 	if !reflect.DeepEqual(woken, []string{"apparule.capture.ready"}) {
 		t.Fatalf("woken = %v; want the consumers of the first batch settled", woken)
+	}
+}
+
+type fakeSender struct {
+	contract map[string]bool
+	write    error
+}
+
+func (f fakeSender) Message(_ context.Context, event, key, _ string, _ json.RawMessage) (kgo.Message, error) {
+	if f.contract[key] {
+		return kgo.Message{}, fmt.Errorf("%w: %s", kafka.ErrContract, event)
+	}
+	return kgo.Message{Key: []byte(key)}, nil
+}
+
+func (f fakeSender) Write(context.Context, ...kgo.Message) error { return f.write }
+
+func TestSendParksWhatCanNeverBeSentAndRetriesWhatCan(t *testing.T) {
+	rows := []repository.OutboxRow{{ID: 1, Key: "bad"}, {ID: 2, Key: "ok"}, {ID: 3, Key: "big"}, {ID: 4, Key: "later"}}
+	p := &Publisher{Producer: fakeSender{contract: map[string]bool{"bad": true},
+		write: kgo.WriteErrors{nil, kgo.MessageSizeTooLarge, kgo.NotLeaderForPartition}}}
+	out, err := p.send(context.Background(), rows)
+	if !errors.Is(err, kgo.NotLeaderForPartition) {
+		t.Fatalf("err = %v, want the broker error that waits for the next pass", err)
+	}
+	if !reflect.DeepEqual(out.sent, []int64{2}) || len(out.parked) != 2 || out.parked[0].id != 1 || out.parked[1].id != 3 {
+		t.Fatalf("sent %v parked %+v, want 2 sent and 1 and 3 parked", out.sent, out.parked)
+	}
+	if retry := out.retry(rows); len(retry) != 1 || retry[0].ID != 4 {
+		t.Fatalf("retry = %+v, want only row 4", retry)
 	}
 }

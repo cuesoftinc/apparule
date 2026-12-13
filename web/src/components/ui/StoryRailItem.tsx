@@ -4,6 +4,7 @@
 // loading (rotating, MI-8: subtle 1.5s ring rotation while content loads).
 // Geometry (Figma master, design.md [Decided 2026-07-19]): 64px ring frame
 // wrapping a 56px photo — 2px stroke + 2px clear gap.
+import { Pressable } from "./Pressable";
 import { useId } from "react";
 import clsx from "clsx";
 import { Avatar } from "./Avatar";
@@ -27,7 +28,7 @@ export function StoryRailItem({
 }: StoryRailItemProps) {
   const ringGradientId = useId();
   return (
-    <button
+    <Pressable
       type="button"
       onClick={onClick}
       data-state={state}
@@ -79,6 +80,6 @@ export function StoryRailItem({
       <span className="w-full truncate text-center text-micro text-text-2">
         {username}
       </span>
-    </button>
+    </Pressable>
   );
 }

@@ -16,6 +16,18 @@ part of 'router.dart';
 /// replacing the legacy push-only Navigator 1.0 chains (CV-7).
 /// `refreshListenable` is bound to the session provider, so sign-in and
 /// sign-out re-evaluate the redirect without manual navigation.
+///
+/// A held account (13 to 17, no parent's approval yet) is kept on its Parent
+/// Approval screen from every route, and leaves it once a parent approves.
+///
+/// A shared link (`/p/{id}` and the other paths in `share_link_routes.dart`)
+/// opened while signed out is remembered through sign-in and the age step,
+/// then opened in place of the feed.
+///
+/// A signed-out launch that has not yet left the first-run onboarding
+/// (C36) is sent to `/welcome` first; leaving it flips the persisted flag
+/// and the redirect then lands on `/signin`. A signed-in user is never
+/// forced into it, and the route stays open so it can be replayed.
 
 @ProviderFor(router)
 final routerProvider = RouterProvider._();
@@ -28,6 +40,18 @@ final routerProvider = RouterProvider._();
 /// replacing the legacy push-only Navigator 1.0 chains (CV-7).
 /// `refreshListenable` is bound to the session provider, so sign-in and
 /// sign-out re-evaluate the redirect without manual navigation.
+///
+/// A held account (13 to 17, no parent's approval yet) is kept on its Parent
+/// Approval screen from every route, and leaves it once a parent approves.
+///
+/// A shared link (`/p/{id}` and the other paths in `share_link_routes.dart`)
+/// opened while signed out is remembered through sign-in and the age step,
+/// then opened in place of the feed.
+///
+/// A signed-out launch that has not yet left the first-run onboarding
+/// (C36) is sent to `/welcome` first; leaving it flips the persisted flag
+/// and the redirect then lands on `/signin`. A signed-in user is never
+/// forced into it, and the route stays open so it can be replayed.
 
 final class RouterProvider
     extends $FunctionalProvider<GoRouter, GoRouter, GoRouter>
@@ -40,6 +64,18 @@ final class RouterProvider
   /// replacing the legacy push-only Navigator 1.0 chains (CV-7).
   /// `refreshListenable` is bound to the session provider, so sign-in and
   /// sign-out re-evaluate the redirect without manual navigation.
+  ///
+  /// A held account (13 to 17, no parent's approval yet) is kept on its Parent
+  /// Approval screen from every route, and leaves it once a parent approves.
+  ///
+  /// A shared link (`/p/{id}` and the other paths in `share_link_routes.dart`)
+  /// opened while signed out is remembered through sign-in and the age step,
+  /// then opened in place of the feed.
+  ///
+  /// A signed-out launch that has not yet left the first-run onboarding
+  /// (C36) is sent to `/welcome` first; leaving it flips the persisted flag
+  /// and the redirect then lands on `/signin`. A signed-in user is never
+  /// forced into it, and the route stays open so it can be replayed.
   RouterProvider._()
     : super(
         from: null,
@@ -73,4 +109,4 @@ final class RouterProvider
   }
 }
 
-String _$routerHash() => r'5a7dea079405a2cbcc7069c178dc0f3015b1a386';
+String _$routerHash() => r'b172b7e5b353f04ff31aaf797eea105baacd96c3';

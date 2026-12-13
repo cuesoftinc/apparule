@@ -1,0 +1,2 @@
+# Accepted dependency findings, one per row: `ecosystem | advisory id | package | reason | expires (YYYY-MM-DD)`.
+# The id is any alias the audit tool prints; a row past its date or matching no finding fails the audit (scripts/check-dependency-audit.py).

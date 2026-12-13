@@ -19,6 +19,8 @@ import {
   clearSsoClientState,
   exchangeSsoSelectedChannel,
   selectSsoExchangeChannel,
+  readSsoProvider,
+  startAppleSso,
   startGoogleSso,
 } from "./sso";
 
@@ -61,6 +63,33 @@ describe("Google SSO browser flow", () => {
       .replace(/=+$/, "");
     expect(url.searchParams.get("cv")).toBe(expected);
     vi.unstubAllGlobals();
+  });
+
+  it("starts the Apple flow the same way, with its own path", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign });
+    await startAppleSso();
+    const url = new URL(assign.mock.calls[0][0], "http://web.local");
+    expect(url.pathname).toBe("/api/v1/auth/sso/apple");
+    expect(url.searchParams.get("cv")).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    vi.unstubAllGlobals();
+  });
+
+  it("records which provider the tab started, Google when none is", async () => {
+    expect(readSsoProvider()).toBe("google");
+    vi.stubGlobal("location", {
+      ...window.location,
+      origin: window.location.origin,
+      assign: vi.fn(),
+    });
+    await startAppleSso();
+    expect(readSsoProvider()).toBe("apple");
+    clearSsoClientState();
+    await startGoogleSso();
+    expect(readSsoProvider()).toBe("google");
+    vi.unstubAllGlobals();
+    clearSsoClientState();
+    expect(readSsoProvider()).toBe("google");
   });
 
   it("selects the body channel only when a handoff and a verifier both exist", async () => {

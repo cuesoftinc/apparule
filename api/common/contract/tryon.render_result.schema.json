@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apparule.cuesoft.io/contract/tryon.render_result.schema.json",
+  "title": "apparule.tryon.render_result",
+  "description": "api/tryon -> common, on cuelabs.results. The end of a render job (a Try On picture or a portrait): ready with the key of the picture, or failed with a reason; post_id is null for a portrait. The key sits in common's bucket under its env prefix, in media/tryon-render/<account id>/. common keeps the first result per request_id and ignores one whose job_id is not the row's current job. Key: job id.",
+  "type": "object",
+  "required": [
+    "job_id",
+    "account_id",
+    "status"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "job_id": {
+      "$ref": "defs.schema.json#/$defs/id"
+    },
+    "post_id": {
+      "oneOf": [
+        {
+          "$ref": "defs.schema.json#/$defs/id"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "account_id": {
+      "$ref": "defs.schema.json#/$defs/id"
+    },
+    "status": {
+      "enum": [
+        "ready",
+        "failed"
+      ]
+    },
+    "image_key": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "reason": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 200
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "ready"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "image_key"
+        ],
+        "properties": {
+          "image_key": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  ]
+}

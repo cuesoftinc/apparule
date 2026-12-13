@@ -4,16 +4,23 @@
 // pending (held escrow) cards · TransactionRow kind payout / escrow-held /
 // fee-line (10%) · amount tabular + provider ref.
 import clsx from "clsx";
-import { CreditCard, Info, ShieldCheck } from "lucide-react";
+import { CreditCard, Info, ShieldCheck } from "@/components/icons";
 import type { Earnings, EarningsEntry } from "@/models";
-import { formatAgo, formatNaira } from "@/lib/format";
+import { formatAgo, formatMoney, type MoneyOptions } from "@/lib/format";
+import { useT } from "@/i18n/I18nProvider";
+import { N_ } from "@/i18n/marker";
 
-export interface EarningsSummaryProps {
+export interface EarningsSummaryProps extends MoneyOptions {
   earnings: Earnings;
   className?: string;
 }
 
-export function EarningsSummary({ earnings, className }: EarningsSummaryProps) {
+export function EarningsSummary({
+  earnings,
+  className,
+  disambiguate,
+}: EarningsSummaryProps) {
+  const t = useT();
   return (
     <div className={clsx("grid grid-cols-2 gap-4", className)}>
       <div
@@ -21,18 +28,22 @@ export function EarningsSummary({ earnings, className }: EarningsSummaryProps) {
         className="flex flex-col gap-1 rounded-card border border-border bg-bg-elev p-4"
       >
         {/* Figma master (97:1249): "Available" / "In escrow", green value */}
-        <span className="text-caption text-text-2">Available</span>
+        <span className="text-caption text-text-2">{t("Available")}</span>
         <span className="tnum text-title-lg font-bold text-success">
-          {formatNaira(earnings.balance_cents, earnings.currency)}
+          {formatMoney(earnings.balance_cents, earnings.currency, {
+            disambiguate,
+          })}
         </span>
       </div>
       <div
         data-testid="pending-card"
         className="flex flex-col gap-1 rounded-card border border-border bg-bg-elev p-4"
       >
-        <span className="text-caption text-text-2">In escrow</span>
+        <span className="text-caption text-text-2">{t("In escrow")}</span>
         <span className="tnum text-title-lg font-bold text-warn">
-          {formatNaira(earnings.pending_cents, earnings.currency)}
+          {formatMoney(earnings.pending_cents, earnings.currency, {
+            disambiguate,
+          })}
         </span>
       </div>
     </div>
@@ -42,12 +53,14 @@ export function EarningsSummary({ earnings, className }: EarningsSummaryProps) {
 // Figma masters (97:1281): card glyph for payouts, shield for escrow,
 // info for the fee line.
 const KIND_META = {
-  payout: { icon: CreditCard, label: "Payout" },
-  escrow_held: { icon: ShieldCheck, label: "Escrow held" },
-  fee_line: { icon: Info, label: "Platform fee (10%)" },
+  payout: { icon: CreditCard, label: N_("Payout") },
+  escrow_held: { icon: ShieldCheck, label: N_("Escrow held") },
+  fee_line: { icon: Info, label: N_("Platform fee (10%)") },
+  escrow_frozen: { icon: ShieldCheck, label: N_("Frozen during a dispute") },
+  refund: { icon: Info, label: N_("Refund to the shopper") },
 } as const;
 
-export interface TransactionRowProps {
+export interface TransactionRowProps extends MoneyOptions {
   entry: EarningsEntry;
   /**
    * Optional label override — the enriched-landing instances (186:140/150)
@@ -62,6 +75,7 @@ export function TransactionRow({
   entry,
   label,
   className,
+  disambiguate,
 }: TransactionRowProps) {
   const meta = KIND_META[entry.kind];
   const Icon = meta.icon;
@@ -100,7 +114,7 @@ export function TransactionRow({
         )}
       >
         {negative ? "" : "+"}
-        {formatNaira(entry.amount_cents, entry.currency)}
+        {formatMoney(entry.amount_cents, entry.currency, { disambiguate })}
       </span>
     </div>
   );

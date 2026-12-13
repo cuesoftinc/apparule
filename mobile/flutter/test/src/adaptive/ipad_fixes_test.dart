@@ -1,0 +1,103 @@
+import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
+import 'package:apparule/src/features/messaging/presentation/messaging_providers.dart';
+import 'package:apparule/src/features/safety/data/safety_repository_fake.dart';
+import 'package:apparule/src/features/safety/domain/report_subject.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../helpers/boot_app.dart';
+import 'adaptive_helpers.dart';
+
+const Size _portrait = Size(744, 1133);
+const Size _landscape = Size(1133, 744);
+
+Future<void> _open(
+  WidgetTester tester,
+  Size size,
+  String path, {
+  SafetyRepositoryFake? safety,
+}) async {
+  useWindow(tester, size);
+  await pumpBootedApp(
+    tester,
+    reducedMotion: true,
+    authRepository: AuthRepositoryFake(
+      initialSession: AuthRepositoryFake.seedSession,
+    ),
+    safetyRepository: safety,
+    preferences: <String, Object>{'capture_guide_seen': true},
+  );
+  routerOf(tester).go(path);
+  await tester.pumpAndSettle();
+  expect(tester.takeException(), isNull);
+}
+
+void main() {
+  testWidgets('own profile on iPad portrait: avatar beside the stats, buttons '
+      'keep their width, the review banner stays', (tester) async {
+    final safety = SafetyRepositoryFake()
+      ..reviewItems['p1'] = ReviewItem(
+        id: 'p1',
+        title: 'Strapless Ankara dress',
+        postedAt: DateTime.utc(2026, 7, 22, 12),
+      );
+    await _open(tester, _portrait, '/profile', safety: safety);
+    expect(find.text('Your post is under review'), findsOneWidget);
+    final looks = tester.getRect(find.text('Looks'));
+    final followers = tester.getRect(find.text('Followers'));
+    expect(followers.left - looks.right, lessThan(80));
+    final edit = tester.getRect(find.text('Edit Profile'));
+    final share = tester.getRect(find.text('Share Profile'));
+    expect(share.left, greaterThan(edit.right));
+    expect(share.right, lessThan(_portrait.width * 0.8));
+  });
+
+  testWidgets('own profile on an expanded window: the banner heads the left '
+      'pane', (tester) async {
+    final safety = SafetyRepositoryFake()
+      ..reviewItems['p1'] = ReviewItem(
+        id: 'p1',
+        title: 'Strapless Ankara dress',
+        postedAt: DateTime.utc(2026, 7, 22, 12),
+      );
+    await _open(tester, _landscape, '/profile', safety: safety);
+    final banner = tester.getRect(find.text('Your post is under review'));
+    final header = tester.getRect(find.text('Edit Profile'));
+    expect(banner.top, lessThan(header.top));
+    expect(banner.left, lessThan(_landscape.width / 2));
+  });
+
+  testWidgets('Messages on iPad portrait is one centred column, no panes', (
+    tester,
+  ) async {
+    await _open(tester, _portrait, '/messages');
+    expect(find.text('Your messages'), findsNothing);
+    final title = tester.getRect(find.text('Messages').first);
+    expect(title.center.dx, greaterThan(_portrait.width * 0.3));
+  });
+
+  testWidgets('Messages on an expanded window asks to pick a conversation', (
+    tester,
+  ) async {
+    await _open(tester, _landscape, '/messages');
+    expect(find.text('Your messages'), findsOneWidget);
+    expect(
+      find.text('Pick a conversation or start a new one.'),
+      findsOneWidget,
+    );
+  });
+
+  test('the Messages folder resets when the list closes', () async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final sub = container.listen(messagesFolderProvider, (_, _) {});
+    container
+        .read(messagesFolderProvider.notifier)
+        .select(MessagesFolder.requests);
+    expect(container.read(messagesFolderProvider), MessagesFolder.requests);
+    sub.close();
+    await container.pump();
+    expect(container.read(messagesFolderProvider), MessagesFolder.primary);
+  });
+}

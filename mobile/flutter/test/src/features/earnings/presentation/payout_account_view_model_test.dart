@@ -5,6 +5,7 @@ import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dar
 import 'package:apparule/src/features/earnings/domain/earnings_exception.dart';
 import 'package:apparule/src/features/earnings/domain/payout.dart';
 import 'package:apparule/src/features/earnings/presentation/payout_account_view_model.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
@@ -136,6 +137,80 @@ void main() {
     await pumpEventQueue();
     expect(state().phase, PayoutFormPhase.resolved);
   });
+
+  test('an account the API never pays lands unavailable: no fail counted, '
+      'and no edit or retry starts another resolve', () async {
+    viewModel
+      ..setBank(gtb)
+      ..setAccountNumber('0123456789');
+    await pumpEventQueue();
+    repository.failAt(
+      0,
+      const EarningsException(EarningsErrorCode.payoutsUnavailable),
+    );
+    await pumpEventQueue();
+    expect(state().phase, PayoutFormPhase.unavailable);
+    expect(state().failCount, 0);
+
+    viewModel
+      ..setAccountNumber('0123456780')
+      ..setBank(const BankOption(code: '044', name: 'Access Bank'));
+    unawaited(viewModel.retry());
+    await pumpEventQueue();
+    expect(state().phase, PayoutFormPhase.unavailable);
+    expect(state().accountNumber, '0123456789');
+    expect(state().bank, gtb);
+    expect(repository.pending, hasLength(1));
+  });
+
+  test('an account GET /me says is never paid opens unavailable before any '
+      'input, and nothing starts a resolve', () async {
+    final neverPaid = _NeverPaidRepository();
+    final other = ProviderContainer(
+      overrides: <Override>[
+        earningsRepositoryProvider.overrideWithValue(neverPaid),
+      ],
+    );
+    addTearDown(other.dispose);
+    final subscription = other.listen(
+      payoutAccountViewModelProvider,
+      (_, _) {},
+    );
+    addTearDown(subscription.close);
+    await pumpEventQueue();
+    expect(
+      other.read(payoutAccountViewModelProvider).phase,
+      PayoutFormPhase.unavailable,
+    );
+
+    other.read(payoutAccountViewModelProvider.notifier)
+      ..setBank(gtb)
+      ..setAccountNumber('0123456789');
+    await pumpEventQueue();
+    expect(
+      other.read(payoutAccountViewModelProvider).phase,
+      PayoutFormPhase.unavailable,
+    );
+    expect(neverPaid.resolves, 0);
+  });
+
+  test('a resolve that throws something other than an EarningsException '
+      'still settles failed with Retry in reach — never a wedge', () async {
+    viewModel
+      ..setBank(gtb)
+      ..setAccountNumber('0123456789');
+    await pumpEventQueue();
+    repository.failAt(
+      0,
+      DioException(
+        requestOptions: RequestOptions(path: '/resolve'),
+        type: DioExceptionType.connectionError,
+      ),
+    );
+    await pumpEventQueue();
+    expect(state().phase, PayoutFormPhase.failed);
+    expect(state().failCount, 1);
+  });
 }
 
 /// Completer-gated resolver over the seeded fake (the CLASS 8 recipe):
@@ -146,10 +221,7 @@ class _CompleterEarningsRepository extends EarningsRepositoryFake {
   final List<(String, String)> requests = <(String, String)>[];
 
   @override
-  Future<BankResolution> resolveBank(
-    String bankCode,
-    String accountNumber,
-  ) {
+  Future<BankResolution> resolveBank(String bankCode, String accountNumber) {
     final completer = Completer<BankResolution>();
     pending.add(completer);
     requests.add((bankCode, accountNumber));
@@ -169,9 +241,30 @@ class _CompleterEarningsRepository extends EarningsRepositoryFake {
   void completeNext({required String accountName}) =>
       completeAt(pending.length - 1, accountName: accountName);
 
-  void failAt(int index) {
-    pending[index].completeError(
-      const EarningsException(EarningsErrorCode.bankResolutionFailed),
-    );
+  void failAt(
+    int index, [
+    Object error = const EarningsException(
+      EarningsErrorCode.bankResolutionFailed,
+    ),
+  ]) {
+    pending[index].completeError(error);
+  }
+}
+
+/// A designer the API never pays (`GET /me` `designer.payouts_available`
+/// false); counts resolves so a test can prove none starts.
+class _NeverPaidRepository extends EarningsRepositoryFake {
+  _NeverPaidRepository() : super(resolveDelay: Duration.zero);
+
+  int resolves = 0;
+
+  @override
+  Future<DesignerStatus> status() async =>
+      (await super.status()).copyWith(payoutsAvailable: false);
+
+  @override
+  Future<BankResolution> resolveBank(String bankCode, String accountNumber) {
+    resolves++;
+    return super.resolveBank(bankCode, accountNumber);
   }
 }

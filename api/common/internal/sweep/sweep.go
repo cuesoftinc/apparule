@@ -15,6 +15,7 @@ import (
 
 	"github.com/cuesoftinc/apparule/api/common/internal/config"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
+	"github.com/cuesoftinc/apparule/api/common/internal/metrics"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
 	"github.com/cuesoftinc/apparule/api/common/internal/storage"
@@ -30,16 +31,94 @@ type Sweeper struct {
 	// a running server's publisher and consumers do that.
 	Settle func(context.Context)
 	Limits config.Limits
+	// Budget bounds one retention run: no account purge starts once it has
+	// passed, and the next run resumes with the accounts still due. Zero is
+	// unbounded (the manual runner has no scheduler deadline).
+	Budget time.Duration
+	// HeldKeys reports which keys a row still points at; nil reads the
+	// database. Set only by tests.
+	HeldKeys func(ctx context.Context, keys []string) (map[string]bool, error)
 }
+
+const defaultPaymentVerificationBatchSize = 25
 
 // Jobs maps the job names to their functions.
 func (s *Sweeper) Jobs() map[string]func(context.Context) error {
 	return map[string]func(context.Context) error{
-		"captures":  s.Captures,
-		"orders":    s.Orders,
-		"retention": s.Retention,
-		"reconcile": s.Reconcile,
+		"captures":      s.Captures,
+		"orders":        s.Orders,
+		"retention":     s.Retention,
+		"reconcile":     s.Reconcile,
+		"payments":      s.Payments,
+		"shipping_poll": s.Services.ShippingPoll,
+		"stories":       s.Stories,
+		"media":         s.Media,
+		// Queues every published photo post that has no 3D garment yet (Post to 3D).
+		"garment3d_backfill": s.Services.Garment3DBackfill,
+		// Tags every published post that has none (R120); counts only unless POST_TAGS_BACKFILL=write.
+		"post_tags_backfill": s.Services.PostTagsBackfill,
+		"live_reaper":        s.settledAfter(s.Services.LiveReaper),
+		"event_reminders":    s.Services.EventReminders,
+		// A parent's approval link: one reminder after three days, closed at a week.
+		"parent_consent": s.Services.ParentConsentSweep,
+		// The ads domain (docs/social-contract.md): counters_flush's ad half and ads_schedule.
+		"ads_flush":    s.AdsFlush,
+		"ads_schedule": s.AdsSchedule,
+		// Evidence holds past 30 days; messaging and live add their parts in
+		// social_retention.go.
+		"social_retention": s.SocialRetention,
 	}
+}
+
+// paymentsBudget is how long one Payments pass starts new verifications: the
+// rest wait for the next pass, inside Cloud Scheduler's 60 s attempt deadline.
+const paymentsBudget = 45 * time.Second
+
+// Payments verifies a bounded mix of recent and retained pending Apparule attempts.
+// It holds no pooled connection between steps (the staging pool has one, so a
+// held connection plus a second acquire waits on itself). Overlapping passes
+// are safe: each reference is claimed by a conditional update, so only one
+// pass verifies it.
+func (s *Sweeper) Payments(ctx context.Context) error {
+	if s.Services.Config.Paystack.SecretKey == "" {
+		slog.InfoContext(ctx, "payment verification sweep skipped", "step", "sweep", "reason", "Paystack is not configured")
+		return nil
+	}
+	var refs []string
+	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+		var err error
+		limit := s.Limits.PaymentVerificationBatchSize
+		if limit < 1 {
+			limit = defaultPaymentVerificationBatchSize
+		}
+		refs, err = repository.PendingPaymentReferences(ctx, tx, limit)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	started := time.Now()
+	checked, skipped, failed, deferred := 0, 0, 0, 0
+	for i, ref := range refs {
+		if ctx.Err() != nil || time.Since(started) > paymentsBudget {
+			deferred = len(refs) - i
+			break
+		}
+		requested, verifyErr := s.Services.VerifyPendingPayment(ctx, ref)
+		if verifyErr != nil {
+			failed++
+			slog.WarnContext(ctx, "payment reference verification failed", "step", "sweep", "reference", ref, "error", verifyErr)
+			continue
+		}
+		if requested {
+			checked++
+		} else {
+			skipped++
+		}
+	}
+	slog.InfoContext(ctx, "payments swept", "step", "sweep", "eligible", len(refs), "checked", checked, "skipped", skipped, "failed", failed, "deferred", deferred)
+	s.settle(ctx)
+	return nil
 }
 
 // Captures runs every minute (§6.1 "Timeouts", X-11 re-send):
@@ -81,9 +160,21 @@ func (s *Sweeper) Captures(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	slog.Info("captures swept", "step", "sweep", "expired", expired, "resent", resent, "failed", failed)
+	slog.Log(ctx, idleLevel(expired, resent, failed), "captures swept", "step", "sweep", "expired", expired, "resent", resent, "failed", failed)
+	metrics.Count(metrics.PipelineBusy, failed)
+	s.Observe(ctx)
 	s.settle(ctx)
 	return nil
+}
+
+// idleLevel is debug for a per-minute pass that changed nothing and info once it changed a row.
+func idleLevel(counts ...int64) slog.Level {
+	for _, n := range counts {
+		if n != 0 {
+			return slog.LevelInfo
+		}
+	}
+	return slog.LevelDebug
 }
 
 // Orders runs hourly: the clocks of order-lifecycle.md §1.
@@ -117,13 +208,52 @@ func (s *Sweeper) Orders(ctx context.Context) error {
 		if err := run("paid", "paid", 14*day, "escrow_timeout", func(id string) error { return s.Services.EscrowTimeout(ctx, tx, id) }); err != nil {
 			return err
 		}
-		if err := run("shipped", "shipped_at", 14*day, "auto_confirmed", func(id string) error { return s.Services.AutoConfirm(ctx, tx, id) }); err != nil {
+		overdue := func(age time.Duration, name string, fn func(id string) error) error {
+			ids, err := repository.OverdueOrders(ctx, tx, age)
+			if err != nil {
+				return err
+			}
+			for _, id := range ids {
+				if err := fn(id); err != nil {
+					var apiErr *service.Error
+					if errors.As(err, &apiErr) {
+						continue // the order moved since the lookup
+					}
+					return err
+				}
+				counts[name]++
+			}
+			return nil
+		}
+		if err := overdue(0, "due_reminder", func(id string) error { return s.Services.Remind(ctx, tx, id, "due_reminder") }); err != nil {
 			return err
 		}
-		if err := run("shipped", "shipped_at", 12*day, "reminder_12", func(id string) error { return s.Services.Remind(ctx, tx, id, "reminder_12") }); err != nil {
+		if err := overdue(7*day, "due_reminder_7", func(id string) error { return s.Services.Remind(ctx, tx, id, "due_reminder_7") }); err != nil {
 			return err
 		}
-		return run("shipped", "shipped_at", 7*day, "reminder_7", func(id string) error { return s.Services.Remind(ctx, tx, id, "reminder_7") })
+		if err := overdue(service.RefundOpenAfter, "refund_open", func(id string) error { return s.Services.OpenRefund(ctx, tx, id) }); err != nil {
+			return err
+		}
+		if err := run("shipped", "release_clock", service.AutoReleaseAfter, "auto_confirmed", func(id string) error { return s.Services.AutoConfirm(ctx, tx, id) }); err != nil {
+			return err
+		}
+		if err := run("shipped", "release_clock", 12*day, "reminder_12", func(id string) error { return s.Services.Remind(ctx, tx, id, "reminder_12") }); err != nil {
+			return err
+		}
+		if err := run("shipped", "release_clock", 7*day, "reminder_7", func(id string) error { return s.Services.Remind(ctx, tx, id, "reminder_7") }); err != nil {
+			return err
+		}
+		ids, err := repository.UnpaidDeliveries(ctx, tx, service.PayoutRetryAfter, service.PayoutRetries)
+		if err != nil {
+			return err
+		}
+		for _, id := range ids {
+			if err := s.Services.RetryPayout(ctx, tx, id); err != nil {
+				return err
+			}
+			counts["payout_retried"]++
+		}
+		return nil
 	})
 	if err != nil {
 		return err
@@ -134,9 +264,18 @@ func (s *Sweeper) Orders(ctx context.Context) error {
 
 // Retention runs daily (flows/vault.md §1, §3; data-model.md §6.4).
 func (s *Sweeper) Retention(ctx context.Context) error {
+	started := time.Now()
 	var keys []string
 	counts := map[string]int64{}
-	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+	appleHeld, err := s.revokeAppleBeforePurge(ctx, counts)
+	if err != nil {
+		return err
+	}
+	connectHeld, err := s.closeConnectBeforePurge(ctx, counts)
+	if err != nil {
+		return err
+	}
+	err = s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
 		// Unsaved results (24 h) and abandoned failures go with their images.
 		k, err := idList(ctx, tx, `SELECT a.object_key FROM capture_asset a JOIN measurement_session s ON s.id = a.session_id
 			WHERE s.status IN ('pending_save', 'failed_qc', 'failed') AND s.created_at < now() - interval '24 hours'`)
@@ -159,6 +298,14 @@ func (s *Sweeper) Retention(ctx context.Context) error {
 		keys = append(keys, k...)
 		counts["capture_images"] = int64(len(k))
 
+		// A withdrawn model_training consent takes that person's items out of the training set.
+		k, err = repository.DropWithdrawnTraining(ctx, tx)
+		if err != nil {
+			return fmt.Errorf("training set: %w", err)
+		}
+		keys = append(keys, k...)
+		counts["training_items"] = int64(len(k))
+
 		// Unused uploads (composer batches never posted, attachments never sent).
 		stale, err := repository.StaleMedia(ctx, tx, 24*time.Hour)
 		if err != nil {
@@ -174,12 +321,25 @@ func (s *Sweeper) Retention(ctx context.Context) error {
 				return err
 			}
 		}
+		// Held copies of unsure uploads leave as soon as their appeal can't be answered.
+		held, err := repository.ExpireAppeals(ctx, tx)
+		if err != nil {
+			return fmt.Errorf("appeals: %w", err)
+		}
+		keys = append(keys, held...)
+		counts["appeal_copies"] = int64(len(held))
 		for name, prune := range map[string]func() (int64, error){
 			"threads":       func() (int64, error) { return repository.PruneThreads(ctx, tx, 30*24*time.Hour) },
 			"notifications": func() (int64, error) { return repository.PruneNotifications(ctx, tx, 90*24*time.Hour) },
+			"device_tokens": func() (int64, error) { return repository.PruneDeviceTokens(ctx, tx, 60*24*time.Hour) },
 			"outbox":        func() (int64, error) { return repository.PruneOutbox(ctx, tx, 7*24*time.Hour) },
+			"dead_messages": func() (int64, error) { return repository.PruneDeadMessages(ctx, tx, 30*24*time.Hour) },
 			"idempotency":   func() (int64, error) { return repository.PruneIdempotency(ctx, tx, 7*24*time.Hour) },
 			"snapshots":     func() (int64, error) { return repository.PruneSnapshots(ctx, tx) },
+			// A withdrawn or declined order's measurement copy goes 30 days after it closes.
+			"order_snapshots": func() (int64, error) { return repository.PruneWithdrawnSnapshots(ctx, tx, 30*24*time.Hour) },
+			// Provider events keep only the money fields (repository.ProviderEventFields).
+			"provider_events": func() (int64, error) { return repository.ScrubProviderEvents(ctx, tx) },
 			"tickets": func() (int64, error) {
 				tag, err := tx.Exec(ctx, `DELETE FROM upload_ticket WHERE expires_at < now() - interval '1 day'`)
 				return tag.RowsAffected(), err
@@ -191,72 +351,285 @@ func (s *Sweeper) Retention(ctx context.Context) error {
 			}
 			counts[name] = n
 		}
-		// Accounts in deletion_pending with nothing in flight are purged
-		// (flows/auth.md §4). Without order history the account and its
-		// vault go entirely; with it, the vault and social data go and the
-		// account row is anonymized, because the other party's orders still
-		// reference it.
-		settled := `a.deletion_state = 'deletion_pending' AND NOT EXISTS (SELECT 1 FROM request r
-			WHERE (r.customer_account_id = a.id OR r.designer_account_id = a.id)
-				AND r.status NOT IN ('delivered', 'refunded', 'declined', 'cancelled'))
-			AND NOT EXISTS (SELECT 1 FROM payout p JOIN designer_profile d ON d.id = p.designer_id
-				WHERE d.account_id = a.id AND p.state = 'pending')`
-		hasOrders := `EXISTS (SELECT 1 FROM request r WHERE r.customer_account_id = a.id OR r.designer_account_id = a.id)`
-		k, err = idList(ctx, tx, `SELECT ca.object_key FROM capture_asset ca JOIN measurement_session s ON s.id = ca.session_id
-			JOIN customer c ON c.id = s.customer_id JOIN account a ON a.id = c.account_id WHERE `+settled)
-		if err != nil {
-			return err
-		}
-		keys = append(keys, k...)
-		tag, err = tx.Exec(ctx, `DELETE FROM account a WHERE `+settled+` AND NOT `+hasOrders)
-		if err != nil {
-			return err
-		}
-		counts["accounts_deleted"] = tag.RowsAffected()
-		if _, err := tx.Exec(ctx, `DELETE FROM measurement_session s USING customer c, account a
-			WHERE c.id = s.customer_id AND a.id = c.account_id AND `+settled); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(ctx, `DELETE FROM post p USING designer_profile d, account a
-			WHERE d.id = p.designer_id AND a.id = d.account_id AND `+settled); err != nil {
-			return err
-		}
-		tag, err = tx.Exec(ctx, `UPDATE account a SET email = 'deleted+' || a.id || '@invalid', google_sub = 'deleted:' || a.id,
-				username = 'deleted_' || substr(replace(a.id::text, '-', ''), 1, 12), display_name = 'Deleted user',
-				avatar_url = NULL, profile_location = NULL, deletion_state = 'active', suspended_at = coalesce(suspended_at, now())
-			WHERE `+settled+` AND `+hasOrders)
-		if err != nil {
-			return err
-		}
-		counts["accounts_anonymized"] = tag.RowsAffected()
 		return nil
 	})
 	if err != nil {
 		return err
 	}
-	for _, k := range keys {
-		if err := s.Store.Delete(ctx, k); err != nil {
-			slog.Warn("object delete failed; next run retries", "error", err)
+	// Accounts in deletion_pending past their grace, with nothing in flight
+	// and Apple already told, are purged or anonymised (flows/auth.md §4).
+	purged, purgeErr := s.purgeDueAccounts(ctx, counts, started)
+	keys = append(keys, purged...)
+	storeErr := s.sweepStore(ctx, keys, counts)
+	if appleHeld > 0 {
+		return errors.Join(purgeErr, storeErr, fmt.Errorf("retention sweep partial: %d accounts wait on Apple revocation", appleHeld))
+	}
+	if connectHeld > 0 {
+		return errors.Join(purgeErr, storeErr, fmt.Errorf("retention sweep partial: %d accounts wait on their Stripe account closing", connectHeld))
+	}
+	return errors.Join(purgeErr, storeErr)
+}
+
+// settledDeletion matches accounts whose deletion is due: flagged longer ago
+// than the grace and with no order or payout in flight. A report about the
+// account never holds it back (purgeAccount).
+var settledDeletion = `a.deletion_state = 'deletion_pending'
+	AND a.deletion_requested_at <= now() - make_interval(secs => ` + fmt.Sprint(int64(service.DeletionGrace/time.Second)) + `)
+	AND NOT EXISTS (SELECT 1 FROM request r
+		WHERE (r.customer_account_id = a.id OR r.designer_account_id = a.id)
+			AND r.status NOT IN ('delivered', 'refunded', 'declined', 'cancelled'))
+	AND NOT EXISTS (SELECT 1 FROM payout p JOIN designer_profile d ON d.id = p.designer_id
+		WHERE d.account_id = a.id AND p.state = 'pending')`
+
+// revokeAppleBeforePurge ends the Apple authorization of every account due for
+// purge that signed in with Apple, one at a time and outside the purge
+// transaction. An account Apple could not be told about keeps its token and
+// stays pending; the count of those is returned so the sweep reports partial.
+func (s *Sweeper) revokeAppleBeforePurge(ctx context.Context, counts map[string]int64) (int64, error) {
+	type due struct {
+		id     string
+		sealed []byte
+	}
+	var list []due
+	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `SELECT a.id, a.apple_refresh_ciphertext FROM account a
+			WHERE `+settledDeletion+` AND a.apple_refresh_ciphertext IS NOT NULL`)
+		if err != nil {
+			return err
+		}
+		list, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (due, error) {
+			var d due
+			err := r.Scan(&d.id, &d.sealed)
+			return d, err
+		})
+		return err
+	})
+	if err != nil {
+		return 0, err
+	}
+	var revoked, held int64
+	for _, d := range list {
+		if err := s.Services.RevokeAppleOnPurge(ctx, d.id, d.sealed); err != nil {
+			slog.ErrorContext(ctx, "apple revoke before purge failed", "step", "sweep", "account", d.id, "error", err)
+			held++
+			continue
+		}
+		revoked++
+	}
+	counts["apple_revoked"] = revoked
+	counts["apple_held"] = held
+	return held, nil
+}
+
+// closeConnectBeforePurge ends the Stripe Connect account of every designer
+// due for purge, one at a time and outside the purge transaction: deleted when
+// empty, rejected when Stripe will not delete it, let go when it holds funds
+// (service.CloseConnectAccount). An account Stripe could not be told about
+// keeps its reference and stays pending; the count of those is returned so the
+// sweep reports partial.
+func (s *Sweeper) closeConnectBeforePurge(ctx context.Context, counts map[string]int64) (int64, error) {
+	var accounts []string
+	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+		var err error
+		accounts, err = idList(ctx, tx, `SELECT d.stripe_account_id FROM account a JOIN designer_profile d ON d.account_id = a.id
+			WHERE `+settledDeletion+` AND d.stripe_account_id IS NOT NULL ORDER BY a.id`)
+		return err
+	})
+	if err != nil {
+		return 0, err
+	}
+	var held int64
+	for _, id := range accounts {
+		outcome, err := s.Services.CloseConnectAccount(ctx, id)
+		if err != nil {
+			slog.ErrorContext(ctx, "stripe account close before purge failed", "step", "sweep", "error", err)
+			held++
+			continue
+		}
+		counts["connect_"+outcome]++
+	}
+	counts["connect_held"] = held
+	return held, nil
+}
+
+// sweepStore removes the objects of the rows the retention pass deleted, then
+// claim-check payloads and leftover tmp/ objects older than a day (the bucket
+// lifecycle does this in cloud; compose has no lifecycle rule) and unreferenced
+// saved objects. A sweep that could not remove or list everything is partial:
+// it logs the counts, never an object key, and returns an error so the job
+// fails and the scheduler sees it.
+func (s *Sweeper) sweepStore(ctx context.Context, keys []string, counts map[string]int64) error {
+	now := s.Now()
+	var total objectTally
+	failures := s.sweepObjects(ctx, keys, now, counts, &total)
+	failures += s.sweepOrphans(ctx, now, counts, &total)
+	total.report(now, counts)
+	if failures > 0 {
+		slog.Warn("retention swept partially", "step", "sweep", "counts", counts, "failures", failures)
+		return fmt.Errorf("retention sweep partial: %d object steps failed", failures)
+	}
+	slog.Info("retention swept", "step", "sweep", "counts", counts)
+	return nil
+}
+
+// objectGrace is how old a claim-check, tmp/ or unreferenced saved object must
+// be before the sweep removes it.
+const objectGrace = 24 * time.Hour
+
+// reviewGrace is how old a review/ object must be before the sweep removes it
+// whatever its row says: the longest an appeal may be held, with a day to spare.
+const reviewGrace = 15 * 24 * time.Hour
+
+// objectTally counts one pass of object deletions. A deletion counts as
+// deleted only once the store accepted it, as absent when the object was
+// already gone, and as failed otherwise; oldest is the creation time of the
+// oldest failed object whose creation time is known.
+type objectTally struct {
+	attempted, deleted, absent, failed int64
+	oldest                             time.Time
+}
+
+// delete removes key; created is the object's listed creation time, zero when
+// the sweep reached it through a row and never listed it.
+func (t *objectTally) delete(ctx context.Context, store storage.Store, key string, created time.Time) {
+	t.attempted++
+	switch err := store.Delete(ctx, key); {
+	case err == nil:
+		t.deleted++
+	case errors.Is(err, storage.ErrMissing):
+		t.absent++
+	default:
+		t.failed++
+		if !created.IsZero() && (t.oldest.IsZero() || created.Before(t.oldest)) {
+			t.oldest = created
 		}
 	}
-	// Claim-check payloads and leftover tmp/ objects older than a day (the
-	// bucket lifecycle does this in cloud; compose has no lifecycle rule).
-	cutoff := s.Now().Add(-24 * time.Hour)
-	for _, prefix := range []string{storage.ComputePrefix(s.Store), storage.TmpPrefix(s.Store)} {
+}
+
+func (t *objectTally) merge(o objectTally) {
+	t.attempted += o.attempted
+	t.deleted += o.deleted
+	t.absent += o.absent
+	t.failed += o.failed
+	if !o.oldest.IsZero() && (t.oldest.IsZero() || o.oldest.Before(t.oldest)) {
+		t.oldest = o.oldest
+	}
+}
+
+// report writes the totals into counts; the outstanding age is 0 while no
+// listed object is waiting on a failed deletion.
+func (t objectTally) report(now time.Time, counts map[string]int64) {
+	counts["objects_attempted"] = t.attempted
+	counts["objects_absent"] = t.absent
+	counts["objects_failed"] = t.failed
+	var age int64
+	if !t.oldest.IsZero() {
+		age = int64(now.Sub(t.oldest).Seconds())
+	}
+	counts["oldest_outstanding_age_s"] = age
+}
+
+// sweepObjects deletes the objects whose rows the retention pass removed, then
+// claim-check and tmp/ objects older than objectGrace. It records the deleted
+// counts in counts, adds every attempt to total and returns how many deletions
+// and listings failed; a failed deletion is retried by the next run (listed
+// objects) or by the orphan pass (objects whose row is already gone).
+func (s *Sweeper) sweepObjects(ctx context.Context, keys []string, now time.Time, counts map[string]int64, total *objectTally) (failures int64) {
+	var rowObjects, expired objectTally
+	for _, k := range keys {
+		rowObjects.delete(ctx, s.Store, k, time.Time{})
+	}
+	var listFailed int64
+	for _, prefix := range []string{storage.ComputePrefix(s.Store), storage.TmpPrefix(s.Store), storage.ReviewPrefix(s.Store)} {
+		cutoff := now.Add(-objectGrace)
+		if prefix == storage.ReviewPrefix(s.Store) {
+			cutoff = now.Add(-reviewGrace)
+		}
 		objects, err := s.Store.List(ctx, prefix)
 		if err != nil {
+			listFailed++
 			slog.Warn("listing for cleanup failed", "prefix", strings.TrimPrefix(prefix, s.Store.Prefix()), "error", err)
 			continue
 		}
 		for _, o := range objects {
 			if o.Created.Before(cutoff) {
-				_ = s.Store.Delete(ctx, o.Key)
-				counts["objects"]++
+				expired.delete(ctx, s.Store, o.Key, o.Created)
 			}
 		}
 	}
-	slog.Info("retention swept", "step", "sweep", "counts", counts)
-	return nil
+	counts["row_objects"] = rowObjects.deleted
+	counts["objects"] = expired.deleted
+	counts["listings_failed"] = listFailed
+	total.merge(rowObjects)
+	total.merge(expired)
+	return rowObjects.failed + expired.failed + listFailed
+}
+
+// heldKeys returns those of keys that a row still points at.
+func (s *Sweeper) heldKeys(ctx context.Context, keys []string) (held map[string]bool, err error) {
+	if s.HeldKeys != nil {
+		return s.HeldKeys(ctx, keys)
+	}
+	err = s.DB.AsSystem(ctx, func(tx pgx.Tx) (err error) {
+		held, err = repository.ReferencedKeys(ctx, tx, keys)
+		return err
+	})
+	return held, err
+}
+
+// sweepOrphans deletes saved capture images and attachments older than
+// objectGrace that no row points at: copies a save or a message left when its
+// second transaction failed or the session was deleted meanwhile, and objects
+// whose first deletion failed after their row went. Post images are not swept
+// here: orders and notifications keep their own pointers to them. It records
+// the deleted count in counts, adds every attempt to total and returns how
+// many deletions, listings and reference checks failed.
+func (s *Sweeper) sweepOrphans(ctx context.Context, now time.Time, counts map[string]int64, total *objectTally) int64 {
+	var orphans objectTally
+	checksFailed := s.deleteOrphans(ctx, now, &orphans)
+	counts["orphans"] = orphans.deleted
+	counts["orphan_checks_failed"] = checksFailed
+	total.merge(orphans)
+	return orphans.failed + checksFailed
+}
+
+// deleteOrphans runs the deletions into orphans and returns how many listings
+// and reference checks failed.
+func (s *Sweeper) deleteOrphans(ctx context.Context, now time.Time, orphans *objectTally) (checksFailed int64) {
+	cutoff := now.Add(-objectGrace)
+	for _, prefix := range []string{storage.CapturesPrefix(s.Store), storage.AttachmentsPrefix(s.Store)} {
+		objects, err := s.Store.List(ctx, prefix)
+		if err != nil {
+			checksFailed++
+			slog.Warn("listing for orphan sweep failed", "prefix", strings.TrimPrefix(prefix, s.Store.Prefix()), "error", err)
+			continue
+		}
+		var old []storage.Object
+		for _, o := range objects {
+			if o.Created.Before(cutoff) {
+				old = append(old, o)
+			}
+		}
+		for len(old) > 0 {
+			chunk := old[:min(len(old), 500)]
+			old = old[len(chunk):]
+			keys := make([]string, len(chunk))
+			for i, o := range chunk {
+				keys[i] = o.Key
+			}
+			held, err := s.heldKeys(ctx, keys)
+			if err != nil {
+				slog.Warn("orphan check failed; next run retries", "error", err)
+				return checksFailed + 1
+			}
+			for _, o := range chunk {
+				if !held[o.Key] {
+					orphans.delete(ctx, s.Store, o.Key, o.Created)
+				}
+			}
+		}
+	}
+	return checksFailed
 }
 
 // reconcileMargin widens the window on both sides: Paystack dates an item
@@ -291,6 +664,16 @@ func reconcileWindow(now time.Time) (from, to, lookupFrom, lookupTo time.Time) {
 	to = now.UTC().Truncate(time.Hour).Add(-reconcileMargin)
 	from = to.Add(-time.Hour)
 	return from, to, from.Add(-reconcileMargin), to.Add(reconcileMargin)
+}
+
+// settledAfter runs a job, then the settle, so the live provider's answers (a channel ready, an encoder
+// connected) waiting on the results lane are applied within the minute. The job's own error is the result.
+func (s *Sweeper) settledAfter(job func(context.Context) error) func(context.Context) error {
+	return func(ctx context.Context) error {
+		err := job(ctx)
+		s.settle(ctx)
+		return err
+	}
 }
 
 // settle runs the settle the server gave the sweeper, if any. Rows the

@@ -24,13 +24,13 @@ type SessionRow struct {
 	ResentAt    *time.Time
 }
 
-const sessionCols = `s.id, s.workspace_id, s.customer_id, s.method, s.input_height_cm::float8, s.status, s.template,
+const sessionCols = `s.id, s.workspace_id, s.customer_id, s.method, s.input_height_cm::float8, s.input_weight_kg::float8, s.status, s.template,
 	s.qc_code, s.qc_pose, s.error_code, s.attempt, s.pipeline_meta, s.processing_since, s.resent_at, s.created_at`
 
 func scanSession(r pgx.Row) (*SessionRow, error) {
 	var s SessionRow
 	var meta []byte
-	err := r.Scan(&s.ID, &s.WorkspaceID, &s.CustomerID, &s.Method, &s.InputHeightCM, &s.Status, &s.Template,
+	err := r.Scan(&s.ID, &s.WorkspaceID, &s.CustomerID, &s.Method, &s.InputHeightCM, &s.InputWeightKG, &s.Status, &s.Template,
 		&s.QCCode, &s.QCPose, &s.ErrorCode, &s.Attempt, &meta, &s.Processing, &s.ResentAt, &s.CreatedAt)
 	if err != nil {
 		return nil, translate(err)
@@ -136,6 +136,7 @@ type NewSession struct {
 	CustomerID     string
 	Method         string
 	HeightCM       *float64
+	WeightKG       *float64
 	Status         string
 	Template       *string
 	IdempotencyKey *string
@@ -143,9 +144,9 @@ type NewSession struct {
 
 func InsertSession(ctx context.Context, tx pgx.Tx, s NewSession) (string, error) {
 	var id string
-	err := tx.QueryRow(ctx, `INSERT INTO measurement_session (workspace_id, customer_id, method, input_height_cm, status, template, idempotency_key)
-		VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-		s.WorkspaceID, s.CustomerID, s.Method, s.HeightCM, s.Status, s.Template, s.IdempotencyKey).Scan(&id)
+	err := tx.QueryRow(ctx, `INSERT INTO measurement_session (workspace_id, customer_id, method, input_height_cm, input_weight_kg, status, template, idempotency_key)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+		s.WorkspaceID, s.CustomerID, s.Method, s.HeightCM, s.WeightKG, s.Status, s.Template, s.IdempotencyKey).Scan(&id)
 	return id, translate(err)
 }
 
@@ -184,11 +185,13 @@ type SessionUpdate struct {
 	QCCode, QCPose  *string
 	ClearQC         bool
 	ErrorCode       *string
+	ClearError      bool
 	PipelineMeta    json.RawMessage
 	ProcessingSince *time.Time
 	ClearProcessing bool
 	ResentAt        *time.Time
 	Saved           bool
+	Method          *string
 }
 
 func UpdateSession(ctx context.Context, tx pgx.Tx, id string, u SessionUpdate) error {
@@ -197,14 +200,15 @@ func UpdateSession(ctx context.Context, tx pgx.Tx, id string, u SessionUpdate) e
 			attempt = coalesce($3, attempt),
 			qc_code = CASE WHEN $6 THEN NULL ELSE coalesce($4, qc_code) END,
 			qc_pose = CASE WHEN $6 THEN NULL ELSE coalesce($5, qc_pose) END,
-			error_code = coalesce($7, error_code),
+			error_code = CASE WHEN $14 THEN NULL ELSE coalesce($7, error_code) END,
 			pipeline_meta = coalesce($8, pipeline_meta),
 			processing_since = CASE WHEN $10 THEN NULL ELSE coalesce($9, processing_since) END,
 			resent_at = CASE WHEN $10 THEN NULL ELSE coalesce($11, resent_at) END,
-			saved_at = CASE WHEN $12 THEN now() ELSE saved_at END
+			saved_at = CASE WHEN $12 THEN now() ELSE saved_at END,
+			method = coalesce($13, method)
 		WHERE id = $1`,
 		id, u.Status, u.Attempt, u.QCCode, u.QCPose, u.ClearQC, u.ErrorCode, nilIfEmpty(u.PipelineMeta),
-		u.ProcessingSince, u.ClearProcessing, u.ResentAt, u.Saved)
+		u.ProcessingSince, u.ClearProcessing, u.ResentAt, u.Saved, u.Method, u.ClearError)
 	return err
 }
 
@@ -355,4 +359,28 @@ func nilIfEmpty(raw json.RawMessage) []byte {
 		return nil
 	}
 	return raw
+}
+
+// CustomerName is a customer's display name; empty when it has none.
+func CustomerName(ctx context.Context, tx pgx.Tx, customerID string) (string, error) {
+	var name *string
+	if err := tx.QueryRow(ctx, `SELECT display_name FROM customer WHERE id = $1`, customerID).Scan(&name); err != nil {
+		return "", translate(err)
+	}
+	if name == nil {
+		return "", nil
+	}
+	return *name, nil
+}
+
+// AccountMeasurementUnit is the length unit the account picked (cm or in); empty until it picks one.
+func AccountMeasurementUnit(ctx context.Context, tx pgx.Tx, accountID string) (string, error) {
+	var unit *string
+	if err := tx.QueryRow(ctx, `SELECT measurement_unit FROM account WHERE id = $1`, accountID).Scan(&unit); err != nil {
+		return "", translate(err)
+	}
+	if unit == nil {
+		return "", nil
+	}
+	return *unit, nil
 }

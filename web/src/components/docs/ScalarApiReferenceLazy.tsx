@@ -20,21 +20,27 @@
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { Button } from "@/components/ui/Button";
+import { useT } from "@/i18n/I18nProvider";
 
 // One reserved box for every pre-mount state — placeholder and loading
 // fallback share the same geometry, so arming the gate shifts nothing.
 const RESERVED_BOX =
   "flex min-h-[calc(100dvh-var(--scalar-custom-header-height,0px))] flex-col items-center justify-center gap-3 text-caption text-text-2";
 
+function ReferenceLoading() {
+  const t = useT();
+  return (
+    <div role="status" className={RESERVED_BOX}>
+      {t("Loading API reference…")}
+    </div>
+  );
+}
+
 const ScalarApiReference = dynamic(
   () => import("./ScalarApiReference").then((m) => m.ScalarApiReference),
   {
     ssr: false,
-    loading: () => (
-      <div role="status" className={RESERVED_BOX}>
-        Loading API reference…
-      </div>
-    ),
+    loading: () => <ReferenceLoading />,
   },
 );
 
@@ -49,16 +55,20 @@ const INTENT_EVENTS = [
 ] as const;
 
 export function ScalarApiReferenceLazy() {
+  const t = useT();
   const [wanted, setWanted] = useState(false);
 
   useEffect(() => {
     if (wanted) return;
     const arm = () => setWanted(true);
+    // a page nobody touches still draws its reference, once the shell has settled
+    const settled = window.setTimeout(arm, 1500);
     const options: AddEventListenerOptions = { once: true, passive: true };
     for (const event of INTENT_EVENTS) {
       window.addEventListener(event, arm, options);
     }
     return () => {
+      window.clearTimeout(settled);
       for (const event of INTENT_EVENTS) {
         window.removeEventListener(event, arm);
       }
@@ -71,8 +81,8 @@ export function ScalarApiReferenceLazy() {
 
   return (
     <div className={RESERVED_BOX}>
-      <Button kind="quiet" size="sm" onClick={() => setWanted(true)}>
-        Load the interactive API reference
+      <Button kind="secondary" size="sm" onClick={() => setWanted(true)}>
+        {t("Load the Interactive API Reference")}
       </Button>
     </div>
   );

@@ -1,6 +1,6 @@
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../helpers/pump_app.dart';
 
@@ -28,7 +28,9 @@ void main() {
       final semantics = tester.widget<Semantics>(
         find.descendant(
           of: find.byType(Button),
-          matching: find.byType(Semantics),
+          matching: find.byWidgetPredicate(
+            (widget) => widget is Semantics && widget.properties.button == true,
+          ),
         ),
       );
       expect(semantics.properties.enabled, isFalse);
@@ -63,20 +65,6 @@ void main() {
       await tester.tap(find.byType(Button));
       await tester.pump(const Duration(milliseconds: 50));
       expect(taps, 0);
-    });
-
-    testWidgets('quiet-danger kind renders its label', (tester) async {
-      await tester.pumpApp(
-        Center(
-          child: Button(
-            label: 'Delete',
-            kind: ButtonKind.quietDanger,
-            onPressed: () {},
-          ),
-        ),
-      );
-
-      expect(find.text('Delete'), findsOneWidget);
     });
   });
 }

@@ -19,6 +19,7 @@ import type {
   OrderStatus,
   Post,
   Report,
+  ReviewStatus,
 } from "@/models";
 
 export const NOW = () => new Date();
@@ -47,7 +48,26 @@ function hoursAgo(hours: number): string {
 }
 
 function defaultPrefs() {
-  return { quotes: true, order_status: true, social: true, payouts: true };
+  return {
+    quotes: true,
+    order_status: true,
+    payouts: true,
+    likes: true,
+    comments: true,
+    new_followers: true,
+    messages: true,
+    live_started: true,
+    event_reminders: true,
+    ads_and_offers: false,
+  };
+}
+
+function defaultPrivacy() {
+  return {
+    nearby_recommendations: true,
+    model_training: false,
+    share_links: false,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -64,15 +84,18 @@ export const seedAccounts: Account[] = [
     avatar_url: null,
     profile_location: { city: "Lagos", state: "Lagos", country: "NG" },
     deletion_state: "active",
-    designer: { enabled: false, kyc_complete: false },
+    designer: { enabled: false, kyc_complete: false, payouts_available: true },
     // The TEST_MODE user doubles as staff so the B7a moderation queue is
     // walkable from the seeded session (A-6).
     is_staff: true,
     measurement_template: "women",
     notification_prefs: defaultPrefs(),
+    privacy_prefs: defaultPrivacy(),
+    bio: "Collecting ankara looks made to measure fits.",
     consent: [
       { document: "tos", version: "1.0", accepted_at: daysAgo(40) },
       { document: "privacy", version: "1.0", accepted_at: daysAgo(40) },
+      { document: "capture", version: "1.0", accepted_at: daysAgo(20) },
     ],
     created_at: daysAgo(120),
   },
@@ -85,10 +108,11 @@ export const seedAccounts: Account[] = [
     avatar_url: null,
     profile_location: { city: "Lagos", state: "Lagos", country: "NG" },
     deletion_state: "active",
-    designer: { enabled: true, kyc_complete: true },
+    designer: { enabled: true, kyc_complete: true, payouts_available: true },
     is_staff: false,
     measurement_template: "women",
     notification_prefs: defaultPrefs(),
+    privacy_prefs: defaultPrivacy(),
     consent: [
       { document: "tos", version: "1.0", accepted_at: daysAgo(200) },
       { document: "privacy", version: "1.0", accepted_at: daysAgo(200) },
@@ -107,10 +131,11 @@ export const seedAccounts: Account[] = [
     avatar_url: "/demo/outfit-w15.jpg",
     profile_location: { city: "Lagos", state: "Lagos", country: "NG" },
     deletion_state: "active",
-    designer: { enabled: true, kyc_complete: true },
+    designer: { enabled: true, kyc_complete: true, payouts_available: true },
     is_staff: false,
     measurement_template: "men",
     notification_prefs: defaultPrefs(),
+    privacy_prefs: defaultPrivacy(),
     consent: [
       { document: "tos", version: "1.0", accepted_at: daysAgo(180) },
       { document: "privacy", version: "1.0", accepted_at: daysAgo(180) },
@@ -126,10 +151,11 @@ export const seedAccounts: Account[] = [
     avatar_url: null,
     profile_location: { city: "Lagos", state: "Lagos", country: "NG" },
     deletion_state: "active",
-    designer: { enabled: true, kyc_complete: true },
+    designer: { enabled: true, kyc_complete: true, payouts_available: true },
     is_staff: false,
     measurement_template: null, // A-10 chooser state stays reachable in TEST_MODE
     notification_prefs: defaultPrefs(),
+    privacy_prefs: defaultPrivacy(),
     consent: [
       { document: "tos", version: "1.0", accepted_at: daysAgo(220) },
       { document: "privacy", version: "1.0", accepted_at: daysAgo(220) },
@@ -147,10 +173,11 @@ export const seedAccounts: Account[] = [
     // explore "near me" proximity ordering — the visible contrast case.
     profile_location: { city: "Abuja", state: "FCT", country: "NG" },
     deletion_state: "active",
-    designer: { enabled: true, kyc_complete: true },
+    designer: { enabled: true, kyc_complete: true, payouts_available: true },
     is_staff: false,
     measurement_template: "women",
     notification_prefs: defaultPrefs(),
+    privacy_prefs: defaultPrivacy(),
     consent: [
       { document: "tos", version: "1.0", accepted_at: daysAgo(160) },
       { document: "privacy", version: "1.0", accepted_at: daysAgo(160) },
@@ -168,10 +195,11 @@ export const seedAccounts: Account[] = [
     avatar_url: null,
     profile_location: { city: "Lagos", state: "Lagos", country: "NG" },
     deletion_state: "active",
-    designer: { enabled: false, kyc_complete: false },
+    designer: { enabled: false, kyc_complete: false, payouts_available: true },
     is_staff: true,
     measurement_template: "women",
     notification_prefs: defaultPrefs(),
+    privacy_prefs: defaultPrivacy(),
     consent: [
       { document: "tos", version: "1.0", accepted_at: daysAgo(320) },
       { document: "privacy", version: "1.0", accepted_at: daysAgo(320) },
@@ -200,10 +228,11 @@ function makeCommunityAccount(input: {
     avatar_url: null,
     profile_location: { city: input.city, state: input.state, country: "NG" },
     deletion_state: "active",
-    designer: { enabled: false, kyc_complete: false },
+    designer: { enabled: false, kyc_complete: false, payouts_available: true },
     is_staff: false,
     measurement_template: null, // A-10: one-time chooser on first manual entry
     notification_prefs: defaultPrefs(),
+    privacy_prefs: defaultPrivacy(),
     consent: [
       {
         document: "tos",
@@ -370,6 +399,20 @@ interface SeedPostInput {
   createdDaysAgo: number;
 }
 
+/** Posts that fit the seeded customer's latest measurements (Fits You). */
+const FITS_POSTS = new Set([
+  "post-ankara-gown",
+  "post-asooke-set",
+  "post-agbada",
+]);
+
+/** Posts whose 3D garment is ready: Try On shows on them (R10, R16). */
+export const TRY_ON_POSTS = new Set([
+  "post-ankara-gown",
+  "post-asooke-set",
+  "post-evening-gown",
+]);
+
 const designerById = new Map(seedDesigners.map((d) => [d.id, d]));
 
 function makePost(input: SeedPostInput): Post {
@@ -380,8 +423,9 @@ function makePost(input: SeedPostInput): Post {
       id: designer.id,
       username: designer.username,
       display_name: designer.display_name,
-      avatar_url: designer.avatar_url,
+      avatar_url: designer.avatar_url ?? `/demo/${input.media[0]!.file}`,
       verified: designer.verified,
+      city: designer.location?.city,
     },
     caption: input.caption,
     style_tags: input.tags,
@@ -399,6 +443,11 @@ function makePost(input: SeedPostInput): Post {
     })),
     like_count: input.likes,
     comment_count: input.comments,
+    repost_count: Math.round(input.likes / 6),
+    save_count: Math.round(input.likes / 8),
+    share_count: Math.round(input.likes / 3),
+    fits_you: FITS_POSTS.has(input.id),
+    try_on_ready: TRY_ON_POSTS.has(input.id),
     liked: false,
     saved: false,
     created_at: daysAgo(input.createdDaysAgo),
@@ -414,7 +463,7 @@ export const seedPosts: Post[] = [
     designerId: "des-eniola",
     caption:
       "Cutting for the September calendar at the Abuja atelier — corporate and occasion pieces, made to your vault numbers.",
-    tags: ["bespoke", "workwear"],
+    tags: ["unisex", "bespoke", "workwear"],
     priceCents: 3_800_000,
     turnaround: 10,
     media: [
@@ -432,7 +481,7 @@ export const seedPosts: Post[] = [
     designerId: "des-amara",
     caption:
       "Ankara maxi skirt with structured waistband — made to your exact measurements. DM slots open for June.",
-    tags: ["ankara", "skirt", "occasion"],
+    tags: ["women", "ankara", "skirt", "occasion"],
     priceCents: 4_500_000,
     turnaround: 14,
     media: [
@@ -442,7 +491,7 @@ export const seedPosts: Post[] = [
       },
     ],
     likes: 34,
-    comments: 3,
+    comments: 5,
     createdDaysAgo: 2,
   }),
   makePost({
@@ -450,7 +499,7 @@ export const seedPosts: Post[] = [
     designerId: "des-bisi",
     caption:
       "Little senator — ceremonial set for the youngest guest. Aso-oke trim, custom-sized, hand-finished.",
-    tags: ["senator", "kids", "traditional"],
+    tags: ["men", "aso-oke", "senator", "kids", "traditional"],
     priceCents: 6_200_000,
     turnaround: 21,
     media: [
@@ -468,7 +517,7 @@ export const seedPosts: Post[] = [
     designerId: "des-bisi",
     caption:
       "Bridal second-look dress — blush layered organza, hand-finished. Booked per season, two fittings included.",
-    tags: ["bridal", "gown", "wedding"],
+    tags: ["women", "bridal", "gown", "wedding"],
     priceCents: 15_000_000,
     turnaround: 30,
     media: [
@@ -486,7 +535,7 @@ export const seedPosts: Post[] = [
     designerId: "des-amara",
     caption:
       "Matching African print set for two — coordination without the costume feel.",
-    tags: ["print", "couple", "casual"],
+    tags: ["unisex", "print", "couple", "casual"],
     priceCents: 3_800_000,
     turnaround: 10,
     media: [
@@ -504,7 +553,7 @@ export const seedPosts: Post[] = [
     designerId: "des-tunde",
     caption:
       "Ceremonial robe set — traditional cut, made for movement. Ceremony-ready in three weeks.",
-    tags: ["ceremonial", "menswear", "traditional"],
+    tags: ["men", "ceremonial", "menswear", "traditional"],
     priceCents: 5_500_000,
     turnaround: 21,
     media: [
@@ -522,7 +571,7 @@ export const seedPosts: Post[] = [
     designerId: "des-tunde",
     caption:
       "African print shirts — brothers edition. Casual fit, sharp collars.",
-    tags: ["print", "menswear", "casual"],
+    tags: ["men", "print", "menswear", "casual"],
     priceCents: 2_200_000,
     turnaround: 7,
     media: [
@@ -540,7 +589,7 @@ export const seedPosts: Post[] = [
     designerId: "des-bisi",
     caption:
       "Resort one-piece from the new capsule — palm print, runway sample available made-to-measure.",
-    tags: ["resort", "runway", "swim"],
+    tags: ["women", "resort", "runway", "swim"],
     priceCents: null,
     turnaround: 18,
     media: [
@@ -558,7 +607,7 @@ export const seedPosts: Post[] = [
     designerId: "des-amara",
     caption:
       "New fabric drop — bring your vault measurements and pick a silhouette.",
-    tags: ["fabric", "ankara"],
+    tags: ["unisex", "fabric", "ankara"],
     priceCents: null,
     turnaround: 14,
     media: [
@@ -574,7 +623,7 @@ export const seedPosts: Post[] = [
     designerId: "des-bisi",
     caption:
       "Statement eveningwear commission from last season — silhouettes like this start at ₦80k.",
-    tags: ["evening", "occasion"],
+    tags: ["women", "evening", "occasion"],
     priceCents: 8_000_000,
     turnaround: 28,
     media: [
@@ -592,7 +641,7 @@ export const seedPosts: Post[] = [
     designerId: "des-tunde",
     caption:
       "Costume set delivered for a university culture showcase — 12 pieces, one week.",
-    tags: ["traditional", "group"],
+    tags: ["unisex", "traditional", "group"],
     priceCents: null,
     turnaround: 7,
     media: [
@@ -647,6 +696,28 @@ export const seedComments: Comment[] = [
     liked: false,
     hidden_by_moderation: false,
     created_at: daysAgo(0.8),
+  },
+  {
+    id: "cmt-3r",
+    post_id: "post-ankara-gown",
+    author: { id: "acc-amara", username: "amara.designs", avatar_url: null },
+    body: "@funmi.b Yes, I can cut it to midi or full length. Request it and I will quote both.",
+    like_count: 2,
+    liked: false,
+    parent_id: "cmt-3",
+    hidden_by_moderation: false,
+    created_at: daysAgo(0.7),
+  },
+  {
+    id: "cmt-3rr",
+    post_id: "post-ankara-gown",
+    author: { id: "acc-funmi", username: "funmi.b", avatar_url: null },
+    body: "@amara.designs Full length please, I will request it tonight.",
+    like_count: 1,
+    liked: false,
+    parent_id: "cmt-3",
+    hidden_by_moderation: false,
+    created_at: daysAgo(0.6),
   },
   {
     id: "cmt-4",
@@ -998,6 +1069,14 @@ export const seedSessions: MeasurementSession[] = [
         confidence: 0.68,
       },
       {
+        id: "m-43",
+        session_id: "sess-recent-scan",
+        name: "hip",
+        value_cm: 101.5,
+        source: "pipeline",
+        confidence: 0.86,
+      },
+      {
         id: "m-6",
         session_id: "sess-recent-scan",
         name: "shoulder_to_bust_point",
@@ -1139,6 +1218,14 @@ export const seedSessions: MeasurementSession[] = [
         confidence: null,
       },
       {
+        id: "m-44",
+        session_id: "sess-manual-tape",
+        name: "hip",
+        value_cm: 101.0,
+        source: "pipeline",
+        confidence: null,
+      },
+      {
         id: "m-22",
         session_id: "sess-manual-tape",
         name: "thigh",
@@ -1222,6 +1309,14 @@ export const seedSessions: MeasurementSession[] = [
         // Low confidence (<0.7): keeps the MeasurementCard low-confidence
         // chip reachable from boot (B4 canvas exemplar).
         confidence: 0.64,
+      },
+      {
+        id: "m-45",
+        session_id: "sess-old-scan",
+        name: "hip",
+        value_cm: 100.8,
+        source: "pipeline",
+        confidence: 0.8,
       },
       {
         id: "m-31",
@@ -1361,6 +1456,8 @@ interface SeedOrderInput {
   quote?: number | null;
   budget?: number | null;
   dueInDays?: number | null;
+  /** An unshipped order 14 days past its due date: the shopper may ask for a refund. */
+  refundOpen?: boolean;
   payment?: "held" | "released" | "refunded" | null;
   tracking?: string | null;
   decline?: DeclineReason | null;
@@ -1408,6 +1505,7 @@ function makeOrder(input: SeedOrderInput): CommissionRequest {
     quote_cents: quote,
     currency: "NGN",
     due_at: input.dueInDays != null ? daysAgo(-input.dueInDays) : null,
+    ...(input.refundOpen ? { refund_open: true } : {}),
     target_date: null,
     tracking: input.tracking ?? null,
     decline_reason: input.decline ?? null,
@@ -1737,6 +1835,26 @@ export const seedOrders: CommissionRequest[] = [
     ],
   }),
   makeOrder({
+    num: 1027,
+    postId: "post-print-brothers",
+    status: "in_progress",
+    createdDaysAgo: 40,
+    quote: 2_200_000,
+    // Due 15 days ago and still not shipped: past due_at+14, so the refund is open.
+    dueInDays: -15,
+    refundOpen: true,
+    payment: "held",
+    events: [
+      { kind: "requested", actor: "customer", at: 40, time: "09:21" },
+      { kind: "quoted", actor: "designer", at: 39, time: "14:10" },
+      { kind: "paid", actor: "customer", at: 37, time: "11:02" },
+      { kind: "in_progress", actor: "designer", at: 34, time: "16:45" },
+      { kind: "due_reminder", actor: "system", at: 15, time: "08:00" },
+      { kind: "due_reminder_7", actor: "system", at: 8, time: "08:00" },
+      { kind: "refund_open", actor: "system", at: 1, time: "08:00" },
+    ],
+  }),
+  makeOrder({
     num: 1012,
     postId: "post-fabric-drop",
     status: "declined",
@@ -1961,7 +2079,7 @@ export const seedNotifications: Notification[] = [
     account_id: "acc-kiki",
     kind: "status_change",
     payload_ref: "req-apr-1058",
-    text: "Order #APR-1058 was delivered — payout released to maisonbisi",
+    text: "Order #APR-1058 was delivered",
     actor: { username: "maisonbisi", avatar_url: null },
     thumb_url: "/demo/outfit-w13.jpg",
     read_at: daysAgo(6),
@@ -1992,47 +2110,79 @@ export const seedNotifications: Notification[] = [
   },
 ];
 
-// The B7a queue narrative (canvas shape): two open reports — a spam
-// comment and a reported post with its thumb — plus one actioned exemplar
-// so the audit-trail row state renders from boot. Reported comments exist
-// as previews only (the spam one was never a seeded comment; the actioned
-// one is hidden), so post comment_counts stay honest.
+// The B7a queue narrative (Figma Web 12): three open reports (a look reported
+// by three people, an account with five spam reports, a harassing comment)
+// plus one actioned exemplar so the audit trail renders from boot. Reported
+// comments exist as previews only, so post comment_counts stay honest.
 export const seedReports: Report[] = [
   {
+    id: "rep-2",
+    reporter: { id: "acc-ada", username: "ada.eze" },
+    subject_kind: "post",
+    subject_id: "post-agbada",
+    subject_preview: {
+      text: "Ceremonial robe set — traditional cut, made for movement.",
+      thumb_url: "/demo/outfit-w17.jpg",
+      author_username: "tunde.o",
+      author_display_name: "Tunde Studio",
+      author_city: "Lagos",
+      author_prior_actions: 0,
+      subject_title: "Ceremonial Robe Set",
+      price_cents: 5_500_000,
+      currency: "NGN",
+      fits_you: true,
+    },
+    reason: "other",
+    detail: "Misleading price: the price shown does not match the quote",
+    status: "open",
+    report_count: 3,
+    action: null,
+    actioned_by: null,
+    actioned_at: null,
+    created_at: hoursAgo(2),
+  },
+  {
     id: "rep-1",
+    reporter: { id: "acc-chidi", username: "chidi.n" },
+    subject_kind: "account",
+    subject_id: "fastfabrics",
+    subject_preview: {
+      text: "Buy followers cheap — link in bio",
+      thumb_url: null,
+      author_username: "fastfabrics",
+      author_city: "Lagos",
+      author_prior_actions: 1,
+    },
+    reason: "spam",
+    detail: "Spam messages: unsolicited direct messages to new followers",
+    status: "open",
+    report_count: 5,
+    action: null,
+    actioned_by: null,
+    actioned_at: null,
+    created_at: hoursAgo(5),
+  },
+  {
+    id: "rep-4",
     reporter: { id: "acc-tunde", username: "tunde.o" },
     subject_kind: "comment",
     subject_id: "cmt-spam-1",
     subject_preview: {
-      text: "🔥🔥 Buy followers cheap — link in bio",
+      text: "Nobody asked for this ugly skirt, delete your page.",
       thumb_url: null,
-      author_username: null,
+      author_username: "emeka.u",
+      author_city: "Abuja",
+      author_prior_actions: 0,
+      subject_title: "Ankara Maxi Skirt Set",
     },
-    reason: "spam",
+    reason: "harassment",
     detail: null,
     status: "open",
+    report_count: 1,
     action: null,
     actioned_by: null,
     actioned_at: null,
-    created_at: daysAgoAt(1, "21:37"),
-  },
-  {
-    id: "rep-2",
-    reporter: { id: "acc-chidi", username: "chidi.n" },
-    subject_kind: "post",
-    subject_id: "post-fabric-drop",
-    subject_preview: {
-      text: "New fabric drop — bring your vault measurements and pick a silhouette.",
-      thumb_url: "/demo/outfit-w14.jpg",
-      author_username: "amara.designs",
-    },
-    reason: "spam",
-    detail: "Reads like an ad, not an outfit post.",
-    status: "open",
-    action: null,
-    actioned_by: null,
-    actioned_at: null,
-    created_at: daysAgoAt(2, "08:19"),
+    created_at: hoursAgo(26),
   },
   {
     id: "rep-3",
@@ -2042,11 +2192,15 @@ export const seedReports: Report[] = [
     subject_preview: {
       text: "DM for the exact same aso-oke, half the price 👀",
       thumb_url: null,
-      author_username: null,
+      author_username: "tola.mak",
+      author_city: "Lagos",
+      author_prior_actions: 0,
+      subject_title: "Aso Oke Set",
     },
     reason: "counterfeit",
     detail: "Selling knockoffs of maisonbisi pieces in the comments.",
     status: "actioned",
+    report_count: 1,
     action: "hide_post", // comment subject — renders as hide_comment
     actioned_by: { id: "acc-sarah", username: "mod.sarah" },
     actioned_at: daysAgoAt(5, "09:12"),
@@ -2098,4 +2252,21 @@ export const seedFollows: [string, string][] = [
   ["acc-emeka", "amara.designs"],
   ["acc-emeka", "tunde.o"],
   ["acc-tola", "maisonbisi"],
+];
+
+/** Held posts by owner (the Under Review screen reads one as its author). */
+export const seedReviews: { owner: string; review: ReviewStatus }[] = [
+  {
+    owner: "kiki.adeyemi",
+    review: {
+      post_id: "post-review-1",
+      caption: "Strapless Ankara dress, cut to your measurements.",
+      thumb_url: "/demo/outfit-w01.jpg",
+      created_at: hoursAgo(1),
+      step: 2,
+      steps: 4,
+      reason:
+        "We could not confirm it is fashion, so a person is taking a look. Usually within a day.",
+    },
+  },
 ];

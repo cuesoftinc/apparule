@@ -3,24 +3,33 @@
 // Sheet — design.md §3/§8.2: bottom sheet mobile / centered modal desktop ·
 // with/without stepper header. All secondary flows live in sheets. Radix
 // dialog supplies focus trap/ARIA; visuals are token-built. On <md screens
-// the panel docks to the bottom; ≥md it centers (desktop modal).
+// the panel docks to the bottom; ≥md it centers (desktop modal) in the
+// dimmed room beside the nav rail (--rail-half, globals.css).
+import { IconButton } from "./IconButton";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
-import { X } from "lucide-react";
+import { ChevronLeft, X } from "@/components/icons";
 import { useRef, type ReactNode } from "react";
+import { useT } from "@/i18n/I18nProvider";
 
 export interface SheetStepper {
   steps: string[];
+  /** Caption lead ("New Request · 1 of 3"); defaults to "Step". */
+  label?: string;
   /** 0-based current step; progress bar fills with 300ms ease (MI-10). */
   current: number;
 }
 
-export type SheetSize = "default" | "wide";
+export type SheetSize = "default" | "wide" | "narrow" | "compact" | "filters";
 
 export interface SheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
+  /** Centred card at every width (Figma request dialogs), not a phone sheet. */
+  centered?: boolean;
+  /** Left-aligned title with a back chevron before it (stepper steps 2+). */
+  onBack?: () => void;
   /** Optional MI-10 stepper header (Measurements → Notes/Budget → Review). */
   stepper?: SheetStepper;
   /**
@@ -28,9 +37,17 @@ export interface SheetProps {
    * the two-column post-detail modal (B2's IG desktop pattern) — a real
    * width, not a max-width, because same-property Tailwind utilities
    * resolve by stylesheet order (layout canon), so callers must never
-   * try to out-class the base `md:w-*`.
+   * try to out-class the base `md:w-*`. `compact` is a centred 408px card
+   * with 16px edges (the followers and following dialog); it centres at
+   * every width. `filters` is the 520px Filters card with 16px edges.
    */
   size?: SheetSize;
+  /** Under 744 the centred card is the whole screen (a form with a foot). */
+  fullOnPhone?: boolean;
+  /** From 744 the card keeps one height whatever its content, which scrolls. */
+  fixedHeight?: boolean;
+  /** Held under the scrolling content in its own row. */
+  footer?: ReactNode;
   children: ReactNode;
   className?: string;
 }
@@ -39,28 +56,45 @@ export interface SheetProps {
 // (max-w-4xl-equivalent) desktop width.
 const SIZE_CLASSES: Record<SheetSize, string> = {
   default: "md:w-[480px]",
+  narrow: "md:w-[480px]",
   wide: "md:w-[min(56rem,calc(100vw-4rem))]",
+  compact: "md:w-[408px]",
+  filters: "md:w-[520px]",
 };
 
 export function Sheet({
   open,
   onOpenChange,
   title,
+  centered = false,
+  onBack,
   stepper,
   size = "default",
+  fullOnPhone = false,
+  fixedHeight = false,
+  footer,
   children,
   className,
 }: SheetProps) {
+  const t = useT();
   // Sheets are controlled dialogs with no RadixDialog.Trigger, so Radix's
   // default close autofocus targets a null triggerRef and focus falls to
   // <body> (2026-07-21 a11y audit). Capture the opener ourselves —
   // onOpenAutoFocus fires before Radix moves focus into the panel — and
   // send focus back on close.
   const returnFocusRef = useRef<HTMLElement | null>(null);
+  const compact = size === "compact";
+  const card = centered || compact;
+  const fullPhone = card && fullOnPhone;
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 z-30 bg-black/50 motion-reduce:animate-none" />
+        <RadixDialog.Overlay
+          className={clsx(
+            "fixed inset-0 z-40 motion-reduce:animate-none",
+            compact ? "bg-black/[0.36]" : "bg-black/50",
+          )}
+        />
         <RadixDialog.Content
           aria-modal="true"
           onOpenAutoFocus={() => {
@@ -78,31 +112,98 @@ export function Sheet({
           }}
           className={clsx(
             // z-40 sheet/modal layer; bottom sheet <md, centered modal ≥md
-            "fixed z-40 flex max-h-[85vh] w-full flex-col overflow-hidden bg-bg-elev",
-            "inset-x-0 bottom-0 rounded-t-card shadow-[0_-4px_8px_rgba(0,0,0,0.2)]",
-            "md:inset-x-auto md:bottom-auto md:left-1/2 md:top-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-card md:shadow-lg",
-            SIZE_CLASSES[size],
+            "fixed z-40 flex flex-col overflow-hidden bg-bg-elev",
+            fullPhone ? "md:max-h-[85vh]" : "max-h-[85vh]",
+            card && !fullPhone && fixedHeight && "md:h-[min(44rem,85vh)]",
+            fullPhone
+              ? [
+                  "inset-0 h-dvh w-full",
+                  "md:inset-auto md:start-[calc(50%+var(--rail-half))] md:top-1/2 md:w-[560px] md:-translate-x-1/2 md:rtl:translate-x-1/2 md:-translate-y-1/2 md:rounded-card md:shadow-lg",
+                  fixedHeight ? "md:h-[min(44rem,85vh)]" : "md:h-auto",
+                ]
+              : card
+                ? [
+                    "start-[calc(50%+var(--rail-half))] top-1/2 -translate-x-1/2 rtl:translate-x-1/2 -translate-y-1/2",
+                    compact
+                      ? "w-[calc(100vw-32px)] rounded-2xl shadow-[0_4px_20px_rgba(14,18,32,0.14)] md:w-[420px]"
+                      : size === "filters"
+                        ? "w-[calc(100vw-32px)] rounded-card shadow-lg md:w-[520px]"
+                        : "w-[calc(100vw-48px)] rounded-card shadow-lg",
+                    size === "narrow"
+                      ? "md:w-[480px]"
+                      : !compact && size !== "filters" && "md:w-[560px]",
+                  ]
+                : [
+                    "w-full inset-x-0 bottom-0 rounded-t-card shadow-[0_-4px_8px_rgba(0,0,0,0.2)]",
+                    "md:inset-x-auto md:bottom-auto md:start-[calc(50%+var(--rail-half))] md:top-1/2 md:-translate-x-1/2 md:rtl:translate-x-1/2 md:-translate-y-1/2 md:rounded-card md:shadow-lg",
+                    SIZE_CLASSES[size],
+                  ],
             className,
           )}
         >
           {/* Figma master (50:296): mobile grabber, centered 16px title */}
-          <div className="flex justify-center pt-2 md:hidden" aria-hidden>
-            <span className="h-1 w-9 rounded-[2px] bg-border" />
-          </div>
-          <header className="flex items-center gap-3 px-4 py-3">
-            <span className="size-9 shrink-0" aria-hidden />
-            <RadixDialog.Title className="flex-1 text-center text-body-lg font-semibold text-text">
+          {card ? null : (
+            <div className="flex justify-center pt-2 md:hidden" aria-hidden>
+              <span className="h-1 w-9 rounded-xs bg-border" />
+            </div>
+          )}
+          <header
+            className={clsx(
+              "flex items-center",
+              compact ? "h-16 gap-2 ps-4 pe-3" : "gap-3 py-3",
+              card ? "border-b border-border" : "px-4",
+              card && !compact && "px-5",
+              fullPhone && "max-md:pt-[max(0.75rem,env(safe-area-inset-top))]",
+            )}
+          >
+            {onBack ? (
+              <IconButton
+                size="sm"
+                type="button"
+                aria-label={t("Back")}
+                onClick={onBack}
+                className="shrink-0"
+              >
+                <ChevronLeft size={24} />
+              </IconButton>
+            ) : card ? null : (
+              <span className="size-9 shrink-0" aria-hidden />
+            )}
+            <RadixDialog.Title
+              className={clsx(
+                "flex-1 font-display font-bold text-text",
+                compact
+                  ? "truncate text-body-lg leading-[22px]"
+                  : "text-body-lg",
+                card ? "text-start" : "text-center",
+              )}
+            >
               {title}
             </RadixDialog.Title>
             <RadixDialog.Close
-              aria-label="Close"
-              className="grid size-9 shrink-0 place-items-center rounded-pill text-text hover:bg-border/40"
+              aria-label={t("Close")}
+              className={clsx(
+                "grid shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none",
+                compact ? "size-11" : "size-9",
+              )}
             >
               <X size={24} />
             </RadixDialog.Close>
           </header>
           {stepper ? <StepperHeader stepper={stepper} /> : null}
-          <div className="overflow-y-auto p-4">{children}</div>
+          <div
+            className={clsx(
+              "min-h-0 flex-1 overflow-y-auto",
+              card ? (compact ? "" : "px-5 pb-5 pt-1") : "p-4",
+            )}
+          >
+            {children}
+          </div>
+          {footer ? (
+            <div className="shrink-0 border-t border-border bg-bg-elev px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
+              {footer}
+            </div>
+          ) : null}
         </RadixDialog.Content>
       </RadixDialog.Portal>
     </RadixDialog.Root>
@@ -112,21 +213,28 @@ export function Sheet({
 // Figma master (50:256): a full-bleed 4px progress track under the header
 // and a centered "Step n of N · Label" caption.
 function StepperHeader({ stepper }: { stepper: SheetStepper }) {
-  const progress = ((stepper.current + 1) / stepper.steps.length) * 100;
+  const t = useT();
+  const total = stepper.steps.length;
   return (
-    <div data-testid="sheet-stepper">
-      <div className="h-1 w-full bg-border">
-        <div
-          className="h-full bg-accent-gradient transition-[width] duration-300 ease-standard motion-reduce:transition-none"
-          style={{ width: `${progress}%` }}
-        />
+    <div data-testid="sheet-stepper" className="px-5 pt-2">
+      <div className="flex gap-2" aria-hidden>
+        {stepper.steps.map((name, i) => (
+          <span
+            key={name}
+            className="h-0.5 flex-1 overflow-hidden rounded-pill bg-border"
+          >
+            <span
+              className={clsx(
+                "block h-full bg-accent transition-[width] duration-300 ease-standard motion-reduce:transition-none",
+                i <= stepper.current ? "w-full" : "w-0",
+              )}
+            />
+          </span>
+        ))}
       </div>
-      <p
-        aria-current="step"
-        className="pt-2 text-center text-caption text-text-2"
-      >
-        Step {stepper.current + 1} of {stepper.steps.length} ·{" "}
-        {stepper.steps[stepper.current]}
+      <p aria-current="step" className="pt-3 text-body text-text-2">
+        {stepper.label ?? t("Step")} · {stepper.current + 1} {t("of")} {total}
+        <span className="sr-only"> · {stepper.steps[stepper.current]}</span>
       </p>
     </div>
   );

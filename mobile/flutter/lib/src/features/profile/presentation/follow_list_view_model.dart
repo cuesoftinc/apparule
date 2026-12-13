@@ -1,10 +1,17 @@
+import 'package:apparule/src/core/async/intent_queue.dart';
+import 'package:apparule/src/core/paging/paged_notifier.dart';
+import 'package:apparule/src/core/paging/paged_reload.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/user_summary.dart';
 import 'package:apparule/src/features/feed/presentation/explore_view_model.dart';
-import 'package:apparule/src/features/feed/presentation/home_feed_view_model.dart';
+import 'package:apparule/src/features/feed/presentation/home_feed_list_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/notifications_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/profile_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_view_model.dart';
+import 'package:apparule/src/features/stories/presentation/story_providers.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart'
+    show AsyncNotifierProvider;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'follow_list_view_model.g.dart';
@@ -12,20 +19,49 @@ part 'follow_list_view_model.g.dart';
 /// Which C12 tab a list derivation serves.
 enum FollowListKind { followers, following }
 
-/// C12's list derivation — one family instance per (username, tab); the
-/// controller below invalidates the whole family after a morph so both
-/// tabs re-derive from the mutated graph.
-@riverpod
-Future<List<UserSummary>> followList(
-  Ref ref, {
-  required String username,
-  required FollowListKind kind,
-}) {
-  final repository = ref.watch(postRepositoryProvider);
-  return switch (kind) {
-    FollowListKind.followers => repository.followersOf(username),
-    FollowListKind.following => repository.followingOf(username),
-  };
+/// The followers or the following of one account.
+typedef FollowListArgs = ({String username, FollowListKind kind});
+
+/// C12's list: one family instance per (username, tab), a page of people at a
+/// time. The controller below invalidates the whole family after a morph so
+/// both tabs re-derive from the mutated graph; a reload keeps as many people
+/// on the list as were loaded, so the list keeps its length and the reader
+/// keeps their place.
+// ignore: specify_nonobvious_property_types, the family type is not exported.
+final followListProvider = AsyncNotifierProvider.autoDispose
+    .family<FollowListNotifier, PagedState<UserSummary>, FollowListArgs>(
+      FollowListNotifier.new,
+    );
+
+class FollowListNotifier extends PagedNotifier<UserSummary> {
+  FollowListNotifier(this.arg);
+
+  final FollowListArgs arg;
+
+  @override
+  Future<PagedPage<UserSummary>> fetchPage(String? cursor) {
+    final repository = ref.read(postRepositoryProvider);
+    return switch (arg.kind) {
+      FollowListKind.followers => repository.followersPage(
+        arg.username,
+        cursor: cursor,
+      ),
+      FollowListKind.following => repository.followingPage(
+        arg.username,
+        cursor: cursor,
+      ),
+    };
+  }
+
+  @override
+  Object keyOf(UserSummary item) => item.username;
+
+  @override
+  Future<PagedState<UserSummary>> build() => readPagesUpTo<UserSummary>(
+    fetchPage,
+    keyOf,
+    keep: state.value?.items.length ?? 0,
+  );
 }
 
 /// The MI-7 follow morph façade — optimistic by construction (the
@@ -44,10 +80,11 @@ Future<List<UserSummary>> followList(
 ///   · [followListProvider] (C12 lists, whole family),
 ///   · [publicProfileViewModelProvider] (C9 public headers),
 ///   · [profileViewModelProvider] (C9 own counts),
-///   · [exploreViewModelProvider] (C3 sections),
+///   · [exploreViewModelProvider] and [exploreDesignersProvider] (C3 sections),
 ///   · [viewerFollowingSetProvider] (C10 rows),
-///   · [homeFeedViewModelProvider] (D02: the mounted Home branch must
-///     re-derive — new follows' posts/rings appear without a restart).
+///   · [homeFeedListProvider] and [storyTrayProvider] (D02: the
+///     mounted Home branch must re-derive — new follows' posts and rings
+///     appear without a restart).
 /// The two-surface contract test pins this list; extending the fan-out
 /// means extending the test.
 ///
@@ -58,27 +95,33 @@ class FollowGraphController extends _$FollowGraphController {
   @override
   Map<String, bool> build() => const <String, bool>{};
 
-  Future<void> setFollow(String username, {required bool follow}) async {
-    final previous = state;
-    // Optimistic-by-construction: the local graph flips before the
-    // repository answers (MI-18 — never a blocking spinner on a social
-    // action).
+  late final IntentQueue<bool, void> _queue = IntentQueue<bool, void>(
+    send: (username, follow) =>
+        ref.read(postRepositoryProvider).setFollow(username, follow: follow),
+    onRolledBack: (username, confirmed, error) =>
+        state = <String, bool>{...state, username: confirmed},
+    onIdle: (_) => _fanOut(),
+  );
+
+  /// Flips the graph now and sends the wanted state in the background:
+  /// follow, unfollow, follow settles on follow with one request in flight
+  /// at a time. The future throws only when the newest tap failed, after
+  /// the overlay rolled back, so the caller's runAction owns the toast.
+  Future<void> setFollow(String username, {required bool follow}) {
+    final before = state[username] ?? !follow;
     state = <String, bool>{...state, username: follow};
-    try {
-      await ref
-          .read(postRepositoryProvider)
-          .setFollow(username, follow: follow);
-    } on Object {
-      // Rollback + rethrow: the caller's runAction owns the toast.
-      state = previous;
-      rethrow;
-    }
+    return _queue.request(username, follow, confirmed: before);
+  }
+
+  void _fanOut() {
     ref
       ..invalidate(followListProvider)
       ..invalidate(publicProfileViewModelProvider)
       ..invalidate(profileViewModelProvider)
       ..invalidate(exploreViewModelProvider)
+      ..invalidate(exploreDesignersProvider)
       ..invalidate(viewerFollowingSetProvider)
-      ..invalidate(homeFeedViewModelProvider);
+      ..invalidate(homeFeedListProvider)
+      ..invalidate(storyTrayProvider);
   }
 }

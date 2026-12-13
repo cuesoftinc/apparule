@@ -6,7 +6,7 @@ import {
   type OnModuleDestroy,
   type OnModuleInit,
 } from "@nestjs/common";
-import { Kafka, Partitioners, type Producer } from "kafkajs";
+import { Kafka, type KafkaConfig, Partitioners, type Producer } from "kafkajs";
 import { CONFIG, type Config } from "../config/config";
 import { ContractService } from "../contract/contract.service";
 import { StorageService } from "../storage/storage.service";
@@ -14,6 +14,31 @@ import { UPLOADS_TOPIC } from "./topics";
 
 /** `<major>.<minor>` (envelope.schema.json); consumers reject another major. */
 export const ENVELOPE_VERSION = "1.0";
+
+const KAFKA_RETRY_MS = 5_000;
+
+// kafkajs's 1 s default for DNS, TCP and TLS ends the socket before a lost SYN's first retransmit can connect it.
+export const KAFKA_CONNECTION_TIMEOUT_MS = 10_000;
+
+/** The kafkajs client options for the service's `kafka` config. */
+export function kafkaClientConfig(kafka: Config["kafka"]): KafkaConfig {
+  return {
+    clientId: "apparule-api-uploads",
+    brokers: kafka.brokers,
+    connectionTimeout: KAFKA_CONNECTION_TIMEOUT_MS,
+    ...(kafka.username
+      ? {
+          // SASL/SCRAM over TLS, the product's own Kafka user (X-11).
+          ssl: kafka.sslCa ? { ca: [kafka.sslCa] } : true,
+          sasl: {
+            mechanism: "scram-sha-256" as const,
+            username: kafka.username,
+            password: kafka.password,
+          },
+        }
+      : {}),
+  };
+}
 
 /**
  * Publishes validated envelopes (api/common/contract/envelope.schema.json) on
@@ -26,28 +51,15 @@ export class KafkaProducerService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(KafkaProducerService.name);
   private readonly producer: Producer;
   private connected = false;
+  private stopped = false;
+  private retryTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
     @Inject(CONFIG) config: Config,
     private readonly contract: ContractService,
     private readonly storage: StorageService,
   ) {
-    const { kafka } = config;
-    const kafkaClient = new Kafka({
-      clientId: "apparule-api-uploads",
-      brokers: kafka.brokers,
-      ...(kafka.username
-        ? {
-            // SASL/SCRAM over TLS, the product's own Kafka user (X-11).
-            ssl: kafka.sslCa ? { ca: [kafka.sslCa] } : true,
-            sasl: {
-              mechanism: "scram-sha-256" as const,
-              username: kafka.username,
-              password: kafka.password,
-            },
-          }
-        : {}),
-    });
+    const kafkaClient = new Kafka(kafkaClientConfig(config.kafka));
     this.producer = kafkaClient.producer({
       idempotent: true,
       maxInFlightRequests: 1,
@@ -60,16 +72,14 @@ export class KafkaProducerService implements OnModuleInit, OnModuleDestroy {
   }
 
   async onModuleInit(): Promise<void> {
-    // Don't block startup on Kafka: /ready reports it, and send() connects.
-    this.connect().catch((error: Error) =>
-      this.logger.warn({
-        message: "kafka not reachable yet",
-        error: error.message,
-      }),
-    );
+    // Don't block startup on Kafka: /ready reports it, and the connect retries until it lands. A new instance on
+    // Direct VPC egress can have no outbound route for its first seconds.
+    void this.connectWithRetry();
   }
 
   async onModuleDestroy(): Promise<void> {
+    this.stopped = true;
+    clearTimeout(this.retryTimer);
     await this.producer.disconnect();
   }
 
@@ -110,9 +120,31 @@ export class KafkaProducerService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
+  private async connectWithRetry(): Promise<void> {
+    try {
+      await this.connect();
+    } catch (error) {
+      this.logger.warn({
+        message: "kafka not reachable yet",
+        error: (error as Error).message,
+      });
+      if (!this.stopped) {
+        this.retryTimer = setTimeout(
+          () => void this.connectWithRetry(),
+          KAFKA_RETRY_MS,
+        );
+      }
+    }
+  }
+
   private async connect(): Promise<void> {
     if (this.connected) return;
+    const started = Date.now();
     await this.producer.connect();
     this.connected = true;
+    this.logger.log({
+      message: "kafka connected",
+      elapsed_ms: Date.now() - started,
+    });
   }
 }

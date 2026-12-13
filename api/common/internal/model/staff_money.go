@@ -1,0 +1,23 @@
+package model
+
+import "time"
+
+// StaffMoneyOutcome is a money decision that needs a human, as staff read it:
+// what happened, on which order (or ad campaign), and for how much.
+type StaffMoneyOutcome struct {
+	ID string `json:"id"`
+	// Kind is mismatch, charge_rejected, payout_failed, refund_failed, ad_charge_rejected or ad_refund_failed,
+	// or the kind of an outcome flagged refund_needed or not_applied.
+	Kind        string  `json:"kind"`
+	Attention   *string `json:"attention"`
+	Reason      *string `json:"reason"`
+	OrderID     *string `json:"order_id"`
+	OrderNumber *string `json:"order_number"`
+	CampaignID  *string `json:"campaign_id"`
+	// AmountCents is the amount the outcome names, else the order's held payment.
+	AmountCents  *int64     `json:"amount_cents"`
+	Currency     *string    `json:"currency"`
+	CreatedAt    time.Time  `json:"created_at"`
+	ResolvedAt   *time.Time `json:"resolved_at"`
+	ResolvedNote *string    `json:"resolved_note"`
+}

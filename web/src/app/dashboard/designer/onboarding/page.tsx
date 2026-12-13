@@ -1,11 +1,17 @@
-// B8 — Designer onboarding & KYC (web-implementation.md §4 route map).
+// B8 — Designer onboarding and KYC: Become a Designer for a new account, the
+// Payout Account for a designer, inside the Settings frame.
 import type { Metadata } from "next";
-import { OnboardingView } from "@/components/dashboard/onboarding/OnboardingView";
+import { OnboardingPane } from "@/components/dashboard/settings/OnboardingPane";
+import { SettingsFrame } from "@/components/dashboard/settings/SettingsFrame";
 
 export const metadata: Metadata = {
-  title: "Become a designer — Apparule",
+  title: "Designer onboarding — Apparule",
 };
 
 export default function DesignerOnboardingPage() {
-  return <OnboardingView />;
+  return (
+    <SettingsFrame>
+      <OnboardingPane />
+    </SettingsFrame>
+  );
 }

@@ -1,0 +1,172 @@
+// Command liveprovider is the local live channel provider: it answers
+// live.requested with live.state for a MediaMTX server (LIVE_PROVIDER
+// mediamtx) and serves MediaMTX's auth callback. Cloud runs the Google Live
+// Stream API provider instead (C66).
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"strconv"
+	"syscall"
+	"time"
+
+	"golang.org/x/sync/errgroup"
+
+	"github.com/cuesoftinc/apparule/api/common/internal/config"
+	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
+	"github.com/cuesoftinc/apparule/api/common/internal/liveprovider"
+	"github.com/cuesoftinc/apparule/api/common/internal/logging"
+	"github.com/cuesoftinc/apparule/api/common/internal/storage"
+	_ "github.com/cuesoftinc/apparule/api/common/internal/tracegate"
+)
+
+func main() {
+	_, stop := logging.Setup(logging.ServiceLiveProvider)
+	defer stop()
+	if err := run(); err != nil {
+		slog.Error("exiting", "error", err)
+		stop()
+		os.Exit(1)
+	}
+}
+
+func envOr(name, fallback string) string {
+	if v := os.Getenv(name); v != "" {
+		return v
+	}
+	return fallback
+}
+
+func envInt(name string, fallback int) int {
+	if n, err := strconv.Atoi(os.Getenv(name)); err == nil && n > 0 {
+		return n
+	}
+	return fallback
+}
+
+func run() error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	store, err := storage.Open(ctx, cfg.Storage)
+	if err != nil {
+		return err
+	}
+	contract, err := kafka.LoadContract()
+	if err != nil {
+		return err
+	}
+	producer, err := kafka.NewProducer(cfg.Kafka, contract, store)
+	if err != nil {
+		return err
+	}
+	defer producer.Close()
+	var pollers []*liveprovider.Provider
+	var gateways []*liveprovider.Gateway
+
+	mux := http.NewServeMux()
+	var handle kafka.Handler
+	switch mode := os.Getenv("LIVE_PROVIDER"); mode {
+	case "cloudflare", "fake":
+		fake := liveprovider.NewFake()
+		fake.AutoConnect = true
+		var be liveprovider.Backend = fake
+		if os.Getenv("LIVE_PROVIDER") == "cloudflare" {
+			cf := liveprovider.NewCloudflare(os.Getenv("CLOUDFLARE_ACCOUNT_ID"), os.Getenv("CLOUDFLARE_STREAM_TOKEN"), os.Getenv("CLOUDFLARE_CUSTOMER_CODE"))
+			cf.SignedPlayback = os.Getenv("CLOUDFLARE_STREAM_SIGNING_KEY_ID") != "" && os.Getenv("CLOUDFLARE_STREAM_SIGNING_KEY_PEM") != ""
+			be = cf
+		}
+		secrets := liveprovider.Secrets{
+			Stream:       os.Getenv("CLOUDFLARE_WEBHOOK_SECRET"),
+			Notification: os.Getenv("CLOUDFLARE_NOTIFICATION_SECRET"),
+		}
+		gw := liveprovider.NewGateway(liveprovider.GatewayConfig{RecordingsOnly: secrets.Any()}, be, store, liveprovider.KafkaEmitter{Producer: producer})
+		handle = func(ctx context.Context, data json.RawMessage) error {
+			return gw.OnRequest(ctx, kafka.RequestID(ctx), data)
+		}
+		// With a webhook or notification secret the service pushes the encoder's state and the poller only fetches
+		// recordings that were not ready at the end; without one the route refuses everything and
+		// the gateway polls the encoder as well.
+		if secrets.Any() {
+			mux.Handle("POST /webhook", liveprovider.WebhookHandler(gw, secrets, nil))
+		} else {
+			mux.Handle("POST /webhook", liveprovider.WebhookOff())
+		}
+		gateways = append(gateways, gw)
+	case "mediamtx":
+		mtx := os.Getenv("MEDIAMTX_API")
+		if mtx == "" {
+			return errors.New("LIVE_PROVIDER=mediamtx needs MEDIAMTX_API")
+		}
+		provider := liveprovider.New(liveprovider.Config{
+			PublicHost: envOr("LIVE_PUBLIC_HOST", "localhost"),
+			RTMPPort:   envInt("LIVE_RTMP_PORT", 1935),
+			HLSPort:    envInt("LIVE_HLS_PORT", 8888),
+			// MediaMTX writes each stream here; empty turns replays off.
+			RecordingsDir: os.Getenv("LIVE_RECORDINGS_DIR"),
+		}, store, liveprovider.NewMediaMTX(mtx), liveprovider.KafkaEmitter{Producer: producer})
+		handle = func(ctx context.Context, data json.RawMessage) error {
+			return provider.OnRequest(ctx, kafka.RequestID(ctx), data)
+		}
+		mux.Handle("POST /auth", liveprovider.AuthHandler(provider))
+		pollers = append(pollers, provider)
+	default:
+		return fmt.Errorf("LIVE_PROVIDER %q is not cloudflare, fake or mediamtx", mode)
+	}
+
+	handlers := map[string]kafka.Handler{
+		kafka.EventLiveRequested: func(ctx context.Context, data json.RawMessage) error {
+			return handle(ctx, data)
+		},
+	}
+	consumer, err := kafka.NewConsumer(cfg.Kafka, "apparule-live-provider", kafka.TopicRequests, handlers, nil, contract, store)
+	if err != nil {
+		return err
+	}
+
+	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
+		if !consumer.Running() {
+			http.Error(w, "consumer stopped", http.StatusServiceUnavailable)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	})
+	srv := &http.Server{Addr: ":" + envOr("LIVE_PROVIDER_PORT", "8090"), Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+
+	g, gctx := errgroup.WithContext(ctx)
+	g.Go(func() error { return consumer.Run(gctx) })
+	g.Go(func() error {
+		for _, gw := range gateways {
+			go gw.Run(gctx, time.Duration(envInt("LIVE_POLL_SECONDS", 60))*time.Second, func(err error) { slog.WarnContext(gctx, "live provider poll failed", "error", err) })
+		}
+		for _, p := range pollers {
+			go p.Run(gctx, time.Second, func(err error) { slog.WarnContext(gctx, "live poll failed", "error", err) })
+		}
+		return nil
+	})
+	g.Go(func() error {
+		slog.Info("live provider listening", "addr", srv.Addr)
+		if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+			return err
+		}
+		return nil
+	})
+	g.Go(func() error {
+		<-gctx.Done()
+		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		return srv.Shutdown(shutdown)
+	})
+	return g.Wait()
+}

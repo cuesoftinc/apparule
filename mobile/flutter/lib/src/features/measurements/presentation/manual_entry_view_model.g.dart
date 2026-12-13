@@ -58,23 +58,26 @@ final class ManualTemplateProvider
   }
 }
 
-String _$manualTemplateHash() => r'1de43c3ab69b17cee76c03a7ddd8f58369f543bf';
+String _$manualTemplateHash() => r'fd5a9790e7ec08db98bf21673063dfc65bea6783';
 
 /// MI-13 manual entry (1:1 with `ManualEntryScreen`) — the C6 fallback
 /// path for QC that never clears or a denied camera; saves a
-/// `method: manual` session (confidence null, capture-qc.md §4).
+/// `method: manual` session (confidence null, capture-qc.md §4) with the
+/// height and optional weight typed above the rows (R130).
 
 @ProviderFor(ManualEntryViewModel)
 final manualEntryViewModelProvider = ManualEntryViewModelProvider._();
 
 /// MI-13 manual entry (1:1 with `ManualEntryScreen`) — the C6 fallback
 /// path for QC that never clears or a denied camera; saves a
-/// `method: manual` session (confidence null, capture-qc.md §4).
+/// `method: manual` session (confidence null, capture-qc.md §4) with the
+/// height and optional weight typed above the rows (R130).
 final class ManualEntryViewModelProvider
     extends $NotifierProvider<ManualEntryViewModel, ManualEntryState> {
   /// MI-13 manual entry (1:1 with `ManualEntryScreen`) — the C6 fallback
   /// path for QC that never clears or a denied camera; saves a
-  /// `method: manual` session (confidence null, capture-qc.md §4).
+  /// `method: manual` session (confidence null, capture-qc.md §4) with the
+  /// height and optional weight typed above the rows (R130).
   ManualEntryViewModelProvider._()
     : super(
         from: null,
@@ -103,11 +106,12 @@ final class ManualEntryViewModelProvider
 }
 
 String _$manualEntryViewModelHash() =>
-    r'0c2e6af64ce092e13c4fd050e028006f9adf352a';
+    r'44145a78638904e32addaa42785e26a6b7509c25';
 
 /// MI-13 manual entry (1:1 with `ManualEntryScreen`) — the C6 fallback
 /// path for QC that never clears or a denied camera; saves a
-/// `method: manual` session (confidence null, capture-qc.md §4).
+/// `method: manual` session (confidence null, capture-qc.md §4) with the
+/// height and optional weight typed above the rows (R130).
 
 abstract class _$ManualEntryViewModel extends $Notifier<ManualEntryState> {
   ManualEntryState build();

@@ -4,7 +4,7 @@ part 'earnings.freezed.dart';
 
 /// C14 ledger row kinds (design.md §8.2b earnings rows; web
 /// `EarningsEntry.kind`).
-enum EarningsEntryKind { payout, escrowHeld, feeLine }
+enum EarningsEntryKind { payout, escrowHeld, escrowFrozen, feeLine, refund }
 
 /// One C14 ledger line — payouts read negative (money leaving the
 /// released balance for the bank), escrow holds carry the order's gross
@@ -16,11 +16,15 @@ abstract class EarningsEntry with _$EarningsEntry {
     required EarningsEntryKind kind,
     required int amountCents,
     required DateTime createdAt,
-    @Default('NGN') String currency,
+    required String currency,
     String? label,
     String? orderNumber,
     String? providerRef,
     @Default(false) bool held,
+
+    /// On a held payment of a shipped order: when it releases if the
+    /// shopper does nothing.
+    DateTime? releaseAt,
   }) = _EarningsEntry;
 }
 
@@ -32,7 +36,10 @@ abstract class Earnings with _$Earnings {
   const factory Earnings({
     required int availableCents,
     required int pendingCents,
-    @Default('NGN') String currency,
+    required String currency,
+
+    /// Held on orders under dispute until support decides.
+    @Default(0) int frozenCents,
     @Default(<EarningsEntry>[]) List<EarningsEntry> transactions,
   }) = _Earnings;
 }

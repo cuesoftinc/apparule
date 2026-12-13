@@ -1,0 +1,387 @@
+// Profile, Settings, Moderation and Under Review are designed for the width
+// they are on [7 Dec 2026, C84, C87]: "it's like you didn't take time to
+// really design the platform for each screen size". The profile header puts
+// a 120 px avatar beside left-aligned stats and buttons at their own width,
+// and the tile grid takes the content column (5 columns); Settings and
+// Moderation are a list column (400) beside the open pane; a settings form
+// keeps a readable width; Under Review is two columns.
+import { expect, test, type Page } from "@playwright/test";
+import { holdMockStore } from "./store-lock";
+
+holdMockStore();
+test.describe.configure({ mode: "serial" });
+
+test.beforeAll(async ({ request }) => {
+  const res = await request.post("/api/mock/v1/testing/reset");
+  if (!res.ok()) throw new Error("mock store reset failed");
+});
+
+const width = 1440;
+const LIST_WIDTH = 400;
+const COLUMNS = 5;
+
+async function signIn(page: Page, actor?: string) {
+  if (actor) {
+    await page.addInitScript((who) => {
+      window.sessionStorage.setItem("apparule.testmode.actor", who);
+    }, actor);
+  }
+  await page.goto("/signin");
+  await page.getByRole("button", { name: /continue with google/i }).click();
+  await page.waitForURL("**/dashboard");
+}
+
+const box = async (page: Page, selector: string) => {
+  const b = await page.locator(selector).first().boundingBox();
+  if (!b) throw new Error(`${selector} has no box`);
+  return b;
+};
+
+/** The profile header and grid faults. */
+async function profileFaults(page: Page): Promise<string[]> {
+  const out: string[] = [];
+  const avatar = await box(page, '[aria-label="Profile"] [data-wide]');
+  const stats = await box(page, '[aria-label="Profile"] ul');
+  const button = await box(page, '[aria-label="Profile"] button[data-tone]');
+  if (Math.abs(avatar.width - 120) > 0.5)
+    out.push(`avatar ${avatar.width} wide, not 120`);
+  if (stats.x < avatar.x + avatar.width + 24)
+    out.push("the stats are not beside the avatar");
+  if (stats.y > avatar.y + avatar.height)
+    out.push("the stats sit under the avatar");
+  if (button.width > 260)
+    out.push(`a profile button is stretched to ${button.width}`);
+  const tracks = await page
+    .getByTestId("profile-grid")
+    .evaluate(
+      (el) => getComputedStyle(el).gridTemplateColumns.split(" ").length,
+    );
+  if (tracks !== COLUMNS)
+    out.push(`${tracks} grid columns, expected ${COLUMNS}`);
+  return out;
+}
+
+/** A list column beside the open pane. */
+async function splitFaults(
+  page: Page,
+  list: string,
+  pane: string,
+): Promise<string[]> {
+  const out: string[] = [];
+  const l = await page.locator(list).boundingBox();
+  const p = await page.locator(pane).boundingBox();
+  if (!l || !p) return ["the list or the pane is missing"];
+  if (Math.abs(l.width - LIST_WIDTH) > 1)
+    out.push(`list column ${l.width} wide, expected ${LIST_WIDTH}`);
+  if (p.x < l.x + l.width + 16) out.push("the pane is not beside the list");
+  return out;
+}
+
+/**
+ * A pane's title row starts at the pane's content edge, 16 px into the pane
+ * slot beside the list; a back arrow's 44 px target sits 18 px out so its
+ * glyph meets the edge, as every drill-in's arrow.
+ */
+async function paneTitleFaults(page: Page, slot: string): Promise<string[]> {
+  const r = await page.evaluate((sel) => {
+    const slotEl = document.querySelector(sel)!;
+    const header = slotEl.querySelector("[data-pane-header]")!;
+    const visible = (el: Element | null) =>
+      el && el.checkVisibility() ? el.getBoundingClientRect() : null;
+    const s = slotEl.getBoundingClientRect();
+    const t = visible(header.querySelector("h1,h2"))!;
+    const a = visible(header.querySelector("a,button"));
+    return {
+      slot: { left: s.left },
+      title: { left: t.left },
+      arrow: a ? a.left : null,
+    };
+  }, slot);
+  const out: string[] = [];
+  const edge = r.slot.left + 16;
+  if (r.arrow !== null) out.push("a back arrow beside the list");
+  if (r.arrow !== null && Math.abs(r.arrow - (edge - 18)) > 1)
+    out.push(`the pane arrow starts ${r.arrow - edge} px off the edge`);
+  if (r.arrow === null && Math.abs(r.title.left - edge) > 1)
+    out.push(`the pane title starts ${r.title.left - edge} px off the edge`);
+  return out;
+}
+
+/** The report pane beside the queue. */
+async function reportPaneFaults(page: Page): Promise<string[]> {
+  const r = await page.evaluate(() => {
+    const rect = (el: Element | null) =>
+      el && el.checkVisibility() ? el.getBoundingClientRect() : null;
+    const pane = document.querySelector(
+      '[data-testid="moderation-report-pane"]',
+    )!;
+    const header = rect(pane.querySelector("[data-pane-header]"));
+    const firstSection = rect(
+      pane.querySelector("[data-testid=report-detail] h2"),
+    );
+    const firstRow = rect(document.querySelector('[data-testid="queue-row"]'));
+    const actions = rect(
+      document.querySelector('[data-testid="report-actions"]'),
+    );
+    const section = pane.querySelector("[data-testid=report-detail] h2");
+    const range = document.createRange();
+    range.selectNodeContents(section!);
+    const p = pane.getBoundingClientRect();
+    return {
+      header: header ? { top: header.top, bottom: header.bottom } : null,
+      sectionTop: firstSection ? firstSection.top : null,
+      firstRow: firstRow ? { top: firstRow.top, right: firstRow.right } : null,
+      actions: actions
+        ? {
+            top: actions.top,
+            bottom: actions.bottom,
+            left: actions.left,
+            right: actions.right,
+          }
+        : null,
+      sectionText: range.getBoundingClientRect().left,
+      pane: {
+        left: p.left,
+        right: p.right,
+        top: p.top,
+        bottom: Math.min(p.bottom, innerHeight),
+      },
+    };
+  });
+  const out: string[] = [];
+  if (!r.header) out.push("the report pane has no title row");
+  if (!r.actions) out.push("the report actions are not drawn");
+  // the first section title follows the pane title with no extra band
+  if (
+    r.header &&
+    r.sectionTop !== null &&
+    Math.abs(r.sectionTop - r.header.bottom) > 0.5
+  )
+    out.push(
+      `the report starts ${r.sectionTop - r.header.bottom} px under its title row`,
+    );
+  if (!r.firstRow) return [...out, "the queue is not beside the report"];
+  if (r.header && Math.abs(r.header.top - r.firstRow.top) > 1)
+    out.push(
+      `the report pane starts ${r.header.top - r.firstRow.top} px below the list`,
+    );
+  // the same gutter as Settings: 32 px gap, then the pane's 16 px inset
+  if (Math.abs(r.sectionText - (r.pane.left + 16)) > 1)
+    out.push(
+      `the report content starts ${r.sectionText - r.pane.left} px into the pane, not 16`,
+    );
+  if (
+    r.actions &&
+    (r.actions.bottom > r.pane.bottom + 0.5 || r.actions.top < r.pane.top)
+  )
+    out.push(
+      `the report actions sit at ${r.actions.top}-${r.actions.bottom}, outside the pane's view (ends ${r.pane.bottom})`,
+    );
+  // the actions are the pane's footer: at its foot, their rule from one
+  // content edge to the other (16 px inside the pane on both sides)
+  if (r.actions) {
+    if (
+      Math.abs(r.actions.left - (r.pane.left + 16)) > 1 ||
+      Math.abs(r.actions.right - (r.pane.right - 16)) > 1
+    )
+      out.push(
+        `the report actions run ${r.actions.left - r.pane.left} to ${r.pane.right - r.actions.right} px inside the pane, not 16 and 16`,
+      );
+    if (Math.abs(r.actions.bottom - r.pane.bottom) > 1)
+      out.push(
+        `the report actions end ${r.pane.bottom - r.actions.bottom} px above the pane's foot`,
+      );
+  }
+  return out;
+}
+
+const height = 900;
+test.describe(`${width}`, () => {
+  test.use({ viewport: { width, height } });
+
+  test("settings and moderation: list beside the pane, forms at a readable width", async ({
+    page,
+  }) => {
+    await signIn(page);
+    await page.goto("/dashboard/settings/profile");
+    await expect(page.getByTestId("profile-pane")).toBeVisible();
+    expect(
+      await splitFaults(
+        page,
+        '[data-testid="settings-list-pane"]',
+        '[data-testid="settings-pane-slot"]',
+      ),
+    ).toEqual([]);
+    const form = await box(page, '[data-testid="profile-pane"] form');
+    // beside the list a readable 528 px
+    expect(form.width).toBeLessThanOrEqual(528.5);
+    expect(
+      await paneTitleFaults(page, '[data-testid="settings-pane-slot"]'),
+    ).toEqual([]);
+
+    await page.goto("/dashboard/admin/moderation");
+    await expect(page.getByTestId("queue-row").first()).toBeVisible();
+    expect(
+      await splitFaults(
+        page,
+        '[data-testid="moderation-list-pane"]',
+        '[data-testid="report-detail"]',
+      ),
+    ).toEqual([]);
+    expect(await reportPaneFaults(page)).toEqual([]);
+    expect(
+      await paneTitleFaults(page, '[data-testid="moderation-report-pane"]'),
+    ).toEqual([]);
+  });
+
+  test("moderation: a report opened on its own address", async ({ page }) => {
+    await signIn(page);
+    await page.goto("/dashboard/admin/moderation?report=rep-1");
+    await expect(page.getByTestId("report-detail")).toBeVisible();
+    expect(await reportPaneFaults(page)).toEqual([]);
+    expect(
+      await paneTitleFaults(page, '[data-testid="moderation-report-pane"]'),
+    ).toEqual([]);
+  });
+
+  test("settings: the loading rows mirror the loaded rows, the load error is centred", async ({
+    page,
+  }) => {
+    await signIn(page);
+    // where the loaded rows sit: Account and Data beside the list
+    const where = '[data-testid="settings-pane-slot"]';
+    const rows = (sel: string) =>
+      page.evaluate((s) => {
+        const root = document.querySelector(s)!;
+        const tops = (q: string) =>
+          [...root.querySelectorAll(q)]
+            .filter((el) => el.checkVisibility())
+            .map((el) => Math.round(el.getBoundingClientRect().top));
+        return {
+          title: tops("[data-pane-header] h2"),
+          heads: tops("h2:not([data-pane-header] h2), [data-skeleton-head]"),
+          rows: tops(
+            'a[class*="min-h-14"], button[class*="min-h-14"], div[class*="min-h-14"]',
+          ),
+        };
+      }, sel);
+    await page.goto("/dashboard/settings");
+    await expect(
+      page.getByRole("navigation", { name: "Settings" }),
+    ).toBeVisible();
+    await expect(page.locator('[aria-busy="true"]:visible')).toHaveCount(0);
+    const loaded = await rows(where);
+    expect(loaded.rows.length, "read no loaded rows").toBeGreaterThan(3);
+
+    // held: the account never answers while the skeleton is read
+    await page.route("**/api/mock/v1/consent", () => undefined);
+    await page.reload();
+    await expect(
+      page.locator('[data-testid="rows-skeleton"]:visible').first(),
+    ).toBeVisible();
+    const loading = await rows(where);
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    expect(loading).toEqual(loaded);
+
+    await page.route("**/api/mock/v1/consent", (route) =>
+      route.fulfill({
+        status: 500,
+        json: { error: { code: "internal", message: "x" } },
+      }),
+    );
+    await page.reload();
+    const alert = page
+      .getByRole("alert")
+      .filter({ hasText: "Couldn't load settings" });
+    await expect(alert).toBeVisible();
+    const c = await alert.evaluate((el) => {
+      const kids = [...el.children].map((k) => k.getBoundingClientRect());
+      const top = Math.min(...kids.map((k) => k.top));
+      const bottom = Math.max(...kids.map((k) => k.bottom));
+      const left = Math.min(...kids.map((k) => k.left));
+      const right = Math.max(...kids.map((k) => k.right));
+      const area = (el.closest("[data-page-state]") ??
+        el.closest(
+          '[data-testid="settings-pane-slot"]',
+        ))!.getBoundingClientRect();
+      const head = el
+        .closest('[data-testid="settings-pane-slot"]')
+        ?.querySelector("[data-pane-header]")
+        ?.getBoundingClientRect();
+      const areaTop = head ? head.bottom : area.top;
+      return {
+        dx: (left + right) / 2 - (area.left + area.right) / 2,
+        dy: (top + bottom) / 2 - (areaTop + area.bottom) / 2,
+        inPane: Boolean(el.closest('[data-testid="settings-pane-slot"]')),
+      };
+    });
+    expect(c.inPane, "the error's place").toBe(true);
+    expect(Math.abs(c.dx), `${c.dx} px off centre across`).toBeLessThan(2);
+    expect(Math.abs(c.dy), `${c.dy} px off centre down`).toBeLessThan(2);
+    await expect(
+      page.getByRole("navigation", { name: "Settings" }),
+    ).toBeVisible();
+  });
+
+  test("under review: two columns", async ({ page }) => {
+    await signIn(page);
+    await page.goto("/dashboard/review/post-review-1");
+    const banner = await box(page, '[data-testid="review-banner"]');
+    const next = await box(page, 'h2:text("What Happens Next")');
+    expect(next.x).toBeGreaterThan(banner.x + banner.width);
+    expect(Math.abs(next.y - banner.y)).toBeLessThan(2);
+  });
+});
+
+test(`1280x640: Log Out shows whole at the foot of the Settings list`, async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 640 });
+  await signIn(page);
+  await page.goto("/dashboard/settings");
+  const row = page.getByTestId("settings-log-out");
+  await expect(row).toBeVisible();
+  const seen = await row.evaluate((el) => {
+    const b = el.getBoundingClientRect();
+    const list = document
+      .querySelector('[data-testid="settings-list-pane"]')!
+      .getBoundingClientRect();
+    const hit = document.elementFromPoint(
+      b.left + b.width / 2,
+      b.top + b.height / 2,
+    );
+    return {
+      top: b.top,
+      bottom: b.bottom,
+      listBottom: Math.min(list.bottom, innerHeight),
+      drawn: Boolean(hit && el.contains(hit)),
+    };
+  });
+  // the whole row, inside the list's own view, and not drawn over
+  expect(seen.bottom, JSON.stringify(seen)).toBeLessThanOrEqual(
+    seen.listBottom + 0.5,
+  );
+  expect(seen.top).toBeGreaterThanOrEqual(0);
+  expect(seen.drawn).toBe(true);
+});
+
+test("the profile check fails a stretched phone header on desktop", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page, "ada.eze");
+  await page.goto("/dashboard/amara.designs");
+  await expect(page.getByTestId("profile-grid")).toBeVisible();
+  // the phone header and grid as they were before 7 Dec
+  await page.addStyleTag({
+    // in the utilities layer: a layered !important outranks an unlayered one
+    content:
+      '@layer utilities{[aria-label="Profile"]{display:flex!important;flex-direction:column!important}[aria-label="Profile"] > div:first-child{display:flex!important}[data-wide],[data-wide] > span:last-child{width:72px!important;height:72px!important}[aria-label="Profile"] button[data-tone]{flex:1 1 0%!important}[data-testid="profile-grid"]{grid-template-columns:repeat(3,minmax(0,1fr))!important}}',
+  });
+  await page.waitForTimeout(200);
+  const found = (await profileFaults(page)).join("\n");
+  expect(found).toContain("avatar 72 wide");
+  expect(found).toContain("not beside the avatar");
+  expect(found).toContain("stretched");
+  expect(found).toContain("3 grid columns, expected 5");
+});

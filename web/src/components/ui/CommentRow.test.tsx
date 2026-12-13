@@ -38,7 +38,7 @@ describe("CommentRow (§8.2b)", () => {
     const { container } = render(
       <CommentRow comment={fixtureComment} replyIndent onReply={onReply} />,
     );
-    expect(container.firstElementChild!.className).toContain("pl-11");
+    expect(container.firstElementChild!.className).toContain("ps-11");
     await userEvent.click(screen.getByRole("button", { name: "Reply" }));
     expect(onReply).toHaveBeenCalledOnce();
   });

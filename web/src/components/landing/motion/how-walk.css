@@ -1,0 +1,152 @@
+/*
+ * How It Works, pinned: one sticky stage of 100lvh in a long track. Landscape
+ * desktop lays the steps on the left and the phone on the right, on the
+ * content's 7vw edges; everywhere else the step sits centred on top and the
+ * phone stands centred under it, the two clay objects beside the phone, clear
+ * of the words. Positions only; the scroll writes opacity and transform.
+ */
+.landing .hw-track {
+  position: relative;
+}
+.landing .hw-stage {
+  --hw-w: calc(50lvh * 411 / 869);
+  position: sticky;
+  top: 0;
+  height: 100lvh;
+  overflow: hidden;
+}
+.landing .hw-head {
+  position: absolute;
+  inset-inline: 0;
+  top: 22lvh;
+  padding-inline: 8vw;
+  text-align: center;
+}
+.landing .hw-head > * {
+  margin-inline: auto;
+}
+.landing .hw-rail {
+  display: none;
+}
+.landing .hw-steps {
+  position: absolute;
+  inset-inline: 6vw;
+  top: 0;
+  bottom: 0;
+}
+.landing .hw-step {
+  position: absolute;
+  inset-inline: 0;
+  top: 11lvh;
+  opacity: 0;
+  text-align: center;
+}
+.landing .hw-step > * {
+  margin-inline: auto;
+}
+.landing .hw-step[data-i="0"] {
+  opacity: 1;
+}
+.landing .hw-phone {
+  position: absolute;
+  width: var(--hw-w);
+  inset-inline-start: calc(50% - var(--hw-w) / 2);
+  top: 42lvh;
+  opacity: 0;
+}
+.landing .hw-shots {
+  position: absolute;
+  inset: 0;
+}
+.landing .hw-shots > * {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+.landing .hw-shots > :first-child {
+  opacity: 1;
+}
+/* The first phone: the front photo, then the side photo, one whole screen at
+   rest (the scroll sets data-pose); the turn is a short fade, not scroll-linked. */
+.landing .hw-shots [data-cap] {
+  transition: opacity 0.18s ease-out;
+}
+.landing .hw-shots [data-cap="side"],
+.landing .hw-shots [data-pose="side"] [data-cap="front"] {
+  opacity: 0;
+}
+.landing .hw-shots [data-pose="side"] [data-cap="side"] {
+  opacity: 1;
+}
+.landing .hw-obj {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.landing .hw-obj {
+  --hw-ow: min(18vw, calc(50% - var(--hw-w) / 2 - 3vw));
+  width: var(--hw-ow);
+}
+.landing .hw-obj[data-i="0"] {
+  inset-inline-start: calc(50% + var(--hw-w) / 2 + 1.5vw);
+  top: 50lvh;
+}
+.landing .hw-obj[data-i="1"] {
+  inset-inline-start: calc(50% - var(--hw-w) / 2 - 1.5vw - var(--hw-ow));
+  top: 68lvh;
+}
+
+@media (min-width: 1024px) and (orientation: landscape) {
+  .landing .hw-stage {
+    --hw-w: calc(78lvh * 411 / 869);
+  }
+  .landing .hw-head {
+    top: 27lvh;
+  }
+  .landing .hw-rail {
+    display: block;
+    position: absolute;
+    inset-inline-start: 7vw;
+    top: 30lvh;
+    height: 40lvh;
+    width: 2px;
+    border-radius: 2px;
+    background: var(--ln-line);
+  }
+  .landing .hw-rail > i {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 2px;
+    background: var(--ln-accent);
+    transform-origin: top;
+    transform: scaleY(0);
+  }
+  .landing .hw-steps {
+    inset-inline: auto;
+    inset-inline-start: calc(7vw + 32px);
+    width: 30vw;
+  }
+  .landing .hw-step {
+    top: 31lvh;
+    text-align: start;
+  }
+  .landing .hw-step > * {
+    margin-inline: 0;
+  }
+  .landing .hw-phone {
+    inset-inline-start: calc(68vw - var(--hw-w) / 2);
+    top: 11lvh;
+  }
+  .landing .hw-obj {
+    width: 8vw;
+  }
+  .landing .hw-obj[data-i="0"] {
+    inset-inline-start: calc(68vw - var(--hw-w) / 2 - 11vw);
+    top: 14lvh;
+  }
+  .landing .hw-obj[data-i="1"] {
+    inset-inline-start: calc(68vw + var(--hw-w) / 2 + 2vw);
+    top: 70lvh;
+  }
+}

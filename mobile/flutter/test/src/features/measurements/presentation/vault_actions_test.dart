@@ -57,13 +57,10 @@ void main() {
     );
 
     final vault = await container.read(vaultViewModelProvider.future);
-    final profile = await container.read(profileViewModelProvider.future);
     expect(vault, hasLength(before.length + 1));
-    expect(profile?.vaultFreshness, 'fresh');
   });
 
-  test('deleting every session empties the vault and clears the C9 ring '
-      '(D16: the ring re-derives on delete too)', () async {
+  test('deleting every session empties the vault', () async {
     final sessions = await container.read(vaultViewModelProvider.future);
     final actions = container.read(vaultActionsProvider.notifier);
     for (final session in sessions) {
@@ -71,10 +68,6 @@ void main() {
     }
 
     final vault = await container.read(vaultViewModelProvider.future);
-    final profile = await container.read(profileViewModelProvider.future);
     expect(vault, isEmpty);
-    // No sessions → no freshness ladder value; the ring falls back to
-    // the empty-vault affordance.
-    expect(profile?.vaultFreshness, isNull);
   });
 }

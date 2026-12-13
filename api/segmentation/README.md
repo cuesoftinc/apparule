@@ -15,7 +15,8 @@ and `/ready`, and the work arrives over Kafka.
    `measured` with the values, `failed_qc` with `{code, pose}` and which
    poses were accepted, or `failed` when an image is gone.
 
-It keeps no state: no database, no Redis.
+It also fits 3D bodies, on their own consumer and group (`apparule-segmentation-body`) so a build of minutes never holds a capture's lane: `apparule.body.mesh_requested` (one measurement set, sex and look) is fitted on Anny, the .glb is written under
+`compute/` and `apparule.body.mesh_result` points at it, or says why the build failed. It keeps no state: no database, no Redis.
 
 ## The method (`mediapipe_2d_v2`)
 
@@ -40,26 +41,32 @@ uncalibrated defaults until the two-view benchmark against tape measurements
 app/main.py           FastAPI + lifespan: models, consumer, producer
 app/config.py         env config, QC thresholds, calibration
 pipeline.py           capture.ready -> capture.measured
+body_build.py         body.mesh_requested -> body.mesh_result
 qc/                   image pre-checks, pose QC
 pose/                 pose landmarker + segmenter wrappers
 measurement/          landmark geometry, the two-view estimator
 kafka/ storage/ contract/ health/ telemetry/   shared service plumbing
 demo_pose.py demo_segment.py                     local model demos
-tests/                pytest suite (synthetic people; no model needed)
+benchmark/            scores the estimator against known measurements (not in the image)
+anny_fit/             the estimator anny_fit_v1: learned regression, arm and camera refinement, the 3D Anny body (not in the image)
+estimators.py         the estimators by name
+tests/                pytest suite (synthetic people; the benchmark tests also run the models on small fixtures)
 ```
 
 ## Run
 
-From the repo root (recommended): `make up`. Natively:
-
-```bash
-cp .env.example .env
-pip install -r requirements-dev.txt
-uvicorn app.main:app --port 8081
-```
+From the repo root (recommended): `make up`. Natively, `make run-segmentation` copies `.env.example` to `.env` when it is missing, installs the requirements and starts the service on :8081.
 
 ## Test
 
-```bash
-pytest && ruff check .
-```
+From the repo root: `make verify-segmentation` (pytest and ruff).
+
+The benchmark's Anny ground-truth tests need `requirements-benchmark.txt`: `make benchmark-test`.
+
+## Anny fit
+
+`anny_fit/` predicts the measures from the two photos by learned regression, refines the arms and cameras against the photos, fits the person's Anny body (`.obj`, `.glb`, shape parameters) and refuses a capture it cannot read (`arms_out_of_range` and `unfamiliar_view` from one photo alone, `low_confidence`, `body_unreadable`, `poor_fit`; the pipeline reports a refusal as QC code `not_measurable` on both photos). `python -m anny_fit.probe` pairs one photo with synthetic views and prints what the real pipeline does with each pair. Weights live outside the repository: an image built with `WITH_ANNY=true` fetches the files pinned in `anny_fit/weights.py` into `ANNY_FIT_MODELS` (from the release folder there, or the host in the `ANNY_WEIGHTS_URL` build arg; every file is checked against its pin) and builds Anny's model cache, and a mounted folder there wins. `make up-measure` runs the service on it in the stack (`MEASURE_METHOD=anny_fit_v1`, image built with `SEGMENTATION_WITH_ANNY=true`, weights mounted from `ANNY_FIT_MODELS_DIR`). `make anny-fit-features` and `make anny-fit-train` build it from synthetic captures; `make benchmark METHOD=anny_fit_v1` scores it. Details: [docs/capture-qc.md §3](../../docs/capture-qc.md).
+
+## Benchmark
+
+`make benchmark DATA=<folder of subjects> OUT=<results folder>` scores the estimator per measure (mean absolute error, median absolute error and bias in cm and in) at each subject's exact height and at a typed height (off by up to 2 cm, rounded to a cm or an inch). `make benchmark-synth` generates synthetic Anny subjects (`ARGS="--profile heldout"` for the wider held-out bodies). Both run in the shared venv (`BENCH_PY`, default `~/work/venvs/apparule-ml`). Data format, truth definitions and the target: [docs/capture-qc.md §3](../../docs/capture-qc.md).

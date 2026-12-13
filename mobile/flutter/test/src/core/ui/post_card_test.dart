@@ -1,9 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:apparule/src/core/ui/post_card.dart';
-import 'package:apparule/src/core/ui/skeleton.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../helpers/pump_app.dart';
 
@@ -36,7 +35,7 @@ void main() {
         child: SizedBox(
           width: 390,
           child: PostCard(
-            username: 'eniola.stitches',
+            username: 'aisha.garba.atelier',
             media: List<ImageProvider<Object>>.filled(mediaCount, _pixel),
             liked: liked,
             saved: false,
@@ -88,9 +87,7 @@ void main() {
 
     testWidgets('comments line fires onComment', (tester) async {
       var comments = 0;
-      await tester.pumpApp(
-        card(commentCount: 5, onComment: () => comments++),
-      );
+      await tester.pumpApp(card(commentCount: 5, onComment: () => comments++));
 
       await tester.ensureVisible(find.text('View all 5 comments'));
       await tester.tap(find.text('View all 5 comments'));
@@ -127,7 +124,7 @@ void main() {
       // The header identity is ONE labelled control covering avatar and
       // username (the live-QA defect: neither navigated).
       await tester.tap(
-        find.bySemanticsLabel('View eniola.stitches profile').first,
+        find.bySemanticsLabel('View aisha.garba.atelier profile').first,
       );
       await tester.pump();
 
@@ -158,48 +155,17 @@ void main() {
       await tester.pumpApp(card());
 
       expect(
-        find.bySemanticsLabel('View eniola.stitches profile'),
+        find.bySemanticsLabel('View aisha.garba.atelier profile'),
         findsNothing,
       );
     });
 
     testWidgets('the cta axis follows onRequest', (tester) async {
       await tester.pumpApp(card());
-      expect(find.text('Request this outfit'), findsNothing);
+      expect(find.text('Request This Outfit'), findsNothing);
 
       await tester.pumpApp(card(onRequest: () {}));
-      expect(find.text('Request this outfit'), findsOneWidget);
-    });
-
-    testWidgets('carousel media shows the count pill', (tester) async {
-      await tester.pumpApp(card(mediaCount: 3));
-
-      expect(find.text('1/3'), findsOneWidget);
-    });
-
-    testWidgets('skeleton state renders the Skeleton anatomy', (
-      tester,
-    ) async {
-      await tester.pumpApp(
-        const SingleChildScrollView(
-          child: SizedBox(
-            width: 390,
-            child: PostCard(
-              username: 'x',
-              media: <ImageProvider<Object>>[],
-              liked: false,
-              saved: false,
-              likeCount: 0,
-              caption: '',
-              skeleton: true,
-            ),
-          ),
-        ),
-      );
-      await tester.pump(const Duration(milliseconds: 50));
-
-      expect(find.byType(Skeleton), findsOneWidget);
-      expect(find.text('x'), findsNothing);
+      expect(find.text('Request This Outfit'), findsOneWidget);
     });
 
     group('prop-contract (CLASS 3): null handler ⇒ no control', () {

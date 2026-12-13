@@ -5,22 +5,28 @@ import '../../../helpers/pump_app.dart';
 
 void main() {
   group('QCHintChip', () {
-    testWidgets('renders the canonical guidance copy', (tester) async {
-      await tester.pumpApp(const QCHintChip(code: QcFailCode.tooFar));
+    testWidgets('renders the safety refusal of a measurement photo', (
+      tester,
+    ) async {
+      await tester.pumpApp(const QCHintChip(code: QcFailCode.refusedUnsafe));
       expect(
-        find.text('Move closer — fill more of the frame'),
+        find.text(
+          'This photo can’t be used for measuring. It may show nudity, '
+          'violence or hateful symbols. Retake it in fitted clothes.',
+        ),
         findsOneWidget,
       );
+    });
 
-      await tester.pumpApp(const QCHintChip(code: QcFailCode.notFrontal));
-      expect(find.text('Face the camera straight on'), findsOneWidget);
+    test('only the estimator refusal is about both photos', () {
+      expect(
+        QcFailCode.values.where((code) => code.failsBothPoses),
+        <QcFailCode>[QcFailCode.notMeasurable],
+      );
     });
 
     test('wire codes round-trip through fromWireName', () {
-      expect(
-        QcFailCode.fromWireName('not_frontal'),
-        QcFailCode.notFrontal,
-      );
+      expect(QcFailCode.fromWireName('not_frontal'), QcFailCode.notFrontal);
       for (final code in QcFailCode.values) {
         expect(QcFailCode.fromWireName(code.wireName), code);
       }

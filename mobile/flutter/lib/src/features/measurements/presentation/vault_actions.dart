@@ -12,6 +12,7 @@ part 'vault_actions.g.dart';
 ///
 /// DECLARED invalidation fan-out — save/delete ⇒
 ///   · [vaultViewModelProvider] (C7 list),
+///   · [vaultHistoryProvider] (the History sheet's paged list),
 ///   · [profileViewModelProvider] (C9 header's MI-11 freshness ring —
 ///     D16: the ring must re-derive after every capture/delete).
 /// The two-surface contract test pins this list; extending the fan-out
@@ -35,16 +36,31 @@ class VaultActions extends _$VaultActions {
 
   /// MI-13 manual-entry save.
   Future<MeasurementSession> saveManualEntry(
-    Map<String, double> valuesCm,
-  ) async {
+    Map<String, double> valuesCm, {
+    double? heightCm,
+    double? weightKg,
+  }) async {
     final session = await ref
         .read(measurementRepositoryProvider)
-        .saveManualEntry(valuesCm);
+        .saveManualEntry(valuesCm, heightCm: heightCm, weightKg: weightKg);
     _fanOut();
     return session;
   }
 
   /// The C7 history sheet's per-session delete.
+  /// The pencil on a vault row: a `manual_correction` on the newest session
+  /// that holds the measure.
+  Future<void> correctMeasurement({
+    required String sessionId,
+    required String name,
+    required double valueCm,
+  }) async {
+    await ref
+        .read(measurementRepositoryProvider)
+        .correctMeasurement(sessionId: sessionId, name: name, valueCm: valueCm);
+    _fanOut();
+  }
+
   Future<void> deleteSession(String sessionId) async {
     await ref.read(measurementRepositoryProvider).deleteSession(sessionId);
     _fanOut();
@@ -53,6 +69,7 @@ class VaultActions extends _$VaultActions {
   void _fanOut() {
     ref
       ..invalidate(vaultViewModelProvider)
+      ..invalidate(vaultHistoryProvider)
       ..invalidate(profileViewModelProvider);
   }
 }

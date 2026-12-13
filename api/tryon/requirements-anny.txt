@@ -1,0 +1,4 @@
+# Only for building bodies and the tests in tests_anny; needs NAVER Labs Anny and torch.
+-r requirements.txt
+anny==0.6.2
+torch

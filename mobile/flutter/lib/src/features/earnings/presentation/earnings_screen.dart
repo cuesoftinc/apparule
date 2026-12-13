@@ -1,31 +1,42 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:apparule/src/core/ui/app_bar.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/app_screen.dart';
+import 'package:apparule/src/core/ui/app_surface.dart';
+import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/earnings_summary.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/icon_button.dart';
+import 'package:apparule/src/core/ui/info_row.dart';
+import 'package:apparule/src/core/ui/list_group.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
-import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/transaction_row.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/formats.dart';
+import 'package:apparule/src/core/utils/money.dart';
+import 'package:apparule/src/core/utils/price_conversion.dart';
+import 'package:apparule/src/features/earnings/data/earnings_repository.dart';
 import 'package:apparule/src/features/earnings/domain/earnings.dart';
 import 'package:apparule/src/features/earnings/domain/payout.dart';
 import 'package:apparule/src/features/earnings/presentation/earnings_view_model.dart';
+import 'package:apparule/src/features/earnings/presentation/payout_account_view_model.dart';
+import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
-/// C14 — Earnings & payouts (canvas 267:8613; pages.md B9): the balance
-/// explainer, EarningsSummary cards (available / in escrow), the payout-
-/// account status line (verified chip · Change → C13, or Add), and the
-/// Recent-activity TransactionRow ledger with tabular figures. States:
-/// non-designer empty (→ C13), loading skeleton, KYC-lapse banner,
-/// empty ledger, populated. The ⋯ menu requests an early payout — the
-/// fake MOVES the balance into a processing row.
+/// Earnings and payouts: the balance explainer as the header subtitle, the
+/// Available and In Escrow cards, the payout-account status surface (kind
+/// badge and Change, or Add), and the Recent Activity ledger with tabular
+/// figures. States: non-designer empty (becomes the designer onboarding),
+/// loading skeleton in the loaded layout, error with retry, KYC-lapse
+/// banner, empty ledger and populated. The ellipsis button requests an early
+/// payout; the repository moves the balance into a processing row.
 class EarningsScreen extends ConsumerWidget {
   const EarningsScreen({super.key});
 
@@ -46,10 +57,13 @@ class EarningsScreen extends ConsumerWidget {
       }
     }
 
-    return Scaffold(
-      appBar: AppTopBar(
-        kind: AppTopBarKind.sub,
-        title: l10n.earningsTitle,
+    return YouInset(
+      child: AppScreen(
+        heading: l10n.earningsTitle,
+        subtitle: switch (state) {
+          AsyncData(value: != null) => l10n.earningsExplainer,
+          _ => null,
+        },
         onBack: () {
           if (context.canPop()) {
             context.pop();
@@ -57,43 +71,79 @@ class EarningsScreen extends ConsumerWidget {
             const ProfileRoute().go(context);
           }
         },
-        trailing: switch (state) {
-          AsyncData(:final value?) when value.availableCents > 0 => IconButton(
-            icon: const Icon(LucideIcons.ellipsis, size: 22),
-            tooltip: l10n.earningsRequestPayoutTitle,
-            onPressed: requestPayout,
-          ),
+        backLabel: l10n.screenBackLabel,
+        headerAction: switch (state) {
+          AsyncData(:final value?)
+              when value.availableCents > 0 &&
+                  ref.watch(earningsRepositoryProvider).canRequestPayout =>
+            AppIconButton(
+              icon: AppIcons.more,
+              plain: true,
+              semanticLabel: l10n.earningsRequestPayoutTitle,
+              onPressed: requestPayout,
+            ),
           _ => null,
         },
-      ),
-      body: switch (state) {
-        AsyncData(:final value?) => _EarningsBody(
-          earnings: value,
-          status: status,
-        ),
-        // Null = the expected non-designer case (web parity): the
-        // become-a-designer empty state, never an error surface.
-        AsyncData() => Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: EmptyState(
-              kind: EmptyStateKind.orders,
-              line: l10n.earningsBecomeDesignerLine,
-              ctaLabel: l10n.settingsBecomeDesigner,
-              onCta: () => const DesignerOnboardingRoute().push<void>(context),
-            ),
+        body: switch (state) {
+          AsyncData(:final value?) => _EarningsBody(
+            earnings: value,
+            status: status,
           ),
+          // Null is the expected non-designer case: the become-a-designer
+          // empty state, never an error surface.
+          AsyncData() => EmptyStateBody(
+            kind: EmptyStateKind.earningsDesigner,
+            onCta: () => const DesignerOnboardingRoute().push<void>(context),
+          ),
+          AsyncError() => YouLoadFailed(
+            message: l10n.screenLoadFailed,
+            retryLabel: l10n.screenRetry,
+            onRetry: () => ref.invalidate(earningsViewModelProvider),
+          ),
+          _ => const _EarningsSkeleton(),
+        },
+      ),
+    );
+  }
+}
+
+/// The loading state in the loaded layout: two cards, the account surface,
+/// the section label and three ledger rows.
+class _EarningsSkeleton extends StatelessWidget {
+  const _EarningsSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: appScrollPadding(
+        context,
+        const EdgeInsets.fromLTRB(
+          AppSpaceTokens.s20,
+          AppSpaceTokens.s12,
+          AppSpaceTokens.s20,
+          AppSpaceTokens.s24,
         ),
-        AsyncError(:final error) => Center(child: Text('$error')),
-        _ => ListView(
-          padding: const EdgeInsets.all(16),
-          children: const <Widget>[
-            Skeleton(kind: SkeletonKind.card),
-            SizedBox(height: 16),
-            Skeleton(),
+      ),
+      children: const <Widget>[
+        Row(
+          spacing: AppSpaceTokens.s12,
+          children: <Widget>[
+            Expanded(child: AppBone(height: 72)),
+            Expanded(child: AppBone(height: 72)),
           ],
         ),
-      },
+        SizedBox(height: AppSpaceTokens.s16),
+        AppBone(height: 108),
+        SizedBox(height: AppSpaceTokens.s24),
+        AppBone(height: 20, width: 140),
+        SizedBox(height: AppSpaceTokens.s12),
+        AppBone(height: 60),
+        SizedBox(height: AppSpaceTokens.s8),
+        AppBone(height: 60),
+        SizedBox(height: AppSpaceTokens.s8),
+        AppBone(height: 60),
+      ],
     );
   }
 }
@@ -107,135 +157,214 @@ class _EarningsBody extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final typography = theme.extension<AppTypography>()!;
     final account = status?.payoutAccount;
+    final viaStripe =
+        ref.watch(payoutBanksProvider).value?.route == PayoutRoute.stripe;
+    final connect = viaStripe ? ref.watch(connectStatusProvider).value : null;
     final now = ref.watch(clockProvider)();
+    // Two currencies sharing a symbol on this screen read US$ and CA$ (C60).
+    // An account with no payments yet carries no currency: the viewer's own.
+    final currency = earnings.currency.isNotEmpty
+        ? earnings.currency
+        : (ref.watch(viewerCurrencyProvider) ?? '');
+    final disambiguate = currenciesClash(<String>[
+      currency,
+      for (final entry in earnings.transactions) entry.currency,
+    ]);
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      padding: appScrollPadding(
+        context,
+        const EdgeInsets.fromLTRB(
+          AppSpaceTokens.s20,
+          AppSpaceTokens.s12,
+          AppSpaceTokens.s20,
+          AppSpaceTokens.s24,
+        ),
+      ),
       children: <Widget>[
-        if (account?.kycState == KycState.lapsed) ...<Widget>[
-          AppBanner(
-            tone: BannerTone.warn,
-            message: l10n.kycLapsedBanner,
-            actionLabel: l10n.kycLapsedReverify,
-            onAction: () => const PayoutAccountRoute().push<void>(context),
-          ),
-          const SizedBox(height: 12),
-        ],
-        Text(
-          l10n.earningsExplainer,
-          style: typography.caption13.copyWith(color: colors.text2),
-        ),
-        const SizedBox(height: 16),
-        EarningsSummary(
-          balanceCents: earnings.availableCents,
-          pendingCents: earnings.pendingCents,
-          currency: earnings.currency,
-        ),
-        const SizedBox(height: 16),
-        // Canvas 267:8613 status line: "GTBank ••• 4521 — AMARA OKAFOR
-        // Verified  Change →".
-        if (account != null)
-          Wrap(
-            spacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: <Widget>[
-              Text(
-                '${account.bankName} ••• ${account.accountLast4} — '
-                '${account.accountName}',
-                style: typography.body14.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: colors.text,
+        // An iPad window: the balance and the payout account beside the
+        // recent activity.
+        YouColumns(
+          minColumn: 340,
+          maxColumns: 2,
+          gap: AppSpaceTokens.s40,
+          children: <Widget>[
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                if (account?.kycState == KycState.lapsed) ...<Widget>[
+                  AppBanner(
+                    tone: BannerTone.warn,
+                    message: l10n.kycLapsedBanner,
+                    actionLabel: l10n.kycLapsedReverify,
+                    onAction: () =>
+                        const PayoutAccountRoute().push<void>(context),
+                  ),
+                  const SizedBox(height: AppSpaceTokens.s12),
+                ],
+                EarningsSummary(
+                  balanceCents: earnings.availableCents,
+                  pendingCents: earnings.pendingCents,
+                  currency: currency,
+                  disambiguate: disambiguate,
                 ),
-              ),
-              Text(
-                switch (account.kycState) {
-                  KycState.verified => l10n.payoutStateVerified,
-                  KycState.lapsed => l10n.payoutStateLapsed,
-                  KycState.pending => l10n.payoutStatePending,
-                },
-                style: typography.caption13.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: switch (account.kycState) {
-                    KycState.verified => colors.success,
-                    _ => colors.warnText,
-                  },
-                ),
-              ),
-              Button(
-                label: l10n.earningsChangeAccount,
-                kind: ButtonKind.link,
-                size: ButtonSize.sm,
-                onPressed: () => const PayoutAccountRoute().push<void>(context),
-              ),
-            ],
-          )
-        else
-          Wrap(
-            spacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: <Widget>[
-              Text(
-                l10n.earningsNoAccount,
-                style: typography.caption13.copyWith(color: colors.text2),
-              ),
-              Button(
-                label: l10n.earningsAddAccount,
-                kind: ButtonKind.link,
-                size: ButtonSize.sm,
-                onPressed: () => const PayoutAccountRoute().push<void>(context),
-              ),
-            ],
-          ),
-        const SizedBox(height: 24),
-        Text(
-          l10n.earningsRecentActivity,
-          style: typography.title20SemiBold.copyWith(
-            fontWeight: FontWeight.w700,
-            color: colors.text,
-          ),
+                if (earnings.frozenCents > 0) ...<Widget>[
+                  const SizedBox(height: AppSpaceTokens.s8),
+                  Text(
+                    l10n.earningsFrozenNote(
+                      formatMoney(
+                        earnings.frozenCents,
+                        currency: currency,
+                        disambiguate: disambiguate,
+                      ),
+                    ),
+                    key: const ValueKey<String>('earnings-frozen-note'),
+                    style: Theme.of(context)
+                        .extension<AppTypography>()!
+                        .caption
+                        .copyWith(
+                          color: Theme.of(
+                            context,
+                          ).extension<AppColors>()!.textSecondary,
+                        ),
+                  ),
+                ],
+                const SizedBox(height: AppSpaceTokens.s16),
+                if (viaStripe)
+                  _ConnectSurface(status: connect)
+                else if (account != null)
+                  AppSurface(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: AppSpaceTokens.s12,
+                      children: <Widget>[
+                        AppInfoRow(
+                          icon: AppIcons.bank,
+                          title:
+                              '${account.bankName} ••• ${account.accountLast4}',
+                          detail: account.accountName,
+                        ),
+                        Row(
+                          children: <Widget>[
+                            AppBadge(
+                              label: switch (account.kycState) {
+                                KycState.verified => l10n.payoutStateVerified,
+                                KycState.lapsed => l10n.payoutStateLapsed,
+                                KycState.pending => l10n.payoutStatePending,
+                              },
+                              kind: account.kycState == KycState.verified
+                                  ? AppBadgeKind.fitsYou
+                                  : AppBadgeKind.tight,
+                            ),
+                            const Spacer(),
+                            AppIconButton(
+                              icon: AppIcons.edit,
+                              semanticLabel: l10n.earningsChangeAccount,
+                              size: AppIconButtonSize.s,
+                              onPressed: () => const PayoutAccountRoute()
+                                  .push<void>(context),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  )
+                else if (!(status?.payoutsAvailable ?? true))
+                  AppSurface(
+                    child: AppInfoRow(
+                      icon: AppIcons.bank,
+                      title: l10n.payoutTitle,
+                      detail: l10n.earningsPayoutsUnavailable,
+                    ),
+                  )
+                else
+                  AppSurface(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: AppSpaceTokens.s12,
+                      children: <Widget>[
+                        AppInfoRow(
+                          icon: AppIcons.bank,
+                          title: l10n.payoutTitle,
+                          detail: l10n.earningsNoAccount,
+                        ),
+                        Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: Button(
+                            label: l10n.earningsAddAccount,
+                            kind: ButtonKind.ghost,
+                            size: ButtonSize.sm,
+                            onPressed: () =>
+                                const PayoutAccountRoute().push<void>(context),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: AppSpaceTokens.s24),
+              ],
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                AppSectionLabel(l10n.earningsRecentActivity),
+                const SizedBox(height: AppSpaceTokens.s12),
+                if (earnings.transactions.isEmpty)
+                  EmptyState(
+                    kind: (status?.payoutsAvailable ?? true)
+                        ? EmptyStateKind.earningsLedger
+                        : EmptyStateKind.earningsLedgerUnpaid,
+                  )
+                else
+                  AppSurface(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpaceTokens.s16,
+                    ),
+                    child: Column(
+                      children: <Widget>[
+                        for (final (index, entry)
+                            in earnings.transactions.indexed)
+                          TransactionRow(
+                            kind: switch (entry.kind) {
+                              EarningsEntryKind.payout =>
+                                TransactionKind.payout,
+                              EarningsEntryKind.escrowHeld =>
+                                TransactionKind.escrowHeld,
+                              EarningsEntryKind.escrowFrozen =>
+                                TransactionKind.escrowFrozen,
+                              EarningsEntryKind.refund =>
+                                TransactionKind.refund,
+                              EarningsEntryKind.feeLine =>
+                                TransactionKind.feeLine,
+                            },
+                            amountCents: entry.amountCents,
+                            currency: entry.currency,
+                            disambiguate: disambiguate,
+                            label: entry.label,
+                            orderNumber: entry.orderNumber,
+                            providerRef: entry.providerRef,
+                            dateLabel:
+                                now.difference(entry.createdAt).inDays < 1
+                                ? l10n.earningsProcessing
+                                : formatMonthDay(entry.createdAt),
+                            showDivider:
+                                index < earnings.transactions.length - 1,
+                          ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ],
         ),
-        const SizedBox(height: 4),
-        if (earnings.transactions.isEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: EmptyState(
-              kind: EmptyStateKind.orders,
-              line: l10n.earningsEmptyLedger,
-              // Module-canonical CTA → Explore: the C8-empty precedent
-              // for composer-less designers (web B9's "Create a post"
-              // targets the B5 composer, which mobile ships designed-
-              // first).
-              onCta: () => const ExploreRoute().go(context),
-            ),
-          )
-        else
-          for (final entry in earnings.transactions)
-            TransactionRow(
-              kind: switch (entry.kind) {
-                EarningsEntryKind.payout => TransactionKind.payout,
-                EarningsEntryKind.escrowHeld => TransactionKind.escrowHeld,
-                EarningsEntryKind.feeLine => TransactionKind.feeLine,
-              },
-              amountCents: entry.amountCents,
-              currency: entry.currency,
-              label: entry.label,
-              orderNumber: entry.orderNumber,
-              providerRef: entry.providerRef,
-              dateLabel: now.difference(entry.createdAt).inDays < 1
-                  ? l10n.earningsProcessing
-                  : formatMonthDay(entry.createdAt),
-            ),
       ],
     );
   }
 }
 
-/// The ⋯ payout-request confirm — quiet framing, no danger chrome: it
-/// moves money to the bank, it doesn't destroy anything.
+/// The payout-request confirm: quiet framing with no danger chrome, since
+/// it moves money to the bank and destroys nothing.
 class _RequestPayoutConfirm extends ConsumerWidget {
   const _RequestPayoutConfirm();
 
@@ -245,31 +374,101 @@ class _RequestPayoutConfirm extends ConsumerWidget {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
     final typography = theme.extension<AppTypography>()!;
-    final available =
-        ref.watch(earningsViewModelProvider).value?.availableCents ?? 0;
+    final earnings = ref.watch(earningsViewModelProvider).value;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Text(
-          l10n.earningsRequestPayoutBody(formatNaira(available)),
-          style: typography.body14.copyWith(color: colors.text2),
-        ),
-        const SizedBox(height: 16),
+        if (earnings != null)
+          Text(
+            l10n.earningsRequestPayoutBody(
+              formatMoney(earnings.availableCents, currency: earnings.currency),
+            ),
+            style: typography.body.copyWith(color: colors.textSecondary),
+          ),
+        const SizedBox(height: AppSpaceTokens.s16),
         Button(
           label: l10n.earningsRequestPayoutConfirm,
           expand: true,
           onPressed: () => Navigator.of(context).pop(true),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpaceTokens.s8),
         Button(
           label: l10n.earningsRequestPayoutCancel,
-          kind: ButtonKind.quiet,
+          kind: ButtonKind.secondary,
           expand: true,
           onPressed: () => Navigator.of(context).pop(false),
         ),
       ],
+    );
+  }
+}
+
+/// The payout-account surface of a designer paid through Stripe Connect: the
+/// status Stripe last reported and the way to Stripe's onboarding. While the
+/// status loads it keeps its shape.
+class _ConnectSurface extends StatelessWidget {
+  const _ConnectSurface({required this.status});
+
+  final ConnectStatus? status;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final state = status?.state;
+    final (label, action) = switch (state) {
+      null => ('', null),
+      ConnectState.none => (l10n.connectStateNone, l10n.connectActionSetUp),
+      ConnectState.pending => (
+        l10n.connectStatePending,
+        l10n.connectActionContinue,
+      ),
+      ConnectState.needsInfo => (
+        l10n.connectStateNeedsInfo,
+        l10n.connectActionUpdate,
+      ),
+      ConnectState.active => (l10n.connectStateActive, null),
+    };
+    return AppSurface(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpaceTokens.s12,
+        children: <Widget>[
+          AppInfoRow(
+            icon: AppIcons.bank,
+            title: l10n.payoutTitle,
+            detail: switch (state) {
+              null => ' ',
+              ConnectState.none => l10n.connectLineNone,
+              ConnectState.pending => l10n.connectLinePending,
+              ConnectState.needsInfo => l10n.connectLineNeedsInfo,
+              ConnectState.active => l10n.connectLineActive,
+            },
+          ),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: <Widget>[
+              if (state != null)
+                AppBadge(
+                  label: label,
+                  kind: state == ConnectState.active
+                      ? AppBadgeKind.fitsYou
+                      : AppBadgeKind.tight,
+                ),
+              if (action != null)
+                Button(
+                  label: action,
+                  kind: ButtonKind.ghost,
+                  size: ButtonSize.sm,
+                  onPressed: () =>
+                      const PayoutAccountRoute().push<void>(context),
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
