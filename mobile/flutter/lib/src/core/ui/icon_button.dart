@@ -32,6 +32,10 @@ enum AppIconButtonStyle {
 
   /// Glass pill with a rim and an on-media glyph.
   glass,
+
+  /// A raised disc, no border, 8 smaller than the slot: the round button that
+  /// sits in a row of segmented segments (Reset View).
+  tonal,
 }
 
 /// AppIconButton — the Figma `Icon Button` set (14:143): a round control with
@@ -50,6 +54,7 @@ class AppIconButton extends StatelessWidget {
     this.iconColor,
     this.focusNode,
     this.unreadDot = false,
+    this.glyphSize,
     super.key,
   });
 
@@ -76,6 +81,9 @@ class AppIconButton extends StatelessWidget {
   /// mark).
   final bool unreadDot;
 
+  /// A glyph size other than the size axis's own.
+  final double? glyphSize;
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).extension<AppColors>()!;
@@ -83,6 +91,8 @@ class AppIconButton extends StatelessWidget {
     final radius = BorderRadius.circular(radii.full);
     final bare = plain || style == AppIconButtonStyle.bare;
     final glass = style == AppIconButtonStyle.glass;
+    final tonal = style == AppIconButtonStyle.tonal;
+    final face = tonal ? size.box - 8 : size.box;
     final glyphColor =
         iconColor ??
         (glass
@@ -102,10 +112,12 @@ class AppIconButton extends StatelessWidget {
             ? null
             : glass
             ? colors.glassPill
+            : tonal
+            ? colors.bgRaised
             : selected
             ? colors.accentTint
             : colors.bgSurface;
-        final border = bare
+        final border = bare || tonal
             ? null
             : Border.all(
                 color: glass
@@ -121,7 +133,7 @@ class AppIconButton extends StatelessWidget {
             child: appDim(
               state,
               SizedBox.square(
-                dimension: size.box,
+                dimension: face,
                 child: Stack(
                   clipBehavior: Clip.none,
                   children: <Widget>[
@@ -132,7 +144,11 @@ class AppIconButton extends StatelessWidget {
                         borderRadius: radius,
                       ),
                       child: Center(
-                        child: Icon(icon, size: size.glyph, color: glyphColor),
+                        child: Icon(
+                          icon,
+                          size: glyphSize ?? size.glyph,
+                          color: glyphColor,
+                        ),
                       ),
                     ),
                     ...appControlOverlays(

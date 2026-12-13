@@ -190,6 +190,10 @@ abstract final class AppIcons {
     0xe1fe,
     fontFamily: _regular,
   ); // dotsThree
+  static const IconData reset = IconData(
+    0xe094,
+    fontFamily: _regular,
+  ); // arrowsClockwise
   static const IconData repost = IconData(
     0xe3f6,
     fontFamily: _regular,
