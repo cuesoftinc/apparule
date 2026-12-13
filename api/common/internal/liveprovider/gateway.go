@@ -173,10 +173,28 @@ func (g *Gateway) open(ctx context.Context, requestID string, req Request) error
 	if err != nil {
 		return g.emit(ctx, requestID, StateMessage{StreamID: req.StreamID, State: "failed", Reason: "provider_error"})
 	}
-	if err := g.save(ctx, &gatewayChannel{StreamID: req.StreamID, Channel: ch.ID}); err != nil {
+	sim := g.simulatesEncoder()
+	if err := g.save(ctx, &gatewayChannel{StreamID: req.StreamID, Channel: ch.ID, Connected: sim}); err != nil {
 		return err
 	}
-	return g.emit(ctx, requestID, channelReady(req.StreamID, g.be.Name(), ch))
+	return g.channelReady(ctx, requestID, req.StreamID, ch)
+}
+
+// simulatesEncoder is set by the fake backend of staging, where no real encoder ever sends.
+func (g *Gateway) simulatesEncoder() bool {
+	s, ok := g.be.(interface{ SimulatesEncoder() bool })
+	return ok && s.SimulatesEncoder()
+}
+
+// channelReady announces a channel and, for a simulated encoder, that it is sending.
+func (g *Gateway) channelReady(ctx context.Context, requestID, id string, ch Channel) error {
+	if err := g.emit(ctx, requestID, channelReady(id, g.be.Name(), ch)); err != nil {
+		return err
+	}
+	if g.simulatesEncoder() {
+		return g.emit(ctx, "", StateMessage{StreamID: id, State: "ingest_connected"})
+	}
+	return nil
 }
 
 func (g *Gateway) rotate(ctx context.Context, requestID, id string) error {
@@ -194,7 +212,7 @@ func (g *Gateway) rotate(ctx context.Context, requestID, id string) error {
 			return err
 		}
 	}
-	return g.emit(ctx, requestID, channelReady(id, g.be.Name(), ch))
+	return g.channelReady(ctx, requestID, id, ch)
 }
 
 func (g *Gateway) end(ctx context.Context, requestID string, req Request) error {

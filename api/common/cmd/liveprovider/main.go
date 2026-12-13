@@ -79,7 +79,9 @@ func run() error {
 	var handle kafka.Handler
 	switch mode := os.Getenv("LIVE_PROVIDER"); mode {
 	case "cloudflare", "fake":
-		var be liveprovider.Backend = liveprovider.NewFake()
+		fake := liveprovider.NewFake()
+		fake.AutoConnect = true
+		var be liveprovider.Backend = fake
 		if os.Getenv("LIVE_PROVIDER") == "cloudflare" {
 			cf := liveprovider.NewCloudflare(os.Getenv("CLOUDFLARE_ACCOUNT_ID"), os.Getenv("CLOUDFLARE_STREAM_TOKEN"), os.Getenv("CLOUDFLARE_CUSTOMER_CODE"))
 			cf.SignedPlayback = os.Getenv("CLOUDFLARE_STREAM_SIGNING_KEY_ID") != "" && os.Getenv("CLOUDFLARE_STREAM_SIGNING_KEY_PEM") != ""

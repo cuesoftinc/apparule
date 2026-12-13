@@ -271,6 +271,11 @@ func TestEventsList(t *testing.T) {
 	}
 	eq("soonest first, no drafts, cancelled or ended", ids("/events"), []string{soon, mid, late})
 	eq("fashion week", ids("/events?fashion_week=lagos-week"), []string{soon, mid})
+	for _, it := range e.call(t, fan, "GET", "/fashion-weeks", nil).json(t)["items"].([]any) {
+		if w := it.(map[string]any); w["slug"] == "lagos-week" && (w["event_count"] != float64(2) || w["runway_count"] != float64(0)) {
+			t.Fatalf("the week's counts: %v", w)
+		}
+	}
 	eq("city", ids("/events?city=accra"), []string{late})
 	eq("search", ids("/events?q=ankara"), []string{mid})
 	eq("search by venue", ids("/events?q=hall%20a"), []string{late})

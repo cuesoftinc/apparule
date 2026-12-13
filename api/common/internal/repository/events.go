@@ -359,7 +359,33 @@ func FashionWeeks(ctx context.Context, tx pgx.Tx, today time.Time, offset, limit
 	if err != nil {
 		return nil, err
 	}
-	return collect(rows, func(r pgx.Row) (*model.FashionWeek, error) { return scanWeek(r) })
+	weeks, err := collect(rows, func(r pgx.Row) (*model.FashionWeek, error) { return scanWeek(r) })
+	if err != nil || len(weeks) == 0 {
+		return weeks, err
+	}
+	ids := make([]string, len(weeks))
+	for i, w := range weeks {
+		ids[i] = w.ID
+	}
+	counts, err := tx.Query(ctx, `SELECT e.fashion_week_id::text, count(*), count(e.live_stream_id) FROM event e`+eventHostJoin+`
+		WHERE`+eventListed+` AND e.fashion_week_id = ANY($2::uuid[]) GROUP BY e.fashion_week_id`, nil, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer counts.Close()
+	byID := map[string][2]int{}
+	for counts.Next() {
+		var id string
+		var events, runways int
+		if err := counts.Scan(&id, &events, &runways); err != nil {
+			return nil, err
+		}
+		byID[id] = [2]int{events, runways}
+	}
+	for i := range weeks {
+		weeks[i].EventCount, weeks[i].RunwayCount = byID[weeks[i].ID][0], byID[weeks[i].ID][1]
+	}
+	return weeks, counts.Err()
 }
 
 type FashionWeekWrite struct {

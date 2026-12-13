@@ -9,6 +9,8 @@ import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_launcher.dart';
+import 'package:apparule/src/features/profile/data/roles_repository.dart'
+    show myRolesProvider;
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,6 +27,8 @@ import 'package:material_ui/material_ui.dart';
 /// On a wide window a trigger's [anchor] opens it as a popover beside that
 /// control, not a card centred over the page.
 Future<void> showCreateChooser(BuildContext context, {BuildContext? anchor}) {
+  // A role switched on elsewhere (the web) shows here without a restart.
+  ProviderScope.containerOf(context).invalidate(myRolesProvider);
   if (anchor != null && !context.windowClass.isCompact) {
     return Sheet.showAnchored<void>(
       context,

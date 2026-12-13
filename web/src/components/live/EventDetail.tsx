@@ -33,6 +33,7 @@ import { ReportDialog } from "@/components/dashboard/safety/ReportDialog";
 import { useToasts } from "@/components/dashboard/toast-context";
 import type { Load } from "@/controllers/use-live";
 import { hasRole, useRoles } from "@/controllers/use-roles";
+import { usePressKit } from "@/controllers/use-trade";
 import { formatCount } from "@/lib/format";
 import type { EventItem, RsvpState } from "@/models/entities/live";
 import { downloadEventIcs } from "./event-calendar";
@@ -138,6 +139,23 @@ function PaneHeader({ title }: { title: string }) {
       <h2 className="text-body-lg font-bold text-text">{title}</h2>
       <span />
     </header>
+  );
+}
+
+/** The host always reaches the kit; everyone else only once the host has published it. */
+function PressKitLink({ event }: { event: EventItem }) {
+  const t = useT();
+  const { kit } = usePressKit({ kind: "event", id: event.id });
+  if (!event.is_host && kit?.published !== true) return null;
+  return (
+    <ButtonLink
+      kind="secondary"
+      size="sm"
+      href={`${EVENTS_HOME}/${event.id}/press-kit`}
+      className="self-start"
+    >
+      {t("pressKitTitle")}
+    </ButtonLink>
   );
 }
 
@@ -353,14 +371,7 @@ function EventBody({
         ) : null}
         {event.is_host ? <HostTools event={event} onChange={onChange} /> : null}
         <div className="mt-4 flex flex-wrap gap-2">
-          <ButtonLink
-            kind="secondary"
-            size="sm"
-            href={`${EVENTS_HOME}/${event.id}/press-kit`}
-            className="self-start"
-          >
-            {t("pressKitTitle")}
-          </ButtonLink>
+          <PressKitLink event={event} />
           {event.is_host || pressRole ? (
             <ButtonLink
               kind="secondary"
@@ -415,7 +426,7 @@ function EventBody({
         ) : null}
         <div
           data-testid="event-foot"
-          className="mt-6 pb-28 md:sticky md:bottom-0 md:z-10 md:mt-auto md:bg-bg md:pb-6 md:pt-6 min-[880px]:pb-0"
+          className="mt-6 pb-28 md:mt-auto md:pb-6 md:pt-6 min-[880px]:pb-0"
         >
           {phase === "live" && event.live ? (
             <Link

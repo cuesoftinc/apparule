@@ -9,10 +9,12 @@ import { useLoad } from "./use-load";
 
 export type { Load } from "./use-load";
 import {
+  eventsRepo,
   fashionWeeksRepo,
   followRepo,
   liveRepo,
 } from "@/models/repositories/live-repo";
+import { keepPublisher, releasePublisher, whipPublish } from "@/lib/whip";
 import { liveScaleRepo } from "@/models/repositories/live-scale-repo";
 import { profilesRepo } from "@/models/repositories/profiles-repo";
 import type { Post } from "@/models/entities/post";
@@ -282,7 +284,13 @@ export function useLiveViewer(id: string) {
     }
   }, []);
 
-  return { state: shown, retry, send, react, setFollow };
+  /** The host ends their own stream that never went live. */
+  const endOwn = useCallback(async () => {
+    await liveRepo.end(id);
+    retry();
+  }, [id, retry]);
+
+  return { state: shown, retry, send, react, setFollow, endOwn };
 }
 
 /** LV3: the host's own looks, the pinned look picker's choices. */
@@ -294,6 +302,21 @@ export function useOwnLooks(username: string | null) {
   return { state, reload };
 }
 
+/** The looks of the designers who accepted an event's invite: what a host can put in the running order beside their own. */
+export function useLineupLooks(eventId: string | null | undefined) {
+  const { state } = useLoad<Post[]>(async () => {
+    if (!eventId) return [];
+    const event = await eventsRepo.get(eventId);
+    const pages = await Promise.all(
+      (event.lineup ?? [])
+        .slice(0, 10)
+        .map((d) => profilesRepo.posts(d.username).then((p) => p.items)),
+    );
+    return pages.flat();
+  }, eventId ?? "");
+  return state.status === "ready" ? state.data : [];
+}
+
 export interface GoLiveInput {
   title: string;
   /** The event a ticketed show sells through; ticketed needs one. */
@@ -303,17 +326,46 @@ export interface GoLiveInput {
   /** The running order, first to last; empty lists none. */
   lookPostIds?: string[];
   allowComments: boolean;
+  /** The host's camera and microphone, sent to the provider's WebRTC ingest. */
+  media?: MediaStream | null;
 }
 
-export type GoLiveFailure = "already_active" | "denied" | "no_tiers" | "failed";
+export type GoLiveFailure =
+  "already_active" | "denied" | "no_tiers" | "no_signal" | "failed";
+
+const SIGNAL_TRIES = 30;
+const SIGNAL_WAIT_MS = 1000;
+
+/** Starts the stream once the provider reports the encoder; waits for it to connect. */
+async function startWhenSignalled(id: string) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await liveRepo.start(id);
+    } catch (error) {
+      const waiting =
+        error instanceof ApiError &&
+        error.status === 409 &&
+        error.code === "stream_not_ready";
+      if (!waiting) throw error;
+      if (attempt >= SIGNAL_TRIES) throw new NoSignal();
+      await new Promise((r) => setTimeout(r, SIGNAL_WAIT_MS));
+    }
+  }
+}
+
+class NoSignal extends Error {}
 
 /** LV3: opens the stream, asks for the encoder address, then starts it. */
 export function useGoLive() {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<GoLiveFailure | null>(null);
+  /** The host's stream that is still open, when Go Live was refused for it. */
+  const [openId, setOpenId] = useState<string | null>(null);
   const start = useCallback(async (input: GoLiveInput) => {
     setBusy(true);
     setFailure(null);
+    setOpenId(null);
+    let created: string | null = null;
     try {
       const stream = await liveRepo.create({
         title: input.title.trim(),
@@ -321,6 +373,7 @@ export function useGoLive() {
         look_post_id: input.lookPostId,
         allow_comments: input.allowComments,
       });
+      created = stream.id;
       if (input.ticketed) {
         try {
           await liveScaleRepo.settings(stream.id, { access: "ticketed" });
@@ -339,25 +392,56 @@ export function useGoLive() {
           throw error;
         }
       }
-      await liveRepo.ingest(stream.id);
-      await liveRepo.start(stream.id);
+      const ingest = await liveRepo.ingest(stream.id);
+      if (ingest.webrtc_url && input.media) {
+        keepPublisher(
+          stream.id,
+          await whipPublish(ingest.webrtc_url, input.media),
+        );
+      }
+      await startWhenSignalled(stream.id);
       return stream;
     } catch (error) {
+      if (created) {
+        // A stream that never started is not left open to lock its host out.
+        await releasePublisher(created).catch(() => undefined);
+        await liveRepo.end(created).catch(() => undefined);
+      }
+      if (error instanceof ApiError && error.code === "live_already_active") {
+        const id = error.details?.stream_id;
+        setOpenId(typeof id === "string" ? id : null);
+      }
       setFailure(
-        error instanceof ApiError && error.code === "live_already_active"
-          ? "already_active"
-          : error instanceof ApiError && error.code === "no_ticket_tiers"
-            ? "no_tiers"
-            : error instanceof ApiError && error.status === 403
-              ? "denied"
-              : "failed",
+        error instanceof NoSignal
+          ? "no_signal"
+          : error instanceof ApiError && error.code === "live_already_active"
+            ? "already_active"
+            : error instanceof ApiError && error.code === "no_ticket_tiers"
+              ? "no_tiers"
+              : error instanceof ApiError && error.status === 403
+                ? "denied"
+                : "failed",
       );
       return null;
     } finally {
       setBusy(false);
     }
   }, []);
-  return { start, busy, failure, clear: () => setFailure(null) };
+  /** Ends the host's other open stream so Go Live can be tried again. */
+  const endOpen = useCallback(async () => {
+    if (!openId) return;
+    await liveRepo.end(openId);
+    setOpenId(null);
+    setFailure(null);
+  }, [openId]);
+  return {
+    start,
+    busy,
+    failure,
+    openId,
+    endOpen,
+    clear: () => setFailure(null),
+  };
 }
 
 export interface BroadcastState {
@@ -449,6 +533,7 @@ export function useBroadcast(id: string) {
   }, [id, live, connected]);
 
   const end = useCallback(async () => {
+    await releasePublisher(id).catch(() => undefined);
     await liveRepo.end(id);
     setState((s) => ({ ...s, phase: "ended" }));
   }, [id]);
