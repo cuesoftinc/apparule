@@ -24,12 +24,8 @@ import { Select } from "@/components/ui/Select";
 import { useToasts } from "../toast-context";
 import type { PayoutBanks } from "@/models";
 import { designerRepo } from "@/models/repositories/designer-repo";
-import {
-  DesignerOnlyState,
-  PaneFormSkeleton,
-  PANE_FORM,
-  PaneHeader,
-} from "./PaneParts";
+import { PaneFormSkeleton, PANE_FORM, PaneHeader } from "./PaneParts";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { ConnectPayouts } from "./ConnectPayouts";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useT } from "@/i18n/I18nProvider";
@@ -151,12 +147,16 @@ export function PayoutAccountPane() {
         hideBackOnWide
       />
       {!designer ? (
-        <DesignerOnlyState
+        <EmptyState
+          context="notice"
+          role="status"
           icon={CreditCard}
+          className="flex-1 justify-center"
           line={t(
             "Payouts are for designer profiles. Become a designer to add a bank account.",
           )}
-          onBecome={() => router.push("/dashboard/settings/designer")}
+          ctaLabel={t("Become a Designer")}
+          onCta={() => router.push("/dashboard/settings/designer")}
         />
       ) : neverPaid ? (
         <div data-testid="payouts-unavailable" className="px-page pt-2">

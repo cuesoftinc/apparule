@@ -22,7 +22,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { CapturedMedia } from "@/controllers/use-creator-camera";
 import { formatMoney } from "@/lib/format";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { CreatorState } from "./CreatorState";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { STORY_TEXT_MAX } from "@/lib/creator-limits";
 import type { OwnLook } from "@/controllers/use-own-looks";
 import { useT } from "@/i18n/I18nProvider";
@@ -121,9 +121,7 @@ export function StoryEditScreen({
           <X size={22} aria-hidden />
         </Pressable>
         <div className="w-[calc(100vw-32px)] overflow-hidden rounded-2xl bg-bg-elev md:w-[398px]">
-          <CreatorState
-            kind="error"
-            state="edit-error"
+          <ErrorState
             title={
               video
                 ? t("Couldn’t read this video")
@@ -134,10 +132,7 @@ export function StoryEditScreen({
                 ? t("Pick another video or try again.")
                 : t("Pick another photo or try again.")
             }
-            actionLabel={t("Try Again")}
-            onAction={onRetry}
-            primary
-            className="py-14"
+            onRetry={onRetry}
           />
         </div>
       </Frame>

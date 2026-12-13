@@ -13,7 +13,8 @@ import { payoutsAvailable, type EarningsEntry } from "@/models";
 import { useAuth } from "@/auth/AuthContext";
 import { useEarnings } from "@/controllers/use-earnings";
 import { formatMoney, moneyOptionsFor } from "@/lib/format";
-import { DesignerOnlyState, PaneHeader } from "./PaneParts";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { PaneHeader } from "./PaneParts";
 import { Bone, LineBone } from "@/components/ui/Skeleton";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useT } from "@/i18n/I18nProvider";
@@ -231,12 +232,16 @@ export function EarningsPane() {
       {loading ? (
         <EarningsSkeleton />
       ) : errorCode === "designer_profile_required" ? (
-        <DesignerOnlyState
+        <EmptyState
+          context="notice"
+          role="status"
           icon={ChartNoAxesColumn}
+          className="flex-1 justify-center"
           line={t(
             "Earnings are for designer profiles. Become a designer to start earning.",
           )}
-          onBecome={() => router.push("/dashboard/settings/designer")}
+          ctaLabel={t("Become a Designer")}
+          onCta={() => router.push("/dashboard/settings/designer")}
         />
       ) : error || !earnings ? (
         <ErrorState

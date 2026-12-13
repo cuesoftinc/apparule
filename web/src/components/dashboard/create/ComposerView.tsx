@@ -29,7 +29,7 @@ import {
   TaggedModelsField,
 } from "@/components/models/TagModelsDialog";
 import { Sheet } from "@/components/ui/Sheet";
-import { CreatorState } from "@/components/create/CreatorState";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { CREATOR_FORM_GRID } from "@/components/create/CreatorPage";
 import { HangerIcon } from "@/components/icons/HangerIcon";
 import { TextAreaField, TextField } from "@/components/ui/FormFields";
@@ -170,17 +170,17 @@ export function ComposerView() {
         <PhoneHeader />
         <ComposerHeader rules={false} />
         <PageState>
-          <CreatorState
-            kind="locked"
+          <EmptyState
+            context="notice"
+            role="status"
             icon={HangerIcon}
-            state="designer-upsell"
             title={t("Become a designer")}
-            body={t(
+            line={t(
               "Post outfits, take requests made to measure and get paid in Apparule.",
             )}
-            actionLabel={t("Become a Designer")}
-            actionHref="/dashboard/designer/onboarding"
-            actionTestId="become-designer"
+            ctaLabel={t("Become a Designer")}
+            ctaHref="/dashboard/designer/onboarding"
+            ctaTestId="become-designer"
             className="py-0"
           />
         </PageState>

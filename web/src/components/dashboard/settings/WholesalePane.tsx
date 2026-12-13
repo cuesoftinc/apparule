@@ -13,7 +13,8 @@ import { useWholesaleSettings } from "@/controllers/use-trade";
 import { useT } from "@/i18n/I18nProvider";
 import type { WholesaleTerms } from "@/models/entities/trade";
 import { WholesaleLooks } from "./WholesaleLooks";
-import { DesignerOnlyState, PaneHeader, RowsSkeleton } from "./PaneParts";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { PaneHeader, RowsSkeleton } from "./PaneParts";
 import { SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 import { TextLine } from "./TradeParts";
@@ -155,12 +156,16 @@ export function WholesalePane() {
         onBack={() => router.push(SETTINGS_HOME)}
         hideBackOnWide
       />
-      <DesignerOnlyState
+      <EmptyState
+        context="notice"
+        role="status"
         icon={Tag}
+        className="flex-1 justify-center"
         line={t(
           "Wholesale terms are for designer profiles. Become a designer to set what buyers see.",
         )}
-        onBecome={() => router.push("/dashboard/settings/designer")}
+        ctaLabel={t("Become a Designer")}
+        onCta={() => router.push("/dashboard/settings/designer")}
       />
     </section>
   );

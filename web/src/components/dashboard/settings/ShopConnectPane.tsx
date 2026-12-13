@@ -13,7 +13,8 @@ import type { Shop } from "@/models";
 import { shopRepo } from "@/models/repositories/shop-repo";
 import { Button } from "@/components/ui/Button";
 import { useToasts } from "../toast-context";
-import { DesignerOnlyState, PANE_FORM, PaneHeader } from "./PaneParts";
+import { PANE_FORM, PaneHeader } from "./PaneParts";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
@@ -78,10 +79,14 @@ export function ShopConnectPane() {
         hideBackOnWide
       />
       {!designer ? (
-        <DesignerOnlyState
+        <EmptyState
+          context="notice"
+          role="status"
           icon={ShoppingBag}
+          className="flex-1 justify-center"
           line={t("Connect a Cueprise store from a designer profile.")}
-          onBecome={() => router.push("/dashboard/settings/designer")}
+          ctaLabel={t("Become a Designer")}
+          onCta={() => router.push("/dashboard/settings/designer")}
         />
       ) : mine?.connected ? (
         <div

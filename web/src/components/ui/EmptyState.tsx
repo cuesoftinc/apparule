@@ -8,6 +8,7 @@ import clsx from "clsx";
 import {
   Bell,
   Camera,
+  CircleAlert,
   Home,
   Ruler,
   Search,
@@ -25,6 +26,7 @@ export type EmptyStateContext =
   | "explore"
   | "notifications"
   | "profile"
+  | "notice"
   | "camera-permission";
 
 // Figma masters (54:459): icon, copy and CTA kind per context; primary CTAs
@@ -76,6 +78,12 @@ const CONTEXT: Record<
     line: N_("Nothing here yet"),
     ctaKind: "secondary",
   },
+  // A refusal or a missing permission: the screen passes the glyph, the title, the line and the button.
+  notice: {
+    icon: CircleAlert,
+    line: "",
+    ctaKind: "primary",
+  },
   "camera-permission": {
     icon: Camera,
     line: N_(
@@ -110,6 +118,8 @@ export interface EmptyStateProps {
   tonal?: boolean;
   /** The CTA is a link. */
   ctaHref?: string;
+  /** Written as data-testid on the CTA. */
+  ctaTestId?: string;
   /** Disc colour: accent (default), neutral (a closed door) or success. */
   tone?: "accent" | "neutral" | "success";
   /** The text sits over a photograph (the Reels pages). */
@@ -149,6 +159,7 @@ export function EmptyState({
   icon,
   tonal = false,
   ctaHref,
+  ctaTestId,
   tone = "accent",
   onMedia = false,
   as: Heading = "h2",
@@ -229,6 +240,8 @@ export function EmptyState({
             }
             size="sm"
             href={ctaHref}
+            data-testid={ctaTestId}
+            onClick={onCta}
           >
             {cta}
           </ButtonLink>
@@ -238,6 +251,7 @@ export function EmptyState({
               spec.ctaKind === "primary" && !tonal ? "primary" : "secondary"
             }
             size="sm"
+            data-testid={ctaTestId}
             onClick={onCta}
           >
             {cta}

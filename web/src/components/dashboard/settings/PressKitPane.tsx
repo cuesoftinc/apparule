@@ -17,7 +17,8 @@ import { Switch } from "@/components/ui/Switch";
 import { usePressKit } from "@/controllers/use-trade";
 import { useT } from "@/i18n/I18nProvider";
 import type { PressKit } from "@/models/entities/trade";
-import { DesignerOnlyState, PaneHeader, RowsSkeleton } from "./PaneParts";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { PaneHeader, RowsSkeleton } from "./PaneParts";
 import { GroupTitle, SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 import { TextLine } from "./TradeParts";
@@ -288,12 +289,16 @@ export function PressKitPane() {
         onBack={() => router.push(SETTINGS_HOME)}
         hideBackOnWide
       />
-      <DesignerOnlyState
+      <EmptyState
+        context="notice"
+        role="status"
         icon={ImagePlus}
+        className="flex-1 justify-center"
         line={t(
           "Press kits are for designer profiles. Become a designer to publish one.",
         )}
-        onBecome={() => router.push("/dashboard/settings/designer")}
+        ctaLabel={t("Become a Designer")}
+        onCta={() => router.push("/dashboard/settings/designer")}
       />
     </section>
   );

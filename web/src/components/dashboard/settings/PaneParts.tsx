@@ -7,8 +7,7 @@ import { IconButton } from "@/components/ui/IconButton";
 import { PHONE_TOP_BAR } from "@/components/ui/FloatingBar";
 import { useHideOnScroll } from "@/components/ui/useHideOnScroll";
 import clsx from "clsx";
-import { ChevronLeft, type IconComponent } from "@/components/icons";
-import { Button } from "@/components/ui/Button";
+import { ChevronLeft } from "@/components/icons";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 
@@ -62,40 +61,6 @@ export function PaneHeader({
         {title}
       </Heading>
     </header>
-  );
-}
-
-/**
- * A designer-only pane (Payout Account, Earnings) for a customer: the line
- * and Become a Designer, centred in the pane; from 744 the state's glyph
- * disc above them, as the app's other empty states draw it.
- */
-export function DesignerOnlyState({
-  icon: Icon,
-  line,
-  onBecome,
-}: {
-  icon: IconComponent;
-  line: string;
-  onBecome: () => void;
-}) {
-  const t = useT();
-  return (
-    <div
-      data-testid="designer-only"
-      className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-16 text-center"
-    >
-      <span
-        aria-hidden
-        className="mb-1 hidden size-16 place-items-center rounded-pill bg-accent-tint text-accent md:grid"
-      >
-        <Icon size={24} />
-      </span>
-      <p className="text-body text-text-2 md:max-w-[320px]">{line}</p>
-      <Button kind="primary" onClick={onBecome}>
-        {t("Become a Designer")}
-      </Button>
-    </div>
   );
 }
 

@@ -23,7 +23,8 @@ import { CameraAccessState } from "./CameraAccessState";
 import { CameraScreen } from "./CameraScreen";
 import { CreateMenu, type CreateChoice } from "./CreateMenu";
 import { Sheet } from "@/components/ui/Sheet";
-import { CreatorState } from "./CreatorState";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { Lock } from "@/components/icons";
 import { LookPickerDialog } from "./LookPickerDialog";
 import { PostingDialog } from "./PostingDialog";
 import { ReelDetailsDialog } from "./ReelDetailsDialog";
@@ -138,14 +139,15 @@ export function CreatorsProvider({ children }: { children: ReactNode }) {
           fullOnPhone
           bodyClassName="max-md:flex max-md:flex-col max-md:justify-center"
         >
-          <CreatorState
-            kind="locked"
-            state="capability-unavailable"
-            className="py-12"
+          <EmptyState
+            context="notice"
+            role="status"
+            icon={Lock}
+            tonal
             title={unavailable.title}
-            body={unavailable.body}
-            actionLabel={t("Close")}
-            onAction={flow.close}
+            line={unavailable.body}
+            ctaLabel={t("Close")}
+            onCta={flow.close}
           />
         </Sheet>
       );
@@ -163,15 +165,15 @@ export function CreatorsProvider({ children }: { children: ReactNode }) {
           fullOnPhone
           bodyClassName="max-md:flex max-md:flex-col max-md:justify-center"
         >
-          <CreatorState
-            kind="locked"
-            state="reel-no-access"
-            className="py-12"
+          <EmptyState
+            context="notice"
+            role="status"
+            icon={Lock}
             title={t("Reels are for designers")}
-            body={t("Become a designer to post Reels and tag your looks.")}
-            actionLabel={t("Become a Designer")}
-            actionHref="/dashboard/designer/onboarding"
-            onAction={flow.goBecomeDesigner}
+            line={t("Become a designer to post Reels and tag your looks.")}
+            ctaLabel={t("Become a Designer")}
+            ctaHref="/dashboard/designer/onboarding"
+            onCta={flow.goBecomeDesigner}
           />
         </Sheet>
       );
