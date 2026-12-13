@@ -104,21 +104,29 @@ class SkeletonRow extends StatelessWidget {
       case SkeletonRowKind.bubbleReceived:
       case SkeletonRowKind.bubbleSent:
         final sent = kind == SkeletonRowKind.bubbleSent;
+        // A loaded thread row: 20 side margin, a 24 avatar and an 8 gap
+        // before a received bubble, a sent bubble flush to the margin; a
+        // one-line bubble is 40 high.
+        final bubble = SizedBox(
+          width: sent ? 200 : 240,
+          height: 40,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(context.appRadii.xl),
+            child: const Skeleton(kind: SkeletonKind.media),
+          ),
+        );
         return Padding(
           padding: pad,
-          child: Align(
-            alignment: sent
-                ? AlignmentDirectional.centerEnd
-                : AlignmentDirectional.centerStart,
-            child: SizedBox(
-              width: sent ? 200 : 240,
-              height: 44,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(context.appRadii.xl),
-                child: const Skeleton(kind: SkeletonKind.media),
-              ),
-            ),
-          ),
+          child: sent
+              ? Align(alignment: AlignmentDirectional.centerEnd, child: bubble)
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: <Widget>[
+                    const Skeleton.block(width: 24, height: 24, round: true),
+                    const SizedBox(width: AppSpaceTokens.s8),
+                    bubble,
+                  ],
+                ),
         );
       case SkeletonRowKind.orderCard:
         // The Figma Order Card row (112 px): a 64 px thumbnail and three
@@ -302,6 +310,69 @@ class SkeletonMenuRows extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// SkeletonThread — a message thread loading: the date pill, then received
+/// and sent bubbles in the loaded rows' own positions. Nothing here is
+/// announced.
+class SkeletonThread extends StatelessWidget {
+  const SkeletonThread({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: EdgeInsets.zero,
+        children: <Widget>[
+          const SizedBox(height: AppSpaceTokens.s24),
+          Center(
+            child: Skeleton.block(
+              width: 88,
+              height: 24,
+              radius: context.appRadii.pill,
+            ),
+          ),
+          const SizedBox(height: AppSpaceTokens.s12),
+          const SkeletonRow(kind: SkeletonRowKind.bubbleReceived),
+          const SkeletonRow(kind: SkeletonRowKind.bubbleSent),
+          const SkeletonRow(kind: SkeletonRowKind.bubbleReceived),
+          const SkeletonRow(kind: SkeletonRowKind.bubbleSent),
+        ],
+      ),
+    );
+  }
+}
+
+/// SkeletonComposer — the message bar loading: the add disc, the field line
+/// and the send mark on the bar's own fill, so the bar does not appear when
+/// the thread does.
+class SkeletonComposer extends StatelessWidget {
+  const SkeletonComposer({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: context.appColors.bgGround,
+      child: const SafeArea(
+        top: false,
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: AppLayoutTokens.pageMargin,
+            vertical: AppSpaceTokens.s12,
+          ),
+          child: Row(
+            spacing: AppSpaceTokens.s12,
+            children: <Widget>[
+              Skeleton.block(width: 36, height: 36, round: true),
+              Expanded(child: Skeleton.block(width: 120, height: 12)),
+              Skeleton.block(width: 24, height: 24, round: true),
+            ],
+          ),
+        ),
       ),
     );
   }

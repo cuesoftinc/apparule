@@ -536,16 +536,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                         ),
                       ),
                     )
-                  : ListView(
-                      physics: const NeverScrollableScrollPhysics(),
-                      children: const <Widget>[
-                        SkeletonRow(kind: SkeletonRowKind.bubbleReceived),
-                        SkeletonRow(kind: SkeletonRowKind.bubbleSent),
-                        SkeletonRow(kind: SkeletonRowKind.bubbleReceived),
-                        SkeletonRow(kind: SkeletonRowKind.bubbleSent),
-                      ],
-                    ),
+                  : const SkeletonThread(),
             ),
+            if (thread == null || !paged.hasValue)
+              if (!gone && !failed) const SkeletonComposer(),
           ],
         ),
       ),

@@ -359,6 +359,7 @@ class _Rows extends ConsumerWidget {
         PagedFooter<ConversationSummary>(
           state: paged,
           onRetry: () => unawaited(model.retry()),
+          skeleton: const SkeletonRow(kind: SkeletonRowKind.conversation),
         ),
       ],
     );

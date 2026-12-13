@@ -11,6 +11,7 @@ import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/receipt_row.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/money.dart';
@@ -78,21 +79,16 @@ class _AdReceiptsScreenState extends ConsumerState<AdReceiptsScreen> {
       physics: const NeverScrollableScrollPhysics(),
       padding: appScrollPadding(
         context,
-        const EdgeInsets.fromLTRB(
-          AppSpaceTokens.s20,
-          AppSpaceTokens.s12,
-          AppSpaceTokens.s20,
-          AppSpaceTokens.s24,
-        ),
+        const EdgeInsets.only(bottom: AppSpaceTokens.s24),
       ),
       children: const <Widget>[
-        AppBone(height: 32, width: 240),
-        SizedBox(height: AppSpaceTokens.s16),
-        AppBone(height: 48),
+        _ChipsSkeleton(),
         SizedBox(height: AppSpaceTokens.s8),
-        AppBone(height: 48),
-        SizedBox(height: AppSpaceTokens.s8),
-        AppBone(height: 48),
+        _ReceiptRowSkeleton(),
+        _ReceiptRowSkeleton(),
+        _ReceiptRowSkeleton(),
+        _ReceiptRowSkeleton(),
+        _ReceiptRowSkeleton(),
       ],
     );
     if (!isYouWide(context)) return list;
@@ -155,6 +151,7 @@ class _AdReceiptsScreenState extends ConsumerState<AdReceiptsScreen> {
         : (shown.isEmpty ? null : shown.first);
     final list = PagedChildrenView<Receipt>(
       state: page,
+      skeleton: const _ReceiptRowSkeleton(),
       notifier: ref.read(adsReceiptsProvider.notifier),
       children: <Widget>[
         SizedBox(
@@ -237,6 +234,70 @@ class _AdReceiptsScreenState extends ConsumerState<AdReceiptsScreen> {
           child: child,
         )
       : child;
+}
+
+/// The currency chips' row (40 px, the 20 margin) before it loads.
+class _ChipsSkeleton extends StatelessWidget {
+  const _ChipsSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return const SizedBox(
+      height: 40,
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
+        child: Row(
+          spacing: AppSpaceTokens.s8,
+          children: <Widget>[_ChipBone(), _ChipBone()],
+        ),
+      ),
+    );
+  }
+}
+
+class _ChipBone extends StatelessWidget {
+  const _ChipBone();
+
+  @override
+  Widget build(BuildContext context) => Skeleton.block(
+    width: 56,
+    height: 40,
+    radius: context.appRadii.pill,
+  );
+}
+
+/// One [ReceiptRow] before it loads: its 64 px row, 16 side padding, the 40
+/// px disc, a title and a date line, and the amount.
+class _ReceiptRowSkeleton extends StatelessWidget {
+  const _ReceiptRowSkeleton();
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: 64),
+    child: const Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: AppSpaceTokens.s16,
+        vertical: AppSpaceTokens.s8,
+      ),
+      child: Row(
+        children: <Widget>[
+          Skeleton.block(width: 40, height: 40, round: true),
+          SizedBox(width: AppSpaceTokens.s12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppSpaceTokens.s8,
+              children: <Widget>[
+                Skeleton.block(width: 160, height: 14),
+                Skeleton.block(width: 100, height: 12),
+              ],
+            ),
+          ),
+          Skeleton.block(width: 64, height: 16),
+        ],
+      ),
+    ),
+  );
 }
 
 String _receiptKey(Receipt r) => r.number ?? '${r.title}-${r.paidAt}';

@@ -16,6 +16,8 @@ import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/stat.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
@@ -249,35 +251,88 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
 /// A campaign that opens Campaign Detail (the others open their review).
 bool _opensDetail(Campaign c) => !campaignAtReview(c);
 
+/// The Ads Manager loading in the loaded layout: the 30-day line, the three
+/// stats, the filter chips and four campaign rows.
 class _Skeleton extends StatelessWidget {
   const _Skeleton();
 
-  @override
-  Widget build(BuildContext context) => ListView(
-    physics: const NeverScrollableScrollPhysics(),
-    padding: appScrollPadding(
-      context,
-      const EdgeInsets.fromLTRB(
-        AppSpaceTokens.s20,
-        AppSpaceTokens.s12,
-        AppSpaceTokens.s20,
-        AppSpaceTokens.s24,
-      ),
+  static const Widget _stat = Expanded(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: AppSpaceTokens.s8,
+      children: <Widget>[
+        Skeleton.block(width: 72, height: 12),
+        Skeleton.block(width: 40, height: 20),
+      ],
     ),
-    children: const <Widget>[
-      AppBone(height: 16, width: 90),
-      SizedBox(height: AppSpaceTokens.s24),
-      AppBone(height: 48),
-      SizedBox(height: AppSpaceTokens.s24),
-      AppBone(height: 32, width: 260),
-      SizedBox(height: AppSpaceTokens.s16),
-      AppBone(height: 56),
-      SizedBox(height: AppSpaceTokens.s12),
-      AppBone(height: 56),
-      SizedBox(height: AppSpaceTokens.s12),
-      AppBone(height: 56),
-    ],
   );
+
+  @override
+  Widget build(BuildContext context) {
+    final pill = context.appRadii.pill;
+    const side = EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20);
+    return ExcludeSemantics(
+      child: ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: appScrollPadding(
+          context,
+          const EdgeInsets.only(bottom: AppSpaceTokens.s24),
+        ),
+        children: <Widget>[
+          const Padding(
+            padding: side,
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Skeleton.block(width: 120, height: 14),
+            ),
+          ),
+          const SizedBox(height: AppSpaceTokens.s24),
+          const Padding(
+            padding: side,
+            child: Row(children: <Widget>[_stat, _stat, _stat]),
+          ),
+          const SizedBox(height: AppSpaceTokens.s20),
+          SizedBox(
+            height: 40,
+            child: Padding(
+              padding: side,
+              child: Row(
+                spacing: AppSpaceTokens.s8,
+                children: <Widget>[
+                  Skeleton.block(width: 56, height: 40, radius: pill),
+                  Skeleton.block(width: 96, height: 40, radius: pill),
+                  Skeleton.block(width: 128, height: 40, radius: pill),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpaceTokens.s12),
+          YouColumns(
+            minColumn: 320,
+            maxColumns:
+                context.windowClass.isExpanded && !PaneBack.inPane(context)
+                ? 1
+                : 2,
+            gap: AppSpaceTokens.s8,
+            children: <Widget>[
+              for (var i = 0; i < 4; i++)
+                const SkeletonRow(kind: SkeletonRowKind.campaign),
+            ],
+          ),
+          if (isYouWide(context)) ...<Widget>[
+            const SizedBox(height: AppSpaceTokens.s24),
+            Padding(
+              padding: side,
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Skeleton.block(width: 280, height: 48, radius: pill),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }
 
 class _Body extends ConsumerWidget {
@@ -354,6 +409,7 @@ class _Body extends ConsumerWidget {
     final notifier = ref.read(adsCampaignsProvider.notifier);
     return PagedChildrenView<Campaign>(
       state: page,
+      skeleton: const SkeletonRow(kind: SkeletonRowKind.campaign),
       notifier: notifier,
       onRefresh: () async {
         ref.invalidate(adsTotalsProvider);

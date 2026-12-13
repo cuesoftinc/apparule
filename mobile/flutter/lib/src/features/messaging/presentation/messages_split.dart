@@ -158,11 +158,11 @@ class _ThreadSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: context.appColors.bgSurface,
-      body: SafeArea(
+      body: const SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            const SizedBox(
+            SizedBox(
               height: 56,
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
@@ -183,17 +183,8 @@ class _ThreadSkeleton extends StatelessWidget {
                 ),
               ),
             ),
-            Expanded(
-              child: ListView(
-                physics: const NeverScrollableScrollPhysics(),
-                children: const <Widget>[
-                  SkeletonRow(kind: SkeletonRowKind.bubbleReceived),
-                  SkeletonRow(kind: SkeletonRowKind.bubbleSent),
-                  SkeletonRow(kind: SkeletonRowKind.bubbleReceived),
-                  SkeletonRow(kind: SkeletonRowKind.bubbleSent),
-                ],
-              ),
-            ),
+            Expanded(child: SkeletonThread()),
+            SkeletonComposer(),
           ],
         ),
       ),
