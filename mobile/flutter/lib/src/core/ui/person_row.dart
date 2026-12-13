@@ -36,10 +36,9 @@ class PersonRow extends StatelessWidget {
     this.divider = false,
     this.horizontalInset = AppLayoutTokens.pageMargin,
     super.key,
-  }) : assert(
-         following == null || (followLabel != '' && followingLabel != ''),
-         'a follow control needs both labels',
-       );
+    // A message here would be a sentence literal the l10n guard rejects.
+    // ignore: prefer_asserts_with_message
+  }) : assert(following == null || (followLabel != '' && followingLabel != ''));
 
   final String name;
   final String? meta;
