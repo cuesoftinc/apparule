@@ -61,6 +61,8 @@ export interface SheetProps {
   /** The body draws its own insets (a card with rows that bleed to its edges). */
   bare?: boolean;
   testId?: string;
+  /** Read off the dialog as `data-mode` (a dialog that changes what it is, as New Message becomes New Group). */
+  dataMode?: string;
   /** Stacked over another dialog: one layer higher. */
   raised?: boolean;
   /** A running job: assistive tech hears the dialog is busy. */
@@ -109,6 +111,7 @@ export function Sheet({
   footer,
   bare = false,
   testId,
+  dataMode,
   raised = false,
   busy,
   closeLabel,
@@ -143,6 +146,7 @@ export function Sheet({
           aria-describedby={undefined}
           aria-busy={busy || undefined}
           data-testid={testId}
+          data-mode={dataMode}
           onOpenAutoFocus={() => {
             returnFocusRef.current =
               document.activeElement instanceof HTMLElement
