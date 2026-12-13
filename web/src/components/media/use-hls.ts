@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useSyncExternalStore, type RefObject } from "react";
+import { freshImport } from "@/lib/fresh-import";
 
 function playsNatively(): boolean {
   return (
@@ -48,7 +49,7 @@ export function useHlsSource(
     }
     let cancelled = false;
     let destroy: (() => void) | undefined;
-    import("hls.js")
+    freshImport(() => import("hls.js"))
       .then(({ default: Hls }) => {
         if (cancelled) return;
         if (!Hls.isSupported()) {

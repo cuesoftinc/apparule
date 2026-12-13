@@ -42,6 +42,7 @@ import {
   type LinkKind,
 } from "./architecture/services";
 import { claimGl, dropGl, type GlHolder } from "../gl-slot";
+import { freshImport } from "@/lib/fresh-import";
 
 // idle until the map is near the view: no "Loading" line stands in for it
 type Status = "idle" | "loading" | "ready" | "unavailable";
@@ -437,7 +438,7 @@ export function ArchitectureDiagram() {
     const start = async () => {
       setStatus("loading");
       try {
-        const mod = await import("./architecture/scene");
+        const mod = await freshImport(() => import("./architecture/scene"));
         if (disposed || !started) return;
         claimGl(holder);
         readTheme = mod.readMapTheme;
