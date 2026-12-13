@@ -469,7 +469,14 @@ function LiveRoom({
 
 const REMIND_KEY = (id: string) => `apparule.live.remind.${id}`;
 
-function Upcoming({ stream }: { stream: LiveStream }) {
+function Upcoming({
+  stream,
+  onEnd,
+}: {
+  stream: LiveStream;
+  /** Set for the host: their own stream that is not live can be ended. */
+  onEnd?: () => Promise<void>;
+}) {
   const t = useT();
   const { showToast } = useToasts();
   const [reminded, setReminded] = useState(() => {
@@ -485,6 +492,26 @@ function Upcoming({ stream }: { stream: LiveStream }) {
         clock: formatClock(stream.scheduled_at),
       })
     : null;
+  if (onEnd) {
+    return (
+      <StatePage
+        title={t("Live")}
+        back={BACK}
+        testId="live-upcoming-host"
+        state="upcoming"
+      >
+        <AdsStateMessage
+          bodyClassName="max-w-[280px]"
+          kind="empty"
+          icon={Radio}
+          title={t("Your stream is not live")}
+          body={t("End it to start a new one.")}
+          actionLabel={t("End Live Stream")}
+          onAction={() => void onEnd()}
+        />
+      </StatePage>
+    );
+  }
   return (
     <StatePage
       title={t("Live")}
@@ -535,7 +562,7 @@ export function LiveViewerScreen({ id }: { id: string }) {
   const t = useT();
   const leave = useLeave();
   const { account } = useAuth();
-  const { state, retry, send, react, setFollow } = useLiveViewer(id);
+  const { state, retry, send, react, setFollow, endOwn } = useLiveViewer(id);
   const stream = state.stream;
 
   if (state.phase === "loading") return <ConnectingRoom onClose={leave} />;
@@ -567,7 +594,13 @@ export function LiveViewerScreen({ id }: { id: string }) {
       </TicketGate>
     );
   }
-  if (state.phase === "upcoming" && stream) return <Upcoming stream={stream} />;
+  if (state.phase === "upcoming" && stream) {
+    const own =
+      account?.username !== undefined &&
+      account.username === stream.host.username &&
+      stream.status === "preparing";
+    return <Upcoming stream={stream} onEnd={own ? endOwn : undefined} />;
+  }
   if (state.phase === "ended") {
     return (
       <StatePage

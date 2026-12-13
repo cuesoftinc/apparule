@@ -625,3 +625,20 @@ func TestNotificationsPayloadDrivesTheEncoderStateAndIgnoresOtherInputs(t *testi
 		t.Fatalf("an unknown input reached the lane: %d new states", got-before)
 	}
 }
+
+func TestSimulatedEncoderConnectsWhenTheChannelOpensAndIsRekeyed(t *testing.T) {
+	be := NewFake()
+	be.AutoConnect = true
+	g, out, _ := newGateway(t, be)
+	ask(t, g, Request{StreamID: streamID, Action: "create"})
+	if got := strings.Join(out.states(), ","); got != "channel_ready,ingest_connected" {
+		t.Fatalf("states %s", got)
+	}
+	ask(t, g, Request{StreamID: streamID, Action: "rotate_key"})
+	if got := strings.Join(out.states(), ","); got != "channel_ready,ingest_connected,channel_ready,ingest_connected" {
+		t.Fatalf("after a re-key: %s", got)
+	}
+	if on, _ := be.Connected(context.Background(), "fake-1"); !on {
+		t.Fatal("the fake channel does not report the encoder")
+	}
+}

@@ -5462,5 +5462,12 @@
   "webSearchBanks": "Search banks",
   "webCheckingPaystack": "Checking this account with Paystack…",
   "webReadDesignerTerms": "Read the Designer terms",
-  "webOpenOrdersBlockDelete": "Finish or cancel your open orders before deleting your account."
+  "webOpenOrdersBlockDelete": "Finish or cancel your open orders before deleting your account.",
+  "webNoSignalFromCamera": "No signal from your camera",
+  "webAllowCameraTryAgain": "Allow the camera and try again.",
+  "webYourStreamNotLive": "Your stream is not live",
+  "webEndItToStartNew": "End it to start a new one.",
+  "webEventEnds": "Ends",
+  "webEventDescriptionOptional": "Description (Optional)",
+  "webSuggestedDesigners": "Suggested designers"
 }

@@ -5462,5 +5462,12 @@
   "webSearchBanks": "ابحث عن بنك",
   "webCheckingPaystack": "جارٍ التحقق من هذا الحساب لدى Paystack…",
   "webReadDesignerTerms": "اقرأ شروط المصممين",
-  "webOpenOrdersBlockDelete": "أنهِ طلباتك المفتوحة أو ألغها قبل حذف حسابك."
+  "webOpenOrdersBlockDelete": "أنهِ طلباتك المفتوحة أو ألغها قبل حذف حسابك.",
+  "webNoSignalFromCamera": "لا توجد إشارة من الكاميرا",
+  "webAllowCameraTryAgain": "اسمح بالكاميرا وحاول مرة أخرى.",
+  "webYourStreamNotLive": "بثك ليس مباشرًا",
+  "webEndItToStartNew": "أنهِه لبدء بث جديد.",
+  "webEventEnds": "ينتهي",
+  "webEventDescriptionOptional": "الوصف (اختياري)",
+  "webSuggestedDesigners": "مصممون مقترحون"
 }

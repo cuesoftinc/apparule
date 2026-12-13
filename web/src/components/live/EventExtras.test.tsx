@@ -11,11 +11,13 @@ vi.mock("next/image", () => ({
 const tiers = vi.fn();
 const checkout = vi.fn();
 const verify = vi.fn();
+const mine = vi.fn();
 vi.mock("@/models/repositories/ticketing-repo", () => ({
   ticketsRepo: {
     tiers: (...a: unknown[]) => tiers(...a),
     checkout: (...a: unknown[]) => checkout(...a),
     verifyPayment: (...a: unknown[]) => verify(...a),
+    mine: (...a: unknown[]) => mine(...a),
   },
 }));
 const update = vi.fn();
@@ -57,6 +59,7 @@ const order = (status: "pending" | "paid", quantity = 1, patch = {}) => ({
 });
 
 beforeEach(() => {
+  mine.mockReset().mockResolvedValue({ items: [], next_cursor: null });
   tiers.mockReset().mockResolvedValue({
     items: [
       tier(),
@@ -99,6 +102,22 @@ describe("TicketPanel", () => {
     await screen.findAllByTestId("ticket-tier");
     await user.click(screen.getByRole("button", { name: "More tickets" }));
     expect(screen.getByRole("button", { name: "More tickets" })).toBeDisabled();
+  });
+
+  it("still says so after a reload when the viewer already holds tickets", async () => {
+    mine.mockResolvedValue({
+      items: [
+        { ticket: { id: "k1", code: "APR-AAA111" }, event: { id: "evt-1" } },
+        { ticket: { id: "k9", code: "APR-ZZZ999" }, event: { id: "other" } },
+      ],
+      next_cursor: null,
+    });
+    render(<TicketPanel event={event()} />);
+    const held = await screen.findByTestId("held-tickets");
+    expect(held).toHaveTextContent("You have a ticket");
+    expect(within(held).getAllByTestId("ticket-code")).toHaveLength(1);
+    expect(held).toHaveTextContent("APR-AAA111");
+    expect(await screen.findAllByTestId("ticket-tier")).not.toHaveLength(0);
   });
 
   it("buys through the checkout, reads the outcome, and shows the codes", async () => {

@@ -5462,5 +5462,12 @@
   "webSearchBanks": "Rechercher une banque",
   "webCheckingPaystack": "Vérification de ce compte auprès de Paystack…",
   "webReadDesignerTerms": "Lire les conditions des créateurs",
-  "webOpenOrdersBlockDelete": "Terminez ou annulez vos commandes en cours avant de supprimer votre compte."
+  "webOpenOrdersBlockDelete": "Terminez ou annulez vos commandes en cours avant de supprimer votre compte.",
+  "webNoSignalFromCamera": "Aucun signal de votre caméra",
+  "webAllowCameraTryAgain": "Autorisez la caméra et réessayez.",
+  "webYourStreamNotLive": "Votre direct n’est pas en ligne",
+  "webEndItToStartNew": "Terminez-le pour en lancer un nouveau.",
+  "webEventEnds": "Fin",
+  "webEventDescriptionOptional": "Description (facultatif)",
+  "webSuggestedDesigners": "Créateurs suggérés"
 }

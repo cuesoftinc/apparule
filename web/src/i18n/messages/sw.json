@@ -5462,5 +5462,12 @@
   "webSearchBanks": "Tafuta benki",
   "webCheckingPaystack": "Inakagua akaunti hii na Paystack…",
   "webReadDesignerTerms": "Soma masharti ya wabunifu",
-  "webOpenOrdersBlockDelete": "Kamilisha au ghairi oda zako zilizo wazi kabla ya kufuta akaunti yako."
+  "webOpenOrdersBlockDelete": "Kamilisha au ghairi oda zako zilizo wazi kabla ya kufuta akaunti yako.",
+  "webNoSignalFromCamera": "Hakuna mawimbi kutoka kwa kamera yako",
+  "webAllowCameraTryAgain": "Ruhusu kamera kisha ujaribu tena.",
+  "webYourStreamNotLive": "Matangazo wako hayako hewani",
+  "webEndItToStartNew": "Umalize ili uanze mpya.",
+  "webEventEnds": "Inaisha",
+  "webEventDescriptionOptional": "Maelezo (si lazima)",
+  "webSuggestedDesigners": "Wabunifu wanaopendekezwa"
 }

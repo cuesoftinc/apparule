@@ -163,11 +163,94 @@ describe("PressKitScreen", () => {
       target: { files: [file] },
     });
     await waitFor(() =>
-      expect(addImage).toHaveBeenCalledWith(file, "", "lookbook"),
+      expect(addImage).toHaveBeenCalledWith(
+        file,
+        "",
+        "lookbook",
+        expect.objectContaining({ published: true }),
+      ),
     );
     fireEvent.change(screen.getByTestId("kit-image-input"), {
       target: { files: [file] },
     });
-    await waitFor(() => expect(addImage).toHaveBeenLastCalledWith(file, ""));
+    await waitFor(() =>
+      expect(addImage).toHaveBeenLastCalledWith(
+        file,
+        "",
+        "photo",
+        expect.objectContaining({ bio: kit.bio }),
+      ),
+    );
+  });
+
+  it("saves the Show Press Kit switch the moment it is flipped", async () => {
+    const own = { ...kit, can_edit: true, published: false };
+    const save = vi.fn().mockResolvedValue(true);
+    hooks.usePressKit.mockReturnValue({
+      ...base,
+      save,
+      state: { status: "ready", data: own },
+      kit: own,
+    });
+    render(<PressKitScreen target={{ kind: "event", id: "e1" }} />);
+    fireEvent.click(screen.getByRole("switch"));
+    await waitFor(() =>
+      expect(save).toHaveBeenCalledWith(
+        expect.objectContaining({ published: true, bio: kit.bio }),
+      ),
+    );
+    expect(screen.getByRole("switch")).toBeChecked();
+  });
+
+  it("puts the switch back when the save is refused", async () => {
+    const own = { ...kit, can_edit: true, published: false };
+    hooks.usePressKit.mockReturnValue({
+      ...base,
+      save: vi.fn().mockResolvedValue(false),
+      state: { status: "ready", data: own },
+      kit: own,
+    });
+    render(<PressKitScreen target={{ kind: "event", id: "e1" }} />);
+    fireEvent.click(screen.getByRole("switch"));
+    await waitFor(() => expect(screen.getByRole("switch")).not.toBeChecked());
+  });
+
+  it("shows the owner each picture as a thumbnail with its own Remove", () => {
+    const own = { ...kit, can_edit: true };
+    const removeImage = vi.fn();
+    hooks.usePressKit.mockReturnValue({
+      ...base,
+      removeImage,
+      state: { status: "ready", data: own },
+      kit: own,
+    });
+    render(<PressKitScreen target={{ kind: "event", id: "e1" }} />);
+    expect(screen.getAllByAltText("Look one").length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: "Remove: Look one" }));
+    expect(removeImage).toHaveBeenCalledWith("i1");
+  });
+
+  it("holds a place for the picture while it uploads", async () => {
+    const own = { ...kit, can_edit: true, images: [] };
+    let finish: (ok: boolean) => void = () => undefined;
+    const addImage = vi.fn(
+      () => new Promise<boolean>((resolve) => (finish = resolve)),
+    );
+    hooks.usePressKit.mockReturnValue({
+      ...base,
+      addImage,
+      state: { status: "ready", data: own },
+      kit: own,
+    });
+    render(<PressKitScreen target={{ kind: "event", id: "e1" }} />);
+    fireEvent.change(screen.getByTestId("kit-image-input"), {
+      target: { files: [new File(["x"], "a.png", { type: "image/png" })] },
+    });
+    expect(await screen.findByTestId("kit-picture-uploading")).toBeVisible();
+    expect(screen.queryByText("No approved images")).toBeNull();
+    finish(true);
+    await waitFor(() =>
+      expect(screen.queryByTestId("kit-picture-uploading")).toBeNull(),
+    );
   });
 });

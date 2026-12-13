@@ -14,7 +14,11 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { AdsTimeDialog } from "@/components/ads/AdsTimeDialog";
-import { DialogField, TextField } from "@/components/ui/FormFields";
+import {
+  DialogField,
+  TextAreaField,
+  TextField,
+} from "@/components/ui/FormFields";
 import { addDaysYmd, labelYmd, ymd } from "@/components/ads/calendar-days";
 import { useToasts } from "@/components/dashboard/toast-context";
 import { Button } from "@/components/ui/Button";
@@ -104,6 +108,8 @@ function PaneFormSkeleton() {
           <SkeletonField row="date" />
           <SkeletonField row="time" />
         </div>
+        <SkeletonField row="ends" className="mt-2" />
+        <SkeletonField row="description" className="mt-2" />
         <SkeletonField row="place" className="mt-2" />
         <SkeletonField row="week" className="mt-2" />
         <SkeletonToggle row="guests" className="mt-4" />
@@ -151,6 +157,11 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
   const [name, setName] = useState("");
   const [day, setDay] = useState(() => addDaysYmd(today, 1));
   const [time, setTime] = useState("19:00");
+  /** The clock the event ends at, on its day or the next; null leaves the default length. */
+  const [endTime, setEndTime] = useState<string | null>(null);
+  const [description, setDescription] = useState("");
+  /** An edited event's own end, kept until its date or time is changed. */
+  const [fixedEnds, setFixedEnds] = useState<string | null>(null);
   const [place, setPlace] = useState<Place>(NO_PLACE);
   const [weekSlug, setWeekSlug] = useState<string | null>(null);
   const [guestList, setGuestList] = useState(true);
@@ -163,9 +174,9 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
   } | null>(null);
   const [coverError, setCoverError] = useState(false);
   const [errors, setErrors] = useState<{ name?: string; when?: string }>({});
-  const [open, setOpen] = useState<"date" | "time" | "place" | "week" | null>(
-    null,
-  );
+  const [open, setOpen] = useState<
+    "date" | "time" | "ends" | "place" | "week" | null
+  >(null);
   const picker = useRef<HTMLInputElement>(null);
 
   const [filled, setFilled] = useState(false);
@@ -176,6 +187,9 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
     setName(loaded.title);
     setDay(parts.day);
     setTime(parts.time);
+    setEndTime(zonedParts(loaded.ends_at, ZONE).time);
+    setFixedEnds(loaded.ends_at);
+    setDescription(loaded.description ?? "");
     setPlace(
       loaded.online || !loaded.venue
         ? { online: loaded.online, venue: NO_PLACE.venue }
@@ -240,6 +254,7 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
     setCover({ id: "", url: URL.createObjectURL(file), uploading: true });
     try {
       const media = await postsRepo.uploadMedia(file, {
+        kind: "event_cover",
         onSafetyCheckStarting: () =>
           setCover((c) => (c ? { ...c, starting: true } : c)),
       });
@@ -251,6 +266,19 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
   };
 
   const startsAt = () => new Date(`${day}T${time}:00${ZONE_OFFSET}`);
+  const endsAt = () => {
+    if (fixedEnds) return new Date(fixedEnds);
+    const starts = startsAt();
+    if (endTime === null) return new Date(starts.getTime() + LENGTH_MS);
+    const ends = new Date(`${day}T${endTime}:00${ZONE_OFFSET}`);
+    return ends.getTime() > starts.getTime()
+      ? ends
+      : new Date(ends.getTime() + 24 * 60 * 60 * 1000);
+  };
+
+  const endsAtClock = () =>
+    zonedParts(new Date(startsAt().getTime() + LENGTH_MS).toISOString(), ZONE)
+      .time;
 
   const submit = async (asDraft: boolean) => {
     clear();
@@ -266,7 +294,8 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
       kind: week ? ("fashion_week" as const) : ("runway_show" as const),
       title: name.trim(),
       starts_at: starts.toISOString(),
-      ends_at: new Date(starts.getTime() + LENGTH_MS).toISOString(),
+      ends_at: endsAt().toISOString(),
+      description: description.trim(),
       timezone: ZONE,
       online: place.online,
       venue: place.online ? undefined : place.venue,
@@ -447,6 +476,21 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
                   onOpen={() => setOpen("time")}
                 />
               </div>
+              <div data-form-row="ends" className="mt-2">
+                <DialogField
+                  label={t("Ends")}
+                  value={timeLabel(endTime ?? endsAtClock())}
+                  onOpen={() => setOpen("ends")}
+                />
+              </div>
+              <div data-form-row="description" className="mt-2">
+                <TextAreaField
+                  label={t("Description (Optional)")}
+                  value={description}
+                  maxLength={2000}
+                  onChange={(e) => setDescription(e.target.value)}
+                />
+              </div>
               <div data-form-row="place" className="mt-2">
                 <DialogField
                   label={t("Location")}
@@ -502,6 +546,7 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
         value={day}
         today={today}
         onApply={(d) => {
+          setFixedEnds(null);
           setDay(d);
           setErrors((x) => ({ ...x, when: undefined }));
         }}
@@ -511,8 +556,18 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
         onOpenChange={(o) => setOpen(o ? "time" : null)}
         value={time}
         onApply={(t) => {
+          setFixedEnds(null);
           setTime(t);
           setErrors((x) => ({ ...x, when: undefined }));
+        }}
+      />
+      <AdsTimeDialog
+        open={open === "ends"}
+        onOpenChange={(o) => setOpen(o ? "ends" : null)}
+        value={endTime ?? endsAtClock()}
+        onApply={(t) => {
+          setFixedEnds(null);
+          setEndTime(t);
         }}
       />
       <PlaceDialog

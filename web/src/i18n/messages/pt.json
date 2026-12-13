@@ -5462,5 +5462,12 @@
   "webSearchBanks": "Procurar bancos",
   "webCheckingPaystack": "A verificar esta conta com a Paystack…",
   "webReadDesignerTerms": "Ler os termos para designers",
-  "webOpenOrdersBlockDelete": "Conclua ou cancele os seus pedidos em aberto antes de eliminar a sua conta."
+  "webOpenOrdersBlockDelete": "Conclua ou cancele os seus pedidos em aberto antes de eliminar a sua conta.",
+  "webNoSignalFromCamera": "Sem sinal da tua câmara",
+  "webAllowCameraTryAgain": "Permite a câmara e tenta de novo.",
+  "webYourStreamNotLive": "A tua transmissão não está em direto",
+  "webEndItToStartNew": "Termina-a para começar uma nova.",
+  "webEventEnds": "Fim",
+  "webEventDescriptionOptional": "Descrição (opcional)",
+  "webSuggestedDesigners": "Designers sugeridos"
 }

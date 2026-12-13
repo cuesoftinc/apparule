@@ -24,7 +24,7 @@ import { SkeletonBlock } from "@/components/ui/Skeleton";
 import { useCameraPreview } from "@/controllers/use-camera";
 import { useBroadcast } from "@/controllers/use-live";
 import { useHostModeration, useHostRunway } from "@/controllers/use-live-scale";
-import { useOwnLooks } from "@/controllers/use-live";
+import { useLineupLooks, useOwnLooks } from "@/controllers/use-live";
 import { CameraNotice } from "./CameraNotice";
 import { LiveColumn, ViewerCount } from "./live-parts";
 import { LiveBadge } from "@/components/ui/StoryRing";
@@ -43,6 +43,7 @@ import {
   RoomDialog,
   RoomMedia,
 } from "./LiveRoom";
+import { publisherOf, releasePublisher } from "@/lib/whip";
 import { useT } from "@/i18n/I18nProvider";
 import { tNow } from "@/i18n/marker";
 
@@ -60,6 +61,15 @@ export function BroadcastScreen({ id }: { id: string }) {
   const router = useRouter();
   const { state, end, retry } = useBroadcast(id);
   const camera = useCameraPreview();
+  // The Go Live page's WebRTC session carries this room's camera from here on.
+  const media = camera.media;
+  useEffect(() => {
+    if (media) void publisherOf(id)?.replaceStream(media);
+  }, [id, media]);
+  const ended = state.phase === "ended";
+  useEffect(() => {
+    if (ended) void releasePublisher(id);
+  }, [id, ended]);
   const [confirming, setConfirming] = useState(false);
   const [ending, setEnding] = useState(false);
   const [endFailed, setEndFailed] = useState(false);
@@ -77,8 +87,12 @@ export function BroadcastScreen({ id }: { id: string }) {
     caption: look.caption,
     coverUrl: look.cover_url,
   }));
-  const candidates =
-    own.state.status === "ready" ? own.state.data.map(entryOfPost) : [];
+  const lineup = useLineupLooks(stream?.event_id);
+  const ownLooks = own.state.status === "ready" ? own.state.data : [];
+  const candidates = [
+    ...ownLooks,
+    ...lineup.filter((l) => !ownLooks.some((p) => p.id === l.id)),
+  ].map(entryOfPost);
   const visibleComments = state.comments.filter(
     (c) => !moderation.hidden.has(c.id) && !moderation.muted.has(c.author.id),
   );
@@ -246,7 +260,11 @@ export function BroadcastScreen({ id }: { id: string }) {
               </Pressable>
               <RunwayControls
                 runway={runway}
-                onOpenOrder={() => setOrdering(true)}
+                onOpenOrder={
+                  candidates.length > 0 || order.length > 0
+                    ? () => setOrdering(true)
+                    : undefined
+                }
               />
               <span className="flex-1" />
               <Pressable

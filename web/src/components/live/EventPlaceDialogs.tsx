@@ -131,6 +131,17 @@ export function PlaceDialog({
   );
 }
 
+/** The weeks an event can still join: not ended, soonest first; the event's own week stays. */
+export function joinableWeeks(
+  weeks: FashionWeek[],
+  chosen: string | null,
+  today = new Date().toISOString().slice(0, 10),
+): FashionWeek[] {
+  return weeks
+    .filter((w) => w.ends_on >= today || w.slug === chosen)
+    .sort((a, b) => a.starts_on.localeCompare(b.starts_on));
+}
+
 export function FashionWeekDialog({
   open,
   onOpenChange,
@@ -148,7 +159,11 @@ export function FashionWeekDialog({
   const t = useT();
   const rows: { slug: string | null; title: string; line?: string }[] = [
     { slug: null, title: N_("None") },
-    ...weeks.map((w) => ({ slug: w.slug, title: w.name, line: weekLine(w) })),
+    ...joinableWeeks(weeks, value).map((w) => ({
+      slug: w.slug,
+      title: w.name,
+      line: weekLine(w),
+    })),
   ];
   return (
     <Sheet

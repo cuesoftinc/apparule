@@ -91,7 +91,8 @@ export function useDesignerSearch(query: string, enabled: boolean) {
     let cancelled = false;
     const timer = setTimeout(
       () => {
-        designerRepo.search(q).then(
+        // With nothing typed the host sees suggested designers, never the whole directory.
+        (q === "" ? designerRepo.suggested() : designerRepo.search(q)).then(
           (page) => {
             if (!cancelled) setResult({ q, items: page.items, failed: false });
           },

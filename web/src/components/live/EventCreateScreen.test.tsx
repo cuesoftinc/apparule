@@ -152,6 +152,25 @@ describe("EventCreateScreen", () => {
     );
   });
 
+  it("sends the description and the end time the host chose", async () => {
+    const user = userEvent.setup();
+    create.mockResolvedValue(event({ id: "evt-new" }));
+    renderScreen();
+    await user.type(screen.getByLabelText("Event Name"), "Studio Night");
+    await user.type(
+      screen.getByLabelText("Description (Optional)"),
+      "Ankara and aso oke",
+    );
+    expect(
+      screen.getByRole("button", { name: /^Ends: 10:00 PM/ }),
+    ).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Publish Event" }));
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    expect(create.mock.calls[0][0]).toMatchObject({
+      description: "Ankara and aso oke",
+    });
+  });
+
   it("an online event sends no venue", async () => {
     const user = userEvent.setup();
     create.mockResolvedValue(event({ id: "evt-new" }));
@@ -220,6 +239,7 @@ describe("EventCreateScreen", () => {
     await user.click(screen.getByRole("button", { name: "Publish Event" }));
     await waitFor(() => expect(create).toHaveBeenCalled());
     expect(create.mock.calls[0][0].cover_media_id).toBe("media-1");
+    expect(upload.mock.calls[0][1]).toMatchObject({ kind: "event_cover" });
   });
 
   it("a cover that can't be uploaded says so and leaves the form usable", async () => {
@@ -298,6 +318,7 @@ describe("EventCreateScreen", () => {
         online: true,
         venue: undefined,
         guest_list_visible: false,
+        description: "Ankara night",
       }),
     );
     update.mockResolvedValue(event({ id: "evt-9", title: "New Name" }));
@@ -321,6 +342,8 @@ describe("EventCreateScreen", () => {
     expect(update.mock.calls[0][1]).toMatchObject({
       title: "New Name",
       online: true,
+      description: "Ankara night",
+      ends_at: "2099-12-05T21:00:00.000Z",
     });
     expect(create).not.toHaveBeenCalled();
     await waitFor(() =>
