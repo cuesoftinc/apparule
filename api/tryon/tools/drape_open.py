@@ -419,7 +419,10 @@ def sleeve_end(start: np.ndarray, final: np.ndarray, sleeve: np.ndarray, cuff: n
         across /= np.linalg.norm(across)
         plane = np.stack([(arm - centre) @ across, (arm - centre) @ np.cross(reach, across)], 1)
         out["cuff_girth"] = hull_perimeter(plane)
-    hand = body_v[np.sign(body_v[:, 0]) == side]
+    mid = cloth.mean(0)
+    along_arm = (body_v - mid) @ reach
+    off_axis = np.linalg.norm(body_v - mid - along_arm[:, None] * reach, axis=1)
+    hand = body_v[(np.sign(body_v[:, 0]) == side) & (off_axis < ARM_REACH)]  # the arm and hand only: a foot reaches further down the same direction
     tip = float((hand @ reach).max()) if len(hand) else end
     out["cuff_wrist"] = tip - HAND_SHARE * float(np.ptp(body_v[:, 1])) - end
     return out

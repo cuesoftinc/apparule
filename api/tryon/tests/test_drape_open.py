@@ -233,3 +233,12 @@ def test_a_notched_collar_turns_its_lapels_out_over_the_chest_and_its_back_down(
     assert out[0][0] < 0 < out[1][0] and (out[:, 2] > 0).all()  # each to its own side, and forward
     assert down[0][1] < 0 and down[0][2] < 0 and np.linalg.norm(out, axis=1) == pytest.approx([1.0, 1.0])
     assert d.collar_turns({}, verts) == []
+
+
+def test_the_wrist_is_read_on_the_arm_and_not_on_a_foot_further_along_the_same_direction():
+    arm = [[x, 100.0 - (x - 15.0), 0.0] for x in np.linspace(15.0, 60.0, 46)]
+    foot = [[20.0, -60.0, 0.0]]  # far along the arm's direction, nowhere near the arm
+    body = np.array(arm + foot + [[0.0, 100.0, 0.0]])
+    sleeve = np.array([[15.0 + t, 100.0 - t, 0.0] for t in np.linspace(0.0, 30.0, 31)])
+    out = d.free_ends(sleeve, sleeve, np.array(["left_sleeve_f"] * 31, dtype=object), np.zeros(31, dtype=int), ["top"], body_v=body)["top"]
+    assert out["cuff_wrist"] == pytest.approx(15.0 * np.sqrt(2) - d.HAND_SHARE * 160.0, abs=0.3)
