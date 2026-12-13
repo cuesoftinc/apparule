@@ -257,9 +257,7 @@ class ReviewCardSkeleton extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: AppLayoutTokens.blockGap),
         decoration: BoxDecoration(
-          border: Border(
-            bottom: BorderSide(color: context.appColors.lineHairline),
-          ),
+          border: rowHairline(context.appColors),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

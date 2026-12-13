@@ -40,7 +40,7 @@ class AdCta extends StatelessWidget {
         decoration: story
             ? BoxDecoration(color: colors.textOnMedia, borderRadius: radius)
             : BoxDecoration(
-                border: Border(bottom: BorderSide(color: colors.lineHairline)),
+                border: rowHairline(colors),
               ),
         child: Row(
           mainAxisSize: story ? MainAxisSize.min : MainAxisSize.max,

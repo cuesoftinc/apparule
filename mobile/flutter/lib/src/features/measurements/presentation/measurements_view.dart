@@ -433,9 +433,7 @@ class _StageLayout extends StatelessWidget {
                         borderRadius: BorderRadius.vertical(
                           top: Radius.circular(context.appRadii.lg),
                         ),
-                        border: Border(
-                          top: BorderSide(color: colors.lineHairline),
-                        ),
+                        border: rowHairline(colors, top: true),
                       );
                       return DecoratedBox(
                         decoration: surface,

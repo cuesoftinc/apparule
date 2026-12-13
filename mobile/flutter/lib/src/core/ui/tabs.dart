@@ -66,9 +66,7 @@ class AppTabs extends StatelessWidget {
     }
     return DecoratedBox(
       decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(color: context.appColors.lineHairline),
-        ),
+        border: rowHairline(context.appColors),
       ),
       child: Row(children: cells),
     );

@@ -372,9 +372,7 @@ class _ReadySkeleton extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s4),
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  border: Border(
-                    bottom: BorderSide(color: context.appColors.lineHairline),
-                  ),
+                  border: rowHairline(context.appColors),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(

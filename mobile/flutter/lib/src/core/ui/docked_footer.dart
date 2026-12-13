@@ -94,7 +94,7 @@ class DockedFooter extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: ground ?? context.pageGround,
-        border: Border(top: BorderSide(color: colors.lineHairline)),
+        border: rowHairline(colors, top: true),
       ),
       child: Padding(
         padding: padding.add(EdgeInsets.only(bottom: safeBottom)),

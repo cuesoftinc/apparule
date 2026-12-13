@@ -5,6 +5,7 @@ import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Figma `Banner` set's `tone` axis (95:1220).
@@ -217,7 +218,7 @@ class AppBannerRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s4),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: colors.lineHairline)),
+            border: rowHairline(colors),
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(

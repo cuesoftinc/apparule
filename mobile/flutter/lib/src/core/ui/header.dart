@@ -149,7 +149,7 @@ class AppHeader extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colors.bgSurface,
-        border: Border(bottom: BorderSide(color: colors.lineHairline)),
+        border: rowHairline(colors),
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 56),

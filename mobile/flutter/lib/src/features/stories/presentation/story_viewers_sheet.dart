@@ -197,7 +197,7 @@ class StoryViewersSheet extends ConsumerWidget {
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: colors.bgSurface,
-              border: Border(top: BorderSide(color: colors.lineHairline)),
+              border: rowHairline(colors, top: true),
             ),
             child: Column(
               children: <Widget>[

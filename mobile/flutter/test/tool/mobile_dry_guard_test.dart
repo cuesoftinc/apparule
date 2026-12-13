@@ -317,6 +317,21 @@ void main() {
       );
     }
   });
+
+  test('hairline frames are rowHairline', () {
+    final found = <String>[
+      for (final file in _libFiles())
+        if (!const <String>{
+              'core/ui/ui_kit.dart',
+              'core/ui/side_rail.dart',
+            }.contains(_rel(file)) &&
+            RegExp(
+              r'Border\(\s*(bottom|top):\s*BorderSide\(\s*color:\s*[\w.]*lineHairline',
+            ).hasMatch(file.readAsStringSync()))
+          _rel(file),
+    ];
+    expect(found, isEmpty, reason: 'use rowHairline(colors, top:)');
+  });
 }
 
 void _expectNoClass(RegExp pattern, String reason) {
