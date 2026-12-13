@@ -229,6 +229,12 @@ export function useCapture(
     }
   }, [pending, onSaved]);
 
+  /** An unsaved result the server still holds comes back after a reload; it stays until saved or retaken. */
+  const restore = useCallback((session: MeasurementSession) => {
+    setPending((held) => held ?? session);
+    setPhase((p) => (p === "idle" ? "results" : p));
+  }, []);
+
   /** Retake discards the pending session immediately (flows/vault.md). */
   const retake = useCallback(async () => {
     const stale = pending;
@@ -272,6 +278,7 @@ export function useCapture(
     previewUrl,
     upload,
     save,
+    restore,
     retake,
     repick,
     dismiss,

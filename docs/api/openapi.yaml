@@ -438,6 +438,16 @@ paths:
         "401": {"description": "unauthenticated | token_expired (a credential was sent and is not valid)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         "429": {"description": "rate_limited (Retry-After); an anonymous reader only", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+    patch:
+      tags: ["social"]
+      summary: "Edit a post (author only): caption, price and turnaround; a field left out stays"
+      parameters: [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]
+      requestBody: {"content": {"application/json": {"schema": {"type": "object", "properties": {"caption": {"type": "string"}, "price": {"type": "object"}, "clear_price": {"type": "boolean"}, "turnaround_days": {"type": "integer"}}}}}}
+      responses:
+        "200": {"description": "Post"}
+        "403": {"description": "forbidden"}
+        "404": {"description": "not_found"}
+        "422": {"description": "validation_failed"}
     delete: { tags: [social], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Delete own post, responses: { "204": { description: Deleted } } }
   /api/v1/posts/{id}/like:
     post: { tags: [social], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Like (idempotent toggle), responses: { "204": { description: OK } } }
@@ -472,6 +482,8 @@ paths:
         "401": { description: "unauthenticated | token_expired (a credential was sent and is not valid)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "404": { description: not_found, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "429": { description: "rate_limited (Retry-After); an anonymous reader only", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/comments/{id}:
+    delete: { tags: [social], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Delete a comment with its replies (its author or the post owner), responses: { "204": { description: OK }, "403": { description: forbidden }, "404": { description: not_found } } }
   /api/v1/comments/{id}/like:
     post: { tags: [social], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Like a comment (idempotent), responses: { "200": { description: Comment } } }
     delete: { tags: [social], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Unlike a comment, responses: { "200": { description: Comment } } }

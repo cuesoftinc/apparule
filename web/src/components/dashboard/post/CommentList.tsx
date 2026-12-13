@@ -22,15 +22,10 @@ import type { ReelComment } from "@/models/entities/reel";
 import { ReportDialog } from "../safety/ReportDialog";
 import { useT } from "@/i18n/I18nProvider";
 
-function Body({ text, author }: { text: string; author: boolean }) {
+function Body({ text }: { text: string }) {
   const parts = text.split(/(@[\w.]+)/g);
   return (
-    <p
-      className={clsx(
-        "whitespace-pre-wrap break-words text-body",
-        author ? "text-accent-text" : "text-text",
-      )}
-    >
+    <p className="whitespace-pre-wrap break-words text-body text-text">
       {parts.map((part, i) =>
         part.startsWith("@") ? (
           <span key={i} className="text-accent-text">
@@ -53,6 +48,8 @@ interface RowProps {
   onReply: () => void;
   /** Reports the comment; absent on the viewer's own. */
   onReport?: () => void;
+  /** Deletes the comment; present for its author and the post's designer. */
+  onDelete?: () => void;
 }
 
 function Row({
@@ -63,6 +60,7 @@ function Row({
   onLike,
   onReply,
   onReport,
+  onDelete,
 }: RowProps) {
   const t = useT();
   const profile = `/dashboard/${comment.author.username}`;
@@ -108,7 +106,7 @@ function Row({
             </span>
           ) : null}
         </div>
-        <Body text={comment.body} author={isAuthor} />
+        <Body text={comment.body} />
         <div className="flex items-center gap-3">
           <Pressable
             type="button"
@@ -133,6 +131,18 @@ function Row({
               {t("Report")}
             </Pressable>
           ) : null}
+          {onDelete && !posting ? (
+            <Pressable
+              type="button"
+              aria-label={t("Delete {username}'s comment", {
+                username: comment.author.username,
+              })}
+              onClick={onDelete}
+              className="-ms-1 flex min-h-11 min-w-11 cursor-pointer items-center rounded-pill px-1 text-micro font-semibold text-text-2 transition-colors duration-120 ease-standard hover:text-text active:text-text motion-reduce:transition-none"
+            >
+              {t("Delete")}
+            </Pressable>
+          ) : null}
         </div>
       </div>
       <Pressable
@@ -148,9 +158,11 @@ function Row({
           filled={comment.liked}
           className={clsx(comment.liked && "text-like")}
         />
-        <span className="tnum font-display text-body font-medium">
-          {formatCount(comment.like_count)}
-        </span>
+        {comment.like_count > 0 ? (
+          <span className="tnum font-display text-body font-medium">
+            {formatCount(comment.like_count)}
+          </span>
+        ) : null}
       </Pressable>
     </li>
   );
@@ -193,6 +205,8 @@ export interface CommentListProps {
   loadMoreFailed?: boolean;
   onLike: (commentId: string) => void;
   onReply: (comment: ReelComment) => void;
+  /** Deletes a comment the viewer wrote, or any on their own post. */
+  onDelete?: (commentId: string) => void;
   onRetry: () => void;
   onLoadMore: () => void;
 }
@@ -209,6 +223,7 @@ export function CommentList({
   loadMoreFailed = false,
   onLike,
   onReply,
+  onDelete,
   onRetry,
   onLoadMore,
 }: CommentListProps) {
@@ -217,6 +232,13 @@ export function CommentList({
   const reportFor = (c: ReelComment) =>
     viewerUsername && c.author.username !== viewerUsername
       ? () => setReporting(c)
+      : undefined;
+  const deleteFor = (c: ReelComment) =>
+    onDelete &&
+    viewerUsername &&
+    (c.author.username === viewerUsername ||
+      designerUsername === viewerUsername)
+      ? () => onDelete(c.id)
       : undefined;
   return (
     <section aria-labelledby="post-comments-title" data-testid="comment-list">
@@ -272,6 +294,7 @@ export function CommentList({
                   onLike={() => onLike(comment.id)}
                   onReply={() => onReply(comment)}
                   onReport={reportFor(comment)}
+                  onDelete={deleteFor(comment)}
                 />
                 {replies.map((r) => (
                   <Row
@@ -283,6 +306,7 @@ export function CommentList({
                     onLike={() => onLike(r.id)}
                     onReply={() => onReply(r)}
                     onReport={reportFor(r)}
+                    onDelete={deleteFor(r)}
                   />
                 ))}
               </ul>

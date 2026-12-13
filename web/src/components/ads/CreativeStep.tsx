@@ -77,12 +77,16 @@ export function CreativeStep() {
   );
 
   const choose = (post: Post) => {
+    // A headline the designer typed is theirs; only one made from the last pick is replaced.
+    const typed =
+      draft.headline.trim() !== "" &&
+      draft.headline !== headlineFrom(draft.postTitle ?? "");
     update({
       postId: post.id,
       mediaId: post.media[0]?.id ?? null,
       mediaUrl: post.media[0]?.url ?? null,
       postTitle: post.caption,
-      headline: headlineFrom(post.caption),
+      ...(typed ? {} : { headline: headlineFrom(post.caption) }),
       styleTags: post.style_tags.filter((t) => STYLE_TAGS.includes(t)),
     });
   };
@@ -195,6 +199,11 @@ export function CreativeStep() {
           </FormRow>
           <AdsContinue
             disabled={!ready}
+            hint={
+              draft.postId || draft.mediaId
+                ? t("Add a headline to continue.")
+                : t("Choose a look to continue.")
+            }
             onClick={() => router.push(stepHref("audience"))}
           />
         </div>

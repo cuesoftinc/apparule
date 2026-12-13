@@ -232,3 +232,12 @@ export function formatAmountPlain(minor: number, currency: string): string {
     maximumFractionDigits: exponent,
   });
 }
+
+/** A campaign name from a caption: whole words within `max`, an ellipsis where it was cut. */
+export function nameFromCaption(caption: string, max = 80): string {
+  const text = caption.trim().replace(/\s+/g, " ");
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max - 1);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > max / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
+}

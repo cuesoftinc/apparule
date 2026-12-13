@@ -48,7 +48,7 @@ export type PersonKind = "photo" | "body";
 
 /** A picture of the shopper wearing the look; the url is signed and private. */
 export interface TryOnRender {
-  status: "ready" | "rendering";
+  status: "ready" | "rendering" | "failed";
   image_url: string | null;
   person_kind: PersonKind | null;
 }

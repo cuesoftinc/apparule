@@ -192,6 +192,29 @@ export function useReelComments(
     [items],
   );
 
+  /** Deletes a comment with its replies at once; a refusal puts them back. */
+  const remove = useCallback(
+    async (commentId: string): Promise<boolean> => {
+      if (!reelId || commentId.startsWith("tmp-")) return false;
+      const gone = items.filter(
+        (c) => c.id === commentId || c.parent_id === commentId,
+      );
+      if (gone.length === 0) return false;
+      const ids = new Set(gone.map((c) => c.id));
+      setItems((prev) => prev.filter((c) => !ids.has(c.id)));
+      onCountChange?.(reelId, -gone.length);
+      try {
+        await reelsRepo.deleteComment(commentId);
+        return true;
+      } catch {
+        setItems((prev) => [...prev, ...gone]);
+        onCountChange?.(reelId, gone.length);
+        return false;
+      }
+    },
+    [reelId, items, onCountChange],
+  );
+
   const threads = useMemo<CommentThread[]>(() => {
     const byId = new Map(items.map((c) => [c.id, c]));
     const rootOf = (c: ReelComment): string => {
@@ -226,5 +249,6 @@ export function useReelComments(
     send,
     retrySend,
     toggleLike,
+    remove,
   };
 }

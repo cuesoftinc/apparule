@@ -177,16 +177,16 @@ describe("bandLabel", () => {
     expect(bandLabel("mid", "NGN", formatMoney, rates)).toBe(
       "₦25,000 to ₦100,000",
     );
-    expect(bandLabel("premium", "GBP", formatMoney, rates)).toBe("Over £61");
-    expect(bandLabel("budget", "USD", formatMoney, rates)).toBe("Under $17");
+    expect(bandLabel("premium", "GBP", formatMoney, rates)).toBe("Over £50");
+    expect(bandLabel("budget", "USD", formatMoney, rates)).toBe("Under $20");
   });
 });
 
 describe("band edges and currencies follow the API's rates", () => {
-  it("are the API's naira edges at its rates, two significant figures", () => {
+  it("are the API's naira edges at its rates, round amounts", () => {
     expect(bandEdges("NGN", rates)).toEqual([2_500_000, 10_000_000]);
-    expect(bandEdges("USD", rates)).toEqual([1_700, 6_700]);
-    expect(bandEdges("JPY", rates)).toEqual([2_400, 9_700]);
+    expect(bandEdges("USD", rates)).toEqual([2_000, 7_500]);
+    expect(bandEdges("JPY", rates)).toEqual([2_500, 10_000]);
     // Another table moves every edge with it.
     const dear: FxTable = { base: "NGN", perUnit: { NGN: 1, USD: 1000 } };
     expect(bandEdges("USD", dear)).toEqual([2_500, 10_000]);

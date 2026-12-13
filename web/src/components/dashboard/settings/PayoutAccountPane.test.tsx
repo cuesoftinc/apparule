@@ -47,7 +47,13 @@ const resolved = {
   account_number: "0123456789",
 };
 
+async function pickBank(name = "Guaranty Trust Bank") {
+  await userEvent.click(await screen.findByLabelText("Bank"));
+  await userEvent.click(await screen.findByRole("option", { name }));
+}
+
 async function fill(number = "0123456789") {
+  await pickBank();
   await userEvent.type(await screen.findByLabelText("Account Number"), number);
 }
 
@@ -88,9 +94,18 @@ describe("PayoutAccountPane", () => {
     render(<PayoutAccountPane />);
     expect(await screen.findByText("10 digits")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
-    expect(screen.getByLabelText("Bank")).toHaveTextContent(
-      "Guaranty Trust Bank",
+    expect(screen.getByLabelText("Bank")).toHaveTextContent("Select your bank");
+  });
+
+  it("keeps Continue off until a bank is chosen", async () => {
+    render(<PayoutAccountPane />);
+    await userEvent.type(
+      await screen.findByLabelText("Account Number"),
+      "0123456789",
     );
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+    await pickBank("Access Bank");
+    expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
   });
 
   it("keeps only digits, at most ten, and turns Continue on", async () => {
@@ -129,12 +144,10 @@ describe("PayoutAccountPane", () => {
     render(<PayoutAccountPane />);
     await fill();
     await userEvent.click(screen.getByRole("button", { name: "Continue" }));
-    expect(
-      await screen.findByRole("status", {
-        name: "Checking this account with Paystack",
-      }),
-    ).toBeInTheDocument();
-    expect(screen.queryByLabelText("Account Number")).not.toBeInTheDocument();
+    expect(await screen.findByTestId("resolving")).toHaveTextContent(
+      "Checking this account with Paystack…",
+    );
+    expect(screen.getByLabelText("Account Number")).toBeDisabled();
     expect(screen.getByRole("button", { name: "Loading" })).toBeDisabled();
   });
 
@@ -210,9 +223,10 @@ describe("PayoutAccountPane", () => {
 
   it("offers the API's banks for the profile's country", async () => {
     render(<PayoutAccountPane />);
-    expect(await screen.findByLabelText("Bank")).toHaveTextContent(
-      "Guaranty Trust Bank",
-    );
+    await userEvent.click(await screen.findByLabelText("Bank"));
+    expect(
+      await screen.findByRole("option", { name: "Guaranty Trust Bank" }),
+    ).toBeInTheDocument();
     expect(banks).toHaveBeenCalledTimes(1);
   });
 

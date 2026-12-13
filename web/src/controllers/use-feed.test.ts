@@ -88,6 +88,22 @@ describe("useFeed", () => {
     );
   });
 
+  it("a look the server still serves after the block stays out of the feed", async () => {
+    const theirs = post("p1", {
+      designer: { ...post("p1").designer, username: "kente.house" },
+    });
+    feed.mockResolvedValue({ items: [theirs, post("p2")], next_cursor: null });
+
+    const { result } = renderHook(() => useFeed("feed"));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    act(() => announceBlockChange({ username: "kente.house", blocked: true }));
+    expect(result.current.posts.map((p) => p.id)).toEqual(["p2"]);
+    await waitFor(() => expect(feed).toHaveBeenCalledTimes(2));
+    await act(async () => undefined);
+    expect(result.current.posts.map((p) => p.id)).toEqual(["p2"]);
+  });
+
   it("syncPost replaces the rendered item with the server copy", async () => {
     const stale = post("p1");
     feed.mockResolvedValue({ items: [stale, post("p2")], next_cursor: null });

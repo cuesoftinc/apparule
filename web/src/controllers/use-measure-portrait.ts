@@ -44,6 +44,8 @@ export function useMeasurePortrait(
     active,
     render: (signal) => portraitRepo.render(signal),
     remove: () => portraitRepo.remove(),
+    failed: async () => (await portraitRepo.latest())?.status === "failed",
+    priorFailed: latest?.status === "failed",
     options,
   });
 }

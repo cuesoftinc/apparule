@@ -67,3 +67,23 @@ func TestFirstSignInNeverTakesAReservedUsername(t *testing.T) {
 		}
 	}
 }
+
+// A first sign-in never turns the sign-in address into the public handle or name.
+func TestDefaultUsernameHintNeverCarriesTheAddress(t *testing.T) {
+	for _, n := range []newAccount{
+		{Email: "apparule+e2e-ref@example.com"},
+		{Phone: "+2348012345678"},
+		{Email: "kiki@example.com", Name: "Kiki Adeyemi"},
+	} {
+		hint := usernameHint(n)
+		if strings.Contains(hint, "apparule") || strings.Contains(hint, "kiki@") || strings.Contains(hint, "8012") {
+			t.Fatalf("%+v became hint %q", n, hint)
+		}
+	}
+	if got := usernameHint(newAccount{Email: "a@b.co", Name: "Kiki Adeyemi"}); got != "Kiki Adeyemi" {
+		t.Fatalf("a provider name should seed the handle, got %q", got)
+	}
+	if got := usernameHint(newAccount{Email: "a@b.co"}); !strings.HasPrefix(got, "member_") {
+		t.Fatalf("no name should give a plain word, got %q", got)
+	}
+}

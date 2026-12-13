@@ -123,8 +123,9 @@ func OptOutOfClientCopies(ctx context.Context, tx pgx.Tx, recipientHash string, 
 func LockClientCopy(ctx context.Context, tx pgx.Tx, id string) (*ClientCopyRow, error) {
 	var c ClientCopyRow
 	err := tx.QueryRow(ctx, `SELECT k.id, k.customer_id, k.recipient_hash, k.created_at, k.expires_at, k.sent_at, k.opened_at, k.revoked_at,
-			c.display_name, d.username, coalesce(nullif(d.display_name, ''), d.username), k.measurements, k.measured_at
+			c.display_name, d.username, coalesce(nullif(p.display_name, ''), nullif(d.display_name, ''), d.username), k.measurements, k.measured_at
 		FROM client_copy k JOIN customer c ON c.id = k.customer_id JOIN account d ON d.id = k.designer_account_id
+		LEFT JOIN designer_profile p ON p.account_id = d.id
 		WHERE k.id = $1 FOR UPDATE OF k`, id).Scan(&c.ID, &c.CustomerID, &c.RecipientHash, &c.CreatedAt, &c.ExpiresAt, &c.SentAt, &c.OpenedAt, &c.RevokedAt,
 		&c.ClientName, &c.DesignerUser, &c.DesignerName, &c.Measurements, &c.MeasuredAt)
 	if err != nil {

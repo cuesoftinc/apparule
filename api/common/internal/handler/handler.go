@@ -317,6 +317,15 @@ func (h *Handlers) TagSuggestions(w http.ResponseWriter, r *http.Request) {
 	h.respond(w, r, http.StatusOK, out, err)
 }
 
+func (h *Handlers) UpdatePost(w http.ResponseWriter, r *http.Request) {
+	var in service.PostPatch
+	if !decode(w, r, &in) {
+		return
+	}
+	p, err := h.S.UpdatePost(r.Context(), principal(r), r.PathValue("id"), in)
+	h.respond(w, r, http.StatusOK, p, err)
+}
+
 func (h *Handlers) DeletePost(w http.ResponseWriter, r *http.Request) {
 	noContent(w, r, h.S.DeletePost(r.Context(), principal(r), r.PathValue("id")))
 }
@@ -361,6 +370,10 @@ func (h *Handlers) CommentLike(on bool) http.HandlerFunc {
 		c, err := h.S.SetCommentLike(r.Context(), principal(r), r.PathValue("id"), on)
 		h.respond(w, r, http.StatusOK, c, err)
 	}
+}
+
+func (h *Handlers) DeleteComment(w http.ResponseWriter, r *http.Request) {
+	noContent(w, r, h.S.DeleteComment(r.Context(), principal(r), r.PathValue("id")))
 }
 
 func (h *Handlers) Share(w http.ResponseWriter, r *http.Request) {

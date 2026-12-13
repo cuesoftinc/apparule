@@ -165,6 +165,17 @@ export const postsRepo = {
       },
     }),
 
+  /** PATCH /api/v1/posts/{id}: the author's caption, price and turnaround. */
+  update: (
+    id: string,
+    patch: {
+      caption?: string;
+      price?: { amount_minor: number; currency: string };
+      clear_price?: boolean;
+      turnaround_days?: number;
+    },
+  ) => apiFetch<Post>(`/v1/posts/${id}`, { method: "PATCH", json: patch }),
+
   /** DELETE /api/v1/posts/{id} */
   remove: (id: string) =>
     apiFetch<void>(`/v1/posts/${id}`, { method: "DELETE" }),

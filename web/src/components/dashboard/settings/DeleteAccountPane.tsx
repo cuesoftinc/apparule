@@ -11,6 +11,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Heart, Image as ImageIcon, Send, User } from "@/components/icons";
 import { useAuth } from "@/auth/AuthContext";
+import { ApiError } from "@/lib/api";
 import { DELETED, KEPT_ANCHOR, KEPT_NOTE } from "@/lib/account-deletion";
 import { DELETE_ACCOUNT_PATH } from "@/lib/support";
 import { useSettingsData } from "./settings-context";
@@ -71,15 +72,21 @@ export function DeleteAccountView({
   const router = useRouter();
   const [step, setStep] = useState<"review" | "confirm">("review");
   const [typed, setTyped] = useState("");
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<"orders" | "other" | null>(null);
+  const openOrders = failure === "orders";
+  const failed = failure === "other";
   const armed = typed.trim() === "DELETE";
 
   const remove = async () => {
-    setFailed(false);
+    setFailure(null);
     try {
       await requestDeletion();
-    } catch {
-      setFailed(true);
+    } catch (e) {
+      setFailure(
+        e instanceof ApiError && e.code === "account_has_active_orders"
+          ? "orders"
+          : "other",
+      );
       return;
     }
     // The API ended every session with the request: the app leaves whatever
@@ -215,7 +222,7 @@ export function DeleteAccountView({
           >
             {({ id, describedBy }) => (
               <Input
-                invalid={failed}
+                invalid={failed || openOrders}
                 id={id}
                 aria-describedby={describedBy}
                 value={typed}
@@ -224,12 +231,25 @@ export function DeleteAccountView({
                 disabled={deleting}
                 onChange={(e) => {
                   setTyped(e.target.value);
-                  setFailed(false);
+                  setFailure(null);
                 }}
                 data-testid="delete-confirm-input"
               />
             )}
           </Field>
+          {openOrders ? (
+            <p role="alert" className="text-caption text-error">
+              {t(
+                "Finish or cancel your open orders before deleting your account.",
+              )}{" "}
+              <Link
+                href="/dashboard/orders"
+                className="cursor-pointer font-semibold text-link hover:underline"
+              >
+                {t("View Orders")}
+              </Link>
+            </p>
+          ) : null}
           {deleting ? (
             <div
               role="status"

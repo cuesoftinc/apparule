@@ -161,6 +161,8 @@ describe("format utilities", () => {
   it("formats relative ages", () => {
     const now = new Date("2026-07-18T12:00:00Z");
     expect(formatAgo("2026-07-18T11:00:00Z", now)).toBe("1h");
+    expect(formatAgo("2026-07-18T11:41:00Z", now)).toBe("19m");
+    expect(formatAgo("2026-07-18T11:59:40Z", now)).toBe("now");
     expect(formatAgo("2026-07-16T12:00:00Z", now)).toBe("2d");
     expect(formatAgo("2026-07-04T12:00:00Z", now)).toBe("2w");
   });

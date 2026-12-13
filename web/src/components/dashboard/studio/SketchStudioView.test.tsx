@@ -66,7 +66,7 @@ HTMLCanvasElement.prototype.getContext = vi.fn(() => ({
 URL.createObjectURL = vi.fn(() => "blob:x");
 URL.revokeObjectURL = vi.fn();
 
-import { SketchStudioView } from "./SketchStudioView";
+import { SketchStudioView, WEARERS } from "./SketchStudioView";
 
 const sketch = (over: Partial<GarmentSketch>): GarmentSketch => ({
   id: "s1",
@@ -85,6 +85,10 @@ beforeEach(() => {
 });
 
 describe("SketchStudioView", () => {
+  it("offers only the wearers the API accepts", () => {
+    expect(WEARERS.map((w) => w.value)).toEqual(["female", "male"]);
+  });
+
   it("sends a non-designer to become one", () => {
     auth.account = { username: "kiki", designer: { enabled: false } };
     render(<SketchStudioView />);
