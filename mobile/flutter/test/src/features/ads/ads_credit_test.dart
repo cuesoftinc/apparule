@@ -3,6 +3,7 @@ import 'dart:async' show unawaited;
 import 'package:apparule/src/features/ads/data/ads_json.dart';
 import 'package:apparule/src/features/ads/data/ads_repository_fake.dart';
 import 'package:apparule/src/features/ads/data/iap_store.dart';
+import 'package:apparule/src/features/ads/data/iap_store_fake.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/ad_receipts_screen.dart';

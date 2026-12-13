@@ -6,6 +6,7 @@ import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/features/ads/data/ads_repository_fake.dart';
 import 'package:apparule/src/features/ads/data/iap_delivery.dart';
 import 'package:apparule/src/features/ads/data/iap_store.dart';
+import 'package:apparule/src/features/ads/data/iap_store_fake.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/ad_checkout.dart';

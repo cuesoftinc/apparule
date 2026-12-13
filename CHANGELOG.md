@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Store builds pass the sample-data preflight; CI now runs the same check.
+
 ## [1.2.10] - 2026-12-13
 
 ### Added
