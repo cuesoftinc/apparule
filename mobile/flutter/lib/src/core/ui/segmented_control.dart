@@ -16,6 +16,7 @@ class AppSegmentedControl<T> extends StatelessWidget {
     required this.segments,
     required this.selected,
     required this.onChanged,
+    this.enabled,
     this.platform,
     super.key,
   }) : assert(segments.length > 1, 'a segmented control needs 2+ segments');
@@ -23,18 +24,21 @@ class AppSegmentedControl<T> extends StatelessWidget {
   /// Each segment's value mapped to its visible label, in order.
   final List<(T, String)> segments;
 
-  /// The selected segment's value; it must be one of [segments], so a
-  /// control never draws with nothing selected.
-  final T selected;
+  /// The selected segment's value, one of [segments]; null draws none
+  /// selected (the 3D body was turned by hand, so no preset view holds).
+  final T? selected;
 
   /// Called with the tapped segment's value; `null` disables the control.
   final ValueChanged<T>? onChanged;
+
+  /// Whether a segment can be tapped; every segment when null.
+  final bool Function(T value)? enabled;
   final AppPlatform? platform;
 
   @override
   Widget build(BuildContext context) {
     assert(
-      segments.any((segment) => segment.$1 == selected),
+      selected == null || segments.any((segment) => segment.$1 == selected),
       'selected must name one of the segments', // l10n-ok
     );
     final theme = Theme.of(context);
@@ -48,7 +52,8 @@ class AppSegmentedControl<T> extends StatelessWidget {
           label: segments[i].$2,
           selected: segments[i].$1 == selected,
           ios: ios,
-          onPressed: onChanged == null
+          onPressed:
+              onChanged == null || !(enabled?.call(segments[i].$1) ?? true)
               ? null
               : () => onChanged!(segments[i].$1),
         ),
@@ -87,42 +92,6 @@ Widget _segmentedFrame(
     ),
     child: Row(mainAxisSize: MainAxisSize.min, children: children),
   );
-}
-
-/// AppSegmentedAction — a one-segment [AppSegmentedControl] that is a button
-/// (Reset View beside Front, Side and Back): the same frame, 44 px height,
-/// radius, hairline and label as the control it sits with, never selected.
-class AppSegmentedAction extends StatelessWidget {
-  const AppSegmentedAction({
-    required this.label,
-    required this.onPressed,
-    this.platform,
-    super.key,
-  });
-
-  final String label;
-  final VoidCallback? onPressed;
-  final AppPlatform? platform;
-
-  @override
-  Widget build(BuildContext context) {
-    final ios = AppPlatform.resolve(context, platform).isIos;
-    return MediaQuery.withClampedTextScaling(
-      maxScaleFactor: 1.3,
-      child: _segmentedFrame(
-        context,
-        ios: ios,
-        children: <Widget>[
-          _Segment(
-            label: label,
-            selected: false,
-            ios: ios,
-            onPressed: onPressed,
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 class _Segment extends StatelessWidget {

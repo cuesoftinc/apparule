@@ -34,6 +34,10 @@ enum ButtonKind {
   /// Instagram's grey button: the field grey, no border, primary-text label
   /// (Edit Profile, Share Profile, Following, Message).
   tonal,
+
+  /// A button on a surface: the raised fill, no border, primary-text label
+  /// (Measure Again, Edit in the Measure sheet).
+  raised,
 }
 
 /// The size axis: [md] is the one standard control height, 48 on every
@@ -157,6 +161,9 @@ class Button extends StatelessWidget {
         fill = theme.brightness == Brightness.dark
             ? colors.bgRaised
             : colors.bgGround;
+        foreground = colors.textPrimary;
+      case ButtonKind.raised:
+        fill = colors.bgRaised;
         foreground = colors.textPrimary;
     }
     final worded = loading;

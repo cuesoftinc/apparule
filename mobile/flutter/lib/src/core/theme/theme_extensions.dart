@@ -29,6 +29,7 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.accentDefault,
     required this.accentPressed,
     required this.accentTint,
+    required this.accentWash,
     required this.stateFits,
     required this.stateFitsTint,
     required this.stateTight,
@@ -77,6 +78,7 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color accentDefault;
   final Color accentPressed;
   final Color accentTint;
+  final Color accentWash;
   final Color stateFits;
   final Color stateFitsTint;
   final Color stateTight;
@@ -125,6 +127,7 @@ class AppColors extends ThemeExtension<AppColors> {
     accentDefault: AppColorTokensLight.accentDefault,
     accentPressed: AppColorTokensLight.accentPressed,
     accentTint: AppColorTokensLight.accentTint,
+    accentWash: AppColorTokensLight.accentWash,
     stateFits: AppColorTokensLight.stateFits,
     stateFitsTint: AppColorTokensLight.stateFitsTint,
     stateTight: AppColorTokensLight.stateTight,
@@ -174,6 +177,7 @@ class AppColors extends ThemeExtension<AppColors> {
     accentDefault: AppColorTokensDark.accentDefault,
     accentPressed: AppColorTokensDark.accentPressed,
     accentTint: AppColorTokensDark.accentTint,
+    accentWash: AppColorTokensDark.accentWash,
     stateFits: AppColorTokensDark.stateFits,
     stateFitsTint: AppColorTokensDark.stateFitsTint,
     stateTight: AppColorTokensDark.stateTight,
@@ -254,6 +258,7 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? accentDefault,
     Color? accentPressed,
     Color? accentTint,
+    Color? accentWash,
     Color? stateFits,
     Color? stateFitsTint,
     Color? stateTight,
@@ -302,6 +307,7 @@ class AppColors extends ThemeExtension<AppColors> {
       accentDefault: accentDefault ?? this.accentDefault,
       accentPressed: accentPressed ?? this.accentPressed,
       accentTint: accentTint ?? this.accentTint,
+      accentWash: accentWash ?? this.accentWash,
       stateFits: stateFits ?? this.stateFits,
       stateFitsTint: stateFitsTint ?? this.stateFitsTint,
       stateTight: stateTight ?? this.stateTight,
@@ -355,6 +361,7 @@ class AppColors extends ThemeExtension<AppColors> {
       accentDefault: Color.lerp(accentDefault, other.accentDefault, t)!,
       accentPressed: Color.lerp(accentPressed, other.accentPressed, t)!,
       accentTint: Color.lerp(accentTint, other.accentTint, t)!,
+      accentWash: Color.lerp(accentWash, other.accentWash, t)!,
       stateFits: Color.lerp(stateFits, other.stateFits, t)!,
       stateFitsTint: Color.lerp(stateFitsTint, other.stateFitsTint, t)!,
       stateTight: Color.lerp(stateTight, other.stateTight, t)!,
