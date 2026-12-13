@@ -320,9 +320,8 @@ def test_jobs_need_a_project_and_a_region():
     config = Config.from_env({**ENV, "TRYON_JOBS_PROJECT": "p", "TRYON_JOBS_REGION": "us-central1", "TRYON_DRAPE_JOB": "d", "TRYON_BODY_JOB": "b"})
     assert (config.jobs.drape, config.jobs.body, config.jobs.drape_timeout, config.jobs.fit_per_minute) == ("d", "b", 2700.0, 30)
     assert not Config.from_env(ENV).jobs.drape
-    apart = Config.from_env(
-        {**ENV, "TRYON_JOBS_PROJECT": "p", "TRYON_JOBS_REGION": "us-central1", "TRYON_DRAPE_JOB": "d", "TRYON_DRAPE_JOBS_PROJECT": "q", "TRYON_DRAPE_JOBS_REGION": "europe-west4"}
-    )
+    split = {"TRYON_JOBS_PROJECT": "p", "TRYON_JOBS_REGION": "us-central1", "TRYON_DRAPE_JOB": "d", "TRYON_DRAPE_JOBS_PROJECT": "q", "TRYON_DRAPE_JOBS_REGION": "europe-west4"}
+    apart = Config.from_env({**ENV, **split})
     assert (apart.jobs.drape_project, apart.jobs.drape_region, apart.jobs.project, apart.jobs.region) == ("q", "europe-west4", "p", "us-central1")
 
 
@@ -481,10 +480,11 @@ def test_a_bad_content_length_is_refused_before_anything_is_read():
         server.shutdown()
 
 
-def test_a_client_that_stops_sending_is_dropped():
+def test_a_client_that_stops_sending_is_dropped(monkeypatch):
     import socket
     import time
 
+    monkeypatch.setattr(health, "_tracer", lambda: None)  # no trace flush to an agent that is not there
     health.SOCKET_TIMEOUT = 0.3
     server = health.serve(0, lambda: True, lambda req: (200, {}), lambda header: True)
     try:
