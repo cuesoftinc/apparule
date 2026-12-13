@@ -10,9 +10,9 @@
 // the dialog's foot.
 // States: loading skeleton, error, and the signed-out permalink with its
 // Sign In to Request block. Render-only over usePost and use-reel-comments.
+import { CarouselControls } from "@/components/ui/CarouselControls";
 import { ButtonLink } from "@/components/ui/Button";
 import { Button } from "@/components/ui/Button";
-import { IconButton } from "@/components/ui/IconButton";
 import { Pressable } from "@/components/ui/Pressable";
 import { useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
@@ -24,7 +24,6 @@ import Link from "next/link";
 import {
   Check,
   ChevronLeft,
-  ChevronRight,
   Lock,
   Send,
   Shirt,
@@ -190,7 +189,6 @@ function MediaPane({
   capped: boolean;
   className?: string;
 }) {
-  const t = useT();
   const [slide, setSlide] = useState(0);
   const media = post.media;
   const index = Math.min(slide, media.length - 1);
@@ -213,36 +211,11 @@ function MediaPane({
         />
         {media.length > 1 ? (
           <>
-            <span
-              data-testid="carousel-count"
-              className="tnum absolute end-3 top-3 flex h-[22px] items-center rounded-pill bg-media-pill px-2 text-micro font-semibold text-on-media"
-            >
-              {index + 1}/{media.length}
-            </span>
-            {index > 0 ? (
-              <IconButton
-                size="sm"
-                type="button"
-                aria-label={t("Previous image")}
-                onClick={() => setSlide(index - 1)}
-                tone="float"
-                className="absolute start-2 top-1/2 -translate-y-1/2"
-              >
-                <ChevronLeft size={18} />
-              </IconButton>
-            ) : null}
-            {index < media.length - 1 ? (
-              <IconButton
-                size="sm"
-                type="button"
-                aria-label={t("Next image")}
-                onClick={() => setSlide(index + 1)}
-                tone="float"
-                className="absolute end-2 top-1/2 -translate-y-1/2"
-              >
-                <ChevronRight size={18} />
-              </IconButton>
-            ) : null}
+            <CarouselControls
+              index={index}
+              count={media.length}
+              onChange={setSlide}
+            />
           </>
         ) : null}
       </div>

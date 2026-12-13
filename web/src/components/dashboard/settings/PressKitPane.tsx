@@ -2,12 +2,12 @@
 
 // A designer's press kit: biography, contacts for verified press, whether
 // visitors see it, and the approved pictures.
+import { RemoveBadge } from "@/components/ui/RemoveBadge";
 import { FileInput } from "@/components/ui/Input";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ImagePlus, X } from "@/components/icons";
+import { ImagePlus } from "@/components/icons";
 import { GridTile, PICTURE_GRID } from "@/components/ui/GridTile";
-import { Pressable } from "@/components/ui/Pressable";
 import { SkeletonBlock } from "@/components/ui/Skeleton";
 import { useAuth } from "@/auth/AuthContext";
 import { Banner } from "@/components/ui/Banner";
@@ -54,14 +54,10 @@ function PictureList({
       {pictures.map((picture) => (
         <li key={picture.id} className="relative">
           <GridTile src={picture.url ?? ""} alt={picture.caption || fallback} />
-          <Pressable
-            type="button"
-            aria-label={`${t("Remove")}: ${picture.caption || fallback}`}
+          <RemoveBadge
+            label={`${t("Remove")}: ${picture.caption || fallback}`}
             onClick={() => onRemove(picture.id)}
-            className="absolute end-1 top-1 grid size-7 cursor-pointer place-items-center rounded-pill bg-media-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/70 active:bg-scrim motion-reduce:transition-none"
-          >
-            <X size={16} aria-hidden />
-          </Pressable>
+          />
         </li>
       ))}
       {uploading ? (

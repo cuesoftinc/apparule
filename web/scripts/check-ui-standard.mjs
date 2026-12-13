@@ -163,7 +163,7 @@ const DUP_IGNORE = new Set(["default"]);
 /** One cheap text test per shared part: a class string that redraws it. Each
  * part's own file is exempt (COPY_HOME). */
 const COPY_HOME =
-  /^src\/components\/ui\/(IconButton|Banner|StatusPill|Tabs|Sheet|ErrorState|EmptyState|CommentRow)\.tsx$/;
+  /^src\/components\/ui\/(IconButton|Banner|StatusPill|Tabs|Sheet|ErrorState|EmptyState|CommentRow|RemoveBadge|CarouselControls|MediaToolButton)\.tsx$/;
 /** Components that were folded into one shared part: a function of the same
  * name anywhere else is a copy coming back. Value: the one file that may
  * declare it. */
@@ -205,6 +205,15 @@ const ROLE_HOME = {
 const DIALOG_SHELL_HOME = "src/components/ui/Sheet.tsx";
 
 const COPY_RULES = [
+  [
+    "badge-button-copy",
+    (s) =>
+      /\bsize-7\b/.test(s) &&
+      /\bplace-items-center\b/.test(s) &&
+      /\brounded-pill\b/.test(s) &&
+      /\b(bg-scrim|bg-media-pill|bg-bg-elev\/90)/.test(s),
+    "28px round badge control drawn by hand; use RemoveBadge, CarouselControls or IconButton",
+  ],
   [
     "icon-button-copy",
     (s) =>
