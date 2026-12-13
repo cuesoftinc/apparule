@@ -146,12 +146,15 @@ export function ShareSheet({ post, onOpenChange, onCopied }: ShareSheetProps) {
   const copy = async (withMeasurements: boolean) => {
     if (!post) return;
     let text = link;
+    let measured = false;
     if (withMeasurements) {
       try {
         const page = await vaultRepo.sessions();
         const latest = latestMeasurements(page.items);
-        if (latest.length > 0)
+        if (latest.length > 0) {
           text = `${text}\n\n${measurementsShareText(latest)}`;
+          measured = true;
+        }
       } catch {
         // vault unavailable: share the link alone
       }
@@ -163,9 +166,11 @@ export function ShareSheet({ post, onOpenChange, onCopied }: ShareSheetProps) {
     }
     showToast({
       kind: "neutral",
-      message: withMeasurements
-        ? tNow("Link + measurements copied")
-        : tNow("Link copied"),
+      message: !withMeasurements
+        ? tNow("Link copied")
+        : measured
+          ? tNow("Link + measurements copied")
+          : tNow("Link copied. You have no measurements yet"),
     });
     onCopied?.(post.id);
     close(false);

@@ -176,6 +176,8 @@ export function Glyph({
       className={clsx(
         size === 24 ? "size-6" : "size-5",
         "shrink-0",
+        // A forward arrow points the way the page reads.
+        name === "chevron-right" && "rtl:rotate-180",
         ink,
         className,
       )}

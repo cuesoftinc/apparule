@@ -968,3 +968,36 @@ func TestEveryAccountColumnIsAnonymisedOrKept(t *testing.T) {
 		t.Logf("%s: %d columns classified", table, len(columns))
 	}
 }
+
+// An account waiting out its 30 days leaves For You and every profile read at once.
+func TestAnAccountAwaitingDeletionDropsOutOfForYouAndProfileReads(t *testing.T) {
+	a := adsSetup(t)
+	ctx := context.Background()
+	d := a.designer(t)
+	viewer := a.viewer(t)
+	post, _ := a.postWithImage(t, d, "Ada's gown")
+	has := func() bool {
+		page, err := a.s.Feed(ctx, viewer, service.FeedForYou, "", 20)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, it := range page.Items {
+			if it.ID == post {
+				return true
+			}
+		}
+		return false
+	}
+	if !has() {
+		t.Fatal("the look is not in For You before the deletion request")
+	}
+	if _, err := a.s.DeleteAccount(ctx, d); err != nil {
+		t.Fatal(err)
+	}
+	if has() {
+		t.Fatal("a deletion_pending account's look is still in For You")
+	}
+	if _, err := a.s.Profile(ctx, viewer, d.Username); !notFound(err) {
+		t.Fatalf("a signed-in viewer still reads the profile: err = %v", err)
+	}
+}

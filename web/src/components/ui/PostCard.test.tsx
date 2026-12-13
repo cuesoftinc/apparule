@@ -24,8 +24,9 @@ describe("PostCard (§3 anatomy + §8.2)", () => {
     expect(
       screen.getByRole("button", { name: /^Like(,|$)/ }),
     ).toBeInTheDocument();
-    // visible count + the aria-live announcement both render the count
-    expect(screen.getAllByText("214 likes").length).toBeGreaterThan(0);
+    // the count shows once beside the heart, with a screen-reader line
+    expect(screen.queryByTestId("liked-line")).toBeNull();
+    expect(screen.getAllByText("214 likes")).toHaveLength(1);
     expect(
       screen.getByRole("button", { name: "Request This Outfit" }),
     ).toBeInTheDocument();

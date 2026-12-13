@@ -1,14 +1,14 @@
 "use client";
 
-// Edit Profile (B7, C9): name, username and, for designers, the bio. The
-// username can change once in 30 days; the bio is designer-scoped.
+// Edit Profile (B7, C9): name, username and bio. The username can change
+// once in 30 days.
 import { Field } from "@/components/ui/FormRow";
 import { Input } from "@/components/ui/Input";
 import clsx from "clsx";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { ApiError } from "@/lib/api";
-import { profileAddress } from "@/lib/profile-address";
+import { liveHost, profileAddress } from "@/lib/profile-address";
 import { Button } from "@/components/ui/Button";
 import { useToasts } from "../toast-context";
 import {
@@ -25,6 +25,8 @@ import { N_ } from "@/i18n/marker";
 
 const BIO_MAX = 300;
 
+const noSubscription = () => () => {};
+
 export function EditProfilePane() {
   const t = useT();
   const { account, loading, error, reload, updateAccount } = useSettingsData();
@@ -35,16 +37,20 @@ export function EditProfilePane() {
   const [bio, setBio] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const host = useSyncExternalStore(
+    noSubscription,
+    () => liveHost(window.location),
+    () => null,
+  );
 
   const shownName = name ?? account?.display_name ?? "";
   const shownUsername = username ?? account?.username ?? "";
   const shownBio = bio ?? account?.bio ?? "";
-  const designer = account?.designer.enabled ?? false;
   const dirty =
     account !== null &&
     (shownName !== account.display_name ||
       shownUsername !== account.username ||
-      (designer && shownBio !== (account.bio ?? "")));
+      shownBio !== (account.bio ?? ""));
   const valid = shownName.trim().length > 0 && shownUsername.trim().length >= 3;
 
   const save = async () => {
@@ -57,7 +63,7 @@ export function EditProfilePane() {
         ...(shownUsername !== account.username
           ? { username: shownUsername.trim() }
           : {}),
-        ...(designer ? { bio: shownBio } : {}),
+        ...(shownBio !== (account.bio ?? "") ? { bio: shownBio } : {}),
       });
       setName(null);
       setUsername(null);
@@ -90,10 +96,7 @@ export function EditProfilePane() {
         hideBackOnWide
       />
       {loading ? (
-        <PaneFormSkeleton
-          avatar
-          fields={designer ? ["line", "helper", "tall"] : ["line", "helper"]}
-        />
+        <PaneFormSkeleton avatar fields={["line", "helper", "tall"]} />
       ) : error || !account ? (
         <PaneError
           title={t("Couldn't load your profile")}
@@ -124,7 +127,7 @@ export function EditProfilePane() {
           </Field>
           <Field
             label={t("Username")}
-            helper={profileAddress(shownUsername)}
+            helper={profileAddress(shownUsername, host ?? undefined)}
             error={problem?.includes("username") ? problem : undefined}
           >
             {({ id, describedBy }) => (
@@ -144,21 +147,19 @@ export function EditProfilePane() {
               />
             )}
           </Field>
-          {designer ? (
-            <Field label={t("Bio")}>
-              {({ id }) => (
-                <Input
-                  kind="textarea"
-                  counter={false}
-                  id={id}
-                  value={shownBio}
-                  maxLength={BIO_MAX}
-                  rows={2}
-                  onChange={(e) => setBio(e.target.value)}
-                />
-              )}
-            </Field>
-          ) : null}
+          <Field label={t("Bio")}>
+            {({ id }) => (
+              <Input
+                kind="textarea"
+                counter={false}
+                id={id}
+                value={shownBio}
+                maxLength={BIO_MAX}
+                rows={2}
+                onChange={(e) => setBio(e.target.value)}
+              />
+            )}
+          </Field>
           {problem && !problem.includes("username") ? (
             <p role="alert" className="text-caption text-error">
               {problem}

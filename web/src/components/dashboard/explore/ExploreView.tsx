@@ -8,7 +8,7 @@
 // dialog. Render-only over useExplore and useLiveBoard.
 import { ButtonLink } from "@/components/ui/Button";
 import { Pressable } from "@/components/ui/Pressable";
-import { useMemo, useState, type CSSProperties } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronRight } from "@/components/icons";
@@ -73,8 +73,6 @@ const PAD = "px-page md:max-lg:px-8 lg:px-0";
 const TOOLBAR_PAD = "px-page md:px-0";
 const GRID = `${PICTURE_GRID} grid-cols-3 md:grid-cols-4`;
 const DESIGNERS_SHOWN = 3;
-/** Fewer looks than the widest grid has columns. */
-const SHORT_SET = 4;
 
 /** Whole rows of the looks grid at 3 and at 4 columns: the grid's own list and tile shape. */
 const SKELETON_TILES = 12;
@@ -366,8 +364,6 @@ export function ExploreView() {
         : lit.has("all")
           ? t("All Looks")
           : t("Looks for You");
-  // A few looks sit in the middle of the grid's width, never in its left corner.
-  const shortSet = explore.caughtUp && explore.posts.length < SHORT_SET;
   const noLooks = searching && !loading && explore.posts.length === 0;
 
   const designers =
@@ -379,27 +375,9 @@ export function ExploreView() {
   );
 
   const grid = (
-    <ul
-      className={shortSet ? "flex flex-wrap justify-center gap-0.5" : GRID}
-      data-testid="looks-grid"
-    >
+    <ul className={GRID} data-testid="looks-grid">
       {explore.posts.map((post) => (
-        <li
-          key={post.id}
-          className={
-            shortSet
-              ? // under 1024 the few looks share the whole width (one tile at half), centred
-                "w-[calc((100%-2px*(var(--short-n)-1))/var(--short-n))] lg:w-[calc((100%-6px)/4)]"
-              : undefined
-          }
-          style={
-            shortSet
-              ? ({
-                  "--short-n": Math.max(2, explore.posts.length),
-                } as CSSProperties)
-              : undefined
-          }
-        >
+        <li key={post.id}>
           <GridTile
             src={post.media[0]?.url ?? ""}
             alt={

@@ -105,12 +105,12 @@ export function DesignerOnlyState({
 }
 
 /**
- * Readable width for a pane's form beside the Settings list (from 880);
+ * Readable width for a pane's form beside the Settings list (from 880),
+ * starting at the pane's left edge under its title;
  * under 880 the pane is the page and its form takes the content column, as
  * the other money and console pages do at iPad widths.
  */
-export const PANE_FORM =
-  "min-[880px]:mx-auto min-[880px]:w-full min-[880px]:max-w-[528px]";
+export const PANE_FORM = "min-[880px]:w-full min-[880px]:max-w-[528px]";
 
 /** Eight rows of circle, two lines and a trailing block (list loading). */
 export function ListSkeleton({

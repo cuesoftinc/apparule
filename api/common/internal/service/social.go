@@ -301,6 +301,53 @@ func mediaIDFromURL(u string) string {
 	return u[strings.LastIndex(u, "/")+1:]
 }
 
+// PostPatch is the body of an edit: a field left out stays as published.
+type PostPatch struct {
+	Caption        *string     `json:"caption"`
+	Price          *PriceInput `json:"price"`
+	ClearPrice     bool        `json:"clear_price"`
+	TurnaroundDays *int        `json:"turnaround_days"`
+}
+
+// UpdatePost lets a post's author change its caption, price and turnaround.
+func (s *Services) UpdatePost(ctx context.Context, p *Principal, id string, in PostPatch) (*model.Post, error) {
+	if err := active(p); err != nil {
+		return nil, err
+	}
+	edit := repository.PostEdit{ClearPrice: in.ClearPrice, TurnaroundDays: in.TurnaroundDays}
+	if in.Caption != nil {
+		c := strings.TrimSpace(*in.Caption)
+		if c == "" || len([]rune(c)) > 500 {
+			return nil, invalid("Caption must be 1-500 characters")
+		}
+		edit.Caption = &c
+	}
+	if in.TurnaroundDays != nil && (*in.TurnaroundDays < 1 || *in.TurnaroundDays > 365) {
+		return nil, invalid("turnaround_days must be 1-365")
+	}
+	if in.Price != nil && !in.ClearPrice {
+		amount, code, err := priceOf(in.Price)
+		if err != nil {
+			return nil, err
+		}
+		edit.BasePriceCents, edit.Currency = amount, code
+	}
+	err := s.as(ctx, p, func(tx pgx.Tx) error {
+		designerID, _, err := repository.PostOwner(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if p.DesignerID == nil || *p.DesignerID != designerID {
+			return newErr(403, "forbidden", "Only the author can edit")
+		}
+		return repository.UpdatePost(ctx, tx, id, edit)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return s.Post(ctx, p, id)
+}
+
 func (s *Services) DeletePost(ctx context.Context, p *Principal, id string) error {
 	var keys []string
 	var hls string
@@ -466,6 +513,27 @@ func (s *Services) SetCommentLike(ctx context.Context, p *Principal, commentID s
 		return err
 	})
 	return out, err
+}
+
+// DeleteComment removes a comment, with its replies, for its author or the
+// owner of the post it sits on.
+func (s *Services) DeleteComment(ctx context.Context, p *Principal, commentID string) error {
+	if err := active(p); err != nil {
+		return err
+	}
+	if _, err := uuid.Parse(commentID); err != nil {
+		return newErr(404, "not_found", "Not found")
+	}
+	return s.as(ctx, p, func(tx pgx.Tx) error {
+		postID, authorID, ownerID, err := repository.CommentAuthors(ctx, tx, commentID)
+		if err != nil {
+			return err
+		}
+		if authorID != p.AccountID && ownerID != p.AccountID {
+			return newErr(403, "forbidden", "Only the author can delete")
+		}
+		return repository.DeleteComment(ctx, tx, postID, commentID)
+	})
 }
 
 // AddShare counts one share of a visible post and answers the new total.
