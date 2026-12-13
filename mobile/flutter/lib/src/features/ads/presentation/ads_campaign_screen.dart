@@ -15,6 +15,7 @@ import 'package:apparule/src/core/ui/error_state.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/info_row.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/stat.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
@@ -181,28 +182,99 @@ class AdsCampaignScreen extends ConsumerWidget {
 class CampaignDetailSkeleton extends StatelessWidget {
   const CampaignDetailSkeleton({super.key});
 
-  @override
-  Widget build(BuildContext context) => ListView(
-    physics: const NeverScrollableScrollPhysics(),
-    padding: appScrollPadding(
-      context,
-      const EdgeInsets.fromLTRB(
-        AppSpaceTokens.s20,
-        AppSpaceTokens.s12,
-        AppSpaceTokens.s20,
-        AppSpaceTokens.s24,
-      ),
+  static const Widget _stat = Expanded(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: AppSpaceTokens.s8,
+      children: <Widget>[
+        Skeleton.block(width: 72, height: 12),
+        Skeleton.block(width: 48, height: 24),
+      ],
     ),
-    children: const <Widget>[
-      AppBone(height: 56),
-      SizedBox(height: AppSpaceTokens.s16),
-      AppBone(height: 20),
-      SizedBox(height: AppSpaceTokens.s24),
-      AppBone(height: 44),
-      SizedBox(height: AppSpaceTokens.s24),
-      AppBone(height: 180),
+  );
+
+  static const Widget _lines = Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: AppSpaceTokens.s8,
+    children: <Widget>[
+      Skeleton.block(width: 100, height: 14),
+      Skeleton.block(width: double.infinity, height: 12),
+      Skeleton.block(width: 220, height: 12),
     ],
   );
+
+  @override
+  Widget build(BuildContext context) {
+    final radii = context.appRadii;
+    return ExcludeSemantics(
+      child: ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: appScrollPadding(
+          context,
+          const EdgeInsets.fromLTRB(
+            AppSpaceTokens.s20,
+            AppSpaceTokens.s12,
+            AppSpaceTokens.s20,
+            AppSpaceTokens.s24,
+          ),
+        ),
+        children: <Widget>[
+          Row(
+            spacing: AppSpaceTokens.s12,
+            children: <Widget>[
+              Skeleton.block(width: 56, height: 56, radius: radii.sm),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: AppSpaceTokens.s8,
+                  children: <Widget>[
+                    Skeleton.block(width: 200, height: 14),
+                    Skeleton.block(width: 120, height: 24, radius: 12),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpaceTokens.s12),
+          const Skeleton.block(width: 240, height: 12),
+          const SizedBox(height: AppSpaceTokens.s8),
+          const Skeleton.block(width: double.infinity, height: 6, radius: 3),
+          const SizedBox(height: AppSpaceTokens.s24),
+          const Row(children: <Widget>[_stat, _stat, _stat]),
+          const SizedBox(height: AppSpaceTokens.s24),
+          _lines,
+          const SizedBox(height: AppSpaceTokens.s16),
+          Skeleton.block(
+            width: double.infinity,
+            height: 120,
+            radius: radii.md,
+          ),
+          const SizedBox(height: AppSpaceTokens.s16),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: <Widget>[
+              for (var i = 0; i < 7; i++)
+                const Skeleton.block(width: 28, height: 28),
+            ],
+          ),
+          const SizedBox(height: AppSpaceTokens.s24),
+          _lines,
+          const SizedBox(height: AppSpaceTokens.s24),
+          Skeleton.block(
+            width: double.infinity,
+            height: 48,
+            radius: radii.pill,
+          ),
+          const SizedBox(height: AppSpaceTokens.s8),
+          Skeleton.block(
+            width: double.infinity,
+            height: 48,
+            radius: radii.pill,
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _Body extends ConsumerWidget {

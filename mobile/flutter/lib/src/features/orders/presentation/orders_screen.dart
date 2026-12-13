@@ -169,7 +169,11 @@ class _OrderCardSkeleton extends StatelessWidget {
               Skeleton.block(width: 64, height: 24, radius: radii.pill),
             ],
           ),
-          Skeleton.block(width: double.infinity, height: 44, radius: radii.md),
+          Skeleton.block(
+            width: double.infinity,
+            height: 48,
+            radius: radii.pill,
+          ),
         ],
       ),
     );
@@ -283,6 +287,10 @@ class _OrdersBody extends ConsumerWidget {
                 )
               : PagedListView<Order>(skeleton: const SizedBox(),
                   state: pages.copyWith(items: visible),
+                  skeleton: const Padding(
+                    padding: EdgeInsets.only(top: _cardGap),
+                    child: _OrderCardSkeleton(),
+                  ),
                   padding: _listPadding,
                   separatorBuilder: (context, index) =>
                       const SizedBox(height: _cardGap),

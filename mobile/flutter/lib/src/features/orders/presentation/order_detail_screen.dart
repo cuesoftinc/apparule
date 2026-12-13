@@ -23,6 +23,8 @@ import 'package:apparule/src/core/ui/list_group.dart';
 import 'package:apparule/src/core/ui/payment_box.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/status_pill.dart';
 import 'package:apparule/src/core/ui/timeline_connector.dart';
 import 'package:apparule/src/core/ui/toast.dart';
@@ -96,7 +98,7 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
       // composer float as one stack.
       bottomBar: switch (state) {
         AsyncData(:final value) => _Composer(order: value.order),
-        _ => null,
+        _ => const SkeletonComposer(),
       },
       floatBottomBar: true,
       body: switch (state) {
@@ -179,26 +181,85 @@ class _OrderActionBar extends ConsumerWidget {
   }
 }
 
-/// The loading state in the loaded layout: summary, timeline, snapshot.
+/// The loading state in the loaded layout: the order card (look, lines,
+/// status, dates), the five-step timeline and the snapshot card.
 class _OrderDetailSkeleton extends StatelessWidget {
   const _OrderDetailSkeleton();
 
+  static const Widget _timelineRow = Padding(
+    padding: EdgeInsets.only(bottom: AppSpaceTokens.s16),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: AppSpaceTokens.s16,
+      children: <Widget>[
+        Skeleton.block(width: 12, height: 12, round: true),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: AppSpaceTokens.s8,
+          children: <Widget>[
+            Skeleton.block(width: 160, height: 14),
+            Skeleton.block(width: 110, height: 12),
+          ],
+        ),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      physics: const NeverScrollableScrollPhysics(),
-      padding: appScrollPadding(context, _bodyPadding),
-      children: const <Widget>[
-        AppBone(height: 112),
-        SizedBox(height: AppLayoutTokens.sectionGap),
-        AppBone(height: 20, width: 140),
-        SizedBox(height: AppLayoutTokens.itemGap),
-        AppBone(height: 40),
-        SizedBox(height: AppLayoutTokens.itemGap),
-        AppBone(height: 40),
-        SizedBox(height: AppLayoutTokens.sectionGap),
-        AppBone(height: 140),
-      ],
+    final radii = Theme.of(context).extension<AppRadii>()!;
+    return ExcludeSemantics(
+      child: ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: appScrollPadding(context, _bodyPadding),
+        children: <Widget>[
+          AppSurface(
+            padding: _cardPadding,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppSpaceTokens.s12,
+              children: <Widget>[
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: AppLayoutTokens.itemGap,
+                  children: <Widget>[
+                    Skeleton.block(width: 64, height: 64, radius: radii.md),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: AppSpaceTokens.s8,
+                        children: <Widget>[
+                          Skeleton.block(width: 180, height: 14),
+                          Skeleton.block(width: 120, height: 12),
+                          Skeleton.block(width: 80, height: 14),
+                        ],
+                      ),
+                    ),
+                    Skeleton.block(width: 96, height: 24, radius: radii.pill),
+                  ],
+                ),
+                const Skeleton.block(width: 140, height: 12),
+                const Skeleton.block(width: 200, height: 12),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppLayoutTokens.sectionGap),
+          for (var i = 0; i < 5; i++) _timelineRow,
+          const SizedBox(height: AppLayoutTokens.itemGap),
+          const AppSurface(
+            padding: _cardPadding,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppSpaceTokens.s12,
+              children: <Widget>[
+                Skeleton.block(width: 200, height: 14),
+                Skeleton.block(width: 140, height: 12),
+                Skeleton.block(width: 220, height: 12),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

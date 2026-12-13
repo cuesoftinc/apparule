@@ -10,9 +10,11 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/app_select.dart';
+import 'package:apparule/src/core/ui/app_surface.dart';
 import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/timeline_connector.dart';
@@ -266,51 +268,122 @@ class _OrderColumns extends StatelessWidget {
 class PadOrderDetailSkeleton extends StatelessWidget {
   const PadOrderDetailSkeleton({super.key});
 
+  static const Widget _step = Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: AppSpaceTokens.s16,
+    children: <Widget>[
+      Skeleton.block(width: 12, height: 12, round: true),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: AppSpaceTokens.s8,
+        children: <Widget>[
+          Skeleton.block(width: 160, height: 14),
+          Skeleton.block(width: 110, height: 12),
+        ],
+      ),
+    ],
+  );
+
+  static const Widget _detailRow = Row(
+    spacing: AppSpaceTokens.s16,
+    children: <Widget>[
+      Skeleton.block(width: 24, height: 24, radius: 6),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: AppSpaceTokens.s8,
+        children: <Widget>[
+          Skeleton.block(width: 180, height: 14),
+          Skeleton.block(width: 120, height: 12),
+        ],
+      ),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
+    final radii = context.appRadii;
     const lines = <Widget>[
       SizedBox(height: AppSpaceTokens.s4),
-      AppBone(height: 12, width: 180),
-      AppBone(height: 10, width: 120),
-      AppBone(height: 12, width: 80),
+      Skeleton.block(width: 180, height: 14),
+      Skeleton.block(width: 120, height: 12),
+      Skeleton.block(width: 80, height: 14),
     ];
     return _OrderColumns(
       physics: const NeverScrollableScrollPhysics(),
       // The measurements and delivery cards under the story.
-      below: const Column(
+      below: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpaceTokens.s16,
-        children: <Widget>[AppBone(height: 200), AppBone(height: 96)],
+        children: <Widget>[
+          AppSurface(
+            padding: const EdgeInsets.all(AppLayoutTokens.cardPadding),
+            child: const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppSpaceTokens.s24,
+              children: <Widget>[
+                Skeleton.block(width: 140, height: 14),
+                _detailRow,
+                _detailRow,
+                _detailRow,
+                _detailRow,
+              ],
+            ),
+          ),
+        ],
       ),
       look: ({required fill}) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: AppSpaceTokens.s8,
         children: <Widget>[
           if (fill)
-            const Expanded(child: AppBone(height: double.infinity))
+            Expanded(
+              child: Skeleton.block(
+                width: double.infinity,
+                height: double.infinity,
+                radius: radii.md,
+              ),
+            )
           else
             const AspectRatio(
               aspectRatio: 4 / 5,
-              child: AppBone(height: double.infinity),
+              child: Skeleton.block(
+                width: double.infinity,
+                height: double.infinity,
+              ),
             ),
           ...lines,
         ],
       ),
-      story: const Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      story: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpaceTokens.s16,
         children: <Widget>[
-          AppBone(height: 10, width: 200),
-          AppBone(height: 10, width: 260),
-          SizedBox(height: AppSpaceTokens.s8),
-          AppBone(height: 10, width: 120),
-          AppBone(height: 10, width: 120),
-          AppBone(height: 10, width: 120),
-          AppBone(height: 10, width: 120),
-          AppBone(height: 10, width: 120),
-          AppBone(height: 10, width: 120),
-          SizedBox(height: AppSpaceTokens.s8),
-          AppBone(height: 52, width: 240),
+          const Row(
+            spacing: AppSpaceTokens.s12,
+            children: <Widget>[
+              Skeleton.block(width: 24, height: 24, radius: 6),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: AppSpaceTokens.s8,
+                  children: <Widget>[
+                    Skeleton.block(width: 200, height: 14),
+                    Skeleton.block(width: double.infinity, height: 12),
+                    Skeleton.block(width: 260, height: 12),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpaceTokens.s8),
+          const Skeleton.block(width: 100, height: 14),
+          for (var i = 0; i < 6; i++) _step,
+          Skeleton.block(
+            width: double.infinity,
+            height: 48,
+            radius: radii.pill,
+          ),
+          const Center(child: Skeleton.block(width: 160, height: 12)),
         ],
       ),
     );
