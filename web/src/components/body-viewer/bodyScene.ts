@@ -511,7 +511,9 @@ export async function createBodyScene(
         Array.isArray(mesh.material) ? mesh.material : [mesh.material]
       ).map((m) => {
         const physical = toPhysical(m);
-        if (physical.name === "skin") tuneSkin(physical);
+        // the 13 Dec models carry the head on its own material
+        if (physical.name === "skin" || physical.name === "skin_head")
+          tuneSkin(physical);
         if (physical.name.startsWith("hair")) tuneHair(physical);
         return physical;
       });
