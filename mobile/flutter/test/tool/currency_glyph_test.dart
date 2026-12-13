@@ -120,12 +120,25 @@ void main() {
         final pts = font.points(font.glyphOf(0x20A6));
         expect(pts, isNotNull, reason: '${entry.key}-$weight draws no naira');
         final left = pts!.map((p) => p.$1).reduce((a, b) => a < b ? a : b);
-        // Each bar ends in one vertical edge, two points, at the left edge.
-        final ends = pts.where((p) => p.$1 == left).map((p) => p.$2).toSet();
+        // Each bar ends in one vertical edge at the left edge: four heights.
+        final ends =
+            (pts.where((p) => p.$1 == left).map((p) => p.$2).toSet()).toList()
+              ..sort();
         expect(
           ends.length,
-          greaterThanOrEqualTo(4),
-          reason: '${entry.key}-$weight naira has a single bar',
+          4,
+          reason: '${entry.key}-$weight naira does not have two bars',
+        );
+        final lower = ends[1] - ends[0];
+        final upper = ends[3] - ends[2];
+        final gap = ends[2] - ends[1];
+        // The faces we redrew keep the bars clear of each other.
+        if (entry.key == 'IBMPlexSansArabic') continue;
+        expect(
+          gap,
+          greaterThanOrEqualTo(lower > upper ? lower : upper),
+          reason:
+              '${entry.key}-$weight naira bars merge: gap $gap, bars $lower/$upper',
         );
       }
     }
