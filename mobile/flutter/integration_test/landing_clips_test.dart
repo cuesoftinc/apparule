@@ -323,7 +323,7 @@ Future<void> _orders(
   await _waitFor(tester, find.text('In Progress'));
   await _wait(tester, 1500);
   _mark(clip, 'START');
-  await _wait(tester, 700);
+  await _wait(tester, 500);
   // the View Order of the card that carries the In Progress badge
   final badgeY = tester.getCenter(find.text('In Progress').first).dy;
   final views = find.text('View Order');
@@ -332,7 +332,7 @@ Future<void> _orders(
   );
   await _tap(tester, views.at(view));
   await _waitFor(tester, find.text('Customer · temi.adeyemi'));
-  await _wait(tester, 800);
+  await _wait(tester, 600);
   // the state's action ends the detail's content: scroll down to it
   await _flingToEdge(tester, 420, const Offset(200, 600));
   await _wait(tester, 300);
@@ -340,14 +340,14 @@ Future<void> _orders(
   await _waitFor(tester, find.text('Tracking Number (Optional)'));
   await _wait(tester, 400);
   _mark(clip, 'SHEET');
-  await _wait(tester, 1000);
+  await _wait(tester, 800);
   await _tap(tester, find.text('Mark Shipped').hitTestable().last);
   final shipped = find.text('Mark Shipped');
   final stop = DateTime.now().add(const Duration(seconds: 10));
   while (shipped.evaluate().isNotEmpty && DateTime.now().isBefore(stop)) {
     await _wait(tester, 100);
   }
-  await _wait(tester, 400);
+  await _wait(tester, 250);
   // back to the top, where the order's status now reads Shipped
   await _flingToEdge(tester, -420, const Offset(200, 250));
   await _wait(tester, 900);
