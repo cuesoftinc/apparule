@@ -16589,13 +16589,6 @@
     "sw": "Tafuta mwanamitindo wa kumtambulisha.",
     "ar": "ابحث عن عارض أزياء لوسمه."
   },
-  "webText1718": {
-    "en": "Not Interested",
-    "fr": "Pas intéressé",
-    "pt": "Não tenho interesse",
-    "sw": "Sipendezwi",
-    "ar": "غير مهتم"
-  },
   "webText1719": {
     "en": "Post hidden. You'll see fewer like it.",
     "fr": "Publication masquée. Vous en verrez moins comme celle-ci.",
@@ -16616,13 +16609,6 @@
     "pt": "Não foi possível repor esta publicação",
     "sw": "Imeshindwa kurudisha chapisho hili",
     "ar": "تعذّرت إعادة هذا المنشور"
-  },
-  "webText1722": {
-    "en": "Appear on Guest Lists",
-    "fr": "Apparaître sur les listes d’invités",
-    "pt": "Aparecer em listas de convidados",
-    "sw": "Onekana kwenye Orodha za Wageni",
-    "ar": "الظهور في قوائم الضيوف"
   },
   "webText1723": {
     "en": "Let other guests see you on the guest list of events you go to",
