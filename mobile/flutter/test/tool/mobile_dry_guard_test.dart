@@ -298,6 +298,25 @@ void main() {
     ];
     expect(found, isEmpty, reason: 'use IconDisc(size:, tone:)');
   });
+
+  test('session rows and label-and-figure lines are shared parts', () {
+    _expectNoClass(
+      RegExp(r'class _SessionRow\b(?![\s\S]*AppFlatRow\.trailing)'),
+      'a session row is AppFlatRow.trailing',
+    );
+    for (final name in <String>[
+      'features/orders/presentation/shipping_widgets.dart',
+      'features/orders/presentation/order_detail_screen.dart',
+      'features/orders/presentation/request_stepper_screen.dart',
+      'features/orders/presentation/pad/request_pad.dart',
+    ]) {
+      expect(
+        File('lib/src/$name').readAsStringSync(),
+        contains('AppValueLine('),
+        reason: '$name sets its label-and-figure lines with AppValueLine',
+      );
+    }
+  });
 }
 
 void _expectNoClass(RegExp pattern, String reason) {

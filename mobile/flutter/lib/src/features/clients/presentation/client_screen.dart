@@ -522,44 +522,26 @@ class _SessionRow extends StatelessWidget {
         '${w.toStringAsFixed(1)} ${l10n.weightUnitKg}',
       if (session.status == SessionStatus.pendingSave) l10n.clientNotSaved,
     ].join(' · ');
-    return Container(
-      constraints: const BoxConstraints(minHeight: 56),
-      padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s12),
-      decoration: BoxDecoration(
-        border: rowHairline(colors),
-      ),
-      child: Row(
-        children: <Widget>[
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  '$when · $source',
-                  style: type.body.copyWith(color: colors.textPrimary),
-                ),
-                Text(
-                  body,
-                  style: type.caption.copyWith(color: colors.textSecondary),
-                ),
-                if (session.lessAccurate)
-                  Text(
-                    l10n.clientLessAccurate,
-                    style: type.caption.copyWith(color: colors.stateTight),
-                  ),
-              ],
-            ),
-          ),
-          if (onDelete != null)
-            AppIconButton(
+    return AppFlatRow.trailing(
+      title: '$when · $source',
+      detail: body,
+      extra: session.lessAccurate
+          ? Text(
+              l10n.clientLessAccurate,
+              style: type.caption.copyWith(color: colors.stateTight),
+            )
+          : null,
+      divider: true,
+      inset: 0,
+      trailing: onDelete == null
+          ? const SizedBox.shrink()
+          : AppIconButton(
               semanticLabel: l10n.clientDelete,
               onPressed: onDelete,
               icon: AppIcons.trash,
               style: AppIconButtonStyle.bare,
               iconColor: colors.textSecondary,
             ),
-        ],
-      ),
     );
   }
 }

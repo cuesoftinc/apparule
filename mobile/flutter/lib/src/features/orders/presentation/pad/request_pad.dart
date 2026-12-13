@@ -525,24 +525,10 @@ class _PadReviewStepState extends State<PadReviewStep> {
                   kPadInset,
                   AppSpaceTokens.s4,
                 ),
-                child: Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: Text(
-                        humanizeMeasureName(m.name, context.l10n),
-                        style: type.body.copyWith(color: colors.textSecondary),
-                      ),
-                    ),
-                    Text(
-                      formatCm(m.valueCm),
-                      style: type.bodyStrong.copyWith(
-                        color: colors.textPrimary,
-                        fontFeatures: const <FontFeature>[
-                          FontFeature.tabularFigures(),
-                        ],
-                      ),
-                    ),
-                  ],
+                child: AppValueLine(
+                  label: humanizeMeasureName(m.name, context.l10n),
+                  value: formatCm(m.valueCm),
+                  emphasis: AppValueLineEmphasis.value,
                 ),
               ),
         ],

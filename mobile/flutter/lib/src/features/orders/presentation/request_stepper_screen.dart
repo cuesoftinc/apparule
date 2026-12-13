@@ -1311,27 +1311,13 @@ class _ReviewStepState extends State<_ReviewStep> {
                       spacing: AppSpaceTokens.s8,
                       children: <Widget>[
                         for (final measurement in session.measurements)
-                          Row(
-                            children: <Widget>[
-                              Expanded(
-                                child: Text(
-                                  humanizeMeasureName(
-                                    measurement.name,
-                                    context.l10n,
-                                  ),
-                                  style: typography.body.copyWith(
-                                    color: colors.textSecondary,
-                                  ),
-                                ),
-                              ),
-                              Text(
-                                formatCm(measurement.valueCm),
-                                style: typography.bodyStrong.copyWith(
-                                  color: colors.textPrimary,
-                                  fontFeatures: tnum,
-                                ),
-                              ),
-                            ],
+                          AppValueLine(
+                            label: humanizeMeasureName(
+                              measurement.name,
+                              context.l10n,
+                            ),
+                            value: formatCm(measurement.valueCm),
+                            emphasis: AppValueLineEmphasis.value,
                           ),
                       ],
                     ),

@@ -448,28 +448,10 @@ class _Totals extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    Widget line(String label, int cents, {bool strong = false}) => Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: <Widget>[
-        Text(
-          label,
-          style: (strong ? context.appType.bodyStrong : context.appType.body)
-              .copyWith(
-                color: strong
-                    ? context.appColors.textPrimary
-                    : context.appColors.textSecondary,
-              ),
-        ),
-        Text(
-          formatMoney(cents, currency: currency),
-          style: (strong ? context.appType.bodyStrong : context.appType.body)
-              .copyWith(
-                color: strong
-                    ? context.appColors.textPrimary
-                    : context.appColors.textSecondary,
-              ),
-        ),
-      ],
+    Widget line(String label, int cents, {bool strong = false}) => AppValueLine(
+      label: label,
+      value: formatMoney(cents, currency: currency),
+      emphasis: strong ? AppValueLineEmphasis.total : AppValueLineEmphasis.none,
     );
     return Column(
       key: const ValueKey<String>('shipping-total'),
