@@ -11,14 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import clsx from "clsx";
-import {
-  Calendar,
-  Clock,
-  Eye,
-  Play,
-  X,
-  type IconComponent,
-} from "@/components/icons";
+import type { IconComponent } from "@/components/icons";
 import type { OrderStatus } from "@/models";
 import type { Freshness } from "@/models";
 import { tNow } from "@/i18n/marker";
@@ -26,16 +19,24 @@ import { tNow } from "@/i18n/marker";
 export type StatusPillValue = OrderStatus | Freshness;
 
 export type PillTone =
-  "neutral" | "accent" | "success" | "warn" | "error" | "outline" | "media";
+  | "neutral"
+  | "accent"
+  | "link"
+  | "success"
+  | "warn"
+  | "error"
+  | "outline"
+  | "media";
 
-// Figma Status Badge: a tint behind a 12px semibold label with a 14px glyph;
-// Title Case labels. Every pill in the app is this one, the domains map their
-// state to a tone.
+// Figma Status Badge (47:135): h-24, 8px side padding, a 14% tint behind a 12px
+// semibold label, Title Case. Every pill in the app is this one, the domains map
+// their state to a tone.
 const PILL_TONE: Record<PillTone, string> = {
-  neutral: "text-text-2-text bg-raised",
+  neutral: "text-text-2-text bg-text-2/14",
   accent: "text-text bg-accent-tint",
-  success: "text-success-text bg-fits-tint",
-  warn: "text-warn-text bg-tight-tint",
+  link: "text-link bg-link/14",
+  success: "text-success-text bg-success/14",
+  warn: "text-warn-text bg-warn/14",
   error: "text-error bg-error/14",
   outline: "text-text-2-text border border-border",
   media: "bg-media-pill text-on-media",
@@ -48,7 +49,7 @@ export interface PillProps extends HTMLAttributes<HTMLSpanElement> {
   children: ReactNode;
 }
 
-/** The one pill: h-6, 12px semibold label, optional glyph, tone-coloured. */
+/** The one pill: h-6, px-2, 12px semibold label, optional glyph, tone-coloured. */
 export function PillBadge({
   tone,
   icon: Icon,
@@ -60,7 +61,7 @@ export function PillBadge({
     <span
       {...rest}
       className={clsx(
-        "inline-flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-pill px-3 text-micro font-semibold",
+        "inline-flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-pill px-2 text-micro font-semibold",
         PILL_TONE[tone],
         className,
       )}
@@ -71,32 +72,23 @@ export function PillBadge({
   );
 }
 
+// Figma 47:135: quoted and shipped link, paid and delivered success,
+// in progress, refunded and aging warn, declined and disputed error, the rest
+// text-2; a fresh snapshot reads in the accent tint.
 const STATUS_TONE: Record<StatusPillValue, PillTone> = {
   requested: "neutral",
   cancelled: "neutral",
-  quoted: "accent",
-  in_progress: "accent",
-  shipped: "accent",
+  quoted: "link",
+  shipped: "link",
   paid: "success",
   delivered: "success",
-  disputed: "warn",
-  refunded: "outline",
-  declined: "error",
-  fresh: "success",
+  in_progress: "warn",
+  refunded: "warn",
   aging: "warn",
-  stale: "outline",
-};
-
-const ICON: Partial<Record<StatusPillValue, IconComponent>> = {
-  quoted: Calendar,
-  in_progress: Calendar,
-  shipped: Calendar,
-  paid: Play,
-  delivered: Play,
-  disputed: Eye,
-  declined: X,
-  fresh: Play,
-  aging: Clock,
+  declined: "error",
+  disputed: "error",
+  fresh: "accent",
+  stale: "neutral",
 };
 
 const ORDER_STATUS_KEYS = new Set<StatusPillValue>([
@@ -131,7 +123,6 @@ function label(status: StatusPillValue): string {
 export function StatusPill({ status, className }: StatusPillProps) {
   const [pulse, setPulse] = useState(false);
   const previous = useRef(status);
-  const Icon = ICON[status];
 
   // MI-14: pulse once when the status value changes.
   useEffect(() => {
@@ -147,7 +138,6 @@ export function StatusPill({ status, className }: StatusPillProps) {
     <PillBadge
       data-status={status}
       tone={STATUS_TONE[status]}
-      icon={Icon}
       className={clsx(
         "transition-colors duration-200 ease-standard motion-reduce:transition-none",
         pulse &&
