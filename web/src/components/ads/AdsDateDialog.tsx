@@ -30,9 +30,8 @@ function RangeCalendar({
   const t = useT();
   const lastAllowed = end === null ? addDaysYmd(start, MAX_RUN_DAYS) : null;
   return (
-    <div className="flex flex-col gap-3">
+    <div data-testid="date-range-calendar" className="flex flex-col gap-3">
       <MonthCalendar
-        testId="date-range-calendar"
         label={t("Choose the run dates")}
         initialMonth={parseYmd(start)}
         onPick={(day) => onPick(ymd(day))}
