@@ -349,7 +349,7 @@ void main() {
       for (final label in <String>['Flash', 'Timer', 'Effects', 'Look']) {
         expect(find.bySemanticsLabel(label), findsNothing, reason: label);
       }
-      expect(find.bySemanticsLabel('Flip camera'), findsNothing);
+      expect(find.bySemanticsLabel('Flip camera'), findsOneWidget);
       expect(find.bySemanticsLabel('Gallery'), findsOneWidget);
     });
 

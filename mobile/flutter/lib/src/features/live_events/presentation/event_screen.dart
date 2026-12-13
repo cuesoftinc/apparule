@@ -745,35 +745,10 @@ class _Plain extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: <Widget>[
-      Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpaceTokens.s8,
-          vertical: AppSpaceTokens.s8,
-        ),
-        child: Row(
-          children: <Widget>[
-            SizedBox(
-              width: 44,
-              height: 44,
-              child: PaneBack.inPane(context)
-                  ? null
-                  : AppBackButton(
-                      semanticLabel: context.l10n.liveBack,
-                      onPressed: () => leaveScreen(context),
-                    ),
-            ),
-            Expanded(
-              child: Text(
-                title,
-                textAlign: TextAlign.center,
-                style: context.appType.bodyStrong.copyWith(
-                  color: context.appColors.textPrimary,
-                ),
-              ),
-            ),
-            const SizedBox(width: 44),
-          ],
-        ),
+      AppHeader(
+        title: title,
+        onBack: PaneBack.inPane(context) ? null : () => leaveScreen(context),
+        backLabel: context.l10n.liveBack,
       ),
       Expanded(child: child),
     ],

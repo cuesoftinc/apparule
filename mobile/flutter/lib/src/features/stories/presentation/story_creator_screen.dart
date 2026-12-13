@@ -16,6 +16,7 @@ import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/camera_card.dart';
 import 'package:apparule/src/core/ui/camera_chrome.dart';
+import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/look_tag_chip.dart';
 import 'package:apparule/src/core/ui/media_overlay.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
@@ -126,6 +127,12 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
     } on Object {
       if (mounted) setState(() => _camera = _CameraState.failed);
     }
+  }
+
+  Future<void> _flipCamera() async {
+    if (_recording) return;
+    await _cameraService.flip();
+    if (mounted) setState(() {});
   }
 
   void _close() {
@@ -403,6 +410,20 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
   bool _wide(BuildContext context) =>
       AdaptiveMetrics.isLandscape(MediaQuery.sizeOf(context));
 
+  /// The close in the shared on-media top bar, [top] under the screen edge.
+  Widget _closeBar(double top, VoidCallback onPressed) => Positioned(
+    left: 0,
+    right: 0,
+    top: top,
+    child: AppHeader(
+      style: AppHeaderStyle.onMedia,
+      leading: AppCloseButton(
+        onPressed: onPressed,
+        semanticLabel: context.l10n.storyCloseLabel,
+      ),
+    ),
+  );
+
   Widget _capture(BuildContext context) {
     final l10n = context.l10n;
     final m = StoryMetrics(context);
@@ -440,14 +461,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
               }
               return Stack(
                 children: <Widget>[
-                  PositionedDirectional(
-                    start: 8,
-                    top: m.top + 4,
-                    child: _CloseDisc(
-                      onPressed: _close,
-                      label: l10n.storyCloseLabel,
-                    ),
-                  ),
+                  _closeBar(m.top, _close),
                   Positioned(
                     left: 0,
                     right: 0,
@@ -686,7 +700,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
         }
       },
       onClose: _close,
-      onFlip: null,
+      onFlip: _cameraService.canFlip ? () => unawaited(_flipCamera()) : null,
       onGallery: () => unawaited(_pick()),
       elapsedLabel: video ? _clock(_clipLimit * _recorded) : null,
       limitLabel: video ? _clock(_clipLimit) : null,
@@ -748,9 +762,9 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                   PositionedDirectional(
                     start: layout.margin - CameraWindowLayout.glyphInset,
                     top: layout.top,
-                    child: _CloseDisc(
+                    child: AppCloseButton(
                       onPressed: _backToCapture,
-                      label: l10n.storyCloseLabel,
+                      semanticLabel: l10n.storyCloseLabel,
                     ),
                   ),
                 ],
@@ -759,14 +773,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
             if (_photoFailed) {
               return Stack(
                 children: <Widget>[
-                  PositionedDirectional(
-                    start: 8,
-                    top: m.top + 2,
-                    child: _CloseDisc(
-                      onPressed: _backToCapture,
-                      label: l10n.storyCloseLabel,
-                    ),
-                  ),
+                  _closeBar(m.top, _backToCapture),
                   Positioned(
                     left: 0,
                     right: 0,
@@ -835,14 +842,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                   height: 320,
                   child: MediaOverlay(kind: MediaOverlayKind.fadeBottom),
                 ),
-                PositionedDirectional(
-                  start: 8,
-                  top: top + 2,
-                  child: _CloseDisc(
-                    onPressed: _backToCapture,
-                    label: l10n.storyCloseLabel,
-                  ),
-                ),
+                _closeBar(top, _backToCapture),
                 PositionedDirectional(
                   end: 12,
                   top: top + 8,
@@ -1118,9 +1118,9 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                   child: Column(
                     spacing: AppSpaceTokens.s16,
                     children: <Widget>[
-                      _CloseDisc(
+                      AppCloseButton(
                         onPressed: _backToCapture,
-                        label: l10n.storyCloseLabel,
+                        semanticLabel: l10n.storyCloseLabel,
                       ),
                       tools,
                     ],
@@ -1332,46 +1332,6 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
   void _backToEdit() {
     _cancelled = true;
     _stage = _Stage.edit;
-  }
-}
-
-/// The 36 px glass disc inside a 44 px target (Figma `Icon Button` over
-/// media) with a close glyph.
-class _CloseDisc extends StatelessWidget {
-  const _CloseDisc({required this.onPressed, required this.label});
-
-  final VoidCallback onPressed;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    return SizedBox.square(
-      dimension: 44,
-      child: AppTapArea(
-        onPressed: onPressed,
-        radius: BorderRadius.circular(context.appRadii.full),
-        semanticLabel: label,
-        builder: (context, state) => SizedBox.square(
-          dimension: 44,
-          child: Center(
-            child: Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: colors.glassPill,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                AppIcons.close,
-                size: AppIconTokens.sm,
-                color: colors.textOnMedia,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }
 

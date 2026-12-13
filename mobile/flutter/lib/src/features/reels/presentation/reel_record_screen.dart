@@ -10,7 +10,7 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/camera_card.dart';
 import 'package:apparule/src/core/ui/camera_chrome.dart';
 import 'package:apparule/src/core/ui/creator_layouts.dart';
-import 'package:apparule/src/core/ui/media_action.dart';
+import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/media_overlay.dart';
 import 'package:apparule/src/core/ui/shutter_button.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
@@ -98,6 +98,12 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
     } on Object {
       if (mounted) setState(() => _camera = _CameraState.failed);
     }
+  }
+
+  Future<void> _flipCamera() async {
+    if (_recording) return;
+    await _service.flip();
+    if (mounted) setState(() {});
   }
 
   void _close() {
@@ -252,9 +258,7 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
                   actionLabel: l10n.homeTryAgain,
                   onAction: () => ref.invalidate(designerStatusProvider),
                 ),
-                close: MediaAction(
-                  kind: MediaActionKind.close,
-                  layout: MediaActionLayout.rail,
+                close: AppCloseButton(
                   onPressed: _close,
                   semanticLabel: l10n.storyCloseLabel,
                 ),
@@ -284,9 +288,7 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
                   onAction: () =>
                       const DesignerOnboardingRoute().push<void>(context),
                 ),
-                close: MediaAction(
-                  kind: MediaActionKind.close,
-                  layout: MediaActionLayout.rail,
+                close: AppCloseButton(
                   onPressed: _close,
                   semanticLabel: l10n.storyCloseLabel,
                 ),
@@ -319,9 +321,7 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
               return _takeover(
                 m,
                 message,
-                close: MediaAction(
-                  kind: MediaActionKind.close,
-                  layout: MediaActionLayout.rail,
+                close: AppCloseButton(
                   onPressed: _close,
                   semanticLabel: l10n.storyCloseLabel,
                 ),
@@ -347,7 +347,12 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
   Widget _takeover(StoryMetrics m, Widget message, {Widget? close}) => Stack(
     children: <Widget>[
       if (close != null)
-        PositionedDirectional(start: 8, top: m.top + 4, child: close),
+        Positioned(
+          left: 0,
+          right: 0,
+          top: m.top,
+          child: AppHeader(style: AppHeaderStyle.onMedia, leading: close),
+        ),
       Positioned(
         left: 0,
         right: 0,
@@ -502,7 +507,7 @@ class _ReelCameraState extends ConsumerState<_ReelCamera> {
         if (i == 0) const StoryCreatorRoute().pushReplacement(context);
       },
       onClose: _close,
-      onFlip: null,
+      onFlip: _service.canFlip ? () => unawaited(_flipCamera()) : null,
       onGallery: () => unawaited(_pick()),
       elapsedLabel: _clock(_elapsed),
       limitLabel: _clock(_limit),
