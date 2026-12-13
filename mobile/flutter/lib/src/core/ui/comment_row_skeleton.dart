@@ -1,7 +1,7 @@
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
-import 'package:apparule/src/core/ui/skeleton_text_line.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -33,8 +33,8 @@ class CommentRowSkeleton extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    SkeletonTextLine(style: type.name, width: 96),
-                    SkeletonTextLine(style: type.body),
+                    SkeletonText(style: type.name, width: 96),
+                    SkeletonText(style: type.body),
                     const SizedBox(
                       height: AppLayoutTokens.touchTarget,
                       child: Align(

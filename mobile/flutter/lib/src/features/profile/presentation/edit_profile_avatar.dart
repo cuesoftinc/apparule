@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
@@ -266,9 +267,7 @@ class _EditProfileAvatarState extends ConsumerState<EditProfileAvatar>
     try {
       await ref
           .read(editProfileViewModelProvider.notifier)
-          .setAvatar(
-            UploadSource(path),
-          );
+          .setAvatar(UploadSource(path));
       if (!mounted) return;
       _discardPending();
       setState(() => _phase = _Phase.idle);
@@ -319,7 +318,7 @@ class _EditProfileAvatarState extends ConsumerState<EditProfileAvatar>
     final colors = context.appColors;
     final type = context.appType;
     final pending = _pending;
-    // The chosen picture shows at once, under the progress, then the saved
+    // The chosen picture shows at once, under the sweep, then the saved
     // photo takes over.
     final image = _phase == _Phase.uploading && pending != null
         ? seedMediaImage(pending)
@@ -334,17 +333,14 @@ class _EditProfileAvatarState extends ConsumerState<EditProfileAvatar>
           alignment: Alignment.center,
           children: <Widget>[
             Avatar(name: widget.profile.displayName, size: size, image: image),
+            // While a photo goes up or comes off, a skeleton sweep runs over
+            // the avatar.
             if (_busy)
-              Container(
-                width: size.dimension,
-                height: size.dimension,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: colors.bgGround.withValues(alpha: 0.6),
-                ),
-                child: const ClipOval(
-                  child: SizedBox.expand(child: SkeletonFill()),
+              SizedBox.square(
+                dimension: size.dimension,
+                child: const SkeletonFill(
+                  tone: SkeletonTone.onMedia,
+                  radius: AppRadiusTokens.full,
                 ),
               ),
           ],

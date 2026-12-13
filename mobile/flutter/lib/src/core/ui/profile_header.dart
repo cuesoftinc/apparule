@@ -103,7 +103,10 @@ class ProfileHeader extends StatelessWidget {
   final AppPlatform? platform;
 
   /// The width of an inline header's button.
-  static const double _inlineButtonWidth = 160;
+  static const double inlineButtonWidth = 160;
+
+  /// The least height of a stat's tap area.
+  static const double statHeight = 44;
 
   @override
   Widget build(BuildContext context) {
@@ -186,7 +189,7 @@ class ProfileHeader extends StatelessWidget {
       ],
     );
     Widget button(Widget child) => inline
-        ? SizedBox(width: _inlineButtonWidth, child: child)
+        ? SizedBox(width: inlineButtonWidth, child: child)
         : Expanded(child: child);
     final buttons = Row(
       mainAxisSize: inline ? MainAxisSize.min : MainAxisSize.max,
@@ -285,7 +288,7 @@ class ProfileHeader extends StatelessWidget {
       semanticLabel: '${stat.figure} ${stat.label}',
       dim: false,
       builder: (context, state) => ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 44),
+        constraints: const BoxConstraints(minHeight: statHeight),
         child: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,

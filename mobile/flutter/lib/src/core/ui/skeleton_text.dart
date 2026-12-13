@@ -20,6 +20,10 @@ class SkeletonText extends StatelessWidget {
   final int lines;
   final double lastFactor;
 
+  /// The height one line of [style] takes.
+  static double lineHeight(TextStyle style) =>
+      (style.fontSize ?? 14) * (style.height ?? 1.2);
+
   @override
   Widget build(BuildContext context) {
     final size = style.fontSize ?? 14;

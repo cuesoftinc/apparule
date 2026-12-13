@@ -1,7 +1,9 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
-import 'package:apparule/src/core/ui/app_screen.dart' show AppBone;
+import 'package:apparule/src/core/ui/app_screen.dart' show AppScreen;
+import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/features/feed/presentation/comments_screen.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_screen.dart';
@@ -231,34 +233,21 @@ class _PostComments extends StatelessWidget {
   }
 }
 
-/// The post pane while the list loads: under the pane header's room, the
-/// post's designer row, picture and lines as bones.
+/// The post pane while the list loads: the Post header over the loading
+/// feed post, as the post screen draws itself embedded before its post lands.
 class _PostSkeleton extends StatelessWidget {
   const _PostSkeleton();
 
   @override
   Widget build(BuildContext context) {
-    return const SafeArea(
-      child: Padding(
-        padding: EdgeInsets.only(top: 44 + AppSpaceTokens.s8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: AppSpaceTokens.s12,
-          children: <Widget>[
-            Row(
-              spacing: AppSpaceTokens.s12,
-              children: <Widget>[
-                AppBone(width: 36, height: 36, circle: true),
-                AppBone(width: 140, height: 10),
-              ],
-            ),
-            AspectRatio(
-              aspectRatio: 4 / 5,
-              child: AppBone(height: double.infinity),
-            ),
-            AppBone(width: 220, height: 10),
-            AppBone(width: 160, height: 10),
-          ],
+    return AppScreen(
+      title: context.l10n.postDetailTitle,
+      background: context.appColors.bgSurface,
+      body: Builder(
+        builder: (context) => SingleChildScrollView(
+          physics: const NeverScrollableScrollPhysics(),
+          padding: appScrollPadding(context, EdgeInsets.zero),
+          child: const SkeletonRow(kind: SkeletonRowKind.feedPost),
         ),
       ),
     );

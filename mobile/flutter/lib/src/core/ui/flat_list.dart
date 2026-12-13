@@ -3,7 +3,9 @@ import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_switch.dart';
+import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_form.dart';
 import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -352,8 +354,232 @@ class _Chevron extends StatelessWidget {
   );
 }
 
-/// AppFlatSkeleton — the Figma Loading list (605:23530): [rows] 68 px
-/// Skeleton Rows in the loaded list's place.
+/// What a loading flat row ends in, as the loaded [AppFlatRow] does.
+enum AppFlatSkeletonEnd { none, chevron, toggle, check, segmented }
+
+/// One part of a loaded flat page, drawn as its loading layout: build the
+/// list of a page's parts in the order the page lays them out and hand it to
+/// [AppFlatListSkeleton].
+class AppFlatSkeletonItem {
+  const AppFlatSkeletonItem._(this._build);
+
+  /// An [AppSectionHead]; [spaced] is one that follows another section.
+  factory AppFlatSkeletonItem.head({bool spaced = false}) =>
+      AppFlatSkeletonItem._(
+        (context) => ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: EdgeInsetsDirectional.only(
+              start: AppLayoutTokens.pageMargin,
+              end: AppLayoutTokens.pageMargin,
+              top: spaced ? AppLayoutTokens.sectionGap : AppSpaceTokens.s8,
+              bottom: AppSpaceTokens.s8,
+            ),
+            child: SkeletonText(
+              style: context.appType.bodyStrong,
+              width: 96,
+            ),
+          ),
+        ),
+      );
+
+  /// An [AppFlatRow]: [icon] its leading glyph, [detail] the second line,
+  /// [end] what it ends in.
+  factory AppFlatSkeletonItem.row({
+    bool icon = true,
+    bool detail = false,
+    int detailLines = 1,
+    bool value = false,
+    AppFlatSkeletonEnd end = AppFlatSkeletonEnd.chevron,
+  }) => AppFlatSkeletonItem._(
+    (context) => _FlatRowSkeleton(
+      icon: icon,
+      detailLines: detail ? detailLines : 0,
+      value: value,
+      end: end,
+    ),
+  );
+
+  /// A text field with its label, [top] and [bottom] clear of its neighbours
+  /// between the 16 sides of a form page.
+  factory AppFlatSkeletonItem.field({
+    bool helper = false,
+    double top = AppSpaceTokens.s8,
+    double bottom = AppSpaceTokens.s8,
+  }) => AppFlatSkeletonItem._(
+    (context) => Padding(
+      padding: EdgeInsets.fromLTRB(
+        AppSpaceTokens.s16,
+        top,
+        AppSpaceTokens.s16,
+        bottom,
+      ),
+      child: SkeletonField(helper: helper),
+    ),
+  );
+
+  /// A run of text under a row: [lines] lines of caption, or of body text.
+  factory AppFlatSkeletonItem.note({
+    int lines = 2,
+    bool body = false,
+    double top = AppSpaceTokens.s4,
+    double bottom = AppLayoutTokens.itemGap,
+  }) => AppFlatSkeletonItem._(
+    (context) => Padding(
+      padding: EdgeInsets.fromLTRB(
+        AppLayoutTokens.pageMargin,
+        top,
+        AppLayoutTokens.pageMargin,
+        bottom,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          for (var i = 0; i < lines; i++)
+            SkeletonText(
+              style: body ? context.appType.body : context.appType.caption,
+              width: i == lines - 1 && lines > 1 ? 160 : null,
+            ),
+        ],
+      ),
+    ),
+  );
+
+  /// A drawn block of [height] (a banner, a field) between the page's
+  /// sides, [top] and [bottom] clear of its neighbours.
+  factory AppFlatSkeletonItem.block({
+    required double height,
+    double side = AppSpaceTokens.s16,
+    double top = AppSpaceTokens.s8,
+    double bottom = AppSpaceTokens.s8,
+    double? radius,
+  }) => AppFlatSkeletonItem._(
+    (context) => Padding(
+      padding: EdgeInsets.fromLTRB(side, top, side, bottom),
+      child: Skeleton.block(
+        width: double.infinity,
+        height: height,
+        radius: radius ?? context.appRadii.md,
+      ),
+    ),
+  );
+
+  /// Empty space between parts.
+  factory AppFlatSkeletonItem.gap(double height) =>
+      AppFlatSkeletonItem._((context) => SizedBox(height: height));
+
+  final Widget Function(BuildContext context) _build;
+
+  /// The part drawn.
+  Widget build(BuildContext context) => _build(context);
+}
+
+class _FlatRowSkeleton extends StatelessWidget {
+  const _FlatRowSkeleton({
+    required this.icon,
+    required this.detailLines,
+    required this.value,
+    required this.end,
+  });
+
+  final bool icon;
+  final int detailLines;
+  final bool value;
+  final AppFlatSkeletonEnd end;
+
+  @override
+  Widget build(BuildContext context) {
+    final type = context.appType;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: AppLayoutTokens.rowHeight),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppLayoutTokens.pageMargin,
+          vertical: AppSpaceTokens.s8,
+        ),
+        child: Row(
+          spacing: AppSpaceTokens.s16,
+          children: <Widget>[
+            if (icon)
+              const Skeleton.block(
+                width: AppIconTokens.md,
+                height: AppIconTokens.md,
+                radius: 6,
+              ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                spacing: AppSpaceTokens.s2,
+                children: <Widget>[
+                  SkeletonText(style: type.body, width: 160),
+                  for (var i = 0; i < detailLines; i++)
+                    SkeletonText(style: type.caption, width: 220),
+                ],
+              ),
+            ),
+            if (value) Skeleton.block(width: 72, height: 12),
+            switch (end) {
+              AppFlatSkeletonEnd.none => const SizedBox.shrink(),
+              AppFlatSkeletonEnd.chevron => const SizedBox.square(
+                dimension: AppIconTokens.sm,
+                child: Center(
+                  child: Skeleton.block(
+                    width: AppIconTokens.micro,
+                    height: AppIconTokens.micro,
+                    radius: 3,
+                  ),
+                ),
+              ),
+              AppFlatSkeletonEnd.check => const SizedBox.square(
+                dimension: AppIconTokens.sm,
+              ),
+              AppFlatSkeletonEnd.toggle => const SizedBox(
+                height: AppLayoutTokens.touchTarget,
+                child: Center(
+                  child: Skeleton.block(width: 48, height: 28, round: true),
+                ),
+              ),
+              AppFlatSkeletonEnd.segmented => const SizedBox(
+                height: AppLayoutTokens.touchTarget,
+                child: Center(
+                  child: Skeleton.block(
+                    width: 138,
+                    height: AppLayoutTokens.touchTarget,
+                    round: true,
+                  ),
+                ),
+              ),
+            },
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// AppFlatListSkeleton — a flat page before its data: [items] drawn as the
+/// loaded page's heads, rows and notes, in the loaded list's scroll padding.
+class AppFlatListSkeleton extends StatelessWidget {
+  const AppFlatListSkeleton({required this.items, super.key});
+
+  final List<AppFlatSkeletonItem> items;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: appScrollPadding(context, EdgeInsets.zero),
+        children: <Widget>[for (final item in items) item.build(context)],
+      ),
+    );
+  }
+}
+
+/// AppFlatSkeleton — [rows] flat rows (a glyph and a line) in the loaded
+/// list's place, for a list whose own parts are not known yet; a page that
+/// knows its layout draws [AppFlatListSkeleton].
 class AppFlatSkeleton extends StatelessWidget {
   const AppFlatSkeleton({this.rows = 8, super.key});
 
@@ -365,12 +591,7 @@ class AppFlatSkeleton extends StatelessWidget {
       child: Column(
         children: <Widget>[
           for (var i = 0; i < rows; i++)
-            const SizedBox(
-              height: 68,
-              child: Center(
-                child: SkeletonRow(kind: SkeletonRowKind.notification),
-              ),
-            ),
+            AppFlatSkeletonItem.row().build(context),
         ],
       ),
     );

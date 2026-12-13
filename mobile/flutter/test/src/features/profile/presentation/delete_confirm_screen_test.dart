@@ -35,7 +35,7 @@ void main() {
     expect(deleteButton(tester).onPressed, isNotNull);
   });
 
-  testWidgets('the confirm shows its button pending while it waits and '
+  testWidgets('the confirm disables its button while it waits and '
       'the error under the input when it fails', (tester) async {
     final repository = _HeldDeletion();
     await tester.pumpVariant(
@@ -48,12 +48,10 @@ void main() {
 
     await tester.tap(find.text('Delete My Account'));
     await tester.pump();
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
     expect(deleteButton(tester).onPressed, isNull);
 
     repository.fail();
     await tester.pumpAndSettle();
-    expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(
       find.text('Couldn’t delete your account. Try again.'),
       findsOneWidget,

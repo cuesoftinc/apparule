@@ -1,5 +1,5 @@
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
-import 'package:apparule/src/core/ui/skeleton_text_line.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -23,7 +23,7 @@ class SectionHeadSkeleton extends StatelessWidget {
           padding: EdgeInsetsDirectional.symmetric(horizontal: inset),
           child: Align(
             alignment: AlignmentDirectional.centerStart,
-            child: SkeletonTextLine(
+            child: SkeletonText(
               style: context.appType.bodyStrong,
               width: 140,
             ),

@@ -1,34 +1,49 @@
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_platform.dart';
+import 'package:apparule/src/core/ui/button.dart' show ButtonSize;
+import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/text_field.dart' show kFieldMinHeight;
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// SkeletonForm — the loading form of Figma Edit Profile · Loading
-/// (1045:213313): a label line over a 48 px field, [count] times, [gap] px
-/// apart, the shape of `AppTextField`. Nothing here is announced.
-class SkeletonForm extends StatelessWidget {
-  const SkeletonForm({
-    this.count = 4,
-    this.gap = AppSpaceTokens.s16,
+/// SkeletonField — the loading drawing of an `AppTextField`: the label line
+/// over the 48 px box (a [lines] line field grows by its text lines), and
+/// under it the helper line when the field has one.
+class SkeletonField extends StatelessWidget {
+  const SkeletonField({
+    this.labelWidth = 80,
+    this.lines = 1,
+    this.helper = false,
     super.key,
   });
 
-  final int count;
-
-  /// Between two fields.
-  final double gap;
+  final double labelWidth;
+  final int lines;
+  final bool helper;
 
   @override
   Widget build(BuildContext context) {
+    final type = context.appType;
+    final line = SkeletonText.lineHeight(type.body);
     return ExcludeSemantics(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          for (var i = 0; i < count; i++) ...<Widget>[
-            if (i > 0) SizedBox(height: gap),
-            const SkeletonField(),
+          SkeletonText(style: type.label, width: labelWidth),
+          const SizedBox(height: AppSpaceTokens.s8),
+          Skeleton.block(
+            width: double.infinity,
+            height: lines <= 1
+                ? kFieldMinHeight
+                : kFieldMinHeight + (lines - 1) * line,
+            radius: context.appRadii.md,
+          ),
+          if (helper) ...<Widget>[
+            const SizedBox(height: AppSpaceTokens.s8),
+            SkeletonText(style: type.caption, width: 220),
           ],
         ],
       ),
@@ -36,47 +51,24 @@ class SkeletonForm extends StatelessWidget {
   }
 }
 
-/// One label line over a field box, the shape of `AppTextField`: the label's
-/// own line box, 8 px, then the 48 px box (a [lines] line field grows by its
-/// text lines).
-class SkeletonField extends StatelessWidget {
-  const SkeletonField({this.labelWidth = 80, this.lines = 1, super.key});
-
-  final double labelWidth;
-  final int lines;
-
-  @override
-  Widget build(BuildContext context) {
-    final type = context.appType;
-    final line = (type.body.fontSize ?? 14) * (type.body.height ?? 1.4);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        SkeletonText(style: type.label, width: labelWidth),
-        const SizedBox(height: AppSpaceTokens.s8),
-        Skeleton.block(
-          width: double.infinity,
-          height: lines <= 1
-              ? kFieldMinHeight
-              : kFieldMinHeight + (lines - 1) * line,
-          radius: context.appRadii.md,
-        ),
-      ],
-    );
-  }
-}
-
-/// A 52 px button placeholder, the shape of the pinned primary `Button`.
+/// A button placeholder the shape of the loaded button of [size]: its
+/// height and the platform's corner, [width] or the room it is given.
 class SkeletonButton extends StatelessWidget {
-  const SkeletonButton({super.key});
+  const SkeletonButton({this.size = ButtonSize.md, this.width, super.key});
+
+  final ButtonSize size;
+  final double? width;
 
   @override
   Widget build(BuildContext context) {
+    final radii = context.appRadii;
     return ExcludeSemantics(
       child: Skeleton.block(
-        width: double.infinity,
-        height: 52,
-        radius: context.appRadii.md,
+        width: width ?? double.infinity,
+        height: size == ButtonSize.sm
+            ? AppIconButton.touchTarget
+            : AppLayoutTokens.controlHeight,
+        radius: AppPlatform.resolve(context).isIos ? radii.md : radii.full,
       ),
     );
   }

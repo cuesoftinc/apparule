@@ -13,7 +13,7 @@ import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
-import 'package:apparule/src/core/ui/skeleton_text_line.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/viewer_row.dart';
@@ -107,7 +107,7 @@ class StoryViewersSheet extends ConsumerWidget {
           children: <Widget>[
             Padding(
               padding: const EdgeInsets.only(bottom: AppSpaceTokens.s12),
-              child: SkeletonTextLine(style: type.caption, width: 160),
+              child: SkeletonText(style: type.caption, width: 160),
             ),
             for (var i = 0; i < 5; i++) const ViewerRowSkeleton(),
           ],

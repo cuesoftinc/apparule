@@ -2,7 +2,7 @@ import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/feed_post.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
-import 'package:apparule/src/core/ui/skeleton_text_line.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -50,8 +50,8 @@ class FeedPostSkeleton extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        SkeletonTextLine(style: type.name, width: 120),
-                        SkeletonTextLine(style: type.micro12, width: 80),
+                        SkeletonText(style: type.name, width: 120),
+                        SkeletonText(style: type.micro12, width: 80),
                       ],
                     ),
                   ),
@@ -94,15 +94,15 @@ class FeedPostSkeleton extends StatelessWidget {
                 _margin,
                 AppSpaceTokens.s8,
               ),
-              child: SkeletonTextLine(style: type.price, width: 80),
+              child: SkeletonText(style: type.price, width: 80),
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: _margin),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  SkeletonTextLine(style: type.body),
-                  SkeletonTextLine(style: type.body, width: 200),
+                  SkeletonText(style: type.body),
+                  SkeletonText(style: type.body, width: 200),
                 ],
               ),
             ),
@@ -123,7 +123,7 @@ class FeedPostSkeleton extends StatelessWidget {
                 _margin,
                 AppSpaceTokens.s28,
               ),
-              child: SkeletonTextLine(style: type.micro12, width: 60),
+              child: SkeletonText(style: type.micro12, width: 60),
             ),
           ],
         ],

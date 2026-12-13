@@ -7,7 +7,7 @@ import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/person_row_skeleton.dart';
 import 'package:apparule/src/core/ui/section_head_skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
-import 'package:apparule/src/core/ui/skeleton_text_line.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
@@ -127,8 +127,8 @@ class _FreshnessCardSkeleton extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  SkeletonTextLine(style: type.bodyStrong, width: 140),
-                  SkeletonTextLine(style: type.caption, width: 100),
+                  SkeletonText(style: type.bodyStrong, width: 140),
+                  SkeletonText(style: type.caption, width: 100),
                 ],
               ),
             ),
