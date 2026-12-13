@@ -8,26 +8,38 @@ import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The pill heights the masters draw, rim included: 26 for the Duration and
-/// Sponsored chips, 30 for the Media Pill, 32 for the Look Tag Chip (the live
-/// and count tones have no rim and stand 24).
+/// Sponsored chips, 30 for the Media Pill, 32 for the Look Tag Chip. The
+/// rimless tones stand 24 (live, count) and 32 (the accent pill).
 enum AppPillSize {
-  sm(AppSpaceTokens.s4, AppSpaceTokens.s10, AppSpaceTokens.s4),
-  md(AppSpaceTokens.s6, AppSpaceTokens.s10, AppSpaceTokens.s6),
-  lg(7, AppSpaceTokens.s12, AppSpaceTokens.s8);
+  sm(4, AppSpaceTokens.s10, 4, AppSpaceTokens.s8, AppSpaceTokens.s4),
+  md(6, AppSpaceTokens.s10, 6, AppSpaceTokens.s10, AppSpaceTokens.s6),
+  lg(7, AppSpaceTokens.s12, 8, AppSpaceTokens.s12, AppSpaceTokens.s8);
 
-  const AppPillSize(this.vertical, this.start, this.gap);
+  const AppPillSize(
+    this.vertical,
+    this.start,
+    this.rimlessVertical,
+    this.rimlessStart,
+    this.gap,
+  );
 
+  /// The vertical and leading padding with the rim.
   final double vertical;
   final double start;
+
+  /// The same on a tone without a rim.
+  final double rimlessVertical;
+  final double rimlessStart;
 
   /// The space between the glyph and the label.
   final double gap;
 }
 
 /// The pill's fill: the dark media glass with its rim, the red on-air pill,
-/// or the solid overlay scrim of the Viewer Count Chip and the Replay badge
-/// (both without a rim, 24 high).
-enum AppPillTone { media, live, scrim }
+/// the solid overlay scrim of the Viewer Count Chip and the Replay badge, or
+/// the accent pill of a choice made on a photo (the story audience). The
+/// last three have no rim.
+enum AppPillTone { media, live, scrim, accent }
 
 /// AppMediaPill — the Figma `Media Pill` (544:4440): a dark glass pill on a
 /// photo, a 14 px [icon] and a 12 px label in text/on-media over media/pill
@@ -79,6 +91,9 @@ class AppMediaPill extends StatelessWidget {
     final radii = theme.extension<AppRadii>()!;
     final typography = theme.extension<AppTypography>()!;
 
+    final ink = tone == AppPillTone.accent
+        ? colors.textOnAccent
+        : colors.textOnMedia;
     final content = Row(
       mainAxisSize: MainAxisSize.min,
       spacing: size.gap,
@@ -88,25 +103,25 @@ class AppMediaPill extends StatelessWidget {
             width: 6,
             height: 6,
             decoration: BoxDecoration(
-              color: colors.textOnMedia,
+              color: ink,
               shape: BoxShape.circle,
             ),
           )
         else if (icon != null)
-          Icon(icon, size: AppIconTokens.tiny, color: colors.textOnMedia),
+          Icon(icon, size: AppIconTokens.tiny, color: ink),
         Flexible(
           child: Text(
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: typography.label.copyWith(color: colors.textOnMedia),
+            style: typography.label.copyWith(color: ink),
           ),
         ),
         if (trailingIcon != null)
           Icon(
             trailingIcon,
             size: AppIconTokens.tiny,
-            color: colors.textOnMedia,
+            color: ink,
           ),
       ],
     );
@@ -131,20 +146,21 @@ class AppMediaPill extends StatelessWidget {
         : tappable;
 
     final rimmed = tone == AppPillTone.media;
-    // The rimless tones are 24 high with an 8 px inset.
-    final start = rimmed ? size.start : AppSpaceTokens.s8;
+    final start = rimmed ? size.start : size.rimlessStart;
+    final vertical = rimmed ? size.vertical : size.rimlessVertical;
     final pill = Container(
       padding: EdgeInsetsDirectional.fromSTEB(
         start,
-        hasTrailing ? 0 : (rimmed ? size.vertical : AppSpaceTokens.s4),
-        size == AppPillSize.md ? AppSpaceTokens.s12 : start,
-        hasTrailing ? 0 : (rimmed ? size.vertical : AppSpaceTokens.s4),
+        hasTrailing ? 0 : vertical,
+        size == AppPillSize.md && rimmed ? AppSpaceTokens.s12 : start,
+        hasTrailing ? 0 : vertical,
       ),
       decoration: BoxDecoration(
         color: switch (tone) {
           AppPillTone.media => fill,
           AppPillTone.live => colors.stateLiveBadge,
           AppPillTone.scrim => colors.overlayScrim,
+          AppPillTone.accent => colors.accentDefault,
         },
         borderRadius: BorderRadius.circular(radii.full),
         border: rimmed ? Border.all(color: rim) : null,

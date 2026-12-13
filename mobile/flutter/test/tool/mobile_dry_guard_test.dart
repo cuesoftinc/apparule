@@ -186,6 +186,22 @@ void main() {
     ];
     expect(found, isEmpty, reason: 'use toggleFollow / FollowControl');
   });
+
+  test('tab rows are AppTabs, audience picks are AppChoiceRow', () {
+    for (final name in <String>['profile_tabs', 'feed_tabs']) {
+      final s = File('lib/src/core/ui/$name.dart').readAsStringSync();
+      expect(s, contains('AppTabs('), reason: '$name is a preset of AppTabs');
+      expect(s, isNot(contains('BoxDecoration')), reason: '$name draws no tab');
+    }
+    expect(
+      File('lib/src/core/ui/audience_selector.dart').readAsStringSync(),
+      contains('AppChoiceRow('),
+    );
+    _expectNoClass(
+      RegExp(r'class (_AudienceChip|_FeedTab)\b|AppTabsActive'),
+      'use AppTabs / AppMediaPill(tone: accent)',
+    );
+  });
 }
 
 void _expectNoClass(RegExp pattern, String reason) {

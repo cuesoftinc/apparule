@@ -89,17 +89,17 @@ class _FollowListScreenState extends ConsumerState<FollowListScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               AppTabs(
-                first: AppTabItem.text(
-                  l10n.followListFollowersTab(formatCount(followersCount)),
-                ),
-                second: AppTabItem.text(
-                  l10n.followListFollowingTab(formatCount(followingCount)),
-                ),
-                active: _kind == FollowListKind.followers
-                    ? AppTabsActive.first
-                    : AppTabsActive.second,
+                items: <AppTabItem>[
+                  AppTabItem.text(
+                    l10n.followListFollowersTab(formatCount(followersCount)),
+                  ),
+                  AppTabItem.text(
+                    l10n.followListFollowingTab(formatCount(followingCount)),
+                  ),
+                ],
+                selected: _kind == FollowListKind.followers ? 0 : 1,
                 onSelect: (tab) => setState(
-                  () => _kind = tab == AppTabsActive.first
+                  () => _kind = tab == 0
                       ? FollowListKind.followers
                       : FollowListKind.following,
                 ),

@@ -19,6 +19,7 @@ import 'package:apparule/src/core/ui/camera_chrome.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/look_tag_chip.dart';
 import 'package:apparule/src/core/ui/media_overlay.dart';
+import 'package:apparule/src/core/ui/media_pill.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/processing_card.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
@@ -923,7 +924,9 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                 PositionedDirectional(
                   start: 16,
                   bottom: (m.ios ? 68 : 60) + bump,
-                  child: _AudienceChip(
+                  child: AppMediaPill(
+                    tone: AppPillTone.accent,
+                    size: AppPillSize.lg,
                     label: !everyone || _audience == StoryAudience.followers
                         ? l10n.storyAudienceFollowers
                         : l10n.storyAudienceEveryone,
@@ -976,7 +979,9 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                 ),
               ],
             );
-            final audience = _AudienceChip(
+            final audience = AppMediaPill(
+              tone: AppPillTone.accent,
+              size: AppPillSize.lg,
               label: !everyone || _audience == StoryAudience.followers
                   ? l10n.storyAudienceFollowers
                   : l10n.storyAudienceEveryone,
@@ -1367,45 +1372,6 @@ class _NextDisc extends StatelessWidget {
                 size: AppIconTokens.md,
                 color: colors.textOnMedia,
               ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The accent audience pill: Followers, or Everyone for an adult designer.
-class _AudienceChip extends StatelessWidget {
-  const _AudienceChip({required this.label, required this.onPressed});
-
-  final String label;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    return AppTapArea(
-      onPressed: onPressed,
-      dim: false,
-      radius: BorderRadius.circular(context.appRadii.full),
-      semanticLabel: label,
-      builder: (context, state) => ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-        child: Center(
-          widthFactor: 1,
-          heightFactor: 1,
-          child: Container(
-            height: 32,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s12),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: colors.accentDefault,
-              borderRadius: BorderRadius.circular(context.appRadii.full),
-            ),
-            child: Text(
-              label,
-              style: context.appType.label.copyWith(color: colors.textOnAccent),
             ),
           ),
         ),
