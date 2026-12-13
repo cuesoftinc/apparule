@@ -7,17 +7,14 @@
 // like the stage it sits beside.
 import { Composer, QUICK_REACTIONS } from "@/components/ui/Composer";
 import { IconButton } from "@/components/ui/IconButton";
-import { Pressable } from "@/components/ui/Pressable";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import clsx from "clsx";
-import { CircleAlert, Heart, MessageCircle, X } from "@/components/icons";
+import { CircleAlert, MessageCircle, X } from "@/components/icons";
 import { Avatar } from "@/components/ui/Avatar";
-import { RoleBadges } from "@/components/ui/VerifiedBadge";
 import { ReportDialog } from "@/components/dashboard/safety/ReportDialog";
 import { Button } from "@/components/ui/Button";
 import { PagedFooter } from "@/components/ui/PagedFooter";
 import { Bone } from "@/components/ui/Skeleton";
-import { formatAgo } from "@/lib/format";
 import {
   COMMENT_MAX,
   useReelComments,
@@ -25,6 +22,7 @@ import {
 } from "@/controllers/use-reel-comments";
 import type { ReelComment } from "@/models/entities/reel";
 import { useT } from "@/i18n/I18nProvider";
+import { CommentRow } from "@/components/ui/CommentRow";
 
 export interface ReelCommentsPanelProps {
   reelId: string;
@@ -35,133 +33,6 @@ export interface ReelCommentsPanelProps {
   onCountChange?: (reelId: string, delta: number) => void;
   variant?: "panel" | "sheet";
   className?: string;
-}
-
-function Body({ text }: { text: string }) {
-  const parts = text.split(/(@[\w.]+)/g);
-  return (
-    <p className="whitespace-pre-wrap break-words text-body text-text">
-      {parts.map((part, i) =>
-        part.startsWith("@") ? (
-          <span key={i} className="text-accent-text">
-            {part}
-          </span>
-        ) : (
-          part
-        ),
-      )}
-    </p>
-  );
-}
-
-interface RowProps {
-  comment: ReelComment;
-  isAuthor: boolean;
-  reply: boolean;
-  posting: boolean;
-  onLike: () => void;
-  onReply: () => void;
-  /** Reports the comment; absent on the viewer's own. */
-  onReport?: () => void;
-  /** Deletes the comment; present for its author and the Reel's designer. */
-  onDelete?: () => void;
-}
-
-function Row({
-  comment,
-  isAuthor,
-  reply,
-  posting,
-  onLike,
-  onReply,
-  onReport,
-  onDelete,
-}: RowProps) {
-  const t = useT();
-  return (
-    <li
-      data-testid="reel-comment"
-      data-posting={posting || undefined}
-      className={clsx(
-        "flex items-start gap-3 px-page py-3",
-        reply && "ps-15",
-        posting && "opacity-50",
-      )}
-    >
-      <Avatar
-        size={32}
-        ring="gray"
-        name={comment.author.username}
-        src={comment.author.avatar_url}
-      />
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2 text-caption">
-          <span className="truncate font-display font-bold text-text">
-            {comment.author.username}
-          </span>
-          <RoleBadges person={comment.author} />
-          <span className="text-text-2">{formatAgo(comment.created_at)}</span>
-          {isAuthor ? (
-            <span className="rounded-pill bg-accent-tint px-2 py-0.5 text-micro font-semibold text-accent-text">
-              {t("Author")}
-            </span>
-          ) : null}
-        </div>
-        <Body text={comment.body} />
-        <div className="mt-2 flex items-center gap-4">
-          <Pressable
-            type="button"
-            aria-label={t("Reply to {username}", {
-              username: comment.author.username,
-            })}
-            onClick={onReply}
-            className="h-6 cursor-pointer text-caption font-semibold text-text-2 transition-colors duration-120 ease-standard hover:text-text"
-          >
-            {t("Reply")}
-          </Pressable>
-          {onReport && !posting ? (
-            <Pressable
-              type="button"
-              aria-label={t("Report {username}'s comment", {
-                username: comment.author.username,
-              })}
-              onClick={onReport}
-              className="h-6 cursor-pointer text-caption font-semibold text-text-2 transition-colors duration-120 ease-standard hover:text-text"
-            >
-              {t("Report")}
-            </Pressable>
-          ) : null}
-          {onDelete && !posting ? (
-            <Pressable
-              type="button"
-              aria-label={t("Delete {username}'s comment", {
-                username: comment.author.username,
-              })}
-              onClick={onDelete}
-              className="h-6 cursor-pointer text-caption font-semibold text-text-2 transition-colors duration-120 ease-standard hover:text-text"
-            >
-              {t("Delete")}
-            </Pressable>
-          ) : null}
-        </div>
-      </div>
-      <Pressable
-        type="button"
-        aria-label={comment.liked ? t("Unlike comment") : t("Like comment")}
-        aria-pressed={comment.liked}
-        onClick={onLike}
-        className="flex w-9 shrink-0 flex-col items-center gap-0.5 rounded-card py-1 text-text transition-transform duration-120 ease-standard active:scale-90 motion-reduce:transition-none motion-reduce:active:scale-100"
-      >
-        <Heart
-          size={20}
-          className={clsx(comment.liked && "fill-like text-like")}
-        />
-        <span className="h-4 text-caption tabular-nums">
-          {comment.like_count > 0 ? comment.like_count : ""}
-        </span>
-      </Pressable>
-    </li>
-  );
 }
 
 /** Three comment rows as the panel draws them: the avatar and two lines. */
@@ -337,10 +208,11 @@ export function ReelCommentsPanel({
             {comments.threads.map(({ comment, replies }) => (
               <li key={comment.id} className="list-none">
                 <ul>
-                  <Row
+                  <CommentRow
+                    density="panel"
+                    testId="reel-comment"
                     comment={comment}
                     isAuthor={comment.author.id === designerId}
-                    reply={false}
                     posting={comments.posting.has(comment.id)}
                     onLike={() => comments.toggleLike(comment.id)}
                     onReply={() => startReply(comment)}
@@ -348,7 +220,9 @@ export function ReelCommentsPanel({
                     onDelete={deleteFor(comment)}
                   />
                   {replies.map((r) => (
-                    <Row
+                    <CommentRow
+                      density="panel"
+                      testId="reel-comment"
                       key={r.id}
                       comment={r}
                       isAuthor={r.author.id === designerId}

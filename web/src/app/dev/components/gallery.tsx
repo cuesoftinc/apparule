@@ -785,7 +785,7 @@ export function ComponentGallery() {
       </Section>
 
       <Section title="CommentRow">
-        <div className="max-w-md">
+        <ul className="max-w-md">
           <CommentRow comment={sampleComment} onReply={() => {}} />
           <CommentRow
             comment={{
@@ -801,9 +801,9 @@ export function ComponentGallery() {
           />
           <CommentRow
             comment={{ ...sampleComment, id: "c4", body: "Reply row" }}
-            replyIndent
+            reply
           />
-        </div>
+        </ul>
       </Section>
 
       <Section title="NotificationRow">
