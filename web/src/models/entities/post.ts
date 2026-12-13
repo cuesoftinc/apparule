@@ -1,4 +1,4 @@
-import type { AccountRef } from "./reel";
+import type { AccountRef, Playback } from "./reel";
 // POST / POST_MEDIA / COMMENT entities — data-model.md §5, §6.5.
 
 export interface PostMedia {
@@ -33,6 +33,8 @@ export interface Post {
   currency: string;
   turnaround_days: number;
   media: PostMedia[];
+  /** A video post (a Reel in the feed): its HLS manifest and poster. */
+  playback?: Playback;
   like_count: number;
   comment_count: number;
   /** Reposts and shares (feed action row, C43); absent counts read as 0. */

@@ -30,6 +30,7 @@ import { ModelChips } from "@/components/models/ModelChips";
 import { useViewerCurrency } from "@/controllers/use-viewer-currency";
 import { useMediaQuery } from "@/components/reels/use-media-query";
 import { approxIn, formatAgoPhrase, formatMoney } from "@/lib/format";
+import { AutoplayVideo } from "@/components/media/AutoplayVideo";
 import { MenuGlyph } from "@/components/icons/MenuGlyph";
 import { ActionRow } from "./ActionRow";
 import { Avatar } from "./Avatar";
@@ -237,15 +238,24 @@ export function PostCard({
         onClick={handleMediaTap}
         data-testid="post-media"
       >
-        <Image
-          src={media[Math.min(slide, media.length - 1)]?.url ?? ""}
-          alt={media[Math.min(slide, media.length - 1)]?.alt_text ?? ""}
-          fill
-          priority={mediaPriority}
-          fetchPriority={mediaPriority ? "high" : undefined}
-          sizes={mediaSizes}
-          className="object-cover"
-        />
+        {post.playback?.state === "ready" && post.playback.manifest_url ? (
+          <AutoplayVideo
+            manifest={post.playback.manifest_url}
+            poster={post.playback.poster_url ?? media[0]?.url}
+            label={media[0]?.alt_text || post.caption}
+            sizes={mediaSizes}
+          />
+        ) : (
+          <Image
+            src={media[Math.min(slide, media.length - 1)]?.url ?? ""}
+            alt={media[Math.min(slide, media.length - 1)]?.alt_text ?? ""}
+            fill
+            priority={mediaPriority}
+            fetchPriority={mediaPriority ? "high" : undefined}
+            sizes={mediaSizes}
+            className="object-cover"
+          />
+        )}
         {bigHeart ? (
           <span className="pointer-events-none absolute inset-0 grid place-items-center">
             <Heart
