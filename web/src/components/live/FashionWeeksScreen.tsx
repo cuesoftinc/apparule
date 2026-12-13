@@ -13,6 +13,7 @@ import { useRef, useState } from "react";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { AppPage, PageToolbar } from "@/components/dashboard/page-scaffold";
 import { Chip } from "@/components/ui/Chip";
+import { ChipGroup } from "@/components/ui/ChipGroup";
 import { WeekPictureStrip } from "./WeekPictureStrip";
 import { SkeletonBlock } from "@/components/ui/Skeleton";
 import { useFashionWeek, useFashionWeeks } from "@/controllers/use-events";
@@ -68,7 +69,7 @@ function matches(week: FashionWeek, filter: WeekFilter): boolean {
   return week.country === filter.country;
 }
 
-function Chips({
+function WeekFilterChips({
   weeks,
   filter,
   onChange,
@@ -81,23 +82,18 @@ function Chips({
 }) {
   const t = useT();
   return (
-    <div
-      role="group"
-      aria-label={t("Filter fashion weeks")}
-      className="-mt-1.5 flex gap-2 overflow-x-auto [scrollbar-width:none] md:mt-0"
-    >
-      {filtersOf(weeks).map((f) => (
-        <Chip
-          key={typeof f.key === "string" ? f.key : `country:${f.key.country}`}
-          label={f.label}
-          aria-disabled={disabled || undefined}
-          tabIndex={disabled ? -1 : undefined}
-          className={disabled ? "pointer-events-none" : undefined}
-          kind={sameFilter(filter, f.key) ? "selected" : "default"}
-          onClick={() => onChange(f.key)}
-        />
-      ))}
-    </div>
+    <ChipGroup
+      label={t("Filter fashion weeks")}
+      className="-mt-1.5 md:mt-0"
+      options={filtersOf(weeks).map((f) => ({
+        key: typeof f.key === "string" ? f.key : `country:${f.key.country}`,
+        label: f.label,
+        value: f.key,
+      }))}
+      isSelected={(value) => sameFilter(filter, value)}
+      onSelect={onChange}
+      disabled={disabled}
+    />
   );
 }
 
@@ -348,7 +344,7 @@ export function FashionWeeksScreen({
           />
           {chips ? (
             <PageToolbar className="max-md:px-page">
-              <Chips
+              <WeekFilterChips
                 weeks={weeks}
                 filter={weeks ? filter : "all"}
                 onChange={setFilter}

@@ -9,7 +9,7 @@
 import { Radio } from "@/components/icons";
 import { useState, type ReactNode } from "react";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
-import { Chip } from "@/components/ui/Chip";
+import { ChipGroup } from "@/components/ui/ChipGroup";
 import { CapabilityState } from "@/components/ui/CapabilityState";
 import { useCapability } from "@/controllers/use-capabilities";
 import { useRunways, type RunwaysData } from "@/controllers/use-live";
@@ -50,7 +50,7 @@ const NONE: Record<Exclude<Filter, "all">, string> = {
   replays: N_("No replays yet"),
 };
 
-function Chips({
+function RunwayFilterChips({
   filter,
   onChange,
   disabled,
@@ -63,23 +63,16 @@ function Chips({
 }) {
   const t = useT();
   return (
-    <div
-      role="group"
-      aria-label={t("Filter runways")}
-      className="-mt-1.5 flex gap-2 overflow-x-auto [scrollbar-width:none] md:mt-0"
-    >
-      {FILTERS.filter((f) => liveOn || !NEEDS_LIVE.includes(f.key)).map((f) => (
-        <Chip
-          key={f.key}
-          label={f.label}
-          kind={filter === f.key ? "selected" : "default"}
-          aria-disabled={disabled || undefined}
-          tabIndex={disabled ? -1 : undefined}
-          className={disabled ? "pointer-events-none" : undefined}
-          onClick={() => onChange(f.key)}
-        />
-      ))}
-    </div>
+    <ChipGroup
+      label={t("Filter runways")}
+      className="-mt-1.5 md:mt-0"
+      options={FILTERS.filter((f) => liveOn || !NEEDS_LIVE.includes(f.key)).map(
+        (f) => ({ key: f.key, label: f.label, value: f.key }),
+      )}
+      isSelected={(value) => filter === value}
+      onSelect={onChange}
+      disabled={disabled}
+    />
   );
 }
 
@@ -166,7 +159,11 @@ function Loaded({
   return (
     <>
       <PageToolbar label={t("Runways filters")} className="max-md:px-page">
-        <Chips filter={filter} onChange={onFilter} liveOn={liveOn} />
+        <RunwayFilterChips
+          filter={filter}
+          onChange={onFilter}
+          liveOn={liveOn}
+        />
       </PageToolbar>
       <PageBody className={BODY}>
         {!liveOn && filter !== "replays" ? (
@@ -255,7 +252,11 @@ export function RunwaysScreen({ initial }: { initial?: string }) {
               label={t("Runways filters")}
               className="max-md:px-page"
             >
-              <Chips filter="all" onChange={() => undefined} disabled />
+              <RunwayFilterChips
+                filter="all"
+                onChange={() => undefined}
+                disabled
+              />
             </PageToolbar>
             <PageBody className={BODY}>
               <RunwaysSkeleton />
