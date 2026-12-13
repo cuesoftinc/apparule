@@ -34,7 +34,6 @@ describe("landing motion curves", () => {
   });
 });
 
-
 // A stepwise spring estimate (speed += accel * dt; at += speed * dt) swings back and forth when frames come slowly, as
 // they do on a phone in Low Power Mode or while the 3D draws: every spring on the landing takes the exact step.
 describe("landing springs", () => {
