@@ -31,7 +31,8 @@ export interface LiveStream {
     currency: string;
   };
   reactions?: Record<string, number>;
-  playback?: { manifest_url: string };
+  /** `unavailable` marks a test stream: its address leads nowhere, so no player is mounted. */
+  playback?: { manifest_url: string; unavailable?: boolean };
   /** Free, or ticketed: a ticket holder, the host and staff enter. */
   access?: LiveAccess;
   /** hls, or ll_hls when the provider runs low-latency HLS. */

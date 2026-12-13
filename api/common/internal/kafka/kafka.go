@@ -346,6 +346,9 @@ func NewConsumer(cfg config.Kafka, group, topic string, handlers map[string]Hand
 	return c, nil
 }
 
+// Topic is the topic the consumer reads.
+func (c *Consumer) Topic() string { return c.topic }
+
 func (c *Consumer) Running() bool { return c.running.Load() }
 
 // Run blocks until ctx ends; nothing else stops it.

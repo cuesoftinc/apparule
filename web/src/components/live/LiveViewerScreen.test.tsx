@@ -85,6 +85,26 @@ describe("LiveViewerScreen", () => {
     );
   });
 
+  it("says the preview is unavailable on a test stream and mounts no player", async () => {
+    join.mockResolvedValue({
+      playback: {
+        manifest_url: "https://fake.example/a.m3u8",
+        unavailable: true,
+      },
+    });
+    const { container } = renderScreen();
+    expect(await screen.findByTestId("preview-unavailable")).toHaveTextContent(
+      "Preview unavailable on test streams",
+    );
+    expect(container.ownerDocument.querySelector("video")).toBeNull();
+  });
+
+  it("shows no notice on a real stream", async () => {
+    renderScreen();
+    await screen.findByTestId("live-comments");
+    expect(screen.queryByTestId("preview-unavailable")).toBeNull();
+  });
+
   it("draws the live room: host, badge, count, chat, composer and the reactions", async () => {
     renderScreen();
     await screen.findByTestId("live-comments");

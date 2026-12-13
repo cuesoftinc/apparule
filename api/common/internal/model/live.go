@@ -23,6 +23,8 @@ type EventVenue struct {
 
 type LivePlayback struct {
 	ManifestURL string `json:"manifest_url"`
+	// Unavailable is set on a test stream, whose manifest sits on a reserved .example host that no player can reach.
+	Unavailable bool `json:"unavailable,omitempty"`
 }
 
 // LiveJoin is the answer to POST /live/{id}/join: the playback a viewer may watch.

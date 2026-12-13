@@ -271,6 +271,16 @@ describe("gateway", () => {
     b.ws.close();
   });
 
+  it("tells the client the room is listening, so it rereads what it missed", async () => {
+    await start();
+    const live = randomUUID();
+    const { ws } = await open(mintTicket(privateKey).ticket);
+    const got = nextMessage(ws);
+    ws.send(JSON.stringify({ t: "subscribe", live_id: live }));
+    expect(await got).toEqual({ t: "subscribed", live_id: live });
+    ws.close();
+  });
+
   it("coalesces live frames to one a second", async () => {
     await start();
     const live = randomUUID();

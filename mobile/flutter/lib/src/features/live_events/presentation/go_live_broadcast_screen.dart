@@ -25,6 +25,7 @@ import 'package:apparule/src/features/live_events/presentation/live_providers.da
 import 'package:apparule/src/features/live_events/presentation/live_scale_widgets.dart';
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
 import 'package:apparule/src/features/live_events/presentation/live_wide_pages.dart';
+import 'package:apparule/src/features/realtime/data/realtime_client.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -66,6 +67,10 @@ class _GoLiveBroadcastScreenState extends ConsumerState<GoLiveBroadcastScreen> {
   bool _microphone = true;
   bool _camera = true;
   bool _polling = false;
+  void Function()? _detach;
+  void Function()? _leaveRoom;
+  StreamSubscription<RealtimeFrame>? _rtFrames;
+  StreamSubscription<bool>? _rtStatus;
   final Set<String> _hidden = <String>{};
   final Set<String> _muted = <String>{};
   Map<String, int> _seen = const <String, int>{};
@@ -79,12 +84,27 @@ class _GoLiveBroadcastScreenState extends ConsumerState<GoLiveBroadcastScreen> {
     _watch = _broadcast.state.listen((s) {
       if (mounted) setState(() => _encoder = s);
     });
+    final client = ref.read(realtimeClientProvider);
+    _detach = client.attach();
+    _leaveRoom = client.joinRoom(widget.id);
+    // A ping reads the room at once; the timer is the fallback while the
+    // socket is down and a slow safety read while it is up.
+    _rtFrames = client.frames.listen((frame) {
+      if (frame.liveId == widget.id && liveRoomPings.contains(frame.type)) {
+        unawaited(_poll());
+      }
+    });
+    _rtStatus = client.status.listen((_) => _arm());
     unawaited(_begin());
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    unawaited(_rtFrames?.cancel());
+    unawaited(_rtStatus?.cancel());
+    _leaveRoom?.call();
+    _detach?.call();
     unawaited(_watch?.cancel());
     super.dispose();
   }
@@ -103,13 +123,23 @@ class _GoLiveBroadcastScreenState extends ConsumerState<GoLiveBroadcastScreen> {
       if (ingest == null || !mounted) return;
       await _broadcast.start(ingest.publishUrl);
       await _goLive(repo);
-      final every = ref.read(liveRoomPollProvider);
-      if (every > Duration.zero) {
-        _timer = Timer.periodic(every, (_) => unawaited(_poll()));
-      }
+      _arm();
     } on Object catch (error) {
       if (mounted && isNoAccess(error)) setState(() => _denied = true);
     }
+  }
+
+  void _arm() {
+    _timer?.cancel();
+    _timer = null;
+    if (!_live || _ending || !mounted) return;
+    var every = ref.read(liveRoomPollProvider);
+    if (every <= Duration.zero) return;
+    const safety = Duration(seconds: 60);
+    if (ref.read(realtimeClientProvider).connected && every < safety) {
+      every = safety;
+    }
+    _timer = Timer.periodic(every, (_) => unawaited(_poll()));
   }
 
   /// Moves the stream to live once the media server reports the encoder.
