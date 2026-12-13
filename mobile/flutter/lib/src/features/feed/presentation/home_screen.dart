@@ -35,6 +35,7 @@ import 'package:apparule/src/features/feed/presentation/feed_page_layout.dart';
 import 'package:apparule/src/features/feed/presentation/feed_plate_providers.dart';
 import 'package:apparule/src/features/feed/presentation/home_feed_list_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/home_side_column.dart';
+import 'package:apparule/src/features/feed/presentation/not_interested.dart';
 import 'package:apparule/src/features/feed/presentation/post_feed_card.dart';
 import 'package:apparule/src/features/measurements/presentation/create_chooser.dart';
 import 'package:apparule/src/features/measurements/presentation/measure_nudge.dart';
@@ -173,9 +174,23 @@ class _HomeList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final feed = homeFeedWithoutBlocked(
-      ref.watch(homeFeedListProvider(tab)),
-      ref.watch(blockedAuthorsProvider),
+    final feed = withoutNotInterestedValue<HomeFeedPages>(
+      homeFeedWithoutBlocked(
+        ref.watch(homeFeedListProvider(tab)),
+        ref.watch(blockedAuthorsProvider),
+      ),
+      ref.watch(notInterestedPostsProvider),
+      (pages, hidden) => pages.copyWith(
+        items: withoutNotInterested<FeedItem>(
+          pages.items,
+          hidden,
+          (item) => switch (item) {
+            FeedPostItem(:final post) => post.id,
+            FeedReelItem(:final reel) => reel.id,
+            FeedSponsoredItem() => '',
+          },
+        ),
+      ),
     );
     final trayEntries = ref.watch(homeStoryTrayProvider).value;
     final hiddenAds = ref.watch(hiddenStoryAdsProvider);

@@ -23,6 +23,7 @@ import 'package:apparule/src/features/feed/presentation/comments_screen.dart'
     show showPostComments;
 import 'package:apparule/src/features/feed/presentation/engagement_actions.dart';
 import 'package:apparule/src/features/feed/presentation/feed_plate_providers.dart';
+import 'package:apparule/src/features/feed/presentation/not_interested.dart';
 import 'package:apparule/src/features/feed/presentation/post_engagement_overlay.dart';
 import 'package:apparule/src/features/feed/presentation/post_labels.dart';
 import 'package:apparule/src/features/feed/presentation/post_options_sheet.dart';
@@ -280,6 +281,8 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
                 onBoost: canBoost
                     ? () => unawaited(showBoostSheet(context, postId: post.id))
                     : null,
+                onNotInterested: () =>
+                    unawaited(hidePostNotInterested(context, ref, post.id)),
                 onDelete: viewer != null && viewer.owns(post.designer.username)
                     ? () => unawaited(_deletePost(post))
                     : null,
