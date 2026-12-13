@@ -12,6 +12,7 @@ import 'package:apparule/src/core/theme/theme_mode_controller.dart';
 import 'package:apparule/src/core/ui/adaptive/orientation_policy.dart';
 import 'package:apparule/src/core/ui/keyboard_dismiss.dart';
 import 'package:apparule/src/core/ui/splash_mark.dart';
+import 'package:apparule/src/core/ui/themed_system_bars.dart';
 import 'package:apparule/src/core/utils/format_locale.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/auth/data/parent_consent_status.dart';
@@ -146,7 +147,8 @@ class _ApparuleAppState extends ConsumerState<ApparuleApp> {
         locale: locale,
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        builder: _formatLocaleBuilder,
+        builder: (context, child) =>
+            ThemedSystemBars(child: _formatLocaleBuilder(context, child)),
         home: BootScreen(
           unreachable: unreachable && !restoring && _splashSettled,
         ),
@@ -164,13 +166,15 @@ class _ApparuleAppState extends ConsumerState<ApparuleApp> {
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         routerConfig: router,
-        builder: (context, child) => ParentConsentListener(
-          child: PushHost(
-            router: router,
-            child: AdaptiveHost(
+        builder: (context, child) => ThemedSystemBars(
+          child: ParentConsentListener(
+            child: PushHost(
               router: router,
-              child: KeyboardDismiss(
-                child: _formatLocaleBuilder(context, child),
+              child: AdaptiveHost(
+                router: router,
+                child: KeyboardDismiss(
+                  child: _formatLocaleBuilder(context, child),
+                ),
               ),
             ),
           ),
