@@ -126,19 +126,21 @@ Future<Map<String, int>> _launch(
   WidgetTester tester, {
   required Duration latency,
   required Map<String, Object?> me,
+  bool kept = true,
 }) async {
   SharedPreferences.setMockInitialValues(<String, Object>{
     'onboarding_seen': true,
   });
-  final persistence = InMemoryPersistenceService()
-    ..sessionToken = _token
-    ..keptSession = jsonEncode(<String, String?>{
+  final persistence = InMemoryPersistenceService()..sessionToken = _token;
+  if (kept) {
+    persistence.keptSession = jsonEncode(<String, String?>{
       'token': sha256.convert(utf8.encode(_token)).toString(),
       'uid': 'acct-1',
       'email': 'temi.adeyemi@example.com',
       'display_name': 'Temitope Adeyemi',
       'photo_url': null,
     });
+  }
   final network = _CountingNetwork(latency: latency, me: me);
   await tester.pumpWidget(
     ProviderScope(
@@ -200,6 +202,22 @@ void main() {
         tester,
         latency: latency,
         me: _me(displayName: 'Temi A.'),
+      );
+      for (final read in _launchReads) {
+        expect(counts[read], 1, reason: '$read in $counts');
+      }
+      expect(counts.entries.where((call) => call.value > 1), isEmpty);
+    });
+
+    // The first launch after an update: a token but no kept account, so the
+    // launch waits on the account before the gates read it.
+    testWidgets('a signed-in launch with no kept account reads each '
+        'resource once ($network)', (tester) async {
+      final counts = await _launch(
+        tester,
+        latency: latency,
+        me: _me(),
+        kept: false,
       );
       for (final read in _launchReads) {
         expect(counts[read], 1, reason: '$read in $counts');
