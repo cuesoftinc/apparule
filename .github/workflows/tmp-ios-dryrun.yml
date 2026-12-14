@@ -32,6 +32,7 @@ jobs:
           BUILD_NAME: 1.2.14
           BUILD_NUMBER: "9999"
           ASC_KEY_ID: DRYRUN
+          ASC_ISSUER_ID: DRYRUN
           ASC_KEY_P8: "-----BEGIN PRIVATE KEY-----"
         run: |
           sed -i '' 's/"\${auth\[@\]}" archive/CODE_SIGNING_ALLOWED=NO archive/' mobile/flutter/tool/store/ios_release.sh
