@@ -12,9 +12,8 @@ import 'adaptive_helpers.dart';
 /// detail pane, and a Settings route pushed over it (the Vault's "Download
 /// my data" link opens /settings/account) builds a second split. The two
 /// must not share a page's GlobalKey: a shared key throws a duplicate-key
-/// assertion and leaves a deactivated Scaffold registered with the
-/// messenger, so the export toast threw "Looking up a deactivated widget's
-/// ancestor".
+/// assertion and breaks the page, and the export toast must then show
+/// without "Looking up a deactivated widget's ancestor".
 void main() {
   testWidgets('a Settings route over Settings exports and toasts cleanly', (
     tester,

@@ -56,8 +56,9 @@ selectedSettingsPageProvider =
 /// Settings route, not per app: a Settings route pushed over Settings (the
 /// Vault's "Download my data" opens /settings/account over /settings) builds
 /// a second split, and a key the two shared threw a duplicate-key assertion
-/// that left a dead Scaffold registered with the messenger, so the page's
-/// next toast threw (N223).
+/// there. A Scaffold that tree breaks off stays registered with its
+/// messenger until disposed, the likely cause of the page's toast throwing
+/// "Looking up a deactivated widget's ancestor" (N223).
 class SettingsPageKeyScope extends StatefulWidget {
   const SettingsPageKeyScope({required this.child, super.key});
 

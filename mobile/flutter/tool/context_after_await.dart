@@ -42,9 +42,9 @@ final RegExp _ownContext = RegExp(
 /// without a `mounted` check. This finds what it does not see:
 /// - the lint switched off with an `ignore` comment, and
 /// - GlobalKeys held in a provider: two stacked routes that build the same
-///   key throw a duplicate-key assertion that leaves a dead Scaffold
-///   registered with its messenger, and the next toast on the live page
-///   throws "Looking up a deactivated widget's ancestor" (N223), and
+///   key throw a duplicate-key assertion, and a Scaffold the broken tree
+///   leaves registered with its messenger is the likely cause of a toast
+///   throwing "Looking up a deactivated widget's ancestor" (N223), and
 /// - a context used inside a callback that runs later (`.then`,
 ///   `.whenComplete`, `.catchError`, `.listen`, `Future.delayed`,
 ///   `Future.microtask`, `scheduleMicrotask`, `Timer`,
