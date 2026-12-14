@@ -53,6 +53,28 @@ def test_the_preview_follows_the_colour():
     assert red[0] > red[1] and green[1] > green[0]
 
 
+def test_the_cloths_cut_edges_are_outlined_so_a_panel_lying_flat_on_another_still_reads():
+    body_v, body_f = tube(15)
+    xs, ys = np.meshgrid(np.linspace(-10.0, 10.0, 21), np.linspace(60.0, 120.0, 61))
+    sheet = np.stack([xs.ravel(), ys.ravel(), np.full(xs.size, 20.0)], 1)  # a flat panel in front of the body, like a lapel on a jacket
+    k = np.arange(21 * 61).reshape(61, 21)[:-1, :-1].ravel()
+    faces = np.concatenate([np.stack([k, k + 1, k + 21], 1), np.stack([k + 1, k + 22, k + 21], 1)])
+    assert sum(len(e) for e in post3d.outline_edges(sheet, faces).values()) == 2 * (20 + 60)  # its four sides, nothing inside: it is flat
+    img = np.asarray(decode(post3d.preview_png(sheet, faces, body_v, body_f, "#d0d0d0", (240, 360)))).astype(int)
+    row = img[180, :, :3]  # across the middle of the panel
+    grey = row[(np.ptp(row, axis=1) < 8) & (img[180, :, 3] == 255)].sum(1)  # the panel's pixels, not the skin either side
+    assert len(grey) > 20 and grey.min() < 0.7 * np.median(grey)  # its side edges are drawn darker than the cloth between them
+
+
+def test_a_panel_folded_back_on_itself_is_outlined_along_its_fold_and_a_gentle_bend_is_not():
+    strip = np.array([[0.0, 0.0, 0.0], [0.0, 10.0, 0.0], [5.0, 0.0, 0.0], [5.0, 10.0, 0.0], [1.0, 0.0, 0.5], [1.0, 10.0, 0.5], [9.0, 0.0, 3.0], [9.0, 10.0, 3.0]])
+    folded = np.array([[0, 1, 2], [1, 3, 2], [2, 3, 4], [3, 5, 4]])  # the second pair of faces turned back over the first along x = 5, like a lapel
+    bent = np.array([[0, 1, 2], [1, 3, 2], [2, 3, 6], [3, 7, 6]])  # the second pair rising 20 degrees
+    fold = {e for es in post3d.outline_edges(strip, folded).values() for e in es}
+    assert (2, 3) in fold
+    assert (2, 3) not in {e for es in post3d.outline_edges(strip, bent).values() for e in es}
+
+
 class FakeDrape:
     def __init__(self):
         self.last_body = None
