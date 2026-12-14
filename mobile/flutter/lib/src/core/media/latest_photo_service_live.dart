@@ -1,7 +1,5 @@
-import 'dart:typed_data';
-
-import 'package:flutter/foundation.dart';
 import 'package:apparule/src/core/media/latest_photo_service.dart';
+import 'package:flutter/foundation.dart';
 import 'package:photo_manager/photo_manager.dart';
 
 /// The photo library through `photo_manager`, images only, on iOS. Android
