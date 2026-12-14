@@ -22,6 +22,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - The 3D body loads on iPhone, with one failure state and a skeleton frame while it loads.
 - Settings icons draw correctly again.
 - Onboarding no longer shows the old 3D body render.
+- The Reel camera opens on the first try, and you can delete your own Reel.
+- Body Capture shows dark status bar icons on its light page.
+- Measuring says it takes about a minute, which matches the real wait.
+- Locations no longer repeat a city (Benin City, Benin City).
+- Take Measurements reads your account again if the first read fails, and says so if it still can't.
 
 ### Security
 
