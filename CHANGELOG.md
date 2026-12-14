@@ -39,6 +39,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - The feed Sound Toggle stays clear of the floating tab bar.
 - The app draws its first screen without waiting for Datadog or the Low Power Mode check to start.
 - A signed-in relaunch opens on the saved account at once and checks the session behind it, instead of holding the splash for the network.
+- A signed-in launch reads the account, notifications, the measurement vault and the phone's push registration once each instead of up to six times, so Home loads sooner.
+- The sponsored card in the feed and stories reads the viewer and the campaigns in one database round trip instead of six.
 
 ## [1.2.14] - 2026-12-14
 
