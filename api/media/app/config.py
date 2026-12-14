@@ -45,6 +45,10 @@ class Settings(BaseSettings):
     # ratio; with no portrait template named every clip takes the landscape one.
     transcoder_template: str = "apparule-hls"
     transcoder_template_portrait: str = ""
+    # The same ladders with a 1080 rung on top, for a clip 1080 or more on its short edge; unset, every clip takes the
+    # template above (which tops out at 720).
+    transcoder_template_hd: str = ""
+    transcoder_template_portrait_hd: str = ""
     transcoder_raw_bucket: str = ""
     transcoder_hls_bucket: str = ""
     # The Pub/Sub push's OIDC account (the push subscription's service account); POST /internal/transcoder/events refuses any other.
@@ -62,8 +66,8 @@ class Settings(BaseSettings):
     transcode_timeout_seconds: float = 300.0
     # Reels are at most 20 s (ruling C64); a source past it is refused, not trimmed.
     reel_max_seconds: float = 20.0
-    # The top rung's short edge in pixels (720p); lower rungs are 480 and 360.
-    top_rung: int = 720
+    # The top rung's short edge in pixels (1080p, never above the clip's own); lower rungs are 720, 540 and 360.
+    top_rung: int = 1080
 
     contract_dir: str = "contract"
 

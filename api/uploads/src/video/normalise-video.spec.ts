@@ -5,6 +5,7 @@ import { ApiError } from "../errors/api-error";
 import {
   type ClipEdit,
   DEFAULT_VIDEO_LIMITS,
+  REEL_VIDEO_LIMITS,
   type FfmpegResult,
   normaliseVideo,
   type RunFfmpeg,
@@ -84,6 +85,42 @@ describe("normaliseVideo", () => {
       6_000_000_000,
     );
     expect(maxEdge * maxEdge).toBeLessThanOrEqual(1920 * 1080);
+    // A Reel's clip is up to 1080p: bounded on both sides, so even a square one fits the gate.
+    const reel = REEL_VIDEO_LIMITS;
+    const short = reel.maxShortEdge ?? reel.maxEdge;
+    expect(
+      reel.maxSeconds * reel.fps * reel.maxEdge * short,
+    ).toBeLessThanOrEqual(6_000_000_000);
+    expect(reel.maxEdge * short).toBeLessThanOrEqual(1920 * 1080);
+  });
+
+  it("encodes a served clip to be watched and a Reel's clip as the ladder's source", async () => {
+    const served: string[][] = [];
+    await normaliseVideo(
+      CLIP,
+      DEFAULT_VIDEO_LIMITS,
+      fake(ok(), ok({ outTimeUs: 5_900_000, frames: 177 }), served),
+    );
+    const story = served[0].join(" ");
+    expect(story).toContain(
+      "-preset medium -crf 26 -maxrate 2500k -bufsize 5000k -profile:v high -g 60",
+    );
+    expect(story).toContain("min(1280,iw)");
+    expect(story).toContain("-movflags +faststart");
+
+    const reel: string[][] = [];
+    await normaliseVideo(
+      CLIP,
+      REEL_VIDEO_LIMITS,
+      fake(ok(), ok({ outTimeUs: 5_900_000, frames: 177 }), reel),
+    );
+    const source = reel[0].join(" ");
+    expect(source).toContain(
+      "-preset veryfast -crf 18 -maxrate 12000k -bufsize 24000k -profile:v high",
+    );
+    expect(source).toContain(
+      "scale='if(gte(iw,ih),min(1920,iw),min(1080,iw))':'if(gte(iw,ih),min(1080,ih),min(1920,ih))'",
+    );
   });
 
   it("re-encodes to one bounded video stream and counts the length on the output", async () => {

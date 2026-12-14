@@ -295,3 +295,24 @@ async def test_the_clip_with_a_silent_track_is_the_one_copied_to_raw(store, monk
     gcp, api, blobs, *_ = build(store=store)
     await Worker(settings(), store, Sent(), gcp=gcp).on_request(msg, None)
     assert blobs.objects[(RAW, f"apparule/local/{msg['job_id']}/source")] == b"clip-with-silence"
+
+
+def test_a_clip_of_1080_or_more_takes_the_template_with_the_1080_rung():
+    from transcode.gcp import template_for
+
+    named = settings(
+        transcoder_template="r2-landscape",
+        transcoder_template_portrait="r2-portrait",
+        transcoder_template_hd="r2-landscape-1080",
+        transcoder_template_portrait_hd="r2-portrait-1080",
+    )
+
+    def clip(portrait: bool, short: int) -> Prepared:
+        return Prepared(b"", 1000, b"", None, portrait, short)
+
+    assert template_for(named, clip(True, 1080)) == "r2-portrait-1080"
+    assert template_for(named, clip(True, 720)) == "r2-portrait"
+    assert template_for(named, clip(False, 2160)) == "r2-landscape-1080"
+    assert template_for(named, clip(False, 1079)) == "r2-landscape"
+    # Without HD templates every clip keeps its shape's template.
+    assert template_for(settings(transcoder_template_portrait="p"), clip(True, 1080)) == "p"

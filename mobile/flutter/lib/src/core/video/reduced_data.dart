@@ -20,15 +20,21 @@ Future<bool> platformReducedData() async {
 }
 
 /// True while the platform's reduced-data setting is on; feed videos then
-/// show their poster with a play glyph and start on a tap. Read again each
-/// time the app comes back to the foreground.
+/// show their poster with a play glyph and start on a tap. Read once before
+/// the first frame ([prime]), so a cold start under Low Power Mode never
+/// autoplays, and again each time the app comes back to the foreground.
 class ReducedData extends Notifier<bool> with WidgetsBindingObserver {
+  static bool _primed = false;
+
+  /// Reads the setting before the app starts; bootstrap awaits it.
+  static Future<void> prime() async => _primed = await platformReducedData();
+
   @override
   bool build() {
     WidgetsBinding.instance.addObserver(this);
     ref.onDispose(() => WidgetsBinding.instance.removeObserver(this));
     unawaited(_read());
-    return false;
+    return _primed;
   }
 
   Future<void> _read() async {

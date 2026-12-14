@@ -157,7 +157,10 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
   /// at the first wide build, then kept as the window crosses 840.
   bool? _commentsOpen;
 
-  /// How far the playing clip is, 0 to 1; null while no clip runs.
+  /// How far the playing clip is, 0 to 1, from the player's own position;
+  /// null while no clip runs. The bar of a Reel with a clip follows only
+  /// this, so it holds while the clip loads or buffers and never counts on a
+  /// clock of its own.
   final ValueNotifier<double?> _videoProgress = ValueNotifier<double?>(null);
   final Set<String> _followed = <String>{};
   Timer? _toastTimer;
@@ -786,9 +789,14 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     );
   }
 
-  /// The next Reel's clip starts loading, paused, so the swipe lands on it.
+  /// The next Reel's clip starts loading, paused, so the swipe lands on it;
+  /// only once the current clip is playing, so the two never share the
+  /// connection while the one on screen is still loading.
   void _warmNext(List<Reel> reels) {
     if (MediaQuery.disableAnimationsOf(context)) return;
+    final current = reels[_index.clamp(0, reels.length - 1)];
+    final started = (_videoProgress.value ?? 0) > 0;
+    if (current.videoAsset != null && !started) return;
     final next = _index + 1;
     if (next >= reels.length) return;
     final url = _of(reels[next]).videoAsset;
@@ -870,7 +878,16 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
               paused: _held,
               muted: _muted,
               priority: 2,
-              onProgress: current ? (p) => _videoProgress.value = p : null,
+              // A Reel swiped away may report once more before it stops:
+              // only the Reel on screen moves the bar.
+              onProgress: current
+                  ? (p) {
+                      if (i != _index || !mounted) return;
+                      final first = (_videoProgress.value ?? 0) <= 0;
+                      _videoProgress.value = p;
+                      if (first && (p ?? 0) > 0) _warmNext(reels);
+                    }
+                  : null,
               playLabel: l10n.reelsVideoPlay,
               retryLabel: l10n.reelsVideoRetry,
             ),
@@ -896,7 +913,9 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
             paused: current && _held,
             progress: !current
                 ? 0
-                : (playing ? _videoProgress.value : null) ?? _play.value,
+                : playing
+                ? _videoProgress.value ?? 0
+                : _play.value,
             smoothProgress: playing,
             moreLabel: l10n.homeCaptionMore,
             followLabel: l10n.reelsFollow,

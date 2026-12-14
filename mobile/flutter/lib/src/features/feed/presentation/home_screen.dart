@@ -532,9 +532,6 @@ class _ReelFeedCard extends ConsumerStatefulWidget {
   ConsumerState<_ReelFeedCard> createState() => _ReelFeedCardState();
 }
 
-/// A feed Reel plays once this share of its card shows.
-const double _playsFrom = 0.5;
-
 class _ReelFeedCardState extends ConsumerState<_ReelFeedCard> {
   bool _hidden = false;
 
@@ -591,7 +588,7 @@ class _ReelFeedCardState extends ConsumerState<_ReelFeedCard> {
           video: ReelVideo(
             poster: seedMediaImage(reel.posterAsset),
             url: reel.videoAsset,
-            play: fraction >= _playsFrom,
+            play: fraction >= feedVideoPlaysFrom,
             muted: muted,
             priority: fraction,
             playLabel: l10n.reelsVideoPlay,

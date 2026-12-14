@@ -17,7 +17,7 @@ from app.config import Settings
 from kafka import topics
 from kafka.producer import Producer
 from storage import ObjectStore
-from transcode.ffmpeg import FAILED, UNSUPPORTED, prepare_clip
+from transcode.ffmpeg import FAILED, UNSUPPORTED, Prepared, prepare_clip
 
 log = logging.getLogger("media")
 
@@ -96,6 +96,19 @@ class GcsBlobs:
         await asyncio.to_thread(source.copy_blob, source.blob(src_key), self._client.bucket(dst_bucket), dst_key)
 
 
+# A clip whose short edge reaches this takes the template with a 1080 rung.
+HD_EDGE = 1080
+
+
+def template_for(settings: Settings, prepared: Prepared) -> str:
+    """The job template for a clip: portrait or landscape by its shape (the landscape one until a portrait one is
+    named), and the one with a 1080 rung when the clip is 1080 or more on its short edge and such a template is named."""
+    portrait = prepared.portrait and bool(settings.transcoder_template_portrait)
+    base = settings.transcoder_template_portrait if portrait else settings.transcoder_template
+    hd = settings.transcoder_template_portrait_hd if portrait else settings.transcoder_template_hd
+    return hd if hd and prepared.short_edge >= HD_EDGE else base
+
+
 def job_id_of(message: dict) -> str | None:
     """The job name in a Pub/Sub push body ({"message": {"data": base64 of the job notification}}), or None."""
     try:
@@ -134,9 +147,7 @@ class GcpTranscoder:
         labels = {"job_id": job, "post_id": msg["post_id"], "purpose": msg["purpose"], "duration_ms": str(duration)}
         if request_id:
             labels["request_id"] = request_id
-        template = self._settings.transcoder_template
-        if prepared.portrait and self._settings.transcoder_template_portrait:
-            template = self._settings.transcoder_template_portrait
+        template = template_for(self._settings, prepared)
         name = await self._api.create_job(template, f"gs://{raw}/{source}", f"gs://{hls}/{self._work_prefix(job)}", labels)
         log.info("transcode submitted", extra={"step": "transcode", "job_id": job, "provider_job": name})
         return name

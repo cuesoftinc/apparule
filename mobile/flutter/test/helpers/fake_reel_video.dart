@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:apparule/src/core/video/reel_video_controller.dart';
 import 'package:flutter/widgets.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
@@ -5,11 +7,17 @@ import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 /// A player that records what the video part asks of it.
 class FakeReelVideoController extends ValueNotifier<ReelVideoValue>
     implements ReelVideoController {
-  FakeReelVideoController(this.url, {this.failInitialize = false})
-    : super(const ReelVideoValue());
+  FakeReelVideoController(
+    this.url, {
+    this.failInitialize = false,
+    this.opening,
+  }) : super(const ReelVideoValue());
 
   final Uri url;
   final bool failInitialize;
+
+  /// When set, the clip stays loading until it completes (a slow network).
+  final Future<void>? opening;
   bool disposed = false;
   bool looping = false;
   double volume = 1;
@@ -21,6 +29,7 @@ class FakeReelVideoController extends ValueNotifier<ReelVideoValue>
   @override
   Future<void> initialize({bool audio = false}) async {
     if (failInitialize) throw StateError('cannot open $url');
+    if (opening != null) await opening;
     value = value.copyWith(
       initialized: true,
       duration: const Duration(seconds: 5),
@@ -73,10 +82,17 @@ class FakeReelVideos {
   /// Players whose URL holds one of these open with an error.
   final List<String> failing = <String>[];
 
+  /// While set, new players stay loading until it completes.
+  Completer<void>? slow;
+
   ReelVideoController make(Uri url) {
     final failing = this.failing.any(url.toString().contains);
     if (failing) this.failing.clear();
-    final c = FakeReelVideoController(url, failInitialize: failing);
+    final c = FakeReelVideoController(
+      url,
+      failInitialize: failing,
+      opening: slow?.future,
+    );
     created.add(c);
     return c;
   }

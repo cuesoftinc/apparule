@@ -41,7 +41,21 @@ export interface VideoLimits {
   maxSeconds: number;
   /** Long edge in pixels; smaller clips are never enlarged. */
   maxEdge: number;
+  /**
+   * Short edge in pixels, when the long edge alone would let a square clip
+   * past the gate's VIDEO_MAX_PIXELS (1920 x 1080); absent, the long edge
+   * bounds both sides.
+   */
+  maxShortEdge?: number;
   fps: number;
+  /**
+   * How the clip is encoded: x264's CRF (lower keeps more), its preset and
+   * profile, and the most the video may spend (the VBV cap on the CRF, in
+   * kbit/s). A clip that is served as it is (a story, an ad) is encoded to be
+   * watched; a Reel's is the source of its HLS ladder (api/media), so it keeps
+   * nearly everything and the ladder does the compressing.
+   */
+  encode: VideoEncode;
   /** Pixels in one source picture; the decoder stops at a bigger one (8K UHD). */
   maxInputPixels: number;
   /** The largest output ffmpeg may write; api/moderation's MAX_VIDEO_BYTES. */
@@ -55,16 +69,45 @@ export interface VideoLimits {
   sandbox: SandboxMode;
 }
 
+export interface VideoEncode {
+  crf: number;
+  preset: string;
+  profile: "main" | "high";
+  maxrateKbps: number;
+}
+
+/**
+ * A clip served as it is, a story or an ad: 720p, CRF 26 at x264's medium
+ * preset in High profile, capped at 2.5 Mbit/s, a keyframe every 2 s. On the
+ * December 2026 sample it scored VMAF 85.3 against 79.1 for the CRF 26
+ * veryfast Main encode it replaced, at 26 percent more bytes.
+ */
 export const DEFAULT_VIDEO_LIMITS: VideoLimits = {
   maxSeconds: 120,
   maxEdge: 1280,
   fps: 30,
+  encode: { crf: 26, preset: "medium", profile: "high", maxrateKbps: 2_500 },
   maxInputPixels: 7680 * 4320,
   maxOutputBytes: 100 * 1024 * 1024,
   timeoutMs: 120_000,
   caps: { memoryBytes: 4 * 1024 ** 3, cpuSeconds: 300 },
   ffmpeg: "ffmpeg",
   sandbox: "bwrap",
+};
+
+/**
+ * A Reel's clip, the source api/media cuts its HLS ladder from (1080p down to
+ * 360p): up to 1080p, CRF 18 (VMAF 97.5 against the original on the December
+ * 2026 sample), so the ladder starts from what was filmed, not from a lossy
+ * copy. veryfast keeps a 20 s clip quick on one CPU; the bytes are spent
+ * once, on the way in.
+ */
+export const REEL_VIDEO_LIMITS: VideoLimits = {
+  ...DEFAULT_VIDEO_LIMITS,
+  maxSeconds: 20,
+  maxEdge: 1920,
+  maxShortEdge: 1080,
+  encode: { crf: 18, preset: "veryfast", profile: "high", maxrateKbps: 12_000 },
 };
 
 /** The part of the clip the person kept and the still they chose, in seconds. */
@@ -229,6 +272,12 @@ const keptPart = (edit: ClipEdit, limits: VideoLimits) => {
 const badEdit = () =>
   new ApiError(422, "invalid_clip_edit", "That trim can't be used");
 
+/** The scale box: `edge` square, or `edge` by `short` turned to the clip's orientation. */
+const fit = (edge: number, short?: number): string =>
+  short === undefined
+    ? `scale='min(${edge},iw)':'min(${edge},ih)'`
+    : `scale='if(gte(iw,ih),min(${edge},iw),min(${short},iw))':'if(gte(iw,ih),min(${short},ih),min(${edge},ih))'`;
+
 export const normaliseVideo = async (
   input: Buffer,
   limits: VideoLimits = DEFAULT_VIDEO_LIMITS,
@@ -311,6 +360,7 @@ export const normaliseVideo = async (
   try {
     await writeFile(source, input);
     const edge = limits.maxEdge;
+    const { encode } = limits;
     const encoded = await execute([
       ...common,
       ...(kept.start > 0 ? ["-ss", kept.start.toFixed(3)] : []),
@@ -329,15 +379,21 @@ export const normaliseVideo = async (
       "-map_chapters",
       "-1",
       "-vf",
-      `scale='min(${edge},iw)':'min(${edge},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2,fps=${limits.fps}`,
+      `${fit(edge, limits.maxShortEdge)}:force_original_aspect_ratio=decrease:force_divisible_by=2,fps=${limits.fps}`,
       "-c:v",
       "libx264",
       "-preset",
-      "veryfast",
+      encode.preset,
       "-crf",
-      "26",
+      String(encode.crf),
+      "-maxrate",
+      `${encode.maxrateKbps}k`,
+      "-bufsize",
+      `${2 * encode.maxrateKbps}k`,
       "-profile:v",
-      "main",
+      encode.profile,
+      "-g",
+      String(2 * limits.fps),
       "-pix_fmt",
       "yuv420p",
       "-c:a",

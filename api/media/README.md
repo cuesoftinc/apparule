@@ -13,13 +13,16 @@ with a pointer to the ladder.
 
 The clip arrives already re-encoded by `api/uploads` (H.264, original audio as AAC, at most
 20 s: ruling C64). The ffmpeg adapter (`TRANSCODER=ffmpeg`, compose and
-self-host) makes a master playlist, rungs at a 720 short edge (never enlarged)
-then 480 and 360, 2 s segments, and `poster.jpg` (the still the person chose, when the job carries one),
+self-host) makes the r2 ladder (`transcode/ffmpeg.py` LADDER, mirrored by the cuesoft-iac job templates): H.264 High
+at CRF 21 capped per rung, rungs at a 1080, 720, 540 and 360 short edge (never enlarged), a keyframe every 2 s and 2 s
+segments, the master playlist leading with the 540 rung (players start on the first variant), every name prefixed `r2`,
+and `poster.jpg` (the still the person chose, when the job carries one),
 under
 `<prefix>/media/video/<post id>/`. The cloud edition (`TRANSCODER=gcp`) answers the same events
 with the Google Transcoder API: the clip is copied to `TRANSCODER_RAW_BUCKET`, a job from the template `TRANSCODER_TEMPLATE`
 writes to `TRANSCODER_HLS_BUCKET` and reports to Pub/Sub, whose push `POST /internal/transcoder/events` (a Google OIDC token
-of `TRANSCODER_PUSH_ACCOUNT` for `INTERNAL_AUDIENCE`) makes the worker copy the ladder to `media/video/` and answer. The poster (the chosen cover, else one ffmpeg still) and the duration come from one read of the clip when the job is submitted; that read also adds a silent AAC track to a clip without sound (the template ladder carries audio, and a job on a silent clip fails as AudioMissing) and starts a portrait clip from `TRANSCODER_TEMPLATE_PORTRAIT` (rungs sized by width) when it is set, else from `TRANSCODER_TEMPLATE` (rungs sized by height). A source outside this environment's prefix, or
+of `TRANSCODER_PUSH_ACCOUNT` for `INTERNAL_AUDIENCE`) makes the worker copy the ladder to `media/video/` and answer. The poster (the chosen cover, else one ffmpeg still) and the duration come from one read of the clip when the job is submitted; that read also adds a silent AAC track to a clip without sound (the template ladder carries audio, and a job on a silent clip fails as AudioMissing) and starts a portrait clip from `TRANSCODER_TEMPLATE_PORTRAIT` (rungs sized by width) when it is set, else from `TRANSCODER_TEMPLATE` (rungs sized by height); a clip 1080 or more on its
+short edge takes `TRANSCODER_TEMPLATE_HD` or `TRANSCODER_TEMPLATE_PORTRAIT_HD` (the same ladder with a 1080 rung) when set. A source outside this environment's prefix, or
 an output outside `media/video/`, is refused unread. Stories are not
 transcoded: the re-encoded clip is the story.
 
@@ -37,6 +40,13 @@ tests/             pytest suite (real ffmpeg for the ladder tests)
 
 `make verify-media` tests and lints it; `make check-video-pipeline` posts a real
 clip through the running stack and plays the ladder.
+
+## Re-encoding existing Reels
+
+`backfill.py` moves Reels made before the r2 ladder onto it, from each Reel's own source clip, writing the new files
+beside the old ones and `master.m3u8` last, so playback switches in one write and nothing in the database changes. It
+is a dry run unless given `--apply`; `--prune --apply` later deletes the old ladder's files. The module docstring has
+the staging and production commands.
 
 ## Scale to zero (R75)
 
