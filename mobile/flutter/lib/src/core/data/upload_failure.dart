@@ -241,3 +241,41 @@ bool gateStartingAnswer(DioException error) {
     details is Map ? details : null,
   );
 }
+
+/// The cold-start loop of the media and capture uploads: sends again while
+/// the safety check starts ([gateStartingAnswer]) every [retry] until [wait]
+/// has passed since the first send; then the refusal stands. [send] calls
+/// `progressed` on each progress event; once a try has gone [holdLine] with
+/// no progress and no answer, the gateway is holding it while the check
+/// starts, and [onSafetyCheckStarting] fires before any refusal comes back.
+Future<void> throughColdStart(
+  Future<void> Function(void Function() progressed) send,
+  void Function()? onSafetyCheckStarting, {
+  required Duration wait,
+  required Duration retry,
+  required Duration holdLine,
+}) async {
+  final deadline = DateTime.now().add(wait);
+  for (;;) {
+    Timer? hold;
+    void progressed() {
+      hold?.cancel();
+      if (onSafetyCheckStarting != null) {
+        hold = Timer(holdLine, onSafetyCheckStarting);
+      }
+    }
+
+    try {
+      progressed();
+      await send(progressed);
+      return;
+    } on DioException catch (error) {
+      if (!gateStartingAnswer(error)) rethrow;
+      if (DateTime.now().add(retry).isAfter(deadline)) rethrow;
+      onSafetyCheckStarting?.call();
+      await Future<void>.delayed(retry);
+    } finally {
+      hold?.cancel();
+    }
+  }
+}

@@ -106,7 +106,11 @@ export const postsRepo = {
       });
       const upload = batch.upload!;
       await throughColdStart(
-        () => uploadWithTicket(upload, [["images", image]], options.onProgress),
+        (sent) =>
+          uploadWithTicket(upload, [["images", image]], (fraction) => {
+            sent();
+            options.onProgress?.(fraction);
+          }),
         options.onSafetyCheckStarting,
       );
       options.onChecking?.();
@@ -125,11 +129,14 @@ export const postsRepo = {
     form.set("kind", kind);
     if (options.durationMs) form.set("duration_ms", String(options.durationMs));
     const uploaded = await throughColdStart(
-      () =>
+      (sent) =>
         apiFetch<{ id: string; url: string }>("/v1/media", {
           method: "POST",
           body: form,
-          onUploadProgress: options.onProgress,
+          onUploadProgress: (fraction) => {
+            sent();
+            options.onProgress?.(fraction);
+          },
         }),
       options.onSafetyCheckStarting,
     );

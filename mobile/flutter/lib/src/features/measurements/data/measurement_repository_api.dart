@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:apparule/src/core/data/api_json.dart' show fetchPage;
 import 'package:apparule/src/core/data/upload_failure.dart'
-    show gateStartingAnswer;
+    show gateStartingAnswer, throughColdStart;
 import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/ui/qc_hint_chip.dart';
 import 'package:apparule/src/core/utils/capture_pose.dart';
@@ -37,6 +37,7 @@ class MeasurementRepositoryApi implements MeasurementRepository {
     this.processingTimeout = const Duration(seconds: 200),
     this.safetyWait = const Duration(seconds: 240),
     this.safetyRetry = const Duration(seconds: 15),
+    this.safetyHoldLine = const Duration(seconds: 15),
     this.networkRetries = const <Duration>[
       Duration(seconds: 1),
       Duration(seconds: 2),
@@ -83,6 +84,10 @@ class MeasurementRepositoryApi implements MeasurementRepository {
   /// the ticket's five minutes; after that the refusal stands.
   final Duration safetyWait;
   final Duration safetyRetry;
+
+  /// A capture that has sent nothing new for this long is held by the
+  /// gateway while the safety check starts, so the starting line shows.
+  final Duration safetyHoldLine;
 
   /// A lost connection sends the capture again with the same key after each
   /// of these waits (flows/vault.md §1: three tries with backoff); then the
@@ -355,29 +360,23 @@ class MeasurementRepositoryApi implements MeasurementRepository {
     CapturePhoto front,
     CapturePhoto side,
     void Function()? onSafetyCheckStarting,
-  ) async {
-    final deadline = DateTime.now().add(safetyWait);
-    for (;;) {
-      try {
-        await _uploadDio.postUri<void>(
-          _uploadUri(upload['url'] as String),
-          data: FormData.fromMap(<String, Object?>{
-            'image_front': _part(front, 'image_front'),
-            'image_side': _part(side, 'image_side'),
-          }),
-          options: Options(
-            headers: <String, Object?>{'Upload-Ticket': upload['ticket']},
-          ),
-        );
-        return;
-      } on DioException catch (error) {
-        if (!gateStartingAnswer(error)) rethrow;
-        if (DateTime.now().add(safetyRetry).isAfter(deadline)) rethrow;
-        onSafetyCheckStarting?.call();
-        await Future<void>.delayed(safetyRetry);
-      }
-    }
-  }
+  ) => throughColdStart(
+    (progressed) => _uploadDio.postUri<void>(
+      _uploadUri(upload['url'] as String),
+      data: FormData.fromMap(<String, Object?>{
+        'image_front': _part(front, 'image_front'),
+        'image_side': _part(side, 'image_side'),
+      }),
+      options: Options(
+        headers: <String, Object?>{'Upload-Ticket': upload['ticket']},
+      ),
+      onSendProgress: (_, _) => progressed(),
+    ),
+    onSafetyCheckStarting,
+    wait: safetyWait,
+    retry: safetyRetry,
+    holdLine: safetyHoldLine,
+  );
 
   static String? _errorMessage(DioException error) {
     final data = error.response?.data;

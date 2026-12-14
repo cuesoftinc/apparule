@@ -116,10 +116,11 @@ export const messagesRepo = {
     const upload = batch.upload!;
     const field = upload.fields[0] ?? "images";
     await throughColdStart(
-      () =>
+      (sent) =>
         uploadWithTicket(
           upload,
           files.map((f) => [field, f]),
+          sent,
         ),
       onSafetyCheckStarting,
     );

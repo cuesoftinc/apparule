@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api";
 import {
+  SAFETY_HOLD_LINE_MS,
   SAFETY_RETRY_MS,
   SAFETY_WAIT_MS,
   isSafetyCheckUnavailable,
@@ -53,6 +54,27 @@ describe("cold start", () => {
     const done = throughColdStart(send);
     await vi.advanceTimersByTimeAsync(SAFETY_RETRY_MS);
     await expect(done).resolves.toBe("stored");
+  });
+
+  it("says the check is starting while the gateway holds a sent try", async () => {
+    vi.useFakeTimers();
+    const starting = vi.fn();
+    const done = throughColdStart(
+      (sent) =>
+        new Promise<string>((resolve) => {
+          // Bytes flow for 20 s, then the gateway holds the answer.
+          for (let s = 1; s <= 20; s++) setTimeout(sent, s * 1_000);
+          setTimeout(() => resolve("stored"), 90_000);
+        }),
+      starting,
+    );
+    await vi.advanceTimersByTimeAsync(20_000 + SAFETY_HOLD_LINE_MS - 1);
+    expect(starting).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(starting).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(90_000);
+    await expect(done).resolves.toBe("stored");
+    expect(starting).toHaveBeenCalledTimes(1);
   });
 });
 

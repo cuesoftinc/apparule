@@ -60,4 +60,22 @@ void main() {
       isFalse,
     );
   });
+
+  test('a try the gateway holds says the check is starting', () async {
+    var starting = 0;
+    await throughColdStart(
+      (progressed) async {
+        for (var i = 0; i < 3; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          progressed();
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 150));
+      },
+      () => starting++,
+      wait: const Duration(seconds: 5),
+      retry: Duration.zero,
+      holdLine: const Duration(milliseconds: 80),
+    );
+    expect(starting, 1);
+  });
 }

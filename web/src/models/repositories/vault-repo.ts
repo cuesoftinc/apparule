@@ -118,7 +118,7 @@ async function captureOnBackend(
   if (started.upload) {
     const upload = started.upload;
     await throughColdStart(
-      () => uploadWithTicket(upload, files),
+      (sent) => uploadWithTicket(upload, files, sent),
       onSafetyCheckStarting,
     );
   }

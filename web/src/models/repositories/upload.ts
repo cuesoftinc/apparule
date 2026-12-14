@@ -68,16 +68,38 @@ export function warmUploadGate(): void {
   void apiFetch<unknown>("/v1/media/warm", { method: "POST" }).catch(() => {});
 }
 
-/** Sends again while the safety check starts, up to SAFETY_WAIT_MS after the first send; then it fails with a 503 that says so. */
+/**
+ * A try that has sent nothing new for this long is held by the gateway while
+ * the safety check starts (a warm check answers in about a second), so the
+ * waiting line shows before any refusal comes back.
+ */
+export const SAFETY_HOLD_LINE_MS = 15_000;
+
+/**
+ * Sends again while the safety check starts, up to SAFETY_WAIT_MS after the
+ * first send; then it fails with a 503 that says so. `send` gets a `sent`
+ * callback to report upload progress: the starting line shows once a try has
+ * gone SAFETY_HOLD_LINE_MS with no progress and no answer.
+ */
 export async function throughColdStart<T>(
-  send: () => Promise<T>,
+  send: (sent: () => void) => Promise<T>,
   onSafetyCheckStarting?: () => void,
 ): Promise<T> {
   const deadline = Date.now() + SAFETY_WAIT_MS;
   for (;;) {
+    let hold: ReturnType<typeof setTimeout> | undefined;
+    const sent = () => {
+      clearTimeout(hold);
+      if (onSafetyCheckStarting)
+        hold = setTimeout(onSafetyCheckStarting, SAFETY_HOLD_LINE_MS);
+    };
     try {
-      return await send();
+      sent();
+      const answer = await send(sent);
+      clearTimeout(hold);
+      return answer;
     } catch (error) {
+      clearTimeout(hold);
       if (!isSafetyCheckUnavailable(error)) throw error;
       if (Date.now() + SAFETY_RETRY_MS > deadline) {
         throw error instanceof ApiError ? error : safetyCheckSilent();
