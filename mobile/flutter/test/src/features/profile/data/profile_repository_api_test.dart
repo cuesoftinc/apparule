@@ -206,6 +206,18 @@ void main() {
     );
   });
 
+  test('skipping the body step records the skip and chooses no '
+      'body', () async {
+    final rig = RecordingDio((options, body) => jsonReply(200, _account));
+
+    await ProfileRepositoryApi(dio: rig.dio).skipBodyStep();
+
+    expect(rig.requests.single.options.method, 'PATCH');
+    expect(jsonDecode(rig.requests.single.body), <String, Object?>{
+      'body_step_skipped': true,
+    });
+  });
+
   test('the body choice is read from the account and goes through '
       'PATCH', () async {
     final rig = RecordingDio(

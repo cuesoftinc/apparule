@@ -178,7 +178,9 @@ type MePatch struct {
 	MeasurementTemplate *string          `json:"measurement_template"`
 	TemplateSet         bool             `json:"-"`
 	BodyChoice          *string          `json:"body_choice"`
-	MeasurementUnit     *string          `json:"measurement_unit"`
+	// BodyStepSkipped true ends the body step of onboarding without a choice.
+	BodyStepSkipped *bool   `json:"body_step_skipped"`
+	MeasurementUnit *string `json:"measurement_unit"`
 	// AvatarMediaID is an avatar upload of the caller's; AvatarSet with it nil removes the photo.
 	AvatarMediaID *string `json:"avatar_media_id"`
 	AvatarSet     bool    `json:"-"`
@@ -343,6 +345,12 @@ func (s *Services) UpdateMe(ctx context.Context, p *Principal, in MePatch) (*mod
 				return invalid("body_choice must be women, men or neutral")
 			}
 			patch.BodyChoice = in.BodyChoice
+		}
+		if in.BodyStepSkipped != nil {
+			if !*in.BodyStepSkipped {
+				return invalid("body_step_skipped can only be true")
+			}
+			patch.SkipBodyStep = true
 		}
 		if in.MeasurementUnit != nil {
 			unit, err := normalizeUnit(*in.MeasurementUnit)

@@ -575,7 +575,10 @@ func captureLogs(w io.Writer) func() {
 func TestAPortraitIsMadeFromTheFrontPhotoOnlyAndNeverTheBody(t *testing.T) {
 	e := renderSetup(t)
 	v := e.viewer
-	portrait := func(method string) srReply { return e.call(t, v, method, "/api/v1/me/measure/portrait", nil) }
+	// This app asks which body to show when the API needs it.
+	portrait := func(method string) srReply {
+		return e.call(t, v, method, "/api/v1/me/measure/portrait", nil, capability.HandlesHeader, capability.AnswerBodyChoiceRequired)
+	}
 
 	if r := e.call(t, nil, "POST", "/api/v1/me/measure/portrait", nil); r.Status != 401 {
 		t.Fatalf("signed out: %d", r.Status)
@@ -685,6 +688,31 @@ func TestAPortraitIsMadeFromTheFrontPhotoOnlyAndNeverTheBody(t *testing.T) {
 	}
 	if r := portrait("DELETE"); r.Status != 204 || e.store.objects[key] != nil || strings.TrimSpace(string(portrait("GET").Raw)) != "null" {
 		t.Fatalf("delete: %d", r.Status)
+	}
+}
+
+// An app built before the body question (no X-Apparule-Handles) is never
+// answered 409 body_choice_required, which it could not act on: it keeps the
+// older portrait, dressed for the measurement set (else the women's set).
+func TestAnAppThatCannotAskWhichBodyKeepsTheGuessedPortrait(t *testing.T) {
+	e := renderSetup(t)
+	v := e.viewer
+	e.vaultSession(t, v, "apparule/test/captures/portrait-front.jpg")
+	e.call(t, v, "PUT", "/api/v1/me/try-on-consent", map[string]any{"try_on_photo_consent": true})
+	e.exec(t, `UPDATE customer SET measurement_template = 'men' WHERE id = $1`, v.SelfCustomerID)
+
+	if r := e.call(t, v, "POST", "/api/v1/me/measure/portrait", nil, capability.HandlesHeader, "something_else, "+capability.AnswerBodyChoiceRequired); r.Status != 409 || r.errCode(t) != "body_choice_required" {
+		t.Fatalf("an app that asks: %d %s", r.Status, r.Raw)
+	}
+	r := e.call(t, v, "POST", "/api/v1/me/measure/portrait", nil)
+	if r.Status != 202 || r.json(t)["status"] != "rendering" {
+		t.Fatalf("an older app: %d %s", r.Status, r.Raw)
+	}
+	if ev := e.outbox(t, kafka.EventTryOnRenderRequested); len(ev) != 1 || ev[0]["wearer"] != "male" {
+		t.Fatalf("an older app's portrait: %v", ev)
+	}
+	if n := e.scalar(t, `SELECT count(*) FROM account WHERE id = $1 AND body_choice IS NOT NULL`, v.AccountID); n != 0 {
+		t.Fatal("the portrait chose a body for the account")
 	}
 }
 

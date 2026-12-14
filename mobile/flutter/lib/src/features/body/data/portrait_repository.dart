@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository.dart'
     show
         ConsentRequiredError,
@@ -66,13 +67,20 @@ class PortraitRepositoryApi implements PortraitRepository {
   });
 
   /// 200 with the picture, 202 while it is made. A 409 `no_person` is
-  /// [NoPersonError], a 409 `consent_required` is [ConsentRequiredError] and
-  /// a 503 `capability_unavailable` is [RenderUnavailableError].
+  /// [NoPersonError], a 409 `consent_required` is [ConsentRequiredError], a
+  /// 409 `body_choice_required` is [BodyChoiceRequiredError] (asked for with
+  /// [handlesHeader]: this app asks which body to show) and a 503
+  /// `capability_unavailable` is [RenderUnavailableError].
   @override
   Future<TryOnRender> render() async {
     try {
       final response = await mapApiErrors(
-        () => _dio.post<Map<String, dynamic>>(portraitPath),
+        () => _dio.post<Map<String, dynamic>>(
+          portraitPath,
+          options: Options(
+            headers: <String, String>{handlesHeader: 'body_choice_required'},
+          ),
+        ),
       );
       final render = tryOnRenderFromJson(response.data);
       if (render == null) throw StateError('portrait without a picture');

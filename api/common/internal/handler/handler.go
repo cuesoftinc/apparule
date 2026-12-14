@@ -64,6 +64,8 @@ func (h *Handlers) UpdateMe(w http.ResponseWriter, r *http.Request) {
 			err = json.Unmarshal(v, &in.MeasurementUnit)
 		case "body_choice":
 			err = json.Unmarshal(v, &in.BodyChoice)
+		case "body_step_skipped":
+			err = json.Unmarshal(v, &in.BodyStepSkipped)
 		case "avatar_media_id":
 			in.AvatarSet = true
 			err = json.Unmarshal(v, &in.AvatarMediaID)

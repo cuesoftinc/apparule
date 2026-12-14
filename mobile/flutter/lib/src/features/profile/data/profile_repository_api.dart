@@ -89,6 +89,10 @@ class ProfileRepositoryApi implements ProfileRepository {
       _patch(<String, Object?>{'body_choice': choice.name});
 
   @override
+  Future<void> skipBodyStep() =>
+      _patch(<String, Object?>{'body_step_skipped': true});
+
+  @override
   Future<String?> measurementUnit() async {
     final response = await _dio.get<Map<String, dynamic>>('/api/v1/me');
     final unit = response.data?['measurement_unit'];

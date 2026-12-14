@@ -23,7 +23,11 @@ describe("portraitRepo", () => {
       image_url: "/p.jpg",
       person_kind: "photo",
     });
-    expect(spy.mock.calls[0]![1]).toMatchObject({ method: "POST" });
+    expect(spy.mock.calls[0]![1]).toMatchObject({
+      method: "POST",
+      // The web asks which body to show, so the API may answer that it must.
+      headers: { "X-Apparule-Handles": "body_choice_required" },
+    });
     fetchOnce({ status: "rendering" }, 202);
     expect(await portraitRepo.render()).toEqual({ status: "rendering" });
   });

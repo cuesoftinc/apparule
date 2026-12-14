@@ -25,7 +25,9 @@ class AgeConsentRepositoryApi implements AgeConsentRepository {
   Future<bool> bodyOwed() => mapApiErrors(() async {
     final response = await _dio.get<Map<String, dynamic>>('/api/v1/me');
     final me = response.data;
-    return me?['age_band'] == '18_plus' && me?['body_chosen'] == false;
+    return me?['age_band'] == '18_plus' &&
+        me?['body_chosen'] == false &&
+        me?['body_step_done'] != true;
   });
 
   @override
