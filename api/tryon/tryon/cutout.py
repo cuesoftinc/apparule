@@ -62,13 +62,18 @@ def _people(mask: np.ndarray) -> np.ndarray | None:
 
 
 def _without_floor(person: np.ndarray, rgb: np.ndarray) -> np.ndarray:
-    """The person without the floor and its shadow under the feet: the grey, unsaturated pixels of the lowest tenth."""
+    """The person without the floor and its shadow under the feet: the grey, unsaturated pixels of the lowest tenth that lie below the person's
+    lowest coloured pixel (a foot, a shoe) in their column. Grey clothing over the feet (the women's grey leggings) is above it and stays."""
     rows = np.flatnonzero(person.any(axis=1))
     top, bottom = rows[0], rows[-1]
     band = np.zeros_like(person)
     band[int(bottom - FEET_BAND * (bottom - top)) : bottom + 1] = True
     chroma = rgb.max(axis=2) - rgb.min(axis=2)
-    return person & ~(band & (chroma < GREY_CHROMA))
+    grey = band & (chroma < GREY_CHROMA)
+    coloured = person & band & ~grey
+    row = np.arange(person.shape[0])[:, None]
+    lowest = np.where(coloured, row, -1).max(axis=0)  # -1 in a column with nothing coloured: all its grey is floor
+    return person & ~(grey & (row > lowest[None, :]))
 
 
 def _inner_colours(rgb: np.ndarray, person: np.ndarray) -> np.ndarray:
