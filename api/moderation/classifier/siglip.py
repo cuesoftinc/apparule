@@ -18,8 +18,10 @@ FASHION_REFUSE_MAX and UNSAFE_REFUSE_MIN, which `create` insists are the
 calibrated values.
 """
 
+import logging
 import os
 import sys
+import time
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
@@ -137,6 +139,8 @@ def forbid_hub_calls() -> None:
         hub.HF_HUB_OFFLINE = True
 
 
+log = logging.getLogger("moderation")
+
 # The side of the blank frame warm_up scores once; the processors resize every frame to the models' own input.
 WARM_FRAME_PX = 256
 
@@ -158,17 +162,33 @@ class SiglipClassifier:
         self._loaded = False
 
     def warm_up(self) -> None:
-        self._load()
+        phases: dict[str, int] = {}
+        self._load(phases)
         # The first image through the models pages their weights in and builds the kernels: on staging (14 Dec
         # 2026) the first /v1/moderate after a start took 19.7 s against about 1 s warm, holding the one classify
         # slot past uploads' 10 s wait and the queue's 8 s, so the upload and its neighbour both failed with 503.
         # Paying it here, under the startup CPU boost and before the instance takes traffic, keeps it off them.
+        started = time.monotonic()
         self.classify([np.zeros((WARM_FRAME_PX, WARM_FRAME_PX, 3), np.uint8)])
+        phases["warm_inference_ms"] = round((time.monotonic() - started) * 1000)
+        # A cold start's share by phase (14 Dec 2026 on staging: about 34 s to here, 11 s of weights, 43 s of
+        # prompts and the warm inference together), so the next one shows where its minutes go.
+        log.info("classifier warm", extra={"step": "warm_up", **phases})
 
-    def _load(self) -> None:
+    def _load(self, phases: dict[str, int] | None = None) -> None:
+        phases = {} if phases is None else phases
+        mark = time.monotonic()
+
+        def lap(name: str) -> None:
+            nonlocal mark
+            now = time.monotonic()
+            phases[name] = round((now - mark) * 1000)
+            mark = now
+
         import torch
         from transformers import AutoImageProcessor, AutoModel, AutoModelForImageClassification, AutoProcessor
 
+        lap("import_ms")
         torch.set_num_threads(self.threads)
         where = {"cache_dir": self.cache_dir, "local_files_only": self.offline}
         self.torch = torch
@@ -180,11 +200,13 @@ class SiglipClassifier:
         if "nsfw" not in labels:
             raise RuntimeError("the safety classifier has no 'nsfw' label")
         self.nsfw_index = labels["nsfw"]
+        lap("weights_ms")
         with torch.no_grad():
             self.fashion_text = self._text(FASHION_PROMPTS)
             self.non_fashion_text = self._text(NON_FASHION_PROMPTS)
             self.reference_text = self._text(SAFE_REFERENCE)
             self.safety_text = {name: self._text(prompts) for name, prompts in SAFETY_PROMPTS.items()}
+        lap("prompts_ms")
         self._loaded = True
 
     def _features(self, output):

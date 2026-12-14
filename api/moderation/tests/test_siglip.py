@@ -73,18 +73,23 @@ def test_it_plugs_in_through_the_loader_and_will_not_score_before_warm_up():
         model.classify([np.zeros((8, 8, 3), np.uint8)])
 
 
-def test_warm_up_scores_one_blank_frame_before_any_request(monkeypatch):
+def test_warm_up_scores_one_blank_frame_before_any_request(monkeypatch, caplog):
     model = siglip.create(Settings())
     seen: list[list[np.ndarray]] = []
 
-    def loaded(self):
+    def loaded(self, phases=None):
         self._loaded = True
+        phases["weights_ms"] = 1
 
     monkeypatch.setattr(siglip.SiglipClassifier, "_load", loaded)
     monkeypatch.setattr(siglip.SiglipClassifier, "classify", lambda self, frames: seen.append(list(frames)) or [])
-    model.warm_up()
+    with caplog.at_level("INFO", logger="moderation"):
+        model.warm_up()
     assert len(seen) == 1 and len(seen[0]) == 1
     assert seen[0][0].shape == (siglip.WARM_FRAME_PX, siglip.WARM_FRAME_PX, 3) and not seen[0][0].any()
+    # The cold start's phases are logged, so the next slow start shows where its time went.
+    warm = [r for r in caplog.records if r.getMessage() == "classifier warm"]
+    assert len(warm) == 1 and warm[0].weights_ms == 1 and warm[0].warm_inference_ms >= 0
 
 
 def _digest(value) -> str:

@@ -41,13 +41,17 @@ def error(status: int, code: str, message: str, details: dict | None = None) -> 
 async def lifespan(app: FastAPI):
     settings = get_settings()
     configure_logging(settings.log_level, "apparule-api-moderation")
+    started = time.monotonic()
     policy = policy_of(settings)
     model = classifier_mod.load(settings)
     await run_in_threadpool(model.warm_up)
     app.state.gate = Gate(model, policy, settings, Contract(settings.contract_dir))
     app.state.slots = asyncio.Semaphore(settings.classify_concurrency)
     app.state.ready = True
-    log.info("starting", extra={"model_version": model.version, "policy_version": policy.version})
+    log.info(
+        "starting",
+        extra={"model_version": model.version, "policy_version": policy.version, "load_ms": round((time.monotonic() - started) * 1000)},
+    )
     yield
 
 
