@@ -19,6 +19,8 @@ WORKDIR /app/web
 COPY --from=deps /app/web/node_modules ./node_modules
 COPY web/ ./
 COPY docs/api/openapi.yaml /app/docs/api/openapi.yaml
+# the public-asset check reads the email header hash from the email contract
+COPY api/common/contract/email/brand.json /app/api/common/contract/email/brand.json
 # TEST_MODE is a build-time switch like every other NEXT_PUBLIC_*: Next inlines
 # it at `next build`, so a container env var at runtime would be ignored. Unset
 # by default, so production images are byte-identical to before.
