@@ -706,7 +706,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
       title: title,
       onBack: _back,
       backLabel: context.l10n.screenBackLabel,
-      actionPlacement: AppActionPlacement.endOfContent,
+      actionPlacement: AppActionPlacement.footer,
       actions: denied || noPosts || _editFailed || _loadingEdit
           ? const <Widget>[]
           : <Widget>[next],

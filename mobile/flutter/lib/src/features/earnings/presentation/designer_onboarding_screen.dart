@@ -185,7 +185,7 @@ class _DesignerOnboardingScreenState
       onBack: back,
       backLabel: l10n.screenBackLabel,
       actions: <Widget>[create],
-      actionPlacement: AppActionPlacement.endOfContent,
+      actionPlacement: AppActionPlacement.footer,
       body: Builder(
         builder: (context) => switch (prefill) {
           AsyncLoading() when !_hydrated => ListView(

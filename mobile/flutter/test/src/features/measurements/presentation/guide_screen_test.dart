@@ -1,12 +1,12 @@
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
+import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/guide_page.dart';
 import 'package:apparule/src/core/ui/page_dots.dart';
-import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/guide_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
-import 'package:flutter/widgets.dart' show Size;
+import 'package:flutter/widgets.dart' show Rect, Size;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -65,29 +65,37 @@ void main() {
     });
   }
 
-  testWidgets('Next ends each page above the page dots, and the '
-      'illustration card keeps the 20 margin', (tester) async {
-    await bootToGuide(tester);
+  testWidgets('Next and the dots are pinned above the gesture bar at the '
+      'same place on every page, and the illustration card keeps the 20 '
+      'margin', (tester) async {
+    // A Pixel with gesture navigation: the bar takes the bottom 48.
+    tester.view.padding = const FakeViewPadding(top: 24, bottom: 48);
+    tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 48);
+    await bootToGuide(tester, size: const Size(412, 915));
 
-    expect(
-      find.descendant(
-        of: find.byType(AppScreenTail),
-        matching: find.text('Next'),
-      ),
-      findsOneWidget,
-    );
-    final tail = tester.getRect(find.byType(AppScreenTail));
-    final dots = tester.getRect(find.byType(AppPageDots));
     final card = tester.getRect(find.byType(GuideIllustration).first);
-    expect(tail.top, greaterThanOrEqualTo(card.bottom));
-    expect(tail.bottom, lessThanOrEqualTo(dots.top));
-    expect(dots.bottom, lessThan(844));
     expect(card.left - AppLayoutTokens.pageMargin, closeTo(1, 1.5));
-    expect(tester.getSize(find.text('Next')).height, greaterThan(0));
-    expect(
-      tester.getSize(find.byType(AppScreenTail)).height,
-      greaterThanOrEqualTo(AppLayoutTokens.touchTarget),
+
+    Rect button() => tester.getRect(
+      find.ancestor(of: find.text('Next'), matching: find.byType(Button)),
     );
+    final first = button();
+    final dots = tester.getRect(find.byType(AppPageDots));
+    expect(first.height, greaterThanOrEqualTo(AppLayoutTokens.touchTarget));
+    expect(dots.bottom, lessThanOrEqualTo(first.top));
+    expect(first.bottom, lessThanOrEqualTo(915 - 48));
+
+    // Pages 1 to 4 end in Next, page 5 in Start capture: one place.
+    for (var page = 2; page <= 5; page++) {
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+      final label = page == 5 ? 'Start Capture' : 'Next';
+      final rect = tester.getRect(
+        find.ancestor(of: find.text(label), matching: find.byType(Button)),
+      );
+      expect(rect, first, reason: 'page $page');
+      expect(tester.getRect(find.byType(AppPageDots)), dots, reason: 'dots');
+    }
   });
 
   testWidgets('pages through the five canvas steps (M-10: side pose is '

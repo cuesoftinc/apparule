@@ -88,6 +88,8 @@ dev_dependencies:
   # riverpod_generator 4.0.4 (latest) caps at ^12 — the solver settles on
   # the newest build_runner that co-resolves.
   build_runner: ^2.14.0
+  # The live camera's lifecycle tests script the plugin's platform side.
+  camera_platform_interface: any
   fake_async: any
   flutter_launcher_icons: ^0.14.4
   flutter_native_splash: ^2.4.8

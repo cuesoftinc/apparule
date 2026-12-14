@@ -1,19 +1,57 @@
 import 'dart:async';
-import 'dart:io' show Platform;
 
 import 'package:apparule/src/core/utils/capture_pose.dart';
 import 'package:apparule/src/features/measurements/data/camera_service.dart';
 import 'package:apparule/src/features/measurements/data/light_meter.dart';
 import 'package:apparule/src/features/measurements/domain/capture_photo.dart';
 import 'package:camera/camera.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+
+/// The camera did not open within [CameraServiceLive.startTimeout] of the
+/// app being in front: the screen shows its failed state with Try Again
+/// instead of an endless skeleton.
+class CameraStartTimeoutException implements Exception {
+  const CameraStartTimeoutException();
+}
 
 /// The real hardware camera behind the C6 viewfinder — `camera` plugin
 /// (CameraX / AVFoundation). The caller picks the lens; the preview of the
 /// front lens is mirrored by the plugin like a mirror, and no photo is ever
 /// mirrored or turned by this class: the plugin hands back an upright frame.
-class CameraServiceLive implements CameraService, VideoCamera, LightMeter {
-  CameraController? _controller;
+///
+/// One instance serves every camera screen (Story, Reel, measurement), so it
+/// owns the camera's lifecycle rather than each screen:
+///
+/// * Opening, flipping and releasing run one at a time, in call order. A
+///   screen replaced by another (Story to Reel) releases before the next one
+///   opens, so the plugin's single native session is never torn down under
+///   the new preview.
+/// * The app going to the background (hidden or paused) closes the camera,
+///   and coming back opens it again on the same lens, with the same sound,
+///   as the plugin asks of its callers. An inactive app (a permission prompt
+///   over it) keeps the camera, so the microphone prompt never kills the
+///   camera it came from.
+/// * Opening that hangs counts only while the app is in front: after
+///   [startTimeout] of that it fails with [CameraStartTimeoutException].
+class CameraServiceLive
+    with WidgetsBindingObserver
+    implements CameraService, VideoCamera, LightMeter {
+  CameraServiceLive({
+    Future<List<CameraDescription>> Function()? cameras,
+    this.startTimeout = const Duration(seconds: 8),
+  }) : _listCameras = cameras ?? availableCameras;
+
+  final Future<List<CameraDescription>> Function() _listCameras;
+
+  /// How long the camera may take to open while the app is in front.
+  final Duration startTimeout;
+
+  /// The open controller; the preview rebuilds whenever it changes.
+  final ValueNotifier<CameraController?> _live =
+      ValueNotifier<CameraController?>(null);
+  CameraController? get _controller => _live.value;
+
   late final StreamController<double> _light =
       StreamController<double>.broadcast(
         onListen: _startMeter,
@@ -25,6 +63,63 @@ class CameraServiceLive implements CameraService, VideoCamera, LightMeter {
   CameraFacing _facing = CameraFacing.front;
   bool _audio = false;
   final Stopwatch _recording = Stopwatch();
+
+  /// Every open, flip and release waits for the one before it.
+  Future<void> _queue = Future<void>.value();
+
+  /// A screen holds the camera (between its initialize and its release).
+  bool _held = false;
+
+  /// The camera was closed because the app went to the background.
+  bool _suspended = false;
+  bool _observing = false;
+  AppLifecycleState? _lifecycle;
+
+  /// Re-arms the open watchdog when the app comes to the front or leaves.
+  VoidCallback? _onLifecycle;
+
+  bool get _inFront {
+    final state = _lifecycle ?? WidgetsBinding.instance.lifecycleState;
+    return state == null || state == AppLifecycleState.resumed;
+  }
+
+  Future<T> _serial<T>(Future<T> Function() op) {
+    final result = _queue.then((_) => op());
+    _queue = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  }
+
+  void _observe(bool on) {
+    if (on == _observing) return;
+    _observing = on;
+    if (on) {
+      WidgetsBinding.instance.addObserver(this);
+    } else {
+      WidgetsBinding.instance.removeObserver(this);
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _lifecycle = state;
+    _onLifecycle?.call();
+    switch (state) {
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.paused:
+        if (_held && !_suspended) {
+          _suspended = true;
+          unawaited(_serial(_close));
+        }
+      case AppLifecycleState.resumed:
+        if (_held && _suspended) {
+          _suspended = false;
+          unawaited(_serial(_reopen));
+        }
+      case AppLifecycleState.inactive:
+      case AppLifecycleState.detached:
+        break;
+    }
+  }
 
   @override
   bool get awaitsFirstReading => true;
@@ -55,46 +150,68 @@ class CameraServiceLive implements CameraService, VideoCamera, LightMeter {
   Future<void> initialize({
     bool audio = false,
     CameraFacing facing = CameraFacing.front,
-  }) async {
-    if (isReady) return;
-    try {
-      _cameras = await availableCameras();
-      if (_cameras.isEmpty) throw const CameraPermissionDeniedException();
-      final camera = _lens(facing) ?? _lens(facing.other) ?? _cameras.first;
-      _facing = camera.lensDirection == CameraLensDirection.back
-          ? CameraFacing.back
-          : CameraFacing.front;
-      _audio = audio;
-      _controller = await _open(camera, audio: audio);
-      if (_light.hasListener) unawaited(_startMeter());
-    } on CameraException catch (error) {
-      // Both plugin spellings of a permission denial map to the one
-      // domain exception the screen handles.
-      if (error.code == 'CameraAccessDenied' ||
-          error.code == 'CameraAccessDeniedWithoutPrompt' ||
-          error.code == 'cameraPermission') {
-        throw const CameraPermissionDeniedException();
+  }) {
+    _held = true;
+    _suspended = false;
+    _observe(true);
+    return _serial(() async {
+      if (isReady) return;
+      try {
+        _cameras = await _listCameras();
+        if (_cameras.isEmpty) throw const CameraPermissionDeniedException();
+        final camera = _lens(facing) ?? _lens(facing.other) ?? _cameras.first;
+        _audio = audio;
+        await _openOn(camera);
+      } on CameraException catch (error) {
+        // Both plugin spellings of a permission denial map to the one
+        // domain exception the screen handles.
+        if (error.code == 'CameraAccessDenied' ||
+            error.code == 'CameraAccessDeniedWithoutPrompt' ||
+            error.code == 'CameraAccessRestricted' ||
+            error.code == 'cameraPermission') {
+          throw const CameraPermissionDeniedException();
+        }
+        rethrow;
       }
-      rethrow;
+    });
+  }
+
+  /// Opens [camera] as the live controller and restarts the light meter.
+  Future<void> _openOn(CameraDescription camera) async {
+    _live.value = await _open(camera, audio: _audio);
+    _facing = camera.lensDirection == CameraLensDirection.back
+        ? CameraFacing.back
+        : CameraFacing.front;
+    if (_light.hasListener) unawaited(_startMeter());
+  }
+
+  /// Back from the background: the same lens again, if a screen still
+  /// holds the camera. A failure leaves the camera closed; the screen's
+  /// next capture reports it.
+  Future<void> _reopen() async {
+    if (!_held || _suspended || isReady || _cameras.isEmpty) return;
+    final camera = _lens(_facing) ?? _cameras.first;
+    try {
+      await _openOn(camera);
+    } on Object {
+      // The preview stays empty; taking a photo fails into the error state.
     }
   }
 
   @override
-  Future<CameraFacing> flip() async {
+  Future<CameraFacing> flip() => _serial(() async {
     final target = _lens(_facing.other);
     final previous = _controller;
     if (target == null || previous == null) return _facing;
-    _controller = null;
+    _live.value = null;
     await previous.dispose();
     try {
-      _controller = await _open(target, audio: _audio);
-      _facing = _facing.other;
+      await _openOn(target);
     } on CameraException {
-      _controller = await _open(_lens(_facing)!, audio: _audio);
+      await _openOn(_lens(_facing)!);
     }
-    if (_light.hasListener) unawaited(_startMeter());
     return _facing;
-  }
+  });
 
   /// A microphone the person declined costs the sound, never the camera:
   /// the recording is silent and the upload carries no audio.
@@ -111,31 +228,99 @@ class CameraServiceLive implements CameraService, VideoCamera, LightMeter {
       ResolutionPreset.high,
       enableAudio: audio,
       // The light meter reads the frames: BGRA on iOS, a Y plane elsewhere.
-      imageFormatGroup: Platform.isIOS
+      imageFormatGroup: defaultTargetPlatform == TargetPlatform.iOS
           ? ImageFormatGroup.bgra8888
           : ImageFormatGroup.yuv420,
     );
+    final opening = controller.initialize();
     try {
-      await controller.initialize();
+      await _whileInFront(opening);
       return controller;
+    } on CameraStartTimeoutException {
+      // The plugin cannot cancel an open; the stuck controller is disposed
+      // once it settles, after whatever opens next.
+      unawaited(_disposeWhenSettled(controller, opening));
+      rethrow;
     } on CameraException catch (error) {
+      await controller.dispose();
       if (audio && error.code.startsWith('Audio')) {
-        await controller.dispose();
         return _open(camera, audio: false);
       }
-      await controller.dispose();
       rethrow;
     }
+  }
+
+  /// [work], failing with [CameraStartTimeoutException] once it has run
+  /// [startTimeout] while the app is in front. Time behind a system prompt
+  /// or in the background does not count.
+  Future<T> _whileInFront<T>(Future<T> work) {
+    final done = Completer<T>();
+    Timer? timer;
+    void arm() {
+      timer?.cancel();
+      timer = null;
+      if (_inFront && !done.isCompleted) {
+        timer = Timer(startTimeout, () {
+          if (!done.isCompleted) {
+            done.completeError(const CameraStartTimeoutException());
+          }
+        });
+      }
+    }
+
+    _onLifecycle = arm;
+    arm();
+    unawaited(
+      work.then(
+        (value) {
+          if (!done.isCompleted) done.complete(value);
+        },
+        onError: (Object error, StackTrace stack) {
+          if (!done.isCompleted) done.completeError(error, stack);
+        },
+      ),
+    );
+    return done.future.whenComplete(() {
+      timer?.cancel();
+      if (_onLifecycle == arm) _onLifecycle = null;
+    });
+  }
+
+  /// Disposes a controller whose open timed out once the open settles. The
+  /// plugin keeps one native session, so disposing it closes the live
+  /// camera too: that one is opened again.
+  Future<void> _disposeWhenSettled(
+    CameraController stuck,
+    Future<void> opening,
+  ) async {
+    try {
+      await opening;
+    } on Object {
+      // Settled either way.
+    }
+    await _serial(() async {
+      final live = _controller;
+      await stuck.dispose();
+      if (live != null) {
+        _live.value = null;
+        await live.dispose();
+        await _reopen();
+      }
+    });
   }
 
   @override
   Widget buildPreview({CapturePose pose = CapturePose.front}) {
     // One lens sees both poses — the pose axis matters to the fake only.
-    final controller = _controller;
-    if (controller == null || !controller.value.isInitialized) {
-      return const SizedBox.shrink();
-    }
-    return CameraPreview(controller);
+    // The preview follows the live controller, so a camera opened again
+    // after the background shows without the screen rebuilding.
+    return ValueListenableBuilder<CameraController?>(
+      valueListenable: _live,
+      builder: (context, controller, _) =>
+          controller == null || !controller.value.isInitialized
+          ? const SizedBox.shrink()
+          : CameraPreview(controller),
+    );
   }
 
   @override
@@ -222,10 +407,18 @@ class CameraServiceLive implements CameraService, VideoCamera, LightMeter {
   }
 
   @override
-  Future<void> release() async {
+  Future<void> release() {
+    _held = false;
+    _suspended = false;
+    _observe(false);
+    return _serial(_close);
+  }
+
+  Future<void> _close() async {
     final controller = _controller;
-    _controller = null;
+    _live.value = null;
     _metering = false;
+    _recording.stop();
     await controller?.dispose();
   }
 }

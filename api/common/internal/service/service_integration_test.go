@@ -1050,10 +1050,36 @@ func TestCommissionMoneyFlow(t *testing.T) {
 		t.Fatal("an unbalanced ledger movement must not commit")
 	}
 
-	// Notifications reached both parties and respect the visible kinds.
-	list, err := e.s.Notifications(ctx, customer, service.Paging{Limit: 50}, "")
-	if err != nil || !strings.Contains(fmt.Sprint(list), "Payment received") {
-		t.Fatalf("customer notifications: %v %v", err, list)
+	// Each order and payment line reached its own party and not the other: the
+	// customer never reads the designer's funding or payout copy.
+	sheet := map[*service.Principal]string{}
+	for _, who := range []*service.Principal{customer, designer} {
+		list, err := e.s.Notifications(ctx, who, service.Paging{Limit: 50}, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		sheet[who] = fmt.Sprint(list)
+	}
+	num := order.OrderNumber
+	for _, line := range []struct {
+		text     string
+		to, peer *service.Principal
+	}{
+		{"(#" + num + ")", designer, customer},                                              // n.order_requested
+		{"quoted your request #" + num, customer, designer},                                 // n.order_quoted
+		{"Payment received for order #" + num, customer, designer},                          // n.payment_received
+		{"Order #" + num + " is funded — start work", designer, customer},                   // n.order_funded
+		{"started work on your order #" + num, customer, designer},                          // n.order_started
+		{"Order #" + num + " shipped", customer, designer},                                  // n.order_shipped
+		{"Order #" + num + " was delivered; your payout is on its way", designer, customer}, // n.order_delivered_payout
+		{"Payout released for order #" + num, designer, customer},                           // n.payout_released
+	} {
+		if !strings.Contains(sheet[line.to], line.text) || strings.Contains(sheet[line.peer], line.text) {
+			t.Errorf("%q must reach only its party: to %v, other %v", line.text, sheet[line.to], sheet[line.peer])
+		}
+	}
+	if strings.Contains(strings.ToLower(sheet[customer]), "payout") {
+		t.Errorf("the customer reads payout copy: %v", sheet[customer])
 	}
 }
 

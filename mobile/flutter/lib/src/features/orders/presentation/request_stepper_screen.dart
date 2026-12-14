@@ -490,7 +490,7 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
       },
       backLabel: l10n.screenBackLabel,
       actions: <Widget>[?step?.cta],
-      actionPlacement: AppActionPlacement.endOfContent,
+      actionPlacement: AppActionPlacement.footer,
       body: switch (state) {
         AsyncData() => step!.body,
         AsyncError() => Center(

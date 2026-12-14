@@ -9,8 +9,8 @@ import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/story_progress_bar.dart';
+import 'package:apparule/src/core/ui/themed_system_bars.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The card a story plays in on a medium or expanded window: a 9:16 card
@@ -201,16 +201,14 @@ class StoryGround extends StatelessWidget {
     // A medium or expanded window keeps the app's own mode: the ground and
     // the card follow Light and Dark as the iPad frames do.
     if (!dark && !WindowClass.of(context.windowSize).isCompact) {
-      return AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.light,
+      return MediaSystemBars(
         child: ColoredBox(color: context.appColors.bgImmersive, child: child),
       );
     }
     return Theme(
       data: AppTheme.dark(),
       child: Builder(
-        builder: (context) => AnnotatedRegion<SystemUiOverlayStyle>(
-          value: SystemUiOverlayStyle.light,
+        builder: (context) => MediaSystemBars(
           child: ColoredBox(color: context.appColors.bgImmersive, child: child),
         ),
       ),

@@ -82,6 +82,13 @@
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="apparule_activity" />
+        <!-- Pushes show the Apparule mark, white on clear, in the status bar and the notification header, tinted Violet; without these the system draws the launcher tile. Drawn by tool/gen_brand_assets.mjs. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_stat_apparule" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/notification_accent" />
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

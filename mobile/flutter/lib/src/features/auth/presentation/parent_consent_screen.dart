@@ -278,7 +278,7 @@ class _ParentConsentScreenState extends ConsumerState<ParentConsentScreen>
             onPressed: _sending ? null : _send,
           ),
       ],
-      actionPlacement: AppActionPlacement.endOfContent,
+      actionPlacement: AppActionPlacement.footer,
     );
     // A held account's only screen fills the iPad window at the page
     // margins (C84); in Settings it is the detail pane's page.
