@@ -172,7 +172,10 @@ void main() {
       tester.element(find.byType(AppShell)),
     );
     expect(await container.read(ordersTabBadgeProvider.future), 1);
-    expect(await notifications.unreadOrderCount(), 1);
+    expect(
+      (await notifications.unread()).where((n) => n.kind.isOrderKind).length,
+      1,
+    );
 
     // The VISIT clears it (web DashboardShell parity) — no trip through
     // C10 required. Orders lives inside the You branch now.
@@ -180,7 +183,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(await container.read(ordersTabBadgeProvider.future), 0);
-    expect(await notifications.unreadOrderCount(), 0);
+    expect(
+      (await notifications.unread()).where((n) => n.kind.isOrderKind).length,
+      0,
+    );
 
     // Only order kinds flipped — the social unreads still tint C10.
     final rows = (await notifications.notificationsPage()).items;

@@ -39,7 +39,7 @@ class _Notes implements NotificationRepository {
   Future<void> remove(String id) async {}
 
   @override
-  Future<int> unreadOrderCount() async => 0;
+  Future<List<AppNotification>> unread() async => const <AppNotification>[];
 }
 
 AppNotification _note(String id, NotificationKind kind, int minutes) =>

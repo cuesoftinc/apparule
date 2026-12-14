@@ -115,14 +115,17 @@ class NotificationRepositoryFake
     _notifications.removeWhere((notification) => notification.id == id);
   }
 
+  /// Read through [notificationsPage], so a subclass serving its own rows
+  /// serves them here too.
   @override
-  Future<int> unreadOrderCount() async {
-    await _ensureLoaded();
-    return _notifications
-        .where(
-          (notification) =>
-              notification.unread && notification.kind.isOrderKind,
-        )
-        .length;
+  Future<List<AppNotification>> unread() async {
+    final out = <AppNotification>[];
+    String? cursor;
+    do {
+      final page = await notificationsPage(cursor: cursor);
+      out.addAll(page.items.where((notification) => notification.unread));
+      cursor = page.nextCursor;
+    } while (cursor != null);
+    return out;
   }
 }

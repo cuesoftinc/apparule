@@ -89,7 +89,10 @@ void main() {
       expect(jsonDecode(posts[1].body), <String, Object?>{
         'ids': <String>['n2'],
       });
-      expect(await repository.unreadOrderCount(), 1);
+      expect(
+        (await repository.unread()).where((n) => n.kind.isOrderKind).length,
+        1,
+      );
     },
   );
 
