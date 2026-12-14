@@ -590,6 +590,8 @@
   "shipSubmit": "تحديد كمشحون",
   "shipFooter": "يُخطَر العميل ويمكنه تأكيد التسليم عند وصول الطلب.",
   "sheetCancel": "إلغاء",
+  "sheetDiscardTitle": "تجاهل ما كتبته؟",
+  "sheetKeepEditing": "متابعة التعديل",
   "confirmDeliveryTitle": "تأكيد التسليم؟",
   "confirmDeliveryBody": "هذا يحرّر الدفعة إلى {designer}. لا تؤكد إلا بعد استلام الطلب بيدك.",
   "withdrawSheetTitle": "سحب هذا الطلب؟",

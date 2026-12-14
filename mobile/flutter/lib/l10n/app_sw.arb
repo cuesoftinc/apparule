@@ -590,6 +590,8 @@
   "shipSubmit": "Weka alama kuwa imesafirishwa",
   "shipFooter": "Mteja anaarifiwa na anaweza kuthibitisha uwasilishaji oda itakapofika.",
   "sheetCancel": "Ghairi",
+  "sheetDiscardTitle": "Kutupa ulichoandika?",
+  "sheetKeepEditing": "Endelea kuandika",
   "confirmDeliveryTitle": "Thibitisha uwasilishaji?",
   "confirmDeliveryBody": "Hii inaachilia malipo kwa {designer}. Thibitisha tu ukishapokea oda mkononi.",
   "withdrawSheetTitle": "Ondoa ombi hili?",

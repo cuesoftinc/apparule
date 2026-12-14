@@ -151,7 +151,9 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
 
   void _dragEnd(DragEndDetails details) {
     if (_drag > 120 || (details.primaryVelocity ?? 0) > 700) {
-      Navigator.of(context).pop();
+      // Through maybePop, so a typed comment is asked about, not dropped.
+      setState(() => _drag = 0);
+      unawaited(Navigator.of(context).maybePop());
     } else {
       setState(() => _drag = 0);
     }

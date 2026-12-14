@@ -1429,6 +1429,10 @@
   "shipSubmit": "Mark Shipped",
   "shipFooter": "The customer is notified and can confirm delivery once the order arrives.",
   "sheetCancel": "Cancel",
+  "sheetDiscardTitle": "Discard what you typed?",
+  "@sheetDiscardTitle": {"description": "Asked when a sheet with typed text is closed by a tap outside, Back, Close or a swipe down."},
+  "sheetKeepEditing": "Keep Editing",
+  "@sheetKeepEditing": {"description": "Leaves the sheet open with what was typed."},
   "confirmDeliveryTitle": "Confirm Delivery?",
   "confirmDeliveryBody": "This releases the payout to {designer}. Only confirm once you have the order in hand.",
   "@confirmDeliveryBody": {

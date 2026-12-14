@@ -93,4 +93,23 @@ describe("Sheet (§8.2)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
+
+  // Owner rule: a click or tap outside a sheet closes it, at every size.
+  it.each(["default", "compact", "menu"] as const)(
+    "a click on the scrim fires onOpenChange(false) (%s)",
+    async (size) => {
+      const onOpenChange = vi.fn();
+      render(
+        <Sheet open onOpenChange={onOpenChange} title="Request" size={size}>
+          <p>Body</p>
+        </Sheet>,
+      );
+      await userEvent.click(screen.getByText("Body"));
+      expect(onOpenChange).not.toHaveBeenCalled();
+      const scrim = screen.getByRole("dialog").previousElementSibling;
+      expect(scrim).toBeInstanceOf(HTMLElement);
+      await userEvent.click(scrim as HTMLElement);
+      expect(onOpenChange).toHaveBeenCalledWith(false);
+    },
+  );
 });

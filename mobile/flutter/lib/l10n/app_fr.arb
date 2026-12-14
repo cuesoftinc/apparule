@@ -590,6 +590,8 @@
   "shipSubmit": "Marquer comme expédié",
   "shipFooter": "Le client est averti et peut confirmer la livraison une fois la commande arrivée.",
   "sheetCancel": "Annuler",
+  "sheetDiscardTitle": "Abandonner votre saisie ?",
+  "sheetKeepEditing": "Continuer la saisie",
   "confirmDeliveryTitle": "Confirmer la livraison ?",
   "confirmDeliveryBody": "Cela libère le versement à {designer}. Ne confirmez qu’une fois la commande en main.",
   "withdrawSheetTitle": "Retirer cette demande ?",
