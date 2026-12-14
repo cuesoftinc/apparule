@@ -9,6 +9,16 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'settings_view_model.g.dart';
 
+/// What a new body choice makes stale: the 3D body Measure, Try On and the
+/// Vault draw, Your Body, and the Measure portrait held in memory (a man is
+/// never left in the picture dressed for the body he left).
+void dropBodyReads(Ref ref) {
+  ref.read(measurePortraitCacheProvider).latest = null;
+  ref
+    ..invalidate(body3dProvider)
+    ..invalidate(yourBodyViewModelProvider);
+}
+
 /// The B7 settings ViewModel — one account snapshot shared by the root
 /// screen and the three sub-screens. Toggles apply optimistically
 /// (MI-18: flip the local snapshot, persist, roll back on failure) and
@@ -56,11 +66,8 @@ class SettingsViewModel extends _$SettingsViewModel {
       state = AsyncData(current);
       rethrow;
     }
-    ref.read(measurePortraitCacheProvider).latest = null;
-    ref
-      ..invalidate(body3dProvider)
-      ..invalidate(yourBodyViewModelProvider)
-      ..invalidate(measurePortraitViewModelProvider);
+    dropBodyReads(ref);
+    ref.invalidate(measurePortraitViewModelProvider);
   }
 
   Future<void> setNotificationPrefs(NotificationPrefs prefs) async {

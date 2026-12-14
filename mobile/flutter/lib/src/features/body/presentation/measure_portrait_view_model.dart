@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:apparule/src/core/data/api_errors.dart' show isRateLimited;
 import 'package:apparule/src/core/data/not_found.dart' show isNotFound;
 import 'package:apparule/src/features/body/data/portrait_repository.dart';
+import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:apparule/src/features/profile/domain/body_choice.dart';
 import 'package:apparule/src/features/profile/presentation/settings_view_model.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository.dart'
@@ -118,22 +119,22 @@ class MeasurePortraitViewModel extends Notifier<MeasurePortraitState> {
   void retry() => unawaited(_request());
 
   /// Woman or Man, answered when the portrait asked which body to show: the
-  /// choice is recorded (Settings > Body), which drops this portrait and asks
-  /// for it again in that body's clothing. A write that fails shows Try Again.
+  /// choice is recorded as the account's body (Settings > Body), what it makes
+  /// stale is dropped, and the portrait is asked for again in that body's
+  /// clothing. A write that fails shows Try Again.
   Future<void> chooseBody(BodyChoice choice) async {
     state = state.copyWith(photo: TryOnPhotoPhase.rendering);
     try {
-      await ref
-          .read(settingsViewModelProvider.notifier)
-          .setBodyChoice(choice, record: true);
+      await ref.read(profileRepositoryProvider).setBodyChoice(choice);
     } on Object {
       if (_disposed) return;
       state = state.copyWith(photo: TryOnPhotoPhase.failed);
       return;
     }
-    // A recorded choice rebuilds this ViewModel, which asks again; with no
-    // account read to record it on, the ask answers for itself.
-    if (!_disposed) await _request();
+    if (_disposed) return;
+    dropBodyReads(ref);
+    ref.invalidate(settingsViewModelProvider);
+    await _request();
   }
 
   /// The body question was closed unanswered: Try Again asks it again.

@@ -4,7 +4,7 @@ import 'package:apparule/src/features/body/data/portrait_repository_fake.dart';
 import 'package:apparule/src/features/body/presentation/measure_portrait_view_model.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
-import 'package:apparule/src/features/profile/domain/body_choice.dart';
+import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository.dart'
     show ConsentRequiredError;
 import 'package:apparule/src/features/tryon/domain/try_on_render.dart';
@@ -182,6 +182,19 @@ void main() {
       expect(repo.rendered, 2);
     });
 
+    test('a slow save still records the body and makes the portrait once, '
+        'with nothing else holding the account', () async {
+      final profile = _SlowProfile();
+      final repo = PortraitRepositoryFake()..bodyChoiceRequired = true;
+      final c = _container(repo, profile: profile);
+      await _until(c, (s) => s.photo == TryOnPhotoPhase.bodyChoiceNeeded);
+      repo.bodyChoiceRequired = false;
+      await _vm(c).chooseBody(BodyChoice.men);
+      await _until(c, (s) => s.photo == TryOnPhotoPhase.ready);
+      expect((await profile.me())?.bodyChoice, BodyChoice.men);
+      expect(repo.rendered, 2);
+    });
+
     test('closed unanswered shows Try Again, which asks again', () async {
       final repo = PortraitRepositoryFake()..bodyChoiceRequired = true;
       final c = _container(repo, profile: ProfileRepositoryFake());
@@ -335,4 +348,13 @@ void main() {
 class _RefusesDelete extends PortraitRepositoryFake {
   @override
   Future<void> deletePortrait() async => throw StateError('refused');
+}
+
+/// A profile whose body write takes a network round trip.
+class _SlowProfile extends ProfileRepositoryFake {
+  @override
+  Future<Profile> setBodyChoice(BodyChoice choice) async {
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+    return super.setBodyChoice(choice);
+  }
 }
