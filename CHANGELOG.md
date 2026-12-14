@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - The Settings payout line keeps its space while it loads, so the list no longer shifts.
 - Search fields on the web show a focus ring, and danger buttons change on hover.
 - Missing pages are kept out of search results, and signed-out visitors no longer trigger a failed request on shared posts.
-- The photo type message names only JPEG, PNG and WebP, and the landing page sends phones smaller pictures.
+- The landing page sends phones smaller pictures.
 - iPad no longer freezes after you discard a comment, and Discard works on the first tap on iPhone.
 - iPad body rings and labels sit at the right heights, and the Your 3D Body lines wait for the body to load.
 - The iPhone tab bar keeps its glass pill, and the Settings payout line no longer flickers.
