@@ -91,11 +91,15 @@ class CameraServiceFake implements CameraService, VideoCamera, LightMeter {
   Future<void> initialize({
     bool audio = false,
     CameraFacing facing = CameraFacing.front,
+    Object? owner,
   }) async {
+    _owner = owner;
     if (permissionDenied) throw const CameraPermissionDeniedException();
     _facing = singleCamera ? CameraFacing.back : facing;
     _ready = true;
   }
+
+  Object? _owner;
 
   @override
   Widget buildPreview({CapturePose pose = CapturePose.front}) {
@@ -136,7 +140,10 @@ class CameraServiceFake implements CameraService, VideoCamera, LightMeter {
   }
 
   @override
-  Future<void> release() async {
+  Future<void> release({Object? owner}) async {
+    // A screen replaced by another lets go after the new one asked.
+    if (owner != null && _owner != null && !identical(owner, _owner)) return;
+    _owner = null;
     _ready = false;
   }
 }

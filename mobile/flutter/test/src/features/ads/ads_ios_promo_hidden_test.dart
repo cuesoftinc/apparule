@@ -378,11 +378,11 @@ void main() {
     }, variant: _ios);
   });
 
-  group('the own Reel ⋯', () {
+  group('the own Reel ⋯ (Delete Reel always, Boost Reel off iOS)', () {
     for (final (label, variant, drawn)
         in <(String, TargetPlatformVariant, Matcher)>[
-          ('is gone on iOS', _ios, findsNothing),
-          ('offers Boost Reel on Android', _android, findsWidgets),
+          ('has no Boost Reel on iOS', _ios, findsNothing),
+          ('offers Boost Reel on Android', _android, findsOneWidget),
         ]) {
       testWidgets(label, (tester) async {
         final first = (await ReelRepositoryFake().reelsPage()).items.first;
@@ -396,7 +396,11 @@ void main() {
         );
         await tester.pump(const Duration(milliseconds: 400));
         await tester.pump(const Duration(milliseconds: 400));
-        expect(find.bySemanticsLabel('More options'), drawn);
+        await tester.tap(find.bySemanticsLabel('More options'));
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.text('Delete Reel'), findsOneWidget);
+        expect(find.text('Boost Reel'), drawn);
       }, variant: variant);
     }
   });

@@ -3,6 +3,7 @@ import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/measurements/data/capture_guide_flag.dart';
 import 'package:apparule/src/features/measurements/presentation/manual_entry_view_model.dart';
@@ -27,17 +28,16 @@ import 'package:material_ui/material_ui.dart';
 /// about to or has been unmounted", which left Take Measurements dead.
 Future<void> launchCaptureFlow(BuildContext context) async {
   final container = ProviderScope.containerOf(context, listen: false);
-  // Both reads are auto-disposed providers: listened to until they answer,
-  // so nothing disposes them half way.
-  final templateRead = container.listen(
-    manualTemplateProvider.future,
-    (_, _) {},
-  );
   final MeasurementTemplate? template;
   try {
-    template = await templateRead.read();
-  } finally {
-    templateRead.close();
+    template = await _readTemplate(container);
+  } on Object {
+    // Never a dead tap: right after sign-in the account read can fail while
+    // the session settles, so say so and let the person tap again.
+    if (context.mounted) {
+      showAppToast(context, context.l10n.actionFailedToast);
+    }
+    return;
   }
   if (!context.mounted) return;
   if (template == null) {
@@ -64,6 +64,25 @@ Future<void> launchCaptureFlow(BuildContext context) async {
     await const CaptureRoute().push<void>(context);
   } else {
     await const CaptureGuideRoute().push<void>(context);
+  }
+}
+
+/// The account's measurement template. The provider is auto-disposed and
+/// listened to until it answers; right after sign-in the session change
+/// rebuilds it under the read ("disposed during loading") or the first read
+/// lands before the token does, so a failed read is made again (twice at
+/// most, a beat apart) before it counts as a failure.
+Future<MeasurementTemplate?> _readTemplate(ProviderContainer container) async {
+  for (var attempt = 0; ; attempt++) {
+    final read = container.listen(manualTemplateProvider.future, (_, _) {});
+    try {
+      return await read.read();
+    } on Object {
+      if (attempt >= 2) rethrow;
+    } finally {
+      read.close();
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 400));
   }
 }
 

@@ -92,14 +92,14 @@ class _ReelCameraState extends ConsumerState<_ReelCamera>
   void dispose() {
     stopLatestPhoto();
     _ticker?.cancel();
-    unawaited(_service.release());
+    unawaited(_service.release(owner: this));
     super.dispose();
   }
 
   Future<void> _start() async {
     setState(() => _camera = _CameraState.starting);
     try {
-      await _service.initialize(audio: true);
+      await _service.initialize(audio: true, owner: this);
       if (mounted) setState(() => _camera = _CameraState.ready);
     } on CameraPermissionDeniedException {
       if (mounted) setState(() => _camera = _CameraState.denied);

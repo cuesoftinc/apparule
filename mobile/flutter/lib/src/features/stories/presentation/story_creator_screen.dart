@@ -123,7 +123,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen>
     _ticker?.cancel();
     _textController.dispose();
     _textFocus.dispose();
-    unawaited(_cameraService.release());
+    unawaited(_cameraService.release(owner: this));
     super.dispose();
   }
 
@@ -131,7 +131,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen>
     setState(() => _camera = _CameraState.starting);
     _withSound = ref.read(capabilitiesProvider).allows(Capability.uploadsVideo);
     try {
-      await _cameraService.initialize(audio: _withSound);
+      await _cameraService.initialize(audio: _withSound, owner: this);
       if (mounted) setState(() => _camera = _CameraState.ready);
     } on CameraPermissionDeniedException {
       if (mounted) setState(() => _camera = _CameraState.denied);

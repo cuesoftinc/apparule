@@ -194,7 +194,7 @@ class CaptureViewModel extends _$CaptureViewModel {
       if (_waitingSessionId case final waiting?) {
         unawaited(repository.discardSession(waiting));
       }
-      unawaited(camera.release());
+      unawaited(camera.release(owner: this));
     });
     // Microtask, not a direct call: the flow starts itself (the two-pose
     // sequence opens on the front viewfinder), and assigning state while
@@ -227,7 +227,10 @@ class CaptureViewModel extends _$CaptureViewModel {
     }
     try {
       final camera = ref.read(cameraServiceProvider);
-      await camera.initialize(facing: ref.read(captureFacingProvider));
+      await camera.initialize(
+        facing: ref.read(captureFacingProvider),
+        owner: this,
+      );
       if (!ref.mounted) return;
       state = state.copyWith(
         cameraReady: true,

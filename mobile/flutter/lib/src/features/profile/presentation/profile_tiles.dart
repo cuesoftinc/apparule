@@ -330,7 +330,7 @@ class ProfileTabSliver extends ConsumerWidget {
     final deleted = ref.watch(deletedPostsProvider);
     final tiles = <ProfileTileData>[
       for (final t in state.items)
-        if (t.reel || !deleted.contains(t.id)) t,
+        if (!deleted.contains(t.id)) t,
     ];
     if (tiles.isEmpty && !state.hasMore) {
       return _Centered(_empty(context), aboveTabBar: aboveTabBar);

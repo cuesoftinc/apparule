@@ -30,6 +30,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Press Kit shows on an event only once the host publishes it.
 - Live chat and notifications wait for the server to be ready, so a cold start no longer drops them.
 - Photo checks are warmed up before the first request, so the first post is not slow.
+- The Reel camera opens on the first try, and you can delete your own Reel.
+- Body Capture shows dark status bar icons on its light page.
+- Measuring says it takes about a minute, which matches the real wait.
+- Locations no longer repeat a city (Benin City, Benin City).
+- Take Measurements reads your account again if the first read fails, and says so if it still can't.
 
 ### Security
 
