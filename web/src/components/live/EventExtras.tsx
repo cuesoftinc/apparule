@@ -356,7 +356,7 @@ export function InviteNotice({ event }: { event: EventItem }) {
       line={
         invite.state === "accepted"
           ? t("Your looks can link to this event.")
-          : event.host
+          : event.host?.display_name
             ? t("{displayName} invited you.", {
                 displayName: event.host.display_name,
               })

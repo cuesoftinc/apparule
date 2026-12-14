@@ -298,6 +298,24 @@ describe("EventDetail", () => {
     expect(eventRowLine(event({ host: undefined }))).not.toContain("undefined");
   });
 
+  it("a host with no name puts no name in the cancelled or invite banner", () => {
+    const unnamed = { ...kola, display_name: "" };
+    setup(
+      ready(
+        event({
+          status: "cancelled",
+          host: unnamed,
+          my_invite: { id: "i1", state: "pending" },
+        }),
+      ),
+    );
+    expect(screen.getByTestId("event-banner")).toHaveTextContent(
+      "Everyone who said Going is told it was cancelled.",
+    );
+    expect(screen.queryByText(/cancelled it\./)).not.toBeInTheDocument();
+    expect(screen.queryByText(/invited you\./)).not.toBeInTheDocument();
+  });
+
   it("the back link on the cover leaves for the list", () => {
     setup(ready(event()));
     const back = screen.getByRole("link", { name: "Back to events" });

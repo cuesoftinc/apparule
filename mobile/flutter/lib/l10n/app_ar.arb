@@ -1452,6 +1452,7 @@
   "eventEndedBannerBody": "شاهد الإعادة أو اطّلع على من حضر.",
   "eventCancelledBannerTitle": "أُلغيت هذه الفعالية",
   "eventCancelledBannerBody": "ألغاها {host}. تم إخطار كل من قال إنه سيحضر.",
+  "eventCancelledBannerBodyNoHost": "يُخطَر كل من قال إنه سيحضر بأنها أُلغيت.",
   "eventAbout": "حول",
   "eventFollow": "متابعة",
   "eventFollowing": "تتابعه",

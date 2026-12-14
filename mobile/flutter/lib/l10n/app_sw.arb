@@ -1452,6 +1452,7 @@
   "eventEndedBannerBody": "Tazama marudio au uone nani alienda.",
   "eventCancelledBannerTitle": "Tukio hili limeghairiwa",
   "eventCancelledBannerBody": "{host} ameghairi. Wote waliosema wanaenda wamearifiwa.",
+  "eventCancelledBannerBodyNoHost": "Wote waliosema wanaenda wanaarifiwa kuwa imeghairiwa.",
   "eventAbout": "Kuhusu",
   "eventFollow": "Fuata",
   "eventFollowing": "Unafuata",

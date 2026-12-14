@@ -496,6 +496,21 @@ void main() {
       expect(find.text('128 had said going'), findsOneWidget);
     });
 
+    testWidgets('a cancelled staff event with no host names nobody', (
+      tester,
+    ) async {
+      final events = StubEvents()
+        ..list = <Event>[
+          event('e1', status: EventStatus.cancelled, host: '', hostName: ''),
+        ];
+      await _pump(tester, const EventScreen(id: 'e1'), StubLive(), events);
+      expect(
+        find.text('Everyone who said Going is told it was cancelled.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('cancelled it.'), findsNothing);
+    });
+
     testWidgets('the host sees See Attendees in place of the RSVP', (
       tester,
     ) async {

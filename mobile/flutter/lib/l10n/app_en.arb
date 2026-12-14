@@ -4189,6 +4189,7 @@
       }
     }
   },
+  "eventCancelledBannerBodyNoHost": "Everyone who said Going is told it was cancelled.",
   "eventAbout": "About",
   "eventFollow": "Follow",
   "eventFollowing": "Following",

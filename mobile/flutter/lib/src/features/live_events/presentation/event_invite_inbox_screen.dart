@@ -89,9 +89,10 @@ class InviteCard extends ConsumerWidget {
           month: liveMonth(event.startsAt),
           day: '${event.startsAt.day}',
           meta: eventSummaryMeta(event),
-          goingLabel: event.host == null
-              ? null
-              : l10n.inviteFrom(event.host!.displayName),
+          goingLabel: switch (event.host?.displayName) {
+            final name? when name.isNotEmpty => l10n.inviteFrom(name),
+            _ => null,
+          },
           cover: livePicture(event.coverAsset, width: ImageWidth.card),
           onPressed: () =>
               unawaited(EventRoute(id: event.id).push<void>(context)),

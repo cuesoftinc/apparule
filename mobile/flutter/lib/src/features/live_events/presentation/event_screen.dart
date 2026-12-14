@@ -142,7 +142,11 @@ class _EventScreenState extends ConsumerState<EventScreen> {
         tone: BannerTone.error,
         icon: AppIcons.alertCircle,
         title: l10n.eventCancelledBannerTitle,
-        message: l10n.eventCancelledBannerBody(event.hostName),
+        // A staff-published event names no host, so the line says nothing
+        // of one, as the web's banner does.
+        message: event.hostName.isEmpty
+            ? l10n.eventCancelledBannerBodyNoHost
+            : l10n.eventCancelledBannerBody(event.hostName),
       ),
       EventStatus.draft => AppBannerRow(
         icon: AppIcons.lock,
@@ -707,7 +711,11 @@ class _InviteCard extends StatelessWidget {
         AppBannerRow(
           icon: AppIcons.bell,
           title: l10n.inviteBannerTitle,
-          message: l10n.inviteBannerBody(event.hostName),
+          // No named host (a staff-published event): the title alone, as
+          // the web's invite notice shows it.
+          message: event.hostName.isEmpty
+              ? ''
+              : l10n.inviteBannerBody(event.hostName),
         ),
         InviteResponse(
           onAccept: () => onAnswer(true),

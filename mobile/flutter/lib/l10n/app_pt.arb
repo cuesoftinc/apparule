@@ -1452,6 +1452,7 @@
   "eventEndedBannerBody": "Vê a repetição ou vê quem foi.",
   "eventCancelledBannerTitle": "Este evento foi cancelado",
   "eventCancelledBannerBody": "{host} cancelou-o. Todos os que disseram que iam foram avisados.",
+  "eventCancelledBannerBodyNoHost": "Todos os que disseram que iam são avisados do cancelamento.",
   "eventAbout": "Sobre",
   "eventFollow": "Seguir",
   "eventFollowing": "A seguir",

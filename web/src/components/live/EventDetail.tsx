@@ -373,7 +373,7 @@ function EventBody({
             role="alert"
             title={t("This event was cancelled")}
             line={
-              event.host
+              event.host?.display_name
                 ? t("{host} cancelled it. Everyone who said Going was told.", {
                     host: event.host.display_name,
                   })
