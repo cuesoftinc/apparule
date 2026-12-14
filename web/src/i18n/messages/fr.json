@@ -774,7 +774,7 @@
   "settingsBack": "Retour",
   "designerOnboardingTitle": "Devenir styliste",
   "designerOnboardingUsername": "Nom d’utilisateur",
-  "designerOnboardingUsernameHelper": "Votre page : apparule.cuesoft.io/{username}",
+  "designerOnboardingUsernameHelper": "Votre page : {host}/{username}",
   "designerOnboardingDisplayName": "Nom de la marque",
   "designerOnboardingBio": "Bio",
   "designerOnboardingBioHint": "Ankara et aso-oke, sur mesure",
@@ -5540,5 +5540,6 @@
   "webText1723": "Laisser les autres invités vous voir sur la liste des événements auxquels vous participez",
   "webText1724": "Seuls l’organisateur et les invités de cet événement voient la liste des invités.",
   "webText1725": "Choisissez un pays",
-  "webText1726": "Sélectionnez un pays"
+  "webText1726": "Sélectionnez un pays",
+  "webText1727": "Se connecter pour suivre"
 }

@@ -25,6 +25,7 @@ import { SearchClearButton } from "@/components/ui/SearchClearButton";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 import { tNow } from "@/i18n/marker";
+import { siteUrl } from "@/lib/site";
 
 type Role = "all" | "designers" | "shoppers";
 
@@ -121,7 +122,7 @@ export function AttendeesScreen({ id }: { id: string }) {
   }, [list.state, query, role]);
 
   const share = async () => {
-    const url = `${window.location.origin}${ev?.share_url ?? `/e/${id}`}`;
+    const url = `${siteUrl()}${ev?.share_url ?? `/e/${id}`}`;
     try {
       await copyText(url);
       showToast({ kind: "success", message: N_("Link copied") });

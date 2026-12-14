@@ -28,6 +28,7 @@ import { useToasts } from "../toast-context";
 import { copyText } from "@/lib/copy-text";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { siteUrl } from "@/lib/site";
 
 /** A tagged person as the picker lists them (the post carries no headline or city). */
 export function summaryOfTag(
@@ -128,7 +129,7 @@ export function PostOptionsSheet({
 
   const copyLink = async () => {
     if (!post) return;
-    const url = `${window.location.origin}/p/${post.id}`;
+    const url = `${siteUrl()}/p/${post.id}`;
     try {
       await copyText(url);
     } catch {

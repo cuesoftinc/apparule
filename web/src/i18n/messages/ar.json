@@ -774,7 +774,7 @@
   "settingsBack": "رجوع",
   "designerOnboardingTitle": "كن مصممًا",
   "designerOnboardingUsername": "اسم المستخدم",
-  "designerOnboardingUsernameHelper": "صفحتك: apparule.cuesoft.io/{username}",
+  "designerOnboardingUsernameHelper": "صفحتك: {host}/{username}",
   "designerOnboardingDisplayName": "اسم العلامة التجارية",
   "designerOnboardingBio": "النبذة",
   "designerOnboardingBioHint": "أنكارا وأسو-أوكي، حسب المقاس",
@@ -5540,5 +5540,6 @@
   "webText1723": "السماح للضيوف الآخرين برؤيتك في قائمة ضيوف الفعاليات التي تحضرها",
   "webText1724": "وحده المضيف وضيوف هذه الفعالية يرون قائمة الضيوف.",
   "webText1725": "اختر دولة",
-  "webText1726": "اختر دولة"
+  "webText1726": "اختر دولة",
+  "webText1727": "سجّل الدخول للمتابعة"
 }

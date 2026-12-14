@@ -286,6 +286,13 @@ type Paystack struct {
 	PublicKey string
 }
 
+// publicWebURL is where a person is sent back to from a payment or onboarding
+// page: PUBLIC_WEB_URL, else the deployment's own web app (WEB_URL, which is
+// apparule.com in production), so staging sends people back to staging.
+func publicWebURL(webURL string) string {
+	return strings.TrimRight(or(os.Getenv("PUBLIC_WEB_URL"), webURL), "/")
+}
+
 // Ads: which currencies Paystack takes (every other one is Stripe's, D76), whether
 // Stripe checkouts exist yet (the owner's keys, C37) and where the text policy
 // runs. No ModerationURL means an ad cannot be submitted: it is never approved
@@ -509,7 +516,6 @@ func Load() (*Config, error) {
 				KeyID:        strings.TrimSpace(os.Getenv("APPLE_IAP_KEY_ID")),
 				PrivateKey:   os.Getenv("APPLE_IAP_PRIVATE_KEY"),
 			},
-			PublicWebURL:    strings.TrimRight(or(os.Getenv("PUBLIC_WEB_URL"), "https://apparule.cuesoft.io"), "/"),
 			ModerationURL:   strings.TrimRight(strings.TrimSpace(os.Getenv("MODERATION_URL")), "/"),
 			CampaignsPerDay: 10,
 			EstimatesPerMin: 60,
@@ -559,6 +565,7 @@ func Load() (*Config, error) {
 		webURL = cfg.CORSOrigins[0]
 	}
 	cfg.WebURL = strings.TrimRight(or(os.Getenv("WEB_URL"), webURL), "/")
+	cfg.Ads.PublicWebURL = publicWebURL(cfg.WebURL)
 	webOrigins, webOriginsErr := parseWebOrigins(os.Getenv("WEB_ORIGINS"))
 	if webOriginsErr != nil {
 		missing = append(missing, "WEB_ORIGINS ("+webOriginsErr.Error()+")")

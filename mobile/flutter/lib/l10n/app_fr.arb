@@ -775,7 +775,7 @@
   "settingsBack": "Retour",
   "designerOnboardingTitle": "Devenir styliste",
   "designerOnboardingUsername": "Nom d’utilisateur",
-  "designerOnboardingUsernameHelper": "Votre page : apparule.cuesoft.io/{username}",
+  "designerOnboardingUsernameHelper": "Votre page : {host}/{username}",
   "designerOnboardingDisplayName": "Nom de la marque",
   "designerOnboardingBio": "Bio",
   "designerOnboardingBioHint": "Ankara et aso-oke, sur mesure",

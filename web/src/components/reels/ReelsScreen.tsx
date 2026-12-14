@@ -37,6 +37,7 @@ import { copyText } from "@/lib/copy-text";
 import { Toast } from "@/components/ui/Toast";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { siteUrl } from "@/lib/site";
 
 const WHEEL_THRESHOLD = 30;
 const WHEEL_COOLDOWN_MS = 480;
@@ -149,7 +150,7 @@ export function ReelsScreen() {
 
   const share = useCallback(
     async (id: string) => {
-      const url = `${window.location.origin}/p/${id}`;
+      const url = `${siteUrl()}/p/${id}`;
       try {
         if (navigator.share) await navigator.share({ url });
         else await copyText(url);

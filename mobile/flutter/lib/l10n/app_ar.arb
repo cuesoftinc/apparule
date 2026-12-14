@@ -775,7 +775,7 @@
   "settingsBack": "رجوع",
   "designerOnboardingTitle": "كن مصممًا",
   "designerOnboardingUsername": "اسم المستخدم",
-  "designerOnboardingUsernameHelper": "صفحتك: apparule.cuesoft.io/{username}",
+  "designerOnboardingUsernameHelper": "صفحتك: {host}/{username}",
   "designerOnboardingDisplayName": "اسم العلامة التجارية",
   "designerOnboardingBio": "النبذة",
   "designerOnboardingBioHint": "أنكارا وأسو-أوكي، حسب المقاس",

@@ -1782,9 +1782,12 @@
   "settingsBack": "Back",
   "designerOnboardingTitle": "Become a Designer",
   "designerOnboardingUsername": "Username",
-  "designerOnboardingUsernameHelper": "Your page: apparule.cuesoft.io/{username}",
+  "designerOnboardingUsernameHelper": "Your page: {host}/{username}",
   "@designerOnboardingUsernameHelper": {
     "placeholders": {
+      "host": {
+        "type": "String"
+      },
       "username": {
         "type": "String"
       }

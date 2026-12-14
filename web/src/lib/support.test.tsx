@@ -16,6 +16,7 @@ import {
   SUPPORT_PATH,
   supportUrl,
 } from "./support";
+import { COMMERCIAL_URL } from "@/lib/site";
 
 const REPO = resolve(__dirname, "../../..");
 
@@ -43,7 +44,18 @@ describe("the support link", () => {
       join(REPO, "mobile/flutter/lib/src/core/support_link.dart"),
       "utf8",
     );
-    expect(dart).toContain(`const String kSupportUrl = '${APP_SUPPORT_URL}';`);
+    expect(dart).toContain(
+      "const String kSupportUrl = '$kPublicOrigin" + SUPPORT_PATH + "';",
+    );
+    // the app's one public origin is the production host
+    expect(
+      readFileSync(
+        join(REPO, "mobile/flutter/lib/src/core/public_origin.dart"),
+        "utf8",
+      ),
+    ).toContain(
+      `const String kPublicHost = '${new URL(COMMERCIAL_URL).host}';`,
+    );
   });
 
   it("follows the deployment's own host", () => {

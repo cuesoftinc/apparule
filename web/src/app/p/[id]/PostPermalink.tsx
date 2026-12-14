@@ -16,11 +16,7 @@ import {
   PostSkeleton,
 } from "@/components/dashboard/post/PostDetailView";
 import { ToastProvider } from "@/components/dashboard/toast-context";
-import { LandingNav } from "@/components/landing/LandingNav";
-import {
-  landingBody,
-  landingDisplay,
-} from "@/components/landing/landing-fonts";
+import { PermalinkNav } from "@/components/landing/PermalinkNav";
 import { GetTheAppBanner } from "@/components/ui/GetTheAppBanner";
 import { useT } from "@/i18n/I18nProvider";
 
@@ -101,16 +97,5 @@ export function PostPermalink({ postId }: { postId: string }) {
         <PostBody postId={postId} signedIn={false} />
       </main>
     </ToastProvider>
-  );
-}
-
-/** The landing nav, scoped to its own tokens, with anchors that lead home. */
-function PermalinkNav() {
-  return (
-    <div
-      className={`landing font-ln-body ${landingDisplay.variable} ${landingBody.variable}`}
-    >
-      <LandingNav homeHref="/" solid />
-    </div>
   );
 }

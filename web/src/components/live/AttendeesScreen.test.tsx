@@ -147,7 +147,7 @@ describe("AttendeesScreen", () => {
     renderScreen();
     expect(await screen.findByText("No one has said Going yet")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Share Event" }));
-    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/e/evt-1`);
+    expect(writeText).toHaveBeenCalledWith("https://apparule.com/e/evt-1");
     expect(await screen.findByText("Link copied")).toBeVisible();
   });
 

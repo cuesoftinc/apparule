@@ -775,7 +775,7 @@
   "settingsBack": "Voltar",
   "designerOnboardingTitle": "Tornar-me estilista",
   "designerOnboardingUsername": "Nome de utilizador",
-  "designerOnboardingUsernameHelper": "A tua página: apparule.cuesoft.io/{username}",
+  "designerOnboardingUsernameHelper": "A tua página: {host}/{username}",
   "designerOnboardingDisplayName": "Nome da marca",
   "designerOnboardingBio": "Bio",
   "designerOnboardingBioHint": "Ankara e aso-oke, por medida",
