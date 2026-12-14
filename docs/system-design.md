@@ -728,7 +728,7 @@ both clients, uptime checks on common's `/health` and the web, monitors and dash
 (`stacks/datadog`), and alerts on consumer lag for `capture.ready` and `payments.*`. The monitoring service takes
 the product events (flows' instrumentation sections) at `/v1/events`.
 
-Common also emits five measurements over DogStatsD (`internal/metrics`: the
+Common also emits six measurements over DogStatsD (`internal/metrics`: the
 `DD_DOGSTATSD_URL` address, else `DD_AGENT_HOST` and `DD_DOGSTATSD_PORT`, else
 `127.0.0.1:8125`, which serverless-init and the Agent both listen on;
 `DD_METRICS_ENABLED=false` turns it off). Names are prefixed `apparule.`, carry
@@ -743,6 +743,7 @@ pass, so a quiet system still reports them.
 | `outbox.unpublished_age_seconds`                   | gauge        |                                              | oldest outbox row with no `published_at`; 0 when none waits                        | alert when over 5 minutes (Kafka or publisher down) |
 | `consumer.lag`                                     | gauge        | `lane`, `group`                              | messages the group has not committed, read at the end of each drain                | alert on `cuelabs.uploads` and `cuelabs.results`    |
 | `money.unresolved`, `money.unresolved_age_seconds` | gauge        | `attention` (`refund_needed`, `not_applied`) | `payment_outcome` rows with `attention` set and no `resolved_at`; 0 when none      | alert on any open row older than 24 h (§9.1 ledger) |
+| `garment3d.open`, `garment3d.open_age_seconds`     | gauge        |                                              | post garments and sketches `queued` or `processing`, aged from `updated_at`; 0 when none | alert when over 2 h (no drape configured, or the drape job down) |
 
 Only `common`'s own consumer group (`apparule-common`, on the uploads and
 results lanes) reports lag; the Python services do not emit it.

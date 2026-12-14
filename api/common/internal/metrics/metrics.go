@@ -30,6 +30,10 @@ const (
 	MoneyUnresolved = "money.unresolved"
 	// MoneyUnresolvedAge is the age in seconds of the oldest of them, tagged attention.
 	MoneyUnresolvedAge = "money.unresolved_age_seconds"
+	// Garment3DOpen counts garment 3D requests (posts and sketches) the tryon worker has not answered.
+	Garment3DOpen = "garment3d.open"
+	// Garment3DOpenAge is the seconds the oldest of them has waited since it was sent; 0 when none is open.
+	Garment3DOpenAge = "garment3d.open_age_seconds"
 )
 
 // Sink is the slice of a DogStatsD client the service uses.
