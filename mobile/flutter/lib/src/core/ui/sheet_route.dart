@@ -169,7 +169,7 @@ mixin SheetDraftGuard<T> on ModalRoute<T> {
   /// closes the sheet.
   void askToDiscard() => scheduleMicrotask(() async {
     final context = subtreeContext;
-    if (context == null || !isActive) return;
+    if (context == null || !context.mounted || !isActive) return;
     final sure = await SheetDrafts.confirmDiscard(context);
     if (sure != true || !isActive) return;
     _discarding = true;
