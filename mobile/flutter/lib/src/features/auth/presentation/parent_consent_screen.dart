@@ -114,9 +114,10 @@ class _ParentConsentScreenState extends ConsumerState<ParentConsentScreen>
   Future<void> _delete() async {
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.of(context);
-    final confirmed = await Navigator.of(context).push<bool>(
-      MaterialPageRoute<bool>(builder: (_) => const DeleteAccountScreen()),
-    );
+    final confirmed = await Navigator.of(context, rootNavigator: true)
+        .push<bool>(
+          MaterialPageRoute<bool>(builder: (_) => const DeleteAccountScreen()),
+        );
     if (confirmed ?? false) {
       showAppToastOn(
         messenger,

@@ -116,11 +116,11 @@ void main() {
     }
   });
 
-  testWidgets('a medium window shows the side rail, not the bottom bar', (
+  testWidgets('another account’s profile draws no tab bar on any window', (
     tester,
   ) async {
     await pump(tester, 'maisonadaora');
-    expect(find.byType(AppTabBar), findsOneWidget);
+    expect(find.byType(AppTabBar), findsNothing);
 
     tester.view.physicalSize = const Size(744, 1133);
     await tester.pumpAndSettle();

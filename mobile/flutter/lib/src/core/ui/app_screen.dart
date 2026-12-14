@@ -207,8 +207,11 @@ class _AppScreenState extends State<AppScreen> with TickerProviderStateMixin {
     final tail = topBar ? widget.actions.skip(1).toList() : widget.actions;
     final top = _floating ? _headerHeight : 0.0;
 
+    // Floating over the body, the header shows the content under it through
+    // its own scrolled-under surface (frosted on iOS); docked, it sits on the
+    // ground.
     Widget header = ColoredBox(
-      color: ground,
+      color: _floating ? Colors.transparent : ground,
       child: AppHeader(
         style: widget.heading == null
             ? AppHeaderStyle.inline

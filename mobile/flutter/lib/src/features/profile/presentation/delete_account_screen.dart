@@ -30,7 +30,7 @@ class DeleteAccountScreen extends ConsumerWidget {
   const DeleteAccountScreen({super.key});
 
   Future<void> _continue(BuildContext context) async {
-    final navigator = Navigator.of(context);
+    final navigator = Navigator.of(context, rootNavigator: true);
     final confirmed = await navigator.push<bool>(
       MaterialPageRoute<bool>(builder: (_) => const DeleteConfirmScreen()),
     );

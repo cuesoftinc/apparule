@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:apparule/src/core/data/session_ended.dart';
 import 'package:apparule/src/core/ui/app_shell.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
@@ -330,10 +332,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ProfileScreen), findsOneWidget);
 
-    // Orders is a route inside the You branch, reached from You.
-    routerOf(tester).go(const OrdersRoute().location);
+    // Orders is an internal page opened from You: above the shell, with no
+    // tab bar, and back returns to You.
+    unawaited(routerOf(tester).push<void>(const OrdersRoute().location));
     await tester.pumpAndSettle();
     expect(find.byType(OrdersScreen), findsOneWidget);
+    expect(find.byType(AppTabBar), findsNothing);
+    routerOf(tester).pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(ProfileScreen), findsOneWidget);
     expect(find.byType(AppTabBar), findsOneWidget);
 
     await tester.tap(tab('Home'));

@@ -624,7 +624,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       ref.read(openGroupInfoProvider.notifier).open(widget.id);
       return;
     }
-    await Navigator.of(context).push<void>(
+    await Navigator.of(context, rootNavigator: true).push<void>(
       MaterialPageRoute<void>(builder: (_) => GroupInfoScreen(id: widget.id)),
     );
   }
