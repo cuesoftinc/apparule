@@ -108,7 +108,6 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen> {
     if (widget.onOrder != null) return widget.onOrder!(fabric, colour);
     whenMeasured(
       context,
-      ref,
       () => unawaited(
         RequestRoute(
           postId: widget.postId,

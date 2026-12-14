@@ -3,8 +3,8 @@ import 'dart:convert';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/body_viewer.dart';
+import 'package:apparule/src/core/ui/local_glb.dart';
 import 'package:apparule/src/features/tryon/domain/garment_3d.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -139,27 +139,39 @@ class TryOnBodyStage extends ConsumerStatefulWidget {
   ConsumerState<TryOnBodyStage> createState() => _TryOnBodyStageState();
 }
 
-class _TryOnBodyStageState extends ConsumerState<TryOnBodyStage> {
+class _TryOnBodyStageState extends ConsumerState<TryOnBodyStage>
+    with ViewerLoadWatch {
   bool _loaded = false;
   bool _failed = false;
   int _attempt = 0;
 
-  void _retry() => setState(() {
-    _failed = false;
-    _loaded = false;
-    _attempt++;
-  });
+  @override
+  void initState() {
+    super.initState();
+    watchLoad(_fail);
+  }
+
+  void _fail() {
+    stopWatch();
+    if (!mounted || _failed) return;
+    setState(() => _failed = true);
+    widget.onFailed?.call();
+  }
+
+  void _retry() {
+    setState(() {
+      _failed = false;
+      _loaded = false;
+      _attempt++;
+    });
+    watchLoad(_fail);
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     if (_failed) {
-      return AppBanner(
-        message: l10n.tryOnStageFailed,
-        tone: BannerTone.warn,
-        actionLabel: l10n.tryOnErrorCta,
-        onAction: _retry,
-      );
+      return ViewerFailed(message: l10n.tryOnStageFailed, onRetry: _retry);
     }
     final fallback = ref.watch(tryOnStageSurfaceProvider);
     final surface = widget.surfaceBuilder ?? fallback;
@@ -178,15 +190,12 @@ class _TryOnBodyStageState extends ConsumerState<TryOnBodyStage> {
                   glbUrl: widget.glbUrl,
                   appearance: widget.appearance,
                   onLoaded: () {
+                    stopWatch();
                     if (!mounted) return;
                     setState(() => _loaded = true);
                     widget.onLoaded?.call();
                   },
-                  onFailed: () {
-                    if (!mounted) return;
-                    setState(() => _failed = true);
-                    widget.onFailed?.call();
-                  },
+                  onFailed: _fail,
                 ),
               ),
             ),
@@ -224,12 +233,12 @@ class TryOnStageCard extends StatelessWidget {
 
 const String _channel = 'TryOnStage';
 
-const String _viewerJs =
+final String _viewerJs =
     '''
 const viewer = document.querySelector('model-viewer');
 viewer.setAttribute('tone-mapping', 'aces');
 viewer.addEventListener('load', () => $_channel.postMessage('load'));
-viewer.addEventListener('error', () => $_channel.postMessage('error'));
+${glbErrorReportJs(_channel)}
 window.addEventListener('unhandledrejection', (event) => {
   const env = viewer.environmentImage;
   if (!env || env === 'neutral') return;
@@ -277,36 +286,43 @@ class _ModelViewerStageSurfaceState extends State<_ModelViewerStageSurface> {
   @override
   Widget build(BuildContext context) {
     final spec = widget.spec;
-    return ModelViewer(
-      src: spec.glbUrl,
-      alt: context.l10n.tryOnStageAlt,
-      environmentImage: kBodyViewerHdriUrl,
-      disablePan: true,
-      cameraOrbit: '0deg 84deg auto',
-      cameraTarget: 'auto auto auto',
-      fieldOfView: '28deg',
-      minCameraOrbit: 'auto 40deg auto',
-      maxCameraOrbit: 'auto 100deg auto',
-      exposure: 1,
-      shadowIntensity: 1,
-      shadowSoftness: 1,
-      interactionPrompt: InteractionPrompt.none,
-      debugLogging: false,
-      relatedJs: _viewerJs,
-      onWebViewCreated: (controller) => _runJs = controller.runJavaScript,
-      javascriptChannels: <JavascriptChannel>{
-        JavascriptChannel(
-          _channel,
-          onMessageReceived: (message) {
-            if (message.message == 'load') {
-              _loaded = true;
-              _apply();
-              widget.spec.onLoaded();
-            }
-            if (message.message == 'error') widget.spec.onFailed();
-          },
-        ),
-      },
+    return LocalGlb(
+      source: spec.glbUrl,
+      onFailed: spec.onFailed,
+      builder: (context, source) => ModelViewer(
+        src: source,
+        alt: context.l10n.tryOnStageAlt,
+        environmentImage: kBodyViewerHdriUrl,
+        disablePan: true,
+        cameraOrbit: '0deg 84deg auto',
+        cameraTarget: 'auto auto auto',
+        fieldOfView: '28deg',
+        minCameraOrbit: 'auto 40deg auto',
+        maxCameraOrbit: 'auto 100deg auto',
+        exposure: 1,
+        shadowIntensity: 1,
+        shadowSoftness: 1,
+        interactionPrompt: InteractionPrompt.none,
+        debugLogging: false,
+        relatedJs: _viewerJs,
+        onWebViewCreated: (controller) => _runJs = controller.runJavaScript,
+        javascriptChannels: <JavascriptChannel>{
+          JavascriptChannel(
+            _channel,
+            onMessageReceived: (message) {
+              if (message.message == 'load') {
+                _loaded = true;
+                _apply();
+                widget.spec.onLoaded();
+              }
+              if (message.message.startsWith('error')) {
+                reportGlbFailure('model-viewer ${message.message}');
+                widget.spec.onFailed();
+              }
+            },
+          ),
+        },
+      ),
     );
   }
 }

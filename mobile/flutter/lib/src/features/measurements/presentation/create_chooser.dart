@@ -6,6 +6,7 @@ import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/choice_card.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart'
     show capabilityMenuPending;
@@ -66,6 +67,29 @@ class _CreateChooserBody extends ConsumerWidget {
   /// pushed from it after the sheet closes.
   final BuildContext host;
 
+  /// Closes the sheet, then runs [go] from [host]: everything a row does
+  /// after the close uses the screen that opened the sheet, never the
+  /// sheet's own context or ref, which die with it.
+  void _open(BuildContext sheet, Future<void> Function(BuildContext) go) {
+    Navigator.of(sheet).pop();
+    unawaited(go(host));
+  }
+
+  /// A closed row: closes the sheet and says why on the screen beneath,
+  /// with the way to the roles when a role would open it.
+  void _explain(BuildContext sheet, String why, {required bool offerRoles}) {
+    final messenger = ScaffoldMessenger.of(host);
+    Navigator.of(sheet).pop();
+    showAppToastOn(
+      messenger,
+      why,
+      actionLabel: offerRoles ? host.l10n.rolesTitle : null,
+      onAction: offerRoles
+          ? () => unawaited(const RolesSettingsRoute().push<void>(host))
+          : null,
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
@@ -93,11 +117,8 @@ class _CreateChooserBody extends ConsumerWidget {
             icon: AppIcons.camera,
             title: l10n.createChooserMeasureTitle,
             subtitle: l10n.createChooserMeasureMeta,
-            onTap: () {
-              Navigator.of(context).pop();
-              // The guide-first-run branch lives in the shared launcher.
-              unawaited(launchCaptureFlow(host, ref));
-            },
+            // The guide-first-run branch lives in the shared launcher.
+            onTap: () => _open(context, launchCaptureFlow),
           ),
           if (pending != null) ...<Widget>[
             const SizedBox(height: AppSpaceTokens.s12),
@@ -118,11 +139,9 @@ class _CreateChooserBody extends ConsumerWidget {
   }) {
     final l10n = context.l10n;
     final access = ref.watch(hostAccessProvider);
+    final minor = access != null && !access.adult;
     final photos = ref.capabilityAllows(Capability.uploadsImages);
-    void go(GoRouteData route) {
-      Navigator.of(context).pop();
-      unawaited(route.push<void>(host));
-    }
+    void go(GoRouteData route) => _open(context, route.push<void>);
 
     final rows = <Widget>[
       // A look is offered only where the deployment takes photos.
@@ -170,9 +189,18 @@ class _CreateChooserBody extends ConsumerWidget {
             child: ChoiceCard(
               icon: AppIcons.radio,
               title: l10n.organiserGoLiveTitle,
-              subtitle: access != null && !access.adult
+              subtitle: minor
                   ? l10n.organiserGoLiveMinor
                   : l10n.organiserGoLiveNeedsRole,
+              // A closed row still answers a tap: it says why, and offers
+              // the roles when a role would open it.
+              onTap: () => _explain(
+                context,
+                minor
+                    ? l10n.organiserGoLiveMinor
+                    : l10n.organiserGoLiveNeedsRole,
+                offerRoles: !minor,
+              ),
             ),
           ),
       if (photos)

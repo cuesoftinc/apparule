@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
@@ -57,8 +59,10 @@ double? tryOnPhotoRoom(BuildContext context) {
 /// picture, its "Rendering…" skeleton and the loading skeleton are all drawn
 /// in this one frame, so the page does not move when the picture lands.
 ///
-/// With a [height] the frame is that high and as wide as the room (the
-/// Measure tab's portrait, in the rectangle of its 3D stage). With a
+/// With a [height] the frame is the largest 2:3 rectangle that fits that
+/// height and the room's width, centred (the Measure tab's portrait in the
+/// rectangle of its 3D stage): the picture drawn with [BoxFit.contain] fills
+/// it exactly, so its Rendering skeleton stands on the same box. With a
 /// [maxHeight] the portrait is no taller than that, and narrower to keep
 /// its ratio ([tryOnPhotoRoom]: the phone page, where the note must show).
 class TryOnPhotoFrame extends StatelessWidget {
@@ -92,7 +96,18 @@ class TryOnPhotoFrame extends StatelessWidget {
               child: AspectRatio(aspectRatio: tryOnPhotoAspect, child: card),
             ),
           )
-        : SizedBox(height: fixed, child: card);
+        : LayoutBuilder(
+            builder: (context, box) {
+              final width = math.min(fixed * tryOnPhotoAspect, box.maxWidth);
+              return Center(
+                child: SizedBox(
+                  width: width,
+                  height: width / tryOnPhotoAspect,
+                  child: card,
+                ),
+              );
+            },
+          );
   }
 }
 
@@ -135,6 +150,7 @@ class TryOnPhotoStage extends StatelessWidget {
     this.fit = BoxFit.cover,
     this.cutOut = false,
     this.platform,
+    this.overlay,
     super.key,
   });
 
@@ -169,6 +185,10 @@ class TryOnPhotoStage extends StatelessWidget {
   final bool cutOut;
   final AppPlatform? platform;
 
+  /// Drawn over the ready picture once it has drawn (the Measure rings),
+  /// never over Rendering, a message or a picture that failed.
+  final Widget? overlay;
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -182,14 +202,16 @@ class TryOnPhotoStage extends StatelessWidget {
         TryOnPhotoPhase.ready when url != null => Semantics(
           label: semanticLabel,
           image: true,
-          child: _Standing(
-            cutOut: standing,
-            transparent: isCutOutPicture(url),
-            child: SkeletonImage(
-              image: seedMediaImage(url, width: ImageWidth.screen),
-              fit: fit,
-              gapless: true,
-              onError: onImageFailed,
+          child: SkeletonImage(
+            image: seedMediaImage(url, width: ImageWidth.screen),
+            fit: fit,
+            gapless: true,
+            onError: onImageFailed,
+            overlay: overlay,
+            wrapPicture: (picture) => _Standing(
+              cutOut: standing,
+              transparent: isCutOutPicture(url),
+              child: picture,
             ),
           ),
         ),

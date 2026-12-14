@@ -19,19 +19,46 @@ import 'package:material_ui/material_ui.dart';
 /// A-10b: a scan maps the customer's FULL tailor template, so capture is
 /// template-gated exactly like manual entry — a null template interposes
 /// the one-time chooser sheet before the flow opens.
-Future<void> launchCaptureFlow(BuildContext context, WidgetRef ref) async {
-  final template = await ref.read(manualTemplateProvider.future);
+///
+/// [context] is the screen that asked and outlives the flow's awaits. The
+/// providers are read through its container, never through a caller's
+/// `WidgetRef`: a sheet row (the ➕ chooser) closes its sheet before the
+/// account answers, and its ref then throws "Using ref when a widget is
+/// about to or has been unmounted", which left Take Measurements dead.
+Future<void> launchCaptureFlow(BuildContext context) async {
+  final container = ProviderScope.containerOf(context, listen: false);
+  // Both reads are auto-disposed providers: listened to until they answer,
+  // so nothing disposes them half way.
+  final templateRead = container.listen(
+    manualTemplateProvider.future,
+    (_, _) {},
+  );
+  final MeasurementTemplate? template;
+  try {
+    template = await templateRead.read();
+  } finally {
+    templateRead.close();
+  }
   if (!context.mounted) return;
   if (template == null) {
-    final picked = await _chooseTemplate(context, ref);
+    final picked = await _chooseTemplate(context, container);
     if (picked != true || !context.mounted) return;
   }
   // Without the upload gate no photo can be taken: skip the guide and land on
   // the capture route's quiet state, which offers tape entry.
-  final uploads = ref
+  final uploads = container
       .read(capabilitiesProvider)
       .shows(Capability.uploadsImages);
-  final guideSeen = await ref.read(captureGuideFlagProvider.future);
+  final guideRead = container.listen(
+    captureGuideFlagProvider.future,
+    (_, _) {},
+  );
+  final bool guideSeen;
+  try {
+    guideSeen = await guideRead.read();
+  } finally {
+    guideRead.close();
+  }
   if (!context.mounted) return;
   if (guideSeen || !uploads) {
     await const CaptureRoute().push<void>(context);
@@ -42,7 +69,10 @@ Future<void> launchCaptureFlow(BuildContext context, WidgetRef ref) async {
 
 /// The A-10 one-time chooser as a Sheet: the pick persists to the profile
 /// (editable later in Settings) and refreshes [manualTemplate].
-Future<bool?> _chooseTemplate(BuildContext context, WidgetRef ref) {
+Future<bool?> _chooseTemplate(
+  BuildContext context,
+  ProviderContainer container,
+) {
   return Sheet.show<bool>(
     context,
     title: context.l10n.manualTemplateTitle,
@@ -54,10 +84,10 @@ Future<bool?> _chooseTemplate(BuildContext context, WidgetRef ref) {
         final colors = theme.extension<AppColors>()!;
         final typography = theme.extension<AppTypography>()!;
         Future<void> pick(MeasurementTemplate template) async {
-          await ref
+          await container
               .read(profileRepositoryProvider)
               .setMeasurementTemplate(template);
-          ref.invalidate(manualTemplateProvider);
+          container.invalidate(manualTemplateProvider);
           if (sheetContext.mounted) Navigator.of(sheetContext).pop(true);
         }
 
