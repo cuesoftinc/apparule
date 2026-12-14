@@ -60,6 +60,9 @@ void main() {
   /// Taps a row of the open sheet and lets the sheet close and any network
   /// answer land (bounded pumps: the viewfinder animates).
   Future<void> tapRow(WidgetTester tester, String title) async {
+    // The lowest rows sit below a phone-height test view until scrolled.
+    await tester.ensureVisible(find.text(title));
+    await tester.pumpAndSettle();
     await tester.tap(find.text(title));
     for (var i = 0; i < 20; i++) {
       await tester.pump(const Duration(milliseconds: 100));
