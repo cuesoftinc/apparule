@@ -67,7 +67,7 @@ export function DiscoverSearch({
         onSubmit={submit}
         className={clsx(
           "flex h-11 items-center gap-2 rounded-card border-2 bg-raised ps-3 pe-1 transition-colors duration-120 ease-standard motion-reduce:transition-none",
-          "border-transparent focus-within:border-accent-start",
+          "border-transparent focus-within:border-accent-start focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent",
         )}
       >
         <Search size={20} className="shrink-0 text-text-2" aria-hidden />

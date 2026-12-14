@@ -46,12 +46,12 @@ export function buttonClasses(kind: ButtonKind, size: ButtonSize): string {
     kind === "tonal" &&
       "ap-field-fill text-text not-disabled:hover:brightness-95 not-disabled:active:brightness-90",
     kind === "destructive" &&
-      "bg-error text-on-accent not-disabled:active:shadow-[inset_0_0_0_999px_rgba(0,0,0,0.16)]",
+      "bg-error text-on-accent not-disabled:hover:brightness-90 not-disabled:active:shadow-[inset_0_0_0_999px_rgba(0,0,0,0.16)]",
     kind === "ghost" &&
       "text-link underline-offset-2 hover:underline not-disabled:active:bg-pressed",
     // Danger-ladder row rung (Figma 501:2): quiet chrome, error label.
     kind === "quietDanger" &&
-      "border border-border bg-bg-elev text-error not-disabled:active:bg-pressed",
+      "border border-border bg-bg-elev text-error not-disabled:hover:bg-hover not-disabled:active:bg-pressed",
   );
 }
 
