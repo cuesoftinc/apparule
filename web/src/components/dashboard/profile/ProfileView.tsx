@@ -65,6 +65,7 @@ import { ProfileGrid, type ProfileGridState } from "./ProfileGrid";
 import { ProfileMenu, type ProfileMenuEntry } from "./ProfileMenu";
 import { BlockDialog, type BlockTarget } from "../safety/BlockDialog";
 import { ReportDialog } from "../safety/ReportDialog";
+import { reelHref } from "@/lib/reel-links";
 import { copyText } from "@/lib/copy-text";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
@@ -143,7 +144,7 @@ export function ProfileView({ username }: { username: string }) {
       return;
     }
     if (tile.kind === "reel") {
-      router.push("/dashboard/reels");
+      router.push(reelHref(tile.id));
       return;
     }
     setOpenPostId(tile.id);

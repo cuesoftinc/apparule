@@ -5,6 +5,7 @@ import type { Reel } from "@/models/entities/reel";
 import { fixtureComment, fixtureReel } from "./fixtures";
 
 const list = vi.fn();
+const get = vi.fn();
 const like = vi.fn();
 const repost = vi.fn();
 const unrepost = vi.fn();
@@ -13,6 +14,7 @@ const views = vi.fn();
 vi.mock("@/models/repositories/reels-repo", () => ({
   reelsRepo: {
     list: (...a: unknown[]) => list(...a),
+    get: (...a: unknown[]) => get(...a),
     like: (...a: unknown[]) => like(...a),
     unlike: vi.fn().mockResolvedValue(undefined),
     save: vi.fn().mockResolvedValue(undefined),
@@ -92,6 +94,7 @@ function mockWidth(kind: "wide" | "tablet" | "phone") {
 beforeEach(() => {
   hiddenStore.reset();
   list.mockReset().mockResolvedValue(three());
+  get.mockReset().mockResolvedValue(null);
   like.mockReset().mockResolvedValue(undefined);
   repost.mockReset().mockResolvedValue({ reposted: true, repost_count: 97 });
   unrepost.mockReset().mockResolvedValue({ reposted: false, repost_count: 96 });
@@ -108,6 +111,43 @@ async function ready() {
   render(<ReelsScreen />);
   await screen.findByRole("link", { name: /First Look/ });
 }
+
+describe("ReelsScreen opened on one Reel", () => {
+  it("plays the named Reel first, then the feed without it", async () => {
+    get.mockResolvedValue(reel("r2", "Second Look"));
+    render(<ReelsScreen initialReelId="r2" />);
+    expect(
+      await screen.findByRole("link", { name: /Second Look/ }),
+    ).toBeInTheDocument();
+    expect(get).toHaveBeenCalledWith("r2");
+    await userEvent.keyboard("{ArrowDown}");
+    expect(
+      await screen.findByRole("link", { name: /First Look/ }),
+    ).toBeInTheDocument();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(
+      await screen.findByRole("link", { name: /Third Look/ }),
+    ).toBeInTheDocument();
+  });
+
+  it("plays the named Reel when the feed is empty", async () => {
+    list.mockResolvedValue({ items: [], next_cursor: null });
+    get.mockResolvedValue(reel("mine", "My Look"));
+    render(<ReelsScreen initialReelId="mine" />);
+    expect(
+      await screen.findByRole("link", { name: /My Look/ }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("No Reels yet")).not.toBeInTheDocument();
+  });
+
+  it("leaves the feed as it is when the Reel cannot be read", async () => {
+    get.mockRejectedValue(new Error("not_found"));
+    render(<ReelsScreen initialReelId="gone" />);
+    expect(
+      await screen.findByRole("link", { name: /First Look/ }),
+    ).toBeInTheDocument();
+  });
+});
 
 describe("ReelsScreen navigation", () => {
   it("arrow keys and j and k move between Reels and stop at the ends", async () => {
