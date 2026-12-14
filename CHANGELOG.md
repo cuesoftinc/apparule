@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- iPad no longer freezes after you discard a comment, and Discard works on the first tap on iPhone.
+- iPad body rings and labels sit at the right heights, and the Your 3D Body lines wait for the body to load.
+- The iPhone tab bar keeps its glass pill, and the Settings payout line no longer flickers.
+- Share Profile opens beside its button on iPad, onboarding fills the iPad screen, and loading bars draw as one bar.
 - Share links, payment returns and account deletion use apparule.com, and profiles open publicly at /u/<name>.
 - Photos load as WebP sized to the slot, and uploads are compressed first.
 - Reels start sooner, keep buffering ahead, and the progress bar follows the video.

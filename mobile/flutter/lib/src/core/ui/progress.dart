@@ -26,6 +26,11 @@ class AppProgressBar extends StatelessWidget {
       child: LinearProgressIndicator(
         value: value,
         minHeight: height,
+        // A plain pill track and fill: no gap before the track and no stop
+        // dot at its end (the Material 3 default), which cut the loader bar
+        // in two on the screens that use it.
+        trackGap: 0,
+        stopIndicatorRadius: 0,
         color: color ?? colors.accentDefault,
         backgroundColor: trackColor ?? colors.bgRaised,
       ),

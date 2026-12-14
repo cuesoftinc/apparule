@@ -111,9 +111,32 @@ class FloatingGlass extends StatelessWidget {
         defaultTargetPlatform == TargetPlatform.iOS &&
         PlatformVersion.isIOS26OrLater;
     if (useNative) {
-      return LiquidGlassContainer(
-        config: nativeGlassConfig(context),
-        child: child,
+      // The native glass is dropped for a frame while a modal is up, before
+      // the platform view is ready and when it is rebuilt as the bar
+      // tightens; the rim and shadow under it keep the pill drawn through
+      // those, so the bar never shows as bare icons.
+      return Stack(
+        clipBehavior: Clip.none,
+        fit: StackFit.passthrough,
+        children: <Widget>[
+          Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: shape,
+                  boxShadow: shadows,
+                  border: Border.all(
+                    color: media ? colors.glassRim : colors.glassEdge,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          LiquidGlassContainer(
+            config: nativeGlassConfig(context),
+            child: child,
+          ),
+        ],
       );
     }
     return DecoratedBox(

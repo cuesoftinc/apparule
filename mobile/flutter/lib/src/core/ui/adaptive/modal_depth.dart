@@ -25,25 +25,39 @@ class ModalDepthObserver extends NavigatorObserver {
           !route.opaque &&
           (route.barrierColor?.a ?? 0) > 0);
 
-  void _set(int value) {
-    final next = value < 0 ? 0 : value;
-    if (depth.value == next) return;
+  /// The dimming routes now on the navigator. Counting the routes (not
+  /// adding and taking one from a number a frame late) keeps two changes in
+  /// one frame, a prompt and the sheet under it closing together, from
+  /// leaving the depth above zero: the modal host would then stay on and its
+  /// base page would swallow every tap.
+  final Set<Route<dynamic>> _open = <Route<dynamic>>{};
+
+  void _sync() {
     // Observers run during a navigator update: notify after the frame.
-    WidgetsBinding.instance.addPostFrameCallback((_) => depth.value = next);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (depth.value != _open.length) depth.value = _open.length;
+    });
   }
 
   @override
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
-    if (dims(route)) _set(depth.value + 1);
+    if (dims(route) && _open.add(route)) _sync();
+  }
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    final gone = oldRoute != null && _open.remove(oldRoute);
+    final came = newRoute != null && dims(newRoute) && _open.add(newRoute);
+    if (gone || came) _sync();
   }
 
   @override
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
-    if (dims(route)) _set(depth.value - 1);
+    if (_open.remove(route)) _sync();
   }
 
   @override
   void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
-    if (dims(route)) _set(depth.value - 1);
+    if (_open.remove(route)) _sync();
   }
 }
