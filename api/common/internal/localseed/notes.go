@@ -76,28 +76,64 @@ func quoteText(designer, orderNumber string, minor int64, code string, qualified
 func (r *run) orderNotes(tx pgx.Tx, customer string, plan orderPlan, st *postState, o *repository.OrderRow) error {
 	designer := *st.spec.Designer
 	last := plan.Events[len(plan.Events)-1]
-	kind, text, unread := "status_change", "", false
-	switch plan.Status {
-	case "quoted":
+	kind, text, unread, earlier := "status_change", "", false, []string(nil)
+	if plan.Status == "quoted" {
 		kind, unread = "quote", true
 		text = quoteText(designer, o.OrderNumber, *plan.QuoteMinor, *st.spec.Currency, plan.Qualified)
-	case "in_progress":
-		text, unread = fmt.Sprintf("%s started work on your order #%s", designer, o.OrderNumber), true
-	case "shipped":
-		text, unread = fmt.Sprintf("%s shipped your order #%s", designer, o.OrderNumber), true
-	case "delivered":
-		text = fmt.Sprintf("Order #%s was delivered", o.OrderNumber)
-	case "declined":
-		text = fmt.Sprintf("%s declined request #%s", designer, o.OrderNumber)
-	case "disputed":
-		text = fmt.Sprintf("Order #%s is under dispute review", o.OrderNumber)
-	case "refunded":
-		text = fmt.Sprintf("Order #%s was refunded in full", o.OrderNumber)
-	default:
+	} else if text, unread, earlier = customerOrderText(plan.Status, designer, o.OrderNumber); text == "" {
 		return nil
+	}
+	if err := r.respell(tx, customer, kind, o.ID, text, earlier); err != nil {
+		return err
 	}
 	thumb := st.thumb
 	return r.noteOnce(tx, customer, kind, o.ID, text, r.actor(designer), &thumb, last.AgeHours, unread)
+}
+
+// customerOrderText is the customer's line for an order in status, whether it
+// is unread, and the lines an earlier seed wrote in its place. It is buyer copy:
+// what the designer is paid is on the designer's sheet, never the customer's.
+func customerOrderText(status, designer, number string) (text string, unread bool, earlier []string) {
+	switch status {
+	case "in_progress":
+		return fmt.Sprintf("%s started work on your order #%s", designer, number), true, nil
+	case "shipped":
+		return fmt.Sprintf("%s shipped your order #%s", designer, number), true, nil
+	case "delivered":
+		// Before #641 the customer's line read as the designer's payout.
+		return fmt.Sprintf("Order #%s was delivered", number), false,
+			[]string{fmt.Sprintf("Order #%s was delivered — payout released to %s", number, designer)}
+	case "declined":
+		return fmt.Sprintf("%s declined request #%s", designer, number), false, nil
+	case "disputed":
+		return fmt.Sprintf("Order #%s is under dispute review", number), false, nil
+	case "refunded":
+		return fmt.Sprintf("Order #%s was refunded in full", number), false, nil
+	}
+	return "", false, nil
+}
+
+// respell rewrites a note an earlier seed wrote in another spelling and drops
+// the second row a rerun added in the current one, so the account keeps one.
+// Only rows in the seed's own spellings are touched: anything else is not the seed's.
+func (r *run) respell(tx pgx.Tx, account, kind, payload, text string, earlier []string) error {
+	if len(earlier) == 0 {
+		return nil
+	}
+	var id string
+	err := tx.QueryRow(r.ctx, `SELECT id::text FROM notification WHERE account_id = $1 AND kind = $2 AND payload_ref = $3 AND text = ANY($4)
+		ORDER BY created_at, id LIMIT 1`, account, kind, payload, earlier).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	if _, err := tx.Exec(r.ctx, `DELETE FROM notification WHERE account_id = $1 AND kind = $2 AND payload_ref = $3 AND text = ANY($4) AND id <> $5`,
+		account, kind, payload, append([]string{text}, earlier...), id); err != nil {
+		return err
+	}
+	_, err = tx.Exec(r.ctx, `UPDATE notification SET text = $2 WHERE id = $1`, id, text)
+	return err
 }
 
 // Each designer's activity sheet shows their newest followers and comments, not every one.
