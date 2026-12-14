@@ -62,7 +62,7 @@ Future<String> _download(Uri uri, String name) async {
     if (response.statusCode != HttpStatus.ok) {
       await response.drain<void>();
       throw HttpException(
-        'glb answered ${response.statusCode}',
+        '${response.statusCode}',
         uri: uri.replace(query: ''),
       );
     }
@@ -104,7 +104,7 @@ void reportGlbFailure(String reason) => FlutterError.reportError(
   FlutterErrorDetails(
     // A signed link's query is a credential: never logged.
     exception: GlbFailure(reason.replaceAll(RegExp(r'\?\S*'), '')),
-    library: 'apparule 3D viewer',
+    library: 'body_viewer',
     silent: true,
   ),
 );
@@ -116,7 +116,7 @@ class GlbFailure implements Exception {
   final String reason;
 
   @override
-  String toString() => 'GlbFailure: $reason';
+  String toString() => 'GlbFailure($reason)';
 }
 
 /// The script line that reports model-viewer's error with its reason on
