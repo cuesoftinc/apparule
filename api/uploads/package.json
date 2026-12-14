@@ -1,6 +1,6 @@
 {
   "name": "apparule-api-uploads",
-  "version": "1.2.12",
+  "version": "1.2.13",
   "private": true,
   "description": "Thin upload gateway: verifies the upload ticket api/common issued, checks and cleans the images, stores them in tmp/ and hands a pointer to Kafka.",
   "engines": {
