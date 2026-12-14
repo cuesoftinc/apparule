@@ -5,6 +5,7 @@ import {
   SAFETY_WAIT_MS,
   isSafetyCheckUnavailable,
   throughColdStart,
+  uploadFailure,
 } from "./upload";
 
 afterEach(() => vi.useRealTimers());
@@ -52,6 +53,65 @@ describe("cold start", () => {
     const done = throughColdStart(send);
     await vi.advanceTimersByTimeAsync(SAFETY_RETRY_MS);
     await expect(done).resolves.toBe("stored");
+  });
+});
+
+describe("platform refusals and failure kinds", () => {
+  it("treats an envelope-less 429 or 500 as the safety check starting and sends again", async () => {
+    vi.useFakeTimers();
+    expect(
+      isSafetyCheckUnavailable(new ApiError("unknown_error", "x", 429)),
+    ).toBe(true);
+    expect(
+      isSafetyCheckUnavailable(new ApiError("unknown_error", "x", 500)),
+    ).toBe(true);
+    expect(isSafetyCheckUnavailable(new ApiError("internal", "x", 500))).toBe(
+      false,
+    );
+    const send = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError("unknown_error", "x", 429))
+      .mockResolvedValue("stored");
+    const done = throughColdStart(send);
+    await vi.advanceTimersByTimeAsync(SAFETY_RETRY_MS);
+    await expect(done).resolves.toBe("stored");
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it("measures the wait from the first send", async () => {
+    vi.useFakeTimers();
+    const send = vi
+      .fn()
+      .mockRejectedValue(new ApiError("unknown_error", "x", 429));
+    const done = throughColdStart(send).catch((e: unknown) => e);
+    await vi.advanceTimersByTimeAsync(SAFETY_WAIT_MS + SAFETY_RETRY_MS);
+    await done;
+    expect(send).toHaveBeenCalledTimes(1 + SAFETY_WAIT_MS / SAFETY_RETRY_MS);
+  });
+
+  it("gives each answer its own copy", () => {
+    const starting = uploadFailure(new ApiError("unknown_error", "x", 429));
+    expect(starting).toMatchObject({ kind: "starting", retry: true });
+    expect(starting.message).toMatch(/still starting/);
+    const busy = uploadFailure(
+      new ApiError("rate_limited", "Wait until 3 PM.", 429),
+    );
+    expect(busy).toEqual({
+      kind: "busy",
+      message: "Wait until 3 PM.",
+      retry: false,
+    });
+    const paused = uploadFailure(
+      new ApiError("uploads_paused", "Paused until 5 PM.", 429),
+    );
+    expect(paused).toEqual({
+      kind: "paused",
+      message: "Paused until 5 PM.",
+      retry: false,
+    });
+    expect(uploadFailure(new ApiError("internal", "x", 500)).kind).toBe(
+      "unavailable",
+    );
   });
 });
 

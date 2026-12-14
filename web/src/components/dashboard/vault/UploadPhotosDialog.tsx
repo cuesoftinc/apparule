@@ -4,6 +4,8 @@
 // quality-check rows after a check, Cancel and Measure Me.
 import { Check, CircleAlert } from "@/components/icons";
 import clsx from "clsx";
+import { useEffect } from "react";
+import { warmUploadGate } from "@/models/repositories/upload";
 import type { CapturePose, QcFailure } from "@/controllers/use-capture";
 import { Button } from "@/components/ui/Button";
 import { PoseDropzone } from "./PoseDropzone";
@@ -45,6 +47,10 @@ export function UploadPhotosDialog({
   clientName,
 }: UploadPhotosDialogProps) {
   const t = useT();
+  // Wake the safety check once the dialog opens; never waited for.
+  useEffect(() => {
+    if (open) warmUploadGate();
+  }, [open]);
   const failedPoses = qcFailure?.poses ?? [];
   const ready =
     photos.front !== null &&

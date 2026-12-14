@@ -5,6 +5,7 @@ import {
   eventPhase,
   eventPlace,
   eventRowLine,
+  isOnNow,
   formatClock,
   formatClockExact,
   formatDay,
@@ -38,12 +39,32 @@ describe("live-format", () => {
 
   it("builds the card and row lines", () => {
     const e = event({ starts_at: "2026-12-05T18:00:00Z" });
-    expect(eventCardLine(e)).toBe("Landmark Centre · Sat 5 Dec, 7 PM");
-    expect(eventRowLine(e)).toBe("Kola Studio · Lagos · Sat 5 Dec");
+    const before = Date.parse("2026-12-01T00:00:00Z");
+    expect(eventCardLine(e, before)).toBe("Landmark Centre · Sat 5 Dec, 7 PM");
+    expect(eventRowLine(e, before)).toBe("Kola Studio · Lagos · Sat 5 Dec");
     expect(eventPlace(e)).toBe("Landmark Centre, Lagos");
     expect(eventPlace(event({ venue: undefined, online: true }))).toBe(
       "Online",
     );
+  });
+
+  it("says an event that started and has not ended is on now", () => {
+    const e = event({
+      starts_at: "2026-12-13T08:00:00Z",
+      ends_at: "2026-12-26T20:00:00Z",
+      timezone: "Africa/Lagos",
+    });
+    const day14 = Date.parse("2026-12-14T10:00:00Z");
+    expect(isOnNow(e, day14)).toBe(true);
+    expect(eventCardLine(e, day14)).toBe(
+      "Landmark Centre · On now · until Sat 26 Dec",
+    );
+    expect(eventRowLine(e, day14)).toBe(
+      "Kola Studio · Lagos · On now · until Sat 26 Dec",
+    );
+    const before = Date.parse("2026-12-12T10:00:00Z");
+    expect(isOnNow(e, before)).toBe(false);
+    expect(eventCardLine(e, before)).toBe("Landmark Centre · Sun 13 Dec, 9 AM");
   });
 
   it("writes a week's range", () => {

@@ -1,6 +1,6 @@
 "use client";
 
-// The "Starting the safety check, up to two minutes" line of an upload: on
+// The "Starting the safety check, up to four minutes" line of an upload: on
 // while the first file after a quiet spell waits for the check to start.
 import { useCallback, useState } from "react";
 

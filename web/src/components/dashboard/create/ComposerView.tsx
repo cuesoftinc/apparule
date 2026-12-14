@@ -119,7 +119,7 @@ export function ComposerLoading() {
 
 /**
  * How the photos sent up early stand: the safety check starting after a quiet
- * spell (up to two minutes), or a photo that did not go up, with Retry. Publish
+ * spell (up to four minutes), or a photo that did not go up, with Retry. Publish
  * waits for both (the blockers say so).
  */
 function EarlyUploadStatus({

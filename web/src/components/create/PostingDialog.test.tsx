@@ -59,7 +59,7 @@ describe("PostingDialog", () => {
   it("a starting safety check says so and how long it can take", () => {
     setup({ phase: "starting" });
     expect(
-      screen.getByText("Starting the safety check, up to two minutes"),
+      screen.getByText("Starting the safety check, up to four minutes"),
     ).toBeInTheDocument();
     expect(screen.queryByText(/Uploading/)).toBeNull();
   });

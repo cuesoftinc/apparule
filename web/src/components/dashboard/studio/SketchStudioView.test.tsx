@@ -152,7 +152,7 @@ describe("SketchStudioView", () => {
     await userEvent.type(screen.getByLabelText("Title"), "Wrap dress");
     await userEvent.click(screen.getByRole("button", { name: "Submit" }));
     expect(await screen.findByTestId("safety-starting")).toHaveTextContent(
-      "Starting the safety check, up to two minutes",
+      "Starting the safety check, up to four minutes",
     );
     fail(
       new ApiError("service_unavailable", "x", 503, {
@@ -160,7 +160,7 @@ describe("SketchStudioView", () => {
       }),
     );
     expect(await screen.findByTestId("sketch-failure")).toHaveTextContent(
-      "The safety check isn’t answering",
+      "The safety check is still starting",
     );
     expect(screen.queryByTestId("safety-starting")).toBeNull();
     expect(screen.getByRole("button", { name: "Try Again" })).toBeEnabled();

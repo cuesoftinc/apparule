@@ -18,9 +18,10 @@ export interface UploadTicket {
 
 /**
  * The safety check did not answer in time (it fails closed): the gateway's own
- * 503 moderation_unavailable, or the answer of a proxy in front of an instance
- * that is still starting (502, 503 or 504 with no error envelope), or a try
- * that gave no answer at all (UPLOAD_TRY_MS passed).
+ * 503 moderation_unavailable (including starting), or the answer of Cloud Run
+ * when it cannot start an instance (429, 500, 502, 503 or 504 with no error
+ * envelope), or a try that gave no answer at all (UPLOAD_TRY_MS passed). A 429
+ * or 500 WITH an envelope (rate_limited, uploads_paused, internal) is not this.
  */
 export function isSafetyCheckUnavailable(error: unknown): boolean {
   if (error instanceof ApiError) {
@@ -30,7 +31,7 @@ export function isSafetyCheckUnavailable(error: unknown): boolean {
     )
       return true;
     return (
-      [502, 503, 504].includes(error.status) &&
+      [429, 500, 502, 503, 504].includes(error.status) &&
       (error.code === "unknown_error" || error.code === "backend_unavailable")
     );
   }
@@ -42,36 +43,42 @@ export function isSafetyCheckUnavailable(error: unknown): boolean {
 
 /**
  * The safety check scales to zero (ruling C50): the first upload after a
- * quiet spell waits for it to start, measured at 52 to 67 s on staging. The
- * gateway answers 503 moderation_unavailable at once and the instance keeps
- * starting, so the same files are sent again with the same ticket, every
- * SAFETY_RETRY_MS, until SAFETY_WAIT_MS has passed since the first refusal.
+ * quiet spell waits for it to start. The gateway itself holds a try up to
+ * about 100 s, then answers 503 moderation_unavailable (starting), and Cloud
+ * Run answers with no envelope when it cannot start an instance, so the same
+ * files are sent again with the same ticket, every SAFETY_RETRY_MS, until
+ * SAFETY_WAIT_MS has passed since the FIRST send, so every retry starts inside
+ * the five-minute upload ticket.
  */
-export const SAFETY_WAIT_MS = 120_000;
+export const SAFETY_WAIT_MS = 240_000;
 export const SAFETY_RETRY_MS = 15_000;
-/** One try gives up after this long, so a silent gateway never holds a spinner. */
-export const UPLOAD_TRY_MS = 75_000;
+/** One try gives up after this long (longer than the gateway's own hold), so a silent gateway never holds a spinner. */
+export const UPLOAD_TRY_MS = 170_000;
 
 const wait = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** The line an upload shows while it waits for the safety check to start. */
 export const SAFETY_STARTING_LINE = N_(
-  "Starting the safety check, up to two minutes",
+  "Starting the safety check, up to four minutes",
 );
 
-/** Sends again while the safety check starts, up to SAFETY_WAIT_MS; then it fails with a 503 that says so. */
+/** Wakes the safety check when an upload surface opens; fire and forget, never awaited, never throws. */
+export function warmUploadGate(): void {
+  void apiFetch<unknown>("/v1/media/warm", { method: "POST" }).catch(() => {});
+}
+
+/** Sends again while the safety check starts, up to SAFETY_WAIT_MS after the first send; then it fails with a 503 that says so. */
 export async function throughColdStart<T>(
   send: () => Promise<T>,
   onSafetyCheckStarting?: () => void,
 ): Promise<T> {
-  let deadline: number | null = null;
+  const deadline = Date.now() + SAFETY_WAIT_MS;
   for (;;) {
     try {
       return await send();
     } catch (error) {
       if (!isSafetyCheckUnavailable(error)) throw error;
-      deadline ??= Date.now() + SAFETY_WAIT_MS;
       if (Date.now() + SAFETY_RETRY_MS > deadline) {
         throw error instanceof ApiError ? error : safetyCheckSilent();
       }
@@ -87,7 +94,7 @@ function safetyCheckSilent(): ApiError {
     "service_unavailable",
     "The safety check isn't answering",
     503,
-    { reason: "moderation_unavailable" },
+    { reason: "moderation_unavailable", starting: true },
   );
 }
 
@@ -147,16 +154,20 @@ export async function pollUntil<T>(
  * here; upload-errors.test.ts fails the build when it learns a new one.
  *
  * - refused: the gate turned the file away; its sentence is shown, no retry.
- * - paused: too many refusals or tries; the sentence says when, no retry now.
+ * - paused: too many refusals; the sentence says when, no retry now.
+ * - busy: the upload quota (rate_limited); the sentence says when, no retry now.
+ * - starting: the safety check is still starting after the wait; retry later.
  * - file: this file can never go (type, size, length, unreadable, bad trim).
  * - capability: this site does not take this kind of upload.
- * - unavailable: ours, for now (the safety check starting, a queue, storage).
+ * - unavailable: ours, for now (a queue, storage).
  * - ticket: the ticket lapsed; a retry asks for a new one.
  * - offline: the request never reached us.
  */
 export type UploadFailureKind =
   | "refused"
   | "paused"
+  | "busy"
+  | "starting"
   | "file"
   | "capability"
   | "unavailable"
@@ -169,7 +180,7 @@ export const UPLOAD_ERROR_KINDS: Readonly<Record<string, UploadFailureKind>> = {
   refused_unsure: "refused",
   refused_unsafe: "refused",
   uploads_paused: "paused",
-  rate_limited: "paused",
+  rate_limited: "busy",
   unsupported_type: "file",
   file_too_large: "file",
   video_too_long: "file",
@@ -180,7 +191,7 @@ export const UPLOAD_ERROR_KINDS: Readonly<Record<string, UploadFailureKind>> = {
   validation_failed: "file",
   capability_unavailable: "capability",
   service_unavailable: "unavailable",
-  moderation_unavailable: "unavailable",
+  moderation_unavailable: "starting",
   backend_unavailable: "unavailable",
   internal: "unavailable",
   invalid_ticket: "ticket",
@@ -206,9 +217,9 @@ const offline = (error: unknown) =>
 export function uploadFailure(error: unknown): UploadFailure {
   if (isSafetyCheckUnavailable(error)) {
     return {
-      kind: "unavailable",
+      kind: "starting",
       message: tNow(
-        "The safety check isn’t answering, so nothing was stored. Try again in a few minutes.",
+        "The safety check is still starting, so nothing was stored. Try again in a few minutes.",
       ),
       retry: true,
     };
@@ -241,6 +252,24 @@ export function uploadFailure(error: unknown): UploadFailure {
     case "file":
     case "capability":
       return { kind, message: error.message, retry: false };
+    case "busy":
+      return {
+        kind,
+        message:
+          error.message ||
+          tNow(
+            "You’re uploading faster than we can take. Wait a minute, then try again.",
+          ),
+        retry: false,
+      };
+    case "starting":
+      return {
+        kind,
+        message: tNow(
+          "The safety check is still starting, so nothing was stored. Try again in a few minutes.",
+        ),
+        retry: true,
+      };
     case "unavailable":
       return {
         kind,

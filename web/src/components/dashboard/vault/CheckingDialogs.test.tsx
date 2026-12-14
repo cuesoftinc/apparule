@@ -33,7 +33,7 @@ describe("CheckingDialog while the safety check starts", () => {
       "Starting the safety check",
     );
     expect(screen.getByRole("status")).toHaveTextContent(
-      "can take up to two minutes",
+      "can take up to four minutes",
     );
   });
 });

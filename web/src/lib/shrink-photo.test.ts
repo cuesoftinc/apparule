@@ -58,10 +58,22 @@ describe("shrinkPhoto", () => {
     expect(drawn).toBeNull();
   });
 
-  it("leaves what the browser cannot decode, and clips, to the gateway", async () => {
-    const heic = photo("image/heic", "a.heic");
+  it("refuses a HEIC or HEIF photo by type or by name", async () => {
+    for (const file of [
+      photo("image/heic", "a.jpg"),
+      photo("image/heif", "a.jpg"),
+      photo("", "a.HEIC"),
+      photo("application/octet-stream", "b.heif"),
+    ])
+      await expect(shrinkPhoto(file)).rejects.toMatchObject({
+        code: "unsupported_type",
+        status: 415,
+        message: "Upload a JPEG, PNG or WebP photo",
+      });
+  });
+
+  it("leaves clips to the gateway", async () => {
     const clip = photo("video/mp4", "a.mp4");
-    expect(await shrinkPhoto(heic)).toBe(heic);
     expect(await shrinkPhoto(clip)).toBe(clip);
   });
 });
