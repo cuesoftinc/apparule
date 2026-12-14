@@ -7,8 +7,11 @@
 
 /** The gateway's own bound (api/uploads MAX_IMAGE_EDGE). */
 export const MAX_EDGE = 2048;
-/** The gateway's own quality, so the one re-encode here costs nothing visible. */
-export const QUALITY = 0.9;
+/**
+ * Above the gateway's 90, so the gateway's second encode loses little: a
+ * client encode at 90 cost its master about 2 SSIMULACRA2 points, at 95 about 1.
+ */
+export const QUALITY = 0.95;
 /** A capture's photos are measurement inputs: they go up exactly as taken. */
 export const MEASUREMENT_FIELDS: ReadonlySet<string> = new Set([
   "image_front",

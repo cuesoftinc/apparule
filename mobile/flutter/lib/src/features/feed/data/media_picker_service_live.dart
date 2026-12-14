@@ -12,14 +12,15 @@ class MediaPickerServiceLive implements MediaPickerService {
   final ImagePicker _picker;
 
   /// Every picked photo is shrunk on the phone to 2048 px on its long edge
-  /// and re-encoded at quality 90 before it is uploaded (flows/vault.md §1,
+  /// and re-encoded at quality 95 before it is uploaded (flows/vault.md §1,
   /// docs/flows/image-delivery.md): the gateway re-encodes to the same bound,
   /// so a 12 MP camera roll photo stops costing 3-5 MB of upload for nothing.
+  /// 95, above the gateway's 90, keeps the second encode's loss small.
   /// The plugin bakes in the EXIF orientation as it re-encodes; the gateway
   /// strips what metadata is left. Measurement photos never come through
   /// here (CameraServiceLive).
   static const double maxEdge = 2048;
-  static const int quality = 90;
+  static const int quality = 95;
 
   /// Extension fallback when the platform reports no MIME — the
   /// composer's type gate needs a value to compare against the ratified

@@ -102,7 +102,7 @@ void main() {
     expect(found, isEmpty, reason: 'pass rungs: <media>.rungs');
   });
 
-  test('every photo pick is shrunk to 2048 px at quality 90 before upload', () {
+  test('every photo pick is shrunk to 2048 px at quality 95 before upload', () {
     final found = <String>[];
     for (final file in _libFiles()) {
       final source = file.readAsStringSync();

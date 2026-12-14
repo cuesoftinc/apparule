@@ -43,10 +43,10 @@ describe("shrinkPhoto", () => {
     vi.restoreAllMocks();
   });
 
-  it("scales a camera photo to 2048 px on its long edge as a JPEG at 0.9", async () => {
+  it("scales a camera photo to 2048 px on its long edge as a JPEG at 0.95", async () => {
     const out = await shrinkPhoto(photo());
     expect(drawn).toEqual({ width: MAX_EDGE, height: 1536 });
-    expect(quality).toBe(0.9);
+    expect(quality).toBe(0.95);
     expect(out.type).toBe("image/jpeg");
     expect(out.name).toBe("IMG_0001.HEIC.jpg");
   });
