@@ -246,10 +246,12 @@ class TryOnPhotoStage extends StatelessWidget {
           onAction: onAllowPhoto,
           platform: platform,
         ),
-        TryOnPhotoPhase.rendering || TryOnPhotoPhase.ready => _Rendering(
-          previousUrl: url,
-          fit: fit,
-        ),
+        // While the Woman or Man question is open over the stage the
+        // picture stands as made next: it is made the moment it is answered
+        // (a question closed unanswered reads as failed, with Try Again).
+        TryOnPhotoPhase.bodyChoiceNeeded ||
+        TryOnPhotoPhase.rendering ||
+        TryOnPhotoPhase.ready => _Rendering(previousUrl: url, fit: fit),
         // Deleted, and asked for again the moment the Photo view opens.
         TryOnPhotoPhase.removed => const ExcludeSemantics(
           child: SkeletonFill(),
