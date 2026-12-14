@@ -221,7 +221,7 @@ func TestDeletingASessionOrAClientRemovesItsTrainingCopies(t *testing.T) {
 
 	// A client entry of the account's own book, deleted with its sessions.
 	tailor := adult(t, e.env, e.signIn(t, "uid-tailor", "tailor@example.com"))
-	if _, err := e.s.EnableDesigner(ctx, tailor, "Tailor", ""); err != nil {
+	if _, err := enableAdultDesigner(e.s, ctx, tailor, "Tailor", ""); err != nil {
 		t.Fatal(err)
 	}
 	client := adult(t, e.env, e.signIn(t, "uid-client", "client@example.com"))

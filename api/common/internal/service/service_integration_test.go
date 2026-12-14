@@ -698,7 +698,7 @@ func TestCommissionMoneyFlow(t *testing.T) {
 	customer := e.signIn(t, "uid-kiki", "kiki@example.com")
 	ready(e, t, customer)
 
-	if _, err := e.s.EnableDesigner(ctx, designer, "Ada Designs", "Bespoke · Lagos"); err != nil {
+	if _, err := enableAdultDesigner(e.s, ctx, designer, "Ada Designs", "Bespoke · Lagos"); err != nil {
 		t.Fatal(err)
 	}
 	designer = e.refresh(t, designer)
@@ -762,7 +762,7 @@ func TestCommissionMoneyFlow(t *testing.T) {
 		t.Fatalf("want post_unavailable naming the designer, got %v", err)
 	}
 	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `UPDATE account SET profile_location = '{"city":"Ikeja","state":"Lagos","country":"NG"}' WHERE id = $1`, designer.AccountID)
+		_, err := tx.Exec(ctx, `UPDATE account SET age_band = '18_plus', profile_location = '{"city":"Ikeja","state":"Lagos","country":"NG"}' WHERE id = $1`, designer.AccountID)
 		return err
 	})
 	pa, err := e.s.SubmitPayoutAccount(ctx, designer, "058", "0123456789")
@@ -1142,7 +1142,7 @@ func TestBlocksHideContent(t *testing.T) {
 	ctx := context.Background()
 	a := e.signIn(t, "uid-a", "a@example.com")
 	b := e.signIn(t, "uid-b", "b@example.com")
-	if _, err := e.s.EnableDesigner(ctx, b, "B", ""); err != nil {
+	if _, err := enableAdultDesigner(e.s, ctx, b, "B", ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := e.s.SetBlock(ctx, a, b.Username, true); err != nil {

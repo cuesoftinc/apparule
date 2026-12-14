@@ -10,6 +10,7 @@ import (
 	_ "image/jpeg" // photographs are JPEG
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -469,6 +470,10 @@ func (r *run) requireInert(tx pgx.Tx) error {
 }
 
 func (r *run) designer(tx pgx.Tx, a SpecAccount) error {
+	// Designers are 18 and over: a seeded minor (glueMinors) never gets the role or payout details.
+	if slices.Contains(glueMinors, a.Username) {
+		return fmt.Errorf("seed designer %s is a seeded minor: designers are 18 and over", a.Username)
+	}
 	acc := r.account[a.Username]
 	var had bool
 	if err := tx.QueryRow(r.ctx, `SELECT EXISTS (SELECT 1 FROM designer_profile WHERE account_id = $1)`, acc).Scan(&had); err != nil {

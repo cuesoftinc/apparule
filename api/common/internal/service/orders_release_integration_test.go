@@ -32,7 +32,7 @@ func heldOrder(t *testing.T, tag, status string) heldRig {
 	e := setup(t)
 	ctx := context.Background()
 	designer := e.signIn(t, "uid-"+tag+"-designer", tag+"-designer@example.com")
-	if _, err := e.s.EnableDesigner(ctx, designer, "Held "+tag, ""); err != nil {
+	if _, err := enableAdultDesigner(e.s, ctx, designer, "Held "+tag, ""); err != nil {
 		t.Fatal(err)
 	}
 	designer = e.refresh(t, designer)

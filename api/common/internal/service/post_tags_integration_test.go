@@ -42,7 +42,7 @@ func (e *env) withTagger(m tagging.Model) {
 func tagDesigner(t *testing.T, e *env) *service.Principal {
 	t.Helper()
 	designer := e.signIn(t, "uid-tagger", "tagger@example.com")
-	if _, err := e.s.EnableDesigner(context.Background(), designer, "Tagger", ""); err != nil {
+	if _, err := enableAdultDesigner(e.s, context.Background(), designer, "Tagger", ""); err != nil {
 		t.Fatal(err)
 	}
 	everyoneAnswered18(t, e)

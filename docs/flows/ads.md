@@ -10,7 +10,8 @@
 > for L22 and the owner's keys. Screens: [pages.md](../pages.md) D-5. Tables:
 > [data-model.md](../data-model.md) §7.6. Endpoints: [api.md](../api.md) §2.10.
 > Preconditions: a signed-in designer profile (a brand is a designer profile,
-> D65), 18 and over, with an email on the account for receipts.
+> D65; designers are 18 and over, so `POST /designer-profile` refuses an
+> account under 18 with the same `age_band` reason), 18 and over, with an email on the account for receipts.
 
 ## 1. What is sold, and to whom it is shown
 

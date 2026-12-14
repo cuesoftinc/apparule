@@ -32,7 +32,7 @@ func TestFollowersOfAUserWithNoFollowersIsAnEmptyList(t *testing.T) {
 	shopper := e.signIn(t, "uid-shopper", "shopper@example.com")
 	other := e.signIn(t, "uid-other", "other@example.com")
 	designer := e.signIn(t, "uid-designer", "designer@example.com")
-	if _, err := e.s.EnableDesigner(ctx, designer, "Designer", ""); err != nil {
+	if _, err := enableAdultDesigner(e.s, ctx, designer, "Designer", ""); err != nil {
 		t.Fatal(err)
 	}
 	everyoneAnswered18(t, e)
@@ -80,7 +80,7 @@ func TestExplorePriceBandsStayInTheirOwnCurrency(t *testing.T) {
 	ctx := context.Background()
 	viewer := e.signIn(t, "uid-viewer", "viewer@example.com")
 	designer := e.signIn(t, "uid-maker", "maker@example.com")
-	if _, err := e.s.EnableDesigner(ctx, designer, "Maker", ""); err != nil {
+	if _, err := enableAdultDesigner(e.s, ctx, designer, "Maker", ""); err != nil {
 		t.Fatal(err)
 	}
 	everyoneAnswered18(t, e)

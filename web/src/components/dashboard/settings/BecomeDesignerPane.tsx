@@ -13,12 +13,13 @@ import clsx from "clsx";
 import { CircleAlert, Check } from "@/components/icons";
 import { useAuth } from "@/auth/AuthContext";
 import { useDesignerApplication } from "@/controllers/use-designer-application";
-import { payoutsAvailable } from "@/models";
+import { designerAgeBlocked, payoutsAvailable } from "@/models";
 import { TERMS_URL } from "@/lib/support";
 import { parseLocation } from "@/lib/parse-location";
 import { useCountries } from "@/controllers/use-countries";
 import { Button } from "@/components/ui/Button";
 import { ListSkeleton, PANE_FORM } from "./PaneParts";
+import { DesignerAgeBlocked } from "./DesignerAgeBlocked";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useT } from "@/i18n/I18nProvider";
 
@@ -103,7 +104,9 @@ export function BecomeDesignerPane() {
         back={{ onBack: back, hideFrom: "split" }}
         headingLevel={2}
       />
-      {application.phase === "submitted" ? (
+      {designerAgeBlocked(account) && !alreadyDesigner ? (
+        <DesignerAgeBlocked />
+      ) : application.phase === "submitted" ? (
         <Sent
           title={t("Welcome, designer")}
           line={t(

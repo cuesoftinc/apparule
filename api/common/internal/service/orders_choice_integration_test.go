@@ -30,7 +30,7 @@ func newOrderRig(t *testing.T, e *env, tag string) orderRig {
 	t.Helper()
 	ctx := context.Background()
 	designer := e.signIn(t, "uid-"+tag+"-designer", tag+"-designer@example.com")
-	if _, err := e.s.EnableDesigner(ctx, designer, "Designer "+tag, ""); err != nil {
+	if _, err := enableAdultDesigner(e.s, ctx, designer, "Designer "+tag, ""); err != nil {
 		t.Fatal(err)
 	}
 	designer = e.refresh(t, designer)

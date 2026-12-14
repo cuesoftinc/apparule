@@ -79,7 +79,7 @@ func TestPaymentVerificationSweepAndConcurrentSettlement(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
 	designer := e.signIn(t, "uid-payments-designer", "payments-designer@example.com")
-	if _, err := e.s.EnableDesigner(ctx, designer, "Payment Test Designer", ""); err != nil {
+	if _, err := enableAdultDesigner(e.s, ctx, designer, "Payment Test Designer", ""); err != nil {
 		t.Fatal(err)
 	}
 	designer = e.refresh(t, designer)
@@ -480,7 +480,7 @@ func TestLateDuplicateWebhookIsAcknowledgedWithoutAnotherOutcome(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
 	designer := e.signIn(t, "uid-late-duplicate-designer", "late-duplicate-designer@example.com")
-	if _, err := e.s.EnableDesigner(ctx, designer, "Late Duplicate Designer", ""); err != nil {
+	if _, err := enableAdultDesigner(e.s, ctx, designer, "Late Duplicate Designer", ""); err != nil {
 		t.Fatal(err)
 	}
 	designer = e.refresh(t, designer)
@@ -631,7 +631,7 @@ func TestPaymentSweepCompletesOnAOneConnectionPool(t *testing.T) {
 	}
 	customer := e.signIn(t, "pool-one-customer", "pool-one-customer@example.com")
 	designer := e.signIn(t, "pool-one-designer", "pool-one-designer@example.com")
-	if _, err := e.s.EnableDesigner(context.Background(), designer, "Pool One Designer", ""); err != nil {
+	if _, err := enableAdultDesigner(e.s, context.Background(), designer, "Pool One Designer", ""); err != nil {
 		t.Fatal(err)
 	}
 	designer = e.refresh(t, designer)

@@ -31,7 +31,7 @@ func TestOrderPaysThroughStripeCheckoutAndSettlesOnce(t *testing.T) {
 	e, stub := stripeOrders(t)
 	ctx := context.Background()
 	designer := e.signIn(t, "uid-stripe-designer", "stripe-designer@example.com")
-	if _, err := e.s.EnableDesigner(ctx, designer, "Stripe Test Designer", ""); err != nil {
+	if _, err := enableAdultDesigner(e.s, ctx, designer, "Stripe Test Designer", ""); err != nil {
 		t.Fatal(err)
 	}
 	designer = e.refresh(t, designer)
@@ -109,7 +109,7 @@ func TestOrderStripeWebhookSettlesWithoutAVerify(t *testing.T) {
 	e, _ := stripeOrders(t)
 	ctx := context.Background()
 	designer := e.signIn(t, "uid-stripe-designer2", "stripe-designer2@example.com")
-	if _, err := e.s.EnableDesigner(ctx, designer, "Stripe Test Designer", ""); err != nil {
+	if _, err := enableAdultDesigner(e.s, ctx, designer, "Stripe Test Designer", ""); err != nil {
 		t.Fatal(err)
 	}
 	designer = e.refresh(t, designer)
@@ -153,7 +153,7 @@ func TestOrderStripeIsNotConfiguredAnswers503(t *testing.T) {
 	e.s.Config.Paystack.PublicKey = ""
 	ctx := context.Background()
 	designer := e.signIn(t, "uid-stripe-designer3", "stripe-designer3@example.com")
-	if _, err := e.s.EnableDesigner(ctx, designer, "Stripe Test Designer", ""); err != nil {
+	if _, err := enableAdultDesigner(e.s, ctx, designer, "Stripe Test Designer", ""); err != nil {
 		t.Fatal(err)
 	}
 	designer = e.refresh(t, designer)
@@ -168,7 +168,7 @@ func TestEarningsTotalsAreInTheNewestPaymentsCurrency(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
 	designer := e.signIn(t, "uid-earn-designer", "earn-designer@example.com")
-	if _, err := e.s.EnableDesigner(ctx, designer, "Earnings Designer", ""); err != nil {
+	if _, err := enableAdultDesigner(e.s, ctx, designer, "Earnings Designer", ""); err != nil {
 		t.Fatal(err)
 	}
 	designer = e.refresh(t, designer)

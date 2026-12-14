@@ -3485,6 +3485,13 @@ export class MockStore {
     bio?: string,
   ): DesignerProfile {
     const account = this.accountByUsername(username);
+    if (account.age_band === "13_17") {
+      throw new MockApiError(
+        "age_band",
+        "Designer accounts are for people aged 18 and over",
+        403,
+      );
+    }
     let designer = this.designerByUsername(username);
     if (!designer) {
       designer = {
@@ -3582,6 +3589,13 @@ export class MockStore {
     accountNumber: string,
   ): DesignerProfile["payout_account"] {
     const account = this.accountByUsername(username);
+    if (account.age_band === "13_17") {
+      throw new MockApiError(
+        "age_band",
+        "Payouts are for designers aged 18 and over",
+        403,
+      );
+    }
     const designer = this.designerByUsername(username);
     if (!designer) {
       throw new MockApiError(

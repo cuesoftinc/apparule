@@ -130,7 +130,7 @@ func (e *srEnv) user(t *testing.T, name string) *service.Principal {
 func (e *srEnv) designer(t *testing.T, name string) *service.Principal {
 	t.Helper()
 	p := e.user(t, name)
-	if _, err := e.s.EnableDesigner(context.Background(), p, name+" Atelier", ""); err != nil {
+	if _, err := enableAdultDesigner(e.s, context.Background(), p, name+" Atelier", ""); err != nil {
 		t.Fatal(err)
 	}
 	return e.refresh(t, p)

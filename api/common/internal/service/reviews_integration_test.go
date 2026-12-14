@@ -99,7 +99,7 @@ func TestTheDesignerRepliesOnceAndOnlyToTheirOwnReviews(t *testing.T) {
 		t.Fatal(err)
 	}
 	other := r.e.signIn(t, "uid-rev3-other", "rev3-other@example.com")
-	if _, err := r.e.s.EnableDesigner(ctx, other, "Another Designer", ""); err != nil {
+	if _, err := enableAdultDesigner(r.e.s, ctx, other, "Another Designer", ""); err != nil {
 		t.Fatal(err)
 	}
 	other = r.e.refresh(t, other)

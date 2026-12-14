@@ -797,6 +797,8 @@
   "payoutIntro": "Os pedidos são pagos para esta conta. Confirmamo-la com o teu banco através da Paystack.",
   "payoutBankLabel": "Banco",
   "payoutBankHint": "Seleciona o teu banco",
+  "designerMinorTitle": "As contas de estilista são para pessoas com 18 anos ou mais",
+  "designerMinorBody": "Manténs as tuas funções de cliente, modelo e criador. As contas de estilista e os pagamentos abrem quando fizeres 18 anos.",
   "payoutNoCountryTitle": "Adiciona o teu país para configurar os pagamentos",
   "payoutNoCountryBody": "Os pagamentos vão para um banco do país indicado no teu perfil.",
   "payoutNoCountryCta": "Editar perfil",

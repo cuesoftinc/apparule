@@ -95,7 +95,7 @@ func (a *adsEnv) person(t *testing.T, band string, designer bool) *service.Princ
 	uid := fmt.Sprintf("ads-%d", a.nextUID)
 	p := a.signIn(t, uid, uid+"@example.com")
 	if designer {
-		if _, err := a.s.EnableDesigner(context.Background(), p, "Designer "+uid, ""); err != nil {
+		if _, err := enableAdultDesigner(a.s, context.Background(), p, "Designer "+uid, ""); err != nil {
 			t.Fatal(err)
 		}
 		p = a.refresh(t, p)
