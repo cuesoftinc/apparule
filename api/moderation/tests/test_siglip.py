@@ -73,6 +73,20 @@ def test_it_plugs_in_through_the_loader_and_will_not_score_before_warm_up():
         model.classify([np.zeros((8, 8, 3), np.uint8)])
 
 
+def test_warm_up_scores_one_blank_frame_before_any_request(monkeypatch):
+    model = siglip.create(Settings())
+    seen: list[list[np.ndarray]] = []
+
+    def loaded(self):
+        self._loaded = True
+
+    monkeypatch.setattr(siglip.SiglipClassifier, "_load", loaded)
+    monkeypatch.setattr(siglip.SiglipClassifier, "classify", lambda self, frames: seen.append(list(frames)) or [])
+    model.warm_up()
+    assert len(seen) == 1 and len(seen[0]) == 1
+    assert seen[0][0].shape == (siglip.WARM_FRAME_PX, siglip.WARM_FRAME_PX, 3) and not seen[0][0].any()
+
+
 def _digest(value) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()[:16]
 
