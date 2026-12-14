@@ -1,7 +1,7 @@
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
-import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_share.dart';
+import 'package:apparule/src/features/measurements/presentation/vault_view_model.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'feed_plate_providers.g.dart';
@@ -18,12 +18,12 @@ Future<String?> designerLocality(Ref ref, String username) async {
 
 /// The Fit Badge detail ("Bust 36.5 in · Shoulder 15.0 in") read off the
 /// viewer's own vault; `null` when the vault holds no bust, chest or
-/// shoulder yet, so the badge is left off rather than invented.
+/// shoulder yet, so the badge is left off rather than invented. Read from
+/// the vault Home already holds ([vaultViewModelProvider]), so a launch
+/// reads the vault once (N250) and a saved measurement updates the badge.
 @riverpod
 Future<String?> feedFitDetail(Ref ref) async {
-  final sessions = await ref
-      .watch(measurementRepositoryProvider)
-      .vaultSessions();
+  final sessions = await ref.watch(vaultViewModelProvider.future);
   final latest = latestMeasurements(sessions);
   String? read(List<String> names) {
     for (final name in names) {
