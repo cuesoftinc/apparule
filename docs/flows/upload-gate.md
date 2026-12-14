@@ -279,7 +279,7 @@ new instance" to "Application startup complete". Every start Cloud Logging
 holds from 7 to 8 Dec 2026, read on 8 Dec: 52.2, 60.3, 56.1, 61.7, 61.2,
 52.5 and 67.4 s (the last 07:41:51.9 to 07:42:59.3 UTC). A warm `GET /ready`
 answers in 0.42 to 0.64 s. A start therefore takes about a minute and can
-pass it, so the waiting states say "up to two minutes": the bound the
+pass it, so the waiting states say "up to four minutes": the bound the
 clients wait for. Uploads' `MODERATION_TIMEOUT_MS` is 10 s for photos, so
 the first upload after idle is a `503 moderation_unavailable` while the
 instance keeps starting; the app and the web send the same photos again with
@@ -291,7 +291,7 @@ other image upload passes the same gate and waits the same way: a post's
 photos, a story, a Reel, an event cover and an ad creative send the same file
 again with the same ticket (web `throughColdStart` in
 `web/src/models/repositories/upload.ts`, app `MediaUploader`), and their
-posting line reads "Starting the safety check, up to two minutes" meanwhile.
+posting line reads "Starting the safety check, up to four minutes" meanwhile.
 
 On 14 Dec 2026 a start on staging took about three minutes (16:48 to 16:50:51
 UTC): Cloud Run first refused to start the instance at all for about a minute
