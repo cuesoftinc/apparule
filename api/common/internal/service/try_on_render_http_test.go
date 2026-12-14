@@ -641,7 +641,17 @@ func TestAPortraitIsMadeFromTheFrontPhotoOnlyAndNeverTheBody(t *testing.T) {
 	if got := e.scalar(t, `SELECT count(*) FROM try_on_render WHERE purpose = 'portrait' AND status = 'ready' AND post_id IS NULL`); got != 1 {
 		t.Fatalf("the portrait is not ready: %d", got)
 	}
-	e.chooseBody(t, v, "neutral") // the unisex body wears the women's set: the same portrait
+	// The unisex body wears no set (owner ruling 14 Dec, N215): its own portrait, the photo as taken.
+	// It is one more portrait in the hour, so the hour's cap (3) rises by one for it.
+	e.s.Config.TryOn.RendersPerPortraitHour = 4
+	e.chooseBody(t, v, "neutral")
+	if r := portrait("POST"); r.Status != 202 || r.json(t)["status"] != "rendering" {
+		t.Fatalf("unisex body: %d %s", r.Status, r.Raw)
+	}
+	if uni := e.outbox(t, kafka.EventTryOnRenderRequested); len(uni) != 1 || uni[0]["wearer"] != "unisex" {
+		t.Fatalf("unisex wearer: %v", uni)
+	}
+	e.chooseBody(t, v, "women") // back to the women's body: its ready portrait again
 	r = portrait("POST")
 	if r.Status != 200 || r.json(t)["status"] != "ready" || r.json(t)["image_url"] != "https://signed.test/"+key {
 		t.Fatalf("ready: %d %s", r.Status, r.Raw)
@@ -649,7 +659,7 @@ func TestAPortraitIsMadeFromTheFrontPhotoOnlyAndNeverTheBody(t *testing.T) {
 	if g := portrait("GET").json(t); g["status"] != "ready" || g["image_url"] != "https://signed.test/"+key {
 		t.Fatalf("current portrait: %v", g)
 	}
-	// The man's portrait still rendering is not the current one while the body is the unisex one.
+	// The man's portrait still rendering is not the current one while the body is the woman's.
 	e.finish(t, men[0])
 
 	// Measuring again with another photo: the old picture is not returned, a new one is asked for.

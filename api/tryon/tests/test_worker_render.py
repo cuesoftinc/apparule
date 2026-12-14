@@ -380,7 +380,20 @@ def test_a_portrait_for_a_wearer_with_no_base_clothing_is_refused_without_paying
     asyncio.run(rig.handler.handle(message["data"], message["request_id"]))  # past the schema, which already forbids it
     assert rig.provider.calls == [] and rig.results()[-1][2]["status"] == "failed"
     schema = json.loads((CONTRACT_DIR / "tryon.render_requested.schema.json").read_text(encoding="utf-8"))
-    assert set(render_handler.PORTRAIT_CLOTHING) == set(schema["properties"]["wearer"]["enum"])  # every wearer the API may send has its clothing
+    assert set(render_handler.PORTRAIT_WEARERS) == set(schema["properties"]["wearer"]["enum"])  # every wearer the API may send is handled
+
+
+def test_a_unisex_portrait_is_the_customers_own_photo_cut_out_with_no_set_swapped_in(tmp_path):
+    rig = Rig(tmp_path, Spy())
+    message = rig.request("tryon.render_requested.portrait")
+    message["data"]["wearer"] = "unisex"
+    data = message["data"]
+    rig.deliver(message)
+    [(_, _, result)] = rig.results()
+    image_key = f"{PREFIX}/media/tryon-render/{data['account_id']}/{data['job_id']}.png"
+    assert result["status"] == "ready" and result["image_key"] == image_key
+    assert rig.provider.calls == []  # neither the women's nor the men's set, and no paid render
+    assert rig.store.objects[image_key] == png_with_alpha()
 
 
 def test_fashn_is_asked_for_each_wearers_own_set_with_its_settings(tmp_path):

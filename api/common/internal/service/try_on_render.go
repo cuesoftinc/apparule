@@ -595,10 +595,19 @@ func (s *Services) portraitSource(ctx context.Context, tx pgx.Tx, p *Principal) 
 	return &renderPerson{Kind: "photo", Key: front.Key, Version: front.ID, Wearer: portraitWearer(row.Choice, template, session.Template), bodyChosen: chosen}, nil
 }
 
+// portraitAsPhotographed is the portrait wearer of the Unisex body: no stock
+// set is swapped in, the worker keeps the shopper's own photo as taken (owner
+// ruling 14 Dec, N215).
+const portraitAsPhotographed = "unisex"
+
 // portraitWearer is the base clothing a portrait is dressed in: the account's
 // body choice first (Settings > Body), then the customer's and the session's
-// template, as the 3D body reads them; the unisex body wears the women's set.
+// template, as the 3D body reads them. The Unisex body, chosen, wears no set;
+// an account that never chose and has no template keeps the women's set.
 func portraitWearer(choice, template, sessionTemplate *string) string {
+	if choice != nil && *choice == "neutral" {
+		return portraitAsPhotographed
+	}
 	sex := bodySexOf(choice, template, sessionTemplate)
 	return wearerFromTemplate(&sex)
 }

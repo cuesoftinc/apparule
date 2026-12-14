@@ -50,6 +50,10 @@ PORTRAIT_CLOTHING = {
     "female": {"category": "one-pieces", "options": None},
     "male": {"category": "one-pieces", "options": {"segmentation_free": False}},
 }
+# The Unisex body has no set (owner ruling 14 Dec, N215): its portrait is the shopper's own photo as taken, cut out of its backdrop, with no
+# clothing swapped in and nothing asked of the provider.
+AS_PHOTOGRAPHED = "unisex"
+PORTRAIT_WEARERS = (*PORTRAIT_CLOTHING, AS_PHOTOGRAPHED)
 
 
 def render_result(job: dict, status: str, image_key: str | None = None, reason: str | None = None) -> dict:
@@ -185,8 +189,8 @@ class RenderHandler:
             prefix = self._environment.strip("/") if data["purpose"] == "portrait" else media_prefix([data["garment_image_key"]], self._environment)
             if not prefix:
                 raise JobRefused("The picture is outside this environment.")
-            if data["purpose"] == "portrait" and (data["person"]["kind"] != "photo" or data.get("wearer") not in PORTRAIT_CLOTHING):
-                raise JobRefused("The request was not valid.")  # a portrait is drawn from a photo, never a body, in the clothing of a known wearer
+            if data["purpose"] == "portrait" and (data["person"]["kind"] != "photo" or data.get("wearer") not in PORTRAIT_WEARERS):
+                raise JobRefused("The request was not valid.")  # a portrait is drawn from a photo, never a body, for a known wearer
             if data["person"]["kind"] == "body" and not _usable_look(data.get("look")):
                 raise JobRefused(NO_LOOK)  # a drawn body without the shopper's look would be someone else
             person = data["person"]
@@ -261,6 +265,12 @@ class RenderHandler:
             person = await self._read(data["person"]["key"])
             if person is None:
                 return MISSING
+        if data["purpose"] == "portrait" and data["wearer"] == AS_PHOTOGRAPHED:
+            picture, reason = await asyncio.to_thread(self._portrait_cut_out, person, job_id)
+            if picture is None:
+                return reason
+            self._remember(self._rendered, job_id, picture)
+            return None
         if data["purpose"] == "portrait":
             garment = await asyncio.to_thread(self._stock_picture, data["wearer"], data["job_id"])
             cleaned = None
