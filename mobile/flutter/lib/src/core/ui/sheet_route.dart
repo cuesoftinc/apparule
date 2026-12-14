@@ -91,17 +91,29 @@ class SheetDrafts {
   static Future<bool?> confirmDiscard(BuildContext context) async {
     if (_asking) return null;
     _asking = true;
+    // A focused field under the prompt would take the first tap on a button
+    // to drop its focus (and the keyboard, moving the sheet under the
+    // finger); drop it first, and give it back on Keep Editing.
+    final focus = FocusManager.instance.primaryFocus;
+    final hadText = focus?.context?.widget is EditableText;
+    if (hadText) focus!.unfocus();
+    var keep = true;
     try {
       final l10n = context.l10n;
-      return await showConfirmSheet(
+      final sure = await showConfirmSheet(
         context,
         title: l10n.sheetDiscardTitle,
         body: l10n.eventCreateDiscardBody,
         confirmLabel: l10n.summaryDiscard,
         cancelLabel: l10n.sheetKeepEditing,
       );
+      keep = !sure;
+      return sure;
     } finally {
       _asking = false;
+      if (hadText && keep && focus!.context?.mounted == true) {
+        focus.requestFocus();
+      }
     }
   }
 }
