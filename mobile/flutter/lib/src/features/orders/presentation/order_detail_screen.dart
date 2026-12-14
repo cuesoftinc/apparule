@@ -82,9 +82,15 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
     if (hasOrderPanes(context)) return OrdersSplit(openId: orderId);
     if (windowClass.hasRail) return OrderDetailPad(orderId: orderId);
     final state = ref.watch(orderDetailViewModelProvider(orderId));
+    final l10n = context.l10n;
+    // The header names the order by its number; the caption, free text of
+    // any length, reads in the summary card below (N222).
+    final number = state.value?.order.orderNumber;
 
     return AppScreen(
-      title: state.value?.order.post.caption ?? '',
+      title: number == null || number.isEmpty
+          ? l10n.padOrderTitlePlain
+          : l10n.padOrderTitle(number),
       onBack: () {
         if (context.canPop()) {
           context.pop();
