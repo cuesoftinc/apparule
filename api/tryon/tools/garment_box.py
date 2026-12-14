@@ -46,6 +46,9 @@ def put(path, v):
     n[ks[-1]]["v"] = v
 
 
+SLEEVE_ANGLE = 50  # the arm's angle below the shoulder line that a sleeve is drafted for: the drape bodies stand with their arms about 50 degrees down; GarmentCode's
+# default of 10 drafts for an arm held out, and the spare cloth over the top of the arm crumpled from shoulder to cuff
+put("sleeve.sleeve_angle", SLEEVE_ANGLE)
 for k, v in D["settings"].items():
     put(k, v)
 fp = D.get("floor_param")
