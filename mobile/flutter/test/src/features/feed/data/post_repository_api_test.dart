@@ -695,11 +695,12 @@ void main() {
     test('any other upload failure stays an API failure', () async {
       arrange((options, _) {
         if (options.path == '/api/v1/media/tickets') return ticket();
+        // A queue outage, not the safety check starting (that is sent again).
         return _json(503, {
           'error': {
             'code': 'service_unavailable',
             'message': 'Uploads are temporarily unavailable',
-            'details': {'reason': 'moderation_unavailable'},
+            'details': {'reason': 'queue_unavailable'},
           },
         });
       });

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/data/upload_failure.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -13,6 +14,7 @@ import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/ui/upload_failure_text.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/feed/domain/media_refusal.dart';
@@ -132,6 +134,17 @@ String avatarFailureMessage(
   required bool removing,
 }) {
   final l10n = context.l10n;
+  if (!removing) {
+    // An upload reads through the one upload mapping (`uploadFailureOf`).
+    final failure = uploadFailureOf(error);
+    return switch (failure.kind) {
+      UploadFailureKind.unknown => l10n.editProfilePhotoUploadFailed,
+      UploadFailureKind.capability =>
+        failure.serverMessage ?? l10n.editProfilePhotoUnavailable,
+      UploadFailureKind.unavailable => l10n.editProfilePhotoUnavailable,
+      _ => uploadFailureText(l10n, failure),
+    };
+  }
   final code = apiErrorCode(error);
   final status = switch (error) {
     ApiFailure(:final status) => status,

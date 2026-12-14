@@ -29,13 +29,6 @@ vi.mock("@/models/repositories/moderation-repo", () => ({
   },
 }));
 
-const kitState = vi.hoisted(() => ({
-  kit: null as { published: boolean } | null,
-}));
-vi.mock("@/controllers/use-trade", () => ({
-  usePressKit: () => ({ kit: kitState.kit }),
-}));
-
 const tiers = vi.fn();
 vi.mock("@/models/repositories/ticketing-repo", () => ({
   ticketsRepo: { tiers: (...a: unknown[]) => tiers(...a) },
@@ -67,14 +60,28 @@ const BEFORE = "2000-01-01T00:00:00Z";
 
 describe("EventDetail", () => {
   it("hides the Press Kit from a visitor while the host has not published it", () => {
-    kitState.kit = { published: false };
-    setup(ready(event({ starts_at: "2099-12-05T18:00:00Z", is_host: false })));
+    setup(
+      ready(
+        event({
+          starts_at: "2099-12-05T18:00:00Z",
+          is_host: false,
+          press_kit_published: false,
+        }),
+      ),
+    );
     expect(screen.queryByRole("link", { name: "Press Kit" })).toBeNull();
   });
 
   it("shows a visitor the Press Kit once the host published it", () => {
-    kitState.kit = { published: true };
-    setup(ready(event({ starts_at: "2099-12-05T18:00:00Z", is_host: false })));
+    setup(
+      ready(
+        event({
+          starts_at: "2099-12-05T18:00:00Z",
+          is_host: false,
+          press_kit_published: true,
+        }),
+      ),
+    );
     expect(screen.getByRole("link", { name: "Press Kit" })).toBeVisible();
   });
 
@@ -84,7 +91,6 @@ describe("EventDetail", () => {
   });
 
   it("always gives the host the Press Kit", () => {
-    kitState.kit = null;
     setup(ready(event({ starts_at: "2099-12-05T18:00:00Z", is_host: true })));
     expect(screen.getByRole("link", { name: "Press Kit" })).toBeVisible();
   });

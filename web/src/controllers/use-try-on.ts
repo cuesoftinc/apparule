@@ -2,7 +2,9 @@
 
 // Try On controller: reads the look and the post, fits the garment to the
 // shopper's body, and keeps the picked fabric and colour (saved when they are
-// the designer's own). The garment still being made is read again every 5 s.
+// the designer's own). The garment still being made is read again every 5 s
+// for up to GARMENT_WAIT_MS; then the screen says it is late and offers Check
+// Again, which reads it afresh.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { OrderChoice, Post, TryOnLook } from "@/models";
 import { ApiError } from "@/lib/api";
@@ -18,7 +20,9 @@ import { tryOnRepo } from "@/models/repositories/try-on-repo";
 import { runFit } from "./try-on-fit";
 import { stateForLook, type TryOnState } from "./try-on-state";
 
-const PENDING_POLL_MS = 5_000;
+export const PENDING_POLL_MS = 5_000;
+/** How long a garment still being made is read again before the screen offers Check Again. */
+export const GARMENT_WAIT_MS = 5 * 60_000;
 const NO_GARMENT_COLOUR = "#cccccc";
 
 interface Loaded {
@@ -37,6 +41,7 @@ export function useTryOn(postId: string) {
   useEffect(() => {
     const abort = new AbortController();
     let timer: ReturnType<typeof setTimeout> | null = null;
+    const waitUntil = Date.now() + GARMENT_WAIT_MS;
     const fail = (error: unknown) => {
       if (abort.signal.aborted) return;
       if (
@@ -79,7 +84,12 @@ export function useTryOn(postId: string) {
         });
         const next = stateForLook(look);
         if (next.kind === "fitting") fitNow(look);
-        else {
+        else if (
+          next.kind === "garment_pending" &&
+          Date.now() + PENDING_POLL_MS > waitUntil
+        ) {
+          setState({ kind: "garment_late" });
+        } else {
           setState(next);
           if (next.kind === "garment_pending") {
             timer = setTimeout(

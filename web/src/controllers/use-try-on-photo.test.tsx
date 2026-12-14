@@ -29,7 +29,11 @@ const READY: RenderAnswer = {
 const FAST = { intervalMs: 1, timeoutMs: 1_000 };
 const none: PhotoChoice = { fabric_id: null, colour_id: null };
 const look = (render: unknown = null): TryOnLook =>
-  parseLook({ post_id: "p1", render } as never);
+  parseLook({
+    post_id: "p1",
+    render,
+    garment_3d: { status: "ready", glb_url: "/g.glb" },
+  } as never);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -42,6 +46,18 @@ describe("useTryOnPhoto", () => {
   it("asks nothing before the look is read", () => {
     const { result } = renderHook(() =>
       useTryOnPhoto("p1", null, none, true, FAST),
+    );
+    expect(result.current.state).toEqual({ kind: "idle" });
+    expect(repo.render).not.toHaveBeenCalled();
+  });
+
+  it("asks nothing while the 3D garment is still queued", () => {
+    const queued = parseLook({
+      post_id: "p1",
+      garment_3d: { status: "queued" },
+    } as never);
+    const { result } = renderHook(() =>
+      useTryOnPhoto("p1", queued, none, true, FAST),
     );
     expect(result.current.state).toEqual({ kind: "idle" });
     expect(repo.render).not.toHaveBeenCalled();

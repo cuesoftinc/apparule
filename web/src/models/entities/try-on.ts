@@ -63,6 +63,12 @@ export interface TryOnConsent {
   try_on_photo_consent: boolean;
 }
 
+/**
+ * The stored answer to the photo consent: allowed, declined (Not Now, which
+ * the server keeps), or never asked (false with no `updated_at`).
+ */
+export type PhotoConsent = "allowed" | "declined" | "unasked";
+
 /** POST /posts/{id}/try-on/fit: 200 ready, 202 still fitting. */
 export type FitAnswer =
   | { status: "ready"; glb_url: string; body_included: true }

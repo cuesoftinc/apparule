@@ -5,6 +5,7 @@ import type {
   FitAnswer,
   GarmentSketch,
   PersonKind,
+  PhotoConsent,
   RenderAnswer,
   SketchInput,
   TryOnConsent,
@@ -123,6 +124,15 @@ export const tryOnRepo = {
   /** DELETE /api/v1/posts/{id}/try-on/render — removes the caller's pictures of the look. */
   deleteRender: (postId: string) =>
     apiFetch<void>(`/v1/posts/${postId}/try-on/render`, { method: "DELETE" }),
+
+  /** GET /api/v1/me/try-on-consent — the stored answer; false with no `updated_at` was never asked. */
+  consent: async (): Promise<PhotoConsent> => {
+    const body = await apiFetch<
+      (Partial<TryOnConsent> & { updated_at?: string | null }) | undefined
+    >("/v1/me/try-on-consent");
+    if (body?.try_on_photo_consent === true) return "allowed";
+    return body?.updated_at ? "declined" : "unasked";
+  },
 
   /** PUT /api/v1/me/try-on-consent — allow or refuse sending the caller's photo to the provider. */
   setConsent: async (allowed: boolean): Promise<TryOnConsent> => {

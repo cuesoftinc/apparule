@@ -1,9 +1,13 @@
+import 'package:apparule/src/core/data/upload_failure.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
+import 'package:apparule/src/features/feed/domain/media_refusal.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/domain/tag_suggestion.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart'
+    show Notifier, NotifierProvider;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'composer_view_model.g.dart';
@@ -156,3 +160,82 @@ class ComposerTags extends _$ComposerTags {
     state = state.copyWith(tags: <String>[...state.tags, tag]);
   }
 }
+
+/// Where the composer's photos, sent up early for the tag suggestion, stand
+/// (web `EarlyUpload`): on their way, waiting while the safety check starts
+/// after a quiet spell (up to two minutes), failed, or up. The photos go in
+/// one batch, so the state is the batch's.
+enum EarlyUploadPhase { idle, sending, starting, failed, up }
+
+@immutable
+class EarlyUploadState {
+  const EarlyUploadState({this.phase = EarlyUploadPhase.idle, this.failure});
+
+  final EarlyUploadPhase phase;
+
+  /// Why the photos did not go up; set while [phase] is failed.
+  final UploadFailure? failure;
+
+  /// Publish waits for the photos to be up.
+  bool get pending =>
+      phase == EarlyUploadPhase.sending || phase == EarlyUploadPhase.starting;
+
+  bool get failed => phase == EarlyUploadPhase.failed;
+}
+
+/// Sends the picked photos up as soon as the set changes, so Publish waits
+/// for them and a failure is shown with Retry instead of failing quietly
+/// (web `useComposer.uploadEarly`). A photo the gate refuses is not a
+/// failure here: it is met again, and shown on its tile, at Publish.
+class ComposerUploads extends Notifier<EarlyUploadState> {
+  int _run = 0;
+  List<PostMedia> _media = const <PostMedia>[];
+
+  @override
+  EarlyUploadState build() => const EarlyUploadState();
+
+  /// Sends [media] up; an empty set clears the state. A later call
+  /// supersedes one still in flight.
+  Future<void> start(List<PostMedia> media) async {
+    final run = ++_run;
+    _media = media;
+    if (media.isEmpty) {
+      state = const EarlyUploadState();
+      return;
+    }
+    state = const EarlyUploadState(phase: EarlyUploadPhase.sending);
+    try {
+      await ref
+          .read(postRepositoryProvider)
+          .uploadEarly(
+            media,
+            onSafetyCheckStarting: () {
+              if (run != _run || !ref.mounted) return;
+              state = const EarlyUploadState(
+                phase: EarlyUploadPhase.starting,
+              );
+            },
+          );
+      if (run != _run || !ref.mounted) return;
+      state = const EarlyUploadState(phase: EarlyUploadPhase.up);
+    } on MediaRefusedException {
+      if (run != _run || !ref.mounted) return;
+      state = const EarlyUploadState(phase: EarlyUploadPhase.up);
+    } on Object catch (error) {
+      if (run != _run || !ref.mounted) return;
+      state = EarlyUploadState(
+        phase: EarlyUploadPhase.failed,
+        failure: uploadFailureOf(error),
+      );
+    }
+  }
+
+  /// Sends the same photos again after a failure.
+  Future<void> retry() => start(_media);
+}
+
+final NotifierProvider<ComposerUploads, EarlyUploadState>
+composerUploadsProvider =
+    NotifierProvider.autoDispose<ComposerUploads, EarlyUploadState>(
+      ComposerUploads.new,
+    );

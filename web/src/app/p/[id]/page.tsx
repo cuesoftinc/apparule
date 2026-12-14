@@ -32,7 +32,10 @@ export default async function PostPermalinkPage({
   params,
 }: Pick<Props, "params">) {
   const { id } = await params;
-  // an address that cannot be a post is a 404; a well-formed one the visitor may not read stays the unavailable state, since its owner can open it
-  if (!isPostId(id)) notFound();
+  // An address that cannot be a post, or one the API knows nothing of for a visitor and for the caller, is a
+  // real 404; one a signed-in caller may read (their own private post) still draws, since the caller's own
+  // session is asked too.
+  if (!isPostId(id) || (await postPreviewRepo.missing(id, await headers())))
+    notFound();
   return <PostPermalink postId={id} />;
 }

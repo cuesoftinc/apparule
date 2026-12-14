@@ -17,7 +17,7 @@ const portrait = vi.hoisted(() => ({
 vi.mock("@/models/repositories/portrait-repo", () => ({
   portraitRepo: portrait,
 }));
-const consent = vi.hoisted(() => ({ setConsent: vi.fn() }));
+const consent = vi.hoisted(() => ({ setConsent: vi.fn(), consent: vi.fn() }));
 vi.mock("@/models/repositories/try-on-repo", async (orig) => ({
   ...(await orig<typeof import("@/models/repositories/try-on-repo")>()),
   tryOnRepo: consent,
@@ -54,6 +54,7 @@ beforeEach(() => {
   portrait.render.mockResolvedValue(READY);
   portrait.remove.mockResolvedValue(undefined);
   consent.setConsent.mockResolvedValue({ try_on_photo_consent: true });
+  consent.consent.mockResolvedValue("allowed");
 });
 
 describe("BodyPanel portrait (R60)", () => {
@@ -115,11 +116,11 @@ describe("BodyPanel portrait (R60)", () => {
   });
 
   it("asks consent once, in words that say the photo makes this portrait", async () => {
-    portrait.render
-      .mockRejectedValueOnce(new ApiError("consent_required", "x", 409))
-      .mockResolvedValue(READY);
+    consent.consent.mockResolvedValue("unasked");
     setup();
     const dialog = await screen.findByRole("dialog");
+    // Never asked: the question shows without a render the server would refuse (409).
+    expect(portrait.render).not.toHaveBeenCalled();
     expect(
       within(dialog).getByText(PORTRAIT_COPY.consentBody),
     ).toBeInTheDocument();
@@ -135,9 +136,7 @@ describe("BodyPanel portrait (R60)", () => {
   });
 
   it("Not Now falls back to the 3D body when the portrait still needs the photo", async () => {
-    portrait.render.mockRejectedValue(
-      new ApiError("consent_required", "x", 409),
-    );
+    consent.consent.mockResolvedValue("unasked");
     setup();
     await userEvent.click(
       await screen.findByRole("button", { name: "Not Now" }),
@@ -145,6 +144,15 @@ describe("BodyPanel portrait (R60)", () => {
     expect(consent.setConsent).toHaveBeenCalledWith(false);
     expect(await screen.findByTestId("slot-3d")).toBeInTheDocument();
     expect(screen.queryByRole("tab")).toBeNull();
+    expect(portrait.render).not.toHaveBeenCalled();
+  });
+
+  it("a declined consent shows the 3D body and asks the server nothing", async () => {
+    consent.consent.mockResolvedValue("declined");
+    setup();
+    expect(await screen.findByTestId("slot-3d")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(portrait.render).not.toHaveBeenCalled();
   });
 
   it("a 429 says to try again in a few minutes and Try Again recovers", async () => {

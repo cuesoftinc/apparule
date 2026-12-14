@@ -190,6 +190,8 @@ export interface EventItem {
   guest_list_visible?: boolean;
   /** The reader may open the guest list: the host, or a holder when it is on. */
   can_see_guest_list?: boolean;
+  /** The press kit is published; a reader who is not the host is offered it (and asks for it) only then. */
+  press_kit_published?: boolean;
   /** Tickets on sale for this event; null or absent when none are. */
   ticketing?: EventTicketing | null;
   /** Designers who accepted the host's invite. */

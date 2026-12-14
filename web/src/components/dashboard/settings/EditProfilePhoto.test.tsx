@@ -260,7 +260,7 @@ describe("the photo on Edit Profile", () => {
     uploadMedia.mockRejectedValueOnce(new TypeError("offline"));
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn’t upload your photo. Try again.",
+      "You’re offline, so nothing was sent. Try again when you’re back online.",
     );
   });
 

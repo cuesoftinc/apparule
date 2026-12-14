@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/api_json.dart';
+import 'package:apparule/src/core/data/not_found.dart';
+import 'package:apparule/src/core/data/upload_failure.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/domain/media_refusal.dart';
 import 'package:dio/dio.dart';
@@ -106,7 +108,7 @@ class MediaUploader {
     void Function()? onSafetyCheckStarting,
     void Function()? onChecking,
     ClipChoices? choices,
-  }) async {
+  }) => _failing(() async {
     final ticket = await mapApiErrors(
       () => _dio.post<Map<String, dynamic>>(
         '/api/v1/media/tickets',
@@ -138,24 +140,38 @@ class MediaUploader {
           contentType: DioMediaType.parse(cover.mimeType),
         ),
     });
+    await _throughColdStart(
+      // The upload service is a separate origin: no bearer, only the ticket.
+      () => _uploadDio.post<void>(
+        upload['url']! as String,
+        data: body(),
+        options: Options(
+          headers: <String, Object?>{'Upload-Ticket': upload['ticket']},
+          validateStatus: (status) => status != null && status < 300,
+        ),
+        onSendProgress: onProgress == null
+            ? null
+            : (sent, total) {
+                if (total > 0) onProgress(sent / total);
+              },
+      ),
+      onSafetyCheckStarting,
+    );
+    onChecking?.call();
+    return _ready(batch['id']! as String);
+  });
+
+  /// Sends again while the safety check starts, every [safetyRetry] until
+  /// [safetyWait] has passed since the first 503; then the 503 stands.
+  Future<void> _throughColdStart(
+    Future<void> Function() send,
+    void Function()? onSafetyCheckStarting,
+  ) async {
     DateTime? deadline;
     for (;;) {
       try {
-        // The upload service is a separate origin: no bearer, only the ticket.
-        await _uploadDio.post<void>(
-          upload['url']! as String,
-          data: body(),
-          options: Options(
-            headers: <String, Object?>{'Upload-Ticket': upload['ticket']},
-            validateStatus: (status) => status != null && status < 300,
-          ),
-          onSendProgress: onProgress == null
-              ? null
-              : (sent, total) {
-                  if (total > 0) onProgress(sent / total);
-                },
-        );
-        break;
+        await send();
+        return;
       } on DioException catch (error) {
         if (!_safetyCheckStarting(error)) rethrow;
         deadline ??= DateTime.now().add(safetyWait);
@@ -164,8 +180,22 @@ class MediaUploader {
         await Future<void>.delayed(safetyRetry);
       }
     }
-    onChecking?.call();
-    return _ready(batch['id']! as String);
+  }
+
+  /// Runs an upload and throws its failure as an [UploadFailure], so every
+  /// screen reads the same kinds. A gate refusal of a composer batch stays a
+  /// [MediaRefusedException] (it names the photo), and a 403 or 404 of the
+  /// ticket call stays what the screens already read (the person may not
+  /// post here).
+  static Future<T> _failing<T>(Future<T> Function() run) async {
+    try {
+      return await run();
+    } on MediaRefusedException {
+      rethrow;
+    } on Object catch (error) {
+      if (error is NoAccessError || error is NotFoundError) rethrow;
+      throw uploadFailureOf(error);
+    }
   }
 
   /// A composer batch: one ticket for every file in [sources], all files in
@@ -179,7 +209,8 @@ class MediaUploader {
     List<UploadSource> sources, {
     String kind = 'post',
     String? ticketPath,
-  }) async {
+    void Function()? onSafetyCheckStarting,
+  }) => _failing(() async {
     final ticket = await mapApiErrors(
       () => _dio.post<Map<String, dynamic>>(
         ticketPath ?? '/api/v1/media/tickets',
@@ -207,25 +238,27 @@ class MediaUploader {
         ),
       );
     }
-    await mapApiErrors(() async {
-      try {
-        // The upload service is a separate origin: no bearer, only the ticket.
-        await _uploadDio.post<void>(
+    try {
+      await _throughColdStart(
+        // The upload service is a separate origin: no bearer, only the
+        // ticket. A multipart body is read once, so each send builds its own.
+        () => _uploadDio.post<void>(
           upload['url']! as String,
-          data: form,
+          data: form.clone(),
           options: Options(
             headers: <String, Object?>{'Upload-Ticket': upload['ticket']},
             validateStatus: (status) => status != null && status < 300,
           ),
-        );
-      } on DioException catch (error) {
-        final refused = _refusalOf(error.response?.data);
-        if (refused != null) throw refused;
-        rethrow;
-      }
-    });
+        ),
+        onSafetyCheckStarting,
+      );
+    } on DioException catch (error) {
+      final refused = _refusalOf(error.response?.data);
+      if (refused != null) throw refused;
+      rethrow;
+    }
     return _readyAll(batch['id']! as String, sources.length);
-  }
+  });
 
   /// The gate's 422 `{error: {code: refused_*, message, details: {index,
   /// appeal_token?}}}` as the refusal it names; null for any other answer.
@@ -253,6 +286,7 @@ class MediaUploader {
         () => _dio.get<Map<String, dynamic>>('/api/v1/media/batches/$batchId'),
       );
       final data = response.data!;
+      if (data['status'] == 'refused') throw _refusedOnPoll(data);
       if (data['status'] == 'ready') {
         final items = listOf(data['items']);
         if (items.length == count) {
@@ -261,7 +295,25 @@ class MediaUploader {
       }
       await Future<void>.delayed(pollEvery);
     }
-    throw ApiFailure('Upload still processing', status: 202, code: 'timeout');
+    throw UploadFailure(
+      UploadFailureKind.unavailable,
+      status: 202,
+      code: 'timeout',
+    );
+  }
+
+  /// A batch the gate refused after it was sent: the poll's `moderation`
+  /// names the outcome and the sentence the person sees.
+  static UploadFailure _refusedOnPoll(Map<String, dynamic> batch) {
+    final moderation = mapOf(batch['moderation']);
+    final outcome = moderation['outcome'];
+    final message = moderation['message'];
+    return UploadFailure(
+      UploadFailureKind.refused,
+      message: message is String ? message : '',
+      status: 422,
+      code: outcome is String && outcome.isNotEmpty ? outcome : 'refused',
+    );
   }
 
   /// The gateway's 503 when the safety check did not answer (it fails
@@ -287,10 +339,14 @@ class MediaUploader {
           final items = listOf(data['items']);
           if (items.isNotEmpty) return items.first['id']! as String;
         case 'refused':
-          throw ApiFailure('Upload refused', status: 422, code: 'refused');
+          throw _refusedOnPoll(data);
       }
       await Future<void>.delayed(pollEvery);
     }
-    throw ApiFailure('Upload still processing', status: 202, code: 'timeout');
+    throw UploadFailure(
+      UploadFailureKind.unavailable,
+      status: 202,
+      code: 'timeout',
+    );
   }
 }

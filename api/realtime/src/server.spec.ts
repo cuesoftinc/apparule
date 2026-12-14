@@ -27,7 +27,7 @@ interface Stub extends Audience {
 }
 let audience: Stub;
 
-const start = async (over: Partial<Config> = {}) => {
+const start = async (over: Partial<Config> = {}, busWaitMs = 200) => {
   bus = new MemoryBus();
   audience = {
     asked: [],
@@ -70,6 +70,7 @@ const start = async (over: Partial<Config> = {}) => {
     bus,
     audience,
     log: silentLogger,
+    busWaitMs,
   });
   await new Promise<void>((r) => gateway.server.listen(0, r));
   port = (gateway.server.address() as AddressInfo).port;
@@ -145,6 +146,17 @@ describe("gateway", () => {
   it("fails closed when Redis cannot claim the ticket", async () => {
     await start();
     bus.failClaims = true;
+    expect((await open(mintTicket(privateKey).ticket)).status).toBe(503);
+  });
+
+  it("holds an upgrade until Redis is up, then refuses past the wait", async () => {
+    await start();
+    bus.up = false;
+    setTimeout(() => (bus.up = true), 120);
+    const late = await open(mintTicket(privateKey).ticket);
+    expect(late.status).toBeUndefined();
+    late.ws.close();
+    bus.up = false;
     expect((await open(mintTicket(privateKey).ticket)).status).toBe(503);
   });
 

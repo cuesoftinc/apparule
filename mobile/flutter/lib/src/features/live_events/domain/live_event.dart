@@ -163,6 +163,7 @@ class Event {
     this.country = '',
     this.guestListVisible = false,
     this.canSeeGuestList = false,
+    this.pressKitPublished = false,
   });
 
   final String id;
@@ -219,6 +220,10 @@ class Event {
   /// event that shows it.
   final bool canSeeGuestList;
 
+  /// The event's press kit is published. A viewer who is not the host is
+  /// offered it only then: an unpublished kit answers 404 to everyone else.
+  final bool pressKitPublished;
+
   /// The event's stream is for ticket holders only, so a ticket opens it; a
   /// stream whose access the server did not say counts as ticket-only.
   bool get ticketOnlyStream => liveId != null && liveAccess != LiveAccess.free;
@@ -274,6 +279,7 @@ class Event {
     country: country,
     guestListVisible: guestListVisible,
     canSeeGuestList: canSeeGuestList ?? this.canSeeGuestList,
+    pressKitPublished: pressKitPublished,
   );
 }
 

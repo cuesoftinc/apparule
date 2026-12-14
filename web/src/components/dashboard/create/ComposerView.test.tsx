@@ -371,12 +371,37 @@ describe("ComposerView", () => {
     ).toBeInTheDocument();
   });
 
+  it("a photo that fails to go up says why, keeps Publish off, and Retry sends it again", async () => {
+    uploadMedia.mockRejectedValue(
+      new ApiError("service_unavailable", "x", 503, {
+        reason: "storage_unavailable",
+      }),
+    );
+    render(<ComposerView />);
+    await userEvent.upload(screen.getByTestId("media-input"), jpeg());
+    await userEvent.type(screen.getByLabelText("Caption"), "Gown");
+    expect(await screen.findByTestId("early-upload-failed")).toHaveTextContent(
+      "Uploads are briefly unavailable",
+    );
+    expect(screen.getByTestId("composer-publish")).toBeDisabled();
+    uploadMedia.mockResolvedValue({ id: "m1", url: "/m1" });
+    await userEvent.click(screen.getByTestId("early-upload-retry"));
+    await waitFor(() =>
+      expect(screen.getByTestId("composer-publish")).toBeEnabled(),
+    );
+    expect(screen.queryByTestId("early-upload-failed")).toBeNull();
+  });
+
   it("a server failure shows the banner and keeps the form", async () => {
-    uploadMedia.mockRejectedValue(new ApiError("upload_failed", "x", 503));
+    uploadMedia.mockResolvedValue({ id: "m1", url: "/m1" });
+    create.mockRejectedValue(new ApiError("unknown_error", "x", 400));
     render(<ComposerView />);
     await userEvent.upload(screen.getByTestId("media-input"), jpeg());
     await userEvent.type(screen.getByLabelText("Caption"), "Gown");
     await userEvent.type(screen.getByLabelText("Turnaround"), "14");
+    await waitFor(() =>
+      expect(screen.getByTestId("composer-publish")).toBeEnabled(),
+    );
     await userEvent.click(screen.getByTestId("composer-publish"));
     expect(await screen.findByTestId("composer-error")).toBeVisible();
     expect(screen.getByLabelText("Caption")).toHaveValue("Gown");

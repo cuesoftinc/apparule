@@ -140,6 +140,7 @@ Event eventFromJson(Map<String, dynamic> json) {
     country: venue['country'] as String? ?? '',
     guestListVisible: json['guest_list_visible'] as bool? ?? false,
     canSeeGuestList: json['can_see_guest_list'] as bool? ?? false,
+    pressKitPublished: json['press_kit_published'] as bool? ?? false,
   );
 }
 

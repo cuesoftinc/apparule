@@ -137,6 +137,10 @@ def forbid_hub_calls() -> None:
         hub.HF_HUB_OFFLINE = True
 
 
+# The side of the blank frame warm_up scores once; the processors resize every frame to the models' own input.
+WARM_FRAME_PX = 256
+
+
 class SiglipClassifier:
     version = VERSION
 
@@ -154,6 +158,14 @@ class SiglipClassifier:
         self._loaded = False
 
     def warm_up(self) -> None:
+        self._load()
+        # The first image through the models pages their weights in and builds the kernels: on staging (14 Dec
+        # 2026) the first /v1/moderate after a start took 19.7 s against about 1 s warm, holding the one classify
+        # slot past uploads' 10 s wait and the queue's 8 s, so the upload and its neighbour both failed with 503.
+        # Paying it here, under the startup CPU boost and before the instance takes traffic, keeps it off them.
+        self.classify([np.zeros((WARM_FRAME_PX, WARM_FRAME_PX, 3), np.uint8)])
+
+    def _load(self) -> None:
         import torch
         from transformers import AutoImageProcessor, AutoModel, AutoModelForImageClassification, AutoProcessor
 

@@ -14,6 +14,7 @@ import {
   type TagSuggestion,
 } from "@/models/repositories/posts-repo";
 import { modelTagsRepo } from "@/models/repositories/models-repo";
+import { uploadFailure, uploadProblem } from "@/models/repositories/upload";
 import type { ModelSummary } from "@/models/entities/modelling";
 import type { Post } from "@/models";
 import { uuid } from "@/lib/uuid";
@@ -70,6 +71,18 @@ export interface ComposerDetails {
 }
 
 export type PublishPhase = "idle" | "uploading" | "refused" | "failed";
+
+/**
+ * Where a photo sent up early (to be read for tags) stands: on its way, waiting
+ * while the safety check starts after a quiet spell (up to two minutes), or
+ * failed (Retry sends it again). A photo that is up, or refused by the gate (met
+ * again, and shown, at Publish), has no entry.
+ */
+export type EarlyUpload =
+  | { state: "sending" }
+  | { state: "starting" }
+  /** `message` is the sentence the page shows (uploadProblem). */
+  | { state: "failed"; message: string };
 
 /** What the API posts when no turnaround is sent (`turnaround_days`, 1 to 365). */
 export const DEFAULT_TURNAROUND_DAYS = 14;
@@ -155,6 +168,9 @@ export function useComposer({
   const [safetyStarting, setSafetyStarting] = useState(false);
   const [refusedId, setRefusedId] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
+  const [earlyUploads, setEarlyUploads] = useState<Record<string, EarlyUpload>>(
+    {},
+  );
   const run = useRef(0);
   // What the poster chose themselves: a later suggestion never overrides it.
   const chosen = useRef({ audience: false, tags: false });
@@ -236,10 +252,27 @@ export function useComposer({
     });
   }, []);
 
-  const removePhoto = useCallback((localId: string) => {
-    early.current.delete(localId);
-    setPhotos((prev) => prev.filter((p) => p.localId !== localId));
-  }, []);
+  const setEarly = useCallback(
+    (localId: string, next: EarlyUpload | null) =>
+      setEarlyUploads((prev) => {
+        if ((prev[localId]?.state ?? null) === (next?.state ?? null))
+          return prev;
+        const copy = { ...prev };
+        if (next) copy[localId] = next;
+        else delete copy[localId];
+        return copy;
+      }),
+    [],
+  );
+
+  const removePhoto = useCallback(
+    (localId: string) => {
+      early.current.delete(localId);
+      setEarly(localId, null);
+      setPhotos((prev) => prev.filter((p) => p.localId !== localId));
+    },
+    [setEarly],
+  );
 
   const movePhoto = useCallback((from: number, to: number) => {
     setPhotos((prev) => {
@@ -270,30 +303,71 @@ export function useComposer({
     setDetails((d) => ({ ...d, audience }));
   }, []);
 
-  /** Sends one picture up now, once, so the server can read it for tags; Publish reuses it. */
-  const uploadEarly = useCallback((photo: ComposerPhoto) => {
-    const known = early.current.get(photo.localId);
-    if (known) return known;
-    const attempt = Promise.resolve()
-      .then(() => postsRepo.uploadMedia(photo.file))
-      .then(
-        (result) => {
-          if (!result) return null;
-          setPhotos((prev) =>
-            prev.map((p) =>
-              p.localId === photo.localId
-                ? { ...p, uploaded: result, refusal: null }
-                : p,
-            ),
+  /**
+   * Sends one picture up now, once, so the server can read it for tags; Publish
+   * reuses it. While it is on its way Publish waits, the safety check starting
+   * says so, and a failure offers Retry (retryUpload) instead of failing quietly.
+   */
+  const uploadEarly = useCallback(
+    (photo: ComposerPhoto) => {
+      const known = early.current.get(photo.localId);
+      if (known) return known;
+      const current = () => early.current.get(photo.localId) === attempt;
+      setEarly(photo.localId, { state: "sending" });
+      const attempt: Promise<{ id: string; url: string } | null> =
+        Promise.resolve()
+          .then(() =>
+            postsRepo.uploadMedia(photo.file, {
+              onSafetyCheckStarting: () => {
+                if (current()) setEarly(photo.localId, { state: "starting" });
+              },
+            }),
+          )
+          .then(
+            (result) => {
+              if (!current()) return result;
+              setEarly(photo.localId, null);
+              if (!result) return null;
+              setPhotos((prev) =>
+                prev.map((p) =>
+                  p.localId === photo.localId
+                    ? { ...p, uploaded: result, refusal: null }
+                    : p,
+                ),
+              );
+              return result;
+            },
+            (error: unknown) => {
+              if (!current()) return null;
+              const refused =
+                error instanceof ApiError &&
+                (GATE_REFUSALS as readonly string[]).includes(error.code);
+              // A refused picture is met again, and shown, at Publish; any other failure is shown now and stays until Retry.
+              setEarly(
+                photo.localId,
+                refused
+                  ? null
+                  : { state: "failed", message: uploadProblem(error) },
+              );
+              return null;
+            },
           );
-          return result;
-        },
-        // A refused or failed picture is met again, and shown, at Publish.
-        () => null,
-      );
-    early.current.set(photo.localId, attempt);
-    return attempt;
-  }, []);
+      early.current.set(photo.localId, attempt);
+      return attempt;
+    },
+    [setEarly],
+  );
+
+  /** Sends a photo whose early upload failed again. */
+  const retryUpload = useCallback(
+    (localId: string) => {
+      const photo = photosRef.current.find((p) => p.localId === localId);
+      if (!photo || photo.uploaded) return;
+      early.current.delete(localId);
+      void uploadEarly(photo);
+    },
+    [uploadEarly],
+  );
 
   // The tags the server reads from the first photos; any failure is no
   // suggestion, never an error, and Publish is never held for it.
@@ -366,8 +440,18 @@ export function useComposer({
       ? DEFAULT_TURNAROUND_DAYS
       : Math.floor(Number(details.turnaround));
   // Everything that keeps Publish off, in the words the page shows.
+  const pendingUploads = photos.flatMap((p) => {
+    const at = earlyUploads[p.localId]?.state;
+    return at ? [at] : [];
+  });
   const blockers = [
     ...(photos.length === 0 ? [N_("Add at least one photo.")] : []),
+    ...(pendingUploads.some((at) => at !== "failed")
+      ? [N_("Wait for your photos to upload.")]
+      : []),
+    ...(pendingUploads.includes("failed")
+      ? [N_("A photo didn’t upload. Retry it to publish.")]
+      : []),
     ...(details.caption.trim().length === 0 ? [N_("Write a caption.")] : []),
     ...(Number.isFinite(turnaroundDays) &&
     turnaroundDays >= 1 &&
@@ -519,9 +603,10 @@ export function useComposer({
       return post;
     } catch (error) {
       if (!live()) return null;
+      const known = uploadFailure(error);
       setFailure(
-        error instanceof ApiError && error.status === 422
-          ? error.message
+        known.kind !== "unknown"
+          ? known.message
           : "Couldn’t publish your outfit. Your photos and details are saved, try again.",
       );
       setPhase("failed");
@@ -582,6 +667,9 @@ export function useComposer({
 
   return {
     photos,
+    /** The photos sent up early that are not up yet, by local id. */
+    earlyUploads,
+    retryUpload,
     details,
     update,
     modelTags,

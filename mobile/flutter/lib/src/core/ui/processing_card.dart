@@ -35,6 +35,9 @@ class ProcessingCard extends StatelessWidget {
   final ImageProvider<Object>? image;
   final double? progress;
   final String? retryLabel;
+
+  /// Retry on a failed card; null draws none (a failure that sending the
+  /// same file again cannot mend).
   final VoidCallback? onRetry;
 
   /// A close control at the right while a stage is busy.
@@ -110,7 +113,7 @@ class ProcessingCard extends StatelessWidget {
               ],
             ),
           ),
-          if (failed)
+          if (failed && onRetry != null)
             Button(
               label: retryLabel ?? context.l10n.screenRetry,
               onPressed: onRetry,

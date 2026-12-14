@@ -33,7 +33,6 @@ import { ReportDialog } from "@/components/dashboard/safety/ReportDialog";
 import { useToasts } from "@/components/dashboard/toast-context";
 import type { Load } from "@/controllers/use-live";
 import { hasRole, useRoles } from "@/controllers/use-roles";
-import { usePressKit } from "@/controllers/use-trade";
 import { formatCount } from "@/lib/format";
 import type { EventItem, RsvpState } from "@/models/entities/live";
 import { downloadEventIcs } from "./event-calendar";
@@ -99,11 +98,14 @@ function InfoRow({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   );
 }
 
-/** The host always reaches the kit; everyone else only once the host has published it. */
+/**
+ * The host always reaches the kit; everyone else only once the host has
+ * published it, which the event says (an unpublished kit answers 404 to
+ * them, so it is never asked for).
+ */
 function PressKitLink({ event }: { event: EventItem }) {
   const t = useT();
-  const { kit } = usePressKit({ kind: "event", id: event.id });
-  if (!event.is_host && kit?.published !== true) return null;
+  if (!event.is_host && event.press_kit_published !== true) return null;
   return (
     <ButtonLink
       kind="secondary"

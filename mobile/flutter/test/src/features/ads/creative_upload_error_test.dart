@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/data/upload_failure.dart';
 import 'package:apparule/src/features/ads/presentation/ads_create_screen.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -50,7 +51,7 @@ void main() {
   test('a refusal read back from the batch says the photo is unusable', () {
     expect(
       creativeUploadError(
-        ApiFailure('Upload refused', status: 422, code: 'refused'),
+        UploadFailure(UploadFailureKind.refused, status: 422, code: 'refused'),
       ),
       unusable,
     );

@@ -6,8 +6,8 @@
 // is made again, the 3D body retints live); Order This carries the choice into
 // the request flow. Picture or stage left, controls right from 1024; stacked
 // below. Where this deployment makes no pictures the screen is the 3D stage
-// alone. States: loading, fitting, no measurements, garment still being made,
-// unavailable, failed.
+// alone. States: loading, fitting, no measurements, garment queued or being
+// made (read again for a while, then Check Again), unavailable, failed.
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
@@ -58,11 +58,26 @@ function noticeFor(state: TryOnState, retry: () => void): Notice | null {
         },
       };
     case "garment_pending":
+      return state.queued
+        ? {
+            title: N_("3D Dress Queued"),
+            body: N_(
+              "The designer's look is waiting its turn to be made in 3D. Try On turns on by itself when it is ready.",
+            ),
+          }
+        : {
+            title: N_("Making the 3D Dress"),
+            body: N_(
+              "The designer's look is being turned into 3D. Try On turns on by itself when it is ready.",
+            ),
+          };
+    case "garment_late":
       return {
-        title: N_("Making the 3D Dress"),
+        title: N_("Still Making the 3D Dress"),
         body: N_(
-          "The designer's look is being turned into 3D. Try On turns on by itself when it is ready.",
+          "This is taking longer than usual. Check again in a few minutes, or request the look made to your measurements.",
         ),
+        action: { label: N_("Check Again"), onClick: retry },
       };
     case "unavailable":
       return {
