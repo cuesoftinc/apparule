@@ -77,10 +77,30 @@ async function read(
     : {};
   if (session) {
     headers.cookie = caller.get("cookie") ?? "";
-    // This server reads for the page the person opened on its own origin, as the /api relay does for the browser.
-    headers["sec-fetch-site"] = "same-origin";
+    const site = forwardedSite(caller);
+    if (site) headers["sec-fetch-site"] = site;
   }
   return getOnce(url, JSON.stringify(headers));
+}
+
+/**
+ * The Fetch Metadata the caller's own read carries, or null when the page was
+ * opened from another site and must not read as the caller at all: a page that
+ * links to or frames /u/{name} would otherwise learn from 404 or 200 whether
+ * its visitor may see a private or blocked item (an XS-Leak).
+ *
+ * - same-origin is forwarded as sent.
+ * - none (typed, a bookmark: the person, not a page, opened it) reads as
+ *   same-origin, since no other site can start such a navigation.
+ * - no header (an old browser, a crawler) is forwarded as none at all, so the
+ *   API's own cookie check (CookieRequestAllowed) decides.
+ * - same-site and cross-site read anonymously only.
+ */
+function forwardedSite(caller: CallerHeaders): string | null | undefined {
+  const site = caller.get("sec-fetch-site")?.trim().toLowerCase();
+  if (!site) return undefined;
+  if (site === "same-origin" || site === "none") return "same-origin";
+  return null;
 }
 
 /** GET /v1{path} as a reader with no session; null for anything but a 200. */
@@ -95,7 +115,8 @@ export async function readAsVisitor<T>(
 /**
  * Whether /v1{path} names nothing this caller may read: a 404 to a visitor
  * and, when the caller carries a cookie (a signed-in owner may read what a
- * stranger may not), a 404 to them too. Anything but a 404 (a timeout, 429,
+ * stranger may not), a 404 to them too, unless another site opened the page
+ * (forwardedSite). Anything but a 404 (a timeout, 429,
  * 5xx) is not missing: the page draws and says what it can.
  */
 export async function missingFor(
@@ -103,6 +124,6 @@ export async function missingFor(
   caller: CallerHeaders,
 ): Promise<boolean> {
   if ((await read(path, caller)).status !== 404) return false;
-  if (!caller.get("cookie")) return true;
+  if (!caller.get("cookie") || forwardedSite(caller) === null) return true;
   return (await read(path, caller, true)).status === 404;
 }
