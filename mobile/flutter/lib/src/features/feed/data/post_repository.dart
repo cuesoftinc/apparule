@@ -138,6 +138,18 @@ abstract class PostRepository {
     String? cursor,
   });
 
+  /// Sends the composer's photos up now, once per picked set, so the tag
+  /// suggestion can read them and [createPost] with the same [media] reuses
+  /// them (web `uploadEarly`). [onSafetyCheckStarting] fires while the safety
+  /// check starts after a quiet spell (up to two minutes). Throws the
+  /// upload's failure (an `UploadFailure`, or a `MediaRefusedException` the
+  /// composer meets again at publish); a failed upload is forgotten, so the
+  /// next call sends it again.
+  Future<void> uploadEarly(
+    List<PostMedia> media, {
+    void Function()? onSafetyCheckStarting,
+  });
+
   /// The composer's suggested audience and tags for the photos picked so
   /// far (`POST /posts/tag-suggestions`, R120), read from their first four
   /// and the [caption]. The photos go up first: [createPost] with the same

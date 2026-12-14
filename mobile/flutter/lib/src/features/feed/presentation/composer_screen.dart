@@ -22,6 +22,7 @@ import 'package:apparule/src/core/ui/reel_grid_tile.dart'
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
+import 'package:apparule/src/core/ui/upload_failure_text.dart';
 import 'package:apparule/src/core/ui/upload_slot.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
@@ -66,6 +67,12 @@ import 'package:material_ui/material_ui.dart';
 /// the gateway's own sentence and, for an unsure photo, an Ask for Review
 /// action that sends it to our team. Post stays disarmed until the
 /// refused photo is removed.
+///
+/// The photos go up as soon as they are picked (web `uploadEarly`): while
+/// they are on their way Post waits and says so ("Wait for your photos to
+/// upload.", or the safety check starting after a quiet spell); an upload
+/// that fails says why, in the one upload mapping's words, with Retry, and
+/// Post stays off until the photos are up.
 class ComposerScreen extends ConsumerStatefulWidget {
   const ComposerScreen({
     this.initialMedia = const <PickedMedia>[],
@@ -145,18 +152,30 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
 
   /// Reads the suggested audience and tags for the picked photos: once each
   /// time the set changes, never on a caption keystroke.
-  void _suggestTags() {
+  /// The photos go up first, so Publish can wait for them and a failure is
+  /// shown; the suggestion reads the same upload.
+  void _suggestTags({bool upload = true}) {
     if (!mounted) return;
+    final media = <PostMedia>[
+      for (final item in _media) PostMedia(url: item.url, altText: ''),
+    ];
+    if (upload) {
+      unawaited(ref.read(composerUploadsProvider.notifier).start(media));
+    }
     unawaited(
       ref
           .read(composerTagsProvider.notifier)
-          .suggest(
-            media: <PostMedia>[
-              for (final item in _media) PostMedia(url: item.url, altText: ''),
-            ],
-            caption: _caption.text.trim(),
-          ),
+          .suggest(media: media, caption: _caption.text.trim()),
     );
+  }
+
+  /// Sends the photos again after a failed upload, then reads their tags.
+  Future<void> _retryUpload() async {
+    await ref.read(composerUploadsProvider.notifier).retry();
+    if (!mounted) return;
+    if (ref.read(composerUploadsProvider).phase == EarlyUploadPhase.up) {
+      _suggestTags(upload: false);
+    }
   }
 
   /// Web `useComposer.addFiles` parity, over the picker seam: fill the
@@ -299,17 +318,21 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
     // lands before the Category and Tags step is drawn must not be dropped
     // with the provider.
     ref.watch(composerTagsProvider.select((_) => null));
+    final upload = ref.watch(composerUploadsProvider);
 
     // The snapshot toggle waits on the server (docs/pages.md C15).
     final snapshotOffered = ref.watch(
       capabilitiesProvider.select((report) => report.allowsPostsSnapshot),
     );
 
-    // A refused photo has to leave before the post can go out.
+    // A refused photo has to leave before the post can go out, and the
+    // photos have to be up.
     final canPost =
         _media.isNotEmpty &&
         _caption.text.trim().isNotEmpty &&
         !_posting &&
+        !upload.pending &&
+        !upload.failed &&
         _refusals.isEmpty;
 
     void back() {
@@ -336,11 +359,13 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
         for (final (index, item) in _media.indexed)
           _MediaTile(
             image: seedMediaImage(item.url, width: ImageWidth.tile),
-            stripLabel: _posting
+            stripLabel: _posting || upload.pending
                 ? l10n.composerUploading
-                : (_refusals.containsKey(item)
-                      ? l10n.composerNotAccepted
-                      : null),
+                : _refusals.containsKey(item)
+                ? l10n.composerNotAccepted
+                : upload.failed
+                ? l10n.composerNotUploaded
+                : null,
             removeLabel: l10n.composerRemovePhoto(index + 1),
             // Null handler while the publish is in flight: the dot stays
             // painted (frame parity), taps are ignored.
@@ -376,6 +401,17 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
             ),
           ),
     ];
+    if (_media.isNotEmpty && (upload.pending || upload.failed)) {
+      refusalCards.add(
+        Padding(
+          padding: const EdgeInsets.only(top: AppSpaceTokens.s12),
+          child: _EarlyUploadNote(
+            state: upload,
+            onRetry: () => unawaited(_retryUpload()),
+          ),
+        ),
+      );
+    }
     final limits = Text(
       l10n.composerLimitsHelper,
       style: typography.caption.copyWith(color: colors.textSecondary),
@@ -698,6 +734,67 @@ class _RefusalCard extends StatelessWidget {
             Text(
               l10n.composerReviewFailed,
               style: typography.caption.copyWith(color: colors.stateDanger),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Why Post waits on the photos sent up early: on their way (or the safety
+/// check starting), or failed with the upload's reason and Retry where
+/// sending again can work.
+class _EarlyUploadNote extends StatelessWidget {
+  const _EarlyUploadNote({required this.state, required this.onRetry});
+
+  final EarlyUploadState state;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final colors = theme.extension<AppColors>()!;
+    final typography = theme.extension<AppTypography>()!;
+    final failure = state.failure;
+    if (!state.failed || failure == null) {
+      return Semantics(
+        liveRegion: true,
+        child: Text(
+          state.phase == EarlyUploadPhase.starting
+              ? '${l10n.composerWaitForUploads} ${l10n.uploadSafetyStarting}.'
+              : l10n.composerWaitForUploads,
+          style: typography.caption.copyWith(color: colors.textSecondary),
+        ),
+      );
+    }
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            // Sending again cannot mend a photo the upload turned away: the
+            // reason below says what to change.
+            failure.canRetry
+                ? l10n.composerUploadFailedBlocker
+                : l10n.composerNotUploaded,
+            style: typography.label.copyWith(color: colors.textPrimary),
+          ),
+          const SizedBox(height: AppSpaceTokens.s4),
+          Text(
+            uploadFailureText(l10n, failure),
+            style: typography.caption.copyWith(color: colors.stateDanger),
+          ),
+          if (failure.canRetry) ...<Widget>[
+            const SizedBox(height: AppSpaceTokens.s8),
+            Button(
+              label: l10n.screenRetry,
+              kind: ButtonKind.secondary,
+              size: ButtonSize.sm,
+              onPressed: onRetry,
             ),
           ],
         ],

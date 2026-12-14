@@ -167,7 +167,7 @@ test("Post an Outfit: keyboard reorder, a refused photo, then publish", async ({
   await page.waitForURL(/\/p\/[^/]+$/);
 });
 
-test("Post an Outfit: a server failure keeps the form and shows the banner", async ({
+test("Post an Outfit: a photo that fails to go up says so, holds Publish, and Retry recovers", async ({
   page,
 }) => {
   await signIn(page, DESIGNER);
@@ -182,8 +182,11 @@ test("Post an Outfit: a server failure keeps the form and shows the banner", asy
   });
   await page.getByLabel("Caption").fill("Gown");
   await page.getByLabel("Turnaround").fill("7");
-  await page.getByTestId("composer-publish").click();
-  await expect(page.getByTestId("composer-error")).toBeVisible();
+  await expect(page.getByTestId("early-upload-failed")).toBeVisible();
+  await expect(page.getByTestId("composer-publish")).toBeDisabled();
+  await page.unroute("**/api/mock/v1/media");
+  await page.getByTestId("early-upload-retry").click();
+  await expect(page.getByTestId("composer-publish")).toBeEnabled();
   await expect(page.getByLabel("Caption")).toHaveValue("Gown");
 });
 

@@ -274,7 +274,7 @@ void main() {
         reason: 'the Photo view stays, with its button to ask again',
       );
       await _pause();
-      expect(repo.rendered, 1, reason: 'no photo is sent after Not Now');
+      expect(repo.rendered, 0, reason: 'never answered asks nothing');
     });
 
     test(
@@ -294,7 +294,7 @@ void main() {
         );
         expect(_state(c).shownTab, TryOnTab.threeD);
         expect(repo.consentAnswers, isEmpty);
-        expect(repo.rendered, 1);
+        expect(repo.rendered, 0, reason: 'a stored Not Now asks nothing');
       },
     );
 
@@ -307,7 +307,7 @@ void main() {
         _history.map((s) => s.photo),
         isNot(contains(TryOnPhotoPhase.ready)),
       );
-      expect(repo.rendered, 1, reason: 'only the ask the server refused');
+      expect(repo.rendered, 0, reason: 'no ask before the consent');
     });
 
     test(
@@ -320,7 +320,7 @@ void main() {
         await _until(c, (s) => s.photo == TryOnPhotoPhase.declined);
         _vm(c).refresh();
         await _pause();
-        expect(repo.rendered, 1, reason: 'a new capture asks nothing after No');
+        expect(repo.rendered, 0, reason: 'a new capture asks nothing after No');
         await _vm(c).allow();
         await _until(c, (s) => s.photo == TryOnPhotoPhase.ready);
         expect(repo.consentAnswers, <bool>[true]);

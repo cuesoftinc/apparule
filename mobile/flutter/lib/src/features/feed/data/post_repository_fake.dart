@@ -829,6 +829,28 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
 
   // -- C15 composer (web store `createPost` parity) --------------------------
 
+  /// What the next [uploadEarly] calls do, in order: an error to throw, or
+  /// a [Future] to wait on before answering. Once spent, the photos are up
+  /// at once.
+  final List<Object> earlyUploads = <Object>[];
+
+  /// How many times the composer sent its photos up early.
+  int earlyUploadCalls = 0;
+
+  @override
+  Future<void> uploadEarly(
+    List<PostMedia> media, {
+    void Function()? onSafetyCheckStarting,
+  }) async {
+    earlyUploadCalls++;
+    if (earlyUploads.isEmpty) return;
+    final next = earlyUploads.removeAt(0);
+    if (next is Future<void>) return next;
+    // The armed value is an Exception or Error, as the test chose.
+    // ignore: only_throw_errors
+    throw next;
+  }
+
   /// The words in the caption and the picture names that the vocabulary
   /// holds, and the audience they point at: the TEST_MODE stand-in for the
   /// model, deterministic so a walk is repeatable. Words for both audiences

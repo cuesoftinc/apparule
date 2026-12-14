@@ -106,9 +106,11 @@ class PortraitRepositoryFake implements PortraitRepository {
     previous = null;
   }
 
+  /// Never answered reads as unasked only where [photoConsentRequired] holds;
+  /// otherwise as allowed, so the sample world shows its portrait.
   @override
   Future<PhotoConsent> photoConsent() async => switch (consent) {
-    null => PhotoConsent.unasked,
+    null => photoConsentRequired ? PhotoConsent.unasked : PhotoConsent.allowed,
     true => PhotoConsent.allowed,
     false => PhotoConsent.declined,
   };

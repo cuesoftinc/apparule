@@ -417,7 +417,7 @@ class _EventScreenState extends ConsumerState<EventScreen> {
           spacing: AppSpaceTokens.s8,
           runSpacing: AppSpaceTokens.s8,
           children: <Widget>[
-            // An unpublished kit is the host's (404 to anyone else): offered only once published.
+            // An unpublished kit is the host's (404 to anyone else).
             if (event.pressKitPublished)
               Button(
                 label: l10n.pressKitTitle,

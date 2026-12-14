@@ -382,16 +382,25 @@ class PostRepositoryApi implements PostRepository {
   /// Uploads every photo in one composer batch (the gate judges them on the
   /// way in) and answers the ready media ids in order, once per draft. A
   /// refused photo throws `MediaRefusedException` and keeps nothing.
-  Future<List<String>> _uploaded(List<PostMedia> media) {
+  Future<List<String>> _uploaded(
+    List<PostMedia> media, {
+    void Function()? onSafetyCheckStarting,
+  }) {
     final key = _draftKey(media);
     return _uploads.putIfAbsent(key, () {
       final upload = _uploader.uploadAll(<UploadSource>[
         for (final item in media) UploadSource(item.url),
-      ]);
+      ], onSafetyCheckStarting: onSafetyCheckStarting);
       unawaited(upload.then<void>((_) {}, onError: (_) => _forget(key)));
       return upload;
     });
   }
+
+  @override
+  Future<void> uploadEarly(
+    List<PostMedia> media, {
+    void Function()? onSafetyCheckStarting,
+  }) => _uploaded(media, onSafetyCheckStarting: onSafetyCheckStarting);
 
   /// `POST /posts/tag-suggestions` over the first four pictures.
   @override

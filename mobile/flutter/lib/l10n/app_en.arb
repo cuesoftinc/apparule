@@ -274,6 +274,18 @@
   "@composerUploading": {
     "description": "C15 per-tile strip while the publish is in flight (canvas 552:2)."
   },
+  "composerWaitForUploads": "Wait for your photos to upload.",
+  "@composerWaitForUploads": {
+    "description": "Composer: why Post is off while the photos are still uploading (sent up early for the tag suggestion)."
+  },
+  "composerUploadFailedBlocker": "A photo didn’t upload. Retry it to publish.",
+  "@composerUploadFailedBlocker": {
+    "description": "Composer: why Post is off after the photos failed to upload; a Retry button follows."
+  },
+  "composerNotUploaded": "Didn’t upload",
+  "@composerNotUploaded": {
+    "description": "Composer: the strip across a photo tile whose upload failed, and the heading when sending it again cannot help."
+  },
   "composerRemovePhoto": "Remove photo {position}",
   "@composerRemovePhoto": {
     "description": "C15 media-tile remove-dot semantics label (icon-only control).",
