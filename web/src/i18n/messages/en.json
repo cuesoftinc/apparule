@@ -1128,6 +1128,8 @@
   "reelsErrorTitle": "Couldn’t load Reels",
   "reelsErrorBody": "Check your connection and try again.",
   "reelsVideoPlay": "Play",
+  "reelsVideoHeldMotion": "Reduce Motion is on",
+  "reelsVideoHeldData": "Data saving is on",
   "reelsVideoRetry": "Tap to retry",
   "reelsSoundOff": "Sound off",
   "reelsSoundOn": "Sound on",

@@ -981,6 +981,8 @@
   "reelsErrorTitle": "Não foi possível carregar os Reels",
   "reelsErrorBody": "Verifica a tua ligação e tenta novamente.",
   "reelsVideoPlay": "Reproduzir",
+  "reelsVideoHeldMotion": "Reduzir movimento está ativado",
+  "reelsVideoHeldData": "A economia de dados está ativada",
   "reelsVideoRetry": "Toca para tentar novamente",
   "reelsSoundOff": "Som desligado",
   "reelsSoundOn": "Som ligado",
