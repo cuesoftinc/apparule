@@ -59,4 +59,42 @@ describe("image variants", () => {
     });
     expect(calls).toEqual(["p/tmp/capture/s/t/front.jpg"]);
   });
+
+  it("records on the master only the copies it wrote", async () => {
+    const calls: Array<[string, Record<string, string> | undefined]> = [];
+    const store = {
+      store: async (
+        key: string,
+        d: Buffer,
+        type: string,
+        _sha: string,
+        _cache?: string,
+        meta?: Record<string, string>,
+      ) => {
+        calls.push([key, meta]);
+        return {
+          bucket: "b",
+          key,
+          size: d.length,
+          content_type: type,
+          sha256: "",
+        };
+      },
+    };
+    await storePicture(store, "post_media", "p/tmp/post_media/x/t/0.jpg", {
+      data: await jpeg(800, 1000),
+      width: 800,
+    });
+    expect(calls).toEqual([
+      ["p/tmp/post_media/x/t/0.w320.webp", undefined],
+      ["p/tmp/post_media/x/t/0.w640.webp", undefined],
+      ["p/tmp/post_media/x/t/0.jpg", { variants: "320,640" }],
+    ]);
+    calls.length = 0;
+    await storePicture(store, "post_media", "p/tmp/post_media/x/t/1.jpg", {
+      data: await jpeg(300, 300),
+      width: 300,
+    });
+    expect(calls).toEqual([["p/tmp/post_media/x/t/1.jpg", undefined]]);
+  });
 });

@@ -124,6 +124,7 @@ describe("POST /api/v1/uploads", () => {
     data: Buffer;
     contentType: string;
     cacheControl?: string;
+    meta?: Record<string, string>;
   }> = [];
   const sent: Array<{ topic: string; key: string; data: Sent }> = [];
   let failKafka = false;
@@ -165,10 +166,11 @@ describe("POST /api/v1/uploads", () => {
           contentType: string,
           sha256: string,
           cacheControl?: string,
+          meta?: Record<string, string>,
         ): Promise<StoredObject> => {
           if (failStorageUnder && key.includes(failStorageUnder))
             throw new Error("disk full");
-          stored.push({ key, data, contentType, cacheControl });
+          stored.push({ key, data, contentType, cacheControl, meta });
           return {
             bucket: "b",
             key,
@@ -362,6 +364,12 @@ describe("POST /api/v1/uploads", () => {
       webp.map(async (s) => (await sharp(s.data).metadata()).width),
     );
     expect(widths).toEqual([320, 640, 1080]);
+    // The master records exactly the copies written before it; the copies
+    // carry no such record.
+    expect(stored.find((s) => s.key.endsWith("0.jpg"))?.meta).toEqual({
+      variants: "320,640,1080",
+    });
+    expect(webp.every((s) => s.meta === undefined)).toBe(true);
   });
 
   it("stores a capture's measurement photos alone, with no ladder and no cache header", async () => {
@@ -376,6 +384,7 @@ describe("POST /api/v1/uploads", () => {
       "side.jpg",
     ]);
     expect(stored.every((s) => s.cacheControl === undefined)).toBe(true);
+    expect(stored.every((s) => s.meta === undefined)).toBe(true);
   });
 
   const ticketFor = (kind: string, max_files = 1) =>

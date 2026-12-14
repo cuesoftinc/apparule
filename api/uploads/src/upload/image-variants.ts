@@ -62,6 +62,19 @@ export const cacheControlFor = (kind: string): string | undefined =>
       : IMMUTABLE_PRIVATE;
 
 /** `<stem>.jpg` -> `<stem>.w<width>.webp`, the sibling api/common copies and signs with it. */
+/**
+ * The custom metadata key on a master that lists its copies' widths
+ * ("320,640,1080"). Written at upload and by the backfill once every listed
+ * copy exists; api/common reads it (storage.Variants) and offers no other.
+ */
+export const VARIANTS_METADATA = "variants";
+
+export const variantsMetadata = (
+  widths: readonly number[],
+): Record<string, string> => ({
+  [VARIANTS_METADATA]: [...widths].sort((a, b) => a - b).join(","),
+});
+
 export const variantKey = (masterKey: string, width: number): string =>
   `${masterKey.replace(/\.jpg$/, "")}.w${width}.webp`;
 
@@ -106,6 +119,7 @@ export const storePicture = async (
   image: { data: Buffer; width: number },
 ): Promise<StoredObject> => {
   const cacheControl = cacheControlFor(kind);
+  const written: number[] = [];
   if (hasLadder(kind)) {
     for (const variant of await encodeVariants(image.data, image.width)) {
       await storage.store(
@@ -115,13 +129,17 @@ export const storePicture = async (
         sha256(variant.data),
         cacheControl,
       );
+      written.push(variant.width);
     }
   }
+  // The master goes last and records the copies that now exist: api/common
+  // offers exactly these, never a width guessed from the naming convention.
   return storage.store(
     key,
     image.data,
     "image/jpeg",
     sha256(image.data),
     cacheControl,
+    written.length ? variantsMetadata(written) : undefined,
   );
 };
