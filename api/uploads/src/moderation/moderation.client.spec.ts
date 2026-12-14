@@ -74,6 +74,7 @@ describe("ModerationClient", () => {
           url,
           timeoutMs,
           videoTimeoutMs,
+          startWaitMs: 0,
           reviewRetentionHours: 168,
           refusalsPerHour: 5,
           refusalPauseMinutes: 60,
@@ -111,37 +112,64 @@ describe("ModerationClient", () => {
     ).toMatchObject({
       error: {
         code: unavailable.code,
-        details: { reason: "moderation_unavailable", retry_after: 30 },
+        details: { reason: "moderation_unavailable" },
       },
     });
+    return (
+      error as { getResponse: () => { error: { details: object } } }
+    ).getResponse().error.details;
   };
+  const gateError = JSON.stringify({
+    error: { code: "internal", message: "boom", details: {} },
+  });
 
-  it("tries a gate that answers 503 while it starts once more, and returns its verdict", async () => {
+  it("tries a gate that answers 503 while it starts once more, once it is ready, and returns its verdict", async () => {
     queued = [{ status: 503, body: "{}", delayMs: 0 }];
-    await expect(client().check("post", files)).resolves.toEqual(
+    await expect(client().check("post", files, "image", 5000)).resolves.toEqual(
       example("moderation.verdict"),
     );
-    expect(calls).toHaveLength(2);
+    expect(calls.map((c) => c.url)).toEqual([
+      "/v1/moderate",
+      "/ready",
+      "/v1/moderate",
+    ]);
   });
 
-  it("tries only once more, and not when the wait has run out", async () => {
+  it("waits out a cold start Cloud Run refuses without an envelope, then sends once the gate is ready", async () => {
+    queued = [
+      { status: 429, body: "Rate exceeded.", delayMs: 0 },
+      { status: 500, body: "<html>quota</html>", delayMs: 0 },
+      { status: 503, body: '{"status":"not_ready"}', delayMs: 0 },
+    ];
+    await expect(
+      client().check("post", files, "image", 10_000),
+    ).resolves.toEqual(example("moderation.verdict"));
+    expect(calls.map((c) => c.url)).toEqual([
+      "/v1/moderate",
+      "/ready",
+      "/ready",
+      "/ready",
+      "/v1/moderate",
+    ]);
+  }, 15_000);
+
+  it("refuses as starting when the gate is not ready before the wait runs out", async () => {
     answer = { status: 503, body: "{}", delayMs: 0 };
-    await rejects(client().check("post", files));
-    expect(calls).toHaveLength(2);
-    calls.length = 0;
-    await rejects(client().check("post", files, "image", 2000));
-    expect(calls).toHaveLength(1);
+    expect(await rejects(client().check("post", files))).toEqual({
+      reason: "moderation_unavailable",
+      starting: true,
+      retry_after: 15,
+    });
+    expect(calls.map((c) => c.url)).toEqual(["/v1/moderate", "/ready"]);
   });
 
-  it("does not try a plain 500 again", async () => {
-    answer = { status: 500, body: "{}", delayMs: 0 };
-    await rejects(client().check("post", files));
+  it("does not try the gate's own 500 again", async () => {
+    answer = { status: 500, body: gateError, delayMs: 0 };
+    expect(await rejects(client().check("post", files))).toEqual({
+      reason: "moderation_unavailable",
+      retry_after: 30,
+    });
     expect(calls).toHaveLength(1);
-  });
-
-  it("fails closed on a 5xx", async () => {
-    answer = { status: 500, body: "{}", delayMs: 0 };
-    await rejects(client().check("post", files));
   });
 
   it("fails closed on a 4xx the gateway could not have caused", async () => {

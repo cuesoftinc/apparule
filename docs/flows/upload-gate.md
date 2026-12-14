@@ -37,6 +37,7 @@ what the gateway re-encodes under) is refused before any pixel is decoded:
 | `refused_unsure` | `422 refused_unsure` + `details.appeal_token` | "Not accepted", a plain reason, **Ask for Review** | once, 7 days |
 | `refused_unsafe` | `422 refused_unsafe` | "Not accepted", a plain reason that never names the category | no |
 | the gate is slow, down or answers badly | `503 service_unavailable`, `details.reason: moderation_unavailable` | "Uploads are temporarily unavailable" | n/a |
+| the gate is still starting when the upload's wait runs out | `503 service_unavailable`, `details {reason: moderation_unavailable, starting: true}` | "Starting the safety check" while the app sends again (section 7) | n/a |
 
 The gate **fails closed**: a 503 is never an allow. Every refusal carries
 `details {outcome, index, decision_id}` where `index` is the first refused
@@ -72,7 +73,7 @@ the app and on the web, never a silent return to an earlier step:
 | Answer | What the person sees | Ways on |
 | --- | --- | --- |
 | `422 refused_unsafe` | Photo Check: the failing photo's Fix row "It didn't pass the safety check" with the gateway's sentence as given; the other photo reads Not Checked Yet and no check is shown as passed, since the quality check never ran | Retake that photo, Enter Manually |
-| `503` with `details.reason: moderation_unavailable` | While the gate starts (section 7): "Starting the safety check", and the same photos are sent again with the same ticket every 15 s for up to 120 s; past that, "The safety check isn't answering", nothing was stored | Try Again, Enter Manually |
+| `503` with `details.reason: moderation_unavailable`, or Cloud Run's own 429 or 5xx with no error envelope | While the gate starts (section 7): "Starting the safety check", and the same photos are sent again with the same ticket every 15 s for up to four minutes from the first send; past that, "The safety check isn't answering", nothing was stored | Try Again, Enter Manually |
 | `429 uploads_paused` | "Photo uploads are paused" with the API's sentence, which names when it ends | Enter Manually |
 | `429 rate_limited` (the daily upload quota, or the capture-min and capture-day limits, which a retried create spends too) | "You've reached the photo limit" with the API's sentence, which names when to try again ("Daily upload limit reached. Try again in 5 hours.", "You've sent a lot of measurement photos. Try again in 1 minute.") | Enter Manually |
 | `503 capability_unavailable` | "Photo uploads aren't available yet"; the capture entry is gated on `uploads_images` too, so this is rare | Enter Manually |
@@ -291,6 +292,32 @@ photos, a story, a Reel, an event cover and an ad creative send the same file
 again with the same ticket (web `throughColdStart` in
 `web/src/models/repositories/upload.ts`, app `MediaUploader`), and their
 posting line reads "Starting the safety check, up to two minutes" meanwhile.
+
+On 14 Dec 2026 a start on staging took about three minutes (16:48 to 16:50:51
+UTC): Cloud Run first refused to start the instance at all for about a minute
+(`run.googleapis.com/cpu_allocation`: the project's CPU quota was spent by
+try on's drape jobs), then the start itself took about 100 s (about 12 s to the
+process, 34 s of imports, 11 s of weights, 43 s of prompts and the warm
+inference; each start now logs `classifier warm` with `import_ms`,
+`weights_ms`, `prompts_ms` and `warm_inference_ms`). So since then:
+
+- Uploads waits for a starting gate itself. A send that finds the gate
+  starting (502, 503, 504, a timeout, or Cloud Run's own 429 or 500 with no
+  error envelope) asks the gate's `GET /ready` with backoff (1, 2, 4, then
+  every 8 s) until it answers, then sends once more. The whole wait sits inside
+  the upload's gate deadline, `max(MODERATION_TIMEOUT_MS or
+  MODERATION_VIDEO_TIMEOUT_MS, MODERATION_START_WAIT_MS)` (100 s by default,
+  under uploads' 180 s request timeout with the re-encode and the store). A
+  gate that is still not up then is `503 service_unavailable` with
+  `details {reason: moderation_unavailable, starting: true, retry_after: 15}`.
+- The apps and the web treat that answer, and Cloud Run's own 429, 500, 502,
+  503 or 504 with no error envelope from uploads, as "getting ready": they keep
+  "Starting the safety check" on screen and send the same files again with the
+  same ticket, for up to four minutes from the first send (inside the ticket's
+  five minutes), and only then say the check is still starting.
+- The apps and the web ask `POST /api/v1/media/warm` (api/common, which asks
+  the gate's `GET /ready`) without waiting when a composer, the Reel or story
+  camera or Measure opens, so the start runs while the person is still choosing.
 
 A video can take far longer than a photo: the gate waits up to
 `CLASSIFY_QUEUE_SECONDS` (8 s) for the one classify slot, then decodes (each
