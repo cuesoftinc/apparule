@@ -49,6 +49,7 @@ import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
 import 'package:apparule/src/features/reels/presentation/reel_comments_sheet.dart';
 import 'package:apparule/src/features/reels/presentation/reel_engagement.dart';
+import 'package:apparule/src/features/reels/presentation/reel_playlists.dart';
 import 'package:apparule/src/features/safety/data/blocked_authors.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
@@ -227,6 +228,13 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
       unawaited(_play.repeat(min: 0, max: 1));
     }
   }
+
+  /// [reel]'s playlist, read again when the one it carried went stale.
+  ReelPlaylist _playlist(Reel reel) =>
+      ReelPlaylists.of(reel, ref.read(reelPlaylistsProvider)[reel.id]);
+
+  Future<void> _refreshPlaylist(String id) =>
+      ref.read(reelPlaylistsProvider.notifier).refresh(id);
 
   Reel _of(Reel base) =>
       ReelEngagement.over(base, ref.watch(reelEngagementProvider)[base.id]);
@@ -474,7 +482,10 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
 
   @override
   Widget build(BuildContext context) {
-    ref.watch(feedSoundProvider);
+    ref
+      ..watch(feedSoundProvider)
+      // A playlist read again redraws its Reel with the fresh URL.
+      ..watch(reelPlaylistsProvider);
     // Read with the Following list, so its empty state knows its words.
     final follows = _tab == ReelsTab.following
         ? ref.watch(viewerFollowsAnyoneProvider)
@@ -886,10 +897,17 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     if (current.videoAsset != null && !started) return;
     final next = _index + 1;
     if (next >= reels.length) return;
-    final url = _of(reels[next]).videoAsset;
-    if (url != null && url.isNotEmpty) {
-      ref.read(reelVideoPoolProvider).warm(url);
+    final reel = _of(reels[next]);
+    final playlist = _playlist(reel);
+    final url = playlist.url;
+    if (url == null || url.isEmpty) return;
+    // A stale URL is read again first; the fresh one is warmed next time.
+    final staleAt = playlist.staleAt;
+    if (staleAt != null && !DateTime.now().isBefore(staleAt)) {
+      unawaited(_refreshPlaylist(reel.id));
+      return;
     }
+    ref.read(reelVideoPoolProvider).warm(url);
   }
 
   void _syncDuration(List<Reel> reels) {
@@ -935,7 +953,8 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
         }
         final reel = _of(reels[i]);
         final current = i == _index;
-        final playing = current && reel.videoAsset != null;
+        final playlist = _playlist(reel);
+        final playing = current && playlist.url != null;
         return AnimatedBuilder(
           animation: playing ? _videoProgress : _play,
           builder: (context, _) => ReelPlayer(
@@ -946,7 +965,9 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
                 reel.posterAsset,
                 width: ImageWidth.screen,
               ),
-              url: reel.videoAsset,
+              url: playlist.url,
+              staleAt: playlist.staleAt,
+              onRefresh: () => _refreshPlaylist(reel.id),
               play: current,
               paused: _held,
               muted: _muted,

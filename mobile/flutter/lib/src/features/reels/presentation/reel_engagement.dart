@@ -53,7 +53,12 @@ class ReelEngagement extends _$ReelEngagement {
   /// is read again with it.
   static Reel over(Reel base, Reel? local) => local == null
       ? base
-      : local.copyWith(videoAsset: base.videoAsset ?? local.videoAsset);
+      : base.videoAsset == null
+      ? local
+      : local.copyWith(
+          videoAsset: base.videoAsset,
+          fetchedAt: base.fetchedAt,
+        );
 
   Future<void> setLiked(Reel base, {required bool on}) =>
       _set(base, 'like', on);

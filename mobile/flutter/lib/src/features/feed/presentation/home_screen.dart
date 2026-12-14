@@ -47,6 +47,7 @@ import 'package:apparule/src/features/profile/presentation/follow_list_view_mode
 import 'package:apparule/src/features/profile/presentation/notifications_view_model.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
 import 'package:apparule/src/features/reels/presentation/reel_engagement.dart';
+import 'package:apparule/src/features/reels/presentation/reel_playlists.dart';
 import 'package:apparule/src/features/safety/data/blocked_authors.dart';
 import 'package:apparule/src/features/stories/domain/story.dart';
 import 'package:apparule/src/features/stories/presentation/story_providers.dart';
@@ -557,6 +558,10 @@ class _ReelFeedCardState extends ConsumerState<_ReelFeedCard> {
       widget.reel,
       ref.watch(reelEngagementProvider.select((m) => m[widget.reel.id])),
     );
+    final playlist = ReelPlaylists.of(
+      reel,
+      ref.watch(reelPlaylistsProvider.select((m) => m[reel.id])),
+    );
     final ad = widget.ad;
     final city = ref.watch(designerLocalityProvider(reel.designer)).value;
     void hide() => setState(() => _hidden = true);
@@ -604,7 +609,10 @@ class _ReelFeedCardState extends ConsumerState<_ReelFeedCard> {
         builder: (context, fraction) => ReelCard(
           video: ReelVideo(
             poster: seedMediaImage(reel.posterAsset, width: ImageWidth.card),
-            url: reel.videoAsset,
+            url: playlist.url,
+            staleAt: playlist.staleAt,
+            onRefresh: () =>
+                ref.read(reelPlaylistsProvider.notifier).refresh(reel.id),
             play: fraction >= feedVideoPlaysFrom,
             muted: muted,
             priority: fraction,
@@ -613,7 +621,7 @@ class _ReelFeedCardState extends ConsumerState<_ReelFeedCard> {
           ),
           duration: Duration(milliseconds: reel.durationMs),
           state: muted ? ReelCardState.muted : ReelCardState.playing,
-          onToggleSound: reel.videoAsset == null
+          onToggleSound: playlist.url == null
               ? null
               : () => ref
                     .read(feedSoundProvider.notifier)

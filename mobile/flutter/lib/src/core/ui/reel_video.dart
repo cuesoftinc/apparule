@@ -28,7 +28,11 @@ import 'package:material_ui/material_ui.dart';
 /// reduced motion, or the platform's reduced-data setting (Low Data Mode,
 /// Data Saver; never Low Power Mode), nothing autoplays: the poster shows
 /// with a play glyph, a line under it says which setting holds it, and a tap
-/// starts it. A player that fails shows the poster with a retry pill.
+/// starts it. A signed playlist URL expires: past [staleAt], a clip that has
+/// no player open asks [onRefresh] for a fresh URL before it opens one (the
+/// app coming back from the background, a card scrolled to long after its
+/// list was read), and a player that fails to load asks once too. Only when
+/// that brings nothing does the poster show its retry pill.
 class ReelVideo extends ConsumerStatefulWidget {
   const ReelVideo({
     required this.poster,
@@ -42,6 +46,8 @@ class ReelVideo extends ConsumerStatefulWidget {
     this.onBuffering,
     this.playLabel,
     this.retryLabel,
+    this.staleAt,
+    this.onRefresh,
     super.key,
   });
 
@@ -65,6 +71,13 @@ class ReelVideo extends ConsumerStatefulWidget {
   final ValueChanged<bool>? onBuffering;
   final String? playLabel;
   final String? retryLabel;
+
+  /// When [url] stops being trusted: a signed URL expires after it.
+  final DateTime? staleAt;
+
+  /// Reads the clip again for a fresh [url]; the owner rebuilds this part
+  /// with it. Called when [url] is stale or failed to load.
+  final Future<void> Function()? onRefresh;
 
   @override
   ConsumerState<ReelVideo> createState() => _ReelVideoState();
@@ -99,6 +112,13 @@ class _ReelVideoState extends ConsumerState<ReelVideo>
   bool _heldByMotion = false;
   bool _queued = false;
   bool _buffering = false;
+
+  /// A fresh URL is being read; the poster holds meanwhile.
+  bool _refreshing = false;
+
+  /// The URL a fresh one was last asked for: once per URL, so a read that
+  /// brings the same URL back never loops.
+  String? _refreshedFor;
 
   bool get _hasUrl => widget.url != null && widget.url!.isNotEmpty;
 
@@ -186,7 +206,11 @@ class _ReelVideoState extends ConsumerState<ReelVideo>
     final plays = wants && autoplay && _arbiter.isWinner(_token);
     _wantsPlay = plays && !widget.paused && _resumed;
     if (plays) {
-      _ensure();
+      if (_controller == null && _stale) {
+        _refresh();
+      } else if (!_refreshing) {
+        _ensure();
+      }
     } else {
       _release(park: !_background);
     }
@@ -199,6 +223,31 @@ class _ReelVideoState extends ConsumerState<ReelVideo>
         _heldByMotion = _reduceMotion;
       });
     }
+  }
+
+  bool get _stale {
+    final at = widget.staleAt;
+    return widget.onRefresh != null &&
+        at != null &&
+        _refreshedFor != widget.url &&
+        !DateTime.now().isBefore(at) &&
+        !_pool.holds(widget.url!);
+  }
+
+  /// Asks the owner for a fresh URL; a new one arrives as a new `url`, and
+  /// either way the clip is reconciled again once the read is done.
+  void _refresh() {
+    if (_refreshing) return;
+    _refreshedFor = widget.url;
+    _refreshing = true;
+    unawaited(
+      Future<void>.sync(
+        widget.onRefresh!,
+      ).then((_) {}, onError: (Object _) {}).whenComplete(() {
+        _refreshing = false;
+        _schedule();
+      }),
+    );
   }
 
   void _ensure() {
@@ -280,6 +329,11 @@ class _ReelVideoState extends ConsumerState<ReelVideo>
   void _fail() {
     _release(park: false);
     if (!mounted) return;
+    // An expired URL fails like any other: read the clip again once first.
+    if (widget.onRefresh != null && _hasUrl && _refreshedFor != widget.url) {
+      _refresh();
+      return;
+    }
     setState(() => _failed = true);
   }
 
@@ -307,6 +361,7 @@ class _ReelVideoState extends ConsumerState<ReelVideo>
   }
 
   void _retry() {
+    _refreshedFor = null;
     setState(() => _failed = false);
     _schedule();
   }
