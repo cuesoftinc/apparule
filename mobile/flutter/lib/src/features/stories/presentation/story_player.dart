@@ -42,10 +42,13 @@ final GlobalKey ownStoryPlayerKey = GlobalKey(debugLabel: 'own story player');
 /// StoryPlayer — one account's stories as the Figma `Story Viewer` frames
 /// draw them: a 9:16 picture with its scrims, the progress segments, the
 /// header, the caption and tagged look, and under it the reply bar (or, on
-/// your own story, the Seen by strip). A photo plays 5 s, a clip its length
-/// (SI-1); a tap on the left third goes back, anywhere else forward; a hold
-/// pauses; a swipe down closes, and on your own story a swipe up opens the
-/// viewers. When the last item ends it asks for the next person.
+/// your own story, the Seen by strip). A photo plays 5 s on a clock; a clip
+/// plays its length (SI-1), its segment following the player's own position,
+/// so the bar holds while the clip loads or buffers or waits for a tap, and
+/// the next item comes when the clip ends. A tap on the left third goes
+/// back, anywhere else forward; a hold pauses; a swipe down closes, and on
+/// your own story a swipe up opens the viewers. When the last item ends it
+/// asks for the next person.
 class StoryPlayer extends ConsumerStatefulWidget {
   const StoryPlayer({
     required this.group,
@@ -86,7 +89,6 @@ class _StoryPlayerState extends ConsumerState<StoryPlayer>
   bool _held = false;
   bool _sheetOpen = false;
   bool _muted = true;
-  bool _buffering = false;
   bool _liked = false;
   bool _sent = false;
 
@@ -94,12 +96,10 @@ class _StoryPlayerState extends ConsumerState<StoryPlayer>
   StoryItem get _item => _items[_index.clamp(0, _items.length - 1)];
   bool get _replying => _focus.hasFocus;
   bool get _paused =>
-      !widget.active ||
-      _held ||
-      _replying ||
-      _sheetOpen ||
-      _buffering ||
-      _items.isEmpty;
+      !widget.active || _held || _replying || _sheetOpen || _items.isEmpty;
+
+  /// A clip's segment is its position, not the clock.
+  bool get _followsVideo => _item.video && _item.videoUrl != null;
 
   @override
   void initState() {
@@ -136,7 +136,6 @@ class _StoryPlayerState extends ConsumerState<StoryPlayer>
     _play
       ..duration = _item.playFor
       ..value = 0;
-    _buffering = false;
     _markSeen();
     _sync();
     setState(() => _sent = false);
@@ -144,7 +143,7 @@ class _StoryPlayerState extends ConsumerState<StoryPlayer>
 
   void _sync() {
     if (!mounted) return;
-    if (_paused) {
+    if (_paused || _followsVideo) {
       _play.stop();
     } else if (!_play.isAnimating) {
       unawaited(_play.forward());
@@ -315,10 +314,14 @@ class _StoryPlayerState extends ConsumerState<StoryPlayer>
                       muted: _muted,
                       loop: false,
                       priority: 3,
-                      onBuffering: (on) {
-                        if (_buffering == on || !mounted) return;
-                        _buffering = on;
-                        _sync();
+                      // The segment is the clip's position: it holds while
+                      // the clip loads or buffers, and reaching the end
+                      // (1, the controller completing) moves on.
+                      onProgress: (p) {
+                        if (p == null || !mounted || _item.id != item.id) {
+                          return;
+                        }
+                        _play.value = p;
                       },
                       playLabel: l10n.reelsVideoPlay,
                       retryLabel: l10n.reelsVideoRetry,

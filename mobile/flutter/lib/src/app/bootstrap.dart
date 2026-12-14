@@ -5,6 +5,7 @@ import 'package:apparule/src/core/telemetry/datadog_telemetry_service.dart';
 import 'package:apparule/src/core/telemetry/telemetry_config.dart';
 import 'package:apparule/src/core/telemetry/telemetry_service.dart';
 import 'package:apparule/src/core/utils/app_flavor.dart';
+import 'package:apparule/src/core/video/reduced_data.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -50,6 +51,8 @@ Future<void> _start(
   TelemetryService? telemetry,
 ) async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Low Power or Low Data Mode is known before the first video can autoplay.
+  await ReducedData.prime();
   if (firebaseOptions != null) {
     await Firebase.initializeApp(options: firebaseOptions);
   }

@@ -18,14 +18,16 @@ import 'package:material_ui/material_ui.dart';
 /// card and the video story. The poster shows until the first frame, then
 /// the clip fades in. [play] says the clip is on screen and should run;
 /// the part then plays muted unless [muted] is off, and loops when [loop].
-/// [paused] holds a playing clip (a press and hold). The player is released
-/// when the clip is off screen (its route or tab is covered), the app goes
-/// to the background, another video outranks it, or [play] ends; the next
-/// Reel's player comes ready from the [ReelVideoPool]. Only one video plays
-/// at a time. Under reduced motion, or the platform's reduced-data setting,
-/// nothing autoplays: the poster shows with a play glyph and a tap starts
-/// it. A player that fails shows the poster
-/// with a retry pill.
+/// [paused] holds a playing clip (a press and hold), and so does a passing
+/// interruption (Control Center, a call: the app is inactive). The player is
+/// let go when the clip is off screen (its route or tab is covered), another
+/// video outranks it, or [play] ends: it is parked in the [ReelVideoPool],
+/// paused where it stopped, so coming back resumes it without loading the
+/// clip again. In the background every player is disposed. The next Reel's
+/// player comes ready from the pool. Only one video plays at a time. Under
+/// reduced motion, or the platform's reduced-data setting, nothing
+/// autoplays: the poster shows with a play glyph and a tap starts it. A
+/// player that fails shows the poster with a retry pill.
 class ReelVideo extends ConsumerStatefulWidget {
   const ReelVideo({
     required this.poster,
@@ -73,9 +75,19 @@ class _ReelVideoState extends ConsumerState<ReelVideo>
   late final ReelPlaybackArbiter _arbiter = ref.read(
     reelPlaybackArbiterProvider,
   );
+
+  /// Read in initState: dispose parks the player and may not read providers.
+  late final ReelVideoPool _pool;
   ReelVideoController? _controller;
+  PooledVideo? _video;
+  Uri? _url;
   bool _failed = false;
+
+  /// In the foreground and active.
   bool _resumed = true;
+
+  /// In the background (hidden, paused or detached): nothing is kept.
+  bool _background = false;
   bool _tickers = true;
   bool _reduceMotion = false;
   bool _userStarted = false;
@@ -91,10 +103,17 @@ class _ReelVideoState extends ConsumerState<ReelVideo>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _arbiter.addListener(_schedule);
+    _pool = ref.read(reelVideoPoolProvider);
     ref.listenManual(reducedDataProvider, (_, _) => _schedule());
-    _resumed =
-        WidgetsBinding.instance.lifecycleState == null ||
-        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+    _lifecycle(WidgetsBinding.instance.lifecycleState);
+  }
+
+  void _lifecycle(AppLifecycleState? state) {
+    _resumed = state == null || state == AppLifecycleState.resumed;
+    _background =
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached;
   }
 
   @override
@@ -117,8 +136,9 @@ class _ReelVideoState extends ConsumerState<ReelVideo>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    _resumed = state == AppLifecycleState.resumed;
-    // No frames run in the background, so the player is let go at once.
+    _lifecycle(state);
+    // No frames run in the background, so the player is let go at once; an
+    // inactive app (a call, Control Center) only pauses it, and resumes.
     if (mounted) _reconcile();
   }
 
@@ -133,18 +153,23 @@ class _ReelVideoState extends ConsumerState<ReelVideo>
   }
 
   /// Changes to the player and the claim happen after the frame, never in
-  /// the middle of a build.
+  /// the middle of a build. A frame is asked for: a post-frame callback alone
+  /// waits for one, and when the feed has stopped scrolling (another video
+  /// won the claim, the app came back) nothing else would draw it, so the
+  /// video would not start until the next touch.
   void _schedule() {
     if (_queued || !mounted) return;
     _queued = true;
-    SchedulerBinding.instance.addPostFrameCallback((_) {
-      _queued = false;
-      if (mounted) _reconcile();
-    });
+    SchedulerBinding.instance
+      ..addPostFrameCallback((_) {
+        _queued = false;
+        if (mounted) _reconcile();
+      })
+      ..ensureVisualUpdate();
   }
 
   void _reconcile() {
-    final visible = _resumed && _tickers && _hasUrl && !_failed;
+    final visible = !_background && _tickers && _hasUrl && !_failed;
     final reducedData = ref.read(reducedDataProvider);
     final autoplay = (!_reduceMotion && !reducedData) || _userStarted;
     final wants = visible && widget.play;
@@ -155,11 +180,11 @@ class _ReelVideoState extends ConsumerState<ReelVideo>
       _arbiter.release(_token);
     }
     final plays = wants && autoplay && _arbiter.isWinner(_token);
-    _wantsPlay = plays && !widget.paused;
+    _wantsPlay = plays && !widget.paused && _resumed;
     if (plays) {
       _ensure();
     } else {
-      _release();
+      _release(park: !_background);
     }
     _apply();
     _updateWaiting();
@@ -176,8 +201,10 @@ class _ReelVideoState extends ConsumerState<ReelVideo>
       setState(() => _failed = true);
       return;
     }
-    final video = ref.read(reelVideoPoolProvider).acquire(url);
+    final video = _pool.acquire(url);
     final c = video.controller;
+    _video = video;
+    _url = url;
     _controller = c..addListener(_onValue);
     unawaited(_start(video));
   }
@@ -189,6 +216,12 @@ class _ReelVideoState extends ConsumerState<ReelVideo>
       if (_controller != c) return;
       await c.setLooping(looping: widget.loop);
       if (_controller != c) return;
+      // A clip that plays once (a story) starts over when it comes back; a
+      // looping one resumes where it was parked.
+      if (!widget.loop && c.value.position > Duration.zero) {
+        await c.seekTo(Duration.zero);
+        if (_controller != c) return;
+      }
       _apply();
       _updateWaiting();
       if (mounted) setState(() {});
@@ -236,17 +269,27 @@ class _ReelVideoState extends ConsumerState<ReelVideo>
   }
 
   void _fail() {
-    _release();
+    _release(park: false);
     if (!mounted) return;
     setState(() => _failed = true);
   }
 
-  void _release({bool notify = true}) {
+  /// Lets the player go: parked in the pool when [park] and it opened
+  /// cleanly, so a return resumes it; otherwise disposed.
+  void _release({bool notify = true, bool park = true}) {
     final c = _controller;
     if (c == null) return;
+    final video = _video!;
+    final url = _url!;
     _controller = null;
+    _video = null;
+    _url = null;
     c.removeListener(_onValue);
-    unawaited(Future<void>.microtask(c.dispose));
+    if (park && c.value.initialized && !c.value.hasError) {
+      _pool.park(url, video);
+    } else {
+      unawaited(Future<void>.microtask(c.dispose));
+    }
     if (_buffering) {
       _buffering = false;
       if (notify) widget.onBuffering?.call(false);

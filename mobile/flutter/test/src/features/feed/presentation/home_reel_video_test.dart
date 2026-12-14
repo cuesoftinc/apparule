@@ -63,7 +63,7 @@ void main() {
     await _pumpFor(tester, const Duration(seconds: 1));
     expect(videos.playing, hasLength(1));
     expect(videos.playing.single, isNot(first));
-    expect(first.disposed, isTrue);
+    expect(first.playing, isFalse, reason: 'scrolled away, it pauses');
 
     await tester.pumpWidget(const SizedBox());
   });
