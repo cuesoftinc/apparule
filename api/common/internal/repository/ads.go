@@ -740,7 +740,7 @@ func readAdViewer(st statements, accountID string) (*AdViewer, error) {
 	return v, nil
 }
 
-// ReadAdServing is AdViewerFacts and AdCandidates in one round trip, for the ad slot every feed page and story tray
+// ReadAdServing is AdViewerFacts and the candidate campaigns in one round trip, for the ad slot every feed page and story tray
 // asks for (N250: they were six trips and a transaction of their own).
 func ReadAdServing(ctx context.Context, db *DB, viewerID, placement string, limit int) (*AdViewer, []AdCandidate, error) {
 	var viewer *AdViewer
@@ -771,17 +771,9 @@ type AdCandidate struct {
 	TodayFeed, TodayStory int64
 }
 
-// AdCandidates are the campaigns that may be served to the viewer in a
+// adCandidatesSQL reads the campaigns that may be served to the viewer in a
 // placement before targeting: live, funded, approved, not the viewer's own,
 // not blocked either way, not hidden by the viewer, advertiser in good standing.
-func AdCandidates(ctx context.Context, tx pgx.Tx, viewerID, placement string, limit int) ([]AdCandidate, error) {
-	rows, err := tx.Query(ctx, adCandidatesSQL, viewerID, placement, limit)
-	if err != nil {
-		return nil, err
-	}
-	return scanAdCandidates(rows)
-}
-
 var adCandidatesSQL = `SELECT ` + adCampaignCols + `, a.username, coalesce(d.display_name, a.display_name), a.avatar_url,
 			coalesce((SELECT sum(r.impressions) FROM ad_rollup r WHERE r.campaign_id = c.id AND r.placement = 'feed' AND r.day = (now() AT TIME ZONE 'UTC')::date), 0),
 			coalesce((SELECT sum(r.impressions) FROM ad_rollup r WHERE r.campaign_id = c.id AND r.placement = 'story' AND r.day = (now() AT TIME ZONE 'UTC')::date), 0)` +
