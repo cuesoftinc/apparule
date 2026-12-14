@@ -708,6 +708,8 @@ class _OutsideCloses extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Stack(
+    // The body keeps the sheet's own constraints (its full width).
+    fit: StackFit.passthrough,
     children: <Widget>[
       Positioned.fill(
         child: GestureDetector(

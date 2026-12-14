@@ -28,6 +28,11 @@ final Map<String, RegExp> _rules = <String, RegExp>{
     'CupertinoDialogRoute|CupertinoModalPopupRoute|CupertinoSheetRoute)'
     r'\s*(?:<[^>]*>)?\s*\(',
   ),
+  'sheet route built or extended outside the helper': RegExp(
+    r'\b(?:SheetRoute|SheetCardRoute)\s*(?:<[^>]*>)?\s*\(|'
+    r'\b(?:extends|with)\s+(?:ModalBottomSheetRoute|RawDialogRoute|'
+    r'PopupRoute|SheetDraftGuard)\b',
+  ),
   'persistent sheet': RegExp(r'\bDraggableScrollableSheet\s*\('),
   'see-through route': RegExp(r'\bopaque:\s*false\b'),
 };
@@ -103,6 +108,9 @@ void main() {
       'Navigator.of(context).push(RawDialogRoute<T>(',
       'child: DraggableScrollableSheet(',
       'PageRouteBuilder<void>(opaque: false,',
+      'Navigator.of(context).push(SheetRoute<void>(',
+      'class _Menu<T> extends PopupRoute<T> {',
+      'class _R<T> extends RawDialogRoute<T> with SheetDraftGuard<T> {',
     ]) {
       expect(scan('lib/x.dart', <String>[bad]), isNotEmpty, reason: bad);
     }

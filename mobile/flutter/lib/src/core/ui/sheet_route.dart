@@ -13,15 +13,43 @@ import 'package:material_ui/material_ui.dart';
 /// tree), except a [SearchField] (a filter, not a draft) and anything under
 /// [SheetDraftExempt]. A field's baseline is its text the first time the
 /// sheet looks at it: just after the sheet opens and on every touch, so
-/// before any typing. A field is a draft once its trimmed text differs from
-/// that baseline; typing and then clearing it is no draft.
+/// before any typing. Text the code sets while the field is not focused and
+/// still untouched (a form filled after a load, a reply's `@name`) moves the
+/// baseline with it, so only typing counts. A field is a draft once its
+/// trimmed text differs from that baseline; typing and then clearing it is
+/// no draft.
 class SheetDrafts {
   final Map<TextEditingController, String> _baseline =
       <TextEditingController, String>{};
+  final List<(TextEditingController, VoidCallback)> _listeners =
+      <(TextEditingController, VoidCallback)>[];
 
   /// Records the baseline of every field under [root] not yet seen.
-  void snapshot(BuildContext? root) =>
-      _visit(root, (field) => _baseline.putIfAbsent(field, () => _text(field)));
+  void snapshot(BuildContext? root) => _visitFields(root, _track);
+
+  void _track(EditableText field) {
+    final controller = field.controller;
+    if (_baseline.containsKey(controller)) return;
+    var last = _baseline[controller] = _text(controller);
+    void follow() {
+      final now = _text(controller);
+      if (!field.focusNode.hasFocus && _baseline[controller] == last) {
+        _baseline[controller] = now;
+      }
+      last = now;
+    }
+
+    controller.addListener(follow);
+    _listeners.add((controller, follow));
+  }
+
+  /// Stops following the fields (the sheet closed).
+  void dispose() {
+    for (final (controller, follow) in _listeners) {
+      controller.removeListener(follow);
+    }
+    _listeners.clear();
+  }
 
   /// Whether any field under [root] now differs from its baseline.
   bool changed(BuildContext? root) {
@@ -38,12 +66,17 @@ class SheetDrafts {
   static void _visit(
     BuildContext? root,
     void Function(TextEditingController field) found,
+  ) => _visitFields(root, (field) => found(field.controller));
+
+  static void _visitFields(
+    BuildContext? root,
+    void Function(EditableText field) found,
   ) {
     if (root == null || !root.mounted) return;
     void visit(Element element) {
       final widget = element.widget;
       if (widget is SearchField || widget is SheetDraftExempt) return;
-      if (widget is EditableText) found(widget.controller);
+      if (widget is EditableText) found(widget);
       element.visitChildren(visit);
     }
 
@@ -114,6 +147,12 @@ mixin SheetDraftGuard<T> on ModalRoute<T> {
       (_) => drafts.snapshot(subtreeContext),
     );
     return super.didPush();
+  }
+
+  @override
+  void dispose() {
+    drafts.dispose();
+    super.dispose();
   }
 
   @override

@@ -10,7 +10,10 @@ const Size _ipad = Size(820, 1180);
 
 /// A sheet form: a field and a Save that closes with what was typed.
 class _Form extends StatefulWidget {
-  const _Form();
+  const _Form({this.loaded});
+
+  /// Text the form fills in by itself after it opens.
+  final String? loaded;
 
   @override
   State<_Form> createState() => _FormState();
@@ -18,6 +21,19 @@ class _Form extends StatefulWidget {
 
 class _FormState extends State<_Form> {
   final TextEditingController _text = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    // An edit form fills after its load, once the sheet is on screen.
+    final loaded = widget.loaded;
+    if (loaded != null) {
+      Future<void>.delayed(
+        const Duration(milliseconds: 500),
+        () => mounted ? _text.text = loaded : null,
+      );
+    }
+  }
 
   @override
   void dispose() {
@@ -227,6 +243,24 @@ void main() {
         await _open(tester, _form);
         await _type(tester, 'x');
         await _type(tester, '');
+
+        await _tapScrim(tester);
+        expect(find.text('Discard what you typed?'), findsNothing);
+        expect(find.text('Add Note'), findsNothing);
+      });
+
+      testWidgets('text a form fills in by itself is no draft', (tester) async {
+        useWindow(tester, _phone);
+        await _open(
+          tester,
+          (context) => Sheet.show<String>(
+            context,
+            title: 'Add Note',
+            child: const _Form(loaded: 'Saved note'),
+          ),
+        );
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.text('Saved note'), findsOneWidget);
 
         await _tapScrim(tester);
         expect(find.text('Discard what you typed?'), findsNothing);

@@ -89,6 +89,7 @@ class _CommentsScreenState extends ConsumerState<CommentsScreen> {
 
   @override
   void dispose() {
+    _drafts.dispose();
     CNTabBarRouteObserver.markAnyModalInactive();
     super.dispose();
   }
