@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Docs now list the real sign-in methods and all eight services, record that both editions are one product, and drop Book a Demo and case studies.
+
 ## [1.2.14] - 2026-12-14
 
 ### Fixed

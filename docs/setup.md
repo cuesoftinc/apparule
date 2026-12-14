@@ -60,7 +60,7 @@ placeholder, and leaves an existing `.env` alone. Sign-in with Google needs a re
 (below); the emailed code works without one, since `.env.example` sets `MAIL_LOG_ONLY=true` and the code is in the logs
 (`docker compose logs common | grep 'mail stub'`).
 
-- Web: http://localhost:3000, sign in with Google (redirect flow)
+- Web: http://localhost:3000, sign in with Google (redirect flow) or the emailed code
 - API (common): http://localhost:8080 — `/health`, `/ready`
 - Uploads: http://localhost:8082 · Segmentation: :8081 · Commerce: :8083 · Moderation: :8084
 - S3 (SeaweedFS): :8333 ·

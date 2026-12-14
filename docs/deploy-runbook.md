@@ -81,7 +81,7 @@ MediaPipe load, consumer-group join); later ones take a few seconds.
 
 ## 2. Google sign-in and push
 
-Google sign-in only (X-1). `common` runs the OAuth flow itself (flows/auth.md
+Sign-in is Google, Apple, an emailed code or a phone code. `common` runs every flow itself (flows/auth.md
 §2), so no Firebase web config is involved.
 
 1. **Google Cloud → APIs & Services → Credentials → OAuth client ID (Web
