@@ -15,6 +15,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - The sandbox seed runs against staging.apparule.com again; its guard now refuses only the production hosts.
+- Posting, Reels, stories and Measure wait while the photo safety check starts up, showing "getting ready" instead of an error.
+- The photo safety check starts as soon as you open the composer, a camera or Measure, so the first upload waits less.
+- Upload errors now say what happened: the safety check starting, too many uploads at once, or uploads paused.
+- New Reels and posts appear sooner after the upload is accepted.
+- Events that are running say "On now" with their end date instead of a past start date.
+- An event with no named host no longer shows an empty "Hosted by" line.
+- Customers no longer see designer payout text in their order notifications.
+- HEIC photos are no longer accepted: the server could not read them, and iPhones send JPEG anyway.
+- A reel link that does not exist now shows Not Found on iPhone and Android instead of "No Reels yet".
+- On iPad, Reset View no longer covers the 3D body's head, the Waist and Hips readouts have room, the profile fills the page, and the page beside the rail has no white strip.
+- The Settings payout line keeps its space while it loads, so the list no longer shifts.
+- Search fields on the web show a focus ring, and danger buttons change on hover.
+- Missing pages are kept out of search results, and signed-out visitors no longer trigger a failed request on shared posts.
+- The landing page sends phones smaller pictures.
 
 ## [1.2.14] - 2026-12-14
 
@@ -26,12 +40,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- A reel link that does not exist now shows Not Found on iPhone and Android instead of "No Reels yet".
-- On iPad, Reset View no longer covers the 3D body's head, the Waist and Hips readouts have room, the profile fills the page, and the page beside the rail has no white strip.
-- The Settings payout line keeps its space while it loads, so the list no longer shifts.
-- Search fields on the web show a focus ring, and danger buttons change on hover.
-- Missing pages are kept out of search results, and signed-out visitors no longer trigger a failed request on shared posts.
-- The landing page sends phones smaller pictures.
 - iPad no longer freezes after you discard a comment, and Discard works on the first tap on iPhone.
 - iPad body rings and labels sit at the right heights, and the Your 3D Body lines wait for the body to load.
 - The iPhone tab bar keeps its glass pill, and the Settings payout line no longer flickers.
@@ -62,14 +70,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Measuring says it takes about a minute, which matches the real wait.
 - Locations no longer repeat a city (Benin City, Benin City).
 - Take Measurements reads your account again if the first read fails, and says so if it still can't.
-- Posting, Reels, stories and Measure wait while the photo safety check starts up, showing "getting ready" instead of an error.
-- The photo safety check starts as soon as you open the composer, a camera or Measure, so the first upload waits less.
-- Upload errors now say what happened: the safety check starting, too many uploads at once, or uploads paused.
-- New Reels and posts appear sooner after the upload is accepted.
-- Events that are running say "On now" with their end date instead of a past start date.
-- An event with no named host no longer shows an empty "Hosted by" line.
-- Customers no longer see designer payout text in their order notifications.
-- HEIC photos are no longer accepted: the server could not read them, and iPhones send JPEG anyway.
 
 ### Security
 
