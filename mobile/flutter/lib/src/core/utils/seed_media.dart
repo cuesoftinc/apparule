@@ -18,8 +18,17 @@ abstract final class ImageWidth {
   /// Small thumbnails in rows, cards and notifications.
   static const double thumb = 160;
 
-  /// Grid tiles (profile, Explore, shop): a third of a phone's width.
-  static const double tile = 240;
+  /// Grid tiles (profile, Explore, shop): a third of the window, as the
+  /// picture grids lay out 3 columns (4 from 840 pt, so a third still covers
+  /// a cell), at least 120 and at most 300 pt. A phone's 130 pt cell then
+  /// loads the 640 rung rather than the 1080 one.
+  static double get tile {
+    final view = PlatformDispatcher.instance.implicitView;
+    final logical = view == null || view.devicePixelRatio <= 0
+        ? 0.0
+        : view.physicalSize.width / view.devicePixelRatio;
+    return logical <= 0 ? 240 : (logical / 3).clamp(120, 300).toDouble();
+  }
 
   /// A card or cover across the content column.
   static const double card = 600;
@@ -100,9 +109,10 @@ ImageProvider<Object> _source(
   List<PictureRung> rungs,
 ) {
   if (_remote(url)) {
-    final master = _network(url);
     final rung = rungCovering(rungs, pixels);
-    return rung == null ? master : FallbackImage(_network(rung.url), master);
+    return rung == null
+        ? _network(url)
+        : FallbackImage(_cached(rung.url), _cached(url));
   }
   if (url.startsWith('/demo/') || url.startsWith('/social/')) {
     return AssetImage('assets/seed/dev$url');
@@ -119,7 +129,11 @@ bool _remote(String url) =>
 /// A signed link changes on every signing; the picture it names does not, so
 /// the file is kept under the link without its signature (the store's
 /// `X-Goog-Signature` or the CDN's `Signature`).
-CachedNetworkImageProvider _network(String url) => CachedNetworkImageProvider(
+ImageProvider<Object> _network(String url) =>
+    url.contains('Signature=') ? _cached(url) : NetworkImage(url);
+
+/// A picture kept in the disk cache, under its link without a signature.
+CachedNetworkImageProvider _cached(String url) => CachedNetworkImageProvider(
   url,
   cacheKey: url.contains('Signature=') ? url.split('?').first : url,
 );
