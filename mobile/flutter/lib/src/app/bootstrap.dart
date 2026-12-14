@@ -26,9 +26,9 @@ import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 ///
 /// [telemetry] is the Datadog configuration; unset, it is read from the
 /// `DD_CLIENT_TOKEN` and `DD_APPLICATION_ID` defines. When both are set,
-/// Flutter and platform errors and native crashes are reported from the
-/// first frame (an error raised while the SDK is still starting is reported
-/// once it is up); otherwise nothing is sent.
+/// Flutter and platform errors are caught from the first frame (one raised
+/// while the SDK is still starting is reported once it is up) and native
+/// crashes once the SDK is up; otherwise nothing is sent.
 Future<void> bootstrap({
   required AppFlavor flavor,
   List<Override> overrides = const <Override>[],

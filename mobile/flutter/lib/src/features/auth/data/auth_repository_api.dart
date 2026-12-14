@@ -130,7 +130,7 @@ class AuthRepositoryApi implements AuthRepository {
     }
     // A relaunch opens on the account kept from the last read and checks the
     // token behind it, so the splash never waits on the network (N248).
-    final kept = await _readKeptSession();
+    final kept = await _readKeptSession(token);
     if (kept != null) {
       unawaited(_checkKeptSession(token, kept));
       return kept;
@@ -167,12 +167,17 @@ class AuthRepositoryApi implements AuthRepository {
     }
   }
 
-  Future<AuthSession?> _readKeptSession() async {
+  /// The account kept for [token]: none when it was kept for another token,
+  /// or when the token has expired (a relaunch then reads `/me` first and
+  /// goes straight to sign-in, never through the app).
+  Future<AuthSession?> _readKeptSession(String token) async {
     try {
+      if (_expired(token)) return null;
       final raw = await _persistenceService.readKeptSession();
       if (raw == null) return null;
       final json = jsonDecode(raw);
       if (json is! Map<String, dynamic>) return null;
+      if (json['token'] != _digest(token)) return null;
       final uid = json['uid'];
       if (uid is! String || uid.isEmpty) return null;
       return AuthSession(
@@ -186,10 +191,17 @@ class AuthRepositoryApi implements AuthRepository {
     }
   }
 
-  Future<void> _keepSession(AuthSession session) async {
+  /// Keeps [session] for the token its `/me` answer was read with, while
+  /// that token is still the stored one (a late answer for a token since
+  /// signed out or replaced keeps nothing).
+  Future<void> _keepSession(AuthSession session, RequestOptions read) async {
     try {
+      final sent = read.headers['Authorization'];
+      final token = await _persistenceService.readSessionToken();
+      if (token == null || sent != 'Bearer $token') return;
       await _persistenceService.writeKeptSession(
         jsonEncode(<String, String?>{
+          'token': _digest(token),
           'uid': session.uid,
           'email': session.email,
           'display_name': session.displayName,
@@ -199,6 +211,25 @@ class AuthRepositoryApi implements AuthRepository {
     } on Object {
       // Kept only to open faster next time; the session already holds.
     }
+  }
+
+  static String _digest(String token) =>
+      sha256.convert(utf8.encode(token)).toString();
+
+  /// Whether the token's own `exp` (a JWT) has passed or is a minute away;
+  /// a token that carries none reads as live, and the server decides.
+  static bool _expired(String token) {
+    final parts = token.split('.');
+    if (parts.length != 3) return false;
+    final payload = jsonDecode(
+      utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
+    );
+    final exp = payload is Map ? payload['exp'] : null;
+    if (exp is! num) return false;
+    final expiry = DateTime.fromMillisecondsSinceEpoch(exp.toInt() * 1000);
+    return !DateTime.now().isBefore(
+      expiry.subtract(const Duration(minutes: 1)),
+    );
   }
 
   @override
@@ -525,7 +556,7 @@ class AuthRepositoryApi implements AuthRepository {
       displayName: data['display_name'] as String?,
       photoUrl: data['avatar_url'] as String?,
     );
-    await _keepSession(session);
+    await _keepSession(session, response.requestOptions);
     return session;
   }
 

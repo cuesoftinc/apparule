@@ -95,6 +95,16 @@ void main() {
   setUp(() {
     persistence = _MockPersistenceService();
     dio = Dio(BaseOptions(baseUrl: 'https://api.example.com'));
+    // As the shared API client does: the stored token rides every call.
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) async {
+          final token = await persistence.readSessionToken();
+          if (token != null) options.headers['Authorization'] = 'Bearer $token';
+          handler.next(options);
+        },
+      ),
+    );
     authenticatedUrls = [];
     onAuthenticate = () async => 'apparule://app/auth/callback?handoff=h-1';
     when(() => persistence.writeSessionToken(any())).thenAnswer((_) async {});
@@ -532,6 +542,7 @@ void main() {
               ).captured.single
               as String;
       expect(jsonDecode(kept), {
+        'token': _digest('tok-1'),
         'uid': 'acct-1',
         'email': 'temi.adeyemi@example.com',
         'display_name': 'Temitope Adeyemi',
@@ -550,8 +561,11 @@ void main() {
           () => persistence.readSessionToken(),
         ).thenAnswer((_) async => 'tok-1');
         when(() => persistence.readKeptSession()).thenAnswer(
-          (_) async =>
-              jsonEncode({'uid': 'acct-1', 'display_name': 'Old name'}),
+          (_) async => jsonEncode({
+            'token': _digest('tok-1'),
+            'uid': 'acct-1',
+            'display_name': 'Old name',
+          }),
         );
         answer = Completer<void>();
         me = (options) => _json(200, _account);
@@ -601,6 +615,67 @@ void main() {
         await pumpEventQueue();
         expect(changes, isEmpty);
         verifyNever(() => persistence.clearSessionToken());
+      });
+
+      test('a late answer after a sign-out keeps nothing', () async {
+        final repository = build();
+        final changes = <AuthSession?>[];
+        final sub = repository.sessionChanges().listen(changes.add);
+        addTearDown(sub.cancel);
+
+        expect(await repository.restoreSession(), kept);
+        when(
+          () => persistence.readSessionToken(),
+        ).thenAnswer((_) async => null);
+        answer.complete();
+        await pumpEventQueue();
+        expect(changes, isEmpty);
+        verifyNever(() => persistence.writeKeptSession(any()));
+      });
+
+      test('one kept for another token is not opened on', () async {
+        when(
+          () => persistence.readSessionToken(),
+        ).thenAnswer((_) async => 'tok-2');
+        final restoring = build().restoreSession();
+        await pumpEventQueue();
+        answer.complete();
+        expect(await restoring, _expectedSession);
+      });
+
+      test('an expired token reads /me first', () async {
+        String jwt(DateTime exp) {
+          final claims = jsonEncode({
+            'exp': exp.millisecondsSinceEpoch ~/ 1000,
+          });
+          final payload = base64Url.encode(utf8.encode(claims));
+          return 'h.${payload.replaceAll('=', '')}.s';
+        }
+
+        final expired = jwt(DateTime.now().subtract(const Duration(hours: 1)));
+        when(
+          () => persistence.readSessionToken(),
+        ).thenAnswer((_) async => expired);
+        when(() => persistence.readKeptSession()).thenAnswer(
+          (_) async => jsonEncode({'token': _digest(expired), 'uid': 'acct-1'}),
+        );
+        me = (options) => _json(401, {});
+        final restoring = build().restoreSession();
+        await pumpEventQueue();
+        answer.complete();
+        expect(await restoring, isNull);
+
+        final live = jwt(DateTime.now().add(const Duration(hours: 1)));
+        when(
+          () => persistence.readSessionToken(),
+        ).thenAnswer((_) async => live);
+        when(() => persistence.readKeptSession()).thenAnswer(
+          (_) async => jsonEncode({'token': _digest(live), 'uid': 'acct-1'}),
+        );
+        expect(
+          await build().restoreSession(),
+          const AuthSession(uid: 'acct-1'),
+        );
       });
 
       test('a sign-out meanwhile wins over the late answer', () async {
@@ -713,3 +788,5 @@ class _AsyncAdapter implements HttpClientAdapter {
   @override
   void close({bool force = false}) {}
 }
+
+String _digest(String token) => sha256.convert(utf8.encode(token)).toString();
