@@ -2327,6 +2327,8 @@
   "tryOnDeleteCancel": "إلغاء",
   "tryOnPictureDeleted": "تم حذف الصورة",
   "measurePortraitConsentBody": "تُرسل صورتك إلى مزوّد التجربة لدينا لإنشاء هذه الصورة الشخصية وصور التجربة. وحدك تراها ويمكنك حذفها في أي وقت.",
+  "measurePortraitBodyChoiceTitle": "أي جسم نعرض؟",
+  "measurePortraitBodyChoiceBody": "تُلبَس صورتك الشخصية وفق الجسم الذي تختاره. يمكنك تغييره لاحقًا من الإعدادات.",
   "measurePortraitDeleteBody": "يُزال صورتك الشخصية. يمكنك إنشاء واحدة جديدة في أي وقت.",
   "measurePortraitAlt": "صورة لك بملابس أساسية ملتصقة بالجسم",
   "measurePortraitViewLabel": "عرض الجسم",

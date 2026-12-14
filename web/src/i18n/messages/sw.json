@@ -2327,6 +2327,8 @@
   "tryOnDeleteCancel": "Ghairi",
   "tryOnPictureDeleted": "Picha imefutwa",
   "measurePortraitConsentBody": "Picha yako hutumwa kwa mtoa huduma wetu wa kujaribu ili kutengeneza picha hii na picha zako za Jaribu Vazi. Wewe pekee unaweza kuziona, na unaweza kuzifuta wakati wowote.",
+  "measurePortraitBodyChoiceTitle": "Tuonyeshe mwili gani?",
+  "measurePortraitBodyChoiceBody": "Picha yako inavalishwa kulingana na mwili utakaouchagua. Unaweza kuubadilisha baadaye katika mipangilio.",
   "measurePortraitDeleteBody": "Picha yako imeondolewa. Unaweza kutengeneza mpya wakati wowote.",
   "measurePortraitAlt": "Picha yako ukiwa umevaa nguo za msingi zinazobana",
   "measurePortraitViewLabel": "Mwonekano wa mwili",

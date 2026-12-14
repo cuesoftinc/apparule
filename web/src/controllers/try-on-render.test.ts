@@ -79,6 +79,7 @@ describe("runRender", () => {
   it.each([
     [409, "no_person", { kind: "no_person", next: "capture_photo" }],
     [409, "consent_required", { kind: "consent_required" }],
+    [409, "body_choice_required", { kind: "body_choice_required" }],
     [429, "rate_limited", { kind: "rate_limited" }],
     [503, "capability_unavailable", { kind: "capability_off" }],
     [404, "not_found", { kind: "not_found" }],

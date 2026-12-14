@@ -2327,6 +2327,8 @@
   "tryOnDeleteCancel": "Cancelar",
   "tryOnPictureDeleted": "Imagem eliminada",
   "measurePortraitConsentBody": "A tua foto é enviada ao nosso fornecedor de prova para criar este retrato e as tuas imagens da prova. Só tu as podes ver e podes eliminá-las a qualquer momento.",
+  "measurePortraitBodyChoiceTitle": "Que corpo devemos mostrar?",
+  "measurePortraitBodyChoiceBody": "O teu retrato é vestido para o corpo que escolheres. Podes mudar mais tarde nas definições.",
   "measurePortraitDeleteBody": "O teu retrato é removido. Podes criar um novo a qualquer momento.",
   "measurePortraitAlt": "Uma imagem tua com roupa de base justa",
   "measurePortraitViewLabel": "Vista do corpo",

@@ -2184,6 +2184,14 @@
   "@measurePortraitConsentBody": {
     "description": "The one-time photo consent as the Measure tab asks it: also says the photo makes the portrait."
   },
+  "measurePortraitBodyChoiceTitle": "Which Body Should We Show?",
+  "@measurePortraitBodyChoiceTitle": {
+    "description": "Sheet title on the Measure tab when a portrait is asked for before the account chose its body: Women or Men first."
+  },
+  "measurePortraitBodyChoiceBody": "Your portrait is dressed for the body you choose. You can change it later in Settings.",
+  "@measurePortraitBodyChoiceBody": {
+    "description": "Under that title: the portrait's clothing follows the body chosen, which Settings changes later."
+  },
   "measurePortraitDeleteBody": "Your portrait is removed. You can make a new one any time.",
   "measurePortraitAlt": "A picture of you in fitted base clothing",
   "measurePortraitViewLabel": "Body view",

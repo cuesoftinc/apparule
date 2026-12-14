@@ -11,16 +11,19 @@ import 'package:material_ui/material_ui.dart';
 
 /// The three bodies an account can choose, each a choice row with its small
 /// silhouette: Woman, Man and the Unisex body. [selected] is null before
-/// anything is chosen (onboarding).
+/// anything is chosen (onboarding). [choices] narrows the rows (the Measure
+/// portrait asks Woman or Man).
 class BodyChoicePicker extends StatelessWidget {
   const BodyChoicePicker({
     required this.selected,
     required this.onChanged,
+    this.choices = BodyChoice.values,
     super.key,
   });
 
   final BodyChoice? selected;
   final ValueChanged<BodyChoice>? onChanged;
+  final List<BodyChoice> choices;
 
   @override
   Widget build(BuildContext context) {
@@ -39,18 +42,19 @@ class BodyChoicePicker extends StatelessWidget {
             l10n.bodyChoiceNeutralDetail,
           ),
         ])
-          AppChoiceRow(
-            title: title,
-            detail: detail,
-            selected: selected == choice,
-            leading: BodySilhouette(
-              choice: choice,
-              color: selected == choice
-                  ? colors.accentDefault
-                  : colors.textSecondary,
+          if (choices.contains(choice))
+            AppChoiceRow(
+              title: title,
+              detail: detail,
+              selected: selected == choice,
+              leading: BodySilhouette(
+                choice: choice,
+                color: selected == choice
+                    ? colors.accentDefault
+                    : colors.textSecondary,
+              ),
+              onChanged: onChanged == null ? null : (_) => onChanged!(choice),
             ),
-            onChanged: onChanged == null ? null : (_) => onChanged!(choice),
-          ),
       ],
     );
   }

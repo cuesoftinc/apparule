@@ -77,6 +77,29 @@ void main() {
     await expectLater(PortraitRepositoryApi(dio).render(), throwsStateError);
   });
 
+  test('failed reads the held portrait with a GET and never asks', () async {
+    expect(await PortraitRepositoryApi(dio).failed(), isFalse);
+    getAnswer = () => stubJson(200, <String, Object?>{
+      'status': 'failed',
+      'reason': 'The picture could not be finished; try again.',
+    });
+    expect(await PortraitRepositoryApi(dio).failed(), isTrue);
+    getAnswer = () => stubJson(200, <String, Object?>{'status': 'rendering'});
+    expect(await PortraitRepositoryApi(dio).failed(), isFalse);
+    expect(
+      adapter.requests.map((r) => r.options.method),
+      everyElement('GET'),
+    );
+  });
+
+  test('409 body_choice_required asks which body to show', () async {
+    postAnswer = () => failure(409, 'body_choice_required');
+    await expectLater(
+      PortraitRepositoryApi(dio).render(),
+      throwsA(isA<BodyChoiceRequiredError>()),
+    );
+  });
+
   test('409 no_person keeps the 3D body alone', () async {
     postAnswer = () => failure(409, 'no_person');
     await expectLater(
@@ -150,6 +173,11 @@ void main() {
     test('one still being made is not a picture to show', () async {
       getAnswer = () => stubJson(200, <String, Object?>{'status': 'rendering'});
       expect(await PortraitRepositoryApi(dio).latest(), isNull);
+    });
+
+    test('a failed one is read as failed, to show Try Again', () async {
+      getAnswer = () => stubJson(200, <String, Object?>{'status': 'failed'});
+      expect((await PortraitRepositoryApi(dio).latest())!.failed, isTrue);
     });
 
     test('a 404 is not found', () async {

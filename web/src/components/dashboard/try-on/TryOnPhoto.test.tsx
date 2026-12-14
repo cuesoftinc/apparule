@@ -26,6 +26,30 @@ function setup(
 }
 
 describe("TryOnPhoto", () => {
+  it("asks Woman or Man for a portrait of a body never chosen, and saves the answer", async () => {
+    const onChooseBody = vi.fn().mockResolvedValue(undefined);
+    setup({ kind: "body_choice" }, { onChooseBody });
+    const ask = screen.getByTestId("try-on-photo-body-choice");
+    expect(within(ask).getByText("Which Body Should We Show?")).toBeTruthy();
+    expect(within(ask).getByText("Woman")).toBeTruthy();
+    expect(within(ask).getByText("Man")).toBeTruthy();
+    expect(within(ask).queryByText("Unisex")).toBeNull();
+    await userEvent.click(within(ask).getByText("Man"));
+    expect(onChooseBody).toHaveBeenCalledWith("men");
+  });
+
+  it("a body the server does not take says so and can be picked again", async () => {
+    const onChooseBody = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue(undefined);
+    setup({ kind: "body_choice" }, { onChooseBody });
+    await userEvent.click(screen.getByText("Woman"));
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    await userEvent.click(screen.getByText("Woman"));
+    expect(onChooseBody).toHaveBeenCalledTimes(2);
+  });
+
   it("draws the picture in the 2:3 box with the generated-picture note and no download or share", () => {
     setup({ kind: "ready", picture: PICTURE });
     const img = screen.getByTestId("try-on-photo-picture");

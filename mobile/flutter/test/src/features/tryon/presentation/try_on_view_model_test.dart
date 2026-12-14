@@ -111,6 +111,24 @@ void main() {
     await _until(c, (s) => s.photo == TryOnPhotoPhase.ready);
   });
 
+  test('a picture the worker failed shows Try Again, with no new render '
+      'queued by the polling', () async {
+    final repo = TryOnRepositoryFake()
+      ..renders.addAll(<Object>[_making, _making]);
+    final c = _container(repo);
+    await _until(c, (s) => s.photo == TryOnPhotoPhase.rendering);
+    repo.previousRender = const TryOnRender.failed(); // read from the look
+    await _until(c, (s) => s.photo == TryOnPhotoPhase.failed);
+    await _pause();
+    expect(repo.rendered.length, 1);
+    repo
+      ..previousRender = null
+      ..renders.clear();
+    _vm(c).retryPhoto();
+    await _until(c, (s) => s.photo == TryOnPhotoPhase.ready);
+    expect(repo.rendered.length, 2);
+  });
+
   test('another error is a failure, a 429 is rate limited', () async {
     final repo = TryOnRepositoryFake()
       ..renders.addAll(<Object>[

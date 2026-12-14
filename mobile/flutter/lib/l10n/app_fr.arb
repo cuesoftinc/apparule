@@ -2333,6 +2333,8 @@
   "tryOnDeleteCancel": "Annuler",
   "tryOnPictureDeleted": "Image supprimée",
   "measurePortraitConsentBody": "Votre photo est envoyée à notre prestataire d’essayage pour créer ce portrait et vos images d’essayage. Vous seul pouvez les voir, et vous pouvez les supprimer à tout moment.",
+  "measurePortraitBodyChoiceTitle": "Quel corps montrer ?",
+  "measurePortraitBodyChoiceBody": "Votre portrait est habillé pour le corps que vous choisissez. Vous pourrez le changer plus tard dans les réglages.",
   "measurePortraitDeleteBody": "Votre portrait est supprimé. Vous pouvez en créer un nouveau à tout moment.",
   "measurePortraitAlt": "Une image de vous en vêtements de base ajustés",
   "measurePortraitViewLabel": "Vue du corps",

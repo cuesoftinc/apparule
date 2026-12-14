@@ -1949,7 +1949,7 @@ paths:
         "202": { description: "Being made (status rendering); ask again or read GET", content: { application/json: { schema: { $ref: "#/components/schemas/TryOnRender" } } } }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { description: "account_disabled (deletion pending)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-        "409": { description: "no_person (no front photo in the latest saved session; details.next capture_photo) | consent_required (details.consent try_on_photo when the consent is off)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "no_person (no front photo in the latest saved session; details.next capture_photo) | consent_required (details.consent try_on_photo when the consent is off) | body_choice_required (the account never chose its body: the app asks Women or Men first)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "429": { description: "rate_limited (Retry-After): 20 pictures a day shared with Try On, or 3 portraits an hour (limits are configurable)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "503": { description: "capability_unavailable (details.capability try_on_render)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
     get:
