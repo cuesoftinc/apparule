@@ -413,6 +413,22 @@ function seedOrderReviews(): MockReview[] {
   ];
 }
 
+/** The WebP widths api/uploads writes beside an upload's master. */
+const LADDER_WIDTHS = [320, 640, 1080] as const;
+
+/**
+ * An uploaded picture's ladder, as api/common answers it once the copies are
+ * recorded: the rungs narrower than the master, heights rounded to its ratio.
+ * The mock keeps no copies, so each rung serves the master.
+ */
+function mockLadder(url: string, width: number, height: number) {
+  return LADDER_WIDTHS.filter((w) => w < width).map((w) => ({
+    width: w,
+    height: Math.round((height * w) / width),
+    url: `${url}?w=${w}`,
+  }));
+}
+
 function deepClone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
 }
@@ -1570,6 +1586,11 @@ export class MockStore {
         alt_text: m.alt_text || `Outfit by ${designer.display_name}`,
         width: 1024,
         height: 1280,
+        // A composer upload gets its copies, as on the stack; a picture
+        // named by URL (a demo one) is not an upload and offers its master.
+        ...(m.url.startsWith("/api/mock/v1/media/")
+          ? { variants: mockLadder(m.url, 1024, 1280) }
+          : {}),
       })),
       like_count: 0,
       comment_count: 0,

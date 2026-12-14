@@ -1105,6 +1105,23 @@ describe("post price currency (C37, C72)", () => {
     });
     expect(post.currency).toBe("");
   });
+
+  it("an uploaded picture carries the stack's ladder; a URL picture its master alone", () => {
+    const { url } = store.uploadMedia("AAAA", "image/jpeg");
+    const post = store.createPost("amara.designs", {
+      ...look,
+      base_price_cents: null,
+      media: [
+        { url, alt_text: "Uploaded" },
+        { url: "/demo/look.jpg", alt_text: "Demo" },
+      ],
+    });
+    expect(post.media[0].variants).toEqual([
+      { width: 320, height: 400, url: `${url}?w=320` },
+      { width: 640, height: 800, url: `${url}?w=640` },
+    ]);
+    expect(post.media[1]).not.toHaveProperty("variants");
+  });
 });
 
 describe("staff actions on chat reports refuse what the API refuses", () => {
