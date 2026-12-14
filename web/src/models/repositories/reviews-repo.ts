@@ -83,11 +83,10 @@ export const reviewsRepo = {
     const upload = batch.upload!;
     const field = upload.fields[0] ?? "images";
     await throughColdStart(
-      (sent) =>
+      () =>
         uploadWithTicket(
           upload,
           files.map((file) => [field, file]),
-          sent,
         ),
       onSafetyCheckStarting,
     );
