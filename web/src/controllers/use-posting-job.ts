@@ -7,6 +7,7 @@
 import { useCallback, useRef, useState } from "react";
 import { ApiError } from "@/lib/api";
 import { GATE_REFUSALS, postsRepo } from "@/models/repositories/posts-repo";
+import { uploadFailure } from "@/models/repositories/upload";
 
 export type JobPhase =
   | "uploading"
@@ -64,6 +65,10 @@ function failure(kind: PostJob["kind"], error: unknown): PostJob {
         appealToken: typeof token === "string" ? token : null,
       };
     }
+    if (error.code === "uploads_paused") {
+      // Paused after refusals: the sentence says when; trying again now cannot work.
+      return { ...base, phase: "refused", message: error.message };
+    }
     if (error.status === 403 || error.status === 429) {
       return {
         ...base,
@@ -73,9 +78,11 @@ function failure(kind: PostJob["kind"], error: unknown): PostJob {
         message: error.message,
       };
     }
-    return { ...base, message: error.message };
   }
-  return base;
+  // Each upload failure says what it is; "offline" only when nothing reached us.
+  const known = uploadFailure(error);
+  if (known.kind !== "unknown") return { ...base, message: known.message };
+  return error instanceof ApiError ? { ...base, message: error.message } : base;
 }
 
 export function usePostingJob({

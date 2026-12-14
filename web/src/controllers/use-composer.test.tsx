@@ -43,6 +43,14 @@ const setup = (currency: string | null = "NGN") =>
 async function ready(result: ReturnType<typeof setup>["result"]) {
   act(() => result.current.addFiles([imageFile("look.jpg")]));
   act(() => result.current.update({ caption: "First drop", turnaround: "14" }));
+  // Publish stays off while a photo is still going up.
+  await waitFor(() =>
+    expect(
+      Object.values(result.current.earlyUploads).every(
+        (e) => e.state === "failed",
+      ),
+    ).toBe(true),
+  );
 }
 
 beforeEach(() => {
@@ -145,7 +153,10 @@ describe("useComposer", () => {
     ]);
     act(() => result.current.addFiles([imageFile("look.jpg")]));
     act(() => result.current.update({ caption: "Gown" }));
-    expect(result.current.canPublish).toBe(true);
+    expect(result.current.blockers).toEqual([
+      "Wait for your photos to upload.",
+    ]);
+    await waitFor(() => expect(result.current.canPublish).toBe(true));
     expect(result.current.blockers).toEqual([]);
     act(() => result.current.update({ turnaround: "400" }));
     expect(result.current.canPublish).toBe(false);
@@ -212,17 +223,20 @@ describe("useComposer", () => {
     );
     create.mockResolvedValue({ id: "p" });
     const { result } = setup();
-    await ready(result);
-    let publishing!: Promise<unknown>;
-    act(() => {
-      publishing = result.current.publish();
-    });
-    await waitFor(() => expect(result.current.safetyStarting).toBe(true));
-    await act(async () => {
-      release({ id: "m1", url: "/u" });
-      await publishing;
-    });
-    expect(result.current.safetyStarting).toBe(false);
+    act(() => result.current.addFiles([imageFile("look.jpg")]));
+    act(() => result.current.update({ caption: "First drop" }));
+    const [photo] = result.current.photos;
+    await waitFor(() =>
+      expect(result.current.earlyUploads[photo!.localId]).toEqual({
+        state: "starting",
+      }),
+    );
+    expect(result.current.canPublish).toBe(false);
+    await act(async () => release({ id: "m1", url: "/u" }));
+    await waitFor(() => expect(result.current.canPublish).toBe(true));
+    await act(() => result.current.publish());
+    expect(uploadMedia).toHaveBeenCalledTimes(1);
+    expect(create).toHaveBeenCalled();
   });
 
   it("prices a look in the designer's own currency, never an assumed one", async () => {
@@ -264,8 +278,33 @@ describe("useComposer", () => {
     );
   });
 
-  it("a failed upload keeps the form and says so", async () => {
-    uploadMedia.mockRejectedValue(new ApiError("upload_failed", "x", 503));
+  it("a photo that fails to go up says why, holds Publish, and Retry sends it again", async () => {
+    uploadMedia.mockRejectedValue(
+      new ApiError("service_unavailable", "x", 503, {
+        reason: "queue_unavailable",
+      }),
+    );
+    const { result } = setup();
+    await ready(result);
+    const [photo] = result.current.photos;
+    expect(result.current.earlyUploads[photo!.localId]).toEqual({
+      state: "failed",
+      message:
+        "Uploads are briefly unavailable, so nothing was stored. Try again in a minute.",
+    });
+    expect(result.current.blockers).toEqual([
+      "A photo didn’t upload. Retry it to publish.",
+    ]);
+    expect(result.current.canPublish).toBe(false);
+    uploadMedia.mockResolvedValue({ id: "m1", url: "/u" });
+    act(() => result.current.retryUpload(photo!.localId));
+    await waitFor(() => expect(result.current.canPublish).toBe(true));
+    expect(result.current.photos[0]!.uploaded).toEqual({ id: "m1", url: "/u" });
+  });
+
+  it("a failed publish keeps the form and says so", async () => {
+    uploadMedia.mockResolvedValue({ id: "m1", url: "/u" });
+    create.mockRejectedValue(new ApiError("unknown_error", "x", 400));
     const { result } = setup();
     await ready(result);
     await act(() => result.current.publish());
@@ -276,8 +315,9 @@ describe("useComposer", () => {
   });
 
   it("cancel drops a publish that is still going", async () => {
-    let finish: (v: { id: string; url: string }) => void = () => undefined;
-    uploadMedia.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    uploadMedia.mockResolvedValue({ id: "m", url: "/u" });
+    let finish: (v: { id: string }) => void = () => undefined;
+    create.mockReturnValue(new Promise((resolve) => (finish = resolve)));
     const { result } = setup();
     await ready(result);
     let pending: Promise<unknown> = Promise.resolve();
@@ -288,10 +328,10 @@ describe("useComposer", () => {
     act(() => result.current.cancelPublish());
     expect(result.current.phase).toBe("idle");
     await act(async () => {
-      finish({ id: "m", url: "/u" });
+      finish({ id: "p" });
       await pending;
     });
-    expect(create).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
   });
 
   describe("upload gate refusals", () => {
@@ -423,19 +463,18 @@ describe("useComposer tag suggestions", () => {
     );
   });
 
-  it("Publish pressed while a picture is still going up waits for it and never sends it twice", async () => {
+  it("Publish stays off while a picture is still going up, then never sends it twice", async () => {
     let finish: (v: { id: string; url: string }) => void = () => undefined;
     uploadMedia.mockReturnValue(new Promise((resolve) => (finish = resolve)));
     tagSuggestions.mockResolvedValue(suggestion);
     create.mockResolvedValue({ id: "post-new" });
     const { result } = setup();
-    await ready(result);
-    let publishing!: Promise<unknown>;
-    act(() => {
-      publishing = result.current.publish();
-    });
+    act(() => result.current.addFiles([imageFile("look.jpg")]));
+    act(() => result.current.update({ caption: "First drop" }));
+    expect(result.current.canPublish).toBe(false);
     await act(async () => finish({ id: "m1", url: "/m/m1" }));
-    await act(() => publishing);
+    await waitFor(() => expect(result.current.canPublish).toBe(true));
+    await act(() => result.current.publish());
     expect(uploadMedia).toHaveBeenCalledTimes(1);
     expect(create.mock.calls[0]![0].media[0]).toEqual(
       expect.objectContaining({ media_id: "m1" }),

@@ -38,7 +38,10 @@ import {
   DEFAULT_TURNAROUND_DAYS,
   FABRIC_MAX,
   useComposer,
+  type ComposerPhoto,
+  type EarlyUpload,
 } from "@/controllers/use-composer";
+import { SafetyStartingLine } from "@/components/ui/SafetyStartingLine";
 import { useCountries } from "@/controllers/use-countries";
 import { useProfileCountry } from "@/controllers/use-profile-country";
 import { currencySymbol } from "@/lib/format";
@@ -111,6 +114,56 @@ export function ComposerLoading() {
         </div>
       </PageBody>
     </AppPage>
+  );
+}
+
+/**
+ * How the photos sent up early stand: the safety check starting after a quiet
+ * spell (up to two minutes), or a photo that did not go up, with Retry. Publish
+ * waits for both (the blockers say so).
+ */
+function EarlyUploadStatus({
+  photos,
+  earlyUploads,
+  onRetry,
+}: {
+  photos: ComposerPhoto[];
+  earlyUploads: Record<string, EarlyUpload>;
+  onRetry: (localId: string) => void;
+}) {
+  const t = useT();
+  const failed = photos.flatMap((p) => {
+    const at = earlyUploads[p.localId];
+    return at?.state === "failed" ? [{ localId: p.localId, ...at }] : [];
+  });
+  const starting = photos.some(
+    (p) => earlyUploads[p.localId]?.state === "starting",
+  );
+  if (failed.length === 0 && !starting) return null;
+  return (
+    <div data-testid="early-upload-status" className="flex flex-col gap-2">
+      {starting ? <SafetyStartingLine /> : null}
+      {failed.length > 0 ? (
+        <div
+          role="alert"
+          data-testid="early-upload-failed"
+          className="flex items-center gap-3"
+        >
+          <CircleAlert size={20} className="shrink-0 text-error" aria-hidden />
+          <p className="min-w-0 flex-1 text-caption text-text">
+            {failed[0]!.message}
+          </p>
+          <Button
+            kind="secondary"
+            size="sm"
+            data-testid="early-upload-retry"
+            onClick={() => failed.forEach((p) => onRetry(p.localId))}
+          >
+            {t("Retry")}
+          </Button>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -228,15 +281,22 @@ export function ComposerView() {
             void composer.publish();
           }}
         >
-          <ComposerMedia
-            ref={media}
-            photos={composer.photos}
-            dropError={composer.dropError}
-            onFiles={composer.addFiles}
-            onRemove={composer.removePhoto}
-            onMove={composer.movePhoto}
-            disabled={uploading}
-          />
+          <div className="flex min-w-0 flex-col gap-3">
+            <ComposerMedia
+              ref={media}
+              photos={composer.photos}
+              dropError={composer.dropError}
+              onFiles={composer.addFiles}
+              onRemove={composer.removePhoto}
+              onMove={composer.movePhoto}
+              disabled={uploading}
+            />
+            <EarlyUploadStatus
+              photos={composer.photos}
+              earlyUploads={composer.earlyUploads}
+              onRetry={composer.retryUpload}
+            />
+          </div>
 
           <div className="flex min-w-0 flex-col gap-3">
             <TextAreaField

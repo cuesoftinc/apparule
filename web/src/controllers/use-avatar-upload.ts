@@ -7,6 +7,7 @@
 // state here; the form beside it is never touched, so a failed upload keeps it.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "@/lib/api";
+import { uploadProblem } from "@/models/repositories/upload";
 import { AVATAR_MAX_BYTES, AVATAR_TYPES } from "@/lib/avatar-crop";
 import { N_, tNow } from "@/i18n/marker";
 import { postsRepo } from "@/models/repositories/posts-repo";
@@ -34,17 +35,9 @@ export const AVATAR_PICK_PROBLEM = N_(
 
 /** The line the screen shows for a refused or failed photo. */
 export function avatarProblem(error: unknown): string {
-  if (error instanceof ApiError) {
-    if (error.code === "capability_unavailable")
-      return tNow("Photo uploads aren’t available yet");
-    if (
-      error.status === 422 ||
-      error.code === "validation_failed" ||
-      error.code.startsWith("refused_")
-    )
-      return error.message;
-  }
-  return tNow("Couldn’t upload your photo. Try again.");
+  if (error instanceof ApiError && error.code === "capability_unavailable")
+    return tNow("Photo uploads aren’t available yet");
+  return uploadProblem(error);
 }
 
 export function useAvatarUpload(save: Save) {
