@@ -138,6 +138,31 @@ describe("platform refusals and failure kinds", () => {
 });
 
 describe("uploadWithTicket", () => {
+  it("refuses a HEIC measurement photo before sending it", async () => {
+    vi.resetModules();
+    const apiFetch = vi.fn(async () => ({}));
+    vi.doMock("@/lib/api", async (actual) => ({
+      ...(await actual<typeof import("@/lib/api")>()),
+      apiFetch,
+    }));
+    const { uploadWithTicket: upload } = await import("./upload");
+    const heic = new File(["h"], "IMG_0001.HEIC", { type: "image/heic" });
+    await expect(
+      upload(
+        {
+          ticket: "t",
+          url: "/api/v1/uploads",
+          fields: [],
+          max_files: 2,
+          max_bytes: 1,
+          expires_at: "",
+        },
+        [["image_front", heic]],
+      ),
+    ).rejects.toMatchObject({ status: 415, code: "unsupported_type" });
+    expect(apiFetch).not.toHaveBeenCalled();
+  });
+
   it("shrinks a post photo but sends the measurement photos exactly as taken", async () => {
     vi.resetModules();
     const shrinkOnce = vi.fn(

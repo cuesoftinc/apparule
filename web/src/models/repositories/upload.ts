@@ -4,7 +4,7 @@
 // their only credential, and the client polls common for the result.
 import { ApiError, apiFetch } from "@/lib/api";
 import { N_, tNow } from "@/i18n/marker";
-import { MEASUREMENT_FIELDS, shrinkOnce } from "@/lib/shrink-photo";
+import { MEASUREMENT_FIELDS, refuseHeif, shrinkOnce } from "@/lib/shrink-photo";
 
 /** The ticket api/common returns with a session or a media batch. */
 export interface UploadTicket {
@@ -138,11 +138,13 @@ export async function uploadWithTicket(
   onUploadProgress?: (fraction: number) => void,
 ): Promise<unknown> {
   const form = new FormData();
-  for (const [field, file] of files)
+  for (const [field, file] of files) {
+    refuseHeif(file);
     form.append(
       field,
       MEASUREMENT_FIELDS.has(field) ? file : await shrinkOnce(file),
     );
+  }
   return apiFetch<unknown>(uploadPath(upload.url), {
     method: "POST",
     body: form,

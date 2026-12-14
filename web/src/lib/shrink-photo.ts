@@ -31,6 +31,20 @@ export function isHeif(file: File): boolean {
 }
 
 /**
+ * Refuses a HEIC or HEIF photo with the gateway's own 415 unsupported_type
+ * sentence (the server cannot decode HEVC); measurement photos too, which
+ * are otherwise sent as taken.
+ */
+export function refuseHeif(file: File): void {
+  if (isHeif(file))
+    throw new ApiError(
+      "unsupported_type",
+      tNow("Upload a JPEG, PNG or WebP photo"),
+      415,
+    );
+}
+
+/**
  * The photo scaled to MAX_EDGE on its long edge as a JPEG, with its EXIF
  * orientation applied and its metadata (GPS included) gone; the file itself
  * when it is within the bound, not a raster this browser decodes (a clip), or
@@ -38,12 +52,7 @@ export function isHeif(file: File): boolean {
  * gateway's own 415 unsupported_type sentence.
  */
 export async function shrinkPhoto(file: File): Promise<File> {
-  if (isHeif(file))
-    throw new ApiError(
-      "unsupported_type",
-      tNow("Upload a JPEG, PNG or WebP photo"),
-      415,
-    );
+  refuseHeif(file);
   if (!RASTER.test(file.type) || typeof createImageBitmap !== "function")
     return file;
   let bitmap: ImageBitmap;
