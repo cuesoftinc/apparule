@@ -24,6 +24,7 @@ import { MockApiError } from "./http";
 import { getLiveStore } from "./live-store";
 import { modelTagRegistry, SEED_MODEL_TAGS } from "./model-tags";
 import { getStore } from "./store";
+import { landingAsset } from "@/lib/landing-asset";
 
 const KEY = Symbol.for("apparule.mock-models-store");
 const DAY = 86_400_000;
@@ -67,7 +68,7 @@ const EXTRAS: Extra[] = [
   {
     username: "lola.adebayo",
     display_name: "Lola Adebayo",
-    avatar_url: "/landing/gele-portrait.w480.webp",
+    avatar_url: landingAsset("/landing/gele-portrait.w480.webp"),
   },
   {
     username: "kunle.fashola",
@@ -95,10 +96,10 @@ const PICS = [
   "/demo/outfit-w17.jpg",
   "/demo/outfit-w18.jpg",
   "/demo/outfit-w19.jpg",
-  "/landing/look-ankara-suit.w960.webp",
-  "/landing/look-kaftan.w960.webp",
-  "/landing/look-red-carpet.w960.webp",
-  "/landing/couple-agbada.w960.webp",
+  landingAsset("/landing/look-ankara-suit.w960.webp"),
+  landingAsset("/landing/look-kaftan.w960.webp"),
+  landingAsset("/landing/look-red-carpet.w960.webp"),
+  landingAsset("/landing/couple-agbada.w960.webp"),
 ];
 
 const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);

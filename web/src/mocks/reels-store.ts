@@ -9,6 +9,7 @@ import type {
 } from "@/models/entities/reel";
 import { MockApiError } from "./http";
 import { uuid } from "@/lib/uuid";
+import { landingAsset } from "@/lib/landing-asset";
 
 export const REEL_ID_PREFIX = "reel-";
 
@@ -112,7 +113,7 @@ const REEL_SEEDS: ReelSeed[] = [
     id: "reel-kaftan-street",
     designer: "nneka",
     caption: "Green kaftan with hand-stitched panels, shot in Yaba.",
-    poster: "/landing/look-kaftan.w960.webp",
+    poster: landingAsset("/landing/look-kaftan.w960.webp"),
     price: { amount_minor: 12000, currency: "EUR" },
     duration_ms: 18_000,
     likes: 902,

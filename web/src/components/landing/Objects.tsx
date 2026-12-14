@@ -5,6 +5,7 @@ import clsx from "clsx";
 import { Parallax } from "./motion/Parallax";
 import { Reveal } from "./motion/Reveal";
 import { OBJECT_FILES, type ObjectKind } from "./object-files";
+import { landingAsset } from "@/lib/landing-asset";
 
 // The clay tailoring objects that float on a bare section, each section with
 // its own (public/landing/objects): sculpted renders on transparent backgrounds,
@@ -86,7 +87,7 @@ function ObjectPicture({
     // eslint-disable-next-line @next/next/no-img-element -- a small static cut-out
     <img
       ref={ref}
-      src={near ? `/landing/objects/${kind}.webp` : undefined}
+      src={near ? landingAsset(`/landing/objects/${kind}.webp`) : undefined}
       width={width}
       height={height}
       alt=""

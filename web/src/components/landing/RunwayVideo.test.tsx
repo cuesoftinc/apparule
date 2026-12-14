@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { formatClock, RunwayVideo } from "./RunwayVideo";
+import { landingAsset } from "@/lib/landing-asset";
 
 // jsdom has no media pipeline: a small fake plays, pauses and seeks.
 const clock = new WeakMap<HTMLMediaElement, number>();
@@ -152,7 +153,9 @@ describe("RunwayVideo", () => {
   it("starts muted when half the film is in view and pauses when it leaves", () => {
     const { video, play } = setup();
     inView(true);
-    expect(video.getAttribute("src")).toBe("/landing/runway/runway-480p.mp4");
+    expect(video.getAttribute("src")).toBe(
+      landingAsset("/landing/runway/runway-480p.mp4"),
+    );
     expect(video.muted).toBe(true);
     expect(playSpy).toHaveBeenCalledTimes(1);
     expect(play).toHaveAccessibleName("Pause Runway Walk");

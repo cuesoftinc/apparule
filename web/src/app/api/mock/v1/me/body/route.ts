@@ -5,10 +5,11 @@ import { bodyLookOf } from "@/mocks/body-look";
 import { bodyChoiceOf } from "@/models/entities/account";
 import { actorUsername, handle, jsonResponse } from "@/mocks/http";
 import { getStore } from "@/mocks/store";
+import { landingAsset } from "@/lib/landing-asset";
 
 /** The sample body of each choice: the landing's chosen woman, and the same look on a man and on the unisex body. */
 const SAMPLE_BODY = {
-  women: "/landing/models/chosen.glb",
+  women: landingAsset("/landing/models/chosen.glb"),
   men: "/dev-assets/body-men.glb",
   neutral: "/dev-assets/body-neutral.glb",
 } as const;

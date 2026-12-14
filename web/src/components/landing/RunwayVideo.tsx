@@ -15,6 +15,7 @@ import {
 import { PauseMark, PlayMark } from "./landing-glyphs";
 import { CONTROL, FOCUS, MOTION, ty } from "./landing-type";
 import { LandingPill } from "./parts";
+import { landingAsset } from "@/lib/landing-asset";
 
 /** The clip's length in seconds, shown until the file reports its own. */
 export const RUNWAY_CLIP_SECONDS = 10;
@@ -35,10 +36,10 @@ export function formatClock(seconds: number): string {
 
 function clipUrl(video: HTMLVideoElement): string {
   const px = video.clientWidth * (window.devicePixelRatio || 1);
-  if (px > MEDIUM_FILM_PX) return `${CLIP_DIR}/runway-1080p.mp4`;
-  if (px > SMALL_FILM_PX) return `${CLIP_DIR}/runway-720p.mp4`;
+  if (px > MEDIUM_FILM_PX) return landingAsset(`${CLIP_DIR}/runway-1080p.mp4`);
+  if (px > SMALL_FILM_PX) return landingAsset(`${CLIP_DIR}/runway-720p.mp4`);
   const webm = video.canPlayType('video/webm; codecs="vp9"') !== "";
-  return `${CLIP_DIR}/runway-480p.${webm ? "webm" : "mp4"}`;
+  return landingAsset(`${CLIP_DIR}/runway-480p.${webm ? "webm" : "mp4"}`);
 }
 
 interface RunwayVideoProps {

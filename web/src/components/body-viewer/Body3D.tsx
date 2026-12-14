@@ -12,8 +12,9 @@ import { vaultRepo } from "@/models/repositories/vault-repo";
 import { BodyLookPicker } from "./BodyLookPicker";
 import { BodyViewer, type BodyView } from "./BodyViewer";
 import { useT } from "@/i18n/I18nProvider";
+import { landingAsset } from "@/lib/landing-asset";
 
-export const BODY_HDRI_URL = "/landing/models/studio.hdr";
+export const BODY_HDRI_URL = landingAsset("/landing/models/studio.hdr");
 
 export interface Body3DProps {
   /** A preset the parent drives (the panel's Front, Side and Back buttons). */

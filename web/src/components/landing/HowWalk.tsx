@@ -16,6 +16,7 @@ import { motionMode } from "./motion/env";
 import { stableViewportHeight } from "./motion/viewport";
 import { scrollLag, subscribeScroll } from "./motion/scroll-loop";
 import "./motion/how-walk.css";
+import { landingAsset } from "@/lib/landing-asset";
 
 // How It Works, pinned (the Apple-style walk-through): the stage holds for
 // five steps while the scroll plays them one after another, each with its real
@@ -263,7 +264,9 @@ export function HowWalk() {
                             <img
                               src={
                                 near
-                                  ? `/landing/phone-${clip.picture}-${theme}.w822.webp`
+                                  ? landingAsset(
+                                      `/landing/phone-${clip.picture}-${theme}.w822.webp`,
+                                    )
                                   : undefined
                               }
                               width={FRAME.width}
@@ -313,7 +316,9 @@ export function HowWalk() {
           >
             {/* eslint-disable-next-line @next/next/no-img-element -- a small static cut-out */}
             <img
-              src={near ? `/landing/objects/${kind}.webp` : undefined}
+              src={
+                near ? landingAsset(`/landing/objects/${kind}.webp`) : undefined
+              }
               alt=""
               width={OBJECT_FILES[kind][0]}
               height={OBJECT_FILES[kind][1]}

@@ -12,6 +12,7 @@
 // (the fallback guard fails on a screen with no picture).
 import { N_ } from "@/i18n/marker";
 import type { PhoneScreen } from "./landing-pictures";
+import { landingAsset } from "@/lib/landing-asset";
 
 export type DeviceKind = "iphone" | "android";
 
@@ -175,5 +176,5 @@ export function clipFile(
   part: (typeof CLIP_WIDTHS)[number] | "first" | "last",
   ext: "webm" | "mp4" | "avif" = "avif",
 ): string {
-  return `${CLIP_DIR}/${id}-${theme}-${part}.${ext}`;
+  return landingAsset(`${CLIP_DIR}/${id}-${theme}-${part}.${ext}`);
 }

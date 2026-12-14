@@ -21,6 +21,7 @@ import { claimGl, dropGl, type GlHolder } from "../gl-slot";
 import { whenScrollQuiet } from "./quiet";
 import { STILL_LAYOUT } from "../motion/env";
 import { freshImport } from "@/lib/fresh-import";
+import { landingAsset } from "@/lib/landing-asset";
 
 export type SurfaceStatus = "loading" | "ready" | "unavailable";
 
@@ -37,17 +38,17 @@ export interface Surface {
 }
 
 export const SCENE_ASSETS = {
-  model: "/landing/models/chosen.glb",
-  modelMan: "/landing/models/chosen-man.glb",
-  hdri: "/landing/models/studio.hdr",
-  fabric: "/landing/models/ankara-print.webp",
-  garmentModel: "/landing/models/garment-drape.glb",
-  garmentMotion: "/landing/models/garment-motion.bin",
-  garmentSketch: "/landing/models/garment-sketch.webp",
-  photoFront: "/landing/models/photo-front.jpg",
-  photoSide: "/landing/models/photo-side.jpg",
-  manFront: "/landing/models/photo-man-front.jpg",
-  manSide: "/landing/models/photo-man-side.jpg",
+  model: landingAsset("/landing/models/chosen.glb"),
+  modelMan: landingAsset("/landing/models/chosen-man.glb"),
+  hdri: landingAsset("/landing/models/studio.hdr"),
+  fabric: landingAsset("/landing/models/ankara-print.webp"),
+  garmentModel: landingAsset("/landing/models/garment-drape.glb"),
+  garmentMotion: landingAsset("/landing/models/garment-motion.bin"),
+  garmentSketch: landingAsset("/landing/models/garment-sketch.webp"),
+  photoFront: landingAsset("/landing/models/photo-front.jpg"),
+  photoSide: landingAsset("/landing/models/photo-side.jpg"),
+  manFront: landingAsset("/landing/models/photo-man-front.jpg"),
+  manSide: landingAsset("/landing/models/photo-man-side.jpg"),
 } as const;
 
 interface Live {

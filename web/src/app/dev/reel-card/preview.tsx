@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { ReelCard } from "@/components/reels/ReelCard";
 import type { Reel } from "@/models/entities/reel";
+import { landingAsset } from "@/lib/landing-asset";
 
 const BASE: Reel = {
   id: "reel-agbada-fitting",
@@ -41,7 +42,10 @@ const SPONSORED: Reel = {
     display_name: "Nneka Obi",
     avatar_url: "/reels/avatar-chinedu.ok.jpg",
   },
-  playback: { state: "ready", poster_url: "/landing/look-kaftan.w960.webp" },
+  playback: {
+    state: "ready",
+    poster_url: landingAsset("/landing/look-kaftan.w960.webp"),
+  },
   sponsored: {
     serve_id: "serve-1",
     label: "Sponsored",

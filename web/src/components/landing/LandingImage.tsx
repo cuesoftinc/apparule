@@ -4,6 +4,7 @@ import {
   LANDING_WIDTHS,
   type LandingPicture,
 } from "./landing-pictures";
+import { landingAsset } from "@/lib/landing-asset";
 
 interface LandingImageProps {
   picture: LandingPicture;
@@ -31,7 +32,7 @@ export function LandingImage({
 }: LandingImageProps) {
   const [width, height] = LANDING_PICTURES[picture];
   const srcSet = LANDING_WIDTHS.map(
-    (w) => `/landing/${picture}.w${w}.webp ${w}w`,
+    (w) => `${landingAsset(`/landing/${picture}.w${w}.webp`)} ${w}w`,
   ).join(", ");
   const style: CSSProperties | undefined = position
     ? { objectPosition: position }
@@ -39,7 +40,7 @@ export function LandingImage({
   return (
     // eslint-disable-next-line @next/next/no-img-element -- static host, no optimizer: variants are generated ahead
     <img
-      src={`/landing/${picture}.w960.webp`}
+      src={landingAsset(`/landing/${picture}.w960.webp`)}
       srcSet={srcSet}
       sizes={sizes}
       width={width}

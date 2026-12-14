@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { Hero } from "./Hero";
+import { landingAsset } from "@/lib/landing-asset";
 
 // The hero (the 8 Dec layout): the copy beside the Runway Tile, the Feed Post
 // and the Designer Card; the tile's film loops from its own first frame.
@@ -10,7 +11,7 @@ describe("Hero", () => {
     const video = screen.getByTestId("runway-video");
     expect(video).toHaveAttribute(
       "poster",
-      "/landing/runway/hero-walk-first.avif",
+      landingAsset("/landing/runway/hero-walk-first.avif"),
     );
     expect(video).toHaveAttribute("loop");
     expect(video).not.toHaveAttribute("autoplay");

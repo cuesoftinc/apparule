@@ -29,6 +29,7 @@ import {
   SCREEN,
   type DeviceSize,
 } from "./DeviceFrame";
+import { landingAsset } from "@/lib/landing-asset";
 
 // The recording player of the landing (spec C85 §1.7, §1.5). A recording
 // loops, muted and inline, while its device is at least 60% visible; pauses
@@ -322,10 +323,12 @@ export function Recording({
           {clip.stage === "picture" && clip.picture ? (
             // eslint-disable-next-line @next/next/no-img-element -- static host, no optimizer: variants are generated ahead
             <img
-              src={`/landing/phone-${clip.picture}-${theme}.w822.webp`}
+              src={landingAsset(
+                `/landing/phone-${clip.picture}-${theme}.w822.webp`,
+              )}
               srcSet={PHONE_WIDTHS.map(
                 (w) =>
-                  `/landing/phone-${clip.picture}-${theme}.w${w}.webp ${w}w`,
+                  `${landingAsset(`/landing/phone-${clip.picture}-${theme}.w${w}.webp`)} ${w}w`,
               ).join(", ")}
               sizes={sizes}
               width={FRAME.width}
