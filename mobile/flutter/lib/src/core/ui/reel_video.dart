@@ -324,6 +324,8 @@ class _ReelVideoState extends ConsumerState<ReelVideo>
           image: widget.poster,
           fit: BoxFit.cover,
           excludeFromSemantics: true,
+          // A Reel still processing may have no poster yet: the ground shows.
+          errorBuilder: (_, _, _) => const SizedBox.shrink(),
         ),
         if (c != null && v!.initialized && v.size != Size.zero)
           AnimatedOpacity(

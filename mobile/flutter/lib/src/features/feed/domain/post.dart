@@ -78,5 +78,9 @@ abstract class Post with _$Post {
 
     /// The models tagged in this look.
     @Default(<ModelRef>[]) List<ModelRef> modelTags,
+
+    /// A Reel or a live replay read through the post endpoints (its kind is
+    /// `reel` or `replay`): it opens in the Reels player, never Post Detail.
+    @Default(false) bool reel,
   }) = _Post;
 }
