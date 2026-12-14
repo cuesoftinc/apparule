@@ -32,7 +32,8 @@ export function useTryOnPhoto(
     [held],
   );
   return useRenderedPhoto({
-    loaded: look !== null,
+    // A picture is made of a ready garment only: asking before answers 404 garment_not_ready.
+    loaded: look?.garment_3d?.status === "ready",
     prior,
     key: `${postId}|${choice.fabric_id ?? ""}|${choice.colour_id ?? ""}`,
     active,

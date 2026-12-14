@@ -82,8 +82,21 @@ const DESIGNED_LOOKS: Record<string, Pick<TryOnLook, "fabrics" | "colours">> = {
   },
 };
 
+/** A look whose 3D garment is still waiting its turn (Try On reads it again, then offers Check Again). */
+export const TRY_ON_QUEUED = new Set(["post-bridal-gown"]);
+
 function garmentOf(postId: string, ready: boolean): Garment3d | null {
   const attached = state().attached.get(postId);
+  if (!attached && TRY_ON_QUEUED.has(postId)) {
+    return {
+      status: "queued",
+      kind: "post",
+      glb_url: null,
+      preview_url: null,
+      wearer: null,
+      base_colour: BASE_COLOUR,
+    };
+  }
   if (!ready && !attached) return null;
   return {
     status: "ready",
@@ -153,16 +166,23 @@ export function fit(postId: string, viewer: string): FitAnswer {
 /**
  * POST /posts/{id}/try-on/render: the first ask for a choice answers 202
  * (rendering), the next 200 with the stand-in picture; 409 no_person without
- * a complete vault session (next capture_photo) or, after Not Now, without a
- * chosen body look (next choose_look), 409 consent_required until the shopper answers,
- * then their photo (allowed) or their 3D body (not now).
+ * a complete vault session (next capture_photo) or, without the photo consent,
+ * without a chosen body look (next choose_look); then their photo (allowed) or
+ * their 3D body (never asked, or Not Now). 404 garment_not_ready until the
+ * look's 3D garment is ready.
  */
 export function renderPicture(
   postId: string,
   viewer: string,
   choice: { fabric_id?: string | null; colour_id?: string | null },
 ): RenderAnswer {
-  tryOnLook(postId, viewer);
+  if (tryOnLook(postId, viewer).garment_3d?.status !== "ready") {
+    throw new MockApiError(
+      "garment_not_ready",
+      "This look has no 3D garment yet",
+      404,
+    );
+  }
   const hasPerson = getStore()
     .sessionsFor(viewer)
     .some((s) => s.status === "complete");
@@ -174,21 +194,15 @@ export function renderPicture(
       { next: "capture_photo" },
     );
   }
-  const consent = state().consent.get(viewer);
-  // Not Now on the photo: the body stands in only once its look is chosen.
-  if (consent === false && !bodyLookOf(viewer, "neutral").skin_tone_chosen) {
+  // Without the photo consent (never asked, or Not Now) the body stands in, as the API does, and only once its
+  // look is chosen; Try On is never refused with consent_required (only the portrait is, docs/api.md).
+  const consent = state().consent.get(viewer) === true;
+  if (!consent && !bodyLookOf(viewer, "neutral").skin_tone_chosen) {
     throw new MockApiError(
       "no_person",
       "Choose your body look to see yourself in this look",
       409,
       { next: "choose_look" },
-    );
-  }
-  if (consent === undefined) {
-    throw new MockApiError(
-      "consent_required",
-      "Your OK is needed before your photo is sent",
-      409,
     );
   }
   const key = `${viewer}:${postId}:${choice.fabric_id ?? ""}:${choice.colour_id ?? ""}`;
@@ -258,12 +272,19 @@ export function deletePortrait(viewer: string): void {
 
 export function setTryOnConsent(viewer: string, allowed: boolean) {
   state().consent.set(viewer, allowed);
-  return { try_on_photo_consent: allowed };
+  return { try_on_photo_consent: allowed, updated_at: CONSENT_ANSWERED_AT };
 }
 
-/** GET /me/try-on-consent: an unanswered question reads as false. */
+/** When the mock records an answer; `updated_at` is null until the first. */
+const CONSENT_ANSWERED_AT = "2026-12-01T09:00:00Z";
+
+/** GET /me/try-on-consent: an unanswered question reads as false, with no `updated_at`. */
 export function tryOnConsent(viewer: string) {
-  return { try_on_photo_consent: state().consent.get(viewer) === true };
+  const answer = state().consent.get(viewer);
+  return {
+    try_on_photo_consent: answer === true,
+    updated_at: answer === undefined ? null : CONSENT_ANSWERED_AT,
+  };
 }
 
 export function saveChoice(

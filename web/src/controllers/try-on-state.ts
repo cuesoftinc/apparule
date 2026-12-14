@@ -6,8 +6,10 @@ export type TryOnState =
   | { kind: "loading" }
   | { kind: "error"; offline: boolean }
   | { kind: "not_found" }
-  /** The 3D garment is still being made. */
-  | { kind: "garment_pending" }
+  /** The 3D garment is waiting its turn (queued) or being made; read again until GARMENT_WAIT_MS. */
+  | { kind: "garment_pending"; queued: boolean }
+  /** The 3D garment was still not made after GARMENT_WAIT_MS: Check Again reads it afresh. */
+  | { kind: "garment_late" }
   /** No 3D garment, or its conversion failed: nothing to try on. */
   | { kind: "unavailable"; reason: "none" | "failed" }
   | { kind: "no_measurements" }
@@ -22,6 +24,8 @@ export function stateForLook(look: TryOnLook): TryOnState {
   if (garment.status === "failed") {
     return { kind: "unavailable", reason: "failed" };
   }
-  if (garment.status !== "ready") return { kind: "garment_pending" };
+  if (garment.status !== "ready") {
+    return { kind: "garment_pending", queued: garment.status === "queued" };
+  }
   return { kind: "fitting" };
 }
