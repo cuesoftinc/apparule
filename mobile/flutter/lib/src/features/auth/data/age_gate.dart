@@ -15,7 +15,14 @@ part 'age_gate.g.dart';
 class AgeGate extends _$AgeGate {
   @override
   Future<bool> build() async {
-    if (ref.watch(authSessionProvider).value == null) return true;
+    // The account, not its name or picture: a kept session refreshed behind
+    // the launch must not read the answer again (N250).
+    if (ref.watch(
+          authSessionProvider.select((session) => session.value?.uid),
+        ) ==
+        null) {
+      return true;
+    }
     return ref.watch(ageConsentRepositoryProvider).isDone();
   }
 
@@ -60,7 +67,12 @@ final bodyGateProvider = AsyncNotifierProvider<BodyGate, bool>(BodyGate.new);
 class BodyGate extends AsyncNotifier<bool> {
   @override
   Future<bool> build() async {
-    if (ref.watch(authSessionProvider).value == null) return false;
+    if (ref.watch(
+          authSessionProvider.select((session) => session.value?.uid),
+        ) ==
+        null) {
+      return false;
+    }
     try {
       return await ref.watch(ageConsentRepositoryProvider).bodyOwed();
     } on Object {
