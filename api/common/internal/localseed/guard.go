@@ -59,12 +59,17 @@ var productionHosts = map[string]bool{
 	"media.apparule.com": true, "video.apparule.com": true,
 }
 
+// productionProjectRef finds the project id as a whole word or as the project
+// part of a backend host (apparule-website--apparule-website); the sandbox's
+// own backend, apparule-website--sandbox-e306a, passes.
+var productionProjectRef = regexp.MustCompile(`(^|[^a-z0-9-])apparule-website($|[^a-z0-9-])|--apparule-website`)
+
 var hostToken = regexp.MustCompile(`[a-z0-9.-]+`)
 
 // namesProduction reports the production project or host a value carries.
 func namesProduction(value string) (string, bool) {
 	v := strings.ToLower(value)
-	if strings.Contains(v, productionProject) {
+	if productionProjectRef.MatchString(v) {
 		return productionProject, true
 	}
 	for _, tok := range hostToken.FindAllString(v, -1) {
