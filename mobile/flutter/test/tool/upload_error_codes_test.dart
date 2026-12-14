@@ -126,7 +126,13 @@ void main() {
         UploadFailureKind.capability,
         false,
       ),
-      _answer(502): (UploadFailureKind.unavailable, true),
+      // Cloud Run's own refusal, no envelope: the gate is still starting.
+      _answer(502): (UploadFailureKind.starting, true),
+      _answer(429): (UploadFailureKind.starting, true),
+      _answer(429, <String, Object?>{'code': 'rate_limited'}): (
+        UploadFailureKind.busy,
+        false,
+      ),
       _answer(401, <String, Object?>{'code': 'ticket_expired'}): (
         UploadFailureKind.ticket,
         true,
