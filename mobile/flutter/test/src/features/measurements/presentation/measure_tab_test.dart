@@ -283,6 +283,26 @@ void main() {
       expect(find.text('History'), findsOneWidget);
     });
 
+    // Owner rule (iOS click-through, Share Measurements): a tap on the page
+    // behind a sheet closes it; More and Share both open from this tab.
+    for (final action in <String>['Share', 'More']) {
+      testWidgets('$action opens a sheet a tap behind it closes', (
+        tester,
+      ) async {
+        await boot(tester);
+        await tester.tap(iconAction(action));
+        await tester.pumpAndSettle();
+        final title = find.text(
+          action == 'Share' ? 'Share Measurements' : 'More',
+        );
+        expect(title, findsOneWidget);
+
+        await tester.tapAt(const Offset(200, 300));
+        await tester.pumpAndSettle();
+        expect(title, findsNothing);
+      });
+    }
+
     testWidgets('mounts your own 3D body in the stage', (tester) async {
       await boot(tester, portrait: PortraitRepositoryFake());
       await tester.tap(find.text('3D'));
