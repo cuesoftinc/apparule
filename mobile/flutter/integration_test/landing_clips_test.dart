@@ -45,7 +45,8 @@ class _RecordCamera implements CameraService {
   Future<void> initialize({
     bool audio = false,
     CameraFacing facing = CameraFacing.front,
-  }) => _inner.initialize(audio: audio, facing: facing);
+    Object? owner,
+  }) => _inner.initialize(audio: audio, facing: facing, owner: owner);
   @override
   CameraFacing get facing => _inner.facing;
   @override
@@ -59,7 +60,7 @@ class _RecordCamera implements CameraService {
   Future<CapturePhoto> takePhoto({CapturePose pose = CapturePose.front}) =>
       _inner.takePhoto(pose: pose);
   @override
-  Future<void> release() => _inner.release();
+  Future<void> release({Object? owner}) => _inner.release(owner: owner);
 }
 
 late IntegrationTestWidgetsFlutterBinding _binding;

@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:apparule/src/features/live_events/data/broadcast_service.dart';
+import 'package:apparule/src/features/measurements/data/camera_service_live.dart'
+    show cameraAccessDenied, waitForCameras;
 import 'package:camera/camera.dart';
 import 'package:flutter/widgets.dart';
 import 'package:haishin_kit/haishin_kit.dart';
@@ -49,15 +51,26 @@ class BroadcastServiceHaishin implements BroadcastService {
     );
   }
 
+  /// Asks for camera access through the camera plugin. The list is read
+  /// again while another camera is still closing, and a probe that fails for
+  /// any reason but a refusal is tried once more before the screen hears.
   Future<void> _askAccess() async {
-    try {
-      final cameras = await availableCameras();
-      if (cameras.isEmpty) throw const BroadcastPermissionDeniedException();
-      final probe = CameraController(cameras.first, ResolutionPreset.low);
-      await probe.initialize();
-      await probe.dispose();
-    } on CameraException {
-      throw const BroadcastPermissionDeniedException();
+    for (var attempt = 0; ; attempt++) {
+      try {
+        final cameras = await waitForCameras(availableCameras);
+        final probe = CameraController(cameras.first, ResolutionPreset.low);
+        try {
+          await probe.initialize();
+        } finally {
+          await probe.dispose();
+        }
+        return;
+      } on CameraException catch (error) {
+        if (cameraAccessDenied(error) || attempt > 0) {
+          throw const BroadcastPermissionDeniedException();
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+      }
     }
   }
 

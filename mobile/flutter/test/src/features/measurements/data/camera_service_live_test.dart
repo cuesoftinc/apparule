@@ -20,6 +20,10 @@ class _FakeCameraPlatform extends CameraPlatform {
   /// The microphone was declined: an open with sound fails.
   bool audioDenied = false;
 
+  /// How many opens fail before one goes through (CameraX right after
+  /// another camera closed).
+  int failingOpens = 0;
+
   @override
   Future<int> createCameraWithSettings(
     CameraDescription cameraDescription,
@@ -43,6 +47,11 @@ class _FakeCameraPlatform extends CameraPlatform {
   }) async {
     final waiting = hold;
     if (waiting != null) await waiting.future;
+    if (failingOpens > 0) {
+      failingOpens--;
+      log.add('fail $cameraId');
+      throw CameraException('cameraError', 'busy');
+    }
     log.add('open $cameraId');
     _events.add(
       CameraInitializedEvent(
@@ -104,6 +113,8 @@ void main() {
     service = CameraServiceLive(
       cameras: () async => const <CameraDescription>[_back, _front],
       startTimeout: const Duration(milliseconds: 300),
+      listWaits: const <Duration>[Duration(milliseconds: 10)],
+      retryWait: const Duration(milliseconds: 10),
     );
   });
 
@@ -219,6 +230,63 @@ void main() {
       'create 2 front sound',
       'open 2',
     ]);
+  });
+
+  test('a screen that asks before the one it replaces lets go (the Reel '
+      'route built before the Story route is gone) keeps the camera, with '
+      'its sound', () async {
+    final story = Object();
+    final reel = Object();
+    await service.initialize(owner: story);
+    await service.initialize(audio: true, owner: reel);
+    await service.release(owner: story);
+    await settle();
+    expect(service.isReady, isTrue);
+    expect(platform.log, <String>[
+      'create 1 front silent',
+      'open 1',
+      'dispose 1',
+      'create 2 front sound',
+      'open 2',
+    ]);
+    // Try Again asks twice with no release between: still one camera.
+    await service.initialize(audio: true, owner: reel);
+    expect(platform.log, hasLength(5));
+  });
+
+  test('a camera list that comes back empty right after a close is read '
+      'again before the screen hears of it', () async {
+    var reads = 0;
+    service = CameraServiceLive(
+      cameras: () async => ++reads == 1
+          ? const <CameraDescription>[]
+          : const <CameraDescription>[_back, _front],
+      listWaits: const <Duration>[Duration(milliseconds: 10)],
+    );
+    await service.initialize(audio: true);
+    expect(service.isReady, isTrue);
+    expect(reads, 2);
+  });
+
+  test('a failed open is tried once more, the failed controller disposed '
+      'first; a second failure reaches the screen', () async {
+    platform.failingOpens = 1;
+    await service.initialize(audio: true);
+    expect(service.isReady, isTrue);
+    expect(platform.log, <String>[
+      'create 1 front sound',
+      'fail 1',
+      'dispose 1',
+      'create 2 front sound',
+      'open 2',
+    ]);
+
+    await service.release();
+    platform
+      ..log.clear()
+      ..failingOpens = 2;
+    await expectLater(service.initialize(), throwsA(isA<CameraException>()));
+    expect(service.isReady, isFalse);
   });
 
   test('an open that hangs fails after the timeout in front; time '
