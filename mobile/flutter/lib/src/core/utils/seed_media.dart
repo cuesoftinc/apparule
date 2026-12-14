@@ -18,16 +18,16 @@ abstract final class ImageWidth {
   /// Small thumbnails in rows, cards and notifications.
   static const double thumb = 160;
 
-  /// Grid tiles (profile, Explore, shop): a third of the window, as the
-  /// picture grids lay out 3 columns (4 from 840 pt, so a third still covers
-  /// a cell), at least 120 and at most 300 pt. A phone's 130 pt cell then
-  /// loads the 640 rung rather than the 1080 one.
+  /// Grid tiles and the small cards beside them (profile, Discover, shop):
+  /// half the window, at least 160 and at most 300 pt. A grid cell is a third
+  /// of the window and a Discover card under half, so both are covered; on a
+  /// phone that is about 200 pt, which still loads the 640 rung, not the 1080.
   static double get tile {
     final view = PlatformDispatcher.instance.implicitView;
     final logical = view == null || view.devicePixelRatio <= 0
         ? 0.0
         : view.physicalSize.width / view.devicePixelRatio;
-    return logical <= 0 ? 240 : (logical / 3).clamp(120, 300).toDouble();
+    return logical <= 0 ? 240 : (logical / 2).clamp(160, 300).toDouble();
   }
 
   /// A card or cover across the content column.
