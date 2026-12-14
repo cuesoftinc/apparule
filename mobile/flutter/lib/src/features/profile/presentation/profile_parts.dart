@@ -422,6 +422,51 @@ class ProfilePanes extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final block = this.block;
+    // A portrait window is taller than wide: a side pane would leave most of
+    // the page empty, so the header sits over the tabs and the grid, which
+    // take the whole width.
+    if (!AdaptiveMetrics.isLandscape(context.windowSize)) {
+      return SafeArea(
+        bottom: false,
+        child: Column(
+          children: <Widget>[
+            header,
+            Expanded(
+              child: AppRefreshScrollView(
+                screenInsets: false,
+                onRefresh: onRefresh,
+                onNearEnd: onNearEnd,
+                slivers: <Widget>[
+                  SliverToBoxAdapter(
+                    child: Align(
+                      alignment: AlignmentDirectional.topStart,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          maxWidth: 520,
+                        ),
+                        child: block == null
+                            ? Column(
+                                children: <Widget>[
+                                  const ProfileHeaderBlockSkeleton(),
+                                  if (shortcuts) const YouShortcutsSkeleton(),
+                                ],
+                              )
+                            : Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: <Widget>[?banner, block],
+                              ),
+                      ),
+                    ),
+                  ),
+                  SliverToBoxAdapter(child: tabs),
+                  grid ?? const ProfileTilesSkeleton(),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     return SplitPanes(
       primaryWidth: (width) => AdaptiveMetrics.profilePane,
       divider: false,
