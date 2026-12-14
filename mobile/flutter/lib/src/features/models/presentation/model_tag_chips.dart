@@ -164,7 +164,10 @@ class _Chip extends StatelessWidget {
             Avatar(
               name: tag.displayName,
               size: AvatarSize.xs,
-              image: seedMediaImageOrNull(tag.avatarUrl),
+              image: seedMediaImageOrNull(
+                tag.avatarUrl,
+                width: ImageWidth.avatar,
+              ),
             ),
             Text(
               tag.displayName,

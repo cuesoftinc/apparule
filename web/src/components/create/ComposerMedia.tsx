@@ -131,6 +131,7 @@ function CoverStage({ src }: { src: string }) {
     >
       {/* eslint-disable-next-line @next/next/no-img-element -- local blob URLs */}
       <img
+        data-image-size="local"
         src={src}
         alt=""
         draggable={false}
@@ -275,6 +276,7 @@ export const ComposerMedia = forwardRef<
               >
                 {/* eslint-disable-next-line @next/next/no-img-element -- local blob URLs */}
                 <img
+                  data-image-size="local"
                   src={photo.previewUrl}
                   alt={t("Photo {number} of {total}", {
                     number: index + 1,

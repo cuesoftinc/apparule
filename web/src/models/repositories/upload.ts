@@ -4,6 +4,7 @@
 // their only credential, and the client polls common for the result.
 import { ApiError, apiFetch } from "@/lib/api";
 import { N_, tNow } from "@/i18n/marker";
+import { MEASUREMENT_FIELDS, shrinkOnce } from "@/lib/shrink-photo";
 
 /** The ticket api/common returns with a session or a media batch. */
 export interface UploadTicket {
@@ -97,14 +98,22 @@ export function uploadPath(url: string): string {
   return `${pathname.replace(/^\/api(?=\/v1\/)/, "")}${search}`;
 }
 
-/** POST the files to the gateway: `field -> file` (one or more per field). */
-export function uploadWithTicket(
+/**
+ * POST the files to the gateway: `field -> file` (one or more per field).
+ * Every photo is shrunk to the gateway's bound first (shrinkPhoto); a
+ * capture's measurement photos go as taken.
+ */
+export async function uploadWithTicket(
   upload: UploadTicket,
   files: [field: string, file: File][],
   onUploadProgress?: (fraction: number) => void,
 ): Promise<unknown> {
   const form = new FormData();
-  for (const [field, file] of files) form.append(field, file);
+  for (const [field, file] of files)
+    form.append(
+      field,
+      MEASUREMENT_FIELDS.has(field) ? file : await shrinkOnce(file),
+    );
   return apiFetch<unknown>(uploadPath(upload.url), {
     method: "POST",
     body: form,

@@ -123,7 +123,10 @@ class _RailHost extends ConsumerWidget {
       items: ref.watch(railDestinationsProvider),
       messagesUnread: ordersBadge > 0 || unreadChats > 0,
       notificationsUnread: unreadNotes,
-      youImage: seedMediaImageOrNull(viewer?.avatarUrl),
+      youImage: seedMediaImageOrNull(
+        viewer?.avatarUrl,
+        width: ImageWidth.avatar,
+      ),
       youName: viewer?.displayName,
       onMedia: spec.immersive,
       onSelect: (item) {

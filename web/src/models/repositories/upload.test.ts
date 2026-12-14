@@ -54,3 +54,48 @@ describe("cold start", () => {
     await expect(done).resolves.toBe("stored");
   });
 });
+
+describe("uploadWithTicket", () => {
+  it("shrinks a post photo but sends the measurement photos exactly as taken", async () => {
+    vi.resetModules();
+    const shrinkOnce = vi.fn(
+      async (f: File) => new File([f], `small-${f.name}`, { type: f.type }),
+    );
+    const apiFetch = vi.fn(async () => ({}));
+    vi.doMock("@/lib/shrink-photo", async (actual) => ({
+      ...(await actual<typeof import("@/lib/shrink-photo")>()),
+      shrinkOnce,
+    }));
+    vi.doMock("@/lib/api", async (actual) => ({
+      ...(await actual<typeof import("@/lib/api")>()),
+      apiFetch,
+    }));
+    const { uploadWithTicket: upload } = await import("./upload");
+    const front = new File(["f"], "front.jpg", { type: "image/jpeg" });
+    const side = new File(["s"], "side.jpg", { type: "image/jpeg" });
+    const look = new File(["l"], "look.jpg", { type: "image/jpeg" });
+    const ticket = {
+      ticket: "t",
+      url: "/api/v1/uploads",
+      fields: [],
+      max_files: 3,
+      max_bytes: 1,
+      expires_at: "",
+    };
+    await upload(ticket, [
+      ["image_front", front],
+      ["image_side", side],
+    ]);
+    await upload(ticket, [["images", look]]);
+    expect(shrinkOnce).toHaveBeenCalledTimes(1);
+    expect(shrinkOnce).toHaveBeenCalledWith(look);
+    const sent = (
+      apiFetch.mock.calls as unknown as [string, { body: FormData }][]
+    ).map(([, init]) => init.body);
+    expect(sent[0]!.get("image_front")).toBe(front);
+    expect(sent[0]!.get("image_side")).toBe(side);
+    expect((sent[1]!.get("images") as File).name).toBe("small-look.jpg");
+    vi.doUnmock("@/lib/shrink-photo");
+    vi.doUnmock("@/lib/api");
+  });
+});

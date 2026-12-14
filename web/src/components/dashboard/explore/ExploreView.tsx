@@ -357,6 +357,7 @@ export function ExploreView() {
         <li key={post.id}>
           <GridTile
             src={post.media[0]?.url ?? ""}
+            variants={post.media[0]?.variants}
             alt={
               post.media[0]?.alt_text ??
               t("Look by {displayName}", {

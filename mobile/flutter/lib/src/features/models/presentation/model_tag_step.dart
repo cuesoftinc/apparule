@@ -50,7 +50,13 @@ class ModelTagStep extends ConsumerWidget {
           ChipRow.recipient(
             people: <(String, ImageProvider<Object>?)>[
               for (final model in tagged)
-                (model.displayName, seedMediaImageOrNull(model.avatarUrl)),
+                (
+                  model.displayName,
+                  seedMediaImageOrNull(
+                    model.avatarUrl,
+                    width: ImageWidth.avatar,
+                  ),
+                ),
             ],
             onRemove: (index) {
               if (!enabled) return;
@@ -177,7 +183,10 @@ class _ModelPickerState extends ConsumerState<_ModelPicker> {
                 PersonRow(
                   name: model.person.displayName,
                   meta: '@${model.person.username}',
-                  image: seedMediaImageOrNull(model.person.avatarUrl),
+                  image: seedMediaImageOrNull(
+                    model.person.avatarUrl,
+                    width: ImageWidth.avatar,
+                  ),
                   followLabel: l10n.modelPortfolioAdd,
                   followingLabel: l10n.modelTagsAdded,
                   following: _has(model.person),

@@ -326,7 +326,7 @@ class _OrderListItem extends StatelessWidget {
       ),
       image: order.post.thumbUrl.trim().isEmpty
           ? null
-          : seedMediaImage(order.post.thumbUrl),
+          : seedMediaImage(order.post.thumbUrl, width: ImageWidth.thumb),
       onPressed: open,
       semanticLabel: '${order.orderNumber} ${order.post.caption}',
       action: action == null

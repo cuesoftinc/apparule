@@ -391,7 +391,10 @@ class _CommentsPanelState extends ConsumerState<CommentsPanel> {
     return CommentRow(
       key: ValueKey<String>(comment.id),
       name: comment.author.username,
-      image: seedMediaImageOrNull(comment.author.avatarUrl),
+      image: seedMediaImageOrNull(
+        comment.author.avatarUrl,
+        width: ImageWidth.avatar,
+      ),
       text: comment.body,
       age: formatAgo(comment.createdAt, now: now),
       kind: comment.author.username == authorUsername

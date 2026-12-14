@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/event_card.dart';
+import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/live_format.dart';
 import 'package:apparule/src/features/live_events/presentation/live_layout.dart';
@@ -26,7 +27,7 @@ class FashionWeekListCard extends ConsumerWidget {
       name: week.name,
       range: liveDateRange(l10n, week.first, week.last),
       place: week.city,
-      cover: livePicture(cover),
+      cover: livePicture(cover, width: ImageWidth.card),
       eventsLabel: detail == null
           ? null
           : l10n.fashionWeeksCounts(

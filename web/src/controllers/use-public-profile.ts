@@ -47,6 +47,7 @@ export function postTile(post: Post, reposted = false): ProfileTileData {
     id: post.id,
     kind: "post",
     src: first?.url ?? null,
+    variants: first?.variants,
     alt: first?.alt_text ?? post.caption,
     carousel: post.media.length > 1,
     likeCount: post.like_count,

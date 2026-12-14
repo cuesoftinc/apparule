@@ -201,7 +201,7 @@ class _YourBodyStageState extends State<YourBodyStage> {
       BodyViewAngle.side => renders.side ?? renders.front,
       BodyViewAngle.back => renders.back ?? renders.front,
     };
-    return seedMediaImageOrNull(url);
+    return seedMediaImageOrNull(url, width: ImageWidth.screen);
   }
 
   String _regionLabel(BuildContext context, BodyRegion region) {

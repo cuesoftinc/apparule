@@ -793,7 +793,10 @@ class _Results extends ConsumerWidget {
                   delegate: SliverChildBuilderDelegate(
                     childCount: value.items.length,
                     (context, index) => ReelGridTile(
-                      image: seedMediaImage(value.items[index].posterAsset),
+                      image: seedMediaImage(
+                        value.items[index].posterAsset,
+                        width: ImageWidth.tile,
+                      ),
                       semanticLabel: value.items[index].caption,
                       views: formatCount(value.items[index].views),
                       onPressed: () => unawaited(
@@ -981,8 +984,11 @@ class _RunwayTile extends StatelessWidget {
       },
       title: card.title,
       host: card.hostName,
-      hostImage: seedMediaImageOrNull(card.hostAvatarAsset),
-      image: seedMediaImageOrNull(card.posterAsset),
+      hostImage: seedMediaImageOrNull(
+        card.hostAvatarAsset,
+        width: ImageWidth.avatar,
+      ),
+      image: seedMediaImageOrNull(card.posterAsset, width: ImageWidth.tile),
       meta: card.meta,
       onPressed: () => unawaited(
         (card.isEvent ? EventRoute(id: card.id) : LiveViewerRoute(id: card.id))
@@ -1027,7 +1033,11 @@ class _GridTileState extends State<_GridTile> {
           fit: StackFit.expand,
           children: <Widget>[
             ReelGridTile(
-              image: seedMediaImage(post.media.first.url),
+              image: seedMediaImage(
+                post.media.first.url,
+                width: ImageWidth.tile,
+                rungs: post.media.first.rungs,
+              ),
               kind: ReelGridKind.post,
               semanticLabel: post.media.first.altText,
               onPressed: () =>

@@ -250,7 +250,10 @@ class BookingCard extends ConsumerWidget {
           PersonRow(
             name: other.displayName,
             meta: dates,
-            image: seedMediaImageOrNull(other.avatarUrl),
+            image: seedMediaImageOrNull(
+              other.avatarUrl,
+              width: ImageWidth.avatar,
+            ),
             horizontalInset: 0,
             trailing: AppBadge(label: label, kind: kind),
             onPressed: () => unawaited(

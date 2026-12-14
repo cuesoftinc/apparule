@@ -1,3 +1,4 @@
+import type { PictureRung } from "@/lib/picture";
 // Public profile + social-list projections (pages.md B6: profiles ×2,
 // followers/following sheets; B2 search-results Designers section).
 // api.md §5 has no profile-read group yet — the mock implements these ahead
@@ -58,6 +59,8 @@ export interface ProfileTileData {
   id: string;
   kind: "post" | "reel";
   src: string | null;
+  /** The ladder of a post tile's picture. */
+  variants?: PictureRung[];
   alt: string;
   /** A Reel's view count (the Views chip, bottom left). */
   views?: number;
