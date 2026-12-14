@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.14] - 2026-12-14
+
 ### Fixed
 
 - Android no longer asks for photo library access; the camera gallery tile opens the system photo picker.
