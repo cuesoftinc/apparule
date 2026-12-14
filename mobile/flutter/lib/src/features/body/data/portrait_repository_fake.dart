@@ -32,6 +32,10 @@ class PortraitRepositoryFake implements PortraitRepository {
   /// The person has no front capture photo.
   bool noPerson = false;
 
+  /// The account never chose its body: [render] throws
+  /// [BodyChoiceRequiredError].
+  bool bodyChoiceRequired = false;
+
   /// The person's photo consent; [render] throws [ConsentRequiredError]
   /// while [photoConsentRequired] holds and nothing has been answered.
   bool? consent;
@@ -67,6 +71,7 @@ class PortraitRepositoryFake implements PortraitRepository {
     if (photoConsentRequired && consent == null) {
       throw const ConsentRequiredError();
     }
+    if (bodyChoiceRequired) throw const BodyChoiceRequiredError();
     if (renders.isNotEmpty) {
       final next = renders.removeAt(0);
       if (next is TryOnRender) return next;
@@ -74,6 +79,18 @@ class PortraitRepositoryFake implements PortraitRepository {
       throw next as Error;
     }
     return bodyChoice == null ? sample : sampleFor(await bodyChoice!());
+  }
+
+  /// Whether [failed] reads the portrait as failed on the server.
+  bool serverFailed = false;
+
+  /// How many times [failed] was read.
+  int failedReads = 0;
+
+  @override
+  Future<bool> failed() async {
+    failedReads++;
+    return serverFailed;
   }
 
   @override

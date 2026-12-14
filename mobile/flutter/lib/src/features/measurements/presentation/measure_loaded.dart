@@ -29,6 +29,7 @@ import 'package:apparule/src/features/measurements/presentation/vault_actions.da
 import 'package:apparule/src/features/measurements/presentation/vault_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_view_model.dart';
 import 'package:apparule/src/features/profile/data/measurement_unit_provider.dart';
+import 'package:apparule/src/features/profile/presentation/body_choice_sheet.dart';
 import 'package:apparule/src/features/tryon/presentation/try_on_photo.dart';
 import 'package:apparule/src/features/tryon/presentation/try_on_view_model.dart'
     show TryOnPhotoPhase, TryOnTab;
@@ -93,6 +94,18 @@ class _MeasureLoadedState extends ConsumerState<MeasureLoaded> {
       await _vm.allow();
     } else {
       await _vm.decline();
+    }
+  }
+
+  /// The portrait asked which body to show: Woman or Man is recorded and the
+  /// portrait asked for again; closed unanswered, Try Again asks once more.
+  Future<void> _askBody() async {
+    final choice = await showPortraitBodyChoiceSheet(context);
+    if (!mounted) return;
+    if (choice == null) {
+      _vm.bodyChoiceDismissed();
+    } else {
+      await _vm.chooseBody(choice);
     }
   }
 
@@ -252,6 +265,12 @@ class _MeasureLoadedState extends ConsumerState<MeasureLoaded> {
             before?.photo != TryOnPhotoPhase.consentNeeded) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) unawaited(_askConsent());
+          });
+        }
+        if (after.photo == TryOnPhotoPhase.bodyChoiceNeeded &&
+            before?.photo != TryOnPhotoPhase.bodyChoiceNeeded) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) unawaited(_askBody());
           });
         }
       });

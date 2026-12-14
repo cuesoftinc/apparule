@@ -2,6 +2,9 @@ import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/features/body/data/portrait_repository.dart';
 import 'package:apparule/src/features/body/data/portrait_repository_fake.dart';
 import 'package:apparule/src/features/body/presentation/measure_portrait_view_model.dart';
+import 'package:apparule/src/features/profile/data/profile_repository.dart';
+import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
+import 'package:apparule/src/features/profile/domain/body_choice.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository.dart'
     show ConsentRequiredError;
 import 'package:apparule/src/features/tryon/domain/try_on_render.dart';
@@ -26,11 +29,15 @@ const TryOnRender _making = TryOnRender.rendering();
 
 List<MeasurePortraitState> _history = <MeasurePortraitState>[];
 
-ProviderContainer _container(PortraitRepositoryFake repo) {
+ProviderContainer _container(
+  PortraitRepositoryFake repo, {
+  ProfileRepositoryFake? profile,
+}) {
   final container = ProviderContainer(
     overrides: [
       portraitRepositoryProvider.overrideWithValue(repo),
       tryOnPollingProvider.overrideWithValue(_fast),
+      if (profile != null) profileRepositoryProvider.overrideWithValue(profile),
     ],
   );
   addTearDown(container.dispose);
@@ -64,6 +71,8 @@ Future<void> _pause([int ms = 60]) =>
     Future<void>.delayed(Duration(milliseconds: ms));
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   test('Photo first: checking, then the portrait lands ready', () async {
     final repo = PortraitRepositoryFake();
     final c = _container(repo);
@@ -111,6 +120,92 @@ void main() {
     repo.renders.clear();
     _vm(c).retry();
     await _until(c, (s) => s.photo == TryOnPhotoPhase.ready);
+  });
+
+  test('a render the worker failed shows Try Again and is not asked for '
+      'again until tapped', () async {
+    final repo = PortraitRepositoryFake()
+      ..renders.addAll(<Object>[_making, _making]);
+    final c = _container(repo);
+    await _until(
+      c,
+      (s) => !s.checking && s.photo == TryOnPhotoPhase.rendering,
+    );
+    repo.serverFailed = true; // the worker could not cut the picture out
+    await _until(c, (s) => s.photo == TryOnPhotoPhase.failed);
+    await _pause();
+    expect(repo.rendered, 1, reason: 'a poll never queues a new render');
+    expect(repo.failedReads, greaterThan(0));
+    repo.serverFailed = false;
+    repo.renders.clear();
+    _vm(c).retry();
+    await _until(c, (s) => s.photo == TryOnPhotoPhase.ready);
+    expect(repo.rendered, 2);
+  });
+
+  test('a portrait the server holds as failed shows Try Again on opening, '
+      'with nothing asked for', () async {
+    final repo = PortraitRepositoryFake()
+      ..previous = const TryOnRender.failed();
+    final c = _container(repo);
+    await _until(c, (s) => s.photo == TryOnPhotoPhase.failed);
+    await _pause();
+    expect(repo.rendered, 0);
+    repo.previous = null;
+    _vm(c).retry();
+    await _until(c, (s) => s.photo == TryOnPhotoPhase.ready);
+    expect(repo.rendered, 1);
+  });
+
+  test('a failed answer to the ask itself shows Try Again', () async {
+    final repo = PortraitRepositoryFake()
+      ..renders.add(const TryOnRender.failed());
+    final c = _container(repo);
+    await _until(c, (s) => s.photo == TryOnPhotoPhase.failed);
+    expect(repo.rendered, 1);
+  });
+
+  group('a body never chosen', () {
+    test('asks which body to show, then records it and makes the portrait '
+        "in that body's clothing", () async {
+      final profile = ProfileRepositoryFake();
+      final repo = PortraitRepositoryFake()..bodyChoiceRequired = true;
+      final c = _container(repo, profile: profile);
+      await _until(c, (s) => s.photo == TryOnPhotoPhase.bodyChoiceNeeded);
+      expect(_state(c).checking, isFalse);
+      expect(repo.rendered, 1);
+
+      repo.bodyChoiceRequired = false; // the server now has the choice
+      await _vm(c).chooseBody(BodyChoice.men);
+      expect((await profile.me())?.bodyChoice, BodyChoice.men);
+      await _until(c, (s) => s.photo == TryOnPhotoPhase.ready);
+      expect(repo.rendered, 2);
+    });
+
+    test('closed unanswered shows Try Again, which asks again', () async {
+      final repo = PortraitRepositoryFake()..bodyChoiceRequired = true;
+      final c = _container(repo, profile: ProfileRepositoryFake());
+      await _until(c, (s) => s.photo == TryOnPhotoPhase.bodyChoiceNeeded);
+      _vm(c).bodyChoiceDismissed();
+      expect(_state(c).photo, TryOnPhotoPhase.failed);
+      await _pause();
+      expect(repo.rendered, 1, reason: 'nothing asked until Try Again');
+      _vm(c).retry();
+      await _until(c, (s) => s.photo == TryOnPhotoPhase.bodyChoiceNeeded);
+    });
+
+    test('a choice the server does not take shows Try Again and asks '
+        'nothing more', () async {
+      final profile = ProfileRepositoryFake();
+      final repo = PortraitRepositoryFake()..bodyChoiceRequired = true;
+      final c = _container(repo, profile: profile);
+      await _until(c, (s) => s.photo == TryOnPhotoPhase.bodyChoiceNeeded);
+      profile.failNext = StateError('offline');
+      await _vm(c).chooseBody(BodyChoice.women);
+      expect(_state(c).photo, TryOnPhotoPhase.failed);
+      await _pause();
+      expect(repo.rendered, 1);
+    });
   });
 
   test('another error fails, a 429 is rate limited', () async {

@@ -5,19 +5,33 @@ import 'package:apparule/src/features/tryon/domain/try_on_render.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+/// The portrait was asked for before the account chose its body (a 409
+/// `body_choice_required`): its clothing follows the body, so the app asks
+/// Women or Men first and never guesses.
+class BodyChoiceRequiredError implements Exception {
+  const BodyChoiceRequiredError();
+}
+
 /// The photo-realistic portrait of the signed-in person on the Measure tab:
 /// a diffusion render from their own front capture photo, made by the same
 /// render service, and under the same privacy rules, as Try On. The picture
 /// is a [TryOnRender]; its signed URL is never stored on the device.
 abstract class PortraitRepository {
-  /// The latest portrait, or null when none has been made.
+  /// The latest portrait: ready, or failed (the worker could not make it;
+  /// Try Again asks for a new one). Null when none has been made or it is
+  /// still being made.
   Future<TryOnRender?> latest();
 
   /// Asks for the portrait: ready, or still being made (ask again, the
   /// server answers from its cache). Throws [NoPersonError] (no front
-  /// capture photo), [ConsentRequiredError], [RenderUnavailableError], and
-  /// the API's own rate-limit error.
+  /// capture photo), [ConsentRequiredError], [BodyChoiceRequiredError] (no
+  /// body chosen yet), [RenderUnavailableError], and the API's own rate-limit
+  /// error.
   Future<TryOnRender> render();
+
+  /// Whether the server holds the portrait asked for as failed: a read,
+  /// never a new ask (asking again after a failure queues a new render).
+  Future<bool> failed();
 
   /// Removes the person's portraits.
   Future<void> deletePortrait();
@@ -44,7 +58,7 @@ class PortraitRepositoryApi implements PortraitRepository {
   Future<TryOnRender?> latest() => mapApiErrors(() async {
     final response = await _dio.get<Object>(portraitPath);
     final render = tryOnRenderFromJson(response.data);
-    return render != null && render.ready ? render : null;
+    return render != null && (render.ready || render.failed) ? render : null;
   });
 
   /// 200 with the picture, 202 while it is made. A 409 `no_person` is
@@ -67,6 +81,9 @@ class PortraitRepositoryApi implements PortraitRepository {
         if (error.status == 409 && error.code == 'consent_required') {
           throw const ConsentRequiredError();
         }
+        if (error.status == 409 && error.code == 'body_choice_required') {
+          throw const BodyChoiceRequiredError();
+        }
         if (error.status == 503 && error.code == 'capability_unavailable') {
           throw const RenderUnavailableError();
         }
@@ -74,6 +91,12 @@ class PortraitRepositoryApi implements PortraitRepository {
       rethrow;
     }
   }
+
+  @override
+  Future<bool> failed() => mapApiErrors(() async {
+    final response = await _dio.get<Object>(portraitPath);
+    return tryOnRenderFromJson(response.data)?.failed ?? false;
+  });
 
   @override
   Future<void> deletePortrait() => mapApiErrors(() async {

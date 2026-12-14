@@ -37,9 +37,10 @@ class SettingsViewModel extends _$SettingsViewModel {
   }
 
   /// R118: the body the 3D models show — optimistic like the toggles (MI-18);
-  /// the 3D body is read again so Measure, Try On and the Vault draw it, and
-  /// the Measure portrait held in memory is dropped and asked for again, so a
-  /// man is never left in the picture dressed for the body he left.
+  /// once the server has it, the 3D body is read again so Measure, Try On and
+  /// the Vault draw it, and the Measure portrait held in memory is dropped and
+  /// asked for again, so a man is never left in the picture dressed for the
+  /// body he left. A write that fails changes nothing.
   /// [record] writes the choice even when it is the body already read, so the
   /// account is no longer asked.
   Future<void> setBodyChoice(BodyChoice choice, {bool record = false}) async {
@@ -54,13 +55,12 @@ class SettingsViewModel extends _$SettingsViewModel {
     } catch (_) {
       state = AsyncData(current);
       rethrow;
-    } finally {
-      ref.read(measurePortraitCacheProvider).latest = null;
-      ref
-        ..invalidate(body3dProvider)
-        ..invalidate(yourBodyViewModelProvider)
-        ..invalidate(measurePortraitViewModelProvider);
     }
+    ref.read(measurePortraitCacheProvider).latest = null;
+    ref
+      ..invalidate(body3dProvider)
+      ..invalidate(yourBodyViewModelProvider)
+      ..invalidate(measurePortraitViewModelProvider);
   }
 
   Future<void> setNotificationPrefs(NotificationPrefs prefs) async {

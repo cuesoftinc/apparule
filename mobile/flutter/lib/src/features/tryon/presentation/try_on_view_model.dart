@@ -53,6 +53,10 @@ enum TryOnPhotoPhase {
   /// provider.
   consentNeeded,
 
+  /// The Measure portrait was asked for before the account chose its body:
+  /// the app asks Woman or Man first (the clothing follows the body).
+  bodyChoiceNeeded,
+
   /// The picture is ready.
   ready,
 
@@ -385,7 +389,9 @@ class TryOnViewModel extends _$TryOnViewModel {
   /// every [TryOnPolling.every] while it is being made, up to
   /// [TryOnPolling.renderTimeout]. A picture already on screen (the one the
   /// look carried, or one cached for this choice) stays undimmed until the
-  /// server says the new one is still being made.
+  /// server says the new one is still being made. Before asking again it reads
+  /// whether the render failed: asking after a failure would queue a new one,
+  /// so a failure shows Try Again.
   Future<void> _requestPhoto({bool initial = false}) async {
     _debounce?.cancel();
     final look = state.look;
@@ -419,6 +425,14 @@ class TryOnViewModel extends _$TryOnViewModel {
     var consentChecked = false;
     var ask = 1;
     while (true) {
+      if (ask > 1) {
+        final failed = await _failedOnServer(repository);
+        if (_disposed || seq != _photoSeq) return;
+        if (failed) {
+          state = state.copyWith(photo: TryOnPhotoPhase.failed);
+          return;
+        }
+      }
       final TryOnRender result;
       try {
         result = await repository.render(
@@ -464,6 +478,10 @@ class TryOnViewModel extends _$TryOnViewModel {
         return;
       }
       if (_disposed || seq != _photoSeq) return;
+      if (result.failed) {
+        state = state.copyWith(photo: TryOnPhotoPhase.failed);
+        return;
+      }
       if (result.ready) {
         cache.write(postId, fabric, colour, result);
         state = state.copyWith(
@@ -483,6 +501,16 @@ class TryOnViewModel extends _$TryOnViewModel {
       ask++;
       await Future<void>.delayed(polling.every);
       if (_disposed || seq != _photoSeq) return;
+    }
+  }
+
+  /// Whether the server holds this look's picture as failed (the look's
+  /// render, a read); a read that does not answer is not taken for a failure.
+  Future<bool> _failedOnServer(TryOnRepository repository) async {
+    try {
+      return (await repository.look(postId)).render?.failed ?? false;
+    } on Object {
+      return false;
     }
   }
 
