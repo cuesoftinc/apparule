@@ -157,6 +157,7 @@ class _WholesaleOrderScreenState extends ConsumerState<WholesaleOrderScreen> {
             AppBadge(
               label: orderStateLabel(context, order.state),
               kind: orderBadgeKind(order.state),
+              icon: orderStateIcon(order.state),
             ),
           ],
         ),

@@ -61,6 +61,8 @@ void main() {
     final post = adapter.requests.single;
     expect(post.options.method, 'POST');
     expect(post.options.path, '/api/v1/me/measure/portrait');
+    // This app asks which body to show, so the API may answer that it must.
+    expect(post.options.headers['X-Apparule-Handles'], 'body_choice_required');
     expect(got.ready, isTrue);
     expect(got.imageUrl, 'https://cdn.example/p.jpg?sig=1');
     expect(got.personKind, TryOnPersonKind.photo);
@@ -75,6 +77,29 @@ void main() {
   test('a 200 with no picture is a failure', () async {
     postAnswer = () => stubJson(200, <String, Object?>{'status': 'ready'});
     await expectLater(PortraitRepositoryApi(dio).render(), throwsStateError);
+  });
+
+  test('failed reads the held portrait with a GET and never asks', () async {
+    expect(await PortraitRepositoryApi(dio).failed(), isFalse);
+    getAnswer = () => stubJson(200, <String, Object?>{
+      'status': 'failed',
+      'reason': 'The picture could not be finished; try again.',
+    });
+    expect(await PortraitRepositoryApi(dio).failed(), isTrue);
+    getAnswer = () => stubJson(200, <String, Object?>{'status': 'rendering'});
+    expect(await PortraitRepositoryApi(dio).failed(), isFalse);
+    expect(
+      adapter.requests.map((r) => r.options.method),
+      everyElement('GET'),
+    );
+  });
+
+  test('409 body_choice_required asks which body to show', () async {
+    postAnswer = () => failure(409, 'body_choice_required');
+    await expectLater(
+      PortraitRepositoryApi(dio).render(),
+      throwsA(isA<BodyChoiceRequiredError>()),
+    );
   });
 
   test('409 no_person keeps the 3D body alone', () async {
@@ -152,6 +177,11 @@ void main() {
       expect(await PortraitRepositoryApi(dio).latest(), isNull);
     });
 
+    test('a failed one is read as failed, to show Try Again', () async {
+      getAnswer = () => stubJson(200, <String, Object?>{'status': 'failed'});
+      expect((await PortraitRepositoryApi(dio).latest())!.failed, isTrue);
+    });
+
     test('a 404 is not found', () async {
       getAnswer = () => failure(404, 'not_found');
       await expectLater(
@@ -177,7 +207,10 @@ void main() {
   });
 
   test('the consent is the one answer Try On reads', () async {
-    expect(await PortraitRepositoryApi(dio).photoConsent(), isTrue);
+    expect(
+      await PortraitRepositoryApi(dio).photoConsent(),
+      PhotoConsent.allowed,
+    );
     await PortraitRepositoryApi(dio).setPhotoConsent(allowed: false);
     final put = adapter.requests.last;
     expect(put.options.path, '/api/v1/me/try-on-consent');

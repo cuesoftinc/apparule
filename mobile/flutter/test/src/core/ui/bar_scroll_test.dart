@@ -2,7 +2,6 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
-import 'package:apparule/src/core/theme/tokens/motion_tokens.dart';
 import 'package:apparule/src/core/ui/bar_scroll.dart';
 import 'package:apparule/src/core/ui/floating_glass.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
@@ -229,38 +228,59 @@ void main() {
     expect(_pillWidth(tester), full);
   });
 
-  testWidgets('a slow drag nudges the bar before it snaps', (tester) async {
+  testWidgets('the bar starts to tighten within a few dp of scroll', (
+    tester,
+  ) async {
     await _pump(tester, TargetPlatform.iOS);
     final controller = tester
         .state<_HarnessState>(find.byType(_Harness))
         .controller;
+    final position = tester
+        .state<ScrollableState>(find.byType(Scrollable))
+        .position;
+    final full = _pillWidth(tester);
     final gesture = await tester.startGesture(
       tester.getCenter(find.byKey(_list)),
     );
     var now = Duration.zero;
-    // 24 dp of the 30 dp trigger.
-    for (var i = 0; i < 12; i++) {
-      now += const Duration(milliseconds: 20);
-      await gesture.moveBy(const Offset(0, -2), timeStamp: now);
-      await tester.pump(const Duration(milliseconds: 1));
+    // A slow finger, 1 dp at a time, until the list has moved 3 dp.
+    while (position.pixels < 3) {
+      now += const Duration(milliseconds: 16);
+      await gesture.moveBy(const Offset(0, -1), timeStamp: now);
+      await tester.pump(const Duration(milliseconds: 16));
     }
+    expect(position.pixels, lessThan(4));
     expect(controller.shrunk, greaterThan(0));
-    expect(controller.shrunk, lessThan(AppScrollTokens.shrinkPreroll + 0.001));
-    await gesture.up();
-    await tester.pump(AppDurationTokens.shrinkMemory);
+    expect(_pillWidth(tester), lessThan(full));
+    // A few more dp: it snaps tight.
+    for (var i = 0; i < AppScrollTokens.shrinkTrigger; i++) {
+      now += const Duration(milliseconds: 16);
+      await gesture.moveBy(const Offset(0, -1), timeStamp: now);
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await tester.pumpAndSettle();
+    expect(controller.shrunk, 1);
+    // And back within a few dp of scrolling up.
+    for (var i = 0; i < AppScrollTokens.shrinkReturn + 1; i++) {
+      now += const Duration(milliseconds: 16);
+      await gesture.moveBy(const Offset(0, 1), timeStamp: now);
+      await tester.pump(const Duration(milliseconds: 16));
+    }
     await tester.pumpAndSettle();
     expect(controller.shrunk, 0);
+    await gesture.up();
+    await tester.pumpAndSettle();
   });
 
-  testWidgets('a fast flick does not tighten the bar', (tester) async {
+  testWidgets('a fast flick tightens the bar too', (tester) async {
     await _pump(tester, TargetPlatform.iOS);
     final full = _pillWidth(tester);
-    await slowDrag(tester, find.byKey(_list), 120, speed: 4000);
-    await tester.pumpAndSettle();
-    expect(_pillWidth(tester), full);
     await tester.fling(find.byKey(_list), const Offset(0, -400), 3000);
     await tester.pumpAndSettle();
-    expect(_pillWidth(tester), full);
+    expect(
+      _pillWidth(tester),
+      closeTo(full * AppScrollTokens.shrinkWidthScale, 0.01),
+    );
   });
 
   testWidgets('reduced motion jumps with no nudge', (tester) async {
@@ -269,7 +289,18 @@ void main() {
         tester.state<_HarnessState>(find.byType(_Harness)).controller
           ..reduceMotion = true;
     final full = _pillWidth(tester);
-    await _scroll(tester, 20);
+    // Under the trigger: no nudge at all.
+    controller.handle(
+      ScrollUpdateNotification(
+        metrics: tester
+            .state<ScrollableState>(find.byType(Scrollable))
+            .position
+            .copyWith(pixels: 2),
+        context: tester.element(find.byKey(_list)),
+        scrollDelta: 2,
+      ),
+    );
+    await tester.pump();
     expect(controller.shrunk, 0);
     expect(_pillWidth(tester), full);
     await _scroll(tester, 300);

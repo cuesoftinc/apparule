@@ -115,7 +115,7 @@ void main() {
     );
     expect(find.widgetWithText(TextField, 'temi.adeyemi'), findsOneWidget);
     expect(
-      find.text('Your page: apparule.cuesoft.io/temi.adeyemi'),
+      find.text('Your page: apparule.com/temi.adeyemi'),
       findsOneWidget,
     );
 

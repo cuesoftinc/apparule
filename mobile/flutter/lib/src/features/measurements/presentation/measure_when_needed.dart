@@ -26,27 +26,35 @@ final NotifierProvider<CaptureReturnTo, String?> captureReturnToProvider =
 /// none, the capture flow opens and the saved capture returns to where they
 /// were; the action is false now and they tap it again once measured. A
 /// vault that cannot be read lets the action go on.
-Future<bool> ensureMeasured(BuildContext context, WidgetRef ref) async {
+///
+/// [context] is the screen that asked; its container is read, never a
+/// caller's ref, so a sheet that closes during the read cannot kill the
+/// action (the dead Take Measurements of the ➕ sheet).
+Future<bool> ensureMeasured(BuildContext context) async {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final vault = container.listen(vaultViewModelProvider.future, (_, _) {});
   final List<Object?> sessions;
   try {
-    sessions = await ref.read(vaultViewModelProvider.future);
+    sessions = await vault.read();
   } on Object {
     return true;
+  } finally {
+    vault.close();
   }
   if (sessions.isNotEmpty) return true;
   if (!context.mounted) return false;
-  final returnTo = ref.read(captureReturnToProvider.notifier)
+  final returnTo = container.read(captureReturnToProvider.notifier)
     ..set(GoRouterState.of(context).uri.toString());
-  await launchCaptureFlow(context, ref);
+  await launchCaptureFlow(context);
   // Left without saving: the next save goes to the vault as before.
   returnTo.set(null);
   return false;
 }
 
 /// Runs [proceed] when the person is measured, else opens the capture flow.
-void whenMeasured(BuildContext context, WidgetRef ref, VoidCallback proceed) =>
+void whenMeasured(BuildContext context, VoidCallback proceed) =>
     unawaited(() async {
-      if (await ensureMeasured(context, ref) && context.mounted) proceed();
+      if (await ensureMeasured(context) && context.mounted) proceed();
     }());
 
 /// After a capture or a manual entry saves: back to where Try On or Order sent

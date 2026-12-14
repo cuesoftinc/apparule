@@ -69,6 +69,7 @@ import { copyText } from "@/lib/copy-text";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 import { tNow } from "@/i18n/marker";
+import { siteUrl } from "@/lib/site";
 
 export function ProfileView({ username }: { username: string }) {
   const t = useT();
@@ -149,7 +150,7 @@ export function ProfileView({ username }: { username: string }) {
   }
 
   async function shareProfile() {
-    const url = `${window.location.origin}/dashboard/${username}`;
+    const url = `${siteUrl()}/u/${username}`;
     if (typeof navigator.share === "function") {
       try {
         await navigator.share({ url });

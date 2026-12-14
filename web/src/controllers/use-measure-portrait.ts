@@ -1,8 +1,12 @@
 "use client";
 
 // The Measure tab's portrait (R60): reads the latest picture at once, then
-// asks for one through the shared picture controller when there is none.
-import { useEffect, useMemo, useState } from "react";
+// asks for one through the shared picture controller when there is none. An
+// account that never chose its body is asked Woman or Man first; the answer
+// is saved as its body (Settings > Body) and the portrait asked for again.
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { accountRepo } from "@/models/repositories/account-repo";
+import type { BodyChoice } from "@/models/entities/account";
 import { portraitRepo } from "@/models/repositories/portrait-repo";
 import type { TryOnRender } from "@/models";
 import type { Picture } from "./try-on-photo-state";
@@ -37,7 +41,7 @@ export function useMeasurePortrait(
         : null,
     [latest],
   );
-  return useRenderedPhoto({
+  const photo = useRenderedPhoto({
     loaded: enabled && latest !== undefined,
     prior,
     key: "portrait",
@@ -48,4 +52,13 @@ export function useMeasurePortrait(
     priorFailed: latest?.status === "failed",
     options,
   });
+  const { retry } = photo;
+  const chooseBody = useCallback(
+    async (choice: BodyChoice) => {
+      await accountRepo.updateMe({ body_choice: choice });
+      retry();
+    },
+    [retry],
+  );
+  return { ...photo, chooseBody };
 }

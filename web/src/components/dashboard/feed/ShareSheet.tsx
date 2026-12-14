@@ -39,6 +39,7 @@ import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 import { tNow } from "@/i18n/marker";
 import { MenuItem } from "@/components/ui/Popover";
+import { siteUrl } from "@/lib/site";
 
 type SendStatus = "idle" | "sending" | "failed";
 
@@ -140,7 +141,7 @@ export function ShareSheet({ post, onOpenChange, onCopied }: ShareSheetProps) {
     setStatus("failed");
   };
 
-  const link = post ? `${window.location.origin}/p/${post.id}` : "";
+  const link = post ? `${siteUrl()}/p/${post.id}` : "";
 
   const copy = async (withMeasurements: boolean) => {
     if (!post) return;

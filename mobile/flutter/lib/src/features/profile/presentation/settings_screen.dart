@@ -48,6 +48,15 @@ class SettingsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // The route's own page keys: the split and the narrowed page below
+    // share them, so a page keeps its state across the two.
+    if (inPanes) return _page(context, ref);
+    return SettingsPageKeyScope(
+      child: Consumer(builder: (context, ref, _) => _page(context, ref)),
+    );
+  }
+
+  Widget _page(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final state = ref.watch(settingsViewModelProvider);
     final failed = state.hasError && !state.hasValue;
@@ -81,7 +90,7 @@ class SettingsScreen extends ConsumerWidget {
                 child: PaneBack(
                   onBack: close,
                   child: KeyedSubtree(
-                    key: ref.watch(settingsPageKeysProvider)[open],
+                    key: SettingsPageKeyScope.keyOf(context, open),
                     child: open.screen,
                   ),
                 ),

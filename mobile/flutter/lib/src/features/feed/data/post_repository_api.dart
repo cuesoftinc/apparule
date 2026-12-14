@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/api_json.dart' show fetchPage, listOf;
 import 'package:apparule/src/core/paging/paged_state.dart';
+import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/comment.dart';
 import 'package:apparule/src/features/feed/domain/designer_summary.dart';
@@ -520,6 +521,7 @@ class PostRepositoryApi implements PostRepository {
           PostMedia(
             url: (item as Map<String, dynamic>)['url'] as String,
             altText: item['alt_text'] as String? ?? '',
+            rungs: pictureRungsFromJson(item['variants']),
           ),
       ],
       likeCount: json['like_count'] as int? ?? 0,

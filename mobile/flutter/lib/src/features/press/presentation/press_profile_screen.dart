@@ -71,7 +71,10 @@ class _Body extends StatelessWidget {
           PersonRow(
             name: person.displayName,
             meta: '@${person.username}',
-            image: seedMediaImageOrNull(person.avatarUrl),
+            image: seedMediaImageOrNull(
+              person.avatarUrl,
+              width: ImageWidth.avatar,
+            ),
             avatarSize: AvatarSize.s64,
             nameStyle: context.appType.heading,
             horizontalInset: 0,

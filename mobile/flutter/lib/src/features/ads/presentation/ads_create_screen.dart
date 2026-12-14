@@ -706,7 +706,7 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
       title: title,
       onBack: _back,
       backLabel: context.l10n.screenBackLabel,
-      actionPlacement: AppActionPlacement.endOfContent,
+      actionPlacement: AppActionPlacement.footer,
       actions: denied || noPosts || _editFailed || _loadingEdit
           ? const <Widget>[]
           : <Widget>[next],
@@ -776,12 +776,21 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
   /// The picture the ad shows: the story photo, or the promoted post's first
   /// picture (the edited ad's while its post is not loaded).
   ImageProvider? get _creativeImage => _story
-      ? (_mediaPath == null ? null : seedMediaImage(_mediaPath!))
+      ? (_mediaPath == null
+            ? null
+            : seedMediaImage(_mediaPath!, width: ImageWidth.card))
       : (_post != null && _post!.media.isNotEmpty
-            ? seedMediaImage(_post!.media.first.url)
+            ? seedMediaImage(
+                _post!.media.first.url,
+                width: ImageWidth.card,
+                rungs: _post!.media.first.rungs,
+              )
             : (_editing?.mediaUrl == null
                   ? null
-                  : seedMediaImage(_editing!.mediaUrl!)));
+                  : seedMediaImage(
+                      _editing!.mediaUrl!,
+                      width: ImageWidth.card,
+                    )));
 
   /// The media side of the iPad form (C84): the ad's picture, or a quiet
   /// mark until one is chosen.
@@ -924,7 +933,13 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
       final post = posts[index];
       return ReelGridTile(
         kind: ReelGridKind.post,
-        image: post.media.isEmpty ? null : seedMediaImage(post.media.first.url),
+        image: post.media.isEmpty
+            ? null
+            : seedMediaImage(
+                post.media.first.url,
+                width: ImageWidth.tile,
+                rungs: post.media.first.rungs,
+              ),
         semanticLabel: post.caption,
         selected: post.id == _postId,
         onPressed: () => setState(() {
@@ -953,7 +968,9 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
               : _safetyStarting
               ? l10n.adsStartingSafetyCheck
               : l10n.adsUploading,
-          image: _mediaPath == null ? null : seedMediaImage(_mediaPath!),
+          image: _mediaPath == null
+              ? null
+              : seedMediaImage(_mediaPath!, width: ImageWidth.card),
           onPressed: progress == null ? _pickPhoto : null,
           onRemove: _mediaId == null
               ? null

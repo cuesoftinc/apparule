@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/banner.dart';
+import 'package:apparule/src/core/ui/local_glb.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:model_viewer_plus/model_viewer_plus.dart';
@@ -23,6 +24,61 @@ enum BodyViewAngle {
     side => l10n.yourBodyAngleSide,
     back => l10n.yourBodyAngleBack,
   };
+}
+
+/// How long a 3D view may take to draw its body before it reads as failed: a
+/// page that never answers must not leave a skeleton standing for ever. It
+/// outlasts [LocalGlb]'s own download clocks (connect, answer and body), so
+/// a slow download fails with its own reason first.
+const Duration kViewerLoadTimeout = Duration(seconds: 150);
+
+/// The one failed state of every 3D view (the Measure tab, Your Body, the
+/// Vault band and Try On): why it could not be shown, and Retry, where the
+/// body would stand. Nothing is ever drawn over it.
+class ViewerFailed extends StatelessWidget {
+  const ViewerFailed({required this.onRetry, this.message, super.key});
+
+  final VoidCallback onRetry;
+
+  /// Defaults to "The 3D body could not be shown on this device."
+  final String? message;
+
+  @override
+  Widget build(BuildContext context) => AppBanner(
+    message: message ?? context.l10n.yourBodyViewerFailed,
+    tone: BannerTone.warn,
+    actionLabel: context.l10n.yourBodyViewerRetry,
+    onAction: onRetry,
+  );
+}
+
+/// The load clock every 3D view runs: [watchLoad] when its surface starts,
+/// [stopWatch] when the surface says loaded or failed. A surface that says
+/// neither within [kViewerLoadTimeout] is reported (with its reason) and
+/// treated as failed.
+mixin ViewerLoadWatch<T extends StatefulWidget> on State<T> {
+  Timer? _loadWatch;
+
+  void watchLoad(VoidCallback onTimeout) {
+    _loadWatch?.cancel();
+    _loadWatch = Timer(kViewerLoadTimeout, () {
+      _loadWatch = null;
+      if (!mounted) return;
+      reportGlbFailure('timeout ${kViewerLoadTimeout.inSeconds}s');
+      onTimeout();
+    });
+  }
+
+  void stopWatch() {
+    _loadWatch?.cancel();
+    _loadWatch = null;
+  }
+
+  @override
+  void dispose() {
+    _loadWatch?.cancel();
+    super.dispose();
+  }
 }
 
 /// Poly Haven "Studio Small 09" (CC0), 1k; the HDRI the web viewer and the
@@ -76,12 +132,12 @@ const String _channel = 'BodyViewer';
 // HDRI that cannot be fetched (offline) rejects inside model-viewer with a
 // network error or one naming the image and leaves the body unlit; the
 // built-in neutral environment replaces it. Other rejections are left alone.
-const String _viewerJs =
+final String _viewerJs =
     '''
 const viewer = document.querySelector('model-viewer');
 viewer.setAttribute('tone-mapping', 'aces');
 viewer.addEventListener('load', () => $_channel.postMessage('load'));
-viewer.addEventListener('error', () => $_channel.postMessage('error'));
+${glbErrorReportJs(_channel)}
 viewer.addEventListener('camera-change', (event) => {
   if (event.detail && event.detail.source === 'user-interaction') {
     $_channel.postMessage('moved');
@@ -163,38 +219,45 @@ class _ModelViewerSurfaceState extends State<_ModelViewerSurface> {
   @override
   Widget build(BuildContext context) {
     final spec = widget.spec;
-    return ModelViewer(
-      src: spec.modelSource,
-      alt: context.l10n.measureBodyModelAlt,
-      environmentImage: spec.environmentImage,
-      disablePan: true,
-      cameraOrbit: _orbitFor(spec.angle),
-      cameraTarget: 'auto auto auto',
-      fieldOfView: '28deg',
-      minCameraOrbit: 'auto 40deg auto',
-      maxCameraOrbit: 'auto 100deg auto',
-      exposure: kBodyViewerExposure,
-      shadowIntensity: kBodyViewerShadow,
-      shadowSoftness: 1,
-      interactionPrompt: InteractionPrompt.none,
-      debugLogging: false,
-      relatedJs: _viewerJs,
-      onWebViewCreated: (controller) => _runJs = controller.runJavaScript,
-      javascriptChannels: <JavascriptChannel>{
-        JavascriptChannel(
-          _channel,
-          onMessageReceived: (message) {
-            if (message.message == 'load') {
-              _loaded = true;
-              // A tap that landed before the model loaded is applied now.
-              _aim();
-              widget.spec.onLoaded();
-            }
-            if (message.message == 'error') widget.spec.onFailed();
-            if (message.message == 'moved') widget.spec.onMoved?.call();
-          },
-        ),
-      },
+    return LocalGlb(
+      source: spec.modelSource,
+      onFailed: spec.onFailed,
+      builder: (context, source) => ModelViewer(
+        src: source,
+        alt: context.l10n.measureBodyModelAlt,
+        environmentImage: spec.environmentImage,
+        disablePan: true,
+        cameraOrbit: _orbitFor(spec.angle),
+        cameraTarget: 'auto auto auto',
+        fieldOfView: '28deg',
+        minCameraOrbit: 'auto 40deg auto',
+        maxCameraOrbit: 'auto 100deg auto',
+        exposure: kBodyViewerExposure,
+        shadowIntensity: kBodyViewerShadow,
+        shadowSoftness: 1,
+        interactionPrompt: InteractionPrompt.none,
+        debugLogging: false,
+        relatedJs: _viewerJs,
+        onWebViewCreated: (controller) => _runJs = controller.runJavaScript,
+        javascriptChannels: <JavascriptChannel>{
+          JavascriptChannel(
+            _channel,
+            onMessageReceived: (message) {
+              if (message.message == 'load') {
+                _loaded = true;
+                // A tap that landed before the model loaded is applied now.
+                _aim();
+                widget.spec.onLoaded();
+              }
+              if (message.message.startsWith('error')) {
+                reportGlbFailure('model-viewer ${message.message}');
+                widget.spec.onFailed();
+              }
+              if (message.message == 'moved') widget.spec.onMoved?.call();
+            },
+          ),
+        },
+      ),
     );
   }
 }
@@ -246,6 +309,7 @@ class BodyViewer3D extends StatefulWidget {
     this.onMoved,
     this.surfaceBuilder = modelViewerSurface,
     this.height = 440,
+    this.overlay,
     super.key,
   });
 
@@ -263,14 +327,29 @@ class BodyViewer3D extends StatefulWidget {
 
   final double height;
 
+  /// Drawn over the body once it has loaded (the Measure rings), never over
+  /// its skeleton or its error.
+  final Widget? overlay;
+
   @override
   State<BodyViewer3D> createState() => _BodyViewer3DState();
 }
 
-class _BodyViewer3DState extends State<BodyViewer3D> {
+class _BodyViewer3DState extends State<BodyViewer3D> with ViewerLoadWatch {
   bool _loaded = false;
   bool _failed = false;
   int _attempt = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    watchLoad(_fail);
+  }
+
+  void _fail() {
+    stopWatch();
+    if (mounted) setState(() => _failed = true);
+  }
 
   void _retry() {
     setState(() {
@@ -278,18 +357,12 @@ class _BodyViewer3DState extends State<BodyViewer3D> {
       _loaded = false;
       _attempt++;
     });
+    watchLoad(_fail);
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_failed) {
-      return AppBanner(
-        message: context.l10n.yourBodyViewerFailed,
-        tone: BannerTone.warn,
-        actionLabel: context.l10n.yourBodyViewerRetry,
-        onAction: _retry,
-      );
-    }
+    if (_failed) return ViewerFailed(onRetry: _retry);
 
     return SizedBox(
       height: widget.height,
@@ -308,15 +381,15 @@ class _BodyViewer3DState extends State<BodyViewer3D> {
                 reduceMotion: MediaQuery.disableAnimationsOf(context),
                 onMoved: widget.onMoved,
                 onLoaded: () {
+                  stopWatch();
                   if (mounted) setState(() => _loaded = true);
                 },
-                onFailed: () {
-                  if (mounted) setState(() => _failed = true);
-                },
+                onFailed: _fail,
               ),
             ),
           ),
           if (!_loaded) const BodyFigureSkeleton(standing: true),
+          if (_loaded && widget.overlay != null) widget.overlay!,
         ],
       ),
     );

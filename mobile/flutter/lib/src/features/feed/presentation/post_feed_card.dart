@@ -232,7 +232,10 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
       authorSubtitle: city == null
           ? l10n.feedMadeToMeasure
           : l10n.homeAuthorSubtitle(city),
-      authorImage: seedMediaImageOrNull(post.designer.avatarUrl),
+      authorImage: seedMediaImageOrNull(
+        post.designer.avatarUrl,
+        width: ImageWidth.avatar,
+      ),
       ring: widget.ring,
       repostedBy: widget.repostedBy != null
           ? l10n.homeRepostedBy(widget.repostedBy!)
@@ -377,7 +380,13 @@ class PostCarousel extends StatelessWidget {
     Widget picture(PostMedia item) => Semantics(
       image: true,
       label: item.altText,
-      child: SkeletonImage(image: seedMediaImage(item.url)),
+      child: SkeletonImage(
+        image: seedMediaImage(
+          item.url,
+          width: ImageWidth.card,
+          rungs: item.rungs,
+        ),
+      ),
     );
     if (media.length == 1) return picture(media.first);
     return PageView(

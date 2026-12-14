@@ -147,7 +147,7 @@ class _BlockedRowState extends ConsumerState<_BlockedRow> {
     return PersonRow(
       name: account.displayName,
       meta: '@${account.username}',
-      image: seedMediaImageOrNull(account.avatarUrl),
+      image: seedMediaImageOrNull(account.avatarUrl, width: ImageWidth.avatar),
       // The face is 36; the tap area is the 48 touch target.
       trailing: ButtonTouchTarget(
         child: Button(

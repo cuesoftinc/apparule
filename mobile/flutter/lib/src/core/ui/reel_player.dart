@@ -96,8 +96,9 @@ class ReelPlayer extends StatelessWidget {
   /// 0 to 1 along the bottom track.
   final double progress;
 
-  /// The progress arrives in steps (a video reports twice a second): glide
-  /// between them.
+  /// The progress arrives in steps (video_player reports the position every
+  /// 100 ms): glide across each step, no longer, so the bar never runs
+  /// behind the clip or on past a stall.
   final bool smoothProgress;
   final String? moreLabel;
   final String? followLabel;
@@ -470,6 +471,9 @@ class _Track extends StatefulWidget {
 }
 
 class _TrackState extends State<_Track> {
+  /// video_player's position tick.
+  static const Duration _step = Duration(milliseconds: 100);
+
   double _last = 0;
 
   @override
@@ -481,7 +485,7 @@ class _TrackState extends State<_Track> {
     _last = widget.progress;
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(end: widget.progress),
-      duration: glide ? const Duration(milliseconds: 500) : Duration.zero,
+      duration: glide ? _step : Duration.zero,
       builder: (context, value, _) => FractionallySizedBox(
         alignment: AlignmentDirectional.centerStart,
         widthFactor: value,

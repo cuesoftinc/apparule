@@ -53,6 +53,9 @@ type renderPerson struct {
 	// Look is the body look a body picture is drawn with; nil for a photo.
 	Look   map[string]any
 	Wearer string
+	// bodyChosen is whether the account chose its body (Settings > Body or
+	// onboarding); a portrait is never asked for before it has.
+	bodyChosen bool
 }
 
 // noPerson is the refusal for a shopper there is nobody to draw. next is what is missing:
@@ -561,6 +564,12 @@ func (s *Services) OnTryOnRenderResultFailed(ctx context.Context, raw json.RawMe
 
 // ── The Measure tab's portrait (R60) ─────────────────────────────────────
 
+// bodyChoiceRequired is the refusal of a portrait for an account that never
+// chose its body: the clothing follows the body, so the app asks first.
+func bodyChoiceRequired() *Error {
+	return conflict("body_choice_required", "Choose which body to show first")
+}
+
 func consentRequired(what string) *Error {
 	e := conflict("consent_required", "Allow your photo to be sent to a try-on provider first")
 	e.Details = map[string]any{"consent": what}
@@ -582,13 +591,25 @@ func (s *Services) portraitSource(ctx context.Context, tx pgx.Tx, p *Principal) 
 	if err != nil {
 		return nil, err
 	}
-	sex := bodySexOf(row.Choice, template, session.Template)
-	return &renderPerson{Kind: "photo", Key: front.Key, Version: front.ID, Wearer: wearerFromTemplate(&sex)}, nil
+	chosen := row.Choice != nil && validBodyChoice(*row.Choice)
+	return &renderPerson{Kind: "photo", Key: front.Key, Version: front.ID, Wearer: portraitWearer(row.Choice, template, session.Template), bodyChosen: chosen}, nil
+}
+
+// portraitWearer is the base clothing a portrait is dressed in: the account's
+// body choice first (Settings > Body), then the customer's and the session's
+// template, as the 3D body reads them; the unisex body wears the women's set.
+func portraitWearer(choice, template, sessionTemplate *string) string {
+	sex := bodySexOf(choice, template, sessionTemplate)
+	return wearerFromTemplate(&sex)
 }
 
 // portraitPerson is portraitSource once the caller has agreed to the photo
-// going to a try-on provider; otherwise consent_required.
-func (s *Services) portraitPerson(ctx context.Context, tx pgx.Tx, p *Principal) (*renderPerson, error) {
+// going to a try-on provider (else consent_required) and, when the client can
+// ask (askBody), has chosen their body (else body_choice_required: the
+// clothing is never guessed). A client that cannot ask, an app built before
+// the question, keeps the older answer: the wearer read from the measurement
+// set, else the women's set.
+func (s *Services) portraitPerson(ctx context.Context, tx pgx.Tx, p *Principal, askBody bool) (*renderPerson, error) {
 	person, err := s.portraitSource(ctx, tx, p)
 	if err != nil {
 		return nil, err
@@ -600,21 +621,36 @@ func (s *Services) portraitPerson(ctx context.Context, tx pgx.Tx, p *Principal) 
 	if !consented {
 		return nil, consentRequired("try_on_photo")
 	}
+	if askBody && !person.bodyChosen {
+		return nil, bodyChoiceRequired()
+	}
 	return person, nil
 }
 
-// portraitVariantHash names one portrait: the photo and its version, and the
-// wearer the base clothing is picked for.
+// portraitClothing is the version of the stock base clothing the worker dresses
+// each wearer in (api/tryon assets/base-clothing): bumping one makes every
+// portrait of that wearer stale, so it is drawn again in the new clothing. In
+// 2 each set is laid out as one outfit, top above bottom: the folded tee beside
+// loose shorts (male) and the bodysuit beside leggings (female) were drawn as
+// dresses.
+var portraitClothing = map[string]string{"female": "2", "male": "2"}
+
+// portraitVariantHash names one portrait: the photo and its version, the
+// wearer the base clothing is picked for, and that clothing's version.
 func portraitVariantHash(person *renderPerson) string {
 	h := sha256.New()
 	fmt.Fprintf(h, "v1\nportrait\nkey=%s\nversion=%s\nwearer=%s\n", person.Key, person.Version, person.Wearer)
+	if v := portraitClothing[person.Wearer]; v != "" {
+		fmt.Fprintf(h, "clothing=%s\n", v)
+	}
 	return hex.EncodeToString(h.Sum(nil))
 }
 
 // RenderPortrait is POST /me/measure/portrait: a picture of the caller in
 // stock base clothing for the Measure tab's body panel, made from their own
 // front photo with the same render service and privacy rules as Try On.
-func (s *Services) RenderPortrait(ctx context.Context, p *Principal) (*model.TryOnRender, error) {
+// askBody is whether the client asks which body to show (X-Apparule-Handles).
+func (s *Services) RenderPortrait(ctx context.Context, p *Principal, askBody bool) (*model.TryOnRender, error) {
 	if err := active(p); err != nil {
 		return nil, err
 	}
@@ -623,7 +659,7 @@ func (s *Services) RenderPortrait(ctx context.Context, p *Principal) (*model.Try
 	}
 	var row *repository.TryOnRenderRow
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
-		person, err := s.portraitPerson(ctx, tx, p)
+		person, err := s.portraitPerson(ctx, tx, p, askBody)
 		if err != nil {
 			return err
 		}

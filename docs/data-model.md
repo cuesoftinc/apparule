@@ -34,6 +34,7 @@ erDiagram
         json profile_location "optional, self-attested {city, state, country}, X-10 tier 1; powers near-me designer ranking + delivery pre-fill; sensitive PII (see section 4)"
         string deletion_state "active | deletion_pending"
         string body_choice "women | men | neutral, nullable until chosen; the body the 3D models show, then the template's, else neutral (0114)"
+        timestamptz body_step_skipped_at "nullable; when the onboarding body step was skipped: not asked again, body_choice stays null so the first portrait asks (0132)"
         boolean is_private "default false; a private account's posts are not readable without signing in"
         datetime created_at
     }

@@ -138,8 +138,14 @@ export interface Account {
   body_choice?: BodyChoice;
   /** The length unit the account picked (cm or in); absent or null until it picks one. */
   measurement_unit?: "cm" | "in" | null;
-  /** False until the account picks a body; the body step asks an adult one. Absent on older mocks. */
+  /** False until the account picks a body. Absent on older mocks. */
   body_chosen?: boolean;
+  /**
+   * True once the body step ended: a body chosen, or the step skipped, which
+   * leaves body_chosen false so the first portrait asks. The step asks an
+   * adult account while it is not true; absent on older APIs and mocks.
+   */
+  body_step_done?: boolean;
   /**
    * The interface language the account picked, which the server writes its
    * notifications, push and email in; null until it picks one or signs in

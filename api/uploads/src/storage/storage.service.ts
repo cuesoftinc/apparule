@@ -21,6 +21,8 @@ export class StorageService {
     key: string,
     data: Buffer,
     contentType: string,
+    cacheControl?: string,
+    meta?: Record<string, string>,
   ) => Promise<void>;
   private readonly ping: () => Promise<void>;
   readonly bucket: string;
@@ -39,9 +41,13 @@ export class StorageService {
         accessKey: storage.accessKey,
         secretKey: storage.secretKey,
       });
-      this.put = async (key, data, contentType) => {
+      this.put = async (key, data, contentType, cacheControl, meta) => {
         await client.putObject(storage.bucket, key, data, data.length, {
           "Content-Type": contentType,
+          ...(cacheControl ? { "Cache-Control": cacheControl } : {}),
+          ...Object.fromEntries(
+            Object.entries(meta ?? {}).map(([k, v]) => [`X-Amz-Meta-${k}`, v]),
+          ),
         });
       };
       this.ping = async () => {
@@ -50,8 +56,15 @@ export class StorageService {
       };
     } else {
       const bucket = new Storage().bucket(storage.bucket);
-      this.put = (key, data, contentType) =>
-        bucket.file(key).save(data, { contentType, resumable: false });
+      this.put = (key, data, contentType, cacheControl, meta) =>
+        bucket.file(key).save(data, {
+          contentType,
+          resumable: false,
+          metadata: {
+            ...(cacheControl ? { cacheControl } : {}),
+            ...(meta ? { metadata: meta } : {}),
+          },
+        });
       // Write-only IAM can't read bucket metadata; readiness doesn't probe GCS.
       this.ping = async () => undefined;
     }
@@ -81,13 +94,17 @@ export class StorageService {
     return `${this.prefix}/review/${kind}/${targetId}/${decisionId}/${index}.${extension}`;
   }
 
+  /** cacheControl is set on the object (a picture's immutable header); none
+   * by default. meta is custom object metadata (a master's `variants`). */
   async store(
     key: string,
     data: Buffer,
     contentType: string,
     sha256: string,
+    cacheControl?: string,
+    meta?: Record<string, string>,
   ): Promise<StoredObject> {
-    await this.put(key, data, contentType);
+    await this.put(key, data, contentType, cacheControl, meta);
     return {
       bucket: this.bucket,
       key,

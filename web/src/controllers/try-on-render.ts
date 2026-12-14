@@ -13,6 +13,8 @@ export type RenderOutcome =
   | { kind: "ready"; imageUrl: string; personKind: PersonKind }
   | { kind: "no_person"; next: NoPersonNext }
   | { kind: "consent_required" }
+  /** The Measure portrait before the account chose its body: ask Women or Men. */
+  | { kind: "body_choice_required" }
   | { kind: "rate_limited" }
   | { kind: "capability_off" }
   | { kind: "not_found" }
@@ -42,6 +44,9 @@ function refusal(error: unknown): RenderOutcome {
   }
   if (error.status === 409 && error.code === "consent_required") {
     return { kind: "consent_required" };
+  }
+  if (error.status === 409 && error.code === "body_choice_required") {
+    return { kind: "body_choice_required" };
   }
   if (error.status === 429) return { kind: "rate_limited" };
   if (error.status === 503 && error.code === "capability_unavailable") {

@@ -12,24 +12,38 @@ class PooledVideo {
   final Future<void> ready;
 }
 
-/// Opens the players and keeps the next Reel's one ready and paused, so a
-/// swipe starts on a loaded clip. Warm players are let go when the app goes
-/// to the background.
+/// Opens the players, keeps the next Reel's one ready and paused so a swipe
+/// starts on a loaded clip, and parks the last few players a video let go
+/// (paused, where they stopped, with what they had loaded) so a swipe or a
+/// scroll back resumes them instead of loading the clip again. Every player
+/// is let go when the app goes to the background.
 class ReelVideoPool with WidgetsBindingObserver {
   ReelVideoPool(this._factory) {
     WidgetsBinding.instance.addObserver(this);
   }
 
+  /// Players opened ahead of a swipe.
+  static const int maxWarm = 2;
+
+  /// Players a video let go, kept paused for a return.
+  static const int maxParked = 2;
+
   final ReelVideoControllerFactory _factory;
   final Map<String, PooledVideo> _warm = <String, PooledVideo>{};
+  final Map<String, PooledVideo> _parked = <String, PooledVideo>{};
 
-  /// The warm player for [url] (now the caller's to dispose), or a new one.
-  PooledVideo acquire(Uri url) => _warm.remove('$url') ?? _open(url);
+  /// The parked or warm player for [url] (now the caller's to dispose), or a
+  /// new one.
+  PooledVideo acquire(Uri url) =>
+      _parked.remove('$url') ?? _warm.remove('$url') ?? _open(url);
+
+  /// Whether a player for [url] is already open in the pool.
+  bool holds(String url) => _parked.containsKey(url) || _warm.containsKey(url);
 
   /// Starts loading [url] without playing it; the two newest stay warm, so a
   /// swipe that has not yet taken its player never loses it.
   void warm(String url) {
-    if (_warm.containsKey(url)) return;
+    if (holds(url)) return;
     final Uri uri;
     try {
       uri = Uri.parse(url);
@@ -37,9 +51,26 @@ class ReelVideoPool with WidgetsBindingObserver {
       return;
     }
     _warm[url] = _open(uri);
-    while (_warm.length > 2) {
-      final oldest = _warm.keys.first;
-      unawaited(_warm.remove(oldest)!.controller.dispose());
+    _trim(_warm, maxWarm);
+  }
+
+  /// Takes back a player its video no longer shows: paused, kept where it
+  /// stopped. The oldest parked player is disposed past [maxParked].
+  void park(Uri url, PooledVideo video) {
+    final key = '$url';
+    final old = _parked.remove(key) ?? _warm.remove(key);
+    if (old != null && old.controller != video.controller) {
+      unawaited(old.controller.dispose());
+    }
+    unawaited(video.controller.pause().then((_) {}, onError: (Object _) {}));
+    _parked[key] = video;
+    _trim(_parked, maxParked);
+  }
+
+  void _trim(Map<String, PooledVideo> players, int max) {
+    while (players.length > max) {
+      final oldest = players.keys.first;
+      unawaited(players.remove(oldest)!.controller.dispose());
     }
   }
 
@@ -51,10 +82,11 @@ class ReelVideoPool with WidgetsBindingObserver {
   }
 
   void clear() {
-    for (final v in _warm.values) {
+    for (final v in <PooledVideo>[..._warm.values, ..._parked.values]) {
       unawaited(v.controller.dispose());
     }
     _warm.clear();
+    _parked.clear();
   }
 
   @override

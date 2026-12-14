@@ -25,6 +25,7 @@ class PersonRow extends StatelessWidget {
     this.followLabel = '',
     this.followingLabel = '',
     this.meta,
+    this.nameLines = 1,
     this.metaLines = 1,
     this.extraMeta = const <String>[],
     this.image,
@@ -48,6 +49,11 @@ class PersonRow extends StatelessWidget {
 
   final String name;
   final String? meta;
+
+  /// The lines the name may take before it ends in an ellipsis: two where a
+  /// row sits in a narrow column (the iPad's designer cards), so a full
+  /// studio name reads whole.
+  final int nameLines;
 
   /// The lines the caption may take before it ends in an ellipsis.
   final int metaLines;
@@ -126,7 +132,7 @@ class PersonRow extends StatelessWidget {
                     children: <Widget>[
                       UserText(
                         name,
-                        maxLines: 1,
+                        maxLines: nameLines,
                         overflow: TextOverflow.ellipsis,
                         style: (nameStyle ?? type.name).copyWith(
                           color: colors.textPrimary,

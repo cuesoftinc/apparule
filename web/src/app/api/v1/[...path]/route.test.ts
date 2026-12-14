@@ -76,6 +76,19 @@ describe("/api/v1 proxy (system-design.md §7.1)", () => {
     );
   });
 
+  it("passes the answers the web can act on to common, so a portrait may ask which body", async () => {
+    await POST(
+      new Request("http://web.local/api/v1/me/measure/portrait", {
+        method: "POST",
+        headers: { "X-Apparule-Handles": "body_choice_required" },
+      }),
+      params(["me", "measure", "portrait"]),
+    );
+    expect((calls[0].init.headers as Headers).get("x-apparule-handles")).toBe(
+      "body_choice_required",
+    );
+  });
+
   it("passes the page's language to common, so the sign-in email and the account's language follow it", async () => {
     await POST(
       new Request("http://web.local/api/v1/auth/email/code", {

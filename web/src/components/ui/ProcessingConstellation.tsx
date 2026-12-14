@@ -80,6 +80,7 @@ export function ProcessingConstellation({
           ) : (
             // eslint-disable-next-line @next/next/no-img-element -- blob: capture preview (B4), not a servable asset
             <img
+              data-image-size="local"
               src={imageSrc}
               alt={imageAlt}
               className="absolute inset-0 size-full object-cover opacity-60"
@@ -88,48 +89,53 @@ export function ProcessingConstellation({
         ) : null}
 
         {/* Figma master (64:748): the landmark constellation strokes the
-            accent in every state; the status line sits below the photo. */}
-        <svg
-          data-testid="constellation"
-          viewBox="0 0 200 300"
-          aria-hidden="true"
-          className="absolute inset-0 m-auto h-[85%]"
-        >
-          <g
-            stroke="var(--ap-accent-start)"
-            strokeOpacity={0.6}
-            strokeWidth={1.5}
+            accent in every state; the status line sits below the photo.
+            It is a drawn pose, not this person's landmarks (none reach the
+            client): over a real photo it reads as a wrong detection, so it
+            stands only on the bare card. */}
+        {imageSrc ? null : (
+          <svg
+            data-testid="constellation"
+            viewBox="0 0 200 300"
+            aria-hidden="true"
+            className="absolute inset-0 m-auto h-[85%]"
           >
-            {SEGMENTS.map(([a, b]) => (
-              <line
-                key={`${a}-${b}`}
-                x1={LANDMARKS[a][0]}
-                y1={LANDMARKS[a][1]}
-                x2={LANDMARKS[b][0]}
-                y2={LANDMARKS[b][1]}
+            <g
+              stroke="var(--ap-accent-start)"
+              strokeOpacity={0.6}
+              strokeWidth={1.5}
+            >
+              {SEGMENTS.map(([a, b]) => (
+                <line
+                  key={`${a}-${b}`}
+                  x1={LANDMARKS[a][0]}
+                  y1={LANDMARKS[a][1]}
+                  x2={LANDMARKS[b][0]}
+                  y2={LANDMARKS[b][1]}
+                />
+              ))}
+            </g>
+            {LANDMARKS.map(([x, y], i) => (
+              <circle
+                key={`${x}-${y}`}
+                data-testid="landmark"
+                cx={x}
+                cy={y}
+                r={4}
+                fill="var(--ap-accent-start)"
+                style={
+                  state === "processing"
+                    ? { animationDelay: `${i * 90}ms` }
+                    : undefined
+                }
+                className={clsx(
+                  state === "processing" &&
+                    "animate-[landmark-pulse_1.2s_ease-in-out_infinite] motion-reduce:animate-none",
+                )}
               />
             ))}
-          </g>
-          {LANDMARKS.map(([x, y], i) => (
-            <circle
-              key={`${x}-${y}`}
-              data-testid="landmark"
-              cx={x}
-              cy={y}
-              r={4}
-              fill="var(--ap-accent-start)"
-              style={
-                state === "processing"
-                  ? { animationDelay: `${i * 90}ms` }
-                  : undefined
-              }
-              className={clsx(
-                state === "processing" &&
-                  "animate-[landmark-pulse_1.2s_ease-in-out_infinite] motion-reduce:animate-none",
-              )}
-            />
-          ))}
-        </svg>
+          </svg>
+        )}
       </div>
 
       <div

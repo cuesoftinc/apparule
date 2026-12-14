@@ -46,7 +46,7 @@ void main() {
     expect(opened, <Object?>[kDeleteAccountKeptUrl]);
     expect(
       kDeleteAccountKeptUrl,
-      'https://apparule.cuesoft.io/delete-account#kept-heading',
+      'https://apparule.com/delete-account#kept-heading',
     );
   });
 

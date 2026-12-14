@@ -30,6 +30,12 @@ describe("stateForOutcome", () => {
     });
   });
 
+  it("asks which body to show before a portrait for a body never chosen", () => {
+    expect(
+      stateForOutcome({ kind: "body_choice_required" }, prev, false),
+    ).toEqual({ kind: "body_choice" });
+  });
+
   it("hands off to the vault, falls back to 3D when the part is off", () => {
     expect(
       stateForOutcome({ kind: "no_person", next: "choose_look" }, null, false),

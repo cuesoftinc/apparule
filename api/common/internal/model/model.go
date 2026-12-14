@@ -143,6 +143,10 @@ type Account struct {
 	BodyChoice string `json:"body_choice"`
 	// BodyChosen is false until the account picks a body (the body step of onboarding, or Settings).
 	BodyChosen bool `json:"body_chosen"`
+	// BodyStepDone is true once the body step of onboarding ended: a body
+	// chosen, or the step skipped, which leaves the body unchosen (BodyChosen
+	// false) so the first portrait asks which body to show.
+	BodyStepDone bool `json:"body_step_done"`
 	// Language is the interface language the account picked (en, fr, pt, sw or ar); null until it picks one. Server text is written in it.
 	Language *string `json:"language"`
 	// MeasurementUnit is the length unit the account picked (cm or in); null until it picks one. Exports are written in it.
@@ -322,6 +326,17 @@ type PostMedia struct {
 	AltText  string `json:"alt_text"`
 	Width    int    `json:"width"`
 	Height   int    `json:"height"`
+	// Variants are smaller copies of the picture at URL (WebP or JPEG), narrowest
+	// first; a client shows the narrowest that covers its slot and falls back to
+	// URL, the full-size master, when one fails to load.
+	Variants []MediaVariant `json:"variants,omitempty"`
+}
+
+// MediaVariant is one rung of a picture's ladder.
+type MediaVariant struct {
+	Width  int    `json:"width"`
+	Height int    `json:"height"`
+	URL    string `json:"url"`
 }
 
 type Post struct {

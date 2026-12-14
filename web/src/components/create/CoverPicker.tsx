@@ -56,7 +56,12 @@ export function CoverPicker({
             )}
           >
             {/* eslint-disable-next-line @next/next/no-img-element -- local blob frames */}
-            <img src={url} alt="" className="size-full object-cover" />
+            <img
+              data-image-size="local"
+              src={url}
+              alt=""
+              className="size-full object-cover"
+            />
             {selected === index ? (
               <span
                 aria-hidden

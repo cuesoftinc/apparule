@@ -246,11 +246,14 @@ type Storage struct {
 
 // Playback: API_PUBLIC_URL (https://api.apparule.com) turns on API-served playlists; CDN_HOST, CDN_KEY_NAME and
 // CDN_SIGNING_KEY (base64url, 128 bit) then sign their segments for Cloud CDN, else the store signs each one.
+// CDN_IMAGES=true also serves pictures under media/ from that CDN (one prefix signature per picture and its
+// ladder); set it only once the CDN may fill from media/ (cuesoft-iac), else pictures take the store's URLs.
 type Playback struct {
 	APIURL     string
 	CDNHost    string
 	CDNKeyName string
 	CDNKey     []byte
+	CDNImages  bool
 }
 
 type Ticket struct {
@@ -284,6 +287,13 @@ type ShippingCarrier struct {
 type Paystack struct {
 	SecretKey string
 	PublicKey string
+}
+
+// publicWebURL is where a person is sent back to from a payment or onboarding
+// page: PUBLIC_WEB_URL, else the deployment's own web app (WEB_URL, which is
+// apparule.com in production), so staging sends people back to staging.
+func publicWebURL(webURL string) string {
+	return strings.TrimRight(or(os.Getenv("PUBLIC_WEB_URL"), webURL), "/")
 }
 
 // Ads: which currencies Paystack takes (every other one is Stripe's, D76), whether
@@ -509,7 +519,6 @@ func Load() (*Config, error) {
 				KeyID:        strings.TrimSpace(os.Getenv("APPLE_IAP_KEY_ID")),
 				PrivateKey:   os.Getenv("APPLE_IAP_PRIVATE_KEY"),
 			},
-			PublicWebURL:    strings.TrimRight(or(os.Getenv("PUBLIC_WEB_URL"), "https://apparule.cuesoft.io"), "/"),
 			ModerationURL:   strings.TrimRight(strings.TrimSpace(os.Getenv("MODERATION_URL")), "/"),
 			CampaignsPerDay: 10,
 			EstimatesPerMin: 60,
@@ -559,6 +568,7 @@ func Load() (*Config, error) {
 		webURL = cfg.CORSOrigins[0]
 	}
 	cfg.WebURL = strings.TrimRight(or(os.Getenv("WEB_URL"), webURL), "/")
+	cfg.Ads.PublicWebURL = publicWebURL(cfg.WebURL)
 	webOrigins, webOriginsErr := parseWebOrigins(os.Getenv("WEB_ORIGINS"))
 	if webOriginsErr != nil {
 		missing = append(missing, "WEB_ORIGINS ("+webOriginsErr.Error()+")")
@@ -863,6 +873,7 @@ func playbackFromEnv() Playback {
 		APIURL:     strings.TrimRight(strings.TrimSpace(os.Getenv("API_PUBLIC_URL")), "/"),
 		CDNHost:    strings.TrimSpace(os.Getenv("CDN_HOST")),
 		CDNKeyName: strings.TrimSpace(os.Getenv("CDN_KEY_NAME")),
+		CDNImages:  strings.EqualFold(strings.TrimSpace(os.Getenv("CDN_IMAGES")), "true"),
 	}
 	if raw := strings.TrimSpace(os.Getenv("CDN_SIGNING_KEY")); raw != "" {
 		key, err := base64.URLEncoding.DecodeString(raw)

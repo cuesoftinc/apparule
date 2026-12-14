@@ -35,6 +35,9 @@ const FORWARD_REQUEST = [
   // The app store a native build came from: common sells promotion to it
   // only where that store allows (buy_promotion).
   "x-apparule-store",
+  // The newer answers the client can act on (body_choice_required on a
+  // portrait): an app built before one gets the older answer.
+  "x-apparule-handles",
 ];
 /** Response headers the client reads. */
 const FORWARD_RESPONSE = [

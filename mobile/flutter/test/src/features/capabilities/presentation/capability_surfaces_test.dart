@@ -14,10 +14,10 @@ import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dar
 import 'package:apparule/src/features/feed/domain/feed_item.dart';
 import 'package:apparule/src/features/feed/presentation/curated_feed_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/home_feed_list_view_model.dart';
-import 'package:apparule/src/features/feed/presentation/social_sheets.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/live_events/presentation/runway_rail.dart';
+import 'package:apparule/src/features/measurements/presentation/create_chooser.dart';
 import 'package:apparule/src/features/profile/data/notification_repository.dart';
 import 'package:apparule/src/features/profile/data/notification_repository_fake.dart';
 import 'package:apparule/src/features/profile/domain/app_notification.dart';
@@ -209,7 +209,7 @@ void main() {
     });
   });
 
-  group('the Create menu offers only what the server takes', () {
+  group('Create offers only what the server takes', () {
     Future<void> open(
       WidgetTester tester,
       Override report, {
@@ -218,7 +218,7 @@ void main() {
       await tester.pumpApp(
         Builder(
           builder: (context) => TextButton(
-            onPressed: () => showCreateMenu(context),
+            onPressed: () => showCreateChooser(context),
             child: const Text('open'),
           ),
         ),
@@ -243,7 +243,7 @@ void main() {
       tester,
     ) async {
       await open(tester, capabilitiesAre(Capabilities.all));
-      expect(find.text('Look'), findsOneWidget);
+      expect(find.text('Post an Outfit'), findsOneWidget);
       expect(find.text('Reel'), findsOneWidget);
       expect(find.text('Go Live'), findsOneWidget);
     });
@@ -251,7 +251,7 @@ void main() {
     testWidgets('no Reel and no Go Live with both off', (tester) async {
       await open(tester, capabilitiesAre(_off));
       expect(find.text('Story'), findsOneWidget);
-      expect(find.text('Look'), findsOneWidget);
+      expect(find.text('Post an Outfit'), findsOneWidget);
       expect(find.text('Reel'), findsNothing);
       expect(find.text('Go Live'), findsNothing);
     });
@@ -298,7 +298,7 @@ void main() {
       });
     }
 
-    testWidgets('says photo uploads are off only when the server says so', (
+    testWidgets('with everything off, measuring is still offered', (
       tester,
     ) async {
       await open(
@@ -307,7 +307,9 @@ void main() {
           const Capabilities(uploadsImages: false, reels: false, live: false),
         ),
       );
-      expect(find.text('Photo uploads aren’t available yet'), findsOneWidget);
+      expect(find.text('Take Measurements'), findsOneWidget);
+      expect(find.text('Story'), findsNothing);
+      expect(find.text('Post an Outfit'), findsNothing);
       expect(find.text('Couldn’t reach Apparule'), findsNothing);
     });
   });

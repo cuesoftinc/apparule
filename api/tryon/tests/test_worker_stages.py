@@ -376,3 +376,43 @@ def test_the_local_stage_drafts_a_sleeve_to_the_wrist_to_end_just_past_it(tmp_pa
     local.calibrate([("top", top)], "f1", [path], tmp_path / "sim" / "n.npz")
     assert top["cuff_extra"] == -2.0  # 3 cm past the wrist, not 4 cm short as its cuff's rise said: shortened to end 1 cm past it
     assert len(spy.drapes) == 2
+
+
+def test_the_local_stage_reads_the_full_drape_and_redrapes_it_once_with_its_ends_corrected(tmp_path):
+    import json
+
+    reports = [
+        {"gown": {"hem": 3.0, "hem_y": 2.0, "hem_floor": 2.3, "cuff_wrist": -1.2}},  # the short drape: settled where it should
+        {"gown": {"hem": 3.0, "hem_y": 2.0, "hem_floor": 5.2, "cuff_wrist": 2.0}},  # the full drape rose 3 cm further: hem and sleeves short
+        {"gown": {"hem": 3.0, "hem_y": 2.0, "hem_floor": 2.1, "cuff_wrist": -1.0}},
+        {"gown": {"hem": 3.0, "hem_y": 2.0, "hem_floor": 9.0, "cuff_wrist": 5.0}},
+    ]
+
+    class Spy(Runner):
+        def __init__(self):
+            super().__init__()
+            self.boxed, self.drapes = [], []
+
+        def run(self, argv, what, limit, env=None):
+            if "garment_box.py" in " ".join(argv):
+                self.boxed.append(json.loads(Path(argv[6]).read_text()))
+                return ""
+            self.drapes.append(argv)
+            return "RESULT " + json.dumps({"ends": reports[len(self.drapes) - 1]}) + "\n"
+
+    spy = Spy()
+    local = LocalDrapeStage(DrapeConfig(steps=1000, box_python="gc-python", timeout_bin="timeout"), spy, tmp_path)
+    gown = {"settings": {"meta.upper": "FittedShirt", "meta.bottom": "PencilSkirt", "sleeve.sleeveless": False, "sleeve.length": 1.08}, "floor_param": "pencil-skirt.length"}
+    gown["hem_gap"], gown["hem_extra"], gown["cuff_extra"] = 2.0, 7.0, -6.0
+    path = tmp_path / "design" / "g.json"
+    path.parent.mkdir()
+    (tmp_path / "box" / "gown").mkdir(parents=True)
+    result = tmp_path / "sim" / "n.npz"
+    local.calibrate([("gown", gown)], "f1", [path], result)
+    assert len(spy.drapes) == 1 and not spy.boxed  # the short drape put both ends in place: nothing redrafted
+    local.simulate("gown", "f1", result)
+    assert gown["hem_extra"] == 10.2 and gown["cuff_extra"] == -3.0  # the full drape left the hem 3.2 cm high and the cuff 3 cm short: both moved once
+    assert len(spy.boxed) == 1 and len(spy.drapes) == 3  # redrafted once and draped again, never measured a third time
+    assert spy.drapes[1][spy.drapes[1].index("--steps") + 1] == "1000" and spy.drapes[1][-1] == "gown=9.0"
+    local.simulate("gown", "f1", result)
+    assert len(spy.drapes) == 4  # a drape with no calibration before it is not read again

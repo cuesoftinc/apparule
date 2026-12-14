@@ -78,8 +78,15 @@ class SharedLookMessageCard extends ConsumerWidget {
       authorName: post?.designer.displayName ?? '',
       image: post == null || post.media.isEmpty
           ? null
-          : seedMediaImageOrNull(post.media.first.url),
-      authorImage: seedMediaImageOrNull(post?.designer.avatarUrl),
+          : seedMediaImageOrNull(
+              post.media.first.url,
+              width: ImageWidth.tile,
+              rungs: post.media.first.rungs,
+            ),
+      authorImage: seedMediaImageOrNull(
+        post?.designer.avatarUrl,
+        width: ImageWidth.avatar,
+      ),
       fitLabel: fits == null ? null : l10n.feedFitTitle,
       onOpen: post == null
           ? null
@@ -128,7 +135,11 @@ class AttachedLookCard extends ConsumerWidget {
                               '${post.designer.displayName}',
                     image: post == null || post.media.isEmpty
                         ? null
-                        : seedMediaImageOrNull(post.media.first.url),
+                        : seedMediaImageOrNull(
+                            post.media.first.url,
+                            width: ImageWidth.tile,
+                            rungs: post.media.first.rungs,
+                          ),
                   ),
                 ),
                 AppIconButton(
@@ -202,7 +213,10 @@ class OrderMessageCard extends ConsumerWidget {
           ? order.orderNumber
           : '${order.orderNumber} · '
                 '${formatMoney(amount, currency: order.currency)}',
-      image: seedMediaImageOrNull(order?.post.thumbUrl),
+      image: seedMediaImageOrNull(
+        order?.post.thumbUrl,
+        width: ImageWidth.thumb,
+      ),
       badge: order == null
           ? null
           : statusPillOf(order.status).label(context.l10n),

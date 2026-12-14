@@ -16,7 +16,9 @@ RUN git init -q /src/GarmentCode && cd /src/GarmentCode \
 
 FROM mirror.gcr.io/library/ubuntu:24.04
 ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DEFAULT_TIMEOUT=120 PIP_RETRIES=5 DEBIAN_FRONTEND=noninteractive
-RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-venv libcairo2 libgl1 libglib2.0-0 libgomp1 && rm -rf /var/lib/apt/lists/*
+# libegl1 and libgles2: mediapipe 1.x's native task library (the portrait's cut-out, the texture's pose) links libEGL and libGLESv2 even on CPU;
+# without them every cut-out failed with an OSError and the portrait kept FASHN's backdrop.
+RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-venv libcairo2 libgl1 libegl1 libgles2 libglib2.0-0 libgomp1 && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 
 # GarmentCode's environment (numpy below 2): the pattern and the box mesh.

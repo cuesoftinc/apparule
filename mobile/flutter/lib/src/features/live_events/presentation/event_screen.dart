@@ -25,6 +25,7 @@ import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/money.dart';
+import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
@@ -236,7 +237,7 @@ class _EventScreenState extends ConsumerState<EventScreen> {
     final Widget host = PersonRow(
       name: event.hostName,
       meta: l10n.eventHostRole(event.city),
-      image: livePicture(event.hostAvatarAsset),
+      image: livePicture(event.hostAvatarAsset, width: ImageWidth.avatar),
       followLabel: l10n.eventFollow,
       followingLabel: l10n.eventFollowing,
       following: event.isHost || !event.hostIsDesigner ? null : follows,
@@ -276,7 +277,7 @@ class _EventScreenState extends ConsumerState<EventScreen> {
     if (LiveLayout.wide(context)) {
       return _WideEvent(
         cover: EventCover(
-          cover: livePicture(event.coverAsset),
+          cover: livePicture(event.coverAsset, width: ImageWidth.card),
           onBack: PaneBack.inPane(context) ? null : () => leaveScreen(context),
           backLabel: l10n.liveBack,
           onMore: onMore,
@@ -314,7 +315,7 @@ class _EventScreenState extends ConsumerState<EventScreen> {
                 timeLine: timeLine,
                 venueLine: event.place,
                 goingLabel: goingLabel,
-                cover: livePicture(event.coverAsset),
+                cover: livePicture(event.coverAsset, width: ImageWidth.card),
                 onBack: () => leaveScreen(context),
                 backLabel: l10n.liveBack,
                 onMore: onMore,
@@ -631,6 +632,29 @@ class _TicketBlock extends StatelessWidget {
     final colors = context.appColors;
     final type = context.appType;
     final ticketing = event.ticketing!;
+    // Every tier is paid (the cheapest is), and this app sells no paid ticket
+    // that opens a stream (an online event, or a ticket-only stream) here: one
+    // neutral line, no price, no button.
+    if (!sellsEventTicket(
+      online: event.online,
+      priceMinor: ticketing.fromMinor,
+      ticketOnlyStream: event.ticketOnlyStream,
+    )) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpaceTokens.s8,
+        children: <Widget>[
+          Text(
+            l10n.ticketTitle,
+            style: type.bodyStrong.copyWith(color: colors.textPrimary),
+          ),
+          Text(
+            l10n.ticketNotSoldInApp,
+            style: type.body.copyWith(color: colors.textSecondary),
+          ),
+        ],
+      );
+    }
     final soldOut = ticketing.soldOut;
     final price = ticketing.isFree
         ? l10n.ticketFree
@@ -713,7 +737,7 @@ class _Lineup extends StatelessWidget {
           PersonRow(
             name: person.displayName,
             meta: l10n.inviteLineupMeta,
-            image: livePicture(person.avatarAsset),
+            image: livePicture(person.avatarAsset, width: ImageWidth.avatar),
             onPressed: () => unawaited(
               PublicProfileRoute(username: person.username).push<void>(context),
             ),

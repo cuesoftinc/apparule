@@ -99,13 +99,12 @@
   --ap-icon-tab-ios: 24px;
   --ap-scroll-hide-distance: 56px;
   --ap-scroll-reveal-distance: 24px;
-  --ap-scroll-shrink-trigger: 30px;
-  --ap-scroll-shrink-return: 54px;
+  --ap-scroll-shrink-trigger: 6px;
+  --ap-scroll-shrink-return: 8px;
   --ap-scroll-shrink-width-scale: 0.84;
   --ap-scroll-shrink-height-scale: 0.84;
   --ap-scroll-shrink-icon-scale: 0.82;
   --ap-scroll-shrink-preroll: 0.17;
-  --ap-scroll-shrink-flick-speed: 800;
   --ap-type-display-size: 34px;
   --ap-type-display-line: 40px;
   --ap-type-display-weight: 700;

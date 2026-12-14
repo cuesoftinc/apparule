@@ -153,6 +153,7 @@ class Event {
     this.hostIsDesigner = true,
     this.hostFollowed = false,
     this.liveId,
+    this.liveAccess,
     this.shareUrl = '',
     this.isHost = false,
     this.ticketing,
@@ -187,6 +188,10 @@ class Event {
 
   /// The live stream that belongs to the event, when one is open.
   final String? liveId;
+
+  /// Who may watch [liveId]: free, or ticket holders only; null when the
+  /// server did not say.
+  final LiveAccess? liveAccess;
   final String shareUrl;
 
   /// The viewer hosts this event.
@@ -213,6 +218,10 @@ class Event {
   /// The viewer reads the guest list: the host, or a ticket holder of an
   /// event that shows it.
   final bool canSeeGuestList;
+
+  /// The event's stream is for ticket holders only, so a ticket opens it; a
+  /// stream whose access the server did not say counts as ticket-only.
+  bool get ticketOnlyStream => liveId != null && liveAccess != LiveAccess.free;
 
   /// `Landmark Centre, Lagos`, or `Online` for an event with no venue.
   String get place {
@@ -255,6 +264,7 @@ class Event {
     hostIsDesigner: hostIsDesigner,
     hostFollowed: hostFollowed ?? this.hostFollowed,
     liveId: liveId,
+    liveAccess: liveAccess,
     shareUrl: shareUrl,
     isHost: isHost,
     ticketing: clearTicketing ? null : ticketing ?? this.ticketing,

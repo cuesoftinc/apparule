@@ -11,9 +11,11 @@ import 'package:apparule/src/core/ui/broadcast_parts.dart';
 import 'package:apparule/src/core/ui/live_badge.dart';
 import 'package:apparule/src/core/ui/live_chat_parts.dart';
 import 'package:apparule/src/core/ui/media_overlay.dart';
+import 'package:apparule/src/core/ui/themed_system_bars.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/viewer_count_chip.dart';
 import 'package:apparule/src/core/utils/formats.dart';
+import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/live_events/data/broadcast_service.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/data/live_scale_repository.dart';
@@ -282,160 +284,166 @@ class _GoLiveBroadcastScreenState extends ConsumerState<GoLiveBroadcastScreen> {
         connecting: connecting,
       );
     }
-    return Scaffold(
-      backgroundColor: colors.bgImmersive,
-      body: Stack(
-        fit: StackFit.expand,
-        children: <Widget>[
-          if (!_denied && _camera) _broadcast.buildPreview(),
-          const Positioned(
-            left: 0,
-            right: 0,
-            top: 0,
-            height: 140,
-            child: MediaOverlay(kind: MediaOverlayKind.fadeTop),
-          ),
-          const Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            height: 320,
-            child: MediaOverlay(kind: MediaOverlayKind.fadeBottom),
-          ),
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpaceTokens.s16,
-                AppSpaceTokens.s8,
-                AppSpaceTokens.s16,
-                AppSpaceTokens.s16,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  Row(
-                    spacing: AppSpaceTokens.s8,
-                    children: <Widget>[
-                      const LiveBadge(),
-                      ViewerCountChip(
-                        count: formatCount(stream?.watching ?? 0),
-                      ),
-                    ],
-                  ),
-                  const Spacer(),
-                  if (banner != null)
-                    Padding(
-                      padding: const EdgeInsets.only(
-                        bottom: AppSpaceTokens.s12,
-                      ),
-                      child: StreamStatusBanner(
-                        kind: banner.$1,
-                        label: banner.$2,
-                      ),
+    return MediaSystemBars(
+      child: Scaffold(
+        backgroundColor: colors.bgImmersive,
+        body: Stack(
+          fit: StackFit.expand,
+          children: <Widget>[
+            if (!_denied && _camera) _broadcast.buildPreview(),
+            const Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              height: 140,
+              child: MediaOverlay(kind: MediaOverlayKind.fadeTop),
+            ),
+            const Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: 320,
+              child: MediaOverlay(kind: MediaOverlayKind.fadeBottom),
+            ),
+            SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpaceTokens.s16,
+                  AppSpaceTokens.s8,
+                  AppSpaceTokens.s16,
+                  AppSpaceTokens.s16,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Row(
+                      spacing: AppSpaceTokens.s8,
+                      children: <Widget>[
+                        const LiveBadge(),
+                        ViewerCountChip(
+                          count: formatCount(stream?.watching ?? 0),
+                        ),
+                      ],
                     ),
-                  if (_live && shown.isEmpty)
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(
-                        end: 56,
-                        bottom: AppSpaceTokens.s12,
-                      ),
-                      child: Text(
-                        l10n.broadcastEmpty,
-                        style: context.appType.body.copyWith(
-                          color: colors.textOnMedia,
+                    const Spacer(),
+                    if (banner != null)
+                      Padding(
+                        padding: const EdgeInsets.only(
+                          bottom: AppSpaceTokens.s12,
+                        ),
+                        child: StreamStatusBanner(
+                          kind: banner.$1,
+                          label: banner.$2,
                         ),
                       ),
-                    ),
-                  if (shown.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(
-                        end: 56,
-                        bottom: AppSpaceTokens.s12,
+                    if (_live && shown.isEmpty)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                          end: 56,
+                          bottom: AppSpaceTokens.s12,
+                        ),
+                        child: Text(
+                          l10n.broadcastEmpty,
+                          style: context.appType.body.copyWith(
+                            color: colors.textOnMedia,
+                          ),
+                        ),
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: AppSpaceTokens.s8,
-                        children: <Widget>[
-                          for (final c in shown)
-                            LiveCommentRow(
-                              key: ValueKey<String>(c.id),
-                              onPressed: c.isHost
-                                  ? null
-                                  : () => unawaited(_moderate(c)),
-                              actionLabel: l10n.liveHostCommentActions(
-                                c.author,
+                    if (shown.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                          end: 56,
+                          bottom: AppSpaceTokens.s12,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: AppSpaceTokens.s8,
+                          children: <Widget>[
+                            for (final c in shown)
+                              LiveCommentRow(
+                                key: ValueKey<String>(c.id),
+                                onPressed: c.isHost
+                                    ? null
+                                    : () => unawaited(_moderate(c)),
+                                actionLabel: l10n.liveHostCommentActions(
+                                  c.author,
+                                ),
+                                name: c.author,
+                                image: livePicture(
+                                  c.avatarAsset,
+                                  width: ImageWidth.avatar,
+                                ),
+                                text: c.text,
+                                pressVerified: c.pressVerified,
+                                buyerVerified: c.buyerVerified,
+                                onPressVerified: () => unawaited(
+                                  PressProfileRoute(
+                                    username: c.author,
+                                  ).push<void>(context),
+                                ),
+                                kind: c.isHost
+                                    ? LiveCommentKind.host
+                                    : LiveCommentKind.comment,
                               ),
-                              name: c.author,
-                              image: livePicture(c.avatarAsset),
-                              text: c.text,
-                              pressVerified: c.pressVerified,
-                              buyerVerified: c.buyerVerified,
-                              onPressVerified: () => unawaited(
-                                PressProfileRoute(
-                                  username: c.author,
-                                ).push<void>(context),
-                              ),
-                              kind: c.isHost
-                                  ? LiveCommentKind.host
-                                  : LiveCommentKind.comment,
+                          ],
+                        ),
+                      ),
+                    if (_live && stream != null)
+                      Padding(
+                        padding: const EdgeInsets.only(
+                          bottom: AppSpaceTokens.s12,
+                        ),
+                        child: HostRunwayControls(
+                          streamId: stream.id,
+                          startedAt: stream.startsAt,
+                        ),
+                      ),
+                    BroadcastControlBar(
+                      microphoneOn: _microphone,
+                      cameraOn: _camera,
+                      endLabel: l10n.broadcastEnd,
+                      onFlip: () => unawaited(_broadcast.flip()),
+                      onMicrophone: () {
+                        setState(() => _microphone = !_microphone);
+                        unawaited(_broadcast.setMicrophone(on: _microphone));
+                      },
+                      onCamera: () {
+                        setState(() => _camera = !_camera);
+                        unawaited(_broadcast.setCamera(on: _camera));
+                      },
+                      onEnd: _ending || connecting
+                          ? null
+                          : () => unawaited(
+                              runAction(context, _end).then((_) {}),
                             ),
-                        ],
-                      ),
                     ),
-                  if (_live && stream != null)
-                    Padding(
-                      padding: const EdgeInsets.only(
-                        bottom: AppSpaceTokens.s12,
-                      ),
-                      child: HostRunwayControls(
-                        streamId: stream.id,
-                        startedAt: stream.startsAt,
-                      ),
-                    ),
-                  BroadcastControlBar(
-                    microphoneOn: _microphone,
-                    cameraOn: _camera,
-                    endLabel: l10n.broadcastEnd,
-                    onFlip: () => unawaited(_broadcast.flip()),
-                    onMicrophone: () {
-                      setState(() => _microphone = !_microphone);
-                      unawaited(_broadcast.setMicrophone(on: _microphone));
-                    },
-                    onCamera: () {
-                      setState(() => _camera = !_camera);
-                      unawaited(_broadcast.setCamera(on: _camera));
-                    },
-                    onEnd: _ending || connecting
-                        ? null
-                        : () =>
-                              unawaited(runAction(context, _end).then((_) {})),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
-          if (_live)
-            PositionedDirectional(
-              end: AppSpaceTokens.s16,
-              bottom: 150,
-              child: Column(
-                spacing: AppSpaceTokens.s8,
-                children: <Widget>[
-                  for (final kind in LiveReactionKind.values)
-                    LiveReaction(kind: kind),
-                ],
+            if (_live)
+              PositionedDirectional(
+                end: AppSpaceTokens.s16,
+                bottom: 150,
+                child: Column(
+                  spacing: AppSpaceTokens.s8,
+                  children: <Widget>[
+                    for (final kind in LiveReactionKind.values)
+                      LiveReaction(kind: kind),
+                  ],
+                ),
               ),
-            ),
-          for (final f in _floating)
-            PositionedDirectional(
-              key: ValueKey<int>(f.id),
-              end: AppSpaceTokens.s16,
-              bottom: 150 + (f.id % 3) * 52.0,
-              child: IgnorePointer(
-                child: LiveReaction(kind: f.kind, floating: true),
+            for (final f in _floating)
+              PositionedDirectional(
+                key: ValueKey<int>(f.id),
+                end: AppSpaceTokens.s16,
+                bottom: 150 + (f.id % 3) * 52.0,
+                child: IgnorePointer(
+                  child: LiveReaction(kind: f.kind, floating: true),
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -456,7 +464,7 @@ class _GoLiveBroadcastScreenState extends ConsumerState<GoLiveBroadcastScreen> {
     Widget comment(LiveComment c) => LiveCommentRow(
       key: ValueKey<String>(c.id),
       name: c.author,
-      image: livePicture(c.avatarAsset),
+      image: livePicture(c.avatarAsset, width: ImageWidth.avatar),
       text: c.text,
       pressVerified: c.pressVerified,
       buyerVerified: c.buyerVerified,

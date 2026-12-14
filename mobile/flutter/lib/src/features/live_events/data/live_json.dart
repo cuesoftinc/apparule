@@ -118,6 +118,11 @@ Event eventFromJson(Map<String, dynamic> json) {
     hostFollowed: json['host_followed'] as bool? ?? false,
     isHost: json['is_host'] as bool? ?? false,
     liveId: mapOf(json['live'])['stream_id'] as String?,
+    liveAccess: switch (mapOf(json['live'])['access']) {
+      'ticketed' => LiveAccess.ticketed,
+      'free' => LiveAccess.free,
+      _ => null,
+    },
     shareUrl: json['share_url'] as String? ?? '',
     ticketing: json['ticketing'] is Map<String, dynamic>
         ? eventTicketingFromJson(mapOf(json['ticketing']))

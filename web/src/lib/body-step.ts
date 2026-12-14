@@ -1,6 +1,6 @@
 // Whether the body step (R118) is still owed to an adult account: until the
-// API says the account chose a body (`body_chosen`), or the step ended in
-// this tab. Answering the age step marks it at once, before the account is
+// API says the step ended (`body_step_done`: a body chosen or the step
+// skipped; an older API says only `body_chosen`), or it ended in this tab. Answering the age step marks it at once, before the account is
 // read again.
 import { useSyncExternalStore } from "react";
 import type { Account } from "@/models/entities/account";
@@ -48,13 +48,18 @@ const none = () => null;
 
 /** True while the body step is owed to this account. */
 export function useBodyStepPending(
-  account: Pick<Account, "id" | "age_band" | "body_chosen"> | null | undefined,
+  account:
+    | Pick<Account, "id" | "age_band" | "body_chosen" | "body_step_done">
+    | null
+    | undefined,
 ): boolean {
   const mark = useSyncExternalStore(subscribe, marked, none);
   const over = useSyncExternalStore(subscribe, ended, none);
   if (!account || over === account.id) return false;
   return (
     mark === account.id ||
-    (account.age_band === "18_plus" && account.body_chosen === false)
+    (account.age_band === "18_plus" &&
+      account.body_chosen === false &&
+      account.body_step_done !== true)
   );
 }

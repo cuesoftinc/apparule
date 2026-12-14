@@ -59,7 +59,8 @@ void main() {
       overrides: <Override>[
         measureBodySurfaceProvider.overrideWithValue(
           surface ??
-              (context, spec) => const SizedBox.expand(key: Key('surface')),
+              (context, spec) =>
+                  _DrawnSurface(key: const Key('surface'), spec: spec),
         ),
         ...overrides,
       ],
@@ -283,6 +284,26 @@ void main() {
       expect(find.text('History'), findsOneWidget);
     });
 
+    // Owner rule (iOS click-through, Share Measurements): a tap on the page
+    // behind a sheet closes it; More and Share both open from this tab.
+    for (final action in <String>['Share', 'More']) {
+      testWidgets('$action opens a sheet a tap behind it closes', (
+        tester,
+      ) async {
+        await boot(tester);
+        await tester.tap(iconAction(action));
+        await tester.pumpAndSettle();
+        final title = find.text(
+          action == 'Share' ? 'Share Measurements' : 'More',
+        );
+        expect(title, findsOneWidget);
+
+        await tester.tapAt(const Offset(200, 300));
+        await tester.pumpAndSettle();
+        expect(title, findsNothing);
+      });
+    }
+
     testWidgets('mounts your own 3D body in the stage', (tester) async {
       await boot(tester, portrait: PortraitRepositoryFake());
       await tester.tap(find.text('3D'));
@@ -377,4 +398,27 @@ class _EmptyAssetBundle extends CachingAssetBundle {
   Future<ByteData> load(String key) async {
     throw FlutterError('Unable to load asset: $key');
   }
+}
+
+/// A body that draws at once: the rings stand only over a drawn body.
+class _DrawnSurface extends StatefulWidget {
+  const _DrawnSurface({required this.spec, super.key});
+
+  final BodyViewerSurfaceSpec spec;
+
+  @override
+  State<_DrawnSurface> createState() => _DrawnSurfaceState();
+}
+
+class _DrawnSurfaceState extends State<_DrawnSurface> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.spec.onLoaded();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.expand();
 }

@@ -63,8 +63,9 @@ class SavedLooksScreen extends ConsumerWidget {
   }
 }
 
-/// Opens [SavedLooksScreen] over the current screen.
+/// Opens [SavedLooksScreen] over the current screen, on the root navigator:
+/// above the tab shell, with no tab bar.
 Future<void> showSavedLooks(BuildContext context) =>
-    Navigator.of(context).push<void>(
+    Navigator.of(context, rootNavigator: true).push<void>(
       MaterialPageRoute<void>(builder: (_) => const SavedLooksScreen()),
     );

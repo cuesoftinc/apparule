@@ -61,13 +61,13 @@ func Open(ctx context.Context, cfg config.Storage) (Store, error) {
 				return nil, err
 			}
 		}
-		return cached(&s3Store{client: client, bucket: cfg.Bucket, prefix: cfg.Prefix}), nil
+		return cached(withLadder(&s3Store{client: client, bucket: cfg.Bucket, prefix: cfg.Prefix})), nil
 	}
 	client, err := gcs.NewClient(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return cached(&gcsStore{bucket: client.Bucket(cfg.Bucket), name: cfg.Bucket, prefix: cfg.Prefix}), nil
+	return cached(withLadder(&gcsStore{bucket: client.Bucket(cfg.Bucket), name: cfg.Bucket, prefix: cfg.Prefix})), nil
 }
 
 // TmpPrefix is where api/uploads writes images.
@@ -110,8 +110,9 @@ type signedURL struct {
 // image once rather than on every read (GCS signs through IAM on Cloud Run).
 type signCache struct {
 	Store
-	mu   sync.Mutex
-	urls map[signKey]signedURL
+	mu       sync.Mutex
+	urls     map[signKey]signedURL
+	variants variantsCache
 }
 
 func cached(s Store) Store { return &signCache{Store: s, urls: map[signKey]signedURL{}} }

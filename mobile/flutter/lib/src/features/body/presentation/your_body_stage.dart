@@ -169,11 +169,26 @@ class YourBodyStage extends StatefulWidget {
   State<YourBodyStage> createState() => _YourBodyStageState();
 }
 
-class _YourBodyStageState extends State<YourBodyStage> {
+class _YourBodyStageState extends State<YourBodyStage> with ViewerLoadWatch {
   BodyViewAngle _angle = BodyViewAngle.front;
   bool _liveLoaded = false;
   bool _liveFailed = false;
   int _reset = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.body.modelUrl != null) watchLoad(_liveFail);
+  }
+
+  // The live body could not be drawn: the render stands in where there is
+  // one, and the screen says so with Retry.
+  void _liveFail() {
+    stopWatch();
+    if (!mounted || _liveFailed) return;
+    setState(() => _liveFailed = true);
+    widget.onViewerFailed?.call();
+  }
 
   // Back to the front, framed as first shown (also undoes a drag or a zoom).
   void _resetView() => setState(() {
@@ -201,7 +216,7 @@ class _YourBodyStageState extends State<YourBodyStage> {
       BodyViewAngle.side => renders.side ?? renders.front,
       BodyViewAngle.back => renders.back ?? renders.front,
     };
-    return seedMediaImageOrNull(url);
+    return seedMediaImageOrNull(url, width: ImageWidth.screen);
   }
 
   String _regionLabel(BuildContext context, BodyRegion region) {
@@ -270,13 +285,10 @@ class _YourBodyStageState extends State<YourBodyStage> {
               angle: _angle,
               resetCount: _reset,
               onLoaded: () {
+                stopWatch();
                 if (mounted) setState(() => _liveLoaded = true);
               },
-              onFailed: () {
-                if (!mounted) return;
-                setState(() => _liveFailed = true);
-                widget.onViewerFailed?.call();
-              },
+              onFailed: _liveFail,
             ),
           ),
           if (!_liveLoaded) const BodyFigureSkeleton(),
@@ -383,8 +395,10 @@ class _YourBodyStageState extends State<YourBodyStage> {
               kind: AppBadgeKind.preview3d,
             ),
           ),
-          for (var i = 0; i < others.length; i++)
-            _thumb(context, others[i], spec.thumbOrigins[i]),
+          // A thumb is a rendered view: a body drawn only live has none.
+          if (!body.renders.isEmpty)
+            for (var i = 0; i < others.length; i++)
+              _thumb(context, others[i], spec.thumbOrigins[i]),
           PositionedDirectional(
             start: spec.switchOrigin.dx,
             top: spec.switchOrigin.dy,

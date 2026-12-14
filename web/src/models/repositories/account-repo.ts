@@ -28,6 +28,8 @@ export interface AccountPatch {
   measurement_template?: MeasurementTemplate;
   /** R118: the body the 3D models show; Woman, Man or the unisex body. */
   body_choice?: BodyChoice;
+  /** R118: the body step was skipped; no body is chosen, so the first portrait asks. */
+  body_step_skipped?: true;
   /** The length unit the person picked; the measurements PDF is written in it when an export names none. */
   measurement_unit?: "cm" | "in";
 }

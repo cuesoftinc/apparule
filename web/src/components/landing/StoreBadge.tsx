@@ -42,12 +42,14 @@ function Artwork({ store }: { store: Store }) {
     <span aria-hidden="true" className="relative block h-12 w-[143.6px]">
       {/* eslint-disable @next/next/no-img-element -- official artwork, static files */}
       <img
+        data-image-size="static"
         src="/landing/store/apple-base.svg"
         alt=""
         className="absolute inset-0 size-full"
         draggable={false}
       />
       <img
+        data-image-size="static"
         src="/landing/store/apple-logo.svg"
         alt=""
         className="absolute inset-[21.8%_76.86%_23.76%_8.33%] size-auto"
@@ -55,6 +57,7 @@ function Artwork({ store }: { store: Store }) {
         draggable={false}
       />
       <img
+        data-image-size="static"
         src="/landing/store/apple-store.svg"
         alt=""
         className="absolute"
@@ -69,6 +72,7 @@ function Artwork({ store }: { store: Store }) {
         draggable={false}
       />
       <img
+        data-image-size="static"
         src="/landing/store/apple-download.svg"
         alt=""
         className="absolute"

@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/ui/story_progress_bar.dart';
 import 'package:apparule/src/features/stories/data/story_repository_fake.dart';
 import 'package:apparule/src/features/stories/domain/story.dart';
 import 'package:apparule/src/features/stories/presentation/story_viewer_screen.dart';
@@ -82,6 +83,40 @@ void main() {
     await hold.up();
     await tester.pump(const Duration(milliseconds: 200));
     expect(clip.playing, isTrue);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a video story segment follows the clip: it holds while the '
+      'clip loads, tracks its position, and the clip ending moves on', (
+    tester,
+  ) async {
+    final videos = FakeReelVideos();
+    await _pump(tester, videos);
+    await tester.tapAt(const Offset(300, 300));
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 200));
+    final clip = videos.playing.single;
+    StoryProgressBar bar() =>
+        tester.widget<StoryProgressBar>(find.byType(StoryProgressBar).last);
+    expect(bar().current, 1);
+    const caption = 'Pearl-grey tuxedo for a groom from Como.';
+
+    // Past the clip's listed 8 s with no frame: no clock moves it on.
+    for (var i = 0; i < 100; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(bar().progress, 0);
+    expect(find.text(caption), findsOneWidget);
+
+    clip.tick(const Duration(milliseconds: 2500));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(bar().progress, closeTo(0.5, 0.001));
+
+    // The clip ends (the player reports its full length): the next comes.
+    clip.tick(const Duration(seconds: 5));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text(caption), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 }

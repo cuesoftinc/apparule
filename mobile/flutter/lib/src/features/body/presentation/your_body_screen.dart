@@ -146,7 +146,8 @@ class _YourBodyScreenState extends ConsumerState<YourBodyScreen> {
       loading: () => FitScreenFrame(
         header: _header(context, withRetake: false, withEyebrow: false),
         bottom: const FitBone(height: 48, radius: 12),
-        children: <Widget>[_YourBodyBones(drawStage: viewsServed)],
+        // A built body has a model (the live body), so the stage stands.
+        children: const <Widget>[_YourBodyBones(drawStage: true)],
       ),
       error: (error, stackTrace) => FitScreenFrame(
         header: _header(context, withRetake: false, withEyebrow: false),
@@ -180,7 +181,10 @@ class _YourBodyScreenState extends ConsumerState<YourBodyScreen> {
                 )
               : null,
           children: <Widget>[
-            if (viewsServed && profile.hasViews)
+            // The live body needs no rendered views: it stands wherever the
+            // body has a model, as on the Measure tab; the renders alone wait
+            // for the server to serve them.
+            if (profile.modelUrl != null || (viewsServed && profile.hasViews))
               FitStageBlock(
                 alignment: context.windowClass.isCompact
                     ? Alignment.center
@@ -198,11 +202,19 @@ class _YourBodyScreenState extends ConsumerState<YourBodyScreen> {
               if (widget.photos.isNotEmpty) _BuiltFrom(photos: widget.photos),
             ],
             if (_viewerFailed)
-              _ViewerFailedNote(
-                onRetry: () => setState(() {
-                  _viewerFailed = false;
-                  _viewerAttempt++;
-                }),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpaceTokens.s20,
+                  AppSpaceTokens.s12,
+                  AppSpaceTokens.s20,
+                  0,
+                ),
+                child: ViewerFailed(
+                  onRetry: () => setState(() {
+                    _viewerFailed = false;
+                    _viewerAttempt++;
+                  }),
+                ),
               ),
             _KeyMeasurements(body: profile),
             _AccuracyNote(body: profile),
@@ -403,46 +415,6 @@ class _AccuracyNote extends StatelessWidget {
   }
 }
 
-class _ViewerFailedNote extends StatelessWidget {
-  const _ViewerFailedNote({required this.onRetry});
-
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final typography = theme.extension<AppTypography>()!;
-    final l10n = context.l10n;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpaceTokens.s20,
-        AppSpaceTokens.s12,
-        AppSpaceTokens.s20,
-        0,
-      ),
-      child: Row(
-        children: <Widget>[
-          Expanded(
-            child: Text(
-              l10n.yourBodyViewerFailed,
-              style: typography.caption.copyWith(color: colors.textSecondary),
-            ),
-          ),
-          ButtonTouchTarget(
-            child: Button(
-              label: l10n.yourBodyViewerRetry,
-              kind: ButtonKind.ghost,
-              size: ButtonSize.sm,
-              onPressed: onRetry,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// The loading layout: the stage card (or, where the server serves no body
 /// views, the region stats), the three key measurements and the accuracy
 /// line, in the places the loaded screen puts them.
@@ -614,24 +586,11 @@ class _YourBodyBandState extends ConsumerState<YourBodyBand> {
           style: type.caption.copyWith(color: colors.textSecondary),
         ),
         if (_viewerFailed)
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: Text(
-                  l10n.yourBodyViewerFailed,
-                  style: type.caption.copyWith(color: colors.textSecondary),
-                ),
-              ),
-              Button(
-                label: l10n.yourBodyViewerRetry,
-                kind: ButtonKind.ghost,
-                size: ButtonSize.sm,
-                onPressed: () => setState(() {
-                  _viewerFailed = false;
-                  _viewerAttempt++;
-                }),
-              ),
-            ],
+          ViewerFailed(
+            onRetry: () => setState(() {
+              _viewerFailed = false;
+              _viewerAttempt++;
+            }),
           ),
         const SizedBox(height: AppSpaceTokens.s4),
         ConstrainedBox(

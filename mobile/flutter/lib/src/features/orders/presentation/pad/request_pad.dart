@@ -162,12 +162,6 @@ class PadSnapshotStep extends StatelessWidget {
           '${l10n.requestSnapshotMeta(session.measurements.length, preview)}';
     }
 
-    AppBadgeKind badgeOf(StatusPillValue value) => switch (value) {
-      StatusPillValue.fresh => AppBadgeKind.active,
-      StatusPillValue.aging => AppBadgeKind.tight,
-      _ => AppBadgeKind.rejected,
-    };
-
     return ListView(
       padding: _stepPadding,
       children: <Widget>[
@@ -190,7 +184,8 @@ class PadSnapshotStep extends StatelessWidget {
               detail: detailOf(session),
               trailing: AppBadge(
                 label: freshnessOf(session, now).label(context.l10n),
-                kind: badgeOf(freshnessOf(session, now)),
+                kind: freshnessBadgeOf(freshnessOf(session, now)),
+                icon: freshnessIconOf(freshnessOf(session, now)),
               ),
               selected: session.id == selectedId,
               onChanged: (_) => onSelect(session.id),
@@ -661,3 +656,38 @@ class PadSnapshotError extends StatelessWidget {
     );
   }
 }
+
+/// The badge tone of a snapshot's freshness on the request's first step.
+AppBadgeKind freshnessBadgeOf(StatusPillValue value) => switch (value) {
+  StatusPillValue.fresh => AppBadgeKind.fitsYou,
+  StatusPillValue.aging => AppBadgeKind.tight,
+  StatusPillValue.stale ||
+  StatusPillValue.requested ||
+  StatusPillValue.quoted ||
+  StatusPillValue.paid ||
+  StatusPillValue.inProgress ||
+  StatusPillValue.shipped ||
+  StatusPillValue.delivered ||
+  StatusPillValue.refunded ||
+  StatusPillValue.declined ||
+  StatusPillValue.disputed ||
+  StatusPillValue.cancelled => AppBadgeKind.rejected,
+};
+
+/// The glyph of a snapshot's freshness badge (the campaign Active play
+/// glyph does not mean fresh).
+IconData freshnessIconOf(StatusPillValue value) => switch (value) {
+  StatusPillValue.fresh => AppIcons.circleCheck,
+  StatusPillValue.aging => AppIcons.clock,
+  StatusPillValue.stale ||
+  StatusPillValue.requested ||
+  StatusPillValue.quoted ||
+  StatusPillValue.paid ||
+  StatusPillValue.inProgress ||
+  StatusPillValue.shipped ||
+  StatusPillValue.delivered ||
+  StatusPillValue.refunded ||
+  StatusPillValue.declined ||
+  StatusPillValue.disputed ||
+  StatusPillValue.cancelled => AppIcons.alert,
+};

@@ -12,7 +12,7 @@ import {
   KEPT_NOTE,
   WITHDRAW_NOTE,
 } from "./account-deletion";
-import { APP_DELETE_ACCOUNT_URL } from "./support";
+import { APP_DELETE_ACCOUNT_URL, DELETE_ACCOUNT_PATH } from "./support";
 
 const REPO = resolve(__dirname, "../../..");
 const read = (path: string) => readFileSync(join(REPO, path), "utf8");
@@ -317,8 +317,9 @@ describe("what deletion removes and keeps", () => {
     expect(screen).toContain("l10n.deleteAccountKeptLabel");
     expect(screen).toContain("l10n.deleteAccountRetentionNote");
     expect(screen).toContain("open(kDeleteAccountKeptUrl)");
+    expect(APP_DELETE_ACCOUNT_URL).toBe("https://apparule.com/delete-account");
     expect(read("mobile/flutter/lib/src/core/support_link.dart")).toContain(
-      `const String kDeleteAccountKeptUrl =\n    '${APP_DELETE_ACCOUNT_URL}#${KEPT_ANCHOR}';`,
+      `const String kDeleteAccountKeptUrl =\n    '$kPublicOrigin${DELETE_ACCOUNT_PATH}#${KEPT_ANCHOR}';`,
     );
     expect(arb("deleteAccountKeptLabel")).toBe("What Is Kept");
     expect(arb("deleteAccountKeptLink")).toBe("Read the Account Deletion Page");

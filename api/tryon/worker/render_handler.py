@@ -3,7 +3,8 @@
 Purpose try_on puts a post's garment on them; purpose portrait puts the stock fitted base clothing on their own photo.
 
 The shopper's picture and the garment picture are read into memory and handed to the provider; the picture that comes back goes to
-`<env prefix>/media/tryon-render/<account id>/<job id>.jpg`. Nothing of the shopper is written to disk and no key, url or provider key is logged. The reasons sent are the
+`<env prefix>/media/tryon-render/<account id>/<job id>.jpg`, a portrait cut out of its backdrop as `.png` (one that cannot be cut out fails;
+its opaque picture is never stored). Nothing of the shopper is written to disk and no key, url or provider key is logged. The reasons sent are the
 messages of `RenderError` or fixed sentences, never an exception's own text. A rendered picture waits in memory until it is uploaded, so a store fault
 never pays the provider twice; a result already in the store is only republished.
 """
@@ -36,10 +37,19 @@ NETWORK = "The render service connection failed."
 TOO_LONG = "The picture took too long to make."
 MISSING = "A picture for this look was not found."
 NO_LOOK = "Your body look is not set yet."
+CUT_OUT = "The picture could not be finished; try again."  # never transient: the paid render is not asked for twice in one job
 KEEP_RENDERED = 8
 BASE_CLOTHING = Path(__file__).resolve().parents[1] / "assets" / "base-clothing"
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
-PORTRAIT_CATEGORY = {"female": "one-pieces", "male": "auto"}  # the provider's garment category of the stock picture
+# The Measure portrait's stock base clothing for each wearer: `assets/base-clothing/<wearer>.jpg`, the provider's category for it, and its own
+# provider settings. Each stock picture is one outfit laid flat, top above bottom, so it goes as one-pieces (two garments side by side were drawn as
+# a dress: a folded tee beside loose shorts for men, a bodysuit beside leggings for women). Female is the bodysuit with the leggings over its waist;
+# male a fitted crew-neck tee above fitted shorts, and FASHN takes the man's own clothes off first, or a trouser leg stays under the shorts.
+# Changing a picture or a setting here also bumps `portraitClothing` in api/common, so old portraits are drawn again.
+PORTRAIT_CLOTHING = {
+    "female": {"category": "one-pieces", "options": None},
+    "male": {"category": "one-pieces", "options": {"segmentation_free": False}},
+}
 
 
 def render_result(job: dict, status: str, image_key: str | None = None, reason: str | None = None) -> dict:
@@ -49,9 +59,10 @@ def render_result(job: dict, status: str, image_key: str | None = None, reason: 
 class _Guard:
     """Wraps the provider and the picture callables: a RenderError passes through with its message, anything else is logged by type and becomes a fixed sentence."""
 
-    def __init__(self, provider, job_id: str, category: str | None = None):
+    def __init__(self, provider, job_id: str, category: str | None = None, options: dict | None = None):
         self._provider = provider
         self._category = category
+        self._options = options
         self._job_id = job_id
         self.messages: set[str] = set()
         self.name = provider.name
@@ -75,6 +86,8 @@ class _Guard:
             raise RenderError(GENERIC) from None
 
     def render(self, person: bytes, garment: bytes, category: str = "auto", hints: dict | None = None) -> bytes:
+        if self._options:
+            return self.call(lambda *a: self._provider.render(*a, options=self._options), person, garment, self._category or category, hints)
         return self.call(self._provider.render, person, garment, self._category or category, hints)
 
 
@@ -172,8 +185,8 @@ class RenderHandler:
             prefix = self._environment.strip("/") if data["purpose"] == "portrait" else media_prefix([data["garment_image_key"]], self._environment)
             if not prefix:
                 raise JobRefused("The picture is outside this environment.")
-            if data["purpose"] == "portrait" and data["person"]["kind"] != "photo":
-                raise JobRefused("The request was not valid.")  # a portrait is drawn from a photo, never a body
+            if data["purpose"] == "portrait" and (data["person"]["kind"] != "photo" or data.get("wearer") not in PORTRAIT_CLOTHING):
+                raise JobRefused("The request was not valid.")  # a portrait is drawn from a photo, never a body, in the clothing of a known wearer
             if data["person"]["kind"] == "body" and not _usable_look(data.get("look")):
                 raise JobRefused(NO_LOOK)  # a drawn body without the shopper's look would be someone else
             person = data["person"]
@@ -273,6 +286,18 @@ class RenderHandler:
         self._remember(self._rendered, job_id, picture)
         return None
 
+    def _portrait_cut_out(self, picture: bytes, job_id: str) -> tuple[bytes | None, str | None]:
+        """The portrait cut out of its backdrop, tried twice. The provider's own picture is never stored in its place: it shows the room behind the
+        person, so a portrait that cannot be cut out fails and the app offers Try Again (a new job)."""
+        for attempt in (1, 2):
+            cut = self._cut_out(picture)
+            if cut is not None and cut.startswith(PNG_MAGIC):
+                return cut, None
+            if attempt == 1:
+                log.warning("portrait cut-out failed; trying once more", extra={"job_id": job_id})
+        log.error("portrait cut-out failed twice; nothing stored", extra={"job_id": job_id})
+        return None, CUT_OUT
+
     def _stock_picture(self, wearer: str, job_id: str) -> bytes | None:
         """The stock fitted base clothing picture for a portrait: `<TRYON_BASE_CLOTHING_DIR>/<wearer>.jpg`."""
         path = self._base_clothing / f"{wearer}.jpg"
@@ -298,7 +323,8 @@ class RenderHandler:
 
         from tryon import render
 
-        guard = _Guard(self._provider, data["job_id"], PORTRAIT_CATEGORY[data["wearer"]] if data["purpose"] == "portrait" else None)
+        clothing = PORTRAIT_CLOTHING[data["wearer"]] if data["purpose"] == "portrait" else {"category": None, "options": None}
+        guard = _Guard(self._provider, data["job_id"], clothing["category"], clothing["options"])
         ports = _Ports(data["person"]["key"], person)
 
         def garment_image(job: dict) -> bytes:
@@ -308,7 +334,7 @@ class RenderHandler:
         result = render.handle_render(data, ports, guard, lambda job: guard.call(garment_image, job), lambda job: guard.call(self._person_body, job), look_hints)
         if result["status"] == "ready" and ports.picture is not None:
             if data["purpose"] == "portrait":
-                return self._cut_out(ports.picture) or ports.picture, None
+                return self._portrait_cut_out(ports.picture, data["job_id"])
             return ports.picture, None
         reason = result.get("reason")
         return None, reason if reason in guard.messages else GENERIC
