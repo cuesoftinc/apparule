@@ -16,8 +16,8 @@ class ReviewFlowEnv {
     this.beat = const Duration(milliseconds: 1800),
     this.keyDelay = const Duration(milliseconds: 90),
     this.codeWait = const Duration(minutes: 6),
-    this.hostCodeWait = const Duration(seconds: 20),
     this.ownerWait = const Duration(minutes: 3),
+    this.mirrored = false,
   });
 
   final String newEmail;
@@ -27,12 +27,12 @@ class ReviewFlowEnv {
   /// How long a code may take: an emailed one, or the owner typing it.
   final Duration codeWait;
 
-  /// How long the review code may take to arrive from the host driver before
-  /// the owner is asked to type it (the address always comes first).
-  final Duration hostCodeWait;
-
   /// How long the owner has for a system prompt (camera access).
   final Duration ownerWait;
+
+  /// Whether the phone is shown through iPhone Mirroring, where apps cannot
+  /// use the iPhone camera: the camera scene is then noted, not required.
+  final bool mirrored;
 }
 
 const PatrolTesterConfig reviewConfig = PatrolTesterConfig(
@@ -97,6 +97,34 @@ void step(String name) {
   final s = (_clock.elapsedMilliseconds / 1000).toStringAsFixed(1);
   // ignore: avoid_print, the host reads these lines to time the recording.
   print('STEP $s $name');
+}
+
+final List<String> _missing = <String>[];
+
+/// Records [scene] as not shown when [shown] is false, printing what the
+/// screen shows instead, and answers [shown].
+bool need(String scene, {required bool shown}) {
+  if (shown) return true;
+  _missing.add(scene);
+  final texts = <String>{
+    for (final e in find.byType(Text).hitTestable().evaluate())
+      if ((e.widget as Text).data case final String t when t.trim().isNotEmpty)
+        t.trim(),
+  };
+  // ignore: avoid_print, the host reads these lines.
+  print('MISSING $scene; the screen shows: ${texts.take(25).join(' | ')}');
+  return false;
+}
+
+/// Fails the run, after it has played to the end, when a scene Apple asked
+/// to see was not shown, so a video without it is never uploaded.
+void failOnMissingScenes() {
+  if (_missing.isEmpty) return;
+  // ignore: avoid_print, the host reads these lines.
+  print('MISSING SCENES: ${_missing.join(', ')}');
+  final missing = List<String>.of(_missing);
+  _missing.clear();
+  throw TestFailure('The recording did not show: ${missing.join(', ')}');
 }
 
 /// Asks the owner to act on the phone: the host script turns `OWNER <what>`
@@ -304,15 +332,10 @@ Future<void> enterCode(
   await pause($, env, 0.8);
 }
 
-/// The review account's code: from the host driver when it hands one over
-/// within [ReviewFlowEnv.hostCodeWait], otherwise typed by the owner.
-Future<void> reviewCode(PatrolTester $, ReviewFlowEnv env) async {
-  final watch = Stopwatch()..start();
-  while (_reviewCode.isEmpty && watch.elapsed < env.hostCodeWait) {
-    await $.tester.pump(const Duration(milliseconds: 200));
-  }
-  await enterCode($, env, code: _reviewCode);
-}
+/// The review account's code: typed from what the host driver handed over
+/// with the address, or, when it sent none, by the owner on the phone.
+Future<void> reviewCode(PatrolTester $, ReviewFlowEnv env) =>
+    enterCode($, env, code: _reviewCode);
 
 /// An emailed code for [ReviewFlowEnv.newEmail]: whichever comes first, the
 /// host writing it to `REVIEW_CODE_FILE` or the owner typing it on the phone.
@@ -401,7 +424,10 @@ Future<void> walkAccountDeletion(
   required bool confirm,
   required String signedInAs,
 }) async {
-  if (confirm && (signedInAs.isEmpty || signedInAs == reviewEmail)) {
+  if (confirm &&
+      (signedInAs.isEmpty ||
+          signedInAs.trim().toLowerCase() ==
+              reviewEmail.trim().toLowerCase())) {
     throw StateError('The recording never deletes the review account.');
   }
   await openSettings($, env);
@@ -444,8 +470,18 @@ Future<void> unblockAccounts(PatrolTester $, ReviewFlowEnv env) async {
   await tapText($, env, 'Blocked Accounts');
   await pause($, env, 2);
   step('unblock: unblock');
-  await maybeTapText($, env, 'Unblock');
-  await pause($, env, 2);
+  for (var i = 0; i < 5 && await maybeTapText($, env, 'Unblock'); i++) {
+    await pause($, env, 2);
+  }
+  final empty = await exists($, find.text('No blocked accounts'));
+  if (!need('unblock: no blocked accounts left', shown: empty)) {
+    // ignore: avoid_print, the host reads these lines.
+    print(
+      'CLEANUP NEEDED: run tool/review_recording.sh with '
+      'TARGET=integration_test/app_review_cleanup_test.dart CAPTURE=none',
+    );
+  }
+  await pause($, env);
   await backToTabs($, env);
 }
 
@@ -516,7 +552,7 @@ Future<void> reportAndBlock(PatrolTester $, ReviewFlowEnv env) async {
   await pause($, env, 1.5);
   step('5 block: from the report');
   final block = find.textContaining(RegExp('^Block ')).hitTestable();
-  if (await exists($, block)) {
+  if (need('block from the report', shown: await exists($, block))) {
     final name = (block.first.evaluate().first.widget as Text).data;
     // ignore: avoid_print, the host reads these lines.
     print('BLOCKING $name');
@@ -539,32 +575,47 @@ Future<void> measureWithCamera(PatrolTester $, ReviewFlowEnv env) async {
   await tapLabel($, env, 'Measure');
   await pause($, env, 3);
   step('6 measure: start capture');
-  final start =
-      await maybeTapText($, env, 'Measure Again') ||
-      await maybeTapText($, env, 'Measure Now');
-  if (!start) {
+  if (await maybeTapText($, env, 'Measure Again')) {
+    // Measured before: a sheet offers the camera or typing them in.
+    await maybeTapText($, env, 'Use your camera');
+  } else if (!await maybeTapText($, env, 'Measure Now')) {
+    need('measure: a way into the camera', shown: false);
     await backToTabs($, env);
     return;
   }
   await pause($, env);
   // A first scan asks which measurement template to use.
-  if (await exists(
+  if (await maybeTapText(
     $,
-    find.text('Start Capture').hitTestable(),
-    const Duration(seconds: 3),
+    env,
+    'Women\u2019s Measurements',
+    wait: const Duration(seconds: 3),
   )) {
-    step('6 measure: guide');
-  } else if (find.text('Continue').hitTestable().evaluate().isNotEmpty) {
-    await tapText($, env, 'Continue');
     await pause($, env);
   }
-  for (var i = 0; i < 6 && await maybeTapText($, env, 'Next'); i++) {
+  step('6 measure: guide');
+  for (var i = 0; i < 6; i++) {
+    if (await maybeTapText(
+      $,
+      env,
+      'Start Capture',
+      wait: const Duration(seconds: 2),
+    )) {
+      break;
+    }
+    if (!await maybeTapText($, env, 'Next', wait: const Duration(seconds: 2))) {
+      break;
+    }
     await pause($, env);
   }
-  await maybeTapText($, env, 'Start Capture');
   step('6 measure: camera permission');
   owner('ALLOW_CAMERA');
-  if (await exists($, find.bySemanticsLabel('Take Photo'), env.ownerWait)) {
+  final shutter = find.bySemanticsLabel(RegExp('^Take Photo'));
+  final live = await exists($, shutter, env.ownerWait);
+  if (!live && env.mirrored) {
+    // ignore: avoid_print, the host reads these lines.
+    print('NOTE no live camera: iPhone Mirroring blocks the camera');
+  } else if (need('measure: live camera', shown: live)) {
     step('6 measure: live camera');
     await pause($, env, 4);
   }
@@ -579,10 +630,31 @@ Future<void> tryOnAndOrder(PatrolTester $, ReviewFlowEnv env) async {
   await backToTabs($, env);
   await tapLabel($, env, 'Reels');
   await pause($, env, 2);
-  if (!await maybeTapText($, env, 'Try On')) return;
+  final pill = find.text('Try On').hitTestable();
+  for (
+    var i = 0;
+    i < 8 && !await exists($, pill, const Duration(seconds: 2));
+    i++
+  ) {
+    await scrollDown($, env, by: 700);
+  }
+  if (!need('try on', shown: pill.evaluate().isNotEmpty)) {
+    await backToTabs($, env);
+    return;
+  }
+  await tapText($, env, 'Try On');
   await pause($, env, 4);
   step('7 order this');
-  if (await maybeTapText($, env, 'Order This')) {
+  final order = find.text('Order This');
+  final orderShown = await exists($, order, const Duration(seconds: 8));
+  if (orderShown) {
+    // Below the picture on the photo layout: scroll it into view first.
+    await $.tester.ensureVisible(order.first);
+    await pause($, env);
+    await $.tester.tap(order.first);
+    await $.pump(const Duration(milliseconds: 400));
+  }
+  if (need('order this', shown: orderShown)) {
     await pause($, env, 2);
     for (var i = 0; i < 4; i++) {
       if (find.text('Submit Request').evaluate().isNotEmpty) break;
@@ -616,6 +688,7 @@ Future<void> runReviewFlow(PatrolTester $, ReviewFlowEnv env) async {
   await signOut($, env);
   if (env.newEmail.isEmpty) {
     step('done');
+    failOnMissingScenes();
     return;
   }
   step('10 register: new account');
@@ -630,4 +703,5 @@ Future<void> runReviewFlow(PatrolTester $, ReviewFlowEnv env) async {
     signedInAs: env.newEmail,
   );
   step('done');
+  failOnMissingScenes();
 }

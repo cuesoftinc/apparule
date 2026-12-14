@@ -7,13 +7,17 @@
 # and the driver hands both to the app. CODE_MODE=owner, or no code readable, pauses at the code screen and asks
 # the owner to type it on the phone. [new-email] adds registering and deleting a throwaway account at the end; its
 # emailed code is typed on the phone, or written to $REVIEW_CODE_FILE.
-# CAPTURE=mirror (default) records the iPhone Mirroring window; CAPTURE=usb records the wired iPhone's screen; none.
+# CAPTURE=usb (default) records the wired, unlocked iPhone's screen, and the owner taps and types on the phone itself.
+# CAPTURE=mirror records the iPhone Mirroring window instead; Apple blocks the iPhone camera while mirroring, so the
+# camera scene is then noted, not shown. CAPTURE=none records nothing (the cleanup run).
 # The run uninstalls io.cuesoft.apparule from the phone first, so it starts from a first launch.
 set -eu
+[ -n "${2:-}" ] && OUT=${2:a}
 cd "$(dirname "$0")/.."
 export PATH=$HOME/fvm/versions/3.44.7/bin:$PATH
-DEVICE=${1:?device udid}; OUT=${2:?out.mp4}; NEW_EMAIL=${3:-}
-CAPTURE=${CAPTURE:-mirror}
+DEVICE=${1:?device udid}; OUT=${OUT:?out.mp4}; NEW_EMAIL=${3:-}
+CAPTURE=${CAPTURE:-usb}
+WHERE="on the phone"; [ "$CAPTURE" = mirror ] && WHERE="in the iPhone Mirroring window"
 TARGET=${TARGET:-integration_test/app_review_recording_test.dart}
 export REVIEW_CODE_FILE=${REVIEW_CODE_FILE:-$HOME/work/apple-recording/code.txt}
 mkdir -p "$(dirname "$REVIEW_CODE_FILE")" "$(dirname "$OUT")"
@@ -23,6 +27,7 @@ command -v ffmpeg >/dev/null || [ "$CAPTURE" != mirror ] || { echo "ffmpeg is no
 [ -f env/prod.json ] || tool/store/write_prod_env.sh
 REVIEW_EMAIL=$(doppler secrets get REVIEW_SIGNIN_EMAIL -p apparule -c prd --plain 2>/dev/null) || REVIEW_EMAIL=""
 [ -n "$REVIEW_EMAIL" ] || { echo "REVIEW_SIGNIN_EMAIL is not readable from Doppler apparule/prd"; exit 2; }
+[ "${NEW_EMAIL:l}" != "${REVIEW_EMAIL:l}" ] || { echo "new-email must not be the review account: the run deletes it"; exit 2; }
 CODE=""
 if [ "${CODE_MODE:-doppler}" != owner ]; then
   CODE=$(doppler secrets get REVIEW_SIGNIN_CODE -p apparule -c prd --plain 2>/dev/null) || CODE=""
@@ -44,10 +49,11 @@ caffeinate -dimsu & CAFF=$!
 # The owner's prompts: the test prints OWNER/STEP/SKIP lines; this turns them into what to do on the phone.
 prompts() { while IFS= read -r line; do
   case $line in
-    *"OWNER ENTER_CODE"*) print -P "%B>>> Owner: enter the code on the phone%b" ;;
+    *"OWNER ENTER_CODE"*) print -P "%B>>> Owner: enter the code on the phone (type it $WHERE)%b" ;;
     *"OWNER CODE_DONE"*) echo "    code entered, continuing" ;;
-    *"OWNER ALLOW_CAMERA"*) print -P "%B>>> Owner: if the camera prompt shows, tap Allow on the phone%b" ;;
+    *"OWNER ALLOW_CAMERA"*) print -P "%B>>> Owner: if the camera prompt shows, tap Allow $WHERE%b" ;;
     *"WAITING_FOR_CODE"*) echo "    (or write the emailed code to $REVIEW_CODE_FILE)" ;;
+    *MISSING*|*CLEANUP*|*NOTE*) print -P "%B$line%b" ;;
     *STEP*|*SKIP*|*BLOCKING*|*"All tests passed"*|*"Failure Details"*|*EXCEPTION*) echo "$line" ;;
   esac
 done; }
@@ -55,6 +61,7 @@ tail -n 0 -F "$LOG" 2>/dev/null > >(prompts) & WATCH=$!
 
 DEFINES=(--dart-define-from-file=env/prod.json)
 [ -n "$NEW_EMAIL" ] && DEFINES+=("--dart-define=NEW_EMAIL=$NEW_EMAIL")
+[ "$CAPTURE" = mirror ] && DEFINES+=(--dart-define=REVIEW_MIRRORED=true)
 DEFINES+=(${=EXTRA_DEFINES:-})
 REVIEW_SIGNIN_EMAIL=$REVIEW_EMAIL REVIEW_SIGNIN_CODE=$CODE flutter drive --profile --flavor prod -d "$DEVICE" \
   --driver=test_driver/app_review_driver.dart --target="$TARGET" "${DEFINES[@]}" >> "$LOG" 2>&1 & RUN=$!

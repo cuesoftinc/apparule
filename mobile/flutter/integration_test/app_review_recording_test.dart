@@ -18,6 +18,9 @@ import 'helpers/review_flow.dart';
 /// time, or the owner types the code on the phone.
 const String _newEmail = String.fromEnvironment('NEW_EMAIL');
 
+/// Set by the script when it records through iPhone Mirroring.
+const bool _mirrored = bool.fromEnvironment('REVIEW_MIRRORED');
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   registerReviewExtensions();
@@ -26,8 +29,12 @@ void main() {
     'App Review flow on the production API',
     config: reviewConfig,
     ($) async {
-      // ignore: avoid_redundant_argument_values, NEW_EMAIL is set per run.
-      const env = ReviewFlowEnv(newEmail: _newEmail);
+      const env = ReviewFlowEnv(
+        // ignore: avoid_redundant_argument_values, NEW_EMAIL is set per run.
+        newEmail: _newEmail,
+        // ignore: avoid_redundant_argument_values, set per run.
+        mirrored: _mirrored,
+      );
       // A reinstall keeps the iOS keychain, so start from a first launch.
       final semantics = $.tester.ensureSemantics();
       await const FlutterSecureStorage().deleteAll();
