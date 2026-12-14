@@ -26,6 +26,60 @@ enum BodyViewAngle {
   };
 }
 
+/// How long a 3D view may take to draw its body before it reads as failed: a
+/// page that never answers must not leave a skeleton (or "Fitting to your
+/// body") standing for ever.
+const Duration kViewerLoadTimeout = Duration(seconds: 60);
+
+/// The one failed state of every 3D view (the Measure tab, Your Body, the
+/// Vault band and Try On): why it could not be shown, and Retry, where the
+/// body would stand. Nothing is ever drawn over it.
+class ViewerFailed extends StatelessWidget {
+  const ViewerFailed({required this.onRetry, this.message, super.key});
+
+  final VoidCallback onRetry;
+
+  /// Defaults to "The 3D body could not be shown on this device."
+  final String? message;
+
+  @override
+  Widget build(BuildContext context) => AppBanner(
+    message: message ?? context.l10n.yourBodyViewerFailed,
+    tone: BannerTone.warn,
+    actionLabel: context.l10n.yourBodyViewerRetry,
+    onAction: onRetry,
+  );
+}
+
+/// The load clock every 3D view runs: [watchLoad] when its surface starts,
+/// [stopWatch] when the surface says loaded or failed. A surface that says
+/// neither within [kViewerLoadTimeout] is reported (with its reason) and
+/// treated as failed.
+mixin ViewerLoadWatch<T extends StatefulWidget> on State<T> {
+  Timer? _loadWatch;
+
+  void watchLoad(VoidCallback onTimeout) {
+    _loadWatch?.cancel();
+    _loadWatch = Timer(kViewerLoadTimeout, () {
+      _loadWatch = null;
+      if (!mounted) return;
+      reportGlbFailure('timeout ${kViewerLoadTimeout.inSeconds}s');
+      onTimeout();
+    });
+  }
+
+  void stopWatch() {
+    _loadWatch?.cancel();
+    _loadWatch = null;
+  }
+
+  @override
+  void dispose() {
+    _loadWatch?.cancel();
+    super.dispose();
+  }
+}
+
 /// Poly Haven "Studio Small 09" (CC0), 1k; the HDRI the web viewer and the
 /// review renders light the body with.
 const String kBodyViewerHdriUrl =
@@ -280,10 +334,21 @@ class BodyViewer3D extends StatefulWidget {
   State<BodyViewer3D> createState() => _BodyViewer3DState();
 }
 
-class _BodyViewer3DState extends State<BodyViewer3D> {
+class _BodyViewer3DState extends State<BodyViewer3D> with ViewerLoadWatch {
   bool _loaded = false;
   bool _failed = false;
   int _attempt = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    watchLoad(_fail);
+  }
+
+  void _fail() {
+    stopWatch();
+    if (mounted) setState(() => _failed = true);
+  }
 
   void _retry() {
     setState(() {
@@ -291,18 +356,12 @@ class _BodyViewer3DState extends State<BodyViewer3D> {
       _loaded = false;
       _attempt++;
     });
+    watchLoad(_fail);
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_failed) {
-      return AppBanner(
-        message: context.l10n.yourBodyViewerFailed,
-        tone: BannerTone.warn,
-        actionLabel: context.l10n.yourBodyViewerRetry,
-        onAction: _retry,
-      );
-    }
+    if (_failed) return ViewerFailed(onRetry: _retry);
 
     return SizedBox(
       height: widget.height,
@@ -321,11 +380,10 @@ class _BodyViewer3DState extends State<BodyViewer3D> {
                 reduceMotion: MediaQuery.disableAnimationsOf(context),
                 onMoved: widget.onMoved,
                 onLoaded: () {
+                  stopWatch();
                   if (mounted) setState(() => _loaded = true);
                 },
-                onFailed: () {
-                  if (mounted) setState(() => _failed = true);
-                },
+                onFailed: _fail,
               ),
             ),
           ),

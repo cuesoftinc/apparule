@@ -356,6 +356,27 @@ void main() {
     }
     expect(found, isEmpty, reason: 'wrap ModelViewer in LocalGlb(builder:)');
   });
+
+  test('every 3D view times its load and fails with ViewerFailed', () {
+    // Try On sat on "Fitting to your body", the Vault stood blank and the
+    // Measure rings stood over a banner: one failed state, one load clock.
+    final found = <String>[];
+    final spec = RegExp(r'\b(?:BodyViewerSurfaceSpec|TryOnStageSurfaceSpec)\(');
+    for (final file in _libFiles()) {
+      final s = file.readAsStringSync();
+      if (!spec.hasMatch(s)) continue;
+      final banner =
+          s.contains('AppBanner(') && !s.contains('class ViewerFailed');
+      if (!s.contains('with ViewerLoadWatch') || banner) {
+        found.add(_rel(file));
+      }
+    }
+    expect(
+      found,
+      isEmpty,
+      reason: 'mix in ViewerLoadWatch and show ViewerFailed, not an AppBanner',
+    );
+  });
 }
 
 void _expectNoClass(RegExp pattern, String reason) {

@@ -22,10 +22,6 @@ final FutureProvider<BodyRenders> measureRendersProvider =
       return body?.renders ?? BodyRenders.none;
     });
 
-/// The figure's width as a fraction of its height (the Figma cut-out is
-/// 268 by 424).
-const double kMeasureFigureAspect = 268 / 424;
-
 /// The room round the figure inside its stage, above and below.
 const double kMeasureFigureInset = 12;
 
@@ -195,27 +191,19 @@ class MeasureBodyStage extends StatelessWidget {
           120.0,
           double.infinity,
         );
-        final figureWidth = (figureHeight * kMeasureFigureAspect).clamp(
-          0.0,
-          box.maxWidth,
-        );
         final photo = portrait.shownTab == TryOnTab.photo;
         final front = angle == BodyViewAngle.front;
         final render = photo ? _renderFor(angle) : null;
         // The rings ride in the viewer's own overlay slot, so they show only
         // over a drawn picture or a loaded body: never over a skeleton, an
         // error or the empty state.
-        final ringsOverlay = Center(
-          child: SizedBox(
-            width: figureWidth,
-            height: figureHeight,
-            child: MeasureRings(
-              entries: rings,
-              selected: selected,
-              onSelect: onSelect,
-              allPills: allPills,
-            ),
-          ),
+        // They fill the view they ride on (the 3D stage, or the portrait's
+        // card), so a pill stays inside it.
+        final ringsOverlay = MeasureRings(
+          entries: rings,
+          selected: selected,
+          onSelect: onSelect,
+          allPills: allPills,
         );
         final Widget body;
         if (portrait.checking) {

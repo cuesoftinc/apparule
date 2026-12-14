@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/value_pill.dart';
 import 'package:apparule/src/features/measurements/presentation/measure_marks.dart';
@@ -12,8 +14,9 @@ typedef RingEntry = ({String name, String label, String value});
 /// value pill. [allPills] puts a pill on every ring end (the iPad body).
 /// Tapping a ring or its pill calls [onSelect].
 ///
-/// It fills the figure's own rectangle: the fractions of [kRingMarks] are of
-/// its height.
+/// It fills the view the body stands in, centred on the figure: the fractions
+/// of [kRingMarks] are of its height. A pill sits right of its ring end and
+/// never crosses the view's edge: where it would, it sits left of the ring.
 class MeasureRings extends StatelessWidget {
   const MeasureRings({
     required this.entries,
@@ -118,14 +121,19 @@ class MeasureRings extends StatelessWidget {
               );
             }
             children.add(
-              Positioned(
-                left: end + 8,
-                top: y + thickness / 2 - 14.5,
-                child: AppValuePill(
-                  label: entry.label,
-                  value: entry.value,
-                  selected: on,
-                  onPressed: () => onSelect(entry.name),
+              Positioned.fill(
+                child: CustomSingleChildLayout(
+                  delegate: _PillPlacement(
+                    ringLeft: left,
+                    ringRight: end,
+                    centreY: y + thickness / 2,
+                  ),
+                  child: AppValuePill(
+                    label: entry.label,
+                    value: entry.value,
+                    selected: on,
+                    onPressed: () => onSelect(entry.name),
+                  ),
                 ),
               ),
             );
@@ -135,4 +143,40 @@ class MeasureRings extends StatelessWidget {
       },
     );
   }
+}
+
+/// A value pill beside its ring: right of the ring end, or left of the ring
+/// where the right would cross the view's edge, and inside the view always.
+class _PillPlacement extends SingleChildLayoutDelegate {
+  const _PillPlacement({
+    required this.ringLeft,
+    required this.ringRight,
+    required this.centreY,
+  });
+
+  static const double _gap = 8;
+
+  final double ringLeft;
+  final double ringRight;
+  final double centreY;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      constraints.loosen();
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    var x = ringRight + _gap;
+    if (x + childSize.width > size.width) {
+      x = ringLeft - _gap - childSize.width;
+    }
+    x = x.clamp(0, math.max(0, size.width - childSize.width)).toDouble();
+    return Offset(x, centreY - childSize.height / 2);
+  }
+
+  @override
+  bool shouldRelayout(_PillPlacement oldDelegate) =>
+      ringLeft != oldDelegate.ringLeft ||
+      ringRight != oldDelegate.ringRight ||
+      centreY != oldDelegate.centreY;
 }
