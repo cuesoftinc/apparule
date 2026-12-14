@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+
+- The private module token no longer lands in a Docker build layer; it reaches git through the environment of the one download command.
+
 ## [1.2.12] - 2026-12-13
 
 ### Added

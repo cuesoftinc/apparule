@@ -14,12 +14,15 @@ RUN apk add --no-cache git
 WORKDIR /app
 ENV GOPRIVATE=github.com/cuesoftinc/*
 COPY go.mod go.sum ./
-RUN --mount=type=secret,id=gh_token \
+# The token reaches git only through the environment of this one command, so no layer holds it.
+RUN --mount=type=secret,id=gh_token sh -c ' \
     if [ -f /run/secrets/gh_token ]; then \
-      git config --global url."https://x-access-token:$(cat /run/secrets/gh_token)@github.com/".insteadOf "https://github.com/"; \
-    fi && \
+      export GIT_CONFIG_COUNT=1 \
+        GIT_CONFIG_KEY_0="url.https://x-access-token:$(cat /run/secrets/gh_token)@github.com/.insteadOf" \
+        GIT_CONFIG_VALUE_0="https://github.com/"; \
+    fi; \
     go mod download && \
-    go install github.com/DataDog/orchestrion
+    go install github.com/DataDog/orchestrion'
 COPY . .
 RUN CGO_ENABLED=0 orchestrion go build -trimpath -ldflags="-s -w" -o /out/server ./cmd/server \
  && CGO_ENABLED=0 orchestrion go build -trimpath -ldflags="-s -w" -o /out/jobs ./cmd/jobs \
