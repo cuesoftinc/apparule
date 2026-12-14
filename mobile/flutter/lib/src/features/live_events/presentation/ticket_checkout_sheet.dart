@@ -30,8 +30,9 @@ const int maxTicketsPerOrder = 6;
 
 /// The buyer's sheet on an event: pick a tier and a quantity, see the total,
 /// then pay on the provider's page (a free tier is
-/// confirmed at once). Opens My Tickets from the done state. On iOS an online
-/// event's paid tiers are not listed ([sellsEventTicket]).
+/// confirmed at once). Opens My Tickets from the done state. On iOS the paid
+/// tiers of an online event, or of one whose stream is ticket-only, are not
+/// listed ([sellsEventTicket]).
 Future<void> showTicketCheckoutSheet(
   BuildContext context,
   Event event, {
@@ -82,10 +83,11 @@ class _TicketCheckoutBodyState extends ConsumerState<TicketCheckoutBody> {
   }
 
   /// Whether this app offers [tier] ([sellsEventTicket]): on iOS not a paid
-  /// tier of an online event.
+  /// tier of an online event or of one whose stream is ticket-only.
   bool _sells(TicketTier tier) => sellsEventTicket(
     online: widget.event.online,
     priceMinor: tier.priceMinor,
+    ticketOnlyStream: widget.event.ticketOnlyStream,
   );
 
   Widget _body(BuildContext context, List<TicketTier> all) {
@@ -101,7 +103,7 @@ class _TicketCheckoutBodyState extends ConsumerState<TicketCheckoutBody> {
         kind: StateMessageKind.empty,
         icon: AppIcons.ticket,
         title: l10n.ticketTitle,
-        body: l10n.ticketOnlineNotSold,
+        body: l10n.ticketNotSoldInApp,
       );
     }
     final open = <TicketTier>[

@@ -1639,7 +1639,7 @@
   "ticketFailedTitle": "Malipo hayajapokelewa",
   "ticketFailedBody": "Bado hatujapokea malipo yako. Jaribu tena.",
   "ticketSoldOutBody": "Hakuna tiketi za kutosha zilizobaki. Chagua chache zaidi.",
-  "ticketOnlineNotSold": "Tiketi za tukio hili la mtandaoni haziuzwi kwenye programu ya iOS.",
+  "ticketNotSoldInApp": "Tiketi za tukio hili haziuzwi kwenye programu ya iOS.",
   "ticketMineTitle": "Tiketi zangu",
   "ticketMineEmptyTitle": "Bado hakuna tiketi",
   "ticketMineEmptyBody": "Tiketi unazonunua huonekana hapa pamoja na misimbo yake.",

@@ -2,6 +2,7 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/live_events/data/live_scale_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
+import 'package:apparule/src/features/live_events/domain/live_scale.dart';
 import 'package:apparule/src/features/live_events/presentation/event_screen.dart';
 import 'package:apparule/src/features/live_events/presentation/live_viewer_screen.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
@@ -11,9 +12,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../helpers/pump_app.dart';
 import 'live_stubs.dart';
 
-// Apple guideline 3.1.1: a paid ticket to an online event opens the event's
-// in-app live stream, so the iOS app sells none. Free tickets, in-person
-// events (3.1.3(e)), Android and the web are unchanged.
+// Apple guideline 3.1.1: a paid ticket to an online event, or to any event
+// whose live stream is for ticket holders only, opens an in-app live stream,
+// so the iOS app sells none. Free tickets, in-person events with no
+// ticket-only stream (3.1.3(e)), Android and the web are unchanged.
 
 final TargetPlatformVariant _ios = TargetPlatformVariant.only(
   TargetPlatform.iOS,
@@ -22,8 +24,7 @@ final TargetPlatformVariant _android = TargetPlatformVariant.only(
   TargetPlatform.android,
 );
 
-const String _notSold =
-    'Tickets for this online event aren’t sold in the iOS app.';
+const String _notSold = 'Tickets for this event aren’t sold in the iOS app.';
 
 const SignedInViewer _shopper = SignedInViewer(
   id: 'acc-temi',
@@ -82,10 +83,17 @@ Future<void> _eventPage(
   required bool online,
   EventTicketing ticketing = _paid,
   StubEvents? events,
+  String? liveId,
+  LiveAccess? liveAccess,
 }) async {
   final stub = (events ?? StubEvents())
     ..list = <Event>[
-      event('evt-bridal-runway', online: online).copyWith(ticketing: ticketing),
+      event(
+        'evt-bridal-runway',
+        online: online,
+        liveId: liveId,
+        liveAccess: liveAccess,
+      ).copyWith(ticketing: ticketing),
     ];
   await _pump(tester, const EventScreen(id: 'evt-bridal-runway'), stub);
 }
@@ -105,11 +113,54 @@ void main() {
   );
 
   testWidgets(
-    'on iOS a paid in-person event still sells tickets',
+    'on iOS a paid in-person event with no stream still sells tickets',
     (tester) async {
       await _eventPage(tester, online: false);
       expect(find.text(_notSold), findsNothing);
       expect(find.text('From £25'), findsOneWidget);
+      await tester.tap(find.widgetWithText(Button, 'Get Tickets'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(Button, 'Pay £25'), findsOneWidget);
+    },
+    variant: _ios,
+  );
+
+  testWidgets(
+    'on iOS a paid in-person event with a ticket-only stream sells none',
+    (tester) async {
+      await _eventPage(
+        tester,
+        online: false,
+        liveId: 'live-1',
+        liveAccess: LiveAccess.ticketed,
+      );
+      expect(find.text(_notSold), findsOneWidget);
+      expect(find.text('From £25'), findsNothing);
+      expect(find.widgetWithText(Button, 'Get Tickets'), findsNothing);
+    },
+    variant: _ios,
+  );
+
+  testWidgets(
+    'on iOS a stream whose access is unread counts as ticket-only',
+    (tester) async {
+      await _eventPage(tester, online: false, liveId: 'live-1');
+      expect(find.text(_notSold), findsOneWidget);
+      expect(find.widgetWithText(Button, 'Get Tickets'), findsNothing);
+    },
+    variant: _ios,
+  );
+
+  testWidgets(
+    'on iOS a paid in-person event with a free stream still sells tickets',
+    (tester) async {
+      await _eventPage(
+        tester,
+        online: false,
+        liveId: 'live-1',
+        liveAccess: LiveAccess.free,
+      );
+      expect(find.text(_notSold), findsNothing);
       await tester.tap(find.widgetWithText(Button, 'Get Tickets'));
       await tester.pumpAndSettle();
       expect(find.widgetWithText(Button, 'Pay £25'), findsOneWidget);

@@ -4481,7 +4481,7 @@
   "ticketFailedTitle": "Payment not received",
   "ticketFailedBody": "We have not received your payment yet. Try again.",
   "ticketSoldOutBody": "Not enough tickets are left. Pick fewer.",
-  "ticketOnlineNotSold": "Tickets for this online event aren’t sold in the iOS app.",
+  "ticketNotSoldInApp": "Tickets for this event aren’t sold in the iOS app.",
   "ticketMineTitle": "My Tickets",
   "ticketMineEmptyTitle": "No tickets yet",
   "ticketMineEmptyBody": "Tickets you buy show here with their codes.",

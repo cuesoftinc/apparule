@@ -1639,7 +1639,7 @@
   "ticketFailedTitle": "لم يُستلم الدفع",
   "ticketFailedBody": "لم نستلم دفعتك بعد. حاول مرة أخرى.",
   "ticketSoldOutBody": "لا تكفي التذاكر المتبقية. اختر عددًا أقل.",
-  "ticketOnlineNotSold": "لا تُباع تذاكر هذه الفعالية المقامة عبر الإنترنت في تطبيق iOS.",
+  "ticketNotSoldInApp": "لا تُباع تذاكر هذه الفعالية في تطبيق iOS.",
   "ticketMineTitle": "تذاكري",
   "ticketMineEmptyTitle": "لا توجد تذاكر بعد",
   "ticketMineEmptyBody": "تظهر هنا التذاكر التي تشتريها مع رموزها.",

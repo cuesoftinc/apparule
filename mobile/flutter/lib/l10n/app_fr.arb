@@ -1639,7 +1639,7 @@
   "ticketFailedTitle": "Paiement non reçu",
   "ticketFailedBody": "Nous n’avons pas encore reçu votre paiement. Réessayez.",
   "ticketSoldOutBody": "Il ne reste pas assez de billets. Choisissez-en moins.",
-  "ticketOnlineNotSold": "Les billets de cet événement en ligne ne sont pas vendus dans l’app iOS.",
+  "ticketNotSoldInApp": "Les billets de cet événement ne sont pas vendus dans l’app iOS.",
   "ticketMineTitle": "Mes billets",
   "ticketMineEmptyTitle": "Aucun billet pour l’instant",
   "ticketMineEmptyBody": "Les billets que vous achetez apparaissent ici avec leurs codes.",
