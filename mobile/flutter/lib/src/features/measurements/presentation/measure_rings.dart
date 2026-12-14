@@ -24,6 +24,7 @@ class MeasureRings extends StatelessWidget {
     required this.selected,
     required this.onSelect,
     this.allPills = false,
+    this.figureAspect,
     super.key,
   });
 
@@ -33,6 +34,12 @@ class MeasureRings extends StatelessWidget {
   final ValueChanged<String> onSelect;
   final bool allPills;
 
+  /// The tallest the figure stands against its width (height over width),
+  /// for a view that frames the body to fit it (the 3D stage): in a view
+  /// narrower than that the body is smaller than the view and centred in it,
+  /// and the rings follow it. Null where the figure fills the view's height.
+  final double? figureAspect;
+
   static const double _hit = 28;
 
   @override
@@ -40,7 +47,14 @@ class MeasureRings extends StatelessWidget {
     final colors = context.appColors;
     return LayoutBuilder(
       builder: (context, box) {
-        final height = box.maxHeight;
+        final view = box.maxHeight;
+        final aspect = figureAspect;
+        // The figure's own height and where it starts: the marks are
+        // fractions of it, not of a view taller than it stands.
+        final height = aspect == null
+            ? view
+            : math.min(view, box.maxWidth * aspect);
+        final top = (view - height) / 2;
         final centre = box.maxWidth / 2;
         final children = <Widget>[];
         for (final entry in entries) {
@@ -49,7 +63,7 @@ class MeasureRings extends StatelessWidget {
           final on = entry.name == selected;
           final key = kKeyRings.contains(entry.name);
           if (!on && !key) continue;
-          final y = mark.y * height;
+          final y = top + mark.y * height;
           final width = mark.width * height;
           final thickness = on ? 3.0 : 2.0;
           final left = centre - width / 2;

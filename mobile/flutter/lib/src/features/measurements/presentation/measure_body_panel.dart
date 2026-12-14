@@ -25,6 +25,11 @@ final FutureProvider<BodyRenders> measureRendersProvider =
 /// The room round the figure inside its stage, above and below.
 const double kMeasureFigureInset = 12;
 
+/// How tall the 3D body stands against the stage's width at most: the camera
+/// frames the arms-out figure to the stage, so a stage narrower than this
+/// shows a body smaller than itself (the iPad's tall panel), centred.
+const double kBody3DFigureAspect = 1.48;
+
 /// The top row of the Measure screen (Figma `Share`, `Photo and 3D`,
 /// `More`): Share at the left, the view switch in the middle, More at the
 /// right, each in a 44 target.
@@ -203,11 +208,12 @@ class MeasureBodyStage extends StatelessWidget {
         // error or the empty state.
         // They fill the view they ride on (the 3D stage, or the portrait's
         // card), so a pill stays inside it.
-        final ringsOverlay = MeasureRings(
+        MeasureRings ringsOverlay({double? figureAspect}) => MeasureRings(
           entries: rings,
           selected: selected,
           onSelect: onSelect,
           allPills: allPills,
+          figureAspect: figureAspect,
         );
         final Widget body;
         if (portrait.checking) {
@@ -228,7 +234,7 @@ class MeasureBodyStage extends StatelessWidget {
             height: figureHeight,
             fit: BoxFit.contain,
             cutOut: true,
-            overlay: render == null && front ? ringsOverlay : null,
+            overlay: render == null && front ? ringsOverlay() : null,
           );
         } else {
           body = Body3D(
@@ -238,7 +244,9 @@ class MeasureBodyStage extends StatelessWidget {
             onMoved: onMoved,
             onMeasure: onMeasure,
             surfaceBuilder: surfaceBuilder,
-            overlay: front && !moved ? ringsOverlay : null,
+            overlay: front && !moved
+                ? ringsOverlay(figureAspect: kBody3DFigureAspect)
+                : null,
           );
         }
         return Center(
