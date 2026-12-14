@@ -100,6 +100,8 @@ void main() {
     when(() => persistence.writeSessionToken(any())).thenAnswer((_) async {});
     when(() => persistence.clearSessionToken()).thenAnswer((_) async {});
     when(() => persistence.readSessionToken()).thenAnswer((_) async => null);
+    when(() => persistence.readKeptSession()).thenAnswer((_) async => null);
+    when(() => persistence.writeKeptSession(any())).thenAnswer((_) async {});
     useReply((options, body) {
       return switch (options.path) {
         '/api/v1/auth/sso/exchange' => _json(200, {
@@ -518,6 +520,107 @@ void main() {
       verify(() => persistence.clearSessionToken()).called(1);
     });
 
+    test('a read session is kept for the next launch', () async {
+      when(
+        () => persistence.readSessionToken(),
+      ).thenAnswer((_) async => 'tok-1');
+
+      await build().restoreSession();
+      final kept =
+          verify(
+                () => persistence.writeKeptSession(captureAny()),
+              ).captured.single
+              as String;
+      expect(jsonDecode(kept), {
+        'uid': 'acct-1',
+        'email': 'temi.adeyemi@example.com',
+        'display_name': 'Temitope Adeyemi',
+        'photo_url': 'https://cdn.example.com/temi.png',
+      });
+    });
+
+    // N248: a relaunch never waits on /me behind the splash.
+    group('with a kept session', () {
+      const kept = AuthSession(uid: 'acct-1', displayName: 'Old name');
+      late Completer<void> answer;
+      late ResponseBody Function(RequestOptions options) me;
+
+      setUp(() {
+        when(
+          () => persistence.readSessionToken(),
+        ).thenAnswer((_) async => 'tok-1');
+        when(() => persistence.readKeptSession()).thenAnswer(
+          (_) async =>
+              jsonEncode({'uid': 'acct-1', 'display_name': 'Old name'}),
+        );
+        answer = Completer<void>();
+        me = (options) => _json(200, _account);
+        dio.httpClientAdapter = _AsyncAdapter(answer.future, (o) => me(o));
+      });
+
+      test('opens on it at once and takes the fresh account after', () async {
+        final repository = build();
+        final changes = <AuthSession?>[];
+        final sub = repository.sessionChanges().listen(changes.add);
+        addTearDown(sub.cancel);
+
+        expect(await repository.restoreSession(), kept);
+        expect(changes, isEmpty);
+
+        answer.complete();
+        await pumpEventQueue();
+        expect(changes, [_expectedSession]);
+      });
+
+      test('a refused token signs out and drops it', () async {
+        final repository = build();
+        final changes = <AuthSession?>[];
+        final sub = repository.sessionChanges().listen(changes.add);
+        addTearDown(sub.cancel);
+
+        expect(await repository.restoreSession(), kept);
+        me = (options) => _json(401, {});
+        answer.complete();
+        await pumpEventQueue();
+        expect(changes, [null]);
+        verify(() => persistence.clearSessionToken()).called(1);
+      });
+
+      test('an unreachable API keeps it', () async {
+        final repository = build();
+        final changes = <AuthSession?>[];
+        final sub = repository.sessionChanges().listen(changes.add);
+        addTearDown(sub.cancel);
+
+        expect(await repository.restoreSession(), kept);
+        me = (options) => throw DioException.connectionError(
+          requestOptions: options,
+          reason: 'offline',
+        );
+        answer.complete();
+        await pumpEventQueue();
+        expect(changes, isEmpty);
+        verifyNever(() => persistence.clearSessionToken());
+      });
+
+      test('a sign-out meanwhile wins over the late answer', () async {
+        final repository = build();
+        final changes = <AuthSession?>[];
+        final sub = repository.sessionChanges().listen(changes.add);
+        addTearDown(sub.cancel);
+
+        expect(await repository.restoreSession(), kept);
+        when(
+          () => persistence.readSessionToken(),
+        ).thenAnswer((_) async => null);
+        me = (options) => _json(401, {});
+        answer.complete();
+        await pumpEventQueue();
+        expect(changes, isEmpty);
+        verifyNever(() => persistence.clearSessionToken());
+      });
+    });
+
     test('an unreachable API returns null and keeps the token', () async {
       when(
         () => persistence.readSessionToken(),
@@ -588,4 +691,25 @@ void main() {
       verify(() => persistence.clearSessionToken()).called(1);
     });
   });
+}
+
+/// Answers `/api/v1/me` when the test says so.
+class _AsyncAdapter implements HttpClientAdapter {
+  _AsyncAdapter(this._answer, this._reply);
+
+  final Future<void> _answer;
+  final ResponseBody Function(RequestOptions options) _reply;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    await _answer;
+    return _reply(options);
+  }
+
+  @override
+  void close({bool force = false}) {}
 }

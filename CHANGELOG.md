@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - The app draws its first screen without waiting for Datadog or the Low Power Mode check to start.
+- A signed-in relaunch opens on the saved account at once and checks the session behind it, instead of holding the splash for the network.
 
 ## [1.2.14] - 2026-12-14
 
