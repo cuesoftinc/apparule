@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The App Review recording allows the photo consent before the camera and Try On, opens on the app launching, and shows only the iPhone Mirroring window.
 - The sandbox seed runs against staging.apparule.com again; its guard now refuses only the production hosts.
 - Posting, Reels, stories and Measure wait while the photo safety check starts up, showing "getting ready" instead of an error.
 - The photo safety check starts as soon as you open the composer, a camera or Measure, so the first upload waits less.
