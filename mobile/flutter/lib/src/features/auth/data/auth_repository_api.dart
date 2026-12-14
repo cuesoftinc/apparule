@@ -40,7 +40,10 @@ Future<String> _defaultWebAuthenticate({
 /// The PKCE verifier never leaves the app until the exchange. The access
 /// token is sent as a Bearer by the shared Dio client (`apiClient`) and
 /// rests in [PersistenceService]'s secure storage, never SharedPreferences
-/// (CV-2). Silent restore reads that token back through `GET /api/v1/me`.
+/// (CV-2). Silent restore reads that token back through `GET /api/v1/me`;
+/// the account it last answered is kept beside the token, so a relaunch
+/// opens on that account at once and reads `/me` again behind it (a refused
+/// token then signs out, an unreachable API keeps the account).
 ///
 /// The emailed code skips the browser: `POST /api/v1/auth/email/code`
 /// `{email, binding, proof}`, then `POST /api/v1/auth/email/verify`
@@ -125,6 +128,13 @@ class AuthRepositoryApi implements AuthRepository {
       unawaited(_integrity.prepare());
       return null;
     }
+    // A relaunch opens on the account kept from the last read and checks the
+    // token behind it, so the splash never waits on the network (N248).
+    final kept = await _readKeptSession(token);
+    if (kept != null) {
+      unawaited(_checkKeptSession(token, kept));
+      return kept;
+    }
     try {
       return await _fetchSession();
     } on DioException catch (error) {
@@ -135,6 +145,91 @@ class AuthRepositoryApi implements AuthRepository {
       }
       return null;
     }
+  }
+
+  /// Reads `/me` again for the kept session: a changed account replaces it,
+  /// a refused token signs out, and an unreachable API keeps it. Only while
+  /// [token] is still the stored one, so a sign-in or sign-out meanwhile
+  /// wins.
+  Future<void> _checkKeptSession(String token, AuthSession kept) async {
+    Future<bool> current() async =>
+        await _persistenceService.readSessionToken() == token;
+    try {
+      final fresh = await _fetchSession();
+      if (fresh != kept && await current()) _changes.add(fresh);
+    } on DioException catch (error) {
+      if (error.response?.statusCode == 401 && await current()) {
+        await _persistenceService.clearSessionToken();
+        _changes.add(null);
+      }
+    } on Object {
+      // Not an account answer: the kept session stands until the next read.
+    }
+  }
+
+  /// The account kept for [token]: none when it was kept for another token,
+  /// or when the token has expired (a relaunch then reads `/me` first and
+  /// goes straight to sign-in, never through the app).
+  Future<AuthSession?> _readKeptSession(String token) async {
+    try {
+      if (_expired(token)) return null;
+      final raw = await _persistenceService.readKeptSession();
+      if (raw == null) return null;
+      final json = jsonDecode(raw);
+      if (json is! Map<String, dynamic>) return null;
+      if (json['token'] != _digest(token)) return null;
+      final uid = json['uid'];
+      if (uid is! String || uid.isEmpty) return null;
+      return AuthSession(
+        uid: uid,
+        email: json['email'] as String?,
+        displayName: json['display_name'] as String?,
+        photoUrl: json['photo_url'] as String?,
+      );
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Keeps [session] for the token its `/me` answer was read with, while
+  /// that token is still the stored one (a late answer for a token since
+  /// signed out or replaced keeps nothing).
+  Future<void> _keepSession(AuthSession session, RequestOptions read) async {
+    try {
+      final sent = read.headers['Authorization'];
+      final token = await _persistenceService.readSessionToken();
+      if (token == null || sent != 'Bearer $token') return;
+      await _persistenceService.writeKeptSession(
+        jsonEncode(<String, String?>{
+          'token': _digest(token),
+          'uid': session.uid,
+          'email': session.email,
+          'display_name': session.displayName,
+          'photo_url': session.photoUrl,
+        }),
+      );
+    } on Object {
+      // Kept only to open faster next time; the session already holds.
+    }
+  }
+
+  static String _digest(String token) =>
+      sha256.convert(utf8.encode(token)).toString();
+
+  /// Whether the token's own `exp` (a JWT) has passed or is a minute away;
+  /// a token that carries none reads as live, and the server decides.
+  static bool _expired(String token) {
+    final parts = token.split('.');
+    if (parts.length != 3) return false;
+    final payload = jsonDecode(
+      utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
+    );
+    final exp = payload is Map ? payload['exp'] : null;
+    if (exp is! num) return false;
+    final expiry = DateTime.fromMillisecondsSinceEpoch(exp.toInt() * 1000);
+    return !DateTime.now().isBefore(
+      expiry.subtract(const Duration(minutes: 1)),
+    );
   }
 
   @override
@@ -455,12 +550,14 @@ class AuthRepositoryApi implements AuthRepository {
         'Session read returned no account',
       );
     }
-    return AuthSession(
+    final session = AuthSession(
       uid: id,
       email: data['email'] as String?,
       displayName: data['display_name'] as String?,
       photoUrl: data['avatar_url'] as String?,
     );
+    await _keepSession(session, response.requestOptions);
+    return session;
   }
 
   static AuthErrorCode _redirectErrorCode(String error) => switch (error) {
