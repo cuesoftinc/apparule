@@ -26,6 +26,29 @@ class NoPersonError implements Exception {
   String toString() => 'no_person';
 }
 
+/// The stored answer to the photo consent (`GET /me/try-on-consent`): the
+/// server keeps a plain yes or no, and the time of the last answer tells a
+/// Not Now apart from a question never asked.
+enum PhotoConsent {
+  /// Never answered: the consent sheet may open on its own.
+  unasked,
+
+  /// Allowed: the photo may go to the try-on provider.
+  allowed,
+
+  /// Not Now was said: the sheet opens again only when the person asks.
+  declined;
+
+  /// Reads the API's answer: [allowed] is `try_on_photo_consent`, and an
+  /// `updated_at` on a false one is a decline.
+  static PhotoConsent fromJson(Map<String, dynamic>? json) {
+    if (json?['try_on_photo_consent'] == true) return PhotoConsent.allowed;
+    return json?['updated_at'] == null
+        ? PhotoConsent.unasked
+        : PhotoConsent.declined;
+  }
+}
+
 /// The shopper has not yet allowed their photo to go to the try-on provider.
 class ConsentRequiredError implements Exception {
   const ConsentRequiredError();
@@ -77,8 +100,9 @@ abstract class TryOnRepository {
     String? colourId,
   });
 
-  /// Whether the shopper allows their photo to go to the try-on provider.
-  Future<bool> photoConsent();
+  /// The shopper's stored answer about their photo going to the try-on
+  /// provider.
+  Future<PhotoConsent> photoConsent();
 
   /// Records the shopper's answer to the photo consent.
   Future<void> setPhotoConsent({required bool allowed});

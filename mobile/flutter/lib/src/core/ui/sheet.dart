@@ -175,13 +175,15 @@ class Sheet extends StatelessWidget {
   /// iPadOS shows pickers (below the field, or above it when the room below
   /// is short; the page stays undimmed and a tap outside closes it), never a
   /// card centred over a dimmed window (C84); on a phone the bottom sheet of
-  /// [show].
+  /// [show]. With [beside] it opens at the anchor's trailing side, level
+  /// with it: the side rail's controls, which a card below would cover.
   static Future<T?> showAnchored<T>(
     BuildContext context, {
     required BuildContext anchor,
     required String title,
     required Widget child,
     double width = popoverWidth,
+    bool beside = false,
   }) {
     if (context.windowClass.isCompact) {
       return show<T>(context, title: title, child: child);
@@ -214,6 +216,8 @@ class Sheet extends StatelessWidget {
             width: width,
             padding: MediaQuery.paddingOf(context),
             keyboard: MediaQuery.viewInsetsOf(context).bottom,
+            beside: beside,
+            textDirection: Directionality.of(anchor),
           ),
           child: _Popover(title: title, child: child),
         ),
@@ -538,12 +542,18 @@ class _PopoverLayout extends SingleChildLayoutDelegate {
     required this.width,
     required this.padding,
     required this.keyboard,
+    this.beside = false,
+    this.textDirection = TextDirection.ltr,
   });
 
   final Rect anchor;
   final double width;
   final EdgeInsets padding;
   final double keyboard;
+
+  /// At the anchor's trailing side, its top level with the anchor's.
+  final bool beside;
+  final TextDirection textDirection;
 
   static const double _gap = AppSpaceTokens.s8;
   static const double _edge = AppSpaceTokens.s16;
@@ -554,6 +564,15 @@ class _PopoverLayout extends SingleChildLayoutDelegate {
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
     final size = constraints.biggest;
+    if (beside) {
+      final across = math.min(width, size.width - 2 * _edge);
+      final room = _bottomLimit(size) - padding.top - _edge;
+      return BoxConstraints(
+        minWidth: across,
+        maxWidth: across,
+        maxHeight: room.clamp(0.0, size.height),
+      );
+    }
     final below = _bottomLimit(size) - anchor.bottom - _gap;
     final above = anchor.top - _gap - padding.top - _edge;
     final room = math.max(below, above);
@@ -566,6 +585,21 @@ class _PopoverLayout extends SingleChildLayoutDelegate {
 
   @override
   Offset getPositionForChild(Size size, Size childSize) {
+    if (beside) {
+      final top = padding.top + _edge;
+      final bottom = _bottomLimit(size);
+      final x = textDirection == TextDirection.rtl
+          ? anchor.left - _gap - childSize.width
+          : anchor.right + _gap;
+      final y = anchor.top.clamp(
+        top,
+        math.max(top, bottom - childSize.height),
+      );
+      return Offset(
+        x.clamp(_edge, math.max(_edge, size.width - _edge - childSize.width)),
+        y.toDouble(),
+      );
+    }
     final left = anchor.left.clamp(
       _edge + padding.left,
       math.max(_edge, size.width - padding.right - _edge - childSize.width),
@@ -592,7 +626,9 @@ class _PopoverLayout extends SingleChildLayoutDelegate {
       anchor != oldDelegate.anchor ||
       width != oldDelegate.width ||
       padding != oldDelegate.padding ||
-      keyboard != oldDelegate.keyboard;
+      keyboard != oldDelegate.keyboard ||
+      beside != oldDelegate.beside ||
+      textDirection != oldDelegate.textDirection;
 }
 
 /// The popover card of [Sheet.showAnchored]: the Surface with a hairline

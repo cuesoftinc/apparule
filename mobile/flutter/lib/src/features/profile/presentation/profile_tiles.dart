@@ -359,20 +359,26 @@ class ProfileTabSliver extends ConsumerWidget {
     );
   }
 
-  EmptyState _empty(BuildContext context) => switch (tab) {
-    ProfileTab.saved => const EmptyState(kind: EmptyStateKind.saved),
-    ProfileTab.looks => const EmptyState(kind: EmptyStateKind.looks),
-    ProfileTab.reels => const EmptyState(kind: EmptyStateKind.profileReels),
-    ProfileTab.reposts => EmptyState(
-      kind: EmptyStateKind.reposts,
-      body: own ? null : context.l10n.profileRepostsEmptyOther,
-    ),
-    ProfileTab.shop => const EmptyState(kind: EmptyStateKind.looks),
-    ProfileTab.tagged => EmptyState(
-      kind: EmptyStateKind.tagged,
-      body: own ? null : context.l10n.profileTaggedEmptyOther,
-    ),
-  };
+  EmptyState _empty(BuildContext context) {
+    final owner = own ? EmptyStateOwner.self : EmptyStateOwner.other;
+    return switch (tab) {
+      ProfileTab.saved => const EmptyState(kind: EmptyStateKind.saved),
+      ProfileTab.looks => const EmptyState(kind: EmptyStateKind.looks),
+      ProfileTab.reels => EmptyState(
+        kind: EmptyStateKind.profileReels,
+        owner: owner,
+      ),
+      ProfileTab.reposts => EmptyState(
+        kind: EmptyStateKind.reposts,
+        owner: owner,
+      ),
+      ProfileTab.shop => const EmptyState(kind: EmptyStateKind.looks),
+      ProfileTab.tagged => EmptyState(
+        kind: EmptyStateKind.tagged,
+        owner: owner,
+      ),
+    };
+  }
 }
 
 class _Centered extends StatelessWidget {

@@ -65,6 +65,7 @@ class AppSideRail extends StatelessWidget {
   const AppSideRail({
     required this.active,
     required this.onSelect,
+    this.onCreate,
     this.items = AdaptiveDestination.values,
     this.messagesUnread = false,
     this.notificationsUnread = false,
@@ -77,6 +78,19 @@ class AppSideRail extends StatelessWidget {
 
   final AdaptiveDestination? active;
   final ValueChanged<AdaptiveDestination> onSelect;
+
+  /// Create with the plus's own context, so its menu opens beside it; while
+  /// null Create goes to [onSelect] like the rest.
+  final ValueChanged<BuildContext>? onCreate;
+
+  void _press(BuildContext item, AdaptiveDestination destination) {
+    final create = onCreate;
+    if (destination == AdaptiveDestination.create && create != null) {
+      create(item);
+    } else {
+      onSelect(destination);
+    }
+  }
 
   /// The items drawn, in [AdaptiveDestination] order: Reels leaves while the
   /// deployment runs no Reels, and the pill closes up around the rest.
@@ -286,7 +300,7 @@ class _RailItem extends StatelessWidget {
       button: true,
       excludeSemantics: true,
       child: AppTapArea(
-        onPressed: () => rail.onSelect(item),
+        onPressed: () => rail._press(context, item),
         radius: BorderRadius.circular(AdaptiveMetrics.railItem / 2),
         isButton: false,
         excludeSemantics: false,
@@ -376,7 +390,7 @@ class _AndroidRailItem extends StatelessWidget {
       button: true,
       excludeSemantics: true,
       child: AppTapArea(
-        onPressed: () => rail.onSelect(item),
+        onPressed: () => rail._press(context, item),
         radius: BorderRadius.circular(AppRadiusTokens.lg),
         isButton: false,
         excludeSemantics: false,

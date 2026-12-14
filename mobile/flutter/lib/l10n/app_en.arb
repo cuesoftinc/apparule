@@ -1975,7 +1975,7 @@
   "onboardingBodyTitle": "From Two Photos to Made to Measure",
   "onboardingBodyBody": "No tape measure and no guessing a size. Your phone reads your measurements and each designer cuts to your numbers.",
   "onboardingBodyBadge": "3D Preview",
-  "onboardingGarmentEyebrow": "Try Looks On",
+  "onboardingGarmentEyebrow": "Designer Sketches",
   "onboardingGarmentTitle": "Sketch to 3D Garment",
   "onboardingGarmentBody": "A flat designer sketch lifts off the page and becomes a draped 3D garment in the colour and fabric you pick.",
   "onboardingGarmentBadge": "Made to Measure",
@@ -2158,6 +2158,8 @@
   "tryOnConsentBody": "Your photo is sent to our try-on provider to make this picture. Only you can see it, and you can delete it any time.",
   "tryOnConsentAllow": "Allow",
   "tryOnConsentNotNow": "Not Now",
+  "tryOnConsentWaitingLine": "Your picture is made from your own photo once you allow it.",
+  "tryOnConsentAskCta": "Use My Photo",
   "tryOnDeletePicture": "Delete This Picture",
   "tryOnDeleteBody": "Your pictures of this look are removed. You can make a new one any time.",
   "tryOnDeleteConfirm": "Delete",
@@ -2345,6 +2347,7 @@
   "@homeStoriesEmptyHint": {
     "description": "Story tray, Empty: the line beside Your Story."
   },
+  "homeStoriesQuietHint": "No new stories from people you follow",
   "homeFindDesigners": "Find Designers",
   "@homeFindDesigners": {
     "description": "Empty State button that opens Discover."
@@ -2449,6 +2452,8 @@
   "@reelsEmptyBody": {
     "description": "Reels empty state body."
   },
+  "reelsFollowingQuietTitle": "People you follow haven’t posted Reels yet",
+  "reelsFollowingQuietBody": "Their new Reels show up here.",
   "reelsForYouEmptyTitle": "No Reels yet",
   "@reelsForYouEmptyTitle": {
     "description": "Reels For You empty state title."
@@ -6312,6 +6317,8 @@
   },
   "uiAEmptyFollowingFeedTitle": "Follow designers to fill your feed",
   "uiAEmptyFollowingFeedBody": "Posts, Reels and looks from designers you follow show up here.",
+  "uiAEmptyFollowingFeedQuietTitle": "People you follow haven’t posted yet",
+  "uiAEmptyFollowingFeedQuietBody": "Their new posts, Reels and looks show up here.",
   "uiAEmptyFindDesignersCta": "Find Designers",
   "uiAEmptyForYouFeedTitle": "Your feed is warming up",
   "uiAEmptyForYouFeedBody": "Explore looks and follow designers to shape what you see.",
@@ -6334,6 +6341,7 @@
   "uiAEmptyLooksBody": "Looks will appear here.",
   "uiAEmptyProfileReelsTitle": "No Reels yet",
   "uiAEmptyProfileReelsBody": "Reels this designer posts show up here.",
+  "uiAEmptyProfileReelsBodySelf": "Reels you post show up here.",
   "uiAEmptyTaggedTitle": "No tagged looks yet",
   "uiAEmptyTaggedBody": "Looks designers tag you in show up here.",
   "uiAEmptyRepostsTitle": "No reposts yet",

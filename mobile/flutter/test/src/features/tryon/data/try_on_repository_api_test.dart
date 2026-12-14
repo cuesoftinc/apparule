@@ -403,11 +403,32 @@ void main() {
 
   group('consent and delete', () {
     test("reads the shopper's answer", () async {
-      expect(await TryOnRepositoryApi(dio).photoConsent(), isTrue);
-      consentAnswer = () =>
-          stubJson(200, <String, Object?>{'try_on_photo_consent': false});
-      expect(await TryOnRepositoryApi(dio).photoConsent(), isFalse);
+      expect(
+        await TryOnRepositoryApi(dio).photoConsent(),
+        PhotoConsent.allowed,
+      );
+      consentAnswer = () => stubJson(200, <String, Object?>{
+        'try_on_photo_consent': false,
+        'updated_at': null,
+      });
+      expect(
+        await TryOnRepositoryApi(dio).photoConsent(),
+        PhotoConsent.unasked,
+      );
       expect(adapter.requests.first.options.path, '/api/v1/me/try-on-consent');
+    });
+
+    test('a no with the time it was said is a Not Now, kept', () async {
+      // The server's column is a plain bool defaulting to false: only the
+      // time of the last answer tells a decline from a question never asked.
+      consentAnswer = () => stubJson(200, <String, Object?>{
+        'try_on_photo_consent': false,
+        'updated_at': '2026-12-13T21:02:00Z',
+      });
+      expect(
+        await TryOnRepositoryApi(dio).photoConsent(),
+        PhotoConsent.declined,
+      );
     });
 
     test('puts the answer', () async {

@@ -8,6 +8,8 @@ import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_image.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
+import 'package:apparule/src/features/body/presentation/fit_screen_frame.dart'
+    show FitViewport;
 import 'package:apparule/src/features/tryon/presentation/try_on_body_stage.dart';
 import 'package:apparule/src/features/tryon/presentation/try_on_view_model.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,23 +20,59 @@ const double tryOnPhotoAspect = 2 / 3;
 /// The widest the picture's frame draws: 360 x 540.
 const double kTryOnPhotoMaxWidth = 360;
 
+/// The least height [tryOnPhotoRoom] shrinks the picture to; past it the page
+/// scrolls to its note.
+const double kTryOnPhotoMinHeight = 240;
+
+/// The Photo and 3D control's row above the phone picture: 12 above, the 44
+/// control, 12 below.
+const double _tabsRoom = 12 + 44 + 12;
+
+/// The height the phone Try On picture may take so that it and the whole of
+/// its note under it show on the first screen, at any text size (the note's
+/// lines are measured at the reader's text scale); never under
+/// [kTryOnPhotoMinHeight]. Null outside a `FitScreenFrame`.
+double? tryOnPhotoRoom(BuildContext context) {
+  final viewport = FitViewport.maybeHeightOf(context);
+  if (viewport == null) return null;
+  final note =
+      TextPainter(
+        text: TextSpan(
+          text: context.l10n.tryOnRealisticNote,
+          style: context.appType.caption,
+        ),
+        textScaler: MediaQuery.textScalerOf(context),
+        textDirection: Directionality.of(context),
+      )..layout(
+        maxWidth: MediaQuery.sizeOf(context).width - 2 * AppSpaceTokens.s20,
+      );
+  final lines = note.height;
+  note.dispose();
+  final room = viewport - _tabsRoom - AppSpaceTokens.s12 - lines;
+  return room < kTryOnPhotoMinHeight ? kTryOnPhotoMinHeight : room;
+}
+
 /// The rectangle of the photo-realistic picture: the render's 2:3 portrait,
 /// centred, as wide as the room allows up to [kTryOnPhotoMaxWidth]. The
 /// picture, its "Rendering…" skeleton and the loading skeleton are all drawn
 /// in this one frame, so the page does not move when the picture lands.
 ///
 /// With a [height] the frame is that high and as wide as the room (the
-/// Measure tab's portrait, in the rectangle of its 3D stage).
+/// Measure tab's portrait, in the rectangle of its 3D stage). With a
+/// [maxHeight] the portrait is no taller than that, and narrower to keep
+/// its ratio ([tryOnPhotoRoom]: the phone page, where the note must show).
 class TryOnPhotoFrame extends StatelessWidget {
   const TryOnPhotoFrame({
     required this.child,
     this.height,
+    this.maxHeight,
     this.bare = false,
     super.key,
   });
 
   final Widget child;
   final double? height;
+  final double? maxHeight;
 
   /// No card: the child stands on the page's own ground.
   final bool bare;
@@ -47,7 +85,10 @@ class TryOnPhotoFrame extends StatelessWidget {
         ? Center(
             heightFactor: 1,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: kTryOnPhotoMaxWidth),
+              constraints: BoxConstraints(
+                maxWidth: kTryOnPhotoMaxWidth,
+                maxHeight: maxHeight ?? double.infinity,
+              ),
               child: AspectRatio(aspectRatio: tryOnPhotoAspect, child: card),
             ),
           )
@@ -62,13 +103,15 @@ const double kTryOnPhotoNoteHeight = 96;
 
 /// The loading layout's picture: the frame and its sweep, nothing else.
 class TryOnPhotoBones extends StatelessWidget {
-  const TryOnPhotoBones({this.height, super.key});
+  const TryOnPhotoBones({this.height, this.maxHeight, super.key});
 
   final double? height;
+  final double? maxHeight;
 
   @override
   Widget build(BuildContext context) => TryOnPhotoFrame(
     height: height,
+    maxHeight: maxHeight,
     child: const ExcludeSemantics(child: SkeletonFill()),
   );
 }
@@ -85,8 +128,10 @@ class TryOnPhotoStage extends StatelessWidget {
     required this.onTryAgain,
     this.onChooseLook,
     this.onAddMeasurements,
+    this.onAllowPhoto,
     this.onImageFailed,
     this.height,
+    this.maxHeight,
     this.fit = BoxFit.cover,
     this.cutOut = false,
     this.platform,
@@ -103,12 +148,19 @@ class TryOnPhotoStage extends StatelessWidget {
   final VoidCallback? onChooseLook;
   final VoidCallback? onAddMeasurements;
 
+  /// Opens the photo consent from [TryOnPhotoPhase.consentNeeded] and
+  /// [TryOnPhotoPhase.declined]: the one way to be asked again after Not Now.
+  final VoidCallback? onAllowPhoto;
+
   /// The picture's URL did not load (it may have expired): the screen asks
   /// for the picture again through Try Again.
   final VoidCallback? onImageFailed;
 
   /// A fixed frame height, in place of the portrait ratio.
   final double? height;
+
+  /// The most the portrait may take ([TryOnPhotoFrame.maxHeight]).
+  final double? maxHeight;
   final BoxFit fit;
 
   /// The ready picture is the person alone, drawn on the page's ground with
@@ -124,6 +176,7 @@ class TryOnPhotoStage extends StatelessWidget {
     final standing = cutOut && phase == TryOnPhotoPhase.ready && url != null;
     return TryOnPhotoFrame(
       height: height,
+      maxHeight: maxHeight,
       bare: standing,
       child: switch (phase) {
         TryOnPhotoPhase.ready when url != null => Semantics(
@@ -163,7 +216,23 @@ class TryOnPhotoStage extends StatelessWidget {
           onTryAgain: onTryAgain,
           platform: platform,
         ),
-        _ => _Rendering(previousUrl: url, fit: fit),
+        // Nothing is made until the photo is allowed, so nothing says it is
+        // being made: the stage waits for the answer, with its own way in.
+        TryOnPhotoPhase.consentNeeded || TryOnPhotoPhase.declined => _Message(
+          line: l10n.tryOnConsentWaitingLine,
+          actionLabel: l10n.tryOnConsentAskCta,
+          onAction: onAllowPhoto,
+          platform: platform,
+        ),
+        TryOnPhotoPhase.rendering || TryOnPhotoPhase.ready => _Rendering(
+          previousUrl: url,
+          fit: fit,
+        ),
+        // Deleted, and asked for again the moment the Photo view opens.
+        TryOnPhotoPhase.removed => const ExcludeSemantics(
+          child: SkeletonFill(),
+        ),
+        TryOnPhotoPhase.off => const SizedBox.shrink(),
       },
     );
   }

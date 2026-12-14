@@ -11,7 +11,7 @@ import 'package:apparule/src/core/ui/side_rail.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
 import 'package:apparule/src/features/feed/presentation/home_feed_list_view_model.dart';
-import 'package:apparule/src/features/feed/presentation/social_sheets.dart';
+import 'package:apparule/src/features/measurements/presentation/create_chooser.dart';
 import 'package:apparule/src/features/messaging/data/messages_unread.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/profile/presentation/notifications_view_model.dart';
@@ -128,12 +128,14 @@ class _RailHost extends ConsumerWidget {
       onMedia: spec.immersive,
       onSelect: (item) {
         final path = item.path;
-        if (path != null) {
-          router.go(path);
-          return;
-        }
+        if (path != null) router.go(path);
+      },
+      // The phone's Create list, at the plus's side.
+      onCreate: (plus) {
         final navigator = router.routerDelegate.navigatorKey.currentContext;
-        if (navigator != null) unawaited(showCreateMenu(navigator));
+        if (navigator != null) {
+          unawaited(showCreateChooser(navigator, anchor: plus, beside: true));
+        }
       },
     );
     return Align(

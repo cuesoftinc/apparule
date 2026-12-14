@@ -2,19 +2,30 @@ import 'package:apparule/src/core/ui/reel_player_skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/features/ads/data/ads_repository_fake.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
+import 'package:apparule/src/features/profile/presentation/notifications_view_model.dart'
+    show viewerFollowingSetProvider;
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/data/reel_repository_fake.dart';
 import 'package:apparule/src/features/reels/presentation/reels_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../../../helpers/pump_app.dart';
 
-Future<void> _pump(WidgetTester tester, ReelRepository repository) async {
+Future<void> _pump(
+  WidgetTester tester,
+  ReelRepository repository, {
+  List<Override> overrides = const <Override>[],
+}) async {
   tester.view.physicalSize = const Size(393, 852);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  await tester.pumpApp(const ReelsScreen(), reelRepository: repository);
+  await tester.pumpApp(
+    const ReelsScreen(),
+    reelRepository: repository,
+    overrides: overrides,
+  );
   // The track repeats, so never settle.
   await tester.pump(const Duration(milliseconds: 400));
 }
@@ -143,8 +154,42 @@ void main() {
     expect(tester.getCenter(find.text('Comments')).dx, closeTo(196.5, 0.5));
   });
 
+  /// The viewer follows [following].
+  Override follows(Set<String> following) =>
+      viewerFollowingSetProvider.overrideWith((ref) async => following);
+
+  Future<void> openFollowingEmpty(WidgetTester tester) async {
+    await tester.tap(find.text('Following').first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('Try Again'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+  }
+
+  testWidgets('an empty Following says the people followed have not posted '
+      '(N224)', (tester) async {
+    await _pump(
+      tester,
+      ReelRepositoryFake(states: true),
+      overrides: <Override>[
+        follows(<String>{'kemi.asoebi'}),
+      ],
+    );
+    await openFollowingEmpty(tester);
+    expect(
+      find.text('People you follow haven’t posted Reels yet'),
+      findsOneWidget,
+    );
+    expect(find.text('Follow designers to see their Reels'), findsNothing);
+  });
+
   testWidgets('Loading, Error and Empty', (tester) async {
-    await _pump(tester, ReelRepositoryFake(states: true));
+    await _pump(
+      tester,
+      ReelRepositoryFake(states: true),
+      overrides: <Override>[follows(const <String>{})],
+    );
     // The loading Reel is the player skeleton: 20 bones where the loaded
     // player lands the sound toggle, rail, author row, caption, audio, track.
     expect(find.byType(ReelPlayerSkeleton), findsOneWidget);

@@ -154,6 +154,10 @@ void main() {
     );
 
     expect(find.text('Stream to your followers now'), findsOneWidget);
+    // A designer's list also carries Sketch to 3D, so Go Live can sit
+    // below the fold of the test window.
+    await tester.ensureVisible(find.text('Go Live'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Go Live'));
     await tester.pumpAndSettle();
 

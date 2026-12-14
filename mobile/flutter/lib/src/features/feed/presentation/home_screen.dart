@@ -42,6 +42,8 @@ import 'package:apparule/src/features/feed/presentation/post_feed_card.dart';
 import 'package:apparule/src/features/measurements/presentation/create_chooser.dart';
 import 'package:apparule/src/features/measurements/presentation/measure_nudge.dart';
 import 'package:apparule/src/features/messaging/data/messages_unread.dart';
+import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart'
+    show viewerFollowsAnyoneProvider;
 import 'package:apparule/src/features/profile/presentation/notifications_view_model.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
 import 'package:apparule/src/features/reels/presentation/reel_engagement.dart';
@@ -168,6 +170,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 }
 
+/// The empty feed's words: For You's own, or the Following feed's, which
+/// says whether the people followed have not posted or no one is followed.
+EmptyStateKind _emptyFeedKind(FeedTab tab, {required bool? follows}) =>
+    tab == FeedTab.forYou
+    ? EmptyStateKind.forYouFeed
+    : (follows ?? false)
+    ? EmptyStateKind.followingFeedQuiet
+    : EmptyStateKind.followingFeed;
+
 class _HomeList extends ConsumerWidget {
   const _HomeList({required this.tab, super.key});
 
@@ -176,6 +187,7 @@ class _HomeList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
+    final follows = ref.watch(viewerFollowsAnyoneProvider);
     final feed = withoutNotInterestedValue<HomeFeedPages>(
       homeFeedWithoutBlocked(
         ref.watch(homeFeedListProvider(tab)),
@@ -231,7 +243,9 @@ class _HomeList extends ConsumerWidget {
         StoryTray(
           items: items,
           state: state,
-          emptyHint: l10n.homeStoriesEmptyHint,
+          emptyHint: (follows ?? false)
+              ? l10n.homeStoriesQuietHint
+              : l10n.homeStoriesEmptyHint,
           onOpen: (item) => _openStory(context, tray, item),
         ),
         const MeasureNudge(),
@@ -261,9 +275,7 @@ class _HomeList extends ConsumerWidget {
               end: AppLayoutTokens.pageMargin,
             ),
             child: EmptyState(
-              kind: tab == FeedTab.forYou
-                  ? EmptyStateKind.forYouFeed
-                  : EmptyStateKind.followingFeed,
+              kind: _emptyFeedKind(tab, follows: follows),
               onCta: () => const ExploreRoute().go(context),
             ),
           ),
@@ -365,6 +377,7 @@ class _WideHomeList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
+    final follows = ref.watch(viewerFollowsAnyoneProvider);
     Widget trayRow(StoryTrayState state) => tray(state);
     Widget centred(Widget child) => SingleChildScrollView(
       padding: const EdgeInsets.all(AppLayoutTokens.pageMargin),
@@ -392,9 +405,7 @@ class _WideHomeList extends ConsumerWidget {
               header: trayRow(StoryTrayState.empty),
               child: centred(
                 EmptyState(
-                  kind: tab == FeedTab.forYou
-                      ? EmptyStateKind.forYouFeed
-                      : EmptyStateKind.followingFeed,
+                  kind: _emptyFeedKind(tab, follows: follows),
                   onCta: () => const ExploreRoute().go(context),
                 ),
               ),

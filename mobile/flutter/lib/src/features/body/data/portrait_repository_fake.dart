@@ -1,6 +1,10 @@
 import 'package:apparule/src/features/body/data/portrait_repository.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository.dart'
-    show ConsentRequiredError, NoPersonError, RenderUnavailableError;
+    show
+        ConsentRequiredError,
+        NoPersonError,
+        PhotoConsent,
+        RenderUnavailableError;
 import 'package:apparule/src/features/tryon/domain/try_on_render.dart';
 
 /// In-memory fake: the dev bundle's own front picture stands for the
@@ -22,8 +26,9 @@ class PortraitRepositoryFake implements PortraitRepository {
   /// The person has no front capture photo.
   bool noPerson = false;
 
-  /// The person's photo consent; [render] throws [ConsentRequiredError]
-  /// while [photoConsentRequired] holds and nothing has been answered.
+  /// The person's photo consent, null while never answered; [render] throws
+  /// [ConsentRequiredError] while [photoConsentRequired] holds and it is not
+  /// allowed (a stored Not Now too, as the server does).
   bool? consent;
   bool photoConsentRequired = false;
 
@@ -46,7 +51,9 @@ class PortraitRepositoryFake implements PortraitRepository {
     rendered++;
     if (renderUnavailable) throw const RenderUnavailableError();
     if (noPerson) throw const NoPersonError();
-    if (photoConsentRequired && consent == null) {
+    // As the server: no photo goes out until consent is allowed, a stored
+    // Not Now included.
+    if (photoConsentRequired && consent != true) {
       throw const ConsentRequiredError();
     }
     if (renders.isNotEmpty) {
@@ -65,7 +72,11 @@ class PortraitRepositoryFake implements PortraitRepository {
   }
 
   @override
-  Future<bool> photoConsent() async => consent ?? false;
+  Future<PhotoConsent> photoConsent() async => switch (consent) {
+    null => PhotoConsent.unasked,
+    true => PhotoConsent.allowed,
+    false => PhotoConsent.declined,
+  };
 
   @override
   Future<void> setPhotoConsent({required bool allowed}) async {

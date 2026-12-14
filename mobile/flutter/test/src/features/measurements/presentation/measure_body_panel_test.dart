@@ -132,15 +132,24 @@ void main() {
       expect(find.byType(SkeletonImage), findsOneWidget);
     });
 
-    testWidgets('Not Now leaves the 3D body alone', (tester) async {
+    testWidgets('Not Now lands on the 3D body; Photo can still ask (N221)', (
+      tester,
+    ) async {
       final repo = PortraitRepositoryFake()..photoConsentRequired = true;
       await _boot(tester, repo);
       await _sheet(tester);
       await tester.tap(find.text('Not Now'));
       await _sheet(tester);
       expect(repo.consentAnswers, <bool>[false]);
-      expect(find.text('Photo'), findsNothing);
       expect(find.byType(Body3D), findsOneWidget);
+      expect(find.text('Use Your Photo'), findsNothing);
+      // The Photo tab is the explicit way back: it offers, never renders.
+      await tester.tap(find.text('Photo'));
+      await _sheet(tester);
+      expect(find.byType(SkeletonImage), findsNothing);
+      await tester.tap(find.text('Use My Photo'));
+      await _sheet(tester);
+      expect(find.text('Use Your Photo'), findsOneWidget);
     });
 
     testWidgets('consent_required with no stored yes opens the sheet', (
