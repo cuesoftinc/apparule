@@ -612,7 +612,11 @@ List<Override> fakeRepositoryOverrides({
         portraitRepository ??
         (apiSocial
             ? PortraitRepositoryApi(_socialDio(ref))
-            : PortraitRepositoryFake()),
+            : PortraitRepositoryFake(
+                bodyChoice: () async =>
+                    (await ref.read(profileRepositoryProvider).me())
+                        ?.bodyChoice,
+              )),
   ),
   sketchRepositoryProvider.overrideWith(
     (ref) =>

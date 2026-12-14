@@ -3,12 +3,14 @@ import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/features/body/data/body_repository.dart';
 import 'package:apparule/src/features/body/data/body_repository_fake.dart';
 import 'package:apparule/src/features/body/domain/body_profile.dart';
+import 'package:apparule/src/features/body/presentation/measure_portrait_view_model.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
 import 'package:apparule/src/features/profile/domain/body_choice.dart';
 import 'package:apparule/src/features/profile/presentation/body_settings_screen.dart';
 import 'package:apparule/src/features/profile/presentation/settings_screen.dart';
 import 'package:apparule/src/features/profile/presentation/settings_view_model.dart';
+import 'package:apparule/src/features/tryon/domain/try_on_render.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -128,6 +130,34 @@ void main() {
       (await container.read(settingsViewModelProvider.future))?.bodyChoice,
       BodyChoice.women,
     );
+  });
+
+  test('changing the body drops the portrait held in memory, so the Measure '
+      'picture is made again for the new body', () async {
+    final profile = ProfileRepositoryFake(now: () => pinned);
+    final container = ProviderContainer(
+      overrides: <Override>[
+        profileRepositoryProvider.overrideWithValue(profile),
+      ],
+    );
+    addTearDown(container.dispose);
+    final held = container.listen(settingsViewModelProvider, (_, _) {});
+    addTearDown(held.close);
+    await container.read(settingsViewModelProvider.future);
+    final cache = container.read(measurePortraitCacheProvider)
+      ..latest = const TryOnRender.ready(imageUrl: 'https://p.test/women.png');
+
+    await container
+        .read(settingsViewModelProvider.notifier)
+        .setBodyChoice(BodyChoice.men);
+    expect(cache.latest, isNull);
+
+    // The same body again keeps the picture: nothing changed.
+    cache.latest = const TryOnRender.ready(imageUrl: 'https://p.test/men.png');
+    await container
+        .read(settingsViewModelProvider.notifier)
+        .setBodyChoice(BodyChoice.men);
+    expect(cache.latest?.imageUrl, 'https://p.test/men.png');
   });
 
   testWidgets('the Settings root lists Body with the body chosen, and opens '

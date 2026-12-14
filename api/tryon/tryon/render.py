@@ -21,6 +21,9 @@ import numpy as np
 from PIL import Image
 
 CATEGORIES = ("auto", "tops", "bottoms", "one-pieces")
+# The FASHN inputs a picture may set beside its category. segmentation_free False makes FASHN remove what the person wears
+# first, so a long trouser leg does not stay under a pair of shorts.
+PROVIDER_OPTIONS = ("segmentation_free",)
 FASHN_URL = "https://api.fashn.ai/v1"
 FASHN_COST_USD = 0.075  # one credit per output image
 USER_AGENT = "apparule-tryon/1"
@@ -51,11 +54,12 @@ class Provider(Protocol):
     name: str
     cost_usd: float
 
-    def render(self, person: bytes, garment: bytes, category: str = "auto", hints: dict | None = None) -> bytes:
+    def render(self, person: bytes, garment: bytes, category: str = "auto", hints: dict | None = None, options: dict | None = None) -> bytes:
         """JPEG or PNG bytes of the person wearing the garment.
 
         `hints` says who the person is when the person picture is a drawn body, not a photo: {sex: 'woman'|'man', skin_tone, hair, hair_colour}.
-        A provider that takes a prompt turns it into text (see `PromptProvider`); one that works from the pictures alone ignores it."""
+        A provider that takes a prompt turns it into text (see `PromptProvider`); one that works from the pictures alone ignores it.
+        `options` are the picture's own provider settings (`PROVIDER_OPTIONS`); a provider ignores those it does not have."""
 
 
 def _data_uri(b: bytes) -> str:
@@ -97,17 +101,18 @@ class FashnProvider:
         with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": USER_AGENT}), timeout=60) as r:  # noqa: S310
             return r.read(20 << 20)
 
-    def render(self, person: bytes, garment: bytes, category: str = "auto", hints: dict | None = None) -> bytes:
+    def render(self, person: bytes, garment: bytes, category: str = "auto", hints: dict | None = None, options: dict | None = None) -> bytes:
         # FASHN is image-conditioned and takes no prompt: `hints` is ignored on purpose. The person's identity (skin tone, build) comes from the
         # person picture, which for a no-photo render is the body drawn in the shopper's skin tone (`body_portrait(skin_hex=...)`).
         if category not in CATEGORIES:
             raise ValueError(category)
+        extra = {k: v for k, v in (options or {}).items() if k in PROVIDER_OPTIONS}
         started = self._http(
             "POST",
             "/run",
             {
                 "model_name": "tryon-v1.6",
-                "inputs": {"model_image": _data_uri(person), "garment_image": _data_uri(garment), "category": category, "mode": self._mode, "num_samples": 1},
+                "inputs": {"model_image": _data_uri(person), "garment_image": _data_uri(garment), "category": category, "mode": self._mode, "num_samples": 1, **extra},
             },
         )
         job = started.get("id")
@@ -170,7 +175,7 @@ class PromptProvider:
             look = ""
         return f"{who}{look}, keep this person's skin tone, gender and build"
 
-    def render(self, person: bytes, garment: bytes, category: str = "auto", hints: dict | None = None) -> bytes:
+    def render(self, person: bytes, garment: bytes, category: str = "auto", hints: dict | None = None, options: dict | None = None) -> bytes:
         return self.generate(person, garment, category, self.prompt(hints))
 
     def generate(self, person: bytes, garment: bytes, category: str, prompt: str | None) -> bytes:
@@ -186,12 +191,14 @@ class FakeProvider(PromptProvider):
     def __init__(self, fail: str | None = None):
         self.calls: list[tuple[int, int, str]] = []
         self.hints: list[dict | None] = []
+        self.options: list[dict | None] = []
         self.prompts: list[str | None] = []
         self._fail = fail
 
-    def render(self, person: bytes, garment: bytes, category: str = "auto", hints: dict | None = None) -> bytes:
+    def render(self, person: bytes, garment: bytes, category: str = "auto", hints: dict | None = None, options: dict | None = None) -> bytes:
         self.hints.append(hints)
-        return super().render(person, garment, category, hints)
+        self.options.append(options)
+        return super().render(person, garment, category, hints, options)
 
     def generate(self, person: bytes, garment: bytes, category: str, prompt: str | None) -> bytes:
         self.calls.append((len(person), len(garment), category))

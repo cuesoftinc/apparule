@@ -1,11 +1,21 @@
+import 'package:apparule/src/features/body/data/body_repository_fake.dart'
+    show kSampleBodyRendersByChoice;
 import 'package:apparule/src/features/body/data/portrait_repository.dart';
+import 'package:apparule/src/features/profile/domain/body_choice.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository.dart'
     show ConsentRequiredError, NoPersonError, RenderUnavailableError;
 import 'package:apparule/src/features/tryon/domain/try_on_render.dart';
 
-/// In-memory fake: the dev bundle's own front picture stands for the
-/// portrait.
+/// In-memory fake: the dev bundle's own front picture of the body the
+/// account chose stands for the portrait, as the server dresses the portrait
+/// for that body (a man never gets the woman's picture).
 class PortraitRepositoryFake implements PortraitRepository {
+  PortraitRepositoryFake({this.bodyChoice});
+
+  /// The account's body choice (Settings > Body); the woman's picture when
+  /// there is none to read.
+  final Future<BodyChoice?> Function()? bodyChoice;
+
   /// What the next [render] calls answer, in order: a [TryOnRender] to
   /// return or an error to throw. Once spent, a ready picture.
   final List<Object> renders = <Object>[];
@@ -38,6 +48,14 @@ class PortraitRepositoryFake implements PortraitRepository {
     personKind: TryOnPersonKind.photo,
   );
 
+  /// The stand-in portrait of [choice]'s body.
+  static TryOnRender sampleFor(BodyChoice? choice) => TryOnRender.ready(
+    imageUrl:
+        kSampleBodyRendersByChoice[choice ?? BodyChoice.women]?.front ??
+        sample.imageUrl!,
+    personKind: TryOnPersonKind.photo,
+  );
+
   @override
   Future<TryOnRender?> latest() async => previous;
 
@@ -55,7 +73,7 @@ class PortraitRepositoryFake implements PortraitRepository {
       if (next is Exception) throw next;
       throw next as Error;
     }
-    return sample;
+    return bodyChoice == null ? sample : sampleFor(await bodyChoice!());
   }
 
   @override
