@@ -460,8 +460,14 @@ challenge>` in a browser tab (`flutter_web_auth_2`, callback scheme
   run; with none kept, until the read answers or fails after 8 seconds,
   then the Try Again state), so a signed-in
   relaunch never flashes C1 and a signed-out boot lands on C1 with the
-  answer known. The dev fake persists its session through the same seam
-  (§6), so both flavors exercise this exact flow.
+  answer known. A signed-in relaunch settles the session at once on the
+  account kept beside the token (secure storage, bound to that token, not
+  used once the token's `exp` has passed) and reads `/me` behind it: a
+  changed account replaces it, a 401 signs out, an unreachable API keeps
+  it (N248). Nothing is awaited before `runApp`: Datadog and the
+  reduced-data read start beside the first frame. The dev fake persists
+  its session through the same seam (§6), so both flavors exercise this
+  exact flow.
 - Session tokens live in `flutter_secure_storage` — never
   `SharedPreferences` (the legacy app's session model: plaintext PII as the
   session itself, audit ledger critical finding #3 / CV-2).

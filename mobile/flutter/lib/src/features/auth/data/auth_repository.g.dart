@@ -61,7 +61,8 @@ final class AuthRepositoryProvider
 String _$authRepositoryHash() => r'd854edbaf0bd7db2ac3a7ec7f8969650e5bee615';
 
 /// App-wide session state (§5/§9): the first value is the silent restore
-/// (the stored token read back through `/api/v1/me`), then the stream
+/// (the account kept with the stored token, or the token read back through
+/// `/api/v1/me` when none is kept), then the stream
 /// follows the repository's session transitions. The router redirect and
 /// its `refreshListenable` hang off this provider.
 ///
@@ -73,7 +74,8 @@ String _$authRepositoryHash() => r'd854edbaf0bd7db2ac3a7ec7f8969650e5bee615';
 final authSessionProvider = AuthSessionProvider._();
 
 /// App-wide session state (§5/§9): the first value is the silent restore
-/// (the stored token read back through `/api/v1/me`), then the stream
+/// (the account kept with the stored token, or the token read back through
+/// `/api/v1/me` when none is kept), then the stream
 /// follows the repository's session transitions. The router redirect and
 /// its `refreshListenable` hang off this provider.
 ///
@@ -90,7 +92,8 @@ final class AuthSessionProvider
         >
     with $FutureModifier<AuthSession?>, $StreamProvider<AuthSession?> {
   /// App-wide session state (§5/§9): the first value is the silent restore
-  /// (the stored token read back through `/api/v1/me`), then the stream
+  /// (the account kept with the stored token, or the token read back through
+  /// `/api/v1/me` when none is kept), then the stream
   /// follows the repository's session transitions. The router redirect and
   /// its `refreshListenable` hang off this provider.
   ///

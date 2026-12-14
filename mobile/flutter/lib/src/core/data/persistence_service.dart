@@ -20,6 +20,7 @@ class PersistenceService {
   final FlutterSecureStorage _secureStorage;
 
   static const String _sessionTokenKey = 'session_token';
+  static const String _keptSessionKey = 'kept_session';
   static const String _captureDraftKey = 'capture_draft';
   static const String _captureDraftFrontKey = 'capture_draft_front';
   static const String _captureDraftSideKey = 'capture_draft_side';
@@ -44,10 +45,20 @@ class PersistenceService {
   Future<void> writeSessionToken(String token) =>
       _secureStorage.write(key: _sessionTokenKey, value: token);
 
+  /// The account the token last read back (JSON), kept beside it so a
+  /// relaunch opens on it while the token is checked again; it goes with the
+  /// token.
+  Future<String?> readKeptSession() =>
+      _secureStorage.read(key: _keptSessionKey);
+
+  Future<void> writeKeptSession(String json) =>
+      _secureStorage.write(key: _keptSessionKey, value: json);
+
   /// Signing out (every caller, online or not) also drops the capture
   /// draft, so one account's photos never reach the next.
   Future<void> clearSessionToken() async {
     await _secureStorage.delete(key: _sessionTokenKey);
+    await _secureStorage.delete(key: _keptSessionKey);
     await clearCaptureDraft();
     await clearRequestDraft();
   }

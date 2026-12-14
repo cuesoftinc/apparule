@@ -37,6 +37,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Feed videos autoplay muted and the Sound Toggle works; Low Power Mode no longer holds them.
 - Feed and Reels videos fetch a fresh link after the app sits idle or a load fails.
 - The feed Sound Toggle stays clear of the floating tab bar.
+- The app draws its first screen without waiting for Datadog or the Low Power Mode check to start.
+- A signed-in relaunch opens on the saved account at once and checks the session behind it, instead of holding the splash for the network.
 
 ## [1.2.14] - 2026-12-14
 
