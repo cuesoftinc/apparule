@@ -27,9 +27,10 @@ enum BodyViewAngle {
 }
 
 /// How long a 3D view may take to draw its body before it reads as failed: a
-/// page that never answers must not leave a skeleton (or "Fitting to your
-/// body") standing for ever.
-const Duration kViewerLoadTimeout = Duration(seconds: 60);
+/// page that never answers must not leave a skeleton standing for ever. It
+/// outlasts [LocalGlb]'s own download clocks (connect, answer and body), so
+/// a slow download fails with its own reason first.
+const Duration kViewerLoadTimeout = Duration(seconds: 150);
 
 /// The one failed state of every 3D view (the Measure tab, Your Body, the
 /// Vault band and Try On): why it could not be shown, and Retry, where the

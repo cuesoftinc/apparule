@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
-import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/body_viewer.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
@@ -58,11 +57,9 @@ class Body3D extends ConsumerWidget {
             height: height,
             building: ref.watch(bodyBuildingProvider),
           ),
-          error: (_, _) => AppBanner(
+          error: (_, _) => ViewerFailed(
             message: context.l10n.yourBodyErrorLine,
-            tone: BannerTone.warn,
-            actionLabel: context.l10n.yourBodyViewerRetry,
-            onAction: () => ref.invalidate(body3dProvider),
+            onRetry: () => ref.invalidate(body3dProvider),
           ),
           data: (model) => model == null
               ? SizedBox(

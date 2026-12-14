@@ -16,7 +16,8 @@ typedef RingEntry = ({String name, String label, String value});
 ///
 /// It fills the view the body stands in, centred on the figure: the fractions
 /// of [kRingMarks] are of its height. A pill sits right of its ring end and
-/// never crosses the view's edge: where it would, it sits left of the ring.
+/// never crosses the view's edge: where it would, it sits left of the ring,
+/// or above it where neither side has room.
 class MeasureRings extends StatelessWidget {
   const MeasureRings({
     required this.entries,
@@ -145,8 +146,8 @@ class MeasureRings extends StatelessWidget {
   }
 }
 
-/// A value pill beside its ring: right of the ring end, or left of the ring
-/// where the right would cross the view's edge, and inside the view always.
+/// A value pill beside its ring: right of the ring end, else left of the
+/// ring, else just above it; inside the view and clear of the ring always.
 class _PillPlacement extends SingleChildLayoutDelegate {
   const _PillPlacement({
     required this.ringLeft,
@@ -166,12 +167,19 @@ class _PillPlacement extends SingleChildLayoutDelegate {
 
   @override
   Offset getPositionForChild(Size size, Size childSize) {
-    var x = ringRight + _gap;
-    if (x + childSize.width > size.width) {
-      x = ringLeft - _gap - childSize.width;
+    final right = ringRight + _gap;
+    if (right + childSize.width <= size.width) {
+      return Offset(right, centreY - childSize.height / 2);
     }
-    x = x.clamp(0, math.max(0, size.width - childSize.width)).toDouble();
-    return Offset(x, centreY - childSize.height / 2);
+    final left = ringLeft - _gap - childSize.width;
+    if (left >= 0) return Offset(left, centreY - childSize.height / 2);
+    // A tall, narrow view (the iPad's panel) leaves no room beside a wide
+    // ring: the pill stands just above it, centred, inside the view.
+    final centred = (ringLeft + ringRight - childSize.width) / 2;
+    return Offset(
+      centred.clamp(0, math.max(0, size.width - childSize.width)).toDouble(),
+      centreY - _gap / 2 - childSize.height,
+    );
   }
 
   @override

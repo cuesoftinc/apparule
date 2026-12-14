@@ -395,8 +395,10 @@ class _YourBodyStageState extends State<YourBodyStage> with ViewerLoadWatch {
               kind: AppBadgeKind.preview3d,
             ),
           ),
-          for (var i = 0; i < others.length; i++)
-            _thumb(context, others[i], spec.thumbOrigins[i]),
+          // A thumb is a rendered view: a body drawn only live has none.
+          if (!body.renders.isEmpty)
+            for (var i = 0; i < others.length; i++)
+              _thumb(context, others[i], spec.thumbOrigins[i]),
           PositionedDirectional(
             start: spec.switchOrigin.dx,
             top: spec.switchOrigin.dy,
