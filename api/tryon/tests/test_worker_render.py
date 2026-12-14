@@ -29,7 +29,8 @@ from worker.config import Config, ConfigError  # noqa: E402
 from worker.contract import Contract  # noqa: E402
 from worker.dispatcher import Dispatcher  # noqa: E402
 from worker.envelope import EnvelopeProducer  # noqa: E402
-from worker.render_handler import GENERIC, MISSING, NETWORK, TOO_LONG, RenderHandler, make_provider  # noqa: E402
+from worker.render_handler import CUT_OUT, GENERIC, MISSING, NETWORK, TOO_LONG, RenderHandler, make_provider  # noqa: E402
+from worker.results import looks_transient  # noqa: E402
 from worker.testing import MemoryStore, RecordingSender  # noqa: E402
 from worker.topics import RENDER_REQUESTED, RENDER_RESULT, TOPIC_REQUESTS, TOPIC_RESULTS  # noqa: E402
 
@@ -82,7 +83,7 @@ class Rig:
         self.local.mkdir(parents=True, exist_ok=True)
         self.body_calls: list[dict] = []
         producer = EnvelopeProducer(self.sender, self.contract, self.store, PREFIX, DLQ)
-        opts = dict(render_timeout=30, transient_wait=0, cancel_grace=1, person_body=self._body) | kw
+        opts = dict(render_timeout=30, transient_wait=0, cancel_grace=1, person_body=self._body, cut_out=lambda picture: png_with_alpha()) | kw
         self.handler = RenderHandler(self.store, producer, provider, self.local, PREFIX, **opts)
         self.dispatcher = Dispatcher({RENDER_REQUESTED: self.handler}, self.contract, self.store, producer, PREFIX, attempts=3, backoff=0)
 
@@ -275,10 +276,10 @@ def test_a_portrait_puts_the_stock_clothing_on_the_customers_photo_and_stores_it
     data = message["data"]
     rig.deliver(message)
     [(key, request_id, result)] = rig.results()
-    image_key = f"{PREFIX}/media/tryon-render/{data['account_id']}/{data['job_id']}.jpg"
+    image_key = f"{PREFIX}/media/tryon-render/{data['account_id']}/{data['job_id']}.png"
     assert (key, request_id) == (data["job_id"], message["request_id"])
     assert result == {"job_id": data["job_id"], "post_id": None, "account_id": data["account_id"], "status": "ready", "image_key": image_key, "reason": None}
-    assert rig.store.objects[image_key][:3] == b"\xff\xd8\xff" and rig.store.types[image_key] == "image/jpeg"
+    assert rig.store.objects[image_key][:4] == b"\x89PNG" and rig.store.types[image_key] == "image/png"
     [(person, garment, category)] = rig.provider.calls
     assert person == rig.store.objects[data["person"]["key"]] and garment == stock_garment("male") and category == "one-pieces"
     assert rig.provider.options == [{"segmentation_free": False}]
@@ -304,13 +305,42 @@ def test_a_portrait_cut_out_of_its_backdrop_is_stored_as_a_png_under_the_same_st
     assert len(rig.provider.calls) == 1 and rig.results()[-1][2]["image_key"] == image_key
 
 
-def test_a_portrait_that_cannot_be_cut_out_stays_the_opaque_jpeg(tmp_path):
-    rig = Rig(tmp_path, Spy(), cut_out=lambda picture: None)
+def test_a_portrait_cut_out_that_fails_once_is_tried_again_on_the_same_picture(tmp_path):
+    seen = []
+
+    def flaky(picture):
+        seen.append(picture)
+        return None if len(seen) == 1 else png_with_alpha()
+
+    rig = Rig(tmp_path, Spy(), cut_out=flaky)
+    rig.deliver(rig.request("tryon.render_requested.portrait"))
+    [(_, _, result)] = rig.results()
+    assert result["status"] == "ready" and result["image_key"].endswith(".png")
+    assert len(seen) == 2 and seen[0] == seen[1] and len(rig.provider.calls) == 1  # the cut-out is retried, the paid render is not
+
+
+def test_a_portrait_that_cannot_be_cut_out_fails_for_a_retry_and_never_stores_the_opaque_picture(tmp_path, caplog):
+    tries = []
+    rig = Rig(tmp_path, Spy(), cut_out=lambda picture: tries.append(picture))
     message = rig.request("tryon.render_requested.portrait")
     data = message["data"]
-    rig.deliver(message)
+    with caplog.at_level(logging.WARNING, logger="tryon.worker"):
+        rig.deliver(message)
     [(_, _, result)] = rig.results()
-    assert result["image_key"] == f"{PREFIX}/media/tryon-render/{data['account_id']}/{data['job_id']}.jpg"
+    assert result == {"job_id": data["job_id"], "post_id": None, "account_id": data["account_id"], "status": "failed", "image_key": None, "reason": CUT_OUT}
+    assert not looks_transient(CUT_OUT) and len(tries) == 2 and len(rig.provider.calls) == 1
+    stem = f"{PREFIX}/media/tryon-render/{data['account_id']}/{data['job_id']}"
+    assert f"{stem}.png" not in rig.store.objects and f"{stem}.jpg" not in rig.store.objects
+    [error] = [r for r in caplog.records if r.levelno == logging.ERROR]
+    assert error.job_id == data["job_id"]
+    rig.deliver(message)  # sent again: answered failed from memory, the provider is not paid again
+    assert rig.results()[-1][2]["status"] == "failed" and len(rig.provider.calls) == 1
+
+
+def test_a_cut_out_that_is_not_a_png_is_not_taken_for_one(tmp_path):
+    rig = Rig(tmp_path, Spy(), cut_out=lambda picture: picture)
+    rig.deliver(rig.request("tryon.render_requested.portrait"))
+    assert rig.results()[0][2]["status"] == "failed"
 
 
 def test_a_try_on_picture_is_never_cut_out(tmp_path):

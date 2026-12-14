@@ -2,7 +2,8 @@
 
 MediaPipe's selfie segmenter (the model `api/segmentation` uses, copied beside the assets in the image) says which pixels are the person. The mask is made solid,
 the floor under the feet is dropped, the edge is eroded and feathered, and the colours of the edge ring are painted from just inside the person, so no halo of
-the old backdrop is left. A picture with no clear person in it is left as it is: the caller keeps the opaque picture.
+the old backdrop is left. A picture with no clear person in it, or a fault, answers None: the worker tries once more and then fails the portrait,
+never storing the opaque picture.
 """
 
 from __future__ import annotations
