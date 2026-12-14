@@ -148,6 +148,8 @@ def widen_hem():
 
 
 MAX_CUFF_OVER_WRIST = 1.6
+WRIST_CUFF = 1.2  # a cuff that ends at the wrist closes round it this loosely, narrower than the hand: at 1.6 times the wrist one sleeve of a symmetric shirt
+# slid over the hand and ended 4 cm past the wrist while the other caught on the forearm 4 cm short; at 1.2 both stopped within a centimetre of it
 
 
 def cuff_circumference():
@@ -162,10 +164,11 @@ def cuff_circumference():
 
 
 def widen_cuffs():
-    """The sleeve end widened (`sleeve.end_width`) until the cuff closes round the arm where it sits, never narrowed."""
+    """The sleeve end widened (`sleeve.end_width`) until the cuff closes round the arm where it sits, never narrowed; a sleeve to the wrist no wider than `WRIST_CUFF`."""
     if not cuff_girth or design["sleeve"]["sleeveless"]["v"] or not design["sleeve"]["cuff"]["type"]["v"]:
         return
-    target = min(cuff_girth, MAX_CUFF_OVER_WRIST * body["wrist"])  # a slice that caught the hand or a hip is not the arm
+    at_wrist = design["sleeve"]["length"]["v"] >= 1.0
+    target = min(cuff_girth, (WRIST_CUFF if at_wrist else MAX_CUFF_OVER_WRIST) * body["wrist"])  # a slice that caught the hand or a hip is not the arm
     low, high = design["sleeve"]["end_width"]["v"], setting_range("sleeve.end_width")[1]
     if cuff_circumference() >= target:
         return
