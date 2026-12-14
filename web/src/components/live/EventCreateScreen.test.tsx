@@ -79,7 +79,7 @@ describe("EventCreateScreen", () => {
     expect(screen.queryByRole("button", { name: "Publish Event" })).toBeNull();
   });
 
-  it("starts tomorrow at 7:00 PM with the guest list on and no native picker anywhere", () => {
+  it("starts tomorrow at 7:00 PM with the guest list off and no native picker anywhere", () => {
     const { container } = renderScreen();
     expect(
       screen.getByRole("button", { name: /^Time: 7:00 PM/ }),
@@ -89,7 +89,7 @@ describe("EventCreateScreen", () => {
     ).toBeVisible();
     expect(
       screen.getByRole("switch", { name: "Show Guest List" }),
-    ).toBeChecked();
+    ).not.toBeChecked();
     expect(
       container.querySelectorAll(
         "select, datalist, input[type=date], input[type=time], input[type=datetime-local]",
@@ -119,13 +119,12 @@ describe("EventCreateScreen", () => {
     const place = screen.getByRole("dialog", { name: "Location" });
     await user.type(within(place).getByLabelText("Venue"), "Landmark Centre");
     await user.type(within(place).getByLabelText("City"), "Lagos");
-    // No country is assumed: Done waits until one is named.
-    const country = within(place).getByRole("combobox", { name: "Country" });
-    expect(country).toHaveTextContent("Select your country");
-    expect(within(place).getByRole("button", { name: "Done" })).toBeDisabled();
-    await user.click(country);
-    await user.click(await screen.findByRole("option", { name: "Nigeria" }));
+    expect(within(place).queryByLabelText("Country")).toBeNull();
     await user.click(within(place).getByRole("button", { name: "Done" }));
+    // The country is the form's own searchable field, here picked by name.
+    await user.click(screen.getByRole("combobox", { name: "Country" }));
+    await user.keyboard("nige");
+    await user.click(await screen.findByRole("option", { name: "Nigeria" }));
     await user.click(screen.getByRole("button", { name: /^Fashion Week/ }));
     await user.click(
       await screen.findByRole("radio", { name: /Africa Fashion Week Nigeria/ }),
@@ -141,7 +140,7 @@ describe("EventCreateScreen", () => {
       online: false,
       venue: { name: "Landmark Centre", city: "Lagos", country: "NG" },
       fashion_week: "africa-fashion-week-nigeria",
-      guest_list_visible: false,
+      guest_list_visible: true,
     });
     expect(body.starts_at.endsWith("T18:00:00.000Z")).toBe(true);
     expect(Date.parse(body.ends_at) - Date.parse(body.starts_at)).toBe(
@@ -150,6 +149,104 @@ describe("EventCreateScreen", () => {
     await waitFor(() =>
       expect(push).toHaveBeenCalledWith("/dashboard/events/evt-new"),
     );
+  });
+
+  describe("the Country field", () => {
+    const language = (value: string) =>
+      vi.spyOn(window.navigator, "language", "get").mockReturnValue(value);
+
+    it("defaults to the host's account country before the device region", async () => {
+      language("en-NG");
+      account.current = {
+        designer: { enabled: true },
+        profile_location: { city: "Accra", state: "", country: "GH" },
+      };
+      renderScreen();
+      expect(
+        await screen.findByRole("combobox", { name: "Country" }),
+      ).toHaveTextContent("Ghana");
+    });
+
+    it("then to the device region", async () => {
+      language("en-NG");
+      renderScreen();
+      expect(
+        await screen.findByRole("combobox", { name: "Country" }),
+      ).toHaveTextContent("Nigeria");
+    });
+
+    it("is empty without either, and publishing waits until one is picked", async () => {
+      const user = userEvent.setup();
+      language("en");
+      create.mockResolvedValue(event({ id: "evt-new" }));
+      renderScreen();
+      await user.type(screen.getByLabelText("Event Name"), "Studio Night");
+      expect(
+        screen.getByRole("combobox", { name: "Country" }),
+      ).toHaveTextContent("Select a country");
+      await user.click(screen.getByRole("button", { name: "Publish Event" }));
+      expect(await screen.findByTestId("event-form-summary")).toHaveTextContent(
+        "Choose a country",
+      );
+      expect(create).not.toHaveBeenCalled();
+      await user.click(screen.getByRole("combobox", { name: "Country" }));
+      await user.click(await screen.findByRole("option", { name: "Ghana" }));
+      await user.click(screen.getByRole("button", { name: "Publish Event" }));
+      await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+      expect(create.mock.calls[0][0].venue.country).toBe("GH");
+    });
+
+    it("is not asked of an online event", async () => {
+      const user = userEvent.setup();
+      language("en");
+      renderScreen();
+      await user.click(screen.getByRole("button", { name: /^Location:/ }));
+      const place = screen.getByRole("dialog", { name: "Location" });
+      await user.click(
+        within(place).getByRole("switch", { name: "Online Event" }),
+      );
+      await user.click(within(place).getByRole("button", { name: "Done" }));
+      expect(screen.queryByRole("combobox", { name: "Country" })).toBeNull();
+    });
+
+    it("opens an edited event on its own country", async () => {
+      language("en-NG");
+      get.mockResolvedValue(
+        event({
+          id: "evt-9",
+          is_host: true,
+          starts_at: "2099-12-05T18:00:00.000Z",
+          venue: { name: "Hall", city: "Accra", country: "Ghana" },
+          guest_list_visible: true,
+        }),
+      );
+      renderScreen({ editId: "evt-9" });
+      expect(
+        await screen.findByRole("combobox", { name: "Country" }),
+      ).toHaveTextContent("Ghana");
+      expect(
+        screen.getByRole("switch", { name: "Show Guest List" }),
+      ).toBeChecked();
+    });
+  });
+
+  it("sends the description and the end time the host chose", async () => {
+    const user = userEvent.setup();
+    create.mockResolvedValue(event({ id: "evt-new" }));
+    renderScreen();
+    await user.type(screen.getByLabelText("Event Name"), "Studio Night");
+    await user.type(
+      screen.getByLabelText("Description (Optional)"),
+      "Ankara and aso oke",
+    );
+    expect(
+      screen.getByRole("button", { name: /^Ends: 10:00 PM/ }),
+    ).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Publish Event" }));
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    expect(create.mock.calls[0][0]).toMatchObject({
+      description: "Ankara and aso oke",
+    });
   });
 
   it("an online event sends no venue", async () => {
@@ -220,6 +317,7 @@ describe("EventCreateScreen", () => {
     await user.click(screen.getByRole("button", { name: "Publish Event" }));
     await waitFor(() => expect(create).toHaveBeenCalled());
     expect(create.mock.calls[0][0].cover_media_id).toBe("media-1");
+    expect(upload.mock.calls[0][1]).toMatchObject({ kind: "event_cover" });
   });
 
   it("a cover that can't be uploaded says so and leaves the form usable", async () => {
@@ -298,6 +396,7 @@ describe("EventCreateScreen", () => {
         online: true,
         venue: undefined,
         guest_list_visible: false,
+        description: "Ankara night",
       }),
     );
     update.mockResolvedValue(event({ id: "evt-9", title: "New Name" }));
@@ -321,6 +420,8 @@ describe("EventCreateScreen", () => {
     expect(update.mock.calls[0][1]).toMatchObject({
       title: "New Name",
       online: true,
+      description: "Ankara night",
+      ends_at: "2099-12-05T21:00:00.000Z",
     });
     expect(create).not.toHaveBeenCalled();
     await waitFor(() =>

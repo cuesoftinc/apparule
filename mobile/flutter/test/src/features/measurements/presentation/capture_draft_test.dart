@@ -12,7 +12,7 @@ import 'package:apparule/src/features/measurements/presentation/capture_view_mod
 import 'package:apparule/src/features/measurements/presentation/manual_entry_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/measurements_view.dart';
 import 'package:apparule/src/routing/routes.dart';
-import 'package:flutter/widgets.dart' show Element;
+import 'package:flutter/widgets.dart' show Element, Scrollable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -87,6 +87,12 @@ void main() {
     // The app goes away; the vault offers the capture it kept.
     routerOf(tester).go(const VaultRoute().location);
     await tester.pumpAndSettle();
+    // The vault's actions end the list, so the chip is scrolled into view.
+    await tester.scrollUntilVisible(
+      find.text('1 unsaved capture'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('1 unsaved capture'), findsOneWidget);
 
     await tester.tap(find.text('1 unsaved capture'));
@@ -101,7 +107,14 @@ void main() {
     expect(repository.fronts.toSet(), hasLength(1));
     expect(find.byType(MeasurementsView), findsOneWidget);
 
-    // Saved: nothing is left on the phone.
+    // Saved: nothing is left on the phone. Save ends the list.
+    await tester.scrollUntilVisible(
+      find.text('Save to Vault'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(find.text('Save to Vault'));
+    await tester.pump();
     await tester.tap(find.text('Save to Vault'));
     await tester.pumpAndSettle();
     expect(persistence.captureDraft.meta, isNull);

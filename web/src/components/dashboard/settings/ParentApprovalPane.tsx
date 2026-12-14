@@ -4,9 +4,17 @@
 // the newest link went, and a new link until a parent or guardian approves.
 // Once a parent declined, a new link goes only to that parent. The Settings
 // pane, and the whole screen of a held account (ParentHold).
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, FileText, Lock, Mail, Trash2 } from "@/components/icons";
+import {
+  ArrowLeft,
+  FileText,
+  Lock,
+  Mail,
+  Trash2,
+  User,
+} from "@/components/icons";
 import { useAuth } from "@/auth/AuthContext";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
@@ -21,17 +29,19 @@ import {
 import {
   useParentConsentNotices,
   useParentConsentResend,
+  parentNameProblem,
 } from "@/controllers/use-parent-consent";
 import { NotificationRow } from "@/components/ui/NotificationRow";
 import { PRIVACY_NOTICE_URL, TERMS_URL } from "@/lib/support";
 import type { Account } from "@/models";
 import { useToasts } from "../toast-context";
-import { ListSkeleton, PaneError, PaneHeader } from "./PaneParts";
+import { ListSkeleton } from "./PaneParts";
 import { GroupTitle, SettingsRow } from "./SettingsRow";
 import { HELP_ICON, SETTINGS_HOME, SUPPORT_HREF } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
 import { useT } from "@/i18n/I18nProvider";
 import { tNow } from "@/i18n/marker";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -78,21 +88,25 @@ export function ParentApprovalView({
   const { showToast } = useToasts();
   const consent = account?.parent_consent ?? null;
   const [email, setEmail] = useState<string | null>(null);
+  const [name, setName] = useState<string | null>(null);
   const [formatError, setFormatError] = useState<string | null>(null);
+  const [nameFormatError, setNameFormatError] = useState<string | null>(null);
   const resend = useParentConsentResend(reload);
   const { notices } = useParentConsentNotices(reload);
   const fieldId = useId();
+  const nameFieldId = useId();
   const declinedBy = consent?.declined_by ?? null;
   const value = declinedBy ?? email ?? consent?.parent_email ?? "";
+  const nameValue = name ?? consent?.parent_name ?? "";
 
   const send = async () => {
     const address = value.trim();
-    if (address.length > 254 || !EMAIL_SHAPE.test(address)) {
-      setFormatError("Enter a valid email address.");
-      return;
-    }
-    setFormatError(null);
-    if (await resend.send(address)) {
+    const nameProblem = parentNameProblem(nameValue);
+    const emailBad = address.length > 254 || !EMAIL_SHAPE.test(address);
+    setNameFormatError(nameProblem ? tNow(nameProblem) : null);
+    setFormatError(emailBad ? tNow("Enter a valid email address.") : null);
+    if (nameProblem || emailBad) return;
+    if (await resend.send({ name: nameValue.trim(), email: address })) {
       showToast({
         kind: "success",
         message: tNow("Link sent to {email}", { email: address }),
@@ -106,16 +120,19 @@ export function ParentApprovalView({
       className="flex min-w-0 flex-1 flex-col"
       data-testid="parent-approval-pane"
     >
-      <PaneHeader
+      <PageHeader
         title={PARENT_APPROVAL}
-        headingLevel={held ? 1 : undefined}
-        onBack={onBack}
-        hideBackOnWide={!held}
+        back={{ onBack, hideFrom: held ? undefined : "split" }}
+        headingLevel={held ? 1 : 2}
       />
       {loading ? (
         <ListSkeleton />
       ) : failed || !account ? (
-        <PaneError title={t("Couldn't load your account")} onRetry={reload} />
+        <ErrorState
+          fill
+          title={t("Couldn't load your account")}
+          onRetry={reload}
+        />
       ) : !consent ? (
         <div className="px-page py-2">
           <Banner tone="info">
@@ -129,6 +146,16 @@ export function ParentApprovalView({
               {parentConsentBanner(consent).message}
             </Banner>
           </div>
+          {consent.parent_name ? (
+            <SettingsRow
+              icon={User}
+              title={t("Parent or Guardian")}
+              subtitle={consent.parent_name}
+              wrapSubtitle
+              chevron={false}
+              testId="parent-consent-name"
+            />
+          ) : null}
           {consent.parent_email && consent.sent_at ? (
             <SettingsRow
               icon={Mail}
@@ -169,6 +196,28 @@ export function ParentApprovalView({
                   void send();
                 }}
               >
+                <div className="flex flex-col gap-2">
+                  <label
+                    htmlFor={nameFieldId}
+                    className="text-body font-semibold text-text"
+                  >
+                    {t("Parent or Guardian Name")}
+                  </label>
+                  <Input
+                    id={nameFieldId}
+                    type="text"
+                    autoComplete="off"
+                    maxLength={80}
+                    placeholder={t("Full name")}
+                    value={nameValue}
+                    error={nameFormatError ?? undefined}
+                    onChange={(event) => {
+                      setName(event.target.value);
+                      setNameFormatError(null);
+                      resend.clearError();
+                    }}
+                  />
+                </div>
                 <div className="flex flex-col gap-2">
                   <label
                     htmlFor={fieldId}

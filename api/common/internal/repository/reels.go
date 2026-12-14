@@ -127,17 +127,18 @@ func ReelsByDesigner(ctx context.Context, tx pgx.Tx, viewerID, designerID string
 // newer one (api.md §2.7 "follows and affinity plus a recency floor").
 func ForYouReelIDs(ctx context.Context, tx pgx.Tx, viewerID string, max int) ([]string, error) {
 	return ids(ctx, tx, `SELECT p.id::text`+reelFrom+`
-		WHERE a.id <> $1 AND p.playback_state = 'ready' AND`+reelVisible+` AND`+discoverable+`
+		WHERE a.id <> $1 AND p.playback_state = 'ready' AND`+reelVisible+` AND`+discoverable+` AND NOT `+notInterestedHides+`
 		ORDER BY extract(epoch FROM p.created_at)
 			+ CASE WHEN EXISTS (SELECT 1 FROM follow f WHERE f.follower_id = $1 AND f.designer_id = d.id) THEN 172800 ELSE 0 END
-			+ 3600 * ln(1 + p.like_count + 2 * p.repost_count + p.comment_count) DESC, p.id LIMIT $2`, viewerID, max)
+			+ 3600 * ln(1 + p.like_count + 2 * p.repost_count + p.comment_count)
+			- 172800 * `+notInterestedWeight+` DESC, p.id LIMIT $2`, viewerID, max)
 }
 
 // FollowingReelIDs ranks Following: Reels of followed designers and Reels
 // followed accounts reposted, newest activity first, each once.
 func FollowingReelIDs(ctx context.Context, tx pgx.Tx, viewerID string, max int) ([]string, error) {
 	return ids(ctx, tx, `SELECT p.id::text`+reelFrom+`
-		WHERE p.playback_state = 'ready' AND`+reelVisible+` AND`+discoverable+` AND (
+		WHERE p.playback_state = 'ready' AND`+reelVisible+` AND`+discoverable+` AND NOT `+notInterestedHides+` AND (
 			EXISTS (SELECT 1 FROM follow f WHERE f.follower_id = $1 AND f.designer_id = d.id)
 			OR EXISTS (`+followedRepost+`))
 		ORDER BY greatest(
@@ -161,7 +162,7 @@ func RepostedBy(ctx context.Context, tx pgx.Tx, viewerID string, postIDs []strin
 				WHERE r2.post_id = r.post_id AND NOT app_blocked($1, r2.account_id))
 		FROM repost r JOIN account a ON a.id = r.account_id JOIN designer_profile d ON d.account_id = a.id
 		JOIN follow rf ON rf.designer_id = d.id AND rf.follower_id = $1
-		WHERE r.post_id::text = ANY($2) AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND NOT app_blocked($1, a.id)
+		WHERE r.post_id::text = ANY($2) AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND a.deletion_state = 'active' AND NOT app_blocked($1, a.id)
 		ORDER BY r.post_id, r.created_at DESC`, viewerID, postIDs)
 	if err != nil {
 		return nil, err

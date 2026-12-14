@@ -8,8 +8,8 @@ import type { CapturePose, QcFailure } from "@/controllers/use-capture";
 import { Button } from "@/components/ui/Button";
 import { PoseDropzone } from "./PoseDropzone";
 import { qcRows } from "./qc-rows";
-import { VaultDialog } from "./VaultDialog";
 import { useT } from "@/i18n/I18nProvider";
+import { Sheet } from "@/components/ui/Sheet";
 
 export interface PickedPhoto {
   file: File;
@@ -22,6 +22,8 @@ export interface UploadPhotosDialogProps {
   photos: Record<CapturePose, PickedPhoto | null>;
   /** Poses a rejected file marked as failed (type or size). */
   rejected: Record<CapturePose, boolean>;
+  /** Poses whose photo was too dark to measure. */
+  dark?: Record<CapturePose, boolean>;
   qcFailure: QcFailure | null;
   onFile: (pose: CapturePose, file: File) => void;
   onRemove: (pose: CapturePose) => void;
@@ -35,6 +37,7 @@ export function UploadPhotosDialog({
   onOpenChange,
   photos,
   rejected,
+  dark = { front: false, side: false },
   qcFailure,
   onFile,
   onRemove,
@@ -48,11 +51,15 @@ export function UploadPhotosDialog({
     photos.side !== null &&
     !rejected.front &&
     !rejected.side &&
+    !dark.front &&
+    !dark.side &&
     failedPoses.length === 0;
   const rows = qcFailure ? qcRows(qcFailure, clientName) : [];
 
   return (
-    <VaultDialog
+    <Sheet
+      centered
+      bare
       open={open}
       onOpenChange={onOpenChange}
       title={t("Upload Two Photos")}
@@ -79,8 +86,11 @@ export function UploadPhotosDialog({
               key={pose}
               pose={pose}
               previewUrl={photos[pose]?.previewUrl ?? null}
-              failed={rejected[pose] || failedPoses.includes(pose)}
+              failed={
+                rejected[pose] || dark[pose] || failedPoses.includes(pose)
+              }
               fileRejected={rejected[pose]}
+              tooDark={dark[pose]}
               onFile={(file) => onFile(pose, file)}
               onRemove={() => onRemove(pose)}
             />
@@ -139,6 +149,6 @@ export function UploadPhotosDialog({
           </Button>
         </div>
       </div>
-    </VaultDialog>
+    </Sheet>
   );
 }

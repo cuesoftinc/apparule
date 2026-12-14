@@ -142,6 +142,8 @@ void main() {
           ]) {
             expect(find.text(text), findsOneWidget, reason: text);
           }
+          await tester.ensureVisible(find.text('Order This'));
+          await tester.pump();
           await tester.tap(find.text('Order This'));
           expect(orders, <(String?, String?)>[(null, null)]);
         },

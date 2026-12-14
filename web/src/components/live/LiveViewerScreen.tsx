@@ -50,6 +50,7 @@ import {
 } from "./LiveRoom";
 import { useT } from "@/i18n/I18nProvider";
 import { N_, tNow } from "@/i18n/marker";
+import { iconButtonClass } from "@/components/ui/IconButton";
 
 const RUNWAYS = "/dashboard/live";
 const BACK = { label: N_("Back to runways"), href: RUNWAYS };
@@ -119,7 +120,7 @@ function HostHeader({
           type="button"
           aria-label={t("More")}
           onClick={onMore}
-          className="grid size-9 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
+          className={iconButtonClass("sm", "on-media")}
         >
           <Ellipsis size={22} aria-hidden />
         </Pressable>
@@ -128,7 +129,7 @@ function HostHeader({
         type="button"
         aria-label={t("Close")}
         onClick={onClose}
-        className="grid size-9 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
+        className={iconButtonClass("sm", "on-media")}
       >
         <X size={22} aria-hidden />
       </Pressable>
@@ -299,6 +300,7 @@ function LiveRoom({
         <RoomMedia
           poster={stream.cover_url}
           manifest={stream.playback?.manifest_url}
+          unavailable={stream.playback?.unavailable}
         />
         <HostHeader
           stream={stream}
@@ -402,7 +404,7 @@ function LiveRoom({
                   onReact("heart");
                   hearts.add();
                 }}
-                className="grid size-9 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
+                className={iconButtonClass("sm", "on-media")}
               >
                 <Heart size={22} aria-hidden />
               </Pressable>
@@ -424,7 +426,7 @@ function LiveRoom({
                 !stream.comments_enabled ||
                 (!own && chat !== "open")
               }
-              className="grid size-9 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent motion-reduce:transition-none"
+              className={iconButtonClass("sm", "on-media")}
             >
               <Send size={22} aria-hidden />
             </Pressable>
@@ -469,7 +471,14 @@ function LiveRoom({
 
 const REMIND_KEY = (id: string) => `apparule.live.remind.${id}`;
 
-function Upcoming({ stream }: { stream: LiveStream }) {
+function Upcoming({
+  stream,
+  onEnd,
+}: {
+  stream: LiveStream;
+  /** Set for the host: their own stream that is not live can be ended. */
+  onEnd?: () => Promise<void>;
+}) {
   const t = useT();
   const { showToast } = useToasts();
   const [reminded, setReminded] = useState(() => {
@@ -485,6 +494,26 @@ function Upcoming({ stream }: { stream: LiveStream }) {
         clock: formatClock(stream.scheduled_at),
       })
     : null;
+  if (onEnd) {
+    return (
+      <StatePage
+        title={t("Live")}
+        back={BACK}
+        testId="live-upcoming-host"
+        state="upcoming"
+      >
+        <AdsStateMessage
+          bodyClassName="max-w-[280px]"
+          kind="empty"
+          icon={Radio}
+          title={t("Your stream is not live")}
+          body={t("End it to start a new one.")}
+          actionLabel={t("End Live Stream")}
+          onAction={() => void onEnd()}
+        />
+      </StatePage>
+    );
+  }
   return (
     <StatePage
       title={t("Live")}
@@ -535,7 +564,7 @@ export function LiveViewerScreen({ id }: { id: string }) {
   const t = useT();
   const leave = useLeave();
   const { account } = useAuth();
-  const { state, retry, send, react, setFollow } = useLiveViewer(id);
+  const { state, retry, send, react, setFollow, endOwn } = useLiveViewer(id);
   const stream = state.stream;
 
   if (state.phase === "loading") return <ConnectingRoom onClose={leave} />;
@@ -567,7 +596,13 @@ export function LiveViewerScreen({ id }: { id: string }) {
       </TicketGate>
     );
   }
-  if (state.phase === "upcoming" && stream) return <Upcoming stream={stream} />;
+  if (state.phase === "upcoming" && stream) {
+    const own =
+      account?.username !== undefined &&
+      account.username === stream.host.username &&
+      stream.status === "preparing";
+    return <Upcoming stream={stream} onEnd={own ? endOwn : undefined} />;
+  }
   if (state.phase === "ended") {
     return (
       <StatePage

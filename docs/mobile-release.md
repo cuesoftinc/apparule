@@ -13,14 +13,14 @@
 | Apple team   | `NRV8VYHXC8` (ruling C79), set in `ios/Flutter/prod.xcconfig`                                                                   |
 | Backend      | `API_URL` in `env/prod.json`, `https://api.apparule.com`                                                                        |
 | Version      | `version:` in `pubspec.yaml` (`MAJOR.MINOR.PATCH`)                                                                              |
-| Build number | the commit count of the checkout (`git rev-list --count HEAD`), one rising number for both stores; `BUILD_NUMBER=` overrides it |
+| Build number | the commit count of the checkout (`git rev-list --count HEAD`), one rising number for both stores; `BUILD_NUMBER=` overrides it. The store workflows set 4000 plus their run number, above the 3504 uploaded from local builds, because main's squashed history counts lower |
 
 `make mobile-store-env` writes `env/prod.json` with `API_URL` and
 `APPARULE_PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER`, and the Datadog RUM pair
 `DD_APPLICATION_ID` and `DD_CLIENT_TOKEN` when both are known, and the Firebase
 project values push needs (`FIREBASE_API_KEY`, `FIREBASE_PROJECT_ID`,
-`FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_APP_ID_IOS`, `FIREBASE_APP_ID_ANDROID`)
-when each is known. The values live in
+`FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_APP_ID_IOS`, `FIREBASE_APP_ID_ANDROID`);
+the preflight refuses a store build missing any of them, since push would be off. The values live in
 the Doppler project `apparule-mobile` (configs `stg` and `prd`), which holds only
 public values (`DD_APPLICATION_ID`, `DD_CLIENT_TOKEN`, `DD_ENV`, `DD_SITE`) and no
 server secret; cuesoft-iac writes it. The script reads each key by name with

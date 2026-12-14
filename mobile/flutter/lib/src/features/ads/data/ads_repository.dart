@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +8,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 abstract class AdsRepository {
   /// The viewer's campaigns, newest first; [status] limits to one.
   Future<List<Campaign>> campaigns({CampaignStatus? status});
+
+  /// One page of [campaigns].
+  Future<PagedPage<Campaign>> campaignsPage({
+    CampaignStatus? status,
+    String? cursor,
+  });
 
   Future<Campaign> campaign(String id);
 
@@ -60,6 +67,17 @@ abstract class AdsRepository {
   /// VAT (C67).
   Future<AdCheckout> pay(String id);
 
+  /// The promotion credit the account can spend, per currency.
+  Future<AdCredit> credit();
+
+  /// The App Store consumables an iOS build buys a budget with.
+  Future<IapCatalog> iapProducts();
+
+  /// Sends a StoreKit 2 signed transaction ([signedTransaction], its JWS) to
+  /// the server, which checks it against Apple and credits the budget; the
+  /// same transaction sent again answers where it stands.
+  Future<IapTransactionState> verifyAppleTransaction(String signedTransaction);
+
   /// Asks the engine whether the checkout [reference] was paid.
   Future<AdPaymentState> verifyPayment(String id, String reference);
 
@@ -78,7 +96,7 @@ abstract class AdsRepository {
 
   Future<CampaignReport> report(String id);
 
-  Future<List<Receipt>> receipts();
+  Future<PagedPage<Receipt>> receiptsPage({String? cursor});
 
   Future<Receipt> receipt(String id);
 

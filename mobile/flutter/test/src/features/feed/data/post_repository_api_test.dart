@@ -90,6 +90,24 @@ void main() {
     );
   }
 
+  test(
+    'Not Interested posts, and Undo deletes, /posts/{id}/not-interested',
+    () async {
+      arrange((_, _) => _empty());
+
+      await repository.setNotInterested('post-1', on: true);
+      await repository.setNotInterested('post-1', on: false);
+
+      expect(
+        adapter.requests.map((r) => '${r.options.method} ${r.options.path}'),
+        <String>[
+          'POST /api/v1/posts/post-1/not-interested',
+          'DELETE /api/v1/posts/post-1/not-interested',
+        ],
+      );
+    },
+  );
+
   test('homeFeed reads GET /feed and maps the post JSON', () async {
     arrange(
       (_, _) => _json(200, {
@@ -143,74 +161,79 @@ void main() {
     expect(adapter.requests.last.options.queryParameters['cursor'], 'c2');
   });
 
-  test('explore sends the tag and near_me; a query adds designers', () async {
-    arrange((options, _) {
-      if (options.path == '/api/v1/designers') {
-        return _json(200, {
-          'items': [
-            {
-              'username': 'maisonadaora',
-              'display_name': 'Maison Adaora',
-              'avatar_url': null,
-              'verified': true,
-              'is_designer': true,
-              'meta': 'Lagos, Nigeria',
-              'viewer_follows': true,
-            },
-          ],
-          'next_cursor': null,
-        });
-      }
-      return _json(200, {
+  test('explorePage sends the tag, near_me and one page at a time', () async {
+    arrange(
+      (_, _) => _json(200, {
         'items': [_post()],
-        'next_cursor': null,
-      });
-    });
+        'next_cursor': 'c2',
+      }),
+    );
 
-    final results = await repository.explore(
+    final page = await repository.explorePage(
       query: ' agbada ',
       tag: 'runway',
       nearMe: true,
+      cursor: 'c1',
     );
 
-    final explore = adapter.requests.first.options;
+    final explore = adapter.requests.single.options;
     expect(explore.path, '/api/v1/explore');
     expect(explore.queryParameters['q'], 'agbada');
     expect(explore.queryParameters['tags'], 'runway');
     expect(explore.queryParameters['near_me'], '1');
-    expect(results.posts, hasLength(1));
-    expect(results.designers.single.locality, 'Lagos, Nigeria');
-    expect(results.designers.single.viewerFollows, isTrue);
+    expect(explore.queryParameters['cursor'], 'c1');
+    expect(explore.queryParameters['limit'], 20);
+    expect(page.items, hasLength(1));
+    expect(page.nextCursor, 'c2');
   });
 
-  test('explore sends the category the server filters by, and no other '
+  test('designersPage reads the designer search a page at a time', () async {
+    arrange(
+      (_, _) => _json(200, {
+        'items': [
+          {
+            'username': 'maisonadaora',
+            'display_name': 'Maison Adaora',
+            'avatar_url': null,
+            'verified': true,
+            'is_designer': true,
+            'meta': 'Lagos, Nigeria',
+            'viewer_follows': true,
+          },
+        ],
+        'next_cursor': 'c2',
+      }),
+    );
+
+    final page = await repository.designersPage(' agbada ');
+
+    final request = adapter.requests.single.options;
+    expect(request.path, '/api/v1/designers');
+    expect(request.queryParameters['q'], 'agbada');
+    expect(page.items.single.locality, 'Lagos, Nigeria');
+    expect(page.items.single.viewerFollows, isTrue);
+    expect(page.nextCursor, 'c2');
+  });
+
+  test('explorePage sends the category the server filters by, and no other '
       'category value without one', () async {
     arrange((_, _) => _json(200, {'items': <Object?>[], 'next_cursor': null}));
 
-    await repository.explore(category: 'men');
+    await repository.explorePage(category: 'men');
     expect(adapter.requests.last.options.queryParameters['category'], 'men');
 
-    await repository.explore();
+    await repository.explorePage();
     expect(
       adapter.requests.last.options.queryParameters.containsKey('category'),
       isFalse,
     );
-  });
-
-  test('an empty query skips the designer search', () async {
-    arrange((_, _) => _json(200, {'items': <Object?>[], 'next_cursor': null}));
-
-    final results = await repository.explore();
-
-    expect(adapter.requests.map((r) => r.options.path), ['/api/v1/explore']);
-    expect(results.posts, isEmpty);
     expect(
-      adapter.requests.single.options.queryParameters.containsKey('q'),
+      adapter.requests.last.options.queryParameters.containsKey('cursor'),
       isFalse,
     );
   });
 
-  test('toggleLike POSTs a like on an unliked post, then rereads it', () async {
+  test('setLiked on POSTs a like, then rereads the post', () async {
     var liked = false;
     arrange((options, _) {
       if (options.method == 'POST' && options.path.endsWith('/like')) {
@@ -220,21 +243,17 @@ void main() {
       return _json(200, _post(liked: liked));
     });
 
-    final updated = await repository.toggleLike('post-1');
+    final updated = await repository.setLiked('post-1', on: true);
 
     expect(
       adapter.requests.map((r) => '${r.options.method} ${r.options.path}'),
-      <String>[
-        'GET /api/v1/posts/post-1',
-        'POST /api/v1/posts/post-1/like',
-        'GET /api/v1/posts/post-1',
-      ],
+      <String>['POST /api/v1/posts/post-1/like', 'GET /api/v1/posts/post-1'],
     );
     expect(updated.liked, isTrue);
     expect(updated.likeCount, 5);
   });
 
-  test('toggleSave DELETEs a save on a saved post', () async {
+  test('setSaved off DELETEs the save', () async {
     arrange((options, _) {
       if (options.method == 'DELETE') return _empty();
       return _json(
@@ -243,10 +262,10 @@ void main() {
       );
     });
 
-    await repository.toggleSave('post-1');
+    await repository.setSaved('post-1', on: false);
 
-    expect(adapter.requests[1].options.method, 'DELETE');
-    expect(adapter.requests[1].options.path, '/api/v1/posts/post-1/save');
+    expect(adapter.requests[0].options.method, 'DELETE');
+    expect(adapter.requests[0].options.path, '/api/v1/posts/post-1/save');
   });
 
   test('a post carries its save and share counts', () async {
@@ -259,13 +278,13 @@ void main() {
     expect(post.saved, isTrue);
   });
 
-  test('toggleSave reads the new save count back', () async {
+  test('setSaved on reads the new save count back', () async {
     arrange((options, _) {
       if (options.method == 'POST') return _empty();
       return _json(200, _post(saved: adapter.requests.length > 1));
     });
 
-    final updated = await repository.toggleSave('post-1');
+    final updated = await repository.setSaved('post-1', on: true);
 
     expect(updated.saved, isTrue);
     expect(updated.saveCount, 3);
@@ -305,12 +324,67 @@ void main() {
       });
     });
 
-    final list = await repository.comments('post-1');
+    final list = (await repository.commentsPage('post-1')).items;
     final added = await repository.addComment('post-1', 'Thanks');
 
     expect(list.map((c) => c.id), ['c1']);
     expect(added.id, 'c3');
     expect(jsonDecode(adapter.requests.last.body), {'body': 'Thanks'});
+  });
+
+  test('addComment sends its client key so a retry posts once', () async {
+    arrange(
+      (options, _) => _json(201, {
+        'id': 'c3',
+        'post_id': 'post-1',
+        'author': {'id': 'u1', 'username': 'temi', 'avatar_url': null},
+        'body': 'Thanks',
+        'like_count': 0,
+        'liked': false,
+        'created_at': '2026-11-02T10:00:00Z',
+      }),
+    );
+
+    await repository.addComment('post-1', 'Thanks', clientKey: 'send-1');
+    await repository.addComment('post-1', 'Thanks');
+
+    expect(adapter.requests.first.options.headers['Idempotency-Key'], 'send-1');
+    expect(
+      adapter.requests.last.options.headers.containsKey('Idempotency-Key'),
+      isFalse,
+    );
+  });
+
+  test('setLiked and setCommentLiked send the wanted state only', () async {
+    arrange((options, _) {
+      if (options.path.contains('/comments/')) {
+        return _json(200, {
+          'id': 'c1',
+          'post_id': 'post-1',
+          'author': {'id': 'u1', 'username': 'temi', 'avatar_url': null},
+          'body': 'Lovely',
+          'like_count': 0,
+          'liked': false,
+          'created_at': '2026-11-02T10:00:00Z',
+        });
+      }
+      return options.method == 'GET' ? _json(200, _post()) : _empty();
+    });
+
+    await repository.setCommentLiked('c1', on: false);
+    await repository.setCommentLiked('c1', on: true);
+    await repository.setLiked('post-1', on: false);
+
+    expect(
+      adapter.requests
+          .where((r) => r.options.method != 'GET')
+          .map((r) => '${r.options.method} ${r.options.path}'),
+      <String>[
+        'DELETE /api/v1/comments/c1/like',
+        'POST /api/v1/comments/c1/like',
+        'DELETE /api/v1/posts/post-1/like',
+      ],
+    );
   });
 
   test('comment authors carry the press and buyer badges', () async {
@@ -334,7 +408,7 @@ void main() {
       }),
     );
 
-    final list = await repository.comments('post-1');
+    final list = (await repository.commentsPage('post-1')).items;
 
     expect(list.map((c) => c.author.pressVerified), [true, false, false]);
     expect(list.map((c) => c.author.buyerVerified), [false, true, false]);
@@ -360,7 +434,7 @@ void main() {
     expect(profile.buyerVerified, isTrue);
   });
 
-  test('savedPosts and postsBy read their own endpoints', () async {
+  test('the saved, posts and postsBy reads use their own endpoints', () async {
     arrange(
       (_, _) => _json(200, {
         'items': [_post()],
@@ -368,16 +442,20 @@ void main() {
       }),
     );
 
-    await repository.savedPosts();
+    await repository.savedPostsPage();
+    await repository.postsPage('maisonadaora');
     await repository.postsBy('maisonadaora');
 
     expect(adapter.requests.map((r) => r.options.path), <String>[
       '/api/v1/me/saved',
       '/api/v1/profiles/maisonadaora/posts',
+      '/api/v1/profiles/maisonadaora/posts',
     ]);
+    expect(adapter.requests[0].options.queryParameters['limit'], 20);
+    expect(adapter.requests[2].options.queryParameters['limit'], 100);
   });
 
-  test('repostsOf reads the reposts endpoint and drops Reels', () async {
+  test('repostsPage reads the reposts endpoint and drops Reels', () async {
     arrange(
       (_, _) => _json(200, {
         'items': [
@@ -388,16 +466,16 @@ void main() {
       }),
     );
 
-    final posts = await repository.repostsOf('maisonadaora');
+    final page = await repository.repostsPage('maisonadaora');
 
     expect(
       adapter.requests.single.options.path,
       '/api/v1/profiles/maisonadaora/reposts',
     );
-    expect(posts.map((p) => p.id), <String>['post-1']);
+    expect(page.items.map((p) => p.id), <String>['post-1']);
   });
 
-  test('taggedIn reads the tagged endpoint', () async {
+  test('taggedPage reads the tagged endpoint', () async {
     arrange(
       (_, _) => _json(200, {
         'items': [
@@ -408,13 +486,13 @@ void main() {
       }),
     );
 
-    final posts = await repository.taggedIn('ibukun');
+    final page = await repository.taggedPage('ibukun');
 
     expect(
       adapter.requests.single.options.path,
       '/api/v1/profiles/ibukun/tagged',
     );
-    expect(posts.map((p) => p.id), <String>['post-7']);
+    expect(page.items.map((p) => p.id), <String>['post-7']);
   });
 
   group('createPost (C15)', () {
@@ -703,10 +781,9 @@ void main() {
       );
 
       // No second ticket, upload or poll: the publish used the same ids.
-      expect(
-        adapter.requests.skip(sent).map((r) => r.options.path),
-        <String>['/api/v1/posts'],
-      );
+      expect(adapter.requests.skip(sent).map((r) => r.options.path), <String>[
+        '/api/v1/posts',
+      ]);
       final body =
           jsonDecode(adapter.requests.last.body) as Map<String, dynamic>;
       expect(body['style_tags'], <String>['men', 'agbada']);
@@ -746,12 +823,7 @@ void main() {
       final sent = jsonDecode(adapter.requests.last.body) as Map;
       expect(
         (sent['media'] as List).map((m) => (m as Map)['media_id']),
-        <Object?>[
-          'm0',
-          'm1',
-          'm2',
-          'm3',
-        ],
+        <Object?>['m0', 'm1', 'm2', 'm3'],
       );
     });
 

@@ -8,7 +8,7 @@
 // The capture flow, manual entry, history and height cards open on top.
 // Render-only over useVault, useCapture and useUnits.
 import { Pressable } from "@/components/ui/Pressable";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/auth/AuthContext";
 import { useCapture } from "@/controllers/use-capture";
@@ -20,7 +20,8 @@ import { freshnessOf } from "@/models";
 import type { MeasurementTemplate } from "@/models/entities/measurement";
 import { Body3D } from "@/components/body-viewer/Body3D";
 import { MoreMenu } from "@/components/ui/MoreMenu";
-import { Button } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
+import { Share2 } from "@/components/icons";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import {
@@ -37,11 +38,7 @@ import { EditHeightDialog } from "./HeightDialogs";
 import { HistoryDialog, sessionSummary } from "./HistoryDialog";
 import { ManualEntryDialog } from "./ManualEntryDialog";
 import { swavesPasteText } from "./swaves-paste";
-import {
-  MeasurementsHeader,
-  MeasurementsPanel,
-  VaultHelpLink,
-} from "./MeasurementsPanel";
+import { MeasurementsPanel, VaultHelpLink } from "./MeasurementsPanel";
 import { VaultSkeleton } from "./VaultSkeleton";
 import {
   completeSessions,
@@ -52,6 +49,7 @@ import {
   measuredPhrase,
   weightMissing,
 } from "./vault-data";
+import { slowDownMessage } from "@/lib/slow-down";
 import { useT } from "@/i18n/I18nProvider";
 import { N_, tNow } from "@/i18n/marker";
 
@@ -105,6 +103,16 @@ export function VaultView({
     if (backTo) router.push(backTo);
   });
   const pending = capture.pending;
+
+  // A result measured but not saved before a reload is shown again, once.
+  const restored = useRef(false);
+  const { restore } = capture;
+  useEffect(() => {
+    if (restored.current || vault.loading) return;
+    restored.current = true;
+    const unsaved = vault.sessions.find((s) => s.status === "pending_save");
+    if (unsaved) restore(unsaved);
+  }, [vault.loading, vault.sessions, restore]);
 
   const complete = useMemo(
     () => completeSessions(vault.sessions),
@@ -160,30 +168,42 @@ export function VaultView({
   };
 
   const exportSession = (session: MeasurementSession, format: "csv" | "pdf") =>
-    vault.exportSession(session.id, format).then(
-      ({ url }) => {
-        const anchor = document.createElement("a");
-        anchor.href = url;
-        anchor.download = `apparule-session-${new Date(session.created_at)
-          .toISOString()
-          .slice(0, 10)}.${format}`;
-        document.body.appendChild(anchor);
-        anchor.click();
-        anchor.remove();
-        showToast({
-          kind: "success",
-          message: tNow("Exporting session as {format}", {
-            format: format.toUpperCase(),
-          }),
-        });
-      },
-      () =>
-        showToast({
-          kind: "error",
-          message: N_("Couldn’t export the session"),
-          onRetry: () => void exportSession(session, format),
-        }),
-    );
+    vault
+      .exportSession(
+        session.id,
+        format,
+        units.system === "metric" ? "cm" : "in",
+      )
+      .then(
+        ({ url }) => {
+          const anchor = document.createElement("a");
+          anchor.href = url;
+          anchor.download = `apparule-session-${new Date(session.created_at)
+            .toISOString()
+            .slice(0, 10)}.${format}`;
+          document.body.appendChild(anchor);
+          anchor.click();
+          anchor.remove();
+          showToast({
+            kind: "success",
+            message: tNow("Exporting session as {format}", {
+              format: format.toUpperCase(),
+            }),
+          });
+        },
+        (error: unknown) => {
+          const slowDown = slowDownMessage(error, "exports");
+          showToast(
+            slowDown
+              ? { kind: "error", message: slowDown }
+              : {
+                  kind: "error",
+                  message: N_("Couldn’t export the session"),
+                  onRetry: () => void exportSession(session, format),
+                },
+          );
+        },
+      );
 
   const retake = async () => {
     if (pending) await capture.retake();
@@ -245,6 +265,7 @@ export function VaultView({
         open={card === "history"}
         onOpenChange={(open) => setCard(open ? "history" : null)}
         sessions={complete}
+        more={vault.more}
         loading={vault.refreshing}
         system={units.system}
         activeId={complete[0]?.id ?? null}
@@ -291,20 +312,12 @@ export function VaultView({
     </>
   );
 
-  // The phone header below 744, the page header from 744.
   const header = (
-    <>
-      <MeasurementsHeader
-        onBack={back}
-        title={measure ? t("Measure") : t("Vault")}
-        className="flex md:hidden"
-      />
-      <PageHeader
-        title={measure ? t("Measure") : t("Vault")}
-        hideOnPhone
-        actions={<VaultHelpLink className="-me-2" />}
-      />
-    </>
+    <PageHeader
+      title={measure ? t("Measure") : t("Vault")}
+      back={{ onBack: back, hideFrom: "md" }}
+      action={<VaultHelpLink className="-me-2 max-sm:hidden" />}
+    />
   );
 
   if (vault.loading) {
@@ -389,10 +402,10 @@ export function VaultView({
             actions={
               swavesText ? (
                 <>
-                  <Button
-                    kind="secondary"
-                    size="sm"
+                  <IconButton
+                    tone="raised"
                     data-testid="vault-share"
+                    aria-label={t("Share Measurements")}
                     onClick={() => {
                       const copy = () => {
                         void navigator.clipboard
@@ -417,8 +430,8 @@ export function VaultView({
                         });
                     }}
                   >
-                    {t("Share Measurements")}
-                  </Button>
+                    <Share2 size={24} aria-hidden />
+                  </IconButton>
                   <MoreMenu
                     items={[
                       {

@@ -3,6 +3,7 @@
 // Event tickets for the host (R23): the tier editor (name, price, quantity)
 // and the sales summary. Each row is a designed
 // part, with the currency chosen in a dialog, never a native select.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { Pressable } from "@/components/ui/Pressable";
 import { Lock, Ticket } from "@/components/icons";
 import { useState } from "react";
@@ -30,7 +31,7 @@ import { useAuth } from "@/auth/AuthContext";
 import { useViewerCurrency } from "@/controllers/use-viewer-currency";
 import { formatMoney } from "@/lib/format";
 import type { TicketTier } from "@/models/entities/ticketing";
-import { LIVE_PHONE_COLUMN, LivePageHeader, LiveState } from "./live-page";
+import { LIVE_PHONE_COLUMN, LiveState } from "./live-page";
 import { PillButton } from "./organiser-parts";
 import { useT } from "@/i18n/I18nProvider";
 import { N_, tNow } from "@/i18n/marker";
@@ -248,7 +249,7 @@ export function TicketManageScreen({ eventId }: { eventId: string }) {
           data-state="denied"
           className="flex flex-1 flex-col"
         >
-          <LivePageHeader title={t("Tickets")} back={back} />
+          <PageHeader title={t("Tickets")} back={back} />
           <LiveState>
             <AdsStateMessage
               bodyClassName="max-w-[280px]"
@@ -302,7 +303,7 @@ export function TicketManageScreen({ eventId }: { eventId: string }) {
         data-state={editor.state.status}
         className="flex flex-1 flex-col"
       >
-        <LivePageHeader
+        <PageHeader
           title={t("Tickets")}
           back={back}
           action={

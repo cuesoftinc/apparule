@@ -12,9 +12,9 @@ import {
 } from "@/components/icons";
 import { useCapability } from "@/controllers/use-capabilities";
 import { CAPABILITY_COPY } from "@/models/entities/capabilities";
-import { VaultDialog } from "./VaultDialog";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { Sheet } from "@/components/ui/Sheet";
 
 export type CaptureMode = "photo-upload" | "manual-entry";
 
@@ -56,7 +56,9 @@ export function CaptureOptionsDialog({
     (option) => uploads || option.mode !== "photo-upload",
   );
   return (
-    <VaultDialog
+    <Sheet
+      centered
+      bare
       open={open}
       onOpenChange={onOpenChange}
       title={t("Take Measurements")}
@@ -118,6 +120,6 @@ export function CaptureOptionsDialog({
           </p>
         </div>
       ) : null}
-    </VaultDialog>
+    </Sheet>
   );
 }

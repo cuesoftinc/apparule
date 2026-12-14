@@ -52,7 +52,7 @@ func (s *Services) StaffMessages(ctx context.Context, p *Principal, id string, p
 		if err = repository.StaffCanRead(ctx, tx, id); err != nil {
 			return err
 		}
-		if rows, err = repository.ListMessages(ctx, tx, id, pg.Offset, pg.Limit+1); err != nil {
+		if rows, err = repository.ListMessages(ctx, tx, id, pg.Offset, pg.Limit+1, false); err != nil {
 			return err
 		}
 		var replies []string

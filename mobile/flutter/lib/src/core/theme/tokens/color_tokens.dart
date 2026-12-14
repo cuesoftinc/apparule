@@ -19,6 +19,7 @@ abstract final class AppColorTokensLight {
   static const Color accentDefault = Color(0xFF6D5BE8);
   static const Color accentPressed = Color(0xFF5B49D6);
   static const Color accentTint = Color(0xFFECE9FD);
+  static const Color accentWash = Color(0xFFF3F1FE);
   static const Color stateFits = Color(0xFF1F7A4D);
   static const Color stateFitsTint = Color(0xFFE3F5EC);
   static const Color stateTight = Color(0xFFA34A14);
@@ -69,6 +70,7 @@ abstract final class AppColorTokensDark {
   static const Color accentDefault = Color(0xFFA296F4);
   static const Color accentPressed = Color(0xFFB4AAF8);
   static const Color accentTint = Color(0xFF342F66);
+  static const Color accentWash = Color(0xFF2A2E48);
   static const Color stateFits = Color(0xFF72D3A3);
   static const Color stateFitsTint = Color(0xFF1F3B33);
   static const Color stateTight = Color(0xFFF4A877);

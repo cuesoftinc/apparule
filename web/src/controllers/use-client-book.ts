@@ -11,6 +11,7 @@ import type {
   MeasurementShare,
 } from "@/models/entities/client-book";
 import { clientsRepo } from "@/models/repositories/clients-repo";
+import { ApiError } from "@/lib/api";
 import { uuid } from "@/lib/uuid";
 
 const SEARCH_DELAY_MS = 250;
@@ -104,18 +105,26 @@ export function useClient(id: string) {
   const [state, setState] = useState<{
     detail: ClientDetail | null;
     error: boolean;
+    notFound: boolean;
     loaded: boolean;
-  }>({ detail: null, error: false, loaded: false });
+  }>({ detail: null, error: false, notFound: false, loaded: false });
   const [nonce, setNonce] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     clientsRepo.get(id).then(
       (detail) => {
-        if (!cancelled) setState({ detail, error: false, loaded: true });
+        if (!cancelled)
+          setState({ detail, error: false, notFound: false, loaded: true });
       },
-      () => {
-        if (!cancelled) setState({ detail: null, error: true, loaded: true });
+      (e: unknown) => {
+        if (!cancelled)
+          setState({
+            detail: null,
+            error: true,
+            notFound: e instanceof ApiError && e.status === 404,
+            loaded: true,
+          });
       },
     );
     return () => {
@@ -125,7 +134,8 @@ export function useClient(id: string) {
 
   const reload = useCallback(() => setNonce((n) => n + 1), []);
   const replace = useCallback(
-    (detail: ClientDetail) => setState({ detail, error: false, loaded: true }),
+    (detail: ClientDetail) =>
+      setState({ detail, error: false, notFound: false, loaded: true }),
     [],
   );
 
@@ -154,6 +164,7 @@ export function useClient(id: string) {
     detail: state.detail,
     loading: !state.loaded,
     error: state.error,
+    notFound: state.notFound,
     reload,
     ...actions,
   };

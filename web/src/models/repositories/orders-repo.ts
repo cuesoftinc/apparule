@@ -80,6 +80,8 @@ export interface RequestCreate {
 export interface LookOptions {
   fabrics: string[];
   colours: string[];
+  /** False when the look cannot be requested (the viewer's own, or a designer not yet taking requests). */
+  takesRequests: boolean;
 }
 
 export const ordersRepo = {
@@ -88,10 +90,12 @@ export const ordersRepo = {
     const look = await apiFetch<{
       fabrics: { name: string }[];
       colours: { name: string }[];
+      takes_requests?: boolean;
     }>(`/v1/posts/${postId}/try-on`);
     return {
       fabrics: look.fabrics?.map((f) => f.name) ?? [],
       colours: look.colours?.map((c) => c.name) ?? [],
+      takesRequests: look.takes_requests !== false,
     };
   },
 

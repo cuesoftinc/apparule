@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/paged_children_view.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/badge.dart';
@@ -103,13 +104,20 @@ class _Orders extends ConsumerWidget {
     final l10n = context.l10n;
     final orders = ref.watch(wholesaleOrdersProvider);
     return switch (orders) {
-      AsyncValue(:final value?) when value.isEmpty => LiveStateView.empty(
-        icon: AppIcons.bag,
-        title: l10n.wholesaleOrdersEmpty,
-      ),
-      AsyncValue(:final value?) => ListView(
+      AsyncValue(:final value?) when value.items.isEmpty && !value.hasMore =>
+        LiveStateView.empty(
+          icon: AppIcons.bag,
+          title: l10n.wholesaleOrdersEmpty,
+        ),
+      AsyncValue(:final value?) => PagedChildrenView<WholesaleOrder>(
+        state: value,
+        notifier: ref.read(wholesaleOrdersProvider.notifier),
+        skeleton: const AppFlatRowSkeleton(value: true),
+        padding: EdgeInsets.zero,
+        screenInsets: false,
+        systemPadding: true,
         children: <Widget>[
-          for (final order in value)
+          for (final order in value.items)
             AppFlatRow(
               icon: AppIcons.bag,
               title: order.counterpartName,
@@ -128,7 +136,7 @@ class _Orders extends ConsumerWidget {
         title: l10n.wholesaleOrdersLoadFailed,
         onRetry: () => ref.invalidate(wholesaleOrdersProvider),
       ),
-      _ => const LiveRowsSkeleton(),
+      _ => const AppFlatSkeleton(value: true),
     };
   }
 }
@@ -141,13 +149,20 @@ class _Samples extends ConsumerWidget {
     final l10n = context.l10n;
     final samples = ref.watch(sampleRequestsProvider);
     return switch (samples) {
-      AsyncValue(:final value?) when value.isEmpty => LiveStateView.empty(
-        icon: AppIcons.shirt,
-        title: l10n.wholesaleSamplesEmpty,
-      ),
-      AsyncValue(:final value?) => ListView(
+      AsyncValue(:final value?) when value.items.isEmpty && !value.hasMore =>
+        LiveStateView.empty(
+          icon: AppIcons.shirt,
+          title: l10n.wholesaleSamplesEmpty,
+        ),
+      AsyncValue(:final value?) => PagedChildrenView<SampleRequest>(
+        state: value,
+        notifier: ref.read(sampleRequestsProvider.notifier),
+        skeleton: const AppFlatRowSkeleton(value: true),
+        padding: EdgeInsets.zero,
+        screenInsets: false,
+        systemPadding: true,
         children: <Widget>[
-          for (final sample in value)
+          for (final sample in value.items)
             AppFlatRow(
               icon: AppIcons.shirt,
               title: sample.caption.isEmpty
@@ -168,7 +183,7 @@ class _Samples extends ConsumerWidget {
         title: l10n.wholesaleOrdersLoadFailed,
         onRetry: () => ref.invalidate(sampleRequestsProvider),
       ),
-      _ => const LiveRowsSkeleton(),
+      _ => const AppFlatSkeleton(value: true),
     };
   }
 }

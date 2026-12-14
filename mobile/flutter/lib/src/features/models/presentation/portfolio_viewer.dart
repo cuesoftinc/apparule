@@ -1,7 +1,6 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/app_icons.dart';
-import 'package:apparule/src/core/ui/icon_button.dart';
+import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:material_ui/material_ui.dart';
@@ -79,31 +78,33 @@ class _PortfolioViewerState extends State<PortfolioViewer> {
             ),
           ),
           SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpaceTokens.s12),
-              child: Row(
-                children: <Widget>[
-                  AppIconButton(
-                    icon: AppIcons.close,
-                    semanticLabel: context.l10n.modelViewerClose,
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                  const SizedBox(width: AppSpaceTokens.s12),
-                  Expanded(
-                    child: Text(
-                      pictures[_page].title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: type.name.copyWith(color: colors.textPrimary),
-                    ),
-                  ),
-                  if (pictures.length > 1)
-                    Text(
-                      '${_page + 1} / ${pictures.length}',
-                      style: type.caption.copyWith(color: colors.textSecondary),
-                    ),
-                ],
+            bottom: false,
+            child: AppHeader(
+              style: AppHeaderStyle.onMedia,
+              leading: AppCloseButton(
+                onMedia: false,
+                semanticLabel: context.l10n.modelViewerClose,
+                onPressed: () => Navigator.of(context).pop(),
               ),
+              center: Text(
+                pictures[_page].title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: type.name.copyWith(color: colors.textPrimary),
+              ),
+              trailing: pictures.length > 1
+                  ? Padding(
+                      padding: const EdgeInsetsDirectional.only(
+                        end: AppSpaceTokens.s8,
+                      ),
+                      child: Text(
+                        '${_page + 1} / ${pictures.length}',
+                        style: type.caption.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    )
+                  : null,
             ),
           ),
         ],

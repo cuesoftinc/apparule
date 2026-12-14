@@ -18,6 +18,7 @@ import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/feed/presentation/home_feed_list_view_model.dart';
+import 'package:apparule/src/features/measurements/data/camera_service.dart';
 import 'package:apparule/src/features/measurements/data/camera_service_fake.dart';
 import 'package:apparule/src/features/measurements/presentation/create_chooser.dart';
 import 'package:apparule/src/features/stories/data/story_repository_fake.dart';
@@ -348,8 +349,27 @@ void main() {
       for (final label in <String>['Flash', 'Timer', 'Effects', 'Look']) {
         expect(find.bySemanticsLabel(label), findsNothing, reason: label);
       }
-      expect(find.bySemanticsLabel('Flip camera'), findsNothing);
+      expect(find.bySemanticsLabel('Flip camera'), findsOneWidget);
       expect(find.bySemanticsLabel('Gallery'), findsOneWidget);
+    });
+
+    testWidgets('gallery, shutter and flip sit balanced on one line', (
+      tester,
+    ) async {
+      await open(tester, Capabilities.all);
+      final tile = tester.getRect(
+        find
+            .descendant(
+              of: find.bySemanticsLabel('Gallery'),
+              matching: find.byType(Container),
+            )
+            .first,
+      );
+      final flip = tester.getRect(find.bySemanticsLabel('Flip camera'));
+      final width = tester.view.physicalSize.width;
+      expect(tile.size, const Size(48, 48));
+      expect(tile.center.dy, closeTo(flip.center.dy, 0.5));
+      expect(tile.left, closeTo(width - flip.right, 0.5));
     });
 
     const videoHint = 'Tap for photo, hold for video · up to 15 s';
@@ -436,8 +456,11 @@ class _SoundCamera extends CameraServiceFake {
   final List<bool> audio = <bool>[];
 
   @override
-  Future<void> initialize({bool audio = false}) {
+  Future<void> initialize({
+    bool audio = false,
+    CameraFacing facing = CameraFacing.front,
+  }) {
     this.audio.add(audio);
-    return super.initialize(audio: audio);
+    return super.initialize(audio: audio, facing: facing);
   }
 }

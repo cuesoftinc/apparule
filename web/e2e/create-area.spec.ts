@@ -73,7 +73,7 @@ async function cameraReady(page: Page) {
   );
 }
 
-test("the designer's Create menu lists Story, Look, Reel, Sketch to 3D and Go Live; Look opens the composer", async ({
+test("the designer's Create menu lists Story, Look, Reel, Sketch to 3D, Host an Event and Go Live; Look opens the composer", async ({
   page,
 }) => {
   await signIn(page, DESIGNER);
@@ -84,7 +84,14 @@ test("the designer's Create menu lists Story, Look, Reel, Sketch to 3D and Go Li
     .click();
   await expect(
     page.getByRole("menu", { name: "Create" }).getByRole("menuitem"),
-  ).toHaveText(["Story", "Look", "Reel", "Sketch to 3D", "Go Live"]);
+  ).toHaveText([
+    "Story",
+    "Look",
+    "Reel",
+    "Sketch to 3D",
+    "Host an Event",
+    "Go Live",
+  ]);
   await page.getByRole("menuitem", { name: "Look" }).click();
   await page.waitForURL("**/dashboard/create");
   await expect(
@@ -157,7 +164,7 @@ test("Post an Outfit: keyboard reorder, a refused photo, then publish", async ({
   });
   await page.getByTestId("composer-publish").click();
   await expect(page.getByText("Outfit published")).toBeVisible();
-  await page.waitForURL("**/dashboard");
+  await page.waitForURL(/\/p\/[^/]+$/);
 });
 
 test("Post an Outfit: a server failure keeps the form and shows the banner", async ({

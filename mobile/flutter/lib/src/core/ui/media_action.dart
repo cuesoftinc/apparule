@@ -55,6 +55,7 @@ class MediaAction extends StatelessWidget {
     this.layout = MediaActionLayout.inline,
     this.active = false,
     this.count,
+    this.countSlot,
     super.key,
   });
 
@@ -67,14 +68,20 @@ class MediaAction extends StatelessWidget {
   final bool active;
   final String? count;
 
+  /// Inline layout: a fixed width reserved for the count (even when there is
+  /// none), so the glyph keeps its x as the figure grows.
+  final double? countSlot;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final rail = layout == MediaActionLayout.rail;
     final ink = rail ? colors.textOnMedia : colors.textPrimary;
-    final activeInk = kind == MediaActionKind.repost
-        ? colors.violetSoft
-        : colors.accentDefault;
+    final activeInk = switch (kind) {
+      MediaActionKind.repost => colors.violetSoft,
+      MediaActionKind.like => colors.like,
+      _ => colors.accentDefault,
+    };
     final glyphColor = active ? activeInk : ink;
     // Instagram draws action glyphs in a 24 box, stroke 1.5.
     const art = AppIconTokens.md;
@@ -171,7 +178,22 @@ class MediaAction extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: <Widget>[
                 shown,
-                if (label != null) ...<Widget>[
+                if (countSlot case final slot?)
+                  SizedBox(
+                    width: slot + AppSpaceTokens.s6,
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.only(
+                        start: AppSpaceTokens.s6,
+                      ),
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: label == null
+                            ? null
+                            : FittedBox(fit: BoxFit.scaleDown, child: label),
+                      ),
+                    ),
+                  )
+                else if (label != null) ...<Widget>[
                   const SizedBox(width: AppSpaceTokens.s6),
                   label,
                 ],

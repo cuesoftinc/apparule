@@ -23,6 +23,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { HomeFilled } from "@/components/icons/HomeFilled";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { iconButtonClass } from "@/components/ui/IconButton";
 
 /** The phone's tabs; Reels is left out where the deployment runs no transcoder. */
 export function phoneTabItems({
@@ -84,8 +85,7 @@ export function PhoneHomeHeader({
 }) {
   const t = useT();
   const { barProps } = useHideOnScroll();
-  const side =
-    "relative grid size-11 cursor-pointer place-items-center rounded-pill text-text hover:bg-hover active:bg-pressed";
+  const side = iconButtonClass("md", "default", "relative");
   return (
     <header
       {...barProps}

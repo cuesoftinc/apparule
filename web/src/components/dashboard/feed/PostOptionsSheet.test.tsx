@@ -10,10 +10,7 @@ import {
   useOnModelTags,
   type ModelTagChange,
 } from "@/controllers/model-tag-events";
-import {
-  announcePostDeleted,
-  useOnPostDeleted,
-} from "@/controllers/post-events";
+import { useOnPostDeleted, useOnPostRestored } from "@/controllers/post-events";
 import { PostOptionsSheet } from "./PostOptionsSheet";
 
 const fileReport = vi.fn();
@@ -123,6 +120,42 @@ describe("PostOptionsSheet", () => {
   });
 });
 
+describe("Not Interested", () => {
+  const mountWith = (p: Post, onNotInterested?: (post: Post) => void) =>
+    render(
+      <ToastProvider>
+        <PostOptionsSheet
+          post={p}
+          onOpenChange={() => undefined}
+          onNotInterested={onNotInterested}
+        />
+      </ToastProvider>,
+    );
+
+  it("is offered on someone else's post in a list that can drop it", async () => {
+    const onNotInterested = vi.fn();
+    mountWith(post("amara.designs"), onNotInterested);
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Not Interested" }),
+    );
+    expect(onNotInterested).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "p1" }),
+    );
+  });
+
+  it("is not offered on your own post or where the page cannot drop the post", () => {
+    const { unmount } = mountWith(post("kiki.adeyemi"), vi.fn());
+    expect(
+      screen.queryByRole("menuitem", { name: "Not Interested" }),
+    ).toBeNull();
+    unmount();
+    mountWith(post("amara.designs"));
+    expect(
+      screen.queryByRole("menuitem", { name: "Not Interested" }),
+    ).toBeNull();
+  });
+});
+
 describe("Send in Message", () => {
   it("opens the Send To picker for this post", async () => {
     const onSend = vi.fn();
@@ -172,11 +205,11 @@ describe("Edit Tags", () => {
       </ToastProvider>,
     );
     expect(
-      screen.getByRole("menuitem", { name: "Edit Tags" }),
+      screen.getByRole("menuitem", { name: "Tag Models" }),
     ).toBeInTheDocument();
     unmount();
     mountSheet(post("amara.designs"));
-    expect(screen.queryByRole("menuitem", { name: "Edit Tags" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Tag Models" })).toBeNull();
   });
 
   it("opens prefilled with the current tags, saves the new set and announces it", async () => {
@@ -195,7 +228,7 @@ describe("Edit Tags", () => {
         />
       </ToastProvider>,
     );
-    await userEvent.click(screen.getByRole("menuitem", { name: "Edit Tags" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Tag Models" }));
     const dialog = await screen.findByRole("dialog", { name: "Tag Models" });
     expect(within(dialog).getByTestId("tag-count")).toHaveTextContent("2 of 5");
     await userEvent.click(
@@ -229,7 +262,7 @@ describe("Edit Tags", () => {
         />
       </ToastProvider>,
     );
-    await userEvent.click(screen.getByRole("menuitem", { name: "Edit Tags" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Tag Models" }));
     await userEvent.click(await screen.findByTestId("tag-done"));
     expect(
       await screen.findByText("Couldn't update the tags"),
@@ -291,7 +324,9 @@ describe("Delete Post", () => {
     expect(onDeleted).not.toHaveBeenCalled();
   });
 
-  it("deletes on confirm, announces it so the lists drop it, and tells the page", async () => {
+  it("drops the post from the lists at once on confirm, then confirms", async () => {
+    let finish!: () => void;
+    removePost.mockReturnValue(new Promise<void>((r) => (finish = r)));
     const { heard, onDeleted } = mountOwn();
     await userEvent.click(
       screen.getByRole("menuitem", { name: "Delete Post" }),
@@ -300,15 +335,29 @@ describe("Delete Post", () => {
     await userEvent.click(
       within(dialog).getByRole("button", { name: "Delete Post" }),
     );
-    await waitFor(() => expect(removePost).toHaveBeenCalledWith("p1"));
     await waitFor(() => expect(heard).toEqual(["p1"]));
+    expect(removePost).toHaveBeenCalledWith("p1");
     expect(onDeleted).toHaveBeenCalledTimes(1);
+    finish();
     expect(await screen.findByText("Post deleted")).toBeInTheDocument();
   });
 
-  it("keeps the post and says so when the delete fails", async () => {
+  it("brings the post back and says so when the delete fails", async () => {
     removePost.mockRejectedValue(new Error("down"));
-    const { heard, onDeleted } = mountOwn();
+    const restored: string[] = [];
+    function Restored() {
+      useOnPostRestored((p) => restored.push(p.id));
+      return null;
+    }
+    render(
+      <ToastProvider>
+        <Restored />
+        <PostOptionsSheet
+          post={post("kiki.adeyemi")}
+          onOpenChange={() => undefined}
+        />
+      </ToastProvider>,
+    );
     await userEvent.click(
       screen.getByRole("menuitem", { name: "Delete Post" }),
     );
@@ -319,8 +368,6 @@ describe("Delete Post", () => {
     expect(
       await screen.findByText("Post not deleted. Try again."),
     ).toBeInTheDocument();
-    expect(heard).toEqual([]);
-    expect(onDeleted).not.toHaveBeenCalled();
-    void announcePostDeleted;
+    expect(restored).toEqual(["p1"]);
   });
 });

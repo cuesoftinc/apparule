@@ -1,6 +1,7 @@
 import { expectGlyph } from "@/components/ui/test-glyph";
 import { Lock } from "@/components/icons";
-import { describe, expect, it, vi } from "vitest";
+import { stubIntersection } from "@/components/ui/test-intersection";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ProfileTileData } from "@/models";
@@ -86,5 +87,45 @@ describe("ProfileGrid states", () => {
       screen.getByText("Follow this designer to see their looks."),
     ).toBeInTheDocument();
     expect(screen.queryByTestId("profile-grid")).toBeNull();
+  });
+});
+
+describe("ProfileGrid paging", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const more = (extra = {}) => ({
+    hasMore: true,
+    loadingMore: false,
+    loadMoreFailed: false,
+    loadMore: vi.fn(),
+    ...extra,
+  });
+
+  it("asks for the next page as the end of the grid scrolls in", async () => {
+    const watch = stubIntersection();
+    const next = more();
+    renderGrid({
+      state: { status: "ready", tiles: [tile("a"), tile("b")] },
+      more: next,
+    });
+    await watch.enter();
+    expect(next.loadMore).toHaveBeenCalledTimes(1);
+  });
+
+  it("a failed page shows Try Again under the grid, and the last page shows nothing", async () => {
+    stubIntersection();
+    const next = more({ loadMoreFailed: true });
+    const { unmount } = renderGrid({
+      state: { status: "ready", tiles: [tile("a")] },
+      more: next,
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
+    expect(next.loadMore).toHaveBeenCalledTimes(1);
+    unmount();
+    renderGrid({
+      state: { status: "ready", tiles: [tile("a")] },
+      more: more({ hasMore: false }),
+    });
+    expect(screen.queryByTestId("profile-footer")).toBeNull();
   });
 });

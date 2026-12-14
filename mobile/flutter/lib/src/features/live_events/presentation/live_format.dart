@@ -5,8 +5,8 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart' show TimeOfDay;
 
 String _formatted(DateTime at, String pattern) => FormatLocale.dated(
-  (tag) => DateFormat(pattern, tag).format(at),
-  () => DateFormat(pattern, 'en').format(at),
+  (tag) => DateFormat(pattern, tag).format(at.toLocal()),
+  () => DateFormat(pattern, 'en').format(at.toLocal()),
 );
 
 /// `Dec`, the short month of a date block.
@@ -35,15 +35,21 @@ String liveDateRange(AppLocalizations l10n, DateTime first, DateTime last) {
 }
 
 /// `Sat 5 Dec`.
-String liveDay(DateTime at) =>
-    '${_formatted(at, 'EEE')} ${at.day} ${liveMonth(at)}';
+String liveDay(DateTime at) {
+  final local = at.toLocal();
+  return '${_formatted(local, 'EEE')} ${local.day} ${liveMonth(local)}';
+}
 
 /// `Sat 5 Dec 2026`.
-String liveDayYear(DateTime at) => '${liveDay(at)} ${at.year}';
+String liveDayYear(DateTime at) => '${liveDay(at)} ${at.toLocal().year}';
 
 /// `7:00 PM`.
-String liveTime(DateTime at) =>
-    AppTimeSheet.formatTime(TimeOfDay(hour: at.hour, minute: at.minute));
+String liveTime(DateTime at) {
+  final local = at.toLocal();
+  return AppTimeSheet.formatTime(
+    TimeOfDay(hour: local.hour, minute: local.minute),
+  );
+}
 
 /// `Sat 5 Dec 2026 · 7:00 PM`.
 String liveDayTime(DateTime at) => '${liveDayYear(at)} · ${liveTime(at)}';

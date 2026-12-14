@@ -4,8 +4,7 @@
 // profile header, Looks · Reels · Reposts · Tagged. Each is a 48px target with
 // hover, pressed and focus states; the selected one carries a 2px accent
 // underline, 40px wide and centred. Roving tabindex with the arrow keys.
-import { Pressable } from "./Pressable";
-import clsx from "clsx";
+import { TabList } from "./TabList";
 import {
   Play,
   Repeat2,
@@ -14,7 +13,6 @@ import {
   User,
   type IconComponent,
 } from "@/components/icons";
-import { useRef, type KeyboardEvent } from "react";
 import type { ProfileTab } from "@/models";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
@@ -46,75 +44,27 @@ export function ProfileTabs({
   className,
 }: ProfileTabsProps) {
   const t = useT();
-  const tabs = PROFILE_TABS.filter((t) => t.key !== "shop" || showShop);
-  const refs = useRef<Record<string, HTMLButtonElement | null>>({});
-
-  function onKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
-    const last = tabs.length - 1;
-    const next =
-      event.key === "ArrowRight"
-        ? (index + 1) % tabs.length
-        : event.key === "ArrowLeft"
-          ? (index + last) % tabs.length
-          : event.key === "Home"
-            ? 0
-            : event.key === "End"
-              ? last
-              : null;
-    if (next === null) return;
-    event.preventDefault();
-    const tab = tabs[next];
-    onSelect(tab.key);
-    refs.current[tab.key]?.focus();
-  }
-
+  const tabs = PROFILE_TABS.filter((t) => t.key !== "shop" || showShop).map(
+    (tab) => ({
+      key: tab.key,
+      label: <tab.icon size={24} aria-hidden />,
+      ariaLabel: tab.label,
+      id: `profile-tab-${tab.key}`,
+      controls: "profile-panel",
+      testId: tab.key,
+    }),
+  );
   return (
-    <div
-      role="tablist"
-      aria-label={t("Profile")}
-      data-testid="profile-tabs"
-      className={clsx(
-        "flex h-12 items-stretch border-b border-border",
-        className,
-      )}
-    >
-      {tabs.map((tab, index) => {
-        const active = tab.key === selected;
-        const Icon = tab.icon;
-        return (
-          <Pressable
-            key={tab.key}
-            ref={(node) => {
-              refs.current[tab.key] = node;
-            }}
-            role="tab"
-            type="button"
-            aria-selected={active}
-            aria-label={tab.label}
-            id={`profile-tab-${tab.key}`}
-            aria-controls="profile-panel"
-            data-tab={tab.key}
-            tabIndex={active ? 0 : -1}
-            onClick={() => onSelect(tab.key)}
-            onKeyDown={(event) => onKeyDown(event, index)}
-            className={clsx(
-              "relative grid flex-1 place-items-center rounded-sm",
-              "transition-colors duration-120 ease-standard motion-reduce:transition-none",
-              "hover:bg-hover active:bg-pressed",
-              active ? "text-text" : "text-text-2 hover:text-text",
-            )}
-          >
-            <Icon size={24} aria-hidden />
-            {active ? (
-              <span
-                data-testid="tab-indicator"
-                aria-hidden
-                className="absolute inset-x-0 bottom-0 h-0.5 bg-text"
-              />
-            ) : null}
-          </Pressable>
-        );
-      })}
-    </div>
+    <TabList
+      tabs={tabs}
+      value={selected}
+      onChange={onSelect}
+      label={t("Profile")}
+      testId="profile-tabs"
+      layout="fill"
+      indicator="underline"
+      size="lg"
+      className={className}
+    />
   );
 }

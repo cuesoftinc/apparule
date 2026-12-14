@@ -10,6 +10,9 @@ import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_form.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -127,7 +130,7 @@ class _WholesaleOrderScreenState extends ConsumerState<WholesaleOrderScreen> {
             title: l10n.wholesaleOrdersLoadFailed,
             onRetry: () => ref.invalidate(wholesaleOrderProvider(widget.id)),
           ),
-          _ => const LiveRowsSkeleton(),
+          _ => const _OrderSkeleton(),
         },
       ),
     );
@@ -227,6 +230,42 @@ class _WholesaleOrderScreenState extends ConsumerState<WholesaleOrderScreen> {
                   ),
           ),
       ],
+    );
+  }
+}
+
+/// An order or sample page while it loads, in the loaded layout: the name
+/// beside its state badge, the summary lines, `lines` rows and two buttons.
+class _OrderSkeleton extends StatelessWidget {
+  const _OrderSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final type = context.appType;
+    return ExcludeSemantics(
+      child: ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(AppSpaceTokens.s16),
+        children: <Widget>[
+          Row(
+            spacing: AppSpaceTokens.s8,
+            children: <Widget>[
+              Expanded(child: SkeletonText(style: type.heading, width: 180)),
+              const Skeleton.block(width: 80, height: 24, radius: 12),
+            ],
+          ),
+          const SizedBox(height: AppSpaceTokens.s4),
+          SkeletonText(style: type.bodyStrong, width: 200),
+          SkeletonText(style: type.body, width: 120),
+          const SizedBox(height: AppSpaceTokens.s8),
+          const AppFlatRowSkeleton(value: true, end: AppFlatSkeletonEnd.none),
+          const AppFlatRowSkeleton(value: true, end: AppFlatSkeletonEnd.none),
+          const SizedBox(height: AppSpaceTokens.s16),
+          const SkeletonButton(),
+          const SizedBox(height: AppSpaceTokens.s8),
+          const SkeletonButton(),
+        ],
+      ),
     );
   }
 }

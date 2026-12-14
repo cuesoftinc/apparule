@@ -23,6 +23,7 @@ import {
   wholesaleRepo,
 } from "@/models/repositories/trade-repo";
 import { useLoad } from "./use-load";
+import { usePagedLoad } from "./use-paged-load";
 import { useSafetyCheckLine } from "./use-safety-check-line";
 
 /** What a business role's save answers with when an account is under 18. */
@@ -30,11 +31,16 @@ export const isAgeRefusal = (error: unknown) =>
   error instanceof ApiError && error.code === "age_band";
 
 /** A profile that is `null` when the role is off (the API answers 403). */
-async function orNull<T>(read: () => Promise<T>): Promise<T | null> {
+async function orNull<T>(
+  read: () => Promise<T>,
+  statuses: number[] = [403],
+): Promise<T | null> {
   try {
     return await read();
   } catch (error) {
-    if (error instanceof ApiError && error.status === 403) return null;
+    if (error instanceof ApiError && statuses.includes(error.status)) {
+      return null;
+    }
     throw error;
   }
 }
@@ -177,11 +183,12 @@ export function useWholesaleLooks() {
 }
 
 export function useInquiries() {
-  const { state, reload } = useLoad(
-    async () => (await wholesaleRepo.inquiries()).items,
+  const { state, reload, more } = usePagedLoad<Inquiry>(
+    (cursor) =>
+      cursor ? wholesaleRepo.inquiries(cursor) : wholesaleRepo.inquiries(),
     "inquiries",
   );
-  return { state, reload };
+  return { state, reload, more };
 }
 
 export function useInquiry(id: string) {
@@ -212,8 +219,9 @@ export type { Inquiry };
 
 /** One event's press side: the host reads and answers passes, a press account asks for one. */
 export function useEventPress(eventId: string) {
+  // Only the host reads the list; anyone else is answered 404 and asks for a pass.
   const list = useLoad(
-    () => orNull(() => pressRepo.eventAccreditations(eventId)),
+    () => orNull(() => pressRepo.eventAccreditations(eventId), [403, 404]),
     `event-press-${eventId}`,
   );
   const saver = useSaver();
@@ -281,15 +289,25 @@ export function usePressKit(target: PressKitTarget = { kind: "me" }) {
       if (saved) reload();
       return saved !== null;
     },
+    /** `draft` is the form as it stands: a kit not saved yet is saved from it first. */
     addImage: async (
       file: File,
       caption: string,
       kind: KitFileKind = "photo",
+      draft?: PressKitWrite,
     ) => {
-      if (!kit?.id) return false;
-      const kitId = kit.id;
       const done = await saver
         .run(async () => {
+          let kitId = kit?.id;
+          if (!kitId) {
+            if (!draft) throw new Error("kit_not_saved");
+            const first =
+              target.kind === "event"
+                ? await pressRepo.saveEventKit(target.id, draft)
+                : await pressRepo.saveKit(draft);
+            kitId = first.id;
+            if (!kitId) throw new Error("kit_not_saved");
+          }
           const media = await pressRepo.uploadPicture(file, safety.onStarting);
           return pressRepo.addKitImage(kitId, media.id, caption, kind);
         })
@@ -359,9 +377,9 @@ export function usePressPublicProfile(username: string) {
 
 /** Replays held for verified press. */
 export function usePressReplays() {
-  const { state, reload } = useLoad(
-    async () => (await pressRepo.replays()).items as PressReplay[],
+  const { state, reload, more } = usePagedLoad<PressReplay>(
+    (cursor) => (cursor ? pressRepo.replays(cursor) : pressRepo.replays()),
     "press-replays",
   );
-  return { state, reload };
+  return { state, reload, more };
 }

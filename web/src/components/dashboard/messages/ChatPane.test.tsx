@@ -1,7 +1,9 @@
 // Chat pane: every state of DM3 and what the footer is for each kind of chat.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { ApiError } from "@/lib/api";
+import { stubIntersection } from "@/components/ui/test-intersection";
 import type { ChatMessage, Conversation } from "@/models";
 import type { ChatEntry } from "@/controllers/use-conversation";
 
@@ -121,6 +123,30 @@ beforeEach(() => {
   showToast.mockReset();
 });
 
+describe("ChatPane earlier messages", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("loads the earlier page as the top of the thread scrolls in", async () => {
+    const watch = stubIntersection();
+    const c = show({ hasEarlier: true, earlier: "idle" });
+    await watch.enter();
+    expect(c.loadEarlier).toHaveBeenCalledTimes(1);
+  });
+
+  it("a failed earlier page shows Try Again, which asks again", async () => {
+    stubIntersection();
+    const c = show({ hasEarlier: true, earlier: "failed" });
+    await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
+    expect(c.loadEarlier).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows nothing above the first message of a short thread", () => {
+    stubIntersection();
+    show({ hasEarlier: false });
+    expect(screen.queryByTestId("chat-earlier")).toBeNull();
+  });
+});
+
 describe("ChatPane", () => {
   it("default: header with status, the thread, the composer", () => {
     show();
@@ -176,6 +202,31 @@ describe("ChatPane", () => {
     expect(screen.getByText("Couldn’t load this chat")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
     expect(c.reload).toHaveBeenCalledOnce();
+  });
+
+  it("a 429 on a send toasts the slow-down line and anything else stays quiet", () => {
+    show();
+    const refused = useConversationMock.mock.calls.at(-1)![2] as (
+      e: unknown,
+    ) => void;
+    showToast.mockClear();
+    refused(new Error("offline"));
+    expect(showToast).not.toHaveBeenCalled();
+    refused(new ApiError("rate_limited", "Too many", 429));
+    expect(showToast).toHaveBeenCalledWith({
+      kind: "error",
+      message: "You’re sending messages too fast. Wait a moment and try again.",
+    });
+  });
+
+  it("a chat the API cannot find says so and leads back to Messages", async () => {
+    show({ failed: true, gone: true, conversation: null, entries: [] });
+    expect(screen.getByText("This chat isn’t available")).toBeInTheDocument();
+    expect(screen.queryByText("Couldn’t load this chat")).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Back to Messages" }),
+    );
+    expect(push).toHaveBeenCalledWith("/dashboard/messages");
   });
 
   it("a failed refresh keeps the saved messages under a banner", async () => {

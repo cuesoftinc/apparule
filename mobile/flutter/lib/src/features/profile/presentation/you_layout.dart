@@ -3,9 +3,9 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/form_page.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
-import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/focus_photo.dart';
 import 'package:apparule/src/core/ui/header.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -490,7 +490,7 @@ class YouStatePicture extends StatelessWidget {
   }
 }
 
-/// [AppLoadFailed] on a You page: on an iPad window the message and its
+/// A failed load on a You page: on an iPad window the message and its
 /// Retry keep their designed width in the middle of the page (C84) instead
 /// of a Retry stretched across the region.
 class YouLoadFailed extends StatelessWidget {
@@ -512,7 +512,8 @@ class YouLoadFailed extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final failed = AppLoadFailed(
+    final failed = StateMessage.loadFailed(
+      context,
       message: message,
       retryLabel: retryLabel,
       onRetry: onRetry,

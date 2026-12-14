@@ -16,6 +16,7 @@ class AppSegmentedControl<T> extends StatelessWidget {
     required this.segments,
     required this.selected,
     required this.onChanged,
+    this.enabled,
     this.platform,
     super.key,
   }) : assert(segments.length > 1, 'a segmented control needs 2+ segments');
@@ -23,18 +24,21 @@ class AppSegmentedControl<T> extends StatelessWidget {
   /// Each segment's value mapped to its visible label, in order.
   final List<(T, String)> segments;
 
-  /// The selected segment's value; it must be one of [segments], so a
-  /// control never draws with nothing selected.
-  final T selected;
+  /// The selected segment's value, one of [segments]; null draws none
+  /// selected (the 3D body was turned by hand, so no preset view holds).
+  final T? selected;
 
   /// Called with the tapped segment's value; `null` disables the control.
   final ValueChanged<T>? onChanged;
+
+  /// Whether a segment can be tapped; every segment when null.
+  final bool Function(T value)? enabled;
   final AppPlatform? platform;
 
   @override
   Widget build(BuildContext context) {
     assert(
-      segments.any((segment) => segment.$1 == selected),
+      selected == null || segments.any((segment) => segment.$1 == selected),
       'selected must name one of the segments', // l10n-ok
     );
     final theme = Theme.of(context);
@@ -48,7 +52,8 @@ class AppSegmentedControl<T> extends StatelessWidget {
           label: segments[i].$2,
           selected: segments[i].$1 == selected,
           ios: ios,
-          onPressed: onChanged == null
+          onPressed:
+              onChanged == null || !(enabled?.call(segments[i].$1) ?? true)
               ? null
               : () => onChanged!(segments[i].$1),
         ),
@@ -59,34 +64,34 @@ class AppSegmentedControl<T> extends StatelessWidget {
     // stops at 1.3.
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.3,
-      child: _frame(context, children: children, ios: ios),
+      child: _segmentedFrame(context, children: children, ios: ios),
     );
   }
+}
 
-  Widget _frame(
-    BuildContext context, {
-    required List<Widget> children,
-    required bool ios,
-  }) {
-    final colors = Theme.of(context).extension<AppColors>()!;
-    final radii = Theme.of(context).extension<AppRadii>()!;
-    if (ios) {
-      return Row(mainAxisSize: MainAxisSize.min, children: children);
-    }
-    // The hairline is drawn over the bar, so it never narrows a 44 px segment.
-    return Container(
-      height: 44,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(radii.full),
-      ),
-      foregroundDecoration: BoxDecoration(
-        border: Border.all(color: colors.lineHairline),
-        borderRadius: BorderRadius.circular(radii.full),
-      ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: children),
-    );
+Widget _segmentedFrame(
+  BuildContext context, {
+  required List<Widget> children,
+  required bool ios,
+}) {
+  final colors = Theme.of(context).extension<AppColors>()!;
+  final radii = Theme.of(context).extension<AppRadii>()!;
+  if (ios) {
+    return Row(mainAxisSize: MainAxisSize.min, children: children);
   }
+  // The hairline is drawn over the bar, so it never narrows a 44 px segment.
+  return Container(
+    height: 44,
+    clipBehavior: Clip.antiAlias,
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(radii.full),
+    ),
+    foregroundDecoration: BoxDecoration(
+      border: Border.all(color: colors.lineHairline),
+      borderRadius: BorderRadius.circular(radii.full),
+    ),
+    child: Row(mainAxisSize: MainAxisSize.min, children: children),
+  );
 }
 
 class _Segment extends StatelessWidget {

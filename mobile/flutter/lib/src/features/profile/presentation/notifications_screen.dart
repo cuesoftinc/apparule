@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/app_refresh_scroll_view.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
+import 'package:apparule/src/core/paging/paged_views.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/grounded_stream.dart';
@@ -12,11 +15,9 @@ import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
-import 'package:apparule/src/core/ui/follow_chip.dart';
 import 'package:apparule/src/core/ui/live_badge.dart';
 import 'package:apparule/src/core/ui/notification_row.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
-import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/clock.dart';
@@ -24,11 +25,10 @@ import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/profile/data/notification_repository.dart';
 import 'package:apparule/src/features/profile/domain/app_notification.dart';
-import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
+import 'package:apparule/src/features/profile/presentation/follow_control.dart';
 import 'package:apparule/src/features/profile/presentation/notification_route.dart';
 import 'package:apparule/src/features/profile/presentation/notifications_split.dart';
 import 'package:apparule/src/features/profile/presentation/notifications_view_model.dart';
-import 'package:apparule/src/features/profile/presentation/unfollow_confirm_sheet.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -123,18 +123,28 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   }
 }
 
-/// The Figma `Notifications · Loading` frame: eight skeleton rows.
+/// The list before its first page: the "New" head over three rows, the
+/// "Earlier" head, then rows to the foot of the screen, in the loaded list's
+/// scroll padding.
 class _NotificationsSkeleton extends StatelessWidget {
   const _NotificationsSkeleton();
+
+  static const int _fresh = 3;
 
   @override
   Widget build(BuildContext context) {
     return ListView.builder(
       physics: const NeverScrollableScrollPhysics(),
-      padding: EdgeInsets.zero,
-      itemCount: 8,
-      itemBuilder: (context, index) =>
-          const SkeletonRow(kind: SkeletonRowKind.notification),
+      padding: appScrollPadding(context, EdgeInsets.zero),
+      itemBuilder: (context, index) {
+        if (index == 0 || index == _fresh + 2) {
+          return AppFlatSkeletonItem.head().build(context);
+        }
+        if (index == _fresh + 1) {
+          return const SizedBox(height: AppLayoutTokens.blockGap);
+        }
+        return const NotificationRowSkeleton();
+      },
     );
   }
 }
@@ -145,7 +155,7 @@ class _NotificationsBody extends ConsumerWidget {
     required this.inPanes,
   });
 
-  final List<AppNotification> notifications;
+  final PagedState<AppNotification> notifications;
   final bool inPanes;
 
   @override
@@ -155,7 +165,7 @@ class _NotificationsBody extends ConsumerWidget {
     final ordersFailed =
         repository is NotificationOrdersStatus &&
         (repository as NotificationOrdersStatus).orderUpdatesFailed;
-    if (notifications.isEmpty && !ordersFailed) {
+    if (notifications.items.isEmpty && !ordersFailed) {
       return const EmptyStateBody(
         kind: EmptyStateKind.notifications,
         aboveTabBar: true,
@@ -172,46 +182,61 @@ class _NotificationsBody extends ConsumerWidget {
         rollback: () => ref.invalidate(notificationsViewModelProvider),
       ),
     );
+    final model = ref.read(notificationsViewModelProvider.notifier);
     final fresh = <AppNotification>[
-      for (final n in notifications)
+      for (final n in notifications.items)
         if (n.unread) n,
     ];
     final earlier = <AppNotification>[
-      for (final n in notifications)
+      for (final n in notifications.items)
         if (!n.unread) n,
     ];
-    return ListView(
-      padding: appScrollPadding(context, EdgeInsets.zero),
-      children: <Widget>[
-        if (ordersFailed)
-          AppBannerRow(
-            title: l10n.notificationsOrdersFailedTitle,
-            message: l10n.notificationsOrdersFailedBody,
-            icon: AppIcons.alertCircle,
-            tone: BannerTone.error,
-          ),
-        if (fresh.isNotEmpty) ...<Widget>[
-          AppSectionHead(l10n.notificationsNew),
-          for (final n in fresh)
-            _NotificationRow(
-              notification: n,
-              now: now,
-              inPanes: inPanes,
-              onClear: clear,
-            ),
-        ],
-        if (earlier.isNotEmpty) ...<Widget>[
-          if (fresh.isNotEmpty)
-            const SizedBox(height: AppLayoutTokens.blockGap),
-          AppSectionHead(l10n.notificationsEarlier),
-          for (final n in earlier)
-            _NotificationRow(
-              notification: n,
-              now: now,
-              inPanes: inPanes,
-              onClear: clear,
-            ),
-        ],
+    final more =
+        notifications.hasMore &&
+        !notifications.loadingMore &&
+        notifications.loadMoreError == null;
+    return AppRefreshScrollView(
+      onRefresh: () => runAction(context, model.refresh),
+      onNearEnd: more ? () => unawaited(model.loadMore()) : null,
+      slivers: <Widget>[
+        SliverList(
+          delegate: SliverChildListDelegate(<Widget>[
+            if (ordersFailed)
+              AppBannerRow(
+                title: l10n.notificationsOrdersFailedTitle,
+                message: l10n.notificationsOrdersFailedBody,
+                icon: AppIcons.alertCircle,
+                tone: BannerTone.error,
+              ),
+            if (fresh.isNotEmpty) ...<Widget>[
+              AppSectionHead(l10n.notificationsNew),
+              for (final n in fresh)
+                _NotificationRow(
+                  notification: n,
+                  now: now,
+                  inPanes: inPanes,
+                  onClear: clear,
+                ),
+            ],
+            if (earlier.isNotEmpty) ...<Widget>[
+              if (fresh.isNotEmpty)
+                const SizedBox(height: AppLayoutTokens.blockGap),
+              AppSectionHead(l10n.notificationsEarlier),
+              for (final n in earlier)
+                _NotificationRow(
+                  notification: n,
+                  now: now,
+                  inPanes: inPanes,
+                  onClear: clear,
+                ),
+            ],
+          ]),
+        ),
+        PagedFooter<AppNotification>(
+          state: notifications,
+          skeleton: const NotificationRowSkeleton(),
+          onRetry: () => unawaited(model.retry()),
+        ),
       ],
     );
   }
@@ -292,8 +317,9 @@ class _NotificationRow extends ConsumerWidget {
             )
           : null,
       trailing: switch (notification.kind) {
-        NotificationKind.follow => _FollowBackChip(
+        NotificationKind.follow => FollowControl(
           username: notification.actorUsername,
+          followLabel: context.l10n.notificationsFollowBack,
         ),
         NotificationKind.liveStarted => const LiveBadge(),
         NotificationKind.parentConsentApproved => Icon(
@@ -327,53 +353,6 @@ class _NotificationRow extends ConsumerWidget {
         child: Icon(AppIcons.trash, color: colors.stateDanger),
       ),
       child: row,
-    );
-  }
-}
-
-/// The follow-kind trailing chip: "Follow Back" until the viewer follows,
-/// then quiet "Following" whose tap opens the unfollow confirm. One mutation
-/// path through FollowGraphController, so every follow surface re-derives
-/// with this row; failure rolls back and toasts via runAction.
-class _FollowBackChip extends ConsumerWidget {
-  const _FollowBackChip({required this.username});
-
-  final String username;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n;
-    final follows =
-        ref.watch(followGraphControllerProvider)[username] ??
-        ref.watch(viewerFollowingSetProvider).value?.contains(username) ??
-        false;
-    final controller = ref.read(followGraphControllerProvider.notifier);
-
-    Future<void> unfollow() async {
-      final confirmed = await showUnfollowConfirmSheet(
-        context,
-        username: username,
-      );
-      if (confirmed && context.mounted) {
-        await runAction(
-          context,
-          () => controller.setFollow(username, follow: false),
-        );
-      }
-    }
-
-    return FollowChip(
-      key: ValueKey<bool>(follows),
-      label: follows ? l10n.exploreFollowing : l10n.notificationsFollowBack,
-      following: follows,
-      onPressed: follows
-          ? () => unawaited(unfollow())
-          : () => unawaited(
-              runAction(
-                context,
-                () => controller.setFollow(username, follow: true),
-              ),
-            ),
     );
   }
 }

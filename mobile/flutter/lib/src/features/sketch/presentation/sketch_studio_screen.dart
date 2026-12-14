@@ -8,6 +8,7 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
@@ -170,11 +171,28 @@ class _SketchStudioScreenState extends ConsumerState<SketchStudioScreen> {
           vertical: AppSpaceTokens.s12,
         ),
         children: <Widget>[
-          Text(
-            l10n.sketchDrawHeading,
-            style: type.bodyStrong.copyWith(color: colors.textPrimary),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  l10n.sketchDrawHeading,
+                  style: type.bodyStrong.copyWith(color: colors.textPrimary),
+                ),
+              ),
+              AppIconButton(
+                icon: AppIcons.undo,
+                semanticLabel: l10n.sketchUndo,
+                size: AppIconButtonSize.s,
+                onPressed: _sketch.canUndo ? _sketch.undo : null,
+              ),
+              AppIconButton(
+                icon: AppIcons.trash,
+                semanticLabel: l10n.sketchClear,
+                size: AppIconButtonSize.s,
+                onPressed: _sketch.isEmpty ? null : _sketch.clear,
+              ),
+            ],
           ),
-          const SizedBox(height: AppSpaceTokens.s8),
           Center(
             child: AspectRatio(
               aspectRatio: _paperAspect,
@@ -351,7 +369,7 @@ class _SketchStudioScreenState extends ConsumerState<SketchStudioScreen> {
   }
 }
 
-/// Pen colours, widths, undo and clear.
+/// Pen colours and widths.
 class _Tools extends StatelessWidget {
   const _Tools({required this.controller});
 
@@ -385,23 +403,6 @@ class _Tools extends StatelessWidget {
           segments: widths,
           selected: controller.width,
           onChanged: controller.setWidth,
-        ),
-        Row(
-          spacing: AppSpaceTokens.s8,
-          children: <Widget>[
-            Button(
-              label: l10n.sketchUndo,
-              kind: ButtonKind.secondary,
-              size: ButtonSize.sm,
-              onPressed: controller.canUndo ? controller.undo : null,
-            ),
-            Button(
-              label: l10n.sketchClear,
-              kind: ButtonKind.ghost,
-              size: ButtonSize.sm,
-              onPressed: controller.isEmpty ? null : controller.clear,
-            ),
-          ],
         ),
       ],
     );

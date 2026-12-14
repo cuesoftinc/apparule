@@ -1,18 +1,16 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/data/api_errors.dart';
-import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
-import 'package:apparule/src/core/ui/body_viewer.dart';
-import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/skeleton_image.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/body/data/portrait_repository_fake.dart';
 import 'package:apparule/src/features/body/presentation/body_3d.dart';
-import 'package:apparule/src/features/measurements/presentation/measure_body_panel.dart';
 import 'package:apparule/src/features/measurements/presentation/measure_tab_screen.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository.dart'
     show ConsentRequiredError;
 import 'package:apparule/src/features/tryon/domain/try_on_render.dart';
+import 'package:apparule/src/features/tryon/presentation/try_on_body_stage.dart'
+    show TryOnStageCard;
 import 'package:apparule/src/features/tryon/presentation/try_on_photo.dart';
 import 'package:apparule/src/features/tryon/presentation/try_on_view_model.dart';
 import 'package:flutter/widgets.dart';
@@ -20,13 +18,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../../../helpers/boot_app.dart';
+import '../../../../helpers/icon_action.dart';
 
 const TryOnPolling _fast = TryOnPolling(
   every: Duration(milliseconds: 10),
   renderTimeout: Duration(milliseconds: 100),
 );
-
-const TryOnRender _making = TryOnRender.rendering();
 
 /// A portrait request that waits for the test to answer.
 class _SlowPortrait extends PortraitRepositoryFake {
@@ -55,7 +52,7 @@ Future<void> _boot(
   WidgetTester tester,
   PortraitRepositoryFake portrait, {
   bool settle = true,
-  Size size = const Size(400, 1900),
+  Size size = const Size(393, 852),
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
@@ -81,58 +78,23 @@ Future<void> _boot(
 }
 
 void main() {
-  testWidgets('Photo is first: the portrait, its note and Delete', (
-    tester,
-  ) async {
+  test('a PNG picture is the server cut-out, a JPEG the older opaque one', () {
+    expect(isCutOutPicture('https://x.test/a/b/c.png?sig=1'), isTrue);
+    expect(isCutOutPicture('https://x.test/a/b/c.jpg?x=.png'), isFalse);
+  });
+
+  testWidgets('Photo is first: the portrait on the page, no card, no share '
+      'of the picture', (tester) async {
     await _boot(tester, PortraitRepositoryFake());
     expect(tester.takeException(), isNull);
     expect(find.text('Photo'), findsOneWidget);
     expect(find.text('3D'), findsOneWidget);
     expect(find.byType(TryOnPhotoStage), findsOneWidget);
     expect(find.byType(SkeletonImage), findsOneWidget);
+    // The person stands on the page: no card or backdrop box around them.
+    expect(find.byType(TryOnStageCard), findsNothing);
     expect(find.byType(Body3D), findsNothing);
-    expect(
-      find.text(
-        'Realistic preview. The picture is generated, so judge the fit in 3D.',
-      ),
-      findsOneWidget,
-    );
-    expect(find.text('Delete This Picture'), findsOneWidget);
-    // The portrait is private: the panel has no share action.
-    expect(
-      find.descendant(
-        of: find.byType(MeasureBodyPanel),
-        matching: find.textContaining('Share'),
-      ),
-      findsNothing,
-    );
-  });
-
-  testWidgets('the note and Delete sit on the 20 margin, 12 under the '
-      'toggle and the card, and Delete is a 44 target', (tester) async {
-    await _boot(tester, PortraitRepositoryFake());
-    final note = find.text(
-      'Realistic preview. The picture is generated, so judge the fit in 3D.',
-    );
-    expect(
-      tester.getTopLeft(note).dx,
-      greaterThanOrEqualTo(AppLayoutTokens.pageMargin),
-    );
-    expect(
-      tester.getTopRight(note).dx,
-      lessThanOrEqualTo(400 - AppLayoutTokens.pageMargin),
-    );
-    final stage = tester.getRect(find.byType(TryOnPhotoStage));
-    final tabs = tester.getRect(find.text('Photo'));
-    expect(stage.top - tabs.bottom, greaterThanOrEqualTo(12));
-    expect(tester.getTopLeft(note).dy - stage.bottom, greaterThanOrEqualTo(12));
-    final delete = tester.getRect(
-      find.ancestor(
-        of: find.text('Delete This Picture'),
-        matching: find.byType(Button),
-      ),
-    );
-    expect(delete.height, greaterThanOrEqualTo(44));
+    expect(find.text('Delete This Picture'), findsNothing);
   });
 
   testWidgets('3D is one tap away, the portrait comes back', (tester) async {
@@ -146,36 +108,6 @@ void main() {
     await _settle(tester);
     expect(find.byType(TryOnPhotoStage), findsOneWidget);
     expect(find.byType(Body3D), findsNothing);
-  });
-
-  group('the portrait is drawn in the 3D stage rectangle', () {
-    testWidgets('bones, Rendering… and the picture are one box, as high as '
-        'the 3D stage', (tester) async {
-      final repo = PortraitRepositoryFake()
-        ..renders.addAll(<Object>[_making, _making, _making, _making]);
-      await _boot(tester, repo, settle: false);
-      await tester.pump(const Duration(milliseconds: 5));
-      final bones = tester.getRect(find.byType(TryOnPhotoFrame));
-      expect(find.text('Rendering…'), findsNothing);
-      await tester.pump(const Duration(milliseconds: 15));
-      expect(find.text('Rendering…'), findsOneWidget);
-      expect(
-        find.text('Making your picture, about 20 seconds'),
-        findsOneWidget,
-      );
-      expect(tester.getRect(find.byType(TryOnPhotoFrame)), bones);
-      await _settle(tester, frames: 12);
-      expect(find.text('Rendering…'), findsNothing);
-      final picture = tester.getRect(find.byType(TryOnPhotoFrame));
-      expect(picture, bones);
-      expect(picture.height, greaterThan(300));
-
-      await tester.tap(find.text('3D'));
-      await _settle(tester);
-      final stage = tester.getRect(find.byType(BodyViewer3D));
-      expect(stage.size, picture.size);
-      expect(stage.left, picture.left);
-    });
   });
 
   group('consent', () {
@@ -285,12 +217,18 @@ void main() {
     });
   });
 
-  group('Delete This Picture', () {
+  group('Delete This Picture (in More)', () {
+    Future<void> openDelete(WidgetTester tester) async {
+      await tester.tap(iconAction('More'));
+      await _sheet(tester);
+      await tester.tap(find.text('Delete This Picture'));
+      await _sheet(tester);
+    }
+
     testWidgets('asks first; Cancel keeps it', (tester) async {
       final repo = PortraitRepositoryFake();
       await _boot(tester, repo);
-      await tester.tap(find.text('Delete This Picture'));
-      await _sheet(tester);
+      await openDelete(tester);
       expect(
         find.text(
           'Your portrait is removed. You can make a new one any '
@@ -307,8 +245,7 @@ void main() {
     testWidgets('Delete removes it and lands on 3D', (tester) async {
       final repo = PortraitRepositoryFake();
       await _boot(tester, repo);
-      await tester.tap(find.text('Delete This Picture'));
-      await _sheet(tester);
+      await openDelete(tester);
       await tester.tap(find.text('Delete'));
       await _sheet(tester);
       expect(repo.deleted, 1);
@@ -316,18 +253,5 @@ void main() {
       expect(find.byType(Body3D), findsOneWidget);
       expect(find.byType(TryOnPhotoStage), findsNothing);
     });
-  });
-
-  testWidgets('on an iPad window the portrait fills the stage box too', (
-    tester,
-  ) async {
-    await _boot(
-      tester,
-      PortraitRepositoryFake(),
-      size: const Size(834, 1194),
-    );
-    expect(tester.takeException(), isNull);
-    final picture = tester.getRect(find.byType(TryOnPhotoFrame));
-    expect(picture.height, closeTo(measureBodyHeight(picture.width), 0.01));
   });
 }

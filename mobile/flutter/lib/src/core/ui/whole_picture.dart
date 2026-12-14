@@ -1,6 +1,4 @@
-import 'dart:ui' show ImageFilter;
-
-import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/ui/blurred_backdrop.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// A picture shown whole in a box of any shape (C84): the photo at its own
@@ -34,7 +32,6 @@ class WholePicture extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.appColors;
     return ClipRect(
       child: LayoutBuilder(
         builder: (context, box) {
@@ -51,18 +48,9 @@ class WholePicture extends StatelessWidget {
           return Stack(
             fit: StackFit.expand,
             children: <Widget>[
-              ColoredBox(color: colors.bgRaised),
-              ExcludeSemantics(
-                child: ImageFiltered(
-                  imageFilter: ImageFilter.blur(sigmaX: 36, sigmaY: 36),
-                  child: Image(image: image, fit: BoxFit.cover),
-                ),
-              ),
-              // The fill leans to the page's own ground, so it stays soft.
-              IgnorePointer(
-                child: ColoredBox(
-                  color: colors.bgSurface.withValues(alpha: 0.4),
-                ),
+              BlurredBackdrop(
+                scrim: BackdropScrim.ground,
+                child: Image(image: image, fit: BoxFit.cover),
               ),
               Center(child: middle),
             ],

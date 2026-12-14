@@ -38,6 +38,9 @@ export function useTryOnPhoto(
     active,
     render: (signal) => tryOnRepo.render(postId, choice, signal),
     remove: () => tryOnRepo.deleteRender(postId),
+    failed: async () =>
+      (await tryOnRepo.look(postId)).render?.status === "failed",
+    priorFailed: held?.status === "failed",
     options,
   });
 }

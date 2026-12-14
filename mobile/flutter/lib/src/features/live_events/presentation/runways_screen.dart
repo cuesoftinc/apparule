@@ -2,13 +2,15 @@ import 'dart:async' show unawaited;
 import 'dart:math' as math;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/paged_children_view.dart';
+import 'package:apparule/src/core/paging/paged_notifier.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/chip_row.dart';
 import 'package:apparule/src/core/ui/event_card.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/live_tile.dart';
-import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
@@ -40,6 +42,7 @@ class _RunwaysScreenState extends ConsumerState<RunwaysScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final data = ref.watch(runwaysProvider);
+    final weeks = ref.watch(runwayWeeksProvider);
     // No live on this deployment: no Live Now or Upcoming (the provider
     // keeps the replays), and an empty page says so plainly.
     final liveOn = ref.capabilityOn(Capability.live);
@@ -51,8 +54,12 @@ class _RunwaysScreenState extends ConsumerState<RunwaysScreen> {
     return LivePage(
       title: l10n.runwaysTitle,
       body: switch (data) {
+        AsyncValue(:final value?) when weeks.isLoading && value.items.isEmpty =>
+          const _RunwaysSkeleton(),
         AsyncValue(:final value?) =>
-          value.isEmpty && value.weeks.isEmpty
+          value.items.isEmpty &&
+                  !value.hasMore &&
+                  (weeks.value ?? const <FashionWeek>[]).isEmpty
               ? LiveStateView.empty(
                   icon: AppIcons.radio,
                   title: liveOn
@@ -66,7 +73,9 @@ class _RunwaysScreenState extends ConsumerState<RunwaysScreen> {
                       unawaited(const FashionWeeksRoute().push<void>(context)),
                 )
               : _Loaded(
-                  data: value,
+                  page: value,
+                  notifier: ref.read(runwaysProvider.notifier),
+                  weeks: weeks.value ?? const <FashionWeek>[],
                   filter: filter,
                   filters: <RunwaysFilter>[
                     for (final f in RunwaysFilter.values)
@@ -89,13 +98,19 @@ class _RunwaysScreenState extends ConsumerState<RunwaysScreen> {
 
 class _Loaded extends StatelessWidget {
   const _Loaded({
-    required this.data,
+    required this.page,
+    required this.notifier,
+    required this.weeks,
     required this.filter,
     required this.filters,
     required this.onFilter,
   });
 
-  final RunwaysData data;
+  final PagedState<LiveStream> page;
+  final PagedNotifier<LiveStream> notifier;
+
+  /// The fashion weeks under the streams (the first two are drawn).
+  final List<FashionWeek> weeks;
   final RunwaysFilter filter;
 
   /// The chips drawn, in [RunwaysFilter] order.
@@ -114,9 +129,9 @@ class _Loaded extends StatelessWidget {
           RunwaysFilter.replays => l10n.runwaysFilterReplays,
         },
     ];
-    final live = data.of(LiveState.live);
-    final upcoming = data.of(LiveState.upcoming);
-    final replays = data.of(LiveState.replay);
+    final live = page.items.of(LiveState.live);
+    final upcoming = page.items.of(LiveState.upcoming);
+    final replays = page.items.of(LiveState.replay);
     bool show(RunwaysFilter f) => filter == RunwaysFilter.all || filter == f;
 
     Widget section(
@@ -145,11 +160,10 @@ class _Loaded extends StatelessWidget {
         if (show(RunwaysFilter.replays) && replays.isNotEmpty)
           (l10n.runwaysSectionReplays, replays, RunwaysFilter.replays),
       ];
-      return ListView(
-        padding: appScrollPadding(
-          context,
-          const EdgeInsets.only(bottom: AppSpaceTokens.s24),
-        ),
+      return PagedChildrenView<LiveStream>(
+        state: page,
+        notifier: notifier,
+        skeleton: const RunwayTilesSkeleton(),
         children: <Widget>[
           Padding(
             padding: const EdgeInsets.only(top: AppSpaceTokens.s4),
@@ -170,7 +184,7 @@ class _Loaded extends StatelessWidget {
               across: span,
             ),
           ),
-          if (filter == RunwaysFilter.all && data.weeks.isNotEmpty) ...<Widget>[
+          if (filter == RunwaysFilter.all && weeks.isNotEmpty) ...<Widget>[
             AppSectionHead(
               l10n.runwaysSectionWeeks,
               actionLabel: l10n.liveSeeAll,
@@ -186,7 +200,7 @@ class _Loaded extends StatelessWidget {
               ),
               child: RunwayWeekGrid(
                 children: <Widget>[
-                  for (final week in data.weeks.take(2))
+                  for (final week in weeks.take(2))
                     FashionWeekListCard(week: week),
                 ],
               ),
@@ -196,11 +210,10 @@ class _Loaded extends StatelessWidget {
       );
     }
 
-    return ListView(
-      padding: appScrollPadding(
-        context,
-        const EdgeInsets.only(bottom: AppSpaceTokens.s24),
-      ),
+    return PagedChildrenView<LiveStream>(
+      state: page,
+      notifier: notifier,
+      skeleton: const RunwayTilesSkeleton(),
       children: <Widget>[
         Padding(
           padding: const EdgeInsets.only(top: AppSpaceTokens.s4),
@@ -224,7 +237,7 @@ class _Loaded extends StatelessWidget {
             replays,
             target: RunwaysFilter.replays,
           ),
-        if (filter == RunwaysFilter.all && data.weeks.isNotEmpty) ...<Widget>[
+        if (filter == RunwaysFilter.all && weeks.isNotEmpty) ...<Widget>[
           AppSectionHead(
             l10n.runwaysSectionWeeks,
             actionLabel: l10n.liveSeeAll,
@@ -240,7 +253,7 @@ class _Loaded extends StatelessWidget {
             ),
             child: RunwayWeekGrid(
               children: <Widget>[
-                for (final week in data.weeks.take(2))
+                for (final week in weeks.take(2))
                   FashionWeekListCard(week: week),
               ],
             ),
@@ -498,13 +511,16 @@ class _RunwaysSkeleton extends StatelessWidget {
           section: (index, span) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              const LiveSectionHeadSkeleton(),
+              const AppSectionHeadSkeleton(action: true),
               RunwayTilesSkeleton(across: span),
             ],
           ),
         )
-      else ...const <Widget>[LiveSectionHeadSkeleton(), RunwayTilesSkeleton()],
-      const LiveSectionHeadSkeleton(width: 120),
+      else ...const <Widget>[
+        AppSectionHeadSkeleton(action: true),
+        RunwayTilesSkeleton(),
+      ],
+      const AppSectionHeadSkeleton(action: true),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
         child: RunwayWeekGrid(

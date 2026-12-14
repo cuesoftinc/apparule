@@ -40,8 +40,7 @@ void main() {
           onPressed: () => taps++,
         ),
       );
-      expect(find.text('Continue with Google'), findsNothing);
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.text('Continue with Google'), findsOneWidget);
       await tester.tap(find.byType(ProviderAuthButton), warnIfMissed: false);
       await tester.pump(const Duration(milliseconds: 50));
       expect(taps, 0);

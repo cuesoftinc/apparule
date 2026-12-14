@@ -4,11 +4,12 @@
 // Upload Two Photos, Your Height, Checking Your Photos, then either the
 // results on the page, the Fix state (back to the photos with the quality
 // rows) or the upload error. Photos stay here while the cards change.
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { CapturePose, useCapture } from "@/controllers/use-capture";
 import type { UnitSystem } from "@/lib/height";
 import { CheckingDialog, UploadErrorDialog } from "./CheckingDialogs";
 import { HeightStepDialog } from "./HeightDialogs";
+import { photoLuma, tooDark } from "@/lib/photo-brightness";
 import { acceptableImage } from "./PoseDropzone";
 import { UploadPhotosDialog, type PickedPhoto } from "./UploadPhotosDialog";
 
@@ -45,6 +46,14 @@ export function CaptureFlow({
     front: false,
     side: false,
   });
+  const [dark, setDark] = useState<Record<CapturePose, boolean>>({
+    front: false,
+    side: false,
+  });
+  const photosRef = useRef(photos);
+  useEffect(() => {
+    photosRef.current = photos;
+  });
   const lastHeight = useRef<{
     heightCm: number;
     weightKg: number | null;
@@ -57,6 +66,7 @@ export function CaptureFlow({
       return NONE;
     });
     setRejected({ front: false, side: false });
+    setDark({ front: false, side: false });
   }, []);
 
   const close = () => {
@@ -71,6 +81,7 @@ export function CaptureFlow({
       return;
     }
     setRejected((prev) => ({ ...prev, [pose]: false }));
+    setDark((prev) => ({ ...prev, [pose]: false }));
     setPhotos((prev) => {
       if (prev[pose]) URL.revokeObjectURL(prev[pose]!.previewUrl);
       return {
@@ -81,6 +92,16 @@ export function CaptureFlow({
     // Re-picking a failing pose clears its error: the retry re-enters that
     // pose only and an accepted pose's file is kept (flows/vault.md §1).
     capture.repick(pose);
+    // A photo the service would refuse is taken back once decoded: the tile
+    // names the reason and asks for another.
+    void photoLuma(file).then((luma) => {
+      if (luma === null || !tooDark(luma)) return;
+      const current = photosRef.current[pose];
+      if (current?.file !== file) return;
+      URL.revokeObjectURL(current.previewUrl);
+      setPhotos((prev) => ({ ...prev, [pose]: null }));
+      setDark((prev) => ({ ...prev, [pose]: true }));
+    });
   };
 
   const remove = (pose: CapturePose) => {
@@ -89,6 +110,7 @@ export function CaptureFlow({
       return { ...prev, [pose]: null };
     });
     setRejected((prev) => ({ ...prev, [pose]: false }));
+    setDark((prev) => ({ ...prev, [pose]: false }));
   };
 
   const measure = (heightCm: number, weightKg: number | null) => {
@@ -125,6 +147,7 @@ export function CaptureFlow({
         onOpenChange={(open) => (open ? undefined : close())}
         photos={shown}
         rejected={rejected}
+        dark={dark}
         qcFailure={capture.qcFailure}
         onFile={pick}
         onRemove={remove}

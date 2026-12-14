@@ -1,7 +1,9 @@
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
+import 'package:apparule/src/core/ui/feed_post_skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -104,21 +106,29 @@ class SkeletonRow extends StatelessWidget {
       case SkeletonRowKind.bubbleReceived:
       case SkeletonRowKind.bubbleSent:
         final sent = kind == SkeletonRowKind.bubbleSent;
+        // A loaded thread row: 20 side margin, a 24 avatar and an 8 gap
+        // before a received bubble, a sent bubble flush to the margin; a
+        // one-line bubble is 40 high.
+        final bubble = SizedBox(
+          width: sent ? 200 : 240,
+          height: 40,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(context.appRadii.xl),
+            child: const Skeleton(kind: SkeletonKind.media),
+          ),
+        );
         return Padding(
           padding: pad,
-          child: Align(
-            alignment: sent
-                ? AlignmentDirectional.centerEnd
-                : AlignmentDirectional.centerStart,
-            child: SizedBox(
-              width: sent ? 200 : 240,
-              height: 44,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(context.appRadii.xl),
-                child: const Skeleton(kind: SkeletonKind.media),
-              ),
-            ),
-          ),
+          child: sent
+              ? Align(alignment: AlignmentDirectional.centerEnd, child: bubble)
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: <Widget>[
+                    const Skeleton.block(width: 24, height: 24, round: true),
+                    const SizedBox(width: AppSpaceTokens.s8),
+                    bubble,
+                  ],
+                ),
         );
       case SkeletonRowKind.orderCard:
         // The Figma Order Card row (112 px): a 64 px thumbnail and three
@@ -154,71 +164,7 @@ class SkeletonRow extends StatelessWidget {
           ),
         );
       case SkeletonRowKind.feedPost:
-        // The Figma `Skeleton Row` Feed Post (625:24386): header, 4:5 media,
-        // three action discs, two caption lines.
-        return const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            SizedBox(
-              height: 48,
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: AppSpaceTokens.s16,
-                  vertical: AppSpaceTokens.s6,
-                ),
-                child: Row(
-                  children: <Widget>[
-                    Skeleton.block(width: 36, height: 36, round: true),
-                    SizedBox(width: AppSpaceTokens.s12),
-                    Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Skeleton.block(width: 120, height: 12),
-                        SizedBox(height: AppSpaceTokens.s6),
-                        Skeleton.block(width: 80, height: 10),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            Skeleton(kind: SkeletonKind.photo),
-            SizedBox(
-              height: 44,
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: AppSpaceTokens.s16,
-                  vertical: AppSpaceTokens.s10,
-                ),
-                child: Row(
-                  spacing: AppSpaceTokens.s16,
-                  children: <Widget>[
-                    Skeleton.block(width: 24, height: 24, round: true),
-                    Skeleton.block(width: 24, height: 24, round: true),
-                    Skeleton.block(width: 24, height: 24, round: true),
-                  ],
-                ),
-              ),
-            ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                AppSpaceTokens.s16,
-                0,
-                AppSpaceTokens.s16,
-                AppSpaceTokens.s16,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: AppSpaceTokens.s8,
-                children: <Widget>[
-                  Skeleton.block(width: 200, height: 12),
-                  Skeleton.block(width: 140, height: 12),
-                ],
-              ),
-            ),
-          ],
-        );
+        return const FeedPostSkeleton();
       case SkeletonRowKind.reason:
         return Padding(
           padding: pad,
@@ -254,14 +200,32 @@ class SkeletonRow extends StatelessWidget {
           ),
         );
       case SkeletonRowKind.person:
-        return Padding(
-          padding: pad,
-          child: Row(
-            children: <Widget>[
-              const Skeleton(kind: SkeletonKind.avatar),
-              const SizedBox(width: AppSpaceTokens.s12),
-              Expanded(child: _lines(first: 130, second: 90)),
-            ],
+        // `PersonRow`: 68 px high, 20 px sides, the avatar, a 16 px gap, the
+        // name line over a 2 px gap and the caption line.
+        final type = context.appType;
+        return ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 68),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppLayoutTokens.pageMargin,
+            ),
+            child: Row(
+              children: <Widget>[
+                const Skeleton(kind: SkeletonKind.avatar),
+                const SizedBox(width: AppSpaceTokens.s16),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      SkeletonText(style: type.name, width: 130),
+                      const SizedBox(height: AppSpaceTokens.s2),
+                      SkeletonText(style: type.caption, width: 90),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         );
     }
@@ -302,6 +266,69 @@ class SkeletonMenuRows extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// SkeletonThread — a message thread loading: the date pill, then received
+/// and sent bubbles in the loaded rows' own positions. Nothing here is
+/// announced.
+class SkeletonThread extends StatelessWidget {
+  const SkeletonThread({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: EdgeInsets.zero,
+        children: <Widget>[
+          const SizedBox(height: AppSpaceTokens.s24),
+          Center(
+            child: Skeleton.block(
+              width: 88,
+              height: 24,
+              radius: context.appRadii.pill,
+            ),
+          ),
+          const SizedBox(height: AppSpaceTokens.s12),
+          const SkeletonRow(kind: SkeletonRowKind.bubbleReceived),
+          const SkeletonRow(kind: SkeletonRowKind.bubbleSent),
+          const SkeletonRow(kind: SkeletonRowKind.bubbleReceived),
+          const SkeletonRow(kind: SkeletonRowKind.bubbleSent),
+        ],
+      ),
+    );
+  }
+}
+
+/// SkeletonComposer — the message bar loading: the add disc, the field line
+/// and the send mark on the bar's own fill, so the bar does not appear when
+/// the thread does.
+class SkeletonComposer extends StatelessWidget {
+  const SkeletonComposer({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: context.appColors.bgGround,
+      child: const SafeArea(
+        top: false,
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: AppLayoutTokens.pageMargin,
+            vertical: AppSpaceTokens.s12,
+          ),
+          child: Row(
+            spacing: AppSpaceTokens.s12,
+            children: <Widget>[
+              Skeleton.block(width: 36, height: 36, round: true),
+              Expanded(child: Skeleton.block(width: 120, height: 12)),
+              Skeleton.block(width: 24, height: 24, round: true),
+            ],
+          ),
+        ),
       ),
     );
   }

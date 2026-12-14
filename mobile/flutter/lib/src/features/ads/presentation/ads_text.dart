@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/campaign_row.dart';
 import 'package:apparule/src/core/utils/formats.dart';
@@ -101,7 +102,11 @@ String placementsText(AppLocalizations l10n, List<AdPlacement> placements) {
 }
 
 String paymentErrorText(AppLocalizations l10n, Object error) =>
-    l10n.adsPaymentFailed;
+    switch (apiErrorCode(error)) {
+      'iap_budget_not_a_tier' ||
+      'iap_currency_unsupported' => l10n.adsIapNotATier,
+      _ => l10n.adsPaymentFailed,
+    };
 
 // dart format off
 /// English short weekday and month names; intl has no English data to read
@@ -125,7 +130,7 @@ String _dated(
 ) {
   if (l10n.localeName == 'en') return english();
   try {
-    return DateFormat(pattern, l10n.localeName).format(at);
+    return DateFormat(pattern, l10n.localeName).format(at.toLocal());
   } on Object {
     return english();
   }

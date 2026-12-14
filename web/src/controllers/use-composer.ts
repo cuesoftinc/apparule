@@ -515,7 +515,7 @@ export function useComposer({
         // a blocked store has no draft to clear
       }
       onPublished?.(post);
-      router.push("/dashboard");
+      router.push(`/p/${post.id}`);
       return post;
     } catch (error) {
       if (!live()) return null;

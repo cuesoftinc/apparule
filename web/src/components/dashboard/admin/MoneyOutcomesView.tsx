@@ -12,6 +12,7 @@ import { ApiError } from "@/lib/api";
 import type { StaffMoneyOutcome } from "@/models";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { PagedFooter } from "@/components/ui/PagedFooter";
 import { Sheet } from "@/components/ui/Sheet";
 import { Bone } from "@/components/ui/Skeleton";
 import { formatAgoPhrase, formatMoney } from "@/lib/format";
@@ -25,6 +26,7 @@ import { StatePanel } from "@/components/dashboard/safety/StatePanel";
 import { useToasts } from "@/components/dashboard/toast-context";
 import { useT } from "@/i18n/I18nProvider";
 import { N_, tNow } from "@/i18n/marker";
+import { PillBadge } from "@/components/ui/StatusPill";
 
 const NOTE_MAX = 500;
 
@@ -161,9 +163,9 @@ function MoneyRow({
           {t(KINDS[outcome.kind] ?? outcome.kind)}
         </span>
         {flag ? (
-          <span className="mt-1 inline-flex h-6 items-center rounded-pill bg-warn/15 px-2 text-micro font-semibold text-text">
+          <PillBadge tone="warn" className="mt-1">
             {t(flag)}
-          </span>
+          </PillBadge>
         ) : null}
         {outcome.reason ? (
           <span className="block text-caption text-text-2">
@@ -193,7 +195,7 @@ function MoneyRow({
 
 export function MoneyOutcomesView() {
   const t = useT();
-  const { outcomes, loading, error, forbidden, reload, resolve, drop } =
+  const { outcomes, loading, error, forbidden, reload, resolve, drop, more } =
     useMoneyOutcomes();
   const { showToast } = useToasts();
   const router = useRouter();
@@ -308,6 +310,17 @@ export function MoneyOutcomesView() {
                 </tbody>
               </table>
             </div>
+          )}
+          {loading ? null : (
+            <PagedFooter
+              hasMore={more.hasMore}
+              loading={more.loadingMore}
+              failed={more.loadMoreFailed}
+              onLoadMore={more.loadMore}
+              count={outcomes.length}
+              skeleton={<MoneySkeleton />}
+              testId="money-footer"
+            />
           )}
         </PageBody>
       )}

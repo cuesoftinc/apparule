@@ -95,7 +95,7 @@ func TestDeletingADesignerWhoBoughtABoostKeepsTheLedgerAndFinishes(t *testing.T)
 	a.execAll(t,
 		[]any{`UPDATE account SET bio = 'Tailor in town', avatar_url = 'https://example.com/a.jpg', profile_location = '{"city": "Town"}', phone = '+2348012345678',
 			username_changed_at = now(), age_checked_at = now(), is_private = true, notification_prefs = '{"social": false}',
-			privacy_prefs = '{"ai_processing": false}', messaging_restricted_until = now() + interval '7 days',
+			privacy_prefs = '{"nearby_recommendations": false}', messaging_restricted_until = now() + interval '7 days',
 			live_suspended_until = now() + interval '7 days', session_epoch = 4, language = 'fr' WHERE id = $1`, d.AccountID},
 		[]any{`UPDATE designer_profile SET bio = 'Gowns', bank_name = 'A Bank', bank_code = '058', account_last4 = '1234',
 			account_name = 'Ada Obi', recipient_code = 'RCP_1', verified = true, kyc_state = 'verified', kyc_reason = 'checked',
@@ -143,11 +143,11 @@ func TestDeletingADesignerWhoBoughtABoostKeepsTheLedgerAndFinishes(t *testing.T)
 	wantAccount := map[string]any{
 		"email": "deleted+" + d.AccountID + "@invalid", "google_sub": "deleted:" + d.AccountID, "apple_sub": nil, "phone": nil,
 		"apple_refresh_ciphertext": nil, "username": "deleted_" + strings.ReplaceAll(d.AccountID, "-", "")[:12],
-		"username_changed_at": nil, "display_name": "Deleted user", "avatar_url": nil, "profile_location": nil, "bio": "", "body_choice": nil, "language": nil,
+		"username_changed_at": nil, "display_name": "Deleted user", "avatar_url": nil, "profile_location": nil, "bio": "", "body_choice": nil, "language": nil, "measurement_unit": nil,
 		"deletion_state": "active", "deletion_requested_at": nil, "is_staff": false, "notification_prefs": def["notification_prefs"],
 		"privacy_prefs": def["privacy_prefs"], "is_private": false, "age_band": nil, "age_checked_at": nil,
 		"messaging_restricted_until": nil, "live_suspended_until": nil, "seed_set": nil, "review_account": false, "parent_consent_state": nil,
-		"try_on_photo_consent": false, "try_on_photo_consent_at": nil, "session_epoch": float64(5),
+		"try_on_photo_consent": false, "try_on_photo_consent_at": nil, "session_epoch": float64(6),
 	}
 	wantDesigner := map[string]any{"display_name": "Deleted user", "bio": "", "verified": false, "kyc_state": "none", "kyc_reason": nil,
 		"recipient_code": nil, "bank_code": nil, "bank_name": nil, "account_last4": nil, "account_name": nil, "payout_attempt_id": nil,
@@ -966,5 +966,38 @@ func TestEveryAccountColumnIsAnonymisedOrKept(t *testing.T) {
 			}
 		}
 		t.Logf("%s: %d columns classified", table, len(columns))
+	}
+}
+
+// An account waiting out its 30 days leaves For You and every profile read at once.
+func TestAnAccountAwaitingDeletionDropsOutOfForYouAndProfileReads(t *testing.T) {
+	a := adsSetup(t)
+	ctx := context.Background()
+	d := a.designer(t)
+	viewer := a.viewer(t)
+	post, _ := a.postWithImage(t, d, "Ada's gown")
+	has := func() bool {
+		page, err := a.s.Feed(ctx, viewer, service.FeedForYou, "", 20)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, it := range page.Items {
+			if it.ID == post {
+				return true
+			}
+		}
+		return false
+	}
+	if !has() {
+		t.Fatal("the look is not in For You before the deletion request")
+	}
+	if _, err := a.s.DeleteAccount(ctx, d); err != nil {
+		t.Fatal(err)
+	}
+	if has() {
+		t.Fatal("a deletion_pending account's look is still in For You")
+	}
+	if _, err := a.s.Profile(ctx, viewer, d.Username); !notFound(err) {
+		t.Fatalf("a signed-in viewer still reads the profile: err = %v", err)
 	}
 }

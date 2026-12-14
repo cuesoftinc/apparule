@@ -40,7 +40,6 @@ const account = {
     ads_and_offers: false,
   },
   privacy_prefs: {
-    ai_processing: true,
     nearby_recommendations: true,
     model_training: false,
     share_links: false,
@@ -96,7 +95,6 @@ describe("useSettings", () => {
     updateMe.mockResolvedValueOnce({
       ...account,
       privacy_prefs: {
-        ai_processing: true,
         nearby_recommendations: true,
         model_training: true,
         share_links: false,
@@ -104,11 +102,25 @@ describe("useSettings", () => {
     });
     const { result } = renderHook(() => useSettings());
     await waitFor(() => expect(result.current.loading).toBe(false));
+    consent.mockResolvedValueOnce([
+      { document: "tos", version: "1.0", accepted_at: "2026-06-09T00:00:00Z" },
+      {
+        document: "model_training",
+        version: "1",
+        granted: true,
+        accepted_at: "2026-12-12T00:00:00Z",
+      },
+    ]);
     await act(() => result.current.setPrivacyPref("model_training", true));
     expect(updateMe).toHaveBeenCalledWith({
       privacy_prefs: { model_training: true },
     });
     expect(result.current.account?.privacy_prefs.model_training).toBe(true);
+
+    expect(result.current.consent.map((c) => c.document)).toEqual([
+      "tos",
+      "model_training",
+    ]);
 
     updateMe.mockRejectedValueOnce(new Error("boom"));
     await expect(

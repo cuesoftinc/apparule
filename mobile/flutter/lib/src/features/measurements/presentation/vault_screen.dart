@@ -2,11 +2,12 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:apparule/src/core/async/run_action.dart';
+import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/embedded_paged_list.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/action_group.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -22,7 +23,6 @@ import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/share_origin.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
-import 'package:apparule/src/core/ui/skeleton_form.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/clock.dart';
@@ -34,11 +34,14 @@ import 'package:apparule/src/features/measurements/domain/measurement_session.da
 import 'package:apparule/src/features/measurements/domain/measurement_share.dart';
 import 'package:apparule/src/features/measurements/domain/swaves_paste.dart';
 import 'package:apparule/src/features/measurements/presentation/capture_launcher.dart';
+import 'package:apparule/src/features/measurements/presentation/icon_action_row.dart';
 import 'package:apparule/src/features/measurements/presentation/manual_entry_view_model.dart';
 import 'package:apparule/src/features/measurements/presentation/measurement_edit_sheet.dart';
+import 'package:apparule/src/features/measurements/presentation/measurements_skeleton.dart';
 import 'package:apparule/src/features/measurements/presentation/measurements_view.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_actions.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_view_model.dart';
+import 'package:apparule/src/features/profile/data/measurement_unit_provider.dart';
 import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/services.dart';
@@ -227,9 +230,11 @@ class VaultLoadError extends ConsumerWidget {
 /// Retake button and the empty-vault CTA (D17).
 Future<void> showCaptureOptionsSheet(BuildContext context, WidgetRef ref) {
   final l10n = context.l10n;
+  // A first scan has nothing to retake.
+  final measured = ref.read(vaultViewModelProvider).value?.isNotEmpty ?? false;
   return Sheet.show<void>(
     context,
-    title: l10n.vaultRetakeSheetTitle,
+    title: measured ? l10n.vaultRetakeSheetTitle : l10n.vaultTakeSheetTitle,
     child: Builder(
       builder: (sheetContext) => Column(
         mainAxisSize: MainAxisSize.min,
@@ -255,9 +260,8 @@ Future<void> showCaptureOptionsSheet(BuildContext context, WidgetRef ref) {
   );
 }
 
-/// The loading frame mirrors the loaded layout: the header with its static
-/// heading, the read-out block, the unit switch, row blocks and the two
-/// 52 px button blocks (MI-19: skeletons, never a bare spinner).
+/// The loading frame mirrors the loaded layout: [MeasurementsSkeleton], with
+/// the iPad portrait window's 3D body band above the read-out.
 class VaultSkeleton extends StatelessWidget {
   const VaultSkeleton({
     this.showBack = true,
@@ -276,95 +280,20 @@ class VaultSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-
-    return Column(
-      children: <Widget>[
-        AppHeader(
-          style: AppHeaderStyle.largeTitle,
-          title: title ?? l10n.vaultTitle,
-          heading: heading ?? l10n.vaultHeading,
-          onBack: showBack ? () => _goBack(context) : null,
-          backLabel: l10n.captureBack,
-        ),
-        // A medium iPad window: the 3D body band's own loading drawing.
-        if (!context.windowClass.isCompact && !context.windowClass.isExpanded)
-          const Padding(
-            padding: EdgeInsets.fromLTRB(
-              AppSpaceTokens.s20,
-              AppSpaceTokens.s12,
-              AppSpaceTokens.s20,
-              AppSpaceTokens.s8,
-            ),
-            child: YourBodyBand(),
-          ),
-        const Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: AppSpaceTokens.s20,
-            vertical: AppSpaceTokens.s8,
-          ),
-          child: _SkeletonBlock(height: 2),
-        ),
-        const Padding(
-          padding: EdgeInsets.fromLTRB(
-            AppSpaceTokens.s20,
-            AppSpaceTokens.s12,
-            AppSpaceTokens.s20,
-            AppSpaceTokens.s4,
-          ),
-          child: Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: Skeleton.block(width: 101, height: 44, round: true),
-          ),
-        ),
-        const Expanded(
-          // The rows run on under the buttons when the band takes the room.
-          child: SingleChildScrollView(
-            physics: NeverScrollableScrollPhysics(),
-            padding: EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
-            child: Column(
-              children: <Widget>[
-                _SkeletonBlock(height: 3),
-                _SkeletonBlock(height: 3),
-                _SkeletonBlock(height: 3),
-                _SkeletonBlock(height: 3),
-                _SkeletonBlock(height: 3),
-              ],
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpaceTokens.s20,
-            vertical: AppSpaceTokens.s8,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpaceTokens.s8,
-            children: youActions(context, const <Widget>[
-              SkeletonButton(),
-              SkeletonButton(),
-            ]),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// A block of [height] stacked shimmer lines.
-class _SkeletonBlock extends StatelessWidget {
-  const _SkeletonBlock({required this.height});
-
-  final int height;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
-      child: Column(
-        spacing: AppSpaceTokens.s8,
-        children: <Widget>[for (var i = 0; i < height; i++) const Skeleton()],
-      ),
+    final window = context.windowClass;
+    return MeasurementsSkeleton(
+      title: title ?? l10n.vaultTitle,
+      heading: heading ?? l10n.vaultHeading,
+      onBack: showBack ? () => _goBack(context) : null,
+      top: !window.isCompact && !window.isExpanded
+          ? const Padding(
+              padding: EdgeInsets.only(
+                top: AppSpaceTokens.s12,
+                bottom: AppSpaceTokens.s8,
+              ),
+              child: YourBodyBand(),
+            )
+          : null,
     );
   }
 }
@@ -456,7 +385,9 @@ class _VaultBody extends ConsumerWidget {
     final window = context.windowClass;
     final bodyBand = !window.isCompact && !window.isExpanded;
     return MeasurementsView(
-      floatActions: true,
+      initialUnit: ref.watch(measurementUnitProvider),
+      onUnitChanged: (unit) =>
+          unawaited(ref.read(measurementUnitProvider.notifier).pick(unit)),
       top: bodyBand
           ? const Padding(
               padding: EdgeInsets.only(
@@ -549,30 +480,28 @@ class _VaultBody extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             const _UnsavedCapture(gapBelow: AppSpaceTokens.s8),
-            ActionGroup(
-              primary: Button(
-                label: l10n.vaultRetake,
-                expand: true,
-                onPressed: () =>
-                    unawaited(showCaptureOptionsSheet(context, ref)),
-              ),
-              secondaries: <Button>[
+            IconActionRow(
+              actions: <IconAction>[
+                (
+                  icon: AppIcons.camera,
+                  label: l10n.vaultRetake,
+                  onPressed: () =>
+                      unawaited(showCaptureOptionsSheet(context, ref)),
+                ),
                 // R9: the values as Swaves' paste reader reads them, in the
                 // unit on screen.
                 if (swavesText.isNotEmpty)
-                  Button(
+                  (
+                    icon: AppIcons.copy,
                     label: l10n.vaultCopyForSwaves,
-                    kind: ButtonKind.secondary,
-                    expand: true,
                     onPressed: () =>
                         unawaited(copyForSwaves(context, swavesText)),
                   ),
                 // A-11: share the latest values; a deliberate tap, nothing
                 // shares body data by default.
-                Button(
+                (
+                  icon: AppIcons.share,
                   label: l10n.vaultShare,
-                  kind: ButtonKind.secondary,
-                  expand: true,
                   onPressed: () => unawaited(
                     shareMeasurements(
                       context,
@@ -580,6 +509,7 @@ class _VaultBody extends ConsumerWidget {
                       newest: newest,
                       latestValues: latestValues,
                       swavesText: swavesText,
+                      unit: unit,
                     ),
                   ),
                 ),
@@ -619,6 +549,7 @@ Future<void> shareMeasurements(
   required MeasurementSession newest,
   required List<Measurement> latestValues,
   required String swavesText,
+  required MeasureUnit unit,
 }) async {
   final l10n = context.l10n;
   final format = await Sheet.show<_ShareFormat>(
@@ -653,7 +584,10 @@ Future<void> shareMeasurements(
     case _ShareFormat.pdf:
       final fileName = 'apparule-session-$dateStr.pdf';
       try {
-        final bytes = await repository.exportSessionPdf(newest.id);
+        final bytes = await repository.exportSessionPdf(
+          newest.id,
+          unit: unit,
+        );
         final file = XFile.fromData(
           bytes,
           mimeType: 'application/pdf',
@@ -713,25 +647,47 @@ class _SessionsSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final sessions =
-        ref.watch(vaultViewModelProvider).value ?? const <MeasurementSession>[];
-
-    if (sessions.isEmpty) return const _ClosingSheet();
+    final history = ref.watch(vaultHistoryProvider);
+    final pages = history.value;
+    if (pages == null) {
+      return history.hasError
+          ? Padding(
+              padding: const EdgeInsets.all(AppSpaceTokens.s16),
+              child: Center(
+                child: Button(
+                  label: l10n.homeTryAgain,
+                  kind: ButtonKind.secondary,
+                  size: ButtonSize.sm,
+                  onPressed: () => ref.invalidate(vaultHistoryProvider),
+                ),
+              ),
+            )
+          : const Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                _SessionRowSkeleton(),
+                _SessionRowSkeleton(),
+                _SessionRowSkeleton(),
+              ],
+            );
+    }
+    if (pages.items.isEmpty && !pages.hasMore) return const _ClosingSheet();
 
     String method(MeasurementSession s) =>
         s.isManual ? l10n.vaultSessionManual : l10n.vaultSessionScan;
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        for (final session in sessions)
-          _SessionRow(
-            session: session,
-            subtitle:
-                '${method(session)} · '
-                '${l10n.vaultSessionCount(session.measurements.length)}',
-          ),
-      ],
+    final notifier = ref.read(vaultHistoryProvider.notifier);
+    return EmbeddedPagedList<MeasurementSession>(
+      state: pages,
+      onLoadMore: () => unawaited(notifier.loadMore()),
+      onRetry: () => unawaited(notifier.retry()),
+      skeleton: const _SessionRowSkeleton(),
+      itemBuilder: (context, session) => _SessionRow(
+        session: session,
+        subtitle:
+            '${method(session)} · '
+            '${l10n.vaultSessionCount(session.measurements.length)}',
+      ),
     );
   }
 }
@@ -747,6 +703,24 @@ class _ClosingSheet extends StatelessWidget {
     });
     return const SizedBox.shrink();
   }
+}
+
+/// A session row while it loads: the row's title and detail lines and its
+/// two 40 px icon buttons.
+class _SessionRowSkeleton extends StatelessWidget {
+  const _SessionRowSkeleton();
+
+  @override
+  Widget build(BuildContext context) => const AppFlatRowSkeleton(
+    icon: false,
+    trailing: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Skeleton.block(width: 40, height: 40, round: true),
+        Skeleton.block(width: 40, height: 40, round: true),
+      ],
+    ),
+  );
 }
 
 /// A session line: date, [subtitle], Export session and Delete session.
@@ -836,23 +810,31 @@ Future<void> _export(
     final dateStr = session.createdAt.toIso8601String().split('T').first;
     final XFile file;
     final String fileName;
-    switch (format) {
-      case _ExportFormat.pdf:
-        final bytes = await repository.exportSessionPdf(session.id);
-        fileName = 'apparule-session-$dateStr.pdf';
-        file = XFile.fromData(
-          bytes,
-          mimeType: 'application/pdf',
-          name: fileName,
-        );
-      case _ExportFormat.csv:
-        final csv = await repository.exportSessionCsv(session.id);
-        fileName = 'apparule-session-$dateStr.csv';
-        file = XFile.fromData(
-          utf8.encode(csv),
-          mimeType: 'text/csv',
-          name: fileName,
-        );
+    try {
+      switch (format) {
+        case _ExportFormat.pdf:
+          final bytes = await repository.exportSessionPdf(session.id);
+          fileName = 'apparule-session-$dateStr.pdf';
+          file = XFile.fromData(
+            bytes,
+            mimeType: 'application/pdf',
+            name: fileName,
+          );
+        case _ExportFormat.csv:
+          final csv = await repository.exportSessionCsv(session.id);
+          fileName = 'apparule-session-$dateStr.csv';
+          file = XFile.fromData(
+            utf8.encode(csv),
+            mimeType: 'text/csv',
+            name: fileName,
+          );
+      }
+    } on Object catch (error) {
+      if (!isRateLimited(error)) rethrow;
+      if (context.mounted) {
+        showAppToast(context, l10n.slowDownExports, kind: ToastKind.error);
+      }
+      return;
     }
     try {
       await SharePlus.instance.share(

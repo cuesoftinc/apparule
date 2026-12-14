@@ -3,13 +3,15 @@ import 'dart:async' show unawaited;
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/paged_children_view.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/person_row.dart';
-import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/search_field.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -82,17 +84,17 @@ class _EventInvitesScreenState extends ConsumerState<EventInvitesScreen> {
     );
   }
 
-  Widget _body(BuildContext context, List<EventInvite> invites) {
+  Widget _body(BuildContext context, PagedState<EventInvite> page) {
+    final invites = page.items;
     final l10n = context.l10n;
     final colors = context.appColors;
     final type = context.appType;
     final results = ref.watch(designerSearchProvider(_query));
     final picked = _picked;
-    return ListView(
-      padding: appScrollPadding(
-        context,
-        const EdgeInsets.only(bottom: AppSpaceTokens.s24),
-      ),
+    return PagedChildrenView<EventInvite>(
+      state: page,
+      notifier: ref.read(eventInvitesProvider(widget.eventId).notifier),
+      skeleton: const _InviteRowSkeleton(),
       children: <Widget>[
         SearchField(
           controller: _search,
@@ -119,8 +121,6 @@ class _EventInvitesScreenState extends ConsumerState<EventInvitesScreen> {
                     name: p.displayName,
                     meta: '@${p.username}',
                     image: livePicture(p.avatarAsset),
-                    followLabel: l10n.inviteSend,
-                    followingLabel: l10n.inviteSend,
                     onPressed: () => setState(() => _picked = p),
                   ),
               ],
@@ -143,8 +143,6 @@ class _EventInvitesScreenState extends ConsumerState<EventInvitesScreen> {
                   name: picked.displayName,
                   meta: '@${picked.username}',
                   image: livePicture(picked.avatarAsset),
-                  followLabel: l10n.inviteSend,
-                  followingLabel: l10n.inviteSend,
                 ),
                 if (_problem != null)
                   AppBannerRow(
@@ -175,7 +173,7 @@ class _EventInvitesScreenState extends ConsumerState<EventInvitesScreen> {
             style: type.bodyStrong.copyWith(color: colors.textPrimary),
           ),
         ),
-        if (invites.isEmpty)
+        if (invites.isEmpty && !page.hasMore)
           Padding(
             padding: const EdgeInsets.all(AppSpaceTokens.s16),
             child: Text(
@@ -257,8 +255,6 @@ class _InviteRow extends StatelessWidget {
           name: person?.displayName ?? '',
           meta: state,
           image: livePicture(person?.avatarAsset ?? ''),
-          followLabel: l10n.inviteSend,
-          followingLabel: l10n.inviteSend,
           onPressed: person == null
               ? null
               : () => unawaited(
@@ -309,7 +305,7 @@ class _InvitesSkeleton extends StatelessWidget {
       LayoutBuilder(
         builder: (context, box) => Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
-          child: LiveBar(
+          child: Skeleton.block(
             width: box.maxWidth - 2 * AppSpaceTokens.s16,
             height: 44,
             radius: 12,
@@ -317,27 +313,34 @@ class _InvitesSkeleton extends StatelessWidget {
         ),
       ),
       const SizedBox(height: AppSpaceTokens.s16),
-      for (var i = 0; i < 3; i++)
-        const Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: AppSpaceTokens.s16,
-            vertical: AppSpaceTokens.s8,
-          ),
-          child: Row(
-            spacing: AppSpaceTokens.s12,
-            children: <Widget>[
-              LiveBar(width: 44, height: 44, round: true),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: AppSpaceTokens.s8,
-                children: <Widget>[
-                  LiveBar(width: 120, height: 14),
-                  LiveBar(width: 80, height: 12),
-                ],
-              ),
-            ],
-          ),
-        ),
+      for (var i = 0; i < 3; i++) const _InviteRowSkeleton(),
     ],
+  );
+}
+
+/// One invite row while it loads: the designer's picture and two lines.
+class _InviteRowSkeleton extends StatelessWidget {
+  const _InviteRowSkeleton();
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.symmetric(
+      horizontal: AppSpaceTokens.s16,
+      vertical: AppSpaceTokens.s8,
+    ),
+    child: Row(
+      spacing: AppSpaceTokens.s12,
+      children: <Widget>[
+        Skeleton.block(width: 44, height: 44, round: true),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: AppSpaceTokens.s8,
+          children: <Widget>[
+            Skeleton.block(width: 120, height: 14, radius: 8),
+            Skeleton.block(width: 80, height: 12, radius: 8),
+          ],
+        ),
+      ],
+    ),
   );
 }

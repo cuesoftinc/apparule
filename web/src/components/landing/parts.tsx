@@ -1,5 +1,8 @@
 // ui-standard: px-locked (the landing frame is drawn in px, so its spacing and radii stay px)
-import type { AnchorHTMLAttributes, ReactNode } from "react";
+import type { AnchorHTMLAttributes, ComponentProps, ReactNode } from "react";
+import { PillBadge } from "@/components/ui/StatusPill";
+import { StoryRing } from "@/components/ui/StoryRing";
+import { DisplayAction } from "@/components/ui/ActionRow";
 import clsx from "clsx";
 import { N_, tNow } from "@/i18n/marker";
 import { CheckMark, Glyph, type GlyphName } from "./landing-glyphs";
@@ -61,7 +64,7 @@ export function IconWrap({
   return (
     <span
       className={clsx(
-        "grid shrink-0 place-items-center rounded-full bg-ln-accent-tint",
+        "grid shrink-0 place-items-center rounded-full bg-ln-line",
         size === 40 ? "size-10" : "size-9",
       )}
     >
@@ -70,39 +73,27 @@ export function IconWrap({
   );
 }
 
-/** Display-only pill (Badge): not a control. */
-export function Pill({
-  children,
-  tone = "neutral",
+/** The app's pill, display only, in the landing's colours. */
+export function LandingPill({
   className,
-}: {
-  children: ReactNode;
-  tone?: "neutral" | "fits";
-  className?: string;
-}) {
+  ...rest
+}: ComponentProps<typeof PillBadge>) {
   return (
-    <span
+    <PillBadge
       data-display=""
       data-pop=""
-      className={clsx(
-        "inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-1",
-        tone === "fits"
-          ? clsx(ty("label", INK.fits), "bg-ln-fits-tint")
-          : clsx(ty("label"), "bg-ln-ground"),
-        className,
-      )}
-    >
-      {children}
-    </span>
+      {...rest}
+      className={clsx("ln-app", className)}
+    />
   );
 }
 
 export function FitsYou() {
   return (
-    <Pill tone="fits">
+    <LandingPill tone="success">
       <CheckMark />
       {N_("Fits You")}
-    </Pill>
+    </LandingPill>
   );
 }
 
@@ -163,7 +154,7 @@ export function LandingButton({
           name="chevron-right"
           size={20}
           ink="text-ln-accent-pressed"
-          className="transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none"
+          className="transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none rtl:group-hover:-translate-x-0.5"
         />
       ) : null}
     </a>
@@ -242,14 +233,10 @@ export function SectionHeader({
 // ---- Cards -----------------------------------------------------------------
 
 const CARD =
-  "overflow-hidden rounded-(--ap-radius-xl) border border-(color:--ln-card-edge) bg-ln-surface shadow-(--ln-card-shadow)";
+  "overflow-hidden rounded-(--ap-radius-xl) bg-ln-surface shadow-(--ln-card-shadow)";
 
-/**
- * Story Ring, Unseen, size S (Figma Story Ring 276:892): a 44 px target, a
- * separate 2 px solid ring 32 px across, a 2 px clear gap, then the 24 px
- * photo with its 1 px hairline.
- */
-function StoryRing({
+/** The story ring of a sample post: the app's StoryRing, Unseen, size S, around a landing picture. */
+function LandingStoryRing({
   picture,
   name,
 }: {
@@ -257,32 +244,31 @@ function StoryRing({
   name: string;
 }) {
   return (
-    <span
-      data-story-ring="unseen"
-      className="grid size-8 shrink-0 place-items-center rounded-full border-2 border-solid border-ln-accent"
+    <StoryRing
+      kind="unseen"
+      size={32}
+      name={name}
+      stroke={2}
+      className="ln-app"
     >
-      <span className="size-6 overflow-hidden rounded-full border border-ln-line">
-        <LandingImage
-          picture={picture}
-          alt={tNow("Photo of {name}", { name })}
-          sizes="24px"
-          className="size-full object-cover"
-          position="50% 30%"
-        />
-      </span>
-    </span>
+      <LandingImage
+        picture={picture}
+        alt={tNow("Photo of {name}", { name })}
+        sizes="24px"
+        className="size-full object-cover"
+        position="50% 30%"
+      />
+    </StoryRing>
   );
 }
 
-// Media Action, Inline (Figma 465:5080): 44 px target, 10 px padding, a 24 px
-// glyph, a 4 px gap, the count in Count (Space Grotesk 500, 14/20, tabular).
-// Display only: no hover, pressed, pointer or focus.
+/** Media Action, Inline: the app's Action anatomy, a glyph and its count in Count type; display only. */
 function Action({ glyph, count }: { glyph: GlyphName; count?: string }) {
   return (
-    <span className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-full p-2.5">
+    <DisplayAction className="ln-app">
       <Glyph name={glyph} />
       {count ? <Counter text={count} className={ty("count")} /> : null}
-    </span>
+    </DisplayAction>
   );
 }
 
@@ -306,19 +292,19 @@ export function FeedPost({
 }) {
   return (
     <article
+      data-app-card=""
       data-span={span || undefined}
       aria-label={tNow("Sample post by {designer}", {
         designer: post.designer,
       })}
       className={clsx(
         "flex min-w-0 flex-col overflow-hidden rounded-(--ap-radius-xl) bg-ln-surface shadow-(--ln-card-shadow)",
-        !peek && "border border-(color:--ln-card-edge)",
         className,
       )}
     >
       <header className="flex items-center gap-2 py-0.5 pe-1 ps-3">
         <span className="grid size-11 shrink-0 place-items-center">
-          <StoryRing picture="designer-red-gele" name={post.designer} />
+          <LandingStoryRing picture="designer-red-gele" name={post.designer} />
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className={clsx(ty("name"), "truncate")}>{post.designer}</span>
@@ -422,7 +408,10 @@ export function LookCard({
   sizes: string;
 }) {
   return (
-    <article className={clsx(CARD, "flex h-full min-w-0 flex-col")}>
+    <article
+      data-app-card=""
+      className={clsx(CARD, "flex h-full min-w-0 flex-col")}
+    >
       <CardPhoto minHeight={imageHeight}>
         <LandingImage
           picture={look.picture}
@@ -432,9 +421,9 @@ export function LookCard({
           position={look.position}
         />
         {sponsored ? (
-          <Pill className="absolute bottom-1.5 start-2 px-2 py-[3px]">
+          <LandingPill tone="neutral" className="absolute bottom-1.5 start-2">
             {N_("Sponsored")}
-          </Pill>
+          </LandingPill>
         ) : null}
       </CardPhoto>
       <div className={CARD_BODY}>
@@ -462,7 +451,10 @@ export function DesignerCard({
   sizes: string;
 }) {
   return (
-    <article className={clsx(CARD, "flex h-full min-w-0 flex-col")}>
+    <article
+      data-app-card=""
+      className={clsx(CARD, "flex h-full min-w-0 flex-col")}
+    >
       <CardPhoto minHeight={imageHeight}>
         <LandingImage
           picture={designer.picture}
@@ -521,7 +513,7 @@ export function FeatureCard({
   return (
     <article
       className={clsx(
-        "flex min-w-0 flex-col items-start gap-3 rounded-[20px] border border-ln-line bg-ln-surface p-6",
+        "flex min-w-0 flex-col items-start gap-3 rounded-[20px] bg-ln-surface p-6",
         className,
       )}
     >
@@ -634,13 +626,10 @@ export function Section({
       </div>
       {objects ? <Objects items={objects} topFade={id !== "top"} /> : null}
       {bare ? (
-        <div className={clsx(objects && "relative z-10")}>{children}</div>
+        <div className="relative">{children}</div>
       ) : (
         <Container
-          className={clsx(
-            objects && "relative z-10",
-            fill && "flex min-h-0 flex-1 flex-col",
-          )}
+          className={clsx("relative", fill && "flex min-h-0 flex-1 flex-col")}
         >
           {children}
         </Container>

@@ -4,12 +4,10 @@ import 'dart:math' as math;
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/accuracy_disclaimer.dart';
-import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/capture_option_card.dart';
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
-import 'package:apparule/src/core/ui/floating_action_bar.dart';
 import 'package:apparule/src/core/ui/measurement_row.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
@@ -27,6 +25,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:share_plus_platform_interface/share_plus_platform_interface.dart';
 
 import '../../../../helpers/boot_app.dart';
+import '../../../../helpers/icon_action.dart';
 
 /// C7 over the seeded fake, in the Figma `Measurements` layout: the freshness
 /// eyebrow and read-out, one Measurement Row per METRIC (tap opens the
@@ -87,7 +86,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Up to Date'), findsNothing);
-    expect(find.text('Retake'), findsOneWidget);
+    expect(iconAction('Retake'), findsOneWidget);
 
     // Metric-centric: one row per A-10 women-template field.
     expect(find.byType(AppMeasurementRow, skipOffstage: false), findsWidgets);
@@ -125,12 +124,12 @@ void main() {
     final slot = find.byWidgetPredicate(
       (w) => w.runtimeType.toString() == '_UnsavedCapture',
     );
-    final retake = find.text('Retake');
+    final retake = iconAction('Retake');
     expect(find.text('1 unsaved capture'), findsNothing);
     expect(tester.getSize(slot).height, 0);
     final resting = tester.getRect(retake).top;
     final restingButton = tester.getRect(
-      find.ancestor(of: retake, matching: find.byType(Button)),
+      retake,
     );
     expect(tester.getRect(slot).bottom, restingButton.top);
 
@@ -152,9 +151,14 @@ void main() {
       ),
     );
     final button = tester.getRect(
-      find.ancestor(of: retake, matching: find.byType(Button)),
+      retake,
     );
-    expect(tester.getRect(retake).top, resting);
+    expect(tester.getSize(slot).height, greaterThan(0));
+    expect(
+      tester.getRect(retake).top,
+      resting + tester.getSize(slot).height,
+      reason: 'the actions end the list, so the chip pushes Retake down',
+    );
     expect(button.top - chip.bottom, 12);
 
     await drafts.clear();
@@ -167,7 +171,7 @@ void main() {
       'launches the capture flow (guide on first run)', (tester) async {
     await bootToVault(tester);
 
-    await tester.tap(find.text('Retake'));
+    await tester.tap(iconAction('Retake'));
     await tester.pumpAndSettle();
 
     expect(find.text('Retake Your Measurements'), findsOneWidget);
@@ -182,7 +186,7 @@ void main() {
   testWidgets('the manual option card opens manual entry', (tester) async {
     await bootToVault(tester);
 
-    await tester.tap(find.text('Retake'));
+    await tester.tap(iconAction('Retake'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Enter manually'));
     await tester.pumpAndSettle();
@@ -307,7 +311,8 @@ void main() {
     final pdfBytes = await pdfFile.readAsBytes();
     final pdfContent = latin1.decode(pdfBytes);
     expect(pdfContent, startsWith('%PDF-1.4'));
-    expect(pdfContent, contains(r'Shoulder: 16.7 in \(42.5 cm\)'));
+    expect(pdfContent, contains('Shoulder: 16.7 in)'));
+    expect(pdfContent, isNot(contains('cm)')));
 
     // The history sheet is still open — tap export again to test CSV
     await tester.tap(find.bySemanticsLabel('Export Session').first);
@@ -331,7 +336,7 @@ void main() {
       'Text, PDF, and CSV', (tester) async {
     await bootToVault(tester);
 
-    await tester.tap(find.text('Share'));
+    await tester.tap(iconAction('Share'));
     await tester.pumpAndSettle();
 
     expect(find.text('Share Measurements'), findsOneWidget);
@@ -349,11 +354,12 @@ void main() {
     final pdfBytes = await fakeShare.lastParams!.files!.first.readAsBytes();
     final pdfContent = latin1.decode(pdfBytes);
     expect(pdfContent, startsWith('%PDF-1.4'));
-    expect(pdfContent, contains(r'Shoulder: 16.7 in \(42.5 cm\)'));
+    expect(pdfContent, contains('Shoulder: 16.7 in)'));
+    expect(pdfContent, isNot(contains('cm)')));
   });
 
   testWidgets('rows are 60 high flat rows on the 20 margin, the lead and the '
-      'toggles reach 44, and the last row clears the floating bar', (
+      'toggles reach 44, and the actions end the list after the last row', (
     tester,
   ) async {
     await bootToVault(tester);
@@ -386,9 +392,11 @@ void main() {
 
     await tester.drag(find.byType(Scrollable).first, const Offset(0, -20000));
     await tester.pumpAndSettle();
-    final bar = tester.getRect(find.byType(FloatingActionBar));
+    final actions = tester.getRect(
+      iconAction('Retake'),
+    );
     final links = tester.getRect(find.text('Delete All Measurements'));
-    expect(links.bottom, lessThanOrEqualTo(bar.top));
+    expect(links.bottom, lessThanOrEqualTo(actions.top));
     expect(
       tester
           .getSize(

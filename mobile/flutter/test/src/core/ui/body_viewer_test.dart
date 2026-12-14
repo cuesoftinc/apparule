@@ -36,66 +36,71 @@ void main() {
       expect(find.byType(BodyFigureSkeleton), findsOneWidget);
     });
 
-    testWidgets('the Side and Back presets re-aim the camera', (tester) async {
-      final surface = _RecordingSurface();
-      await tester.pumpApp(
-        BodyViewer3D(modelSource: 'a.glb', surfaceBuilder: surface.build),
-      );
-
-      await tester.tap(find.text('Side'));
-      await tester.pump();
-      expect(surface.specs.last.angle, BodyViewAngle.side);
-      expect(surface.specs.last.angle.theta, 90);
-
-      await tester.tap(find.text('Back'));
-      await tester.pump();
-      expect(surface.specs.last.angle.theta, 180);
-    });
-
-    testWidgets('the rings toggle swaps to the rings model', (tester) async {
-      final surface = _RecordingSurface();
-      await tester.pumpApp(
-        BodyViewer3D(
-          modelSource: 'plain.glb',
-          ringsModelSource: 'rings.glb',
-          surfaceBuilder: surface.build,
-        ),
-      );
-
-      await tester.tap(find.text('Measurement Rings'));
-      await tester.pump();
-      expect(surface.specs.last.modelSource, 'rings.glb');
-
-      await tester.tap(find.text('Measurement Rings'));
-      await tester.pump();
-      expect(surface.specs.last.modelSource, 'plain.glb');
-    });
-
-    testWidgets('Reset View frames the front again and re-aims the camera', (
+    testWidgets('a new angle re-aims the camera on the same surface', (
       tester,
     ) async {
       final surface = _RecordingSurface();
-      await tester.pumpApp(
-        BodyViewer3D(modelSource: 'a.glb', surfaceBuilder: surface.build),
+      Widget viewer(BodyViewAngle angle, {int reset = 0}) => BodyViewer3D(
+        modelSource: 'a.glb',
+        angle: angle,
+        resetCount: reset,
+        surfaceBuilder: surface.build,
       );
-      await tester.tap(find.text('Back'));
+      await tester.pumpApp(viewer(BodyViewAngle.front));
+      surface.specs.last.onLoaded();
       await tester.pump();
-      await tester.tap(find.text('Reset View'));
-      await tester.pump();
-      expect(surface.specs.last.angle, BodyViewAngle.front);
+      final before = tester.element(find.byKey(const Key('surface')));
+
+      await tester.pumpApp(viewer(BodyViewAngle.side));
+      expect(surface.specs.last.angle, BodyViewAngle.side);
+      expect(surface.specs.last.angle.theta, 90);
+      await tester.pumpApp(viewer(BodyViewAngle.back));
+      expect(surface.specs.last.angle.theta, 180);
+
+      expect(tester.element(find.byKey(const Key('surface'))), before);
+      expect(find.byType(BodyFigureSkeleton), findsNothing);
+    });
+
+    testWidgets('a new reset count reaches the surface', (tester) async {
+      final surface = _RecordingSurface();
+      Widget viewer(int reset) => BodyViewer3D(
+        modelSource: 'a.glb',
+        resetCount: reset,
+        surfaceBuilder: surface.build,
+      );
+      await tester.pumpApp(viewer(0));
+      expect(surface.specs.last.resetCount, 0);
+      await tester.pumpApp(viewer(1));
       expect(surface.specs.last.resetCount, 1);
-      await tester.tap(find.text('Reset View'));
-      await tester.pump();
+      await tester.pumpApp(viewer(2));
       expect(surface.specs.last.resetCount, 2);
     });
 
-    testWidgets('no rings toggle without a rings model', (tester) async {
+    testWidgets('a hand-turned body is reported', (tester) async {
+      final surface = _RecordingSurface();
+      var moved = 0;
+      await tester.pumpApp(
+        BodyViewer3D(
+          modelSource: 'a.glb',
+          surfaceBuilder: surface.build,
+          onMoved: () => moved++,
+        ),
+      );
+      surface.specs.last.onMoved!();
+      expect(moved, 1);
+    });
+
+    testWidgets('it has no controls of its own: the screen owns them', (
+      tester,
+    ) async {
       await tester.pumpApp(
         BodyViewer3D(
           modelSource: 'a.glb',
           surfaceBuilder: _RecordingSurface().build,
         ),
       );
+      expect(find.text('Front'), findsNothing);
+      expect(find.text('Reset View'), findsNothing);
       expect(find.text('Measurement Rings'), findsNothing);
     });
 
@@ -126,23 +131,29 @@ void main() {
       );
       expect(find.byKey(const Key('surface')), findsNothing);
     });
+  });
 
-    testWidgets('an angle change keeps the same surface and spinner state', (
-      tester,
-    ) async {
-      final surface = _RecordingSurface();
-      await tester.pumpApp(
-        BodyViewer3D(modelSource: 'a.glb', surfaceBuilder: surface.build),
+  group('bodyViewerAimScript', () {
+    test('runs inside a function so every tap can run it again', () {
+      // A web view evaluates scripts in one global scope: a top-level const
+      // throws on its second run and the buttons go dead after the first tap.
+      for (final angle in BodyViewAngle.values) {
+        final script = bodyViewerAimScript(angle);
+        expect(script, startsWith('(function () {'));
+        expect(script, endsWith('})();'));
+        expect(script, isNot(contains('const ')));
+        expect(script, isNot(contains('let ')));
+        expect(script, contains("'${angle.theta}deg 84deg auto'"));
+        expect(script, contains("fieldOfView = '28deg'"));
+        expect(script, isNot(contains('jumpCameraToGoal')));
+      }
+    });
+
+    test('jumps the camera when motion is reduced', () {
+      expect(
+        bodyViewerAimScript(BodyViewAngle.side, instant: true),
+        contains('v.jumpCameraToGoal();'),
       );
-      surface.specs.last.onLoaded();
-      await tester.pump();
-      final before = tester.element(find.byKey(const Key('surface')));
-
-      await tester.tap(find.text('Side'));
-      await tester.pump();
-
-      expect(tester.element(find.byKey(const Key('surface'))), before);
-      expect(find.byType(BodyFigureSkeleton), findsNothing);
     });
   });
 }

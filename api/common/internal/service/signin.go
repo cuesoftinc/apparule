@@ -462,6 +462,14 @@ func (s *Services) DeleteAccount(ctx context.Context, p *Principal) (*model.Acco
 		if err := repository.RequestDeletion(ctx, tx, p.AccountID); err != nil {
 			return err
 		}
+		// "You will be signed out everywhere": every session issued so far ends with the request;
+		// signing in again inside the grace cancels the deletion.
+		if err := repository.BumpSessionEpoch(ctx, tx, p.AccountID); err != nil {
+			return err
+		}
+		if err := repository.DeleteDeviceTokens(ctx, tx, p.AccountID); err != nil {
+			return err
+		}
 		if err := s.endHostStreams(ctx, tx, p.AccountID); err != nil {
 			return err
 		}

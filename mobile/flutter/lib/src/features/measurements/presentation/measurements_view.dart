@@ -2,23 +2,16 @@ import 'dart:async';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
-import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/accuracy_disclaimer.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/fit_readout.dart';
-import 'package:apparule/src/core/ui/floating_action_bar.dart';
-import 'package:apparule/src/core/ui/floating_bar_host.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/measurement_row.dart';
-import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
-import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_template.dart';
-import 'package:apparule/src/features/measurements/presentation/measure_body_panel.dart'
-    show MeasureStage;
 import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -61,8 +54,8 @@ AppFitReadout measurementsStatus(
 /// Measurements layout of Figma `Measurements` (27:293, 37:516): the inline
 /// header with its trailing action and the page lead, the confidence
 /// read-out, the Women and Men switch with the in and cm switch, the scrolling
-/// list of Measurement Rows (a value and a chevron each) and the pinned
-/// action. The capture result and the vault are this one layout.
+/// list of Measurement Rows (a value and a chevron each) and the action
+/// ending the list. The capture result and the vault are this one layout.
 class MeasurementsView extends StatefulWidget {
   const MeasurementsView({
     required this.title,
@@ -81,21 +74,14 @@ class MeasurementsView extends StatefulWidget {
     this.actions,
     this.actionsBuilder,
     this.top,
-    this.stage,
     this.footerBuilder,
     this.animate = false,
-    this.floatActions = false,
     super.key,
   });
 
   /// Drawn first in the scrolling list, above the read-out and the unit
   /// switch, which then scroll with it (the iPad portrait vault's 3D body).
   final Widget? top;
-
-  /// On a phone, the body fills the room under a compact header and the
-  /// readout, switches, rows and [footerBuilder] ride in a sheet pulled up
-  /// over it; the actions stay pinned in one row under both.
-  final Widget? stage;
 
   /// Like [footer], drawn for the unit the rows show now; wins over it.
   final Widget Function(MeasureUnit unit)? footerBuilder;
@@ -130,17 +116,12 @@ class MeasurementsView extends StatefulWidget {
   /// Scrolls with the list, after the last row.
   final Widget? footer;
 
-  /// Pinned under the list.
+  /// Ending the list.
   final Widget? actions;
 
-  /// Pinned under the list, drawn for the unit the rows show now; wins over
+  /// Ending the list, drawn for the unit the rows show now; wins over
   /// [actions].
   final Widget Function(MeasureUnit unit)? actionsBuilder;
-
-  /// Float [actions] in a `FloatingActionBar` over the foot of the list on a
-  /// phone, instead of pinning them under it; a screen with no tab bar under
-  /// it sets this.
-  final bool floatActions;
 
   /// Rows rise in one after another (the capture result).
   final bool animate;
@@ -151,6 +132,14 @@ class MeasurementsView extends StatefulWidget {
 
 class _MeasurementsViewState extends State<MeasurementsView> {
   late MeasureUnit _unit = widget.initialUnit;
+
+  @override
+  void didUpdateWidget(MeasurementsView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialUnit != widget.initialUnit) {
+      _unit = widget.initialUnit;
+    }
+  }
 
   /// [child] at the list's 20 px sides, when the list itself has none.
   Widget _side(Widget child, {bool when = true}) => when
@@ -228,70 +217,23 @@ class _MeasurementsViewState extends State<MeasurementsView> {
 
     final actions = widget.actionsBuilder?.call(_unit) ?? widget.actions;
     final inline = actions != null && isYouWide(context);
-    final floating = widget.floatActions && actions != null && !inline;
     final footer = widget.footerBuilder?.call(_unit) ?? widget.footer;
-    final stage = widget.stage;
-    if (stage != null && !isYouWide(context)) {
-      return _StageLayout(
-        title: widget.title,
-        eyebrow: widget.eyebrow,
-        heading: widget.heading,
-        stage: stage,
-        sheetChildren: <Widget>[
-          ?readout,
-          switches,
-          for (final row in rows) _side(row),
-          const SizedBox(height: AppSpaceTokens.s12),
-          _side(const AccuracyDisclaimer()),
-          if (footer != null) ...<Widget>[
-            const SizedBox(height: AppSpaceTokens.s12),
-            _side(footer),
-            const SizedBox(height: AppSpaceTokens.s12),
-          ],
-        ],
-        actions: actions,
-      );
-    }
     final column = Column(
       children: <Widget>[
-        if (stage != null)
-          // A body stage on a wide window: the compact bar, with the
-          // freshness line under it, instead of the large title band.
-          Column(
-            children: <Widget>[
-              AppHeader(title: widget.title),
-              if (widget.eyebrow != null)
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpaceTokens.s20,
-                  ),
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Text(
-                      widget.eyebrow!,
-                      style: context.appType.caption.copyWith(
-                        color: context.appColors.textSecondary,
-                      ),
-                    ),
-                  ),
+        AppHeader(
+          style: AppHeaderStyle.largeTitle,
+          title: widget.title,
+          eyebrow: context.windowClass.isExpanded ? null : widget.eyebrow,
+          heading: widget.heading,
+          onBack: widget.onBack,
+          backLabel: l10n.captureBack,
+          trailing: widget.trailingLabel == null
+              ? null
+              : AppHeaderAction(
+                  label: widget.trailingLabel!,
+                  onPressed: widget.onTrailing,
                 ),
-            ],
-          )
-        else
-          AppHeader(
-            style: AppHeaderStyle.largeTitle,
-            title: widget.title,
-            eyebrow: context.windowClass.isExpanded ? null : widget.eyebrow,
-            heading: widget.heading,
-            onBack: widget.onBack,
-            backLabel: l10n.captureBack,
-            trailing: widget.trailingLabel == null
-                ? null
-                : AppHeaderAction(
-                    label: widget.trailingLabel!,
-                    onPressed: widget.onTrailing,
-                  ),
-          ),
+        ),
         if (top == null) ...<Widget>[?readout, switches],
         // An iPad window: the buttons directly under the list (they stay at
         // the foot once the rows scroll), never pinned under a band of
@@ -303,10 +245,10 @@ class _MeasurementsViewState extends State<MeasurementsView> {
               shrinkWrap: inline,
               // With [top] the read-out and the switches scroll too, at their
               // own sides; the other parts keep the list's 20.
-              padding: _listPadding(context, top, floating),
+              padding: _listPadding(context, top),
               children: <Widget>[
                 if (top != null) ...<Widget>[
-                  if (stage != null) top else _side(top),
+                  _side(top),
                   ?readout,
                   switches,
                 ],
@@ -325,165 +267,30 @@ class _MeasurementsViewState extends State<MeasurementsView> {
                   _side(footer, when: top != null),
                   const SizedBox(height: AppSpaceTokens.s12),
                 ],
+                // The actions end the list, never pinned under it.
+                if (actions != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpaceTokens.s20,
+                      AppSpaceTokens.s8,
+                      AppSpaceTokens.s20,
+                      AppSpaceTokens.s24,
+                    ),
+                    child: actions,
+                  ),
               ],
             ),
           ),
         ),
-        if (actions != null && !floating)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpaceTokens.s20,
-              AppSpaceTokens.s8,
-              AppSpaceTokens.s20,
-              AppSpaceTokens.s4,
-            ),
-            child: actions,
-          ),
       ],
     );
-    return floating
-        ? FloatingBarHost(
-            body: column,
-            bar: FloatingActionBar(actions: <Widget>[actions]),
-          )
-        : column;
+    return column;
   }
 
-  EdgeInsetsGeometry _listPadding(
-    BuildContext context,
-    Widget? top,
-    bool floating,
-  ) {
-    final base = top == null
+  EdgeInsetsGeometry _listPadding(BuildContext context, Widget? top) {
+    return top == null
         ? const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20)
         : EdgeInsets.zero;
-    return floating ? appScrollPadding(context, base) : base;
-  }
-}
-
-/// Phone Measure layout: compact header, the body filling the room, a sheet
-/// peeking at the foot (handle and heading) that pulls up over the body, and
-/// one compact row of actions under it.
-class _StageLayout extends StatelessWidget {
-  const _StageLayout({
-    required this.title,
-    required this.heading,
-    required this.stage,
-    required this.sheetChildren,
-    required this.actions,
-    this.eyebrow,
-  });
-
-  final String title;
-  final String? eyebrow;
-  final String heading;
-  final Widget stage;
-  final List<Widget> sheetChildren;
-  final Widget? actions;
-
-  static const double _peek = 64;
-
-  /// The room the Photo and 3D tabs and the photo note take around the stage.
-  static const double _chrome = 160;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    final type = context.appType;
-    return Column(
-      children: <Widget>[
-        AppHeader(title: title),
-        Expanded(
-          child: LayoutBuilder(
-            builder: (context, box) {
-              final peek = (_peek / box.maxHeight).clamp(0.05, 0.5);
-              // The tabs (12 above, 44 high, 12 below) and the photo note
-              // stay clear of the stage and the peek.
-              final room = (box.maxHeight - _peek - _chrome).clamp(
-                200.0,
-                560.0,
-              );
-              return Stack(
-                children: <Widget>[
-                  Positioned.fill(
-                    child: SingleChildScrollView(
-                      physics: const NeverScrollableScrollPhysics(),
-                      child: MeasureStage(height: room, child: stage),
-                    ),
-                  ),
-                  DraggableScrollableSheet(
-                    initialChildSize: peek,
-                    minChildSize: peek,
-                    maxChildSize: 0.92,
-                    snap: true,
-                    builder: (context, controller) => DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: colors.bgSurface,
-                        borderRadius: BorderRadius.vertical(
-                          top: Radius.circular(context.appRadii.lg),
-                        ),
-                        border: Border(
-                          top: BorderSide(color: colors.lineHairline),
-                        ),
-                      ),
-                      child: ListView(
-                        controller: controller,
-                        padding: EdgeInsets.zero,
-                        children: <Widget>[
-                          SizedBox(
-                            height: _peek,
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: <Widget>[
-                                Container(
-                                  width: 36,
-                                  height: AppSpaceTokens.s4,
-                                  decoration: BoxDecoration(
-                                    color: colors.lineStrong,
-                                    borderRadius: BorderRadius.circular(
-                                      context.appRadii.full,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: AppSpaceTokens.s8),
-                                Text(
-                                  heading,
-                                  style: type.bodyStrong.copyWith(
-                                    color: colors.textPrimary,
-                                  ),
-                                ),
-                                if (eyebrow != null)
-                                  Text(
-                                    eyebrow!,
-                                    style: type.caption.copyWith(
-                                      color: colors.textSecondary,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                          ...sheetChildren,
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
-        ),
-        if (actions != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppLayoutTokens.pageMargin,
-              AppSpaceTokens.s8,
-              AppLayoutTokens.pageMargin,
-              AppSpaceTokens.s8,
-            ),
-            child: actions,
-          ),
-      ],
-    );
   }
 }
 

@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/data/live_repository_fake.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
@@ -9,6 +10,7 @@ final DateTime day = DateTime(2999, 12, 5, 19);
 
 LiveStream aStream(
   String id, {
+  String title = 'Ankara Fittings Live',
   LiveState state = LiveState.live,
   String? eventId,
   String? manifest,
@@ -24,7 +26,7 @@ LiveStream aStream(
   host: 'zainab',
   hostName: 'Atelier Zainab',
   hostAvatarAsset: '',
-  title: 'Ankara Fittings Live',
+  title: title,
   state: state,
   posterAsset: '',
   watching: watching,
@@ -49,6 +51,10 @@ Event event(
   DateTime? startsAt,
   String? liveId,
   bool hostFollowed = false,
+  String? fashionWeekId,
+  String country = '',
+  bool guestListVisible = false,
+  bool canSeeGuestList = false,
 }) => Event(
   id: id,
   title: 'Night Market $id',
@@ -68,6 +74,10 @@ Event event(
   isHost: isHost,
   liveId: liveId,
   hostFollowed: hostFollowed,
+  fashionWeekId: fashionWeekId,
+  country: country,
+  guestListVisible: guestListVisible,
+  canSeeGuestList: canSeeGuestList,
 );
 
 FashionWeek week(String id, {String country = 'Nigeria'}) => FashionWeek(
@@ -116,6 +126,10 @@ class StubLive implements LiveRepository {
     if (listError != null) throw listError!;
     return streams;
   }
+
+  @override
+  Future<PagedPage<LiveStream>> livePage({String? cursor}) async =>
+      pageOfList(await liveNow(), cursor);
 
   @override
   Future<LiveStream> stream(String id) async {
@@ -233,6 +247,12 @@ class StubEvents implements EventRepository {
   }
 
   @override
+  Future<PagedPage<Event>> eventsPage({
+    String? fashionWeekId,
+    String? cursor,
+  }) async => pageOfList(await events(fashionWeekId: fashionWeekId), cursor);
+
+  @override
   Future<Event> event(String id) async {
     calls.add('event $id');
     if (oneError != null) throw oneError!;
@@ -257,6 +277,7 @@ class StubEvents implements EventRepository {
     String? fashionWeekId,
     String timezone = 'UTC',
     String country = '',
+    bool guestListVisible = false,
     bool online = false,
     String? coverMediaId,
     bool publish = true,
@@ -270,6 +291,7 @@ class StubEvents implements EventRepository {
       'city': city,
       'week': fashionWeekId,
       'country': country,
+      'guestList': guestListVisible,
       'online': online,
       'cover': coverMediaId,
       'publish': publish,
@@ -290,6 +312,10 @@ class StubEvents implements EventRepository {
   }
 
   @override
+  Future<PagedPage<Event>> myEventsPage({String? cursor}) async =>
+      pageOfList(await myEvents(), cursor);
+
+  @override
   Future<Event> update(
     String id, {
     required String title,
@@ -301,11 +327,18 @@ class StubEvents implements EventRepository {
     String? fashionWeekId,
     String timezone = 'UTC',
     String country = '',
+    bool guestListVisible = false,
     bool online = false,
     String? coverMediaId,
   }) async {
     calls.add('update $id $title');
-    created = <String, Object?>{'title': title, 'venue': venue, 'city': city};
+    created = <String, Object?>{
+      'title': title,
+      'venue': venue,
+      'city': city,
+      'country': country,
+      'guestList': guestListVisible,
+    };
     return event(id);
   }
 
@@ -385,7 +418,8 @@ class StubEvents implements EventRepository {
   }
 
   @override
-  Future<List<MyTicket>> myTickets() => inner.myTickets();
+  Future<PagedPage<MyTicket>> myTicketsPage({String? cursor}) =>
+      inner.myTicketsPage(cursor: cursor);
 
   @override
   Future<EventInvite> inviteDesigner(
@@ -398,8 +432,10 @@ class StubEvents implements EventRepository {
   }
 
   @override
-  Future<List<EventInvite>> eventInvites(String eventId) =>
-      inner.eventInvites(eventId);
+  Future<PagedPage<EventInvite>> eventInvitesPage(
+    String eventId, {
+    String? cursor,
+  }) => inner.eventInvitesPage(eventId, cursor: cursor);
 
   @override
   Future<void> withdrawInvite(String inviteId) {
@@ -408,8 +444,10 @@ class StubEvents implements EventRepository {
   }
 
   @override
-  Future<List<EventInvite>> myInvites({InviteState? state}) =>
-      inner.myInvites(state: state);
+  Future<PagedPage<EventInvite>> myInvitesPage({
+    InviteState? state,
+    String? cursor,
+  }) => inner.myInvitesPage(state: state, cursor: cursor);
 
   @override
   Future<EventInvite> acceptInvite(String inviteId) {
@@ -439,10 +477,14 @@ class StubEvents implements EventRepository {
   ];
 
   @override
-  Future<List<EventAttendee>> guests(String id, {required bool going}) async {
+  Future<PagedPage<EventAttendee>> guestsPage(
+    String id, {
+    required bool going,
+    String? cursor,
+  }) async {
     calls.add('guests $id $going');
     if (guestsError != null) throw guestsError!;
-    return going ? this.going : interested;
+    return pageOfList(going ? this.going : interested, cursor);
   }
 
   @override
@@ -457,6 +499,10 @@ class StubEvents implements EventRepository {
     if (weeksError != null) throw weeksError!;
     return weeks;
   }
+
+  @override
+  Future<PagedPage<FashionWeek>> fashionWeeksPage({String? cursor}) async =>
+      pageOfList(await fashionWeeks(), cursor);
 
   @override
   Future<FashionWeek> fashionWeek(String id) async {

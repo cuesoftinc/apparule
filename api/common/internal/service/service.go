@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -20,6 +21,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/capability"
 	"github.com/cuesoftinc/apparule/api/common/internal/config"
 	"github.com/cuesoftinc/apparule/api/common/internal/hls"
+	"github.com/cuesoftinc/apparule/api/common/internal/iap"
 	"github.com/cuesoftinc/apparule/api/common/internal/liveprovider"
 	"github.com/cuesoftinc/apparule/api/common/internal/mail"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
@@ -88,6 +90,9 @@ type Services struct {
 	// Presence counts live viewers and carries pings to api/realtime; nil uses a
 	// process-local one (no Redis).
 	Presence Presence
+	// SettleLive applies the live provider's answers waiting on the results lane, within a few seconds; nil
+	// where the consumers run on their own.
+	SettleLive func(ctx context.Context)
 	// Slotter is the ads domain's feed seam; nil serves no sponsored cards.
 	Slotter Slotter
 	// ServeCampaign turns an ad's serve id into its campaign id for a report;
@@ -106,6 +111,12 @@ type Services struct {
 	Connect ConnectAPI
 	// StripeHTTPClient is the same seam for Stripe.
 	StripeHTTPClient *http.Client
+	// IAPVerifier checks Apple's signed transactions; nil builds the production
+	// one from the AppleIAP settings.
+	IAPVerifier *iap.Verifier
+	// IAPLookup reads a transaction's current state from Apple; nil builds it
+	// from the App Store Server API key in the config.
+	IAPLookup iap.Lookup
 	// Ads is the ads domain's outside parts (counters, serve tokens, text policy).
 	Ads AdsDeps
 	// Capabilities says which optional parts this deployment runs; nil means
@@ -286,11 +297,36 @@ func Idempotent[T any](ctx context.Context, s *Services, p *Principal, scope, ke
 	return out, nil
 }
 
-// paging reads ?cursor= and ?limit= (api.md §4: default 50, max 100). The
-// cursor is an opaque offset for unranked lists.
+// Page sizes (api.md §4): default 20, max 50.
+const (
+	DefaultPageLimit = 20
+	MaxPageLimit     = 50
+)
+
+// ClampN returns the default for a missing or non-positive size and the
+// maximum for an oversized one.
+func ClampN(n int) int {
+	if n <= 0 {
+		return DefaultPageLimit
+	}
+	return min(n, MaxPageLimit)
+}
+
+// ClampLimit reads a ?limit= value through ClampN.
+func ClampLimit(raw string) int {
+	n, _ := strconv.Atoi(raw)
+	return ClampN(n)
+}
+
+// Paging reads ?cursor= and ?limit=. The cursor is an opaque offset for
+// unranked lists.
 type Paging struct {
 	Offset int
 	Limit  int
+	// Anchor is when the scroll began: a newest-first list drops rows made
+	// after it, so an insert mid-scroll never shifts a later page. Zero
+	// means no bound.
+	Anchor time.Time
 }
 
 func page[T any](items []T, p Paging) (out struct {
@@ -302,7 +338,7 @@ func page[T any](items []T, p Paging) (out struct {
 	}
 	if len(items) > p.Limit {
 		items = items[:p.Limit]
-		next := encodeOffset(p.Offset + p.Limit)
+		next := encodeCursor(p.Offset+p.Limit, p.Anchor)
 		out.NextCursor = &next
 	}
 	out.Items = items

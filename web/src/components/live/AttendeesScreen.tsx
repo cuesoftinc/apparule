@@ -1,16 +1,19 @@
 "use client";
 
-// Event Attendees (LV8): the host's guest list, Going or Interested, with a
-// search field and a role filter. Only the host reads it.
+// Event Attendees (LV8): the guest list, Going or Interested, with a search
+// field and a role filter. The host reads it all; a guest reads names and
+// avatars when the host turned the list on.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { IconButton } from "@/components/ui/IconButton";
 import { Button } from "@/components/ui/Button";
 import { BareInput } from "@/components/ui/Input";
 import { Lock, Search, SlidersHorizontal, Users } from "@/components/icons";
 import { useMemo, useState } from "react";
-import { AdsHeader } from "@/components/ads/AdsHeader";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { Chip } from "@/components/ui/Chip";
+import { PagedFooter } from "@/components/ui/PagedFooter";
 import { useToasts } from "@/components/dashboard/toast-context";
+import { ListRow } from "@/components/ui/ListRow";
 import { Avatar } from "@/components/ui/Avatar";
 import { Skeleton, SkeletonBlock } from "@/components/ui/Skeleton";
 import { useAttendees, useEvent } from "@/controllers/use-events";
@@ -31,10 +34,10 @@ const ROLES: { key: Role; label: string }[] = [
   { key: "shoppers", label: N_("Shoppers") },
 ];
 
-function Skeletons() {
+function Skeletons({ count = 8 }: { count?: number }) {
   return (
     <ul aria-hidden data-testid="attendees-skeleton" className="mt-4">
-      {Array.from({ length: 8 }, (_, i) => (
+      {Array.from({ length: count }, (_, i) => (
         <li key={i} className="flex items-center gap-3 py-2.5">
           <Skeleton kind="avatar" />
           <div className="flex flex-1 flex-col gap-2">
@@ -50,39 +53,46 @@ function Skeletons() {
 function Row({
   attendee,
   onFollow,
+  canFollow,
 }: {
   attendee: Attendee;
   onFollow: (username: string) => void;
+  /** Only the host's list knows who the host follows. */
+  canFollow: boolean;
 }) {
   const t = useT();
   const { account } = attendee;
   const role = account.is_designer ? tNow("Designer") : tNow("Shopper");
   return (
-    <li data-testid="attendee-row" className="flex items-center gap-3 py-2.5">
-      <Avatar size={44} name={account.display_name} src={account.avatar_url} />
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-display text-body font-bold text-text">
-          {account.display_name}
-        </p>
-        <p className="truncate text-caption text-text-2">
-          {[attendee.city, role].filter(Boolean).join(" · ")}
-        </p>
-      </div>
-      {account.is_designer && !attendee.followed ? (
-        <Button
-          kind="secondary"
-          size="sm"
-          type="button"
-          aria-label={t("Follow {displayName}", {
-            displayName: account.display_name,
-          })}
-          onClick={() => onFollow(account.username)}
-          className=""
-        >
-          {t("Follow")}
-        </Button>
-      ) : null}
-    </li>
+    <ListRow
+      as="li"
+      data-testid="attendee-row"
+      leading={
+        <Avatar
+          size={44}
+          name={account.display_name}
+          src={account.avatar_url}
+        />
+      }
+      title={account.display_name}
+      meta={[attendee.city, role].filter(Boolean).join(" · ")}
+      trailing={
+        canFollow && account.is_designer && !attendee.followed ? (
+          <Button
+            kind="secondary"
+            size="sm"
+            type="button"
+            aria-label={t("Follow {displayName}", {
+              displayName: account.display_name,
+            })}
+            onClick={() => onFollow(account.username)}
+            className=""
+          >
+            {t("Follow")}
+          </Button>
+        ) : null
+      }
+    />
   );
 }
 
@@ -124,10 +134,12 @@ export function AttendeesScreen({ id }: { id: string }) {
   const empty = state.status === "ready" && state.data.length === 0;
   return (
     <LiveColumn testId="attendees" state={empty ? "empty" : state.status}>
-      <AdsHeader
+      <PageHeader
         title={t("Attendees")}
-        backHref={`/dashboard/events/${id}`}
-        backLabel={t("Back to the event")}
+        back={{
+          href: `/dashboard/events/${id}`,
+          label: t("Back to the event"),
+        }}
       />
       {state.status === "denied" ? (
         <AdsStateMessage
@@ -136,7 +148,7 @@ export function AttendeesScreen({ id }: { id: string }) {
           icon={Lock}
           className="my-auto"
           title={t("This event isn't available")}
-          body={t("Only the host reads the guest list.")}
+          body={t("Only the host and guests of this event see the guest list.")}
           actionLabel={t("Browse Events")}
           actionHref="/dashboard/events"
         />
@@ -253,10 +265,22 @@ export function AttendeesScreen({ id }: { id: string }) {
                     key={a.account.id}
                     attendee={a}
                     onFollow={(u) => void list.follow(u)}
+                    canFollow={ev?.is_host === true}
                   />
                 ))}
               </ul>
             )
+          ) : null}
+          {state.status === "ready" ? (
+            <PagedFooter
+              hasMore={list.more.hasMore}
+              loading={list.more.loadingMore}
+              failed={list.more.loadMoreFailed}
+              onLoadMore={list.more.loadMore}
+              count={state.data.length}
+              skeleton={<Skeletons count={3} />}
+              testId="attendees-footer"
+            />
           ) : null}
         </>
       )}

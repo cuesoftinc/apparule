@@ -16,7 +16,6 @@ import { useStoryTray } from "@/controllers/use-story-tray";
 import type { FeedTab } from "@/models/repositories/feed-repo";
 import { CaughtUpDivider } from "@/components/ui/CaughtUpDivider";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { FeedTabs } from "@/components/ui/FeedTabs";
 import {
   UnfollowConfirmSheet,
   type UnfollowTarget,
@@ -31,6 +30,7 @@ import { useCreators } from "@/components/create/CreatorsProvider";
 import { StoryTray } from "./StoryTray";
 import { StoryViewerDialog } from "./StoryViewerDialog";
 import { PostOptionsSheet } from "./PostOptionsSheet";
+import { useHidePost } from "./use-hide-post";
 import { ShareSheet } from "./ShareSheet";
 import { MeasureNudge } from "./MeasureNudge";
 import { RequestStepperSheet } from "./RequestStepperSheet";
@@ -38,6 +38,7 @@ import { useVault } from "@/controllers/use-vault";
 import { useMediaQuery } from "@/components/reels/use-media-query";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { TabList } from "@/components/ui/TabList";
 
 const TABS = [
   { key: "following", label: N_("Following") },
@@ -53,6 +54,7 @@ export function FeedView({
   const t = useT();
   const [tab, setTab] = useState<FeedTab>("following");
   const feed = useFeed("feed", undefined, tab);
+  const hidePost = useHidePost();
   // Suggested Looks (below the caught-up divider): the For You ranking, asked for once the first Following page is in.
   const suggested = useFeed(
     "feed",
@@ -177,12 +179,12 @@ export function FeedView({
             unread={chrome.unread}
             messagesUnread={chrome.messagesUnread}
           />
-          <FeedTabs
+          <TabList
             tabs={TABS}
             value={tab}
             onChange={setTab}
             label={t("Feed tabs")}
-            className="md:-mb-1"
+            className="gap-5 md:-mb-1"
           />
           <MeasureNudge
             loaded={!vault.loading && vault.error === null}
@@ -299,6 +301,10 @@ export function FeedView({
       <PostOptionsSheet
         post={optionsPost}
         onSend={(p) => setSharePost(p)}
+        onNotInterested={(p) => {
+          hidePost(p.id);
+          setOpenPostId((open) => (open === p.id ? null : open));
+        }}
         onOpenChange={(open) => {
           if (!open) setOptionsPost(null);
         }}

@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/auth/data/age_consent_repository.dart';
 import 'package:apparule/src/features/auth/data/age_consent_repository_fake.dart';
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
@@ -24,7 +25,9 @@ class _Notes implements NotificationRepository {
   List<AppNotification> notes = <AppNotification>[];
 
   @override
-  Future<List<AppNotification>> notifications() async => notes;
+  Future<PagedPage<AppNotification>> notificationsPage({
+    String? cursor,
+  }) async => PagedPage<AppNotification>(notes);
 
   @override
   Future<void> markAllRead() async {}

@@ -7,6 +7,141 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.11] - 2026-12-13
+
+### Fixed
+
+- Store builds pass the sample-data preflight; CI now runs the same check.
+
+## [1.2.10] - 2026-12-13
+
+### Added
+
+- Events have a searchable Country field that starts from your own country.
+- Hosts can show the guest list to ticket and RSVP holders, off by default.
+- Privacy settings gain Appear on Guest Lists, on by default.
+- Not Interested hides a post at once, with Undo, on the feed, Explore and Reels.
+- For You ranks the designer and style of a post you hid lower for a while.
+- iPhone pays promotions with the App Store.
+- Unspent App Store promotion budget returns as promotion credit.
+- Promotion credit pays campaigns in boost, create and payment.
+- Story and Reel cameras show your latest photo in the gallery tile.
+- Measure photo stands on the page as a cut-out.
+- Feed videos autoplay muted, one at a time, like Instagram.
+- One sound choice carries across every feed video.
+- Data saver and Low Power Mode keep feed videos on their poster.
+
+### Changed
+
+- Pull to refresh draws the ring in the gap, like Instagram.
+- Loading screens show skeletons shaped like the page, never spinners.
+- Story camera places gallery, shutter and flip on one balanced line.
+- Measure 3D body is lit to match the photo.
+- Measure sheet keeps its header and unit switch pinned while rows scroll.
+- Reset View matches the Front, Side and Back buttons.
+- Confirm sheets, person rows, list rows and order cards share one design.
+- Error and empty states share one design on app and web.
+- Web headers, tabs, menus, dialogs and status pills share one design.
+- Dress try-ons fit A-line skirts, wrist cuffs and waists better.
+- The Reels tab now opens with sound on.
+
+### Fixed
+
+- Home keeps the stories row visible when pulling to refresh.
+- Scrolling Home no longer leaves a blank band under the top bar.
+- Reels captions no longer show yellow underlines.
+- Status bar icons stay visible in light and dark themes.
+- Measure Front, Side, Back and Reset View buttons work again.
+- Refunded App Store purchases never become promotion credit.
+- Authors can delete their own posts on the app and web.
+- Deleting a post twice no longer reports an error.
+- Deleting a post removes its like and comment notifications.
+- Orders keep their picture after the designer deletes the post.
+- A declined order on a deleted post no longer offers another request.
+- Order cards show a placeholder when the look picture is missing.
+
+## [1.2.9] - 2026-12-13
+
+### Fixed
+
+- Live comments, viewer counts and chat stay connected instead of dropping.
+
+## [1.2.8] - 2026-12-13
+
+### Fixed
+
+- Go Live no longer hangs waiting for the stream to open.
+- Live stream state is settled within a minute.
+
+## [1.2.7] - 2026-12-13
+
+### Added
+
+- Age question refuses anyone under 13 and stores nothing.
+- Parent or guardian name is asked with their email.
+- Teens cannot switch on photo use for model training.
+- Comments can be deleted by their author or the post owner.
+- Posts can be edited: caption, price and turnaround.
+- Photos are checked for low light before measuring.
+- Go Live waits for the stream to open before starting.
+- Press kit pictures show as thumbnails with Remove.
+
+### Changed
+
+- Feeds, grids, inboxes, threads and lists load 20 at a time as you scroll.
+- Pull to refresh uses the iOS and Android native control on every list.
+- Older messages load as you scroll up, keeping your place.
+- Web lists refresh when you return to the tab.
+- Likes, saves, reposts, follows and comments show at once and settle behind.
+- Rapid taps on a like or follow end on the last one.
+- Measurements PDF uses the Apparule email branding and your chosen unit.
+- Your chosen unit is saved to your account and used for every export.
+- Measurements PDF no longer shows confidence or technical details.
+- Missing profiles, messages and exports show clear not-found and slow-down messages.
+- Event times show in your own time zone.
+- Order pages show due date, tracking number and all measurements.
+- Order threads update live and show local times.
+- Home header puts Create left, wordmark centred, heart and messages right.
+
+### Removed
+
+- The separate photo processing switch in Privacy settings.
+
+### Fixed
+
+- A retried comment send no longer posts twice.
+- Message Designer opens the chat from a look.
+- Log Out ends only this device's session.
+- Event cover uploads no longer refused for organisers.
+- Blocked designers leave the feed at once.
+- Deleted accounts no longer appear in For You.
+- Studio, ads, client copy and measure portrait defects.
+- Liked heart is red and the like count shows once.
+
+## [1.2.6] - 2026-12-12
+
+### Added
+
+- Profiles without a photo show a default silhouette avatar.
+- The tab bar collapses on scroll, like Instagram on iPhone.
+
+### Changed
+
+- Icons are rounder, at Instagram's size and stroke.
+- The app header wordmark is set in Space Grotesk Medium.
+- Profile shortcut pills align to the left.
+- Only bars float; pages end with their actions and comments dock.
+
+### Fixed
+
+- Blocked accounts leave your feed, Explore, Reels and comments at once.
+- Blocked accounts no longer show in followers, following or notifications.
+- Deleting your account signs you out of every session.
+- Requests and addresses start on your saved country.
+- Profile photos fill their circle; rings show only for real stories.
+- Live stream events from Cloudflare reach the live provider.
+- Store builds require the push notification settings.
+
 ## [1.2.5] - 2026-12-12
 
 ### Fixed

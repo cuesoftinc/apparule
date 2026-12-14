@@ -12,7 +12,6 @@ import {
   useEffect,
   useRef,
   useState,
-  type KeyboardEvent,
   type ReactNode,
   type TouchEvent,
 } from "react";
@@ -42,6 +41,7 @@ import { useHlsSupported } from "@/components/media/use-hls";
 import { usePrefersReducedMotion } from "./use-media-query";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { TabList } from "@/components/ui/TabList";
 
 const TABS: { key: ReelsTab; label: string }[] = [
   { key: "reels", label: N_("Reels") },
@@ -82,16 +82,6 @@ export interface ReelHeaderProps {
 export function ReelHeader({ tab, onTab, showCreate }: ReelHeaderProps) {
   const t = useT();
   const { openCreate } = useShellChrome();
-  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-    e.preventDefault();
-    const at = TABS.findIndex((t) => t.key === tab);
-    const step = e.key === "ArrowRight" ? 1 : -1;
-    const next = (at + step + TABS.length) % TABS.length;
-    onTab(TABS[next]!.key);
-    tabRefs.current[next]?.focus();
-  };
   return (
     <header className="absolute inset-x-0 top-3 z-10 flex h-11 items-center justify-between px-2.5 text-on-media">
       <div className="flex w-11 justify-start">
@@ -108,42 +98,14 @@ export function ReelHeader({ tab, onTab, showCreate }: ReelHeaderProps) {
           </IconButton>
         ) : null}
       </div>
-      <div
-        role="tablist"
-        aria-label={t("Reels")}
-        onKeyDown={onTabKey}
-        className="flex items-center gap-3"
-      >
-        {TABS.map((t, i) => {
-          const active = t.key === tab;
-          return (
-            <Pressable
-              key={t.key}
-              ref={(el) => {
-                tabRefs.current[i] = el;
-              }}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              tabIndex={active ? 0 : -1}
-              onClick={() => onTab(t.key)}
-              className={clsx(
-                "relative h-11 px-1 text-body-lg font-medium transition-colors duration-120 ease-standard",
-                "hover:text-on-media active:opacity-80",
-                active ? "text-on-media" : "text-on-media-soft",
-              )}
-            >
-              {t.label}
-              {active ? (
-                <span
-                  aria-hidden="true"
-                  className="absolute bottom-1.5 start-1/2 h-0.5 w-6 -translate-x-1/2 rtl:translate-x-1/2 rounded-pill bg-accent"
-                />
-              ) : null}
-            </Pressable>
-          );
-        })}
-      </div>
+      <TabList
+        tabs={TABS}
+        value={tab}
+        onChange={onTab}
+        label={t("Reels")}
+        onMedia
+        className="gap-3"
+      />
       <div className="flex w-11 justify-end">
         <IconButton
           size="md"
@@ -521,7 +483,7 @@ export function ReelPlayer({
       </div>
 
       {notice ? (
-        <div className="pointer-events-none absolute inset-x-4 bottom-4 flex justify-center max-md:bottom-[110px]">
+        <div className="pointer-events-none absolute inset-x-4 bottom-4 flex justify-center *:pointer-events-auto max-md:bottom-[110px]">
           {notice}
         </div>
       ) : null}

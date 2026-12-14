@@ -2,6 +2,7 @@ import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/paged_views.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/state_area.dart';
@@ -12,12 +13,10 @@ import 'package:apparule/src/core/ui/brand_wordmark.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/feed_post.dart';
 import 'package:apparule/src/core/ui/feed_tabs.dart';
-import 'package:apparule/src/core/ui/gradient_refresh_spinner.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/reel_card.dart';
 import 'package:apparule/src/core/ui/reel_video.dart';
-import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/story_ring.dart';
@@ -26,23 +25,27 @@ import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/visible_fraction.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
+import 'package:apparule/src/core/video/feed_sound.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/presentation/ad_sheets.dart';
 import 'package:apparule/src/features/ads/presentation/ad_tracking.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
+import 'package:apparule/src/features/feed/data/deleted_posts.dart';
 import 'package:apparule/src/features/feed/domain/feed_item.dart';
 import 'package:apparule/src/features/feed/presentation/curated_feed_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/feed_page_layout.dart';
 import 'package:apparule/src/features/feed/presentation/feed_plate_providers.dart';
 import 'package:apparule/src/features/feed/presentation/home_feed_list_view_model.dart';
 import 'package:apparule/src/features/feed/presentation/home_side_column.dart';
+import 'package:apparule/src/features/feed/presentation/not_interested.dart';
 import 'package:apparule/src/features/feed/presentation/post_feed_card.dart';
 import 'package:apparule/src/features/measurements/presentation/create_chooser.dart';
 import 'package:apparule/src/features/measurements/presentation/measure_nudge.dart';
 import 'package:apparule/src/features/messaging/data/messages_unread.dart';
 import 'package:apparule/src/features/profile/presentation/notifications_view_model.dart';
-import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
+import 'package:apparule/src/features/reels/presentation/reel_engagement.dart';
+import 'package:apparule/src/features/safety/data/blocked_authors.dart';
 import 'package:apparule/src/features/stories/domain/story.dart';
 import 'package:apparule/src/features/stories/presentation/story_providers.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -106,6 +109,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
               child: AppHeader(
                 style: AppHeaderStyle.home,
+                sideSlot: AppLayoutTokens.touchTarget * 2,
                 leading: context.windowClass.hasRail
                     ? null
                     : AppIconButton(
@@ -172,7 +176,25 @@ class _HomeList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final feed = ref.watch(homeFeedListProvider(tab));
+    final feed = withoutNotInterestedValue<HomeFeedPages>(
+      homeFeedWithoutBlocked(
+        ref.watch(homeFeedListProvider(tab)),
+        ref.watch(blockedAuthorsProvider),
+        deleted: ref.watch(deletedPostsProvider),
+      ),
+      ref.watch(notInterestedPostsProvider),
+      (pages, hidden) => pages.copyWith(
+        items: withoutNotInterested<FeedItem>(
+          pages.items,
+          hidden,
+          (item) => switch (item) {
+            FeedPostItem(:final post) => post.id,
+            FeedReelItem(:final reel) => reel.id,
+            FeedSponsoredItem() => '',
+          },
+        ),
+      ),
+    );
     final trayEntries = ref.watch(homeStoryTrayProvider).value;
     final hiddenAds = ref.watch(hiddenStoryAdsProvider);
     final tray = <StoryTrayEntry>[
@@ -247,25 +269,22 @@ class _HomeList extends ConsumerWidget {
           ),
         ],
       ),
-      AsyncValue(:final value?) => GradientRefreshSpinner(
+      AsyncValue(:final value?) => PagedListView<FeedItem>(
+        state: value,
+        screenInsets: false,
+        systemPadding: true,
+        header: trayWidget(StoryTrayState.defaultState),
         onRefresh: () => runAction(
           context,
           ref.read(homeFeedListProvider(tab).notifier).refresh,
         ),
-        child: ListView.builder(
-          physics: const AlwaysScrollableScrollPhysics(),
-          itemCount: value.items.length + 1,
-          itemBuilder: (context, index) {
-            if (index == 0) return trayWidget(StoryTrayState.defaultState);
-            final entry = index - 1;
-            if (entry >= value.items.length - 2 && value.hasMore) {
-              unawaited(
-                ref.read(homeFeedListProvider(tab).notifier).loadMore(),
-              );
-            }
-            return _FeedCard(item: value.items[entry], tray: tray);
-          },
-        ),
+        onLoadMore: () =>
+            unawaited(ref.read(homeFeedListProvider(tab).notifier).loadMore()),
+        onRetry: () =>
+            unawaited(ref.read(homeFeedListProvider(tab).notifier).retry()),
+        skeleton: const SkeletonRow(kind: SkeletonRowKind.feedPost),
+        itemBuilder: (context, item, index) =>
+            _FeedCard(item: item, tray: tray),
       ),
       AsyncError() => ListView(
         children: <Widget>[
@@ -380,29 +399,23 @@ class _WideHomeList extends ConsumerWidget {
                 ),
               ),
             ),
-          AsyncValue(:final value?) => GradientRefreshSpinner(
+          AsyncValue(:final value?) => PagedListView<FeedItem>(
+            state: value,
+            padding: const EdgeInsets.only(bottom: AppSpaceTokens.s24),
+            header: trayRow(StoryTrayState.defaultState),
             onRefresh: () => runAction(
               context,
               ref.read(homeFeedListProvider(tab).notifier).refresh,
             ),
-            child: ListView.builder(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: appScrollPadding(
-                context,
-                const EdgeInsets.only(bottom: AppSpaceTokens.s24),
-              ),
-              itemCount: value.items.length + 1,
-              itemBuilder: (context, index) {
-                if (index == 0) return trayRow(StoryTrayState.defaultState);
-                final at = index - 1;
-                if (at >= value.items.length - 2 && value.hasMore) {
-                  unawaited(
-                    ref.read(homeFeedListProvider(tab).notifier).loadMore(),
-                  );
-                }
-                return row(feedCard(value.items[at]), first: index == 1);
-              },
+            onLoadMore: () => unawaited(
+              ref.read(homeFeedListProvider(tab).notifier).loadMore(),
             ),
+            onRetry: () => unawaited(
+              ref.read(homeFeedListProvider(tab).notifier).retry(),
+            ),
+            skeleton: const SkeletonRow(kind: SkeletonRowKind.feedPost),
+            itemBuilder: (context, item, index) =>
+                row(feedCard(item), first: index == 0),
           ),
           AsyncError() => AdaptiveStateArea(
             child: centred(
@@ -520,31 +533,19 @@ class _ReelFeedCard extends ConsumerStatefulWidget {
 }
 
 /// A feed Reel plays once this share of its card shows.
-const double _playsFrom = 0.6;
+const double _playsFrom = 0.5;
 
 class _ReelFeedCardState extends ConsumerState<_ReelFeedCard> {
-  late Reel _reel = widget.reel;
-  bool _muted = true;
   bool _hidden = false;
-
-  @override
-  void didUpdateWidget(_ReelFeedCard old) {
-    super.didUpdateWidget(old);
-    if (old.reel != widget.reel) _reel = widget.reel;
-  }
-
-  Future<void> _toggle(
-    Future<Reel> Function(ReelRepository repository) call,
-  ) async {
-    final updated = await call(ref.read(reelRepositoryProvider));
-    if (mounted) setState(() => _reel = updated);
-  }
 
   @override
   Widget build(BuildContext context) {
     if (_hidden) return const SizedBox.shrink();
     final l10n = context.l10n;
-    final reel = _reel;
+    final muted = ref.watch(feedSoundProvider) ?? true;
+    final reel =
+        ref.watch(reelEngagementProvider.select((m) => m[widget.reel.id])) ??
+        widget.reel;
     final ad = widget.ad;
     final city = ref.watch(designerLocalityProvider(reel.designer)).value;
     void hide() => setState(() => _hidden = true);
@@ -591,16 +592,18 @@ class _ReelFeedCardState extends ConsumerState<_ReelFeedCard> {
             poster: seedMediaImage(reel.posterAsset),
             url: reel.videoAsset,
             play: fraction >= _playsFrom,
-            muted: _muted,
+            muted: muted,
             priority: fraction,
             playLabel: l10n.reelsVideoPlay,
             retryLabel: l10n.reelsVideoRetry,
           ),
           duration: Duration(milliseconds: reel.durationMs),
-          state: _muted ? ReelCardState.muted : ReelCardState.playing,
+          state: muted ? ReelCardState.muted : ReelCardState.playing,
           onToggleSound: reel.videoAsset == null
               ? null
-              : () => setState(() => _muted = !_muted),
+              : () => ref
+                    .read(feedSoundProvider.notifier)
+                    .setMuted(muted: !muted),
           onTap: () => context.push<void>(reelLocation(reel.id)),
         ),
       ),
@@ -609,9 +612,6 @@ class _ReelFeedCardState extends ConsumerState<_ReelFeedCard> {
       liked: reel.liked,
       reposted: reel.reposted,
       likeCount: formatCount(reel.likes),
-      likedLine: reel.likes > 0
-          ? l10n.uiBLikeCount(formatCount(reel.likes))
-          : null,
       commentCount: formatCount(reel.comments),
       repostCount: formatCount(reel.reposts),
       shareCount: formatCount(reel.shares),
@@ -619,10 +619,20 @@ class _ReelFeedCardState extends ConsumerState<_ReelFeedCard> {
       onAuthor: () =>
           PublicProfileRoute(username: reel.designer).push<void>(context),
       onLike: () => unawaited(
-        runAction(context, () => _toggle((r) => r.toggleLike(reel.id))),
+        runAction(
+          context,
+          () => ref
+              .read(reelEngagementProvider.notifier)
+              .setLiked(widget.reel, on: !reel.liked),
+        ),
       ),
       onRepost: () => unawaited(
-        runAction(context, () => _toggle((r) => r.toggleRepost(reel.id))),
+        runAction(
+          context,
+          () => ref
+              .read(reelEngagementProvider.notifier)
+              .setReposted(widget.reel, on: !reel.reposted),
+        ),
       ),
       onComment: () => context.push<void>(reelLocation(reel.id)),
       onOpenComments: () => context.push<void>(reelLocation(reel.id)),

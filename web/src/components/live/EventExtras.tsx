@@ -18,8 +18,10 @@ import {
   orderTotal,
   tierAvailability,
   useEventTiers,
+  useHeldTickets,
   useTicketCheckout,
 } from "@/controllers/use-tickets";
+import type { IssuedTicket } from "@/models/entities/ticketing";
 import { formatMoney } from "@/lib/format";
 import type { EventItem } from "@/models/entities/live";
 import type { TicketTier } from "@/models/entities/ticketing";
@@ -27,6 +29,7 @@ import { eventsRepo } from "@/models/repositories/live-repo";
 import { PillButton, PillLink } from "./organiser-parts";
 import { useT } from "@/i18n/I18nProvider";
 import { tNow } from "@/i18n/marker";
+import { NoticeRow } from "@/components/ui/NoticeRow";
 
 const price = (tier: TicketTier) =>
   tier.price_minor === 0
@@ -105,6 +108,38 @@ function Quantity({
   );
 }
 
+/** The tickets the viewer holds for this event: how many, their codes and where they live. */
+function HeldTickets({ tickets }: { tickets: IssuedTicket[] }) {
+  const t = useT();
+  return (
+    <div
+      role="status"
+      data-testid="held-tickets"
+      className="mt-4 rounded-card border border-border p-4"
+    >
+      <p className="text-body font-semibold text-text">
+        {tickets.length === 1
+          ? t("You have a ticket")
+          : t("You have {quantity} tickets", { quantity: tickets.length })}
+      </p>
+      <ul aria-label={t("Ticket codes")} className="mt-2 flex flex-col gap-1">
+        {tickets.map((ticket) => (
+          <li
+            key={ticket.id}
+            data-testid="ticket-code"
+            className="tnum font-mono text-body-lg font-semibold tracking-wide text-text"
+          >
+            {ticket.code}
+          </li>
+        ))}
+      </ul>
+      <PillLink href="/dashboard/tickets" className="mt-3">
+        {t("My Tickets")}
+      </PillLink>
+    </div>
+  );
+}
+
 /** Buying tickets on the event page: tier, quantity, total, then the checkout. */
 export function TicketPanel({ event }: { event: EventItem }) {
   const t = useT();
@@ -122,9 +157,10 @@ export function TicketPanel({ event }: { event: EventItem }) {
   const qty = Math.min(Math.max(quantity, 1), Math.max(max, 1));
   const total = tier ? orderTotal(tier, qty) : 0;
   const busy = checkout.state.status === "paying";
+  const held = useHeldTickets(event.id, checkout.state.status);
 
   if (checkout.state.status === "done") {
-    const { order, tickets } = checkout.state;
+    const { tickets } = checkout.state;
     return (
       <section
         data-testid="ticket-panel"
@@ -135,33 +171,7 @@ export function TicketPanel({ event }: { event: EventItem }) {
         <h2 id="tickets-heading" className="text-body font-semibold text-text">
           {t("Tickets")}
         </h2>
-        <div
-          role="status"
-          className="mt-4 rounded-card border border-border p-4"
-        >
-          <p className="text-body font-semibold text-text">
-            {order.quantity === 1
-              ? t("You have a ticket")
-              : t("You have {quantity} tickets", { quantity: order.quantity })}
-          </p>
-          <ul
-            aria-label={t("Ticket codes")}
-            className="mt-2 flex flex-col gap-1"
-          >
-            {tickets.map((t) => (
-              <li
-                key={t.id}
-                data-testid="ticket-code"
-                className="tnum font-mono text-body-lg font-semibold tracking-wide text-text"
-              >
-                {t.code}
-              </li>
-            ))}
-          </ul>
-          <PillLink href="/dashboard/tickets" className="mt-3">
-            {t("My Tickets")}
-          </PillLink>
-        </div>
+        <HeldTickets tickets={tickets} />
       </section>
     );
   }
@@ -176,6 +186,7 @@ export function TicketPanel({ event }: { event: EventItem }) {
       <h2 id="tickets-heading" className="text-body font-semibold text-text">
         {t("Tickets")}
       </h2>
+      {held.length > 0 ? <HeldTickets tickets={held} /> : null}
       {tiers.state.status === "loading" ? <TicketPanelSkeleton /> : null}
       {tiers.state.status === "error" || tiers.state.status === "denied" ? (
         <div role="alert" className="mt-4 text-body text-text-2">
@@ -331,36 +342,34 @@ export function InviteNotice({ event }: { event: EventItem }) {
     return null;
   }
   return (
-    <div
-      role="status"
-      data-testid="invite-notice"
-      className="mt-5 flex items-center gap-3 border-b border-border px-3 pb-3"
-    >
-      <Ticket size={22} className="shrink-0 text-accent" aria-hidden />
-      <div className="min-w-0 flex-1">
-        <p className="text-body font-semibold text-text">
-          {invite.state === "pending"
-            ? t("You're invited to show at this event")
-            : t("You're in the line-up")}
-        </p>
-        {invite.state === "accepted" ? (
-          <p className="text-caption text-text-2">
-            {t("Your looks can link to this event.")}
-          </p>
-        ) : event.host ? (
-          <p className="text-caption text-text-2">
-            {t("{displayName} invited you.", {
-              displayName: event.host.display_name,
-            })}
-          </p>
-        ) : null}
-      </div>
-      {invite.state === "pending" ? (
-        <PillLink href="/dashboard/events/invites" tone="accent">
-          {t("Answer Invite")}
-        </PillLink>
-      ) : null}
-    </div>
+    <NoticeRow
+      bare
+      flush
+      testId="invite-notice"
+      className="mt-5"
+      icon={Ticket}
+      title={
+        invite.state === "pending"
+          ? t("You're invited to show at this event")
+          : t("You're in the line-up")
+      }
+      line={
+        invite.state === "accepted"
+          ? t("Your looks can link to this event.")
+          : event.host
+            ? t("{displayName} invited you.", {
+                displayName: event.host.display_name,
+              })
+            : undefined
+      }
+      action={
+        invite.state === "pending" ? (
+          <PillLink href="/dashboard/events/invites" tone="accent">
+            {t("Answer Invite")}
+          </PillLink>
+        ) : null
+      }
+    />
   );
 }
 

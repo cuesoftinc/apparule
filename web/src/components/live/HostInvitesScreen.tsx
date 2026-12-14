@@ -3,6 +3,7 @@
 // Invite designers (R23): the host searches by username, adds a message and
 // sends the invite; the list under it shows each invite and its state, with
 // Withdraw on a pending one.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { BareInput } from "@/components/ui/Input";
 import { Pressable } from "@/components/ui/Pressable";
 import { Lock, Search } from "@/components/icons";
@@ -13,7 +14,7 @@ import { AppPage } from "@/components/dashboard/page-scaffold";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { SearchClearButton } from "@/components/ui/SearchClearButton";
-import { SkeletonBlock } from "@/components/ui/Skeleton";
+import { AvatarRowsSkeleton } from "@/components/ui/Skeleton";
 import { hostingAccess, useEvent } from "@/controllers/use-events";
 import {
   INVITE_MESSAGE_MAX,
@@ -23,7 +24,7 @@ import {
 import { useAuth } from "@/auth/AuthContext";
 import type { UserSummary } from "@/models/entities/profile";
 import type { InviteState } from "@/models/entities/ticketing";
-import { LIVE_PHONE_COLUMN, LivePageHeader, LiveState } from "./live-page";
+import { LIVE_PHONE_COLUMN, LiveState } from "./live-page";
 import { PillButton } from "./organiser-parts";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
@@ -34,23 +35,6 @@ const STATE_LABEL: Record<InviteState, string> = {
   declined: N_("Declined"),
   withdrawn: "Withdrawn",
 };
-
-function RowsSkeleton({ rows }: { rows: number }) {
-  return (
-    <ul aria-hidden data-testid="invites-skeleton" className="mt-3">
-      {Array.from({ length: rows }, (_, i) => (
-        <li key={i} className="flex h-[60px] items-center gap-3">
-          <SkeletonBlock className="size-11 shrink-0 rounded-pill" />
-          <span className="flex min-w-0 flex-1 flex-col gap-2">
-            <SkeletonBlock className="h-3 w-32 rounded-pill" />
-            <SkeletonBlock className="h-2.5 w-20 rounded-pill" />
-          </span>
-          <SkeletonBlock className="h-8 w-20 rounded-pill" />
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 export function HostInvitesScreen({ eventId }: { eventId: string }) {
   const t = useT();
@@ -80,7 +64,7 @@ export function HostInvitesScreen({ eventId }: { eventId: string }) {
           data-state="denied"
           className="flex flex-1 flex-col"
         >
-          <LivePageHeader title={t("Invite Designers")} back={back} />
+          <PageHeader title={t("Invite Designers")} back={back} />
           <LiveState>
             <AdsStateMessage
               bodyClassName="max-w-[280px]"
@@ -124,7 +108,7 @@ export function HostInvitesScreen({ eventId }: { eventId: string }) {
         data-state={invites.state.status}
         className="flex flex-1 flex-col"
       >
-        <LivePageHeader title={t("Invite Designers")} back={back} />
+        <PageHeader title={t("Invite Designers")} back={back} />
         <div className="grid items-start gap-x-10 gap-y-8 px-page pb-10 pt-3 md:px-0 md:pt-6 min-[900px]:grid-cols-2">
           <section aria-labelledby="invite-new-heading" className="min-w-0">
             <h2
@@ -155,7 +139,16 @@ export function HostInvitesScreen({ eventId }: { eventId: string }) {
                 <SearchClearButton size={18} onClear={() => setQuery("")} />
               ) : null}
             </div>
-            {search.loading ? <RowsSkeleton rows={4} /> : null}
+            {search.loading ? (
+              <AvatarRowsSkeleton
+                count={4}
+                testId="invites-skeleton"
+                className="mt-3"
+                rowClassName="h-[60px]"
+                trailing="chip"
+                lines={["w-32", "w-20"]}
+              />
+            ) : null}
             {!search.loading && search.failed ? (
               <p role="alert" className="mt-3 text-body text-text-2">
                 {t("Couldn’t search designers.")}
@@ -164,6 +157,11 @@ export function HostInvitesScreen({ eventId }: { eventId: string }) {
             {!search.loading && !search.failed && results.length === 0 ? (
               <p className="py-6 text-center text-body text-text-2">
                 {t("No designer matches your search")}
+              </p>
+            ) : null}
+            {!search.loading && results.length > 0 && query.trim() === "" ? (
+              <p className="mt-3 text-caption text-text-2">
+                {t("Suggested designers")}
               </p>
             ) : null}
             {!search.loading && results.length > 0 ? (
@@ -240,7 +238,14 @@ export function HostInvitesScreen({ eventId }: { eventId: string }) {
               {t("Sent Invites")}
             </h2>
             {invites.state.status === "loading" ? (
-              <RowsSkeleton rows={3} />
+              <AvatarRowsSkeleton
+                count={3}
+                testId="invites-skeleton"
+                className="mt-3"
+                rowClassName="h-[60px]"
+                trailing="chip"
+                lines={["w-32", "w-20"]}
+              />
             ) : null}
             {invites.state.status === "error" ? (
               <AdsStateMessage

@@ -27,12 +27,15 @@
 // exactly the viewport tall from there, 24 px clear of the bottom, so both
 // panes scroll inside themselves and a pane's actions sit at its foot.
 // Lock test: e2e/nav-rail-centre.spec.ts.
+import Link from "next/link";
+import { useT } from "@/i18n/I18nProvider";
 import { Pressable } from "@/components/ui/Pressable";
 import { PHONE_TOP_BAR } from "@/components/ui/FloatingBar";
 import { useHideOnScroll } from "@/components/ui/useHideOnScroll";
 import { createContext, useContext, type ReactNode } from "react";
 import clsx from "clsx";
 import { ChevronLeft } from "@/components/icons";
+import { iconButtonClass } from "@/components/ui/IconButton";
 
 const BleedContext = createContext(false);
 
@@ -78,70 +81,106 @@ export function AppPage({
   );
 }
 
-interface BackSpec {
-  label: string;
-  onBack: () => void;
+export interface BackSpec {
+  /** The arrow's name; "Back" when not given. */
+  label?: string;
+  onBack?: () => void;
+  /** A link instead of a button. */
+  href?: string;
+  /** Where the arrow stops showing: "md" from 744, "split" from 880 (the list is beside the pane). */
+  hideFrom?: "md" | "split";
 }
-
-const backButton =
-  "grid size-10 shrink-0 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none";
 
 export function PageHeader({
   title,
   actions,
+  action,
   back,
-  phoneBack,
   hideOnPhone = false,
+  headingLevel = 1,
+  flush = false,
+  className,
 }: {
   title: string;
   /** Right-aligned controls on the title row (md and up). */
   actions?: ReactNode;
-  /** Drill-in pages only: the arrow back to the page they came from. */
+  /** One control that stays on the phone bar's right edge too. */
+  action?: ReactNode;
+  /** The arrow back to the page or list they came from. */
   back?: BackSpec;
-  /** The phone header's arrow, under 744 only (a rail destination on wide). */
-  phoneBack?: BackSpec;
   /** The page draws its own phone header. */
   hideOnPhone?: boolean;
+  /** A pane beside a list is level 2 and reads a size smaller from 880. */
+  headingLevel?: 1 | 2;
+  /** A pane keeps the 16 px inset of its rows from 744; flush when the page's own column sets the edge. */
+  flush?: boolean;
+  className?: string;
 }) {
-  const arrow = back ?? phoneBack;
+  const t = useT();
+  const Heading = headingLevel === 1 ? "h1" : "h2";
   // Under 744 the header is a glass bar that slides away on scroll down and
   // returns on scroll up; from 744 it is the page's plain title row.
   const { barProps } = useHideOnScroll({ below: 744 });
   const bleed = useContext(BleedContext);
+  const backClass = clsx(
+    iconButtonClass("md"),
+    "absolute start-3 top-2 shrink-0",
+    "md:static md:-my-0.5 md:-ms-4.5 md:-me-0.5",
+    back?.hideFrom === "md" && "md:hidden",
+    back?.hideFrom === "split" && "min-[880px]:hidden",
+  );
+  const hasBack = Boolean(back && (back.href || back.onBack));
+  const backLabel = back?.label ?? t("Back");
   // One header: the phone's centred title under 744, the page's left title
   // from 744, so the page carries one h1 and one back button.
   return (
     <header
       {...barProps}
-      data-page-header=""
+      data-page-header={headingLevel === 1 ? "" : undefined}
+      data-pane-header={headingLevel === 2 ? "" : undefined}
       className={clsx(
         PHONE_TOP_BAR,
         "flex h-top-bar shrink-0 items-center justify-center px-page",
         "md:h-auto md:min-h-10 md:justify-start md:gap-3",
-        bleed ? ["md:py-0", BLEED_GUTTER, "lg:px-0"] : "md:p-0",
+        bleed
+          ? ["md:py-0", BLEED_GUTTER, "lg:px-0"]
+          : headingLevel === 2 && !flush
+            ? "md:py-0"
+            : "md:p-0",
         hideOnPhone && "max-md:hidden",
+        className,
       )}
     >
-      {arrow ? (
+      {back?.href ? (
+        <Link href={back.href} aria-label={backLabel} className={backClass}>
+          <ChevronLeft size={24} aria-hidden />
+        </Link>
+      ) : hasBack ? (
         <Pressable
           type="button"
-          onClick={arrow.onBack}
-          aria-label={arrow.label}
-          className={clsx(
-            backButton,
-            "absolute start-3 top-2",
-            back ? "md:static md:-ms-4" : "md:hidden",
-          )}
+          onClick={back?.onBack}
+          aria-label={backLabel}
+          className={backClass}
         >
           <ChevronLeft size={24} aria-hidden />
         </Pressable>
       ) : null}
-      <h1 className="truncate text-body-lg font-semibold text-text md:min-w-0 md:flex-1 md:font-display md:text-title-lg">
+      <Heading
+        className={clsx(
+          "truncate text-body-lg font-semibold text-text md:min-w-0 md:flex-1 md:font-display md:text-title-lg",
+          headingLevel === 2 && "min-[880px]:text-title",
+        )}
+      >
         {title}
-      </h1>
+      </Heading>
       {actions ? (
         <div className="hidden shrink-0 items-center gap-2 md:flex">
           {actions}
+        </div>
+      ) : null}
+      {action ? (
+        <div className="absolute end-3 top-2 flex items-center md:static md:shrink-0">
+          {action}
         </div>
       ) : null}
     </header>
@@ -213,26 +252,6 @@ export function PageState({
       )}
     >
       {children}
-    </div>
-  );
-}
-
-/** A heading for a column or section inside the body (Title/20). */
-export function SectionTitle({
-  children,
-  actions,
-  className,
-}: {
-  children: ReactNode;
-  actions?: ReactNode;
-  className?: string;
-}) {
-  return (
-    <div className={clsx("flex min-h-10 items-center gap-3", className)}>
-      <h2 className="min-w-0 flex-1 truncate font-display text-title font-semibold text-text">
-        {children}
-      </h2>
-      {actions}
     </div>
   );
 }

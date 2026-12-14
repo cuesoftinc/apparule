@@ -5,6 +5,7 @@
 // tries), then Confirm Account attaches it. Render-only over usePayoutAccount.
 // The banks are the API's for the profile's own country: with no country the
 // pane asks for one, and where payouts do not reach yet it says so.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { Field } from "@/components/ui/FormRow";
 import { Input } from "@/components/ui/Input";
 import { activeLocale } from "@/i18n/active";
@@ -24,19 +25,14 @@ import { Select } from "@/components/ui/Select";
 import { useToasts } from "../toast-context";
 import type { PayoutBanks } from "@/models";
 import { designerRepo } from "@/models/repositories/designer-repo";
-import {
-  DesignerOnlyState,
-  PaneFormSkeleton,
-  PANE_FORM,
-  PaneError,
-  PaneHeader,
-} from "./PaneParts";
-import { Bone } from "@/components/ui/Skeleton";
+import { PaneFormSkeleton, PANE_FORM } from "./PaneParts";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { ConnectPayouts } from "./ConnectPayouts";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 import { tNow } from "@/i18n/marker";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 type BanksState =
   | { phase: "loading" }
@@ -80,57 +76,6 @@ function Unavailable({
   );
 }
 
-/**
- * Checking the account: the form's two fields and the account-name line in
- * their loaded places; under 744 the phone's boxed fields. It never grows,
- * so the Continue button stays under it from 744 and does not jump to the
- * pane's foot mid-flow.
- */
-function ResolvingSkeleton() {
-  const t = useT();
-  return (
-    <div
-      role="status"
-      aria-busy="true"
-      aria-label={t("Checking this account with Paystack")}
-      className="flex flex-col gap-4 max-md:flex-1"
-    >
-      <div className="flex max-w-[361px] flex-col gap-5 md:hidden">
-        <div className="flex flex-col gap-2">
-          <Bone className="h-3 w-20 rounded-pill" />
-          <div className="h-[52px] rounded-xl border border-border" />
-        </div>
-        <div className="flex flex-col gap-2">
-          <Bone className="h-3 w-32 rounded-pill" />
-          <div className="h-[52px] rounded-xl border border-border" />
-        </div>
-        <div className="flex items-center gap-3">
-          <Bone className="size-5 shrink-0 rounded-pill" />
-          <Bone className="h-3 w-[200px] rounded-pill" />
-        </div>
-      </div>
-      <div className="hidden flex-col gap-3 md:flex">
-        {["w-20", "w-32"].map((w) => (
-          <div key={w} className="flex flex-col">
-            <span className="flex h-[18px] items-center">
-              <Bone className={`h-3 rounded-pill ${w}`} />
-            </span>
-            <div className="flex h-14 items-center border-b border-border">
-              <Bone className="h-4 w-40 rounded-pill" />
-            </div>
-          </div>
-        ))}
-        <div className="flex items-center gap-3 border-b border-border py-3">
-          <Bone className="size-5 shrink-0 rounded-pill" />
-          <span className="flex h-[22px] items-center">
-            <Bone className="h-3.5 w-[200px] rounded-pill" />
-          </span>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export function PayoutAccountPane() {
   const t = useT();
   const { account, refreshAccount } = useAuth();
@@ -141,7 +86,6 @@ export function PayoutAccountPane() {
   const [picked, setPicked] = useState<string | null>(null);
   const [accountNumber, setAccountNumber] = useState("");
   const digits = accountNumber.replace(/\D/g, "").slice(0, 10);
-  const ready = digits.length === 10;
   const { resolution } = payout;
   const unavailable = resolution.phase === "unavailable";
   const busy =
@@ -151,7 +95,8 @@ export function PayoutAccountPane() {
   const banks =
     where.phase === "ready" && where.banks.available ? where.banks.items : [];
   const options = banks.map((b) => ({ value: b.code, label: b.name }));
-  const bankCode = picked ?? options[0]?.value ?? "";
+  const bankCode = picked ?? "";
+  const ready = digits.length === 10 && bankCode !== "";
 
   const fetchBanks = useCallback(
     () =>
@@ -197,18 +142,22 @@ export function PayoutAccountPane() {
       className="flex min-w-0 flex-1 flex-col"
       data-testid="payout-pane"
     >
-      <PaneHeader
+      <PageHeader
         title={t("Payout Account")}
-        onBack={() => router.push(SETTINGS_HOME)}
-        hideBackOnWide
+        back={{ onBack: () => router.push(SETTINGS_HOME), hideFrom: "split" }}
+        headingLevel={2}
       />
       {!designer ? (
-        <DesignerOnlyState
+        <EmptyState
+          context="notice"
+          role="status"
           icon={CreditCard}
+          className="flex-1 justify-center"
           line={t(
             "Payouts are for designer profiles. Become a designer to add a bank account.",
           )}
-          onBecome={() => router.push("/dashboard/settings/designer")}
+          ctaLabel={t("Become a Designer")}
+          onCta={() => router.push("/dashboard/settings/designer")}
         />
       ) : neverPaid ? (
         <div data-testid="payouts-unavailable" className="px-page pt-2">
@@ -219,7 +168,8 @@ export function PayoutAccountPane() {
       ) : where.phase === "loading" ? (
         <PaneFormSkeleton intro={2} fields={["line", "helper"]} />
       ) : where.phase === "failed" ? (
-        <PaneError
+        <ErrorState
+          fill
           title={t("Your banks couldn’t be loaded")}
           onRetry={retryBanks}
         />
@@ -258,80 +208,85 @@ export function PayoutAccountPane() {
             }
           }}
         >
-          {resolution.phase === "resolving" ? (
-            <ResolvingSkeleton />
-          ) : (
-            <>
-              <p className="text-body-lg text-text-2">
-                {where.banks.country === "NG"
-                  ? t(
-                      "Payouts go to a Nigerian bank account in your verified name. We check it with Paystack.",
-                    )
-                  : t(
-                      "Payouts go to a bank account in your verified name. We check it with Paystack.",
-                    )}
-              </p>
-              <Field label={t("Bank")}>
-                {() => (
-                  <Select
-                    aria-label={t("Bank")}
-                    options={options}
-                    value={bankCode}
-                    disabled={busy}
-                    onValueChange={(v) => edit(() => setPicked(v))}
-                  />
+          <p className="text-body-lg text-text-2">
+            {where.banks.country === "NG"
+              ? t(
+                  "Payouts go to a Nigerian bank account in your verified name. We check it with Paystack.",
+                )
+              : t(
+                  "Payouts go to a bank account in your verified name. We check it with Paystack.",
                 )}
-              </Field>
-              <Field
-                label={t("Account Number")}
-                helper={digits.length === 0 ? t("10 digits") : undefined}
-              >
-                {({ id, describedBy }) => (
-                  <Input
-                    id={id}
-                    aria-describedby={describedBy}
-                    inputMode="numeric"
-                    autoComplete="off"
-                    value={digits}
-                    disabled={busy}
-                    onChange={(e) =>
-                      edit(() => setAccountNumber(e.target.value))
-                    }
-                  />
-                )}
-              </Field>
+          </p>
+          <Field label={t("Bank")}>
+            {() => (
+              <Select
+                aria-label={t("Bank")}
+                options={options}
+                value={bankCode || undefined}
+                placeholder={t("Select your bank")}
+                searchable
+                searchLabel={t("Search banks")}
+                disabled={busy}
+                onValueChange={(v) => edit(() => setPicked(v))}
+              />
+            )}
+          </Field>
+          <Field
+            label={t("Account Number")}
+            helper={digits.length === 0 ? t("10 digits") : undefined}
+          >
+            {({ id, describedBy }) => (
+              <Input
+                id={id}
+                aria-describedby={describedBy}
+                inputMode="numeric"
+                autoComplete="off"
+                value={digits}
+                disabled={busy}
+                onChange={(e) => edit(() => setAccountNumber(e.target.value))}
+              />
+            )}
+          </Field>
 
-              {resolution.phase === "resolved" ? (
-                <div
-                  role="status"
-                  data-testid="resolved-name"
-                  className="flex items-center gap-3 border-b border-border py-3 text-body-lg text-text"
-                >
-                  <Check size={20} aria-hidden className="text-success" />
-                  {t("Account name:")} {resolution.resolution.account_name}
-                </div>
-              ) : null}
-              {failedMessage ? (
-                <div
-                  role="alert"
-                  data-testid="resolution-error"
-                  className="flex items-start gap-3 border-b border-border py-3 text-body-lg text-text"
-                >
-                  <CircleAlert
-                    size={20}
-                    aria-hidden
-                    className="mt-0.5 shrink-0 text-error"
-                  />
-                  {failedMessage}
-                </div>
-              ) : null}
-              {payout.attachError ? (
-                <p role="alert" className="text-caption text-error">
-                  {payout.attachError}
-                </p>
-              ) : null}
-            </>
-          )}
+          {resolution.phase === "resolving" ? (
+            <div
+              role="status"
+              aria-busy="true"
+              data-testid="resolving"
+              className="flex items-center gap-3 border-b border-border py-3 text-body-lg text-text-2"
+            >
+              {t("Checking this account with Paystack…")}
+            </div>
+          ) : null}
+          {resolution.phase === "resolved" ? (
+            <div
+              role="status"
+              data-testid="resolved-name"
+              className="flex items-center gap-3 border-b border-border py-3 text-body-lg text-text"
+            >
+              <Check size={20} aria-hidden className="text-success" />
+              {t("Account name:")} {resolution.resolution.account_name}
+            </div>
+          ) : null}
+          {failedMessage ? (
+            <div
+              role="alert"
+              data-testid="resolution-error"
+              className="flex items-start gap-3 border-b border-border py-3 text-body-lg text-text"
+            >
+              <CircleAlert
+                size={20}
+                aria-hidden
+                className="mt-0.5 shrink-0 text-error"
+              />
+              {failedMessage}
+            </div>
+          ) : null}
+          {payout.attachError ? (
+            <p role="alert" className="text-caption text-error">
+              {payout.attachError}
+            </p>
+          ) : null}
           {unavailable ? null : resolution.phase === "failed" ? (
             <Button
               key="try-again"
@@ -359,10 +314,7 @@ export function PayoutAccountPane() {
               kind={ready ? "primary" : "secondary"}
               disabled={!ready}
               loading={resolution.phase === "resolving"}
-              className={clsx(
-                "w-full",
-                resolution.phase === "resolving" && "mt-auto md:mt-0",
-              )}
+              className={clsx("w-full")}
             >
               {t("Continue")}
             </Button>

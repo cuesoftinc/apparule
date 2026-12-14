@@ -1,6 +1,7 @@
 import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/app_refresh_scroll_view.dart';
 import 'package:apparule/src/core/share_links.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -8,6 +9,7 @@ import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
+import 'package:apparule/src/core/ui/button.dart' show ButtonSize;
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
@@ -16,7 +18,10 @@ import 'package:apparule/src/core/ui/profile_tabs.dart';
 import 'package:apparule/src/core/ui/share_origin.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_form.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
 import 'package:apparule/src/features/profile/presentation/profile_tiles.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -29,10 +34,17 @@ import 'package:share_plus/share_plus.dart';
 /// avatar and three stats, name, bio and two 40 px buttons, the 48 px tab
 /// strip, then the tile grid).
 class ProfileHeaderSkeleton extends StatelessWidget {
-  const ProfileHeaderSkeleton({this.shortcuts = false, super.key});
+  const ProfileHeaderSkeleton({
+    this.shortcuts = false,
+    this.meta = false,
+    super.key,
+  });
 
   /// The own profile also draws the You shortcuts row.
   final bool shortcuts;
+
+  /// A designer's header also carries a meta line (city, lead time).
+  final bool meta;
 
   @override
   Widget build(BuildContext context) {
@@ -42,6 +54,7 @@ class ProfileHeaderSkeleton extends StatelessWidget {
         SliverToBoxAdapter(
           child: ProfileHeaderBlockSkeleton(
             layout: profileHeaderLayout(context),
+            meta: meta,
           ),
         ),
         if (shortcuts) const SliverToBoxAdapter(child: YouShortcutsSkeleton()),
@@ -52,13 +65,16 @@ class ProfileHeaderSkeleton extends StatelessWidget {
   }
 }
 
-/// The You shortcuts row's loading drawing: its pills' height and spacing.
+/// The You shortcuts row's loading drawing: pills in the chips' 44 slot, on
+/// the row's spacing.
 class YouShortcutsSkeleton extends StatelessWidget {
   const YouShortcutsSkeleton({super.key});
 
+  static const List<double> _widths = <double>[76, 76, 104];
+
   @override
-  Widget build(BuildContext context) => const Padding(
-    padding: EdgeInsets.fromLTRB(
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(
       AppLayoutTokens.pageMargin,
       0,
       AppLayoutTokens.pageMargin,
@@ -67,9 +83,17 @@ class YouShortcutsSkeleton extends StatelessWidget {
     child: Row(
       spacing: AppLayoutTokens.itemGap,
       children: <Widget>[
-        Skeleton.block(width: 76, height: 32, radius: 16),
-        Skeleton.block(width: 76, height: 32, radius: 16),
-        Skeleton.block(width: 104, height: 32, radius: 16),
+        for (final width in _widths)
+          SizedBox(
+            height: AppIconButton.touchTarget,
+            child: Center(
+              child: Skeleton.block(
+                width: width,
+                height: AppChip.faceHeight,
+                round: true,
+              ),
+            ),
+          ),
       ],
     ),
   );
@@ -109,30 +133,21 @@ class YouShortcuts extends StatelessWidget {
           () => unawaited(const DesignerStudioRoute().push<void>(context)),
         ),
     ];
-    return LayoutBuilder(
-      builder: (context, box) => SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(
-          AppLayoutTokens.pageMargin,
-          0,
-          AppLayoutTokens.pageMargin,
-          AppLayoutTokens.itemGap,
-        ),
-        // The pills spread across the page's width.
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            minWidth: box.maxWidth - 2 * AppLayoutTokens.pageMargin,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            spacing: AppLayoutTokens.itemGap,
-            children: <Widget>[
-              for (final (label, onTap) in pills)
-                AppChip(label: label, onPressed: onTap),
-            ],
-          ),
-        ),
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(
+        AppLayoutTokens.pageMargin,
+        0,
+        AppLayoutTokens.pageMargin,
+        AppLayoutTokens.itemGap,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: AppLayoutTokens.itemGap,
+        children: <Widget>[
+          for (final (label, onTap) in pills)
+            AppChip(label: label, onPressed: onTap),
+        ],
       ),
     );
   }
@@ -152,57 +167,101 @@ class ProfileTabsLoading extends ConsumerWidget {
   );
 }
 
-/// The header's loading drawing alone (avatar and three stats, name, bio and
-/// two buttons), for the profile pane beside the looks or, with [layout]
-/// inline, the tablet header across a page.
+/// The header's loading drawing alone: [ProfileHeader]'s own layout with a
+/// bone where each part lands, the 86 ring, three stats, the name line, two
+/// bio lines and two sm buttons, for the profile pane beside the looks or,
+/// with [layout] inline, the tablet header across a page.
 class ProfileHeaderBlockSkeleton extends StatelessWidget {
   const ProfileHeaderBlockSkeleton({
     this.layout = ProfileHeaderLayout.phone,
+    this.meta = false,
     super.key,
   });
 
   final ProfileHeaderLayout layout;
 
+  /// A designer's header carries a meta line under the bio.
+  final bool meta;
+
+  static const EdgeInsets _padding = EdgeInsets.fromLTRB(
+    AppLayoutTokens.pageMargin,
+    AppSpaceTokens.s12,
+    AppLayoutTokens.pageMargin,
+    AppLayoutTokens.itemGap,
+  );
+
   @override
   Widget build(BuildContext context) {
-    const padding = EdgeInsets.fromLTRB(
-      AppLayoutTokens.pageMargin,
-      AppSpaceTokens.s12,
-      AppLayoutTokens.pageMargin,
-      AppLayoutTokens.itemGap,
+    final type = context.appType;
+    final inline = layout == ProfileHeaderLayout.inline;
+    const ring = Skeleton.block(
+      width: 86,
+      height: 86,
+      round: true,
     );
-    if (layout == ProfileHeaderLayout.inline) {
-      return const Padding(
-        padding: padding,
+    Widget stat() => const SizedBox(
+      height: ProfileHeader.statHeight,
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: AppSpaceTokens.s2,
+          children: <Widget>[
+            _Slot(height: 20, child: Skeleton.block(width: 28, height: 14)),
+            _Slot(height: 18, child: Skeleton.block(width: 56, height: 11)),
+          ],
+        ),
+      ),
+    );
+    final stats = Row(
+      mainAxisSize: inline ? MainAxisSize.min : MainAxisSize.max,
+      spacing: inline ? AppSpaceTokens.s24 : 0,
+      children: <Widget>[
+        for (var i = 0; i < 3; i++)
+          if (inline) stat() else Expanded(child: stat()),
+      ],
+    );
+    final text = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        SkeletonText(style: type.name, width: 140),
+        const SizedBox(height: AppSpaceTokens.s4),
+        SkeletonText(style: type.body, width: inline ? 360 : null),
+        if (!inline) SkeletonText(style: type.body, width: 200),
+        if (meta) ...<Widget>[
+          const SizedBox(height: AppSpaceTokens.s4),
+          SkeletonText(style: type.caption, width: 120),
+        ],
+      ],
+    );
+    Widget button() => SkeletonButton(
+      size: ButtonSize.sm,
+      width: inline ? ProfileHeader.inlineButtonWidth : null,
+    );
+    final buttons = Row(
+      mainAxisSize: inline ? MainAxisSize.min : MainAxisSize.max,
+      spacing: AppLayoutTokens.itemGap,
+      children: <Widget>[
+        if (inline) button() else Expanded(child: button()),
+        if (inline) button() else Expanded(child: button()),
+      ],
+    );
+    if (inline) {
+      return Padding(
+        padding: _padding,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Skeleton.block(width: 86, height: 86, round: true),
-            SizedBox(width: AppSpaceTokens.s24),
+            ring,
+            const SizedBox(width: AppSpaceTokens.s24),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Row(
-                    spacing: AppSpaceTokens.s24,
-                    children: <Widget>[
-                      Skeleton.block(width: 56, height: 36),
-                      Skeleton.block(width: 56, height: 36),
-                      Skeleton.block(width: 56, height: 36),
-                    ],
-                  ),
-                  SizedBox(height: AppLayoutTokens.itemGap),
-                  Skeleton.block(width: 140, height: 16),
-                  SizedBox(height: AppSpaceTokens.s8),
-                  Skeleton.block(width: 260, height: 14),
-                  SizedBox(height: AppLayoutTokens.blockGap),
-                  Row(
-                    spacing: AppLayoutTokens.itemGap,
-                    children: <Widget>[
-                      Skeleton.block(width: 160, height: 40),
-                      Skeleton.block(width: 160, height: 40),
-                    ],
-                  ),
+                  stats,
+                  const SizedBox(height: AppLayoutTokens.itemGap),
+                  text,
+                  const SizedBox(height: AppLayoutTokens.blockGap),
+                  buttons,
                 ],
               ),
             ),
@@ -210,43 +269,40 @@ class ProfileHeaderBlockSkeleton extends StatelessWidget {
         ),
       );
     }
-    return const Padding(
-      padding: padding,
+    return Padding(
+      padding: _padding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
             children: <Widget>[
-              Skeleton.block(width: 86, height: 86, round: true),
-              SizedBox(width: AppSpaceTokens.s20),
-              Expanded(
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: <Widget>[
-                    Skeleton.block(width: 56, height: 36),
-                    Skeleton.block(width: 56, height: 36),
-                    Skeleton.block(width: 56, height: 36),
-                  ],
-                ),
-              ),
+              ring,
+              const SizedBox(width: AppSpaceTokens.s20),
+              Expanded(child: stats),
             ],
           ),
-          SizedBox(height: AppLayoutTokens.itemGap),
-          Skeleton.block(width: 140, height: 16),
-          SizedBox(height: AppSpaceTokens.s8),
-          Skeleton.block(width: 260, height: 14),
-          SizedBox(height: AppLayoutTokens.blockGap),
-          Row(
-            children: <Widget>[
-              Expanded(child: Skeleton.block(width: 0, height: 40)),
-              SizedBox(width: AppLayoutTokens.itemGap),
-              Expanded(child: Skeleton.block(width: 0, height: 40)),
-            ],
-          ),
+          const SizedBox(height: AppLayoutTokens.itemGap),
+          text,
+          const SizedBox(height: AppLayoutTokens.blockGap),
+          buttons,
         ],
       ),
     );
   }
+}
+
+/// A bone centred in a slot of [height].
+class _Slot extends StatelessWidget {
+  const _Slot({required this.height, required this.child});
+
+  final double height;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: height,
+    child: Center(child: child),
+  );
 }
 
 /// The header's layout on the page (not in the expanded panes): the phone
@@ -374,8 +430,16 @@ class ProfilePanes extends StatelessWidget {
     required this.grid,
     this.shortcuts = false,
     this.banner,
+    this.onRefresh,
+    this.onNearEnd,
     super.key,
   });
+
+  /// Pull to refresh of the grid's pane: re-reads the header and the tab.
+  final Future<void> Function()? onRefresh;
+
+  /// Asks for the grid's next page one screen before its end; null stops it.
+  final VoidCallback? onNearEnd;
 
   /// The own profile's loading drawing also holds the You shortcuts row.
   final bool shortcuts;
@@ -423,7 +487,10 @@ class ProfilePanes extends StatelessWidget {
           children: <Widget>[
             tabs,
             Expanded(
-              child: CustomScrollView(
+              child: AppRefreshScrollView(
+                screenInsets: false,
+                onRefresh: onRefresh,
+                onNearEnd: onNearEnd,
                 slivers: <Widget>[grid ?? const ProfileTilesSkeleton()],
               ),
             ),

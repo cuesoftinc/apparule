@@ -92,7 +92,7 @@ func (h *Handlers) StopClientShare(w http.ResponseWriter, r *http.Request) {
 
 // MyShares is GET /me/measurement-shares.
 func (h *Handlers) MyShares(w http.ResponseWriter, r *http.Request) {
-	out, err := h.S.MyShares(r.Context(), principal(r))
+	out, err := h.S.MyShares(r.Context(), principal(r), paging(r))
 	h.respond(w, r, http.StatusOK, out, err)
 }
 

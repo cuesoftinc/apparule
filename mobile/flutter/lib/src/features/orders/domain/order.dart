@@ -310,3 +310,14 @@ abstract class Order with _$Order {
   /// customer's budget before that.
   int? get displayAmountCents => quoteCents ?? budgetCents;
 }
+
+/// The list side a viewer lands on before choosing one: the designer side
+/// when that is the only side holding orders, else the customer side.
+OrderRole defaultOrderRole(Iterable<Order> orders) {
+  var designer = false;
+  for (final order in orders) {
+    if (order.viewerRole == OrderRole.customer) return OrderRole.customer;
+    designer = true;
+  }
+  return designer ? OrderRole.designer : OrderRole.customer;
+}

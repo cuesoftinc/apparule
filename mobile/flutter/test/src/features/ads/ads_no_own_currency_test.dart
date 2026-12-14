@@ -7,7 +7,7 @@ import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/presentation/boost_sheet.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart'
-    show EditableText, Image, Scaffold;
+    show EditableText, Image, Scaffold, Scrollable;
 
 import 'ads_screens_test.dart' show open;
 
@@ -66,8 +66,18 @@ void main() {
     await open(tester, '/ads/new', ads: ads);
     await tester.tap(find.byType(Image).first);
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Continue'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Continue'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
 
@@ -83,6 +93,11 @@ void main() {
       '50000',
     );
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Continue'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
     expect(find.text('Set Budget and Dates'), findsOneWidget);

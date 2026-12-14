@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
+import { render } from "./test-render";
 import { NAV_LINKS } from "./landing-content";
 import { LandingNav } from "./LandingNav";
 import { OPEN_SOURCE_NAV_LINKS } from "./open-source-content";

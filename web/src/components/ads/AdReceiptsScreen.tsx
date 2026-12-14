@@ -7,7 +7,7 @@ import { CreditCard, Megaphone, Receipt } from "@/components/icons";
 import { useAdReceipts } from "@/controllers/use-ads";
 import { currencySymbol } from "@/lib/format";
 import { PageToolbar } from "@/components/dashboard/page-scaffold";
-import { AdsBody, AdsPage, AdsState } from "./AdsPage";
+import { AdsBody, AdsPage } from "./AdsPage";
 import { AdsStateMessage } from "./AdsStateMessage";
 import { ReceiptChipsSkeleton, ReceiptsSkeleton } from "./AdsSkeleton";
 import { Chip } from "@/components/ui/Chip";
@@ -15,6 +15,7 @@ import { ReceiptRow, ReceiptTableHead } from "./ReceiptRow";
 import { CURRENCY_NAMES } from "./ads-format";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { PageState } from "@/components/dashboard/page-scaffold";
 
 const ADS_HOME = "/dashboard/ads";
 const ALL = "all";
@@ -44,7 +45,7 @@ export function AdReceiptsScreen() {
   if (state.status === "error") {
     return (
       <AdsPage testId="ad-receipts" state="error" {...page}>
-        <AdsState>
+        <PageState>
           <AdsStateMessage
             kind={state.offline ? "offline" : "error"}
             title={t("Couldn’t load receipts")}
@@ -52,14 +53,14 @@ export function AdReceiptsScreen() {
             actionLabel={t("Try Again")}
             onAction={reload}
           />
-        </AdsState>
+        </PageState>
       </AdsPage>
     );
   }
   if (state.status === "denied") {
     return (
       <AdsPage testId="ad-receipts" state="denied" {...page}>
-        <AdsState>
+        <PageState>
           <AdsStateMessage
             kind="denied"
             icon={Megaphone}
@@ -70,7 +71,7 @@ export function AdReceiptsScreen() {
             actionLabel={t("Switch Account")}
             actionHref="/dashboard/settings"
           />
-        </AdsState>
+        </PageState>
       </AdsPage>
     );
   }
@@ -79,14 +80,14 @@ export function AdReceiptsScreen() {
   if (receipts.length === 0) {
     return (
       <AdsPage testId="ad-receipts" state="empty" {...page}>
-        <AdsState>
+        <PageState>
           <AdsStateMessage
             kind="empty"
             icon={CreditCard}
             title={t("No receipts yet")}
             body={t("A receipt shows up here for every ad you pay for.")}
           />
-        </AdsState>
+        </PageState>
       </AdsPage>
     );
   }

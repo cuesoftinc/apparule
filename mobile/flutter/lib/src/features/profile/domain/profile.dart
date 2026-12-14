@@ -46,17 +46,17 @@ abstract class NotificationPrefs with _$NotificationPrefs {
   }) = _NotificationPrefs;
 }
 
-/// Privacy toggles — the B7-mobile Privacy & consent canvas (207:7155):
-/// AI processing consent (camera capture requires it; manual entry stays
-/// available without), the nearby-recommendations location use and the
-/// opt-in to train the measurement model on the person's photos (off until
-/// granted; read from the API's `model_training` consent record).
+/// Privacy toggles — the B7-mobile Privacy & consent canvas (207:7155): the
+/// nearby-recommendations location use and the opt-in to train the
+/// measurement model on the person's photos (off until granted; read from
+/// the API's `model_training` consent record, the latest decision wins).
 @freezed
 abstract class PrivacyPrefs with _$PrivacyPrefs {
   const factory PrivacyPrefs({
-    @Default(true) bool aiProcessing,
     @Default(true) bool nearbyRecommendations,
     @Default(false) bool modelTraining,
+    @Default(false) bool shareLinks,
+    @Default(true) bool appearOnGuestLists,
   }) = _PrivacyPrefs;
 }
 
@@ -102,5 +102,9 @@ abstract class Profile with _$Profile {
 
     /// Null when the API does not say how the account signs in.
     SignInMethod? signInMethod,
+
+    /// Whether the account is 13 to 17 (`age_band` `13_17`): the model
+    /// training opt-in is never available to it.
+    @Default(false) bool isTeen,
   }) = _Profile;
 }

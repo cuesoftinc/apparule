@@ -2,15 +2,20 @@ import 'dart:async' show unawaited;
 import 'dart:math' as math;
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/app_refresh_scroll_view.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
+import 'package:apparule/src/core/paging/paged_views.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_composer.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/date_divider.dart';
-import 'package:apparule/src/core/ui/floating_bar_host.dart';
+import 'package:apparule/src/core/ui/docked_footer.dart';
+import 'package:apparule/src/core/ui/floating_composer_host.dart';
 import 'package:apparule/src/core/ui/message_bubble.dart';
 import 'package:apparule/src/core/ui/photo_viewer.dart';
+import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/typing_bubble.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
@@ -93,10 +98,20 @@ class ChatThreadView extends StatefulWidget {
     this.todayLabel,
     this.yesterdayLabel,
     this.platform,
+    this.older,
+    this.onLoadOlder,
+    this.onRetryOlder,
     super.key,
   });
 
   final List<ChatThreadItem> items;
+
+  /// The paging of the messages above [items]: the older pages load as the
+  /// thread is scrolled up, with the spinner or Try Again at its top. Null
+  /// for a thread that is all there.
+  final PagedState<Object?>? older;
+  final VoidCallback? onLoadOlder;
+  final VoidCallback? onRetryOlder;
   final DateTime now;
   final TextEditingController controller;
   final ValueChanged<String> onSend;
@@ -149,12 +164,33 @@ class ChatThreadView extends StatefulWidget {
 class _ChatThreadViewState extends State<ChatThreadView> {
   final Map<String, GlobalKey> _keys = <String, GlobalKey>{};
 
+  /// A quoted message above the loaded pages: older pages load until it is
+  /// there, then the thread scrolls to it.
+  String? _seeking;
+
   GlobalKey _keyOf(String id) => _keys.putIfAbsent(id, GlobalKey.new);
+
+  @override
+  void didUpdateWidget(ChatThreadView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final id = _seeking;
+    if (id == null || oldWidget.items.length == widget.items.length) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _seeking == id) _scrollTo(id);
+    });
+  }
 
   /// Brings the message [id] to the middle of the list.
   void _scrollTo(String id) {
     final target = _keys[id]?.currentContext;
-    if (target == null) return;
+    if (target == null) {
+      final older = widget.older;
+      final canLoad = older != null && older.hasMore;
+      _seeking = canLoad ? id : null;
+      if (canLoad && !older.loadingMore) widget.onLoadOlder?.call();
+      return;
+    }
+    _seeking = null;
     unawaited(
       Scrollable.ensureVisible(
         target,
@@ -185,10 +221,7 @@ class _ChatThreadViewState extends State<ChatThreadView> {
       final previous = i == 0 ? null : widget.items[i - 1];
       final next = i == widget.items.length - 1 ? null : widget.items[i + 1];
       if (widget.showDates &&
-          (previous == null ||
-              previous.at.year != item.at.year ||
-              previous.at.month != item.at.month ||
-              previous.at.day != item.at.day)) {
+          (previous == null || !_sameLocalDay(previous.at, item.at))) {
         rows.add(
           Padding(
             padding: const EdgeInsets.only(
@@ -279,18 +312,48 @@ class _ChatThreadViewState extends State<ChatThreadView> {
                     final bottom = widget.showComposer
                         ? MediaQuery.paddingOf(context).bottom
                         : AppSpaceTokens.s8;
-                    return SingleChildScrollView(
+                    final older = widget.older;
+                    // The view reads from the bottom up, so the scroll's
+                    // first sliver is the bottom gap and the pages above the
+                    // loaded ones come last; the reading place holds as they
+                    // are added. No pull to refresh in a thread.
+                    return AppRefreshScrollView(
                       reverse: true,
-                      padding: EdgeInsets.only(bottom: bottom),
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          minHeight: math.max(0, box.maxHeight - bottom),
+                      screenInsets: false,
+                      padding: EdgeInsets.only(top: bottom),
+                      onNearEnd:
+                          older != null &&
+                              older.hasMore &&
+                              !older.loadingMore &&
+                              older.loadMoreError == null
+                          ? widget.onLoadOlder
+                          : null,
+                      slivers: <Widget>[
+                        SliverToBoxAdapter(
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              minHeight: math.max(0, box.maxHeight - bottom),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: rows,
+                            ),
+                          ),
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: rows,
-                        ),
-                      ),
+                        if (older != null)
+                          PagedFooter<Object?>(
+                            state: older,
+                            onRetry: widget.onRetryOlder ?? () {},
+                            skeleton: const Column(
+                              children: <Widget>[
+                                SkeletonRow(
+                                  kind: SkeletonRowKind.bubbleReceived,
+                                ),
+                                SkeletonRow(kind: SkeletonRowKind.bubbleSent),
+                              ],
+                            ),
+                          ),
+                      ],
                     );
                   },
                 ),
@@ -310,44 +373,51 @@ class _ChatThreadViewState extends State<ChatThreadView> {
     }
     final l10n = context.l10n;
     final off = widget.composerState == AppComposerState.disabled;
-    return FloatingBarHost(
-      body: body,
-      bar: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppLayoutTokens.itemGap,
-        children: <Widget>[
-          ?widget.aboveComposer,
-          AppComposer(
-            controller: widget.controller,
-            onSend: widget.onSend,
-            hint: widget.composerHint ?? l10n.chatComposerHint,
-            disabledHint:
-                widget.composerDisabledHint ?? l10n.chatComposerBlocked,
-            state: widget.composerState,
-            hasAttachment: widget.hasAttachment,
-            focusNode: widget.composerFocus,
-            platform: widget.platform,
-            leading: <Widget>[
-              if (widget.showCamera)
-                AppComposerAction(
-                  icon: AppIcons.camera,
-                  label: l10n.chatAttachCamera,
-                  style: AppComposerActionStyle.disc,
-                  onPressed: off ? null : widget.onCamera,
-                ),
-            ],
-            trailing: <Widget>[
-              if (widget.onLibrary != null)
-                AppComposerAction(
-                  icon: AppIcons.image,
-                  label: l10n.chatAttachLibrary,
-                  onPressed: off ? null : widget.onLibrary,
-                ),
-            ],
-          ),
-        ],
-      ),
+    final composer = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppLayoutTokens.itemGap,
+      children: <Widget>[
+        ?widget.aboveComposer,
+        AppComposer(
+          controller: widget.controller,
+          onSend: widget.onSend,
+          hint: widget.composerHint ?? l10n.chatComposerHint,
+          disabledHint: widget.composerDisabledHint ?? l10n.chatComposerBlocked,
+          state: widget.composerState,
+          hasAttachment: widget.hasAttachment,
+          focusNode: widget.composerFocus,
+          platform: widget.platform,
+          leading: <Widget>[
+            if (widget.showCamera)
+              AppComposerAction(
+                icon: AppIcons.camera,
+                label: l10n.chatAttachCamera,
+                style: AppComposerActionStyle.disc,
+                onPressed: off ? null : widget.onCamera,
+              ),
+          ],
+          trailing: <Widget>[
+            if (widget.onLibrary != null)
+              AppComposerAction(
+                icon: AppIcons.image,
+                label: l10n.chatAttachLibrary,
+                onPressed: off ? null : widget.onLibrary,
+              ),
+          ],
+        ),
+      ],
     );
+    // iPhone Instagram floats its DM composer as a glass pill over the thread;
+    // Android Instagram docks it (captures 05, 06 and 07, 08).
+    return AppPlatform.resolve(context, widget.platform).isIos
+        ? FloatingComposerHost(body: body, bar: composer)
+        : DockedFooterHost(body: body, footer: composer);
   }
+}
+
+bool _sameLocalDay(DateTime a, DateTime b) {
+  final x = a.toLocal();
+  final y = b.toLocal();
+  return x.year == y.year && x.month == y.month && x.day == y.day;
 }

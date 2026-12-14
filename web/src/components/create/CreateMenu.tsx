@@ -2,11 +2,11 @@
 
 // Create menu (Figma "Create Menu · Designer" and "· Buyer"): a popover beside
 // the rail's Create item, or under the plus of a phone header. Story for
-// everyone; Look, Reel and Go Live for designers, as in the app's Create
+// everyone; Look, Reel, Host an Event and Go Live for designers, as in the app's Create
 // sheet (a buyer sees one row).
-import { Pressable } from "@/components/ui/Pressable";
 import * as RadixPopover from "@radix-ui/react-popover";
 import {
+  Calendar,
   Camera,
   PenTool,
   Radio,
@@ -19,14 +19,17 @@ import { useCapabilities } from "@/controllers/use-capabilities";
 import { CAPABILITY_COPY } from "@/models/entities/capabilities";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { MenuItem } from "@/components/ui/Popover";
 
-export type CreateChoice = "story" | "look" | "reel" | "sketch" | "live";
+export type CreateChoice =
+  "story" | "look" | "reel" | "sketch" | "event" | "live";
 
 const ROWS: { key: CreateChoice; label: string; icon: IconComponent }[] = [
   { key: "story", label: N_("Story"), icon: Camera },
   { key: "look", label: N_("Look"), icon: Shirt },
   { key: "reel", label: N_("Reel"), icon: Video },
   { key: "sketch", label: N_("Sketch to 3D"), icon: PenTool },
+  { key: "event", label: N_("Host an Event"), icon: Calendar },
   { key: "live", label: N_("Go Live"), icon: Radio },
 ];
 
@@ -42,7 +45,7 @@ export function CreateMenu({
   anchor: HTMLElement | null;
   open: boolean;
   designer: boolean;
-  /** An organiser aged 18 and over: Story and Go Live. */
+  /** An organiser aged 18 and over: Story, Host an Event and Go Live. */
   organiser?: boolean;
   onChoose: (choice: CreateChoice) => void;
   onClose: () => void;
@@ -64,7 +67,8 @@ export function CreateMenu({
   const rows = designer
     ? offered
     : offered.filter(
-        ({ key }) => key === "story" || (organiser && key === "live"),
+        ({ key }) =>
+          key === "story" || (organiser && (key === "live" || key === "event")),
       );
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -117,17 +121,13 @@ export function CreateMenu({
               </p>
             ) : null}
             {rows.map(({ key, label, icon: Icon }) => (
-              <Pressable
+              <MenuItem
                 key={key}
-                type="button"
-                role="menuitem"
-                data-testid={`create-${key}`}
-                onClick={() => onChoose(key)}
-                className="flex h-12 w-full cursor-pointer items-center gap-3 rounded-card px-4 text-start text-body text-text transition-colors duration-120 ease-standard hover:bg-hover focus-visible:bg-hover active:bg-pressed motion-reduce:transition-none"
-              >
-                <Icon size={20} aria-hidden />
-                {label}
-              </Pressable>
+                testId={`create-${key}`}
+                icon={Icon}
+                label={label}
+                onSelect={() => onChoose(key)}
+              />
             ))}
           </div>
         </RadixPopover.Content>

@@ -7,7 +7,8 @@ import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/rsvp_control.dart' as ui;
 import 'package:apparule/src/core/ui/skeleton.dart';
-import 'package:apparule/src/core/ui/skeleton_row.dart';
+import 'package:apparule/src/core/ui/skeleton_form.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
@@ -130,6 +131,7 @@ class LivePage extends StatelessWidget {
       headerAction: trailing,
       body: body,
       actions: actions,
+      actionPlacement: AppActionPlacement.endOfContent,
     );
     // The header, chips and rows keep their phone 16 px sides; on the iPad
     // the page insets them so they meet its margin at both sides.
@@ -145,58 +147,67 @@ class LivePage extends StatelessWidget {
   }
 }
 
-/// A grey block of an exact size for a loading layout.
-class LiveBar extends StatelessWidget {
-  const LiveBar({
-    required this.width,
-    required this.height,
-    this.radius = 8,
-    this.round = false,
-    super.key,
-  });
+/// A form page before it loads, in the loaded page's layout: the 16 px page
+/// padding, an intro paragraph, [fields] 12 px apart and the save button.
+class LiveFormSkeleton extends StatelessWidget {
+  const LiveFormSkeleton({required this.fields, this.intro = 3, super.key});
 
-  final double width;
-  final double height;
-  final double radius;
-  final bool round;
+  final List<Widget> fields;
 
-  @override
-  Widget build(BuildContext context) => Skeleton.block(
-    width: width,
-    height: height,
-    radius: radius,
-    round: round,
-  );
-}
+  /// The intro paragraph's lines; 0 draws none.
+  final int intro;
 
-/// A list screen before it loads: four loading rows.
-class LiveRowsSkeleton extends StatelessWidget {
-  const LiveRowsSkeleton({super.key});
+  /// The box of a three-line `AppTextField`: the lines and the 12 px padding
+  /// above and below them.
+  static double multilineHeight(BuildContext context) =>
+      3 * SkeletonText.lineHeight(context.appType.body) +
+      2 * AppSpaceTokens.s12;
 
   @override
-  Widget build(BuildContext context) => const Column(
-    children: <Widget>[
-      SkeletonRow(kind: SkeletonRowKind.person),
-      SkeletonRow(kind: SkeletonRowKind.person),
-      SkeletonRow(kind: SkeletonRowKind.person),
-      SkeletonRow(kind: SkeletonRowKind.person),
-    ],
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.only(bottom: AppSpaceTokens.s24),
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsets.all(AppSpaceTokens.s16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppSpaceTokens.s12,
+            children: <Widget>[
+              if (intro > 0)
+                SkeletonText(style: context.appType.body, lines: intro),
+              ...fields,
+              const SkeletonButton(),
+            ],
+          ),
+        ),
+      ],
+    ),
   );
 }
 
 /// The chip row before it loads: `ChipRow`'s 48 px band, 20 px sides and 10 px
 /// gaps, a chip face high pill for each of [widths].
 class LiveChipsSkeleton extends StatelessWidget {
-  const LiveChipsSkeleton({required this.widths, super.key});
+  const LiveChipsSkeleton({
+    required this.widths,
+    this.end = AppLayoutTokens.pageMargin,
+    super.key,
+  });
 
   final List<double> widths;
+
+  /// The row's end padding; 0 where another widget fills the rest of the bar.
+  final double end;
 
   @override
   Widget build(BuildContext context) => SizedBox(
     height: AppLayoutTokens.touchTarget,
     child: Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppLayoutTokens.pageMargin,
+      padding: EdgeInsetsDirectional.only(
+        start: AppLayoutTokens.pageMargin,
+        end: end,
       ),
       child: LayoutBuilder(
         builder: (context, box) {
@@ -213,7 +224,7 @@ class LiveChipsSkeleton extends StatelessWidget {
             spacing: AppSpaceTokens.s10,
             children: <Widget>[
               for (final w in shown)
-                LiveBar(
+                Skeleton.block(
                   width: w,
                   height: AppChip.faceHeight,
                   radius: AppChip.faceHeight / 2,
@@ -221,26 +232,6 @@ class LiveChipsSkeleton extends StatelessWidget {
             ],
           );
         },
-      ),
-    ),
-  );
-}
-
-/// A section head before it loads: the head's 48 px band, 16 px sides and a
-/// title bar.
-class LiveSectionHeadSkeleton extends StatelessWidget {
-  const LiveSectionHeadSkeleton({this.width = 96, super.key});
-
-  final double width;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 48,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
-      child: Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: LiveBar(width: width, height: 16),
       ),
     ),
   );

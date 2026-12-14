@@ -6,11 +6,12 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
-import 'package:apparule/src/core/ui/app_switch.dart';
-import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
+import 'package:apparule/src/core/ui/person_row.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/sponsored_chip.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -260,53 +261,17 @@ class _AdWhyBodyState extends ConsumerState<AdWhyBody> {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           if (ad != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpaceTokens.s16,
-              ),
-              child: Row(
-                children: <Widget>[
-                  Avatar(
-                    name: ad.advertiser,
-                    image: seedMediaImageOrNull(ad.advertiserAvatar),
-                  ),
-                  const SizedBox(width: AppSpaceTokens.s12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          ad.advertiser,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: type.label.copyWith(color: colors.textPrimary),
-                        ),
-                        if (ref
-                                .watch(
-                                  adAdvertiserLineProvider(
-                                    ad.advertiserUsername,
-                                  ),
-                                )
-                                .value
-                            case final facts?
-                            when adAdvertiserLineText(
-                              context.l10n,
-                              facts,
-                            ).isNotEmpty)
-                          Text(
-                            adAdvertiserLineText(context.l10n, facts),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: type.caption.copyWith(
-                              color: colors.textSecondary,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SponsoredChip(),
-                ],
-              ),
+            PersonRow(
+              name: ad.advertiser,
+              image: seedMediaImageOrNull(ad.advertiserAvatar),
+              meta: switch (ref
+                  .watch(adAdvertiserLineProvider(ad.advertiserUsername))
+                  .value) {
+                final facts? => adAdvertiserLineText(context.l10n, facts),
+                _ => null,
+              },
+              trailing: const SponsoredChip(),
+              horizontalInset: AppSpaceTokens.s16,
             ),
           const SizedBox(height: AppSpaceTokens.s16),
           Padding(
@@ -342,7 +307,7 @@ class _AdWhyBodyState extends ConsumerState<AdWhyBody> {
               if (!snapshot.hasData) {
                 return const Padding(
                   padding: EdgeInsets.all(AppSpaceTokens.s16),
-                  child: AppBone(height: 80),
+                  child: Skeleton.bone(height: 80),
                 );
               }
               return Column(
@@ -367,7 +332,8 @@ class _AdWhyBodyState extends ConsumerState<AdWhyBody> {
               final controls = snapshot.data;
               return Column(
                 children: <Widget>[
-                  _ControlRow(
+                  AppFlatRow.toggle(
+                    inset: AppSpaceTokens.s16,
                     icon: AppIcons.users,
                     title: context.l10n.copy045,
                     detail: context.l10n.copy046,
@@ -376,7 +342,8 @@ class _AdWhyBodyState extends ConsumerState<AdWhyBody> {
                         ? null
                         : (v) => _set(follows: v),
                   ),
-                  _ControlRow(
+                  AppFlatRow.toggle(
+                    inset: AppSpaceTokens.s16,
                     icon: AppIcons.mapPin,
                     title: context.l10n.copy047,
                     detail: context.l10n.copy048,
@@ -434,7 +401,7 @@ class _ReasonRow extends StatelessWidget {
         vertical: AppSpaceTokens.s8,
       ),
       decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: colors.lineHairline)),
+        border: rowHairline(colors),
       ),
       child: Row(
         children: <Widget>[
@@ -446,57 +413,6 @@ class _ReasonRow extends StatelessWidget {
               style: type.body.copyWith(color: colors.textPrimary),
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ControlRow extends StatelessWidget {
-  const _ControlRow({
-    required this.icon,
-    required this.title,
-    required this.detail,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final IconData icon;
-  final String title;
-  final String detail;
-  final bool value;
-  final ValueChanged<bool>? onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    final type = context.appType;
-    return Container(
-      constraints: const BoxConstraints(minHeight: 56),
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpaceTokens.s16,
-        vertical: AppSpaceTokens.s8,
-      ),
-      child: Row(
-        children: <Widget>[
-          Icon(icon, size: AppIconTokens.sm, color: colors.textPrimary),
-          const SizedBox(width: AppSpaceTokens.s12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  title,
-                  style: type.body.copyWith(color: colors.textPrimary),
-                ),
-                Text(
-                  detail,
-                  style: type.caption.copyWith(color: colors.textSecondary),
-                ),
-              ],
-            ),
-          ),
-          AppSwitch(value: value, onChanged: onChanged, semanticLabel: title),
         ],
       ),
     );

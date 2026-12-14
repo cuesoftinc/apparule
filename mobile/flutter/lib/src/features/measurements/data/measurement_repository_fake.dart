@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:apparule/src/core/data/fail_next_seam.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/utils/capture_pose.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/measurements/data/capture_qc.dart';
@@ -174,6 +175,11 @@ class MeasurementRepositoryFake
       vault.toList()..sort((a, b) => b.createdAt.compareTo(a.createdAt)),
     );
   }
+
+  @override
+  Future<PagedPage<MeasurementSession>> vaultSessionsPage({
+    String? cursor,
+  }) async => pageOfList(await vaultSessions(), cursor);
 
   @override
   Future<double?> lastInputHeightCm() async {
@@ -366,7 +372,10 @@ class MeasurementRepositoryFake
   }
 
   @override
-  Future<Uint8List> exportSessionPdf(String sessionId) async {
+  Future<Uint8List> exportSessionPdf(
+    String sessionId, {
+    MeasureUnit? unit,
+  }) async {
     maybeFailNext();
     final vault = await _ensureVault();
     final session = vault.firstWhere(
@@ -399,9 +408,10 @@ class MeasurementRepositoryFake
     ];
     for (final measurement in session.measurements) {
       final label = humanizeMeasureName(measurement.name);
-      final inches = (measurement.valueCm / cmPerInch).toStringAsFixed(1);
-      final cm = measurement.valueCm.toStringAsFixed(1);
-      lines.add('$label: $inches in ($cm cm)');
+      final value = unit == MeasureUnit.cm
+          ? '${measurement.valueCm.toStringAsFixed(1)} cm'
+          : '${(measurement.valueCm / cmPerInch).toStringAsFixed(1)} in';
+      lines.add('$label: $value');
     }
     lines.addAll(<String>['', kApparuleLink]);
     return minimalPdf(lines);

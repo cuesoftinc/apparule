@@ -95,6 +95,9 @@ test.describe("desktop 1440", () => {
     await page.getByRole("radio", { name: "cm" }).click();
     await page.reload();
     await expect(page.getByRole("radio", { name: "cm" })).toBeChecked();
+    // The unit is saved on the mock account every test shares: leave it as found.
+    await page.getByRole("radio", { name: "ft in" }).click();
+    await expect(page.getByRole("radio", { name: "ft in" })).toBeChecked();
   });
 
   test("Edit Profile and Profile Location save and read back", async ({
@@ -172,6 +175,8 @@ test.describe("desktop 1440", () => {
 
     await page.goto("/dashboard/designer/onboarding");
     await expect(page.getByTestId("payout-pane")).toBeVisible();
+    await page.getByRole("combobox", { name: "Bank" }).click();
+    await page.getByRole("option", { name: "Guaranty Trust Bank" }).click();
     await page.getByLabel("Account Number").fill("1111111111");
     await page.getByRole("button", { name: "Continue" }).click();
     await expect(page.getByTestId("resolution-error")).toContainText(

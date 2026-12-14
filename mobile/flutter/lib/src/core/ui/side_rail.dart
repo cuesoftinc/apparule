@@ -9,9 +9,10 @@ import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
+import 'package:apparule/src/core/ui/floating_glass.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:cupertino_native_better/cupertino_native_better.dart'
-    show LiquidGlassConfig, LiquidGlassContainer, PlatformVersion;
+    show LiquidGlassContainer, PlatformVersion;
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
 
@@ -168,7 +169,7 @@ class _IosRail extends StatelessWidget {
     );
     final pill = native
         ? LiquidGlassContainer(
-            config: const LiquidGlassConfig(interactive: true),
+            config: nativeGlassConfig(context),
             child: sized,
           )
         : DecoratedBox(

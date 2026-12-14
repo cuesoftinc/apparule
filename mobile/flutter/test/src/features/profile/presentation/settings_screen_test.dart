@@ -152,7 +152,7 @@ void main() {
     );
   });
 
-  testWidgets('loading draws eight skeleton rows, no list', (tester) async {
+  testWidgets('loading draws the skeleton page, no list', (tester) async {
     tester.view.physicalSize = const Size(390, 1800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -163,7 +163,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.byType(AppFlatSkeleton), findsOneWidget);
+    expect(find.byType(AppFlatListSkeleton), findsOneWidget);
     expect(find.byType(AppFlatRow), findsNothing);
   });
 

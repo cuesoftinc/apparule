@@ -16,10 +16,11 @@ import {
   type StaffInstanceRequest,
 } from "@/models";
 import { Button } from "@/components/ui/Button";
+import { PagedFooter } from "@/components/ui/PagedFooter";
 import { Chip } from "@/components/ui/Chip";
 import { Input } from "@/components/ui/Input";
 import { Sheet } from "@/components/ui/Sheet";
-import { Bone } from "@/components/ui/Skeleton";
+import { TextRowsSkeleton } from "@/components/ui/Skeleton";
 import { formatAgoPhrase } from "@/lib/format";
 import {
   AppPage,
@@ -232,27 +233,6 @@ function QueueRow({
   );
 }
 
-function QueueSkeleton() {
-  const t = useT();
-  return (
-    <div role="status" aria-busy="true" aria-label={t("Loading")}>
-      {[0, 1, 2].map((i) => (
-        <div
-          key={i}
-          className="flex flex-col gap-2 border-b border-border py-4 md:flex-row md:items-start md:gap-4"
-        >
-          <div className="flex flex-1 flex-col gap-2">
-            <Bone className="h-4 w-48 rounded-pill" />
-            <Bone className="h-3 w-72 rounded-pill" />
-            <Bone className="h-4 w-full max-w-md rounded-pill" />
-          </div>
-          <Bone className="h-9 w-40 rounded-card" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
 export function InstanceRequestsView() {
   const t = useT();
   const router = useRouter();
@@ -338,7 +318,7 @@ export function InstanceRequestsView() {
           </PageToolbar>
           <PageBody>
             {queue.loading ? (
-              <QueueSkeleton />
+              <TextRowsSkeleton label={t("Loading")} />
             ) : shown.length === 0 ? (
               <p
                 role="status"
@@ -361,17 +341,15 @@ export function InstanceRequestsView() {
                 ))}
               </ul>
             )}
-            {queue.hasMore && !queue.loading ? (
-              <div className="flex justify-center px-page py-4 md:px-0">
-                <Button
-                  kind="secondary"
-                  loading={queue.loadingMore}
-                  onClick={() => void queue.more()}
-                >
-                  {t("Load More")}
-                </Button>
-              </div>
-            ) : null}
+            <PagedFooter
+              hasMore={queue.hasMore && !queue.loading}
+              loading={queue.loadingMore}
+              failed={queue.moreFailed}
+              onLoadMore={() => void queue.more()}
+              count={queue.items.length}
+              skeleton={<TextRowsSkeleton label={t("Loading")} />}
+              testId="instance-queue-footer"
+            />
           </PageBody>
         </>
       )}

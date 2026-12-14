@@ -1,15 +1,17 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
+import 'package:apparule/src/core/paging/paged_views.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
-import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/order_card.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -117,7 +119,7 @@ class OrdersPadList extends ConsumerStatefulWidget {
 }
 
 class _OrdersPadListState extends ConsumerState<OrdersPadList> {
-  OrderRole _role = OrderRole.customer;
+  OrderRole? _chosenRole;
   OrdersFilter _filter = OrdersFilter.all;
 
   void _open(Order order) {
@@ -133,12 +135,17 @@ class _OrdersPadListState extends ConsumerState<OrdersPadList> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final state = ref.watch(ordersViewModelProvider);
-    final orders = state.value;
+    final pages = state.value;
+    final orders = pages?.items;
+    final role = _chosenRole ?? defaultOrderRole(orders ?? const <Order>[]);
     final hasDesignerSide =
-        orders?.any((order) => order.viewerRole == OrderRole.designer) ?? false;
+        (pages != null &&
+            ref.read(ordersViewModelProvider.notifier).hasDesignerBook) ||
+        (orders?.any((order) => order.viewerRole == OrderRole.designer) ??
+            false);
     final visible = <Order>[
       for (final order in orders ?? const <Order>[])
-        if ((!hasDesignerSide || order.viewerRole == _role) &&
+        if ((!hasDesignerSide || order.viewerRole == role) &&
             _filter.admits(order.status))
           order,
     ];
@@ -148,12 +155,12 @@ class _OrdersPadListState extends ConsumerState<OrdersPadList> {
     ]);
 
     final content = switch (state) {
-      AsyncData() when orders!.isEmpty => EmptyStateBody(
+      AsyncData() when orders!.isEmpty && !pages!.hasMore => EmptyStateBody(
         kind: EmptyStateKind.orders,
         onCta: () => const ExploreRoute().go(context),
         padding: const EdgeInsets.only(bottom: AppSpaceTokens.s40),
       ),
-      AsyncData() when visible.isEmpty => Center(
+      AsyncData() when visible.isEmpty && !pages!.hasMore => Center(
         child: Padding(
           padding: const EdgeInsets.only(bottom: AppSpaceTokens.s40),
           child: StateMessage(
@@ -168,20 +175,37 @@ class _OrdersPadListState extends ConsumerState<OrdersPadList> {
           // Across the region (no list beside an order) the cards stand in
           // as many columns as fit, so the list uses the width (C84).
           final columns = ordersColumns(box.maxWidth, inPanes: widget.inPanes);
-          final rows = (visible.length / columns).ceil();
-          return ListView.separated(
+          final rows = PagedState<int>(
+            items: List<int>.generate(
+              (visible.length / columns).ceil(),
+              (i) => i,
+            ),
+            nextCursor: pages!.nextCursor,
+            loadingMore: pages.loadingMore,
+            loadMoreError: pages.loadMoreError,
+          );
+          final notifier = ref.read(ordersViewModelProvider.notifier);
+          return PagedListView<int>(
+            state: rows,
+            skeleton: Padding(
+              padding: const EdgeInsets.only(top: OrderCard.gap),
+              child: _OrdersSkeleton.row(columns),
+            ),
+            screenInsets: false,
             padding: const EdgeInsets.fromLTRB(
               kPadInset,
               AppSpaceTokens.s8,
               kPadInset,
               AppSpaceTokens.s32,
             ),
-            itemCount: rows,
             separatorBuilder: (context, index) =>
-                const SizedBox(height: AppLayoutTokens.itemGap),
-            itemBuilder: (context, row) => Row(
+                const SizedBox(height: OrderCard.gap),
+            onRefresh: () => runAction(context, notifier.refresh),
+            onLoadMore: () => unawaited(notifier.loadMore()),
+            onRetry: () => unawaited(notifier.retry()),
+            itemBuilder: (context, row, index) => Row(
               crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: AppLayoutTokens.itemGap,
+              spacing: OrderCard.gap,
               children: <Widget>[
                 for (var i = row * columns; i < (row + 1) * columns; i++)
                   Expanded(
@@ -246,8 +270,8 @@ class _OrdersPadListState extends ConsumerState<OrdersPadList> {
                       (OrderRole.customer, l10n.ordersAsCustomer),
                       (OrderRole.designer, l10n.ordersAsDesigner),
                     ],
-                    selected: _role,
-                    onChanged: (role) => setState(() => _role = role),
+                    selected: role,
+                    onChanged: (role) => setState(() => _chosenRole = role),
                   ),
                 ),
               ),
@@ -292,25 +316,15 @@ class _OrdersSkeleton extends StatelessWidget {
 
   final bool inPanes;
 
-  static const Widget _card = PadCard(
-    child: Row(
-      spacing: AppSpaceTokens.s12,
-      children: <Widget>[
-        AppBone(height: 64, width: 64),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: AppSpaceTokens.s8,
-            children: <Widget>[
-              AppBone(height: 10, width: 180),
-              AppBone(height: 10, width: 120),
-              AppBone(height: 10, width: 80),
-            ],
-          ),
-        ),
-      ],
-    ),
+  /// One row of [columns] skeleton cards, as one loaded row of cards.
+  static Widget row(int columns) => Row(
+    spacing: OrderCard.gap,
+    children: <Widget>[
+      for (var i = 0; i < columns; i++) const Expanded(child: _card),
+    ],
   );
+
+  static const Widget _card = OrderCardSkeleton();
 
   /// The loading list in the loaded list's columns, its rows down the
   /// whole pane or region (C84).
@@ -329,13 +343,8 @@ class _OrdersSkeleton extends StatelessWidget {
           ),
           itemCount: 12,
           separatorBuilder: (context, index) =>
-              const SizedBox(height: AppLayoutTokens.itemGap),
-          itemBuilder: (context, row) => Row(
-            spacing: AppLayoutTokens.itemGap,
-            children: <Widget>[
-              for (var i = 0; i < columns; i++) const Expanded(child: _card),
-            ],
-          ),
+              const SizedBox(height: OrderCard.gap),
+          itemBuilder: (context, row) => _OrdersSkeleton.row(columns),
         );
       },
     );
@@ -346,13 +355,13 @@ class _OrdersSkeleton extends StatelessWidget {
 /// order, else as many [kOrdersCardMin] cards as fit across, up to four.
 int ordersColumns(double width, {required bool inPanes}) => inPanes
     ? 1
-    : ((width - 2 * kPadInset + AppLayoutTokens.itemGap) /
-              (kOrdersCardMin + AppLayoutTokens.itemGap))
+    : ((width - 2 * kPadInset + OrderCard.gap) /
+              (kOrdersCardMin + OrderCard.gap))
           .floor()
           .clamp(1, 4);
 
-/// One order on the iPad Orders list: the look, the title, who it is with,
-/// the price and the state badge.
+/// One order on the iPad Orders list: the shared [OrderCard] in the white
+/// pane card, with the state badge.
 class PadOrderCard extends StatelessWidget {
   const PadOrderCard({
     required this.order,
@@ -372,83 +381,30 @@ class PadOrderCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final colors = context.appColors;
-    final type = context.appType;
     final counterparty = order.viewerRole == OrderRole.customer
         ? l10n.ordersDesignerLine(order.designer.username)
         : l10n.ordersCustomerLine(order.customer.username);
     final amount = order.displayAmountCents;
-    return PadCard(
-      onPressed: onPressed,
-      selected: selected,
-      semanticLabel: '${order.orderNumber} ${order.post.caption}',
-      child: Row(
-        spacing: AppSpaceTokens.s12,
-        children: <Widget>[
-          ClipRRect(
-            borderRadius: BorderRadius.circular(context.appRadii.md),
-            child: Image(
-              image: seedMediaImage(order.post.thumbUrl),
-              width: 64,
-              height: 64,
-              fit: BoxFit.cover,
+    return OrderCard(
+      title: order.post.caption,
+      subtitle: counterparty,
+      price: amount == null
+          ? ''
+          : formatMoney(
+              amount,
+              currency: order.currency,
+              disambiguate: disambiguate,
             ),
-          ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  order.post.caption,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: type.bodyStrong.copyWith(color: colors.textPrimary),
-                ),
-                Text(
-                  counterparty,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: type.caption.copyWith(color: colors.textSecondary),
-                ),
-                const SizedBox(height: AppSpaceTokens.s4),
-                // The price is never cut: the badge drops under it when the
-                // two do not fit on one line.
-                SizedBox(
-                  width: double.infinity,
-                  child: Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: AppSpaceTokens.s8,
-                    runSpacing: AppSpaceTokens.s4,
-                    children: <Widget>[
-                      Text(
-                        amount == null
-                            ? ''
-                            : formatMoney(
-                                amount,
-                                currency: order.currency,
-                                disambiguate: disambiguate,
-                              ),
-                        maxLines: 1,
-                        style: type.price.copyWith(
-                          color: colors.textPrimary,
-                          fontFeatures: const <FontFeature>[
-                            FontFeature.tabularFigures(),
-                          ],
-                        ),
-                      ),
-                      AppBadge(
-                        label: statusPillOf(order.status).label(context.l10n),
-                        kind: padBadgeOf(order.status),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+      badge: AppBadge(
+        label: statusPillOf(order.status).label(l10n),
+        kind: padBadgeOf(order.status),
       ),
+      image: order.post.thumbUrl.trim().isEmpty
+          ? null
+          : seedMediaImage(order.post.thumbUrl),
+      selected: selected,
+      onPressed: onPressed,
+      semanticLabel: '${order.orderNumber} ${order.post.caption}',
     );
   }
 }
@@ -497,10 +453,13 @@ class _OrdersSplitState extends ConsumerState<OrdersSplit> {
   @override
   Widget build(BuildContext context) {
     final orders = ref.watch(ordersViewModelProvider);
-    final list = orders.value;
+    final pages = orders.value;
+    final list = pages?.items;
     final loading = list == null && !orders.hasError;
     final solo =
-        widget.secondary == null && !loading && (list == null || list.isEmpty);
+        widget.secondary == null &&
+        !loading &&
+        (list == null || (list.isEmpty && !pages!.hasMore));
     if (solo) {
       // Empty or Error: the list's header and filters across the region and
       // the state centred in the room below (C84).

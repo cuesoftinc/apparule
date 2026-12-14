@@ -60,6 +60,8 @@ func (h *Handlers) UpdateMe(w http.ResponseWriter, r *http.Request) {
 		case "measurement_template":
 			in.TemplateSet = true
 			err = json.Unmarshal(v, &in.MeasurementTemplate)
+		case "measurement_unit":
+			err = json.Unmarshal(v, &in.MeasurementUnit)
 		case "body_choice":
 			err = json.Unmarshal(v, &in.BodyChoice)
 		case "avatar_media_id":
@@ -234,14 +236,14 @@ func (h *Handlers) Corrections(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) ExportSession(w http.ResponseWriter, r *http.Request) {
-	var in struct{ Format string }
+	var in struct{ Format, Unit string }
 	if !decode(w, r, &in) {
 		return
 	}
 	if in.Format == "" {
 		in.Format = "csv"
 	}
-	out, err := h.S.ExportSession(r.Context(), principal(r), r.PathValue("id"), in.Format)
+	out, err := h.S.ExportSession(r.Context(), principal(r), r.PathValue("id"), in.Format, in.Unit)
 	h.respond(w, r, http.StatusCreated, out, err)
 }
 
@@ -315,6 +317,15 @@ func (h *Handlers) TagSuggestions(w http.ResponseWriter, r *http.Request) {
 	h.respond(w, r, http.StatusOK, out, err)
 }
 
+func (h *Handlers) UpdatePost(w http.ResponseWriter, r *http.Request) {
+	var in service.PostPatch
+	if !decode(w, r, &in) {
+		return
+	}
+	p, err := h.S.UpdatePost(r.Context(), principal(r), r.PathValue("id"), in)
+	h.respond(w, r, http.StatusOK, p, err)
+}
+
 func (h *Handlers) DeletePost(w http.ResponseWriter, r *http.Request) {
 	noContent(w, r, h.S.DeletePost(r.Context(), principal(r), r.PathValue("id")))
 }
@@ -322,6 +333,12 @@ func (h *Handlers) DeletePost(w http.ResponseWriter, r *http.Request) {
 func (h *Handlers) Like(on bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		noContent(w, r, h.S.SetLike(r.Context(), principal(r), r.PathValue("id"), on))
+	}
+}
+
+func (h *Handlers) NotInterested(on bool) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		noContent(w, r, h.S.SetNotInterested(r.Context(), principal(r), r.PathValue("id"), on))
 	}
 }
 
@@ -350,7 +367,7 @@ func (h *Handlers) AddComment(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	c, err := h.S.AddComment(r.Context(), principal(r), r.PathValue("id"), in.Body, in.ParentID)
+	c, err := h.S.AddCommentKeyed(r.Context(), principal(r), r.PathValue("id"), in.Body, in.ParentID, idempotencyKey(r))
 	h.respond(w, r, http.StatusCreated, c, err)
 }
 
@@ -359,6 +376,10 @@ func (h *Handlers) CommentLike(on bool) http.HandlerFunc {
 		c, err := h.S.SetCommentLike(r.Context(), principal(r), r.PathValue("id"), on)
 		h.respond(w, r, http.StatusOK, c, err)
 	}
+}
+
+func (h *Handlers) DeleteComment(w http.ResponseWriter, r *http.Request) {
+	noContent(w, r, h.S.DeleteComment(r.Context(), principal(r), r.PathValue("id")))
 }
 
 func (h *Handlers) Share(w http.ResponseWriter, r *http.Request) {
@@ -611,7 +632,7 @@ func (h *Handlers) ResolveDispute(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) Messages(w http.ResponseWriter, r *http.Request) {
-	out, err := h.S.Messages(r.Context(), principal(r), r.PathValue("id"), paging(r))
+	out, err := h.S.Messages(r.Context(), principal(r), r.PathValue("id"), paging(r), r.URL.Query().Get("order") == "desc")
 	h.respond(w, r, http.StatusOK, out, err)
 }
 

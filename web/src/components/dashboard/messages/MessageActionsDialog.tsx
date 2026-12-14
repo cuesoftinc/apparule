@@ -9,7 +9,7 @@
 import { QUICK_REACTIONS } from "@/components/ui/Composer";
 import { IconButton } from "@/components/ui/IconButton";
 import { Pressable } from "@/components/ui/Pressable";
-import * as RadixDialog from "@radix-ui/react-dialog";
+import { Sheet } from "@/components/ui/Sheet";
 import clsx from "clsx";
 import { Copy, Flag, MessageSquare, X } from "@/components/icons";
 import type { ChatEntry } from "@/controllers/use-conversation";
@@ -117,20 +117,17 @@ export function MessageActionsDialog({
     : 0;
 
   return (
-    <RadixDialog.Root
+    <Sheet
       open={target !== null}
       onOpenChange={(o) => !o && close()}
-    >
-      <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 z-40 bg-scrim/50 motion-reduce:animate-none" />
-        <RadixDialog.Content
-          aria-describedby={undefined}
-          data-testid="message-actions"
-          className="fixed inset-0 z-40 outline-none"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) close();
-          }}
-        >
+      title={t("Message")}
+      centered
+      bare
+      size="menu"
+      testId="message-actions"
+      bodyClassName="py-2"
+      aside={
+        <>
           {entry && anchor ? (
             <>
               <div
@@ -185,68 +182,64 @@ export function MessageActionsDialog({
               ) : null}
             </>
           ) : null}
-          <div className="fixed start-[calc(50%+var(--rail-half))] top-1/2 w-[min(340px,calc(100vw-32px))] -translate-x-1/2 rtl:translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-3xl bg-bg-elev py-2 shadow-lg">
-            <RadixDialog.Title className="px-page pb-1 pt-2 text-center font-display text-body-lg font-bold text-text">
-              {t("Message")}
-            </RadixDialog.Title>
-            {entry ? (
-              <>
-                <Pressable
-                  type="button"
-                  className={clsx(ROW, "text-text")}
-                  onClick={() => {
-                    onReply(entry);
-                    close();
-                  }}
-                >
-                  <MessageSquare size={20} aria-hidden />
+        </>
+      }
+    >
+      {entry ? (
+        <>
+          <Pressable
+            type="button"
+            className={clsx(ROW, "text-text")}
+            onClick={() => {
+              onReply(entry);
+              close();
+            }}
+          >
+            <MessageSquare size={20} aria-hidden />
 
-                  {t("Reply")}
-                </Pressable>
-                <Pressable
-                  type="button"
-                  className={clsx(ROW, "text-text")}
-                  onClick={() => {
-                    onCopy(entry);
-                    close();
-                  }}
-                >
-                  <Copy size={20} aria-hidden />
+            {t("Reply")}
+          </Pressable>
+          <Pressable
+            type="button"
+            className={clsx(ROW, "text-text")}
+            onClick={() => {
+              onCopy(entry);
+              close();
+            }}
+          >
+            <Copy size={20} aria-hidden />
 
-                  {t("Copy")}
-                </Pressable>
-                {mine ? (
-                  <Pressable
-                    type="button"
-                    className={clsx(ROW, "text-error")}
-                    onClick={() => {
-                      onDelete(entry);
-                      close();
-                    }}
-                  >
-                    <X size={20} aria-hidden />
+            {t("Copy")}
+          </Pressable>
+          {mine ? (
+            <Pressable
+              type="button"
+              className={clsx(ROW, "text-error")}
+              onClick={() => {
+                onDelete(entry);
+                close();
+              }}
+            >
+              <X size={20} aria-hidden />
 
-                    {t("Delete for Everyone")}
-                  </Pressable>
-                ) : (
-                  <Pressable
-                    type="button"
-                    className={clsx(ROW, "text-error")}
-                    onClick={() => {
-                      onReport(entry);
-                      close();
-                    }}
-                  >
-                    <Flag size={20} aria-hidden />
+              {t("Delete for Everyone")}
+            </Pressable>
+          ) : (
+            <Pressable
+              type="button"
+              className={clsx(ROW, "text-error")}
+              onClick={() => {
+                onReport(entry);
+                close();
+              }}
+            >
+              <Flag size={20} aria-hidden />
 
-                    {t("Report")}
-                  </Pressable>
-                )}
-              </>
-            ) : null}
-          </div>
-        </RadixDialog.Content>
-      </RadixDialog.Portal>
-    </RadixDialog.Root>
+              {t("Report")}
+            </Pressable>
+          )}
+        </>
+      ) : null}
+    </Sheet>
   );
 }

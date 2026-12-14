@@ -24,6 +24,7 @@
     "accent-default": { "light": "#6D5BE8", "dark": "#A296F4" },
     "accent-pressed": { "light": "#5B49D6", "dark": "#B4AAF8" },
     "accent-tint": { "light": "#ECE9FD", "dark": "#342F66" },
+    "accent-wash": { "light": "#F3F1FE", "dark": "#2A2E48" },
     "state-fits": { "light": "#1F7A4D", "dark": "#72D3A3" },
     "state-fits-tint": { "light": "#E3F5EC", "dark": "#1F3B33" },
     "state-tight": { "light": "#A34A14", "dark": "#F4A877" },
@@ -64,17 +65,17 @@
     "title": { "family": "Space Grotesk", "weight": 700, "size": 28, "line": 34 },
     "heading": { "family": "Space Grotesk", "weight": 500, "size": 18, "line": 24 },
     "bar-title": { "family": "Space Grotesk", "weight": 700, "size": 17, "line": 22 },
-    "body": { "family": "Plus Jakarta Sans", "weight": 400, "size": 14, "line": 20 },
-    "body-lg": { "family": "Plus Jakarta Sans", "weight": 400, "size": 16, "line": 22 },
+    "body": { "family": "Plus Jakarta Sans", "weight": 400, "weight-mobile": 500, "size": 14, "line": 20 },
+    "body-lg": { "family": "Plus Jakarta Sans", "weight": 400, "weight-mobile": 500, "size": 16, "line": 22 },
     "body-strong": { "family": "Plus Jakarta Sans", "weight": 600, "size": 14, "line": 20 },
     "label": { "family": "Plus Jakarta Sans", "weight": 600, "size": 12, "line": 16 },
     "caption": { "family": "Plus Jakarta Sans", "weight": 400, "size": 13, "line": 18 },
     "micro": { "family": "Plus Jakarta Sans", "weight": 400, "size": 12, "line": 16 },
     "measure-figure": { "family": "Space Grotesk", "weight": 500, "size": 20, "line": 24 },
-    "button": { "family": "Plus Jakarta Sans", "weight": 600, "size": 15, "line": 20 },
+    "button": { "family": "Plus Jakarta Sans", "weight": 600, "weight-mobile": 700, "size": 15, "line": 20 },
     "name": { "family": "Plus Jakarta Sans", "weight": 600, "size": 14, "line": 20 },
-    "count": { "family": "Plus Jakarta Sans", "weight": 600, "size": 13, "line": 16 },
-    "count-large": { "family": "Plus Jakarta Sans", "weight": 600, "size": 14, "line": 20 },
+    "count": { "family": "Plus Jakarta Sans", "weight": 600, "weight-mobile": 700, "size": 13, "line": 16 },
+    "count-large": { "family": "Plus Jakarta Sans", "weight": 600, "weight-mobile": 700, "size": 14, "line": 20 },
     "price": { "family": "Space Grotesk", "weight": 700, "size": 16, "line": 20 }
   },
   "space": {
@@ -115,7 +116,8 @@
     "tap": 90,
     "bar": 240,
     "sheet": 320,
-    "snap": 220
+    "snap": 310,
+    "shrink-memory": 600
   },
   "layout": {
     "page-margin": 20,
@@ -134,9 +136,13 @@
     "bar-height": 60,
     "bar-item-width": 64,
     "bar-inset": 8,
+    "bar-pad-ratio-ios": 0.0273,
+    "bar-capsule-ratio-ios": 0.2156,
+    "bar-capsule-height-ratio-ios": 0.833,
     "composer-height": 52,
     "composer-max-lines": 5,
     "top-bar-height": 56,
+    "top-bar-inset": 8,
     "feed-max-width": 640
   },
   "glass": {
@@ -159,7 +165,8 @@
     "standard": [0.2, 0, 0, 1],
     "decelerate": [0, 0, 0, 1],
     "exit": [0.4, 0, 1, 1],
-    "emphasized": [0.05, 0.7, 0.1, 1]
+    "emphasized": [0.05, 0.7, 0.1, 1],
+    "snap": [0.25, 0.36, 0.5, 1.25]
   },
   "icon": {
     "micro": 12,
@@ -180,9 +187,10 @@
     "shrink-trigger": 30,
     "shrink-return": 54,
     "shrink-width-scale": 0.84,
-    "shrink-height-scale": 0.825,
+    "shrink-height-scale": 0.84,
     "shrink-icon-scale": 0.82,
-    "velocity-min": 120
+    "shrink-preroll": 0.17,
+    "shrink-flick-speed": 800
   },
   "z": {
     "base": 0,

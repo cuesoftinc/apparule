@@ -20,6 +20,7 @@ import { SharedLookCard } from "./SharedLookCard";
 import { SAFETY_STARTING_LINE } from "@/models/repositories/upload";
 import { useT } from "@/i18n/I18nProvider";
 import { tNow } from "@/i18n/marker";
+import { REVEAL_ICON_BUTTON } from "@/components/ui/IconButton";
 
 const LONG_PRESS_MS = 450;
 
@@ -375,7 +376,7 @@ export function ChatBubble({
             type="button"
             aria-label={t("Reply")}
             onClick={() => onReply?.(entry)}
-            className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-pill text-text-2 opacity-0 transition-opacity duration-120 ease-standard hover:bg-hover focus-visible:opacity-100 group-hover:opacity-100 active:bg-pressed motion-reduce:transition-none [@media(pointer:coarse)]:hidden"
+            className={REVEAL_ICON_BUTTON}
           >
             <Reply size={16} aria-hidden />
           </Pressable>
@@ -385,7 +386,7 @@ export function ChatBubble({
             type="button"
             aria-label={t("Message options")}
             onClick={open}
-            className="grid size-8 shrink-0 place-items-center rounded-pill text-text-2 opacity-0 transition-opacity duration-120 ease-standard hover:bg-hover focus-visible:opacity-100 group-hover:opacity-100 active:bg-pressed motion-reduce:transition-none [@media(pointer:coarse)]:hidden"
+            className={REVEAL_ICON_BUTTON}
           >
             <Ellipsis size={16} aria-hidden />
           </Pressable>

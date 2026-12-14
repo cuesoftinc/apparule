@@ -57,7 +57,7 @@ func (s *Sweeper) Jobs() map[string]func(context.Context) error {
 		"garment3d_backfill": s.Services.Garment3DBackfill,
 		// Tags every published post that has none (R120); counts only unless POST_TAGS_BACKFILL=write.
 		"post_tags_backfill": s.Services.PostTagsBackfill,
-		"live_reaper":        s.Services.LiveReaper,
+		"live_reaper":        s.settledAfter(s.Services.LiveReaper),
 		"event_reminders":    s.Services.EventReminders,
 		// A parent's approval link: one reminder after three days, closed at a week.
 		"parent_consent": s.Services.ParentConsentSweep,
@@ -331,6 +331,7 @@ func (s *Sweeper) Retention(ctx context.Context) error {
 		for name, prune := range map[string]func() (int64, error){
 			"threads":       func() (int64, error) { return repository.PruneThreads(ctx, tx, 30*24*time.Hour) },
 			"notifications": func() (int64, error) { return repository.PruneNotifications(ctx, tx, 90*24*time.Hour) },
+			"device_tokens": func() (int64, error) { return repository.PruneDeviceTokens(ctx, tx, 60*24*time.Hour) },
 			"outbox":        func() (int64, error) { return repository.PruneOutbox(ctx, tx, 7*24*time.Hour) },
 			"dead_messages": func() (int64, error) { return repository.PruneDeadMessages(ctx, tx, 30*24*time.Hour) },
 			"idempotency":   func() (int64, error) { return repository.PruneIdempotency(ctx, tx, 7*24*time.Hour) },
@@ -663,6 +664,16 @@ func reconcileWindow(now time.Time) (from, to, lookupFrom, lookupTo time.Time) {
 	to = now.UTC().Truncate(time.Hour).Add(-reconcileMargin)
 	from = to.Add(-time.Hour)
 	return from, to, from.Add(-reconcileMargin), to.Add(reconcileMargin)
+}
+
+// settledAfter runs a job, then the settle, so the live provider's answers (a channel ready, an encoder
+// connected) waiting on the results lane are applied within the minute. The job's own error is the result.
+func (s *Sweeper) settledAfter(job func(context.Context) error) func(context.Context) error {
+	return func(ctx context.Context) error {
+		err := job(ctx)
+		s.settle(ctx)
+		return err
+	}
 }
 
 // settle runs the settle the server gave the sweeper, if any. Rows the

@@ -5,6 +5,9 @@ import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/date_block.dart';
 import 'package:apparule/src/core/ui/focus_photo.dart';
+import 'package:apparule/src/core/ui/header.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -25,6 +28,7 @@ class EventHeader extends StatelessWidget {
     this.backLabel,
     this.onMore,
     this.moreLabel,
+    this.moreIcon = AppIcons.more,
     super.key,
   });
 
@@ -45,6 +49,9 @@ class EventHeader extends StatelessWidget {
   final VoidCallback? onMore;
   final String? moreLabel;
 
+  /// The control's glyph; the host's edit pencil swaps it.
+  final IconData moreIcon;
+
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -57,6 +64,7 @@ class EventHeader extends StatelessWidget {
           backLabel: backLabel,
           onMore: onMore,
           moreLabel: moreLabel,
+          moreIcon: moreIcon,
         ),
       ),
       Padding(
@@ -89,6 +97,7 @@ class EventCover extends StatelessWidget {
     this.backLabel,
     this.onMore,
     this.moreLabel,
+    this.moreIcon = AppIcons.more,
     super.key,
   });
 
@@ -98,9 +107,11 @@ class EventCover extends StatelessWidget {
   final VoidCallback? onMore;
   final String? moreLabel;
 
+  /// The control's glyph; the host's edit pencil swaps it.
+  final IconData moreIcon;
+
   @override
   Widget build(BuildContext context) {
-    final colors = context.appColors;
     return Stack(
       fit: StackFit.expand,
       children: <Widget>[
@@ -110,54 +121,28 @@ class EventCover extends StatelessWidget {
           AppPhoto(image: cover)
         else
           FocusPhoto(image: cover),
-        if (onBack != null)
-          PositionedDirectional(
-            start: AppSpaceTokens.s8,
+        if (onBack != null || onMore != null)
+          Positioned(
+            left: 0,
+            right: 0,
             top: 0,
-            bottom: 0,
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Semantics(
-                button: true,
-                label: backLabel ?? context.l10n.screenBackLabel,
-                child: AppTapArea(
-                  onPressed: onBack,
-                  radius: BorderRadius.circular(context.appRadii.full),
-                  semanticLabel: backLabel ?? context.l10n.screenBackLabel,
-                  builder: (context, state) => SizedBox(
-                    width: 44,
-                    height: 44,
-                    child: Icon(
-                      AppIcons.chevronLeft,
-                      size: AppIconTokens.md,
-                      color: colors.textOnMedia,
+            child: AppHeader(
+              style: AppHeaderStyle.onMedia,
+              leading: onBack == null
+                  ? null
+                  : AppBackButton(
+                      onMedia: true,
+                      semanticLabel: backLabel ?? context.l10n.screenBackLabel,
+                      onPressed: onBack,
                     ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        if (onMore != null)
-          PositionedDirectional(
-            end: AppSpaceTokens.s8,
-            top: 0,
-            bottom: 0,
-            child: Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: AppTapArea(
-                onPressed: onMore,
-                radius: BorderRadius.circular(context.appRadii.full),
-                semanticLabel: moreLabel ?? context.l10n.uiAMore,
-                builder: (context, state) => SizedBox(
-                  width: 44,
-                  height: 44,
-                  child: Icon(
-                    AppIcons.more,
-                    size: AppIconTokens.md,
-                    color: colors.textOnMedia,
-                  ),
-                ),
-              ),
+              trailing: onMore == null
+                  ? null
+                  : AppHeaderButton(
+                      icon: moreIcon,
+                      onMedia: true,
+                      semanticLabel: moreLabel ?? context.l10n.uiAMore,
+                      onPressed: onMore,
+                    ),
             ),
           ),
       ],
@@ -241,6 +226,90 @@ class EventHeaderInfo extends StatelessWidget {
         line(AppIcons.mapPin, venueLine),
         if (goingLabel != null) line(AppIcons.users, goingLabel!),
       ],
+    );
+  }
+}
+
+/// [EventHeader] before it loads: the 393:220 cover, the date block's 52 x 56
+/// box beside a title bar and the host line, and the three icon lines.
+class EventHeaderSkeleton extends StatelessWidget {
+  const EventHeaderSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: <Widget>[
+      AspectRatio(aspectRatio: 393 / 220, child: SkeletonFill()),
+      Padding(
+        padding: EdgeInsets.fromLTRB(
+          AppSpaceTokens.s16,
+          AppSpaceTokens.s16,
+          AppSpaceTokens.s16,
+          0,
+        ),
+        child: EventHeaderInfoSkeleton(),
+      ),
+    ],
+  );
+}
+
+/// [EventHeaderInfo] before it loads, as tall as the text it stands for.
+class EventHeaderInfoSkeleton extends StatelessWidget {
+  const EventHeaderInfoSkeleton({this.goingLine = true, super.key});
+
+  final bool goingLine;
+
+  @override
+  Widget build(BuildContext context) {
+    final type = context.appType;
+    final scale = MediaQuery.textScalerOf(context);
+    Widget line(double width) => Padding(
+      padding: const EdgeInsets.only(top: AppSpaceTokens.s8),
+      child: Row(
+        children: <Widget>[
+          const Skeleton.block(
+            width: AppIconTokens.small,
+            height: AppIconTokens.small,
+            radius: 4,
+          ),
+          const SizedBox(width: AppSpaceTokens.s8),
+          Expanded(
+            child: SkeletonText(style: type.body, width: width),
+          ),
+        ],
+      ),
+    );
+    return ExcludeSemantics(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              SizedBox(
+                width: scale.scale(52),
+                height: scale.scale(56),
+                child: const Center(
+                  child: Skeleton.block(width: 32, height: 40, radius: 6),
+                ),
+              ),
+              const SizedBox(width: AppSpaceTokens.s8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    SkeletonText(style: type.title, width: 220),
+                    SkeletonText(style: type.body, width: 140),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          line(200),
+          line(160),
+          if (goingLine) line(180),
+        ],
+      ),
     );
   }
 }

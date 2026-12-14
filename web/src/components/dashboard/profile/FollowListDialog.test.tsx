@@ -1,5 +1,6 @@
 // Followers and Following dialog (Figma Web 03): a centred card titled with
 // the username, two tabs, UserRow lists and the list's own states.
+import { noMorePages } from "@/components/ui/fixtures";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -17,6 +18,7 @@ type ListResult = {
   failed: boolean;
   retry: () => void;
   toggleFollow: (row: UserSummary) => Promise<void>;
+  more: typeof noMorePages;
 };
 const lists: Record<"followers" | "following", ListResult> = {
   followers: blank(),
@@ -29,6 +31,7 @@ function blank(): ListResult {
     failed: false,
     retry: vi.fn(),
     toggleFollow: vi.fn().mockResolvedValue(undefined),
+    more: noMorePages,
   };
 }
 vi.mock("@/controllers/use-public-profile", () => ({

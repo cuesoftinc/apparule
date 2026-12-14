@@ -11,11 +11,17 @@ import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/confirm_sheet.dart';
 import 'package:apparule/src/core/ui/event_header.dart';
-import 'package:apparule/src/core/ui/icon_button.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
+import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/person_row.dart';
 import 'package:apparule/src/core/ui/rsvp_control.dart' hide Rsvp;
 import 'package:apparule/src/core/ui/share_origin.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_form.dart';
+import 'package:apparule/src/core/ui/skeleton_row.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/money.dart';
@@ -23,13 +29,12 @@ import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/event_calendar.dart';
+import 'package:apparule/src/features/live_events/presentation/invite_response.dart';
 import 'package:apparule/src/features/live_events/presentation/live_format.dart';
 import 'package:apparule/src/features/live_events/presentation/live_layout.dart';
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
 import 'package:apparule/src/features/live_events/presentation/ticket_checkout_sheet.dart';
-import 'package:apparule/src/features/orders/presentation/order_action_sheets.dart'
-    show showOrderConfirmSheet;
 import 'package:apparule/src/features/press/presentation/event_press_screen.dart';
 import 'package:apparule/src/features/profile/data/roles_repository.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
@@ -253,7 +258,21 @@ class _EventScreenState extends ConsumerState<EventScreen> {
       expand: true,
       onPressed: action,
     );
-    final onMore = event.isHost ? null : () => unawaited(_report(event));
+    final editEvent =
+        event.isHost &&
+        (event.status == EventStatus.draft ||
+            event.status == EventStatus.upcoming);
+    final onMore = event.isHost
+        ? (editEvent
+              ? () => unawaited(
+                  EventEditRoute(id: event.id).push<void>(context),
+                )
+              : null)
+        : () => unawaited(_report(event));
+    final moreLabel = editEvent
+        ? l10n.organiserEditEvent
+        : l10n.reportMoreLabel;
+    final moreIcon = editEvent ? AppIcons.edit : AppIcons.more;
     if (LiveLayout.wide(context)) {
       return _WideEvent(
         cover: EventCover(
@@ -261,7 +280,8 @@ class _EventScreenState extends ConsumerState<EventScreen> {
           onBack: PaneBack.inPane(context) ? null : () => leaveScreen(context),
           backLabel: l10n.liveBack,
           onMore: onMore,
-          moreLabel: l10n.reportMoreLabel,
+          moreLabel: moreLabel,
+          moreIcon: moreIcon,
         ),
         info: EventHeaderInfo(
           title: event.title,
@@ -298,7 +318,8 @@ class _EventScreenState extends ConsumerState<EventScreen> {
                 onBack: () => leaveScreen(context),
                 backLabel: l10n.liveBack,
                 onMore: onMore,
-                moreLabel: l10n.reportMoreLabel,
+                moreLabel: moreLabel,
+                moreIcon: moreIcon,
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(
@@ -378,6 +399,16 @@ class _EventScreenState extends ConsumerState<EventScreen> {
           event: event,
           onAnswer: (accept) => _answerInvite(event, accept),
         ),
+      if (showsGuestListRow(event))
+        AppFlatRow(
+          icon: AppIcons.users,
+          title: context.l10n.eventGuestListRow,
+          value: formatCount(event.going),
+          onPressed: () => unawaited(
+            EventAttendeesRoute(id: event.id).push<void>(context),
+          ),
+          inset: 0,
+        ),
       if (!event.isHost && open && event.ticketing != null)
         _TicketBlock(event: event, onGet: () => unawaited(_buy(event))),
       if (!event.isHost && open)
@@ -416,14 +447,6 @@ class _EventScreenState extends ConsumerState<EventScreen> {
                 onPressed: () => unawaited(
                   EventAttendeesRoute(id: event.id).push<void>(context),
                 ),
-              ),
-            if (editable)
-              Button(
-                label: l10n.organiserEditEvent,
-                kind: ButtonKind.secondary,
-                size: ButtonSize.sm,
-                onPressed: () =>
-                    unawaited(EventEditRoute(id: event.id).push<void>(context)),
               ),
             if (status != EventStatus.cancelled)
               Button(
@@ -494,14 +517,13 @@ class _EventScreenState extends ConsumerState<EventScreen> {
 
   Future<void> _cancel(Event event) async {
     final l10n = context.l10n;
-    final sure = await showOrderConfirmSheet(
+    final sure = await showConfirmSheet(
       context,
       title: l10n.organiserCancelTitle,
       body: l10n.organiserCancelBody,
       confirmLabel: l10n.organiserCancelEvent,
-      destructive: true,
     );
-    if (sure != true || !mounted) return;
+    if (!sure || !mounted) return;
     setState(() => _busy = true);
     await runAction(context, () async {
       await ref.read(eventRepositoryProvider).cancel(event.id);
@@ -512,14 +534,13 @@ class _EventScreenState extends ConsumerState<EventScreen> {
 
   Future<void> _delete(Event event) async {
     final l10n = context.l10n;
-    final sure = await showOrderConfirmSheet(
+    final sure = await showConfirmSheet(
       context,
       title: l10n.organiserDeleteTitle,
       body: l10n.organiserDeleteBody,
       confirmLabel: l10n.organiserDeleteDraft,
-      destructive: true,
     );
-    if (sure != true || !mounted) return;
+    if (!sure || !mounted) return;
     setState(() => _busy = true);
     final done = await runAction(context, () async {
       await ref.read(eventRepositoryProvider).deleteDraft(event.id);
@@ -660,21 +681,9 @@ class _InviteCard extends StatelessWidget {
           title: l10n.inviteBannerTitle,
           message: l10n.inviteBannerBody(event.hostName),
         ),
-        Row(
-          spacing: AppSpaceTokens.s8,
-          children: <Widget>[
-            Button(
-              label: l10n.inviteAccept,
-              size: ButtonSize.sm,
-              onPressed: () => onAnswer(true),
-            ),
-            Button(
-              label: l10n.inviteDecline,
-              kind: ButtonKind.secondary,
-              size: ButtonSize.sm,
-              onPressed: () => onAnswer(false),
-            ),
-          ],
+        InviteResponse(
+          onAccept: () => onAnswer(true),
+          onDecline: () => onAnswer(false),
         ),
       ],
     );
@@ -705,8 +714,6 @@ class _Lineup extends StatelessWidget {
             name: person.displayName,
             meta: l10n.inviteLineupMeta,
             image: livePicture(person.avatarAsset),
-            followLabel: l10n.eventFollow,
-            followingLabel: l10n.eventFollowing,
             onPressed: () => unawaited(
               PublicProfileRoute(username: person.username).push<void>(context),
             ),
@@ -726,38 +733,10 @@ class _Plain extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: <Widget>[
-      Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpaceTokens.s8,
-          vertical: AppSpaceTokens.s8,
-        ),
-        child: Row(
-          children: <Widget>[
-            SizedBox(
-              width: 44,
-              height: 44,
-              child: PaneBack.inPane(context)
-                  ? null
-                  : AppIconButton(
-                      semanticLabel: context.l10n.liveBack,
-                      onPressed: () => leaveScreen(context),
-                      icon: AppIcons.chevronLeft,
-                      style: AppIconButtonStyle.bare,
-                      size: AppIconButtonSize.l,
-                    ),
-            ),
-            Expanded(
-              child: Text(
-                title,
-                textAlign: TextAlign.center,
-                style: context.appType.bodyStrong.copyWith(
-                  color: context.appColors.textPrimary,
-                ),
-              ),
-            ),
-            const SizedBox(width: 44),
-          ],
-        ),
+      AppHeader(
+        title: title,
+        onBack: PaneBack.inPane(context) ? null : () => leaveScreen(context),
+        backLabel: context.l10n.liveBack,
       ),
       Expanded(child: child),
     ],
@@ -787,13 +766,19 @@ class _EventSkeleton extends StatelessWidget {
   /// blocks for its parts, so the two match.
   Widget _wide(BuildContext context) {
     Widget line(double share, double height) => LayoutBuilder(
-      builder: (context, box) =>
-          LiveBar(width: box.maxWidth * share, height: height),
+      builder: (context, box) => Skeleton.block(
+        width: box.maxWidth * share,
+        height: height,
+        radius: 8,
+      ),
     );
     return _WideEvent(
       cover: LayoutBuilder(
-        builder: (context, box) =>
-            LiveBar(width: box.maxWidth, height: box.maxHeight, radius: 0),
+        builder: (context, box) => Skeleton.block(
+          width: box.maxWidth,
+          height: box.maxHeight,
+          radius: 0,
+        ),
       ),
       info: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -802,14 +787,14 @@ class _EventSkeleton extends StatelessWidget {
           const Row(
             spacing: AppSpaceTokens.s12,
             children: <Widget>[
-              LiveBar(width: 44, height: 48, radius: 12),
+              Skeleton.block(width: 44, height: 48, radius: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: AppSpaceTokens.s8,
                   children: <Widget>[
-                    LiveBar(width: 220, height: 22),
-                    LiveBar(width: 140, height: 14),
+                    Skeleton.block(width: 220, height: 22, radius: 8),
+                    Skeleton.block(width: 140, height: 14, radius: 8),
                   ],
                 ),
               ),
@@ -823,8 +808,8 @@ class _EventSkeleton extends StatelessWidget {
       answer: const Row(
         spacing: AppSpaceTokens.s8,
         children: <Widget>[
-          LiveBar(width: 96, height: 32, radius: 16),
-          LiveBar(width: 72, height: 32, radius: 16),
+          Skeleton.block(width: 96, height: 32, radius: 16),
+          Skeleton.block(width: 72, height: 32, radius: 16),
         ],
       ),
       attendees: null,
@@ -832,7 +817,7 @@ class _EventSkeleton extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: AppSpaceTokens.s12,
         children: <Widget>[
-          const LiveBar(width: 64, height: 16),
+          const Skeleton.block(width: 64, height: 16, radius: 8),
           line(1, 14),
           line(0.7, 14),
         ],
@@ -842,14 +827,14 @@ class _EventSkeleton extends StatelessWidget {
         child: Row(
           spacing: AppSpaceTokens.s12,
           children: <Widget>[
-            LiveBar(width: 44, height: 44, round: true),
+            Skeleton.block(width: 44, height: 44, round: true),
             Column(
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: AppSpaceTokens.s8,
               children: <Widget>[
-                LiveBar(width: 120, height: 14),
-                LiveBar(width: 80, height: 12),
+                Skeleton.block(width: 120, height: 14, radius: 8),
+                Skeleton.block(width: 80, height: 12, radius: 8),
               ],
             ),
           ],
@@ -864,61 +849,79 @@ class _EventSkeleton extends StatelessWidget {
     );
   }
 
-  Widget _phone(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: <Widget>[
-      Expanded(
-        child: ListView(
-          physics: const NeverScrollableScrollPhysics(),
-          padding: EdgeInsets.zero,
-          children: <Widget>[
-            AspectRatio(
-              aspectRatio: 393 / 220,
-              child: LayoutBuilder(
-                builder: (context, box) => LiveBar(
-                  width: box.maxWidth,
-                  height: box.maxHeight,
-                  radius: 0,
+  Widget _phone(BuildContext context) {
+    final type = context.appType;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Expanded(
+          child: ListView(
+            physics: const NeverScrollableScrollPhysics(),
+            padding: EdgeInsets.zero,
+            children: <Widget>[
+              const EventHeaderSkeleton(),
+              // The answer: the RSVP pills in their 44 px touch target.
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpaceTokens.s16,
+                  AppSpaceTokens.s16,
+                  AppSpaceTokens.s16,
+                  0,
+                ),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: SizedBox(
+                    height: 44,
+                    child: Center(
+                      child: Skeleton.block(
+                        width: 150,
+                        height: 32,
+                        radius: context.appRadii.pill,
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ),
-            const Padding(
-              padding: EdgeInsets.all(AppSpaceTokens.s16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: AppSpaceTokens.s12,
-                children: <Widget>[
-                  LiveBar(width: 120, height: 14),
-                  LiveBar(width: 80, height: 12),
-                  LiveBar(width: 240, height: 14),
-                  LiveBar(width: 280, height: 14),
-                  LiveBar(width: 180, height: 14),
-                ],
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpaceTokens.s16,
+                  AppSpaceTokens.s24,
+                  AppSpaceTokens.s16,
+                  0,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    SkeletonText(style: type.bodyStrong, width: 64),
+                    const SizedBox(height: AppSpaceTokens.s12),
+                    SkeletonText(style: type.body, lines: 3),
+                  ],
+                ),
               ),
+              const Padding(
+                padding: EdgeInsets.all(AppSpaceTokens.s16),
+                child: SkeletonRow(kind: SkeletonRowKind.person),
+              ),
+              const SizedBox(height: AppSpaceTokens.s8),
+            ],
+          ),
+        ),
+        const SafeArea(
+          top: false,
+          minimum: EdgeInsets.only(bottom: AppSpaceTokens.s24),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              AppSpaceTokens.s16,
+              AppSpaceTokens.s8,
+              AppSpaceTokens.s16,
+              0,
             ),
-          ],
-        ),
-      ),
-      SafeArea(
-        top: false,
-        minimum: const EdgeInsets.only(bottom: AppSpaceTokens.s24),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpaceTokens.s16,
-            AppSpaceTokens.s8,
-            AppSpaceTokens.s16,
-            0,
-          ),
-          child: Button(
-            label: context.l10n.eventAddToCalendar,
-            kind: ButtonKind.secondary,
-            expand: true,
-            onPressed: null,
+            child: SkeletonButton(),
           ),
         ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 }
 
 /// The event cover's height on the iPad: 220 in the detail pane (the
@@ -1102,3 +1105,11 @@ class _WideEvent extends StatelessWidget {
     );
   }
 }
+
+/// Whether the event page offers the guest list to the viewer: a ticket
+/// holder (never the host, who has See Attendees) of an event that shows it.
+bool showsGuestListRow(Event event) =>
+    !event.isHost &&
+    event.canSeeGuestList &&
+    event.status != EventStatus.cancelled &&
+    event.status != EventStatus.draft;

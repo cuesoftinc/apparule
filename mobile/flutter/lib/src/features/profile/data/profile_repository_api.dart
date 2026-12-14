@@ -17,7 +17,7 @@ import 'package:dio/dio.dart';
 /// Every switch of Settings is saved on the account: `notification_prefs`
 /// carries the seven notification switches (quotes and order_status follow
 /// quotesOrderStatus, social follows likesComments, payouts is kept as read)
-/// and `privacy_prefs` the three privacy switches.
+/// and `privacy_prefs` the two privacy switches.
 class ProfileRepositoryApi implements ProfileRepository {
   ProfileRepositoryApi({required this._dio, MediaUploader? uploader})
     : _uploader = uploader ?? MediaUploader(_dio);
@@ -89,6 +89,18 @@ class ProfileRepositoryApi implements ProfileRepository {
       _patch(<String, Object?>{'body_choice': choice.name});
 
   @override
+  Future<String?> measurementUnit() async {
+    final response = await _dio.get<Map<String, dynamic>>('/api/v1/me');
+    final unit = response.data?['measurement_unit'];
+    return unit == 'cm' || unit == 'in' ? unit as String : null;
+  }
+
+  @override
+  Future<void> setMeasurementUnit(String unit) async {
+    await _patch(<String, Object?>{'measurement_unit': unit});
+  }
+
+  @override
   Future<void> setLanguage(String code) async {
     try {
       await _dio.patch<Object>(
@@ -122,9 +134,10 @@ class ProfileRepositoryApi implements ProfileRepository {
   Future<Profile> setPrivacyPrefs(PrivacyPrefs prefs) =>
       _patch(<String, Object?>{
         'privacy_prefs': <String, bool>{
-          'ai_processing': prefs.aiProcessing,
           'nearby_recommendations': prefs.nearbyRecommendations,
           'model_training': prefs.modelTraining,
+          'share_links': prefs.shareLinks,
+          'appear_on_guest_lists': prefs.appearOnGuestLists,
         },
       });
 
@@ -195,10 +208,12 @@ class ProfileRepositoryApi implements ProfileRepository {
       privacyPrefs: privacy == null
           ? const PrivacyPrefs()
           : PrivacyPrefs(
-              aiProcessing: privacy['ai_processing'] as bool? ?? true,
               nearbyRecommendations:
                   privacy['nearby_recommendations'] as bool? ?? true,
               modelTraining: privacy['model_training'] as bool? ?? false,
+              shareLinks: privacy['share_links'] as bool? ?? false,
+              appearOnGuestLists:
+                  privacy['appear_on_guest_lists'] as bool? ?? true,
             ),
       consent: <ConsentRecord>[
         for (final record in json['consent'] as List<dynamic>? ?? <dynamic>[])
@@ -211,6 +226,7 @@ class ProfileRepositoryApi implements ProfileRepository {
       deletionPending: json['deletion_state'] == 'deletion_pending',
       signInMethod: SignInMethod.fromWire(json['sign_in_method']),
       bodyChoice: BodyChoice.fromWire(json['body_choice']),
+      isTeen: json['age_band'] == '13_17',
       measurementTemplate: template == null
           ? null
           : MeasurementTemplate.values.asNameMap()[template],

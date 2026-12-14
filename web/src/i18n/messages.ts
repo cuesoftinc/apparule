@@ -2,6 +2,7 @@
 // every other language loads when asked for.
 import en from "./messages/en.json";
 import type { Locale } from "./config";
+import { freshImport } from "@/lib/fresh-import";
 
 export type Messages = Record<string, string>;
 
@@ -11,10 +12,10 @@ const loaders: Record<
   Exclude<Locale, "en">,
   () => Promise<{ default: Messages }>
 > = {
-  fr: () => import("./messages/fr.json"),
-  pt: () => import("./messages/pt.json"),
-  sw: () => import("./messages/sw.json"),
-  ar: () => import("./messages/ar.json"),
+  fr: () => freshImport(() => import("./messages/fr.json")),
+  pt: () => freshImport(() => import("./messages/pt.json")),
+  sw: () => freshImport(() => import("./messages/sw.json")),
+  ar: () => freshImport(() => import("./messages/ar.json")),
 };
 
 export async function loadMessages(locale: Locale): Promise<Messages> {

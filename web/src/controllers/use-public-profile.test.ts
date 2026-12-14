@@ -26,6 +26,11 @@ vi.mock("@/models/repositories/profiles-repo", () => ({
   },
 }));
 
+const shopGet = vi.fn();
+vi.mock("@/models/repositories/shop-repo", () => ({
+  shopRepo: { get: (...a: unknown[]) => shopGet(...a) },
+}));
+
 const postGet = vi.fn();
 vi.mock("@/models/repositories/posts-repo", () => ({
   postsRepo: {
@@ -40,6 +45,7 @@ import {
   postTile,
   reelTile,
   useFollowList,
+  useHasShop,
   useProfileTiles,
   usePublicProfile,
 } from "./use-public-profile";
@@ -122,7 +128,6 @@ describe("usePublicProfile.syncPost", () => {
         saved: false,
       }),
     );
-    profileSaved.mockResolvedValueOnce({ items: [], next_cursor: null });
 
     const { result } = renderHook(() => usePublicProfile("amara.designs"));
     await waitFor(() => expect(result.current.loading).toBe(false));
@@ -322,5 +327,110 @@ describe("useFollowList", () => {
     act(() => result.current.retry());
     await waitFor(() => expect(result.current.rows).toHaveLength(1));
     expect(result.current.failed).toBe(false);
+  });
+});
+
+describe("profile paging", () => {
+  it("the Looks grid reads its next page with no duplicate and retries a failed one", async () => {
+    profileGet.mockResolvedValue(designerProfile);
+    profilePosts
+      .mockResolvedValueOnce({
+        items: [post("p1"), post("p2")],
+        next_cursor: "c2",
+      })
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce({
+        items: [post("p2"), post("p3")],
+        next_cursor: null,
+      });
+    const { result } = renderHook(() => usePublicProfile("amara.designs"));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.looksMore.hasMore).toBe(true);
+
+    act(() => result.current.looksMore.loadMore());
+    await waitFor(() =>
+      expect(result.current.looksMore.loadMoreFailed).toBe(true),
+    );
+    act(() => result.current.looksMore.loadMore());
+    await waitFor(() => expect(result.current.posts).toHaveLength(3));
+    expect(profilePosts).toHaveBeenLastCalledWith("amara.designs", "c2");
+    expect(result.current.looksMore.hasMore).toBe(false);
+  });
+
+  it("the saved grid reads its next page", async () => {
+    profileGet.mockResolvedValue({
+      kind: "user",
+      account: { username: "me" },
+      viewer_is_self: true,
+    });
+    profileSaved
+      .mockResolvedValueOnce({ items: [post("s1")], next_cursor: "c2" })
+      .mockResolvedValueOnce({ items: [post("s2")], next_cursor: null });
+    const { result } = renderHook(() => usePublicProfile("me", true));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    act(() => result.current.savedMore.loadMore());
+    await waitFor(() => expect(result.current.saved).toHaveLength(2));
+    expect(profileSaved).toHaveBeenLastCalledWith("c2");
+  });
+
+  it("a tab's tiles read their next page and Try Again re-reads the first", async () => {
+    profileReels
+      .mockResolvedValueOnce({ items: [reel("r1")], next_cursor: "c2" })
+      .mockResolvedValueOnce({
+        items: [reel("r1"), reel("r2")],
+        next_cursor: null,
+      });
+    const { result } = renderHook(() =>
+      useProfileTiles("amara.designs", "reels", true),
+    );
+    await waitFor(() => expect(result.current.state.status).toBe("ready"));
+    expect(result.current.more.hasMore).toBe(true);
+    act(() => result.current.more.loadMore());
+    await waitFor(() => expect(result.current.more.hasMore).toBe(false));
+    expect(profileReels).toHaveBeenLastCalledWith("amara.designs", "c2");
+    if (result.current.state.status !== "ready") throw new Error("not ready");
+    expect(result.current.state.tiles.map((t) => t.id)).toEqual(["r1", "r2"]);
+  });
+
+  it("the follow list reads its next page when the end scrolls in", async () => {
+    const row = (username: string) => ({
+      username,
+      display_name: username,
+      avatar_url: null,
+      verified: false,
+      is_designer: true,
+      meta: null,
+      viewer_follows: false,
+    });
+    profileFollowers
+      .mockResolvedValueOnce({ items: [row("a")], next_cursor: "c2" })
+      .mockResolvedValueOnce({
+        items: [row("a"), row("b")],
+        next_cursor: null,
+      });
+    const { result } = renderHook(() =>
+      useFollowList("amara.designs", "followers", true),
+    );
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    act(() => result.current.more.loadMore());
+    await waitFor(() => expect(result.current.rows).toHaveLength(2));
+    expect(profileFollowers).toHaveBeenLastCalledWith("amara.designs", "c2");
+  });
+});
+
+describe("useHasShop", () => {
+  beforeEach(() => shopGet.mockReset());
+
+  it("never asks for the shop of an account that is not a designer", () => {
+    const { result } = renderHook(() => useHasShop("shopper.one", false));
+    expect(shopGet).not.toHaveBeenCalled();
+    expect(result.current).toBe(false);
+  });
+
+  it("asks a designer's profile for its connected shop", async () => {
+    shopGet.mockResolvedValue({ connected: true, items: [] });
+    const { result } = renderHook(() => useHasShop("amara.designs", true));
+    await waitFor(() => expect(result.current).toBe(true));
+    expect(shopGet).toHaveBeenCalledWith("amara.designs");
   });
 });

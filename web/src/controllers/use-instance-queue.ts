@@ -12,6 +12,7 @@ export function useInstanceQueue() {
   const [next, setNext] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [moreFailed, setMoreFailed] = useState(false);
   const [error, setError] = useState(false);
   const [forbidden, setForbidden] = useState(false);
 
@@ -48,18 +49,19 @@ export function useInstanceQueue() {
 
   /** Reads the next page onto the list; a failure leaves what is shown. */
   const more = useCallback(async () => {
-    if (!next) return;
+    if (!next || loadingMore) return;
     setLoadingMore(true);
+    setMoreFailed(false);
     try {
       const page = await cloudRepo.queue(undefined, next);
       setItems((current) => [...current, ...page.items]);
       setNext(page.next_cursor);
     } catch {
-      // the button stays; the person may try again
+      setMoreFailed(true);
     } finally {
       setLoadingMore(false);
     }
-  }, [next]);
+  }, [next, loadingMore]);
 
   /** Moves a request; the row shows the answer. Rejects with the API's error. */
   const setStatus = useCallback(
@@ -75,6 +77,7 @@ export function useInstanceQueue() {
     hasMore: next !== null,
     loading,
     loadingMore,
+    moreFailed,
     error,
     forbidden,
     reload,

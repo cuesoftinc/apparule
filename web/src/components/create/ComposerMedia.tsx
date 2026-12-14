@@ -7,10 +7,11 @@
 // and drag-reorder, the Add Photos tile (it lights while a file is dragged
 // over it) and the count line. Click or Enter opens the file picker; a photo moves
 // with the mouse, or with Alt and the arrow keys.
+import { RemoveBadge } from "@/components/ui/RemoveBadge";
 import { FileInput } from "@/components/ui/Input";
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
-import { Upload, X } from "@/components/icons";
+import { Upload } from "@/components/icons";
 import {
   forwardRef,
   useImperativeHandle,
@@ -305,17 +306,11 @@ export const ComposerMedia = forwardRef<
                   }}
                   className="absolute inset-0 cursor-grab rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 />
-                <Pressable
-                  type="button"
-                  aria-label={t("Remove photo {number}", { number: index + 1 })}
+                <RemoveBadge
+                  label={t("Remove photo {number}", { number: index + 1 })}
                   disabled={disabled}
                   onClick={() => onRemove(photo.localId)}
-                  className="absolute end-1 top-1 grid size-11 cursor-pointer place-items-center"
-                >
-                  <span className="grid size-7 place-items-center rounded-pill bg-scrim/70 text-on-media transition-colors duration-120 ease-standard hover:bg-scrim motion-reduce:transition-none">
-                    <X size={16} aria-hidden />
-                  </span>
-                </Pressable>
+                />
               </li>
             ))}
             {!full ? (

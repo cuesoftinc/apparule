@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/data/fail_next_seam.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/sample/sample_media.dart';
 import 'package:apparule/src/features/models/data/models_repository.dart';
 import 'package:apparule/src/features/models/domain/model_models.dart';
@@ -223,6 +224,13 @@ class ModelsRepositoryFake with FailNextSeam implements ModelsRepository {
   }
 
   @override
+  Future<PagedPage<ModelSummary>> modelsPage({
+    String? city,
+    String? query,
+    String? cursor,
+  }) async => pageOfList(await models(city: city, query: query), cursor);
+
+  @override
   Future<ModelProfile> model(String username) async {
     final seed = _seed(username);
     if (seed == null || seed.minor) {
@@ -242,13 +250,18 @@ class ModelsRepositoryFake with FailNextSeam implements ModelsRepository {
       walksCount: portfolio.where((i) => i.kind == PortfolioKind.walk).length,
       shootsCount: portfolio.where((i) => i.kind == PortfolioKind.shoot).length,
       portfolio: portfolio,
-      taggedPostsCount: (await taggedLooks(username)).length,
+      taggedPostsCount: _taggedLooks(username).length,
       myBookingOpen: seed.bookable && _canBook() && username != viewer,
     );
   }
 
   @override
-  Future<List<TaggedLook>> taggedLooks(String username) async => <TaggedLook>[
+  Future<PagedPage<TaggedLook>> taggedLooksPage(
+    String username, {
+    String? cursor,
+  }) async => pageOfList(_taggedLooks(username), cursor);
+
+  List<TaggedLook> _taggedLooks(String username) => <TaggedLook>[
     for (final entry in _posts.entries)
       if (entry.value.contains(username))
         TaggedLook(
@@ -357,17 +370,18 @@ class ModelsRepositoryFake with FailNextSeam implements ModelsRepository {
   }
 
   @override
-  Future<List<ModelBooking>> bookings(
+  Future<PagedPage<ModelBooking>> bookingsPage(
     BookingSide side, {
     BookingState? state,
-  }) async => <ModelBooking>[
+    String? cursor,
+  }) async => pageOfList(<ModelBooking>[
     for (final booking in _bookings)
       if ((side == BookingSide.model
               ? booking.model.username == viewer
               : booking.requester.username == viewer) &&
           (state == null || booking.state == state))
         booking,
-  ];
+  ], cursor);
 
   Future<ModelBooking> _update(
     String id,

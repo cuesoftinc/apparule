@@ -7,14 +7,7 @@
 // results (Designers above Looks), loading and offline states, and the post
 // dialog. Render-only over useExplore and useLiveBoard.
 import { ButtonLink } from "@/components/ui/Button";
-import { Pressable } from "@/components/ui/Pressable";
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-} from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronRight } from "@/components/icons";
@@ -49,10 +42,13 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { GridTile, PICTURE_GRID } from "@/components/ui/GridTile";
 import { LiveTile } from "@/components/ui/LiveTile";
+import { PagedFooter } from "@/components/ui/PagedFooter";
+import type { MorePagesView } from "@/controllers/use-more-pages";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { UserRow } from "@/components/ui/UserRow";
 import { PostDialog } from "../post/PostDialog";
 import { PostOptionsSheet } from "../feed/PostOptionsSheet";
+import { useHidePost } from "../feed/use-hide-post";
 import { RequestStepperSheet } from "../feed/RequestStepperSheet";
 import {
   UnfollowConfirmSheet,
@@ -70,15 +66,15 @@ import {
 } from "../page-scaffold";
 import { useT } from "@/i18n/I18nProvider";
 import { tNow } from "@/i18n/marker";
+import { SectionHead } from "@/components/ui/SectionHead";
 
 /** Side padding of a section in the body: 16 on a phone, 32 from 744 to 1023 (the page bleeds), none from 1024. */
 const PAD = "px-page md:max-lg:px-8 lg:px-0";
+const HEAD = `h-12 md:mt-4 md:h-auto md:min-h-10 md:pb-2 ${PAD}`;
 /** The toolbar rows: the toolbar keeps its own gutter from 744. */
 const TOOLBAR_PAD = "px-page md:px-0";
 const GRID = `${PICTURE_GRID} grid-cols-3 md:grid-cols-4`;
 const DESIGNERS_SHOWN = 3;
-/** Fewer looks than the widest grid has columns. */
-const SHORT_SET = 4;
 
 /** Whole rows of the looks grid at 3 and at 4 columns: the grid's own list and tile shape. */
 const SKELETON_TILES = 12;
@@ -86,9 +82,11 @@ const SKELETON_TILES = 12;
 function LooksSkeleton({
   testId,
   className,
+  count = SKELETON_TILES,
 }: {
   testId?: string;
   className?: string;
+  count?: number;
 }) {
   return (
     <ul
@@ -96,7 +94,7 @@ function LooksSkeleton({
       className={`${GRID} ${className ?? ""}`.trim()}
       data-testid={testId}
     >
-      {Array.from({ length: SKELETON_TILES }, (_, i) => (
+      {Array.from({ length: count }, (_, i) => (
         <li key={i}>
           <GridTile skeleton />
         </li>
@@ -121,39 +119,6 @@ function ModelsLink() {
   );
 }
 
-function SectionHead({
-  title,
-  seeAll,
-}: {
-  title: string;
-  seeAll?: { label?: string; href?: string; onClick?: () => void };
-}) {
-  const t = useT();
-  // From 744 the link's padding bleeds, so it ends on the content edge.
-  const link =
-    "flex h-9 cursor-pointer items-center gap-0.5 rounded-pill px-2 md:-me-2 text-micro font-medium text-text-2 transition-colors duration-120 ease-standard hover:bg-hover hover:text-text active:bg-pressed motion-reduce:transition-none";
-  return (
-    <div
-      className={`flex h-12 items-center justify-between md:mt-4 md:h-auto md:min-h-10 md:pb-2 ${PAD}`}
-    >
-      <h2 className="font-sans text-body font-semibold text-text md:font-display md:text-title">
-        {title}
-      </h2>
-      {seeAll?.href ? (
-        <Link href={seeAll.href} className={link}>
-          {seeAll.label ?? t("See All")}
-          <ChevronRight size={16} aria-hidden />
-        </Link>
-      ) : seeAll?.onClick ? (
-        <Pressable type="button" onClick={seeAll.onClick} className={link}>
-          {seeAll.label ?? t("See All")}
-          <ChevronRight size={16} aria-hidden />
-        </Pressable>
-      ) : null}
-    </div>
-  );
-}
-
 // Under 744 Discover keeps its phone states where the phone design draws
 // them: the error centred in a 60vh box under the search, an empty state in
 // the flow under the Looks heading. From 744 the scaffold's PageState rules.
@@ -169,6 +134,7 @@ function ReelResults({
   onRetry,
   onOpen,
   onClear,
+  more,
 }: {
   loading: boolean;
   error: boolean;
@@ -177,6 +143,7 @@ function ReelResults({
   onRetry: () => void;
   onOpen: (id: string) => void;
   onClear: () => void;
+  more?: MorePagesView;
 }) {
   const t = useT();
   if (error) {
@@ -192,7 +159,7 @@ function ReelResults({
     );
   }
   if (loading) return <LooksSkeleton testId="reels-loading" />;
-  if (reels.length === 0) {
+  if (reels.length === 0 && !more?.hasMore) {
     return (
       <PageState className={PHONE_EMPTY}>
         <EmptyState
@@ -207,7 +174,7 @@ function ReelResults({
   }
   return (
     <>
-      <SectionHead title={t("Reels")} />
+      <SectionHead variant="display" className={HEAD} title={t("Reels")} />
       <ul className={GRID} data-testid="reel-results" data-query={query}>
         {reels.map((reel) => (
           <li key={reel.id}>
@@ -220,6 +187,17 @@ function ReelResults({
           </li>
         ))}
       </ul>
+      {more ? (
+        <PagedFooter
+          hasMore={more.hasMore}
+          loading={more.loadingMore}
+          failed={more.loadMoreFailed}
+          onLoadMore={more.loadMore}
+          count={reels.length}
+          skeleton={<LooksSkeleton count={4} />}
+          testId="reel-results-footer"
+        />
+      ) : null}
     </>
   );
 }
@@ -253,7 +231,11 @@ function LiveResults({
   }
   return (
     <>
-      <SectionHead title={t("Runways and Events")} />
+      <SectionHead
+        variant="display"
+        className={HEAD}
+        title={t("Runways and Events")}
+      />
       <ul
         className={`flex flex-wrap gap-2 ${PAD}`}
         data-testid="live-results"
@@ -300,6 +282,7 @@ export function ExploreView() {
   const t = useT();
   const router = useRouter();
   const explore = useExplore();
+  const hidePost = useHidePost();
   const live = useLiveBoard();
   const { account } = useAuth();
   const { showToast } = useToasts();
@@ -312,7 +295,6 @@ export function ExploreView() {
   const [unfollowTarget, setUnfollowTarget] = useState<UnfollowTarget | null>(
     null,
   );
-  const sentinel = useRef<HTMLDivElement>(null);
 
   const viewerCity = account?.profile_location?.city || null;
   const viewerCurrency = useViewerCurrency();
@@ -329,7 +311,7 @@ export function ExploreView() {
     explore.submitted ?? "",
     searching && scope === "reels",
   );
-  const { loadMore, caughtUp, loading, loadingMore } = explore;
+  const { loadMore, caughtUp, loading } = explore;
 
   // Cities of the designers in the loaded results (the Filters City chips).
   const cities = useMemo(() => {
@@ -342,17 +324,6 @@ export function ExploreView() {
       .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
       .map(([city]) => city);
   }, [explore.posts]);
-
-  // The next page loads when the end of the grid scrolls into view.
-  useEffect(() => {
-    const el = sentinel.current;
-    if (!el || loading || caughtUp || loadingMore) return;
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((e) => e.isIntersecting)) void loadMore();
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [loadMore, loading, caughtUp, loadingMore, explore.posts.length]);
 
   const tiles = live.tiles;
   const offline = typeof navigator !== "undefined" && !navigator.onLine;
@@ -370,8 +341,6 @@ export function ExploreView() {
         : lit.has("all")
           ? t("All Looks")
           : t("Looks for You");
-  // A few looks sit in the middle of the grid's width, never in its left corner.
-  const shortSet = explore.caughtUp && explore.posts.length < SHORT_SET;
   const noLooks = searching && !loading && explore.posts.length === 0;
 
   const designers =
@@ -383,27 +352,9 @@ export function ExploreView() {
   );
 
   const grid = (
-    <ul
-      className={shortSet ? "flex flex-wrap justify-center gap-0.5" : GRID}
-      data-testid="looks-grid"
-    >
+    <ul className={GRID} data-testid="looks-grid">
       {explore.posts.map((post) => (
-        <li
-          key={post.id}
-          className={
-            shortSet
-              ? // under 1024 the few looks share the whole width (one tile at half), centred
-                "w-[calc((100%-2px*(var(--short-n)-1))/var(--short-n))] lg:w-[calc((100%-6px)/4)]"
-              : undefined
-          }
-          style={
-            shortSet
-              ? ({
-                  "--short-n": Math.max(2, explore.posts.length),
-                } as CSSProperties)
-              : undefined
-          }
-        >
+        <li key={post.id}>
           <GridTile
             src={post.media[0]?.url ?? ""}
             alt={
@@ -511,6 +462,7 @@ export function ExploreView() {
               onOpen={(id) => router.push(`/reels/${encodeURIComponent(id)}`)}
               onClear={explore.clearSearch}
               query={explore.submitted ?? ""}
+              more={reelResults.more}
             />
           ) : searching && scope === "live" ? (
             <LiveResults
@@ -524,6 +476,8 @@ export function ExploreView() {
               {scope === "looks" ? null : (
                 <>
                   <SectionHead
+                    variant="display"
+                    className={HEAD}
                     title={t("Designers")}
                     seeAll={
                       scope === "top" &&
@@ -608,7 +562,11 @@ export function ExploreView() {
                 </>
               )}
               {scope === "designers" || noLooks ? null : (
-                <SectionHead title={looksTitle} />
+                <SectionHead
+                  variant="display"
+                  className={HEAD}
+                  title={looksTitle}
+                />
               )}
             </>
           ) : (
@@ -616,6 +574,8 @@ export function ExploreView() {
               {live.loading || tiles.length > 0 ? (
                 <>
                   <SectionHead
+                    variant="display"
+                    className={HEAD}
                     title={t("Runways and Events")}
                     seeAll={{ href: "/dashboard/live" }}
                   />
@@ -664,7 +624,11 @@ export function ExploreView() {
                   </ul>
                 </>
               ) : null}
-              <SectionHead title={looksTitle} />
+              <SectionHead
+                variant="display"
+                className={HEAD}
+                title={looksTitle}
+              />
             </>
           )}
 
@@ -699,10 +663,15 @@ export function ExploreView() {
           ) : (
             <>
               {grid}
-              <div ref={sentinel} aria-hidden className="h-px" />
-              {explore.loadingMore ? (
-                <LooksSkeleton className="pt-0.5" />
-              ) : null}
+              <PagedFooter
+                hasMore={!caughtUp}
+                loading={explore.loadingMore}
+                skeleton={<LooksSkeleton className="pt-0.5" />}
+                failed={explore.loadMoreError}
+                onLoadMore={() => void loadMore()}
+                count={explore.posts.length}
+                testId="explore-footer"
+              />
             </>
           )}
         </PageBody>
@@ -742,6 +711,10 @@ export function ExploreView() {
       />
       <PostOptionsSheet
         post={optionsPost}
+        onNotInterested={(p) => {
+          hidePost(p.id);
+          setOpenPostId((open) => (open === p.id ? null : open));
+        }}
         onOpenChange={(open) => {
           if (!open) setOptionsPost(null);
         }}

@@ -159,6 +159,9 @@ class Event {
     this.lineup = const <EventPerson>[],
     this.myInvite,
     this.timezone = eventDefaultTimezone,
+    this.country = '',
+    this.guestListVisible = false,
+    this.canSeeGuestList = false,
   });
 
   final String id;
@@ -201,6 +204,16 @@ class Event {
   /// The IANA zone the host set.
   final String timezone;
 
+  /// The venue's country, an ISO 3166 code; empty for an online event.
+  final String country;
+
+  /// The host shows the guest list to ticket holders.
+  final bool guestListVisible;
+
+  /// The viewer reads the guest list: the host, or a ticket holder of an
+  /// event that shows it.
+  final bool canSeeGuestList;
+
   /// `Landmark Centre, Lagos`, or `Online` for an event with no venue.
   String get place {
     if (online && venue.isEmpty) return 'Online';
@@ -219,6 +232,7 @@ class Event {
     EventStatus? status,
     EventTicketing? ticketing,
     bool clearTicketing = false,
+    bool? canSeeGuestList,
   }) => Event(
     id: id,
     title: title,
@@ -247,6 +261,9 @@ class Event {
     lineup: lineup ?? this.lineup,
     myInvite: clearInvite ? null : myInvite ?? this.myInvite,
     timezone: timezone,
+    country: country,
+    guestListVisible: guestListVisible,
+    canSeeGuestList: canSeeGuestList ?? this.canSeeGuestList,
   );
 }
 

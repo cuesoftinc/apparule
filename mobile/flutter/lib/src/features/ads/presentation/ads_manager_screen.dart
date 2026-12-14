@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/paged_children_view.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
@@ -14,6 +16,8 @@ import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/stat.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
@@ -48,8 +52,8 @@ class AdsTotals {
 /// Reach and clicks summed over every campaign's report, and the running count.
 final FutureProvider<AdsTotals> adsTotalsProvider =
     FutureProvider.autoDispose<AdsTotals>((ref) async {
-      final campaigns = await ref.watch(adsCampaignsProvider.future);
       final repo = ref.watch(adsRepositoryProvider);
+      final campaigns = await repo.campaigns();
       final paid = campaigns.where((c) => c.paid).take(20).toList();
       final reports = await Future.wait(<Future<CampaignReport>>[
         for (final c in paid) repo.report(c.id),
@@ -128,7 +132,7 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
         denied &&
         state.error is NoAccessError &&
         (state.error! as NoAccessError).reason == 'age_band';
-    final campaigns = state.value;
+    final campaigns = state.value?.items;
     final wideWindow =
         context.windowClass.isExpanded && !PaneBack.inPane(context);
     final panes =
@@ -165,29 +169,34 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
               label: context.l10n.adsReceipts,
               onPressed: () => const AdReceiptsRoute().push<void>(context),
             ),
-      actions: inline ? const <Widget>[] : create,
+      actionPlacement: AppActionPlacement.endOfContent,
+      actions: inline || campaigns == null || campaigns.isEmpty
+          ? const <Widget>[]
+          : create,
       body: switch (state) {
-        AsyncData(:final value) when value.isEmpty => switch (ads) {
-          CapabilityAnswer.pending => const _Skeleton(),
-          CapabilityAnswer.unreachable => const CapabilityRetryBody(),
-          CapabilityAnswer.on || CapabilityAnswer.off => YouStatePicture(
-            picture: YouStatePictures.looks,
-            child: EmptyStateBody(
-              kind: EmptyStateKind.adsNoCampaigns,
-              title: buy ? null : context.l10n.adsNoCampaignsTitle,
-              body: adsOn
-                  ? null
-                  : buy
-                  ? context.l10n.adsBoostSoon
-                  : context.l10n.adsBoostOff,
-              onCta: adsOn
-                  ? () => const AdsCreateRoute().push<void>(context)
-                  : null,
+        AsyncValue(:final value?) when value.items.isEmpty && !value.hasMore =>
+          switch (ads) {
+            CapabilityAnswer.pending => const _Skeleton(),
+            CapabilityAnswer.unreachable => const CapabilityRetryBody(),
+            CapabilityAnswer.on || CapabilityAnswer.off => YouStatePicture(
+              picture: YouStatePictures.looks,
+              child: EmptyStateBody(
+                kind: EmptyStateKind.adsNoCampaigns,
+                title: buy ? null : context.l10n.adsNoCampaignsTitle,
+                body: adsOn
+                    ? null
+                    : buy
+                    ? context.l10n.adsBoostSoon
+                    : context.l10n.adsBoostOff,
+                onCta: adsOn
+                    ? () => const AdsCreateRoute().push<void>(context)
+                    : null,
+              ),
             ),
-          ),
-        },
-        AsyncData(:final value) => _Body(
-          campaigns: value.where((c) => _matches(c, buy: buy)).toList(),
+          },
+        AsyncValue(:final value?) => _Body(
+          page: value,
+          campaigns: value.items.where((c) => _matches(c, buy: buy)).toList(),
           filter: _filter,
           onFilter: (f) => setState(() => _filter = f),
           open: open,
@@ -242,39 +251,93 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
 /// A campaign that opens Campaign Detail (the others open their review).
 bool _opensDetail(Campaign c) => !campaignAtReview(c);
 
+/// The Ads Manager loading in the loaded layout: the 30-day line, the three
+/// stats, the filter chips and four campaign rows.
 class _Skeleton extends StatelessWidget {
   const _Skeleton();
 
-  @override
-  Widget build(BuildContext context) => ListView(
-    physics: const NeverScrollableScrollPhysics(),
-    padding: appScrollPadding(
-      context,
-      const EdgeInsets.fromLTRB(
-        AppSpaceTokens.s20,
-        AppSpaceTokens.s12,
-        AppSpaceTokens.s20,
-        AppSpaceTokens.s24,
-      ),
+  static const Widget _stat = Expanded(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: AppSpaceTokens.s8,
+      children: <Widget>[
+        Skeleton.block(width: 72, height: 12),
+        Skeleton.block(width: 40, height: 20),
+      ],
     ),
-    children: const <Widget>[
-      AppBone(height: 16, width: 90),
-      SizedBox(height: AppSpaceTokens.s24),
-      AppBone(height: 48),
-      SizedBox(height: AppSpaceTokens.s24),
-      AppBone(height: 32, width: 260),
-      SizedBox(height: AppSpaceTokens.s16),
-      AppBone(height: 56),
-      SizedBox(height: AppSpaceTokens.s12),
-      AppBone(height: 56),
-      SizedBox(height: AppSpaceTokens.s12),
-      AppBone(height: 56),
-    ],
   );
+
+  @override
+  Widget build(BuildContext context) {
+    final pill = context.appRadii.pill;
+    const side = EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20);
+    return ExcludeSemantics(
+      child: ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: appScrollPadding(
+          context,
+          const EdgeInsets.only(bottom: AppSpaceTokens.s24),
+        ),
+        children: <Widget>[
+          const Padding(
+            padding: side,
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Skeleton.block(width: 120, height: 14),
+            ),
+          ),
+          const SizedBox(height: AppSpaceTokens.s24),
+          const Padding(
+            padding: side,
+            child: Row(children: <Widget>[_stat, _stat, _stat]),
+          ),
+          const SizedBox(height: AppSpaceTokens.s20),
+          SizedBox(
+            height: 40,
+            child: Padding(
+              padding: side,
+              child: Row(
+                spacing: AppSpaceTokens.s8,
+                children: <Widget>[
+                  Skeleton.block(width: 56, height: 40, radius: pill),
+                  Skeleton.block(width: 96, height: 40, radius: pill),
+                  Skeleton.block(width: 128, height: 40, radius: pill),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpaceTokens.s12),
+          YouColumns(
+            minColumn: 320,
+            maxColumns:
+                context.windowClass.isExpanded && !PaneBack.inPane(context)
+                ? 1
+                : 2,
+            gap: AppSpaceTokens.s8,
+            children: <Widget>[
+              for (var i = 0; i < 4; i++)
+                const SkeletonRow(kind: SkeletonRowKind.campaign),
+            ],
+          ),
+          if (isYouWide(context)) ...<Widget>[
+            const SizedBox(height: AppSpaceTokens.s24),
+            Padding(
+              padding: side,
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Skeleton.block(width: 280, height: 48, radius: pill),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }
 
 class _Body extends ConsumerWidget {
   const _Body({
+    required this.page,
     required this.campaigns,
     required this.filter,
     required this.onFilter,
@@ -283,6 +346,7 @@ class _Body extends ConsumerWidget {
     this.actions = const <Widget>[],
   });
 
+  final PagedState<Campaign> page;
   final List<Campaign> campaigns;
 
   /// The page's buttons drawn under the rows (an iPad window).
@@ -342,98 +406,99 @@ class _Body extends ConsumerWidget {
       );
     }
 
-    final list = RefreshIndicator(
+    final notifier = ref.read(adsCampaignsProvider.notifier);
+    return PagedChildrenView<Campaign>(
+      state: page,
+      skeleton: const SkeletonRow(kind: SkeletonRowKind.campaign),
+      notifier: notifier,
       onRefresh: () async {
-        ref
-          ..invalidate(adsCampaignsProvider)
-          ..invalidate(adsTotalsProvider);
-        await ref.read(adsCampaignsProvider.future);
+        ref.invalidate(adsTotalsProvider);
+        await notifier.refresh();
       },
-      child: ListView(
-        shrinkWrap: actions.isNotEmpty,
-        padding: appScrollPadding(
-          context,
-          const EdgeInsets.only(bottom: AppSpaceTokens.s24),
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpaceTokens.s20,
+            0,
+            AppSpaceTokens.s20,
+            0,
+          ),
+          child: Text(
+            context.l10n.adsLast30Days,
+            style: type.caption.copyWith(color: colors.textSecondary),
+          ),
         ),
-        children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpaceTokens.s20,
-              0,
-              AppSpaceTokens.s20,
-              0,
+        const SizedBox(height: AppSpaceTokens.s24),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: AppStat(
+                  label: context.l10n.copy015,
+                  value: totals == null ? '–' : formatCount(totals.reached),
+                ),
+              ),
+              Expanded(
+                child: AppStat(
+                  label: context.l10n.copy016,
+                  value: totals == null ? '–' : formatCount(totals.clicks),
+                ),
+              ),
+              Expanded(
+                child: AppStat(
+                  label: context.l10n.connectStateActive,
+                  value: totals == null ? '–' : '${totals.active}',
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpaceTokens.s20),
+        SizedBox(
+          height: 40,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpaceTokens.s20,
             ),
+            children: <Widget>[
+              for (final f in _Filter.values) ...<Widget>[
+                AppChip(
+                  label: filterLabel(f),
+                  selected: f == filter,
+                  onPressed: () => onFilter(f),
+                ),
+                const SizedBox(width: AppSpaceTokens.s8),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpaceTokens.s12),
+        if (campaigns.isEmpty)
+          Padding(
+            padding: const EdgeInsets.all(AppSpaceTokens.s24),
             child: Text(
-              context.l10n.adsLast30Days,
-              style: type.caption.copyWith(color: colors.textSecondary),
+              context.l10n.adsNoCampaignsHere,
+              textAlign: TextAlign.center,
+              style: type.body.copyWith(color: colors.textSecondary),
             ),
           ),
-          const SizedBox(height: AppSpaceTokens.s24),
+        YouColumns(
+          minColumn: 320,
+          maxColumns: onOpen == null ? 2 : 1,
+          gap: AppSpaceTokens.s8,
+          children: <Widget>[for (final c in campaigns) row(c)],
+        ),
+        const AppScreenTail(),
+        if (actions.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
-            child: Row(
-              children: <Widget>[
-                Expanded(
-                  child: AppStat(
-                    label: context.l10n.copy015,
-                    value: totals == null ? '–' : formatCount(totals.reached),
-                  ),
-                ),
-                Expanded(
-                  child: AppStat(
-                    label: context.l10n.copy016,
-                    value: totals == null ? '–' : formatCount(totals.clicks),
-                  ),
-                ),
-                Expanded(
-                  child: AppStat(
-                    label: context.l10n.connectStateActive,
-                    value: totals == null ? '–' : '${totals.active}',
-                  ),
-                ),
-              ],
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpaceTokens.s20,
             ),
+            child: youInlineActions(actions),
           ),
-          const SizedBox(height: AppSpaceTokens.s20),
-          SizedBox(
-            height: 40,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpaceTokens.s20,
-              ),
-              children: <Widget>[
-                for (final f in _Filter.values) ...<Widget>[
-                  AppChip(
-                    label: filterLabel(f),
-                    selected: f == filter,
-                    onPressed: () => onFilter(f),
-                  ),
-                  const SizedBox(width: AppSpaceTokens.s8),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(height: AppSpaceTokens.s12),
-          if (campaigns.isEmpty)
-            Padding(
-              padding: const EdgeInsets.all(AppSpaceTokens.s24),
-              child: Text(
-                context.l10n.adsNoCampaignsHere,
-                textAlign: TextAlign.center,
-                style: type.body.copyWith(color: colors.textSecondary),
-              ),
-            ),
-          YouColumns(
-            minColumn: 320,
-            maxColumns: onOpen == null ? 2 : 1,
-            gap: AppSpaceTokens.s8,
-            children: <Widget>[for (final c in campaigns) row(c)],
-          ),
-        ],
-      ),
+      ],
     );
-    if (actions.isEmpty) return list;
-    return youActionsUnder(list: list, buttons: actions);
   }
 }

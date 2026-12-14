@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/earnings/presentation/designer_onboarding_screen.dart';
@@ -17,6 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/boot_app.dart';
+import '../../helpers/top_bar_action.dart';
 
 /// The profile/earnings wave's routes: typed locations, deep-link
 /// resolution (settings subs stack the root; C12 stacks the profile),
@@ -117,6 +119,21 @@ void main() {
       findsOneWidget,
     );
 
+    // The brand name starts empty and Create waits for the terms.
+    expect(find.widgetWithText(TextField, 'Temitope Adeyemi'), findsNothing);
+    await tester.enterText(find.byType(TextField).first, 'Temitope Adeyemi');
+    await tester.pump();
+    expect(
+      tester
+          .widget<Button>(
+            find.widgetWithText(Button, 'Create Designer Profile'),
+          )
+          .onPressed,
+      isNull,
+    );
+    await tester.tap(find.text('I agree to the Designer terms'));
+    await tester.pump();
+
     await tester.tap(find.text('Create Designer Profile'));
     await tester.pumpAndSettle();
 
@@ -136,7 +153,7 @@ void main() {
     expect(find.text('TEMITOPE ADEYEMI'), findsOneWidget);
     expect(find.text('Account name matches your profile'), findsOneWidget);
 
-    await tester.tap(find.text('Save Payout Account'));
+    await tester.tap(topBarAction('Save Payout Account'));
     await tester.pumpAndSettle();
     expect(find.text('Payout account saved'), findsOneWidget);
     expect((await earnings.status()).payoutAccount?.accountLast4, '4521');

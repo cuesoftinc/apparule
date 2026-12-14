@@ -368,12 +368,36 @@ class CapabilitiesController extends Notifier<CapabilityReport> {
   Future<void> refresh() =>
       _inFlight ??= _read().whenComplete(() => _inFlight = null);
 
+  /// The pauses before the extra tries of a first read that fails fast (a
+  /// fresh install's network is not always up on the first request).
+  static const List<Duration> firstReadRetries = <Duration>[
+    Duration(milliseconds: 600),
+    Duration(milliseconds: 1500),
+  ];
+
   Future<void> _read() async {
     final source = _source;
     if (source == null) return;
     state = state.copyWith(reading: true);
     try {
-      final fresh = await _bounded(source.fetch());
+      var attempt = 0;
+      Capabilities fresh;
+      while (true) {
+        try {
+          fresh = await _bounded(source.fetch());
+          break;
+        } on TimeoutException {
+          rethrow;
+        } on Object {
+          // Only a read with nothing known to open on is tried again; one
+          // with a cached answer keeps it and the next refresh reads anew.
+          if (state.known != null || attempt >= firstReadRetries.length) {
+            rethrow;
+          }
+          await Future<void>.delayed(firstReadRetries[attempt++]);
+          if (!ref.mounted) return;
+        }
+      }
       if (!ref.mounted) return;
       _answeredAt = ref.read(clockProvider)();
       state = CapabilityReport(known: fresh, confirmed: true, settled: true);

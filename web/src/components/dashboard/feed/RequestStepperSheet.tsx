@@ -31,6 +31,7 @@ import {
   minorToInput,
 } from "@/lib/format";
 import { choiceLine } from "@/lib/order-choice";
+import { browserRegion } from "@/lib/region";
 import { regionName } from "@/models/entities/reference";
 import { lookName } from "@/components/dashboard/try-on/look-name";
 import {
@@ -41,6 +42,7 @@ import { humanizeMeasureName } from "@/components/ui/ManualMeasureRow";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import type { LookOptions } from "@/models/repositories/orders-repo";
+import { parseYmd, ymd } from "@/components/ads/calendar-days";
 import { DateInput } from "@/components/ui/DateInput";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { NoticeRow } from "@/components/ui/NoticeRow";
@@ -48,10 +50,10 @@ import { SessionRow, methodLabel } from "@/components/ui/SessionRow";
 import { useUnits } from "@/controllers/use-units";
 import { Sheet } from "@/components/ui/Sheet";
 import { Bone } from "@/components/ui/Skeleton";
-import { PaneError } from "@/components/dashboard/settings/PaneParts";
 import { SettingsRow } from "@/components/dashboard/settings/SettingsRow";
 import { useT } from "@/i18n/I18nProvider";
 import { N_, tNow } from "@/i18n/marker";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 const STEPS = ["Measurements", "Delivery and notes", "Review"];
 const STEP_TITLES = [
@@ -101,17 +103,25 @@ export function RequestStepperSheet({
   const unit = useUnits().system === "metric" ? "cm" : "in";
   const { account } = useAuth();
   const location = account?.profile_location;
+  // A display name that is only the email's first part is not a name to deliver to.
+  const emailName = account?.email?.split("@")[0]?.toLowerCase();
+  const name = account?.display_name?.trim();
+  const recipient = name && name.toLowerCase() !== emailName ? name : null;
+  // The country starts on the account's own, else the browser's region; never a fixed one.
+  const region = browserRegion();
   const stepper = useRequestStepper(
     post,
     {
-      ...(account ? { recipient_name: account.display_name } : {}),
+      ...(recipient ? { recipient_name: recipient } : {}),
       ...(location
         ? {
             city: location.city,
             state: location.state,
             country: location.country,
           }
-        : {}),
+        : region
+          ? { country: region }
+          : {}),
     },
     choice,
   );
@@ -157,6 +167,7 @@ export function RequestStepperSheet({
     budgetWarning,
     turnaroundWarning,
     canContinue,
+    missingDelivery,
     next,
     back,
     submit,
@@ -170,6 +181,12 @@ export function RequestStepperSheet({
     value: StepperDetails[K],
   ) => setDetails({ ...details, [key]: value });
   const duplicate = failure?.code === "duplicate_request";
+  // The outfit being requested, named on the first step and again on the review.
+  const lookSubtitle = `${post.designer.username}${
+    post.base_price_cents !== null
+      ? ` · ${formatMoney(post.base_price_cents, post.currency)}`
+      : " · quote on request"
+  }`;
   const footer = createdOrder ? undefined : duplicate ? (
     <Button
       kind="primary"
@@ -179,14 +196,26 @@ export function RequestStepperSheet({
       {t("View Orders")}
     </Button>
   ) : step < 2 ? (
-    <Button
-      kind={canContinue ? "primary" : "secondary"}
-      className="w-full"
-      disabled={!canContinue}
-      onClick={next}
-    >
-      {t("Continue")}
-    </Button>
+    <>
+      {step === 1 && missingDelivery.length > 0 ? (
+        <p
+          className="pb-2 text-center text-caption text-text-2"
+          data-testid="stepper-missing"
+        >
+          {t("Still needed: {fields}", {
+            fields: missingDelivery.map((label) => t(label)).join(", "),
+          })}
+        </p>
+      ) : null}
+      <Button
+        kind={canContinue ? "primary" : "secondary"}
+        className="w-full"
+        disabled={!canContinue}
+        onClick={next}
+      >
+        {t("Continue")}
+      </Button>
+    </>
   ) : (
     <Button
       kind={submitting ? "secondary" : "primary"}
@@ -282,6 +311,23 @@ export function RequestStepperSheet({
                   {t("Choose the measurements the designer will use.")}
                 </span>
               </legend>
+              <div className="-mx-4 pb-2">
+                <SettingsRow
+                  icon={Shirt}
+                  title={lookName(post.caption)}
+                  subtitle={lookSubtitle}
+                  testId="stepper-look"
+                />
+              </div>
+              {!look.takesRequests ? (
+                <NoticeRow
+                  icon="alert"
+                  tone="warn"
+                  title={t("This designer isn't taking requests yet")}
+                  className="-mx-4"
+                  testId="stepper-unavailable"
+                />
+              ) : null}
               {staleWarning ? (
                 <NoticeRow
                   icon="alert"
@@ -314,7 +360,8 @@ export function RequestStepperSheet({
                   ))}
                 </div>
               ) : sessionsError ? (
-                <PaneError
+                <ErrorState
+                  fill
                   title={t("Couldn't load your measurements")}
                   onRetry={reloadSessions}
                 />
@@ -370,11 +417,7 @@ export function RequestStepperSheet({
                 <SettingsRow
                   icon={Shirt}
                   title={lookName(post.caption)}
-                  subtitle={`${post.designer.username}${
-                    post.base_price_cents !== null
-                      ? ` · ${formatMoney(post.base_price_cents, post.currency)}`
-                      : " · quote on request"
-                  }`}
+                  subtitle={lookSubtitle}
                 />
                 {selectedSession ? (
                   <>
@@ -598,12 +641,9 @@ function DeliveryStep({
         {() => (
           <DateInput
             aria-label={t("Target date")}
-            value={details.targetDate ? new Date(details.targetDate) : null}
+            value={details.targetDate ? parseYmd(details.targetDate) : null}
             onChange={(date) =>
-              setDetail(
-                "targetDate",
-                date ? date.toISOString().slice(0, 10) : null,
-              )
+              setDetail("targetDate", date ? ymd(date) : null)
             }
             minDate={new Date()}
           />

@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:apparule/src/core/paging/paged_state.dart';
+import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/measurements/domain/capture_photo.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_exception.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
@@ -16,6 +18,10 @@ part 'measurement_repository.g.dart';
 abstract class MeasurementRepository {
   /// All saved (`complete`) vault sessions, newest first (C7).
   Future<List<MeasurementSession>> vaultSessions();
+
+  /// One page of the saved vault sessions, newest first: the session
+  /// history list.
+  Future<PagedPage<MeasurementSession>> vaultSessionsPage({String? cursor});
 
   /// The height the newest session froze — pre-fills the per-session
   /// height step (flows/vault.md §1: stored per account; changing it
@@ -101,8 +107,13 @@ abstract class MeasurementRepository {
   /// Per-session PDF export (features.md F2-9; api.md §2.2
   /// `POST /sessions/{id}/exports` with `{format: 'pdf'}`).
   /// The `*Remote` twin requests the served export; the fake
-  /// renders the sample PDF locally.
-  Future<Uint8List> exportSessionPdf(String sessionId);
+  /// renders the sample PDF locally. Every value is written in [unit], the
+  /// length unit the person picked; with none given the API writes it in the
+  /// unit saved on the account, inches when it has none.
+  Future<Uint8List> exportSessionPdf(
+    String sessionId, {
+    MeasureUnit? unit,
+  });
 }
 
 /// Overridden per entrypoint (di.dart) — no default implementation exists

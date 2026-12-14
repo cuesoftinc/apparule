@@ -70,14 +70,19 @@ class StoryAdFrame extends StatelessWidget {
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.symmetric(
-                horizontal: AppSpaceTokens.s16,
+                horizontal: AppSpaceTokens.s8,
               ),
               child: Column(
                 children: <Widget>[
-                  StoryProgressBar(
-                    count: segments,
-                    current: current,
-                    progress: progress,
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpaceTokens.s8,
+                    ),
+                    child: StoryProgressBar(
+                      count: segments,
+                      current: current,
+                      progress: progress,
+                    ),
                   ),
                   StoryViewerHeader(
                     name: advertiser,

@@ -80,6 +80,10 @@ abstract final class AppIcons {
     0xe408,
     fontFamily: _regular,
   ); // shareNetwork
+  static const IconData send = IconData(
+    0xe398,
+    fontFamily: _regular,
+  ); // paperPlaneTilt
   static const IconData signOut = IconData(
     0xe42a,
     fontFamily: _regular,
@@ -190,6 +194,10 @@ abstract final class AppIcons {
     0xe1fe,
     fontFamily: _regular,
   ); // dotsThree
+  static const IconData reset = IconData(
+    0xe094,
+    fontFamily: _regular,
+  ); // arrowsClockwise
   static const IconData repost = IconData(
     0xe3f6,
     fontFamily: _regular,
@@ -283,6 +291,10 @@ abstract final class AppIcons {
     0xe220,
     fontFamily: _regular,
   ); // eye
+  static const IconData eyeOff = IconData(
+    0xe224,
+    fontFamily: _regular,
+  ); // eyeSlash
   static const IconData clock = IconData(
     0xe19a,
     fontFamily: _regular,

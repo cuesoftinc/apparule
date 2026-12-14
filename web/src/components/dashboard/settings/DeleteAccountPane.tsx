@@ -2,6 +2,7 @@
 
 // Delete Account (B7): what gets deleted, then a typed DELETE confirmation.
 // The account is removed after 30 days; signing in before then cancels it.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { ButtonGroup } from "@/components/ui/ButtonGroup";
 import { Field } from "@/components/ui/FormRow";
 import { Input } from "@/components/ui/Input";
@@ -11,14 +12,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Heart, Image as ImageIcon, Send, User } from "@/components/icons";
 import { useAuth } from "@/auth/AuthContext";
+import { ApiError } from "@/lib/api";
 import { DELETED, KEPT_ANCHOR, KEPT_NOTE } from "@/lib/account-deletion";
 import { DELETE_ACCOUNT_PATH } from "@/lib/support";
 import { useSettingsData } from "./settings-context";
 import { Button } from "@/components/ui/Button";
-import { Spinner } from "@/components/ui/Spinner";
-import { PaneError, PaneHeader, PANE_FORM } from "./PaneParts";
+import { PANE_FORM } from "./PaneParts";
 import { Bone } from "@/components/ui/Skeleton";
 import { useT } from "@/i18n/I18nProvider";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 const ACCOUNT_HREF = "/dashboard/settings/account";
 
@@ -71,18 +73,31 @@ export function DeleteAccountView({
   const router = useRouter();
   const [step, setStep] = useState<"review" | "confirm">("review");
   const [typed, setTyped] = useState("");
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<"orders" | "other" | null>(null);
+  const openOrders = failure === "orders";
+  const failed = failure === "other";
   const armed = typed.trim() === "DELETE";
 
   const remove = async () => {
-    setFailed(false);
+    setFailure(null);
     try {
       await requestDeletion();
-      await auth.signOut();
-      router.replace("/signin");
-    } catch {
-      setFailed(true);
+    } catch (e) {
+      setFailure(
+        e instanceof ApiError && e.code === "account_has_active_orders"
+          ? "orders"
+          : "other",
+      );
+      return;
     }
+    // The API ended every session with the request: the app leaves whatever
+    // the sign-out call answers.
+    try {
+      await auth.signOut();
+    } catch {
+      // the local session is cleared first; the page still leaves
+    }
+    router.replace("/signin");
   };
 
   return (
@@ -91,13 +106,17 @@ export function DeleteAccountView({
       className="flex min-w-0 flex-1 flex-col"
       data-testid="delete-pane"
     >
-      <PaneHeader
+      <PageHeader
         title={t("Delete Account")}
-        onBack={() => (step === "confirm" ? setStep("review") : onKeep())}
+        back={{
+          onBack: () => (step === "confirm" ? setStep("review") : onKeep()),
+        }}
+        headingLevel={2}
       />
       {loadFailed ? (
         <>
-          <PaneError
+          <ErrorState
+            fill
             title={t("Couldn't load your account")}
             onRetry={onReload}
           />
@@ -208,7 +227,7 @@ export function DeleteAccountView({
           >
             {({ id, describedBy }) => (
               <Input
-                invalid={failed}
+                invalid={failed || openOrders}
                 id={id}
                 aria-describedby={describedBy}
                 value={typed}
@@ -217,19 +236,30 @@ export function DeleteAccountView({
                 disabled={deleting}
                 onChange={(e) => {
                   setTyped(e.target.value);
-                  setFailed(false);
+                  setFailure(null);
                 }}
                 data-testid="delete-confirm-input"
               />
             )}
           </Field>
+          {openOrders ? (
+            <p role="alert" className="text-caption text-error">
+              {t(
+                "Finish or cancel your open orders before deleting your account.",
+              )}{" "}
+              <Link
+                href="/dashboard/orders"
+                className="cursor-pointer font-semibold text-link hover:underline"
+              >
+                {t("View Orders")}
+              </Link>
+            </p>
+          ) : null}
           {deleting ? (
             <div
               role="status"
               className="flex flex-col items-center gap-2 py-4 text-body text-text-2"
             >
-              <Spinner size={28} kind="gradient" />
-
               {t("Deleting your account")}
             </div>
           ) : null}

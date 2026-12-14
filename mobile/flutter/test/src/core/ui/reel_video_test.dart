@@ -1,8 +1,11 @@
 import 'dart:typed_data';
 
 import 'package:apparule/src/core/ui/reel_video.dart';
+import 'package:apparule/src/core/ui/visible_fraction.dart';
+import 'package:apparule/src/core/video/reduced_data.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../../helpers/fake_reel_video.dart';
 import '../../../helpers/pump_app.dart';
@@ -51,6 +54,7 @@ Future<ValueNotifier<Widget>> _mount(
   FakeReelVideos videos,
   Widget first, {
   bool reducedMotion = false,
+  List<Override> extra = const <Override>[],
 }) async {
   final shown = ValueNotifier<Widget>(first);
   addTearDown(shown.dispose);
@@ -59,7 +63,7 @@ Future<ValueNotifier<Widget>> _mount(
       valueListenable: shown,
       builder: (context, widget, _) => widget,
     ),
-    overrides: [videos.override],
+    overrides: [videos.override, ...extra],
     reducedMotion: reducedMotion,
   );
   return shown;
@@ -245,4 +249,69 @@ void main() {
     expect(videos.created, isEmpty);
     expect(find.byType(Image), findsOneWidget);
   });
+
+  testWidgets('platform reduced data: poster and play glyph, a tap starts it', (
+    tester,
+  ) async {
+    final videos = FakeReelVideos();
+    await _mount(
+      tester,
+      videos,
+      _video(),
+      extra: [reducedDataProvider.overrideWith(_AlwaysReduced.new)],
+    );
+    await _settle(tester);
+    expect(videos.created, isEmpty);
+    expect(find.bySemanticsLabel('Play'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Play'));
+    await _settle(tester);
+    expect(videos.playing, hasLength(1));
+  });
+
+  testWidgets('50 feed videos scrolled: one plays, memory stays bounded', (
+    tester,
+  ) async {
+    final videos = FakeReelVideos();
+    var peakLive = 0;
+    var peakPlaying = 0;
+    await tester.pumpApp(
+      ListView.builder(
+        itemCount: 50,
+        itemExtent: 400,
+        itemBuilder: (context, i) => VisibleFraction(
+          builder: (context, fraction) => ReelVideo(
+            poster: _poster(),
+            url: 'http://media.test/$i/master.m3u8',
+            play: fraction >= 0.5,
+            priority: fraction,
+          ),
+        ),
+      ),
+      overrides: [videos.override],
+    );
+    for (var i = 0; i < 49; i++) {
+      await tester.drag(find.byType(ListView), const Offset(0, -400));
+      await _settle(tester);
+      await _settle(tester);
+      final live = videos.created.where((c) => !c.disposed).length;
+      if (live > peakLive) peakLive = live;
+      if (videos.playing.length > peakPlaying) {
+        peakPlaying = videos.playing.length;
+      }
+    }
+    // Reports the measured peaks.
+    // ignore: avoid_print, the numbers are the test's output.
+    print(
+      'scrolled 50: ${videos.created.length} players opened, '
+      'peak live $peakLive, peak playing $peakPlaying',
+    );
+    expect(peakPlaying, 1);
+    expect(peakLive, lessThanOrEqualTo(3));
+  });
+}
+
+class _AlwaysReduced extends ReducedData {
+  @override
+  bool build() => true;
 }

@@ -146,7 +146,18 @@ func (s *Services) playbackOf(ctx context.Context, r *repository.LiveRow) *model
 	if r.Status != "live" || r.Manifest == nil || *r.Manifest == "" {
 		return nil
 	}
-	return &model.LivePlayback{ManifestURL: s.signedLiveManifest(s.manifestURL(ctx, *r.Manifest))}
+	manifest := s.manifestURL(ctx, *r.Manifest)
+	return &model.LivePlayback{ManifestURL: s.signedLiveManifest(manifest), Unavailable: testStreamURL(manifest)}
+}
+
+// testStreamURL is whether the manifest sits on a host under the reserved .example name, which only the fake
+// provider's test streams use and which no player can reach.
+func testStreamURL(manifest string) bool {
+	u, err := url.Parse(manifest)
+	if err != nil {
+		return false
+	}
+	return strings.HasSuffix(strings.TrimSuffix(strings.ToLower(u.Hostname()), "."), ".example")
 }
 
 // liveTokenTTL outlives the longest show (the 4 hour cap) so a viewer who joined late keeps playing.
@@ -429,8 +440,10 @@ func (s *Services) checkLiveCreate(ctx context.Context, tx pgx.Tx, p *Principal,
 		return rateLimited(time.Hour, "You've started the most live streams for today")
 	}
 	if status == "preparing" {
-		if _, err := repository.LiveOpenFor(ctx, tx, p.AccountID); err == nil {
-			return conflict("live_already_active", "You already have a live stream open")
+		if open, err := repository.LiveOpenFor(ctx, tx, p.AccountID); err == nil {
+			e := conflict("live_already_active", "You already have a live stream open")
+			e.Details = map[string]any{"stream_id": open}
+			return e
 		} else if !errors.Is(err, repository.ErrNotFound) {
 			return err
 		}
@@ -462,8 +475,18 @@ func (s *Services) LiveIngest(ctx context.Context, p *Principal, id string) (*mo
 	if err := s.require(capability.Live); err != nil {
 		return nil, err
 	}
-	var out *model.LiveIngest
-	err := s.as(ctx, p, func(tx pgx.Tx) error {
+	out, opening, err := s.liveIngestOnce(ctx, p, id)
+	if err == nil && out == nil && opening && s.SettleLive != nil {
+		// The provider's answer waits on the results lane: apply it now and read once more.
+		s.SettleLive(ctx)
+		out, _, err = s.liveIngestOnce(ctx, p, id)
+	}
+	return out, err
+}
+
+// liveIngestOnce reads the encoder address once; opening is true when the channel is still opening.
+func (s *Services) liveIngestOnce(ctx context.Context, p *Principal, id string) (out *model.LiveIngest, opening bool, err error) {
+	err = s.as(ctx, p, func(tx pgx.Tx) error {
 		row, err := s.liveHost(ctx, tx, p, id, true)
 		if err != nil {
 			return err
@@ -493,7 +516,8 @@ func (s *Services) LiveIngest(ctx context.Context, p *Principal, id string) (*mo
 			}
 			return repository.LiveClearIngest(ctx, tx, row.ID)
 		case row.StreamKeyHash == nil:
-			return nil // the channel is still opening
+			opening = true // the channel is still opening
+			return nil
 		default:
 			// The key was read: asking again makes a new one and the old one stops working.
 			if err := repository.LiveInvalidateKey(ctx, tx, row.ID); err != nil {
@@ -502,7 +526,7 @@ func (s *Services) LiveIngest(ctx context.Context, p *Principal, id string) (*mo
 			return askProvider(ctx, tx, row, "rotate_key", "", fmt.Sprintf("%s:rotate:%d", row.ID, s.Now().UnixNano()))
 		}
 	})
-	return out, err
+	return out, opening, err
 }
 
 // StartLive is POST /live/{id}/start.
@@ -513,9 +537,31 @@ func (s *Services) StartLive(ctx context.Context, p *Principal, id string) (*mod
 	if err := s.require(capability.Live); err != nil {
 		return nil, err
 	}
-	var row *repository.LiveRow
-	var started bool
-	err := s.as(ctx, p, func(tx pgx.Tx) error {
+	row, started, err := s.startLiveOnce(ctx, p, id)
+	if s.SettleLive != nil && isEncoderWait(err) {
+		// The encoder's connection waits on the results lane: apply it now and try once more.
+		s.SettleLive(ctx)
+		row, started, err = s.startLiveOnce(ctx, p, id)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if started {
+		s.pingState(ctx, row)
+	}
+	return s.liveOne(ctx, p, row), nil
+}
+
+// isEncoderWait is whether start was refused only because no encoder is connected yet.
+func isEncoderWait(err error) bool {
+	var e *Error
+	return errors.As(err, &e) && e.Code == "stream_not_ready" && e.Message == encoderWaitMessage
+}
+
+const encoderWaitMessage = "Connect your encoder first"
+
+func (s *Services) startLiveOnce(ctx context.Context, p *Principal, id string) (row *repository.LiveRow, started bool, err error) {
+	err = s.as(ctx, p, func(tx pgx.Tx) error {
 		var err error
 		if row, err = s.liveHost(ctx, tx, p, id, true); err != nil {
 			return err
@@ -534,7 +580,7 @@ func (s *Services) StartLive(ctx context.Context, p *Principal, id string) (*mod
 			return streamNotReady("The channel opens 30 minutes before the start")
 		}
 		if !row.EncoderConnected() {
-			return streamNotReady("Connect your encoder first")
+			return streamNotReady(encoderWaitMessage)
 		}
 		if err := repository.LiveSetStarted(ctx, tx, row.ID); err != nil {
 			return err
@@ -548,13 +594,7 @@ func (s *Services) StartLive(ctx context.Context, p *Principal, id string) (*mod
 		}
 		return s.announceLive(ctx, tx, row)
 	})
-	if err != nil {
-		return nil, err
-	}
-	if started {
-		s.pingState(ctx, row)
-	}
-	return s.liveOne(ctx, p, row), nil
+	return row, started, err
 }
 
 // announceLive pushes to the host's followers (at most once an hour per host)
@@ -700,8 +740,13 @@ func (s *Services) JoinLive(ctx context.Context, p *Principal, id string) (*mode
 	if err := s.admitJoin(row, p, load); err != nil {
 		return nil, err
 	}
-	if _, err := s.presence().Join(ctx, row.ID, p.AccountID); err != nil {
+	first, err := s.presence().Join(ctx, row.ID, p.AccountID)
+	if err != nil {
 		return nil, err
+	}
+	if first {
+		// The host's count moves now, not at the next comment: sockets coalesce the pings to one a second.
+		s.pingState(ctx, row)
 	}
 	return &model.LiveJoin{Playback: s.playbackOf(ctx, row), Load: load}, nil
 }

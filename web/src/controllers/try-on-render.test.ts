@@ -28,7 +28,7 @@ describe("runRender", () => {
 
   it("returns a 200 picture at once", async () => {
     const render = vi.fn().mockResolvedValue(ready);
-    expect(await runRender(render, clock())).toEqual({
+    expect(await runRender(render, undefined, clock())).toEqual({
       kind: "ready",
       imageUrl: "https://signed.example/pic.jpg",
       personKind: "photo",
@@ -45,7 +45,7 @@ describe("runRender", () => {
       .mockResolvedValueOnce(rendering)
       .mockResolvedValue(ready);
     expect(
-      await runRender(render, {
+      await runRender(render, undefined, {
         ...c,
         wait: async (ms) => {
           waits.push(ms);
@@ -58,7 +58,9 @@ describe("runRender", () => {
 
   it("times out after 120 s of 202", async () => {
     const render = vi.fn().mockResolvedValue(rendering);
-    expect(await runRender(render, clock())).toEqual({ kind: "timeout" });
+    expect(await runRender(render, undefined, clock())).toEqual({
+      kind: "timeout",
+    });
     expect(render).toHaveBeenCalledTimes(41);
   });
 
@@ -68,7 +70,7 @@ describe("runRender", () => {
       .mockRejectedValue(
         new ApiError("no_person", "x", 409, { next: "choose_look" }),
       );
-    expect(await runRender(render, clock())).toEqual({
+    expect(await runRender(render, undefined, clock())).toEqual({
       kind: "no_person",
       next: "choose_look",
     });
@@ -83,12 +85,12 @@ describe("runRender", () => {
     [500, "internal", { kind: "error", offline: false }],
   ])("maps %i %s", async (status, code, expected) => {
     const render = vi.fn().mockRejectedValue(new ApiError(code, "x", status));
-    expect(await runRender(render, clock())).toEqual(expected);
+    expect(await runRender(render, undefined, clock())).toEqual(expected);
   });
 
   it("reads a network failure as offline", async () => {
     const render = vi.fn().mockRejectedValue(new TypeError("fetch failed"));
-    expect(await runRender(render, clock())).toEqual({
+    expect(await runRender(render, undefined, clock())).toEqual({
       kind: "error",
       offline: true,
     });
@@ -101,7 +103,20 @@ describe("runRender", () => {
       return rendering;
     });
     expect(
-      await runRender(render, { ...clock(), signal: controller.signal }),
+      await runRender(render, undefined, {
+        ...clock(),
+        signal: controller.signal,
+      }),
     ).toEqual({ kind: "cancelled" });
+  });
+
+  it("stops asking once the server reads the render as failed", async () => {
+    const render = vi.fn().mockResolvedValue(rendering);
+    const failed = vi.fn().mockResolvedValue(true);
+    expect(await runRender(render, failed, clock())).toEqual({
+      kind: "error",
+      offline: false,
+    });
+    expect(render).toHaveBeenCalledTimes(1);
   });
 });

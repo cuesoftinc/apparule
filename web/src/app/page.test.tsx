@@ -1,6 +1,7 @@
 // The home page's edition split (ruling C75): one landing, the open-source sections only on the open-source edition.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
+import { render } from "@/components/landing/test-render";
 import { FOOTER, NAV_LINKS } from "@/components/landing/landing-content";
 import {
   OPEN_SOURCE_FOOTER_COLUMN,

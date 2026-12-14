@@ -8,16 +8,20 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/campaign_parts.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
+import 'package:apparule/src/features/ads/data/iap_store.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/ads_parts.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
 import 'package:apparule/src/features/ads/presentation/ads_text.dart';
+import 'package:apparule/src/features/ads/presentation/iap_providers.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -50,7 +54,8 @@ class CampaignReviewScreen extends ConsumerWidget {
         backLabel: context.l10n.screenBackLabel,
         // An iPad window: the buttons directly under the review, never
         // pinned at the window's foot with a band of ground above them.
-        actions: c == null || isYouWide(context)
+        actionPlacement: AppActionPlacement.endOfContent,
+        actions: c == null || isYouWide(context) || state is! AsyncData
             ? const <Widget>[]
             : youActions(context, _actions(context, ref, c)),
         body: Builder(
@@ -79,11 +84,11 @@ class CampaignReviewScreen extends ConsumerWidget {
                 ),
               ),
               children: const <Widget>[
-                AppBone(height: 56),
+                Skeleton.bone(height: 56),
                 SizedBox(height: AppSpaceTokens.s24),
-                AppBone(height: 120),
+                Skeleton.bone(height: 120),
                 SizedBox(height: AppSpaceTokens.s24),
-                AppBone(height: 20, width: 160),
+                Skeleton.bone(height: 20, width: 160),
               ],
             ),
           },
@@ -125,10 +130,26 @@ class CampaignReviewScreen extends ConsumerWidget {
   }
 
   List<Widget> _actions(BuildContext context, WidgetRef ref, Campaign c) {
-    final total = formatMoney(
-      c.budgetMinor + c.vat.amountMinor,
+    // On iOS the App Store takes the payment and its price is the total.
+    final apple = ref.watch(iapActiveProvider);
+    final split = creditSplitFor(
+      ref,
       currency: c.currency,
+      budgetMinor: c.budgetMinor,
+      vatRateBps: c.vat.rateBps,
+      apple: apple,
     );
+    final price = apple && !split.used
+        ? ref.watch(iapOffersProvider).value?.forBudget(c.budgetMinor)?.price
+        : null;
+    final total =
+        price ??
+        formatMoney(
+          split.used
+              ? split.cash + (apple ? 0 : split.vatMinor)
+              : c.budgetMinor + (apple ? 0 : c.vat.amountMinor),
+          currency: c.currency,
+        );
     // A store build that may not sell promotion shows the review only: no
     // Pay, and no Edit Ad (editing leads back to paying).
     final buy = ref.capabilityAllows(Capability.buyPromotion);
@@ -138,7 +159,9 @@ class CampaignReviewScreen extends ConsumerWidget {
       CampaignStatus.approved when !c.paid && !buy => const <Widget>[],
       CampaignStatus.approved when !c.paid => <Widget>[
         Button(
-          label: context.l10n.adsPayAmount(total),
+          label: split.covers
+              ? context.l10n.adsPayWithCredit
+              : context.l10n.adsPayAmount(total),
           expand: true,
           onPressed: () => AdPaymentRoute(id: c.id).push<void>(context),
         ),
@@ -303,8 +326,16 @@ class _Body extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpaceTokens.s8),
-          for (final (icon, text) in next) AdListRow(icon: icon, text: text),
+          for (final (icon, text) in next)
+            AppFlatRow(
+              icon: icon,
+              title: text,
+              chevron: false,
+              divider: true,
+              inset: AppSpaceTokens.s16,
+            ),
         ],
+        const AppScreenTail(),
       ],
     );
     if (actions.isEmpty) return list;

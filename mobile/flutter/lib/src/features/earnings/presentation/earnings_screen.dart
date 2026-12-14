@@ -9,11 +9,12 @@ import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/earnings_summary.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/info_row.dart';
-import 'package:apparule/src/core/ui/list_group.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/transaction_row.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/formats.dart';
@@ -61,7 +62,7 @@ class EarningsScreen extends ConsumerWidget {
       child: AppScreen(
         heading: l10n.earningsTitle,
         subtitle: switch (state) {
-          AsyncData(value: != null) => l10n.earningsExplainer,
+          AsyncData(value: != null) || AsyncLoading() => l10n.earningsExplainer,
           _ => null,
         },
         onBack: () {
@@ -125,24 +126,27 @@ class _EarningsSkeleton extends StatelessWidget {
           AppSpaceTokens.s24,
         ),
       ),
-      children: const <Widget>[
-        Row(
+      children: <Widget>[
+        const Row(
           spacing: AppSpaceTokens.s12,
           children: <Widget>[
-            Expanded(child: AppBone(height: 72)),
-            Expanded(child: AppBone(height: 72)),
+            Expanded(child: _CardBone(height: 72)),
+            Expanded(child: _CardBone(height: 72)),
           ],
         ),
-        SizedBox(height: AppSpaceTokens.s16),
-        AppBone(height: 108),
-        SizedBox(height: AppSpaceTokens.s24),
-        AppBone(height: 20, width: 140),
-        SizedBox(height: AppSpaceTokens.s12),
-        AppBone(height: 60),
-        SizedBox(height: AppSpaceTokens.s8),
-        AppBone(height: 60),
-        SizedBox(height: AppSpaceTokens.s8),
-        AppBone(height: 60),
+        const SizedBox(height: AppSpaceTokens.s16),
+        const _CardBone(height: 128),
+        const SizedBox(height: AppSpaceTokens.s24),
+        const Skeleton.block(width: 140, height: 14),
+        const SizedBox(height: AppSpaceTokens.s12),
+        AppSurface(
+          padding: EdgeInsets.zero,
+          child: Column(
+            children: <Widget>[
+              for (var i = 0; i < 5; i++) const _LedgerRowBone(),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -258,10 +262,10 @@ class _EarningsBody extends ConsumerWidget {
                                   : AppBadgeKind.tight,
                             ),
                             const Spacer(),
-                            Button(
-                              label: l10n.earningsChangeAccount,
-                              kind: ButtonKind.ghost,
-                              size: ButtonSize.sm,
+                            AppIconButton(
+                              icon: AppIcons.edit,
+                              semanticLabel: l10n.earningsChangeAccount,
+                              size: AppIconButtonSize.s,
                               onPressed: () => const PayoutAccountRoute()
                                   .push<void>(context),
                             ),
@@ -308,7 +312,7 @@ class _EarningsBody extends ConsumerWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                AppSectionLabel(l10n.earningsRecentActivity),
+                AppSectionHead(l10n.earningsRecentActivity, inset: 0),
                 const SizedBox(height: AppSpaceTokens.s12),
                 if (earnings.transactions.isEmpty)
                   EmptyState(
@@ -471,4 +475,48 @@ class _ConnectSurface extends StatelessWidget {
       ),
     );
   }
+}
+
+class _CardBone extends StatelessWidget {
+  const _CardBone({required this.height});
+
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => Skeleton.block(
+    width: double.infinity,
+    height: height,
+    radius: Theme.of(context).extension<AppRadii>()!.lg,
+  );
+}
+
+/// One earnings ledger row (64 px: a 36 disc, two lines, the amount).
+class _LedgerRowBone extends StatelessWidget {
+  const _LedgerRowBone();
+
+  @override
+  Widget build(BuildContext context) => const SizedBox(
+    height: 64,
+    child: Padding(
+      padding: EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
+      child: Row(
+        spacing: AppSpaceTokens.s12,
+        children: <Widget>[
+          Skeleton.block(width: 36, height: 36, round: true),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppSpaceTokens.s8,
+              children: <Widget>[
+                Skeleton.block(width: 140, height: 14),
+                Skeleton.block(width: 100, height: 12),
+              ],
+            ),
+          ),
+          Skeleton.block(width: 64, height: 14),
+        ],
+      ),
+    ),
+  );
 }

@@ -4,6 +4,7 @@ import { apiFetch } from "@/lib/api";
 import type { Locale } from "@/i18n/config";
 import type {
   Account,
+  AgeAnswer,
   BodyChoice,
   ConsentRecord,
   NotificationPrefs,
@@ -21,12 +22,14 @@ export interface AccountPatch {
   profile_location?: ProfileLocation | null;
   notification_prefs?: Partial<NotificationPrefs>;
   privacy_prefs?: Partial<PrivacyPrefs>;
-  /** The profile photo: an uploaded square image's media id, or null for the initials. */
+  /** The profile photo: an uploaded square image's media id, or null for the default silhouette. */
   avatar_media_id?: string | null;
   /** A-10 one-time chooser / settings edit — persists the manual field set. */
   measurement_template?: MeasurementTemplate;
   /** R118: the body the 3D models show; Woman, Man or the unisex body. */
   body_choice?: BodyChoice;
+  /** The length unit the person picked; the measurements PDF is written in it when an export names none. */
+  measurement_unit?: "cm" | "in";
 }
 
 /** The API's defaults: a switch an older API leaves out reads as these, never as undefined. */
@@ -43,10 +46,10 @@ const NOTIFICATION_DEFAULTS: NotificationPrefs = {
   ads_and_offers: false,
 };
 const PRIVACY_DEFAULTS: PrivacyPrefs = {
-  ai_processing: true,
   nearby_recommendations: true,
   model_training: false,
   share_links: false,
+  appear_on_guest_lists: true,
 };
 
 export function withPrefDefaults(account: Account): Account {
@@ -107,22 +110,28 @@ export const accountRepo = {
 
   /**
    * PUT /api/v1/me/age-band — the age step. 13 to 17 sends the parent or
-   * guardian's address, which the API emails a link to approve the account.
+   * guardian's name and address, which the API emails a link to approve the
+   * account. `under_13` is always refused (422 under_13) and stores nothing.
    */
-  setAgeBand: (band: "13_17" | "18_plus", parentEmail?: string) =>
+  setAgeBand: (band: AgeAnswer, parent?: { name: string; email: string }) =>
     apiFetch<Account>("/v1/me/age-band", {
       method: "PUT",
       json:
         band === "13_17"
-          ? { band, parent_consent: true, parent_email: parentEmail }
+          ? {
+              band,
+              parent_consent: true,
+              parent_email: parent?.email,
+              parent_name: parent?.name,
+            }
           : { band },
     }).then(withPrefDefaults),
 
   /** POST /api/v1/me/parent-consent — a new link that replaces the old. */
-  sendParentConsent: (parentEmail: string) =>
+  sendParentConsent: (parent: { name: string; email: string }) =>
     apiFetch<Account>("/v1/me/parent-consent", {
       method: "POST",
-      json: { parent_email: parentEmail },
+      json: { parent_email: parent.email, parent_name: parent.name },
     }).then(withPrefDefaults),
 
   /**

@@ -23,6 +23,7 @@ import { ErrorState } from "@/components/ui/ErrorState";
 import { SkeletonBlock } from "@/components/ui/Skeleton";
 import { Chip } from "@/components/ui/Chip";
 import { useBookings } from "@/controllers/use-bookings";
+import { PagedFooter } from "@/components/ui/PagedFooter";
 import { useRoles } from "@/controllers/use-roles";
 import { formatMoney } from "@/lib/format";
 import type { BookingSide, ModelBooking } from "@/models/entities/modelling";
@@ -218,6 +219,15 @@ export function BookingsScreen() {
               />
             ))}
           </ul>
+          <PagedFooter
+            hasMore={bookings.more.hasMore}
+            loading={bookings.more.loadingMore}
+            failed={bookings.more.loadMoreFailed}
+            onLoadMore={bookings.more.loadMore}
+            count={state.data.length}
+            skeleton={<BookingRowsSkeleton rows={2} />}
+            testId="bookings-footer"
+          />
         </PageBody>
       ) : (
         <PageState>

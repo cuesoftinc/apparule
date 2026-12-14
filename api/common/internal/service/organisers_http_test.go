@@ -307,6 +307,9 @@ func TestTicketTiersCheckoutAndSales(t *testing.T) {
 	if n := e.count(t, `SELECT sold FROM event_ticket_tier WHERE id = $1`, freeID); n != 2 {
 		t.Fatalf("a replay reserved seats twice: sold %d", n)
 	}
+	if n := e.count(t, `SELECT going_count FROM event WHERE id = $1`, id); n != 1 {
+		t.Fatalf("a ticket holder counts as going once: %d", n)
+	}
 	if n := e.notes(t, buyer, "ticket_paid"); len(n) != 1 || !contains(n[0], "Aso Oke Runway") {
 		t.Fatalf("ticket notice: %v", n)
 	}
@@ -566,6 +569,11 @@ func TestEventsMineListsEveryStatusOfTheCallersEvents(t *testing.T) {
 	want := []string{cancelled, pub, draft, past}
 	if len(got) != 4 || got[0] != cancelled || got[1] != pub || got[2] != draft || got[3] != past {
 		t.Fatalf("organiser's own events, latest start first (want %v): %v", want, got)
+	}
+	for _, m := range list(t, e.call(t, org, "GET", "/events?mine=1", nil)) {
+		if m["is_host"] != true {
+			t.Fatalf("an event in my list says is_host: %v", m)
+		}
 	}
 	if g := ids(e.call(t, org, "GET", "/events?mine=true", nil)); len(g) != 4 {
 		t.Fatalf("mine=true: %v", g)

@@ -12,6 +12,7 @@ import { DateInput, minDueDate } from "@/components/ui/DateInput";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Sheet } from "@/components/ui/Sheet";
+import { ymd } from "@/components/ads/calendar-days";
 import { inputToMinor, minorToInput } from "@/lib/format";
 import { N_, tNow } from "@/i18n/marker";
 
@@ -72,7 +73,7 @@ export function QuoteDialog({
           setBusy(true);
           onSubmit({
             quoteCents: quoteCents!,
-            dueAt: dueAt.toISOString().slice(0, 10),
+            dueAt: ymd(dueAt),
           }).finally(() => setBusy(false));
         }}
       >
@@ -261,59 +262,6 @@ export function ShipDialog({
           </Button>
         </footer>
       </form>
-    </Sheet>
-  );
-}
-
-export function ConfirmDialog({
-  open,
-  onOpenChange,
-  title,
-  body,
-  confirmLabel,
-  destructive = false,
-  onConfirm,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  title: string;
-  body: string;
-  confirmLabel: string;
-  destructive?: boolean;
-  onConfirm: () => Promise<void>;
-}) {
-  const [busy, setBusy] = useState(false);
-  return (
-    <Sheet
-      open={open}
-      onOpenChange={onOpenChange}
-      title={title}
-      centered
-      size="narrow"
-    >
-      <div className="flex flex-col gap-4">
-        <p className="text-body text-text-2">{body}</p>
-        <footer className="flex gap-2">
-          <Button
-            kind="secondary"
-            className="flex-1"
-            onClick={() => onOpenChange(false)}
-          >
-            {tNow("Cancel")}
-          </Button>
-          <Button
-            kind={destructive ? "destructive" : "primary"}
-            className="flex-1"
-            loading={busy}
-            onClick={() => {
-              setBusy(true);
-              onConfirm().finally(() => setBusy(false));
-            }}
-          >
-            {confirmLabel}
-          </Button>
-        </footer>
-      </div>
     </Sheet>
   );
 }

@@ -192,6 +192,13 @@ func NewProducer(cfg config.Kafka, contract *Contract, blobs Blobs) (*Producer, 
 
 func (p *Producer) Close() error { return p.writer.Close() }
 
+// Warm opens the producer's broker connections with a metadata read on the writer's own transport.
+func (p *Producer) Warm(ctx context.Context) error {
+	c := &kgo.Client{Addr: p.writer.Addr, Transport: p.writer.Transport, Timeout: 10 * time.Second}
+	_, err := c.Metadata(ctx, &kgo.MetadataRequest{})
+	return err
+}
+
 // Message builds a validated envelope for an event, addressed to its lane.
 // The data goes to compute/ in storage and the message carries the pointer:
 // every product can read the lanes (shared-messaging.md rule 3). requestID
@@ -206,7 +213,7 @@ func (p *Producer) Message(ctx context.Context, event, key, requestID string, da
 	}
 	env := Envelope{Type: event, Version: envelopeVersion, ID: uuid.NewString(), ProducedAt: time.Now().UTC().Format(time.RFC3339Nano),
 		RequestID: requestID}
-	objKey := fmt.Sprintf("%s/compute/%s.json", p.blobs.Prefix(), env.ID)
+	objKey := fmt.Sprintf("%s/%s.json", payloadPrefix(p.blobs.Prefix(), event), env.ID)
 	if err := p.blobs.Put(ctx, objKey, data, "application/json"); err != nil {
 		return kgo.Message{}, err
 	}
@@ -219,6 +226,15 @@ func (p *Producer) Message(ctx context.Context, event, key, requestID string, da
 		return kgo.Message{}, fmt.Errorf("%w: envelope: %v", ErrContract, err)
 	}
 	return kgo.Message{Topic: topic, Key: []byte(key), Value: raw}, nil
+}
+
+// payloadPrefix is where an event's payload object waits: the live lane has its own folder, so the live
+// provider's account never needs the other jobs' payloads.
+func payloadPrefix(root, event string) string {
+	if strings.HasPrefix(event, "apparule.live.") {
+		return root + "/compute/live"
+	}
+	return root + "/compute"
 }
 
 func (p *Producer) Write(ctx context.Context, msgs ...kgo.Message) error {
@@ -335,6 +351,15 @@ func NewConsumer(cfg config.Kafka, group, topic string, handlers map[string]Hand
 	}
 	c.caughtUp = c.CaughtUp
 	return c, nil
+}
+
+// Topic is the topic the consumer reads.
+func (c *Consumer) Topic() string { return c.topic }
+
+// Warm opens the consumer's broker and group-coordinator connections by reading the lag once.
+func (c *Consumer) Warm(ctx context.Context) error {
+	_, err := c.Lag(ctx)
+	return err
 }
 
 func (c *Consumer) Running() bool { return c.running.Load() }

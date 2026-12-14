@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { ApiError } from "@/lib/api";
 import { ToastProvider } from "@/components/dashboard/toast-context";
 import { ROOM_POLL_MS } from "@/controllers/use-live";
-import { ade, comment, stream } from "./fixtures";
+import { ade, comment, stream, zainab } from "./fixtures";
 
 const get = vi.fn();
 const join = vi.fn();
@@ -12,6 +12,7 @@ const comments = vi.fn();
 const send = vi.fn();
 const react = vi.fn();
 const follow = vi.fn();
+const endLive = vi.fn();
 const looksRead = vi.fn();
 vi.mock("@/models/repositories/live-scale-repo", () => ({
   liveScaleRepo: { looks: (...a: unknown[]) => looksRead(...a) },
@@ -23,6 +24,7 @@ vi.mock("@/models/repositories/live-repo", () => ({
     comments: (...a: unknown[]) => comments(...a),
     comment: (...a: unknown[]) => send(...a),
     react: (...a: unknown[]) => react(...a),
+    end: (...a: unknown[]) => endLive(...a),
   },
   followRepo: { follow: (...a: unknown[]) => follow(...a), unfollow: vi.fn() },
 }));
@@ -81,6 +83,26 @@ describe("LiveViewerScreen", () => {
     expect(screen.getByTestId("room-banner")).toHaveTextContent(
       "Connecting to the live…",
     );
+  });
+
+  it("says the preview is unavailable on a test stream and mounts no player", async () => {
+    join.mockResolvedValue({
+      playback: {
+        manifest_url: "https://fake.example/a.m3u8",
+        unavailable: true,
+      },
+    });
+    const { container } = renderScreen();
+    expect(await screen.findByTestId("preview-unavailable")).toHaveTextContent(
+      "Preview unavailable on test streams",
+    );
+    expect(container.ownerDocument.querySelector("video")).toBeNull();
+  });
+
+  it("shows no notice on a real stream", async () => {
+    renderScreen();
+    await screen.findByTestId("live-comments");
+    expect(screen.queryByTestId("preview-unavailable")).toBeNull();
   });
 
   it("draws the live room: host, badge, count, chat, composer and the reactions", async () => {
@@ -278,6 +300,23 @@ describe("LiveViewerScreen", () => {
     expect(window.localStorage.getItem("apparule.live.remind.live-1")).toBe(
       "1",
     );
+  });
+
+  it("the host of a stream that never went live can end it from its page", async () => {
+    const user = userEvent.setup();
+    endLive.mockResolvedValue(undefined);
+    get.mockResolvedValue(
+      stream({
+        status: "preparing",
+        started_at: null,
+        host: { ...zainab, username: "kiki.adeyemi" },
+      }),
+    );
+    renderScreen();
+    expect(await screen.findByText("Your stream is not live")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Remind Me" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "End Live Stream" }));
+    expect(endLive).toHaveBeenCalledWith("live-1");
   });
 
   it("a blocked or cut stream isn't available", async () => {

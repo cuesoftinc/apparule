@@ -13,6 +13,7 @@ const start = vi.fn();
 const posts = vi.fn();
 const end = vi.fn();
 const myEvents = vi.fn();
+const eventGet = vi.fn();
 const settings = vi.fn();
 const tiers = vi.fn();
 vi.mock("@/models/repositories/live-repo", () => ({
@@ -22,7 +23,10 @@ vi.mock("@/models/repositories/live-repo", () => ({
     start: (...a: unknown[]) => start(...a),
     end: (...a: unknown[]) => end(...a),
   },
-  eventsRepo: { list: (...a: unknown[]) => myEvents(...a) },
+  eventsRepo: {
+    list: (...a: unknown[]) => myEvents(...a),
+    get: (...a: unknown[]) => eventGet(...a),
+  },
 }));
 vi.mock("@/models/repositories/live-scale-repo", () => ({
   liveScaleRepo: { settings: (...a: unknown[]) => settings(...a) },
@@ -245,6 +249,63 @@ describe("GoLiveScreen", () => {
     expect(await screen.findByTestId("go-live-problem")).toHaveTextContent(
       "Couldn't start the stream",
     );
+    // The stream that never started is closed, so the host is not locked out.
+    expect(end).toHaveBeenCalledWith("live-new");
+  });
+
+  it("a host with no looks sees no Pinned Look or Running Order", async () => {
+    posts.mockResolvedValue({ items: [], next_cursor: null });
+    render(<GoLiveScreen />);
+    expect(await screen.findByLabelText("Title")).toBeVisible();
+    expect(screen.queryByText("Pinned Look")).toBeNull();
+    expect(screen.queryByText("Running Order")).toBeNull();
+  });
+
+  it("waits for the channel to open when the encoder address is not ready (202)", async () => {
+    const user = userEvent.setup();
+    ingest
+      .mockReset()
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValue({ url: "rtmps://x", stream_key: "k" });
+    render(<GoLiveScreen />);
+    await user.type(screen.getByLabelText("Title"), "Fittings");
+    await user.click(screen.getByRole("button", { name: "Go Live" }));
+    await waitFor(() => expect(push).toHaveBeenCalled(), { timeout: 4000 });
+    expect(ingest).toHaveBeenCalledTimes(2);
+    expect(end).not.toHaveBeenCalled();
+  });
+
+  it("waits for the encoder to connect before it starts", async () => {
+    const user = userEvent.setup();
+    start
+      .mockReset()
+      .mockRejectedValueOnce(
+        new ApiError("stream_not_ready", "Connect your encoder first", 409),
+      )
+      .mockResolvedValue(stream({ id: "live-new" }));
+    render(<GoLiveScreen />);
+    await user.type(screen.getByLabelText("Title"), "Fittings");
+    await user.click(screen.getByRole("button", { name: "Go Live" }));
+    await waitFor(() => expect(push).toHaveBeenCalled(), { timeout: 4000 });
+    expect(start).toHaveBeenCalledTimes(2);
+    expect(end).not.toHaveBeenCalled();
+  });
+
+  it("a host locked out by an open stream can end it from the page", async () => {
+    const user = userEvent.setup();
+    create.mockRejectedValueOnce(
+      new ApiError("live_already_active", "x", 409, { stream_id: "old-1" }),
+    );
+    render(<GoLiveScreen />);
+    await user.type(screen.getByLabelText("Title"), "Fittings");
+    await user.click(screen.getByRole("button", { name: "Go Live" }));
+    await user.click(
+      await screen.findByRole("button", { name: "End Live Stream" }),
+    );
+    expect(end).toHaveBeenCalledWith("old-1");
+    await waitFor(() =>
+      expect(screen.queryByTestId("go-live-problem")).toBeNull(),
+    );
   });
 
   it("a refusal for age or role is told in the page, not as a failure", async () => {
@@ -256,6 +317,40 @@ describe("GoLiveScreen", () => {
     expect(await screen.findByTestId("go-live-problem")).toHaveTextContent(
       "Live is for designers and organisers aged 18 and over",
     );
+  });
+
+  describe("a running order from the line-up", () => {
+    it("an organiser with no looks of their own orders the line-up's looks once an event is chosen", async () => {
+      const user = userEvent.setup();
+      posts.mockImplementation((username: string) =>
+        Promise.resolve({
+          items:
+            username === "tunde.o" ? [look("lp1", "Aso Oke Gown", 12000)] : [],
+          next_cursor: null,
+        }),
+      );
+      eventGet.mockResolvedValue({
+        id: "e1",
+        lineup: [{ username: "tunde.o", display_name: "Tunde" }],
+      });
+      render(<GoLiveScreen />);
+      expect(await screen.findByLabelText("Title")).toBeVisible();
+      await waitFor(() =>
+        expect(screen.queryByText("Running Order")).toBeNull(),
+      );
+      await user.click(screen.getByRole("button", { name: /^Who Can Watch:/ }));
+      const group = await screen.findByRole("radiogroup", {
+        name: "Who can watch",
+      });
+      await user.click(
+        await within(group).findByRole("radio", { name: "Opening Night" }),
+      );
+      await user.click(await screen.findByRole("button", { name: "Done" }));
+      await user.click(
+        await screen.findByRole("button", { name: /^Running Order/ }),
+      );
+      expect(await screen.findByText("Aso Oke Gown")).toBeVisible();
+    });
   });
 
   describe("who can watch", () => {

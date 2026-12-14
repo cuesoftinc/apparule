@@ -5,17 +5,12 @@
 // row per field, Save to Vault, the privacy line with Download My Data and
 // Delete All. From 744 a left-aligned section title; Help sits on the page
 // header there and on the phone header below 744.
+import { SectionHead } from "@/components/ui/SectionHead";
 import { Chip } from "@/components/ui/Chip";
 import { ButtonLink } from "@/components/ui/Button";
-import { IconButton } from "@/components/ui/IconButton";
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
-import {
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  CircleAlert,
-} from "@/components/icons";
+import { Check, ChevronRight, CircleAlert } from "@/components/icons";
 import Link from "next/link";
 import type { UnitSystem } from "@/lib/height";
 import {
@@ -24,7 +19,6 @@ import {
   type MeasurementTemplate,
 } from "@/models/entities/measurement";
 import { humanizeMeasureName } from "@/components/ui/ManualMeasureRow";
-import { SectionTitle } from "@/components/dashboard/page-scaffold";
 import { Button } from "@/components/ui/Button";
 import {
   accuracyText,
@@ -36,40 +30,10 @@ import { SUPPORT_PATH } from "@/lib/support";
 import { CAPTURE_PHOTOS_NOTE } from "@/lib/account-deletion";
 import { useT } from "@/i18n/I18nProvider";
 import { AccuracyDisclaimer } from "@/components/ui/AccuracyDisclaimer";
+import { PillBadge } from "@/components/ui/StatusPill";
 
 export const HELP_HREF = SUPPORT_PATH;
 export const ACCOUNT_DATA_HREF = "/dashboard/settings/account";
-
-/** The phone header: back arrow, title and Help, above the summary card. */
-export function MeasurementsHeader({
-  onBack,
-  title,
-  className,
-}: {
-  onBack: () => void;
-  /** The page's own name, as the page header from 744 reads it. */
-  title?: string;
-  className: string;
-}) {
-  const t = useT();
-  return (
-    <header className={clsx("-mb-3 h-top-bar items-center", className)}>
-      <IconButton
-        size="sm"
-        type="button"
-        onClick={onBack}
-        aria-label={t("Back")}
-        className="-ms-1"
-      >
-        <ChevronLeft size={24} aria-hidden />
-      </IconButton>
-      <h1 className="flex-1 text-center text-body-lg font-semibold text-text">
-        {title ?? t("Your Measurements")}
-      </h1>
-      <VaultHelpLink className="max-sm:invisible" />
-    </header>
-  );
-}
 
 /** Help, on the phone header and on the page header from 744. */
 export function VaultHelpLink({ className }: { className?: string }) {
@@ -129,9 +93,11 @@ export function MeasurementsPanel({
       className="flex min-w-0 flex-col gap-4"
       data-testid="measurements-panel"
     >
-      <SectionTitle className="hidden md:flex">
-        {t("Your Measurements")}
-      </SectionTitle>
+      <SectionHead
+        variant="title"
+        className="hidden md:flex"
+        title={t("Your Measurements")}
+      />
 
       {confidence ? (
         <div
@@ -275,12 +241,9 @@ export function MeasurementsPanel({
               >
                 <span className="text-body text-text">{name}</span>
                 {corrected ? (
-                  <span
-                    data-testid="corrected-chip"
-                    className="inline-flex h-6 items-center rounded-pill bg-accent-tint px-2 text-micro font-semibold text-accent-text"
-                  >
+                  <PillBadge data-testid="corrected-chip" tone="accent">
                     {t("Corrected")}
-                  </span>
+                  </PillBadge>
                 ) : null}
                 {low ? (
                   <span
@@ -304,16 +267,18 @@ export function MeasurementsPanel({
         })}
       </ul>
 
-      <Button
-        kind="primary"
-        disabled={!canSave}
-        loading={saving}
-        onClick={onSave}
-        data-testid="save-to-vault"
-        className="w-full"
-      >
-        {t("Save to Vault")}
-      </Button>
+      {canSave || saving ? (
+        <Button
+          kind="primary"
+          disabled={!canSave}
+          loading={saving}
+          onClick={onSave}
+          data-testid="save-to-vault"
+          className="w-full"
+        >
+          {t("Save to Vault")}
+        </Button>
+      ) : null}
 
       <p className="text-caption text-text-2">
         {t(

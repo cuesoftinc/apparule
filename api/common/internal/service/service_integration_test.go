@@ -500,9 +500,37 @@ func TestCaptureFlow(t *testing.T) {
 	if _, err := e.s.AppendCorrections(ctx, kiki, started.ID, []service.ManualInput{{Name: "waist", ValueCM: 76}}); err != nil {
 		t.Fatal(err)
 	}
-	exp, err := e.s.ExportSession(ctx, kiki, started.ID, "pdf")
+	exp, err := e.s.ExportSession(ctx, kiki, started.ID, "pdf", "cm")
 	if err != nil || !strings.HasPrefix(exp.URL, "https://signed.test/apparule/test/exports/") {
 		t.Fatalf("export: %v %+v", err, exp)
+	}
+
+	// With no unit sent, the export is written in the unit the account saved; inches when it saved none.
+	pdfOf := func(unit string) []byte {
+		t.Helper()
+		out, err := e.s.ExportSession(ctx, kiki, started.ID, "pdf", unit)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return e.store.objects[strings.TrimPrefix(out.URL, "https://signed.test/")]
+	}
+	// The PDF's font objects are written in map order, so two renders differ in bytes but not in length; the two units differ in length.
+	sameDoc := func(a, b []byte) bool { return len(a) == len(b) }
+	inches, centimetres := pdfOf("in"), pdfOf("cm")
+	if sameDoc(inches, centimetres) || !sameDoc(pdfOf(""), inches) {
+		t.Fatal("an account with no saved unit must get inches by default")
+	}
+	for unit, want := range map[string][]byte{"cm": centimetres, "in": inches} {
+		if _, err := e.s.UpdateMe(ctx, kiki, service.MePatch{MeasurementUnit: &unit}); err != nil {
+			t.Fatal(err)
+		}
+		if !sameDoc(pdfOf(""), want) {
+			t.Fatalf("a saved unit %s must be the export default", unit)
+		}
+	}
+	bad := "yards"
+	if _, err := e.s.UpdateMe(ctx, kiki, service.MePatch{MeasurementUnit: &bad}); code(err) != "validation_failed" {
+		t.Fatalf("an unknown unit is refused: %v", err)
 	}
 }
 
@@ -730,8 +758,8 @@ func TestCommissionMoneyFlow(t *testing.T) {
 	_ = json.Unmarshal(raw, &in)
 
 	// A-2: no requests before the designer's KYC is verified.
-	if _, err := e.s.CreateRequest(ctx, customer, post.ID, in); code(err) != "post_unavailable" {
-		t.Fatalf("want post_unavailable, got %v", err)
+	if _, err := e.s.CreateRequest(ctx, customer, post.ID, in); code(err) != "post_unavailable" || !strings.Contains(err.Error(), "isn't taking requests yet") {
+		t.Fatalf("want post_unavailable naming the designer, got %v", err)
 	}
 	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `UPDATE account SET profile_location = '{"city":"Ikeja","state":"Lagos","country":"NG"}' WHERE id = $1`, designer.AccountID)
@@ -785,10 +813,41 @@ func TestCommissionMoneyFlow(t *testing.T) {
 	if _, ok := e.store.objects[attKey]; ok {
 		t.Fatal("the tmp attachment should be gone after the message is posted")
 	}
-	thread, err := e.s.Messages(ctx, designer, order.ID, service.Paging{Limit: 50})
+	thread, err := e.s.Messages(ctx, designer, order.ID, service.Paging{Limit: 50}, false)
 	threadJSON, _ := json.Marshal(thread)
 	if err != nil || !strings.Contains(string(threadJSON), "https://signed.test/apparule/test/attachments/") {
 		t.Fatalf("thread: %v %s", err, threadJSON)
+	}
+	// Newest first pages older rows with no repeat and no gap.
+	for i := 0; i < 24; i++ {
+		if _, err := e.s.AddMessage(ctx, customer, order.ID, service.ThreadInput{Body: fmt.Sprintf("paged %02d", i)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var walked []string
+	for pg := (service.Paging{Limit: 10}); ; {
+		out, err := e.s.Messages(ctx, designer, order.ID, pg, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, _ := json.Marshal(out)
+		var list struct {
+			Items []struct {
+				Body string `json:"body"`
+			} `json:"items"`
+			NextCursor *string `json:"next_cursor"`
+		}
+		_ = json.Unmarshal(raw, &list)
+		for _, m := range list.Items {
+			walked = append(walked, m.Body)
+		}
+		if list.NextCursor == nil {
+			break
+		}
+		pg.Offset = service.DecodeOffset(*list.NextCursor)
+	}
+	if len(walked) < 25 || walked[0] != "paged 23" || walked[23] != "paged 00" {
+		t.Fatalf("newest-first walk: %d %v", len(walked), walked[:min(len(walked), 26)])
 	}
 
 	// A message whose second transaction fails (the upload row vanished while

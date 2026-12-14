@@ -13,7 +13,6 @@ import {
   Trash2,
   User,
 } from "@/components/icons";
-import Link from "next/link";
 import type { AccountRef } from "@/models";
 import { MenuItem, Popover } from "@/components/ui/Popover";
 import { MESSAGES_FRAME } from "./messages-frame";
@@ -96,15 +95,11 @@ export function ChatHeader({
           }
         >
           {profileHref ? (
-            <Link
+            <MenuItem
               href={profileHref}
-              role="menuitem"
-              className="flex w-full items-center gap-3 px-page py-2.5 text-start text-body text-text hover:bg-border/30"
-            >
-              <User size={18} aria-hidden className="shrink-0" />
-
-              {t("View Profile")}
-            </Link>
+              icon={User}
+              label={t("View Profile")}
+            />
           ) : null}
           <MenuItem
             icon={Flag}

@@ -6,7 +6,7 @@
 // drew), the follow morph (MI-7, optimistic) and the followers/following
 // lists of the dialog.
 import { shopRepo } from "@/models/repositories/shop-repo";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type {
   Post,
   ProfileTab,
@@ -15,11 +15,28 @@ import type {
   Reel,
   UserSummary,
 } from "@/models";
-import { ApiError } from "@/lib/api";
+import { ApiError, type Page } from "@/lib/api";
+import {
+  engagementStore,
+  followStore,
+  seedEngagement,
+  seedFollows,
+  type FollowFields,
+  setFollow,
+  useStoreItems,
+  withEngagement,
+  withFollow,
+} from "@/lib/optimistic";
 import { postsRepo } from "@/models/repositories/posts-repo";
 import { profilesRepo } from "@/models/repositories/profiles-repo";
 import { useOnBlockChange } from "./block-events";
-import { useOnPostDeleted } from "./post-events";
+import {
+  useOnPostDeleted,
+  useOnPostDeleteSettled,
+  useOnPostRestored,
+} from "./post-events";
+import { useMorePages, type MorePagesView } from "./use-more-pages";
+import { usePagedList } from "./use-paged-list";
 
 export type ProfileLoadError = "not_found" | "failed";
 
@@ -56,14 +73,86 @@ function isReel(item: Reel | Post): item is Reel {
   return "playback" in item;
 }
 
+function seedProfile(profile: PublicProfile) {
+  if (profile.kind !== "designer") return;
+  seedFollows([
+    {
+      username: profile.designer.username,
+      viewer_follows: profile.viewer_follows,
+      followers_count: profile.designer.followers_count,
+    },
+  ]);
+}
+
+/** The header with the local follow state and follower count laid over it. */
+function withFollowedProfile(
+  profile: PublicProfile,
+  items: ReadonlyMap<string, FollowFields>,
+): PublicProfile {
+  if (profile.kind !== "designer") return profile;
+  const local = withFollow(
+    {
+      username: profile.designer.username,
+      viewer_follows: profile.viewer_follows,
+      followers_count: profile.designer.followers_count,
+    },
+    items,
+  );
+  return {
+    ...profile,
+    viewer_follows: local.viewer_follows ?? profile.viewer_follows,
+    designer: {
+      ...profile.designer,
+      followers_count:
+        local.followers_count ?? profile.designer.followers_count,
+    },
+  };
+}
+
+function withNewPosts(held: Post[], items: Post[]): Post[] {
+  const ids = new Set(held.map((p) => p.id));
+  return [...held, ...items.filter((p) => !ids.has(p.id))];
+}
+
 export function usePublicProfile(username: string, expectSelf = false) {
-  const [profile, setProfile] = useState<PublicProfile | null>(null);
-  const [posts, setPosts] = useState<Post[]>([]);
-  const [saved, setSaved] = useState<Post[]>([]);
+  const [fetched, setProfile] = useState<PublicProfile | null>(null);
+  const [storedPosts, setPosts] = useState<Post[]>([]);
+  const [storedSaved, setSaved] = useState<Post[]>([]);
+  const engagement = useStoreItems(engagementStore);
+  const followed = useStoreItems(followStore);
+  const profile = useMemo(
+    () => (fetched ? withFollowedProfile(fetched, followed) : null),
+    [fetched, followed],
+  );
+  const posts = useMemo(
+    () => storedPosts.map((p) => withEngagement(p, engagement)),
+    [storedPosts, engagement],
+  );
+  const saved = useMemo(
+    () => storedSaved.map((p) => withEngagement(p, engagement)),
+    [storedSaved, engagement],
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<ProfileLoadError | null>(null);
   const [looksFailed, setLooksFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  // The Looks and the saved grid read their next pages as the end scrolls in.
+  const looksMore = useMorePages<Post>(
+    (cursor) => profilesRepo.posts(username, cursor),
+    (items) => {
+      seedEngagement(items);
+      setPosts((prev) => withNewPosts(prev, items));
+    },
+  );
+  const savedMore = useMorePages<Post>(
+    (cursor) => profilesRepo.saved(cursor),
+    (items) => {
+      seedEngagement(items);
+      setSaved((prev) => withNewPosts(prev, items));
+    },
+  );
+  const { start: startLooks } = looksMore;
+  const { start: startSaved } = savedMore;
 
   // Views mount one instance per username (page keys by the route param) —
   // loading starts true; state settles only in promise callbacks. The Looks
@@ -75,20 +164,27 @@ export function usePublicProfile(username: string, expectSelf = false) {
     looks.catch(() => undefined);
     savedLooks?.catch(() => undefined);
     profilesRepo.get(username).then(
-      async (fetched) => {
+      async (loaded) => {
         if (cancelled) return;
-        setProfile(fetched);
+        seedProfile(loaded);
+        setProfile(loaded);
         setError(null);
         try {
           const [page, savedPage] = await Promise.all([
-            fetched.kind === "designer" ? looks : null,
-            fetched.viewer_is_self
-              ? (savedLooks ?? profilesRepo.saved())
-              : null,
+            loaded.kind === "designer" ? looks : null,
+            loaded.viewer_is_self ? (savedLooks ?? profilesRepo.saved()) : null,
           ]);
           if (cancelled) return;
-          if (page) setPosts(page.items);
-          if (savedPage) setSaved(savedPage.items);
+          if (page) {
+            seedEngagement(page.items);
+            setPosts(page.items);
+            startLooks(page.next_cursor);
+          }
+          if (savedPage) {
+            seedEngagement(savedPage.items);
+            setSaved(savedPage.items);
+            startSaved(savedPage.next_cursor);
+          }
         } catch {
           // the header drew; the Looks tab shows its own error
           if (!cancelled) setLooksFailed(true);
@@ -107,7 +203,7 @@ export function usePublicProfile(username: string, expectSelf = false) {
     return () => {
       cancelled = true;
     };
-  }, [username, attempt, expectSelf]);
+  }, [username, attempt, expectSelf, startLooks, startSaved]);
 
   /** Try Again on a failed profile load. */
   const retry = useCallback(() => {
@@ -124,64 +220,65 @@ export function usePublicProfile(username: string, expectSelf = false) {
   useOnPostDeleted((postId) => {
     setPosts((prev) => prev.filter((p) => p.id !== postId));
     setSaved((prev) => prev.filter((p) => p.id !== postId));
-    setAttempt((n) => n + 1);
   });
+
+  // A delete that failed: the grids and counts read again.
+  useOnPostRestored(() => setAttempt((n) => n + 1));
 
   /** Re-read the header counts without a loading state (after a list follow). */
   const refresh = useCallback(async () => {
     try {
-      setProfile(await profilesRepo.get(username));
+      const next = await profilesRepo.get(username);
+      seedProfile(next);
+      setProfile(next);
     } catch {
       // keep the drawn header; the next load converges it
     }
   }, [username]);
 
+  useOnPostDeleteSettled(() => void refresh());
+
   /** Optimistic follow/unfollow with follower-count tick (MI-7 + MI-18). */
   const toggleFollow = useCallback(async () => {
     if (!profile || profile.kind !== "designer") return;
-    const was = profile;
-    const on = !was.viewer_follows;
-    setProfile({
-      ...was,
-      viewer_follows: on,
-      designer: {
-        ...was.designer,
-        followers_count: was.designer.followers_count + (on ? 1 : -1),
+    await setFollow(
+      username,
+      {
+        viewer_follows: profile.viewer_follows,
+        followers_count: profile.designer.followers_count,
       },
-    });
-    try {
-      await (on ? postsRepo.follow(username) : postsRepo.unfollow(username));
-    } catch {
-      setProfile(was);
-      throw new Error("follow_failed");
-    }
+      !profile.viewer_follows,
+      (on) => (on ? postsRepo.follow(username) : postsRepo.unfollow(username)),
+      () => new Error("follow_failed"),
+    );
   }, [profile, username]);
-
-  /** Refresh the saved grid (after unsave from the grid, etc.). */
-  const reloadSaved = useCallback(async () => {
-    const page = await profilesRepo.saved();
-    setSaved(page.items);
-  }, []);
 
   /**
    * Re-sync one grid tile from the server when the post modal closes —
    * modal like/save/comment mutations live in the modal's own usePost
    * (PR #103 review; same seam as useFeed.syncPost). Saved membership can
-   * flip in the modal, so the self-only saved grid refreshes wholesale.
+   * flip in the modal, so the self-only saved grid takes the post in or out.
    */
   const syncPost = useCallback(
     async (id: string) => {
       try {
         const fresh = await postsRepo.get(id);
+        seedEngagement([fresh]);
         setPosts((prev) => prev.map((p) => (p.id === id ? fresh : p)));
         if (profile?.viewer_is_self) {
-          await reloadSaved();
+          setSaved((prev) =>
+            fresh.saved
+              ? prev.some((p) => p.id === id)
+                ? prev.map((p) => (p.id === id ? fresh : p))
+                : [fresh, ...prev]
+              : prev.filter((p) => p.id !== id),
+          );
         }
       } catch {
         // keep the rendered tiles; the next load converges them
       }
     },
-    [profile, reloadSaved],
+    [profile],
   );
 
   return {
@@ -194,8 +291,9 @@ export function usePublicProfile(username: string, expectSelf = false) {
     retry,
     refresh,
     toggleFollow,
-    reloadSaved,
     syncPost,
+    looksMore,
+    savedMore,
   };
 }
 
@@ -204,154 +302,140 @@ export type ProfileTilesState =
   | { status: "error" }
   | { status: "ready"; tiles: ProfileTileData[] };
 
+function tilesOf(
+  page: Page<Reel | Post>,
+  map: (item: Reel | Post) => ProfileTileData[],
+): Page<ProfileTileData> {
+  return { items: page.items.flatMap(map), next_cursor: page.next_cursor };
+}
+
+function readTiles(
+  username: string,
+  tab: ProfileTab,
+  cursor: string | undefined,
+): Promise<Page<ProfileTileData>> {
+  function from<T>(read: (name: string, at?: string) => Promise<Page<T>>) {
+    return cursor ? read(username, cursor) : read(username);
+  }
+  if (tab === "reels") {
+    return from(profilesRepo.reels).then((page) =>
+      tilesOf(page, (reel) => [reelTile(reel as Reel)]),
+    );
+  }
+  if (tab === "reposts") {
+    return from(profilesRepo.reposts).then((page) =>
+      tilesOf(page, (item) => [
+        isReel(item) ? reelTile(item, true) : postTile(item, true),
+      ]),
+    );
+  }
+  if (tab === "shop") {
+    return shopRepo.get(username).then((shop) => ({
+      items: shop.items.map((item): ProfileTileData => ({
+        id: item.id,
+        kind: "post",
+        src: item.image_url,
+        alt: item.name,
+        href: item.url,
+      })),
+      next_cursor: null,
+    }));
+  }
+  return from(profilesRepo.tagged).then((page) =>
+    tilesOf(page, (item) => (isReel(item) ? [] : [postTile(item)])),
+  );
+}
+
 /**
- * The Reels, Reposts, Tagged and Shop tabs. Tagged lists the looks the
- * account is tagged in; like the phone app it keeps the posts, not Reels.
+ * The Reels, Reposts, Tagged and Shop tabs, paged as the end scrolls in.
+ * Tagged lists the looks the account is tagged in; like the phone app it
+ * keeps the posts, not Reels.
  */
 export function useProfileTiles(
   username: string,
   tab: ProfileTab,
   enabled: boolean,
-): { state: ProfileTilesState; retry: () => void } {
-  const [attempt, setAttempt] = useState(0);
-  const key = `${username}:${tab}:${attempt}`;
-  const [settled, setSettled] = useState<{
-    key: string;
-    tiles: ProfileTileData[] | null;
-  } | null>(null);
-  const wanted = enabled && tab !== "looks";
+): { state: ProfileTilesState; retry: () => void; more: MorePagesView } {
+  const list = usePagedList<ProfileTileData>({
+    key: `${username}:${tab}`,
+    enabled: enabled && tab !== "looks",
+    idOf: (tile) => `${tile.kind}-${tile.id}`,
+    fetchPage: (cursor) => readTiles(username, tab, cursor),
+  });
+  const { reload, setItems } = list;
   // A block or unblock re-reads the tab: the server drops the blocked pair's
   // Reels and reposted looks.
-  useOnBlockChange(() => setAttempt((n) => n + 1));
-  useOnPostDeleted(() => setAttempt((n) => n + 1));
+  useOnBlockChange(reload);
+  useOnPostDeleted((postId) =>
+    setItems((tiles) => tiles.filter((t) => t.id !== postId)),
+  );
+  useOnPostRestored(reload);
 
-  useEffect(() => {
-    if (!wanted) return;
-    let cancelled = false;
-    const load: Promise<ProfileTileData[]> =
-      tab === "reels"
-        ? profilesRepo
-            .reels(username)
-            .then((page) => page.items.map((reel) => reelTile(reel)))
-        : tab === "reposts"
-          ? profilesRepo
-              .reposts(username)
-              .then((page) =>
-                page.items.map((item) =>
-                  isReel(item) ? reelTile(item, true) : postTile(item, true),
-                ),
-              )
-          : tab === "shop"
-            ? shopRepo.get(username).then((shop) =>
-                shop.items.map((item): ProfileTileData => ({
-                  id: item.id,
-                  kind: "post",
-                  src: item.image_url,
-                  alt: item.name,
-                  href: item.url,
-                })),
-              )
-            : profilesRepo
-                .tagged(username)
-                .then((page) =>
-                  page.items
-                    .filter((item) => !isReel(item))
-                    .map((item) => postTile(item as Post)),
-                );
-    load.then(
-      (tiles) => {
-        if (!cancelled) setSettled({ key, tiles });
-      },
-      () => {
-        if (!cancelled) setSettled({ key, tiles: null });
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [wanted, key, username, tab]);
-
-  const retry = useCallback(() => setAttempt((n) => n + 1), []);
-  const state: ProfileTilesState =
-    settled?.key !== key
-      ? { status: "loading" }
-      : settled.tiles === null
-        ? { status: "error" }
-        : { status: "ready", tiles: settled.tiles };
-  return { state, retry };
+  const state: ProfileTilesState = list.loading
+    ? { status: "loading" }
+    : list.error
+      ? { status: "error" }
+      : { status: "ready", tiles: list.items };
+  return { state, retry: reload, more: list };
 }
 
-/** Followers/following lists of the dialog — fetched when it opens. */
+/** Followers/following lists of the dialog, fetched when it opens and paged as the end scrolls in. */
 export function useFollowList(
   username: string,
   kind: "followers" | "following",
   open: boolean,
 ) {
-  const [attempt, setAttempt] = useState(0);
-  const [rows, setRows] = useState<UserSummary[]>([]);
-  const [settled, setSettled] = useState<{
-    attempt: number;
-    failed: boolean;
-  } | null>(null);
-  // Derived, not stateful — keeps setState out of the effect body.
-  const loading = open && settled?.attempt !== attempt;
-  const failed = settled?.attempt === attempt && settled.failed;
-
+  const list = usePagedList<UserSummary>({
+    key: `${kind}:${username}`,
+    enabled: open,
+    idOf: (row) => row.username,
+    fetchPage: (cursor) => {
+      const read =
+        kind === "followers" ? profilesRepo.followers : profilesRepo.following;
+      return cursor ? read(username, cursor) : read(username);
+    },
+  });
+  const followed = useStoreItems(followStore);
+  const { items } = list;
   useEffect(() => {
-    if (!open) return;
-    let cancelled = false;
-    const request =
-      kind === "followers"
-        ? profilesRepo.followers(username)
-        : profilesRepo.following(username);
-    request.then(
-      (page) => {
-        if (cancelled) return;
-        setRows(page.items);
-        setSettled({ attempt, failed: false });
-      },
-      () => {
-        if (!cancelled) setSettled({ attempt, failed: true });
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [open, attempt, kind, username]);
-
-  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+    seedFollows(items);
+  }, [items]);
+  const shownRows = useMemo(
+    () => items.map((r) => withFollow(r, followed)),
+    [items, followed],
+  );
 
   /** Optimistic MI-7 morph on a row. */
-  const toggleFollow = useCallback(async (row: UserSummary) => {
-    const on = !row.viewer_follows;
-    setRows((prev) =>
-      prev.map((r) =>
-        r.username === row.username ? { ...r, viewer_follows: on } : r,
+  const toggleFollow = useCallback(
+    (row: UserSummary) =>
+      setFollow(
+        row.username,
+        { viewer_follows: row.viewer_follows },
+        !row.viewer_follows,
+        (on) =>
+          on
+            ? postsRepo.follow(row.username)
+            : postsRepo.unfollow(row.username),
+        () => new Error("follow_failed"),
       ),
-    );
-    try {
-      await (on
-        ? postsRepo.follow(row.username)
-        : postsRepo.unfollow(row.username));
-    } catch {
-      setRows((prev) =>
-        prev.map((r) =>
-          r.username === row.username
-            ? { ...r, viewer_follows: row.viewer_follows }
-            : r,
-        ),
-      );
-      throw new Error("follow_failed");
-    }
-  }, []);
+    [],
+  );
 
-  return { rows, loading, failed, retry, toggleFollow };
+  return {
+    rows: shownRows,
+    loading: open && list.loading,
+    failed: list.error,
+    retry: list.reload,
+    toggleFollow,
+    more: list,
+  };
 }
 
-/** Whether a designer has a Cueprise store connected (the Shop tab shows). */
-export function useHasShop(username: string): boolean {
+/** Whether a designer has a Cueprise store connected (the Shop tab shows); only a designer is asked. */
+export function useHasShop(username: string, designer: boolean): boolean {
   const [has, setHas] = useState(false);
   useEffect(() => {
+    if (!designer) return;
     let cancelled = false;
     shopRepo.get(username).then(
       (shop) => {
@@ -364,6 +448,6 @@ export function useHasShop(username: string): boolean {
     return () => {
       cancelled = true;
     };
-  }, [username]);
-  return has;
+  }, [username, designer]);
+  return designer && has;
 }

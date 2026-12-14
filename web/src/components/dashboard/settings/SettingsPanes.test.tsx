@@ -197,27 +197,83 @@ describe("PrivacyPane", () => {
     ]);
   });
 
-  it("carries photo processing and nearby recommendations, on until switched off", async () => {
+  it("has nearby recommendations on and the model training switch off, and no photo processing switch", async () => {
     render(<PrivacyPane />);
-    const photos = screen.getByRole("switch", {
-      name: "Process My Photos to Estimate Measurements",
+    const nearby = screen.getByRole("switch", {
+      name: "Use My City for Nearby Recommendations",
     });
-    expect(photos).toBeChecked();
-    expect(
-      screen.getByRole("switch", {
-        name: "Use My City for Nearby Recommendations",
-      }),
-    ).toBeChecked();
-    await userEvent.click(photos);
-    expect(data.setPrivacyPref).toHaveBeenCalledWith("ai_processing", false);
-  });
-
-  it("a 13 to 17 account cannot switch model training on", () => {
-    data = settingsData({ account: baseAccount({ age_band: "13_17" }) });
-    render(<PrivacyPane />);
+    expect(nearby).toBeChecked();
+    await userEvent.click(nearby);
+    expect(data.setPrivacyPref).toHaveBeenCalledWith(
+      "nearby_recommendations",
+      false,
+    );
     expect(
       screen.getByRole("switch", { name: "Help Improve Measurements" }),
-    ).toBeDisabled();
+    ).not.toBeChecked();
+    expect(
+      screen.queryByRole("switch", {
+        name: "Process My Photos to Estimate Measurements",
+      }),
+    ).toBeNull();
+    expect(screen.queryByText(/photo processing/i)).toBeNull();
+  });
+
+  it("model training is off until the person grants it", async () => {
+    render(<PrivacyPane />);
+    const training = screen.getByRole("switch", {
+      name: "Help Improve Measurements",
+    });
+    expect(training).not.toBeChecked();
+    expect(training).toBeEnabled();
+    await userEvent.click(training);
+    expect(data.setPrivacyPref).toHaveBeenCalledWith("model_training", true);
+  });
+
+  it("withdraws model training that was granted", async () => {
+    data = settingsData({
+      account: baseAccount({
+        privacy_prefs: {
+          nearby_recommendations: true,
+          model_training: true,
+          share_links: false,
+          appear_on_guest_lists: true,
+        },
+      }),
+    });
+    render(<PrivacyPane />);
+    const training = screen.getByRole("switch", {
+      name: "Help Improve Measurements",
+    });
+    expect(training).toBeChecked();
+    await userEvent.click(training);
+    expect(data.setPrivacyPref).toHaveBeenCalledWith("model_training", false);
+  });
+
+  it("Appear on Guest Lists is on until the person turns it off", async () => {
+    data = settingsData();
+    render(<PrivacyPane />);
+    const appear = screen.getByRole("switch", {
+      name: "Appear on Guest Lists",
+    });
+    expect(appear).toBeChecked();
+    await userEvent.click(appear);
+    expect(data.setPrivacyPref).toHaveBeenCalledWith(
+      "appear_on_guest_lists",
+      false,
+    );
+  });
+
+  it("a 13 to 17 account cannot switch model training on", async () => {
+    data = settingsData({ account: baseAccount({ age_band: "13_17" }) });
+    render(<PrivacyPane />);
+    const training = screen.getByRole("switch", {
+      name: "Help Improve Measurements",
+    });
+    expect(training).toBeDisabled();
+    expect(training).not.toBeChecked();
+    await userEvent.click(training);
+    expect(data.setPrivacyPref).not.toHaveBeenCalled();
     expect(
       screen.getByText("Only accounts aged 18 and over can switch this on."),
     ).toBeInTheDocument();
@@ -454,9 +510,10 @@ describe("LocationPane", () => {
 describe("EditProfilePane", () => {
   afterEach(() => vi.unstubAllEnvs());
 
-  it("hides the bio for a customer", () => {
+  it("offers the bio to a customer too", () => {
+    data = settingsData({ account: baseAccount({ bio: "Hello." }) });
     render(<EditProfilePane />);
-    expect(screen.queryByLabelText("Bio")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Bio")).toHaveValue("Hello.");
     expect(screen.getByLabelText("Name")).toHaveValue("Kiki Adeyemi");
   });
 

@@ -8,6 +8,7 @@
 // repost control; Following-tab reposts add a "Reposted by" line. MI-1:
 // double-tap / double-click media → 96px heart burst + like.
 // Entity-navigation rule: surfaces pass authorHref so names are real links.
+import { CarouselControls } from "./CarouselControls";
 import { ButtonLink } from "./Button";
 import { Button } from "./Button";
 import { Pressable } from "./Pressable";
@@ -15,27 +16,21 @@ import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import Image from "next/image";
 import Link from "next/link";
-import {
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  Heart,
-  Megaphone,
-  Repeat2,
-  Shirt,
-} from "@/components/icons";
+import { Check, Heart, Megaphone, Repeat2, Shirt } from "@/components/icons";
 import type { Post } from "@/models";
 import { useFxRates } from "@/controllers/use-fx-rates";
 import { ModelChips } from "@/components/models/ModelChips";
 import { useViewerCurrency } from "@/controllers/use-viewer-currency";
 import { useMediaQuery } from "@/components/reels/use-media-query";
 import { approxIn, formatAgoPhrase, formatMoney } from "@/lib/format";
+import { AutoplayVideo } from "@/components/media/AutoplayVideo";
 import { MenuGlyph } from "@/components/icons/MenuGlyph";
 import { ActionRow } from "./ActionRow";
 import { Avatar } from "./Avatar";
 import { Skeleton } from "./Skeleton";
 import { useT } from "@/i18n/I18nProvider";
 import { tNow } from "@/i18n/marker";
+import { iconButtonClass } from "./IconButton";
 
 export interface PostCardProps {
   post?: Post;
@@ -221,7 +216,7 @@ export function PostCard({
           type="button"
           aria-label={t("More options")}
           onClick={onOverflow}
-          className="grid min-h-11 min-w-11 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
+          className={iconButtonClass("md")}
         >
           <MenuGlyph />
         </Pressable>
@@ -237,15 +232,24 @@ export function PostCard({
         onClick={handleMediaTap}
         data-testid="post-media"
       >
-        <Image
-          src={media[Math.min(slide, media.length - 1)]?.url ?? ""}
-          alt={media[Math.min(slide, media.length - 1)]?.alt_text ?? ""}
-          fill
-          priority={mediaPriority}
-          fetchPriority={mediaPriority ? "high" : undefined}
-          sizes={mediaSizes}
-          className="object-cover"
-        />
+        {post.playback?.state === "ready" && post.playback.manifest_url ? (
+          <AutoplayVideo
+            manifest={post.playback.manifest_url}
+            poster={post.playback.poster_url ?? media[0]?.url}
+            label={media[0]?.alt_text || post.caption}
+            sizes={mediaSizes}
+          />
+        ) : (
+          <Image
+            src={media[Math.min(slide, media.length - 1)]?.url ?? ""}
+            alt={media[Math.min(slide, media.length - 1)]?.alt_text ?? ""}
+            fill
+            priority={mediaPriority}
+            fetchPriority={mediaPriority ? "high" : undefined}
+            sizes={mediaSizes}
+            className="object-cover"
+          />
+        )}
         {bigHeart ? (
           <span className="pointer-events-none absolute inset-0 grid place-items-center">
             <Heart
@@ -268,38 +272,11 @@ export function PostCard({
         ) : null}
         {media.length > 1 ? (
           <>
-            <span
-              data-testid="carousel-count"
-              className="tnum absolute end-3 top-3 flex h-[22px] items-center rounded-pill bg-media-pill px-2 text-micro font-semibold text-on-media"
-            >
-              {slide + 1}/{media.length}
-            </span>
-            {slide > 0 ? (
-              <Pressable
-                type="button"
-                aria-label={t("Previous image")}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setSlide((s) => s - 1);
-                }}
-                className="absolute start-2 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-pill bg-bg-elev/90 text-text shadow-sm hover:bg-bg-elev active:bg-raised"
-              >
-                <ChevronLeft size={16} />
-              </Pressable>
-            ) : null}
-            {slide < media.length - 1 ? (
-              <Pressable
-                type="button"
-                aria-label={t("Next image")}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setSlide((s) => s + 1);
-                }}
-                className="absolute end-2 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-pill bg-bg-elev/90 text-text shadow-sm hover:bg-bg-elev active:bg-raised"
-              >
-                <ChevronRight size={16} />
-              </Pressable>
-            ) : null}
+            <CarouselControls
+              index={slide}
+              count={media.length}
+              onChange={setSlide}
+            />
           </>
         ) : null}
       </div>
@@ -337,16 +314,6 @@ export function PostCard({
         onShare={onShare}
         className={flush ? "px-2 lg:-mx-4" : "px-2"}
       />
-
-      <p
-        data-testid="liked-line"
-        className={clsx(
-          gutter,
-          "pt-0.5 font-display text-body font-semibold text-text",
-        )}
-      >
-        {t("{likeCount} likes", { likeCount: post.like_count })}
-      </p>
 
       <div
         className={clsx(

@@ -172,7 +172,7 @@ describe("the permalink for a visitor with no session", () => {
     postsGet.mockRejectedValue(new ApiError("not_found", "Not found", 404));
     render(<PostPermalink postId="private-one" />);
     expect(
-      await screen.findByText("This post isn't available"),
+      await screen.findByText("This post isn’t available"),
     ).toBeInTheDocument();
   });
 

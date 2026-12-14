@@ -48,7 +48,9 @@
 		<key>NSLocalNetworkUsageDescription</key>
 		<string>Apparule connects to the development server on your local network to load your account and looks.</string>
 		<key>NSPhotoLibraryUsageDescription</key>
-		<string>Apparule opens your photo library so you can pick photos and videos to post. Only the items you select are attached.</string>
+		<string>Apparule shows your latest photo in the camera and opens your photo library so you can pick photos and videos to post. Only the items you select are attached.</string>
+		<key>PHPhotoLibraryPreventAutomaticLimitedAccessAlert</key>
+		<true/>
 		<key>UIApplicationSceneManifest</key>
 		<dict>
 			<key>UIApplicationSupportsMultipleScenes</key>

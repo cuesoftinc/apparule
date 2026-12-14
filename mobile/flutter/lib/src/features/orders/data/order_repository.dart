@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:apparule/src/features/orders/domain/shipping.dart';
 import 'package:apparule/src/features/orders/domain/thread_message.dart';
@@ -10,8 +11,10 @@ part 'order_repository.g.dart';
 /// order-lifecycle.md §1 table (the web mock store's semantics); illegal
 /// moves throw [StateError], they never silently no-op.
 abstract class OrderRepository {
-  /// The signed-in user's orders, both roles, newest activity first (C8).
-  Future<List<Order>> orders();
+  /// One page of the signed-in user's orders in [role], newest first (C8).
+  /// A viewer with no designer profile has no designer book: that page is
+  /// empty.
+  Future<PagedPage<Order>> ordersPage(OrderRole role, {String? cursor});
 
   /// One order by id.
   Future<Order> order(String id);

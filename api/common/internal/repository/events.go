@@ -15,7 +15,8 @@ const eventCols = `e.id, e.kind, e.title, e.description, cm.object_key, e.starts
 	ha.id, ha.username, ha.display_name, ha.avatar_url, (d.id IS NOT NULL AND d.kind = 'designer'), coalesce(d.verified, false),
 	fw.id, fw.slug, fw.name,
 	e.status, e.going_count, e.interested_count, r.state, r.remind,
-	e.live_stream_id, ls.status, e.created_by, e.hidden_by_moderation, (ha.suspended_at IS NOT NULL OR ha.parent_held IS TRUE)`
+	e.live_stream_id, ls.status, e.created_by, e.hidden_by_moderation, (ha.suspended_at IS NOT NULL OR ha.parent_held IS TRUE),
+	e.guest_list_visible, (r.state IS NOT NULL OR EXISTS (SELECT 1 FROM ticket tk WHERE tk.event_id = e.id AND tk.buyer_id = $1))`
 
 const eventHostJoin = `
 	LEFT JOIN designer_profile d ON d.id = e.host_id
@@ -47,7 +48,7 @@ func scanEvent(r pgx.Row) (*model.Event, error) {
 		&hostID, &hostUser, &hostName, &hostAvatar, &hostDesigner, &hostVerified,
 		&fwID, &fwSlug, &fwName,
 		&e.Status, &e.GoingCount, &e.InterestedCount, &rsvpState, &remind,
-		&liveID, &liveStatus, &e.CreatedBy, &e.Hidden, &e.HostSuspended)
+		&liveID, &liveStatus, &e.CreatedBy, &e.Hidden, &e.HostSuspended, &e.GuestListVisible, &e.Holds)
 	if err != nil {
 		return nil, translate(err)
 	}
@@ -147,34 +148,35 @@ func EventsOfWeek(ctx context.Context, tx pgx.Tx, viewerID, weekID string) ([]mo
 }
 
 type EventWrite struct {
-	HostDesignerID  *string
-	HostOrganiserID *string
-	CreatedBy       string
-	Kind            string
-	Title           string
-	Description     string
-	CoverMediaID    *string
-	StartsAt        time.Time
-	EndsAt          time.Time
-	Timezone        string
-	Venue           *model.EventVenue
-	Online          bool
-	FashionWeekID   *string
-	Status          string
+	HostDesignerID   *string
+	HostOrganiserID  *string
+	CreatedBy        string
+	Kind             string
+	Title            string
+	Description      string
+	CoverMediaID     *string
+	StartsAt         time.Time
+	EndsAt           time.Time
+	Timezone         string
+	Venue            *model.EventVenue
+	Online           bool
+	FashionWeekID    *string
+	Status           string
+	GuestListVisible bool
 }
 
 func InsertEvent(ctx context.Context, tx pgx.Tx, w EventWrite) (string, error) {
 	var id string
-	err := tx.QueryRow(ctx, `INSERT INTO event (host_id, organiser_id, created_by, kind, title, description, cover_media_id, starts_at, ends_at, timezone, venue, online, fashion_week_id, status)
-		VALUES ($1, $14, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
-		w.HostDesignerID, w.CreatedBy, w.Kind, w.Title, w.Description, w.CoverMediaID, w.StartsAt, w.EndsAt, w.Timezone, jsonOrNil(w.Venue), w.Online, w.FashionWeekID, w.Status, w.HostOrganiserID).Scan(&id)
+	err := tx.QueryRow(ctx, `INSERT INTO event (host_id, organiser_id, created_by, kind, title, description, cover_media_id, starts_at, ends_at, timezone, venue, online, fashion_week_id, status, guest_list_visible)
+		VALUES ($1, $14, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $15) RETURNING id`,
+		w.HostDesignerID, w.CreatedBy, w.Kind, w.Title, w.Description, w.CoverMediaID, w.StartsAt, w.EndsAt, w.Timezone, jsonOrNil(w.Venue), w.Online, w.FashionWeekID, w.Status, w.HostOrganiserID, w.GuestListVisible).Scan(&id)
 	return id, translate(err)
 }
 
 func UpdateEvent(ctx context.Context, tx pgx.Tx, id string, w EventWrite) error {
 	_, err := tx.Exec(ctx, `UPDATE event SET kind = $2, title = $3, description = $4, cover_media_id = $5, starts_at = $6, ends_at = $7,
-			timezone = $8, venue = $9, online = $10, fashion_week_id = $11, status = $12, updated_at = now() WHERE id = $1`,
-		id, w.Kind, w.Title, w.Description, w.CoverMediaID, w.StartsAt, w.EndsAt, w.Timezone, jsonOrNil(w.Venue), w.Online, w.FashionWeekID, w.Status)
+			timezone = $8, venue = $9, online = $10, fashion_week_id = $11, status = $12, guest_list_visible = $13, updated_at = now() WHERE id = $1`,
+		id, w.Kind, w.Title, w.Description, w.CoverMediaID, w.StartsAt, w.EndsAt, w.Timezone, jsonOrNil(w.Venue), w.Online, w.FashionWeekID, w.Status, w.GuestListVisible)
 	return translate(err)
 }
 
@@ -284,6 +286,25 @@ func EventAttendees(ctx context.Context, tx pgx.Tx, eventID, hostAccountID, stat
 	})
 }
 
+// EventGuests is the list another guest reads when the host turned the guest list on: the people with
+// the state, never the viewer's blocked accounts, minors, or anyone who chose not to appear on guest lists.
+// It carries names and avatars only.
+func EventGuests(ctx context.Context, tx pgx.Tx, eventID, viewerID, state string, offset, limit int) ([]model.Attendee, error) {
+	rows, err := tx.Query(ctx, `SELECT a.id, a.username, a.display_name, a.avatar_url, (d.id IS NOT NULL AND d.kind = 'designer'), coalesce(d.verified, false), r.state, r.created_at
+		FROM event_rsvp r JOIN account a ON a.id = r.account_id LEFT JOIN designer_profile d ON d.account_id = a.id
+		WHERE r.event_id = $1 AND r.state = $4 AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND a.deletion_state = 'active'
+			AND a.age_band = '18_plus' AND NOT app_blocked(a.id, $2)
+			AND coalesce((a.privacy_prefs->>'appear_on_guest_lists')::boolean, true)
+		ORDER BY r.created_at, a.id OFFSET $5 LIMIT $3`, eventID, viewerID, limit, state, offset)
+	if err != nil {
+		return nil, err
+	}
+	return collect(rows, func(r pgx.Row) (*model.Attendee, error) {
+		var a model.Attendee
+		return &a, r.Scan(&a.Account.ID, &a.Account.Username, &a.Account.DisplayName, &a.Account.AvatarURL, &a.Account.IsDesigner, &a.Account.Verified, &a.State, &a.CreatedAt)
+	})
+}
+
 // FollowsAccount is whether viewer follows the designer behind hostAccount.
 func FollowsAccount(ctx context.Context, tx pgx.Tx, viewer, hostAccount string) (bool, error) {
 	var ok bool
@@ -359,7 +380,33 @@ func FashionWeeks(ctx context.Context, tx pgx.Tx, today time.Time, offset, limit
 	if err != nil {
 		return nil, err
 	}
-	return collect(rows, func(r pgx.Row) (*model.FashionWeek, error) { return scanWeek(r) })
+	weeks, err := collect(rows, func(r pgx.Row) (*model.FashionWeek, error) { return scanWeek(r) })
+	if err != nil || len(weeks) == 0 {
+		return weeks, err
+	}
+	ids := make([]string, len(weeks))
+	for i, w := range weeks {
+		ids[i] = w.ID
+	}
+	counts, err := tx.Query(ctx, `SELECT e.fashion_week_id::text, count(*), count(e.live_stream_id) FROM event e`+eventHostJoin+`
+		WHERE`+eventListed+` AND e.fashion_week_id = ANY($2::uuid[]) GROUP BY e.fashion_week_id`, nil, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer counts.Close()
+	byID := map[string][2]int{}
+	for counts.Next() {
+		var id string
+		var events, runways int
+		if err := counts.Scan(&id, &events, &runways); err != nil {
+			return nil, err
+		}
+		byID[id] = [2]int{events, runways}
+	}
+	for i := range weeks {
+		weeks[i].EventCount, weeks[i].RunwayCount = byID[weeks[i].ID][0], byID[weeks[i].ID][1]
+	}
+	return weeks, counts.Err()
 }
 
 type FashionWeekWrite struct {

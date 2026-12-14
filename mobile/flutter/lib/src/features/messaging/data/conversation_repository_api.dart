@@ -2,6 +2,7 @@ import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/api_json.dart';
 import 'package:apparule/src/core/data/api_viewer.dart';
 import 'package:apparule/src/core/data/not_found.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/messaging/data/conversation_json.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository.dart';
 import 'package:apparule/src/features/messaging/domain/conversation.dart';
@@ -35,39 +36,47 @@ class ConversationRepositoryApi implements ConversationRepository {
   final Map<String, String> _reactions = <String, String>{};
   int _localCount = 0;
 
-  Future<List<ConversationSummary>> _folder(String folder) =>
-      mapApiErrors(() async {
-        final rows = await fetchAll(
-          _dio,
-          '/api/v1/inbox',
-          query: <String, Object?>{'folder': folder},
-        );
-        final requests = folder == 'requests';
-        final out = <ConversationSummary>[];
-        for (final row in rows) {
-          final id = row['id'] as String;
-          if (_hidden.contains(id)) continue;
-          if (row['kind'] == 'order') _orderThreads.add(id);
-          if (requests) _requestFolder.add(id);
-          for (final p in listOf(row['participants'])) {
-            final account = AccountRef.fromJson(p);
-            _accountIds[account.username] = account.id;
-          }
-          out.add(summaryFromInbox(row, requests: requests));
-        }
-        return out..sort((a, b) => b.lastAt.compareTo(a.lastAt));
-      });
+  static const int _pageSize = 20;
+
+  Future<PagedPage<ConversationSummary>> _folderPage(
+    String folder,
+    String? cursor,
+  ) => mapApiErrors(() async {
+    final page = await fetchPage(
+      _dio,
+      '/api/v1/inbox',
+      query: <String, Object?>{'folder': folder},
+      cursor: cursor,
+      limit: _pageSize,
+    );
+    final requests = folder == 'requests';
+    final out = <ConversationSummary>[];
+    for (final row in page.items) {
+      final id = row['id'] as String;
+      if (_hidden.contains(id)) continue;
+      if (row['kind'] == 'order') _orderThreads.add(id);
+      if (requests) _requestFolder.add(id);
+      for (final p in listOf(row['participants'])) {
+        final account = AccountRef.fromJson(p);
+        _accountIds[account.username] = account.id;
+      }
+      out.add(summaryFromInbox(row, requests: requests));
+    }
+    return PagedPage<ConversationSummary>(out, page.nextCursor);
+  });
 
   @override
-  Future<List<ConversationSummary>> inbox() => _folder('primary');
+  Future<PagedPage<ConversationSummary>> inboxPage({String? cursor}) =>
+      _folderPage('primary', cursor);
 
   @override
-  Future<List<ConversationSummary>> requests() => _folder('requests');
+  Future<PagedPage<ConversationSummary>> requestsPage({String? cursor}) =>
+      _folderPage('requests', cursor);
 
   @override
   Future<ConversationThread> thread(String id) => mapApiErrors(() async {
     final me = await _viewer.me();
-    if (_orderThreads.contains(id)) return _orderThread(id, me);
+    if (_orderThreads.contains(id)) return _orderThread(id);
     final Response<Map<String, dynamic>> detail;
     try {
       detail = await _dio.get<Map<String, dynamic>>(
@@ -75,7 +84,7 @@ class ConversationRepositoryApi implements ConversationRepository {
       );
     } on DioException catch (error) {
       // An order row the inbox has not listed yet: its id is a request id.
-      if (error.response?.statusCode == 404) return _orderThread(id, me);
+      if (error.response?.statusCode == 404) return _orderThread(id);
       rethrow;
     }
     final conversation = detail.data!;
@@ -88,17 +97,6 @@ class ConversationRepositoryApi implements ConversationRepository {
       }
     }
     final others = members.where((m) => m.id != me.id).toList();
-    final raw = await fetchAll(_dio, '/api/v1/conversations/$id/messages');
-    final messages = <Message>[
-      for (final json in raw)
-        _withReaction(messageFromJson(json, viewerId: me.id)),
-    ]..sort((a, b) => a.at.compareTo(b.at));
-    if (raw.isNotEmpty) {
-      await _dio.post<void>(
-        '/api/v1/conversations/$id/read',
-        data: <String, Object?>{'message_id': raw.first['id']},
-      );
-    }
     final request = mapOf(conversation['request']);
     final requestSent =
         request['state'] == 'pending' && mapOf(request['from'])['id'] == me.id;
@@ -106,7 +104,6 @@ class ConversationRepositoryApi implements ConversationRepository {
     final title =
         (conversation['title'] as String?) ??
         others.map((o) => o.displayName).join(', ');
-    final last = messages.isEmpty ? null : messages.last;
     final isRequest =
         _requestFolder.contains(id) ||
         (request['state'] == 'pending' && !requestSent);
@@ -119,15 +116,14 @@ class ConversationRepositoryApi implements ConversationRepository {
             ? ConversationKind.request
             : ConversationKind.direct,
         title: title,
-        lastLine: last?.text ?? '',
-        lastAt: last?.at ?? timeOf(conversation['created_at']),
+        lastLine: '',
+        lastAt: timeOf(conversation['created_at']),
         avatarAssets: <String>[
           for (final o in others.take(2))
             if (o.avatarUrl != null) o.avatarUrl!,
         ],
       ),
       members: <String>[for (final o in others) o.username],
-      messages: messages,
       canSend: conversation['locked'] != true && !requestSent,
       requestSent: requestSent,
       memberAvatars: <String, String>{
@@ -139,25 +135,65 @@ class ConversationRepositoryApi implements ConversationRepository {
     );
   });
 
-  Future<ConversationThread> _orderThread(String id, AccountRef me) async {
-    final raw = await fetchAll(_dio, '/api/v1/requests/$id/messages');
-    final messages = <Message>[
-      for (final json in raw) threadMessageFromJson(json, me: me),
-    ]..sort((a, b) => a.at.compareTo(b.at));
-    final last = messages.isEmpty ? null : messages.last;
+  ConversationThread _orderThread(String id) {
+    _orderThreads.add(id);
     return ConversationThread(
       summary: ConversationSummary(
         id: id,
         kind: ConversationKind.order,
         title: '',
-        lastLine: last?.text ?? '',
-        lastAt: last?.at ?? DateTime.now(),
+        lastLine: '',
+        lastAt: DateTime.now(),
         avatarAssets: const <String>[],
         orderId: id,
       ),
       members: const <String>[],
-      messages: messages,
     );
+  }
+
+  @override
+  Future<PagedPage<Message>> messagesPage(
+    String conversationId, {
+    String? cursor,
+  }) => mapApiErrors(() async {
+    final me = await _viewer.me();
+    if (_orderThreads.contains(conversationId)) {
+      return _orderPage(conversationId, me, cursor);
+    }
+    final page = await fetchPage(
+      _dio,
+      '/api/v1/conversations/$conversationId/messages',
+      query: <String, Object?>{'before': ?cursor},
+      limit: _pageSize,
+    );
+    if (cursor == null && page.items.isNotEmpty) {
+      await _dio.post<void>(
+        '/api/v1/conversations/$conversationId/read',
+        data: <String, Object?>{'message_id': page.items.first['id']},
+      );
+    }
+    return PagedPage<Message>(<Message>[
+      for (final json in page.items)
+        _withReaction(messageFromJson(json, viewerId: me.id)),
+    ], page.nextCursor);
+  });
+
+  /// An order thread's messages, newest first by offset (`order=desc`).
+  Future<PagedPage<Message>> _orderPage(
+    String id,
+    AccountRef me,
+    String? cursor,
+  ) async {
+    final page = await fetchPage(
+      _dio,
+      '/api/v1/requests/$id/messages',
+      query: const <String, Object?>{'order': 'desc'},
+      cursor: cursor,
+      limit: _pageSize,
+    );
+    return PagedPage<Message>(<Message>[
+      for (final json in page.items) threadMessageFromJson(json, me: me),
+    ], page.nextCursor);
   }
 
   /// Remembers the reaction the API holds for the viewer on [message].

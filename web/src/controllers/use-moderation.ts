@@ -3,7 +3,7 @@
 // Moderation controllers: the B7a staff queue (open reports, the audit trail
 // and the actions), the user-side report and block calls (SOC-009) and the
 // Under Review read of an owner's held post.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   BlockedAccount,
   ModerationAction,
@@ -88,6 +88,10 @@ async function readAllBlocked(): Promise<BlockedAccount[]> {
  */
 export function useBlockedAccounts() {
   const [accounts, setAccounts] = useState<BlockedAccount[]>([]);
+  const accountsRef = useRef<BlockedAccount[]>([]);
+  useEffect(() => {
+    accountsRef.current = accounts;
+  }, [accounts]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
@@ -117,13 +121,62 @@ export function useBlockedAccounts() {
     return load();
   }, [load]);
 
+  /** The row leaves at once; a failed unblock puts it back where it was. */
   const unblock = useCallback(async (username: string) => {
-    await moderationRepo.unblock(username);
+    const before = accountsRef.current;
+    const index = before.findIndex((a) => a.account.username === username);
+    const removed = before[index];
     setAccounts((prev) => prev.filter((a) => a.account.username !== username));
+    try {
+      await moderationRepo.unblock(username);
+    } catch (error) {
+      if (removed) {
+        setAccounts((prev) =>
+          prev.some((a) => a.account.username === username)
+            ? prev
+            : [...prev.slice(0, index), removed, ...prev.slice(index)],
+        );
+      }
+      throw error;
+    }
     announceBlockChange({ username, blocked: false });
   }, []);
 
   return { accounts, loading, error, reload, unblock };
+}
+
+/**
+ * Whether the caller blocked this account, read once while [enabled]; a
+ * profile the server hides is the caller's own block more often than a removal.
+ */
+export function useIsBlocked(username: string, enabled: boolean) {
+  const [state, setState] = useState<{ username: string; blocked: boolean }>();
+  useEffect(() => {
+    if (!enabled) return;
+    let live = true;
+    void readAllBlocked().then(
+      (rows) => {
+        if (live)
+          setState({
+            username,
+            blocked: rows.some((r) => r.account.username === username),
+          });
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [username, enabled]);
+  const unblock = useCallback(async () => {
+    await moderationRepo.unblock(username);
+    setState({ username, blocked: false });
+    announceBlockChange({ username, blocked: false });
+  }, [username]);
+  return {
+    blocked: enabled && state?.username === username && state.blocked,
+    unblock,
+  };
 }
 
 export function useModeration() {

@@ -42,6 +42,10 @@ vi.mock("@/controllers/use-public-profile", async (importOriginal) => ({
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push, back, replace: vi.fn() }),
 }));
+const createChat = vi.fn();
+vi.mock("@/models/repositories/messages-repo", () => ({
+  messagesRepo: { create: (...a: unknown[]) => createChat(...a) },
+}));
 const fileReport = vi.fn();
 const blockAccount = vi.fn();
 const underReview = vi.fn();
@@ -300,8 +304,9 @@ describe("another account's profile", () => {
       "accent",
     );
     expect(screen.getByRole("button", { name: "Message" })).toBeInTheDocument();
-    // other designers keep the story ring
-    expect(container.querySelector('[data-kind="unseen"]')).not.toBeNull();
+    // no story is read for the profile, so no unseen-story ring is drawn
+    expect(container.querySelector('[data-kind="unseen"]')).toBeNull();
+    expect(container.querySelector('[data-kind="seen"]')).not.toBeNull();
   });
 
   it("Follow follows; Following asks the unfollow confirm first", async () => {
@@ -331,13 +336,24 @@ describe("another account's profile", () => {
     ).toBeInTheDocument();
   });
 
-  it("Message opens the conversation with them", async () => {
+  it("Message opens the chat with their account, not a bare inbox", async () => {
+    createChat.mockResolvedValue({ id: "conv-3" });
     setup(designer("atelier.zainab"));
     renderView("atelier.zainab");
     await userEvent.click(screen.getByRole("button", { name: "Message" }));
-    expect(push).toHaveBeenCalledWith(
-      "/dashboard/messages?with=atelier.zainab",
-    );
+    expect(createChat).toHaveBeenCalledWith({ members: ["acc-1"] });
+    expect(push).toHaveBeenCalledWith("/dashboard/messages/conv-3");
+  });
+
+  it("a Message that cannot open says so", async () => {
+    createChat.mockRejectedValue(new Error("x"));
+    setup(designer("atelier.zainab"));
+    renderView("atelier.zainab");
+    await userEvent.click(screen.getByRole("button", { name: "Message" }));
+    expect(
+      await screen.findByText("Couldn't open the chat"),
+    ).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
   });
 
   it("Follow is disabled while another tab's tiles load", async () => {

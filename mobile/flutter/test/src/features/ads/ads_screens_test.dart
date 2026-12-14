@@ -3,12 +3,14 @@ import 'dart:ui' show Offset, Size;
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/sample/sample_viewer.dart';
 import 'package:apparule/src/features/ads/data/ads_repository_fake.dart';
+import 'package:apparule/src/features/ads/data/iap_store.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' show EditableText, ListView;
+import 'package:material_ui/material_ui.dart'
+    show EditableText, ListView, Scrollable;
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../../helpers/boot_app.dart';
@@ -30,6 +32,7 @@ Future<AdsRepositoryFake> open(
   ViewerPersona persona = ViewerPersona.designer,
   SignedInViewer? viewer,
   List<Override> overrides = const <Override>[],
+  IapStore? iapStore,
 }) async {
   useWindow(tester, const Size(393, 852));
   final fake = ads ?? AdsRepositoryFake(viewer: persona.username);
@@ -43,6 +46,7 @@ Future<AdsRepositoryFake> open(
     reducedMotion: true,
     preferences: <String, Object>{'capture_guide_seen': true},
     adsRepository: fake,
+    iapStore: iapStore,
     earningsRepository: EarningsRepositoryFake(
       viewer: persona.username,
       resolveDelay: Duration.zero,
@@ -134,7 +138,12 @@ void main() {
       expect(find.text('If You End It'), findsOneWidget);
       expect(find.textContaining('Unspent ₦4,100 is refunded'), findsOneWidget);
       expect(find.text('You cannot restart an ended campaign'), findsOneWidget);
-      await tester.tap(find.text('End Campaign').last);
+      await tester.scrollUntilVisible(
+        find.text('End Campaign').first,
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('End Campaign').first);
       await tester.pumpAndSettle();
       expect(
         (await ads.campaign('cmp-adaora-mermaid')).status,

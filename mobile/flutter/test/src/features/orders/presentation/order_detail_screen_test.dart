@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/ui/accuracy_disclaimer.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
@@ -581,6 +582,37 @@ void main() {
       expect(find.textContaining('Got it — thanks!'), findsOneWidget);
     });
 
+    testWidgets('a sent message scrolls into view below a long order', (
+      tester,
+    ) async {
+      await bootToOrder(tester, 'req-apr-1018');
+      tester.view
+        ..devicePixelRatio = 3
+        ..physicalSize = const Size(1170, 1800);
+      addTearDown(tester.view.reset);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Any progress photos?');
+      await tester.pump();
+      await tester.tap(find.bySemanticsLabel('Send message'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Any progress photos?'), findsOneWidget);
+      final position = tester
+          .state<ScrollableState>(
+            find
+                .descendant(
+                  of: find.byType(ListView).first,
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          )
+          .position;
+      expect(position.maxScrollExtent, greaterThan(0));
+      expect(position.pixels, greaterThanOrEqualTo(position.maxScrollExtent));
+      await tester.pump(const Duration(milliseconds: 1600));
+      await tester.pumpAndSettle();
+    });
+
     testWidgets('a failed send keeps the text on stage with retry '
         '(D40, MI-18)', (tester) async {
       final repository = await bootToOrder(tester, 'req-apr-1042');
@@ -605,6 +637,28 @@ void main() {
       // Flush the MI-17 hold-back the successful send scheduled.
       await tester.pump(const Duration(milliseconds: 1600));
       await tester.pumpAndSettle();
+    });
+  });
+
+  group('a 429 on a thread message (#437)', () {
+    testWidgets('says to slow down and keeps the failed bubble', (
+      tester,
+    ) async {
+      final repository = await bootToOrder(tester, 'req-apr-1042');
+      repository.failNext = RateLimitedError('too many');
+
+      await tester.enterText(find.byType(TextField), 'One more thing');
+      await tester.pump();
+      await tester.tap(find.bySemanticsLabel('Send message'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'You’re sending messages too fast. Wait a moment and try again.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Couldn’t send — tap to retry'), findsOneWidget);
     });
   });
 

@@ -10,6 +10,14 @@ import type {
   Report,
 } from "@/models";
 
+/** A paged list with nothing more to load (what a controller's `more` answers at the end). */
+export const noMorePages = {
+  hasMore: false,
+  loadingMore: false,
+  loadMoreFailed: false,
+  loadMore: () => undefined,
+};
+
 export function daysAgo(days: number): string {
   return new Date(Date.now() - days * 86_400_000).toISOString();
 }

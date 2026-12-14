@@ -85,7 +85,10 @@ final Provider<List<ProfileTab>> profileTabsProvider =
       final reels = ref.watch(capabilityShownProvider(Capability.reels));
       return <ProfileTab>[
         for (final tab in ProfileTab.values)
-          if (tab != ProfileTab.shop && (tab != ProfileTab.reels || reels)) tab,
+          if (tab != ProfileTab.shop &&
+              tab != ProfileTab.saved &&
+              (tab != ProfileTab.reels || reels))
+            tab,
       ];
     });
 

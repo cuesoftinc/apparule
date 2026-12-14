@@ -22,8 +22,12 @@ abstract final class AppLayoutTokens {
   static const double barHeight = 60;
   static const double barItemWidth = 64;
   static const double barInset = 8;
+  static const double barPadRatioIos = 0.0273;
+  static const double barCapsuleRatioIos = 0.2156;
+  static const double barCapsuleHeightRatioIos = 0.833;
   static const double composerHeight = 52;
   static const int composerMaxLines = 5;
   static const double topBarHeight = 56;
+  static const double topBarInset = 8;
   static const double feedMaxWidth = 640;
 }

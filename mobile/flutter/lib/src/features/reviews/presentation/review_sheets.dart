@@ -1,14 +1,16 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/paged_children_view.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
-import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -53,8 +55,17 @@ class ReviewsList extends ConsumerWidget {
     final body = await showReplySheet(context);
     if (body == null) return;
     try {
-      await ref.read(reviewRepositoryProvider).reply(review.id, body);
-      ref.invalidate(reviewsProvider(scope));
+      final answered = await ref
+          .read(reviewRepositoryProvider)
+          .reply(review.id, body);
+      ref
+          .read(reviewsProvider(scope).notifier)
+          .mutate(
+            (items) => <Review>[
+              for (final r in items)
+                if (r.id == review.id) answered else r,
+            ],
+          );
     } on Object {
       if (context.mounted) {
         final messenger = ScaffoldMessenger.maybeOf(context);
@@ -69,42 +80,30 @@ class ReviewsList extends ConsumerWidget {
     }
   }
 
+  /// The most a long list takes of the sheet before it scrolls inside it.
+  static const double _listShare = 0.6;
+
+  /// Up to this many reviews with no page left show whole, with no scroll.
+  static const int _whole = 3;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final state = ref.watch(reviewsProvider(scope));
+    final rating = ref.watch(reviewSummaryProvider(scope));
     return switch (state) {
-      AsyncData(:final value) when value.items.isEmpty => Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s24),
-        child: Text(
-          l10n.reviewsEmpty,
-          textAlign: TextAlign.center,
-          style: context.appType.body.copyWith(
-            color: context.appColors.textSecondary,
+      AsyncData(:final value) when value.items.isEmpty && !value.hasMore =>
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s24),
+          child: Text(
+            l10n.reviewsEmpty,
+            textAlign: TextAlign.center,
+            style: context.appType.body.copyWith(
+              color: context.appColors.textSecondary,
+            ),
           ),
         ),
-      ),
-      AsyncData(:final value) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          RatingSummaryView(rating: value.summary),
-          const SizedBox(height: AppSpaceTokens.s12),
-          for (final review in value.items)
-            ReviewCard(
-              key: ValueKey<String>(review.id),
-              review: review,
-              designerName: designerName,
-              onReply: () => unawaited(_reply(context, ref, review)),
-              onReport: () => unawaited(
-                showReportSheet(
-                  context,
-                  ReportSubject(ReportSubjectKind.review, review.id),
-                ),
-              ),
-            ),
-        ],
-      ),
+      AsyncData(:final value) => _loaded(context, ref, value, rating),
       AsyncError() => Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
@@ -113,19 +112,73 @@ class ReviewsList extends ConsumerWidget {
           Button(
             label: l10n.reviewsRetry,
             kind: ButtonKind.secondary,
-            onPressed: () => ref.invalidate(reviewsProvider(scope)),
+            onPressed: () => ref
+              ..invalidate(reviewsProvider(scope))
+              ..invalidate(reviewSummaryProvider(scope)),
           ),
         ],
       ),
       _ => const Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          AppBone(height: 72),
+          RatingSummarySkeleton(),
+          SizedBox(height: AppSpaceTokens.s12),
           ReviewCardSkeleton(),
           ReviewCardSkeleton(),
         ],
       ),
     };
+  }
+
+  Widget _loaded(
+    BuildContext context,
+    WidgetRef ref,
+    PagedState<Review> page,
+    AsyncValue<RatingSummary> rating,
+  ) {
+    final notifier = ref.read(reviewsProvider(scope).notifier);
+    final children = <Widget>[
+      switch (rating) {
+        AsyncData(:final value) => RatingSummaryView(rating: value),
+        _ => const RatingSummarySkeleton(),
+      },
+      const SizedBox(height: AppSpaceTokens.s12),
+      for (final review in page.items)
+        ReviewCard(
+          key: ValueKey<String>(review.id),
+          review: review,
+          designerName: designerName,
+          onReply: () => unawaited(_reply(context, ref, review)),
+          onReport: () => unawaited(
+            showReportSheet(
+              context,
+              ReportSubject(ReportSubjectKind.review, review.id),
+            ),
+          ),
+        ),
+    ];
+    if (!page.hasMore && page.items.length <= _whole) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: children,
+      );
+    }
+    return SizedBox(
+      height: MediaQuery.sizeOf(context).height * _listShare,
+      child: PagedChildrenView<Review>(
+        state: page,
+        notifier: notifier,
+        skeleton: const ReviewCardSkeleton(),
+        padding: EdgeInsets.zero,
+        screenInsets: false,
+        onRefresh: () async {
+          ref.invalidate(reviewSummaryProvider(scope));
+          await notifier.refresh();
+        },
+        children: children,
+      ),
+    );
   }
 }
 
@@ -146,7 +199,7 @@ class ReviewsEntry extends ConsumerWidget {
     final l10n = context.l10n;
     final colors = context.appColors;
     final type = context.appType;
-    return switch (ref.watch(reviewsProvider(scope))) {
+    return switch (ref.watch(reviewSummaryProvider(scope))) {
       AsyncData(:final value) => Align(
         alignment: AlignmentDirectional.centerStart,
         child: AppTapArea(
@@ -164,22 +217,22 @@ class ReviewsEntry extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               spacing: AppSpaceTokens.s8,
               children: <Widget>[
-                if (value.summary.count > 0) ...<Widget>[
+                if (value.count > 0) ...<Widget>[
                   Icon(
                     Icons.star_rounded,
                     size: AppIconTokens.compact,
                     color: colors.stateTight,
                   ),
                   Text(
-                    value.summary.average.toStringAsFixed(1),
+                    value.average.toStringAsFixed(1),
                     key: const ValueKey<String>('reviews-average'),
                     style: type.bodyStrong.copyWith(color: colors.textPrimary),
                   ),
                 ],
                 Flexible(
                   child: Text(
-                    value.summary.count > 0
-                        ? '· ${l10n.reviewsCount(value.summary.count)}'
+                    value.count > 0
+                        ? '· ${l10n.reviewsCount(value.count)}'
                         : l10n.reviewsCount(0),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -192,12 +245,9 @@ class ReviewsEntry extends ConsumerWidget {
         ),
       ),
       AsyncError() => const SizedBox.shrink(),
-      _ => const Padding(
-        padding: EdgeInsets.symmetric(vertical: AppSpaceTokens.s12),
-        child: Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: AppBone(height: 16, width: 140),
-        ),
+      _ => Padding(
+        padding: const EdgeInsets.all(AppSpaceTokens.s12),
+        child: SkeletonText(style: type.body, width: 140),
       ),
     };
   }

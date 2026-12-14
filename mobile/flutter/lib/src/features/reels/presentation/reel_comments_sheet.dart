@@ -3,6 +3,8 @@ import 'dart:math' as math;
 
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
+import 'package:apparule/src/core/paging/paged_views.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
 import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
@@ -12,14 +14,11 @@ import 'package:apparule/src/core/ui/app_composer.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/comment_row.dart';
+import 'package:apparule/src/core/ui/docked_footer.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
-import 'package:apparule/src/core/ui/floating_bar_host.dart';
-import 'package:apparule/src/core/ui/floating_glass.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/quick_reactions.dart';
-import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
-import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
@@ -28,6 +27,7 @@ import 'package:apparule/src/features/feed/domain/comment.dart';
 import 'package:apparule/src/features/feed/presentation/comments_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/viewer_composer_avatar.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
+import 'package:apparule/src/features/safety/data/blocked_authors.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -157,23 +157,24 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
     }
   }
 
-  /// Posts the composer through `POST /posts/{id}/comments`; it clears only
-  /// after the server took it.
+  /// Posts the composer through `POST /posts/{id}/comments`: the row shows
+  /// and the composer clears at once, and the text returns if the send fails.
   Future<void> _send() async {
     if (_text.text.trim().isEmpty) return;
     final body = _text.text;
     // Replies to replies thread under the top-level parent.
     final parentId = _replyTo?.parentId ?? _replyTo?.id;
-    final ok = await runAction(
+    final sending = runAction(
       context,
       () => ref
           .read(commentsViewModelProvider(widget.reelId).notifier)
           .addComment(body, parentId: parentId),
     );
-    if (!ok || !mounted) return;
     _text.clear();
     setState(() => _replyTo = null);
     widget.onCommented?.call();
+    final ok = await sending;
+    if (!ok && mounted && _text.text.isEmpty) _text.text = body;
   }
 
   void _armReply(PostComment comment) {
@@ -199,8 +200,13 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
     final l10n = context.l10n;
     final ios = AppPlatform.resolve(context, widget.platform).isIos;
     final media = MediaQuery.of(context);
-    final state = ref.watch(commentsViewModelProvider(widget.reelId));
-    final comments = threadComments(state.value ?? const <PostComment>[]);
+    final state = commentPagesWithoutBlocked(
+      ref.watch(commentsViewModelProvider(widget.reelId)),
+      ref.watch(blockedAuthorsProvider),
+    );
+    final loaded = state.value;
+    final pages = loaded?.copyWith(items: threadComments(loaded.items));
+    final comments = pages?.items ?? const <PostComment>[];
     final author = ref.watch(reelDesignerProvider(widget.reelId)).value;
     final height = media.size.height * 0.85 < 605
         ? media.size.height * 0.85
@@ -318,7 +324,7 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
                           viewPadding: media.viewPadding.copyWith(bottom: 0),
                         )
                       : media,
-                  child: FloatingBarHost(
+                  child: DockedFooterHost(
                     body: Builder(
                       builder: (context) => switch (state) {
                         AsyncValue(hasValue: true) when comments.isEmpty =>
@@ -334,7 +340,7 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
                           ),
                         AsyncValue(hasValue: true) => _list(
                           context,
-                          comments,
+                          pages!,
                           author,
                         ),
                         AsyncError() => Center(
@@ -352,14 +358,15 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
                         _ => const _CommentsLoading(),
                       },
                     ),
-                    bar: Column(
+                    ground: colors.bgImmersive,
+                    footer: Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       spacing: AppSpaceTokens.s8,
                       children: <Widget>[
                         if (_replyTo case final replyTo?)
                           AppComposerReplyChip(
-                            variant: AppComposerVariant.onMedia,
+                            variant: AppComposerVariant.onImmersive,
                             label: l10n.commentsReplyingTo(
                               replyTo.author.username,
                             ),
@@ -367,28 +374,23 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
                             onCancel: () => setState(() => _replyTo = null),
                           ),
                         if (state.hasValue && comments.isNotEmpty)
-                          Align(
-                            child: FloatingGlass(
-                              media: true,
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: AppSpaceTokens.s8,
-                                ),
-                                child: QuickReactions(
-                                  reactions: _reactions,
-                                  emojiSize: AppIconTokens.sm,
-                                  onReact: (emoji) {
-                                    _text.text = '${_text.text}$emoji';
-                                    _text.selection = TextSelection.collapsed(
-                                      offset: _text.text.length,
-                                    );
-                                  },
-                                ),
-                              ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpaceTokens.s8,
+                            ),
+                            child: QuickReactions(
+                              reactions: _reactions,
+                              emojiSize: AppIconTokens.sm,
+                              onReact: (emoji) {
+                                _text.text = '${_text.text}$emoji';
+                                _text.selection = TextSelection.collapsed(
+                                  offset: _text.text.length,
+                                );
+                              },
                             ),
                           ),
                         AppComposer(
-                          variant: AppComposerVariant.onMedia,
+                          variant: AppComposerVariant.onImmersive,
                           controller: _text,
                           focusNode: _focus,
                           hint: l10n.reelsCommentsPlaceholder,
@@ -411,15 +413,18 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
 
   Widget _list(
     BuildContext context,
-    List<PostComment> comments,
+    PagedState<PostComment> pages,
     String? author,
   ) {
     final l10n = context.l10n;
-    return ListView.builder(
-      padding: appScrollPadding(context, EdgeInsets.zero),
-      itemCount: comments.length,
-      itemBuilder: (context, i) {
-        final comment = comments[i];
+    final notifier = commentsViewModelProvider(widget.reelId).notifier;
+    return PagedListView<PostComment>(
+      state: pages,
+      onRefresh: () => runAction(context, ref.read(notifier).refresh),
+      onLoadMore: () => unawaited(ref.read(notifier).loadMore()),
+      onRetry: () => unawaited(ref.read(notifier).retry()),
+      skeleton: const CommentRowSkeleton(),
+      itemBuilder: (context, comment, i) {
         final username = comment.author.username;
         return CommentRow(
           key: ValueKey<String>(comment.id),
@@ -455,9 +460,7 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
           onLike: () => unawaited(
             runAction(
               context,
-              () => ref
-                  .read(commentsViewModelProvider(widget.reelId).notifier)
-                  .toggleCommentLike(comment.id),
+              () => ref.read(notifier).toggleCommentLike(comment.id),
             ),
           ),
         );
@@ -498,45 +501,23 @@ class ReelCommentsPanelLoading extends StatelessWidget {
   }
 }
 
-/// Loading: three placeholder rows, a ring and two lines each.
+/// Loading: comment rows from the top, as many as the sheet holds.
 class _CommentsLoading extends StatelessWidget {
   const _CommentsLoading();
 
   @override
-  Widget build(BuildContext context) {
-    return const Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        spacing: AppSpaceTokens.s12,
-        children: <Widget>[_LoadingRow(), _LoadingRow(), _LoadingRow()],
-      ),
-    );
-  }
-}
-
-class _LoadingRow extends StatelessWidget {
-  const _LoadingRow();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.symmetric(horizontal: AppLayoutTokens.pageMargin),
-      child: Row(
-        children: <Widget>[
-          Skeleton.block(width: 44, height: 44, round: true),
-          SizedBox(width: AppSpaceTokens.s12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: AppSpaceTokens.s8,
-              children: <Widget>[
-                Skeleton.block(width: double.infinity, height: 12),
-                Skeleton.block(width: 140, height: 12),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => const SingleChildScrollView(
+    physics: NeverScrollableScrollPhysics(),
+    child: Column(
+      children: <Widget>[
+        CommentRowSkeleton(),
+        CommentRowSkeleton(),
+        CommentRowSkeleton(reply: true),
+        CommentRowSkeleton(),
+        CommentRowSkeleton(),
+        CommentRowSkeleton(),
+        CommentRowSkeleton(),
+      ],
+    ),
+  );
 }

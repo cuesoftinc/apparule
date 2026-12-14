@@ -29,6 +29,20 @@ vi.mock("@/models/repositories/reels-repo", () => ({
     unlikeComment: vi.fn(),
   },
 }));
+const notInterested = vi.fn();
+const undoNotInterested = vi.fn();
+vi.mock("@/models/repositories/posts-repo", async (original) => {
+  const actual =
+    await original<typeof import("@/models/repositories/posts-repo")>();
+  return {
+    ...actual,
+    postsRepo: {
+      ...actual.postsRepo,
+      notInterested: (...a: unknown[]) => notInterested(...a),
+      undoNotInterested: (...a: unknown[]) => undoNotInterested(...a),
+    },
+  };
+});
 const fileReport = vi.fn();
 vi.mock("@/models/repositories/moderation-repo", () => ({
   moderationRepo: {
@@ -42,6 +56,7 @@ vi.mock("@/auth/AuthContext", () => ({
   }),
 }));
 
+import { hiddenStore } from "@/lib/optimistic";
 import { ReelsScreen } from "./ReelsScreen";
 
 const reel = (id: string, title: string): Reel => ({
@@ -75,6 +90,7 @@ function mockWidth(kind: "wide" | "tablet" | "phone") {
 }
 
 beforeEach(() => {
+  hiddenStore.reset();
   list.mockReset().mockResolvedValue(three());
   like.mockReset().mockResolvedValue(undefined);
   repost.mockReset().mockResolvedValue({ reposted: true, repost_count: 97 });
@@ -298,6 +314,9 @@ describe("ReelsScreen actions", () => {
     render(<ReelsScreen />);
     await screen.findByRole("link", { name: /First Look/ });
     await userEvent.click(screen.getByRole("button", { name: "More" }));
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Report Reel" }),
+    );
     expect(
       screen.getByRole("dialog", { name: "Report Reel" }),
     ).toBeInTheDocument();
@@ -311,6 +330,27 @@ describe("ReelsScreen actions", () => {
         name: `Block ${fixtureReel.designer.display_name}`,
       }),
     ).toBeInTheDocument();
+  });
+
+  it("More offers Not Interested: the Reel leaves at once and Undo brings it back", async () => {
+    notInterested.mockReset().mockResolvedValue(undefined);
+    undoNotInterested.mockReset().mockResolvedValue(undefined);
+    render(<ReelsScreen />);
+    await screen.findByRole("link", { name: /First Look/ });
+    await userEvent.click(screen.getByRole("button", { name: "More" }));
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Not Interested" }),
+    );
+    expect(notInterested).toHaveBeenCalledWith("r1");
+    expect(
+      await screen.findByRole("link", { name: /Second Look/ }),
+    ).toBeVisible();
+    expect(screen.queryByRole("link", { name: /First Look/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(undoNotInterested).toHaveBeenCalledWith("r1");
+    expect(
+      await screen.findByRole("link", { name: /First Look/ }),
+    ).toBeVisible();
   });
 
   it("your own Reel has no More", async () => {

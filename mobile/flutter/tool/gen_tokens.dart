@@ -159,7 +159,10 @@ String _typeTokens(Map<String, dynamic> type) {
       ..writeln("    fontFamily: '${style['family']}',")
       ..writeln("    fontFamilyFallback: <String>['$_arabicFontFamily'],")
       ..writeln('    fontSize: $size,')
-      ..writeln('    fontWeight: FontWeight.w${style['weight']},')
+      ..writeln(
+        '    fontWeight: '
+        'FontWeight.w${style['weight-mobile'] ?? style['weight']},',
+      )
       ..writeln('    height: $line / $size,')
       ..writeln('    letterSpacing: 0,')
       ..writeln('    leadingDistribution: TextLeadingDistribution.even,')
@@ -267,7 +270,7 @@ void _writeWebCss(Map<String, dynamic> tokens) {
   // Lengths are px; counts, ratios, alphas and velocities are unitless.
   String unit(String token) =>
       RegExp(
-        r'(lines|saturation|alpha|velocity-min|scale)$',
+        r'(lines|saturation|alpha|preroll|flick-speed|scale|ratio-ios)$',
       ).hasMatch(token)
       ? ''
       : 'px';

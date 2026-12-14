@@ -1,18 +1,18 @@
 import 'dart:async' show unawaited;
 
+import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
+import 'package:apparule/src/core/paging/paged_views.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
-import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/person_row.dart';
+import 'package:apparule/src/core/ui/person_row_skeleton.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
-import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/toast.dart';
-import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/safety/data/safety_repository.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
@@ -47,7 +47,7 @@ class BlockedAccountsScreen extends ConsumerWidget {
       },
       body: Builder(
         builder: (context) => switch (state) {
-          AsyncData(:final value) when value.isEmpty => Center(
+          AsyncValue(:final value?) when value.items.isEmpty => Center(
             child: StateMessage(
               kind: StateMessageKind.empty,
               icon: AppIcons.block,
@@ -55,15 +55,21 @@ class BlockedAccountsScreen extends ConsumerWidget {
               body: l10n.blockedAccountsEmptyBody,
             ),
           ),
-          AsyncData(:final value) => ListView(
-            padding: appScrollPadding(
+          AsyncValue(:final value?) => PagedListView<BlockedAccount>(
+            state: value,
+            padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
+            skeleton: const _BlockedRowSkeleton(),
+            onRefresh: () => runAction(
               context,
-              const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
+              ref.read(blockedAccountsProvider.notifier).refresh,
             ),
-            children: <Widget>[
-              for (final account in value)
+            onLoadMore: () => unawaited(
+              ref.read(blockedAccountsProvider.notifier).loadMore(),
+            ),
+            onRetry: () =>
+                unawaited(ref.read(blockedAccountsProvider.notifier).retry()),
+            itemBuilder: (context, account, index) =>
                 _BlockedRow(key: ValueKey(account.username), account: account),
-            ],
           ),
           AsyncError() => Center(
             child: StateMessage(
@@ -75,19 +81,26 @@ class BlockedAccountsScreen extends ConsumerWidget {
               onAction: () => ref.invalidate(blockedAccountsProvider),
             ),
           ),
-          _ => SingleChildScrollView(
+          _ => ListView.builder(
             physics: const NeverScrollableScrollPhysics(),
-            child: Column(
-              children: <Widget>[
-                for (var i = 0; i < 6; i++)
-                  const SkeletonRow(kind: SkeletonRowKind.person),
-              ],
+            padding: appScrollPadding(
+              context,
+              const EdgeInsets.symmetric(vertical: AppSpaceTokens.s8),
             ),
+            itemBuilder: (context, index) => const _BlockedRowSkeleton(),
           ),
         },
       ),
     );
   }
+}
+
+/// The loading drawing of a [_BlockedRow]: the shared person row's.
+class _BlockedRowSkeleton extends StatelessWidget {
+  const _BlockedRowSkeleton();
+
+  @override
+  Widget build(BuildContext context) => const PersonRowSkeleton();
 }
 
 class _BlockedRow extends ConsumerStatefulWidget {
@@ -130,53 +143,20 @@ class _BlockedRowState extends ConsumerState<_BlockedRow> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final colors = context.appColors;
-    final type = context.appType;
     final account = widget.account;
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppLayoutTokens.pageMargin,
-        vertical: AppSpaceTokens.s12,
-      ),
-      child: Row(
-        spacing: AppSpaceTokens.s12,
-        children: <Widget>[
-          Avatar(
-            name: account.displayName,
-            image: seedMediaImageOrNull(account.avatarUrl),
-            hairline: true,
-          ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: AppSpaceTokens.s2,
-              children: <Widget>[
-                Text(
-                  account.displayName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: type.bodyStrong.copyWith(color: colors.textPrimary),
-                ),
-                Text(
-                  '@${account.username}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: type.caption.copyWith(color: colors.textSecondary),
-                ),
-              ],
-            ),
-          ),
-          // The face is 36; the tap area is the 48 touch target.
-          ButtonTouchTarget(
-            child: Button(
-              label: l10n.unblockAction,
-              kind: ButtonKind.secondary,
-              size: ButtonSize.sm,
-              loading: _working,
-              onPressed: _working ? null : () => unawaited(_unblock()),
-            ),
-          ),
-        ],
+    return PersonRow(
+      name: account.displayName,
+      meta: '@${account.username}',
+      image: seedMediaImageOrNull(account.avatarUrl),
+      // The face is 36; the tap area is the 48 touch target.
+      trailing: ButtonTouchTarget(
+        child: Button(
+          label: l10n.unblockAction,
+          kind: ButtonKind.secondary,
+          size: ButtonSize.sm,
+          loading: _working,
+          onPressed: _working ? null : () => unawaited(_unblock()),
+        ),
       ),
     );
   }

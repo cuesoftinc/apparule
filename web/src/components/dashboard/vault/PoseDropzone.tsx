@@ -13,6 +13,7 @@ import { useRef, useState } from "react";
 import type { CapturePose } from "@/controllers/use-capture";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { iconButtonClass } from "@/components/ui/IconButton";
 
 export const ACCEPT_IMAGES = "image/jpeg,image/png,image/webp";
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
@@ -39,6 +40,8 @@ export interface PoseDropzoneProps {
   failed: boolean;
   /** The failure is the file itself (type or size), so the tile names the rule; a retake asked for by the check does not. */
   fileRejected?: boolean;
+  /** The picked photo is too dark to measure, so the tile asks for another. */
+  tooDark?: boolean;
   disabled?: boolean;
   onFile: (file: File) => void;
   onRemove: () => void;
@@ -51,6 +54,7 @@ export function PoseDropzone({
   previewUrl,
   failed,
   fileRejected = failed,
+  tooDark = false,
   disabled = false,
   onFile,
   onRemove,
@@ -92,7 +96,7 @@ export function PoseDropzone({
           aria-label={t("Remove {label}", { label: label.toLowerCase() })}
           disabled={disabled}
           onClick={onRemove}
-          className="absolute end-2 top-2 grid size-9 cursor-pointer place-items-center rounded-pill bg-scrim/60 text-on-accent transition-colors duration-120 ease-standard hover:bg-scrim/80 active:bg-scrim disabled:cursor-not-allowed motion-reduce:transition-none"
+          className={iconButtonClass("sm", "scrim", "absolute end-2 top-2")}
         >
           <X size={18} aria-hidden />
         </Pressable>
@@ -143,7 +147,11 @@ export function PoseDropzone({
         <span className="text-caption text-text-2">{t("Drop to upload")}</span>
       ) : (
         <>
-          {failed && fileRejected ? (
+          {failed && tooDark ? (
+            <span role="alert" className="text-caption text-error">
+              {t("Too dark — move to brighter light")}
+            </span>
+          ) : failed && fileRejected ? (
             <span role="alert" className="text-caption text-error">
               {IMAGE_RULE}
             </span>
@@ -160,7 +168,7 @@ export function PoseDropzone({
             onClick={() => inputRef.current?.click()}
             className="mt-2"
           >
-            {t("Choose File")}
+            {tooDark ? t("Use another photo") : t("Choose File")}
           </Button>
         </>
       )}

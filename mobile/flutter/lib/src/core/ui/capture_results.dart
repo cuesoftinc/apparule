@@ -4,7 +4,9 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/accuracy_disclaimer.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// CaptureResults — the Figma `CaptureResults` set (65:612, single
@@ -108,9 +110,10 @@ class CaptureResults extends StatelessWidget {
               ),
             ),
             const SizedBox(width: AppSpaceTokens.s8),
-            Button(
-              label: context.l10n.vaultRetake,
-              kind: ButtonKind.secondary,
+            AppIconButton(
+              icon: AppIcons.camera,
+              semanticLabel: context.l10n.vaultRetake,
+              size: AppIconButtonSize.l,
               onPressed: saving ? null : onRetake,
             ),
           ],

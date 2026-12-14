@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
@@ -6,6 +7,7 @@ import 'package:apparule/src/features/feed/domain/feed_item.dart';
 import 'package:apparule/src/features/feed/presentation/curated_feed_view_model.dart';
 import 'package:apparule/src/features/profile/data/notification_repository.dart';
 import 'package:apparule/src/features/profile/presentation/notifications_view_model.dart';
+import 'package:apparule/src/features/safety/data/blocked_authors.dart';
 import 'package:apparule/src/features/stories/domain/story.dart';
 import 'package:apparule/src/features/stories/presentation/story_providers.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -13,8 +15,39 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'home_feed_list_view_model.g.dart';
 
 /// What the Home list renders: the cards loaded so far and whether another
-/// page may exist.
-typedef HomeFeedPages = ({List<FeedItem> items, bool hasMore});
+/// page may exist (the cursor is the next page's number).
+typedef HomeFeedPages = PagedState<FeedItem>;
+
+/// [feed] without the cards of the accounts this phone blocked (their posts,
+/// Reels and what they reposted), at once, whatever the re-read has reached.
+AsyncValue<HomeFeedPages> homeFeedWithoutBlocked(
+  AsyncValue<HomeFeedPages> feed,
+  Set<String> hidden, {
+  Set<String> deleted = const <String>{},
+}) => withoutBlocked<HomeFeedPages>(
+  feed,
+  hidden,
+  (pages, blocked) => pages.copyWith(
+    items: <FeedItem>[
+      for (final item in pages.items)
+        if (!switch (item) {
+          FeedPostItem(:final post) =>
+            blocked(post.designer.username) || deleted.contains(post.id),
+          FeedReelItem(:final reel) => blocked(reel.designer),
+          _ => false,
+        })
+          item,
+    ],
+  ),
+);
+
+/// What makes two cards the same one when a page repeats a card (sponsored
+/// cards have none: each serve is its own).
+String? _key(FeedItem item) => switch (item) {
+  FeedPostItem(:final post) => 'post:${post.id}',
+  FeedReelItem(:final reel) => 'reel:${reel.id}',
+  FeedSponsoredItem() => null,
+};
 
 /// The Home list of one tab (Following or For You): pages of cards from the
 /// [FeedRepository], each page appended as the list nears its end. Engagement
@@ -35,7 +68,10 @@ class HomeFeedList extends _$HomeFeedList {
       items.addAll(_shown(chunk));
       hasMore = chunk.isNotEmpty;
     }
-    return (items: items, hasMore: hasMore);
+    return PagedState<FeedItem>(
+      items: items,
+      nextCursor: hasMore ? '$_loadedPages' : null,
+    );
   }
 
   List<FeedItem> _shown(List<FeedItem> chunk) {
@@ -55,16 +91,51 @@ class HomeFeedList extends _$HomeFeedList {
         : repository.forYou(page: page);
   }
 
-  /// Appends the next page; a no-op while one loads or when none is left.
+  /// Appends the next page; a no-op while one loads, after the last, and
+  /// while a failed one waits for [retry].
   Future<void> loadMore() async {
     final current = state.value;
-    if (current == null || !current.hasMore || state.isLoading) return;
-    final chunk = await _fetch(_loadedPages);
+    if (current == null ||
+        !current.hasMore ||
+        current.loadingMore ||
+        current.loadMoreError != null) {
+      return;
+    }
+    state = AsyncData(current.copyWith(loadingMore: true));
+    final List<FeedItem> chunk;
+    try {
+      chunk = await _fetch(_loadedPages);
+    } on Object catch (error) {
+      state = AsyncData(
+        (state.value ?? current).copyWith(
+          loadingMore: false,
+          loadMoreError: error,
+        ),
+      );
+      return;
+    }
     _loadedPages += 1;
-    state = AsyncData((
-      items: <FeedItem>[...current.items, ..._shown(chunk)],
-      hasMore: chunk.isNotEmpty,
-    ));
+    final latest = state.value ?? current;
+    final seen = <String>{for (final item in latest.items) ?_key(item)};
+    state = AsyncData(
+      latest.copyWith(
+        items: <FeedItem>[
+          ...latest.items,
+          for (final item in _shown(chunk))
+            if (_key(item) == null || seen.add(_key(item)!)) item,
+        ],
+        nextCursor: chunk.isNotEmpty ? '$_loadedPages' : null,
+        loadingMore: false,
+      ),
+    );
+  }
+
+  /// Tries the page that failed again.
+  Future<void> retry() async {
+    final current = state.value;
+    if (current == null) return;
+    state = AsyncData(current.copyWith(loadMoreError: null));
+    await loadMore();
   }
 
   /// Pull to refresh: back to the first page.
@@ -101,6 +172,8 @@ Future<Campaign> feedAdCampaign(Ref ref, String id) =>
 @riverpod
 Future<bool> homeUnreadNotifications(Ref ref) async {
   final live = ref.watch(capabilityShownProvider(Capability.live));
-  final all = await ref.watch(notificationRepositoryProvider).notifications();
+  final all =
+      (await ref.watch(notificationRepositoryProvider).notificationsPage())
+          .items;
   return all.any((n) => n.unread && notificationShown(n.kind, live: live));
 }

@@ -26,6 +26,8 @@ import { useOrder } from "@/controllers/use-orders";
 import { useBlockedAccounts } from "@/controllers/use-moderation";
 import { useThread, type OutgoingMessage } from "@/controllers/use-thread";
 import { quoteFor } from "@/lib/thread-quote";
+import { slowDownMessage } from "@/lib/slow-down";
+import { useToasts } from "../toast-context";
 import { Avatar } from "@/components/ui/Avatar";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { MenuItem, Popover } from "@/components/ui/Popover";
@@ -33,14 +35,16 @@ import { RequestCard } from "@/components/ui/RequestCard";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { ThreadBubble } from "@/components/ui/ThreadBubble";
 import { Composer } from "@/components/ui/Composer";
-import { PaneError } from "@/components/dashboard/settings/PaneParts";
-import { OrderPaneNoAccess } from "./OrderPane";
+import { OrderPaneNoAccess, OrderPaneNotFound } from "./OrderPane";
 import { Bone } from "@/components/ui/Skeleton";
+import { CardBone } from "./OrdersSkeletons";
+import { PagedFooter } from "@/components/ui/PagedFooter";
 import { TrackingTimeline, TrackingTimelineSkeleton } from "./TrackingTimeline";
 import { useViewerRole } from "./order-pane-data";
 import { canOpenDispute } from "./orders-copy";
 import { useT } from "@/i18n/I18nProvider";
 import { N_, tNow } from "@/i18n/marker";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 const EVENT_NOTE: Record<string, string> = {
   quoted: N_("Quote sent"),
@@ -71,6 +75,15 @@ function Pill({ children }: { children: string }) {
   );
 }
 
+function ThreadRowsSkeleton() {
+  return (
+    <div aria-hidden="true" className="flex flex-col gap-4 pt-4">
+      <Bone className="h-12 w-[55%] rounded-2xl" />
+      <Bone className="h-10 w-[40%] self-end rounded-2xl" />
+    </div>
+  );
+}
+
 function ThreadSkeleton() {
   const t = useT();
   return (
@@ -78,12 +91,14 @@ function ThreadSkeleton() {
       role="status"
       aria-busy="true"
       aria-label={t("Loading")}
-      className="flex flex-col gap-4 px-page pt-4"
+      className="flex flex-col gap-3"
     >
-      <Bone className="h-3 w-16 self-center rounded-pill" />
-      <Bone className="h-12 w-[55%] rounded-2xl" />
+      <Bone className="h-6 w-20 self-center rounded-pill" />
+      <div className="flex items-end gap-2">
+        <Bone className="size-8 shrink-0 rounded-pill" />
+        <Bone className="h-12 w-[40%] rounded-2xl" />
+      </div>
       <Bone className="h-10 w-[40%] self-end rounded-2xl" />
-      <Bone className="h-12 w-[50%] rounded-2xl" />
     </div>
   );
 }
@@ -92,10 +107,14 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
   const t = useT();
   const { barProps } = useHideOnScroll({ below: 744 });
   const router = useRouter();
+  const { showToast } = useToasts();
   const detail = useOrder(orderId);
   const order = detail.order;
   const { role, viewerPartyId, counterparty } = useViewerRole(order);
-  const thread = useThread(orderId, viewerPartyId);
+  const thread = useThread(orderId, viewerPartyId, (error) => {
+    const message = slowDownMessage(error, "messages");
+    if (message) showToast({ kind: "error", message });
+  });
   const blocks = useBlockedAccounts();
   // The pair the viewer blocked: the API refuses a photo on the thread (403),
   // so the composer is drawn closed with the reason, as a blocked chat is.
@@ -130,6 +149,14 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
   }, [count, thread.loading]);
 
   const toOrder = () => router.push(`/dashboard/orders/${orderId}`);
+  if (detail.notFound) {
+    return (
+      <OrderPaneNotFound
+        title={t("Order")}
+        onBack={() => router.push("/dashboard/orders")}
+      />
+    );
+  }
   if (detail.noAccess) {
     return (
       <OrderPaneNoAccess
@@ -195,17 +222,24 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
                 : order.customer.avatar_url
             }
           />
-        ) : null}
-        <div className="flex min-w-0 flex-1 flex-col pb-0.5 md:flex-row md:items-baseline md:gap-2 md:pb-0">
-          <h2 className="truncate text-body font-semibold leading-5 text-text md:shrink-0 md:font-display md:text-title md:leading-[26px]">
-            {counterparty || t("Order thread")}
-          </h2>
-          {order ? (
+        ) : (
+          <Bone className="size-8 shrink-0 rounded-pill" />
+        )}
+        {order ? (
+          <div className="flex min-w-0 flex-1 flex-col pb-0.5 md:flex-row md:items-baseline md:gap-2 md:pb-0">
+            <h2 className="truncate text-body font-semibold leading-5 text-text md:shrink-0 md:font-display md:text-title md:leading-[26px]">
+              {counterparty || t("Order thread")}
+            </h2>
             <p className="truncate text-micro text-text-2 md:text-body">
               {t("Order")} {order.order_number}
             </p>
-          ) : null}
-        </div>
+          </div>
+        ) : (
+          <div className="flex min-w-0 flex-1 items-center md:h-[26px]">
+            <h2 className="sr-only">{t("Order thread")}</h2>
+            <Bone className="h-3.5 w-28 rounded-pill" />
+          </div>
+        )}
         <Popover
           trigger={
             <IconButton
@@ -245,6 +279,10 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
               className="max-w-[361px] md:max-w-none"
             />
           </div>
+        ) : detail.loading ? (
+          <div className="md:-mx-4">
+            <CardBone widths={["w-[128px]", "w-[86px]", "w-[56px]"]} />
+          </div>
         ) : null}
         {thread.loading || (detail.loading && !order) ? (
           <>
@@ -256,7 +294,8 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
             ) : null}
           </>
         ) : failed ? (
-          <PaneError
+          <ErrorState
+            fill
             title={t("Couldn't load messages")}
             onRetry={() => {
               thread.reload();
@@ -338,6 +377,15 @@ export function OrderThreadPane({ orderId }: { orderId: string }) {
                 </Fragment>
               );
             })}
+            <PagedFooter
+              hasMore={thread.more.hasMore}
+              loading={thread.more.loadingMore}
+              failed={thread.more.loadMoreFailed}
+              onLoadMore={thread.more.loadMore}
+              count={thread.messages.length}
+              skeleton={<ThreadRowsSkeleton />}
+              testId="order-thread-footer"
+            />
             {order?.shipping?.tracking_number ? (
               <div className="flex flex-col gap-3 rounded-2xl bg-raised py-4 md:px-page">
                 <Pill>{tNow("Tracking")}</Pill>

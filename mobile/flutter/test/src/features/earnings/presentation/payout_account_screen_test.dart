@@ -7,9 +7,9 @@ import 'package:apparule/src/features/earnings/presentation/payout_account_scree
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../helpers/button_state.dart';
 import '../../../../helpers/pump_app.dart';
 import '../../../../helpers/screen_variants.dart';
+import '../../../../helpers/top_bar_action.dart';
 
 /// Where the profile's country leaves payouts: [answer] is served, or a
 /// throw once when [fails].
@@ -56,7 +56,7 @@ void main() {
   void expectNoForm() {
     expect(find.byType(AppSelectField), findsNothing);
     expect(find.byType(TextField), findsNothing);
-    expect(find.text('Save Payout Account'), findsNothing);
+    expect(topBarAction('Save Payout Account'), findsNothing);
   }
 
   testWidgets('a profile with no country asks for it instead of offering a '
@@ -205,14 +205,14 @@ void main() {
     tester,
   ) async {
     await pump(tester);
-    expect(buttonEnabled(tester, 'Save Payout Account'), isFalse);
+    expect(topBarActionEnabled(tester, 'Save Payout Account'), isFalse);
 
     await pickGtBank(tester);
     await tester.enterText(find.byType(TextField), '0123456789');
     await tester.pumpAndSettle();
 
     expect(find.text('Account name matches your profile'), findsOneWidget);
-    expect(buttonEnabled(tester, 'Save Payout Account'), isTrue);
+    expect(topBarActionEnabled(tester, 'Save Payout Account'), isTrue);
   });
 
   testWidgets('an unresolvable account shows the failed state with Retry', (
@@ -225,7 +225,7 @@ void main() {
 
     expect(find.text('We couldn’t verify that account'), findsOneWidget);
     expect(find.widgetWithText(Button, 'Retry Verification'), findsOneWidget);
-    expect(buttonEnabled(tester, 'Save Payout Account'), isFalse);
+    expect(topBarActionEnabled(tester, 'Save Payout Account'), isFalse);
   });
 
   void expectOnlyUnavailable(WidgetTester tester) {
@@ -243,7 +243,7 @@ void main() {
     expect(find.textContaining('Paystack'), findsNothing);
     expect(find.text('Checking with your bank…'), findsNothing);
     expect(find.text('Retry Verification'), findsNothing);
-    expect(find.text('Save Payout Account'), findsNothing);
+    expect(topBarAction('Save Payout Account'), findsNothing);
   }
 
   testWidgets('opened by its address, an account the API never pays sees '

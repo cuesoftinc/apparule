@@ -3,14 +3,14 @@
 // Reel Creator details (Figma "New Reel", its Loading, Error and No Access
 // frames): the trim bar, the cover, the caption, the tagged look with its
 // price, the rules note and Post Reel. Designers only.
-import { CircleAlert } from "@/components/icons";
+import { CircleAlert, Lock } from "@/components/icons";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { currencySymbol, formatMoney } from "@/lib/format";
 import type { OwnLook } from "@/controllers/use-own-looks";
 import { CoverPicker } from "./CoverPicker";
-import { CreatorDialog } from "./CreatorDialog";
-import { CreatorState } from "./CreatorState";
+import { Sheet } from "@/components/ui/Sheet";
+import { EmptyState } from "@/components/ui/EmptyState";
 import {
   DialogField,
   TextAreaField,
@@ -67,29 +67,33 @@ export function ReelDetailsDialog({
 
   if (!designer) {
     return (
-      <CreatorDialog
+      <Sheet
+        centered
+        bare
         open
         onOpenChange={close}
         title={t("New Reel")}
         testId="reel-details"
       >
-        <CreatorState
-          kind="locked"
-          state="reel-no-access"
-          className="py-12"
+        <EmptyState
+          context="notice"
+          role="status"
+          icon={Lock}
           title={t("Reels are for designers")}
-          body={t("Become a designer to post Reels and tag your looks.")}
-          actionLabel={t("Become a Designer")}
-          actionHref="/dashboard/designer/onboarding"
-          onAction={onBecomeDesigner}
+          line={t("Become a designer to post Reels and tag your looks.")}
+          ctaLabel={t("Become a Designer")}
+          ctaHref="/dashboard/designer/onboarding"
+          onCta={onBecomeDesigner}
         />
-      </CreatorDialog>
+      </Sheet>
     );
   }
 
   if (loading) {
     return (
-      <CreatorDialog
+      <Sheet
+        centered
+        bare
         open
         onOpenChange={close}
         title={t("New Reel")}
@@ -110,14 +114,16 @@ export function ReelDetailsDialog({
           <Skeleton kind="line" className="mx-auto h-3! w-20! rounded-pill!" />
           <Skeleton kind="line" className="h-[50px]! rounded-card!" />
         </div>
-      </CreatorDialog>
+      </Sheet>
     );
   }
 
   const kept = trim.endMs - trim.startMs;
   const tooShort = kept < LIMITS.reel.minMs;
   return (
-    <CreatorDialog
+    <Sheet
+      centered
+      bare
       open
       onOpenChange={close}
       title={t("New Reel")}
@@ -212,7 +218,7 @@ export function ReelDetailsDialog({
           </div>
         </div>
       </div>
-    </CreatorDialog>
+    </Sheet>
   );
 }
 

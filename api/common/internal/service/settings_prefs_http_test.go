@@ -11,7 +11,7 @@ func TestSettingsSwitchesAreSavedOnTheAccount(t *testing.T) {
 	if prefs["new_followers"] != true || prefs["email_digest"] != false || prefs["fresh_outfits"] != true {
 		t.Fatalf("defaults of an account that never opened Settings: %v", prefs)
 	}
-	if priv := me["privacy_prefs"].(map[string]any); priv["ai_processing"] != true || priv["nearby_recommendations"] != true {
+	if priv := me["privacy_prefs"].(map[string]any); priv["nearby_recommendations"] != true || priv["model_training"] != false || priv["share_links"] != false || priv["ai_processing"] != nil {
 		t.Fatalf("privacy defaults: %v", priv)
 	}
 
@@ -29,11 +29,20 @@ func TestSettingsSwitchesAreSavedOnTheAccount(t *testing.T) {
 			t.Fatalf("%s reads %v after a save: %v", k, prefs[k], prefs)
 		}
 	}
-	if priv := again["privacy_prefs"].(map[string]any); priv["nearby_recommendations"] != false || priv["ai_processing"] != true {
+	if priv := again["privacy_prefs"].(map[string]any); priv["nearby_recommendations"] != false || priv["ai_processing"] != nil {
 		t.Fatalf("privacy after a save: %v", priv)
 	}
 	if bad := e.call(t, kiki, "PATCH", "/api/v1/me", map[string]any{"privacy_prefs": map[string]bool{"sell_data": true}}); bad.Status != 422 {
 		t.Fatalf("an unknown privacy switch: %d", bad.Status)
+	}
+	// The retired photo-processing switch is still accepted from older app builds and stores nothing.
+	if old := e.call(t, kiki, "PATCH", "/api/v1/me", map[string]any{"privacy_prefs": map[string]bool{"ai_processing": false}}); old.Status != 200 {
+		t.Fatalf("a legacy ai_processing key: %d %s", old.Status, old.Raw)
+	} else if priv := old.json(t)["privacy_prefs"].(map[string]any); priv["ai_processing"] != nil || priv["nearby_recommendations"] != false {
+		t.Fatalf("privacy after a legacy key: %v", priv)
+	}
+	if n := e.scalar(t, `SELECT count(*) FROM account WHERE privacy_prefs ? 'ai_processing'`); n != 0 {
+		t.Fatalf("%d accounts store ai_processing", n)
 	}
 
 	count := func() int {

@@ -36,12 +36,16 @@ export const profilesRepo = {
     ),
 
   /** GET /api/v1/profiles/{username}/followers — UserRow sheet (MI-7). */
-  followers: (username: string) =>
-    apiFetch<Page<UserSummary>>(`/v1/profiles/${username}/followers`),
+  followers: (username: string, cursor?: string) =>
+    apiFetch<Page<UserSummary>>(
+      `/v1/profiles/${username}/followers${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
+    ),
 
   /** GET /api/v1/profiles/{username}/following */
-  following: (username: string) =>
-    apiFetch<Page<UserSummary>>(`/v1/profiles/${username}/following`),
+  following: (username: string, cursor?: string) =>
+    apiFetch<Page<UserSummary>>(
+      `/v1/profiles/${username}/following${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
+    ),
 
   /** GET /api/v1/me/saved — the viewer's saved looks (B6 saved tab). */
   saved: (cursor?: string) =>

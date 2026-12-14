@@ -194,35 +194,56 @@ String _local(
   String Function() english,
 ) => FormatLocale.isEnglish
     ? english()
-    : FormatLocale.dated((tag) => pattern(tag).format(at), english);
+    : FormatLocale.dated((tag) => pattern(tag).format(at.toLocal()), english);
 
 /// `22 May` (web `formatDateUtc` parity — the ≥30d fallback).
-String formatDayMonth(DateTime at) =>
-    _local(DateFormat.MMMd, at, () => '${at.day} ${_months[at.month - 1]}');
+String formatDayMonth(DateTime at) {
+  final local = at.toLocal();
+  return _local(
+    DateFormat.MMMd,
+    local,
+    () => '${local.day} ${_months[local.month - 1]}',
+  );
+}
 
 /// `13:58` — wall-clock stamp (per-bubble thread times, web
 /// `formatTimeUtc` parity).
-String formatClock(DateTime at) => _local(DateFormat.Hm, at, () {
-  String pad(int n) => n.toString().padLeft(2, '0');
-  return '${pad(at.hour)}:${pad(at.minute)}';
-});
+String formatClock(DateTime at) {
+  final local = at.toLocal();
+  return _local(DateFormat.Hm, local, () {
+    String pad(int n) => n.toString().padLeft(2, '0');
+    return '${pad(local.hour)}:${pad(local.minute)}';
+  });
+}
 
 /// `Jul 10, 09:14` — timeline / older thread stamps (web
 /// `formatDateTimeUtc` parity).
-String formatDateClock(DateTime at) => FormatLocale.isEnglish
-    ? '${_months[at.month - 1]} ${at.day}, ${formatClock(at)}'
-    : '${formatMonthDay(at)}, ${formatClock(at)}';
+String formatDateClock(DateTime at) {
+  final local = at.toLocal();
+  return FormatLocale.isEnglish
+      ? '${_months[local.month - 1]} ${local.day}, ${formatClock(local)}'
+      : '${formatMonthDay(local)}, ${formatClock(local)}';
+}
 
 /// `Jul 12, 2026` — the C5 snapshot-picker date idiom.
-String formatMonthDayYear(DateTime at) => _local(
-  DateFormat.yMMMd,
-  at,
-  () => '${_months[at.month - 1]} ${at.day}, ${at.year}',
-);
+String formatMonthDayYear(DateTime at) {
+  final local = at.toLocal();
+  return _local(
+    DateFormat.yMMMd,
+    local,
+    () => '${_months[local.month - 1]} ${local.day}, ${local.year}',
+  );
+}
 
 /// `Jul 16` — the C14 ledger meta idiom (canvas 267:8613 dates).
-String formatMonthDay(DateTime at) =>
-    _local(DateFormat.MMMd, at, () => '${_months[at.month - 1]} ${at.day}');
+String formatMonthDay(DateTime at) {
+  final local = at.toLocal();
+  return _local(
+    DateFormat.MMMd,
+    local,
+    () => '${_months[local.month - 1]} ${local.day}',
+  );
+}
 
 const List<String> _weekdays = <String>[
   'Mon',
@@ -236,7 +257,8 @@ const List<String> _weekdays = <String>[
 
 /// `Sat 5 Dec · 7 PM` — the Live Tile date chip; minutes only when not on
 /// the hour (`7:30 PM`).
-String formatEventStamp(DateTime at) {
+String formatEventStamp(DateTime instant) {
+  final at = instant.toLocal();
   if (!FormatLocale.isEnglish) {
     return FormatLocale.dated(
       (tag) =>

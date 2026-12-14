@@ -5,6 +5,7 @@
 // the Primary and Requests segments, then the rows or the state: loading
 // skeleton, empty, error. The Requests folder opens with the "Keep payments
 // in Apparule" banner row.
+import { TabList } from "@/components/ui/TabList";
 import { IconButton } from "@/components/ui/IconButton";
 import { BareInput } from "@/components/ui/Input";
 import clsx from "clsx";
@@ -22,6 +23,7 @@ import { useRouter } from "next/navigation";
 import type { InboxItem } from "@/models";
 import type { InboxFolder } from "@/models/repositories/messages-repo";
 import { Button } from "@/components/ui/Button";
+import { PagedFooter } from "@/components/ui/PagedFooter";
 import { SearchClearButton } from "@/components/ui/SearchClearButton";
 import { ConversationRow, ConversationRowSkeleton } from "./ConversationRow";
 import { MESSAGES_FRAME } from "./messages-frame";
@@ -35,6 +37,8 @@ export interface InboxPaneProps {
   loading: boolean;
   error: boolean;
   hasMore: boolean;
+  loadingMore?: boolean;
+  loadMoreFailed?: boolean;
   requestsUnread: boolean;
   query: string;
   onQuery: (q: string) => void;
@@ -133,6 +137,8 @@ export function InboxPane({
   loading,
   error,
   hasMore,
+  loadingMore = false,
+  loadMoreFailed = false,
   requestsUnread,
   query,
   onQuery,
@@ -215,30 +221,26 @@ export function InboxPane({
                 <SlidersHorizontal size={20} aria-hidden />
               </IconButton>
             </div>
-            <div
-              role="tablist"
-              aria-label={t("Folder")}
-              className="-ms-1 flex h-11 items-center"
-            >
-              {(["primary", "requests"] as const).map((f) => (
-                <span key={f} className="flex h-11 items-center px-1">
-                  <Button
-                    kind={folder === f ? "secondary" : "secondary"}
-                    size="sm"
-                    type="button"
-                    role="tab"
-                    aria-selected={folder === f}
-                    onClick={() => onFolder(f)}
-                    className="gap-1.5"
-                  >
-                    {f === "primary" ? t("Primary") : t("Requests")}
-                    {f === "requests" && requestsUnread && folder !== f ? (
-                      <UnreadDot className="size-1.5" />
-                    ) : null}
-                  </Button>
-                </span>
-              ))}
-            </div>
+            <TabList
+              label={t("Folder")}
+              value={folder}
+              onChange={onFolder}
+              className="-ms-2.5 gap-1"
+              tabs={[
+                { key: "primary", label: t("Primary") },
+                {
+                  key: "requests",
+                  label: (
+                    <>
+                      {t("Requests")}
+                      {requestsUnread && folder !== "requests" ? (
+                        <UnreadDot className="size-1.5" />
+                      ) : null}
+                    </>
+                  ),
+                },
+              ]}
+            />
           </div>
           <div
             data-inbox-body=""
@@ -329,13 +331,21 @@ export function InboxPane({
                     ))}
                   </ul>
                 )}
-                {hasMore ? (
-                  <div className="flex justify-center p-3">
-                    <Button kind="secondary" size="sm" onClick={onLoadMore}>
-                      {t("Show More")}
-                    </Button>
-                  </div>
-                ) : null}
+                <PagedFooter
+                  hasMore={hasMore}
+                  loading={loadingMore}
+                  failed={loadMoreFailed}
+                  onLoadMore={onLoadMore}
+                  count={items.length}
+                  skeleton={
+                    <>
+                      <ConversationRowSkeleton />
+                      <ConversationRowSkeleton />
+                      <ConversationRowSkeleton />
+                    </>
+                  }
+                  testId="inbox-footer"
+                />
               </>
             )}
           </div>

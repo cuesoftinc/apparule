@@ -40,7 +40,7 @@ final class AgeConsentViewModelProvider
 }
 
 String _$ageConsentViewModelHash() =>
-    r'010127c417574acdef747659deabe8968410f610';
+    r'a98892849f5c28420b0f57a86e481725dd4ed2d4';
 
 /// The age step's ViewModel (1:1 with `AgeConsentScreen`): idle → loading →
 /// idle/error around the answer being recorded.

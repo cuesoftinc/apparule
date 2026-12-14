@@ -3,11 +3,13 @@
 // My Events (R23): the host's drafts, published and past events as 3:4
 // cards, with create, edit, publish and cancel within reach. Organiser and
 // designer accounts aged 18 and over.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { CalendarPlus, Lock } from "@/components/icons";
 import { useMemo, useState } from "react";
 import { AdsHeaderAction } from "@/components/ads/AdsHeader";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { Chip } from "@/components/ui/Chip";
+import { PagedFooter } from "@/components/ui/PagedFooter";
 import { useAuth } from "@/auth/AuthContext";
 import { AppPage, PageToolbar } from "@/components/dashboard/page-scaffold";
 import { hostingAccess } from "@/controllers/use-events";
@@ -17,7 +19,7 @@ import {
   type MyEventsTab,
 } from "@/controllers/use-tickets";
 import type { EventItem } from "@/models/entities/live";
-import { LiveState, LivePageHeader, LIVE_PHONE_COLUMN } from "./live-page";
+import { LiveState, LIVE_PHONE_COLUMN } from "./live-page";
 import { TileGrid } from "./live-parts";
 import {
   EventCardWithActions,
@@ -135,7 +137,7 @@ export function MyEventsScreen() {
           data-state="denied"
           className="flex flex-1 flex-col"
         >
-          <LivePageHeader
+          <PageHeader
             title={t("My Events")}
             back={{ label: N_("Back to events"), href: HOME }}
           />
@@ -170,7 +172,7 @@ export function MyEventsScreen() {
         data-state={status}
         className="flex min-h-0 flex-1 flex-col"
       >
-        <LivePageHeader
+        <PageHeader
           title={t("My Events")}
           back={{ label: N_("Back to events"), href: HOME }}
           action={host}
@@ -257,6 +259,22 @@ export function MyEventsScreen() {
                 </div>
               ))}
             </TileGrid>
+          ) : null}
+          {status === "ready" ? (
+            <PagedFooter
+              hasMore={mine.more.hasMore}
+              loading={mine.more.loadingMore}
+              failed={mine.more.loadMoreFailed}
+              onLoadMore={mine.more.loadMore}
+              count={rows.length}
+              skeleton={
+                <TileGrid label={t("Loading")}>
+                  <EventCardWithActionsSkeleton />
+                  <EventCardWithActionsSkeleton />
+                </TileGrid>
+              }
+              testId="my-events-footer"
+            />
           ) : null}
           {mine.failure ? (
             <p role="alert" className="mt-4 text-caption text-error">

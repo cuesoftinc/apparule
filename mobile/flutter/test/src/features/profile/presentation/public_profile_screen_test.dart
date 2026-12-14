@@ -2,11 +2,11 @@ import 'dart:async';
 
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/sample/sample_people.dart';
-import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/reel_grid_tile.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/story_ring.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
 import 'package:apparule/src/core/utils/clock.dart';
@@ -53,7 +53,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('renders the designer header: ringed avatar, graph counts, '
+  testWidgets('renders the designer header: bare avatar, graph counts, '
       'bio, the designer line, the grid', (tester) async {
     await pump(tester, 'maisonadaora');
 
@@ -76,7 +76,7 @@ void main() {
     expect(find.text('2'), findsOneWidget);
     expect(
       tester.widget<StoryRing>(find.byType(StoryRing)).kind,
-      StoryRingKind.unseen,
+      StoryRingKind.none,
     );
     // The published looks render beneath.
     expect(find.byType(ReelGridTile), findsNWidgets(3));
@@ -229,8 +229,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(NotFoundState), findsOneWidget);
-    expect(find.text('This profile is not available'), findsOneWidget);
-    expect(find.byType(AppLoadFailed), findsNothing);
+    expect(find.text('This profile isn’t available'), findsOneWidget);
+    expect(_loadFailed, findsNothing);
   });
 
   testWidgets('an unknown username renders the not-found state', (
@@ -239,13 +239,13 @@ void main() {
     await pump(tester, 'nobody.here');
 
     expect(find.byType(NotFoundState), findsOneWidget);
-    expect(find.text('This profile is not available'), findsOneWidget);
+    expect(find.text('This profile isn’t available'), findsOneWidget);
     expect(
       find.text('It may have been removed or made private.'),
       findsOneWidget,
     );
-    expect(find.text('Back'), findsWidgets);
-    expect(find.byType(AppLoadFailed), findsNothing);
+    expect(find.text('Back to Home'), findsWidgets);
+    expect(_loadFailed, findsNothing);
     expect(find.text('Retry'), findsNothing);
     expect(find.textContaining('Exception'), findsNothing);
     expect(find.textContaining('StateError'), findsNothing);
@@ -263,3 +263,7 @@ class _GatedPostRepository extends PostRepositoryFake {
   Future<void> setFollow(String username, {required bool follow}) =>
       _gate.future;
 }
+
+final Finder _loadFailed = find.byWidgetPredicate(
+  (w) => w is StateMessage && w.kind == StateMessageKind.error,
+);

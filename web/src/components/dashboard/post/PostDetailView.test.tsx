@@ -33,6 +33,10 @@ vi.mock("@/models/repositories/messages-repo", () => ({
     create: (...a: unknown[]) => createChat(...a),
   },
 }));
+const getProfile = vi.fn();
+vi.mock("@/models/repositories/profiles-repo", () => ({
+  profilesRepo: { get: (...a: unknown[]) => getProfile(...a) },
+}));
 const push = vi.fn();
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push, back: vi.fn(), replace: vi.fn() }),
@@ -194,7 +198,7 @@ describe("loaded (tablet and desktop)", () => {
     expect(screen.getByText("£720")).toBeInTheDocument();
     expect(screen.getByText("about ₦1.2m")).toBeInTheDocument();
     expect(screen.getByTestId("fits-badge")).toHaveTextContent("Fits You");
-    expect(screen.getByText("View all 86 comments")).toBeInTheDocument();
+    expect(screen.queryByText("View all 86 comments")).toBeNull();
     expect(screen.getByText("19 hours ago")).toBeInTheDocument();
   });
 
@@ -299,14 +303,18 @@ describe("loaded (tablet and desktop)", () => {
 });
 
 describe("Message Designer", () => {
-  it("opens the chat with the designer, this look attached as a card", async () => {
+  it("opens the chat with the designer's account, this look attached as a card", async () => {
+    getProfile.mockResolvedValue({
+      kind: "designer",
+      designer: { id: "d1", account_id: "acc-of-d1" },
+    });
     createChat.mockResolvedValue({ id: "conv-9" });
     show();
     await userEvent.click(
       screen.getByRole("button", { name: "Message Designer" }),
     );
     expect(createChat).toHaveBeenCalledWith({
-      members: ["d1"],
+      members: ["acc-of-d1"],
       message: {
         kind: "shared_post",
         shared_ref: { type: "post", id: "post-1" },
@@ -316,6 +324,10 @@ describe("Message Designer", () => {
   });
 
   it("a failed open says so and stays on the look", async () => {
+    getProfile.mockResolvedValue({
+      kind: "designer",
+      designer: { id: "d1", account_id: "acc-of-d1" },
+    });
     createChat.mockRejectedValue(new Error("x"));
     show();
     await userEvent.click(
@@ -378,7 +390,7 @@ describe("states", () => {
       notFound: true,
     });
     show({ variant: "dialog", onClose });
-    expect(screen.getByText("This post isn't available")).toBeInTheDocument();
+    expect(screen.getByText("This post isn’t available")).toBeInTheDocument();
     expect(
       screen.getByText("It may have been removed or made private."),
     ).toBeInTheDocument();

@@ -1,7 +1,6 @@
 import 'dart:typed_data';
 
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/media_page.dart';
@@ -10,6 +9,7 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/header.dart';
+import 'package:apparule/src/core/ui/icon_disc.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
@@ -51,7 +51,6 @@ class CaptureStatePage extends StatelessWidget {
     required VoidCallback onEnterManually,
     required VoidCallback onBack,
     VoidCallback? onRetry,
-    VoidCallback? onOpenPrivacy,
     String? message,
     Uint8List? photo,
     String? clientName,
@@ -136,31 +135,7 @@ class CaptureStatePage extends StatelessWidget {
         Capability.uploadsImages.unavailableBody(context.l10n),
         false,
       ),
-      CaptureProblem.photoProcessingOff => (
-        StateMessageKind.empty,
-        AppIcons.lock,
-        l10n.capturePhotoProcessingOffTitle,
-        l10n.capturePhotoProcessingOffBody,
-        false,
-      ),
     };
-    // The Privacy switch is the way on when it is what turned capture off;
-    // tape entry stays beside it.
-    if (problem == CaptureProblem.photoProcessingOff && onOpenPrivacy != null) {
-      return CaptureStatePage(
-        key: key,
-        kind: kind,
-        icon: icon,
-        title: title,
-        body: body,
-        actionLabel: l10n.capturePhotoProcessingOffAction,
-        onAction: onOpenPrivacy,
-        secondaryLabel: l10n.captureEnterManually,
-        onSecondary: onEnterManually,
-        onBack: onBack,
-        photo: photo,
-      );
-    }
     // Sending again is offered only where it can help and the caller can.
     final retry = canRetry && onRetry != null;
     return CaptureStatePage(
@@ -271,18 +246,10 @@ class CaptureStatePage extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: AppSpaceTokens.s8,
           children: <Widget>[
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: error ? colors.bgRaised : colors.accentTint,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                icon,
-                size: AppIconTokens.md,
-                color: error ? colors.stateDanger : colors.accentDefault,
-              ),
+            IconDisc(
+              icon: icon,
+              size: 48,
+              tone: error ? IconDiscTone.danger : IconDiscTone.accent,
             ),
             const SizedBox(height: AppSpaceTokens.s4),
             Text(

@@ -4,21 +4,23 @@ import 'dart:io';
 import 'package:apparule/src/core/app_settings.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
-import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/posting_page.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
+import 'package:apparule/src/core/ui/blurred_backdrop.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/camera_card.dart';
 import 'package:apparule/src/core/ui/camera_chrome.dart';
-import 'package:apparule/src/core/ui/loading_state.dart';
+import 'package:apparule/src/core/ui/camera_gallery_photo.dart';
+import 'package:apparule/src/core/ui/header.dart';
+import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/look_tag_chip.dart';
 import 'package:apparule/src/core/ui/media_overlay.dart';
+import 'package:apparule/src/core/ui/media_pill.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
 import 'package:apparule/src/core/ui/processing_card.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
@@ -66,8 +68,12 @@ class StoryCreatorScreen extends ConsumerStatefulWidget {
   ConsumerState<StoryCreatorScreen> createState() => _StoryCreatorScreenState();
 }
 
-class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
+class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen>
+    with WidgetsBindingObserver, CameraGalleryPhoto {
   static const int _maxText = 80;
+
+  @override
+  bool get cameraStarting => _camera == _CameraState.starting;
 
   _Stage _stage = _Stage.capture;
   _CameraState _camera = _CameraState.starting;
@@ -104,11 +110,14 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
   void initState() {
     super.initState();
     _cameraService = ref.read(cameraServiceProvider);
-    unawaited(_startCamera());
+    startLatestPhoto();
+    // The photo prompt follows the camera's own, never beside it.
+    unawaited(_startCamera().whenComplete(loadLatestPhoto));
   }
 
   @override
   void dispose() {
+    stopLatestPhoto();
     _ticker?.cancel();
     _textController.dispose();
     _textFocus.dispose();
@@ -127,6 +136,12 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
     } on Object {
       if (mounted) setState(() => _camera = _CameraState.failed);
     }
+  }
+
+  Future<void> _flipCamera() async {
+    if (_recording) return;
+    await _cameraService.flip();
+    if (mounted) setState(() {});
   }
 
   void _close() {
@@ -404,6 +419,20 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
   bool _wide(BuildContext context) =>
       AdaptiveMetrics.isLandscape(MediaQuery.sizeOf(context));
 
+  /// The close in the shared on-media top bar, [top] under the screen edge.
+  Widget _closeBar(double top, VoidCallback onPressed) => Positioned(
+    left: 0,
+    right: 0,
+    top: top,
+    child: AppHeader(
+      style: AppHeaderStyle.onMedia,
+      leading: AppCloseButton(
+        onPressed: onPressed,
+        semanticLabel: context.l10n.storyCloseLabel,
+      ),
+    ),
+  );
+
   Widget _capture(BuildContext context) {
     final l10n = context.l10n;
     final m = StoryMetrics(context);
@@ -441,14 +470,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
               }
               return Stack(
                 children: <Widget>[
-                  PositionedDirectional(
-                    start: 8,
-                    top: m.top + 4,
-                    child: _CloseDisc(
-                      onPressed: _close,
-                      label: l10n.storyCloseLabel,
-                    ),
-                  ),
+                  _closeBar(m.top, _close),
                   Positioned(
                     left: 0,
                     right: 0,
@@ -493,7 +515,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
       children: <Widget>[
         if (ready)
           Positioned.fill(
-            child: CameraWindowBackdrop(
+            child: BlurredBackdrop(
               child: FittedBox(
                 fit: BoxFit.cover,
                 clipBehavior: Clip.hardEdge,
@@ -502,6 +524,14 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                   child: _cameraService.buildPreview(),
                 ),
               ),
+            ),
+          )
+        else if (_camera == _CameraState.starting)
+          Positioned.fill(
+            child: Semantics(
+              liveRegion: true,
+              label: context.l10n.storyCameraStarting,
+              child: const SkeletonFill(tone: SkeletonTone.onMedia),
             ),
           ),
         Positioned.fromRect(
@@ -535,7 +565,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
       children: <Widget>[
         if (ready)
           Positioned.fill(
-            child: CameraWindowBackdrop(
+            child: BlurredBackdrop(
               child: FittedBox(
                 fit: BoxFit.cover,
                 clipBehavior: Clip.hardEdge,
@@ -544,6 +574,14 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                   child: _cameraService.buildPreview(),
                 ),
               ),
+            ),
+          )
+        else if (_camera == _CameraState.starting)
+          Positioned.fill(
+            child: Semantics(
+              liveRegion: true,
+              label: context.l10n.storyCameraStarting,
+              child: const SkeletonFill(tone: SkeletonTone.onMedia),
             ),
           ),
         Positioned.fromRect(
@@ -582,8 +620,6 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
     required double topInset,
     CameraWindowLayout? window,
   }) {
-    final l10n = context.l10n;
-    final m = StoryMetrics(context);
     final ready = _camera == _CameraState.ready;
     return Stack(
       fit: StackFit.expand,
@@ -596,6 +632,14 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                 width: size.width,
                 child: _cameraService.buildPreview(),
               ),
+            ),
+          )
+        else if (_camera == _CameraState.starting)
+          Positioned.fill(
+            child: Semantics(
+              liveRegion: true,
+              label: context.l10n.storyCameraStarting,
+              child: const SkeletonFill(tone: SkeletonTone.onMedia),
             ),
           ),
         const Positioned(
@@ -612,16 +656,6 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
           height: size.height - 372,
           child: const MediaOverlay(kind: MediaOverlayKind.fadeBottom),
         ),
-        if (!ready)
-          Positioned(
-            left: 0,
-            right: 0,
-            top: window != null ? size.height / 2 - 40 : (m.ios ? 366 : 398),
-            child: LoadingState(
-              label: l10n.storyCameraStarting,
-              tone: LoadingTone.onMedia,
-            ),
-          ),
         if (window == null) _captureChrome(context, topInset),
       ],
     );
@@ -675,8 +709,9 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
         }
       },
       onClose: _close,
-      onFlip: null,
+      onFlip: _cameraService.canFlip ? () => unawaited(_flipCamera()) : null,
       onGallery: () => unawaited(_pick()),
+      galleryImage: galleryImage,
       elapsedLabel: video ? _clock(_clipLimit * _recorded) : null,
       limitLabel: video ? _clock(_clipLimit) : null,
       hint: video ? l10n.storyCaptureHint : l10n.storyCapturePhotoHint,
@@ -737,9 +772,9 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                   PositionedDirectional(
                     start: layout.margin - CameraWindowLayout.glyphInset,
                     top: layout.top,
-                    child: _CloseDisc(
+                    child: AppCloseButton(
                       onPressed: _backToCapture,
-                      label: l10n.storyCloseLabel,
+                      semanticLabel: l10n.storyCloseLabel,
                     ),
                   ),
                 ],
@@ -748,14 +783,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
             if (_photoFailed) {
               return Stack(
                 children: <Widget>[
-                  PositionedDirectional(
-                    start: 8,
-                    top: m.top + 2,
-                    child: _CloseDisc(
-                      onPressed: _backToCapture,
-                      label: l10n.storyCloseLabel,
-                    ),
-                  ),
+                  _closeBar(m.top, _backToCapture),
                   Positioned(
                     left: 0,
                     right: 0,
@@ -824,14 +852,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                   height: 320,
                   child: MediaOverlay(kind: MediaOverlayKind.fadeBottom),
                 ),
-                PositionedDirectional(
-                  start: 8,
-                  top: top + 2,
-                  child: _CloseDisc(
-                    onPressed: _backToCapture,
-                    label: l10n.storyCloseLabel,
-                  ),
-                ),
+                _closeBar(top, _backToCapture),
                 PositionedDirectional(
                   end: 12,
                   top: top + 8,
@@ -912,7 +933,9 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                 PositionedDirectional(
                   start: 16,
                   bottom: (m.ios ? 68 : 60) + bump,
-                  child: _AudienceChip(
+                  child: AppMediaPill(
+                    tone: AppPillTone.accent,
+                    size: AppPillSize.lg,
                     label: !everyone || _audience == StoryAudience.followers
                         ? l10n.storyAudienceFollowers
                         : l10n.storyAudienceEveryone,
@@ -929,8 +952,11 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                 PositionedDirectional(
                   end: 28,
                   bottom: (m.ios ? 76 : 68) + bump,
-                  child: _NextDisc(
-                    label: l10n.storyPostLabel,
+                  child: AppIconButton(
+                    icon: AppIcons.chevronRight,
+                    style: AppIconButtonStyle.media,
+                    size: AppIconButtonSize.s,
+                    semanticLabel: l10n.storyPostLabel,
                     onPressed: () => unawaited(_publish()),
                   ),
                 ),
@@ -965,7 +991,9 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                 ),
               ],
             );
-            final audience = _AudienceChip(
+            final audience = AppMediaPill(
+              tone: AppPillTone.accent,
+              size: AppPillSize.lg,
               label: !everyone || _audience == StoryAudience.followers
                   ? l10n.storyAudienceFollowers
                   : l10n.storyAudienceEveryone,
@@ -977,15 +1005,18 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                     )
                   : null,
             );
-            final next = _NextDisc(
-              label: l10n.storyPostLabel,
+            final next = AppIconButton(
+              icon: AppIcons.chevronRight,
+              style: AppIconButtonStyle.media,
+              size: AppIconButtonSize.s,
+              semanticLabel: l10n.storyPostLabel,
               onPressed: () => unawaited(_publish()),
             );
             return Stack(
               children: <Widget>[
                 if ((!isVideoPath(_path!) || _poster != null) && !_photoFailed)
                   Positioned.fill(
-                    child: CameraWindowBackdrop(
+                    child: BlurredBackdrop(
                       child: Image(
                         image: seedMediaImage(_poster ?? _path!),
                         fit: BoxFit.cover,
@@ -1107,9 +1138,9 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                   child: Column(
                     spacing: AppSpaceTokens.s16,
                     children: <Widget>[
-                      _CloseDisc(
+                      AppCloseButton(
                         onPressed: _backToCapture,
-                        label: l10n.storyCloseLabel,
+                        semanticLabel: l10n.storyCloseLabel,
                       ),
                       tools,
                     ],
@@ -1159,6 +1190,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
       _poster = null;
       _photoFailed = false;
     });
+    unawaited(loadLatestPhoto());
   }
 
   void _startText() {
@@ -1283,6 +1315,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
       backLabel: l10n.storyBackLabel,
       onBack: () => setState(_backToEdit),
       actions: <Widget>[action],
+      actionPlacement: AppActionPlacement.endOfContent,
       body: Builder(
         builder: (context) => SingleChildScrollView(
           padding: appScrollPadding(
@@ -1309,6 +1342,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
               card,
               const SizedBox(height: AppSpaceTokens.s16),
               note(TextAlign.center),
+              const AppScreenTail(),
             ],
           ),
         ),
@@ -1319,124 +1353,5 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
   void _backToEdit() {
     _cancelled = true;
     _stage = _Stage.edit;
-  }
-}
-
-/// The 36 px glass disc inside a 44 px target (Figma `Icon Button` over
-/// media) with a close glyph.
-class _CloseDisc extends StatelessWidget {
-  const _CloseDisc({required this.onPressed, required this.label});
-
-  final VoidCallback onPressed;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    return SizedBox.square(
-      dimension: 44,
-      child: AppTapArea(
-        onPressed: onPressed,
-        radius: BorderRadius.circular(context.appRadii.full),
-        semanticLabel: label,
-        builder: (context, state) => SizedBox.square(
-          dimension: 44,
-          child: Center(
-            child: Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: colors.glassPill,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                AppIcons.close,
-                size: AppIconTokens.sm,
-                color: colors.textOnMedia,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The 40 px raised disc with a chevron that posts the story; it sits on
-/// the story, so it keeps the Dark fill in both themes.
-class _NextDisc extends StatelessWidget {
-  const _NextDisc({required this.onPressed, required this.label});
-
-  final VoidCallback onPressed;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    const colors = AppColors.dark;
-    return SizedBox.square(
-      dimension: 44,
-      child: AppTapArea(
-        onPressed: onPressed,
-        radius: BorderRadius.circular(context.appRadii.full),
-        semanticLabel: label,
-        builder: (context, state) => SizedBox.square(
-          dimension: 44,
-          child: Center(
-            child: Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: colors.bgRaised,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                AppIcons.chevronRight,
-                size: AppIconTokens.md,
-                color: colors.textOnMedia,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The accent audience pill: Followers, or Everyone for an adult designer.
-class _AudienceChip extends StatelessWidget {
-  const _AudienceChip({required this.label, required this.onPressed});
-
-  final String label;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    return AppTapArea(
-      onPressed: onPressed,
-      dim: false,
-      radius: BorderRadius.circular(context.appRadii.full),
-      semanticLabel: label,
-      builder: (context, state) => ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-        child: Center(
-          widthFactor: 1,
-          heightFactor: 1,
-          child: Container(
-            height: 32,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s12),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: colors.accentDefault,
-              borderRadius: BorderRadius.circular(context.appRadii.full),
-            ),
-            child: Text(
-              label,
-              style: context.appType.label.copyWith(color: colors.textOnAccent),
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }

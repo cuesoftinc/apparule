@@ -16,6 +16,15 @@ vi.mock("next/font/google", () => {
   };
 });
 
+// next/font/local is the same: the Next build owns it.
+vi.mock("next/font/local", () => ({
+  default: () => ({
+    className: "font-local",
+    variable: "--font-local",
+    style: { fontFamily: "local" },
+  }),
+}));
+
 // Node ≥22 defines an experimental global `localStorage` (undefined unless
 // --localstorage-file is passed) that shadows jsdom's implementation under
 // vitest. Install a plain in-memory Web Storage for tests.

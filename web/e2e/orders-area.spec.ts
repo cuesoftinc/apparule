@@ -136,7 +136,7 @@ test.describe("list and open pane", () => {
   test("an order that is not yours says so", async ({ page }) => {
     await signIn(page);
     await page.goto("/dashboard/orders/req-does-not-exist");
-    await expect(page.getByText("You can't view this order")).toBeVisible();
+    await expect(page.getByText("This order isn’t available")).toBeVisible();
     await page
       .getByRole("button", { name: "Back to Orders", exact: true })
       .click();
@@ -434,7 +434,7 @@ test.describe("request an outfit", () => {
     const picker = await openQuoteDialog(page, request);
     await picker.getByRole("button", { name: "Next month" }).click();
     await picker
-      .getByRole("button", { name: "15", exact: true })
+      .getByRole("button", { name: /^15 [A-Z][a-z]+ \d{4}$/ })
       .first()
       .click();
     const dialog = page.getByRole("dialog", { name: "Send Quote" });

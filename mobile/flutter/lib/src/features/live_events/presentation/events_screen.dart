@@ -2,6 +2,8 @@ import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/paged_children_view.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/chip_row.dart';
@@ -51,14 +53,15 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
             )
           : null,
       body: switch (events) {
-        AsyncValue(:final value?) when value.isEmpty => LiveStateView.empty(
-          icon: AppIcons.calendar,
-          title: l10n.eventsEmptyTitle,
-          body: l10n.eventsEmptyBody,
-          actionLabel: l10n.eventsEmptyAction,
-          onAction: () =>
-              unawaited(const FashionWeeksRoute().push<void>(context)),
-        ),
+        AsyncValue(:final value?) when value.items.isEmpty && !value.hasMore =>
+          LiveStateView.empty(
+            icon: AppIcons.calendar,
+            title: l10n.eventsEmptyTitle,
+            body: l10n.eventsEmptyBody,
+            actionLabel: l10n.eventsEmptyAction,
+            onAction: () =>
+                unawaited(const FashionWeeksRoute().push<void>(context)),
+          ),
         AsyncValue(:final value?) => _list(context, value),
         AsyncError() => LiveLoadFailed(
           title: l10n.eventsErrorTitle,
@@ -69,8 +72,10 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
     );
   }
 
-  Widget _list(BuildContext context, List<Event> all) {
+  Widget _list(BuildContext context, PagedState<Event> page) {
     final l10n = context.l10n;
+    final notifier = ref.read(eventsListProvider.notifier);
+    final all = page.items;
     final cities = <String>{
       for (final e in all)
         if (e.city.isNotEmpty) e.city,
@@ -95,23 +100,28 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
         children: <Widget>[
           chips,
           Expanded(
-            child: LiveStateView.empty(
-              icon: AppIcons.calendar,
-              title: l10n.eventsNoMatchTitle,
-              body: l10n.eventsNoMatchBody,
-              actionLabel: l10n.eventsNoMatchAction,
-              onAction: () => setState(() => _filter = 0),
-            ),
+            child: page.hasMore
+                ? PagedFillMore<Event>(
+                    state: page,
+                    notifier: notifier,
+                    skeleton: const EventRowsSkeleton(),
+                  )
+                : LiveStateView.empty(
+                    icon: AppIcons.calendar,
+                    title: l10n.eventsNoMatchTitle,
+                    body: l10n.eventsNoMatchBody,
+                    actionLabel: l10n.eventsNoMatchAction,
+                    onAction: () => setState(() => _filter = 0),
+                  ),
           ),
         ],
       );
     }
     final first = events.first;
-    return ListView(
-      padding: appScrollPadding(
-        context,
-        const EdgeInsets.only(bottom: AppSpaceTokens.s24),
-      ),
+    return PagedChildrenView<Event>(
+      state: page,
+      notifier: notifier,
+      skeleton: const EventRowsFooterSkeleton(),
       children: <Widget>[
         chips,
         const SizedBox(height: AppSpaceTokens.s12),
@@ -217,5 +227,38 @@ class _EventsSkeleton extends StatelessWidget {
           const EventRowSkeleton(),
       ], grid: eventGrid(context)),
     ],
+  );
+}
+
+/// A page of event rows before it loads, in [eventRowsLayout]: four rows on a
+/// phone, six in the iPad grid.
+class EventRowsSkeleton extends StatelessWidget {
+  const EventRowsSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) => ListView(
+    physics: const NeverScrollableScrollPhysics(),
+    padding: appScrollPadding(
+      context,
+      const EdgeInsets.only(bottom: AppSpaceTokens.s24),
+    ),
+    children: eventRowsLayout(context, <Widget>[
+      for (var i = 0; i < (eventGrid(context) ? 6 : 4); i++)
+        const EventRowSkeleton(),
+    ], grid: eventGrid(context)),
+  );
+}
+
+/// The next page of event rows while it loads, drawn under the last row in
+/// [eventRowsLayout]: one row on a phone, one row of the iPad grid.
+class EventRowsFooterSkeleton extends StatelessWidget {
+  const EventRowsFooterSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: eventRowsLayout(context, <Widget>[
+      for (var i = 0; i < (eventGrid(context) ? 3 : 1); i++)
+        const EventRowSkeleton(),
+    ], grid: eventGrid(context)),
   );
 }

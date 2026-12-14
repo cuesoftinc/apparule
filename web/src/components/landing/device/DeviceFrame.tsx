@@ -134,7 +134,9 @@ export function DeviceFrame({
       >
         <div
           data-device-screen=""
-          className="absolute overflow-hidden bg-black"
+          // the app's own background, never black, behind a screen that is still loading or changing
+          data-app-card=""
+          className="absolute overflow-hidden bg-ln-surface"
           style={{
             ...SCREEN_STYLE,
             borderRadius: `${(SCREEN_RADIUS[kind] / SCREEN.width) * 100}% / ${(SCREEN_RADIUS[kind] / SCREEN.height) * 100}%`,

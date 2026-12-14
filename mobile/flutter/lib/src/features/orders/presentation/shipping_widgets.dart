@@ -3,13 +3,15 @@ import 'dart:async' show unawaited;
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
-import 'package:apparule/src/core/ui/app_screen.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_surface.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/choice_row.dart';
-import 'package:apparule/src/core/ui/list_group.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
+import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/timeline_connector.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -20,6 +22,7 @@ import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:apparule/src/features/orders/domain/order_exception.dart';
 import 'package:apparule/src/features/orders/domain/shipping.dart';
 import 'package:apparule/src/features/orders/presentation/country_field.dart';
+import 'package:apparule/src/features/profile/presentation/own_country.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -62,46 +65,13 @@ class TrackingTimeline extends StatelessWidget {
       required String label,
       required String? meta,
       required bool last,
-    }) {
-      return IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            TimelineConnector(state: dot, last: last),
-            const SizedBox(width: AppSpaceTokens.s12),
-            Expanded(
-              child: Padding(
-                padding: EdgeInsets.only(
-                  bottom: last ? 0 : AppLayoutTokens.blockGap,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      label,
-                      style:
-                          (dot == TimelineDotState.current
-                                  ? context.appType.bodyStrong
-                                  : context.appType.body)
-                              .copyWith(color: context.appColors.textPrimary),
-                    ),
-                    if (meta != null) ...<Widget>[
-                      const SizedBox(height: AppSpaceTokens.s2),
-                      Text(
-                        meta,
-                        style: context.appType.caption.copyWith(
-                          color: context.appColors.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
+    }) => TimelineStep(
+      state: dot,
+      label: label,
+      caption: meta,
+      strong: dot == TimelineDotState.current,
+      last: last,
+    );
 
     return Column(
       key: const ValueKey<String>('tracking-timeline'),
@@ -188,27 +158,28 @@ class ShippingDocuments extends StatelessWidget {
       key: const ValueKey<String>('shipping-documents'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        AppSectionLabel(l10n.shippingLabelHeading),
-        const SizedBox(height: AppSpaceTokens.s12),
-        Button(
-          key: const ValueKey<String>('label-download'),
-          label: format == null || format.isEmpty
-              ? l10n.shippingLabelDownload
-              : '${l10n.shippingLabelDownload} · $format',
-          kind: ButtonKind.secondary,
-          expand: true,
-          onPressed: () => unawaited(_openLink(open, label)),
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: AppSectionHead(l10n.shippingLabelHeading, inset: 0),
+            ),
+            AppIconButton(
+              key: const ValueKey<String>('label-download'),
+              icon: AppIcons.download,
+              semanticLabel: format == null || format.isEmpty
+                  ? l10n.shippingLabelDownload
+                  : '${l10n.shippingLabelDownload} · $format',
+              onPressed: () => unawaited(_openLink(open, label)),
+            ),
+            if (invoice != null && invoice.isNotEmpty)
+              AppIconButton(
+                key: const ValueKey<String>('invoice-download'),
+                icon: AppIcons.fileText,
+                semanticLabel: l10n.shippingInvoiceDownload,
+                onPressed: () => unawaited(_openLink(open, invoice)),
+              ),
+          ],
         ),
-        if (invoice != null && invoice.isNotEmpty) ...<Widget>[
-          const SizedBox(height: AppSpaceTokens.s8),
-          Button(
-            key: const ValueKey<String>('invoice-download'),
-            label: l10n.shippingInvoiceDownload,
-            kind: ButtonKind.secondary,
-            expand: true,
-            onPressed: () => unawaited(_openLink(open, invoice)),
-          ),
-        ],
       ],
     );
   }
@@ -224,14 +195,14 @@ class TrackingTimelineSkeleton extends StatelessWidget {
       key: const ValueKey<String>('tracking-skeleton'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        const AppBone(height: 14, width: 180),
+        const Skeleton.bone(height: 14, width: 180),
         const SizedBox(height: AppSpaceTokens.s12),
         for (var i = 0; i < 4; i++) ...<Widget>[
           const Row(
             children: <Widget>[
-              AppBone(height: 14, width: 14, circle: true),
+              Skeleton.bone(height: 14, width: 14, circle: true),
               SizedBox(width: AppSpaceTokens.s12),
-              Expanded(child: AppBone(height: 16)),
+              Expanded(child: Skeleton.bone(height: 16)),
             ],
           ),
           const SizedBox(height: AppSpaceTokens.s16),
@@ -338,7 +309,7 @@ class _ShippingSectionState extends ConsumerState<ShippingSection> {
       key: const ValueKey<String>('shipping-section'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        AppSectionLabel(l10n.shippingHeading),
+        AppSectionHead(l10n.shippingHeading, inset: 0),
         const SizedBox(height: AppSpaceTokens.s12),
         if (_asking)
           Semantics(
@@ -477,28 +448,10 @@ class _Totals extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    Widget line(String label, int cents, {bool strong = false}) => Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: <Widget>[
-        Text(
-          label,
-          style: (strong ? context.appType.bodyStrong : context.appType.body)
-              .copyWith(
-                color: strong
-                    ? context.appColors.textPrimary
-                    : context.appColors.textSecondary,
-              ),
-        ),
-        Text(
-          formatMoney(cents, currency: currency),
-          style: (strong ? context.appType.bodyStrong : context.appType.body)
-              .copyWith(
-                color: strong
-                    ? context.appColors.textPrimary
-                    : context.appColors.textSecondary,
-              ),
-        ),
-      ],
+    Widget line(String label, int cents, {bool strong = false}) => AppValueLine(
+      label: label,
+      value: formatMoney(cents, currency: currency),
+      emphasis: strong ? AppValueLineEmphasis.total : AppValueLineEmphasis.none,
     );
     return Column(
       key: const ValueKey<String>('shipping-total'),
@@ -529,11 +482,11 @@ class _ShippingSkeleton extends StatelessWidget {
       key: ValueKey<String>('shipping-skeleton'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        AppBone(height: 56),
+        Skeleton.bone(height: 56),
         SizedBox(height: AppLayoutTokens.itemGap),
-        AppBone(height: 56),
+        Skeleton.bone(height: 56),
         SizedBox(height: AppLayoutTokens.itemGap),
-        AppBone(height: 14, width: 240),
+        Skeleton.bone(height: 14, width: 240),
       ],
     );
   }
@@ -565,7 +518,7 @@ class ShippingDetails extends StatelessWidget {
       key: const ValueKey<String>('shipping-details'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        AppSectionLabel(l10n.shippingDetailsHeading),
+        AppSectionHead(l10n.shippingDetailsHeading, inset: 0),
         const SizedBox(height: AppSpaceTokens.s12),
         AppSurface(
           padding: const EdgeInsets.all(AppLayoutTokens.cardPadding),
@@ -573,52 +526,60 @@ class ShippingDetails extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: AppLayoutTokens.itemGap,
             children: <Widget>[
-              if (parcel != null)
-                Text(
-                  l10n.shippingParcelLine(
-                    parcel.garmentType,
-                    (parcel.weightG / 1000).toStringAsFixed(1),
-                    parcel.lengthCm,
-                    parcel.widthCm,
-                    parcel.heightCm,
-                  ),
-                  style: context.appType.body.copyWith(
-                    color: context.appColors.textPrimary,
-                  ),
-                ),
-              if (onEditParcel != null)
-                Button(
-                  key: const ValueKey<String>('edit-parcel'),
+              if (parcel != null || onEditParcel != null)
+                _TrailingEdit(
+                  editKey: const ValueKey<String>('edit-parcel'),
                   label: l10n.shippingEditParcel,
-                  kind: ButtonKind.secondary,
-                  expand: true,
-                  onPressed: onEditParcel,
+                  onEdit: onEditParcel,
+                  child: parcel == null
+                      ? const SizedBox.shrink()
+                      : Text(
+                          l10n.shippingParcelLine(
+                            parcel.garmentType,
+                            (parcel.weightG / 1000).toStringAsFixed(1),
+                            parcel.lengthCm,
+                            parcel.widthCm,
+                            parcel.heightCm,
+                          ),
+                          style: context.appType.body.copyWith(
+                            color: context.appColors.textPrimary,
+                          ),
+                        ),
                 ),
               if (shipping.international)
-                for (final item in shipping.customs) ...<Widget>[
-                  Text(
-                    l10n.shippingCustomsLine(item.description, item.hsCode),
-                    style: context.appType.body.copyWith(
-                      color: context.appColors.textPrimary,
-                    ),
-                  ),
-                  Text(
-                    l10n.shippingCustomsDeclared(
-                      formatMoney(item.declaredCents, currency: order.currency),
-                      item.originCountry,
-                    ),
-                    style: context.appType.caption.copyWith(
-                      color: context.appColors.textSecondary,
-                    ),
-                  ),
-                ],
-              if (onEditCustoms != null && shipping.international)
-                Button(
-                  key: const ValueKey<String>('edit-customs'),
+                _TrailingEdit(
+                  editKey: const ValueKey<String>('edit-customs'),
                   label: l10n.shippingEditCustoms,
-                  kind: ButtonKind.secondary,
-                  expand: true,
-                  onPressed: onEditCustoms,
+                  onEdit: onEditCustoms,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: AppLayoutTokens.itemGap,
+                    children: <Widget>[
+                      for (final item in shipping.customs) ...<Widget>[
+                        Text(
+                          l10n.shippingCustomsLine(
+                            item.description,
+                            item.hsCode,
+                          ),
+                          style: context.appType.body.copyWith(
+                            color: context.appColors.textPrimary,
+                          ),
+                        ),
+                        Text(
+                          l10n.shippingCustomsDeclared(
+                            formatMoney(
+                              item.declaredCents,
+                              currency: order.currency,
+                            ),
+                            item.originCountry,
+                          ),
+                          style: context.appType.caption.copyWith(
+                            color: context.appColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               if (shipping.dutiesNote.isNotEmpty) ...<Widget>[
                 Text(
@@ -699,19 +660,20 @@ class _PickupAddressCardState extends ConsumerState<PickupAddressCard> {
       key: const ValueKey<String>('pickup-address'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        AppSectionLabel(l10n.pickupHeading),
+        AppSectionHead(l10n.pickupHeading, inset: 0),
         const SizedBox(height: AppSpaceTokens.s12),
         if (!_loaded)
           const Column(
             key: ValueKey<String>('pickup-skeleton'),
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[AppBone(height: 56)],
+            children: <Widget>[Skeleton.bone(height: 56)],
           )
         else
           AppSurface(
             padding: EdgeInsets.zero,
-            child: AppListRow(
+            child: AppFlatRow(
               title: address?.name ?? l10n.pickupAdd,
+              inset: AppSpaceTokens.s16,
               detail: address == null
                   ? l10n.pickupAddLine
                   : <String>[
@@ -752,7 +714,7 @@ Future<ShippingAddress?> showAddressSheet(
   );
 }
 
-class _AddressForm extends StatefulWidget {
+class _AddressForm extends ConsumerStatefulWidget {
   const _AddressForm({
     required this.contactLabel,
     required this.footer,
@@ -771,10 +733,10 @@ class _AddressForm extends StatefulWidget {
   final Future<ShippingAddress> Function(ShippingAddress address) onSave;
 
   @override
-  State<_AddressForm> createState() => _AddressFormState();
+  ConsumerState<_AddressForm> createState() => _AddressFormState();
 }
 
-class _AddressFormState extends State<_AddressForm> {
+class _AddressFormState extends ConsumerState<_AddressForm> {
   late final Map<String, TextEditingController> _c =
       <String, TextEditingController>{
         for (final (key, value) in <(String, String)>[
@@ -793,6 +755,18 @@ class _AddressFormState extends State<_AddressForm> {
       };
   Map<String, String> _errors = const <String, String>{};
   bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // A new address starts on the account's own country, else the device's.
+    if (widget.initial == null) {
+      ref.listenManual<String?>(ownCountryProvider, (_, own) {
+        final country = _c['country']!;
+        if (own != null && country.text.isEmpty) country.text = own;
+      }, fireImmediately: true);
+    }
+  }
 
   @override
   void dispose() {
@@ -894,6 +868,46 @@ class _AddressFormState extends State<_AddressForm> {
             color: context.appColors.textSecondary,
           ),
         ),
+      ],
+    );
+  }
+}
+
+/// A section's content with its edit pencil at the trailing end, centred on
+/// the content's first line; no pencil when [onEdit] is null.
+class _TrailingEdit extends StatelessWidget {
+  const _TrailingEdit({
+    required this.editKey,
+    required this.label,
+    required this.onEdit,
+    required this.child,
+  });
+
+  final Key editKey;
+  final String label;
+  final VoidCallback? onEdit;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    // The 44 pencil centres on the first 24 line of the content.
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: AppSpaceTokens.s8,
+      children: <Widget>[
+        Expanded(
+          child: Padding(
+            padding: EdgeInsets.only(top: onEdit == null ? 0 : 10),
+            child: child,
+          ),
+        ),
+        if (onEdit != null)
+          AppIconButton(
+            key: editKey,
+            icon: AppIcons.edit,
+            semanticLabel: label,
+            onPressed: onEdit,
+          ),
       ],
     );
   }

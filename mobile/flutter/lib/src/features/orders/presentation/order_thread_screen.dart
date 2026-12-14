@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/adaptive/grounded_stream.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -27,7 +29,19 @@ class OrderThreadScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final inbox = ref.watch(inboxProvider);
-    final match = inbox.value?.where((c) => c.orderId == orderId).firstOrNull;
+    final rows = inbox.value;
+    final match = rows?.items.where((c) => c.orderId == orderId).firstOrNull;
+    // The row may sit on a later page of the inbox: read on until it shows.
+    final searching =
+        match == null &&
+        rows != null &&
+        rows.hasMore &&
+        rows.loadMoreError == null;
+    if (searching && !rows.loadingMore) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => unawaited(ref.read(inboxProvider.notifier).loadMore()),
+      );
+    }
     final windowClass = context.windowClass;
     final pad = windowClass.hasRail;
     if (match != null) {
@@ -63,7 +77,7 @@ class OrderThreadScreen extends ConsumerWidget {
               backLabel: l10n.chatBackLabel,
             ),
             Expanded(
-              child: inbox.hasError || inbox.hasValue
+              child: inbox.hasError || (inbox.hasValue && !searching)
                   ? ListView(
                       children: <Widget>[
                         Padding(
@@ -79,13 +93,7 @@ class OrderThreadScreen extends ConsumerWidget {
                         ),
                       ],
                     )
-                  : ListView(
-                      physics: const NeverScrollableScrollPhysics(),
-                      children: const <Widget>[
-                        SkeletonRow(kind: SkeletonRowKind.bubbleReceived),
-                        SkeletonRow(kind: SkeletonRowKind.bubbleSent),
-                      ],
-                    ),
+                  : const SkeletonThread(),
             ),
           ],
         ),

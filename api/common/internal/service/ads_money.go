@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/ads"
+	"github.com/cuesoftinc/apparule/api/common/internal/iap"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
@@ -20,14 +21,24 @@ import (
 
 // adCheckoutOf is the checkout of a pending charge, the same shape as an order's.
 func (s *Services) adCheckoutOf(p *Principal, ch *repository.AdChargeRow) model.AdCheckoutBody {
-	body := model.AdCheckoutBody{Provider: ch.Provider, Reference: ch.Reference, AmountMinor: ch.AmountMinor + ch.VatMinor, BudgetMinor: ch.AmountMinor,
-		Currency: ch.Currency, Email: p.Email,
+	body := model.AdCheckoutBody{Provider: ch.Provider, Reference: ch.Reference, AmountMinor: ch.AmountMinor + ch.VatMinor, BudgetMinor: ch.AmountMinor + ch.CreditMinor,
+		CreditMinor: ch.CreditMinor, Currency: ch.Currency, Email: p.Email,
 		VAT: &model.AdVat{RateBps: ch.VatRateBps, AmountMinor: ch.VatMinor, Reason: ch.VatReason}}
+	if creditOnly(ch.Provider) {
+		// The credit pays all of it: nothing for a provider to take.
+		body.AmountMinor, body.BudgetMinor, body.CreditMinor = 0, ch.AmountMinor, ch.AmountMinor
+	}
 	if ch.CheckoutURL != nil {
 		body.URL = *ch.CheckoutURL
 	}
 	if ch.Provider == "paystack" {
 		body.PublicKey = s.Config.Paystack.PublicKey
+	}
+	if appleOnly(ch.Provider) {
+		body.AppAccountToken = ch.ID
+		if t, ok := iap.ByBudget(ch.AmountMinor); ok {
+			body.ProductID = t.ProductID
+		}
 	}
 	return body
 }
@@ -36,6 +47,13 @@ func (s *Services) adCheckoutOf(p *Principal, ch *repository.AdChargeRow) model.
 // budget up front, so a rejected creative is never charged (D76); or, on a
 // paid campaign with a raised budget, the top-up. commerce settles it.
 func (s *Services) PayAdCampaign(ctx context.Context, p *Principal, id, key string) (*model.AdCheckout, error) {
+	return s.PayAdCampaignFor(ctx, p, id, key, "")
+}
+
+// PayAdCampaignFor is PayAdCampaign as a build published through store makes
+// it: the iOS build (app_store) pays with Apple In-App Purchase, a fixed tier
+// in USD with no VAT line; every other caller pays through Paystack or Stripe.
+func (s *Services) PayAdCampaignFor(ctx context.Context, p *Principal, id, key, store string) (*model.AdCheckout, error) {
 	if _, err := s.adsEligible(ctx, p); err != nil {
 		return nil, err
 	}
@@ -68,6 +86,11 @@ func (s *Services) PayAdCampaign(ctx context.Context, p *Principal, id, key stri
 				return err
 			}
 		}
+		if owed, err := repository.AdCreditDebtOpen(ctx, tx, c.AccountID); err != nil {
+			return err
+		} else if owed {
+			return conflict("promotion_debt", "Apple refunded promotion credit that was already spent. Returned credit pays it first; new promotions wait until then")
+		}
 		kind, amount := "budget", c.BudgetMinor
 		switch {
 		case c.Status == "approved" && c.PaidAt == nil:
@@ -82,10 +105,27 @@ func (s *Services) PayAdCampaign(ctx context.Context, p *Principal, id, key stri
 			return conflict("campaign_not_approved", "This campaign's dates have passed")
 		}
 		provider := s.adProvider(c.Currency)
-		if !s.adProviderAvailable(provider) {
+		// Promotion credit pays first, wherever it was earned (R112).
+		avail, err := s.creditAvailable(ctx, tx, c.AccountID, c.Currency, c.ID)
+		if err != nil {
+			return err
+		}
+		credit, cash := splitCredit(avail, amount, storeIsApple(store))
+		vat := c.Vat(cash)
+		switch {
+		case cash == 0:
+			provider, vat = creditProvider, model.AdVat{Reason: creditVATReason}
+		case storeIsApple(store):
+			if _, err := s.appleTier(c, cash); err != nil {
+				return err
+			}
+			provider, vat = appleProvider, model.AdVat{Reason: appleVATReason}
+		case !s.adProviderAvailable(provider):
 			return newErr(http.StatusBadGateway, "provider_unavailable", "Payment isn't available for this currency yet")
 		}
-		vat := c.Vat(amount)
+		if cash == 0 {
+			cash, credit = amount, 0
+		}
 		n, err := repository.CountAdCharges(ctx, tx, c.ID)
 		if err != nil {
 			return err
@@ -95,7 +135,7 @@ func (s *Services) PayAdCampaign(ctx context.Context, p *Principal, id, key stri
 			k = &key
 		}
 		charge, err = repository.InsertAdCharge(ctx, tx, repository.AdChargeRow{
-			CampaignID: c.ID, Kind: kind, Provider: provider, AmountMinor: amount, Currency: c.Currency, IdempotencyKey: k,
+			CampaignID: c.ID, Kind: kind, Provider: provider, AmountMinor: cash, CreditMinor: credit, Currency: c.Currency, IdempotencyKey: k,
 			VatMinor: vat.AmountMinor, VatRateBps: vat.RateBps, VatReason: vat.Reason,
 			Reference: fmt.Sprintf("adc_%s_%d", strings.ReplaceAll(c.ID, "-", ""), n+1)})
 		return err
@@ -103,7 +143,12 @@ func (s *Services) PayAdCampaign(ctx context.Context, p *Principal, id, key stri
 	if err != nil {
 		return nil, err
 	}
-	if charge.CheckoutURL == nil {
+	if creditOnly(charge.Provider) && charge.State == "pending" {
+		if err := s.enqueueCreditPaid(ctx, charge); err != nil {
+			return nil, err
+		}
+	}
+	if charge.CheckoutURL == nil && !appleOnly(charge.Provider) && !creditOnly(charge.Provider) {
 		page, session, err := s.startAdCheckout(ctx, p, row, charge)
 		if err != nil {
 			slog.WarnContext(ctx, "ad checkout could not start", "step", "ads.pay", "provider", charge.Provider, "error", err)
@@ -148,6 +193,9 @@ func (s *Services) VerifyAdPayment(ctx context.Context, p *Principal, id, refere
 			return conflict("payment_not_pending", "This payment is not pending")
 		}
 		provider, session = ch.Provider, deref(ch.ProviderSession)
+		if creditOnly(provider) {
+			return nil
+		}
 		// Stripe's session read is cheap and the app polls it every few seconds.
 		window := time.Minute
 		if ch.Provider == "stripe" {
@@ -164,6 +212,9 @@ func (s *Services) VerifyAdPayment(ctx context.Context, p *Principal, id, refere
 	})
 	if err != nil {
 		return "", err
+	}
+	if creditOnly(provider) {
+		return "pending", nil // settled by the event queued when it was paid
 	}
 	if provider == "stripe" {
 		return s.verifyStripeAd(ctx, reference, session)
@@ -284,6 +335,8 @@ func (s *Services) onAdOutcome(ctx context.Context, tx pgx.Tx, m outcomeMsg, raw
 		return s.settleAdCharge(ctx, tx, m)
 	case "ad_refund_issued":
 		return s.settleAdRefund(ctx, tx, m)
+	case "ad_credit_issued":
+		return s.settleAdCredit(ctx, tx, m)
 	}
 	return nil
 }
@@ -332,22 +385,41 @@ func (s *Services) settleAdCharge(ctx context.Context, tx pgx.Tx, m outcomeMsg) 
 	if !payable {
 		return adRefundNeeded(ctx, tx, m, "campaign_not_payable")
 	}
+	// Promotion credit leaves the balance when the charge settles; an account
+	// that no longer holds it (another payment used it first) gets no campaign
+	// from a credit charge, and a cash charge that counted on it is flagged.
+	if ok, err := takeCredit(ctx, tx, c, ch, m.OutcomeID); err != nil {
+		return err
+	} else if !ok {
+		if creditOnly(ch.Provider) {
+			slog.Error("promotion credit was spent before it paid", "step", "payments.outcome", "campaign_id", c.ID, "charge", ch.Reference)
+			return repository.SetAdChargeState(ctx, tx, ch.ID, "failed", nil, nil)
+		}
+		return adRefundNeeded(ctx, tx, m, "credit_unavailable")
+	}
 	if err := repository.AppendAdLedger(ctx, tx, m.OutcomeID, c.ID, m.AdAmount.Currency, m.Ledger); err != nil {
 		return err
 	}
 	if err := repository.SetAdChargeState(ctx, tx, ch.ID, "held", m.ProviderRef, nil); err != nil {
 		return err
 	}
-	if _, err := repository.InsertAdReceipt(ctx, tx, c.ID, ch.ID, ch.AmountMinor, ch.Currency,
+	if err := bookCreditPart(ctx, tx, c, ch, m.OutcomeID); err != nil {
+		return err
+	}
+	credit := ch.CreditMinor
+	if creditOnly(ch.Provider) {
+		credit = ch.AmountMinor
+	}
+	if _, err := repository.InsertAdReceipt(ctx, tx, c.ID, ch.ID, ch.AmountMinor, credit, ch.Currency,
 		model.AdVat{RateBps: ch.VatRateBps, AmountMinor: ch.VatMinor, Reason: ch.VatReason}); err != nil {
 		return err
 	}
 	if ch.Kind == "budget" {
 		now := s.Now()
-		c.PaidAt = &now
+		c.PaidAt, c.PaidVia = &now, &ch.Provider
 		c.Status = liveStatus(c, now)
 	} else {
-		c.BudgetMinor += ch.AmountMinor
+		c.BudgetMinor += ch.AmountMinor + ch.CreditMinor
 		if c.PendingBudgetMinor != nil && *c.PendingBudgetMinor <= c.BudgetMinor {
 			c.PendingBudgetMinor = nil
 		}

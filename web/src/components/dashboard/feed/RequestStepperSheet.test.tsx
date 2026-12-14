@@ -9,15 +9,24 @@ import { orderAt } from "../orders/pane-test-utils";
 
 const useStepperMock = vi.fn();
 const push = vi.fn();
+let profileLocation: { city: string; state: string; country: string } | null = {
+  city: "Lagos",
+  state: "Lagos",
+  country: "NG",
+};
+const region = vi.fn<() => string | null>(() => null);
+let accountName = "Kiki Adeyemi";
 vi.mock("@/auth/AuthContext", () => ({
   useAuth: () => ({
     status: "signed_in",
     account: {
-      display_name: "Kiki Adeyemi",
-      profile_location: { city: "Lagos", state: "Lagos", country: "NG" },
+      display_name: accountName,
+      email: "kiki.adeyemi@example.com",
+      profile_location: profileLocation,
     },
   }),
 }));
+vi.mock("@/lib/region", () => ({ browserRegion: () => region() }));
 vi.mock("@/controllers/use-request-stepper", () => ({
   useRequestStepper: (...a: unknown[]) => useStepperMock(...a),
 }));
@@ -39,7 +48,7 @@ function stepper(extra = {}) {
     selectedSessionId: fixtureSession.id,
     setSelectedSessionId: vi.fn(),
     selectedSession: fixtureSession,
-    look: { fabrics: [], colours: [] },
+    look: { fabrics: [], colours: [], takesRequests: true },
     details: {
       notes: "",
       fabric: "",
@@ -62,6 +71,7 @@ function stepper(extra = {}) {
     budgetWarning: false,
     turnaroundWarning: false,
     deliveryComplete: true,
+    missingDelivery: [],
     canContinue: true,
     next: vi.fn(),
     back: vi.fn(),
@@ -86,6 +96,70 @@ describe("RequestStepperSheet", () => {
   beforeEach(() => {
     useStepperMock.mockReset();
     push.mockReset();
+    profileLocation = { city: "Lagos", state: "Lagos", country: "NG" };
+    region.mockReset();
+    region.mockReturnValue(null);
+    accountName = "Kiki Adeyemi";
+  });
+
+  it("starts the country on the account's own, else the browser's region, else none", () => {
+    const initial = () => useStepperMock.mock.calls.at(-1)?.[1];
+    show();
+    expect(initial()).toMatchObject({ country: "NG" });
+
+    profileLocation = null;
+    region.mockReturnValue("GH");
+    show();
+    expect(initial()).toEqual({
+      recipient_name: "Kiki Adeyemi",
+      country: "GH",
+    });
+
+    region.mockReturnValue(null);
+    show();
+    expect(initial()).toEqual({ recipient_name: "Kiki Adeyemi" });
+  });
+
+  it("never prefills the recipient with the email's first part", () => {
+    accountName = "Kiki.Adeyemi";
+    show();
+    expect(useStepperMock.mock.calls.at(-1)?.[1]).not.toHaveProperty(
+      "recipient_name",
+    );
+  });
+
+  it("step 2 names the required fields still empty beside the disabled Continue", () => {
+    show(
+      stepper({
+        step: 1,
+        canContinue: false,
+        missingDelivery: ["Recipient name", "State"],
+      }),
+    );
+    expect(screen.getByTestId("stepper-missing")).toHaveTextContent(
+      "Still needed: Recipient name, State",
+    );
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+  });
+
+  it("step 1 says up front that a designer who takes no requests cannot be requested", () => {
+    show(
+      stepper({
+        canContinue: false,
+        look: { fabrics: [], colours: [], takesRequests: false },
+      }),
+    );
+    expect(screen.getByTestId("stepper-unavailable")).toHaveTextContent(
+      "This designer isn't taking requests yet",
+    );
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+  });
+
+  it("step 1 names the outfit, the designer and the price being requested", () => {
+    show();
+    expect(screen.getByTestId("stepper-look")).toHaveTextContent(
+      post.designer.username,
+    );
   });
 
   it("step 1 lists the snapshots as radio rows with a freshness badge", async () => {

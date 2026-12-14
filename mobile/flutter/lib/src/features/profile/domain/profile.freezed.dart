@@ -816,7 +816,7 @@ as bool,
 /// @nodoc
 mixin _$PrivacyPrefs {
 
- bool get aiProcessing; bool get nearbyRecommendations; bool get modelTraining;
+ bool get nearbyRecommendations; bool get modelTraining; bool get shareLinks; bool get appearOnGuestLists;
 /// Create a copy of PrivacyPrefs
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -827,16 +827,16 @@ $PrivacyPrefsCopyWith<PrivacyPrefs> get copyWith => _$PrivacyPrefsCopyWithImpl<P
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PrivacyPrefs&&(identical(other.aiProcessing, aiProcessing) || other.aiProcessing == aiProcessing)&&(identical(other.nearbyRecommendations, nearbyRecommendations) || other.nearbyRecommendations == nearbyRecommendations)&&(identical(other.modelTraining, modelTraining) || other.modelTraining == modelTraining));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PrivacyPrefs&&(identical(other.nearbyRecommendations, nearbyRecommendations) || other.nearbyRecommendations == nearbyRecommendations)&&(identical(other.modelTraining, modelTraining) || other.modelTraining == modelTraining)&&(identical(other.shareLinks, shareLinks) || other.shareLinks == shareLinks)&&(identical(other.appearOnGuestLists, appearOnGuestLists) || other.appearOnGuestLists == appearOnGuestLists));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,aiProcessing,nearbyRecommendations,modelTraining);
+int get hashCode => Object.hash(runtimeType,nearbyRecommendations,modelTraining,shareLinks,appearOnGuestLists);
 
 @override
 String toString() {
-  return 'PrivacyPrefs(aiProcessing: $aiProcessing, nearbyRecommendations: $nearbyRecommendations, modelTraining: $modelTraining)';
+  return 'PrivacyPrefs(nearbyRecommendations: $nearbyRecommendations, modelTraining: $modelTraining, shareLinks: $shareLinks, appearOnGuestLists: $appearOnGuestLists)';
 }
 
 
@@ -847,7 +847,7 @@ abstract mixin class $PrivacyPrefsCopyWith<$Res>  {
   factory $PrivacyPrefsCopyWith(PrivacyPrefs value, $Res Function(PrivacyPrefs) _then) = _$PrivacyPrefsCopyWithImpl;
 @useResult
 $Res call({
- bool aiProcessing, bool nearbyRecommendations, bool modelTraining
+ bool nearbyRecommendations, bool modelTraining, bool shareLinks, bool appearOnGuestLists
 });
 
 
@@ -864,11 +864,12 @@ class _$PrivacyPrefsCopyWithImpl<$Res>
 
 /// Create a copy of PrivacyPrefs
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? aiProcessing = null,Object? nearbyRecommendations = null,Object? modelTraining = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? nearbyRecommendations = null,Object? modelTraining = null,Object? shareLinks = null,Object? appearOnGuestLists = null,}) {
   return _then(PrivacyPrefs(
-aiProcessing: null == aiProcessing ? _self.aiProcessing : aiProcessing // ignore: cast_nullable_to_non_nullable
-as bool,nearbyRecommendations: null == nearbyRecommendations ? _self.nearbyRecommendations : nearbyRecommendations // ignore: cast_nullable_to_non_nullable
+nearbyRecommendations: null == nearbyRecommendations ? _self.nearbyRecommendations : nearbyRecommendations // ignore: cast_nullable_to_non_nullable
 as bool,modelTraining: null == modelTraining ? _self.modelTraining : modelTraining // ignore: cast_nullable_to_non_nullable
+as bool,shareLinks: null == shareLinks ? _self.shareLinks : shareLinks // ignore: cast_nullable_to_non_nullable
+as bool,appearOnGuestLists: null == appearOnGuestLists ? _self.appearOnGuestLists : appearOnGuestLists // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }
@@ -954,10 +955,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool aiProcessing,  bool nearbyRecommendations,  bool modelTraining)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool nearbyRecommendations,  bool modelTraining,  bool shareLinks,  bool appearOnGuestLists)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _PrivacyPrefs() when $default != null:
-return $default(_that.aiProcessing,_that.nearbyRecommendations,_that.modelTraining);case _:
+return $default(_that.nearbyRecommendations,_that.modelTraining,_that.shareLinks,_that.appearOnGuestLists);case _:
   return orElse();
 
 }
@@ -975,10 +976,10 @@ return $default(_that.aiProcessing,_that.nearbyRecommendations,_that.modelTraini
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool aiProcessing,  bool nearbyRecommendations,  bool modelTraining)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool nearbyRecommendations,  bool modelTraining,  bool shareLinks,  bool appearOnGuestLists)  $default,) {final _that = this;
 switch (_that) {
 case _PrivacyPrefs():
-return $default(_that.aiProcessing,_that.nearbyRecommendations,_that.modelTraining);case _:
+return $default(_that.nearbyRecommendations,_that.modelTraining,_that.shareLinks,_that.appearOnGuestLists);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -995,10 +996,10 @@ return $default(_that.aiProcessing,_that.nearbyRecommendations,_that.modelTraini
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool aiProcessing,  bool nearbyRecommendations,  bool modelTraining)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool nearbyRecommendations,  bool modelTraining,  bool shareLinks,  bool appearOnGuestLists)?  $default,) {final _that = this;
 switch (_that) {
 case _PrivacyPrefs() when $default != null:
-return $default(_that.aiProcessing,_that.nearbyRecommendations,_that.modelTraining);case _:
+return $default(_that.nearbyRecommendations,_that.modelTraining,_that.shareLinks,_that.appearOnGuestLists);case _:
   return null;
 
 }
@@ -1010,12 +1011,13 @@ return $default(_that.aiProcessing,_that.nearbyRecommendations,_that.modelTraini
 
 
 class _PrivacyPrefs implements PrivacyPrefs {
-  const _PrivacyPrefs({this.aiProcessing = true, this.nearbyRecommendations = true, this.modelTraining = false});
+  const _PrivacyPrefs({this.nearbyRecommendations = true, this.modelTraining = false, this.shareLinks = false, this.appearOnGuestLists = true});
   
 
-@override@JsonKey() final  bool aiProcessing;
 @override@JsonKey() final  bool nearbyRecommendations;
 @override@JsonKey() final  bool modelTraining;
+@override@JsonKey() final  bool shareLinks;
+@override@JsonKey() final  bool appearOnGuestLists;
 
 /// Create a copy of PrivacyPrefs
 /// with the given fields replaced by the non-null parameter values.
@@ -1027,16 +1029,16 @@ _$PrivacyPrefsCopyWith<_PrivacyPrefs> get copyWith => __$PrivacyPrefsCopyWithImp
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _PrivacyPrefs&&(identical(other.aiProcessing, aiProcessing) || other.aiProcessing == aiProcessing)&&(identical(other.nearbyRecommendations, nearbyRecommendations) || other.nearbyRecommendations == nearbyRecommendations)&&(identical(other.modelTraining, modelTraining) || other.modelTraining == modelTraining));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _PrivacyPrefs&&(identical(other.nearbyRecommendations, nearbyRecommendations) || other.nearbyRecommendations == nearbyRecommendations)&&(identical(other.modelTraining, modelTraining) || other.modelTraining == modelTraining)&&(identical(other.shareLinks, shareLinks) || other.shareLinks == shareLinks)&&(identical(other.appearOnGuestLists, appearOnGuestLists) || other.appearOnGuestLists == appearOnGuestLists));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,aiProcessing,nearbyRecommendations,modelTraining);
+int get hashCode => Object.hash(runtimeType,nearbyRecommendations,modelTraining,shareLinks,appearOnGuestLists);
 
 @override
 String toString() {
-  return 'PrivacyPrefs(aiProcessing: $aiProcessing, nearbyRecommendations: $nearbyRecommendations, modelTraining: $modelTraining)';
+  return 'PrivacyPrefs(nearbyRecommendations: $nearbyRecommendations, modelTraining: $modelTraining, shareLinks: $shareLinks, appearOnGuestLists: $appearOnGuestLists)';
 }
 
 
@@ -1047,7 +1049,7 @@ abstract mixin class _$PrivacyPrefsCopyWith<$Res> implements $PrivacyPrefsCopyWi
   factory _$PrivacyPrefsCopyWith(_PrivacyPrefs value, $Res Function(_PrivacyPrefs) _then) = __$PrivacyPrefsCopyWithImpl;
 @override @useResult
 $Res call({
- bool aiProcessing, bool nearbyRecommendations, bool modelTraining
+ bool nearbyRecommendations, bool modelTraining, bool shareLinks, bool appearOnGuestLists
 });
 
 
@@ -1064,11 +1066,12 @@ class __$PrivacyPrefsCopyWithImpl<$Res>
 
 /// Create a copy of PrivacyPrefs
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? aiProcessing = null,Object? nearbyRecommendations = null,Object? modelTraining = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? nearbyRecommendations = null,Object? modelTraining = null,Object? shareLinks = null,Object? appearOnGuestLists = null,}) {
   return _then(_PrivacyPrefs(
-aiProcessing: null == aiProcessing ? _self.aiProcessing : aiProcessing // ignore: cast_nullable_to_non_nullable
-as bool,nearbyRecommendations: null == nearbyRecommendations ? _self.nearbyRecommendations : nearbyRecommendations // ignore: cast_nullable_to_non_nullable
+nearbyRecommendations: null == nearbyRecommendations ? _self.nearbyRecommendations : nearbyRecommendations // ignore: cast_nullable_to_non_nullable
 as bool,modelTraining: null == modelTraining ? _self.modelTraining : modelTraining // ignore: cast_nullable_to_non_nullable
+as bool,shareLinks: null == shareLinks ? _self.shareLinks : shareLinks // ignore: cast_nullable_to_non_nullable
+as bool,appearOnGuestLists: null == appearOnGuestLists ? _self.appearOnGuestLists : appearOnGuestLists // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }
@@ -1082,7 +1085,9 @@ mixin _$Profile {
  String get id; String get username; String get displayName; String get email; String? get bio; String? get avatarUrl; ProfileLocation? get location; NotificationPrefs get notificationPrefs; PrivacyPrefs get privacyPrefs; List<ConsentRecord> get consent; bool get deletionPending;/// A-10 manual-entry field set; null → the chooser interposes.
  MeasurementTemplate? get measurementTemplate;/// The body the 3D models show (R118); Unisex until the account chooses.
  BodyChoice get bodyChoice;/// Null when the API does not say how the account signs in.
- SignInMethod? get signInMethod;
+ SignInMethod? get signInMethod;/// Whether the account is 13 to 17 (`age_band` `13_17`): the model
+/// training opt-in is never available to it.
+ bool get isTeen;
 /// Create a copy of Profile
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1093,16 +1098,16 @@ $ProfileCopyWith<Profile> get copyWith => _$ProfileCopyWithImpl<Profile>(this as
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Profile&&(identical(other.id, id) || other.id == id)&&(identical(other.username, username) || other.username == username)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.email, email) || other.email == email)&&(identical(other.bio, bio) || other.bio == bio)&&(identical(other.avatarUrl, avatarUrl) || other.avatarUrl == avatarUrl)&&(identical(other.location, location) || other.location == location)&&(identical(other.notificationPrefs, notificationPrefs) || other.notificationPrefs == notificationPrefs)&&(identical(other.privacyPrefs, privacyPrefs) || other.privacyPrefs == privacyPrefs)&&const DeepCollectionEquality().equals(other.consent, consent)&&(identical(other.deletionPending, deletionPending) || other.deletionPending == deletionPending)&&(identical(other.measurementTemplate, measurementTemplate) || other.measurementTemplate == measurementTemplate)&&(identical(other.bodyChoice, bodyChoice) || other.bodyChoice == bodyChoice)&&(identical(other.signInMethod, signInMethod) || other.signInMethod == signInMethod));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Profile&&(identical(other.id, id) || other.id == id)&&(identical(other.username, username) || other.username == username)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.email, email) || other.email == email)&&(identical(other.bio, bio) || other.bio == bio)&&(identical(other.avatarUrl, avatarUrl) || other.avatarUrl == avatarUrl)&&(identical(other.location, location) || other.location == location)&&(identical(other.notificationPrefs, notificationPrefs) || other.notificationPrefs == notificationPrefs)&&(identical(other.privacyPrefs, privacyPrefs) || other.privacyPrefs == privacyPrefs)&&const DeepCollectionEquality().equals(other.consent, consent)&&(identical(other.deletionPending, deletionPending) || other.deletionPending == deletionPending)&&(identical(other.measurementTemplate, measurementTemplate) || other.measurementTemplate == measurementTemplate)&&(identical(other.bodyChoice, bodyChoice) || other.bodyChoice == bodyChoice)&&(identical(other.signInMethod, signInMethod) || other.signInMethod == signInMethod)&&(identical(other.isTeen, isTeen) || other.isTeen == isTeen));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,id,username,displayName,email,bio,avatarUrl,location,notificationPrefs,privacyPrefs,const DeepCollectionEquality().hash(consent),deletionPending,measurementTemplate,bodyChoice,signInMethod);
+int get hashCode => Object.hash(runtimeType,id,username,displayName,email,bio,avatarUrl,location,notificationPrefs,privacyPrefs,const DeepCollectionEquality().hash(consent),deletionPending,measurementTemplate,bodyChoice,signInMethod,isTeen);
 
 @override
 String toString() {
-  return 'Profile(id: $id, username: $username, displayName: $displayName, email: $email, bio: $bio, avatarUrl: $avatarUrl, location: $location, notificationPrefs: $notificationPrefs, privacyPrefs: $privacyPrefs, consent: $consent, deletionPending: $deletionPending, measurementTemplate: $measurementTemplate, bodyChoice: $bodyChoice, signInMethod: $signInMethod)';
+  return 'Profile(id: $id, username: $username, displayName: $displayName, email: $email, bio: $bio, avatarUrl: $avatarUrl, location: $location, notificationPrefs: $notificationPrefs, privacyPrefs: $privacyPrefs, consent: $consent, deletionPending: $deletionPending, measurementTemplate: $measurementTemplate, bodyChoice: $bodyChoice, signInMethod: $signInMethod, isTeen: $isTeen)';
 }
 
 
@@ -1113,7 +1118,7 @@ abstract mixin class $ProfileCopyWith<$Res>  {
   factory $ProfileCopyWith(Profile value, $Res Function(Profile) _then) = _$ProfileCopyWithImpl;
 @useResult
 $Res call({
- String id, String username, String displayName, String email, String? bio, String? avatarUrl, ProfileLocation? location, NotificationPrefs notificationPrefs, PrivacyPrefs privacyPrefs, List<ConsentRecord> consent, bool deletionPending, MeasurementTemplate? measurementTemplate, BodyChoice bodyChoice, SignInMethod? signInMethod
+ String id, String username, String displayName, String email, String? bio, String? avatarUrl, ProfileLocation? location, NotificationPrefs notificationPrefs, PrivacyPrefs privacyPrefs, List<ConsentRecord> consent, bool deletionPending, MeasurementTemplate? measurementTemplate, BodyChoice bodyChoice, SignInMethod? signInMethod, bool isTeen
 });
 
 
@@ -1130,7 +1135,7 @@ class _$ProfileCopyWithImpl<$Res>
 
 /// Create a copy of Profile
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? username = null,Object? displayName = null,Object? email = null,Object? bio = freezed,Object? avatarUrl = freezed,Object? location = freezed,Object? notificationPrefs = null,Object? privacyPrefs = null,Object? consent = null,Object? deletionPending = null,Object? measurementTemplate = freezed,Object? bodyChoice = null,Object? signInMethod = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? username = null,Object? displayName = null,Object? email = null,Object? bio = freezed,Object? avatarUrl = freezed,Object? location = freezed,Object? notificationPrefs = null,Object? privacyPrefs = null,Object? consent = null,Object? deletionPending = null,Object? measurementTemplate = freezed,Object? bodyChoice = null,Object? signInMethod = freezed,Object? isTeen = null,}) {
   return _then(Profile(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,username: null == username ? _self.username : username // ignore: cast_nullable_to_non_nullable
@@ -1146,7 +1151,8 @@ as List<ConsentRecord>,deletionPending: null == deletionPending ? _self.deletion
 as bool,measurementTemplate: freezed == measurementTemplate ? _self.measurementTemplate : measurementTemplate // ignore: cast_nullable_to_non_nullable
 as MeasurementTemplate?,bodyChoice: null == bodyChoice ? _self.bodyChoice : bodyChoice // ignore: cast_nullable_to_non_nullable
 as BodyChoice,signInMethod: freezed == signInMethod ? _self.signInMethod : signInMethod // ignore: cast_nullable_to_non_nullable
-as SignInMethod?,
+as SignInMethod?,isTeen: null == isTeen ? _self.isTeen : isTeen // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 /// Create a copy of Profile
@@ -1261,10 +1267,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String username,  String displayName,  String email,  String? bio,  String? avatarUrl,  ProfileLocation? location,  NotificationPrefs notificationPrefs,  PrivacyPrefs privacyPrefs,  List<ConsentRecord> consent,  bool deletionPending,  MeasurementTemplate? measurementTemplate,  BodyChoice bodyChoice,  SignInMethod? signInMethod)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String username,  String displayName,  String email,  String? bio,  String? avatarUrl,  ProfileLocation? location,  NotificationPrefs notificationPrefs,  PrivacyPrefs privacyPrefs,  List<ConsentRecord> consent,  bool deletionPending,  MeasurementTemplate? measurementTemplate,  BodyChoice bodyChoice,  SignInMethod? signInMethod,  bool isTeen)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Profile() when $default != null:
-return $default(_that.id,_that.username,_that.displayName,_that.email,_that.bio,_that.avatarUrl,_that.location,_that.notificationPrefs,_that.privacyPrefs,_that.consent,_that.deletionPending,_that.measurementTemplate,_that.bodyChoice,_that.signInMethod);case _:
+return $default(_that.id,_that.username,_that.displayName,_that.email,_that.bio,_that.avatarUrl,_that.location,_that.notificationPrefs,_that.privacyPrefs,_that.consent,_that.deletionPending,_that.measurementTemplate,_that.bodyChoice,_that.signInMethod,_that.isTeen);case _:
   return orElse();
 
 }
@@ -1282,10 +1288,10 @@ return $default(_that.id,_that.username,_that.displayName,_that.email,_that.bio,
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String username,  String displayName,  String email,  String? bio,  String? avatarUrl,  ProfileLocation? location,  NotificationPrefs notificationPrefs,  PrivacyPrefs privacyPrefs,  List<ConsentRecord> consent,  bool deletionPending,  MeasurementTemplate? measurementTemplate,  BodyChoice bodyChoice,  SignInMethod? signInMethod)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String username,  String displayName,  String email,  String? bio,  String? avatarUrl,  ProfileLocation? location,  NotificationPrefs notificationPrefs,  PrivacyPrefs privacyPrefs,  List<ConsentRecord> consent,  bool deletionPending,  MeasurementTemplate? measurementTemplate,  BodyChoice bodyChoice,  SignInMethod? signInMethod,  bool isTeen)  $default,) {final _that = this;
 switch (_that) {
 case _Profile():
-return $default(_that.id,_that.username,_that.displayName,_that.email,_that.bio,_that.avatarUrl,_that.location,_that.notificationPrefs,_that.privacyPrefs,_that.consent,_that.deletionPending,_that.measurementTemplate,_that.bodyChoice,_that.signInMethod);case _:
+return $default(_that.id,_that.username,_that.displayName,_that.email,_that.bio,_that.avatarUrl,_that.location,_that.notificationPrefs,_that.privacyPrefs,_that.consent,_that.deletionPending,_that.measurementTemplate,_that.bodyChoice,_that.signInMethod,_that.isTeen);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1302,10 +1308,10 @@ return $default(_that.id,_that.username,_that.displayName,_that.email,_that.bio,
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String username,  String displayName,  String email,  String? bio,  String? avatarUrl,  ProfileLocation? location,  NotificationPrefs notificationPrefs,  PrivacyPrefs privacyPrefs,  List<ConsentRecord> consent,  bool deletionPending,  MeasurementTemplate? measurementTemplate,  BodyChoice bodyChoice,  SignInMethod? signInMethod)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String username,  String displayName,  String email,  String? bio,  String? avatarUrl,  ProfileLocation? location,  NotificationPrefs notificationPrefs,  PrivacyPrefs privacyPrefs,  List<ConsentRecord> consent,  bool deletionPending,  MeasurementTemplate? measurementTemplate,  BodyChoice bodyChoice,  SignInMethod? signInMethod,  bool isTeen)?  $default,) {final _that = this;
 switch (_that) {
 case _Profile() when $default != null:
-return $default(_that.id,_that.username,_that.displayName,_that.email,_that.bio,_that.avatarUrl,_that.location,_that.notificationPrefs,_that.privacyPrefs,_that.consent,_that.deletionPending,_that.measurementTemplate,_that.bodyChoice,_that.signInMethod);case _:
+return $default(_that.id,_that.username,_that.displayName,_that.email,_that.bio,_that.avatarUrl,_that.location,_that.notificationPrefs,_that.privacyPrefs,_that.consent,_that.deletionPending,_that.measurementTemplate,_that.bodyChoice,_that.signInMethod,_that.isTeen);case _:
   return null;
 
 }
@@ -1317,7 +1323,7 @@ return $default(_that.id,_that.username,_that.displayName,_that.email,_that.bio,
 
 
 class _Profile implements Profile {
-  const _Profile({required this.id, required this.username, required this.displayName, required this.email, this.bio, this.avatarUrl, this.location, this.notificationPrefs = const NotificationPrefs(), this.privacyPrefs = const PrivacyPrefs(),  List<ConsentRecord> consent = const <ConsentRecord>[], this.deletionPending = false, this.measurementTemplate, this.bodyChoice = BodyChoice.neutral, this.signInMethod}): _consent = consent;
+  const _Profile({required this.id, required this.username, required this.displayName, required this.email, this.bio, this.avatarUrl, this.location, this.notificationPrefs = const NotificationPrefs(), this.privacyPrefs = const PrivacyPrefs(),  List<ConsentRecord> consent = const <ConsentRecord>[], this.deletionPending = false, this.measurementTemplate, this.bodyChoice = BodyChoice.neutral, this.signInMethod, this.isTeen = false}): _consent = consent;
   
 
 @override final  String id;
@@ -1343,6 +1349,9 @@ class _Profile implements Profile {
 @override@JsonKey() final  BodyChoice bodyChoice;
 /// Null when the API does not say how the account signs in.
 @override final  SignInMethod? signInMethod;
+/// Whether the account is 13 to 17 (`age_band` `13_17`): the model
+/// training opt-in is never available to it.
+@override@JsonKey() final  bool isTeen;
 
 /// Create a copy of Profile
 /// with the given fields replaced by the non-null parameter values.
@@ -1354,16 +1363,16 @@ _$ProfileCopyWith<_Profile> get copyWith => __$ProfileCopyWithImpl<_Profile>(thi
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _Profile&&(identical(other.id, id) || other.id == id)&&(identical(other.username, username) || other.username == username)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.email, email) || other.email == email)&&(identical(other.bio, bio) || other.bio == bio)&&(identical(other.avatarUrl, avatarUrl) || other.avatarUrl == avatarUrl)&&(identical(other.location, location) || other.location == location)&&(identical(other.notificationPrefs, notificationPrefs) || other.notificationPrefs == notificationPrefs)&&(identical(other.privacyPrefs, privacyPrefs) || other.privacyPrefs == privacyPrefs)&&const DeepCollectionEquality().equals(other._consent, _consent)&&(identical(other.deletionPending, deletionPending) || other.deletionPending == deletionPending)&&(identical(other.measurementTemplate, measurementTemplate) || other.measurementTemplate == measurementTemplate)&&(identical(other.bodyChoice, bodyChoice) || other.bodyChoice == bodyChoice)&&(identical(other.signInMethod, signInMethod) || other.signInMethod == signInMethod));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _Profile&&(identical(other.id, id) || other.id == id)&&(identical(other.username, username) || other.username == username)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.email, email) || other.email == email)&&(identical(other.bio, bio) || other.bio == bio)&&(identical(other.avatarUrl, avatarUrl) || other.avatarUrl == avatarUrl)&&(identical(other.location, location) || other.location == location)&&(identical(other.notificationPrefs, notificationPrefs) || other.notificationPrefs == notificationPrefs)&&(identical(other.privacyPrefs, privacyPrefs) || other.privacyPrefs == privacyPrefs)&&const DeepCollectionEquality().equals(other._consent, _consent)&&(identical(other.deletionPending, deletionPending) || other.deletionPending == deletionPending)&&(identical(other.measurementTemplate, measurementTemplate) || other.measurementTemplate == measurementTemplate)&&(identical(other.bodyChoice, bodyChoice) || other.bodyChoice == bodyChoice)&&(identical(other.signInMethod, signInMethod) || other.signInMethod == signInMethod)&&(identical(other.isTeen, isTeen) || other.isTeen == isTeen));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,id,username,displayName,email,bio,avatarUrl,location,notificationPrefs,privacyPrefs,const DeepCollectionEquality().hash(_consent),deletionPending,measurementTemplate,bodyChoice,signInMethod);
+int get hashCode => Object.hash(runtimeType,id,username,displayName,email,bio,avatarUrl,location,notificationPrefs,privacyPrefs,const DeepCollectionEquality().hash(_consent),deletionPending,measurementTemplate,bodyChoice,signInMethod,isTeen);
 
 @override
 String toString() {
-  return 'Profile(id: $id, username: $username, displayName: $displayName, email: $email, bio: $bio, avatarUrl: $avatarUrl, location: $location, notificationPrefs: $notificationPrefs, privacyPrefs: $privacyPrefs, consent: $consent, deletionPending: $deletionPending, measurementTemplate: $measurementTemplate, bodyChoice: $bodyChoice, signInMethod: $signInMethod)';
+  return 'Profile(id: $id, username: $username, displayName: $displayName, email: $email, bio: $bio, avatarUrl: $avatarUrl, location: $location, notificationPrefs: $notificationPrefs, privacyPrefs: $privacyPrefs, consent: $consent, deletionPending: $deletionPending, measurementTemplate: $measurementTemplate, bodyChoice: $bodyChoice, signInMethod: $signInMethod, isTeen: $isTeen)';
 }
 
 
@@ -1374,7 +1383,7 @@ abstract mixin class _$ProfileCopyWith<$Res> implements $ProfileCopyWith<$Res> {
   factory _$ProfileCopyWith(_Profile value, $Res Function(_Profile) _then) = __$ProfileCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String username, String displayName, String email, String? bio, String? avatarUrl, ProfileLocation? location, NotificationPrefs notificationPrefs, PrivacyPrefs privacyPrefs, List<ConsentRecord> consent, bool deletionPending, MeasurementTemplate? measurementTemplate, BodyChoice bodyChoice, SignInMethod? signInMethod
+ String id, String username, String displayName, String email, String? bio, String? avatarUrl, ProfileLocation? location, NotificationPrefs notificationPrefs, PrivacyPrefs privacyPrefs, List<ConsentRecord> consent, bool deletionPending, MeasurementTemplate? measurementTemplate, BodyChoice bodyChoice, SignInMethod? signInMethod, bool isTeen
 });
 
 
@@ -1391,7 +1400,7 @@ class __$ProfileCopyWithImpl<$Res>
 
 /// Create a copy of Profile
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? username = null,Object? displayName = null,Object? email = null,Object? bio = freezed,Object? avatarUrl = freezed,Object? location = freezed,Object? notificationPrefs = null,Object? privacyPrefs = null,Object? consent = null,Object? deletionPending = null,Object? measurementTemplate = freezed,Object? bodyChoice = null,Object? signInMethod = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? username = null,Object? displayName = null,Object? email = null,Object? bio = freezed,Object? avatarUrl = freezed,Object? location = freezed,Object? notificationPrefs = null,Object? privacyPrefs = null,Object? consent = null,Object? deletionPending = null,Object? measurementTemplate = freezed,Object? bodyChoice = null,Object? signInMethod = freezed,Object? isTeen = null,}) {
   return _then(_Profile(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,username: null == username ? _self.username : username // ignore: cast_nullable_to_non_nullable
@@ -1407,7 +1416,8 @@ as List<ConsentRecord>,deletionPending: null == deletionPending ? _self.deletion
 as bool,measurementTemplate: freezed == measurementTemplate ? _self.measurementTemplate : measurementTemplate // ignore: cast_nullable_to_non_nullable
 as MeasurementTemplate?,bodyChoice: null == bodyChoice ? _self.bodyChoice : bodyChoice // ignore: cast_nullable_to_non_nullable
 as BodyChoice,signInMethod: freezed == signInMethod ? _self.signInMethod : signInMethod // ignore: cast_nullable_to_non_nullable
-as SignInMethod?,
+as SignInMethod?,isTeen: null == isTeen ? _self.isTeen : isTeen // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 

@@ -111,7 +111,7 @@ func TestAnAnswerDuringASendIsNeverOverturned(t *testing.T) {
 					t.Errorf("the parent's %s during the send: %d %v", decision, st, body)
 				}
 			}
-			st, body := g.call(t, p, "POST", "/me/parent-consent", map[string]any{"parent_email": "sola-other@example.com"})
+			st, body := g.call(t, p, "POST", "/me/parent-consent", map[string]any{"parent_email": "sola-other@example.com", "parent_name": "Parent Name"})
 			want := map[string]string{"decline": "parent_consent_declined", "approve": "parent_consent_not_needed"}[decision]
 			if !answered || st != 409 || glueErrCode(body) != want {
 				t.Fatalf("a link sent while the parent answered: %d %v", st, body)
@@ -145,11 +145,11 @@ func TestOfTwoLinksSentAtOnceTheLastAcceptedWorks(t *testing.T) {
 			return
 		}
 		nested = true
-		if st, body := g.call(t, p, "POST", "/me/parent-consent", map[string]any{"parent_email": "tobi-aunt@example.com"}); st != 200 {
+		if st, body := g.call(t, p, "POST", "/me/parent-consent", map[string]any{"parent_email": "tobi-aunt@example.com", "parent_name": "Parent Name"}); st != 200 {
 			t.Errorf("the link sent meanwhile: %d %v", st, body)
 		}
 	}
-	if st, body := g.call(t, p, "POST", "/me/parent-consent", map[string]any{"parent_email": "tobi-dad@example.com"}); st != 200 || !nested {
+	if st, body := g.call(t, p, "POST", "/me/parent-consent", map[string]any{"parent_email": "tobi-dad@example.com", "parent_name": "Parent Name"}); st != 200 || !nested {
 		t.Fatalf("the link sent first: %d %v", st, body)
 	}
 	if _, me := g.call(t, p, "GET", "/me", nil); consentOf(t, me)["parent_email"] != "tobi-dad@example.com" || consentOf(t, me)["expired"] != false {
@@ -179,7 +179,7 @@ func TestALinkClosedDuringItsSendIsNeverMarkedSent(t *testing.T) {
 			return repository.CloseOpenConsentRequests(ctx, tx, p.AccountID, g.clock.now())
 		})
 	}
-	st, body := g.call(t, p, "POST", "/me/parent-consent", map[string]any{"parent_email": "kemi-dad@example.com"})
+	st, body := g.call(t, p, "POST", "/me/parent-consent", map[string]any{"parent_email": "kemi-dad@example.com", "parent_name": "Parent Name"})
 	if st != 409 || glueErrCode(body) != "parent_consent_not_needed" {
 		t.Fatalf("a link closed during its send: %d %v", st, body)
 	}
@@ -205,7 +205,7 @@ func TestAnUnsentLinkAnswers404(t *testing.T) {
 	var id string
 	g.system(t, func(ctx context.Context, tx pgx.Tx) error {
 		var err error
-		id, err = repository.InsertConsentRequest(ctx, tx, p.AccountID, "bisi-aunt@example.com", now.Add(time.Minute), expires)
+		id, err = repository.InsertConsentRequest(ctx, tx, p.AccountID, "bisi-aunt@example.com", "Bisi Aunt", now.Add(time.Minute), expires)
 		return err
 	})
 	token, err := auth.SignConsentLink(g.s.Config.Auth.SessionSecret, id, expires)
@@ -261,7 +261,7 @@ func TestOldParentAddressesAreForgottenButTheDeclineLockStays(t *testing.T) {
 	// Declined: an old link replaced, then the newer parent declined.
 	dec := g.teen(t, "tayo", "tayo-old@example.com")
 	g.clock.advance(11 * time.Minute)
-	if st, body := g.call(t, dec, "POST", "/me/parent-consent", map[string]any{"parent_email": "tayo-mum@example.com"}); st != 200 {
+	if st, body := g.call(t, dec, "POST", "/me/parent-consent", map[string]any{"parent_email": "tayo-mum@example.com", "parent_name": "Parent Name"}); st != 200 {
 		t.Fatalf("resend: %d %v", st, body)
 	}
 	if st, body := g.call(t, nil, "POST", "/parent-consent/decision", map[string]any{"token": g.consentLink(t, "tayo-mum@example.com"), "decision": "decline"}); st != 200 {
@@ -270,7 +270,7 @@ func TestOldParentAddressesAreForgottenButTheDeclineLockStays(t *testing.T) {
 	// Asked again, the same parent lets that link run out: the decline is no
 	// longer the newest request, and must still bind.
 	g.clock.advance(11 * time.Minute)
-	if st, body := g.call(t, dec, "POST", "/me/parent-consent", map[string]any{"parent_email": "tayo-mum@example.com"}); st != 200 {
+	if st, body := g.call(t, dec, "POST", "/me/parent-consent", map[string]any{"parent_email": "tayo-mum@example.com", "parent_name": "Parent Name"}); st != 200 {
 		t.Fatalf("ask the declining parent again: %d %v", st, body)
 	}
 	// Expired: the account's only, newest link ran out.
@@ -285,7 +285,7 @@ func TestOldParentAddressesAreForgottenButTheDeclineLockStays(t *testing.T) {
 	// Approved after an earlier link was replaced.
 	app := g.teen(t, "yemi", "yemi-old@example.com")
 	g.clock.advance(11 * time.Minute)
-	if st, body := g.call(t, app, "POST", "/me/parent-consent", map[string]any{"parent_email": "yemi-dad@example.com"}); st != 200 {
+	if st, body := g.call(t, app, "POST", "/me/parent-consent", map[string]any{"parent_email": "yemi-dad@example.com", "parent_name": "Parent Name"}); st != 200 {
 		t.Fatalf("resend: %d %v", st, body)
 	}
 	if st, body := g.call(t, nil, "POST", "/parent-consent/decision", map[string]any{"token": g.consentLink(t, "yemi-dad@example.com"), "decision": "approve"}); st != 200 {
@@ -316,7 +316,7 @@ func TestOldParentAddressesAreForgottenButTheDeclineLockStays(t *testing.T) {
 	if !kept(dec.AccountID, "tayo-mum@example.com") {
 		t.Fatalf("the declining address was forgotten: %v", addresses(dec.AccountID))
 	}
-	if st, body := g.call(t, dec, "POST", "/me/parent-consent", map[string]any{"parent_email": "tayo-other@example.com"}); st != 409 || glueErrCode(body) != "parent_consent_declined" {
+	if st, body := g.call(t, dec, "POST", "/me/parent-consent", map[string]any{"parent_email": "tayo-other@example.com", "parent_name": "Parent Name"}); st != 409 || glueErrCode(body) != "parent_consent_declined" {
 		t.Fatalf("the decline lock outlives the forget sweep: %d %v", st, body)
 	}
 	if kept(exp.AccountID, "wale-mum@example.com") {
@@ -375,7 +375,7 @@ func TestAParentCanWithdrawAnApproval(t *testing.T) {
 	if _, me := g.call(t, p, "GET", "/me", nil); consentOf(t, me)["state"] != "declined" || consentOf(t, me)["declined_by"] != "dami-mum@example.com" {
 		t.Fatalf("GET /me after the withdrawal: %v", me["parent_consent"])
 	}
-	if st, body := g.call(t, p, "POST", "/me/parent-consent", map[string]any{"parent_email": "dami-other@example.com"}); st != 409 || glueErrCode(body) != "parent_consent_declined" {
+	if st, body := g.call(t, p, "POST", "/me/parent-consent", map[string]any{"parent_email": "dami-other@example.com", "parent_name": "Parent Name"}); st != 409 || glueErrCode(body) != "parent_consent_declined" {
 		t.Fatalf("after a withdrawal only that parent is asked again: %d %v", st, body)
 	}
 	if st, body := g.call(t, nil, "POST", "/parent-consent/decision", map[string]any{"token": token, "decision": "withdraw"}); st != 409 || glueErrCode(body) != "consent_not_approved" {
@@ -396,7 +396,7 @@ func TestTheParentEmailCarriesNothingTheChildTyped(t *testing.T) {
 	if st, body := g.call(t, p, "PATCH", "/me", map[string]any{"display_name": name}); st != 200 {
 		t.Fatalf("display name: %d %v", st, body)
 	}
-	if st, body := g.call(t, p, "PUT", "/me/age-band", map[string]any{"band": "13_17", "parent_consent": true, "parent_email": "zainab-mum@example.com"}); st != 200 {
+	if st, body := g.call(t, p, "PUT", "/me/age-band", map[string]any{"band": "13_17", "parent_consent": true, "parent_email": "zainab-mum@example.com", "parent_name": "Parent Name"}); st != 200 {
 		t.Fatalf("age band: %d %v", st, body)
 	}
 	_, me := g.call(t, p, "GET", "/me", nil)

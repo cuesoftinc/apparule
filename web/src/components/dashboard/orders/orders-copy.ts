@@ -3,7 +3,7 @@
 // timeline labels.
 import { rateTotal, type CommissionRequest, type OrderStatus } from "@/models";
 import { ORDER_STATUSES } from "@/models/entities/order";
-import { formatMoney } from "@/lib/format";
+import { formatDateUtc, formatMoney } from "@/lib/format";
 import { pickLocale } from "@/i18n/active";
 import { N_, translateMarked, tNow } from "@/i18n/marker";
 
@@ -350,7 +350,7 @@ export function actionsFor(
   if (role === "customer") {
     switch (order.status) {
       case "requested":
-        return [{ key: "cancel", label: N_("Cancel Request") }];
+        return [{ key: "cancel", label: N_("Cancel Request") }, message];
       case "quoted": {
         const price =
           order.quote_cents !== null
@@ -363,6 +363,7 @@ export function actionsFor(
             primary: true,
           },
           { key: "reject", label: N_("Decline Quote") },
+          message,
         ];
       }
       case "paid":
@@ -393,6 +394,7 @@ export function actionsFor(
       return [
         { key: "quote", label: N_("Send Quote"), primary: true },
         { key: "decline", label: N_("Decline") },
+        message,
       ];
     case "quoted":
       return [{ key: "quote", label: N_("Edit Quote") }, message];
@@ -412,4 +414,37 @@ export function actionsFor(
 /** A dispute opens from the thread menu while the payout is still held. */
 export function canOpenDispute(status: OrderStatus): boolean {
   return status === "paid" || status === "in_progress" || status === "shipped";
+}
+
+/** The statuses an order's due date still matters in. */
+export const DUE_STATUSES: readonly OrderStatus[] = [
+  "quoted",
+  "paid",
+  "in_progress",
+];
+
+/** "Due 28 Dec" over "15 days left", counted in whole calendar days from the viewer's today. */
+export function dueLine(
+  dueAt: string,
+  now: Date = new Date(),
+): { title: string; line: string } {
+  const due = new Date(dueAt);
+  const days = Math.round(
+    (Date.UTC(due.getUTCFullYear(), due.getUTCMonth(), due.getUTCDate()) -
+      Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) /
+      86_400_000,
+  );
+  return {
+    title: tNow("Due {date}", { date: formatDateUtc(dueAt) }),
+    line:
+      days === 0
+        ? tNow("Due today")
+        : days > 0
+          ? days === 1
+            ? tNow("1 day left")
+            : tNow("{count} days left", { count: days })
+          : days === -1
+            ? tNow("1 day overdue")
+            : tNow("{count} days overdue", { count: -days }),
+  };
 }

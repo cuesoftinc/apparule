@@ -73,21 +73,26 @@ test("semantic landmarks: every dashboard screen renders one <main> and the prim
 test("B1 MI-6: infinite scroll — failed page retries, skeleton ×2, caught-up", async ({
   page,
 }) => {
-  // First cursor request FAILS (transient network); subsequent ones are
-  // slowed so the MI-6 skeletons are observable.
+  // The feed reads 4 at a time here so the 7-post seed pages. The first
+  // cursor request FAILS (transient network); subsequent ones are slowed so
+  // the MI-6 skeletons are observable.
   let cursorCalls = 0;
   await page.route(
-    (url) =>
-      url.pathname.endsWith("/api/mock/v1/feed") &&
-      url.searchParams.has("cursor"),
+    (url) => url.pathname.endsWith("/api/mock/v1/feed"),
     async (route) => {
+      const url = new URL(route.request().url());
+      url.searchParams.set("limit", "4");
+      if (!url.searchParams.has("cursor")) {
+        await route.continue({ url: url.toString() });
+        return;
+      }
       cursorCalls += 1;
       if (cursorCalls === 1) {
         await route.abort("connectionfailed");
         return;
       }
       await new Promise((resolve) => setTimeout(resolve, 700));
-      await route.continue();
+      await route.continue({ url: url.toString() });
     },
   );
   await signIn(page);
@@ -372,7 +377,7 @@ test("B5/B8: creator upsell → Become a Designer → payout account with Paysta
   await expect(page.getByTestId("composer-publish")).toBeEnabled();
   await page.getByTestId("composer-publish").click();
   await expect(page.getByText("Outfit published")).toBeVisible();
-  await page.waitForURL("**/dashboard");
+  await page.waitForURL(/\/p\/[^/]+$/);
 
   // The post lands on the designer's own B6 grid.
   await page.goto("/dashboard/kiki.adeyemi");

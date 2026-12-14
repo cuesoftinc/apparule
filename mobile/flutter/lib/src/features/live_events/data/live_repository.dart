@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -5,6 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 abstract class LiveRepository {
   /// Live and upcoming first, then replays.
   Future<List<LiveStream>> liveNow();
+
+  /// The first page carries the streams live now and upcoming, then every
+  /// page of replays.
+  Future<PagedPage<LiveStream>> livePage({String? cursor});
 
   Future<LiveStream> stream(String id);
 
@@ -46,6 +51,8 @@ abstract class EventRepository {
   /// Soonest first; [fashionWeekId] limits to one week.
   Future<List<Event>> events({String? fashionWeekId});
 
+  Future<PagedPage<Event>> eventsPage({String? fashionWeekId, String? cursor});
+
   Future<Event> event(String id);
 
   Future<Event> rsvp(String id, Rsvp value);
@@ -60,6 +67,7 @@ abstract class EventRepository {
     String? fashionWeekId,
     String timezone = 'UTC',
     String country = '',
+    bool guestListVisible = false,
 
     /// An online event carries no venue: its venue, city and country are not
     /// sent.
@@ -76,6 +84,8 @@ abstract class EventRepository {
   /// The viewer's own events: drafts, published, cancelled and past.
   Future<List<Event>> myEvents();
 
+  Future<PagedPage<Event>> myEventsPage({String? cursor});
+
   /// Changes a draft or published event (the host only).
   Future<Event> update(
     String id, {
@@ -88,6 +98,7 @@ abstract class EventRepository {
     String? fashionWeekId,
     String timezone = 'UTC',
     String country = '',
+    bool guestListVisible = false,
     bool online = false,
     String? coverMediaId,
   });
@@ -138,7 +149,7 @@ abstract class EventRepository {
   Future<TicketVerification> verifyPayment(String orderId, {String? reference});
 
   /// The viewer's tickets, newest first.
-  Future<List<MyTicket>> myTickets();
+  Future<PagedPage<MyTicket>> myTicketsPage({String? cursor});
 
   /// Invites a designer to an event (the host only).
   Future<EventInvite> inviteDesigner(
@@ -148,13 +159,19 @@ abstract class EventRepository {
   });
 
   /// The invites a host sent for an event.
-  Future<List<EventInvite>> eventInvites(String eventId);
+  Future<PagedPage<EventInvite>> eventInvitesPage(
+    String eventId, {
+    String? cursor,
+  });
 
   /// Withdraws a pending invite (the host only).
   Future<void> withdrawInvite(String inviteId);
 
   /// The invites sent to the viewer, pending first; [state] limits to one.
-  Future<List<EventInvite>> myInvites({InviteState? state});
+  Future<PagedPage<EventInvite>> myInvitesPage({
+    InviteState? state,
+    String? cursor,
+  });
 
   /// Accepts a pending invite: the viewer joins the event's line-up.
   Future<EventInvite> acceptInvite(String inviteId);
@@ -175,12 +192,18 @@ abstract class EventRepository {
   Future<List<String>> attendees(String id);
 
   /// The guest list a host reads: people going, or interested.
-  Future<List<EventAttendee>> guests(String id, {required bool going});
+  Future<PagedPage<EventAttendee>> guestsPage(
+    String id, {
+    required bool going,
+    String? cursor,
+  });
 
   /// The event as an iCalendar file's text.
   Future<String> calendar(String id);
 
   Future<List<FashionWeek>> fashionWeeks();
+
+  Future<PagedPage<FashionWeek>> fashionWeeksPage({String? cursor});
 
   Future<FashionWeek> fashionWeek(String id);
 }

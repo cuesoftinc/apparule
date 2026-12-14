@@ -63,10 +63,6 @@ type newAccount struct {
 // createAccount makes the account; racing is the lookup that finds the row a
 // concurrent first sign-in of the same identity made.
 func (s *Services) createAccount(ctx context.Context, n newAccount, racing func(pgx.Tx) (string, error)) (string, error) {
-	display := strings.TrimSpace(n.Name)
-	if display == "" {
-		display, _, _ = strings.Cut(n.Email, "@")
-	}
 	var avatar *string
 	if n.Picture != "" {
 		avatar = &n.Picture
@@ -77,6 +73,11 @@ func (s *Services) createAccount(ctx context.Context, n newAccount, racing func(
 			username, err := s.freeUsername(ctx, tx, usernameHint(n), attempt)
 			if err != nil {
 				return err
+			}
+			// Without a name from the provider the display name is the username: an address never becomes a public name.
+			display := strings.TrimSpace(n.Name)
+			if display == "" {
+				display = username
 			}
 			accountID, err = repository.CreateAccount(ctx, tx, repository.NewAccount{
 				GoogleSub: n.GoogleSub, AppleSub: n.AppleSub, Email: n.Email, Phone: n.Phone, Username: username, DisplayName: display, AvatarURL: avatar,
@@ -100,23 +101,23 @@ func (s *Services) createAccount(ctx context.Context, n newAccount, racing func(
 	return "", errors.New("could not allocate a username")
 }
 
-// usernameHint is what a default username is made from: the email, or the
-// name for an Apple account that keeps no address.
+// usernameHint is what a default username is made from: the name the provider
+// gave, else a plain word, so the sign-in email or phone never becomes the
+// public handle.
 func usernameHint(n newAccount) string {
-	if n.Email != "" {
-		return n.Email
+	if name := strings.TrimSpace(n.Name); len(usernameChars.ReplaceAllString(strings.ToLower(name), "")) >= 3 {
+		return name
 	}
-	if n.Phone != "" {
-		return "user" + n.Phone[len(n.Phone)-4:]
-	}
-	return n.Name
+	return "member_" + randomHex(3)
 }
+
+var usernameChars = regexp.MustCompile(`[^a-z0-9._]`)
 
 // freeUsername derives a default username from the email or name hint
 // (claimable later, data-model.md §2).
 func (s *Services) freeUsername(ctx context.Context, tx pgx.Tx, hint string, attempt int) (string, error) {
 	local, _, _ := strings.Cut(strings.ToLower(hint), "@")
-	base := regexp.MustCompile(`[^a-z0-9._]`).ReplaceAllString(local, "")
+	base := usernameChars.ReplaceAllString(local, "")
 	if len(base) > 24 {
 		base = base[:24]
 	}
@@ -177,6 +178,7 @@ type MePatch struct {
 	MeasurementTemplate *string          `json:"measurement_template"`
 	TemplateSet         bool             `json:"-"`
 	BodyChoice          *string          `json:"body_choice"`
+	MeasurementUnit     *string          `json:"measurement_unit"`
 	// AvatarMediaID is an avatar upload of the caller's; AvatarSet with it nil removes the photo.
 	AvatarMediaID *string `json:"avatar_media_id"`
 	AvatarSet     bool    `json:"-"`
@@ -305,7 +307,7 @@ func (s *Services) UpdateMe(ctx context.Context, p *Principal, in MePatch) (*mod
 			for k, v := range *in.PrivacyPrefs {
 				switch k {
 				case "ai_processing":
-					prefs.AIProcessing = v
+					// Retired switch: older app builds still send it.
 				case "nearby_recommendations":
 					prefs.NearbyRecommendations = v
 				case "model_training":
@@ -321,6 +323,8 @@ func (s *Services) UpdateMe(ctx context.Context, p *Principal, in MePatch) (*mod
 					prefs.ModelTraining = v
 				case "share_links":
 					prefs.ShareLinks = v
+				case "appear_on_guest_lists":
+					prefs.AppearOnGuestLists = v
 				default:
 					return invalid("unknown privacy preference " + k)
 				}
@@ -339,6 +343,13 @@ func (s *Services) UpdateMe(ctx context.Context, p *Principal, in MePatch) (*mod
 				return invalid("body_choice must be women, men or neutral")
 			}
 			patch.BodyChoice = in.BodyChoice
+		}
+		if in.MeasurementUnit != nil {
+			unit, err := normalizeUnit(*in.MeasurementUnit)
+			if err != nil || *in.MeasurementUnit == "" {
+				return invalid("measurement_unit must be cm or in")
+			}
+			patch.MeasurementUnit = &unit
 		}
 		if err := repository.UpdateAccount(ctx, tx, p.AccountID, patch); err != nil {
 			if errors.Is(err, repository.ErrConflict) {
@@ -434,7 +445,7 @@ func (s *Services) ExportData(ctx context.Context, p *Principal) (map[string]any
 		if err != nil {
 			return err
 		}
-		saved, err := repository.SavedPosts(ctx, tx, p.AccountID, 0, 10_000, nil) // ids only; no image is signed
+		saved, err := repository.SavedPosts(ctx, tx, p.AccountID, 0, 10_000, time.Time{}, nil) // ids only; no image is signed
 		if err != nil {
 			return err
 		}

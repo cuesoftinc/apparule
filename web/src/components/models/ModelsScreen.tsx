@@ -17,6 +17,7 @@ import {
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Input } from "@/components/ui/Input";
+import { PagedFooter } from "@/components/ui/PagedFooter";
 import { useModels } from "@/controllers/use-models";
 import { useRoles } from "@/controllers/use-roles";
 import { ModelTile, MODEL_GRID, ModelGridSkeleton } from "./model-parts";
@@ -30,7 +31,7 @@ export function ModelsScreen() {
   const t = useT();
   const router = useRouter();
   const [query, setQuery] = useState("");
-  const { state, reload } = useModels(query);
+  const { state, reload, more } = useModels(query);
   const { isModel } = useRoles();
   const searching = query.trim() !== "";
 
@@ -38,10 +39,6 @@ export function ModelsScreen() {
     <AppPage>
       <PageHeader
         title={t("Models")}
-        phoneBack={{
-          label: N_("Back to Explore"),
-          onBack: () => router.push("/dashboard/explore"),
-        }}
         back={{
           label: N_("Back to Explore"),
           onBack: () => router.push("/dashboard/explore"),
@@ -92,6 +89,15 @@ export function ModelsScreen() {
               </li>
             ))}
           </ul>
+          <PagedFooter
+            hasMore={more.hasMore}
+            loading={more.loadingMore}
+            failed={more.loadMoreFailed}
+            onLoadMore={more.loadMore}
+            count={state.data.length}
+            skeleton={<ModelGridSkeleton count={5} />}
+            testId="models-footer"
+          />
         </PageBody>
       ) : state.status === "ready" ? (
         <PageState>

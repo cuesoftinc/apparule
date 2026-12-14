@@ -52,9 +52,11 @@ import {
   type UnfollowTarget,
 } from "../UnfollowConfirmSheet";
 import { useToasts } from "../toast-context";
+import { useCreateConversation } from "@/controllers/use-create-conversation";
 import { FollowListDialog, type FollowListKind } from "./FollowListDialog";
 import { ProfileBar } from "./ProfileBar";
 import { ReviewsLink } from "../reviews/ReviewsDialog";
+import { useIsBlocked } from "@/controllers/use-moderation";
 import { useUnderReview } from "@/controllers/use-under-review";
 import { UnderReviewBanner } from "./UnderReviewBanner";
 import { PausedBanner } from "../safety/PausedBanner";
@@ -85,7 +87,20 @@ export function ProfileView({ username }: { username: string }) {
     refresh,
     toggleFollow,
     syncPost,
+    looksMore,
+    savedMore,
   } = usePublicProfile(username, account?.username === username);
+  const chat = useCreateConversation();
+  // Message opens the direct chat with this account, ready to type.
+  const message = async () => {
+    const to =
+      profile?.kind === "designer"
+        ? profile.designer.account_id
+        : (profile?.account.id ?? username);
+    const conversation = await chat.create([to]);
+    if (conversation) router.push(`/dashboard/messages/${conversation.id}`);
+    else showToast({ kind: "error", message: N_("Couldn't open the chat") });
+  };
   const [tab, setTab] = useState<ProfileTab>("looks");
   const [dialog, setDialog] = useState<FollowListKind | null>(null);
   const [openPostId, setOpenPostId] = useState<string | null>(null);
@@ -97,13 +112,17 @@ export function ProfileView({ username }: { username: string }) {
   const [blocking, setBlocking] = useState(false);
 
   const self = profile?.viewer_is_self ?? account?.username === username;
+  const blockedByMe = useIsBlocked(
+    username,
+    error === "not_found" && account !== null && !self,
+  );
   const held = useUnderReview(self);
   const isPrivate = profile?.is_private === true && !self;
   const designer = profile?.kind === "designer" ? profile : null;
   // A shopper's own Looks tab lists what they saved.
   const looksAreSaved = profile?.kind === "user" && self;
   const looks: Post[] = looksAreSaved ? saved : posts;
-  const hasShop = useHasShop(username);
+  const hasShop = useHasShop(username, designer !== null);
   const tiles = useProfileTiles(username, tab, profile !== null && !isPrivate);
 
   const gridState: ProfileGridState = useMemo(() => {
@@ -290,6 +309,29 @@ export function ProfileView({ username }: { username: string }) {
     </AppPage>
   );
 
+  if (error === "not_found" && blockedByMe.blocked) {
+    return shell(
+      <PageState>
+        <EmptyState
+          context="profile"
+          icon={Lock}
+          title={t("You blocked @{username}", { username })}
+          line={t("Unblock them to see their profile and looks again.")}
+          ctaLabel={t("Unblock")}
+          onCta={() =>
+            void blockedByMe.unblock().catch(() =>
+              showToast({
+                kind: "error",
+                message: t("Couldn’t unblock @{username}. Try again.", {
+                  username,
+                }),
+              }),
+            )
+          }
+        />
+      </PageState>,
+    );
+  }
   if (error === "not_found") {
     return shell(
       <PageState>
@@ -357,8 +399,7 @@ export function ProfileView({ username }: { username: string }) {
                 }
               : {
                   label: N_("Message"),
-                  onClick: () =>
-                    router.push(`/dashboard/messages?with=${username}`),
+                  onClick: () => void message(),
                 }
           }
         />
@@ -380,10 +421,14 @@ export function ProfileView({ username }: { username: string }) {
         name={d.display_name}
         badges={<RoleBadges person={d} />}
         avatarSrc={d.avatar_url}
-        ring={self ? "own-add" : "unseen"}
+        ring={self ? "own-add" : "seen"}
         onAvatar={self ? openCreate : undefined}
         stats={[
-          { label: N_("Looks"), figure: d.posts_count },
+          {
+            id: "looks",
+            label: d.posts_count === 1 ? N_("Look") : N_("Looks"),
+            figure: d.posts_count,
+          },
           {
             label: N_("Followers"),
             figure: d.followers_count,
@@ -410,8 +455,7 @@ export function ProfileView({ username }: { username: string }) {
             ? { label: N_("Share Profile"), onClick: () => void shareProfile() }
             : {
                 label: N_("Message"),
-                onClick: () =>
-                  router.push(`/dashboard/messages?with=${username}`),
+                onClick: () => void message(),
               }
         }
       />
@@ -457,6 +501,13 @@ export function ProfileView({ username }: { username: string }) {
             looksAreSaved={looksAreSaved}
             onOpen={openTile}
             onRetry={tab === "looks" ? retry : tiles.retry}
+            more={
+              tab !== "looks"
+                ? tiles.more
+                : looksAreSaved
+                  ? savedMore
+                  : looksMore
+            }
           />
         </>,
       )}

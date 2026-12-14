@@ -9,7 +9,6 @@ import {
   Clock,
   CloudOff,
   ImageOff,
-  ScanEye,
   Ruler,
   ServerCrash,
   ShieldAlert,
@@ -18,11 +17,11 @@ import {
 import { useEffect, useState } from "react";
 import type { CaptureProblem } from "@/controllers/use-capture";
 import { CAPABILITY_COPY } from "@/models/entities/capabilities";
-import { Button, ButtonLink } from "@/components/ui/Button";
-import { VaultDialog } from "./VaultDialog";
+import { Button } from "@/components/ui/Button";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 import { tNow } from "@/i18n/marker";
+import { Sheet } from "@/components/ui/Sheet";
 
 export function CheckingDialog({
   open,
@@ -52,7 +51,9 @@ export function CheckingDialog({
   }, [open]);
 
   return (
-    <VaultDialog
+    <Sheet
+      centered
+      bare
       open={open}
       onOpenChange={onOpenChange}
       title={
@@ -107,7 +108,7 @@ export function CheckingDialog({
           </div>
         </div>
       </div>
-    </VaultDialog>
+    </Sheet>
   );
 }
 
@@ -215,18 +216,7 @@ const PROBLEM_COPY: Record<CaptureProblem["kind"], ProblemCopy> = {
     body: CAPABILITY_COPY.uploads_images.body,
     retry: false,
   },
-  photo_processing_off: {
-    icon: ScanEye,
-    title: N_("Photo processing is off"),
-    body: N_(
-      "Turn on photo processing in Privacy and Consent to measure by camera, or enter your measurements by hand.",
-    ),
-    retry: false,
-  },
 };
-
-/** Where the photo-processing switch lives (settings-nav.ts). */
-const PRIVACY_HREF = "/dashboard/settings/privacy";
 
 export function UploadErrorDialog({
   open,
@@ -253,7 +243,9 @@ export function UploadErrorDialog({
       ? problem.message
       : copy.body;
   return (
-    <VaultDialog
+    <Sheet
+      centered
+      bare
       open={open}
       onOpenChange={onOpenChange}
       title={t("Upload Two Photos")}
@@ -279,23 +271,14 @@ export function UploadErrorDialog({
               {t("Try Again")}
             </Button>
           ) : null}
-          {problem.kind === "photo_processing_off" ? (
-            <ButtonLink kind="primary" href={PRIVACY_HREF}>
-              {t("Privacy and Consent")}
-            </ButtonLink>
-          ) : null}
           <Button
-            kind={
-              copy.retry || problem.kind === "photo_processing_off"
-                ? "secondary"
-                : "primary"
-            }
+            kind={copy.retry ? "secondary" : "primary"}
             onClick={onEnterManually}
           >
             {t("Enter Manually")}
           </Button>
         </div>
       </div>
-    </VaultDialog>
+    </Sheet>
   );
 }

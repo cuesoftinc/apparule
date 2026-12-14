@@ -30,6 +30,7 @@ class AppSelectField extends StatelessWidget {
     this.errorText,
     this.icon = AppIcons.chevronDown,
     this.focusNode,
+    this.underline = false,
     super.key,
   });
 
@@ -46,13 +47,16 @@ class AppSelectField extends StatelessWidget {
   final VoidCallback? onPressed;
   final FocusNode? focusNode;
 
+  /// The flat iPad field: no box, a hairline under the value.
+  final bool underline;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
     final radii = theme.extension<AppRadii>()!;
     final typography = theme.extension<AppTypography>()!;
-    final radius = BorderRadius.circular(radii.md);
+    final radius = BorderRadius.circular(underline ? radii.sm : radii.md);
     final error = errorText != null;
     final helper = errorText ?? helperText;
 
@@ -82,18 +86,31 @@ class AppSelectField extends StatelessWidget {
               children: <Widget>[
                 Container(
                   constraints: const BoxConstraints(minHeight: kFieldMinHeight),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpaceTokens.s16,
-                    vertical: AppSpaceTokens.s12,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: underline ? 0 : AppSpaceTokens.s16,
+                    vertical: underline ? 0 : AppSpaceTokens.s12,
                   ),
-                  decoration: BoxDecoration(
-                    color: colors.bgSurface,
-                    borderRadius: radius,
-                    border: Border.all(
-                      color: error ? colors.stateDanger : colors.lineStrong,
-                      width: error ? 1.5 : 1,
-                    ),
-                  ),
+                  decoration: underline
+                      ? BoxDecoration(
+                          border: Border(
+                            bottom: BorderSide(
+                              color: error
+                                  ? colors.stateDanger
+                                  : colors.lineHairline,
+                              width: error ? 1.5 : 1,
+                            ),
+                          ),
+                        )
+                      : BoxDecoration(
+                          color: colors.bgSurface,
+                          borderRadius: radius,
+                          border: Border.all(
+                            color: error
+                                ? colors.stateDanger
+                                : colors.lineStrong,
+                            width: error ? 1.5 : 1,
+                          ),
+                        ),
                   child: Row(
                     children: <Widget>[
                       Expanded(

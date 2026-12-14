@@ -9,6 +9,7 @@ import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/accuracy_disclaimer.dart';
+import 'package:apparule/src/core/ui/action_group.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_composer.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -16,15 +17,17 @@ import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/app_surface.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/confirm_sheet.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
-import 'package:apparule/src/core/ui/floating_action_bar.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
-import 'package:apparule/src/core/ui/list_group.dart';
 import 'package:apparule/src/core/ui/payment_box.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_row.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/status_pill.dart';
-import 'package:apparule/src/core/ui/timeline_connector.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/trailing_cap.dart';
 import 'package:apparule/src/core/ui/typing_bubble.dart';
@@ -40,6 +43,7 @@ import 'package:apparule/src/features/orders/presentation/order_clock_copy.dart'
 import 'package:apparule/src/features/orders/presentation/order_currency_note.dart';
 import 'package:apparule/src/features/orders/presentation/order_detail_view_model.dart';
 import 'package:apparule/src/features/orders/presentation/order_settlement_copy.dart';
+import 'package:apparule/src/features/orders/presentation/order_timeline.dart';
 import 'package:apparule/src/features/orders/presentation/orders_screen.dart';
 import 'package:apparule/src/features/orders/presentation/pad/order_detail_pad.dart';
 import 'package:apparule/src/features/orders/presentation/pad/orders_pad.dart';
@@ -95,12 +99,10 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
       // order sits inside that window. The state's actions and the
       // composer float as one stack.
       bottomBar: switch (state) {
-        AsyncData(:final value) => _OrderBar(
-          state: value,
-          shippingOff: _shippingOff,
-        ),
-        _ => null,
+        AsyncData(:final value) => _Composer(order: value.order),
+        _ => const SkeletonComposer(),
       },
+      floatBottomBar: true,
       body: switch (state) {
         AsyncData(:final value) => _OrderDetailBody(
           state: value,
@@ -111,14 +113,19 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
         ),
         AsyncError(:final error) when isNotFound(error) || isNoAccess(error) =>
           EmptyStateBody(
-            kind: EmptyStateKind.orderUnavailable,
+            kind: isNotFound(error)
+                ? EmptyStateKind.orderNotFound
+                : EmptyStateKind.orderUnavailable,
             onCta: () => const OrdersRoute().go(context),
             padding: const EdgeInsets.only(bottom: kHomeIndicatorZone),
           ),
-        AsyncError() => AppLoadFailed(
-          message: context.l10n.screenLoadFailed,
-          retryLabel: context.l10n.screenRetry,
-          onRetry: () => ref.invalidate(orderDetailViewModelProvider(orderId)),
+        AsyncError() => Center(
+          child: StateMessage.loadFailed(
+            context,
+            message: context.l10n.screenLoadFailed,
+            onRetry: () =>
+                ref.invalidate(orderDetailViewModelProvider(orderId)),
+          ),
         ),
         _ => const _OrderDetailSkeleton(),
       },
@@ -126,11 +133,10 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
   }
 }
 
-/// The one floating stack of the detail: the state's primary action (with its
-/// outline and quiet-danger companions) over the order's composer. A state
-/// with no action floats the composer alone.
-class _OrderBar extends ConsumerWidget {
-  const _OrderBar({required this.state, required this.shippingOff});
+/// The state's primary action (with its outline and quiet-danger companions),
+/// the end of the detail's content. A state with no action draws nothing.
+class _OrderActionBar extends ConsumerWidget {
+  const _OrderActionBar({required this.state, required this.shippingOff});
 
   final OrderDetailState state;
   final bool shippingOff;
@@ -172,38 +178,93 @@ class _OrderBar extends ConsumerWidget {
             )
           : null,
     );
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSpaceTokens.s8,
-      children: <Widget>[
-        ?actions,
-        _Composer(order: order),
-      ],
+    if (actions == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: AppLayoutTokens.sectionGap),
+      child: actions,
     );
   }
 }
 
-/// The loading state in the loaded layout: summary, timeline, snapshot.
+/// The loading state in the loaded layout: the order card (look, lines,
+/// status, dates), the five-step timeline and the snapshot card.
 class _OrderDetailSkeleton extends StatelessWidget {
   const _OrderDetailSkeleton();
 
+  static const Widget _timelineRow = Padding(
+    padding: EdgeInsets.only(bottom: AppSpaceTokens.s16),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: AppSpaceTokens.s16,
+      children: <Widget>[
+        Skeleton.block(width: 12, height: 12, round: true),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: AppSpaceTokens.s8,
+          children: <Widget>[
+            Skeleton.block(width: 160, height: 14),
+            Skeleton.block(width: 110, height: 12),
+          ],
+        ),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      physics: const NeverScrollableScrollPhysics(),
-      padding: appScrollPadding(context, _bodyPadding),
-      children: const <Widget>[
-        AppBone(height: 112),
-        SizedBox(height: AppLayoutTokens.sectionGap),
-        AppBone(height: 20, width: 140),
-        SizedBox(height: AppLayoutTokens.itemGap),
-        AppBone(height: 40),
-        SizedBox(height: AppLayoutTokens.itemGap),
-        AppBone(height: 40),
-        SizedBox(height: AppLayoutTokens.sectionGap),
-        AppBone(height: 140),
-      ],
+    final radii = Theme.of(context).extension<AppRadii>()!;
+    return ExcludeSemantics(
+      child: ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: appScrollPadding(context, _bodyPadding),
+        children: <Widget>[
+          AppSurface(
+            padding: _cardPadding,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppSpaceTokens.s12,
+              children: <Widget>[
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: AppLayoutTokens.itemGap,
+                  children: <Widget>[
+                    Skeleton.block(width: 64, height: 64, radius: radii.md),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: AppSpaceTokens.s8,
+                        children: <Widget>[
+                          Skeleton.block(width: 180, height: 14),
+                          Skeleton.block(width: 120, height: 12),
+                          Skeleton.block(width: 80, height: 14),
+                        ],
+                      ),
+                    ),
+                    Skeleton.block(width: 96, height: 24, radius: radii.pill),
+                  ],
+                ),
+                const Skeleton.block(width: 140, height: 12),
+                const Skeleton.block(width: 200, height: 12),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppLayoutTokens.sectionGap),
+          for (var i = 0; i < 5; i++) _timelineRow,
+          const SizedBox(height: AppLayoutTokens.itemGap),
+          const AppSurface(
+            padding: _cardPadding,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppSpaceTokens.s12,
+              children: <Widget>[
+                Skeleton.block(width: 200, height: 14),
+                Skeleton.block(width: 140, height: 12),
+                Skeleton.block(width: 220, height: 12),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -238,6 +299,36 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
   /// D42: the payment box's "View dispute" / "Respond to dispute" CTA
   /// scrolls the dispute section on stage.
   final GlobalKey _disputeSectionKey = GlobalKey();
+
+  /// A new message scrolls the thread's end into view, so a sent message is
+  /// seen at once instead of waiting below the order.
+  @override
+  void didUpdateWidget(_OrderDetailBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.state.messages.length > oldWidget.state.messages.length) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToEnd());
+    }
+  }
+
+  void _scrollToEnd({int again = 2}) {
+    if (!mounted) return;
+    final controller = PrimaryScrollController.maybeOf(context);
+    if (controller == null || !controller.hasClients) return;
+    final end = controller.position.maxScrollExtent;
+    unawaited(
+      controller.animateTo(
+        end,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+      ),
+    );
+    // Lazily built rows settle the extent a frame later.
+    if (again > 0) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _scrollToEnd(again: again - 1),
+      );
+    }
+  }
 
   Order get _order => widget.state.order;
 
@@ -387,10 +478,10 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
       children: <Widget>[
         _SummaryCard(order: order),
         const SizedBox(height: AppLayoutTokens.sectionGap),
-        _Timeline(order: order),
+        OrderTimeline(order: order),
         if (order.shipping?.trackingNumber != null) ...<Widget>[
           const SizedBox(height: AppLayoutTokens.sectionGap),
-          AppSectionLabel(context.l10n.trackingHeading),
+          AppSectionHead(context.l10n.trackingHeading, inset: 0),
           const SizedBox(height: AppSpaceTokens.s12),
           TrackingTimeline(shipping: order.shipping!),
         ],
@@ -461,7 +552,7 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
                 state.justPaid &&
                 paymentState == PaymentBoxState.escrowHeld &&
                 order.viewerRole == OrderRole.customer,
-            // The pay action floats in the bar, with the composer.
+            // The pay action ends the page.
             onAction: (_) => unawaited(_onPaymentAction(paymentState)),
           ),
         ],
@@ -504,7 +595,12 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
           _MessageBubble(
             entry: entry,
             onRetry: entry.sendState == ThreadSendState.failed
-                ? () => unawaited(_viewModel.retryMessage(entry.message.id))
+                ? () => unawaited(
+                    _slowDownIfLimited(
+                      context,
+                      _viewModel.retryMessage(entry.message.id),
+                    ),
+                  )
                 : null,
           ),
         // MI-17 (D13): the counterparty "responding…" pulse while
@@ -517,6 +613,7 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
               child: TypingBubble(),
             ),
           ),
+        _OrderActionBar(state: state, shippingOff: widget.shippingOff),
       ],
     );
   }
@@ -720,172 +817,6 @@ class _SummaryCard extends StatelessWidget {
   }
 }
 
-/// MI-14 — the vertical event timeline over the TimelineConnector ladder
-/// (D41): done dots in success, the current event on the accent gradient
-/// with the §4 pulse, connectors drawing 400ms, the next happy-path step
-/// pending (hollow), and declined/disputed/refunded/cancelled events on
-/// the terminal-error rung — never a green ✓ (web OrderDetailView
-/// ERROR_KINDS parity).
-class _Timeline extends StatelessWidget {
-  const _Timeline({required this.order});
-
-  final Order order;
-
-  static const List<OrderStatus> _happyPath = <OrderStatus>[
-    OrderStatus.requested,
-    OrderStatus.quoted,
-    OrderStatus.paid,
-    OrderStatus.inProgress,
-    OrderStatus.shipped,
-    OrderStatus.delivered,
-  ];
-
-  /// Event kinds that wear the terminal-error dot (web ERROR_KINDS).
-  static const Set<String> _errorKinds = <String>{
-    'declined',
-    'disputed',
-    'refunded',
-    'cancelled',
-  };
-
-  /// Statuses whose latest event is settled — `done`, not `current`
-  /// (web TERMINAL; disputed stays `current`, it can still move).
-  static const Set<OrderStatus> _terminal = <OrderStatus>{
-    OrderStatus.delivered,
-    OrderStatus.refunded,
-    OrderStatus.declined,
-    OrderStatus.cancelled,
-  };
-
-  /// The web dot mapping, verbatim: error kinds are terminal-error at any
-  /// position; the last event is `current` unless the order is settled.
-  TimelineDotState _dotOf(OrderEvent event, {required bool lastEvent}) {
-    if (_errorKinds.contains(event.kind)) {
-      return TimelineDotState.terminalError;
-    }
-    if (!lastEvent) return TimelineDotState.done;
-    return _terminal.contains(order.status)
-        ? TimelineDotState.done
-        : TimelineDotState.current;
-  }
-
-  String _labelOf(BuildContext context, OrderEvent event) {
-    final l10n = context.l10n;
-    return switch (event.kind) {
-      'requested' => l10n.timelineRequested,
-      'quoted' =>
-        order.quoteCents == null
-            ? l10n.timelineQuotedPending
-            : l10n.timelineQuoted(
-                formatMoney(order.quoteCents!, currency: order.currency),
-              ),
-      'paid' => l10n.timelinePaid,
-      'in_progress' => l10n.timelineInProgress,
-      'shipped' =>
-        order.tracking == null
-            ? l10n.timelineShipped
-            : l10n.timelineShippedTracking(order.tracking!),
-      'delivered' => l10n.timelineDelivered,
-      'disputed' => l10n.timelineDisputed,
-      'declined' => l10n.timelineDeclined,
-      'refunded' => l10n.timelineRefunded,
-      'cancelled' => l10n.timelineCancelled,
-      final other => clockEventLabel(l10n, other) ?? other,
-    };
-  }
-
-  String? _pendingLabel(BuildContext context) {
-    final l10n = context.l10n;
-    final index = _happyPath.indexOf(order.status);
-    if (index < 0 || index == _happyPath.length - 1) return null;
-    return switch (_happyPath[index + 1]) {
-      OrderStatus.quoted => l10n.timelineQuotedPending,
-      OrderStatus.paid => l10n.timelinePaid,
-      OrderStatus.inProgress => l10n.timelineInProgress,
-      OrderStatus.shipped => l10n.timelineShipped,
-      OrderStatus.delivered => l10n.timelineDelivered,
-      _ => null,
-    };
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final typography = theme.extension<AppTypography>()!;
-    final pending = _pendingLabel(context);
-
-    Widget row({
-      required TimelineDotState dot,
-      required String label,
-      required String meta,
-      required bool last,
-      bool emphasize = false,
-    }) {
-      return IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            // MI-14 (D41): the 400ms connector draw + current-dot pulse
-            // live in the shared primitive.
-            TimelineConnector(state: dot, last: last),
-            const SizedBox(width: AppSpaceTokens.s12),
-            Expanded(
-              child: Padding(
-                padding: EdgeInsets.only(
-                  bottom: last ? 0 : AppLayoutTokens.blockGap,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      label,
-                      style:
-                          (emphasize ? typography.bodyStrong : typography.body)
-                              .copyWith(color: colors.textPrimary),
-                    ),
-                    const SizedBox(height: AppSpaceTokens.s2),
-                    Text(
-                      meta,
-                      style: typography.caption.copyWith(
-                        color: colors.textSecondary,
-                        fontFeatures: const <FontFeature>[
-                          FontFeature.tabularFigures(),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return Column(
-      children: <Widget>[
-        for (final (index, event) in order.events.indexed)
-          row(
-            dot: _dotOf(event, lastEvent: index == order.events.length - 1),
-            label: _labelOf(context, event),
-            meta: formatDateClock(event.createdAt),
-            emphasize: index == order.events.length - 1,
-            last: index == order.events.length - 1 && pending == null,
-          ),
-        if (pending != null)
-          row(
-            dot: TimelineDotState.upcoming,
-            label: pending,
-            meta: l10n.timelinePending,
-            last: true,
-          ),
-      ],
-    );
-  }
-}
-
 /// The immutable measurement snapshot (order-lifecycle.md §1/§2: the
 /// designer sees ONLY this frozen copy, and only inside this order).
 class _SnapshotCard extends StatelessWidget {
@@ -899,7 +830,6 @@ class _SnapshotCard extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
     final typography = theme.extension<AppTypography>()!;
-    const tnum = <FontFeature>[FontFeature.tabularFigures()];
 
     return AppSurface(
       padding: _cardPadding,
@@ -940,24 +870,10 @@ class _SnapshotCard extends StatelessWidget {
             for (final measurement in order.snapshot.measurements)
               Padding(
                 padding: const EdgeInsets.only(bottom: AppLayoutTokens.itemGap),
-                child: Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: Text(
-                        humanizeMeasureName(measurement.name, context.l10n),
-                        style: typography.body.copyWith(
-                          color: colors.textSecondary,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      formatCm(measurement.valueCm),
-                      style: typography.bodyStrong.copyWith(
-                        color: colors.textPrimary,
-                        fontFeatures: tnum,
-                      ),
-                    ),
-                  ],
+                child: AppValueLine(
+                  label: humanizeMeasureName(measurement.name, context.l10n),
+                  value: formatCm(measurement.valueCm),
+                  emphasis: AppValueLineEmphasis.value,
                 ),
               ),
             Text(
@@ -998,13 +914,14 @@ class _Actions extends StatelessWidget {
   /// then sent as an overdue dispute that support reviews.
   Future<void> _requestRefund(BuildContext context) async {
     final l10n = context.l10n;
-    final confirmed = await showOrderConfirmSheet(
+    final confirmed = await showConfirmSheet(
       context,
       title: l10n.requestRefundTitle,
       body: l10n.requestRefundBody(order.designer.username),
       confirmLabel: l10n.requestRefundButton,
+      destructive: false,
     );
-    if ((confirmed ?? false) && context.mounted) {
+    if (confirmed && context.mounted) {
       await runAction(
         context,
         () => viewModel.openDispute(DisputeReason.overdue),
@@ -1042,13 +959,14 @@ class _Actions extends StatelessWidget {
   /// copy).
   Future<void> _confirmDelivery(BuildContext context) async {
     final l10n = context.l10n;
-    final confirmed = await showOrderConfirmSheet(
+    final confirmed = await showConfirmSheet(
       context,
       title: l10n.confirmDeliveryTitle,
       body: l10n.confirmDeliveryBody(order.designer.username),
       confirmLabel: l10n.ordersConfirmDelivery,
+      destructive: false,
     );
-    if ((confirmed ?? false) && context.mounted) {
+    if (confirmed && context.mounted) {
       await runAction(context, viewModel.confirmDelivery);
     }
   }
@@ -1059,14 +977,13 @@ class _Actions extends StatelessWidget {
   Future<void> _withdraw(BuildContext context) async {
     final l10n = context.l10n;
     final quoted = order.status == OrderStatus.quoted;
-    final confirmed = await showOrderConfirmSheet(
+    final confirmed = await showConfirmSheet(
       context,
       title: quoted ? l10n.rejectQuoteSheetTitle : l10n.withdrawSheetTitle,
       body: quoted ? l10n.rejectQuoteSheetBody : l10n.withdrawSheetBody,
       confirmLabel: quoted ? l10n.orderRejectQuote : l10n.orderWithdraw,
-      destructive: true,
     );
-    if ((confirmed ?? false) && context.mounted) {
+    if (confirmed && context.mounted) {
       await runAction(context, viewModel.withdraw);
     }
   }
@@ -1083,7 +1000,7 @@ class _Actions extends StatelessWidget {
     }
   }
 
-  /// The state's actions as one `FloatingActionBar`: the first filled action
+  /// The state's actions as one `DockedActionBar`: the first filled action
   /// is the primary, the rest sit under it as outline (or quiet-danger)
   /// buttons side by side. Null when the state has none.
   Widget? bar(
@@ -1173,7 +1090,7 @@ class _Actions extends StatelessWidget {
       (action) => action.kind == ButtonKind.primary,
       orElse: () => actions.first,
     );
-    return FloatingActionBar.group(
+    return ActionGroup(
       primary: button(primary),
       secondaries: <Button>[
         for (final action in actions)
@@ -1429,7 +1346,10 @@ class _ComposerState extends ConsumerState<_Composer> {
     // nothing is ever silently lost).
     _controller.clear();
     setState(_staged.clear);
-    await _viewModel.sendMessage(body, photoPaths: photos);
+    await _slowDownIfLimited(
+      context,
+      _viewModel.sendMessage(body, photoPaths: photos),
+    );
   }
 
   Future<void> _pickPhotos() async {
@@ -1522,5 +1442,13 @@ class _ComposerState extends ConsumerState<_Composer> {
         ),
       ],
     );
+  }
+}
+
+/// Tells the sender to slow down when [sent] says the API refused the message
+/// for rate (a 429); the failed bubble and its retry stay as they are.
+Future<void> _slowDownIfLimited(BuildContext context, Future<bool> sent) async {
+  if (await sent && context.mounted) {
+    showAppToast(context, context.l10n.slowDownMessages, kind: ToastKind.error);
   }
 }

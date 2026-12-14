@@ -14,13 +14,15 @@ import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/creator_layouts.dart';
-import 'package:apparule/src/core/ui/floating_bar_host.dart';
 import 'package:apparule/src/core/ui/header.dart';
+import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/reel_grid_tile.dart'
     show photoGridDelegate;
 import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
+import 'package:apparule/src/core/ui/upload_slot.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
@@ -291,7 +293,6 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
-    final radii = theme.extension<AppRadii>()!;
     final typography = theme.extension<AppTypography>()!;
 
     // The draft's tags live as long as the screen does: a suggestion that
@@ -310,12 +311,6 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
         _caption.text.trim().isNotEmpty &&
         !_posting &&
         _refusals.isEmpty;
-
-    OutlineInputBorder inputBorder(Color color, {double width = 1}) =>
-        OutlineInputBorder(
-          borderRadius: BorderRadius.circular(radii.md),
-          borderSide: BorderSide(color: color, width: width),
-        );
 
     void back() {
       if (context.canPop()) {
@@ -360,9 +355,12 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
                   },
           ),
         if (_media.length < ComposerScreen.maxPhotos)
-          _AddTile(
+          UploadSlot(
             label: l10n.composerAddPhotos,
-            onTap: _posting ? null : _addPhotos,
+            onPressed: _posting ? null : _addPhotos,
+            expand: true,
+            showLabel: false,
+            radius: 0,
           ),
       ],
     );
@@ -390,36 +388,14 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
       int? minLines = 2,
       int? maxLines = 5,
       bool expands = false,
-    }) => Builder(
-      builder: (context) => TextField(
-        scrollPadding: FloatingBarClearance.scrollPaddingOf(context),
-        controller: _caption,
-        readOnly: _posting,
-        minLines: expands ? null : minLines,
-        maxLines: expands ? null : maxLines,
-        expands: expands,
-        textAlignVertical: TextAlignVertical.top,
-        maxLength: 500,
-        style: typography.body.copyWith(color: colors.textPrimary),
-        cursorColor: colors.accentDefault,
-        decoration: InputDecoration(
-          hintText: l10n.composerCaptionHint,
-          hintStyle: typography.body.copyWith(color: colors.textSecondary),
-          isDense: true,
-          filled: true,
-          fillColor: colors.bgSurface,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: AppSpaceTokens.s12,
-            vertical: AppSpaceTokens.s12,
-          ),
-          border: inputBorder(colors.lineStrong),
-          enabledBorder: inputBorder(colors.lineStrong),
-          focusedBorder: inputBorder(colors.accentDefault, width: 2),
-          // The DS textarea's 0/500 counter is cropped out of the C15
-          // frames — the limit holds, the counter stays hidden.
-          counterText: '',
-        ),
-      ),
+    }) => AppTextField(
+      controller: _caption,
+      readOnly: _posting,
+      minLines: minLines,
+      maxLines: maxLines ?? 5,
+      expands: expands,
+      maxLength: 500,
+      hintText: l10n.composerCaptionHint,
     );
     final tagsStep = _media.isEmpty
         ? null
@@ -463,11 +439,14 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
               photosLabel,
               const SizedBox(height: AppSpaceTokens.s8),
               if (_media.isEmpty) ...<Widget>[
-                _AddZone(
-                  label: l10n.composerAddPhotos,
+                SizedBox(
                   height: math.max(120, box.maxHeight - 140),
-                  fill: colors.bgRaised,
-                  onTap: _posting ? null : _addPhotos,
+                  child: UploadSlot(
+                    label: l10n.composerAddPhotos,
+                    onPressed: _posting ? null : _addPhotos,
+                    expand: true,
+                    fill: colors.bgRaised,
+                  ),
                 ),
                 const SizedBox(height: AppSpaceTokens.s12),
                 limits,
@@ -521,6 +500,7 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
     }
 
     return AppScreen(
+      surface: true,
       title: l10n.composerTitle,
       backLabel: l10n.storyBackLabel,
       onBack: back,
@@ -540,9 +520,13 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
             photosLabel,
             const SizedBox(height: AppSpaceTokens.s8),
             if (_media.isEmpty) ...<Widget>[
-              _AddZone(
-                label: l10n.composerAddPhotos,
-                onTap: _posting ? null : _addPhotos,
+              SizedBox(
+                height: 120,
+                child: UploadSlot(
+                  label: l10n.composerAddPhotos,
+                  onPressed: _posting ? null : _addPhotos,
+                  expand: true,
+                ),
               ),
               const SizedBox(height: AppSpaceTokens.s12),
               limits,
@@ -574,121 +558,6 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
 /// stays dark ink in both themes (tokens would invert it off the photo).
 const Color _onMediaScrim = AppFixedColors.onMediaScrim;
 
-/// The empty-state dashed add-zone: full width, 120 tall, centred plus and
-/// label, with the pressed, hover and focus states of every control.
-class _AddZone extends StatelessWidget {
-  const _AddZone({
-    required this.label,
-    required this.onTap,
-    this.height = 120,
-    this.fill,
-  });
-
-  final String label;
-
-  /// 120 on a phone; the wide photos pane makes it the pane's drop area.
-  final double height;
-
-  /// The drop area's fill on the wide photos pane; none on a phone.
-  final Color? fill;
-
-  /// Null while the publish is in flight: painted the same, taps ignored.
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-    final radii = theme.extension<AppRadii>()!;
-    final typography = theme.extension<AppTypography>()!;
-
-    return AppPressable(
-      onPressed: onTap,
-      semanticLabel: label,
-      excludeSemantics: true,
-      builder: (context, state) => Stack(
-        clipBehavior: Clip.none,
-        children: <Widget>[
-          CustomPaint(
-            painter: _DashedBorderPainter(
-              color: colors.lineStrong,
-              radius: radii.md,
-            ),
-            child: Container(
-              height: height,
-              width: double.infinity,
-              decoration: fill == null
-                  ? null
-                  : BoxDecoration(
-                      color: fill,
-                      borderRadius: BorderRadius.circular(radii.md),
-                    ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: <Widget>[
-                  Icon(
-                    AppIcons.plus,
-                    size: AppIconTokens.md,
-                    color: colors.textPrimary,
-                  ),
-                  const SizedBox(height: AppSpaceTokens.s14),
-                  Text(
-                    label,
-                    style: typography.label.copyWith(color: colors.textPrimary),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          ...appControlOverlays(
-            context,
-            state,
-            radius: BorderRadius.circular(radii.md),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// The grid's dashed add-tile: it fills its cell, centred plus.
-class _AddTile extends StatelessWidget {
-  const _AddTile({required this.label, required this.onTap});
-
-  final String label;
-
-  /// Null while the publish is in flight.
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.extension<AppColors>()!;
-
-    return AppPressable(
-      onPressed: onTap,
-      semanticLabel: label,
-      excludeSemantics: true,
-      builder: (context, state) => Stack(
-        clipBehavior: Clip.none,
-        children: <Widget>[
-          CustomPaint(
-            painter: _DashedBorderPainter(color: colors.lineStrong, radius: 0),
-            child: SizedBox.expand(
-              child: Icon(
-                AppIcons.plus,
-                size: AppIconTokens.md,
-                color: colors.textPrimary,
-              ),
-            ),
-          ),
-          ...appControlOverlays(context, state, radius: BorderRadius.zero),
-        ],
-      ),
-    );
-  }
-}
-
 /// One picked-media tile: the preview under a top-right remove dot; the
 /// uploading and refused states lay a strip across the tile's foot.
 class _MediaTile extends StatelessWidget {
@@ -714,7 +583,6 @@ class _MediaTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.extension<AppColors>()!;
-    final radii = theme.extension<AppRadii>()!;
     final typography = theme.extension<AppTypography>()!;
 
     return SizedBox.expand(
@@ -754,49 +622,13 @@ class _MediaTile extends StatelessWidget {
           PositionedDirectional(
             top: 0,
             end: 0,
-            child: AppPressable(
+            child: AppIconButton(
+              icon: AppIcons.close,
               onPressed: onRemove,
               semanticLabel: removeLabel,
-              excludeSemantics: true,
-              builder: (context, state) => SizedBox.square(
-                dimension: 44,
-                child: Align(
-                  alignment: AlignmentDirectional.topEnd,
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpaceTokens.s4),
-                    child: SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: Stack(
-                        clipBehavior: Clip.none,
-                        children: <Widget>[
-                          DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: state.pressed
-                                  ? colors.textPrimary
-                                  : _onMediaScrim,
-                              shape: BoxShape.circle,
-                            ),
-                            child: SizedBox.expand(
-                              child: Icon(
-                                AppIcons.close,
-                                size: AppIconTokens.micro,
-                                color: colors.textOnMedia,
-                              ),
-                            ),
-                          ),
-                          ...appControlOverlays(
-                            context,
-                            state,
-                            radius: BorderRadius.circular(radii.full),
-                            ringInset: 2,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+              size: AppIconButtonSize.dot,
+              style: AppIconButtonStyle.media,
+              alignment: const AlignmentDirectional(2 / 3, -2 / 3),
             ),
           ),
         ],
@@ -960,48 +792,4 @@ class _SnapshotToggleCard extends StatelessWidget {
       ),
     );
   }
-}
-
-/// 1.5px dashed rounded-rect stroke (Flutter's `Border` cannot dash, so the
-/// painter walks the rrect path).
-class _DashedBorderPainter extends CustomPainter {
-  const _DashedBorderPainter({required this.color, required this.radius});
-
-  final Color color;
-  final double radius;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const dash = 6.0;
-    const gap = 4.0;
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
-    final path = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(
-          (Offset.zero & size).deflate(0.75),
-          Radius.circular(radius),
-        ),
-      );
-    for (final metric in path.computeMetrics()) {
-      var distance = 0.0;
-      while (distance < metric.length) {
-        final next = distance + dash;
-        canvas.drawPath(
-          metric.extractPath(
-            distance,
-            next > metric.length ? metric.length : next,
-          ),
-          paint,
-        );
-        distance = next + gap;
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedBorderPainter oldDelegate) =>
-      color != oldDelegate.color || radius != oldDelegate.radius;
 }

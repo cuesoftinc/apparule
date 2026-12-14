@@ -45,7 +45,7 @@ final class SettingsViewModelProvider
   SettingsViewModel create() => SettingsViewModel();
 }
 
-String _$settingsViewModelHash() => r'8465ed603f0d4b4ee6f89486d00097540d2bfd63';
+String _$settingsViewModelHash() => r'4580e558ffbafdae3337259f560b1b8248d34271';
 
 /// The B7 settings ViewModel — one account snapshot shared by the root
 /// screen and the three sub-screens. Toggles apply optimistically

@@ -2,17 +2,19 @@ import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
-import 'package:apparule/src/core/ui/app_screen.dart' show AppBone;
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/menu_item.dart';
+import 'package:apparule/src/core/ui/person_row.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -73,24 +75,26 @@ class GroupInfoScreen extends ConsumerWidget {
                   info: value,
                   onBack: () => _back(context),
                 ),
-                AsyncError(:final error) when isNoAccess(error) => Center(
-                  child: SingleChildScrollView(
-                    child: StateMessage(
-                      kind: StateMessageKind.empty,
-                      icon: AppIcons.lock,
-                      title: l10n.groupGoneTitle,
-                      body: l10n.groupGoneBody,
-                      actionLabel: l10n.groupGoneAction,
-                      onAction: () {
-                        ref
-                            .read(selectedConversationProvider.notifier)
-                            .select(null);
-                        ref.read(openGroupInfoProvider.notifier).open(null);
-                        const MessagesRoute().go(context);
-                      },
+                AsyncError(:final error)
+                    when isNoAccess(error) || isNotFound(error) =>
+                  Center(
+                    child: SingleChildScrollView(
+                      child: StateMessage(
+                        kind: StateMessageKind.empty,
+                        icon: AppIcons.lock,
+                        title: l10n.groupGoneTitle,
+                        body: l10n.groupGoneBody,
+                        actionLabel: l10n.groupGoneAction,
+                        onAction: () {
+                          ref
+                              .read(selectedConversationProvider.notifier)
+                              .select(null);
+                          ref.read(openGroupInfoProvider.notifier).open(null);
+                          const MessagesRoute().go(context);
+                        },
+                      ),
                     ),
                   ),
-                ),
                 AsyncError() => Center(
                   child: SingleChildScrollView(
                     child: StateMessage(
@@ -133,9 +137,9 @@ class _InfoHeadBones extends StatelessWidget {
     child: Column(
       spacing: AppLayoutTokens.itemGap,
       children: <Widget>[
-        AppBone(width: 98, height: 97, circle: true),
-        AppBone(width: 160, height: 14),
-        AppBone(width: 220, height: 10),
+        Skeleton.bone(width: 98, height: 97, circle: true),
+        Skeleton.bone(width: 160, height: 14),
+        Skeleton.bone(width: 220, height: 10),
       ],
     ),
   );
@@ -441,60 +445,27 @@ class _MemberLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final type = context.appType;
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 60),
-      child: Padding(
-        padding: const EdgeInsetsDirectional.only(
-          start: AppLayoutTokens.pageMargin,
-          end: AppSpaceTokens.s4,
-          top: AppSpaceTokens.s8,
-          bottom: AppSpaceTokens.s8,
-        ),
-        child: Row(
-          children: <Widget>[
-            Avatar(
-              name: member.displayName,
-              image: seedMediaImageOrNull(member.avatarAsset),
+    return PersonRow(
+      name: member.displayName,
+      meta: roleLabel,
+      image: seedMediaImageOrNull(member.avatarAsset),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: AppSpaceTokens.s8,
+        children: <Widget>[
+          if (member.role == GroupRole.owner)
+            Text(
+              ownerLabel,
+              style: type.label.copyWith(color: colors.textPrimary),
             ),
-            const SizedBox(width: AppLayoutTokens.itemGap),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    member.displayName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: type.bodyStrong.copyWith(color: colors.textPrimary),
-                  ),
-                  Text(
-                    roleLabel,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: type.caption.copyWith(color: colors.textSecondary),
-                  ),
-                ],
-              ),
-            ),
-            if (member.role == GroupRole.owner)
-              Padding(
-                padding: const EdgeInsetsDirectional.only(
-                  end: AppSpaceTokens.s8,
-                ),
-                child: Text(
-                  ownerLabel,
-                  style: type.label.copyWith(color: colors.textPrimary),
-                ),
-              ),
-            AppIconButton(
-              icon: AppIcons.more,
-              size: AppIconButtonSize.l,
-              style: AppIconButtonStyle.bare,
-              semanticLabel: moreLabel,
-              onPressed: onMore,
-            ),
-          ],
-        ),
+          AppIconButton(
+            icon: AppIcons.more,
+            size: AppIconButtonSize.l,
+            style: AppIconButtonStyle.bare,
+            semanticLabel: moreLabel,
+            onPressed: onMore,
+          ),
+        ],
       ),
     );
   }

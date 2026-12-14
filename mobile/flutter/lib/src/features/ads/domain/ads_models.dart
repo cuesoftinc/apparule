@@ -177,12 +177,19 @@ class AdCost {
     required this.vat,
     required this.totalMinor,
     required this.currency,
+    this.creditMinor = 0,
   });
 
   final int budgetMinor;
   final AdVat vat;
+
+  /// What the provider takes: the budget less the credit, plus VAT.
   final int totalMinor;
   final String currency;
+
+  /// The part of the budget promotion credit pays (all of it when the
+  /// checkout's provider is [creditProvider]).
+  final int creditMinor;
 }
 
 /// The hosted checkout an approved campaign is paid through.
@@ -194,6 +201,8 @@ class AdCheckout {
     required this.reference,
     required this.cost,
     this.url,
+    this.productId,
+    this.appAccountToken,
   });
 
   final Campaign campaign;
@@ -203,6 +212,147 @@ class AdCheckout {
 
   /// The provider's hosted page; null when the provider needs no page.
   final String? url;
+
+  /// The App Store product that pays it ([appleProvider] only).
+  final String? productId;
+
+  /// The account token the App Store purchase must carry, so Apple's signed
+  /// transaction names this charge ([appleProvider] only).
+  final String? appAccountToken;
+
+  /// Paid with the App Store, not a hosted page.
+  bool get paidWithApple => provider == appleProvider;
+
+  /// Paid in full with promotion credit: nothing to buy and no page.
+  bool get paidWithCredit => provider == creditProvider;
+}
+
+/// The provider of a campaign promotion credit pays in full.
+const String creditProvider = 'promo_credit';
+
+/// What the account holds in promotion credit, per currency (R112): unspent
+/// budget of an App Store campaign, spent on the next campaign on any
+/// platform.
+@immutable
+class AdCredit {
+  const AdCredit(this.balances);
+
+  static const AdCredit none = AdCredit(<String, int>{});
+
+  /// Minor units by currency code.
+  final Map<String, int> balances;
+
+  int of(String currency) => balances[currency] ?? 0;
+}
+
+/// The least cash a payment that also uses credit leaves for the checkout.
+const int creditMinCashMinor = 100;
+
+/// How promotion credit shares a payment (the server decides, this mirrors it
+/// to show the price before paying): [credit] of the budget, [cash] for the
+/// provider and the [vatMinor] on that cash.
+@immutable
+class CreditSplit {
+  const CreditSplit({
+    required this.credit,
+    required this.cash,
+    required this.vatMinor,
+  });
+
+  final int credit;
+  final int cash;
+  final int vatMinor;
+
+  bool get covers => cash == 0 && credit > 0;
+  bool get used => credit > 0;
+}
+
+/// Credit pays all of a budget it covers; otherwise, off iOS, it pays what it
+/// can and leaves at least [creditMinCashMinor]; a tier bought with the App
+/// Store cannot be split, so on iOS credit pays a whole budget or none of it.
+CreditSplit splitCredit({
+  required int availableMinor,
+  required int budgetMinor,
+  required int vatRateBps,
+  required bool apple,
+}) {
+  int vatOn(int cash) => (cash * vatRateBps + 5000) ~/ 10000;
+  if (availableMinor <= 0 || budgetMinor <= 0) {
+    return CreditSplit(
+      credit: 0,
+      cash: budgetMinor,
+      vatMinor: vatOn(budgetMinor),
+    );
+  }
+  if (availableMinor >= budgetMinor) {
+    return CreditSplit(credit: budgetMinor, cash: 0, vatMinor: 0);
+  }
+  final credit = apple
+      ? 0
+      : availableMinor < budgetMinor - creditMinCashMinor
+      ? availableMinor
+      : budgetMinor - creditMinCashMinor;
+  if (credit <= 0) {
+    return CreditSplit(
+      credit: 0,
+      cash: budgetMinor,
+      vatMinor: vatOn(budgetMinor),
+    );
+  }
+  final cash = budgetMinor - credit;
+  return CreditSplit(credit: credit, cash: cash, vatMinor: vatOn(cash));
+}
+
+/// The provider an iOS campaign is paid through (Apple In-App Purchase).
+const String appleProvider = 'apple_iap';
+
+/// One consumable promotion tier: the App Store product that buys
+/// [budgetMinor] (USD cents) of budget.
+@immutable
+class IapTier {
+  const IapTier({
+    required this.tier,
+    required this.productId,
+    required this.budgetMinor,
+  });
+
+  final int tier;
+  final String productId;
+  final int budgetMinor;
+}
+
+/// The tiers an iOS build buys a budget with, and whether the server
+/// accepts them now.
+@immutable
+class IapCatalog {
+  const IapCatalog({
+    required this.currency,
+    required this.available,
+    required this.tiers,
+  });
+
+  final String currency;
+  final bool available;
+  final List<IapTier> tiers;
+
+  /// The tier that credits exactly [budgetMinor], if any.
+  IapTier? tierFor(int budgetMinor) =>
+      tiers.where((t) => t.budgetMinor == budgetMinor).firstOrNull;
+}
+
+/// Where a transaction sent to the server stands: [settled] once the budget
+/// is credited, so the app may finish the purchase.
+@immutable
+class IapTransactionState {
+  const IapTransactionState({
+    required this.settled,
+    required this.campaignId,
+    required this.reference,
+  });
+
+  final bool settled;
+  final String campaignId;
+  final String reference;
 }
 
 /// What paying came to once the provider answered.

@@ -1,0 +1,46 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+const MethodChannel _channel = MethodChannel(
+  'io.cuesoft.apparule/reduced_data',
+);
+
+/// Whether the platform asks apps to save data or power: Low Data Mode or
+/// Low Power Mode on iOS, Data Saver on a metered network or Battery Saver on
+/// Android. A platform that cannot answer says no.
+Future<bool> platformReducedData() async {
+  try {
+    return await _channel.invokeMethod<bool>('isReduced') ?? false;
+  } on Object {
+    return false;
+  }
+}
+
+/// True while the platform's reduced-data setting is on; feed videos then
+/// show their poster with a play glyph and start on a tap. Read again each
+/// time the app comes back to the foreground.
+class ReducedData extends Notifier<bool> with WidgetsBindingObserver {
+  @override
+  bool build() {
+    WidgetsBinding.instance.addObserver(this);
+    ref.onDispose(() => WidgetsBinding.instance.removeObserver(this));
+    unawaited(_read());
+    return false;
+  }
+
+  Future<void> _read() async {
+    final reduced = await platformReducedData();
+    if (ref.mounted) state = reduced;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(_read());
+  }
+}
+
+final NotifierProvider<ReducedData, bool> reducedDataProvider =
+    NotifierProvider<ReducedData, bool>(ReducedData.new);

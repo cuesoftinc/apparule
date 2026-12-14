@@ -17,6 +17,7 @@ import type {
   TicketTierWrite,
 } from "@/models/entities/ticketing";
 import { useLoad } from "./use-load";
+import { usePagedLoad } from "./use-paged-load";
 import { N_ } from "@/i18n/marker";
 import { tNow } from "@/i18n/marker";
 
@@ -159,6 +160,18 @@ export function useEventTiers(eventId: string | null, enabled: boolean) {
   return { state, reload };
 }
 
+/** The codes the viewer already holds for one event, so a reload still says so. */
+export function useHeldTickets(eventId: string, refreshKey: unknown) {
+  const { state } = useLoad<IssuedTicket[]>(
+    async () =>
+      (await ticketsRepo.mine()).items
+        .filter((row) => row.event.id === eventId)
+        .map((row) => row.ticket),
+    `held-${eventId}-${String(refreshKey)}`,
+  );
+  return state.status === "ready" ? state.data : [];
+}
+
 export type CheckoutState =
   | { status: "idle" }
   | { status: "paying" }
@@ -243,17 +256,19 @@ export function useTicketCheckout(event: EventItem | null) {
 
 /** My Tickets: every ticket bought, soonest event first. */
 export function useMyTickets() {
-  const { state, reload } = useLoad<MyTicket[]>(
-    async () => (await ticketsRepo.mine()).items,
+  const { state, reload, more } = usePagedLoad<MyTicket>(
+    (cursor) => (cursor ? ticketsRepo.mine(cursor) : ticketsRepo.mine()),
     "tickets",
+    (row) => row.ticket.id,
   );
-  return { state, reload };
+  return { state, reload, more };
 }
 
 /** The signed-in host's own events, drafts and past ones included. */
 export function useMyEvents() {
-  const { state, update, reload } = useLoad<EventItem[]>(
-    async () => (await eventsRepo.list({ mine: true })).items,
+  const { state, update, reload, more } = usePagedLoad<EventItem>(
+    (cursor) =>
+      eventsRepo.list(cursor ? { mine: true, cursor } : { mine: true }),
     "mine",
   );
   const [failure, setFailure] = useState<string | null>(null);
@@ -300,6 +315,7 @@ export function useMyEvents() {
   return {
     state,
     reload,
+    more,
     publish: (event: EventItem) => setStatus(event, "published"),
     cancel: (event: EventItem) => setStatus(event, "cancelled"),
     remove,

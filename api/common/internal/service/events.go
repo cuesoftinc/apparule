@@ -142,6 +142,8 @@ func (s *Services) decorateEvents(ctx context.Context, tx pgx.Tx, p *Principal, 
 	for _, e := range events {
 		x := extras[e.ID]
 		e.Ticketing, e.Lineup, e.MyInvite = x.Ticketing, x.Lineup, x.MyInvite
+		e.IsHost = ownsEvent(e, p)
+		e.CanSeeGuestList = e.IsHost || (e.GuestListVisible && e.Holds)
 	}
 	return nil
 }
@@ -324,7 +326,9 @@ type EventInput struct {
 	FashionWeek  string
 	CoverMediaID string
 	Status       string
-	Has          map[string]bool
+	// GuestListVisible shows who is coming to people who hold a ticket or an RSVP; off unless set.
+	GuestListVisible bool
+	Has              map[string]bool
 }
 
 func (in EventInput) has(k string) bool { return in.Has[k] }
@@ -353,7 +357,7 @@ func (s *Services) createEvent(ctx context.Context, p *Principal, in EventInput)
 		}
 	}
 	w := repository.EventWrite{CreatedBy: p.AccountID, Kind: in.Kind, Title: strings.TrimSpace(in.Title), Description: strings.TrimSpace(in.Description),
-		StartsAt: in.StartsAt, EndsAt: in.EndsAt, Timezone: in.Timezone, Venue: in.Venue, Online: in.Online, Status: "draft"}
+		StartsAt: in.StartsAt, EndsAt: in.EndsAt, Timezone: in.Timezone, Venue: in.Venue, Online: in.Online, Status: "draft", GuestListVisible: in.GuestListVisible}
 	switch {
 	case p.DesignerID != nil:
 		w.HostDesignerID = p.DesignerID
@@ -445,6 +449,9 @@ func (s *Services) validateEvent(w *repository.EventWrite, creating bool) error 
 		}
 		if hasControl(w.Venue.Name, false) || hasControl(w.Venue.City, false) || hasControl(w.Venue.Country, false) {
 			return invalid("venue can't hold control characters")
+		}
+		if _, ok := country(w.Venue.Country); !ok {
+			return invalid("venue country must be a country")
 		}
 	}
 	if w.Venue == nil && !w.Online {
@@ -540,7 +547,7 @@ func (s *Services) UpdateEvent(ctx context.Context, p *Principal, id string, in 
 			return conflict("event_cancelled", "This event was cancelled")
 		}
 		w := repository.EventWrite{Kind: e.Kind, Title: e.Title, Description: e.Description, StartsAt: e.StartsAt, EndsAt: e.EndsAt,
-			Timezone: e.Timezone, Venue: e.Venue, Online: e.Online, Status: e.Status}
+			Timezone: e.Timezone, Venue: e.Venue, Online: e.Online, Status: e.Status, GuestListVisible: e.GuestListVisible}
 		if e.HostAccountID != nil {
 			host, err := repository.DesignerByAccount(ctx, tx, *e.HostAccountID)
 			switch {
@@ -585,6 +592,9 @@ func (s *Services) UpdateEvent(ctx context.Context, p *Principal, id string, in 
 		}
 		if in.has("online") {
 			w.Online = in.Online
+		}
+		if in.has("guest_list_visible") {
+			w.GuestListVisible = in.GuestListVisible
 		}
 		if in.has("cover_media_id") {
 			w.CoverMediaID = nil
@@ -733,7 +743,8 @@ func (s *Services) ClearRsvp(ctx context.Context, p *Principal, id string) error
 	})
 }
 
-// Attendees is GET /events/{id}/attendees?state=going|interested: the guest list, for the host only.
+// Attendees is GET /events/{id}/attendees?state=going|interested: the guest list. The host reads all of it;
+// someone who holds a ticket or an RSVP reads names and avatars of those who chose to appear, when the host turned the list on.
 func (s *Services) Attendees(ctx context.Context, p *Principal, id, state string, pg Paging) (any, error) {
 	switch state {
 	case "":
@@ -747,7 +758,7 @@ func (s *Services) Attendees(ctx context.Context, p *Principal, id, state string
 		if e, err = s.loadEvent(ctx, tx, p, id, false); err != nil {
 			return err
 		}
-		if !ownsEvent(e, p) {
+		if !ownsEvent(e, p) && !(e.GuestListVisible && e.Holds && e.Status != "draft") {
 			return repository.ErrNotFound
 		}
 		return nil
@@ -755,8 +766,12 @@ func (s *Services) Attendees(ctx context.Context, p *Principal, id, state string
 		return nil, err
 	}
 	var list []model.Attendee
-	// Other people's RSVP rows are read by the system after the host is known.
+	// Other people's RSVP rows are read by the system after the reader is known.
 	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) (err error) {
+		if !ownsEvent(e, p) {
+			list, err = repository.EventGuests(ctx, tx, e.ID, p.AccountID, state, pg.Offset, pg.Limit+1)
+			return err
+		}
 		host := ""
 		if e.HostAccountID != nil {
 			host = *e.HostAccountID
@@ -883,6 +898,12 @@ func (s *Services) FashionWeek(ctx context.Context, p *Principal, slug string) (
 		}
 		if w.Pictures, err = repository.FashionWeekPictures(ctx, tx, w.ID); err != nil {
 			return err
+		}
+		w.EventCount = len(w.Events)
+		for _, e := range w.Events {
+			if e.Live != nil {
+				w.RunwayCount++
+			}
 		}
 		return decorateList(ctx, s, tx, p, w.Events)
 	})

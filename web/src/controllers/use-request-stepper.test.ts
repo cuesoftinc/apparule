@@ -8,6 +8,7 @@ import { ApiError } from "@/lib/api";
 const sessions = vi.fn();
 const listOrders = vi.fn();
 const createRequest = vi.fn();
+const lookOptions = vi.fn();
 vi.mock("@/models/repositories/vault-repo", () => ({
   vaultRepo: { sessions: (...a: unknown[]) => sessions(...a) },
 }));
@@ -15,8 +16,7 @@ vi.mock("@/models/repositories/orders-repo", () => ({
   ordersRepo: {
     list: (...a: unknown[]) => listOrders(...a),
     create: (...a: unknown[]) => createRequest(...a),
-    lookOptions: () =>
-      Promise.resolve({ fabrics: ["Aso Oke", "Ankara"], colours: ["Indigo"] }),
+    lookOptions: (...a: unknown[]) => lookOptions(...a),
   },
 }));
 
@@ -61,6 +61,12 @@ beforeEach(() => {
   sessions.mockReset();
   listOrders.mockReset();
   createRequest.mockReset();
+  lookOptions.mockReset();
+  lookOptions.mockResolvedValue({
+    fabrics: ["Aso Oke", "Ankara"],
+    colours: ["Indigo"],
+    takesRequests: true,
+  });
   sessions.mockResolvedValue({
     items: [
       session("s-new", 5),
@@ -137,6 +143,39 @@ describe("useRequestStepper", () => {
       }),
     );
     expect(result.current.canContinue).toBe(true);
+  });
+
+  it("names the required delivery fields still empty", async () => {
+    listOrders.mockResolvedValue({ items: [], next_cursor: null });
+    const { result } = renderHook(() => useRequestStepper(post));
+    await waitFor(() => expect(result.current.sessions.length).toBe(2));
+    expect(result.current.missingDelivery).toEqual([
+      "Recipient name",
+      "Phone",
+      "Address line 1",
+      "City",
+      "State",
+      "Country",
+    ]);
+    act(() =>
+      result.current.setDetails({
+        ...result.current.details,
+        delivery: { ...delivery, state: "" },
+      }),
+    );
+    expect(result.current.missingDelivery).toEqual(["State"]);
+  });
+
+  it("a look whose designer takes no requests cannot be continued from step 1", async () => {
+    lookOptions.mockResolvedValue({
+      fabrics: [],
+      colours: [],
+      takesRequests: false,
+    });
+    const { result } = renderHook(() => useRequestStepper(post));
+    await waitFor(() => expect(result.current.sessions.length).toBe(2));
+    await waitFor(() => expect(result.current.look.takesRequests).toBe(false));
+    expect(result.current.canContinue).toBe(false);
   });
 
   it("submits with one idempotency key and surfaces the created order", async () => {

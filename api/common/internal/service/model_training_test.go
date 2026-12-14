@@ -323,3 +323,68 @@ func reasonOf(err error) string {
 	r, _ := se.Details["reason"].(string)
 	return r
 }
+
+// Each grant and each withdrawal is a new record in the order made, and the
+// consent history shows the latest.
+func TestEachTrainingChoiceIsANewRecordInOrder(t *testing.T) {
+	e := signinSetup(t)
+	ctx := context.Background()
+	kiki := adult(t, e.env, e.signIn(t, "uid-kiki", "kiki@example.com"))
+	if n := e.one(t, `SELECT count(*) FROM consent_record WHERE account_id = $1 AND document = 'model_training'`, kiki.AccountID); n != 0 {
+		t.Fatalf("%d model_training records before any choice", n)
+	}
+	for _, on := range []bool{true, false, true, false} {
+		setTraining(t, e.env, kiki, on)
+	}
+	if got := e.text(t, `SELECT string_agg(granted::text, ',' ORDER BY seq) FROM consent_record WHERE account_id = $1 AND document = 'model_training'`, kiki.AccountID); got != "true,false,true,false" {
+		t.Fatalf("records in order: %s", got)
+	}
+	a, err := e.s.Me(ctx, kiki)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range a.Consent {
+		if c.Document == "model_training" && c.Granted {
+			t.Fatalf("the history shows a grant after a withdrawal: %+v", c)
+		}
+	}
+}
+
+// Only a person whose latest model_training record is a grant stays in the
+// training set: the retention run drops every other row, whatever put it there.
+func TestTrainingSetKeepsOnlyRowsOfAccountsWithAGrant(t *testing.T) {
+	e := signinSetup(t)
+	ctx := context.Background()
+	granted := adult(t, e.env, e.signIn(t, "uid-granted", "granted@example.com"))
+	withdrawn := adult(t, e.env, e.signIn(t, "uid-withdrawn", "withdrawn@example.com"))
+	never := adult(t, e.env, e.signIn(t, "uid-never", "never@example.com"))
+	teen := e.signIn(t, "uid-teen", "teen@example.com")
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE account SET age_band = '13_17' WHERE id = $1`, teen.AccountID)
+		return err
+	})
+	setTraining(t, e.env, granted, true)
+	setTraining(t, e.env, withdrawn, true)
+	setTraining(t, e.env, withdrawn, false)
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `INSERT INTO consent_record (account_id, document, version, granted) VALUES ($1, 'model_training', '1', true)`, teen.AccountID)
+		return err
+	})
+	for i, p := range []*service.Principal{granted, withdrawn, never, teen} {
+		e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+			_, err := tx.Exec(ctx, `INSERT INTO training_item (account_id, session_id, pose, object_key) VALUES ($1, gen_random_uuid(), 'front', $2)`,
+				p.AccountID, "apparule/test/training/row-"+string(rune('a'+i))+".jpg")
+			return err
+		})
+	}
+	sw := &sweep.Sweeper{DB: e.db, Store: e.store, Services: e.s, Now: time.Now}
+	if err := sw.Retention(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if n := e.one(t, `SELECT count(*) FROM training_item`); n != 1 {
+		t.Fatalf("%d training rows after the run, want only the consenting adult's", n)
+	}
+	if n := e.one(t, `SELECT count(*) FROM training_item WHERE account_id = $1`, granted.AccountID); n != 1 {
+		t.Fatal("the consenting adult's row was dropped")
+	}
+}

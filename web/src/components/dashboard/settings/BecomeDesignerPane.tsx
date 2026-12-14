@@ -3,18 +3,22 @@
 // Become a Designer (B8, C13): brand name, location and link, the terms, then
 // Submit Application enables the designer profile. Submitted, Error and
 // Loading are states of the same pane.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { Field } from "@/components/ui/FormRow";
 import { Input } from "@/components/ui/Input";
 import { Pressable } from "@/components/ui/Pressable";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import { CircleAlert, Check } from "@/components/icons";
 import { useAuth } from "@/auth/AuthContext";
 import { useDesignerApplication } from "@/controllers/use-designer-application";
 import { payoutsAvailable } from "@/models";
+import { TERMS_URL } from "@/lib/support";
+import { parseLocation } from "@/lib/parse-location";
+import { useCountries } from "@/controllers/use-countries";
 import { Button } from "@/components/ui/Button";
-import { ListSkeleton, PANE_FORM, PaneHeader } from "./PaneParts";
+import { ListSkeleton, PANE_FORM } from "./PaneParts";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useT } from "@/i18n/I18nProvider";
 
@@ -73,6 +77,8 @@ export function BecomeDesignerPane() {
   const { account, refreshAccount } = useAuth();
   const router = useRouter();
   const application = useDesignerApplication(refreshAccount);
+  const countries = useCountries();
+  const agreeId = useId();
   const [brandName, setBrandName] = useState("");
   const [location, setLocation] = useState("");
   const [link, setLink] = useState("");
@@ -92,7 +98,11 @@ export function BecomeDesignerPane() {
       className="flex min-w-0 flex-1 flex-col"
       data-testid="designer-pane"
     >
-      <PaneHeader title={title} onBack={back} hideBackOnWide />
+      <PageHeader
+        title={title}
+        back={{ onBack: back, hideFrom: "split" }}
+        headingLevel={2}
+      />
       {application.phase === "submitted" ? (
         <Sent
           title={t("Welcome, designer")}
@@ -136,7 +146,14 @@ export function BecomeDesignerPane() {
           onSubmit={(e) => {
             e.preventDefault();
             if (!canSubmit) return;
-            void application.submit({ brandName, location, link });
+            void application.submit({
+              brandName,
+              location,
+              link,
+              profileLocation: account?.profile_location?.country
+                ? null
+                : parseLocation(location, countries),
+            });
           }}
         >
           <p className="text-body-lg text-text-2">
@@ -212,26 +229,39 @@ export function BecomeDesignerPane() {
                   />
                 )}
               </Field>
-              <div className="mt-2 flex items-center gap-3 border-y border-border px-3 py-4">
-                <Pressable
-                  type="button"
-                  role="checkbox"
-                  aria-checked={agreed}
-                  aria-label={t("I agree to the Designer terms")}
-                  disabled={submitting}
-                  onClick={() => setAgreed((v) => !v)}
-                  className={clsx(
-                    "grid size-5 shrink-0 cursor-pointer place-items-center rounded-md border transition-colors duration-120 ease-standard motion-reduce:transition-none",
-                    agreed
-                      ? "border-accent-start bg-accent-start text-on-accent"
-                      : "border-text-2/50 bg-transparent",
-                  )}
+              <div className="mt-2 flex flex-col gap-1 border-y border-border px-3 py-4">
+                <div className="flex items-center gap-3">
+                  <Pressable
+                    type="button"
+                    id={agreeId}
+                    role="checkbox"
+                    aria-checked={agreed}
+                    disabled={submitting}
+                    onClick={() => setAgreed((v) => !v)}
+                    className={clsx(
+                      "grid size-5 shrink-0 cursor-pointer place-items-center rounded-md border transition-colors duration-120 ease-standard motion-reduce:transition-none",
+                      agreed
+                        ? "border-accent-start bg-accent-start text-on-accent"
+                        : "border-text-2/50 bg-transparent",
+                    )}
+                  >
+                    {agreed ? <Check size={14} aria-hidden /> : null}
+                  </Pressable>
+                  <label
+                    htmlFor={agreeId}
+                    className="cursor-pointer text-body-lg text-text"
+                  >
+                    {t("I agree to the Designer terms")}
+                  </label>
+                </div>
+                <a
+                  href={TERMS_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="cursor-pointer self-start pl-8 text-caption font-semibold text-link hover:underline"
                 >
-                  {agreed ? <Check size={14} aria-hidden /> : null}
-                </Pressable>
-                <span className="text-body-lg text-text">
-                  {t("I agree to the Designer terms")}
-                </span>
+                  {t("Read the Designer terms")}
+                </a>
               </div>
             </>
           )}

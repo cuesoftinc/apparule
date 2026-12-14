@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../helpers/icon_action.dart';
 import '../../../helpers/no_share_sheet.dart';
 import '../../../helpers/pump_app.dart';
 
@@ -103,7 +104,7 @@ void main() {
     await tester.tap(send);
     await tester.pumpAndSettle();
 
-    final orders = await _repo(tester, WholesaleScreen).orders();
+    final orders = (await _repo(tester, WholesaleScreen).ordersPage()).items;
     final placed = orders.firstWhere((o) => !o.asDesigner);
     expect(placed.state, OrderState.requested);
     expect(placed.note, 'Pack by size');
@@ -149,7 +150,7 @@ void main() {
     await tester.tap(find.widgetWithText(Button, 'Request Sample').last);
     await tester.pumpAndSettle();
 
-    final samples = await _repo(tester, WholesaleScreen).samples();
+    final samples = (await _repo(tester, WholesaleScreen).samplesPage()).items;
     final made = samples.firstWhere((s) => !s.asDesigner);
     expect(made.sizeLabel, 'L');
     expect(made.note, 'For the window');
@@ -176,7 +177,7 @@ void main() {
     );
     expect(find.widgetWithText(Button, 'Send Order'), findsNothing);
     expect(find.widgetWithText(Button, 'Request Sample'), findsNothing);
-    expect(find.widgetWithText(Button, 'Export Line Sheet'), findsNothing);
+    expect(iconAction('Export Line Sheet'), findsNothing);
   });
 
   testWidgets('Export Line Sheet fetches the CSV and hands it over', (
@@ -192,7 +193,7 @@ void main() {
           }
           return null;
         });
-    final export = find.widgetWithText(Button, 'Export Line Sheet');
+    final export = iconAction('Export Line Sheet');
     await tester.ensureVisible(export);
     await tester.tap(export);
     await tester.pumpAndSettle();

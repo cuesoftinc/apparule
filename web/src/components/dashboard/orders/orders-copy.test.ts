@@ -6,6 +6,7 @@ import {
   actionsFor,
   bannerFor,
   canOpenDispute,
+  dueLine,
   matchesFilter,
   settlementNote,
 } from "./orders-copy";
@@ -51,8 +52,12 @@ describe("orders copy (Figma Web 06)", () => {
   it("customer actions follow the lifecycle", () => {
     const labels = (status: (typeof ORDER_STATUSES)[number]) =>
       actionsFor(orderIn(status), "customer").map((a) => a.label);
-    expect(labels("requested")).toEqual(["Cancel Request"]);
-    expect(labels("quoted")).toEqual(["Pay ₦45,000", "Decline Quote"]);
+    expect(labels("requested")).toEqual(["Cancel Request", "Message Designer"]);
+    expect(labels("quoted")).toEqual([
+      "Pay ₦45,000",
+      "Decline Quote",
+      "Message Designer",
+    ]);
     expect(labels("paid")).toEqual(["Message Designer"]);
     expect(labels("shipped")).toEqual(["Confirm Delivery", "Message Designer"]);
     expect(labels("delivered")).toEqual(["Rate This Order"]);
@@ -67,7 +72,11 @@ describe("orders copy (Figma Web 06)", () => {
   it("designer actions follow the lifecycle", () => {
     const labels = (status: (typeof ORDER_STATUSES)[number]) =>
       actionsFor(orderIn(status), "designer").map((a) => a.label);
-    expect(labels("requested")).toEqual(["Send Quote", "Decline"]);
+    expect(labels("requested")).toEqual([
+      "Send Quote",
+      "Decline",
+      "Message Customer",
+    ]);
     expect(labels("paid")).toEqual(["Mark In Progress", "Message Customer"]);
     expect(labels("in_progress")).toEqual(["Mark Shipped", "Message Customer"]);
     expect(labels("cancelled")).toEqual([]);
@@ -127,5 +136,17 @@ describe("orders copy (Figma Web 06)", () => {
         /payment stands/,
       );
     });
+  });
+
+  it("dueLine counts the calendar days to the due date", () => {
+    const now = new Date(2026, 11, 13, 22, 30);
+    expect(dueLine("2026-12-28T00:00:00Z", now)).toEqual({
+      title: "Due 28 Dec",
+      line: "15 days left",
+    });
+    expect(dueLine("2026-12-14T00:00:00Z", now).line).toBe("1 day left");
+    expect(dueLine("2026-12-13T00:00:00Z", now).line).toBe("Due today");
+    expect(dueLine("2026-12-12T00:00:00Z", now).line).toBe("1 day overdue");
+    expect(dueLine("2026-12-01T00:00:00Z", now).line).toBe("12 days overdue");
   });
 });

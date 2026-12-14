@@ -3,14 +3,12 @@ import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
-import 'package:apparule/src/core/ui/avatar.dart';
-import 'package:apparule/src/core/ui/pressable.dart';
+import 'package:apparule/src/core/ui/person_row.dart';
+import 'package:apparule/src/core/ui/person_row_skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/features/clients/domain/client_book.dart';
 import 'package:material_ui/material_ui.dart';
-
-const double _rowHeight = 72;
 
 /// The short line of when a client was last measured.
 String clientMeasuredLine(
@@ -43,94 +41,64 @@ class ClientRow extends StatelessWidget {
       ShareStatus.pending => l10n.clientAskedBadge,
       _ => null,
     };
-    return AppPressable(
+    return PersonRow(
+      name: client.name,
+      meta: client.contact.trim().isEmpty
+          ? l10n.clientNoContact
+          : client.contact,
       onPressed: onPressed,
-      builder: (context, state) => Container(
-        constraints: const BoxConstraints(minHeight: _rowHeight),
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpaceTokens.s16,
-          vertical: AppSpaceTokens.s12,
-        ),
-        decoration: BoxDecoration(
-          color: state.pressed
-              ? colors.overlayPressed
-              : state.hovered
-              ? colors.overlayHover
-              : Colors.transparent,
-          border: Border(bottom: BorderSide(color: colors.lineHairline)),
-        ),
-        child: Row(
-          spacing: AppSpaceTokens.s12,
-          children: <Widget>[
-            Avatar(name: client.name),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+      divider: true,
+      horizontalInset: AppSpaceTokens.s16,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: AppSpaceTokens.s12,
+        children: <Widget>[
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: <Widget>[
+              Text(
+                clientMeasuredLine(context, client),
+                style: type.caption.copyWith(color: colors.textSecondary),
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: AppSpaceTokens.s8,
                 children: <Widget>[
+                  if (badge != null)
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: colors.accentTint,
+                        borderRadius: BorderRadius.circular(
+                          AppRadiusTokens.full,
+                        ),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpaceTokens.s8,
+                          vertical: AppSpaceTokens.s2,
+                        ),
+                        child: Text(
+                          badge,
+                          style: type.caption.copyWith(
+                            color: colors.accentPressed,
+                          ),
+                        ),
+                      ),
+                    ),
                   Text(
-                    client.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: type.bodyStrong.copyWith(color: colors.textPrimary),
-                  ),
-                  Text(
-                    client.contact.trim().isEmpty
-                        ? l10n.clientNoContact
-                        : client.contact,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    l10n.clientOrdersCount(client.orderCount),
                     style: type.caption.copyWith(color: colors.textSecondary),
                   ),
                 ],
               ),
-            ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: <Widget>[
-                Text(
-                  clientMeasuredLine(context, client),
-                  style: type.caption.copyWith(color: colors.textSecondary),
-                ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: AppSpaceTokens.s8,
-                  children: <Widget>[
-                    if (badge != null)
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: colors.accentTint,
-                          borderRadius: BorderRadius.circular(
-                            AppRadiusTokens.full,
-                          ),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpaceTokens.s8,
-                            vertical: AppSpaceTokens.s2,
-                          ),
-                          child: Text(
-                            badge,
-                            style: type.caption.copyWith(
-                              color: colors.accentPressed,
-                            ),
-                          ),
-                        ),
-                      ),
-                    Text(
-                      l10n.clientOrdersCount(client.orderCount),
-                      style: type.caption.copyWith(color: colors.textSecondary),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            Icon(
-              AppIcons.chevronRight,
-              size: AppIconTokens.sm,
-              color: colors.textSecondary,
-            ),
-          ],
-        ),
+            ],
+          ),
+          Icon(
+            AppIcons.chevronRight,
+            size: AppIconTokens.sm,
+            color: colors.textSecondary,
+          ),
+        ],
       ),
     );
   }
@@ -143,30 +111,12 @@ class ClientRowSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.appColors;
-    return Container(
-      constraints: const BoxConstraints(minHeight: _rowHeight),
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpaceTokens.s16,
-        vertical: AppSpaceTokens.s12,
-      ),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: colors.lineHairline)),
-      ),
-      child: const Row(
+    return const PersonRowSkeleton(
+      divider: true,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
         spacing: AppSpaceTokens.s12,
         children: <Widget>[
-          Skeleton.block(width: 44, height: 44, round: true),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: AppSpaceTokens.s8,
-              children: <Widget>[
-                Skeleton.block(width: 140, height: 16),
-                Skeleton.block(width: 100, height: 12),
-              ],
-            ),
-          ),
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             spacing: AppSpaceTokens.s8,

@@ -624,9 +624,7 @@ func (s *Services) Inbox(ctx context.Context, p *Principal, folder, cursor strin
 	if !ok {
 		return out, invalid("That cursor is not valid")
 	}
-	if limit <= 0 || limit > 100 {
-		limit = 50
-	}
+	limit = ClampN(limit)
 	var thumbs = map[string]string{}
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		entries, err := repository.InboxEntries(ctx, tx, p.AccountID, folder, at, afterID, limit+1)
@@ -814,9 +812,7 @@ func (s *Services) InboxUnread(ctx context.Context, p *Principal) (model.UnreadC
 func (s *Services) Recipients(ctx context.Context, p *Principal, q string, cursor string, limit int) (model.Page[model.Recipient], error) {
 	out := model.Page[model.Recipient]{Items: []model.Recipient{}}
 	q = strings.TrimSpace(q)
-	if limit <= 0 || limit > 100 {
-		limit = 50
-	}
+	limit = ClampN(limit)
 	offset := DecodeOffset(cursor)
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		me, err := s.peer(ctx, tx, p.AccountID)
@@ -938,7 +934,8 @@ func (s *Services) CreateConversation(ctx context.Context, p *Principal, key str
 		var created bool
 		var ping pingList
 		var err error
-		for attempt := 0; attempt < 2; attempt++ { // a concurrent first message for the pair loses on the unique key and finds it
+		message := in.Message
+		for attempt := 0; attempt < 3; attempt++ { // a concurrent first message for the pair loses on the unique key and finds it
 			ping = pingList{}
 			err = s.as(ctx, p, func(tx pgx.Tx) error {
 				c, made, err := s.openDirect(ctx, tx, p, members[0])
@@ -946,8 +943,8 @@ func (s *Services) CreateConversation(ctx context.Context, p *Principal, key str
 					return err
 				}
 				created = made
-				if in.Message != nil {
-					if _, err := s.sendTx(ctx, tx, p, c, *in.Message, &ping, nil); err != nil {
+				if message != nil {
+					if _, err := s.sendTx(ctx, tx, p, c, *message, &ping, nil); err != nil {
 						return err
 					}
 					c, err = repository.ConversationOf(ctx, tx, c.ID, p.AccountID)
@@ -958,6 +955,12 @@ func (s *Services) CreateConversation(ctx context.Context, p *Principal, key str
 				out, err = s.conversationView(ctx, tx, p, c)
 				return err
 			})
+			// A look card attached by Message Designer is not sent again to a request still waiting: the chat opens as it is.
+			var apiErr *Error
+			if message != nil && message.Kind == "shared_post" && !created && errors.As(err, &apiErr) && apiErr.Code == "request_pending" {
+				message = nil
+				continue
+			}
 			if !errors.Is(err, repository.ErrConflict) {
 				break
 			}

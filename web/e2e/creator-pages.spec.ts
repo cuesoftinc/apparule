@@ -388,7 +388,9 @@ test("Create, then Go Live, opens the Go Live page with no back arrow", async ({
   await expect(
     page.locator("[data-page-header] h1", { hasText: "Go Live" }),
   ).toBeVisible();
-  await expect(page.locator("[data-page-header] > button")).toHaveCount(0);
+  await expect(
+    page.locator("[data-page-header] > button").filter({ visible: true }),
+  ).toHaveCount(0);
 });
 
 // Every control on a creator page says it is clickable: the pointer (or

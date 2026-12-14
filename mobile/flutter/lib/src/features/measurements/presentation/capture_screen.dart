@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
-import 'dart:ui' as ui;
 
 import 'package:apparule/src/core/app_settings.dart';
 import 'package:apparule/src/core/data/height_unit_controller.dart';
@@ -18,6 +17,7 @@ import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_haptics.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
+import 'package:apparule/src/core/ui/blurred_backdrop.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/capture_outline_paths.dart'
     show CaptureBody;
@@ -29,12 +29,13 @@ import 'package:apparule/src/core/ui/fit_readout.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/height_field.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
+import 'package:apparule/src/core/ui/icon_disc.dart';
 import 'package:apparule/src/core/ui/processing_constellation.dart';
-import 'package:apparule/src/core/ui/progress.dart';
 import 'package:apparule/src/core/ui/qc_hint_chip.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/shutter_button.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/step_indicator.dart';
 import 'package:apparule/src/core/ui/tip.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -116,6 +117,15 @@ class CaptureScreen extends ConsumerWidget {
           ),
         );
       }
+      if (next.tooDark && !previous!.tooDark) {
+        unawaited(
+          SemanticsService.sendAnnouncement(
+            View.of(context),
+            l10n.measureLightTooDarkA11y,
+            Directionality.of(context),
+          ),
+        );
+      }
       // The pose advance (front → side) — the step caption swaps; announce
       // it for everyone else.
       if (previous?.pose == CapturePose.front &&
@@ -193,12 +203,7 @@ class CaptureScreen extends ConsumerWidget {
         ground: colors.bgGround,
         topRow: Row(
           children: <Widget>[
-            AppIconButton(
-              icon: AppIcons.chevronLeft,
-              style: AppIconButtonStyle.bare,
-              semanticLabel: l10n.captureBack,
-              onPressed: back,
-            ),
+            AppBackButton(semanticLabel: l10n.captureBack, onPressed: back),
           ],
         ),
         mediaBuilder: (context, _) => Image(
@@ -214,19 +219,7 @@ class CaptureScreen extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: AppSpaceTokens.s8,
             children: <Widget>[
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: colors.accentTint,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  kind.icon,
-                  size: AppIconTokens.md,
-                  color: colors.accentDefault,
-                ),
-              ),
+              IconDisc(icon: kind.icon, size: 48),
               const SizedBox(height: AppSpaceTokens.s4),
               Text(
                 kind.title(context.l10n),
@@ -471,9 +464,10 @@ class _CameraStep extends StatelessWidget {
                   BodyChoice.men => CaptureBody.men,
                   BodyChoice.neutral => CaptureBody.neutral,
                 },
+                tooDark: state.tooDark,
                 guide: counting
                     ? CaptureGuide.countdown
-                    : state.cameraReady
+                    : state.cameraReady && !state.awaitingLight
                     ? CaptureGuide.ready
                     : CaptureGuide.searching,
                 countdown: state.countdown ?? CountdownCount.three,
@@ -490,6 +484,23 @@ class _CameraStep extends StatelessWidget {
             end: AppSpaceTokens.s4,
             child: dev,
           ),
+        if (state.canFlip)
+          // Centred on the Ready chip's centre line (16 up, 24 high) and 8
+          // clear of the corner mark's arm (14 in, 24 long).
+          PositionedDirectional(
+            bottom: 6,
+            end: 46,
+            child: AppIconButton(
+              icon: AppIcons.flip,
+              style: AppIconButtonStyle.media,
+              semanticLabel: state.facing == CameraFacing.back
+                  ? l10n.captureFlipToFront
+                  : l10n.captureFlipToBack,
+              onPressed: counting
+                  ? null
+                  : () => unawaited(viewModel.flipCamera()),
+            ),
+          ),
       ],
     );
     final heightField = Consumer(
@@ -504,9 +515,11 @@ class _CameraStep extends StatelessWidget {
       ),
     );
     final shutter = AppShutterButton(
-      semanticLabel: l10n.captureShutterLabel,
+      semanticLabel: state.tooDark
+          ? l10n.captureShutterDarkA11y
+          : l10n.captureShutterLabel,
       onMedia: true,
-      onPressed: state.cameraReady
+      onPressed: state.cameraReady && !state.tooDark && !state.awaitingLight
           ? () => unawaited(viewModel.captureNow())
           : null,
     );
@@ -1072,17 +1085,14 @@ class _ProcessingStep extends StatelessWidget {
             fit: StackFit.expand,
             children: <Widget>[
               // The front photo, soft behind the landmark card.
-              if (photo != null) ...<Widget>[
-                ImageFiltered(
-                  imageFilter: ui.ImageFilter.blur(sigmaX: 40, sigmaY: 40),
+              if (photo != null)
+                BlurredBackdrop(
                   child: Image(
                     image: MemoryImage(photo),
                     fit: BoxFit.cover,
                     excludeFromSemantics: true,
                   ),
                 ),
-                ColoredBox(color: colors.overlayScrim),
-              ],
               LayoutBuilder(
                 builder: (context, box) => Center(
                   child: SizedBox(
@@ -1279,24 +1289,16 @@ class _UnavailableStep extends StatelessWidget {
     message: state.problemMessage,
     photo: state.frontPhoto?.bytes,
     onRetry: () => unawaited(viewModel.retrySubmit()),
-    onOpenPrivacy: () => unawaited(_openPrivacy(context)),
     onEnterManually: () => _enterManually(context, viewModel),
     onBack: onBack,
     clientName: clientName,
   );
-
-  /// The Privacy switch that turned capture off; back from it the same
-  /// photos go again, and the API answers whether the switch is on now.
-  Future<void> _openPrivacy(BuildContext context) async {
-    await const PrivacySettingsRoute().push<void>(context);
-    await viewModel.retrySubmit();
-  }
 }
 
 /// Results step — Figma `Measurements`: the Women and Men and in and cm
 /// switches, one Measurement Row per measure (a value and a chevron that opens
 /// the measure to correct it) with the Verify dot on every low-confidence read
-/// (capture-qc.md §4), and "Save to Vault" pinned under the list. "Retake
+/// (capture-qc.md §4), and "Save to Vault" ending the list. "Retake
 /// Photos" sits after the last row and discards the session; the header's
 /// trailing action is Help on iOS and History on Android.
 class _ResultsStep extends StatelessWidget {
@@ -1497,9 +1499,18 @@ class _DevScenarioList extends ConsumerWidget {
         ],
       ),
       AsyncError() => const SizedBox.shrink(),
-      _ => const Padding(
-        padding: EdgeInsets.all(AppSpaceTokens.s24),
-        child: Center(child: AppSpinner()),
+      _ => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          for (var i = 0; i < 4; i++)
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpaceTokens.s16,
+                vertical: AppSpaceTokens.s10,
+              ),
+              child: SkeletonText(style: typography.body14, width: 160),
+            ),
+        ],
       ),
     };
   }

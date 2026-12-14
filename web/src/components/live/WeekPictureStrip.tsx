@@ -17,6 +17,7 @@ import type {
 } from "@/models/entities/live";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { iconButtonClass } from "@/components/ui/IconButton";
 
 const KIND_LABEL: Record<FashionWeekPictureKind, string> = {
   runway: N_("The Runway"),
@@ -25,8 +26,7 @@ const KIND_LABEL: Record<FashionWeekPictureKind, string> = {
   backstage: N_("Backstage"),
 };
 
-const ROUND =
-  "grid size-11 cursor-pointer place-items-center rounded-pill bg-on-media/15 text-on-media transition-colors duration-120 ease-standard hover:bg-on-media/30 active:bg-on-media/40 focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none";
+const ROUND = iconButtonClass("md", "media");
 
 export function WeekPictureStrip({
   pictures,

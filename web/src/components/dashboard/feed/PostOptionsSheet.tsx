@@ -3,7 +3,7 @@
 // PostCard ⋯ overflow — copy link (MI-9 share target /p/{id}) + report
 // (SOC-009). Secondary flows live in sheets (design.md §3); Report Post opens
 // the centred Report dialog of Figma Web 12.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Post } from "@/models";
 import { useAuth } from "@/auth/AuthContext";
 import * as RadixPopover from "@radix-ui/react-popover";
@@ -14,8 +14,16 @@ import { TagModelsDialog } from "@/components/models/TagModelsDialog";
 import { announceModelTags } from "@/controllers/model-tag-events";
 import type { ModelSummary } from "@/models/entities/modelling";
 import { modelTagsRepo } from "@/models/repositories/models-repo";
+import { profilesRepo } from "@/models/repositories/profiles-repo";
+import { postsRepo } from "@/models/repositories/posts-repo";
+import { setFollow, followStore, useStoreItems } from "@/lib/optimistic";
+import {
+  UnfollowConfirmSheet,
+  type UnfollowTarget,
+} from "../UnfollowConfirmSheet";
 import { ReportDialog } from "../safety/ReportDialog";
 import { DeletePostDialog } from "./DeletePostDialog";
+import { EditPostDialog } from "./EditPostDialog";
 import { useToasts } from "../toast-context";
 import { copyText } from "@/lib/copy-text";
 import { useT } from "@/i18n/I18nProvider";
@@ -57,6 +65,8 @@ export interface PostOptionsSheetProps {
   onBlocked?: () => void;
   /** The author deleted the post; a page that is only this post leaves. */
   onDeleted?: (post: Post) => void;
+  /** Lists that can drop a post (the feed, Explore) offer Not Interested. */
+  onNotInterested?: (post: Post) => void;
 }
 
 export function PostOptionsSheet({
@@ -67,6 +77,7 @@ export function PostOptionsSheet({
   onSend,
   onBlocked,
   onDeleted,
+  onNotInterested,
 }: PostOptionsSheetProps) {
   const t = useT();
   const { showToast } = useToasts();
@@ -76,6 +87,31 @@ export function PostOptionsSheet({
   const [reportPost, setReportPost] = useState<Post | null>(null);
   const [tagPost, setTagPost] = useState<Post | null>(null);
   const [deletePost, setDeletePost] = useState<Post | null>(null);
+  const [editPost, setEditPost] = useState<Post | null>(null);
+
+  const [unfollowTarget, setUnfollowTarget] = useState<UnfollowTarget | null>(
+    null,
+  );
+  const follows = useStoreItems(followStore);
+  const authorName = post?.designer.username ?? null;
+  const ownPost = authorName !== null && authorName === account?.username;
+  useEffect(() => {
+    if (!authorName || ownPost || !account) return;
+    let live = true;
+    void profilesRepo.get(authorName).then(
+      (p) => {
+        if (live && p.kind === "designer") {
+          followStore.seed(authorName, { viewer_follows: p.viewer_follows });
+        }
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [authorName, ownPost, account]);
+  const followed =
+    authorName !== null && follows.get(authorName)?.viewer_follows === true;
 
   const saveTags = async (target: Post, picked: ModelSummary[]) => {
     try {
@@ -129,14 +165,57 @@ export function PostOptionsSheet({
       ) : null}
       {canEditTags ? (
         <MenuItem
-          label={t("Edit Tags")}
+          label={t("Edit Post")}
+          onSelect={() => {
+            setEditPost(post);
+            onOpenChange(false);
+          }}
+        />
+      ) : null}
+      {canEditTags ? (
+        <MenuItem
+          label={t("Tag Models")}
           onSelect={() => {
             setTagPost(post);
             onOpenChange(false);
           }}
         />
       ) : null}
+      {followed && post && !ownPost ? (
+        <MenuItem
+          label={t("Unfollow")}
+          onSelect={() => {
+            const username = post.designer.username;
+            setUnfollowTarget({
+              username,
+              unfollow: () =>
+                setFollow(
+                  username,
+                  { viewer_follows: true },
+                  false,
+                  () => postsRepo.unfollow(username),
+                  () => new Error("follow_failed"),
+                ).catch(() =>
+                  showToast({
+                    kind: "error",
+                    message: N_("Couldn't unfollow"),
+                  }),
+                ),
+            });
+            onOpenChange(false);
+          }}
+        />
+      ) : null}
       <MenuItem label={t("Copy Link")} onSelect={() => void copyLink()} />
+      {canReport && onNotInterested && post ? (
+        <MenuItem
+          label={t("Not Interested")}
+          onSelect={() => {
+            onOpenChange(false);
+            onNotInterested(post);
+          }}
+        />
+      ) : null}
       {canReport ? (
         <MenuItem
           label={t("Report Post")}
@@ -193,6 +272,18 @@ export function PostOptionsSheet({
           {menu}
         </Sheet>
       )}
+      <UnfollowConfirmSheet
+        target={unfollowTarget}
+        onOpenChange={(open) => {
+          if (!open) setUnfollowTarget(null);
+        }}
+      />
+      <EditPostDialog
+        post={editPost}
+        onOpenChange={(open) => {
+          if (!open) setEditPost(null);
+        }}
+      />
       <DeletePostDialog
         post={deletePost}
         onOpenChange={(open) => {

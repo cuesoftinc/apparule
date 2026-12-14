@@ -58,8 +58,6 @@ export type CaptureProblem =
   | { kind: "safety_unavailable" }
   /** This deployment takes no photos (503 capability_unavailable). */
   | { kind: "uploads_off" }
-  /** The person turned photo processing off in Privacy (409 ai_processing_off); the card links there. */
-  | { kind: "photo_processing_off" }
   /** The photos uploaded but were not measured: Try Again sends them as a new attempt. */
   | { kind: "measuring" }
   /** The photos uploaded but their result could not be read; Try Again reads it. */
@@ -76,8 +74,6 @@ export function captureProblem(error: unknown): CaptureProblem {
     if (error.code === "rate_limited")
       return { kind: "limited", message: error.message };
     if (error.code === "capability_unavailable") return { kind: "uploads_off" };
-    if (error.code === "ai_processing_off")
-      return { kind: "photo_processing_off" };
     if (isSafetyCheckUnavailable(error)) return { kind: "safety_unavailable" };
     if (error.code === "pipeline_busy") return { kind: "measuring" };
     if (error.code === "results_unreachable")
@@ -233,6 +229,12 @@ export function useCapture(
     }
   }, [pending, onSaved]);
 
+  /** An unsaved result the server still holds comes back after a reload; it stays until saved or retaken. */
+  const restore = useCallback((session: MeasurementSession) => {
+    setPending((held) => held ?? session);
+    setPhase((p) => (p === "idle" ? "results" : p));
+  }, []);
+
   /** Retake discards the pending session immediately (flows/vault.md). */
   const retake = useCallback(async () => {
     const stale = pending;
@@ -276,6 +278,7 @@ export function useCapture(
     previewUrl,
     upload,
     save,
+    restore,
     retake,
     repick,
     dismiss,

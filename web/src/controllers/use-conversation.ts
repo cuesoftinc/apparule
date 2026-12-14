@@ -69,13 +69,20 @@ function newKey(): string {
     : `k-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-export function useConversation(id: string, viewerId: string | null) {
+export function useConversation(
+  id: string,
+  viewerId: string | null,
+  onSendRefused?: (error: unknown) => void,
+) {
   const [conversation, setConversation] = useState<Conversation | null>(null);
   const [latest, setLatest] = useState<ChatMessage[]>([]);
   const [older, setOlder] = useState<ChatMessage[]>([]);
   const [before, setBefore] = useState<string | null>(null);
+  const [earlier, setEarlier] = useState<"idle" | "loading" | "failed">("idle");
+  const earlierBusy = useRef(false);
   const [loaded, setLoaded] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [gone, setGone] = useState(false);
   const [stale, setStale] = useState(false);
   const [pending, setPending] = useState<Pending[]>([]);
   const [reactions, setReactions] = useState<Record<string, string>>({});
@@ -83,6 +90,10 @@ export function useConversation(id: string, viewerId: string | null) {
   useEffect(() => {
     reactionsRef.current = reactions;
   }, [reactions]);
+  const refused = useRef(onSendRefused);
+  useEffect(() => {
+    refused.current = onSendRefused;
+  });
   const readUpTo = useRef<string | null>(null);
   const everLoaded = useRef(false);
   const connected = useRealtimeConnected();
@@ -127,7 +138,7 @@ export function useConversation(id: string, viewerId: string | null) {
             }
           }
         },
-        () => {
+        (error: unknown) => {
           const keep = saved.get(id);
           if (keep) {
             setConversation((prev) => prev ?? keep.conversation);
@@ -135,6 +146,11 @@ export function useConversation(id: string, viewerId: string | null) {
             setLoaded(true);
             setStale(true);
           } else {
+            // A chat the API no longer shows this person is gone, not a failed read.
+            setGone(
+              error instanceof ApiError &&
+                (error.status === 404 || error.status === 403),
+            );
             setLoadFailed(true);
           }
         },
@@ -194,13 +210,23 @@ export function useConversation(id: string, viewerId: string | null) {
   }, [load]);
 
   const loadEarlier = useCallback(async () => {
-    if (!before) return;
+    if (!before || earlierBusy.current) return;
+    earlierBusy.current = true;
+    setEarlier("loading");
     try {
       const page = await messagesRepo.messages(id, { before });
-      setOlder((prev) => [...[...page.items].reverse(), ...prev]);
+      setOlder((prev) => [
+        ...[...page.items]
+          .reverse()
+          .filter((m) => !prev.some((p) => p.id === m.id)),
+        ...prev,
+      ]);
       setBefore(page.next_cursor);
+      setEarlier("idle");
     } catch {
-      setStale(true);
+      setEarlier("failed");
+    } finally {
+      earlierBusy.current = false;
     }
   }, [id, before]);
 
@@ -248,6 +274,7 @@ export function useConversation(id: string, viewerId: string | null) {
           setPending((prev) => prev.filter((p) => p.key !== entry.key));
           return "request_pending";
         }
+        refused.current?.(e);
         setPending((prev) =>
           prev.map((p) =>
             p.key === entry.key ? { ...p, state: "failed" as const } : p,
@@ -426,12 +453,14 @@ export function useConversation(id: string, viewerId: string | null) {
     entries,
     loading: !loaded && !loadFailed,
     failed: loadFailed && !loaded,
+    gone: gone && loadFailed && !loaded,
     stale,
     typing:
       (conversation?.typing?.length ?? 0) > 0 || Object.keys(typers).length > 0,
     notifyTyping,
     reactions,
     hasEarlier: before !== null,
+    earlier,
     reload,
     loadEarlier,
     send,

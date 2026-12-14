@@ -44,10 +44,10 @@ describe("RunwayEvents", () => {
     const months = RUNWAY_EVENTS.map((e) => MONTHS.indexOf(e.month));
     expect(months.every((m) => m >= 0)).toBe(true);
     expect(months).toEqual([...months].sort((x, y) => x - y));
-    // 60lvh of scroll per show and 60lvh more
+    // 160lvh of scroll per show and 60lvh more
     const track = container.querySelector<HTMLElement>("[data-track]")!;
     expect(track.style.height).toBe(
-      `calc(${RUNWAY_EVENTS.length * 60 + 60}lvh)`,
+      `calc(${RUNWAY_EVENTS.length * 160 + 60}lvh)`,
     );
   });
 

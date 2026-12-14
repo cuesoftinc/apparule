@@ -3,6 +3,7 @@
 // Go Live · Broadcast (LV4, pages.md D-4): the host's room: LIVE badge and
 // viewer count over the camera, the chat, and the control bar (flip, mute,
 // camera, End). Ending asks first, then opens the summary.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { ButtonGroup } from "@/components/ui/ButtonGroup";
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
@@ -16,7 +17,6 @@ import {
 } from "@/components/icons";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { AdsHeader } from "@/components/ads/AdsHeader";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
@@ -24,7 +24,7 @@ import { SkeletonBlock } from "@/components/ui/Skeleton";
 import { useCameraPreview } from "@/controllers/use-camera";
 import { useBroadcast } from "@/controllers/use-live";
 import { useHostModeration, useHostRunway } from "@/controllers/use-live-scale";
-import { useOwnLooks } from "@/controllers/use-live";
+import { useLineupLooks, useOwnLooks } from "@/controllers/use-live";
 import { CameraNotice } from "./CameraNotice";
 import { LiveColumn, ViewerCount } from "./live-parts";
 import { LiveBadge } from "@/components/ui/StoryRing";
@@ -43,8 +43,10 @@ import {
   RoomDialog,
   RoomMedia,
 } from "./LiveRoom";
+import { publisherOf, releasePublisher } from "@/lib/whip";
 import { useT } from "@/i18n/I18nProvider";
 import { tNow } from "@/i18n/marker";
+import { iconButtonClass } from "@/components/ui/IconButton";
 
 function EndedRedirect({ to }: { to: string }) {
   const router = useRouter();
@@ -52,14 +54,22 @@ function EndedRedirect({ to }: { to: string }) {
   return null;
 }
 
-const CONTROL =
-  "grid size-9 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none";
+const CONTROL = iconButtonClass("sm", "on-media");
 
 export function BroadcastScreen({ id }: { id: string }) {
   const t = useT();
   const router = useRouter();
   const { state, end, retry } = useBroadcast(id);
   const camera = useCameraPreview();
+  // The Go Live page's WebRTC session carries this room's camera from here on.
+  const media = camera.media;
+  useEffect(() => {
+    if (media) void publisherOf(id)?.replaceStream(media);
+  }, [id, media]);
+  const ended = state.phase === "ended";
+  useEffect(() => {
+    if (ended) void releasePublisher(id);
+  }, [id, ended]);
   const [confirming, setConfirming] = useState(false);
   const [ending, setEnding] = useState(false);
   const [endFailed, setEndFailed] = useState(false);
@@ -77,8 +87,12 @@ export function BroadcastScreen({ id }: { id: string }) {
     caption: look.caption,
     coverUrl: look.cover_url,
   }));
-  const candidates =
-    own.state.status === "ready" ? own.state.data.map(entryOfPost) : [];
+  const lineup = useLineupLooks(stream?.event_id);
+  const ownLooks = own.state.status === "ready" ? own.state.data : [];
+  const candidates = [
+    ...ownLooks,
+    ...lineup.filter((l) => !ownLooks.some((p) => p.id === l.id)),
+  ].map(entryOfPost);
   const visibleComments = state.comments.filter(
     (c) => !moderation.hidden.has(c.id) && !moderation.muted.has(c.author.id),
   );
@@ -88,10 +102,9 @@ export function BroadcastScreen({ id }: { id: string }) {
   if (state.phase === "unavailable") {
     return (
       <LiveColumn testId="broadcast-denied" state="denied">
-        <AdsHeader
+        <PageHeader
           title={t("Go Live")}
-          backHref="/dashboard/live"
-          backLabel={t("Back to runways")}
+          back={{ href: "/dashboard/live", label: t("Back to runways") }}
         />
         <AdsStateMessage
           bodyClassName="max-w-[280px]"
@@ -246,7 +259,11 @@ export function BroadcastScreen({ id }: { id: string }) {
               </Pressable>
               <RunwayControls
                 runway={runway}
-                onOpenOrder={() => setOrdering(true)}
+                onOpenOrder={
+                  candidates.length > 0 || order.length > 0
+                    ? () => setOrdering(true)
+                    : undefined
+                }
               />
               <span className="flex-1" />
               <Pressable

@@ -22,11 +22,12 @@ import { humanizeMeasureName } from "@/components/ui/ManualMeasureRow";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { weightKgFromText, weightTextFromKg } from "@/lib/weight";
-import { HeightField, UnitSwitch, WeightField } from "./fields";
+import { UnitSwitch } from "@/components/ui/UnitSwitch";
+import { HeightField, WeightField } from "./fields";
 import { UnitField } from "@/components/ui/FormFields";
-import { VaultDialog } from "./VaultDialog";
 import { useT } from "@/i18n/I18nProvider";
 import { tNow } from "@/i18n/marker";
+import { Sheet } from "@/components/ui/Sheet";
 
 export const unitWord = (system: UnitSystem) =>
   system === "metric" ? "cm" : "in";
@@ -150,7 +151,9 @@ export function ManualEntryDialog({
   };
 
   return (
-    <VaultDialog
+    <Sheet
+      centered
+      bare
       open={open}
       onOpenChange={onOpenChange}
       title={t("Enter Measurements")}
@@ -219,6 +222,6 @@ export function ManualEntryDialog({
           </Button>
         </div>
       </form>
-    </VaultDialog>
+    </Sheet>
   );
 }

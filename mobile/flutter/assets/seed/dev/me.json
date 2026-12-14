@@ -29,7 +29,6 @@
     "email_digest": false
   },
   "privacy_prefs": {
-    "ai_processing": true,
     "nearby_recommendations": true
   },
   "consent": [

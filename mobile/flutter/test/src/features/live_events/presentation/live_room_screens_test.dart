@@ -36,6 +36,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
+import '../../../../helpers/icon_action.dart';
 import '../../../../helpers/in_memory_persistence.dart';
 import '../../../../helpers/reduced_motion.dart';
 import '../../../../helpers/stub_dio.dart';
@@ -73,6 +74,18 @@ class _Rig {
   final BroadcastServiceFake broadcast;
   final _Video video;
   final ProviderContainer container;
+}
+
+/// Taps Go Live, the action that ends the setup page's content.
+Future<void> _tapGoLive(WidgetTester tester, {bool warnIfMissed = true}) async {
+  final start = find.widgetWithText(Button, 'Go Live');
+  await tester.scrollUntilVisible(
+    start,
+    300,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.tap(start, warnIfMissed: warnIfMissed);
+  await tester.pumpAndSettle();
 }
 
 Future<_Rig> _pump(
@@ -729,16 +742,14 @@ void main() {
         ),
         findsOneWidget,
       );
-      await tester.tap(find.text('Go Live').last);
-      await tester.pumpAndSettle();
+      await _tapGoLive(tester);
       expect(find.text('What are you showing?'), findsWidgets);
       expect(live.calls.where((c) => c.startsWith('goLive')), isEmpty);
       await tester.enterText(
         find.byType(EditableText).first,
         'Ankara Fittings Live',
       );
-      await tester.tap(find.text('Go Live').last);
-      await tester.pumpAndSettle();
+      await _tapGoLive(tester);
       expect(
         live.calls,
         containsAllInOrder(<String>[
@@ -767,7 +778,7 @@ void main() {
           live: live,
           scale: scale,
           overrides: <Override>[
-            myEventsProvider.overrideWith((ref) async => <Event>[hosted]),
+            hostedEventsProvider.overrideWith((ref) async => <Event>[hosted]),
             ticketTiersProvider('e1').overrideWith(
               (ref) async => const <TicketTier>[
                 TicketTier(
@@ -790,13 +801,12 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byKey(const Key('go-live-tiers')), findsOneWidget);
         expect(find.textContaining('General'), findsOneWidget);
-        expect(find.text('Edit Ticket Tiers'), findsOneWidget);
+        expect(iconAction('Edit Ticket Tiers'), findsOneWidget);
         await tester.enterText(
           find.byType(EditableText).first,
           'Opening Night',
         );
-        await tester.tap(find.text('Go Live').last);
-        await tester.pumpAndSettle();
+        await _tapGoLive(tester);
         expect(live.lastEventId, 'e1');
         expect(scale.access, LiveAccess.ticketed);
         expect(find.text('BROADCAST new'), findsOneWidget);
@@ -815,7 +825,7 @@ void main() {
           const GoLiveScreen(),
           live: live,
           overrides: <Override>[
-            myEventsProvider.overrideWith((ref) async => <Event>[hosted]),
+            hostedEventsProvider.overrideWith((ref) async => <Event>[hosted]),
             ticketTiersProvider(
               'e1',
             ).overrideWith((ref) async => <TicketTier>[]),
@@ -825,14 +835,13 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Ticketed · Night Market e1'));
         await tester.pumpAndSettle();
-        expect(find.text('Add Ticket Tiers'), findsOneWidget);
+        expect(iconAction('Add Ticket Tiers'), findsOneWidget);
         expect(find.text('Add ticket tiers first'), findsOneWidget);
         await tester.enterText(
           find.byType(EditableText).first,
           'Opening Night',
         );
-        await tester.tap(find.text('Go Live').last, warnIfMissed: false);
-        await tester.pumpAndSettle();
+        await _tapGoLive(tester, warnIfMissed: false);
         expect(live.calls.where((c) => c.startsWith('goLive')), isEmpty);
       },
     );
@@ -848,7 +857,7 @@ void main() {
         live: live,
         scale: _RefusingScale(),
         overrides: <Override>[
-          myEventsProvider.overrideWith((ref) async => <Event>[hosted]),
+          hostedEventsProvider.overrideWith((ref) async => <Event>[hosted]),
           ticketTiersProvider('e1').overrideWith(
             (ref) async => const <TicketTier>[
               TicketTier(
@@ -868,8 +877,7 @@ void main() {
       await tester.tap(find.text('Ticketed · Night Market e1'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(EditableText).first, 'Opening Night');
-      await tester.tap(find.text('Go Live').last);
-      await tester.pumpAndSettle();
+      await _tapGoLive(tester);
       expect(live.calls, contains('end new'));
       expect(live.calls.where((c) => c.startsWith('ingest')), isEmpty);
       expect(
@@ -898,8 +906,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byType(AppSwitch));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Go Live').last);
-      await tester.pumpAndSettle();
+      await _tapGoLive(tester);
       expect(live.pinnedLook, isNotNull);
       expect(live.commentsAllowed, isFalse);
     });
@@ -918,8 +925,7 @@ void main() {
       final live = StubLive()..goLiveError = denied('age_band');
       await _pump(tester, const GoLiveScreen(), live: live);
       await tester.enterText(find.byType(EditableText).first, 'Show');
-      await tester.tap(find.text('Go Live').last);
-      await tester.pumpAndSettle();
+      await _tapGoLive(tester);
       expect(find.text('Live is for designers'), findsOneWidget);
     });
 
@@ -927,8 +933,7 @@ void main() {
       final live = StubLive()..goLiveError = denied('strike');
       await _pump(tester, const GoLiveScreen(), live: live);
       await tester.enterText(find.byType(EditableText).first, 'Show');
-      await tester.tap(find.text('Go Live').last);
-      await tester.pumpAndSettle();
+      await _tapGoLive(tester);
       expect(find.text('Live hosting is paused'), findsOneWidget);
     });
   });

@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/paged_children_view.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
+import 'package:apparule/src/core/ui/skeleton_form.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -37,7 +39,18 @@ class PressScreen extends ConsumerWidget {
           title: l10n.pressLoadFailedTitle,
           onRetry: () => ref.invalidate(myPressProvider),
         ),
-        _ => const LiveRowsSkeleton(),
+        _ => LiveFormSkeleton(
+          fields: <Widget>[
+            const SkeletonField(labelWidth: 64),
+            const SkeletonField(),
+            const SkeletonField(labelWidth: 72),
+            const SkeletonField(labelWidth: 64),
+            SkeletonField(
+              labelWidth: 40,
+              height: LiveFormSkeleton.multilineHeight(context),
+            ),
+          ],
+        ),
       },
     );
   }
@@ -153,117 +166,128 @@ class _PressBodyState extends ConsumerState<_PressBody> {
     final l10n = context.l10n;
     final profile = widget.profile;
     final passes = ref.watch(myAccreditationsProvider);
-    return ListView(
-      padding: const EdgeInsets.only(bottom: AppSpaceTokens.s24),
-      children: <Widget>[
-        Padding(
-          padding: const EdgeInsets.all(AppSpaceTokens.s16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: AppSpaceTokens.s12,
+    final children = <Widget>[
+      Padding(
+        padding: const EdgeInsets.all(AppSpaceTokens.s16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: AppSpaceTokens.s12,
+          children: <Widget>[
+            Text(
+              l10n.pressIntro,
+              style: context.appType.body.copyWith(
+                color: context.appColors.textSecondary,
+              ),
+            ),
+            AppTextField(
+              label: l10n.pressOutlet,
+              hintText: l10n.fieldHintOutlet,
+              controller: _outlet,
+              errorText: _error,
+              maxLength: 120,
+              enabled: !_saving,
+            ),
+            AppTextField(
+              label: l10n.pressOutletUrl,
+              hintText: l10n.fieldHintUrl,
+              controller: _url,
+              keyboardType: TextInputType.url,
+              enabled: !_saving,
+            ),
+            AppTextField(
+              label: l10n.pressJobTitle,
+              hintText: l10n.fieldHintRole,
+              controller: _role,
+              maxLength: 80,
+              enabled: !_saving,
+            ),
+            AppTextField(
+              label: l10n.pressCountry,
+              hintText: l10n.fieldHintCountryName,
+              controller: _country,
+              enabled: !_saving,
+            ),
+            AppTextField(
+              label: l10n.pressBio,
+              hintText: l10n.fieldHintPressBio,
+              controller: _bio,
+              minLines: 3,
+              maxLines: 6,
+              maxLength: 600,
+              enabled: !_saving,
+            ),
+            Button(
+              label: l10n.pressSave,
+              expand: true,
+              loading: _saving,
+              onPressed: _saving ? null : () => unawaited(_save()),
+            ),
+          ],
+        ),
+      ),
+      if (profile != null) ...<Widget>[
+        VerificationCard(
+          key: ValueKey<VerificationStatus>(profile.verification.status),
+          verification: profile.verification,
+          onRequest: _request,
+        ),
+        AppSectionHead(l10n.pressPassesSection),
+        switch (passes) {
+          AsyncValue(:final value?) when value.items.isNotEmpty => Column(
             children: <Widget>[
-              Text(
-                l10n.pressIntro,
-                style: context.appType.body.copyWith(
-                  color: context.appColors.textSecondary,
+              for (final pass in value.items)
+                AppFlatRow(
+                  icon: AppIcons.calendar,
+                  title: pass.eventTitle,
+                  detail: pass.passCode == null
+                      ? accreditationLabel(context, pass.state)
+                      : l10n.pressPassCode(pass.passCode!),
+                  value: accreditationLabel(context, pass.state),
+                  chevron: false,
                 ),
-              ),
-              AppTextField(
-                label: l10n.pressOutlet,
-                hintText: l10n.fieldHintOutlet,
-                controller: _outlet,
-                errorText: _error,
-                maxLength: 120,
-                enabled: !_saving,
-              ),
-              AppTextField(
-                label: l10n.pressOutletUrl,
-                hintText: l10n.fieldHintUrl,
-                controller: _url,
-                keyboardType: TextInputType.url,
-                enabled: !_saving,
-              ),
-              AppTextField(
-                label: l10n.pressJobTitle,
-                hintText: l10n.fieldHintRole,
-                controller: _role,
-                maxLength: 80,
-                enabled: !_saving,
-              ),
-              AppTextField(
-                label: l10n.pressCountry,
-                hintText: l10n.fieldHintCountryName,
-                controller: _country,
-                enabled: !_saving,
-              ),
-              AppTextField(
-                label: l10n.pressBio,
-                hintText: l10n.fieldHintPressBio,
-                controller: _bio,
-                minLines: 3,
-                maxLines: 6,
-                maxLength: 600,
-                enabled: !_saving,
-              ),
-              Button(
-                label: l10n.pressSave,
-                expand: true,
-                loading: _saving,
-                onPressed: _saving ? null : () => unawaited(_save()),
-              ),
             ],
           ),
+          _ => Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpaceTokens.s16,
+            ),
+            child: Text(
+              l10n.pressPassesEmpty,
+              style: context.appType.body.copyWith(
+                color: context.appColors.textSecondary,
+              ),
+            ),
+          ),
+        },
+        AppFlatRow(
+          icon: AppIcons.play,
+          title: l10n.pressEarlyAccess,
+          detail: l10n.pressEarlyAccessMeta,
+          onPressed: () =>
+              unawaited(const PressReplaysRoute().push<void>(context)),
         ),
-        if (profile != null) ...<Widget>[
-          VerificationCard(
-            key: ValueKey<VerificationStatus>(profile.verification.status),
-            verification: profile.verification,
-            onRequest: _request,
-          ),
-          AppSectionHead(l10n.pressPassesSection),
-          switch (passes) {
-            AsyncValue(:final value?) when value.isNotEmpty => Column(
-              children: <Widget>[
-                for (final pass in value)
-                  AppFlatRow(
-                    icon: AppIcons.calendar,
-                    title: pass.eventTitle,
-                    detail: pass.passCode == null
-                        ? accreditationLabel(context, pass.state)
-                        : l10n.pressPassCode(pass.passCode!),
-                    value: accreditationLabel(context, pass.state),
-                    chevron: false,
-                  ),
-              ],
-            ),
-            _ => Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpaceTokens.s16,
-              ),
-              child: Text(
-                l10n.pressPassesEmpty,
-                style: context.appType.body.copyWith(
-                  color: context.appColors.textSecondary,
-                ),
-              ),
-            ),
-          },
-          AppFlatRow(
-            icon: AppIcons.play,
-            title: l10n.pressEarlyAccess,
-            detail: l10n.pressEarlyAccessMeta,
-            onPressed: () =>
-                unawaited(const PressReplaysRoute().push<void>(context)),
-          ),
-          AppFlatRow(
-            icon: AppIcons.close,
-            title: l10n.pressLeave,
-            destructive: true,
-            chevron: false,
-            onPressed: () => unawaited(_leave()),
-          ),
-        ],
+        AppFlatRow(
+          icon: AppIcons.close,
+          title: l10n.pressLeave,
+          destructive: true,
+          chevron: false,
+          onPressed: () => unawaited(_leave()),
+        ),
       ],
+    ];
+    final loaded = profile == null ? null : passes.value;
+    if (loaded == null) {
+      return ListView(
+        padding: const EdgeInsets.only(bottom: AppSpaceTokens.s24),
+        children: children,
+      );
+    }
+    return PagedChildrenView<Accreditation>(
+      state: loaded,
+      notifier: ref.read(myAccreditationsProvider.notifier),
+      skeleton: const AppFlatRowSkeleton(),
+      screenInsets: false,
+      children: children,
     );
   }
 }

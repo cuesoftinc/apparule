@@ -103,7 +103,7 @@ void main() {
     },
   );
 
-  test('the blocked list reads every page, newest first as served', () async {
+  test('the blocked list reads a page at a time, newest first', () async {
     final rig = RecordingDio((o, _) {
       final second = o.queryParameters['cursor'] == 'p2';
       return jsonReply(200, {
@@ -125,8 +125,14 @@ void main() {
         'next_cursor': second ? null : 'p2',
       });
     });
-    final list = await SafetyRepositoryApi(dio: rig.dio).blocked();
+    final repository = SafetyRepositoryApi(dio: rig.dio);
+    final first = await repository.blockedPage();
+    expect(first.nextCursor, 'p2');
+    final second = await repository.blockedPage(cursor: first.nextCursor);
+    expect(second.nextCursor, isNull);
+    final list = <BlockedAccount>[...first.items, ...second.items];
     expect(rig.requests.map((r) => r.options.path).toSet(), {'/api/v1/blocks'});
+    expect(rig.requests.first.options.queryParameters['limit'], 20);
     expect(list.map((a) => a.username), <String>['noor', 'kente']);
     expect(list.first.displayName, 'Noor Atelier');
     expect(list.first.avatarUrl, 'https://cdn.example/noor.jpg');

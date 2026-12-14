@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/ui/app_shell.dart';
 import 'package:apparule/src/core/ui/choice_card.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
@@ -8,9 +9,11 @@ import 'package:apparule/src/features/live_events/presentation/my_events_screen.
 import 'package:apparule/src/features/measurements/presentation/capture_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/guide_screen.dart';
 import 'package:apparule/src/features/profile/data/roles_repository.dart'
-    show organiserRole;
+    show myRolesProvider, organiserRole;
 import 'package:apparule/src/features/profile/data/roles_repository_fake.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
+import 'package:flutter/widgets.dart' show Navigator;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../helpers/boot_app.dart';
@@ -24,6 +27,7 @@ import '../../../../helpers/open_create_chooser.dart';
 void main() {
   Future<void> bootAndOpenChooser(
     WidgetTester tester, {
+    RolesRepositoryFake? rolesRepository,
     String viewer = 'temi.adeyemi',
     Map<String, Object> preferences = const <String, Object>{},
     SignedInViewer? signedInViewer,
@@ -41,7 +45,7 @@ void main() {
       ),
       preferences: preferences,
       signedInViewer: signedInViewer,
-      rolesRepository: RolesRepositoryFake(roles: roles),
+      rolesRepository: rolesRepository ?? RolesRepositoryFake(roles: roles),
     );
     await openCreateChooser(tester);
   }
@@ -192,5 +196,24 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(MyEventsScreen), findsOneWidget);
+  });
+
+  testWidgets('an organiser role switched on elsewhere shows without a '
+      'restart', (tester) async {
+    final roles = RolesRepositoryFake();
+    await bootAndOpenChooser(tester, rolesRepository: roles);
+    expect(find.text('Host an Event'), findsNothing);
+    // The roles are read once; the web then turns the role on.
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(AppShell)),
+    );
+    expect(await container.read(myRolesProvider.future), isEmpty);
+    await roles.enable(organiserRole);
+    Navigator.of(tester.element(find.byType(ChoiceCard).first)).pop();
+    await tester.pumpAndSettle();
+
+    await openCreateChooser(tester);
+
+    expect(find.text('Host an Event'), findsOneWidget);
   });
 }

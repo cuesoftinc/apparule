@@ -6,6 +6,7 @@
 // bottom edge from 880 while the pane scrolls. Under 744 the phone draws its
 // back arrow on the cover (or a centred header over a state); from 744 the
 // event's own route has the page's title row instead (live-page ItemTitleRow).
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { ButtonLink } from "@/components/ui/Button";
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
@@ -13,11 +14,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Bell,
   Calendar,
   CalendarDays,
   ChevronLeft,
-  CircleAlert,
+  ChevronRight,
   Ellipsis,
   MapPin,
   Users,
@@ -33,6 +33,7 @@ import { ReportDialog } from "@/components/dashboard/safety/ReportDialog";
 import { useToasts } from "@/components/dashboard/toast-context";
 import type { Load } from "@/controllers/use-live";
 import { hasRole, useRoles } from "@/controllers/use-roles";
+import { usePressKit } from "@/controllers/use-trade";
 import { formatCount } from "@/lib/format";
 import type { EventItem, RsvpState } from "@/models/entities/live";
 import { downloadEventIcs } from "./event-calendar";
@@ -48,6 +49,8 @@ import { DateBlock } from "./live-parts";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 import { tNow } from "@/i18n/marker";
+import { iconButtonClass } from "@/components/ui/IconButton";
+import { NoticeRow } from "@/components/ui/NoticeRow";
 
 const EVENTS_HOME = "/dashboard/events";
 
@@ -96,48 +99,20 @@ function InfoRow({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   );
 }
 
-function Banner({
-  tone,
-  title,
-  body,
-}: {
-  tone: "accent" | "error";
-  title: string;
-  body: string;
-}) {
-  return (
-    <div
-      role="status"
-      data-testid="event-banner"
-      className="mt-5 flex items-center gap-3 border-b border-border px-3 pb-3"
-    >
-      {tone === "error" ? (
-        <CircleAlert size={22} className="shrink-0 text-error" aria-hidden />
-      ) : (
-        <Bell size={22} className="shrink-0 text-accent" aria-hidden />
-      )}
-      <div className="min-w-0">
-        <p className="text-body font-semibold text-text">{title}</p>
-        <p className="text-caption text-text-2">{body}</p>
-      </div>
-    </div>
-  );
-}
-
-function PaneHeader({ title }: { title: string }) {
+/** The host always reaches the kit; everyone else only once the host has published it. */
+function PressKitLink({ event }: { event: EventItem }) {
   const t = useT();
+  const { kit } = usePressKit({ kind: "event", id: event.id });
+  if (!event.is_host && kit?.published !== true) return null;
   return (
-    <header className="grid h-[76px] grid-cols-[1fr_auto_1fr] items-center px-page pt-4 md:hidden">
-      <Link
-        href={EVENTS_HOME}
-        aria-label={t("Back to events")}
-        className="grid size-10 cursor-pointer place-items-center rounded-pill text-text transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed motion-reduce:transition-none"
-      >
-        <ChevronLeft size={24} aria-hidden />
-      </Link>
-      <h2 className="text-body-lg font-bold text-text">{title}</h2>
-      <span />
-    </header>
+    <ButtonLink
+      kind="secondary"
+      size="sm"
+      href={`${EVENTS_HOME}/${event.id}/press-kit`}
+      className="self-start"
+    >
+      {t("pressKitTitle")}
+    </ButtonLink>
   );
 }
 
@@ -145,13 +120,29 @@ export function EventDetailSkeleton() {
   const t = useT();
   return (
     <div data-testid="event-skeleton" className={PANE}>
-      <SkeletonBlock className={clsx(COVER, "w-full")} />
+      <SkeletonBlock className={clsx(COVER, "w-full shrink-0")} />
       <div className="flex flex-1 flex-col px-page pt-5 md:px-0 md:pt-6">
-        <SkeletonBlock className="h-3 w-[130px] rounded-pill" />
-        <SkeletonBlock className="mt-3 h-2.5 w-[84px] rounded-pill" />
-        <SkeletonBlock className="mt-5 h-2.5 rounded-pill" />
-        <SkeletonBlock className="mt-3 h-2.5 rounded-pill" />
-        <SkeletonBlock className="mt-3 h-2.5 w-[170px] rounded-pill" />
+        <div className="flex h-[54px] flex-col justify-center gap-2">
+          <SkeletonBlock className="h-4 w-[180px] rounded-pill" />
+          <SkeletonBlock className="h-3 w-[120px] rounded-pill" />
+        </div>
+        <div className="mt-4 flex flex-col gap-3">
+          {[0, 1, 2].map((i) => (
+            <span key={i} className="flex h-5 items-center gap-2">
+              <SkeletonBlock className="size-4 shrink-0 rounded-md" />
+              <SkeletonBlock className="h-2.5 w-[170px] rounded-pill" />
+            </span>
+          ))}
+        </div>
+        <div className="mt-4 flex gap-2">
+          <SkeletonBlock className="h-8 w-[88px] rounded-pill" />
+          <SkeletonBlock className="h-8 w-[64px] rounded-pill" />
+        </div>
+        <span className="mt-8 flex h-5 items-center">
+          <SkeletonBlock className="h-3 w-14 rounded-pill" />
+        </span>
+        <SkeletonBlock className="mt-4 h-2.5 rounded-pill" />
+        <SkeletonBlock className="mt-3 h-2.5 w-3/4 rounded-pill" />
         <div className="mt-6 md:mb-6 md:mt-auto min-[880px]:mb-0">
           <Button kind="secondary" className="w-full" disabled>
             {t("Add to Calendar")}
@@ -243,7 +234,11 @@ function EventBody({
         <Link
           href={EVENTS_HOME}
           aria-label={t("Back to events")}
-          className="absolute start-3 top-4 grid size-10 cursor-pointer place-items-center rounded-pill text-on-media md:hidden transition-colors duration-120 ease-standard hover:bg-scrim/30 active:bg-scrim/50 motion-reduce:transition-none"
+          className={iconButtonClass(
+            "md",
+            "on-media",
+            "absolute start-3 top-4 md:hidden",
+          )}
         >
           <ChevronLeft size={24} aria-hidden />
         </Link>
@@ -252,7 +247,11 @@ function EventBody({
             type="button"
             aria-label={t("More")}
             onClick={() => setReporting(true)}
-            className="absolute end-3 top-4 grid size-10 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/30 active:bg-scrim/50 motion-reduce:transition-none"
+            className={iconButtonClass(
+              "md",
+              "on-media",
+              "absolute end-3 top-4",
+            )}
           >
             <Ellipsis size={24} aria-hidden />
           </Pressable>
@@ -301,7 +300,28 @@ function EventBody({
           <InfoRow icon={<MapPin size={18} aria-hidden />}>
             {eventPlace(event)}
           </InfoRow>
-          <InfoRow icon={<Users size={18} aria-hidden />}>{people}</InfoRow>
+          {event.can_see_guest_list && !event.is_host ? (
+            <Link
+              href={`${EVENTS_HOME}/${event.id}/attendees`}
+              data-testid="event-guest-list-link"
+              className="tnum -mx-2 flex cursor-pointer items-center gap-3 rounded-card px-2 py-1 text-body text-text-2 transition-colors duration-120 ease-standard hover:bg-hover active:bg-pressed focus-visible:ring-2 focus-visible:ring-accent motion-reduce:transition-none"
+            >
+              <span className="shrink-0">
+                <Users size={18} aria-hidden />
+              </span>
+              <span className="min-w-0 flex-1">{people}</span>
+              <span className="shrink-0 font-semibold text-text">
+                {t("Guest List")}
+              </span>
+              <ChevronRight
+                size={18}
+                className="shrink-0 text-text-2"
+                aria-hidden
+              />
+            </Link>
+          ) : (
+            <InfoRow icon={<Users size={18} aria-hidden />}>{people}</InfoRow>
+          )}
         </div>
         {phase === "upcoming" ? (
           <div className="mt-4">
@@ -315,26 +335,42 @@ function EventBody({
         ) : null}
         <InviteNotice event={event} />
         {phase === "live" ? (
-          <Banner
+          <NoticeRow
+            bare
+            testId="event-banner"
+            className="mt-5"
+            flush
+            icon="bell"
             tone="accent"
             title={t("Live now")}
-            body={t("{count} people are watching the runway show.", {
+            line={t("{count} people are watching the runway show.", {
               count: formatCount(event.live?.viewers ?? 0),
             })}
           />
         ) : null}
         {phase === "ended" ? (
-          <Banner
+          <NoticeRow
+            bare
+            testId="event-banner"
+            className="mt-5"
+            flush
+            icon="bell"
             tone="accent"
             title={t("This event has ended")}
-            body={t("Watch the replay or see who went.")}
+            line={t("Watch the replay or see who went.")}
           />
         ) : null}
         {phase === "cancelled" ? (
-          <Banner
+          <NoticeRow
+            bare
+            testId="event-banner"
+            className="mt-5"
+            flush
+            icon="alert"
             tone="error"
+            role="alert"
             title={t("This event was cancelled")}
-            body={
+            line={
               event.host
                 ? t("{host} cancelled it. Everyone who said Going was told.", {
                     host: event.host.display_name,
@@ -353,14 +389,7 @@ function EventBody({
         ) : null}
         {event.is_host ? <HostTools event={event} onChange={onChange} /> : null}
         <div className="mt-4 flex flex-wrap gap-2">
-          <ButtonLink
-            kind="secondary"
-            size="sm"
-            href={`${EVENTS_HOME}/${event.id}/press-kit`}
-            className="self-start"
-          >
-            {t("pressKitTitle")}
-          </ButtonLink>
+          <PressKitLink event={event} />
           {event.is_host || pressRole ? (
             <ButtonLink
               kind="secondary"
@@ -415,7 +444,7 @@ function EventBody({
         ) : null}
         <div
           data-testid="event-foot"
-          className="mt-6 pb-28 md:sticky md:bottom-0 md:z-10 md:mt-auto md:bg-bg md:pb-6 md:pt-6 min-[880px]:pb-0"
+          className="mt-6 pb-28 md:mt-auto md:pb-6 md:pt-6 min-[880px]:pb-0"
         >
           {phase === "live" && event.live ? (
             <Link
@@ -491,7 +520,12 @@ export function EventDetail({
   if (state.status === "error") {
     return (
       <div data-testid="event-detail" data-state="error" className={PANE}>
-        <PaneHeader title={t("Event")} />
+        <PageHeader
+          title={t("Event")}
+          headingLevel={2}
+          back={{ label: t("Back to events"), href: EVENTS_HOME }}
+          className="md:hidden"
+        />
         <AdsStateMessage
           bodyClassName="max-w-[280px]"
           kind={state.offline ? "offline" : "error"}
@@ -507,7 +541,12 @@ export function EventDetail({
   if (state.status === "denied" || !state.data) {
     return (
       <div data-testid="event-detail" data-state="denied" className={PANE}>
-        <PaneHeader title={t("Event")} />
+        <PageHeader
+          title={t("Event")}
+          headingLevel={2}
+          back={{ label: t("Back to events"), href: EVENTS_HOME }}
+          className="md:hidden"
+        />
         <AdsStateMessage
           bodyClassName="max-w-[280px]"
           kind="denied"

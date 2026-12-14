@@ -10,7 +10,7 @@ import type {
   ModelBooking,
 } from "@/models/entities/modelling";
 import { modelsRepo } from "@/models/repositories/models-repo";
-import { useLoad } from "./use-load";
+import { usePagedLoad } from "./use-paged-load";
 import { tNow } from "@/i18n/marker";
 import { N_ } from "@/i18n/marker";
 
@@ -67,8 +67,11 @@ export function useBookingRequest(username: string) {
 
 /** The inbox: bookings I received as a model, or ones I requested. */
 export function useBookings(side: BookingSide) {
-  const { state, update, reload } = useLoad<ModelBooking[]>(
-    async () => (await modelsRepo.bookings(side)).items,
+  const { state, update, reload, more } = usePagedLoad<ModelBooking>(
+    (cursor) =>
+      cursor
+        ? modelsRepo.bookings(side, undefined, cursor)
+        : modelsRepo.bookings(side),
     side,
   );
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -101,6 +104,7 @@ export function useBookings(side: BookingSide) {
   return {
     state,
     reload,
+    more,
     busyId,
     failure,
     clearFailure: () => setFailure(null),

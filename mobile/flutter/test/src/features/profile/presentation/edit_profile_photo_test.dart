@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
+import 'package:apparule/src/core/ui/default_avatar.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
@@ -21,6 +23,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../../../helpers/boot_app.dart';
+import '../../../../helpers/top_bar_action.dart';
 
 /// The fake account whose photo calls the test steers: each upload waits on
 /// [gate] when one is set, reports [progress], and fails with the next of
@@ -265,8 +268,8 @@ void main() {
     expect(repository.uploads, isEmpty);
   });
 
-  testWidgets('while it goes up the avatar shows the picture and the '
-      'progress, and Change Photo waits', (tester) async {
+  testWidgets('while it goes up the avatar shows the picture under a '
+      'skeleton sweep, and Change Photo waits', (tester) async {
     final repository = await boot(tester);
     repository
       ..gate = Completer<void>()
@@ -279,10 +282,8 @@ void main() {
     await tester.pump();
 
     expect(find.text('Uploading photo…'), findsOneWidget);
-    final ring = tester.widget<CircularProgressIndicator>(
-      find.byType(CircularProgressIndicator),
-    );
-    expect(ring.value, 0.4);
+    expect(find.byType(SkeletonFill), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(avatar(tester).image, isA<FileImage>());
     expect(changePhotoEnabled(tester), isFalse);
 
@@ -290,7 +291,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Uploading photo…'), findsNothing);
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(SkeletonFill), findsNothing);
     expect(changePhotoEnabled(tester), isTrue);
     expect(find.text('Profile photo updated'), findsOneWidget);
   });
@@ -353,7 +354,7 @@ void main() {
     expect(find.text('Retry'), findsOneWidget);
   });
 
-  testWidgets('Remove Photo sends null and the initials come back', (
+  testWidgets('Remove Photo sends null and the default silhouette comes back', (
     tester,
   ) async {
     final repository = await boot(tester);
@@ -364,7 +365,7 @@ void main() {
     expect(repository.removals, 1);
     expect((await repository.me())!.avatarUrl, isNull);
     expect(avatar(tester).image, isNull);
-    expect(find.text('TA'), findsOneWidget);
+    expect(find.byType(DefaultAvatarArt), findsOneWidget);
     expect(find.text('Profile photo removed'), findsOneWidget);
     final container = ProviderScope.containerOf(
       tester.element(find.byType(EditProfileScreen)),
@@ -404,7 +405,7 @@ void main() {
       find.widgetWithText(TextField, 'Temitope Adeyemi'),
       'Temitope A.',
     );
-    await tester.tap(find.text('Save Changes'));
+    await tester.tap(topBarAction('Save Changes'));
     await tester.pumpAndSettle();
 
     final me = (await repository.me())!;

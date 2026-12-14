@@ -2,18 +2,18 @@ import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/paged_children_view.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
-import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/event_card.dart';
-import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/events_screen.dart'
-    show eventGrid;
+    show EventRowsFooterSkeleton, EventRowsSkeleton, eventGrid;
 import 'package:apparule/src/features/live_events/presentation/fashion_week_screen.dart';
+import 'package:apparule/src/features/live_events/presentation/invite_response.dart';
 import 'package:apparule/src/features/live_events/presentation/live_format.dart';
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
@@ -34,21 +34,23 @@ class EventInviteInboxScreen extends ConsumerWidget {
       title: l10n.inviteInboxTitle,
       body: Builder(
         builder: (context) => switch (invites) {
-          AsyncValue(:final value?) when value.isEmpty => LiveStateView.empty(
-            icon: AppIcons.calendar,
-            title: l10n.inviteInboxEmptyTitle,
-            body: l10n.inviteInboxEmptyBody,
-            actionLabel: l10n.inviteInboxEmptyAction,
-            onAction: () => unawaited(const EventsRoute().push<void>(context)),
-          ),
-          AsyncValue(:final value?) => ListView(
-            padding: appScrollPadding(
-              context,
-              const EdgeInsets.only(bottom: AppSpaceTokens.s24),
+          AsyncValue(:final value?)
+              when value.items.isEmpty && !value.hasMore =>
+            LiveStateView.empty(
+              icon: AppIcons.calendar,
+              title: l10n.inviteInboxEmptyTitle,
+              body: l10n.inviteInboxEmptyBody,
+              actionLabel: l10n.inviteInboxEmptyAction,
+              onAction: () =>
+                  unawaited(const EventsRoute().push<void>(context)),
             ),
+          AsyncValue(:final value?) => PagedChildrenView<EventInvite>(
+            state: value,
+            notifier: ref.read(myInvitesProvider.notifier),
+            skeleton: const EventRowsFooterSkeleton(),
             children: <Widget>[
               ...eventRowsLayout(context, <Widget>[
-                for (final i in value) InviteCard(invite: i),
+                for (final i in value.items) InviteCard(invite: i),
               ], grid: eventGrid(context)),
             ],
           ),
@@ -56,7 +58,7 @@ class EventInviteInboxScreen extends ConsumerWidget {
             title: l10n.eventsErrorTitle,
             onRetry: () => ref.invalidate(myInvitesProvider),
           ),
-          _ => const _InboxSkeleton(),
+          _ => const EventRowsSkeleton(),
         },
       ),
     );
@@ -104,21 +106,9 @@ class InviteCard extends ConsumerWidget {
         if (invite.state == InviteState.pending)
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpaceTokens.s8),
-            child: Row(
-              spacing: AppSpaceTokens.s8,
-              children: <Widget>[
-                Button(
-                  label: l10n.inviteAccept,
-                  size: ButtonSize.sm,
-                  onPressed: () => unawaited(_answer(context, ref, true)),
-                ),
-                Button(
-                  label: l10n.inviteDecline,
-                  kind: ButtonKind.secondary,
-                  size: ButtonSize.sm,
-                  onPressed: () => unawaited(_answer(context, ref, false)),
-                ),
-              ],
+            child: InviteResponse(
+              onAccept: () => unawaited(_answer(context, ref, true)),
+              onDecline: () => unawaited(_answer(context, ref, false)),
             ),
           ),
       ],
@@ -149,21 +139,4 @@ class InviteCard extends ConsumerWidget {
 String eventSummaryMeta(EventSummary event) {
   final day = liveDay(event.startsAt);
   return event.place.isEmpty ? day : '${event.place} · $day';
-}
-
-class _InboxSkeleton extends StatelessWidget {
-  const _InboxSkeleton();
-
-  @override
-  Widget build(BuildContext context) => ListView(
-    physics: const NeverScrollableScrollPhysics(),
-    padding: appScrollPadding(
-      context,
-      const EdgeInsets.only(bottom: AppSpaceTokens.s24),
-    ),
-    children: eventRowsLayout(context, <Widget>[
-      for (var i = 0; i < (eventGrid(context) ? 6 : 4); i++)
-        const EventRowSkeleton(),
-    ], grid: eventGrid(context)),
-  );
 }

@@ -5,12 +5,12 @@ import json
 import tempfile
 import threading
 from collections import OrderedDict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
 
-MESH_VERSION = 2
+MESH_VERSION = 3
 CACHE_SIZE = 32
 SEXES = ("women", "men", "neutral")
 GENDER_OF = {"women": 0.95, "men": 0.05, "neutral": 0.5}
@@ -54,6 +54,9 @@ class Look:
     hair: str
     hair_colour: str
     skin_tone: str
+    hair_picked: bool = False  # the customer chose these; an unchosen one is the baseline character's own
+    colour_picked: bool = False
+    tone_picked: bool = False
 
 
 def default_look(sex: str) -> Look:
@@ -75,13 +78,19 @@ def parse_look(doc: dict, sex: str) -> Look:
     tone = doc.get("skin_tone", base.skin_tone)
     if tone not in SKIN_TONES:
         raise ValueError("unknown skin tone")
-    return Look(hair, colour, tone)
+    return Look(hair, colour, tone, "hair" in doc, "hair_colour" in doc, "skin_tone" in doc)
 
 
 def mesh_key(sex: str, height_cm: float, girths: dict[str, float], look: Look) -> str:
     """One key for one measurement set, sex and look (and the fit's version): what the .glb is cached under."""
     doc = json.dumps(
-        {"v": MESH_VERSION, "sex": sex, "height": round(float(height_cm), 1), "girths": sorted(girths.items()), "look": [look.hair, look.hair_colour, look.skin_tone]},
+        {
+            "v": MESH_VERSION,
+            "sex": sex,
+            "height": round(float(height_cm), 1),
+            "girths": sorted(girths.items()),
+            "look": [look.hair, look.hair_colour, look.skin_tone, look.hair_picked, look.colour_picked, look.tone_picked],
+        },
         separators=(",", ":"),
     )
     return hashlib.sha256(doc.encode()).hexdigest()[:32]
@@ -169,11 +178,14 @@ class BodyMesher:
 
     def _build(self, sex: str, height_cm: float, girths: dict[str, float], look: Look) -> bytes:
         from body3d.export import build_glb
-        from body3d.params import PRESETS, BodyParams
+        from body3d.params import PRESETS, WRAPS
 
         shape = self.fit_shape(sex, height_cm, girths)
-        relaxed = PRESETS["amara"].expression
-        params = BodyParams(
+        character = PRESETS["m1" if sex == "men" else "f1"]  # R154: F1's head for women and the neutral body, M1's for men
+        wrap = look.hair in WRAPS  # a head wrap or hijab covers the character's own hair
+        styled = look.hair_picked and not wrap  # a chosen style is grown by the hair system on the character's head; none chosen keeps the character's own hair
+        params = replace(
+            character,
             name="customer",
             gender=shape["gender"],
             age=shape["age"],
@@ -184,12 +196,9 @@ class BodyMesher:
             african=shape["african"],
             asian=shape["asian"],
             caucasian=shape["caucasian"],
-            skin_tone=look.skin_tone,
-            hair=look.hair,
-            hair_colour=look.hair_colour,
-            eyebrows={"women": "eyebrow001", "men": "eyebrow002"}.get(sex, "eyebrow004"),
-            eyelashes="eyelashes01" if sex != "men" else None,
-            expression=dict(relaxed),
+            hair=look.hair if (wrap or styled) else None,
+            hair_colour=look.hair_colour if (wrap or look.colour_picked or styled) else character.hair_colour,
+            skin_tone=look.skin_tone if look.tone_picked else character.skin_tone,
         )
         params.validate()
         with tempfile.TemporaryDirectory(prefix="body-") as tmp:

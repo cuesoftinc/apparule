@@ -157,6 +157,11 @@
   "ageAdultDetail": "You agree to the terms for yourself.",
   "ageTeen": "I am 13 to 17",
   "ageTeenDetail": "A parent or guardian must agree before you can use Apparule.",
+  "ageUnder13": "I am under 13",
+  "ageUnder13Detail": "Apparule is for people 13 and over.",
+  "ageParentNameLabel": "Parent or Guardian Name",
+  "ageParentNameHint": "Full name",
+  "ageParentNameShort": "Enter at least 2 characters.",
   "ageParentEmailLabel": "Parent or Guardian Email",
   "ageParentEmailHint": "parent@example.com",
   "ageParentEmailHelper": "We will email them a link to approve you.",
@@ -170,6 +175,9 @@
   "@ageParentEmailOwn": {
     "description": "The API refused the parent address because it is the account's own."
   },
+  "ageUnder13Heading": "Apparule Is for 13 and Over",
+  "ageUnder13Body": "We can’t create an account for you yet, and nothing you entered was saved. You are welcome to come back once you are 13.",
+  "ageUnder13SignOut": "Sign Out",
   "parentConsentRow": "Parent Approval",
   "@parentConsentRow": {
     "description": "Settings row and page title for a 13 to 17 account's parent or guardian approval."
@@ -395,6 +403,7 @@
   "@homeSideSuggestedEmpty": {
     "description": "Home side column line when no designer is left to suggest."
   },
+  "vaultTakeSheetTitle": "Take Your Measurements",
   "vaultRetakeSheetTitle": "Retake Your Measurements",
   "@vaultRetakeSheetTitle": {
     "description": "The B4/C7 capture-options sheet the header Retake opens (canvas 173:698)."
@@ -459,6 +468,7 @@
   },
   "guideStep3Title": "Set Your Phone Up",
   "guideStep3Body1": "Stand your phone upright on a flat surface, camera facing you, and step 5–6 feet back.",
+  "guideStep3Body4": "Ask a friend to take it with the back camera, or flip to the front camera and use the timer.",
   "guideStep3Body2": "Make sure no one else is in the frame.",
   "guideStep3Body3": "Face the light — even, bright lighting keeps the photo sharp.",
   "@guideStep3Body3": {
@@ -561,12 +571,6 @@
   "@capturePausedBody": {
     "description": "Shown only when the API's own pause sentence (which names when it ends) is missing."
   },
-  "capturePhotoProcessingOffTitle": "Photo processing is off",
-  "capturePhotoProcessingOffBody": "Measuring by camera needs “Process My Photos to Estimate Measurements” in Privacy settings. Turn it on to measure by camera, or enter the measurements by hand.",
-  "@capturePhotoProcessingOffBody": {
-    "description": "Shown when the API answers 409 ai_processing_off to a camera capture; the action opens the Privacy switch."
-  },
-  "capturePhotoProcessingOffAction": "Open Privacy Settings",
   "vaultUnsavedCapture": "1 unsaved capture",
   "@vaultUnsavedCapture": {
     "description": "C7 chip for the capture kept on the phone because its photos were never measured (flows/vault.md §1); opens the capture, which sends them again."
@@ -611,6 +615,8 @@
   "captureHeightSave": "Save Height",
   "captureShutterLabel": "Take Photo",
   "captureTimerChip": "Timer 5s",
+  "captureFlipToFront": "Switch to front camera",
+  "captureFlipToBack": "Switch to back camera",
   "photoCheckTitle": "Photo Check",
   "photoCheckHeading": "One Small Fix Needed",
   "photoCheckHeadingBoth": "Two Photos Need a Retake",
@@ -1700,11 +1706,10 @@
   "@notifPrefAlwaysSent": {
     "description": "B7-mobile Notifications footer (canvas 207:2) — no toggle by design."
   },
-  "privacyAiSection": "AI Processing",
-  "privacyAiToggle": "Process My Photos to Estimate Measurements",
-  "privacyAiHelper": "Required for camera capture. Manual entry stays available if you turn this off.",
+  "privacyTrainingSection": "Model Training",
   "privacyTrainingToggle": "Help Improve Measurements",
   "privacyTrainingHelper": "Use my photos and measurements to train the model. Off until you turn it on, and you can withdraw at any time.",
+  "privacyTrainingTeen": "Not available for ages 13 to 17. Photos from accounts under 18 are never used to train the model.",
   "privacyRetentionSection": "Photo Retention",
   "privacyRetentionBody": "Capture photos are deleted automatically 30 days after a session is saved. Your measurements are kept until you delete them.",
   "@privacyRetentionBody": {
@@ -4387,7 +4392,7 @@
   "safetyReviewNoAccessTitle": "This item is not available",
   "safetyReviewNoAccessBody": "It may have been removed, or it is not yours to see.",
   "chatRemovedLine": "You were removed from this group",
-  "chatGoneTitle": "This chat is not available",
+  "chatGoneTitle": "This chat isn’t available",
   "chatGoneBody": "It may have been removed, or it is not open to you.",
   "chatGoneAction": "Back to Messages",
   "reportMoreLabel": "More",
@@ -4413,6 +4418,8 @@
   "organiserSaveDraft": "Save Draft",
   "organiserSaveChanges": "Save Changes",
   "organiserCancelEvent": "Cancel Event",
+  "eventCreateDiscardTitle": "Discard this event?",
+  "eventCreateDiscardBody": "What you typed is lost.",
   "organiserCancelTitle": "Cancel this event?",
   "organiserCancelBody": "Everyone who said they are going is told. This cannot be undone.",
   "organiserDeleteDraft": "Delete Draft",
@@ -4951,6 +4958,14 @@
   },
   "clientGuideStep3Body1": "Stand the phone upright on a flat surface, camera facing {name}, and step 5–6 feet back.",
   "@clientGuideStep3Body1": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientGuideStep3Body4": "Take it with the back camera, or flip to the front camera if {name} takes it themselves.",
+  "@clientGuideStep3Body4": {
     "placeholders": {
       "name": {
         "type": "String"
@@ -5828,6 +5843,10 @@
   "measureOptionManualBody": "Tape-measure your key metrics",
   "measureOverlayFitBody": "Fit your whole body in the outline",
   "measureOverlayReady": "Ready to Capture",
+  "measureLightTooDark": "Too dark",
+  "measureLightTooDarkA11y": "Too dark — move to brighter light",
+  "measureLightUseAnother": "Use another photo",
+  "captureShutterDarkA11y": "Take Photo. Unavailable because it is too dark. Move to brighter light.",
   "measureCountdownLabel": "Capturing in {count}",
   "@measureCountdownLabel": {
     "placeholders": {
@@ -6344,11 +6363,10 @@
   "uiAEmptyCameraPermissionBody": "Enable it in Settings to measure automatically.",
   "uiAEmptyOpenSettingsCta": "Open Settings",
   "uiAEmptyEnterManuallyCta": "Enter manually instead",
-  "uiAEmptyPostUnavailableTitle": "This post is not available",
+  "uiAEmptyPostUnavailableTitle": "This post isn’t available",
   "uiAEmptyUnavailableBody": "It may have been removed or made private.",
   "uiAEmptyBackToHomeCta": "Back to Home",
-  "uiAEmptyProfileUnavailableTitle": "This profile is not available",
-  "uiAEmptyBackCta": "Back",
+  "uiAEmptyProfileUnavailableTitle": "This profile isn’t available",
   "uiAEmptyAdsNoCampaignsTitle": "No campaigns yet",
   "uiAEmptyAdsNoCampaignsBody": "Boost a look to put it in front of more people.",
   "uiAEmptyBoostALookCta": "Boost a Look",
@@ -6366,6 +6384,14 @@
   "uiAEmptyOrderUnavailableTitle": "You can’t view this order",
   "uiAEmptyOrderUnavailableBody": "Only the buyer and the designer can see an order.",
   "uiAEmptyBackToOrdersCta": "Back to Orders",
+  "uiAEmptyOrderNotFoundTitle": "This order isn’t available",
+  "uiAEmptyOrderNotFoundBody": "It may have been removed, or you may not have access to it.",
+  "slowDownMessages": "You’re sending messages too fast. Wait a moment and try again.",
+  "slowDownReports": "You’ve sent a lot of reports. Try again in a little while.",
+  "slowDownExports": "You’ve exported a lot of sessions today. Try again tomorrow.",
+  "uiAEmptyClientNotFoundTitle": "This client isn’t available",
+  "uiAEmptyClientNotFoundBody": "It may have been removed.",
+  "uiAEmptyBackToClientsCta": "Back to Clients",
   "uiAStatusRequested": "Requested",
   "uiAStatusQuoted": "Quoted",
   "uiAStatusPaid": "Paid",
@@ -6873,5 +6899,120 @@
   "fieldHintModelBust": "e.g. 88",
   "fieldHintModelWaist": "e.g. 66",
   "fieldHintModelHip": "e.g. 94",
-  "fieldHintModelShoe": "e.g. 38"
+  "fieldHintModelShoe": "e.g. 38",
+  "commentDeleteTitle": "Delete Comment?",
+  "commentDeleteBody": "It is removed for everyone, and any replies go with it.",
+  "commentDeleteAction": "Delete Comment",
+  "commentDeleteFailed": "Comment not deleted. Try again.",
+  "privacyNearbySection": "Nearby Recommendations",
+  "privacySharingSection": "Sharing",
+  "privacyShareLinksToggle": "Share Links",
+  "privacyShareLinksHelper": "Let people open looks you share by link.",
+  "designerOnboardingTerms": "I agree to the Designer terms",
+  "privacyEventsSection": "Events",
+  "privacyGuestListsToggle": "Appear on Guest Lists",
+  "privacyGuestListsHelper": "Let ticket holders see your name and photo on event guest lists.",
+  "eventCreateCountry": "Country",
+  "eventCreateCountryMissing": "Choose the country of the venue.",
+  "eventCreateGuestList": "Show Guest List",
+  "eventCreateGuestListHelper": "Ticket holders see who is going. Guests who hide themselves stay off.",
+  "eventGuestListRow": "Guest List",
+  "postNotInterested": "Not Interested",
+  "postNotInterestedDone": "Post hidden. You’ll see fewer like it.",
+  "postNotInterestedUndo": "Undo",
+  "postNotInterestedFailed": "Couldn’t hide the post. Try again.",
+  "adsApplePending": "Waiting for the App Store to confirm this purchase. Your budget is added as soon as it does.",
+  "adsIapNote": "You pay through the App Store. Apple collects any tax.",
+  "adsIapBudgetLine": "{amount} of promotion budget",
+  "@adsIapBudgetLine": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "adsIapUnavailable": "The App Store isn’t available right now. Try again in a moment.",
+  "adsPaidVia": "Paid With",
+  "adsPaidWithAppStore": "App Store",
+  "adsIapNotATier": "This budget can’t be bought with the App Store. Choose one of the listed amounts.",
+  "adsPromotionCredit": "Promotion Credit",
+  "adsCreditPays": "Promotion credit pays {credit} of this. You pay {cash}.",
+  "@adsCreditPays": {
+    "placeholders": {
+      "credit": {
+        "type": "String"
+      },
+      "cash": {
+        "type": "String"
+      }
+    }
+  },
+  "adsCreditPaysAll": "Promotion credit pays all of this.",
+  "adsCreditHeld": "You have {amount} in promotion credit. It pays a campaign in full when it covers it.",
+  "@adsCreditHeld": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "adsPayWithCredit": "Pay with Credit",
+  "adsPaidWithCredit": "Promotion Credit",
+  "adsEndCredit": "Unspent {amount} comes back as promotion credit for your next campaign.",
+  "@adsEndCredit": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "adsBoostWithCredit": "Boost with Credit",
+  "measureSheetSubtitle": "{count, plural, one{{count} Measurement} other{{count} Measurements}} · {days, plural, =0{Today} =1{1 Day Ago} other{{days} Days Ago}}",
+  "@measureSheetSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "measureFilterAll": "All {count}",
+  "@measureFilterAll": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "measureFilterNeedsCheck": "Needs Check {count}",
+  "@measureFilterNeedsCheck": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "measureNeedsCheckNote": "Needs a check. The photo read is less certain here, so a tape measure gives the exact figure.",
+  "measureRowEdit": "Edit",
+  "measureGroupUpperBody": "Upper Body",
+  "measureGroupTorso": "Torso",
+  "measureGroupArms": "Arms",
+  "measureGroupLowerBody": "Lower Body",
+  "measureGroupOther": "Other",
+  "measureSheetGrabber": "Measurements sheet",
+  "measureRingLabel": "{name} {value}",
+  "@measureRingLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "measureEmptyTitle": "No Measurements Yet",
+  "measureEmptyBody": "Two photos give your body measurements for your tailor."
 }

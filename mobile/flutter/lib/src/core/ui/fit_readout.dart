@@ -2,6 +2,8 @@ import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Figma `Fit Read-out` fit axis.
@@ -88,6 +90,52 @@ class AppFitReadout extends StatelessWidget {
                       color: colors.textSecondary,
                     ),
                   ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// AppFitReadoutSkeleton — [AppFitReadout]'s loading layout (the
+/// wrapping block): the same hairline card on the same padding with its 28
+/// px status disc and its title and detail lines.
+class AppFitReadoutSkeleton extends StatelessWidget {
+  const AppFitReadoutSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.extension<AppColors>()!;
+    final radii = theme.extension<AppRadii>()!;
+    final typography = theme.extension<AppTypography>()!;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.bgSurface,
+        border: Border.all(color: colors.lineHairline),
+        borderRadius: BorderRadius.circular(radii.lg),
+      ),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(
+          AppSpaceTokens.s10,
+          AppSpaceTokens.s10,
+          AppSpaceTokens.s12,
+          AppSpaceTokens.s10,
+        ),
+        child: Row(
+          children: <Widget>[
+            const Skeleton.block(width: 28, height: 28, round: true),
+            const SizedBox(width: AppSpaceTokens.s10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  SkeletonText(style: typography.bodyStrong, width: 140),
+                  const SizedBox(height: AppSpaceTokens.s2),
+                  SkeletonText(style: typography.caption, lines: 2),
                 ],
               ),
             ),

@@ -13,8 +13,8 @@ import {
   type PointerEvent,
 } from "react";
 import { PauseMark, PlayMark } from "./landing-glyphs";
-import { CONTROL, FOCUS, MOTION, STATE, ty } from "./landing-type";
-import { Pill } from "./parts";
+import { CONTROL, FOCUS, MOTION, ty } from "./landing-type";
+import { LandingPill } from "./parts";
 
 /** The clip's length in seconds, shown until the file reports its own. */
 export const RUNWAY_CLIP_SECONDS = 10;
@@ -259,16 +259,17 @@ export function RunwayVideo({ poster, alt }: RunwayVideoProps) {
           if (!scrubbing) paint(event.currentTarget.currentTime);
         }}
       />
-      <Pill className="absolute bottom-[52px] start-4">
+      <LandingPill tone="neutral" className="absolute bottom-[52px] start-4">
         {N_("Runway Walk")}
-      </Pill>
+      </LandingPill>
       <FloatingBar
         role="group"
         shadow={false}
         aria-label={N_("Runway Walk controls")}
         data-tapped={tapped ? "" : undefined}
         className={clsx(
-          "absolute bottom-4 start-4 flex items-center gap-2 bg-ln-ground/70 py-1.5 pe-2.5 ps-1.5 transition-opacity duration-200 ease-standard motion-reduce:transition-none [@media(prefers-reduced-transparency:reduce)]:bg-ln-ground",
+          // a player control over the film: neutral dark glass and white marks, never the brand colour, and the same compact size on touch
+          "absolute bottom-4 start-4 flex items-center gap-2 border-white/15 bg-black/55 py-1.5 pe-2.5 ps-1.5 text-white transition-opacity duration-200 ease-standard motion-reduce:transition-none [@media(prefers-reduced-transparency:reduce)]:bg-black/85",
           "opacity-0 focus-within:opacity-100 group-hover/film:opacity-100 data-[tapped]:opacity-100",
           ty("label"),
         )}
@@ -281,15 +282,14 @@ export function RunwayVideo({ poster, alt }: RunwayVideoProps) {
           }
           onClick={toggle}
           className={clsx(
-            "-m-1.5 flex size-7 shrink-0 items-center justify-center rounded-full pointer-coarse:-m-2 pointer-coarse:size-11",
+            "relative -m-1.5 flex size-7 shrink-0 items-center justify-center rounded-full hover:bg-white/15 active:bg-white/25 pointer-coarse:after:absolute pointer-coarse:after:-inset-2 pointer-coarse:after:content-['']",
             CONTROL,
-            STATE.ghost,
           )}
         >
           {playing ? (
-            <PauseMark className="text-ln-text" />
+            <PauseMark className="text-white" />
           ) : (
-            <PlayMark className="text-ln-text" />
+            <PlayMark className="text-white" />
           )}
         </Pressable>
         <div
@@ -320,19 +320,19 @@ export function RunwayVideo({ poster, alt }: RunwayVideoProps) {
           }}
           onPointerCancel={() => setScrubbing(false)}
           className={clsx(
-            "group relative -my-1.5 -mx-1 flex h-7 w-16 pointer-coarse:-my-2 pointer-coarse:h-11 shrink-0 cursor-pointer touch-none items-center rounded-full px-1",
+            "group relative -my-1.5 -mx-1 flex h-7 w-16 pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-2 pointer-coarse:after:content-[''] shrink-0 cursor-pointer touch-none items-center rounded-full px-1",
             FOCUS,
           )}
         >
           <span
             ref={barRef}
-            className="relative block h-1 w-full rounded-full bg-ln-line"
+            className="relative block h-1 w-full rounded-full bg-white/30"
           >
             <span className="absolute inset-0 overflow-hidden rounded-full">
               <span
                 ref={fillRef}
                 data-testid="runway-fill"
-                className="block h-1 bg-ln-accent"
+                className="block h-1 bg-white"
                 style={{ width: "0%" }}
               />
             </span>
@@ -340,7 +340,7 @@ export function RunwayVideo({ poster, alt }: RunwayVideoProps) {
               ref={thumbRef}
               aria-hidden="true"
               className={clsx(
-                "pointer-events-none absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ln-accent opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 [@media(pointer:coarse)]:opacity-100",
+                "pointer-events-none absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 [@media(pointer:coarse)]:opacity-100",
                 scrubbing && "opacity-100",
                 MOTION,
               )}

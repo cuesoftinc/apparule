@@ -1,17 +1,27 @@
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/messaging/domain/conversation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Messaging: the inbox, requests, threads, sending, accepting and
 /// declining. Order threads stay in `OrderRepository` and are merged into
-/// [inbox] by id, never copied.
+/// the inbox by id, never copied.
 abstract class ConversationRepository {
-  /// The Primary folder, newest first (direct, group and order rows).
-  Future<List<ConversationSummary>> inbox();
+  /// One page of the Primary folder, newest first (direct, group and order
+  /// rows); the first when [cursor] is null.
+  Future<PagedPage<ConversationSummary>> inboxPage({String? cursor});
 
-  /// The Requests folder.
-  Future<List<ConversationSummary>> requests();
+  /// One page of the Requests folder.
+  Future<PagedPage<ConversationSummary>> requestsPage({String? cursor});
 
+  /// The thread's header: who is in it and what the viewer may do.
   Future<ConversationThread> thread(String id);
+
+  /// One page of the thread's messages, newest first; the first page (the
+  /// newest) when [cursor] is null, which also marks the thread read.
+  Future<PagedPage<Message>> messagesPage(
+    String conversationId, {
+    String? cursor,
+  });
 
   /// Sends optimistically: the returned message is Sending, and moves to
   /// Sent (or Failed on a forced error).

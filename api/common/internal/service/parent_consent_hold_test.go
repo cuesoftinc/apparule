@@ -132,7 +132,7 @@ func TestADeclineCanOnlyBeAskedAgainOfTheParentWhoDeclined(t *testing.T) {
 		t.Fatalf("GET /me names who declined: %v", me["parent_consent"])
 	}
 	for _, try := range []struct{ method, path string }{{"POST", "/me/parent-consent"}, {"PUT", "/me/age-band"}} {
-		body := map[string]any{"parent_email": "tobi-second@example.com", "band": "13_17", "parent_consent": true}
+		body := map[string]any{"parent_email": "tobi-second@example.com", "parent_name": "Parent Name", "band": "13_17", "parent_consent": true}
 		if st, out := g.call(t, p, try.method, try.path, body); st != 409 || glueErrCode(out) != "parent_consent_declined" {
 			t.Fatalf("%s %s to another address after a decline: %d %v", try.method, try.path, st, out)
 		}
@@ -144,7 +144,7 @@ func TestADeclineCanOnlyBeAskedAgainOfTheParentWhoDeclined(t *testing.T) {
 		t.Fatalf("a refused request changed the state: %v", me["parent_consent"])
 	}
 	// The parent who declined is asked again, and told so.
-	if st, body := g.call(t, p, "POST", "/me/parent-consent", map[string]any{"parent_email": "Tobi-Mum@example.com"}); st != 200 || consentOf(t, body)["state"] != "pending" {
+	if st, body := g.call(t, p, "POST", "/me/parent-consent", map[string]any{"parent_email": "Tobi-Mum@example.com", "parent_name": "Parent Name"}); st != 200 || consentOf(t, body)["state"] != "pending" {
 		t.Fatalf("ask the same parent again: %d %v", st, body)
 	}
 	g.mail.mu.Lock()
@@ -158,7 +158,7 @@ func TestADeclineCanOnlyBeAskedAgainOfTheParentWhoDeclined(t *testing.T) {
 	}
 	// Even back to pending, the lock holds.
 	g.clock.advance(11 * time.Minute)
-	if st, out := g.call(t, p, "POST", "/me/parent-consent", map[string]any{"parent_email": "tobi-second@example.com"}); st != 409 || glueErrCode(out) != "parent_consent_declined" {
+	if st, out := g.call(t, p, "POST", "/me/parent-consent", map[string]any{"parent_email": "tobi-second@example.com", "parent_name": "Parent Name"}); st != 409 || glueErrCode(out) != "parent_consent_declined" {
 		t.Fatalf("another address while asked again: %d %v", st, out)
 	}
 }
@@ -173,7 +173,7 @@ func TestAFailedEmailKeepsTheEarlierLinkWorking(t *testing.T) {
 
 	g.clock.advance(11 * time.Minute)
 	g.mail.err = context.DeadlineExceeded
-	if st, body := g.call(t, p, "POST", "/me/parent-consent", map[string]any{"parent_email": "dayo-dad@example.com"}); st != 503 || glueErrCode(body) != "email_unavailable" {
+	if st, body := g.call(t, p, "POST", "/me/parent-consent", map[string]any{"parent_email": "dayo-dad@example.com", "parent_name": "Parent Name"}); st != 503 || glueErrCode(body) != "email_unavailable" {
 		t.Fatalf("send failure: %d %v", st, body)
 	}
 	g.mail.err = nil
@@ -195,7 +195,7 @@ func TestAReplacedLinkNeverShowsAsWaiting(t *testing.T) {
 	g := glueSetup(t)
 	p := g.teen(t, "uche", "uche-mum@example.com")
 	g.clock.advance(11 * time.Minute)
-	if st, body := g.call(t, p, "POST", "/me/parent-consent", map[string]any{"parent_email": "uche-dad@example.com"}); st != 200 {
+	if st, body := g.call(t, p, "POST", "/me/parent-consent", map[string]any{"parent_email": "uche-dad@example.com", "parent_name": "Parent Name"}); st != 200 {
 		t.Fatalf("resend: %d %v", st, body)
 	}
 	// The newest link is closed by hand, as a band change or a lost race would.
@@ -217,25 +217,25 @@ func TestOneAccountSendsOneAddressAtMostThreeLinksADay(t *testing.T) {
 		t.Fatalf("three strangers' links: %d emails", n)
 	}
 	p := g.signIn(t, "uid-bisi", "bisi@example.com")
-	if st, body := g.call(t, p, "PUT", "/me/age-band", map[string]any{"band": "13_17", "parent_consent": true, "parent_email": "target@example.com"}); st != 200 || g.mailsTo("target@example.com") != 4 {
+	if st, body := g.call(t, p, "PUT", "/me/age-band", map[string]any{"band": "13_17", "parent_consent": true, "parent_email": "target@example.com", "parent_name": "Parent Name"}); st != 200 || g.mailsTo("target@example.com") != 4 {
 		t.Fatalf("the child's own link after three strangers': %d %v", st, body)
 	}
 	for i := 2; i <= 3; i++ {
 		g.clock.advance(11 * time.Minute)
-		if st, body := g.call(t, p, "POST", "/me/parent-consent", map[string]any{"parent_email": "target@example.com"}); st != 200 {
+		if st, body := g.call(t, p, "POST", "/me/parent-consent", map[string]any{"parent_email": "target@example.com", "parent_name": "Parent Name"}); st != 200 {
 			t.Fatalf("link %d to one address: %d %v", i, st, body)
 		}
 	}
 	g.clock.advance(11 * time.Minute)
-	st, body := g.call(t, p, "POST", "/me/parent-consent", map[string]any{"parent_email": "target@example.com"})
+	st, body := g.call(t, p, "POST", "/me/parent-consent", map[string]any{"parent_email": "target@example.com", "parent_name": "Parent Name"})
 	if st != 429 || glueReason(body) != "parent_consent_daily_limit" || g.mailsTo("target@example.com") != 6 {
 		t.Fatalf("a fourth link from one account to one address: %d %v", st, body)
 	}
-	if st, body := g.call(t, p, "POST", "/me/parent-consent", map[string]any{"parent_email": "other-guardian@example.com"}); st != 200 {
+	if st, body := g.call(t, p, "POST", "/me/parent-consent", map[string]any{"parent_email": "other-guardian@example.com", "parent_name": "Parent Name"}); st != 200 {
 		t.Fatalf("another address the same day: %d %v", st, body)
 	}
 	g.clock.advance(25 * time.Hour)
-	if st, body := g.call(t, p, "POST", "/me/parent-consent", map[string]any{"parent_email": "target@example.com"}); st != 200 {
+	if st, body := g.call(t, p, "POST", "/me/parent-consent", map[string]any{"parent_email": "target@example.com", "parent_name": "Parent Name"}); st != 200 {
 		t.Fatalf("the next day: %d %v", st, body)
 	}
 }

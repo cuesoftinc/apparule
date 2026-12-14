@@ -127,7 +127,7 @@ test.describe(`${width} events loading`, () => {
   });
 });
 
-test("1440 x 900: the event's primary action sits whole on the pane's foot", async ({
+test("1440 x 900: the event's primary action is not pinned over the pane's content", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -135,7 +135,11 @@ test("1440 x 900: the event's primary action sits whole on the pane's foot", asy
   await page.goto("/dashboard/events");
   const pane = page.getByTestId("event-pane");
   const foot = pane.getByTestId("event-foot");
-  await expect(foot.getByRole("button")).toBeVisible();
+  await expect(foot.getByRole("button")).toBeAttached();
+  await foot.getByRole("button").scrollIntoViewIfNeeded();
+  expect(await foot.evaluate((el) => getComputedStyle(el).position)).not.toBe(
+    "sticky",
+  );
   const p = (await pane.boundingBox())!;
   const f = (await foot.getByRole("button").boundingBox())!;
   expect(f.y).toBeGreaterThanOrEqual(p.y);
@@ -190,7 +194,7 @@ test("1440 Runways: cards, tiles, chips and See All share the content edges and 
       ...document.querySelectorAll("main section a, main section button"),
     ]
       .filter((el) => /See All/.test(el.textContent ?? ""))
-      .map((el) => rect(el.querySelector("span")));
+      .map((el) => rect(el.querySelector("svg")));
     return {
       left: col.left,
       right: col.right,

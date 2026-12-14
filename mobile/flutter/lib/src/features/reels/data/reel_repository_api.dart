@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/api_json.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/reels/data/media_upload.dart';
 import 'package:apparule/src/features/reels/data/reel_json.dart';
@@ -18,16 +19,26 @@ class ReelRepositoryApi implements ReelRepository {
   final Dio _dio;
   final MediaUploader _uploader;
 
+  static const int _pageSize = 20;
+
+  Future<PagedPage<Reel>> _page(String path, String? cursor) =>
+      mapApiErrors(() async {
+        final page = await fetchPage(
+          _dio,
+          path,
+          cursor: cursor,
+          limit: _pageSize,
+        );
+        return PagedPage<Reel>(<Reel>[
+          for (final json in page.items) reelFromJson(json),
+        ], page.nextCursor);
+      });
+
   @override
-  Future<List<Reel>> reels({bool following = false}) => mapApiErrors(
-    () async => <Reel>[
-      for (final json in await fetchAll(
-        _dio,
-        following ? '/api/v1/reels/following' : '/api/v1/reels',
-      ))
-        reelFromJson(json),
-    ],
-  );
+  Future<PagedPage<Reel>> reelsPage({
+    bool following = false,
+    String? cursor,
+  }) => _page(following ? '/api/v1/reels/following' : '/api/v1/reels', cursor);
 
   @override
   Future<Reel> reel(String id) => mapApiErrors(() async {
@@ -36,10 +47,10 @@ class ReelRepositoryApi implements ReelRepository {
   });
 
   @override
-  Future<Reel> toggleLike(String id) => _toggle(id, 'like', (r) => r.liked);
+  Future<Reel> setLiked(String id, {required bool on}) => _set(id, 'like', on);
 
   @override
-  Future<Reel> toggleSave(String id) => _toggle(id, 'save', (r) => r.saved);
+  Future<Reel> setSaved(String id, {required bool on}) => _set(id, 'save', on);
 
   @override
   Future<Reel> countShare(String id) async {
@@ -48,14 +59,13 @@ class ReelRepositoryApi implements ReelRepository {
   }
 
   @override
-  Future<Reel> toggleRepost(String id) =>
-      _toggle(id, 'repost', (r) => r.reposted);
+  Future<Reel> setReposted(String id, {required bool on}) =>
+      _set(id, 'repost', on);
 
-  Future<Reel> _toggle(String id, String kind, bool Function(Reel) isOn) async {
-    final current = await reel(id);
+  Future<Reel> _set(String id, String kind, bool on) async {
     final path = '/api/v1/posts/$id/$kind';
     await mapApiErrors(
-      () => isOn(current) ? _dio.delete<void>(path) : _dio.post<void>(path),
+      () => on ? _dio.post<void>(path) : _dio.delete<void>(path),
     );
     return reel(id);
   }
@@ -109,13 +119,6 @@ class ReelRepositoryApi implements ReelRepository {
       mapApiErrors(() => _dio.delete<void>('/api/v1/posts/$id'));
 
   @override
-  Future<List<Reel>> viewsFor(String username) => mapApiErrors(
-    () async => <Reel>[
-      for (final json in await fetchAll(
-        _dio,
-        '/api/v1/profiles/$username/reels',
-      ))
-        reelFromJson(json),
-    ],
-  );
+  Future<PagedPage<Reel>> viewsPage(String username, {String? cursor}) =>
+      _page('/api/v1/profiles/$username/reels', cursor);
 }

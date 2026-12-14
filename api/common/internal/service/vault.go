@@ -87,19 +87,6 @@ func (s *Services) requireConsent(ctx context.Context, tx pgx.Tx, p *Principal) 
 	return nil
 }
 
-// requirePhotoProcessing refuses a camera capture while the person has turned
-// off "Process My Photos to Estimate Measurements"; manual entry stays open.
-func (s *Services) requirePhotoProcessing(ctx context.Context, tx pgx.Tx, p *Principal) error {
-	a, err := repository.GetAccount(ctx, tx, p.AccountID)
-	if err != nil {
-		return err
-	}
-	if !a.PrivacyPrefs.AIProcessing {
-		return conflict("ai_processing_off", "Photo processing is off in Privacy settings; turn it on to measure by camera, or enter measurements by hand")
-	}
-	return nil
-}
-
 func validMeasurements(ms []ManualInput) error {
 	if len(ms) == 0 {
 		return invalid("At least one measurement is required")
@@ -222,9 +209,6 @@ func (s *Services) createCapture(ctx context.Context, p *Principal, customerID s
 		if err := s.requireConsent(ctx, tx, p); err != nil {
 			return err
 		}
-		if err := s.requirePhotoProcessing(ctx, tx, p); err != nil {
-			return err
-		}
 		var err error
 		template, err = repository.CustomerTemplate(ctx, tx, customerID)
 		if err != nil {
@@ -315,9 +299,6 @@ func (s *Services) RetakeTicket(ctx context.Context, p *Principal, sessionID, po
 		}
 		if row.Poses[pose] == "accepted" {
 			return conflict("pose_accepted", "That pose was accepted; retake the other one")
-		}
-		if err := s.requirePhotoProcessing(ctx, tx, p); err != nil {
-			return err
 		}
 		if err := s.checkUploadsNotPaused(ctx, tx, p); err != nil {
 			return err
@@ -641,25 +622,46 @@ const exportsPerDay = 20
 
 // ExportSession renders a PDF or CSV (formatting, not a decision, so it
 // stays here: open question 4) and returns a signed URL (PLAT-004).
-func (s *Services) ExportSession(ctx context.Context, p *Principal, id, format string) (*model.Export, error) {
+func (s *Services) ExportSession(ctx context.Context, p *Principal, id, format, unit string) (*model.Export, error) {
 	if format != "csv" && format != "pdf" {
 		return nil, invalid("format must be csv or pdf")
+	}
+	if strings.TrimSpace(unit) != "" {
+		var err error
+		if unit, err = normalizeUnit(unit); err != nil {
+			return nil, err
+		}
 	}
 	if err := s.take(ctx, p, ratelimit.Rule{Name: "exports", Max: exportsPerDay, Window: 24 * time.Hour}); err != nil {
 		return nil, err
 	}
 	var row *repository.SessionRow
+	var name string
 	if err := s.as(ctx, p, func(tx pgx.Tx) error {
 		var err error
-		row, err = repository.GetSession(ctx, tx, id)
-		return err
+		if row, err = repository.GetSession(ctx, tx, id); err != nil {
+			return err
+		}
+		name, _ = repository.CustomerName(ctx, tx, row.CustomerID)
+		if unit == "" {
+			saved, err := repository.AccountMeasurementUnit(ctx, tx, p.AccountID)
+			if err != nil {
+				return err
+			}
+			unit, _ = normalizeUnit(saved)
+		}
+		return nil
 	}); err != nil {
 		return nil, err
 	}
 	if row.Status != "complete" && row.Status != "pending_save" {
 		return nil, conflict("invalid_transition", "Only measured sessions can be exported")
 	}
-	data, contentType := renderExport(row, format)
+	unit, _ = normalizeUnit(unit)
+	data, contentType, err := renderExport(row, format, name, unit)
+	if err != nil {
+		return nil, err
+	}
 	key := fmt.Sprintf("%s/exports/%s/%s/%s.%s", s.Store.Prefix(), row.WorkspaceID, id, s.Now().UTC().Format("20060102T150405"), format)
 	if err := s.Store.Put(ctx, key, data, contentType); err != nil {
 		return nil, err
@@ -676,7 +678,7 @@ func (s *Services) ExportSession(ctx context.Context, p *Principal, id, format s
 	return &model.Export{URL: url, Format: format}, nil
 }
 
-func renderExport(row *repository.SessionRow, format string) ([]byte, string) {
+func renderExport(row *repository.SessionRow, format, name, unit string) ([]byte, string, error) {
 	if format == "csv" {
 		var b strings.Builder
 		b.WriteString("name,value_cm,source,confidence\n")
@@ -687,22 +689,10 @@ func renderExport(row *repository.SessionRow, format string) ([]byte, string) {
 			}
 			fmt.Fprintf(&b, "%s,%s,%s,%s\n", m.Name, trimFloat(m.ValueCM), m.Source, conf)
 		}
-		return []byte(b.String()), "text/csv"
+		return []byte(b.String()), "text/csv", nil
 	}
-	lines := []string{
-		"Apparule — measurement session export",
-		fmt.Sprintf("Session %s · method %s", row.ID, row.Method),
-		"Captured " + row.CreatedAt.UTC().Format("Mon Jan 2 2006"),
-		"",
-	}
-	for _, m := range row.Measurements {
-		line := fmt.Sprintf("%s: %s cm (%s", m.Name, trimFloat(m.ValueCM), m.Source)
-		if m.Confidence != nil {
-			line += ", confidence " + trimFloat(*m.Confidence)
-		}
-		lines = append(lines, line+")")
-	}
-	return minimalPDF(lines), "application/pdf"
+	pdf, err := drawExportPDF(buildExportDoc(row, name, unit), row.CreatedAt)
+	return pdf, "application/pdf", err
 }
 
 // ── Consumers (§6.1) ────────────────────────────────────────────────────

@@ -34,6 +34,10 @@ enum ButtonKind {
   /// Instagram's grey button: the field grey, no border, primary-text label
   /// (Edit Profile, Share Profile, Following, Message).
   tonal,
+
+  /// A button on a surface: the raised fill, no border, primary-text label
+  /// (Measure Again, Edit in the Measure sheet).
+  raised,
 }
 
 /// The size axis: [md] is the one standard control height, 48 on every
@@ -58,8 +62,8 @@ class ButtonTouchTarget extends InheritedWidget {
 /// Button — the Figma `Button` set (14:88): Platform (iOS 12 px radius and
 /// Button type, Android pill and Body Strong) x Style x State. Hover,
 /// pressed, focus and disabled are runtime states; [loading] blocks taps and
-/// swaps the label for a spinner, or, with a [loadingLabel], for the Figma
-/// Loading drawing (raised fill, that label in secondary text).
+/// shows the Figma Loading drawing (raised fill, the [loadingLabel] or the
+/// label in secondary text); it never draws a spinner.
 class Button extends StatelessWidget {
   const Button({
     required this.label,
@@ -84,7 +88,7 @@ class Button extends StatelessWidget {
   final ButtonSize size;
   final bool loading;
 
-  /// The busy wording ('Sending…'); no spinner is drawn when set.
+  /// The busy wording ('Sending…') shown while [loading].
   final String? loadingLabel;
 
   /// Stretch to the parent's width.
@@ -158,8 +162,11 @@ class Button extends StatelessWidget {
             ? colors.bgRaised
             : colors.bgGround;
         foreground = colors.textPrimary;
+      case ButtonKind.raised:
+        fill = colors.bgRaised;
+        foreground = colors.textPrimary;
     }
-    final worded = loading && loadingLabel != null;
+    final worded = loading;
     final dark = theme.brightness == Brightness.dark;
     final baseLabelStyle = ios && !compact
         ? typography.button
@@ -169,7 +176,7 @@ class Button extends StatelessWidget {
     return AppPressable(
       onPressed: loading ? null : onPressed,
       focusNode: focusNode,
-      semanticLabel: worded ? loadingLabel : label,
+      semanticLabel: worded ? (loadingLabel ?? label) : label,
       excludeSemantics: true,
       builder: (context, state) {
         // A disabled accent or danger button in Dark keeps the 40% face and
@@ -181,33 +188,24 @@ class Button extends StatelessWidget {
             (kind == ButtonKind.primary || kind == ButtonKind.destructive);
         final ink = worded || mutedFace ? colors.textSecondary : foreground;
         final labelStyle = baseLabelStyle.copyWith(color: ink);
-        final content = loading && !worded
-            ? SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.5,
-                  color: foreground,
-                ),
-              )
-            : Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  if (icon != null) ...<Widget>[
-                    Icon(icon, size: AppIconTokens.sm, color: ink),
-                    const SizedBox(width: AppSpaceTokens.s8),
-                  ],
-                  Flexible(
-                    child: Text(
-                      worded ? loadingLabel! : label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      softWrap: false,
-                      style: labelStyle,
-                    ),
-                  ),
-                ],
-              );
+        final content = Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            if (icon != null) ...<Widget>[
+              Icon(icon, size: AppIconTokens.sm, color: ink),
+              const SizedBox(width: AppSpaceTokens.s8),
+            ],
+            Flexible(
+              child: Text(
+                worded ? (loadingLabel ?? label) : label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                softWrap: false,
+                style: labelStyle,
+              ),
+            ),
+          ],
+        );
         final surface = Stack(
           clipBehavior: Clip.none,
           children: <Widget>[

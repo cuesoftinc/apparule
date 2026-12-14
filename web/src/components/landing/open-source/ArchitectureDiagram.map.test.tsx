@@ -196,7 +196,7 @@ describe("ArchitectureDiagram with WebGL", () => {
       const cls = screen.getByRole("button", { name: node.label }).className;
       expect(cls).toContain("cursor-pointer");
       expect(cls).toContain("truncate");
-      expect(cls).toContain("hover:bg-ln-accent-tint");
+      expect(cls).toContain("hover:bg-ln-hover");
       expect(cls).toContain("active:bg-ln-pressed");
       expect(cls).toContain("focus-visible:outline-2");
     }

@@ -4,8 +4,8 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
-import 'package:apparule/src/core/ui/gradient_refresh_spinner.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/video/reduced_data.dart';
 import 'package:apparule/src/core/video/reel_playback_arbiter.dart';
 import 'package:apparule/src/core/video/reel_video_controller.dart';
 import 'package:apparule/src/core/video/reel_video_pool.dart';
@@ -22,8 +22,9 @@ import 'package:material_ui/material_ui.dart';
 /// when the clip is off screen (its route or tab is covered), the app goes
 /// to the background, another video outranks it, or [play] ends; the next
 /// Reel's player comes ready from the [ReelVideoPool]. Only one video plays
-/// at a time. Under reduced motion nothing autoplays: the poster shows with a
-/// play glyph and a tap starts it. A player that fails shows the poster
+/// at a time. Under reduced motion, or the platform's reduced-data setting,
+/// nothing autoplays: the poster shows with a play glyph and a tap starts
+/// it. A player that fails shows the poster
 /// with a retry pill.
 class ReelVideo extends ConsumerStatefulWidget {
   const ReelVideo({
@@ -82,8 +83,6 @@ class _ReelVideoState extends ConsumerState<ReelVideo>
   bool _needsTap = false;
   bool _queued = false;
   bool _buffering = false;
-  bool _spinner = false;
-  Timer? _spinnerTimer;
 
   bool get _hasUrl => widget.url != null && widget.url!.isNotEmpty;
 
@@ -92,6 +91,7 @@ class _ReelVideoState extends ConsumerState<ReelVideo>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _arbiter.addListener(_schedule);
+    ref.listenManual(reducedDataProvider, (_, _) => _schedule());
     _resumed =
         WidgetsBinding.instance.lifecycleState == null ||
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
@@ -129,7 +129,6 @@ class _ReelVideoState extends ConsumerState<ReelVideo>
       ..removeListener(_schedule)
       ..release(_token);
     _release(notify: false);
-    _spinnerTimer?.cancel();
     super.dispose();
   }
 
@@ -146,7 +145,8 @@ class _ReelVideoState extends ConsumerState<ReelVideo>
 
   void _reconcile() {
     final visible = _resumed && _tickers && _hasUrl && !_failed;
-    final autoplay = !_reduceMotion || _userStarted;
+    final reducedData = ref.read(reducedDataProvider);
+    final autoplay = (!_reduceMotion && !reducedData) || _userStarted;
     final wants = visible && widget.play;
     final needsTap = _hasUrl && !_failed && widget.play && !autoplay;
     if (wants && autoplay) {
@@ -222,7 +222,7 @@ class _ReelVideoState extends ConsumerState<ReelVideo>
   }
 
   /// Waiting means it should be playing and has no frame or no data; the
-  /// spinner only shows once the wait passes 300 ms.
+  /// poster stays up, with no spinner.
   void _updateWaiting() {
     final v = _controller?.value;
     final waiting =
@@ -232,14 +232,6 @@ class _ReelVideoState extends ConsumerState<ReelVideo>
         (v.buffering || !v.initialized || !v.firstFrame);
     if (waiting == _buffering) return;
     _buffering = waiting;
-    _spinnerTimer?.cancel();
-    if (waiting) {
-      _spinnerTimer = Timer(const Duration(milliseconds: 300), () {
-        if (mounted && _buffering) setState(() => _spinner = true);
-      });
-    } else {
-      _spinner = false;
-    }
     widget.onBuffering?.call(waiting);
   }
 
@@ -255,8 +247,6 @@ class _ReelVideoState extends ConsumerState<ReelVideo>
     _controller = null;
     c.removeListener(_onValue);
     unawaited(Future<void>.microtask(c.dispose));
-    _spinnerTimer?.cancel();
-    _spinner = false;
     if (_buffering) {
       _buffering = false;
       if (notify) widget.onBuffering?.call(false);
@@ -305,12 +295,6 @@ class _ReelVideoState extends ConsumerState<ReelVideo>
                   child: c.buildView(),
                 ),
               ),
-            ),
-          ),
-        if (_spinner)
-          const Center(
-            child: IgnorePointer(
-              child: GradientSpinnerIndicator(progress: 1, spinning: true),
             ),
           ),
         if (_failed)

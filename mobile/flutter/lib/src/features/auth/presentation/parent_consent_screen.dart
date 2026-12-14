@@ -23,6 +23,7 @@ import 'package:apparule/src/features/profile/presentation/delete_account_screen
 import 'package:apparule/src/features/profile/presentation/settings_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -46,8 +47,9 @@ String parentConsentLabel(BuildContext context, ParentConsentStatus status) {
 
 /// Parent Approval: where a 13 to 17 account's approval stands (waiting,
 /// declined, link expired or approved), where the link went, and a new link
-/// until a parent or guardian approves. Once a parent declined, a new link
-/// goes only to that parent.
+/// until a parent or guardian approves; the parent's name and address are
+/// both sent with it. Once a parent declined, a new link goes only to that
+/// parent.
 ///
 /// [held] is the only screen of an account no parent has approved yet (the
 /// router keeps it here): no way back into the app, and Help, Log Out and
@@ -70,6 +72,10 @@ class _ParentConsentScreenState extends ConsumerState<ParentConsentScreen>
     with WidgetsBindingObserver {
   static final RegExp _emailShape = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
 
+  static const int _nameMin = 2;
+  static const int _nameMax = 80;
+
+  final TextEditingController _name = TextEditingController();
   final TextEditingController _email = TextEditingController();
   bool _seeded = false;
   bool _sending = false;
@@ -93,6 +99,7 @@ class _ParentConsentScreenState extends ConsumerState<ParentConsentScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _name.dispose();
     _email.dispose();
     super.dispose();
   }
@@ -137,13 +144,20 @@ class _ParentConsentScreenState extends ConsumerState<ParentConsentScreen>
       setState(() => _error = l10n.signInErrorEmailFormat);
       return;
     }
+    final name = _name.text.trim();
+    if (name.length < _nameMin || name.length > _nameMax) {
+      setState(() => _error = l10n.ageParentNameShort);
+      return;
+    }
     setState(() {
       _sending = true;
       _error = null;
     });
     final messenger = ScaffoldMessenger.of(context);
     try {
-      await ref.read(ageConsentRepositoryProvider).sendParentConsent(address);
+      await ref
+          .read(ageConsentRepositoryProvider)
+          .sendParentConsent(address, parentName: name);
       ref.invalidate(parentConsentStatusProvider);
       showAppToastOn(
         messenger,
@@ -181,6 +195,7 @@ class _ParentConsentScreenState extends ConsumerState<ParentConsentScreen>
     if (!_seeded && seed != null) {
       _seeded = true;
       _email.text = seed;
+      _name.text = value?.parentName ?? '';
     }
     final canSend = value != null && value.waiting;
 
@@ -196,6 +211,7 @@ class _ParentConsentScreenState extends ConsumerState<ParentConsentScreen>
             child: _ParentConsentBody(
               status: status,
               notices: notices,
+              name: _name,
               email: _email,
               error: _error,
               held: widget.held,
@@ -249,10 +265,7 @@ class _ParentConsentScreenState extends ConsumerState<ParentConsentScreen>
               onAction: () => ref.invalidate(parentConsentStatusProvider),
             ),
           ),
-          _ => const SingleChildScrollView(
-            physics: NeverScrollableScrollPhysics(),
-            child: AppFlatSkeleton(),
-          ),
+          _ => AppFlatListSkeleton(items: _loadingItems()),
         },
       ),
       actions: <Widget>[
@@ -264,6 +277,7 @@ class _ParentConsentScreenState extends ConsumerState<ParentConsentScreen>
             onPressed: _sending ? null : _send,
           ),
       ],
+      actionPlacement: AppActionPlacement.endOfContent,
     );
     // A held account's only screen fills the iPad window at the page
     // margins (C84); in Settings it is the detail pane's page.
@@ -275,6 +289,7 @@ class _ParentConsentBody extends StatelessWidget {
   const _ParentConsentBody({
     required this.status,
     required this.notices,
+    required this.name,
     required this.email,
     required this.error,
     required this.held,
@@ -286,6 +301,7 @@ class _ParentConsentBody extends StatelessWidget {
 
   final ParentConsentStatus status;
   final List<AppNotification> notices;
+  final TextEditingController name;
   final TextEditingController email;
   final String? error;
   final bool held;
@@ -349,7 +365,11 @@ class _ParentConsentBody extends StatelessWidget {
             key: const ValueKey<String>('parent-consent-sent-to'),
             icon: AppIcons.mail,
             title: l10n.parentConsentSentTo,
-            detail: '$address\n$dateLine',
+            detail: <String>[
+              ?status.parentName,
+              address,
+              ?dateLine,
+            ].join('\n'),
             chevron: false,
           ),
         if (notices.isNotEmpty) ...<Widget>[
@@ -374,22 +394,42 @@ class _ParentConsentBody extends StatelessWidget {
               horizontal: AppSpaceTokens.s16,
               vertical: AppSpaceTokens.s8,
             ),
-            child: AppTextField(
-              label: l10n.ageParentEmailLabel,
-              controller: email,
-              hintText: l10n.ageParentEmailHint,
-              helperText: declinedBy != null
-                  ? l10n.parentConsentDeclinedOnly
-                  : l10n.parentConsentResendHelper,
-              errorText: error,
-              readOnly: declinedBy != null,
-              keyboardType: TextInputType.emailAddress,
-              textInputAction: TextInputAction.send,
-              autofillHints: const <String>[AutofillHints.email],
-              onChanged: (_) => onChanged(),
-              onSubmitted: (_) => onSubmit?.call(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: AppSpaceTokens.s12,
+              children: <Widget>[
+                AppTextField(
+                  label: l10n.ageParentNameLabel,
+                  controller: name,
+                  hintText: l10n.ageParentNameHint,
+                  readOnly: declinedBy != null,
+                  keyboardType: TextInputType.name,
+                  textInputAction: TextInputAction.next,
+                  textCapitalization: TextCapitalization.words,
+                  inputFormatters: <TextInputFormatter>[
+                    LengthLimitingTextInputFormatter(80),
+                  ],
+                  onChanged: (_) => onChanged(),
+                ),
+                AppTextField(
+                  label: l10n.ageParentEmailLabel,
+                  controller: email,
+                  hintText: l10n.ageParentEmailHint,
+                  helperText: declinedBy != null
+                      ? l10n.parentConsentDeclinedOnly
+                      : l10n.parentConsentResendHelper,
+                  errorText: error,
+                  readOnly: declinedBy != null,
+                  keyboardType: TextInputType.emailAddress,
+                  textInputAction: TextInputAction.send,
+                  autofillHints: const <String>[AutofillHints.email],
+                  onChanged: (_) => onChanged(),
+                  onSubmitted: (_) => onSubmit?.call(),
+                ),
+              ],
             ),
           ),
+          const AppScreenTail(),
         ],
         if (held)
           ...heldRows(context, onSignOut: onSignOut, onDelete: onDelete),
@@ -443,3 +483,20 @@ List<Widget> heldRows(
     ),
   ];
 }
+
+/// The loading drawing of the page: the banner, the sent-to row, the resend
+/// head and its two fields, as an account waiting on approval is shown.
+List<AppFlatSkeletonItem> _loadingItems() => <AppFlatSkeletonItem>[
+  AppFlatSkeletonItem.block(height: 84),
+  AppFlatSkeletonItem.row(
+    detail: true,
+    detailLines: 3,
+    end: AppFlatSkeletonEnd.none,
+  ),
+  AppFlatSkeletonItem.head(),
+  AppFlatSkeletonItem.field(bottom: AppSpaceTokens.s4 + AppSpaceTokens.s2),
+  AppFlatSkeletonItem.field(
+    helper: true,
+    top: AppSpaceTokens.s4 + AppSpaceTokens.s2,
+  ),
+];

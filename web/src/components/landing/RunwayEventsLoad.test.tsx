@@ -28,13 +28,13 @@ describe("which walks the pinned stage loads", () => {
   beforeEach(() => {
     fetched.length = 0;
     vi.useFakeTimers();
-    vi.stubGlobal(
-      "fetch",
-      vi.fn((url: string) => {
-        fetched.push(url);
-        return Promise.reject(new Error("no network in a test"));
-      }),
-    );
+    // a walk streams: the file it loads is the src it sets before load()
+    vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(function (
+      this: HTMLMediaElement,
+    ) {
+      const src = this.getAttribute("src");
+      if (src) fetched.push(src);
+    });
     vi.stubGlobal(
       "IntersectionObserver",
       class {
@@ -50,6 +50,7 @@ describe("which walks the pinned stage loads", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   async function settle() {

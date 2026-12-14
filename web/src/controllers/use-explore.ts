@@ -7,6 +7,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { UserSummary } from "@/models";
 import type { ExploreFilters } from "@/models/repositories/feed-repo";
+import {
+  followStore,
+  seedFollows,
+  setFollow,
+  useStoreItems,
+  withFollow,
+} from "@/lib/optimistic";
 import { designerRepo } from "@/models/repositories/designer-repo";
 import { postsRepo } from "@/models/repositories/posts-repo";
 import {
@@ -106,7 +113,12 @@ export function useExplore() {
   // Lazy init: reads localStorage once; hydration-safe because the recent
   // list only renders after a client-side focus interaction.
   const [recent, setRecent] = useState<RecentSearch[]>(readRecent);
-  const [designers, setDesigners] = useState<UserSummary[]>([]);
+  const [storedDesigners, setDesigners] = useState<UserSummary[]>([]);
+  const followed = useStoreItems(followStore);
+  const designers = useMemo(
+    () => storedDesigners.map((d) => withFollow(d, followed)),
+    [storedDesigners, followed],
+  );
   const [designersLoading, setDesignersLoading] = useState(false);
   // Bumped by the post-block step, so a blocked designer leaves the results.
   const [designersAttempt, setDesignersAttempt] = useState(0);
@@ -134,6 +146,7 @@ export function useExplore() {
     designerRepo.search(submitted).then(
       (page) => {
         if (cancelled) return;
+        seedFollows(page.items);
         setDesigners(page.items);
         setDesignersLoading(false);
       },
@@ -165,12 +178,15 @@ export function useExplore() {
     (raw?: string) => {
       const q = (raw ?? "").trim();
       setQuery(q);
+      if (q.length > 0) remember(q, recentKindOf(q));
+      // The same search again keeps the results it shows; clearing them
+      // would wait on a fetch no changed key sends.
+      if (q === (submitted ?? "")) return;
       setSubmitted(q.length > 0 ? q : null);
       setDesigners([]);
       setDesignersLoading(q.length > 0);
-      if (q.length > 0) remember(q, recentKindOf(q));
     },
-    [remember],
+    [remember, submitted],
   );
 
   // Typing searches after a short pause; Enter and a recent term submit at once.
@@ -199,28 +215,20 @@ export function useExplore() {
   }, []);
 
   /** Optimistic MI-7 morph on a Designers-section row. */
-  const toggleDesignerFollow = useCallback(async (row: UserSummary) => {
-    const on = !row.viewer_follows;
-    setDesigners((prev) =>
-      prev.map((r) =>
-        r.username === row.username ? { ...r, viewer_follows: on } : r,
+  const toggleDesignerFollow = useCallback(
+    (row: UserSummary) =>
+      setFollow(
+        row.username,
+        { viewer_follows: row.viewer_follows },
+        !row.viewer_follows,
+        (on) =>
+          on
+            ? postsRepo.follow(row.username)
+            : postsRepo.unfollow(row.username),
+        () => new Error("follow_failed"),
       ),
-    );
-    try {
-      await (on
-        ? postsRepo.follow(row.username)
-        : postsRepo.unfollow(row.username));
-    } catch {
-      setDesigners((prev) =>
-        prev.map((r) =>
-          r.username === row.username
-            ? { ...r, viewer_follows: row.viewer_follows }
-            : r,
-        ),
-      );
-      throw new Error("follow_failed");
-    }
-  }, []);
+    [],
+  );
 
   return {
     ...feed,

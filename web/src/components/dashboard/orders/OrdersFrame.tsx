@@ -25,7 +25,7 @@ import type { CommissionRequest } from "@/models";
 import { Chip } from "@/components/ui/Chip";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
-import { FeedTabs } from "@/components/ui/FeedTabs";
+import { PagedFooter } from "@/components/ui/PagedFooter";
 import { RequestCard } from "@/components/ui/RequestCard";
 import {
   AppPage,
@@ -45,6 +45,7 @@ import {
 } from "./orders-copy";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { TabList } from "@/components/ui/TabList";
 
 interface OrdersFrameValue {
   role: OrdersRole;
@@ -122,10 +123,22 @@ function FrameBody({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { account } = useAuth();
   const designerEnabled = account?.designer.enabled ?? false;
-  const [pickedRole, setRole] = useState<OrdersRole>("customer");
+  const [pickedRole, setRole] = useState<OrdersRole | null>(null);
   const [filter, setFilter] = useState<OrdersFilter>("all");
-  const role: OrdersRole = designerEnabled ? pickedRole : "customer";
-  const { orders, loading, error, reload } = useOrders(role);
+  // A designer lands on the requests that come to them; with none waiting, on their own orders.
+  const role: OrdersRole = designerEnabled
+    ? (pickedRole ?? "designer")
+    : "customer";
+  const { orders, loading, error, reload, more } = useOrders(role);
+  if (
+    designerEnabled &&
+    pickedRole === null &&
+    !loading &&
+    !error &&
+    orders.length === 0
+  ) {
+    setRole("customer");
+  }
   const visible = useMemo(
     () => orders.filter((o) => matchesFilter(o.status, filter)),
     [orders, filter],
@@ -163,12 +176,13 @@ function FrameBody({ children }: { children: ReactNode }) {
     <PageToolbar className={clsx(!listless && "min-[880px]:mt-0")}>
       <div className="flex w-full flex-col md:gap-3">
         {designerEnabled ? (
-          <FeedTabs
+          <TabList
             tabs={ROLE_TABS}
             value={role}
             onChange={setRole}
             label={t("Orders")}
-            className="gap-6 py-1 md:-ms-1 md:justify-start md:py-0"
+            layout="fill"
+            indicator="underline"
           />
         ) : null}
         <div
@@ -201,7 +215,11 @@ function FrameBody({ children }: { children: ReactNode }) {
         >
           <PageHeader
             title={t("Orders")}
-            phoneBack={{ label: N_("Back to profile"), onBack: toProfile }}
+            back={{
+              hideFrom: "md",
+              label: N_("Back to profile"),
+              onBack: toProfile,
+            }}
           />
           <PausedBanner className="mx-4 mb-2 md:mx-0" />
           {listless ? toolbar : null}
@@ -264,12 +282,23 @@ function FrameBody({ children }: { children: ReactNode }) {
                 {loading ? (
                   <OrdersListSkeleton />
                 ) : (
-                  <OrdersList
-                    role={role}
-                    all={orders}
-                    visible={visible}
-                    selectedId={openId}
-                  />
+                  <>
+                    <OrdersList
+                      role={role}
+                      all={orders}
+                      visible={visible}
+                      selectedId={openId}
+                    />
+                    <PagedFooter
+                      hasMore={more.hasMore}
+                      loading={more.loadingMore}
+                      failed={more.loadMoreFailed}
+                      onLoadMore={more.loadMore}
+                      count={orders.length}
+                      skeleton={<OrdersListSkeleton />}
+                      testId="orders-footer"
+                    />
+                  </>
                 )}
               </div>
             </section>

@@ -293,11 +293,13 @@ type Paystack struct {
 type Ads struct {
 	PaystackCurrencies []string
 	Stripe             Stripe
-	PublicWebURL       string
-	ModerationURL      string
-	CampaignsPerDay    int
-	EstimatesPerMin    int
-	EventsPerMin       int
+	// AppleIAP is Apple In-App Purchase, how an iOS build pays for promotion (R109).
+	AppleIAP        AppleIAP
+	PublicWebURL    string
+	ModerationURL   string
+	CampaignsPerDay int
+	EstimatesPerMin int
+	EventsPerMin    int
 }
 
 // Capabilities are the deployment switches behind the capability report beyond
@@ -367,6 +369,19 @@ type Stripe struct {
 	// Stripe's recipient service agreement, which cross-border payouts need
 	// when the platform is in another region than the designer.
 	ConnectRecipientAgreement bool
+}
+
+// AppleIAP is the App Store side of promotion: APPLE_IAP_ENABLED switches it
+// on, APPLE_IAP_BUNDLE_ID (io.cuesoft.apparule) is the app whose transactions
+// count and APPLE_IAP_ALLOW_SANDBOX lets Sandbox and Xcode transactions
+// through (staging and TestFlight); production takes Production only.
+type AppleIAP struct {
+	Enabled      bool
+	BundleID     string
+	AllowSandbox bool
+	// IssuerID, KeyID and PrivateKey are the App Store Server API (In-App
+	// Purchase) key that looks a transaction up at Apple before it is credited.
+	IssuerID, KeyID, PrivateKey string
 }
 
 // Enabled reports whether Stripe is switched on: the secret key (test or live)
@@ -486,6 +501,14 @@ func Load() (*Config, error) {
 
 				ConnectRecipientAgreement: os.Getenv("STRIPE_CONNECT_RECIPIENT_AGREEMENT") == "true",
 			},
+			AppleIAP: AppleIAP{
+				Enabled:      strings.EqualFold(strings.TrimSpace(os.Getenv("APPLE_IAP_ENABLED")), "true"),
+				BundleID:     or(strings.TrimSpace(os.Getenv("APPLE_IAP_BUNDLE_ID")), "io.cuesoft.apparule"),
+				AllowSandbox: strings.EqualFold(strings.TrimSpace(os.Getenv("APPLE_IAP_ALLOW_SANDBOX")), "true"),
+				IssuerID:     strings.TrimSpace(os.Getenv("APPLE_IAP_ISSUER_ID")),
+				KeyID:        strings.TrimSpace(os.Getenv("APPLE_IAP_KEY_ID")),
+				PrivateKey:   os.Getenv("APPLE_IAP_PRIVATE_KEY"),
+			},
 			PublicWebURL:    strings.TrimRight(or(os.Getenv("PUBLIC_WEB_URL"), "https://apparule.cuesoft.io"), "/"),
 			ModerationURL:   strings.TrimRight(strings.TrimSpace(os.Getenv("MODERATION_URL")), "/"),
 			CampaignsPerDay: 10,
@@ -571,7 +594,7 @@ func Load() (*Config, error) {
 		EmailCodePerEmailHour:     atoi(os.Getenv("EMAIL_CODE_EMAIL_HOURLY_LIMIT"), 10),
 		EmailCodePerEmailDay:      atoi(os.Getenv("EMAIL_CODE_EMAIL_DAILY_LIMIT"), 30),
 		EmailCodePerRequesterHour: atoi(os.Getenv("EMAIL_CODE_REQUESTER_HOURLY_LIMIT"), 3),
-		EmailCodePerRequesterDay:  atoi(os.Getenv("EMAIL_CODE_REQUESTER_DAILY_LIMIT"), 4),
+		EmailCodePerRequesterDay:  atoi(os.Getenv("EMAIL_CODE_REQUESTER_DAILY_LIMIT"), 6),
 		EmailCodePerSourceHour:    atoi(os.Getenv("EMAIL_CODE_SOURCE_HOURLY_LIMIT"), 20),
 		EmailCodeGlobalHour:       atoi(os.Getenv("EMAIL_CODE_GLOBAL_HOURLY_LIMIT"), 1000),
 		EmailCodeResendGap:        time.Duration(atoi(os.Getenv("EMAIL_CODE_RESEND_SECONDS"), 30)) * time.Second,

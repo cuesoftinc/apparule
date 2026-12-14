@@ -2113,27 +2113,6 @@
     "sw": "Imeshindwa kupakia oda hii",
     "ar": "تعذّر تحميل هذا الطلب"
   },
-  "webText0295": {
-    "en": "You can't view this order",
-    "fr": "Vous ne pouvez pas voir cette commande",
-    "pt": "Não podes ver esta encomenda",
-    "sw": "Huwezi kuona oda hii",
-    "ar": "لا يمكنك عرض هذا الطلب"
-  },
-  "webText0296": {
-    "en": "Only the buyer and the designer can see an order.",
-    "fr": "Seuls l’acheteur et le styliste peuvent voir une commande.",
-    "pt": "Só o comprador e o estilista podem ver uma encomenda.",
-    "sw": "Mnunuzi na mbunifu pekee ndio wanaoweza kuona oda.",
-    "ar": "المشتري والمصمم فقط يمكنهما رؤية الطلب."
-  },
-  "webText0297": {
-    "en": "Back to Orders",
-    "fr": "Retour aux commandes",
-    "pt": "Voltar às encomendas",
-    "sw": "Rudi kwenye oda",
-    "ar": "العودة إلى الطلبات"
-  },
   "webText0298": {
     "en": "Back to order",
     "fr": "Retour à la commande",
@@ -2225,13 +2204,6 @@
     "sw": "Picha inayofuata",
     "ar": "الصورة التالية"
   },
-  "webText0311": {
-    "en": "This post isn't available",
-    "fr": "Cette publication n’est pas disponible",
-    "pt": "Esta publicação não está disponível",
-    "sw": "Chapisho hili halipatikani",
-    "ar": "هذا المنشور غير متاح"
-  },
   "webText0312": {
     "en": "Sign in to request this outfit made to your measurements.",
     "fr": "Connectez-vous pour demander cette tenue à vos mesures.",
@@ -2268,7 +2240,7 @@
     "ar": "للتعليق أو الإعجاب أو طلب هذه الإطلالة."
   },
   "webText0317": {
-    "en": "Post details",
+    "en": "Post Details",
     "fr": "Détails de la publication",
     "pt": "Detalhes da publicação",
     "sw": "Maelezo ya chapisho",
@@ -2329,13 +2301,6 @@
     "pt": "Esta conta é privada",
     "sw": "Akaunti hii ni ya faragha",
     "ar": "هذا الحساب خاص"
-  },
-  "webText0326": {
-    "en": "This profile isn’t available",
-    "fr": "Ce profil n’est pas disponible",
-    "pt": "Este perfil não está disponível",
-    "sw": "Wasifu huu haupatikani",
-    "ar": "هذا الملف الشخصي غير متاح"
   },
   "webText0327": {
     "en": "Couldn’t load this profile",
@@ -6361,13 +6326,6 @@
     "pt": "Segue este estilista para veres os looks dele.",
     "sw": "Mfuate mbunifu huyu ili uone mavazi yake.",
     "ar": "تابع هذا المصمم لرؤية إطلالاته."
-  },
-  "webText0892": {
-    "en": "It may have been removed or made private.",
-    "fr": "Il a peut-être été supprimé ou rendu privé.",
-    "pt": "Pode ter sido removido ou tornado privado.",
-    "sw": "Huenda iliondolewa au kufanywa ya faragha.",
-    "ar": "ربما حُذف أو أصبح خاصًا."
   },
   "webText0893": {
     "en": "Stars",
@@ -12830,12 +12788,12 @@
     "sw": "Si kwa mtu yeyote aliye chini ya miaka 13",
     "ar": "غير مخصص لمن هم دون 13 عامًا"
   },
-  "publicTheAgeQuestionHasNo": {
-    "en": "The age question has no choice below 13. If we learn that an account belongs to someone under 13, we suspend it.",
-    "fr": "La question sur l’âge ne propose aucun choix en dessous de 13 ans. Si nous apprenons qu’un compte appartient à une personne de moins de 13 ans, nous le suspendons.",
-    "pt": "A pergunta sobre a idade não tem nenhuma opção abaixo dos 13 anos. Se soubermos que uma conta pertence a alguém com menos de 13 anos, suspendemo-la.",
-    "sw": "Swali la umri halina chaguo lolote chini ya miaka 13. Tukigundua kwamba akaunti ni ya mtu aliye chini ya miaka 13, tunaisimamisha.",
-    "ar": "لا يتضمن سؤال العمر أي خيار دون 13 عامًا. وإذا علمنا أن حسابًا يعود لشخص دون 13 عامًا، فإننا نعلّقه."
+  "publicTheAgeQuestionHasAn": {
+    "en": "The age question has an under 13 choice, which is refused and stores nothing. If we learn that an account belongs to someone under 13, we suspend it.",
+    "fr": "La question sur l’âge propose un choix de moins de 13 ans, qui est refusé et ne conserve rien. Si nous apprenons qu’un compte appartient à une personne de moins de 13 ans, nous le suspendons.",
+    "pt": "A pergunta sobre a idade tem uma opção de menos de 13 anos, que é recusada e não guarda nada. Se soubermos que uma conta pertence a alguém com menos de 13 anos, suspendemo-la.",
+    "sw": "Swali la umri lina chaguo la chini ya miaka 13, ambalo hukataliwa na halihifadhi chochote. Tukigundua kwamba akaunti ni ya mtu aliye chini ya miaka 13, tunaisimamisha.",
+    "ar": "يتضمن سؤال العمر خيار «دون 13 عامًا»، ويُرفض هذا الخيار ولا يُحفظ شيء. وإذا علمنا أن حسابًا يعود لشخص دون 13 عامًا، فإننا نعلّقه."
   },
   "publicAParentOrGuardianApproves": {
     "en": "A parent or guardian approves 13 to 17",
@@ -12845,11 +12803,11 @@
     "ar": "يوافق أحد الوالدين أو الوصي على الأعمار من 13 إلى 17 عامًا"
   },
   "publicChoosing13To17Asks": {
-    "en": "Choosing 13 to 17 asks for a parent or guardian’s email, and we email them a link to approve the account. Until they approve, the account can’t use Apparule: it opens only on its Parent Approval screen, and no one else can see it.",
-    "fr": "Choisir 13 à 17 ans demande l’e-mail d’un parent ou tuteur, et nous lui envoyons par e-mail un lien pour approuver le compte. Tant qu’il n’a pas approuvé, le compte ne peut pas utiliser Apparule : il s’ouvre uniquement sur son écran Accord parental, et personne d’autre ne peut le voir.",
-    "pt": "Escolher 13 a 17 anos pede o e-mail de um pai ou encarregado de educação, e enviamos-lhe por e-mail uma ligação para aprovar a conta. Até aprovar, a conta não pode usar a Apparule: abre-se apenas no ecrã Aprovação parental, e mais ninguém a pode ver.",
-    "sw": "Kuchagua miaka 13 hadi 17 kunaomba barua pepe ya mzazi au mlezi, nasi tunamtumia kiungo kwa barua pepe ili aidhinishe akaunti. Hadi atakapoidhinisha, akaunti haiwezi kutumia Apparule: inafunguka tu kwenye skrini ya Idhini ya mzazi, na hakuna mtu mwingine anayeweza kuiona.",
-    "ar": "يتطلب اختيار 13 إلى 17 عامًا إدخال البريد الإلكتروني لأحد الوالدين أو الوصي، ونرسل إليه رابطًا بالبريد الإلكتروني للموافقة على الحساب. وإلى أن يوافق، لا يمكن للحساب استخدام Apparule: إذ يُفتح على شاشة «موافقة الوالدين» فقط، ولا يستطيع أي شخص آخر رؤيته."
+    "en": "Choosing 13 to 17 asks for a parent or guardian’s name and email, and we email them a link to approve the account. Until they approve, the account can’t use Apparule: it opens only on its Parent Approval screen, and no one else can see it.",
+    "fr": "Choisir 13 à 17 ans demande le nom et l’e-mail d’un parent ou tuteur, et nous lui envoyons par e-mail un lien pour approuver le compte. Tant qu’il n’a pas approuvé, le compte ne peut pas utiliser Apparule : il s’ouvre uniquement sur son écran Accord parental, et personne d’autre ne peut le voir.",
+    "pt": "Escolher 13 a 17 anos pede o nome e o e-mail de um pai ou encarregado de educação, e enviamos-lhe por e-mail uma ligação para aprovar a conta. Até aprovar, a conta não pode usar a Apparule: abre-se apenas no ecrã Aprovação parental, e mais ninguém a pode ver.",
+    "sw": "Kuchagua miaka 13 hadi 17 kunaomba jina na barua pepe ya mzazi au mlezi, nasi tunamtumia kiungo kwa barua pepe ili aidhinishe akaunti. Hadi atakapoidhinisha, akaunti haiwezi kutumia Apparule: inafunguka tu kwenye skrini ya Idhini ya mzazi, na hakuna mtu mwingine anayeweza kuiona.",
+    "ar": "يتطلب اختيار 13 إلى 17 عامًا إدخال اسم أحد الوالدين أو الوصي وبريده الإلكتروني، ونرسل إليه رابطًا بالبريد الإلكتروني للموافقة على الحساب. وإلى أن يوافق، لا يمكن للحساب استخدام Apparule: إذ يُفتح على شاشة «موافقة الوالدين» فقط، ولا يستطيع أي شخص آخر رؤيته."
   },
   "publicTheyCanWithdrawTheirApproval": {
     "en": "They can withdraw their approval",
@@ -14244,20 +14202,6 @@
     "sw": "Ombi hili tayari limeendelea, kwa hivyo limesasishwa.",
     "ar": "تقدّم هذا الطلب بالفعل، لذا جرى تحديثه."
   },
-  "webText1673": {
-    "en": "Photo processing is off",
-    "fr": "Le traitement des photos est désactivé",
-    "pt": "O processamento de fotos está desativado",
-    "sw": "Uchakataji wa picha umezimwa",
-    "ar": "معالجة الصور متوقفة"
-  },
-  "webText1674": {
-    "en": "Turn on photo processing in Privacy and Consent to measure by camera, or enter your measurements by hand.",
-    "fr": "Activez le traitement des photos dans Confidentialité et consentement pour mesurer par caméra, ou saisissez vos mesures manuellement.",
-    "pt": "Ative o processamento de fotos em Privacidade e consentimento para medir pela câmara, ou introduza as suas medidas manualmente.",
-    "sw": "Washa uchakataji wa picha katika Faragha na idhini ili kupima kwa kamera, au weka vipimo vyako kwa mkono.",
-    "ar": "فعّل معالجة الصور في الخصوصية والموافقة للقياس بالكاميرا، أو أدخل مقاساتك يدوياً."
-  },
   "webText1675": {
     "en": "you@example.com",
     "fr": "you@example.com",
@@ -14917,11 +14861,11 @@
     "ar": "شاشة مقاساتك: قائمة بالمقاسات وزر «حفظ في الخزنة»"
   },
   "lnYourBodyThe3DBody": {
-    "en": "Your Body: the 3D body turning from the front to the side and back",
-    "fr": "Votre corps : le corps en 3D qui pivote de face vers le profil, puis le dos",
-    "pt": "O teu corpo: o corpo 3D a rodar de frente para o lado e para as costas",
-    "sw": "Mwili wako: mwili wa 3D ukigeuka kutoka mbele hadi pembeni na nyuma",
-    "ar": "جسمك: الجسم ثلاثي الأبعاد يدور من الأمام إلى الجانب ثم الخلف"
+    "en": "Your Body: the 3D body from the front with the bust, waist and hip lines and their values",
+    "fr": "Votre corps : le corps 3D de face avec les lignes de poitrine, de taille et de hanches et leurs valeurs",
+    "pt": "O teu corpo: o corpo 3D de frente com as linhas do busto, da cintura e da anca e os seus valores",
+    "sw": "Mwili wako: mwili wa 3D kwa mbele wenye mistari ya kifua, kiuno na nyonga na thamani zake",
+    "ar": "جسمك: الجسم ثلاثي الأبعاد من الأمام مع خطوط الصدر والخصر والورك وقيمها"
   },
   "lnTryOnALookPlaced": {
     "en": "Try On: a look placed on the 3D body with the fit of each area",
@@ -16385,5 +16329,313 @@
     "pt": "O teu retrato foi removido dos nossos servidores. Podes criar um novo quando quiseres.",
     "sw": "Picha yako ya uso imeondolewa kwenye seva zetu. Unaweza kutengeneza mpya wakati wowote.",
     "ar": "أُزيلت صورتك الشخصية من خوادمنا. يمكنك إنشاء صورة جديدة في أي وقت."
+  },
+  "webParentNameRule": {
+    "en": "Enter your parent or guardian's name (2 to 80 characters).",
+    "fr": "Saisissez le nom de votre parent ou tuteur (2 à 80 caractères).",
+    "pt": "Introduz o nome do teu pai ou encarregado de educação (2 a 80 carateres).",
+    "sw": "Weka jina la mzazi au mlezi wako (herufi 2 hadi 80).",
+    "ar": "أدخل اسم والدك أو وصيّك (من حرفين إلى 80 حرفًا)."
+  },
+  "webParentNameChars": {
+    "en": "Use letters, spaces, apostrophes and hyphens in your parent or guardian's name.",
+    "fr": "Utilisez des lettres, des espaces, des apostrophes et des traits d’union dans le nom de votre parent ou tuteur.",
+    "pt": "Usa letras, espaços, apóstrofos e hífenes no nome do teu pai ou encarregado de educação.",
+    "sw": "Tumia herufi, nafasi, apostrofi na vistari vifupi katika jina la mzazi au mlezi wako.",
+    "ar": "استخدم الحروف والمسافات والفواصل العليا والواصلات في اسم والدك أو وصيّك."
+  },
+  "webParentOrGuardian": {
+    "en": "Parent or Guardian",
+    "fr": "Parent ou tuteur",
+    "pt": "Pai ou encarregado de educação",
+    "sw": "Mzazi au mlezi",
+    "ar": "الوالد أو الوصي"
+  },
+  "webOrderDetailsLink": {
+    "en": "Order Details",
+    "fr": "Détails de la commande",
+    "pt": "Detalhes do pedido",
+    "sw": "Maelezo ya agizo",
+    "ar": "تفاصيل الطلب"
+  },
+  "webSelectState": {
+    "en": "Select a state",
+    "fr": "Choisissez un État",
+    "pt": "Selecione um estado",
+    "sw": "Chagua jimbo",
+    "ar": "اختر ولاية"
+  },
+  "webOrderDue": {
+    "en": "Due {date}",
+    "fr": "À rendre le {date}",
+    "pt": "Entrega em {date}",
+    "sw": "Inatakiwa {date}",
+    "ar": "موعد التسليم {date}"
+  },
+  "webStillNeeded": {
+    "en": "Still needed: {fields}",
+    "fr": "Encore requis : {fields}",
+    "pt": "Ainda falta: {fields}",
+    "sw": "Bado inahitajika: {fields}",
+    "ar": "لا يزال مطلوبًا: {fields}"
+  },
+  "webNoRequestsYet": {
+    "en": "This designer isn't taking requests yet",
+    "fr": "Ce créateur n’accepte pas encore de demandes",
+    "pt": "Este designer ainda não aceita pedidos",
+    "sw": "Mbunifu huyu bado hapokei maombi",
+    "ar": "هذا المصمم لا يقبل الطلبات بعد"
+  },
+  "webOrderDueToday": {
+    "en": "Due today",
+    "fr": "À rendre aujourd’hui",
+    "pt": "Entrega hoje",
+    "sw": "Inatakiwa leo",
+    "ar": "مستحق اليوم"
+  },
+  "webOrderOneDayLeft": {
+    "en": "1 day left",
+    "fr": "1 jour restant",
+    "pt": "falta 1 dia",
+    "sw": "siku 1 imebaki",
+    "ar": "باقي يوم واحد"
+  },
+  "webOrderDaysLeft": {
+    "en": "{count} days left",
+    "fr": "{count} jours restants",
+    "pt": "faltam {count} dias",
+    "sw": "siku {count} zimebaki",
+    "ar": "باقي {count} أيام"
+  },
+  "webOrderOneDayOverdue": {
+    "en": "1 day overdue",
+    "fr": "1 jour de retard",
+    "pt": "1 dia de atraso",
+    "sw": "siku 1 imepita",
+    "ar": "متأخر يوم واحد"
+  },
+  "webOrderDaysOverdue": {
+    "en": "{count} days overdue",
+    "fr": "{count} jours de retard",
+    "pt": "{count} dias de atraso",
+    "sw": "siku {count} zimepita",
+    "ar": "متأخر {count} أيام"
+  },
+  "webAdsContinueHeadline": {
+    "en": "Add a headline to continue.",
+    "fr": "Ajoutez un titre pour continuer.",
+    "pt": "Adicione um título para continuar.",
+    "sw": "Ongeza kichwa cha habari ili uendelee.",
+    "ar": "أضف عنوانًا للمتابعة."
+  },
+  "webAdsContinueLook": {
+    "en": "Choose a look to continue.",
+    "fr": "Choisissez une création pour continuer.",
+    "pt": "Escolha um look para continuar.",
+    "sw": "Chagua vazi ili uendelee.",
+    "ar": "اختر تصميمًا للمتابعة."
+  },
+  "webStudioSketchSub": {
+    "en": "Turn a sketch into a 3D garment for Try On",
+    "fr": "Transformez un croquis en vêtement 3D pour l’essayage",
+    "pt": "Transforme um esboço numa peça 3D para a prova",
+    "sw": "Geuza mchoro kuwa vazi la 3D la Kujaribu",
+    "ar": "حوّل رسمًا تخطيطيًا إلى قطعة ثلاثية الأبعاد للتجربة"
+  },
+  "webSearchBanks": {
+    "en": "Search banks",
+    "fr": "Rechercher une banque",
+    "pt": "Procurar bancos",
+    "sw": "Tafuta benki",
+    "ar": "ابحث عن بنك"
+  },
+  "webCheckingPaystack": {
+    "en": "Checking this account with Paystack…",
+    "fr": "Vérification de ce compte auprès de Paystack…",
+    "pt": "A verificar esta conta com a Paystack…",
+    "sw": "Inakagua akaunti hii na Paystack…",
+    "ar": "جارٍ التحقق من هذا الحساب لدى Paystack…"
+  },
+  "webReadDesignerTerms": {
+    "en": "Read the Designer terms",
+    "fr": "Lire les conditions des créateurs",
+    "pt": "Ler os termos para designers",
+    "sw": "Soma masharti ya wabunifu",
+    "ar": "اقرأ شروط المصممين"
+  },
+  "webOpenOrdersBlockDelete": {
+    "en": "Finish or cancel your open orders before deleting your account.",
+    "fr": "Terminez ou annulez vos commandes en cours avant de supprimer votre compte.",
+    "pt": "Conclua ou cancele os seus pedidos em aberto antes de eliminar a sua conta.",
+    "sw": "Kamilisha au ghairi oda zako zilizo wazi kabla ya kufuta akaunti yako.",
+    "ar": "أنهِ طلباتك المفتوحة أو ألغها قبل حذف حسابك."
+  },
+  "webNoSignalFromCamera": {
+    "en": "No signal from your camera",
+    "fr": "Aucun signal de votre caméra",
+    "pt": "Sem sinal da tua câmara",
+    "sw": "Hakuna mawimbi kutoka kwa kamera yako",
+    "ar": "لا توجد إشارة من الكاميرا"
+  },
+  "webAllowCameraTryAgain": {
+    "en": "Allow the camera and try again.",
+    "fr": "Autorisez la caméra et réessayez.",
+    "pt": "Permite a câmara e tenta de novo.",
+    "sw": "Ruhusu kamera kisha ujaribu tena.",
+    "ar": "اسمح بالكاميرا وحاول مرة أخرى."
+  },
+  "webYourStreamNotLive": {
+    "en": "Your stream is not live",
+    "fr": "Votre direct n’est pas en ligne",
+    "pt": "A tua transmissão não está em direto",
+    "sw": "Matangazo wako hayako hewani",
+    "ar": "بثك ليس مباشرًا"
+  },
+  "webEndItToStartNew": {
+    "en": "End it to start a new one.",
+    "fr": "Terminez-le pour en lancer un nouveau.",
+    "pt": "Termina-a para começar uma nova.",
+    "sw": "Umalize ili uanze mpya.",
+    "ar": "أنهِه لبدء بث جديد."
+  },
+  "webEventEnds": {
+    "en": "Ends",
+    "fr": "Fin",
+    "pt": "Fim",
+    "sw": "Inaisha",
+    "ar": "ينتهي"
+  },
+  "webEventDescriptionOptional": {
+    "en": "Description (Optional)",
+    "fr": "Description (facultatif)",
+    "pt": "Descrição (opcional)",
+    "sw": "Maelezo (si lazima)",
+    "ar": "الوصف (اختياري)"
+  },
+  "webSuggestedDesigners": {
+    "en": "Suggested designers",
+    "fr": "Créateurs suggérés",
+    "pt": "Designers sugeridos",
+    "sw": "Wabunifu wanaopendekezwa",
+    "ar": "مصممون مقترحون"
+  },
+  "webEditPostTitle": {
+    "en": "Edit Post",
+    "fr": "Modifier la publication",
+    "pt": "Editar publicação",
+    "sw": "Hariri Chapisho",
+    "ar": "تعديل المنشور"
+  },
+  "webPostUpdated": {
+    "en": "Post updated",
+    "fr": "Publication mise à jour",
+    "pt": "Publicação atualizada",
+    "sw": "Chapisho kimesasishwa",
+    "ar": "تم تحديث المنشور"
+  },
+  "webPostUpdateFailed": {
+    "en": "Couldn't update the post",
+    "fr": "Impossible de mettre à jour la publication",
+    "pt": "Não foi possível atualizar a publicação",
+    "sw": "Imeshindwa kusasisha chapisho",
+    "ar": "تعذّر تحديث المنشور"
+  },
+  "webUnfollowAction": {
+    "en": "Unfollow",
+    "fr": "Ne plus suivre",
+    "pt": "Deixar de seguir",
+    "sw": "Acha Kufuata",
+    "ar": "إلغاء المتابعة"
+  },
+  "webUnfollowFailed": {
+    "en": "Couldn't unfollow",
+    "fr": "Impossible de ne plus suivre",
+    "pt": "Não foi possível deixar de seguir",
+    "sw": "Imeshindwa kuacha kufuata",
+    "ar": "تعذّر إلغاء المتابعة"
+  },
+  "webLinkCopiedNoMeasurements": {
+    "en": "Link copied. You have no measurements yet",
+    "fr": "Lien copié. Vous n’avez pas encore de mensurations",
+    "pt": "Link copiado. Você ainda não tem medidas",
+    "sw": "Kiungo kimenakiliwa. Bado huna vipimo",
+    "ar": "تم نسخ الرابط. ليس لديك مقاسات بعد"
+  },
+  "webDeleteCommentLabel": {
+    "en": "Delete {username}'s comment",
+    "fr": "Supprimer le commentaire de {username}",
+    "pt": "Excluir o comentário de {username}",
+    "sw": "Futa maoni ya {username}",
+    "ar": "حذف تعليق {username}"
+  },
+  "webUnblockToSeeProfile": {
+    "en": "Unblock them to see their profile and looks again.",
+    "fr": "Débloquez ce compte pour revoir son profil et ses créations.",
+    "pt": "Desbloqueie para ver o perfil e os looks novamente.",
+    "sw": "Wafungulie ili uone wasifu na mitindo yao tena.",
+    "ar": "ألغِ الحظر لترى ملفه وإطلالاته من جديد."
+  },
+  "webLivePreviewUnavailable": {
+    "en": "Preview unavailable on test streams",
+    "fr": "Aperçu indisponible sur les flux de test",
+    "pt": "Pré-visualização indisponível em transmissões de teste",
+    "sw": "Onyesho halipatikani kwenye matangazo ya majaribio",
+    "ar": "المعاينة غير متاحة في البث التجريبي"
+  },
+  "webSearchModelToTag": {
+    "en": "Search for a model to tag.",
+    "fr": "Recherchez un mannequin à identifier.",
+    "pt": "Procure um modelo para marcar.",
+    "sw": "Tafuta mwanamitindo wa kumtambulisha.",
+    "ar": "ابحث عن عارض أزياء لوسمه."
+  },
+  "webText1719": {
+    "en": "Post hidden. You'll see fewer like it.",
+    "fr": "Publication masquée. Vous en verrez moins comme celle-ci.",
+    "pt": "Publicação ocultada. Vais ver menos como esta.",
+    "sw": "Chapisho limefichwa. Utaona machache kama hili.",
+    "ar": "تم إخفاء المنشور. سترى منشورات أقل مثله."
+  },
+  "webText1720": {
+    "en": "Couldn't hide this post",
+    "fr": "Impossible de masquer cette publication",
+    "pt": "Não foi possível ocultar esta publicação",
+    "sw": "Imeshindwa kuficha chapisho hili",
+    "ar": "تعذّر إخفاء هذا المنشور"
+  },
+  "webText1721": {
+    "en": "Couldn't bring this post back",
+    "fr": "Impossible de rétablir cette publication",
+    "pt": "Não foi possível repor esta publicação",
+    "sw": "Imeshindwa kurudisha chapisho hili",
+    "ar": "تعذّرت إعادة هذا المنشور"
+  },
+  "webText1723": {
+    "en": "Let other guests see you on the guest list of events you go to",
+    "fr": "Laisser les autres invités vous voir sur la liste des événements auxquels vous participez",
+    "pt": "Deixar que outros convidados te vejam na lista dos eventos a que vais",
+    "sw": "Ruhusu wageni wengine wakuone kwenye orodha ya wageni ya matukio unayohudhuria",
+    "ar": "السماح للضيوف الآخرين برؤيتك في قائمة ضيوف الفعاليات التي تحضرها"
+  },
+  "webText1724": {
+    "en": "Only the host and guests of this event see the guest list.",
+    "fr": "Seuls l’organisateur et les invités de cet événement voient la liste des invités.",
+    "pt": "Só o anfitrião e os convidados deste evento veem a lista de convidados.",
+    "sw": "Mwenyeji na wageni wa tukio hili pekee ndio huona orodha ya wageni.",
+    "ar": "وحده المضيف وضيوف هذه الفعالية يرون قائمة الضيوف."
+  },
+  "webText1725": {
+    "en": "Choose a country",
+    "fr": "Choisissez un pays",
+    "pt": "Escolhe um país",
+    "sw": "Chagua nchi",
+    "ar": "اختر دولة"
+  },
+  "webText1726": {
+    "en": "Select a country",
+    "fr": "Sélectionnez un pays",
+    "pt": "Seleciona um país",
+    "sw": "Chagua nchi",
+    "ar": "اختر دولة"
   }
 }

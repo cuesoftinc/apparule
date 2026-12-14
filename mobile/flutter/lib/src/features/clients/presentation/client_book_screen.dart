@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/paged_views.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
@@ -8,9 +10,8 @@ import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/chip_row.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
-import 'package:apparule/src/core/ui/error_state.dart';
-import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/search_field.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/features/clients/data/client_book_repository.dart';
 import 'package:apparule/src/features/clients/domain/client_book.dart';
@@ -89,21 +90,23 @@ class _ClientBookScreenState extends ConsumerState<ClientBookScreen> {
           body: l10n.clientNotDesignerBody,
         );
       }
-      final items = list.value;
-      if (list.hasError && items == null) {
-        return ErrorState(
-          message: l10n.clientLoadError,
-          retryLabel: l10n.screenRetry,
-          onRetry: () => ref.invalidate(clientListProvider),
+      final pages = list.value;
+      if (list.hasError && pages == null) {
+        return Center(
+          child: StateMessage.loadFailed(
+            context,
+            message: l10n.clientLoadError,
+            onRetry: () => ref.invalidate(clientListProvider),
+          ),
         );
       }
-      if (items == null) {
+      if (pages == null) {
         return ListView(
           physics: const NeverScrollableScrollPhysics(),
           children: List<Widget>.generate(7, (_) => const ClientRowSkeleton()),
         );
       }
-      if (items.isEmpty) {
+      if (pages.items.isEmpty) {
         return query.trim().isNotEmpty
             ? EmptyStateBody(
                 kind: EmptyStateKind.discover,
@@ -123,16 +126,18 @@ class _ClientBookScreenState extends ConsumerState<ClientBookScreen> {
                 onCta: _add,
               );
       }
-      return ListView(
-        padding: appScrollPadding(context, EdgeInsets.zero),
-        children: <Widget>[
-          for (final client in items)
-            ClientRow(
-              client: client,
-              onPressed: () =>
-                  unawaited(ClientRoute(id: client.id).push<void>(context)),
-            ),
-        ],
+      final notifier = ref.read(clientListProvider.notifier);
+      return PagedListView<Client>(
+        state: pages,
+        onRefresh: () => runAction(context, notifier.refresh),
+        onLoadMore: () => unawaited(notifier.loadMore()),
+        onRetry: () => unawaited(notifier.retry()),
+        skeleton: const ClientRowSkeleton(),
+        itemBuilder: (context, client, index) => ClientRow(
+          client: client,
+          onPressed: () =>
+              unawaited(ClientRoute(id: client.id).push<void>(context)),
+        ),
       );
     }
 

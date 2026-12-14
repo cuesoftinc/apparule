@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/stories/domain/story.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -13,8 +14,8 @@ abstract class StoryRepository {
   /// Marks one item seen; its ring turns grey when all are seen.
   Future<void> markSeen(String itemId);
 
-  /// Who saw an own item.
-  Future<List<StoryViewer>> viewers(String itemId);
+  /// Who saw an own item, a page at a time, newest first.
+  Future<PagedPage<StoryViewer>> viewersPage(String itemId, {String? cursor});
 
   /// Posts an own story from a look still or a picked photo. [onStage] hears
   /// the file going up (with its share, 0 to 1) and then the gate judging it.

@@ -1,20 +1,27 @@
 "use client";
 
 // Event Create (LV7, pages.md D-7): cover, name, date and time, location,
-// fashion week, guest list switch, Publish and Save Draft. Organiser and
+// country (a searchable list, the host's own country first), fashion week,
+// guest list switch (off until turned on), Publish and Save Draft. Organiser and
 // designer accounts aged 18 and over (R23, R31). With `editId` the same form
 // edits one of the host's events. While the event is being saved the form
 // shows as skeleton fields.
 import { ButtonGroup } from "@/components/ui/ButtonGroup";
 import { FileInput } from "@/components/ui/Input";
 import { Pressable } from "@/components/ui/Pressable";
+import { FormRow } from "@/components/ui/FormRow";
+import { Select } from "@/components/ui/Select";
 import { Calendar, Camera, CircleAlert, Users } from "@/components/icons";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { AdsTimeDialog } from "@/components/ads/AdsTimeDialog";
-import { DialogField, TextField } from "@/components/ui/FormFields";
+import {
+  DialogField,
+  TextAreaField,
+  TextField,
+} from "@/components/ui/FormFields";
 import { addDaysYmd, labelYmd, ymd } from "@/components/ads/calendar-days";
 import { useToasts } from "@/components/dashboard/toast-context";
 import { Button } from "@/components/ui/Button";
@@ -22,6 +29,9 @@ import { SkeletonBlock } from "@/components/ui/Skeleton";
 import { TILE_ASPECT } from "@/components/ui/tile-shape";
 import { Switch } from "@/components/ui/Switch";
 import { useAuth } from "@/auth/AuthContext";
+import { useCountries } from "@/controllers/use-countries";
+import { browserRegion } from "@/lib/region";
+import { countryOptions, isoCountryCode } from "@/models/entities/reference";
 import {
   hostingAccess,
   useCreateEvent,
@@ -80,7 +90,7 @@ const COVER_SHAPE = `${TILE_ASPECT} relative w-full overflow-hidden rounded-2xl`
 const COVER_PICKER = `${COVER_SHAPE} bg-raised`;
 
 /** Saving: the form's own rows as skeletons, row for row (LV7). */
-function PaneFormSkeleton() {
+function EventFormSkeleton() {
   const t = useT();
   return (
     <div
@@ -104,7 +114,10 @@ function PaneFormSkeleton() {
           <SkeletonField row="date" />
           <SkeletonField row="time" />
         </div>
+        <SkeletonField row="ends" className="mt-2" />
+        <SkeletonField row="description" className="mt-2" />
         <SkeletonField row="place" className="mt-2" />
+        <SkeletonField row="country" className="mt-2" />
         <SkeletonField row="week" className="mt-2" />
         <SkeletonToggle row="guests" className="mt-4" />
         <ButtonGroup fill>
@@ -144,6 +157,7 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
   const { account } = useAuth();
   const { showToast } = useToasts();
   const weeks = useFashionWeeks();
+  const countries = useCountries();
   const { publish, save, busy, failure, clear } = useCreateEvent();
   const editing = useEvent(editId ?? null);
 
@@ -151,9 +165,16 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
   const [name, setName] = useState("");
   const [day, setDay] = useState(() => addDaysYmd(today, 1));
   const [time, setTime] = useState("19:00");
+  /** The clock the event ends at, on its day or the next; null leaves the default length. */
+  const [endTime, setEndTime] = useState<string | null>(null);
+  const [description, setDescription] = useState("");
+  /** An edited event's own end, kept until its date or time is changed. */
+  const [fixedEnds, setFixedEnds] = useState<string | null>(null);
   const [place, setPlace] = useState<Place>(NO_PLACE);
   const [weekSlug, setWeekSlug] = useState<string | null>(null);
-  const [guestList, setGuestList] = useState(true);
+  const [guestList, setGuestList] = useState(false);
+  /** The country the host picked; null follows the default (account country, then the device region). */
+  const [countryPick, setCountryPick] = useState<string | null>(null);
   const [cover, setCover] = useState<{
     id: string;
     url: string;
@@ -162,10 +183,14 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
     starting?: boolean;
   } | null>(null);
   const [coverError, setCoverError] = useState(false);
-  const [errors, setErrors] = useState<{ name?: string; when?: string }>({});
-  const [open, setOpen] = useState<"date" | "time" | "place" | "week" | null>(
-    null,
-  );
+  const [errors, setErrors] = useState<{
+    name?: string;
+    when?: string;
+    country?: string;
+  }>({});
+  const [open, setOpen] = useState<
+    "date" | "time" | "ends" | "place" | "week" | null
+  >(null);
   const picker = useRef<HTMLInputElement>(null);
 
   const [filled, setFilled] = useState(false);
@@ -176,13 +201,18 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
     setName(loaded.title);
     setDay(parts.day);
     setTime(parts.time);
+    setEndTime(zonedParts(loaded.ends_at, ZONE).time);
+    setFixedEnds(loaded.ends_at);
+    setDescription(loaded.description ?? "");
     setPlace(
       loaded.online || !loaded.venue
         ? { online: loaded.online, venue: NO_PLACE.venue }
         : { online: false, venue: loaded.venue },
     );
     setWeekSlug(loaded.fashion_week?.slug ?? null);
-    setGuestList(loaded.guest_list_visible !== false);
+    setGuestList(loaded.guest_list_visible === true);
+    if (loaded.venue?.country)
+      setCountryPick(isoCountryCode(loaded.venue.country));
     if (loaded.cover_url) {
       setCover({ id: "", url: loaded.cover_url, uploading: false });
     }
@@ -192,6 +222,12 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
     weeks.state.status === "ready"
       ? weeks.state.data.find((w) => w.slug === weekSlug)
       : undefined;
+
+  const country =
+    countryPick ??
+    (isoCountryCode(account?.profile_location?.country ?? "") ||
+      browserRegion() ||
+      "");
 
   const access = hostingAccess(account);
   const loadingEdit =
@@ -240,6 +276,7 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
     setCover({ id: "", url: URL.createObjectURL(file), uploading: true });
     try {
       const media = await postsRepo.uploadMedia(file, {
+        kind: "event_cover",
         onSafetyCheckStarting: () =>
           setCover((c) => (c ? { ...c, starting: true } : c)),
       });
@@ -251,25 +288,40 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
   };
 
   const startsAt = () => new Date(`${day}T${time}:00${ZONE_OFFSET}`);
+  const endsAt = () => {
+    if (fixedEnds) return new Date(fixedEnds);
+    const starts = startsAt();
+    if (endTime === null) return new Date(starts.getTime() + LENGTH_MS);
+    const ends = new Date(`${day}T${endTime}:00${ZONE_OFFSET}`);
+    return ends.getTime() > starts.getTime()
+      ? ends
+      : new Date(ends.getTime() + 24 * 60 * 60 * 1000);
+  };
+
+  const endsAtClock = () =>
+    zonedParts(new Date(startsAt().getTime() + LENGTH_MS).toISOString(), ZONE)
+      .time;
 
   const submit = async (asDraft: boolean) => {
     clear();
-    const next: { name?: string; when?: string } = {};
+    const next: { name?: string; when?: string; country?: string } = {};
     if (name.trim() === "") next.name = "Add an event name";
     if (startsAt().getTime() <= Date.now()) {
       next.when = "Pick a time in the future";
     }
+    if (!place.online && country === "") next.country = N_("Choose a country");
     setErrors(next);
-    if (next.name || next.when) return;
+    if (next.name || next.when || next.country) return;
     const starts = startsAt();
     const body = {
       kind: week ? ("fashion_week" as const) : ("runway_show" as const),
       title: name.trim(),
       starts_at: starts.toISOString(),
-      ends_at: new Date(starts.getTime() + LENGTH_MS).toISOString(),
+      ends_at: endsAt().toISOString(),
+      description: description.trim(),
       timezone: ZONE,
       online: place.online,
-      venue: place.online ? undefined : place.venue,
+      venue: place.online ? undefined : { ...place.venue, country },
       fashion_week: week?.slug,
       cover_media_id: cover?.id || undefined,
       guest_list_visible: guestList,
@@ -297,7 +349,10 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
   const whenError =
     errors.when ??
     (failure?.field === "starts_at" ? failure.message : undefined);
-  const problems = [nameError, whenError].filter(Boolean) as string[];
+  const countryError = errors.country;
+  const problems = [nameError, whenError, countryError].filter(
+    Boolean,
+  ) as string[];
   const summary =
     problems.length > 0
       ? {
@@ -310,6 +365,7 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
           body: [
             nameError ? "Add an event name" : null,
             whenError ? "pick a date that is in the future" : null,
+            countryError ? "choose a country" : null,
           ]
             .filter(Boolean)
             .join(" and ")
@@ -332,7 +388,7 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
     >
       <PageBody className="px-page pb-10 md:px-0 md:pb-0">
         {busy || loadingEdit ? (
-          <PaneFormSkeleton />
+          <EventFormSkeleton />
         ) : (
           <form
             className={CREATOR_PICTURE_FORM_GRID}
@@ -447,6 +503,21 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
                   onOpen={() => setOpen("time")}
                 />
               </div>
+              <div data-form-row="ends" className="mt-2">
+                <DialogField
+                  label={t("Ends")}
+                  value={timeLabel(endTime ?? endsAtClock())}
+                  onOpen={() => setOpen("ends")}
+                />
+              </div>
+              <div data-form-row="description" className="mt-2">
+                <TextAreaField
+                  label={t("Description (Optional)")}
+                  value={description}
+                  maxLength={2000}
+                  onChange={(e) => setDescription(e.target.value)}
+                />
+              </div>
               <div data-form-row="place" className="mt-2">
                 <DialogField
                   label={t("Location")}
@@ -454,6 +525,27 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
                   onOpen={() => setOpen("place")}
                 />
               </div>
+              {place.online ? null : (
+                <div data-form-row="country" className="mt-2">
+                  <FormRow
+                    label={t("Country")}
+                    error={countryError ? t(countryError) : undefined}
+                  >
+                    <Select
+                      searchable
+                      aria-label={t("Country")}
+                      options={countryOptions(countries, country)}
+                      value={country || undefined}
+                      placeholder={t("Select a country")}
+                      error={countryError ? t(countryError) : undefined}
+                      onValueChange={(code) => {
+                        setCountryPick(code);
+                        setErrors((x) => ({ ...x, country: undefined }));
+                      }}
+                    />
+                  </FormRow>
+                </div>
+              )}
               <div data-form-row="week" className="mt-2">
                 <DialogField
                   label={t("Fashion Week (Optional)")}
@@ -502,6 +594,7 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
         value={day}
         today={today}
         onApply={(d) => {
+          setFixedEnds(null);
           setDay(d);
           setErrors((x) => ({ ...x, when: undefined }));
         }}
@@ -511,8 +604,18 @@ export function EventCreateScreen({ editId }: { editId?: string } = {}) {
         onOpenChange={(o) => setOpen(o ? "time" : null)}
         value={time}
         onApply={(t) => {
+          setFixedEnds(null);
           setTime(t);
           setErrors((x) => ({ ...x, when: undefined }));
+        }}
+      />
+      <AdsTimeDialog
+        open={open === "ends"}
+        onOpenChange={(o) => setOpen(o ? "ends" : null)}
+        value={endTime ?? endsAtClock()}
+        onApply={(t) => {
+          setFixedEnds(null);
+          setEndTime(t);
         }}
       />
       <PlaceDialog

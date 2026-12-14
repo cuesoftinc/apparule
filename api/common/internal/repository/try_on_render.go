@@ -172,12 +172,10 @@ func PostRenderImageKey(ctx context.Context, tx pgx.Tx, postID string) (string, 
 // ── The consent to send the shopper's own photo to a try-on provider ──────
 
 // TryOnPhotoConsent is whether the account allows its measurement photo to
-// go to a try-on provider, when that last changed, and whether it keeps
-// photo processing on (R38's Privacy switch: off means no photo is used).
-func TryOnPhotoConsent(ctx context.Context, tx pgx.Tx, accountID string) (consented bool, at *time.Time, processing bool, err error) {
-	err = tx.QueryRow(ctx, `SELECT try_on_photo_consent, try_on_photo_consent_at,
-			coalesce((privacy_prefs->>'ai_processing')::boolean, true) FROM account WHERE id = $1`, accountID).Scan(&consented, &at, &processing)
-	return consented, at, processing, translate(err)
+// go to a try-on provider, and when that last changed.
+func TryOnPhotoConsent(ctx context.Context, tx pgx.Tx, accountID string) (consented bool, at *time.Time, err error) {
+	err = tx.QueryRow(ctx, `SELECT try_on_photo_consent, try_on_photo_consent_at FROM account WHERE id = $1`, accountID).Scan(&consented, &at)
+	return consented, at, translate(err)
 }
 
 // SetTryOnPhotoConsent stores the consent and the time it changed.

@@ -264,7 +264,7 @@ void main() {
   });
 
   test('viewers carry the reaction and whether they replied', () async {
-    final viewers = await repo.viewers('s1');
+    final viewers = (await repo.viewersPage('s1')).items;
     expect(viewers.single.username, 'noor');
     expect(viewers.single.reaction, 'fire');
     expect(viewers.single.replied, isTrue);

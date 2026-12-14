@@ -32,6 +32,10 @@ void main() {
     );
     routerOf(tester).go(const DesignerOnboardingRoute().location);
     await tester.pumpAndSettle();
+    // The brand name starts empty; the terms are agreed before Create.
+    await tester.enterText(find.byType(TextField).at(0), 'Temitope A.');
+    await tester.tap(find.text('I agree to the Designer terms'));
+    await tester.pumpAndSettle();
     return earnings;
   }
 
@@ -39,8 +43,14 @@ void main() {
       'empty — an empty create can never fire', (tester) async {
     await bootToOnboarding(tester);
 
-    // Prefilled from the account: ready to go.
     expect(buttonEnabled(tester, 'Create Designer Profile'), isTrue);
+
+    // Without the terms it cannot fire.
+    await tester.tap(find.text('I agree to the Designer terms'));
+    await tester.pumpAndSettle();
+    expect(buttonEnabled(tester, 'Create Designer Profile'), isFalse);
+    await tester.tap(find.text('I agree to the Designer terms'));
+    await tester.pumpAndSettle();
 
     // Clearing the brand name kills the CTA (web "Display name is
     // required" parity, enforced by construction).

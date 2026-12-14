@@ -70,7 +70,9 @@ void main() {
         final on = name == 'on';
         final off = name == 'off';
         final failed = name.startsWith('read failed');
-        expect(find.text('New Campaign'), on ? findsOneWidget : findsNothing);
+        // With no campaign the empty state's own Boost a Look is the way in;
+        // the page's New Campaign action waits for the first campaign.
+        expect(find.text('New Campaign'), findsNothing);
         expect(find.text('Boost a Look'), on ? findsOneWidget : findsNothing);
         expect(
           find.text('Boosting posts isn’t available yet.'),
@@ -102,9 +104,40 @@ void main() {
       source.reads.last.complete(Capabilities.all);
       await tester.pump();
       await tester.pump();
-      expect(find.text('New Campaign'), findsOneWidget);
+      expect(find.text('New Campaign'), findsNothing);
       expect(find.text('Boost a Look'), findsOneWidget);
     });
+  });
+
+  group('the Ads Manager with campaigns', () {
+    for (final MapEntry(key: name, value: report) in reports.entries) {
+      testWidgets(name, (tester) async {
+        useWindow(tester);
+        await tester.pumpApp(
+          const AdsManagerScreen(),
+          adsRepository: AdsRepositoryFake(),
+          overrides: <Override>[report],
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        if (name == 'on') {
+          // New Campaign ends the list, not pinned: scroll to it.
+          await tester.scrollUntilVisible(
+            find.text('New Campaign'),
+            300,
+            scrollable: find.byType(Scrollable).first,
+          );
+          expect(find.text('New Campaign'), findsOneWidget);
+        } else {
+          await tester.drag(
+            find.byType(Scrollable).first,
+            const Offset(0, -3000),
+          );
+          await tester.pump();
+          expect(find.text('New Campaign'), findsNothing);
+        }
+      });
+    }
   });
 
   group('the Boost Sheet', () {
@@ -172,7 +205,7 @@ void main() {
     for (final MapEntry(key: name, value: report) in reports.entries) {
       testWidgets(name, (tester) async {
         useWindow(tester);
-        final first = (await ReelRepositoryFake().reels()).first;
+        final first = (await ReelRepositoryFake().reelsPage()).items.first;
         await tester.pumpApp(
           const ReelsScreen(),
           reelRepository: ReelRepositoryFake(),
@@ -200,7 +233,7 @@ void main() {
       WidgetTester tester,
     ) async {
       useWindow(tester);
-      final first = (await ReelRepositoryFake().reels()).first;
+      final first = (await ReelRepositoryFake().reelsPage()).items.first;
       final who = Completer<SignedInViewer>();
       await tester.pumpApp(
         ProviderScope(
@@ -257,7 +290,8 @@ void main() {
       await tester.tap(find.bySemanticsLabel('More options'));
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.text('Report Reel'), findsOneWidget);
+      expect(find.text('Not Interested'), findsOneWidget);
+      expect(find.text('Report Post'), findsOneWidget);
       expect(find.text('Boost Reel'), findsNothing);
     });
 
@@ -265,7 +299,7 @@ void main() {
       tester,
     ) async {
       useWindow(tester);
-      final first = (await ReelRepositoryFake().reels()).first;
+      final first = (await ReelRepositoryFake().reelsPage()).items.first;
       final server = ChangingCapabilities(CapabilityReport.everything);
       await tester.pumpApp(
         const ReelsScreen(),
@@ -285,7 +319,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Boost Reel'), findsNothing);
-      expect(find.text('Report Reel'), findsNothing);
+      expect(find.text('Report Post'), findsNothing);
       expect(find.bySemanticsLabel('More options'), findsNothing);
     });
   });

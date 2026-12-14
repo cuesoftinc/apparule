@@ -12,6 +12,7 @@ import {
   SkinnedMesh,
   Vector3,
 } from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import {
   loadGltf,
   toPhysical,
@@ -251,19 +252,66 @@ function bindPart(
   return skinned;
 }
 
+const SKIN_MATERIALS = new Set(["skin", "skin_head"]);
+
+const materialsOf = (mesh: Mesh): Material[] =>
+  Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+
+/**
+ * The parts of the body are found by their material, never by a mesh name:
+ * a glb mesh with two primitives (the skin and the head, since the baseline
+ * heads of the 13 Dec models) comes out of GLTFLoader as a group whose meshes
+ * are renamed `body_1`, `body_2`, so no mesh is called "body" any more. The
+ * skin and the head are joined into one mesh with a material group each, as
+ * the single-primitive body they replace was.
+ */
+export function joinSkin(meshes: Mesh[]): Mesh[] {
+  const parts = meshes.filter((mesh) =>
+    materialsOf(mesh).some((m) => SKIN_MATERIALS.has(m.name)),
+  );
+  if (parts.length === 0)
+    throw new Error(
+      `The body model has no skin mesh (meshes: ${meshes.map((m) => m.name).join(", ")}).`,
+    );
+  const rest = meshes.filter((mesh) => !parts.includes(mesh));
+  if (parts.length === 1) return [parts[0], ...rest];
+  const geometry = mergeGeometries(
+    parts.map((part) => part.geometry),
+    true,
+  );
+  if (!geometry)
+    throw new Error("The body model's skin and head cannot be joined.");
+  parts.forEach((part) => part.geometry.dispose());
+  const joined = new Mesh(
+    geometry,
+    parts.flatMap((part) => materialsOf(part)),
+  );
+  joined.name = "body";
+  return [joined, ...rest];
+}
+
+/** The app's men and neutral models carry their measurement rings as an unlit mesh; the landing draws its own rings. */
+function bakedRing(mesh: Mesh): boolean {
+  const list = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+  return list.some((m) => m.name === "measurement_ring");
+}
+
 export async function loadBody(
   url: string,
   signal?: AbortSignal,
+  ready?: () => Promise<void>,
 ): Promise<Body> {
-  const model = await loadGltf(url, signal);
+  const model = await loadGltf(url, signal, ready);
+  await ready?.();
   const apparule = (model.userData?.apparule ?? {}) as {
     measurements?: Record<string, number>;
   };
 
-  const meshes: Mesh[] = [];
+  const found: Mesh[] = [];
   model.traverse((o: Object3D) => {
-    if ((o as Mesh).isMesh) meshes.push(o as Mesh);
+    if ((o as Mesh).isMesh && !bakedRing(o as Mesh)) found.push(o as Mesh);
   });
+  const meshes = joinSkin(found);
 
   const clip = new Plane(new Vector3(0, -1, 0), 100);
   const root = new Group();
@@ -284,7 +332,7 @@ export async function loadBody(
       Array.isArray(mesh.material) ? mesh.material : [mesh.material]
     ).map((m) => {
       const physical = toPhysical(m);
-      if (physical.name === "skin") {
+      if (SKIN_MATERIALS.has(physical.name)) {
         tuneSkin(physical);
       }
       if (physical.name === "cloth") {
@@ -299,8 +347,8 @@ export async function loadBody(
       m.clipShadows = true;
     });
     mesh.material = materials.length === 1 ? materials[0] : materials;
-    const isSkin = mesh.name === "body";
-    const isCloth = mesh.name === "tee" || mesh.name === "shorts";
+    const isSkin = mesh === meshes[0];
+    const isCloth = materials.some((m) => m.name === "cloth");
     const position = mesh.geometry.getAttribute("position");
     if (isSkin || isCloth) {
       const own = new Float32Array(position.array as Float32Array);

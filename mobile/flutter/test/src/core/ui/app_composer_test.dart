@@ -61,16 +61,12 @@ void main() {
         platform: platform,
       );
 
-      testWidgets('the surface variant draws the hint on floating glass', (
+      testWidgets('the surface variant draws the hint on a flat docked pill', (
         tester,
       ) async {
         await pump(tester);
         expect(find.text('Message'), findsOneWidget);
-        expect(find.byType(FloatingGlass), findsOneWidget);
-        expect(
-          tester.widget<FloatingGlass>(find.byType(FloatingGlass)).media,
-          isFalse,
-        );
+        expect(find.byType(FloatingGlass), findsNothing);
         expect(
           tester.getSize(find.byType(AppComposer)).height,
           AppLayoutTokens.composerHeight,
@@ -137,12 +133,11 @@ void main() {
         expect(find.bySemanticsLabel('Send message'), findsNothing);
       });
 
-      testWidgets('Sending shows the spinner and blocks a second send', (
+      testWidgets('Sending blocks a second send', (
         tester,
       ) async {
         controller.text = 'On its way';
         await pump(tester, state: AppComposerState.sending);
-        expect(find.byType(CircularProgressIndicator), findsOneWidget);
         await tester.tap(
           find.bySemanticsLabel('Send message'),
           warnIfMissed: false,
@@ -261,7 +256,9 @@ void main() {
         await pump(tester, outside: const <Widget>[AppComposerAvatar()]);
         expect(find.byIcon(AppIcons.user), findsOneWidget);
         final avatar = tester.getRect(find.byType(AppComposerAvatar));
-        final pill = tester.getRect(find.byType(FloatingGlass));
+        final pill = tester.getRect(
+          fillOf(colorsOf(Brightness.light).bgGround).first,
+        );
         expect(avatar.size, const Size.square(40));
         expect(avatar.right, lessThan(pill.left));
       });
@@ -281,10 +278,7 @@ void main() {
           ],
         );
         final colors = colorsOf(Brightness.light);
-        expect(
-          tester.widget<FloatingGlass>(find.byType(FloatingGlass)).fill,
-          colors.bgGround,
-        );
+        expect(fillOf(colors.bgGround), findsWidgets);
         final disc = find.descendant(
           of: find.byType(AppComposer),
           matching: fillOf(colors.accentDefault),
@@ -353,10 +347,10 @@ void main() {
     final detail = tester.getTopLeft(find.text('Can you do it in ivory?'));
     expect(detail.dy, greaterThan(label.dy));
     expect(detail.dx, label.dx);
-    expect(find.byType(FloatingGlass), findsOneWidget);
+    expect(find.byType(FloatingGlass), findsNothing);
   });
 
-  testWidgets('a strip is a glass card with the large radius', (tester) async {
+  testWidgets('a strip is a flat card with the large radius', (tester) async {
     await pumpComponent(
       tester,
       const SizedBox(
@@ -364,9 +358,18 @@ void main() {
         child: AppComposerStrip(child: SizedBox(height: 40)),
       ),
     );
-    final glass = tester.widget<FloatingGlass>(find.byType(FloatingGlass));
-    expect(glass.radius, isNotNull);
-    expect(glass.radius, isNot(BorderRadius.circular(1000)));
+    expect(find.byType(FloatingGlass), findsNothing);
+    final card = tester.widget<DecoratedBox>(
+      find
+          .descendant(
+            of: find.byType(AppComposerStrip),
+            matching: find.byType(DecoratedBox),
+          )
+          .first,
+    );
+    final radius = (card.decoration as BoxDecoration).borderRadius;
+    expect(radius, isNotNull);
+    expect(radius, isNot(BorderRadius.circular(1000)));
     expect(
       tester.getSize(find.byType(AppComposerStrip)).width,
       361,
@@ -392,7 +395,7 @@ void main() {
       ),
     );
     expect(find.byType(AppPhoto), findsNWidgets(3));
-    expect(find.byType(FloatingGlass), findsOneWidget);
+    expect(find.byType(FloatingGlass), findsNothing);
     final target = tester.getSize(find.bySemanticsLabel('Remove Photo').first);
     expect(target.width, greaterThanOrEqualTo(44));
     expect(target.height, greaterThanOrEqualTo(44));
@@ -400,7 +403,7 @@ void main() {
     expect(removed, <int>[1]);
   });
 
-  testWidgets('the reactions float on glass and report the tapped emoji', (
+  testWidgets('the reactions sit flat and report the tapped emoji', (
     tester,
   ) async {
     final reacted = <String>[];
@@ -411,7 +414,7 @@ void main() {
         onReact: reacted.add,
       ),
     );
-    expect(find.byType(FloatingGlass), findsOneWidget);
+    expect(find.byType(FloatingGlass), findsNothing);
     await tester.tap(find.text('B'));
     expect(reacted, <String>['B']);
   });

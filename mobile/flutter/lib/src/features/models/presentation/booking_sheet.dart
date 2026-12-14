@@ -149,7 +149,7 @@ class _BookingFormState extends ConsumerState<BookingForm> {
     final type = context.appType;
     final currency = ref.watch(viewerCurrencyProvider);
     final events = <Event>[
-      for (final event in ref.watch(eventsListProvider).value ?? <Event>[])
+      for (final event in ref.watch(hostedEventsProvider).value ?? <Event>[])
         if (event.isHost && event.status == EventStatus.upcoming) event,
     ];
     return Column(

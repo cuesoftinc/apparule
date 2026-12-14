@@ -88,6 +88,8 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 	root.HandleFunc("GET /api/v1/hls/{post}/{token}/{file}", h.HLSPlaylist)
 	// Paystack signs its webhooks; no user token (S-12).
 	root.HandleFunc("POST /webhooks/payments", h.PaymentsWebhook)
+	// Apple signs its App Store Server Notifications (v2); no user token.
+	root.HandleFunc("POST /webhooks/apple", h.AppleNotification)
 	// The carrier signs its tracking events; no user token.
 	root.HandleFunc("POST /webhooks/shipping", h.ShippingWebhook)
 	root.HandleFunc("POST /webhooks/shipping/{carrier}", h.ShippingWebhook)
@@ -154,14 +156,18 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		"POST /api/v1/posts":                        h.CreatePost,
 		"POST /api/v1/posts/tag-suggestions":        h.TagSuggestions,
 		"GET /api/v1/posts/{id}":                    h.Post,
+		"PATCH /api/v1/posts/{id}":                  h.UpdatePost,
 		"DELETE /api/v1/posts/{id}":                 h.DeletePost,
 		"POST /api/v1/posts/{id}/like":              h.Like(true),
 		"DELETE /api/v1/posts/{id}/like":            h.Like(false),
 		"POST /api/v1/posts/{id}/save":              h.Save(true),
 		"DELETE /api/v1/posts/{id}/save":            h.Save(false),
+		"POST /api/v1/posts/{id}/not-interested":    h.NotInterested(true),
+		"DELETE /api/v1/posts/{id}/not-interested":  h.NotInterested(false),
 		"GET /api/v1/posts/{id}/comments":           h.Comments,
 		"POST /api/v1/posts/{id}/comments":          h.AddComment,
 		"POST /api/v1/posts/{id}/share":             h.Share,
+		"DELETE /api/v1/comments/{id}":              h.DeleteComment,
 		"POST /api/v1/comments/{id}/like":           h.CommentLike(true),
 		"DELETE /api/v1/comments/{id}/like":         h.CommentLike(false),
 		"POST /api/v1/follows/{designer}":           h.Follow(true),
@@ -335,6 +341,9 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		"POST /api/v1/ads/campaigns/{id}/submit":             h.SubmitAdCampaign,
 		"POST /api/v1/ads/campaigns/{id}/pay":                h.PayAdCampaign,
 		"POST /api/v1/ads/campaigns/{id}/verify-payment":     h.VerifyAdPayment,
+		"GET /api/v1/ads/iap/products":                       h.AdIAPProducts,
+		"GET /api/v1/ads/credit":                             h.AdCredit,
+		"POST /api/v1/ads/iap/transactions":                  h.VerifyAppleTransaction,
 		"POST /api/v1/ads/campaigns/{id}/pause":              h.PauseAdCampaign,
 		"POST /api/v1/ads/campaigns/{id}/appeal":             h.AppealAdCampaign,
 		"POST /api/v1/ads/campaigns/{id}/resume":             h.ResumeAdCampaign,

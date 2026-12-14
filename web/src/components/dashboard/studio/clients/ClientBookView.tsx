@@ -3,7 +3,7 @@
 // The tailor's client book (R21): every client with when they were last
 // measured, searched by name or contact and sorted four ways. A designer
 // adds a client here and opens one to measure them or ask them to share.
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, UserRound } from "@/components/icons";
 import { useAuth } from "@/auth/AuthContext";
@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Input } from "@/components/ui/Input";
+import { PagedFooter } from "@/components/ui/PagedFooter";
 import { Select } from "@/components/ui/Select";
 import {
   AppPage,
@@ -34,20 +35,6 @@ export function ClientBookView() {
   const { account, status } = useAuth();
   const list = useClientList();
   const [adding, setAdding] = useState(false);
-  // The next page loads as the end of the list scrolls into view; Show More
-  // stays for a keyboard and for a page that failed.
-  const sentinel = useRef<HTMLDivElement>(null);
-  const { hasMore, loadingMore, loadMoreFailed, loadMore } = list;
-  useEffect(() => {
-    const el = sentinel.current;
-    if (!el || !hasMore || loadingMore || loadMoreFailed) return;
-    if (typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver((entries) => {
-      if (entries.some((e) => e.isIntersecting)) loadMore();
-    });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [hasMore, loadingMore, loadMoreFailed, loadMore, list.items.length]);
   const back = {
     label: N_("Back"),
     onBack: () => router.push("/dashboard/studio"),
@@ -167,20 +154,15 @@ export function ClientBookView() {
               </li>
             ))}
           </ul>
-          {list.loadingMore ? <ClientRowsSkeleton count={3} next /> : null}
-          {list.hasMore && !list.loadingMore ? (
-            <div ref={sentinel} className="flex justify-center py-4">
-              <Button
-                kind="secondary"
-                onClick={() => list.loadMore()}
-                data-testid="clients-show-more"
-              >
-                {list.loadMoreFailed
-                  ? t("Couldn’t load more. Try Again")
-                  : t("Show More")}
-              </Button>
-            </div>
-          ) : null}
+          <PagedFooter
+            hasMore={list.hasMore}
+            loading={list.loadingMore}
+            skeleton={<ClientRowsSkeleton count={3} next />}
+            failed={list.loadMoreFailed}
+            onLoadMore={list.loadMore}
+            count={list.items.length}
+            testId="clients-footer"
+          />
         </PageBody>
       )}
       {dialog}

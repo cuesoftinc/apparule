@@ -13,7 +13,8 @@ part of 'engagement_actions.dart';
 /// through here, and ONLY here — `ref.invalidate` on engagement surfaces
 /// outside this façade is banned.
 ///
-/// DECLARED invalidation fan-out — like/save/comment ⇒
+/// DECLARED invalidation fan-out (once a post's sends settle, not per tap) —
+/// like/save/repost/comment ⇒
 ///   · [homeFeedListProvider] (the Home list, every tab),
 ///   · [postDetailViewModelProvider] for the mutated post (C4),
 ///   · [profileViewModelProvider] (C9 liked/saved grids).
@@ -42,7 +43,8 @@ final engagementActionsProvider = EngagementActionsProvider._();
 /// through here, and ONLY here — `ref.invalidate` on engagement surfaces
 /// outside this façade is banned.
 ///
-/// DECLARED invalidation fan-out — like/save/comment ⇒
+/// DECLARED invalidation fan-out (once a post's sends settle, not per tap) —
+/// like/save/repost/comment ⇒
 ///   · [homeFeedListProvider] (the Home list, every tab),
 ///   · [postDetailViewModelProvider] for the mutated post (C4),
 ///   · [profileViewModelProvider] (C9 liked/saved grids).
@@ -69,7 +71,8 @@ final class EngagementActionsProvider
   /// through here, and ONLY here — `ref.invalidate` on engagement surfaces
   /// outside this façade is banned.
   ///
-  /// DECLARED invalidation fan-out — like/save/comment ⇒
+  /// DECLARED invalidation fan-out (once a post's sends settle, not per tap) —
+  /// like/save/repost/comment ⇒
   ///   · [homeFeedListProvider] (the Home list, every tab),
   ///   · [postDetailViewModelProvider] for the mutated post (C4),
   ///   · [profileViewModelProvider] (C9 liked/saved grids).
@@ -116,14 +119,15 @@ final class EngagementActionsProvider
   }
 }
 
-String _$engagementActionsHash() => r'51b88f1de5bd6123c08038a8c7b3be4360abfbe7';
+String _$engagementActionsHash() => r'88a728f0c22f2115608c704d0fb9c6c78e87d576';
 
 /// The engagement mutation façade (the interaction audit's CLASS 1 lock):
 /// every like/save/comment/publish mutation on the post corpus routes
 /// through here, and ONLY here — `ref.invalidate` on engagement surfaces
 /// outside this façade is banned.
 ///
-/// DECLARED invalidation fan-out — like/save/comment ⇒
+/// DECLARED invalidation fan-out (once a post's sends settle, not per tap) —
+/// like/save/repost/comment ⇒
 ///   · [homeFeedListProvider] (the Home list, every tab),
 ///   · [postDetailViewModelProvider] for the mutated post (C4),
 ///   · [profileViewModelProvider] (C9 liked/saved grids).

@@ -10,6 +10,5 @@ anthropic[vertex]>=0.60
 google-auth>=2
 requests>=2
 pyyaml>=6.0
-# Optional: pose landmarks of the photos (POSE_MODEL), used by tryon.texture
-# mediapipe
-# opencv-python-headless
+mediapipe==1.3.0  # the portrait's cut-out (tryon.cutout); also the pose landmarks of tryon.texture
+# Optional: opencv-python-headless

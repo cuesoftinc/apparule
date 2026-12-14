@@ -117,7 +117,8 @@ async function reportPaneFaults(page: Page): Promise<string[]> {
     )!;
     const header = rect(pane.querySelector("[data-pane-header]"));
     const firstSection = rect(
-      pane.querySelector("[data-testid=report-detail] h2"),
+      pane.querySelector("[data-testid=report-detail] h2")?.parentElement ??
+        null,
     );
     const firstRow = rect(document.querySelector('[data-testid="queue-row"]'));
     const actions = rect(

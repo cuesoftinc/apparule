@@ -10,7 +10,11 @@ import clsx from "clsx";
 import Image from "next/image";
 import { Reply } from "@/components/icons";
 import { useState } from "react";
-import { formatDateTimeUtc, formatTimeUtc, isSameUtcDay } from "@/lib/format";
+import {
+  formatDateTimeLocal,
+  formatTimeLocal,
+  isSameLocalDay,
+} from "@/lib/format";
 import {
   PhotoGrid,
   QuoteChip,
@@ -20,6 +24,7 @@ import { PhotoLightbox } from "@/components/dashboard/messages/PhotoLightbox";
 import { useSwipeToReply } from "./use-swipe-to-reply";
 import { SafetyStartingLine } from "./SafetyStartingLine";
 import { useT } from "@/i18n/I18nProvider";
+import { REVEAL_ICON_BUTTON } from "./IconButton";
 
 export type ThreadBubbleContent = "text" | "image" | "typing";
 /** `starting`: the photos wait for the safety check to start. */
@@ -184,7 +189,7 @@ export function ThreadBubble({
             type="button"
             aria-label={t("Reply")}
             onClick={onReply}
-            className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-pill text-text-2 opacity-0 transition-opacity duration-120 ease-standard hover:bg-hover focus-visible:opacity-100 group-hover:opacity-100 active:bg-pressed motion-reduce:transition-none [@media(pointer:coarse)]:hidden"
+            className={REVEAL_ICON_BUTTON}
           >
             <Reply size={16} aria-hidden />
           </Pressable>
@@ -200,16 +205,14 @@ export function ThreadBubble({
       {showTimestamp ? (
         <time
           dateTime={timestamp!}
-          // The label is UTC-derived — a pure function of the instant, so
-          // SSR and the client emit the identical string in any timezone.
-          // suppressHydrationWarning guards only the same-day check racing
-          // a UTC midnight between server render and hydration.
+          // The label is the viewer's local time, as the order Progress list
+          // shows it; the server's clock may differ at hydration.
           suppressHydrationWarning
           className="tnum mt-0.5 text-micro text-text-2"
         >
-          {isSameUtcDay(timestamp!, new Date())
-            ? formatTimeUtc(timestamp!)
-            : formatDateTimeUtc(timestamp!)}
+          {isSameLocalDay(timestamp!, new Date())
+            ? formatTimeLocal(timestamp!)
+            : formatDateTimeLocal(timestamp!)}
         </time>
       ) : null}
       {state === "starting" ? (

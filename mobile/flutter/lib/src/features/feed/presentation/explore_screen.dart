@@ -1,9 +1,13 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show Timer, unawaited;
 
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/persistence_service.dart';
 import 'package:apparule/src/core/data/reference_repository.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/app_refresh_scroll_view.dart';
+import 'package:apparule/src/core/paging/paged_notifier.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
+import 'package:apparule/src/core/paging/paged_views.dart' show PagedFooter;
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
@@ -11,10 +15,9 @@ import 'package:apparule/src/core/ui/app_haptics.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/bar_scroll.dart';
 import 'package:apparule/src/core/ui/chip_row.dart';
-import 'package:apparule/src/core/ui/edge_resist_physics.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
-import 'package:apparule/src/core/ui/gradient_refresh_spinner.dart';
 import 'package:apparule/src/core/ui/live_tile.dart';
+import 'package:apparule/src/core/ui/person_row_skeleton.dart';
 import 'package:apparule/src/core/ui/reel_grid_tile.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/search_field.dart';
@@ -25,8 +28,8 @@ import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/price_conversion.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
+import 'package:apparule/src/features/feed/data/deleted_posts.dart';
 import 'package:apparule/src/features/feed/domain/designer_summary.dart';
-import 'package:apparule/src/features/feed/domain/explore_results.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/presentation/designer_row.dart';
 import 'package:apparule/src/features/feed/presentation/explore_filter_sheet.dart';
@@ -35,9 +38,11 @@ import 'package:apparule/src/features/feed/presentation/explore_view_model.dart'
 import 'package:apparule/src/features/feed/presentation/feed_page_layout.dart';
 import 'package:apparule/src/features/feed/presentation/home_side_column.dart'
     show suggestedDesignersProvider;
+import 'package:apparule/src/features/feed/presentation/not_interested.dart';
 import 'package:apparule/src/features/live_events/presentation/runway_rail.dart';
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
+import 'package:apparule/src/features/safety/data/blocked_authors.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:apparule/src/routing/share_link_routes.dart' show reelLocation;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -50,27 +55,52 @@ const int _recentMax = 5;
 /// The result tabs a search shows, in the Figma Chip Row order.
 enum _Scope { top, looks, designers, reels, live }
 
-/// The Reels a search matches.
+/// The Reels a search matches, a page at a time: the For You Reels, those
+/// whose caption or designer match; a page with no match reads on to the
+/// next, so a short result never stops the list before its end.
 // The family provider type has no public name.
 // ignore: specify_nonobvious_property_types
-final discoverReelsProvider = FutureProvider.autoDispose
-    .family<List<Reel>, String>((ref, query) async {
-      final needle = query.trim().toLowerCase();
-      final all = await ref.watch(reelRepositoryProvider).reels();
-      return <Reel>[
-        for (final reel in all)
+final discoverReelsProvider = AsyncNotifierProvider.autoDispose
+    .family<DiscoverReelsNotifier, PagedState<Reel>, String>(
+      DiscoverReelsNotifier.new,
+    );
+
+class DiscoverReelsNotifier extends PagedNotifier<Reel> {
+  DiscoverReelsNotifier(this.query);
+
+  final String query;
+
+  @override
+  Future<PagedPage<Reel>> fetchPage(String? cursor) async {
+    final needle = query.trim().toLowerCase();
+    final repository = ref.read(reelRepositoryProvider);
+    var next = cursor;
+    while (true) {
+      final page = await repository.reelsPage(cursor: next);
+      final matches = <Reel>[
+        for (final reel in page.items)
           if (reel.caption.toLowerCase().contains(needle) ||
               reel.designer.toLowerCase().contains(needle) ||
               reel.displayName.toLowerCase().contains(needle))
             reel,
       ];
-    });
+      if (matches.isNotEmpty || page.nextCursor == null) {
+        return PagedPage<Reel>(matches, page.nextCursor);
+      }
+      next = page.nextCursor;
+    }
+  }
+
+  @override
+  Object keyOf(Reel item) => item.id;
+}
 
 /// Discover: the Figma `Discover` frames. The search field, the category
 /// chips, the Runways and Events rail over the Looks grid, and the search
 /// results (designers and looks) with their empty, loading and error states.
 /// The search field grows the recent-searches list on focus (D36) and the
-/// scroller pull-refreshes (MI-5, D25).
+/// scroller pull-refreshes (MI-5, D25) and pages: the next page of looks
+/// (or designers, or Reels) opens one screen before the end.
 class ExploreScreen extends ConsumerStatefulWidget {
   const ExploreScreen({super.key});
 
@@ -112,12 +142,14 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _search.dispose();
     _searchFocus.dispose();
     super.dispose();
   }
 
   void _submit(String value) {
+    _debounce?.cancel();
     final query = value.trim();
     setState(() {
       _query = query;
@@ -147,17 +179,38 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     _submit(term);
   }
 
-  /// The search field's clear control or an emptied field.
+  /// How long typing pauses before the results follow it.
+  static const Duration searchDebounce = Duration(milliseconds: 350);
+
+  Timer? _debounce;
+
+  /// Results follow the typing after a short pause (Instagram's search as you
+  /// type); an emptied field or its clear control returns to Discover at once.
+  /// Only a submit adds the term to the recent searches.
   void _onSearchChanged(String text) {
-    if (text.trim().isEmpty && _query.isNotEmpty) {
+    _debounce?.cancel();
+    final term = text.trim();
+    if (term.isEmpty) {
+      if (_query.isNotEmpty) {
+        setState(() {
+          _query = '';
+          _scope = _Scope.top;
+        });
+      }
+      return;
+    }
+    if (term == _query) return;
+    _debounce = Timer(searchDebounce, () {
+      if (!mounted) return;
       setState(() {
-        _query = '';
+        _query = term;
         _scope = _Scope.top;
       });
-    }
+    });
   }
 
   void _clearFilters() {
+    _debounce?.cancel();
     _search.clear();
     setState(() {
       _query = '';
@@ -167,16 +220,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   }
 
   Future<void> _openFilters() async {
-    final posts = ref
-        .read(
-          exploreViewModelProvider(
-            query: _query,
-            category: _filters.categoryFor(searching: _query.isNotEmpty),
-            nearMe: _filters.fitsYou,
-          ),
-        )
-        .value
-        ?.posts;
+    final posts = ref.read(exploreViewModelProvider(_args)).value?.items;
     final cities = <String>{
       for (final post in posts ?? const <Post>[]) ?post.designer.locality,
     }.toList()..sort();
@@ -201,16 +245,32 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     }
   }
 
+  ExploreArgs get _args => ExploreArgs(
+    query: _query,
+    category: _filters.categoryFor(searching: _query.isNotEmpty),
+    nearMe: _filters.fitsYou,
+  );
+
   void _retry() {
     ref
       ..invalidate(exploreViewModelProvider)
+      ..invalidate(exploreDesignersProvider)
       ..invalidate(runwayRailProvider)
       ..invalidate(discoverReelsProvider);
   }
 
-  Future<void> _refresh() => runAction(context, () {
-    _retry();
-    return ref.read(runwayRailProvider.future);
+  /// Pull to refresh: the lists on screen read their first page again and
+  /// the Runways rail reads again.
+  Future<void> _refresh() => runAction(context, () async {
+    final searching = _query.isNotEmpty;
+    await Future.wait<void>(<Future<void>>[
+      ref.read(exploreViewModelProvider(_args).notifier).refresh(),
+      if (searching)
+        ref.read(exploreDesignersProvider(_query).notifier).refresh(),
+      if (searching && _scope == _Scope.reels)
+        ref.read(discoverReelsProvider(_query).notifier).refresh(),
+      ref.refresh(runwayRailProvider.future),
+    ]);
   });
 
   @override
@@ -220,13 +280,37 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     final type = context.appType;
     final searching = _query.isNotEmpty;
     final rail = ref.watch(runwayRailProvider);
-    final explore = ref.watch(
-      exploreViewModelProvider(
-        query: _query,
-        category: _filters.categoryFor(searching: searching),
-        nearMe: _filters.fitsYou,
+    final deleted = ref.watch(deletedPostsProvider);
+    final explore = withoutNotInterestedValue<PagedState<Post>>(
+      withoutBlocked<PagedState<Post>>(
+        ref.watch(exploreViewModelProvider(_args)),
+        ref.watch(blockedAuthorsProvider),
+        (state, blocked) => state.copyWith(
+          items: <Post>[
+            for (final p in state.items)
+              if (!blocked(p.designer.username) && !deleted.contains(p.id)) p,
+          ],
+        ),
+      ),
+      ref.watch(notInterestedPostsProvider),
+      (state, hidden) => state.copyWith(
+        items: withoutNotInterested<Post>(state.items, hidden, (p) => p.id),
       ),
     );
+    final designers = searching
+        ? withoutBlocked<PagedState<DesignerSummary>>(
+            ref.watch(exploreDesignersProvider(_query)),
+            ref.watch(blockedAuthorsProvider),
+            (state, blocked) => state.copyWith(
+              items: <DesignerSummary>[
+                for (final d in state.items)
+                  if (!blocked(d.username)) d,
+              ],
+            ),
+          )
+        : const AsyncData<PagedState<DesignerSummary>>(
+            PagedState<DesignerSummary>(),
+          );
     final showRecent =
         _searchFocus.hasFocus && _recent.isNotEmpty && _search.text.isEmpty;
 
@@ -266,6 +350,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     final inset = _pageInset(context);
     final failed =
         (explore.hasError && !explore.isLoading) ||
+        (designers.hasError && !designers.isLoading) ||
         (rail.hasError && !rail.isLoading);
     final Widget body;
     if (failed) {
@@ -280,19 +365,19 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
           onAction: _retry,
         ),
       );
-    } else if (!explore.hasValue || !rail.hasValue) {
+    } else if (!explore.hasValue || !designers.hasValue || !rail.hasValue) {
       body = const _DiscoverSkeleton();
     } else {
-      body = GradientRefreshSpinner(
+      body = _Results(
+        args: _args,
+        posts: explore.requireValue,
+        designers: designers.requireValue,
+        rail: rail.requireValue,
+        query: _query,
+        filters: _filters,
+        scope: scope,
+        onClear: _clearFilters,
         onRefresh: _refresh,
-        child: _Results(
-          explore: explore.requireValue,
-          rail: rail.requireValue,
-          query: _query,
-          filters: _filters,
-          scope: scope,
-          onClear: _clearFilters,
-        ),
       );
     }
 
@@ -499,46 +584,64 @@ Widget _gridSides(BuildContext context, Widget sliver) => SliverPadding(
   sliver: sliver,
 );
 
+/// Fewer tiles than this on screen keep asking for pages: a filter that cuts
+/// a page down must not leave the list short of a screen.
+const int _fillTiles = 12;
+
+bool _asks<T>(PagedState<T> state) =>
+    state.hasMore && !state.loadingMore && state.loadMoreError == null;
+
 class _Results extends ConsumerWidget {
   const _Results({
-    required this.explore,
+    required this.args,
+    required this.posts,
+    required this.designers,
     required this.rail,
     required this.query,
     required this.filters,
     required this.scope,
     required this.onClear,
+    required this.onRefresh,
   });
 
-  final ExploreResults explore;
+  final ExploreArgs args;
+  final PagedState<Post> posts;
+  final PagedState<DesignerSummary> designers;
   final List<RunwayCard> rail;
   final String query;
   final ExploreFilters filters;
   final _Scope scope;
   final VoidCallback onClear;
+  final Future<void> Function() onRefresh;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final searching = query.isNotEmpty;
-    final posts = filters.apply(
-      explore.posts,
+    final shown = filters.apply(
+      posts.items,
       rates: ref.watch(fxRatesProvider).value,
     );
+    final postsList = ref.read(exploreViewModelProvider(args).notifier);
+    final designersList = searching
+        ? ref.read(exploreDesignersProvider(query).notifier)
+        : null;
 
-    // Top-edge overscroll drives the MI-5 spinner on both platforms.
-    const physics = EdgeResistPhysics(parent: AlwaysScrollableScrollPhysics());
-    final inset = appScrollPadding(context, EdgeInsets.zero);
-
-    Widget scroll(List<Widget> slivers) => CustomScrollView(
-      physics: physics,
-      slivers: <Widget>[
-        SliverPadding(
+    // Top-edge overscroll drives the platform's pull to refresh; the next
+    // page is asked for one screen before the end.
+    Widget scroll(List<Widget> slivers, {VoidCallback? onNearEnd}) =>
+        AppRefreshScrollView(
           padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
-        ),
-        ...slivers,
-        SliverPadding(padding: inset),
-      ],
-    );
+          onRefresh: onRefresh,
+          onNearEnd: onNearEnd,
+          slivers: slivers,
+        );
+
+    /// A page of looks that a filter cut to nothing reads on until one shows.
+    void fill(PagedState<Object?> state, int visible, VoidCallback ask) {
+      if (visible >= _fillTiles || !_asks(state)) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) => ask());
+    }
 
     Widget empty() => _Centered(
       child: StateMessage(
@@ -565,15 +668,32 @@ class _Results extends ConsumerWidget {
           ),
         );
 
+    /// The looks grid and the foot of its paging.
+    List<Widget> looks() => <Widget>[
+      _grid(context, shown),
+      _gridSides(
+        context,
+        PagedFooter<Post>(
+          state: posts,
+          onRetry: () => unawaited(postsList.retry()),
+          skeleton: const Skeleton(kind: SkeletonKind.tile),
+          gridDelegate: photoGridDelegate(columns: _columnsOf(context)),
+          skeletonCount: _columnsOf(context),
+        ),
+      ),
+    ];
+    void askLooks() => unawaited(postsList.loadMore());
+
     if (!searching) {
-      if (posts.isEmpty) return empty();
+      fill(posts, shown.length, askLooks);
+      if (shown.isEmpty && !posts.hasMore) return empty();
       // A narrowed grid is the page: the filtered looks sit right under the
       // chips, not under the browse sections they do not filter.
       if (filters.narrowed) {
         return scroll(<Widget>[
           head(l10n.discoverLooksTitle),
-          _grid(context, posts),
-        ]);
+          ...looks(),
+        ], onNearEnd: _asks(posts) ? askLooks : null);
       }
       final near = ref.watch(suggestedDesignersProvider).value;
       final nearYou = near == null || near.isEmpty
@@ -610,60 +730,94 @@ class _Results extends ConsumerWidget {
         head(
           filters.fitsYou ? l10n.discoverLooksForYou : l10n.discoverLooksTitle,
         ),
-        _grid(context, posts),
-      ]);
+        ...looks(),
+      ], onNearEnd: _asks(posts) ? askLooks : null);
     }
 
-    final designers = explore.designers;
     switch (scope) {
       case _Scope.top:
-        if (posts.isEmpty && designers.isEmpty) return empty();
+        fill(posts, shown.length, askLooks);
+        if (shown.isEmpty &&
+            designers.items.isEmpty &&
+            !posts.hasMore &&
+            !designers.hasMore) {
+          return empty();
+        }
         return scroll(<Widget>[
-          if (designers.isNotEmpty) ...<Widget>[
+          if (designers.items.isNotEmpty) ...<Widget>[
             head(l10n.discoverDesignersTitle),
-            _designerList(context, designers.take(3).toList()),
+            _designerList(context, designers.items.take(3).toList()),
           ],
-          if (posts.isNotEmpty) ...<Widget>[
+          if (shown.isNotEmpty || posts.hasMore) ...<Widget>[
             head(l10n.discoverLooksTitle),
-            _grid(context, posts),
+            ...looks(),
           ],
-        ]);
+        ], onNearEnd: _asks(posts) ? askLooks : null);
       case _Scope.looks:
-        if (posts.isEmpty) return empty();
+        fill(posts, shown.length, askLooks);
+        if (shown.isEmpty && !posts.hasMore) return empty();
         return scroll(<Widget>[
           head(l10n.discoverLooksTitle),
-          _grid(context, posts),
-        ]);
+          ...looks(),
+        ], onNearEnd: _asks(posts) ? askLooks : null);
       case _Scope.designers:
-        if (designers.isEmpty) return empty();
-        return scroll(<Widget>[
-          head(l10n.discoverDesignersTitle),
-          _designerList(context, designers),
-        ]);
+        if (designers.items.isEmpty && !designers.hasMore) return empty();
+        return scroll(
+          <Widget>[
+            head(l10n.discoverDesignersTitle),
+            _designerList(context, designers.items),
+            PagedFooter<DesignerSummary>(
+              state: designers,
+              onRetry: () => unawaited(designersList!.retry()),
+              skeleton: _designerSkeletons(context),
+            ),
+          ],
+          onNearEnd: _asks(designers)
+              ? () => unawaited(designersList!.loadMore())
+              : null,
+        );
       case _Scope.reels:
+        final reelsList = ref.read(discoverReelsProvider(query).notifier);
         final reels = ref.watch(discoverReelsProvider(query));
         return switch (reels) {
-          AsyncValue(:final value?) when value.isEmpty => empty(),
-          AsyncValue(:final value?) => scroll(<Widget>[
-            head(l10n.discoverReelsTitle),
-            _gridSides(
-              context,
-              SliverGrid(
-                gridDelegate: photoGridDelegate(columns: _columnsOf(context)),
-                delegate: SliverChildBuilderDelegate(
-                  childCount: value.length,
-                  (context, index) => ReelGridTile(
-                    image: seedMediaImage(value[index].posterAsset),
-                    semanticLabel: value[index].caption,
-                    views: formatCount(value[index].views),
-                    onPressed: () => unawaited(
-                      context.push<void>(reelLocation(value[index].id)),
+          AsyncValue(:final value?)
+              when value.items.isEmpty && !value.hasMore =>
+            empty(),
+          AsyncValue(:final value?) => scroll(
+            <Widget>[
+              head(l10n.discoverReelsTitle),
+              _gridSides(
+                context,
+                SliverGrid(
+                  gridDelegate: photoGridDelegate(columns: _columnsOf(context)),
+                  delegate: SliverChildBuilderDelegate(
+                    childCount: value.items.length,
+                    (context, index) => ReelGridTile(
+                      image: seedMediaImage(value.items[index].posterAsset),
+                      semanticLabel: value.items[index].caption,
+                      views: formatCount(value.items[index].views),
+                      onPressed: () => unawaited(
+                        context.push<void>(reelLocation(value.items[index].id)),
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-          ]),
+              _gridSides(
+                context,
+                PagedFooter<Reel>(
+                  state: value,
+                  onRetry: () => unawaited(reelsList.retry()),
+                  skeleton: const Skeleton(kind: SkeletonKind.tile),
+                  gridDelegate: photoGridDelegate(columns: _columnsOf(context)),
+                  skeletonCount: _columnsOf(context),
+                ),
+              ),
+            ],
+            onNearEnd: _asks(value)
+                ? () => unawaited(reelsList.loadMore())
+                : null,
+          ),
           AsyncError() => _Centered(
             child: StateMessage(
               kind: StateMessageKind.error,
@@ -731,15 +885,7 @@ class _Results extends ConsumerWidget {
       );
     }
     final inset = _pageInset(context);
-    final content = MediaQuery.sizeOf(context).width - 2 * inset;
-    // Larger text needs wider rows: the narrowest grows with it.
-    final least = MediaQuery.textScalerOf(context).scale(_designerMinWidth);
-    final columns =
-        ((content + AppSpaceTokens.s8) / (least + AppSpaceTokens.s8))
-            .floor()
-            .clamp(1, 4);
-    final cell = ((content - (columns - 1) * AppSpaceTokens.s8) / columns)
-        .floorToDouble();
+    final (:columns, :cell) = _designerColumns(context);
     return SliverPadding(
       padding: EdgeInsets.symmetric(horizontal: inset),
       sliver: SliverToBoxAdapter(
@@ -753,6 +899,42 @@ class _Results extends ConsumerWidget {
               ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// The columns of designer results on a medium or expanded window and the
+  /// width of one.
+  ({int columns, double cell}) _designerColumns(BuildContext context) {
+    final content = MediaQuery.sizeOf(context).width - 2 * _pageInset(context);
+    // Larger text needs wider rows: the narrowest grows with it.
+    final least = MediaQuery.textScalerOf(context).scale(_designerMinWidth);
+    final columns =
+        ((content + AppSpaceTokens.s8) / (least + AppSpaceTokens.s8))
+            .floor()
+            .clamp(1, 4);
+    final cell = ((content - (columns - 1) * AppSpaceTokens.s8) / columns)
+        .floorToDouble();
+    return (columns: columns, cell: cell);
+  }
+
+  /// The designer rows loading under the list, in its own columns.
+  Widget _designerSkeletons(BuildContext context) {
+    if (context.windowClass.isCompact) {
+      return Padding(
+        padding: EdgeInsets.symmetric(horizontal: _pageInset(context)),
+        child: const PersonRowSkeleton(),
+      );
+    }
+    final (:columns, :cell) = _designerColumns(context);
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: _pageInset(context)),
+      child: Wrap(
+        spacing: AppSpaceTokens.s8,
+        children: <Widget>[
+          for (var i = 0; i < columns; i++)
+            SizedBox(width: cell, child: const PersonRowSkeleton()),
+        ],
       ),
     );
   }

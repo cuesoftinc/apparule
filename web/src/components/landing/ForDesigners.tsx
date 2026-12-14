@@ -33,7 +33,7 @@ export function ForDesigners() {
       labelledBy="designers-heading"
     >
       <div className="grid gap-8 min-[744px]:gap-10 lg:grid-cols-[400px_minmax(0,1fr)]">
-        <div className="flex flex-col items-start gap-6 lg:self-start">
+        <div className="flex flex-col items-start gap-6">
           <SectionHeader {...copy} titleId="designers-heading" />
           <Reveal className="max-lg:w-full min-[744px]:max-lg:w-auto">
             <LandingButton
@@ -43,18 +43,22 @@ export function ForDesigners() {
               {cta}
             </LandingButton>
           </Reveal>
-          <ul className="m-0 flex w-full list-none gap-4 p-0">
-            {DESIGNER_PHONES.map((clip, index) => (
+          {/* centred under the copy on phones and tablets; on desktop the pair fills the room left under the
+              button, as tall as it allows (size containment: the feature column sets the row's height), so
+              the phones' bottom edge meets the promoted-posts card's bottom edge (owner, 13 Dec 2026) */}
+          <ul className="m-0 flex w-full list-none justify-center gap-4 p-0 lg:min-h-[280px] lg:flex-1 lg:items-end lg:justify-start lg:[container-type:size]">
+            {DESIGNER_PHONES.map((clip) => (
               <Reveal
                 as="li"
                 key={clip.alt}
                 from="fan"
                 plain={false}
-                className="w-[45%] max-w-[183px]"
+                className="w-[45%] max-w-[183px] lg:w-[min(45%,183px,calc(100cqh*411/869))]"
               >
                 <LivePhone
                   clip={clip}
-                  index={index}
+                  // one float for the pair: both phones rise and fall together, so their edges stay level
+                  index={0}
                   sizes="(min-width: 744px) 183px, 162px"
                   group="designers"
                 />

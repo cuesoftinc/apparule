@@ -1,14 +1,22 @@
+import 'package:apparule/src/core/ui/accuracy_disclaimer.dart';
 import 'package:apparule/src/core/ui/body_viewer.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/measurement_row.dart';
+import 'package:apparule/src/core/ui/tab_bar.dart';
+import 'package:apparule/src/core/ui/value_pill.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/body/data/portrait_repository_fake.dart';
+import 'package:apparule/src/features/body/domain/body_profile.dart';
 import 'package:apparule/src/features/body/presentation/body_3d.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_screen.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository_fake.dart';
 import 'package:apparule/src/features/measurements/presentation/guide_screen.dart';
+import 'package:apparule/src/features/measurements/presentation/measure_body_panel.dart';
 import 'package:apparule/src/features/measurements/presentation/measure_nudge.dart';
+import 'package:apparule/src/features/measurements/presentation/measure_rings.dart';
 import 'package:apparule/src/features/measurements/presentation/measure_tab_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/measure_when_needed.dart';
+import 'package:apparule/src/features/tryon/presentation/try_on_photo.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -17,17 +25,23 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../../../helpers/boot_app.dart';
+import '../../../../helpers/icon_action.dart';
+import '../../../../helpers/load_fonts.dart';
 
 /// R6, R7 and R13: the Measure tab, measuring when needed and the Home nudge.
 void main() {
+  setUpAll(loadAppFonts);
+
   Future<void> boot(
     WidgetTester tester, {
     bool empty = false,
     String route = '/measure',
     bool settle = true,
     List<Override> overrides = const <Override>[],
+    PortraitRepositoryFake? portrait,
+    BodyViewerSurfaceBuilder? surface,
   }) async {
-    tester.view.physicalSize = const Size(400, 1900);
+    tester.view.physicalSize = const Size(393, 852);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     await pumpBootedApp(
@@ -37,13 +51,15 @@ void main() {
       authRepository: AuthRepositoryFake(
         initialSession: AuthRepositoryFake.seedSession,
       ),
-      portraitRepository: PortraitRepositoryFake()..renderUnavailable = true,
+      portraitRepository:
+          portrait ?? (PortraitRepositoryFake()..renderUnavailable = true),
       measurementRepository: empty
           ? MeasurementRepositoryFake(bundle: _EmptyAssetBundle())
           : null,
       overrides: <Override>[
         measureBodySurfaceProvider.overrideWithValue(
-          (context, spec) => const SizedBox.expand(key: Key('surface')),
+          surface ??
+              (context, spec) => const SizedBox.expand(key: Key('surface')),
         ),
         ...overrides,
       ],
@@ -56,123 +72,245 @@ void main() {
     }
   }
 
-  Future<void> pullUp(WidgetTester tester) async {
-    await tester.drag(find.text('Your Measurements'), const Offset(0, -1400));
+  Future<void> dragSheet(WidgetTester tester, double dy) async {
+    await tester.drag(find.text('Your Measurements'), Offset(0, dy));
     await tester.pumpAndSettle();
   }
 
-  Future<void> reveal(WidgetTester tester, String text) =>
-      tester.scrollUntilVisible(
-        find.text(text),
-        200,
-        scrollable: find.descendant(
-          of: find.byType(DraggableScrollableSheet),
-          matching: find.byType(Scrollable),
-        ),
-      );
+  Finder ring(String name) => find.bySemanticsLabel(RegExp('^$name \\d'));
 
   group('the Measure tab', () {
-    testWidgets('shows measurements, the actions, the body slot and history', (
+    testWidgets('rests at the peek: the key figures and Measure Again', (
       tester,
     ) async {
       await boot(tester);
 
       expect(find.byType(MeasureTabScreen), findsOneWidget);
       expect(find.text('Your Measurements'), findsOneWidget);
-      expect(find.text('Measure Again'), findsOneWidget);
-      expect(find.text('Share'), findsOneWidget);
-      // The two actions are one compact row of standard-height buttons.
-      final again = tester.getRect(find.text('Measure Again'));
-      final share = tester.getRect(find.text('Share'));
-      expect((again.center.dy - share.center.dy).abs(), lessThan(1));
-      await pullUp(tester);
-      await reveal(tester, 'Copy Measurements');
-      expect(find.text('Copy Measurements'), findsOneWidget);
-      expect(find.text('Shoulder'), findsOneWidget);
+      for (final key in <String>['Bust', 'Waist', 'Hip']) {
+        expect(find.byKey(Key('measure-key-$key')), findsOneWidget);
+      }
+      expect(find.text('38.0 in'), findsOneWidget);
+      // The rows and the filters wait for the half stop.
+      expect(find.byType(AppMeasurementRow), findsNothing);
+      expect(find.text('Needs Check 1'), findsNothing);
 
-      await reveal(tester, 'History');
-      expect(find.text('History'), findsOneWidget);
-    });
-
-    testWidgets('the cm and in toggle changes the values', (tester) async {
-      await boot(tester);
-      await pullUp(tester);
-      await tester.tap(find.text('cm').first);
-      await tester.pumpAndSettle();
-      expect(find.textContaining('42.5'), findsWidgets);
-    });
-
-    testWidgets('Copy Measurements puts the paste text on the clipboard', (
-      tester,
-    ) async {
-      String? copied;
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.platform,
-        (call) async {
-          if (call.method == 'Clipboard.setData') {
-            copied =
-                (call.arguments as Map<Object?, Object?>)['text']! as String;
-          }
-          return null;
-        },
-      );
-      addTearDown(
-        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-          SystemChannels.platform,
-          null,
-        ),
-      );
-      await boot(tester);
-      await pullUp(tester);
-      await reveal(tester, 'Copy Measurements');
-      await tester.tap(find.text('Copy Measurements'));
-      await tester.pumpAndSettle();
-      expect(copied, contains('Template:'));
-      expect(copied, contains('Shoulder:'));
-    });
-
-    testWidgets('Measure Again opens the capture options', (tester) async {
-      await boot(tester);
       await tester.tap(find.text('Measure Again'));
       await tester.pumpAndSettle();
       expect(find.text('Enter manually'), findsOneWidget);
     });
 
-    testWidgets('the 3D body slot takes the widget the body lane provides', (
+    testWidgets('the sheet goes peek, half and full, and the full header '
+        'stays pinned while only the rows scroll', (tester) async {
+      await boot(tester);
+      final peekTop = tester.getTopLeft(find.text('Your Measurements')).dy;
+
+      await dragSheet(tester, -230);
+      expect(find.text('Needs Check 1'), findsOneWidget);
+      expect(find.text('Shoulder'), findsOneWidget);
+      final halfTop = tester.getTopLeft(find.text('Your Measurements')).dy;
+      expect(halfTop, lessThan(peekTop));
+
+      await dragSheet(tester, -900);
+      final fullTop = tester.getTopLeft(find.text('Your Measurements')).dy;
+      expect(fullTop, lessThan(halfTop));
+      final scroll = find.descendant(
+        of: find.byType(DraggableScrollableSheet),
+        matching: find.byType(CustomScrollView),
+      );
+      final unit = tester.getTopLeft(find.text('cm').first);
+      await tester.drag(scroll, const Offset(0, -300));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(find.text('Your Measurements')).dy, fullTop);
+      expect(tester.getTopLeft(find.text('cm').first), unit);
+      expect(
+        tester.widget<CustomScrollView>(scroll).controller!.offset,
+        greaterThan(0),
+      );
+
+      // The first pull returns the rows to the top; the second lowers it.
+      await dragSheet(tester, 1400);
+      await dragSheet(tester, 1400);
+      expect(find.text('Needs Check 1'), findsNothing);
+    });
+
+    testWidgets('the rows are grouped head to toe, and the last rests above '
+        'the tab bar', (tester) async {
+      await boot(tester);
+      await dragSheet(tester, -1400);
+      expect(find.text('Upper Body'), findsOneWidget);
+      final scroll = find.descendant(
+        of: find.byType(DraggableScrollableSheet),
+        matching: find.byType(CustomScrollView),
+      );
+      await tester.drag(scroll, const Offset(0, -9000));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(find.byType(AccuracyDisclaimer)).bottom,
+        lessThanOrEqualTo(tester.getRect(find.byType(AppTabBar)).top),
+      );
+    });
+
+    testWidgets('a row opens in place and lights its ring, a second tap '
+        'closes it', (tester) async {
+      await boot(tester);
+      await dragSheet(tester, -230);
+      expect(find.byType(AppMeasurementDetail), findsNothing);
+
+      await tester.tap(find.text('Bust'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AppMeasurementDetail), findsOneWidget);
+      expect(
+        tester.widget<AppValuePill>(find.byType(AppValuePill)).selected,
+        isTrue,
+      );
+      expect(find.text('Edit'), findsOneWidget);
+      expect(find.text('How to Measure'), findsOneWidget);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AppMeasurementDetail),
+          matching: find.text('Bust'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(AppMeasurementDetail), findsNothing);
+      expect(find.byType(AppValuePill), findsNothing);
+    });
+
+    testWidgets('a needs-check row says so; Edit opens the edit sheet', (
       tester,
     ) async {
+      await boot(tester);
+      await dragSheet(tester, -1400);
+      await tester.tap(find.text('Needs Check 1'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(AppMeasurementRow).first);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Needs a check.'), findsOneWidget);
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Edit '), findsWidgets);
+    });
+
+    testWidgets('a ring picks its row and raises the sheet to show it', (
+      tester,
+    ) async {
+      await boot(tester);
+      expect(find.byType(AppMeasurementDetail), findsNothing);
+
+      await tester.tap(ring('Waist'));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(AppMeasurementDetail),
+          matching: find.text('Waist'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Needs Check 1'), findsOneWidget);
+    });
+
+    testWidgets('Photo swaps the front, side and back renders; a missing '
+        'one is off', (tester) async {
       await boot(
         tester,
+        portrait: PortraitRepositoryFake(),
         overrides: <Override>[
-          measureBodySlotProvider.overrideWithValue(
-            (context) => const SizedBox(key: Key('body-slot'), height: 40),
+          measureRendersProvider.overrideWith(
+            (ref) async => const BodyRenders(side: '/side.png'),
           ),
         ],
       );
-      expect(find.byKey(const Key('body-slot')), findsOneWidget);
+      String? shown() =>
+          tester.widget<TryOnPhotoStage>(find.byType(TryOnPhotoStage)).imageUrl;
+      final front = shown();
+      expect(front, isNot('/side.png'));
+
+      await tester.tap(find.text('Side'));
+      await tester.pumpAndSettle();
+      expect(shown(), '/side.png');
+      expect(find.byType(MeasureRings), findsNothing);
+
+      await tester.tap(find.text('Back'));
+      await tester.pumpAndSettle();
+      expect(shown(), '/side.png');
+
+      await tester.tap(find.text('Front'));
+      await tester.pumpAndSettle();
+      expect(shown(), front);
     });
 
-    testWidgets('mounts your own 3D body, phone-width on a phone', (
-      tester,
-    ) async {
+    testWidgets('3D aims the camera from Front, Side and Back, and Reset '
+        'frames it again', (tester) async {
+      final specs = <BodyViewerSurfaceSpec>[];
       await boot(
         tester,
+        portrait: PortraitRepositoryFake(),
+        surface: (context, spec) {
+          specs.add(spec);
+          return const SizedBox.expand(key: Key('surface'));
+        },
       );
+      await tester.tap(find.text('3D'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Side'));
+      await tester.pumpAndSettle();
+      expect(specs.last.angle, BodyViewAngle.side);
+      await tester.tap(find.text('Back'));
+      await tester.pumpAndSettle();
+      expect(specs.last.angle, BodyViewAngle.back);
+
+      await tester.tap(iconAction('Reset View'));
+      await tester.pumpAndSettle();
+      expect(specs.last.angle, BodyViewAngle.front);
+      expect(specs.last.resetCount, 1);
+    });
+
+    testWidgets('the cm and in toggle changes the values', (tester) async {
+      await boot(tester);
+      await dragSheet(tester, -230);
+      await tester.tap(find.text('cm').first);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('42.5'), findsWidgets);
+    });
+
+    testWidgets('More has Copy Measurements and History', (tester) async {
+      await boot(tester);
+      await tester.tap(iconAction('More'));
+      await tester.pumpAndSettle();
+      expect(find.text('Copy Measurements'), findsOneWidget);
+      expect(find.text('History'), findsOneWidget);
+    });
+
+    testWidgets('mounts your own 3D body in the stage', (tester) async {
+      await boot(tester, portrait: PortraitRepositoryFake());
+      await tester.tap(find.text('3D'));
+      await tester.pumpAndSettle();
       expect(find.byType(Body3D), findsOneWidget);
       expect(find.byKey(const Key('surface')), findsOneWidget);
-      // the body fills the room between the header and the peeking sheet.
       expect(
         tester.getSize(find.byType(BodyViewer3D)).height,
-        greaterThan(300),
+        greaterThan(200),
       );
     });
 
-    testWidgets('with no measurements it is the empty state with a CTA', (
+    testWidgets('with no measurements it is the empty state with Measure '
+        'Now', (tester) async {
+      await boot(tester, empty: true);
+      expect(find.byType(EmptyState), findsOneWidget);
+      expect(find.text('Measure Now'), findsOneWidget);
+      expect(find.text('Your Measurements'), findsNothing);
+    });
+
+    testWidgets('the first scan opens "Take Your Measurements", not Retake', (
       tester,
     ) async {
       await boot(tester, empty: true);
-      expect(find.byType(EmptyState), findsOneWidget);
-      expect(find.text('Measure Again'), findsNothing);
+      await tester.tap(find.text('Measure Now'));
+      await tester.pumpAndSettle();
+      expect(find.text('Take Your Measurements'), findsOneWidget);
+      expect(find.text('Retake Your Measurements'), findsNothing);
     });
   });
 

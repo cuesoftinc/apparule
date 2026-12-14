@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { CommissionRequest } from "@/models";
-import { fixtureOrder } from "@/components/ui/fixtures";
+import { fixtureOrder, noMorePages } from "@/components/ui/fixtures";
 
 const useOrdersMock = vi.fn();
 const push = vi.fn();
@@ -50,6 +50,7 @@ function show(
     loading: state.loading ?? false,
     error: state.error ?? null,
     reload,
+    more: noMorePages,
   });
   render(
     <OrdersFrame>
@@ -91,6 +92,24 @@ describe("OrdersFrame", () => {
     await userEvent.click(screen.getByRole("tab", { name: "As Designer" }));
     expect(useOrdersMock).toHaveBeenLastCalledWith("designer");
     expect(screen.getByText(/Customer · kiki.adeyemi/)).toBeInTheDocument();
+  });
+
+  it("a designer lands on the requests that come to them", () => {
+    designerEnabled = true;
+    show([order("1")]);
+    expect(useOrdersMock).toHaveBeenLastCalledWith("designer");
+    expect(
+      screen.getByRole("tab", { name: "As Designer", selected: true }),
+    ).toBeInTheDocument();
+  });
+
+  it("a designer with nothing waiting lands on their own orders", () => {
+    designerEnabled = true;
+    show([]);
+    expect(useOrdersMock).toHaveBeenLastCalledWith("customer");
+    expect(
+      screen.getByRole("tab", { name: "As Customer", selected: true }),
+    ).toBeInTheDocument();
   });
 
   it("filter chips narrow the list", async () => {

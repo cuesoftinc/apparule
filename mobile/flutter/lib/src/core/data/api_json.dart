@@ -57,8 +57,8 @@ List<Map<String, dynamic>> listOf(Object? value) => <Map<String, dynamic>>[
       if (item is Map<String, dynamic>) item,
 ];
 
-/// Parses an RFC 3339 timestamp field.
-DateTime timeOf(Object? value) => DateTime.parse(value! as String);
+/// Parses an RFC 3339 timestamp field into the viewer's local time zone.
+DateTime timeOf(Object? value) => DateTime.parse(value! as String).toLocal();
 
 /// One page of a cursor-paged list: its items and the cursor of the next page
 /// (null on the last).

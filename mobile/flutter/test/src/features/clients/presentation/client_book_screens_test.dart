@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/features/clients/data/client_book_repository.dart';
 import 'package:apparule/src/features/clients/data/client_book_repository_fake.dart';
@@ -11,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../helpers/icon_action.dart';
 import '../../../../helpers/pump_app.dart';
 
 const SignedInViewer _designer = SignedInViewer(
@@ -118,13 +120,29 @@ void main() {
       await tester.tap(find.text('Add Client').last);
       await tester.pumpAndSettle();
       expect(find.text('Add the client’s name'), findsOneWidget);
-      expect(await book.clients(), hasLength(5));
+      expect((await book.clientsPage()).items, hasLength(5));
     });
   });
 
   group('one client', () {
     Future<String> idOf(ClientBookRepository book, String name) async =>
-        (await book.clients(query: name)).single.id;
+        (await book.clientsPage(query: name)).items.single.id;
+
+    testWidgets('a client that cannot be found shows the not-found state', (
+      tester,
+    ) async {
+      await tester.pumpApp(
+        _routed(const ClientScreen(clientId: 'nobody')),
+        signedInViewer: _designer,
+        clientBookRepository: ClientBookRepositoryFake(),
+        reducedMotion: true,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(NotFoundState), findsOneWidget);
+      expect(find.text('This client isn’t available'), findsOneWidget);
+      expect(find.text('Back to Clients'), findsOneWidget);
+      expect(find.text('Retry'), findsNothing);
+    });
 
     testWidgets('shows their measurements and the Swaves actions', (
       tester,
@@ -139,8 +157,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Waist'), findsOneWidget);
       expect(find.text('29.3 in'), findsOneWidget);
-      expect(find.text('Copy Measurements'), findsOneWidget);
-      expect(find.text('Measure Again'), findsOneWidget);
+      // The actions end the list, below the rows and the history.
+      await tester.scrollUntilVisible(
+        iconAction('Copy Measurements'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(iconAction('Copy Measurements'), findsOneWidget);
+      expect(iconAction('Measure Again'), findsOneWidget);
     });
 
     testWidgets('cm shows the values in centimetres', (tester) async {
@@ -168,8 +192,13 @@ void main() {
         reducedMotion: true,
       );
       await tester.pumpAndSettle();
-      expect(find.text('Take Measurements'), findsOneWidget);
-      expect(find.text('Copy Measurements'), findsNothing);
+      await tester.scrollUntilVisible(
+        iconAction('Take Measurements'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(iconAction('Take Measurements'), findsOneWidget);
+      expect(iconAction('Copy Measurements'), findsNothing);
     });
 
     testWidgets('loading draws skeletons before the client', (tester) async {
@@ -206,7 +235,9 @@ void main() {
       await tester.tap(find.text('Stop Sharing').first);
       await tester.pumpAndSettle();
       expect(
-        (await book.myShares()).where((s) => s.status == ShareStatus.active),
+        (await book.mySharesPage()).items.where(
+          (s) => s.status == ShareStatus.active,
+        ),
         hasLength(1),
       );
     });
@@ -223,7 +254,9 @@ void main() {
       await tester.tap(find.text('Decline'));
       await tester.pumpAndSettle();
       expect(
-        (await book.myShares()).any((s) => s.status == ShareStatus.declined),
+        (await book.mySharesPage()).items.any(
+          (s) => s.status == ShareStatus.declined,
+        ),
         isTrue,
       );
     });

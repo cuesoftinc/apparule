@@ -355,10 +355,26 @@ describe("OrderDetailPane", () => {
 
   it("no access explains who can see an order and leads back", async () => {
     show(orderApi(null, { error: "nope", noAccess: true }));
-    expect(screen.getByText("You can't view this order")).toBeInTheDocument();
+    expect(screen.getByText("You can’t view this order")).toBeInTheDocument();
     expect(
       screen.getByText("Only the buyer and the designer can see an order."),
     ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Back to Orders" }),
+    );
+    expect(push).toHaveBeenCalledWith("/dashboard/orders");
+  });
+
+  it("a missing order says it is not available and leads back", async () => {
+    show(orderApi(null, { error: "nope", notFound: true }));
+    expect(screen.getByTestId("order-pane-not-found")).toBeInTheDocument();
+    expect(screen.getByText("This order isn’t available")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "It may have been removed, or you may not have access to it.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("You can’t view this order")).toBeNull();
     await userEvent.click(
       screen.getByRole("button", { name: "Back to Orders" }),
     );
@@ -410,5 +426,41 @@ describe("OrderDetailPane", () => {
     expect(
       screen.queryByRole("button", { name: "Request Refund" }),
     ).not.toBeInTheDocument();
+  });
+  it("shows the due date with the days left, to the designer and the shopper", () => {
+    const due = new Date();
+    due.setDate(due.getDate() + 15);
+    const dueAt = `${due.getFullYear()}-${String(due.getMonth() + 1).padStart(2, "0")}-${String(due.getDate()).padStart(2, "0")}T00:00:00Z`;
+    show(orderApi(orderAt("paid", { due_at: dueAt })));
+    expect(screen.getByTestId("order-due")).toHaveTextContent(
+      /^Due \d+ \w+15 days left$/,
+    );
+  });
+
+  it("an order with no due date shows no due row", () => {
+    show(orderApi(orderAt("paid", { due_at: null })));
+    expect(screen.queryByTestId("order-due")).not.toBeInTheDocument();
+  });
+
+  it("shows the tracking number the designer typed when shipping", () => {
+    show(orderApi(orderAt("shipped", { tracking: "E2E-TEST-0001" })));
+    expect(screen.getByTestId("order-tracking")).toHaveTextContent(
+      "E2E-TEST-0001",
+    );
+  });
+
+  it("links to the order details with a visible row", () => {
+    show(orderApi(orderAt("requested")));
+    expect(screen.getByRole("link", { name: "Order Details" })).toHaveAttribute(
+      "href",
+      "/dashboard/orders/req-1/details",
+    );
+  });
+
+  it("a requested order offers Message to both sides", () => {
+    show(orderApi(orderAt("requested")));
+    expect(
+      screen.getByRole("button", { name: "Message Designer" }),
+    ).toBeInTheDocument();
   });
 });

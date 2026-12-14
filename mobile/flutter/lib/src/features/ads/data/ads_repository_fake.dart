@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/sample/sample_world.dart';
 import 'package:apparule/src/core/ui/audience_selector.dart' show AdAudience;
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
@@ -9,7 +10,16 @@ import 'package:apparule/src/features/ads/domain/campaign.dart';
 /// 2,000 minor units of 100 (₦2,000); the creative check rejects a headline
 /// that is empty.
 class AdsRepositoryFake implements AdsRepository {
-  AdsRepositoryFake({String viewer = 'maisonadaora'}) : _viewerName = viewer {
+  /// With [apple], the fake sells like the iOS build: USD only, paid with the
+  /// App Store tiers (the Settings of an iOS dev run).
+  ///
+  /// [credit] is the promotion credit the account holds, by currency.
+  AdsRepositoryFake({
+    String viewer = 'maisonadaora',
+    this.apple = false,
+    Map<String, int> credit = const <String, int>{},
+  }) : _viewerName = viewer,
+       _credit = <String, int>{...credit} {
     for (final c in sampleCampaigns) {
       _all.add(
         Campaign(
@@ -37,9 +47,53 @@ class AdsRepositoryFake implements AdsRepository {
   }
 
   final String _viewerName;
+  final bool apple;
+
+  /// The promotion credit by currency, and what each payment started counts on.
+  final Map<String, int> _credit;
+  final Map<String, int> _creditOn = <String, int>{};
   final List<Campaign> _all = <Campaign>[];
 
   static const int minimumMinor = 200000;
+
+  /// The smallest USD budget the App Store sells ([appleTiers]).
+  static const int appleMinimumMinor = 1200;
+
+  /// The tiers of `api/common/internal/iap/tiers.json` (a test pins them).
+  static const List<IapTier> appleTiers = <IapTier>[
+    IapTier(
+      tier: 1,
+      productId: 'io.cuesoft.apparule.promo.tier1',
+      budgetMinor: 1500,
+    ),
+    IapTier(
+      tier: 2,
+      productId: 'io.cuesoft.apparule.promo.tier2',
+      budgetMinor: 2500,
+    ),
+    IapTier(
+      tier: 3,
+      productId: 'io.cuesoft.apparule.promo.tier3',
+      budgetMinor: 5000,
+    ),
+    IapTier(
+      tier: 4,
+      productId: 'io.cuesoft.apparule.promo.tier4',
+      budgetMinor: 10000,
+    ),
+    IapTier(
+      tier: 5,
+      productId: 'io.cuesoft.apparule.promo.tier5',
+      budgetMinor: 25000,
+    ),
+    IapTier(
+      tier: 6,
+      productId: 'io.cuesoft.apparule.promo.tier6',
+      budgetMinor: 50000,
+    ),
+  ];
+
+  int get _minimum => apple ? appleMinimumMinor : minimumMinor;
 
   Iterable<Campaign> get _mine => _all.where((c) => c.owner == _viewerName);
 
@@ -49,6 +103,12 @@ class AdsRepositoryFake implements AdsRepository {
         for (final c in _mine)
           if (status == null || c.status == status) c,
       ]..sort((a, b) => b.paidAt.compareTo(a.paidAt));
+
+  @override
+  Future<PagedPage<Campaign>> campaignsPage({
+    CampaignStatus? status,
+    String? cursor,
+  }) async => pageOfList(await campaigns(status: status), cursor);
 
   @override
   Future<Campaign> campaign(String id) async =>
@@ -76,18 +136,18 @@ class AdsRepositoryFake implements AdsRepository {
     AudienceDraft audience = const AudienceDraft(),
     DateTime? startsAt,
   }) async {
-    final below = budgetMinor < minimumMinor;
+    final below = budgetMinor < _minimum;
     final reach = (budgetMinor / 100 * 0.16 * (days / 7)).round();
     final impressions = (budgetMinor * 1000 / _cpmMinor).round();
     return Estimate(
       reachLow: below ? 0 : (reach * 0.6).round(),
       reachHigh: below ? 0 : reach,
       belowMinimum: below,
-      minimumMinor: minimumMinor,
+      minimumMinor: _minimum,
       impressionsLow: below ? 0 : (impressions * 0.75).round(),
       impressionsHigh: below ? 0 : (impressions * 1.25).round(),
       cpmMinor: _cpmMinor,
-      vat: _vatOf(budgetMinor),
+      vat: apple ? AdVat.none : _vatOf(budgetMinor),
     );
   }
 
@@ -110,6 +170,17 @@ class AdsRepositoryFake implements AdsRepository {
   /// `currency_unsupported` refusal for one ads are not sold in.
   @override
   Future<RateCard> rateCard({String? currency, String? region}) async {
+    if (apple) {
+      return const RateCard(
+        currency: 'USD',
+        currencies: <AdCurrency>[
+          AdCurrency(code: 'USD', provider: appleProvider, available: true),
+        ],
+        minimumMinor: appleMinimumMinor,
+        feedCpmMinor: _cpmMinor,
+        storyCpmMinor: 300000,
+      );
+    }
     final code = currency?.trim().toUpperCase() ?? '';
     if (code.isNotEmpty && !_currencies.any((c) => c.code == code)) {
       throw ApiFailure(
@@ -224,7 +295,54 @@ class AdsRepositoryFake implements AdsRepository {
   @override
   Future<AdCheckout> pay(String id) async {
     final c = await campaign(id);
-    final vat = _vatOf(c.budgetMinor);
+    final vatRate = _vatOf(c.budgetMinor).rateBps;
+    final split = splitCredit(
+      availableMinor: _credit[c.currency] ?? 0,
+      budgetMinor: c.budgetMinor,
+      vatRateBps: vatRate,
+      apple: apple,
+    );
+    _creditOn[id] = split.credit;
+    if (split.covers) {
+      return AdCheckout(
+        campaign: c,
+        provider: creditProvider,
+        reference: 'adc_fake_$id',
+        cost: AdCost(
+          budgetMinor: c.budgetMinor,
+          vat: AdVat.none,
+          totalMinor: 0,
+          currency: c.currency,
+          creditMinor: c.budgetMinor,
+        ),
+      );
+    }
+    if (apple) {
+      final tier = appleTiers.where((t) => t.budgetMinor == c.budgetMinor);
+      if (tier.isEmpty) {
+        throw ApiFailure(
+          'This campaign can’t be bought with the App Store',
+          status: 409,
+          code: 'iap_budget_not_a_tier',
+        );
+      }
+      final token = '00000000-0000-4000-8000-${id.padLeft(12, '0')}';
+      _appleTokens[token] = id;
+      return AdCheckout(
+        campaign: c,
+        provider: appleProvider,
+        reference: 'adc_fake_$id',
+        productId: tier.first.productId,
+        appAccountToken: token,
+        cost: AdCost(
+          budgetMinor: c.budgetMinor,
+          vat: AdVat.none,
+          totalMinor: c.budgetMinor,
+          currency: 'USD',
+        ),
+      );
+    }
+    final vat = _vatOf(split.cash);
     return AdCheckout(
       campaign: c,
       provider: 'paystack',
@@ -232,14 +350,60 @@ class AdsRepositoryFake implements AdsRepository {
       cost: AdCost(
         budgetMinor: c.budgetMinor,
         vat: vat,
-        totalMinor: c.budgetMinor + vat.amountMinor,
+        totalMinor: split.cash + vat.amountMinor,
         currency: c.currency,
+        creditMinor: split.credit,
       ),
     );
   }
 
   @override
+  Future<AdCredit> credit() async => AdCredit(<String, int>{
+    for (final e in _credit.entries)
+      if (e.value > 0) e.key: e.value,
+  });
+
+  @override
+  Future<IapCatalog> iapProducts() async =>
+      IapCatalog(currency: 'USD', available: apple, tiers: appleTiers);
+
+  /// The account token each App Store checkout handed out, by campaign.
+  final Map<String, String> _appleTokens = <String, String>{};
+
+  /// Transactions the fake has credited, so a replay credits nothing twice.
+  final Set<String> _appleCredited = <String>{};
+
+  @override
+  Future<IapTransactionState> verifyAppleTransaction(
+    String signedTransaction,
+  ) async {
+    // The fake store signs `signed.<product>.<token>.<n>`.
+    final parts = signedTransaction.split('.');
+    final id = parts.length >= 4 ? _appleTokens[parts[parts.length - 2]] : null;
+    if (id == null) {
+      throw ApiFailure(
+        'That purchase does not match a charge',
+        status: 409,
+        code: 'iap_unknown_charge',
+      );
+    }
+    if (_appleCredited.add(signedTransaction)) {
+      _swap(id, (c) => c.copyWith(status: CampaignStatus.active));
+    }
+    return IapTransactionState(
+      settled: true,
+      campaignId: id,
+      reference: 'adc_fake_$id',
+    );
+  }
+
+  @override
   Future<AdPaymentState> verifyPayment(String id, String reference) async {
+    final used = _creditOn.remove(id) ?? 0;
+    if (used > 0) {
+      final cur = (await campaign(id)).currency;
+      _credit[cur] = (_credit[cur] ?? 0) - used;
+    }
     _swap(
       id,
       (c) => c.copyWith(
@@ -277,7 +441,7 @@ class AdsRepositoryFake implements AdsRepository {
 
   @override
   Future<Receipt> receipt(String id) async =>
-      (await receipts()).firstWhere((r) => r.campaignId == id || r.id == id);
+      _receipts().firstWhere((r) => r.campaignId == id || r.id == id);
 
   @override
   Future<List<String>> why(String serveId) async => const <String>[
@@ -344,7 +508,10 @@ class AdsRepositoryFake implements AdsRepository {
   }
 
   @override
-  Future<List<Receipt>> receipts() async => <Receipt>[
+  Future<PagedPage<Receipt>> receiptsPage({String? cursor}) async =>
+      pageOfList(_receipts(), cursor);
+
+  List<Receipt> _receipts() => <Receipt>[
     for (final c in _mine)
       if (c.status != CampaignStatus.draft &&
           c.status != CampaignStatus.rejected)

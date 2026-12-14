@@ -249,6 +249,43 @@ func (c *chat) order(t *testing.T, customer, designer *chatUser, status string) 
 	return id
 }
 
+func TestAnOrderThreadMessagePingsTheOtherParty(t *testing.T) {
+	c := newChat(t)
+	kiki, amara := c.user(t, "kiki"), c.designer(t, "amara")
+	order := c.order(t, kiki, amara, "quoted")
+	c.pings.take()
+	msg, err := c.s.AddMessage(context.Background(), kiki.Principal, order, service.ThreadInput{Body: "Hem to the floor please"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := c.pings.take()
+	if len(got) != 1 || got[0].conversation != order || got[0].message != msg.ID || len(got[0].accounts) != 1 || got[0].accounts[0] != amara.AccountID {
+		t.Fatalf("a thread message pings the designer with the order id: %+v", got)
+	}
+}
+
+func TestMessageOnAPendingRequestOpensTheExistingChat(t *testing.T) {
+	c := newChat(t)
+	kiki, nneka := c.user(t, "kiki"), c.designer(t, "nneka")
+	post := ""
+	c.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		price := int64(1000)
+		var err error
+		post, err = repository.InsertPost(ctx, tx, repository.NewPost{DesignerID: *nneka.DesignerID, Caption: "A look", BasePriceCents: &price, Currency: "NGN", TurnaroundDays: 7}, nil)
+		return err
+	})
+	conv := c.open(t, kiki, nneka, "Hello")
+	status, out := c.do(t, kiki, "POST", "/conversations", map[string]any{
+		"members": []string{nneka.AccountID}, "message": map[string]any{"kind": "shared_post", "shared_ref": map[string]any{"type": "post", "id": post}}})
+	if status != http.StatusOK || str(out, "id") != conv {
+		t.Fatalf("a second open with a message while the request waits: %d %v", status, out)
+	}
+	_, msgs := c.do(t, kiki, "GET", "/conversations/"+conv+"/messages", nil)
+	if n := len(items(t, msgs)); n != 1 {
+		t.Fatalf("the waiting request holds one message, got %d", n)
+	}
+}
+
 func TestInboxUnionsOrderThreadsWithTheOrderCard(t *testing.T) {
 	c := newChat(t)
 	kiki, amara, nneka := c.user(t, "kiki"), c.designer(t, "amara"), c.user(t, "nneka")
@@ -584,7 +621,7 @@ func TestMessagesPageBothWaysAndHonorTheKey(t *testing.T) {
 	if status, _ := send(nneka, "key-1", "once"); status != 201 {
 		t.Fatalf("another sender's key is its own: %d", status)
 	}
-	_, all := c.do(t, kiki, "GET", "/conversations/"+conv+"/messages?limit=100", nil)
+	_, all := c.do(t, kiki, "GET", "/conversations/"+conv+"/messages?limit=50", nil)
 	count := 0
 	for _, m := range items(t, all) {
 		if str(m, "body") == "once" {

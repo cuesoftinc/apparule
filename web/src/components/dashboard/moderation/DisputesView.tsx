@@ -11,6 +11,7 @@ import { useDisputes } from "@/controllers/use-disputes";
 import type { DisputeOutcome, StaffDispute } from "@/models";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { PagedFooter } from "@/components/ui/PagedFooter";
 import { Sheet } from "@/components/ui/Sheet";
 import { formatAgoPhrase, formatMoney, inputToMinor } from "@/lib/format";
 import {
@@ -27,6 +28,7 @@ import { DISPUTE_REASONS } from "../orders/OrderDialogs";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 import { tNow } from "@/i18n/marker";
+import { PillBadge } from "@/components/ui/StatusPill";
 
 const OPTIONS: { value: DisputeOutcome; title: string; line: string }[] = [
   {
@@ -235,12 +237,13 @@ function DisputeRow({
         <span className="text-body font-semibold text-text">
           {dispute.order_number} · {dispute.post_caption}
           {dispute.chargeback === "open" ? (
-            <span
+            <PillBadge
               data-testid="card-dispute-label"
-              className="ms-2 inline-flex h-6 items-center rounded-pill bg-warn/15 px-2 align-middle text-micro font-semibold text-text"
+              tone="warn"
+              className="ms-2 align-middle"
             >
               {t("Card dispute")}
-            </span>
+            </PillBadge>
           ) : null}
         </span>
         <span className="text-caption text-text-2">
@@ -313,7 +316,8 @@ function DisputesSkeleton() {
 
 export function DisputesView() {
   const t = useT();
-  const { disputes, loading, error, forbidden, reload, settle } = useDisputes();
+  const { disputes, loading, error, forbidden, reload, settle, more } =
+    useDisputes();
   const { showToast } = useToasts();
   const router = useRouter();
   const [settling, setSettling] = useState<StaffDispute | null>(null);
@@ -387,6 +391,17 @@ export function DisputesView() {
                 />
               ))}
             </ul>
+          )}
+          {loading ? null : (
+            <PagedFooter
+              hasMore={more.hasMore}
+              loading={more.loadingMore}
+              failed={more.loadMoreFailed}
+              onLoadMore={more.loadMore}
+              count={disputes.length}
+              skeleton={<DisputesSkeleton />}
+              testId="disputes-footer"
+            />
           )}
         </PageBody>
       )}

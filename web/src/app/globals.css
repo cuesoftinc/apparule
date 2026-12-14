@@ -3,6 +3,18 @@
 @import "../design/tokens.css";
 @import "../design/landing-tokens.css";
 
+/* The landing's pinned stages lay out still (stacked, no pin) under Reduce
+   Motion and on a screen too short to hold a stage: a phone in landscape.
+   STILL_LAYOUT in motion/env.ts is the same query. */
+@custom-variant still {
+  @media (prefers-reduced-motion: reduce) {
+    @slot;
+  }
+  @media (orientation: landscape) and (max-height: 540px) {
+    @slot;
+  }
+}
+
 /*
  * Tailwind 4 theme wired to the Apparule token layer (docs/design.md §2).
  * Utilities resolve to the CSS vars, so theme switching (light/dark, manual
@@ -129,8 +141,10 @@
   --color-ln-line-strong: var(--ln-line-strong);
   --color-ln-hover: var(--ln-hover);
   --color-ln-pressed: var(--ln-pressed);
-  --font-ln-display: var(--font-ln-display-face), var(--ap-font-sans);
-  --font-ln-body: var(--font-ln-body-face), var(--ap-font-sans);
+  --font-ln-display:
+    var(--font-naira), var(--font-ln-display-face), var(--ap-font-sans);
+  --font-ln-body:
+    var(--font-naira), var(--font-ln-body-face), var(--ap-font-sans);
   --font-ln-mono: var(--font-ln-mono-face), ui-monospace, monospace;
 }
 

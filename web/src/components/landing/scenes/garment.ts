@@ -34,6 +34,8 @@ export interface GarmentOptions {
   modelUrl: string;
   motionUrl: string;
   signal?: AbortSignal;
+  /** Awaited before each heavy step; resolves when the page can spare the main thread. */
+  ready?: () => Promise<void>;
 }
 
 export interface Garment {
@@ -185,9 +187,10 @@ export async function createGarment(opts: GarmentOptions): Promise<Garment> {
   const [fabric, sketch, root, motion] = await Promise.all([
     loadTexture(opts.fabricUrl),
     loadTexture(opts.sketchUrl),
-    loadGltf(opts.modelUrl, opts.signal),
+    loadGltf(opts.modelUrl, opts.signal, opts.ready),
     loadMotion(opts.motionUrl, opts.signal),
   ]);
+  await opts.ready?.();
   fabric.colorSpace = SRGBColorSpace;
   fabric.wrapS = fabric.wrapT = MirroredRepeatWrapping;
   fabric.anisotropy = 8;

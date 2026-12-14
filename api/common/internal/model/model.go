@@ -67,15 +67,16 @@ func (p *NotificationPrefs) UnmarshalJSON(b []byte) error {
 // share links are opt-in: off until the person turns them on. Model training
 // is read from the consent records (the latest decision wins), never stored here.
 type PrivacyPrefs struct {
-	AIProcessing          bool `json:"ai_processing"`
 	NearbyRecommendations bool `json:"nearby_recommendations"`
 	ModelTraining         bool `json:"model_training"`
 	ShareLinks            bool `json:"share_links"`
+	// AppearOnGuestLists lets the person show on the guest list of an event they go to; on until they turn it off.
+	AppearOnGuestLists bool `json:"appear_on_guest_lists"`
 }
 
 func (p *PrivacyPrefs) UnmarshalJSON(b []byte) error {
 	type plain PrivacyPrefs
-	v := plain{AIProcessing: true, NearbyRecommendations: true}
+	v := plain{NearbyRecommendations: true, AppearOnGuestLists: true}
 	if err := json.Unmarshal(b, &v); err != nil {
 		return err
 	}
@@ -143,8 +144,10 @@ type Account struct {
 	// BodyChosen is false until the account picks a body (the body step of onboarding, or Settings).
 	BodyChosen bool `json:"body_chosen"`
 	// Language is the interface language the account picked (en, fr, pt, sw or ar); null until it picks one. Server text is written in it.
-	Language  *string   `json:"language"`
-	CreatedAt time.Time `json:"created_at"`
+	Language *string `json:"language"`
+	// MeasurementUnit is the length unit the account picked (cm or in); null until it picks one. Exports are written in it.
+	MeasurementUnit *string   `json:"measurement_unit"`
+	CreatedAt       time.Time `json:"created_at"`
 }
 
 // ParentConsent is a 13 to 17 account's approval (GET /me). State is pending
@@ -154,8 +157,10 @@ type ParentConsent struct {
 	State string `json:"state"`
 	// ParentEmail and SentAt are the newest request's; null when none was sent
 	// (ParentEmail also once a replaced or expired address is forgotten).
-	ParentEmail *string    `json:"parent_email"`
-	SentAt      *time.Time `json:"sent_at"`
+	ParentEmail *string `json:"parent_email"`
+	// ParentName is the name given for the parent; null with the address once it is forgotten.
+	ParentName *string    `json:"parent_name"`
+	SentAt     *time.Time `json:"sent_at"`
 	// ExpiresAt is the newest link's expiry; Expired is true once it no longer
 	// works (it ran out, or a newer link that was sent replaced it).
 	ExpiresAt *time.Time `json:"expires_at"`
@@ -430,6 +435,8 @@ type UserSummary struct {
 }
 
 type ProfileAccount struct {
+	// ID is the account id a signed-in reader opens a chat with; omitted for a reader who is not signed in.
+	ID             string    `json:"id,omitempty"`
 	Username       string    `json:"username"`
 	DisplayName    string    `json:"display_name"`
 	AvatarURL      *string   `json:"avatar_url"`

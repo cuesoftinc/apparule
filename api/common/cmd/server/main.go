@@ -130,6 +130,12 @@ func run() error {
 		sso.WithApple(a.Apple)
 	}
 	parts := newSettleWiring(cfg, a.DB, producer, running, a)
+	if cfg.OnCloudRun {
+		s.SettleLive = liveSettle(running)
+	}
+	if cfg.OnCloudRun {
+		parts.holdUntilWarm(ctx, warmSteps(a.DB, producer, running))
+	}
 	srv := &http.Server{Addr: ":" + cfg.Port, Handler: parts.handler(&handler.Handlers{S: s, RealtimeGuard: handler.InternalGuard(handler.NewGoogleVerifier(), cfg.SchedulerAudience, []string{cfg.RealtimeInvokerEmail})}, sso, middleware.Authenticate(cfg, s), cfg.CORSOrigins), ReadHeaderTimeout: 10 * time.Second}
 
 	g, gctx := errgroup.WithContext(ctx)

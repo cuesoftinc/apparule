@@ -6,10 +6,11 @@
 // the title at the content edge, the tiles a grid across the column and the
 // fashion weeks side by side; states centre in the space left. Under 744
 // the phone layout is kept as drawn.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { Radio } from "@/components/icons";
 import { useState, type ReactNode } from "react";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
-import { Chip } from "@/components/ui/Chip";
+import { ChipGroup } from "@/components/ui/ChipGroup";
 import { CapabilityState } from "@/components/ui/CapabilityState";
 import { useCapability } from "@/controllers/use-capabilities";
 import { useRunways, type RunwaysData } from "@/controllers/use-live";
@@ -22,14 +23,15 @@ import {
   FashionWeekCard,
   FashionWeekCardSkeleton,
   LiveEventTile,
-  SectionHead,
+  SECTION_HEAD,
   SectionHeadSkeleton,
   TileGrid,
   TileGridSkeleton,
 } from "./live-parts";
-import { LIVE_PHONE_COLUMN, LivePageHeader, LiveState } from "./live-page";
+import { LIVE_PHONE_COLUMN, LiveState } from "./live-page";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { SectionHead } from "@/components/ui/SectionHead";
 
 type Filter = "all" | "live" | "upcoming" | "replays";
 
@@ -50,7 +52,7 @@ const NONE: Record<Exclude<Filter, "all">, string> = {
   replays: N_("No replays yet"),
 };
 
-function Chips({
+function RunwayFilterChips({
   filter,
   onChange,
   disabled,
@@ -63,23 +65,16 @@ function Chips({
 }) {
   const t = useT();
   return (
-    <div
-      role="group"
-      aria-label={t("Filter runways")}
-      className="-mt-1.5 flex gap-2 overflow-x-auto [scrollbar-width:none] md:mt-0"
-    >
-      {FILTERS.filter((f) => liveOn || !NEEDS_LIVE.includes(f.key)).map((f) => (
-        <Chip
-          key={f.key}
-          label={f.label}
-          kind={filter === f.key ? "selected" : "default"}
-          aria-disabled={disabled || undefined}
-          tabIndex={disabled ? -1 : undefined}
-          className={disabled ? "pointer-events-none" : undefined}
-          onClick={() => onChange(f.key)}
-        />
-      ))}
-    </div>
+    <ChipGroup
+      label={t("Filter runways")}
+      className="-mt-1.5 md:mt-0"
+      options={FILTERS.filter((f) => liveOn || !NEEDS_LIVE.includes(f.key)).map(
+        (f) => ({ key: f.key, label: f.label, value: f.key }),
+      )}
+      isSelected={(value) => filter === value}
+      onSelect={onChange}
+      disabled={disabled}
+    />
   );
 }
 
@@ -166,7 +161,11 @@ function Loaded({
   return (
     <>
       <PageToolbar label={t("Runways filters")} className="max-md:px-page">
-        <Chips filter={filter} onChange={onFilter} liveOn={liveOn} />
+        <RunwayFilterChips
+          filter={filter}
+          onChange={onFilter}
+          liveOn={liveOn}
+        />
       </PageToolbar>
       <PageBody className={BODY}>
         {!liveOn && filter !== "replays" ? (
@@ -178,9 +177,10 @@ function Loaded({
           .map((s) => (
             <section key={s.key} aria-label={s.title}>
               <SectionHead
+                variant="display"
+                className={SECTION_HEAD}
                 title={s.title}
-                actionLabel={all ? t("See All") : undefined}
-                onAction={all ? () => onFilter(s.key) : undefined}
+                seeAll={all ? { onClick: () => onFilter(s.key) } : undefined}
               />
               {s.count > 0 ? (
                 <TileGrid label={s.title}>{s.tiles}</TileGrid>
@@ -194,9 +194,10 @@ function Loaded({
         {all && data.weeks.length > 0 ? (
           <section aria-label={t("Fashion Weeks")}>
             <SectionHead
+              variant="display"
+              className={SECTION_HEAD}
               title={t("Fashion Weeks")}
-              actionLabel={t("See All")}
-              href="/dashboard/fashion-weeks"
+              seeAll={{ href: "/dashboard/fashion-weeks" }}
             />
             <ul className={WEEKS_ROW}>
               {data.weeks.slice(0, 3).map((week, i) => (
@@ -245,7 +246,7 @@ export function RunwaysScreen({ initial }: { initial?: string }) {
         data-state={noRunways ? "empty" : state.status}
         className="flex flex-1 flex-col"
       >
-        <LivePageHeader
+        <PageHeader
           title={t("Runways")}
           back={{ label: N_("Back to Explore"), href: "/dashboard/explore" }}
         />
@@ -255,7 +256,11 @@ export function RunwaysScreen({ initial }: { initial?: string }) {
               label={t("Runways filters")}
               className="max-md:px-page"
             >
-              <Chips filter="all" onChange={() => undefined} disabled />
+              <RunwayFilterChips
+                filter="all"
+                onChange={() => undefined}
+                disabled
+              />
             </PageToolbar>
             <PageBody className={BODY}>
               <RunwaysSkeleton />

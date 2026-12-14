@@ -1,0 +1,294 @@
+{
+  "models": {
+    "women": "mobile/flutter/assets/seed/dev/demo/body-sample.glb",
+    "men": "mobile/flutter/assets/seed/dev/demo/body-sample-men.glb",
+    "neutral": "mobile/flutter/assets/seed/dev/demo/body-sample-neutral.glb"
+  },
+  "pictures": {
+    "mobile/flutter/assets/seed/dev/demo/body-render-back-men.jpg": {
+      "model": "men",
+      "modelSha": "369ce62bb20157da054521112ed4b02eb4cedad9400e3b7250c1d9639e36264b",
+      "sha": "98d3d722fe1ffa793ce17f220da1cc67a3307ad4774042817efdb7c136ef7e0a"
+    },
+    "mobile/flutter/assets/seed/dev/demo/body-render-back-neutral.jpg": {
+      "model": "neutral",
+      "modelSha": "17de9d0e6a7b0f9a4142dfbf50c22797fd641982a2d83294698ad18eb7fe6f70",
+      "sha": "54b40cd0b4fdb1450519426fbec1c4df2cd324d2561d03aab92687118b408c6c"
+    },
+    "mobile/flutter/assets/seed/dev/demo/body-render-back.jpg": {
+      "model": "women",
+      "modelSha": "4b471cf91995c79f91646c0638651ff295f00ef4381c509731e4a343c49f7c65",
+      "sha": "a7d6d79bd5a66f8dd50e6c4965cab4af13ea038eebe69a758011640eb1cb4c65"
+    },
+    "mobile/flutter/assets/seed/dev/demo/body-render-front-men.jpg": {
+      "model": "men",
+      "modelSha": "369ce62bb20157da054521112ed4b02eb4cedad9400e3b7250c1d9639e36264b",
+      "sha": "f8608f565da9063a78d0df3667862ad25ff2143bfc5709ea61904e70585aebb1"
+    },
+    "mobile/flutter/assets/seed/dev/demo/body-render-front-neutral.jpg": {
+      "model": "neutral",
+      "modelSha": "17de9d0e6a7b0f9a4142dfbf50c22797fd641982a2d83294698ad18eb7fe6f70",
+      "sha": "748cb52089156c73b78d9ec09f3379e56102808915c572b069738dbc18041a19"
+    },
+    "mobile/flutter/assets/seed/dev/demo/body-render-front.jpg": {
+      "model": "women",
+      "modelSha": "4b471cf91995c79f91646c0638651ff295f00ef4381c509731e4a343c49f7c65",
+      "sha": "36235fcf332d6a296621a4510d29db155b38d99f54636e94e44e676ae9bb6b51"
+    },
+    "mobile/flutter/assets/seed/dev/demo/body-render-side-men.jpg": {
+      "model": "men",
+      "modelSha": "369ce62bb20157da054521112ed4b02eb4cedad9400e3b7250c1d9639e36264b",
+      "sha": "da8d95e1a54e07638dd6d1a58eaebde76577f3e427909d5975435642d71978f6"
+    },
+    "mobile/flutter/assets/seed/dev/demo/body-render-side-neutral.jpg": {
+      "model": "neutral",
+      "modelSha": "17de9d0e6a7b0f9a4142dfbf50c22797fd641982a2d83294698ad18eb7fe6f70",
+      "sha": "93454e7ff9424ee999c2c442677b361dc85f10d52d36a05257cc047b7cbb15a4"
+    },
+    "mobile/flutter/assets/seed/dev/demo/body-render-side.jpg": {
+      "model": "women",
+      "modelSha": "4b471cf91995c79f91646c0638651ff295f00ef4381c509731e4a343c49f7c65",
+      "sha": "e03f782c09c3113f2a3d41e833b50be53a4b6c868f98212df4148cd3b551740f"
+    },
+    "mobile/flutter/assets/seed/dev/demo/try-on-render.jpg": {
+      "model": "women",
+      "modelSha": "4b471cf91995c79f91646c0638651ff295f00ef4381c509731e4a343c49f7c65",
+      "sha": "53f3ce40fc8a867a94211dafe8e79d1fa167b42ab0dd01f2c3bf01d40b736737"
+    },
+    "mobile/flutter/assets/seed/dev/sample_frontal.png": {
+      "model": "women",
+      "modelSha": "4b471cf91995c79f91646c0638651ff295f00ef4381c509731e4a343c49f7c65",
+      "sha": "f2b60ed5f25f983421c90ca6e1954ae039d27879419e79180812b2b4cac4f59d"
+    },
+    "mobile/flutter/assets/seed/dev/sample_frontal_men.png": {
+      "model": "men",
+      "modelSha": "369ce62bb20157da054521112ed4b02eb4cedad9400e3b7250c1d9639e36264b",
+      "sha": "109e846b0674333994b6daae157052d7d6b705779a62b8799599477c49566239"
+    },
+    "mobile/flutter/assets/seed/dev/sample_frontal_neutral.png": {
+      "model": "neutral",
+      "modelSha": "17de9d0e6a7b0f9a4142dfbf50c22797fd641982a2d83294698ad18eb7fe6f70",
+      "sha": "311748cc3fe64e0b6bf5362a6e8ee7bb0361dcca905db7d84f94c28f1197d98a"
+    },
+    "mobile/flutter/assets/seed/dev/sample_side.png": {
+      "model": "women",
+      "modelSha": "4b471cf91995c79f91646c0638651ff295f00ef4381c509731e4a343c49f7c65",
+      "sha": "3703aeedd7c845be5d2789f2d10d30d51755b8da54903fadd982069a29009b1f"
+    },
+    "mobile/flutter/assets/seed/dev/sample_side_men.png": {
+      "model": "men",
+      "modelSha": "369ce62bb20157da054521112ed4b02eb4cedad9400e3b7250c1d9639e36264b",
+      "sha": "0eaee21b8b446576794b19a15b9da72a3a0be0166137a400ef46b5675a177a80"
+    },
+    "mobile/flutter/assets/seed/dev/sample_side_neutral.png": {
+      "model": "neutral",
+      "modelSha": "17de9d0e6a7b0f9a4142dfbf50c22797fd641982a2d83294698ad18eb7fe6f70",
+      "sha": "cd9c00b8a5df4af324bf2f30d91183ab8e0fd14cb258e7aa508b31ea29b5c325"
+    },
+    "web/public/demo/body-render-back-men.jpg": {
+      "model": "men",
+      "modelSha": "369ce62bb20157da054521112ed4b02eb4cedad9400e3b7250c1d9639e36264b",
+      "sha": "98d3d722fe1ffa793ce17f220da1cc67a3307ad4774042817efdb7c136ef7e0a"
+    },
+    "web/public/demo/body-render-back-neutral.jpg": {
+      "model": "neutral",
+      "modelSha": "17de9d0e6a7b0f9a4142dfbf50c22797fd641982a2d83294698ad18eb7fe6f70",
+      "sha": "54b40cd0b4fdb1450519426fbec1c4df2cd324d2561d03aab92687118b408c6c"
+    },
+    "web/public/demo/body-render-back.jpg": {
+      "model": "women",
+      "modelSha": "4b471cf91995c79f91646c0638651ff295f00ef4381c509731e4a343c49f7c65",
+      "sha": "a7d6d79bd5a66f8dd50e6c4965cab4af13ea038eebe69a758011640eb1cb4c65"
+    },
+    "web/public/demo/body-render-front-men.jpg": {
+      "model": "men",
+      "modelSha": "369ce62bb20157da054521112ed4b02eb4cedad9400e3b7250c1d9639e36264b",
+      "sha": "f8608f565da9063a78d0df3667862ad25ff2143bfc5709ea61904e70585aebb1"
+    },
+    "web/public/demo/body-render-front-neutral.jpg": {
+      "model": "neutral",
+      "modelSha": "17de9d0e6a7b0f9a4142dfbf50c22797fd641982a2d83294698ad18eb7fe6f70",
+      "sha": "748cb52089156c73b78d9ec09f3379e56102808915c572b069738dbc18041a19"
+    },
+    "web/public/demo/body-render-front.jpg": {
+      "model": "women",
+      "modelSha": "4b471cf91995c79f91646c0638651ff295f00ef4381c509731e4a343c49f7c65",
+      "sha": "36235fcf332d6a296621a4510d29db155b38d99f54636e94e44e676ae9bb6b51"
+    },
+    "web/public/demo/body-render-side-men.jpg": {
+      "model": "men",
+      "modelSha": "369ce62bb20157da054521112ed4b02eb4cedad9400e3b7250c1d9639e36264b",
+      "sha": "da8d95e1a54e07638dd6d1a58eaebde76577f3e427909d5975435642d71978f6"
+    },
+    "web/public/demo/body-render-side-neutral.jpg": {
+      "model": "neutral",
+      "modelSha": "17de9d0e6a7b0f9a4142dfbf50c22797fd641982a2d83294698ad18eb7fe6f70",
+      "sha": "93454e7ff9424ee999c2c442677b361dc85f10d52d36a05257cc047b7cbb15a4"
+    },
+    "web/public/demo/body-render-side.jpg": {
+      "model": "women",
+      "modelSha": "4b471cf91995c79f91646c0638651ff295f00ef4381c509731e4a343c49f7c65",
+      "sha": "e03f782c09c3113f2a3d41e833b50be53a4b6c868f98212df4148cd3b551740f"
+    },
+    "web/public/landing/capture-front-dark.w632.webp": {
+      "model": "women",
+      "modelSha": "4b471cf91995c79f91646c0638651ff295f00ef4381c509731e4a343c49f7c65",
+      "sha": "34ae5eb8760eb40ddaaca2bc0cf39457234a4d914d150a368b06655ae90fbdd6"
+    },
+    "web/public/landing/capture-front-light.w632.webp": {
+      "model": "women",
+      "modelSha": "4b471cf91995c79f91646c0638651ff295f00ef4381c509731e4a343c49f7c65",
+      "sha": "51d38fb83d8b4fd1c8b6ea0633c05863599c8f9a6e4a118f7eae346668cdac48"
+    },
+    "web/public/landing/capture-side-dark.w632.webp": {
+      "model": "women",
+      "modelSha": "4b471cf91995c79f91646c0638651ff295f00ef4381c509731e4a343c49f7c65",
+      "sha": "fb511983b8803a37c3931f49083356c81377e12f3f463c52fc2fa20284c8aa1d"
+    },
+    "web/public/landing/capture-side-light.w632.webp": {
+      "model": "women",
+      "modelSha": "4b471cf91995c79f91646c0638651ff295f00ef4381c509731e4a343c49f7c65",
+      "sha": "635fe0ad0a5cdb75ef34ef03f0e63d3de6add00508a4200a8b92307edded0d0e"
+    },
+    "web/public/landing/models/photo-front.jpg": {
+      "model": "women",
+      "modelSha": "4b471cf91995c79f91646c0638651ff295f00ef4381c509731e4a343c49f7c65",
+      "sha": "36235fcf332d6a296621a4510d29db155b38d99f54636e94e44e676ae9bb6b51"
+    },
+    "web/public/landing/models/photo-man-front.jpg": {
+      "model": "men",
+      "modelSha": "369ce62bb20157da054521112ed4b02eb4cedad9400e3b7250c1d9639e36264b",
+      "sha": "2a41084e3130476ee7052ae139b543750865a45bbd583520c30413c55b734ff7"
+    },
+    "web/public/landing/models/photo-man-side.jpg": {
+      "model": "men",
+      "modelSha": "369ce62bb20157da054521112ed4b02eb4cedad9400e3b7250c1d9639e36264b",
+      "sha": "d11d30626d74684bb23e467470ac0401595aeac58f033151272d796e939bf4a9"
+    },
+    "web/public/landing/models/photo-side.jpg": {
+      "model": "women",
+      "modelSha": "4b471cf91995c79f91646c0638651ff295f00ef4381c509731e4a343c49f7c65",
+      "sha": "e03f782c09c3113f2a3d41e833b50be53a4b6c868f98212df4148cd3b551740f"
+    },
+    "web/public/landing/phone-body-dark.w411.webp": {
+      "model": "women",
+      "modelSha": "4b471cf91995c79f91646c0638651ff295f00ef4381c509731e4a343c49f7c65",
+      "sha": "4ff75d630a86eaaf316ad4e5f5c2a35b55616675ab0ba9a847f040173581075f"
+    },
+    "web/public/landing/phone-body-dark.w822.webp": {
+      "model": "women",
+      "modelSha": "4b471cf91995c79f91646c0638651ff295f00ef4381c509731e4a343c49f7c65",
+      "sha": "e854ea4f368e0f7bac11d73b82014fd943309e3e356271b67fb469b060a3a568"
+    },
+    "web/public/landing/phone-body-light.w411.webp": {
+      "model": "women",
+      "modelSha": "4b471cf91995c79f91646c0638651ff295f00ef4381c509731e4a343c49f7c65",
+      "sha": "db0e46464fa9a7486cebe2cc70a34b6ea2abafd2b7f6b9bd13348372617b8c0b"
+    },
+    "web/public/landing/phone-body-light.w822.webp": {
+      "model": "women",
+      "modelSha": "4b471cf91995c79f91646c0638651ff295f00ef4381c509731e4a343c49f7c65",
+      "sha": "5a5ee649e5c65bf65f2b6f824f01e0d08588fa4622615d411078d7d63e0f868f"
+    },
+    "web/public/landing/phone-capture-dark.w411.webp": {
+      "model": "women",
+      "modelSha": "4b471cf91995c79f91646c0638651ff295f00ef4381c509731e4a343c49f7c65",
+      "sha": "4cabb10c2e784a2701defdb373015fa6592088e8e61267fa4effe132d914e690"
+    },
+    "web/public/landing/phone-capture-dark.w822.webp": {
+      "model": "women",
+      "modelSha": "4b471cf91995c79f91646c0638651ff295f00ef4381c509731e4a343c49f7c65",
+      "sha": "0f00a0d0b9eee2f7c665e68b32562016b6932f1f68f08875f8719f95398d6603"
+    },
+    "web/public/landing/phone-capture-light.w411.webp": {
+      "model": "women",
+      "modelSha": "4b471cf91995c79f91646c0638651ff295f00ef4381c509731e4a343c49f7c65",
+      "sha": "4a013f40299dce5bce4d5bc30d36cb799a32181af85094982c16174579a8aaf2"
+    },
+    "web/public/landing/phone-capture-light.w822.webp": {
+      "model": "women",
+      "modelSha": "4b471cf91995c79f91646c0638651ff295f00ef4381c509731e4a343c49f7c65",
+      "sha": "a8887f73e6c54f48957e61a4b8bc6d2635c1db19712bcf358479e10942f04fbb"
+    },
+    "web/public/landing/phone-try-on-dark.w411.webp": {
+      "model": "women",
+      "modelSha": "4b471cf91995c79f91646c0638651ff295f00ef4381c509731e4a343c49f7c65",
+      "sha": "276f9977a1cd65ab995a5fa159793f02a43ff4bb201a72e4f6969412050e9c05"
+    },
+    "web/public/landing/phone-try-on-dark.w822.webp": {
+      "model": "women",
+      "modelSha": "4b471cf91995c79f91646c0638651ff295f00ef4381c509731e4a343c49f7c65",
+      "sha": "c75e4987e241802ba06ee6f0d400821e85a9e817eec8bcf459212364ba125128"
+    },
+    "web/public/landing/phone-try-on-light.w411.webp": {
+      "model": "women",
+      "modelSha": "4b471cf91995c79f91646c0638651ff295f00ef4381c509731e4a343c49f7c65",
+      "sha": "e3e489610bc4d8ad0af8c301b60b8b9545ad6654530adc076152c65740c281a7"
+    },
+    "web/public/landing/phone-try-on-light.w822.webp": {
+      "model": "women",
+      "modelSha": "4b471cf91995c79f91646c0638651ff295f00ef4381c509731e4a343c49f7c65",
+      "sha": "2f34351367742e8abfaeda8ed10411b505cd03da91d16c97205eae4c34b689ab"
+    },
+    "web/public/landing/scenes/body-start-dark-desktop.avif": {
+      "model": "women",
+      "modelSha": "4b471cf91995c79f91646c0638651ff295f00ef4381c509731e4a343c49f7c65",
+      "sha": "2fe2e84dbae88d5759d39605426b551682468c5a29c7c73c00620808d3d87a6d"
+    },
+    "web/public/landing/scenes/body-start-dark-phone.avif": {
+      "model": "women",
+      "modelSha": "4b471cf91995c79f91646c0638651ff295f00ef4381c509731e4a343c49f7c65",
+      "sha": "9472e269f035e03727450d113d1479a004e510f385ac72db0d5ce1bcfa441f02"
+    },
+    "web/public/landing/scenes/body-start-dark-tablet.avif": {
+      "model": "women",
+      "modelSha": "4b471cf91995c79f91646c0638651ff295f00ef4381c509731e4a343c49f7c65",
+      "sha": "8c1cd82d100d3e2ac23596b6179c3782cc7dd0a41fa201ca91e634c74d6429fb"
+    },
+    "web/public/landing/scenes/body-start-light-desktop.avif": {
+      "model": "women",
+      "modelSha": "4b471cf91995c79f91646c0638651ff295f00ef4381c509731e4a343c49f7c65",
+      "sha": "ac01971c4a8b5f97684cc70320407d5f8a1fa09f42fc8aafe87a99aea3b28f05"
+    },
+    "web/public/landing/scenes/body-start-light-phone.avif": {
+      "model": "women",
+      "modelSha": "4b471cf91995c79f91646c0638651ff295f00ef4381c509731e4a343c49f7c65",
+      "sha": "610eeb527675c4bdf9578a26aabfbc27fbdfc06bc98fbffdf231e7c9501f7f11"
+    },
+    "web/public/landing/scenes/body-start-light-tablet.avif": {
+      "model": "women",
+      "modelSha": "4b471cf91995c79f91646c0638651ff295f00ef4381c509731e4a343c49f7c65",
+      "sha": "c7c947ca21c280029fddfce1c2f580befca314aeb81c34e6a49670608ec89b32"
+    },
+    "web/public/landing/scenes/garment-start-dark-desktop.avif": {
+      "model": "women",
+      "modelSha": "4b471cf91995c79f91646c0638651ff295f00ef4381c509731e4a343c49f7c65",
+      "sha": "62a8ea1abeaf36da1c44de37222c44b68c80ec7bd9dd3b31b8a246b827bb5aa9"
+    },
+    "web/public/landing/scenes/garment-start-dark-phone.avif": {
+      "model": "women",
+      "modelSha": "4b471cf91995c79f91646c0638651ff295f00ef4381c509731e4a343c49f7c65",
+      "sha": "e04bb142bae1aa86b3f91f3cdc3ef362bfa9e9d9d199928884ba1d907035d05e"
+    },
+    "web/public/landing/scenes/garment-start-dark-tablet.avif": {
+      "model": "women",
+      "modelSha": "4b471cf91995c79f91646c0638651ff295f00ef4381c509731e4a343c49f7c65",
+      "sha": "b231e65094ab634051d55febe5066beb02d41282e4b81f6e1a78f9a49da0bd96"
+    },
+    "web/public/landing/scenes/garment-start-light-desktop.avif": {
+      "model": "women",
+      "modelSha": "4b471cf91995c79f91646c0638651ff295f00ef4381c509731e4a343c49f7c65",
+      "sha": "7e106b731a06906d1f75df6d33b236b28a2aa70a37f855d649cc45ac7bdf966c"
+    },
+    "web/public/landing/scenes/garment-start-light-phone.avif": {
+      "model": "women",
+      "modelSha": "4b471cf91995c79f91646c0638651ff295f00ef4381c509731e4a343c49f7c65",
+      "sha": "1fd3f1fbdf71c06ab08eec54b25a0b96d87dbdd1e4baa02d63e496be0cd12372"
+    },
+    "web/public/landing/scenes/garment-start-light-tablet.avif": {
+      "model": "women",
+      "modelSha": "4b471cf91995c79f91646c0638651ff295f00ef4381c509731e4a343c49f7c65",
+      "sha": "32e0b733a62bb0c51fb9b48e554fe92bce9e2d88711be495d30e6fe4bf5ab88a"
+    }
+  }
+}

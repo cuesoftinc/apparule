@@ -2,6 +2,7 @@
 
 // Wholesale inquiries: the threads the account is a party to, and one thread
 // with its replies, the designer's quote and closing it.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
@@ -9,13 +10,15 @@ import { MessageSquare } from "@/components/icons";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { useInquiries, useInquiry } from "@/controllers/use-trade";
-import { formatAgo, formatMoney, formatTimeUtc } from "@/lib/format";
+import { PagedFooter } from "@/components/ui/PagedFooter";
+import { formatAgo, formatMoney, formatTimeLocal } from "@/lib/format";
 import { useT } from "@/i18n/I18nProvider";
 import type { Inquiry } from "@/models/entities/trade";
-import { PaneError, PaneHeader, RowsSkeleton } from "./PaneParts";
+import { RowsSkeleton } from "./PaneParts";
 import { SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 import { TextLine } from "./TradeParts";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 function Thread({
   inquiry: head,
@@ -58,7 +61,11 @@ function Thread({
   };
   return (
     <div className="flex flex-col" data-testid="inquiry-thread">
-      <PaneHeader title={inquiry.subject} onBack={onBack} />
+      <PageHeader
+        title={inquiry.subject}
+        back={{ onBack: onBack }}
+        headingLevel={2}
+      />
       <div className="flex flex-col gap-2 px-page py-3">
         {inquiry.as === "designer" && inquiry.buyer_status !== "verified" ? (
           <p className="text-caption text-text-2">
@@ -91,7 +98,7 @@ function Thread({
                 </p>
               ) : null}
               <span className="text-caption text-text-2">
-                {formatTimeUtc(message.created_at)}
+                {formatTimeLocal(message.created_at)}
               </span>
             </div>
           );
@@ -186,15 +193,19 @@ export function InquiriesPane() {
         />
       ) : (
         <>
-          <PaneHeader
+          <PageHeader
             title={t("inquiriesTitle")}
-            onBack={() => router.push(SETTINGS_HOME)}
-            hideBackOnWide
+            back={{
+              onBack: () => router.push(SETTINGS_HOME),
+              hideFrom: "split",
+            }}
+            headingLevel={2}
           />
           {inquiries.state.status === "loading" ? (
             <RowsSkeleton sections={[3]} />
           ) : inquiries.state.status !== "ready" ? (
-            <PaneError
+            <ErrorState
+              fill
               title={t("inquiriesLoadFailedTitle")}
               onRetry={inquiries.reload}
             />
@@ -207,20 +218,31 @@ export function InquiriesPane() {
               />
             </div>
           ) : (
-            inquiries.state.data.map((inquiry) => (
-              <SettingsRow
-                key={inquiry.id}
-                icon={MessageSquare}
-                title={inquiry.subject}
-                subtitle={inquiry.last_message}
-                value={
-                  inquiry.state === "open"
-                    ? formatAgo(inquiry.last_message_at)
-                    : t("inquiryClosed")
-                }
-                onClick={() => setSelected(inquiry)}
+            <>
+              {inquiries.state.data.map((inquiry) => (
+                <SettingsRow
+                  key={inquiry.id}
+                  icon={MessageSquare}
+                  title={inquiry.subject}
+                  subtitle={inquiry.last_message}
+                  value={
+                    inquiry.state === "open"
+                      ? formatAgo(inquiry.last_message_at)
+                      : t("inquiryClosed")
+                  }
+                  onClick={() => setSelected(inquiry)}
+                />
+              ))}
+              <PagedFooter
+                hasMore={inquiries.more.hasMore}
+                loading={inquiries.more.loadingMore}
+                failed={inquiries.more.loadMoreFailed}
+                onLoadMore={inquiries.more.loadMore}
+                count={inquiries.state.data.length}
+                skeleton={<RowsSkeleton sections={[2]} head={false} />}
+                testId="inquiries-footer"
               />
-            ))
+            </>
           )}
         </>
       )}

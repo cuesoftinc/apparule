@@ -96,28 +96,43 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 
-  testWidgets('a fitted body goes to the viewer, which can be reset', (
-    tester,
-  ) async {
-    final surface = _Surface();
-    await _pump(
+  testWidgets(
+    'a fitted body goes to the viewer, aimed and reset from outside',
+    (
       tester,
-      const BodyRepositoryFake(
-        model: Body3DModel(url: 'https://x/body.glb', key: 'k'),
-      ),
-      surface: surface,
-    );
-    await tester.pump();
-    await tester.pump();
-    expect(surface.specs.last.modelSource, 'https://x/body.glb');
-    await tester.tap(find.text('Side'));
-    await tester.pump();
-    expect(surface.specs.last.angle, BodyViewAngle.side);
-    await tester.tap(find.text('Reset View'));
-    await tester.pump();
-    expect(surface.specs.last.angle, BodyViewAngle.front);
-    expect(surface.specs.last.resetCount, 1);
-  });
+    ) async {
+      final surface = _Surface();
+      final aim = ValueNotifier<(BodyViewAngle, int)>((BodyViewAngle.front, 0));
+      addTearDown(aim.dispose);
+      await tester.pumpApp(
+        ValueListenableBuilder<(BodyViewAngle, int)>(
+          valueListenable: aim,
+          builder: (context, value, _) => Body3D(
+            surfaceBuilder: surface.build,
+            angle: value.$1,
+            resetCount: value.$2,
+          ),
+        ),
+        overrides: [
+          bodyRepositoryProvider.overrideWithValue(
+            const BodyRepositoryFake(
+              model: Body3DModel(url: 'https://x/body.glb', key: 'k'),
+            ),
+          ),
+        ],
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(surface.specs.last.modelSource, 'https://x/body.glb');
+      aim.value = (BodyViewAngle.side, 0);
+      await tester.pump();
+      expect(surface.specs.last.angle, BodyViewAngle.side);
+      aim.value = (BodyViewAngle.front, 1);
+      await tester.pump();
+      expect(surface.specs.last.angle, BodyViewAngle.front);
+      expect(surface.specs.last.resetCount, 1);
+    },
+  );
 
   testWidgets('a body being fitted says so on the stage skeleton', (
     tester,

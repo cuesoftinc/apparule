@@ -1,10 +1,23 @@
 "use client";
 
 // Reels controller: owns the list per tab, the current index, optimistic
-// like, save, repost and follow (MI-18: flip first, roll back on failure) and
+// like, save, repost and follow (MI-18: flip first, roll back on failure, kept
+// in the shared stores so every screen showing the item agrees) and
 // the batched Reel views. Views render from it and never fetch.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Reel, ReelsTab } from "@/models/entities/reel";
+import {
+  engagementStore,
+  followStore,
+  hiddenStore,
+  seedEngagement,
+  seedFollows,
+  setEngagement,
+  setFollow,
+  useStoreItems,
+  withEngagement,
+  withFollow,
+} from "@/lib/optimistic";
 import { reelsRepo } from "@/models/repositories/reels-repo";
 import { useOnBlockChange } from "./block-events";
 import { N_ } from "@/i18n/marker";
@@ -51,9 +64,51 @@ const FAILURE_COPY: Record<ReelActionKind, string> = {
   share: N_("Couldn’t share this Reel"),
 };
 
+function seedReels(reels: Reel[]) {
+  seedEngagement(reels);
+  seedFollows(
+    reels.map((r) => ({
+      username: r.designer.username,
+      viewer_follows: r.designer.viewer_follows,
+    })),
+  );
+}
+
 export function useReels(tab: ReelsTab, options: UseReelsOptions = {}) {
-  const [list, setList] = useState<ListState>(INITIAL);
-  const [index, setIndexState] = useState(0);
+  const [stored, setList] = useState<ListState>(INITIAL);
+  const engagement = useStoreItems(engagementStore);
+  const followed = useStoreItems(followStore);
+  const hidden = useStoreItems(hiddenStore);
+  const list = useMemo<ListState>(
+    () => ({
+      ...stored,
+      reels: stored.reels
+        .filter((r) => hidden.get(r.id)?.hidden !== true)
+        .map((r) => {
+          const shown = withEngagement(r, engagement);
+          const follow = withFollow(
+            {
+              username: r.designer.username,
+              viewer_follows: r.designer.viewer_follows,
+            },
+            followed,
+          );
+          return follow.viewer_follows === r.designer.viewer_follows
+            ? shown
+            : {
+                ...shown,
+                designer: {
+                  ...shown.designer,
+                  viewer_follows: follow.viewer_follows,
+                },
+              };
+        }),
+    }),
+    [stored, engagement, followed, hidden],
+  );
+  const [indexState, setIndexState] = useState(0);
+  // A hidden Reel leaves the list and the next one slides into its place; the last one steps back.
+  const index = Math.min(indexState, Math.max(list.reels.length - 1, 0));
   const [tabKey, setTabKey] = useState(tab);
   const watched = useRef(new Map<string, number>());
   const loadingMoreRef = useRef(false);
@@ -84,6 +139,7 @@ export function useReels(tab: ReelsTab, options: UseReelsOptions = {}) {
     return reelsRepo.list(tab, null, PAGE_SIZE).then(
       (page) => {
         if (token !== requestRef.current) return;
+        seedReels(page.items);
         setList({
           reels: page.items,
           loading: false,
@@ -133,6 +189,7 @@ export function useReels(tab: ReelsTab, options: UseReelsOptions = {}) {
     void reelsRepo.list(tab, list.cursor, PAGE_SIZE).then(
       (page) => {
         loadingMoreRef.current = false;
+        seedReels(page.items);
         setList((s) => ({
           ...s,
           reels: [
@@ -187,60 +244,38 @@ export function useReels(tab: ReelsTab, options: UseReelsOptions = {}) {
 
   // Each action sets an explicit target, so a retry or an Undo repeats the
   // intent through the same closure and never flips from stale state.
+  function reelOf(id: string): Reel | undefined {
+    return list.reels.find((r) => r.id === id);
+  }
+
   function setLiked(id: string, on: boolean) {
-    const apply = (value: boolean) =>
-      patch(id, (r) =>
-        r.liked === value
-          ? r
-          : { ...r, liked: value, like_count: r.like_count + (value ? 1 : -1) },
-      );
-    apply(on);
-    const call = on ? reelsRepo.like(id) : reelsRepo.unlike(id);
-    void call.catch(() => {
-      apply(!on);
-      fail("like", () => setLiked(id, on));
-    });
+    const reel = reelOf(id);
+    if (!reel) return;
+    void setEngagement("like", reel, on, (want) =>
+      want ? reelsRepo.like(id) : reelsRepo.unlike(id),
+    ).catch(() => fail("like", () => setLiked(id, on)));
   }
 
   function setSaved(id: string, on: boolean) {
-    const apply = (value: boolean) =>
-      patch(id, (r) =>
-        r.saved === value
-          ? r
-          : {
-              ...r,
-              saved: value,
-              save_count: Math.max(0, (r.save_count ?? 0) + (value ? 1 : -1)),
-            },
-      );
-    apply(on);
-    const call = on ? reelsRepo.save(id) : reelsRepo.unsave(id);
-    void call.catch(() => {
-      apply(!on);
-      fail("save", () => setSaved(id, on));
-    });
+    const reel = reelOf(id);
+    if (!reel) return;
+    void setEngagement("save", reel, on, (want) =>
+      want ? reelsRepo.save(id) : reelsRepo.unsave(id),
+    ).catch(() => fail("save", () => setSaved(id, on)));
   }
 
   function setReposted(id: string, on: boolean) {
-    const apply = (value: boolean) =>
-      patch(id, (r) =>
-        r.reposted === value
-          ? r
-          : {
-              ...r,
-              reposted: value,
-              repost_count: r.repost_count + (value ? 1 : -1),
-            },
-      );
-    apply(on);
-    const call = on ? reelsRepo.repost(id) : reelsRepo.unrepost(id);
-    void call.then(
-      (result) => {
-        patch(id, (r) => ({
-          ...r,
-          reposted: result.reposted,
-          repost_count: result.repost_count,
-        }));
+    const reel = reelOf(id);
+    if (!reel) return;
+    void setEngagement(
+      "repost",
+      reel,
+      on,
+      async (want) =>
+        (await (want ? reelsRepo.repost(id) : reelsRepo.unrepost(id)))
+          .repost_count,
+    ).then(
+      () => {
         if (on) {
           noticeRef.current?.({
             kind: "success",
@@ -249,10 +284,7 @@ export function useReels(tab: ReelsTab, options: UseReelsOptions = {}) {
           });
         }
       },
-      () => {
-        apply(!on);
-        fail("repost", () => setReposted(id, on));
-      },
+      () => fail("repost", () => setReposted(id, on)),
     );
   }
 
@@ -270,23 +302,18 @@ export function useReels(tab: ReelsTab, options: UseReelsOptions = {}) {
   };
 
   function setFollowing(designerUsername: string, on: boolean) {
-    const set = (value: boolean) =>
-      setList((s) => ({
-        ...s,
-        reels: s.reels.map((r) =>
-          r.designer.username === designerUsername
-            ? { ...r, designer: { ...r.designer, viewer_follows: value } }
-            : r,
-        ),
-      }));
-    set(on);
-    const call = on
-      ? reelsRepo.follow(designerUsername)
-      : reelsRepo.unfollow(designerUsername);
-    void call.catch(() => {
-      set(!on);
-      fail("follow", () => setFollowing(designerUsername, on));
-    });
+    const reel = list.reels.find(
+      (r) => r.designer.username === designerUsername,
+    );
+    void setFollow(
+      designerUsername,
+      { viewer_follows: reel?.designer.viewer_follows },
+      on,
+      (want) =>
+        want
+          ? reelsRepo.follow(designerUsername)
+          : reelsRepo.unfollow(designerUsername),
+    ).catch(() => fail("follow", () => setFollowing(designerUsername, on)));
   }
 
   const toggleFollow = (designerUsername: string) => {

@@ -2,14 +2,16 @@ import 'dart:async';
 
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/paged_children_view.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
-import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/ui/person_row.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
@@ -68,7 +70,8 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
               ),
             Expanded(
               child: switch (bookings) {
-                AsyncValue(:final value?) when value.isEmpty =>
+                AsyncValue(:final value?)
+                    when value.items.isEmpty && !value.hasMore =>
                   LiveStateView.empty(
                     icon: AppIcons.calendar,
                     title: l10n.bookingEmptyTitle,
@@ -76,18 +79,18 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
                         ? l10n.bookingEmptyModel
                         : l10n.bookingEmptyRequester,
                   ),
-                AsyncValue(:final value?) => ListView(
-                  padding: appScrollPadding(
-                    context,
-                    const EdgeInsets.fromLTRB(
-                      AppSpaceTokens.s16,
-                      0,
-                      AppSpaceTokens.s16,
-                      AppSpaceTokens.s24,
-                    ),
+                AsyncValue(:final value?) => PagedChildrenView<ModelBooking>(
+                  state: value,
+                  notifier: ref.read(bookingsProvider(side).notifier),
+                  skeleton: const _BookingCardSkeleton(),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpaceTokens.s16,
+                    0,
+                    AppSpaceTokens.s16,
+                    AppSpaceTokens.s24,
                   ),
                   children: <Widget>[
-                    for (final booking in value)
+                    for (final booking in value.items)
                       Padding(
                         padding: const EdgeInsets.only(
                           bottom: AppSpaceTokens.s12,
@@ -133,32 +136,38 @@ class _BookingCardSkeleton extends StatelessWidget {
   const _BookingCardSkeleton();
 
   @override
-  Widget build(BuildContext context) => const _BookingFrame(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: AppSpaceTokens.s12,
-      children: <Widget>[
-        Row(
-          spacing: AppSpaceTokens.s12,
-          children: <Widget>[
-            Skeleton.block(width: 44, height: 44, round: true),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: AppSpaceTokens.s8,
-                children: <Widget>[
-                  Skeleton.block(width: 140, height: 16),
-                  Skeleton.block(width: 100, height: 12),
-                ],
+  Widget build(BuildContext context) {
+    final type = context.appType;
+    return _BookingFrame(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: AppSpaceTokens.s12,
+        children: <Widget>[
+          Row(
+            spacing: AppSpaceTokens.s12,
+            children: <Widget>[
+              const Skeleton.block(width: 44, height: 44, round: true),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    SkeletonText(style: type.name, width: 140),
+                    SkeletonText(style: type.caption, width: 100),
+                  ],
+                ),
               ),
-            ),
-            Skeleton.block(width: 72, height: 28, radius: 14),
-          ],
-        ),
-        Skeleton.block(width: double.infinity, height: 44, radius: 22),
-      ],
-    ),
-  );
+              const Skeleton.block(width: 72, height: 28, round: true),
+            ],
+          ),
+          const Skeleton.block(
+            width: double.infinity,
+            height: AppLayoutTokens.controlHeight,
+            round: true,
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _BookingFrame extends StatelessWidget {
@@ -238,42 +247,14 @@ class BookingCard extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: AppSpaceTokens.s12,
         children: <Widget>[
-          AppTapArea(
+          PersonRow(
+            name: other.displayName,
+            meta: dates,
+            image: seedMediaImageOrNull(other.avatarUrl),
+            horizontalInset: 0,
+            trailing: AppBadge(label: label, kind: kind),
             onPressed: () => unawaited(
               ModelRoute(username: booking.model.username).push<void>(context),
-            ),
-            radius: BorderRadius.circular(context.appRadii.md),
-            semanticLabel: '${other.displayName}, $dates',
-            excludeSemantics: false,
-            builder: (context, state) => Row(
-              spacing: AppSpaceTokens.s12,
-              children: <Widget>[
-                Avatar(
-                  name: other.displayName,
-                  image: seedMediaImageOrNull(other.avatarUrl),
-                  hairline: true,
-                ),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        other.displayName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: type.name.copyWith(color: colors.textPrimary),
-                      ),
-                      Text(
-                        dates,
-                        style: type.caption.copyWith(
-                          color: colors.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                AppBadge(label: label, kind: kind),
-              ],
             ),
           ),
           if (booking.eventTitle case final title?)

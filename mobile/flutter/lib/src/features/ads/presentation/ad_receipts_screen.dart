@@ -1,16 +1,22 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/paged_children_view.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_divider.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
-import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
+import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/receipt_row.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/money.dart';
+import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/ads_parts.dart';
 import 'package:apparule/src/features/ads/presentation/ads_providers.dart';
@@ -49,11 +55,13 @@ class _AdReceiptsScreenState extends ConsumerState<AdReceiptsScreen> {
             : const AdsManagerRoute().go(context),
         backLabel: context.l10n.screenBackLabel,
         body: switch (state) {
-          AsyncData(:final value) when value.isEmpty => const YouStatePicture(
-            picture: YouStatePictures.looks,
-            child: EmptyStateBody(kind: EmptyStateKind.adReceipts),
-          ),
-          AsyncData(:final value) => _list(context, value),
+          AsyncValue(:final value?)
+              when value.items.isEmpty && !value.hasMore =>
+            const YouStatePicture(
+              picture: YouStatePictures.looks,
+              child: EmptyStateBody(kind: EmptyStateKind.adReceipts),
+            ),
+          AsyncValue(:final value?) => _list(context, value),
           AsyncError() => YouLoadFailed(
             picture: YouStatePictures.looks,
             message: context.l10n.copy056,
@@ -73,21 +81,16 @@ class _AdReceiptsScreenState extends ConsumerState<AdReceiptsScreen> {
       physics: const NeverScrollableScrollPhysics(),
       padding: appScrollPadding(
         context,
-        const EdgeInsets.fromLTRB(
-          AppSpaceTokens.s20,
-          AppSpaceTokens.s12,
-          AppSpaceTokens.s20,
-          AppSpaceTokens.s24,
-        ),
+        const EdgeInsets.only(bottom: AppSpaceTokens.s24),
       ),
       children: const <Widget>[
-        AppBone(height: 32, width: 240),
-        SizedBox(height: AppSpaceTokens.s16),
-        AppBone(height: 48),
+        _ChipsSkeleton(),
         SizedBox(height: AppSpaceTokens.s8),
-        AppBone(height: 48),
-        SizedBox(height: AppSpaceTokens.s8),
-        AppBone(height: 48),
+        _ReceiptRowSkeleton(),
+        _ReceiptRowSkeleton(),
+        _ReceiptRowSkeleton(),
+        _ReceiptRowSkeleton(),
+        _ReceiptRowSkeleton(),
       ],
     );
     if (!isYouWide(context)) return list;
@@ -103,15 +106,15 @@ class _AdReceiptsScreenState extends ConsumerState<AdReceiptsScreen> {
           AppSpaceTokens.s24,
         ),
         children: const <Widget>[
-          AppBone(height: 24, width: 200),
+          Skeleton.bone(height: 24, width: 200),
           SizedBox(height: AppSpaceTokens.s16),
-          AppBone(height: 20),
+          Skeleton.bone(height: 20),
           SizedBox(height: AppSpaceTokens.s12),
-          AppBone(height: 20),
+          Skeleton.bone(height: 20),
           SizedBox(height: AppSpaceTokens.s12),
-          AppBone(height: 20),
+          Skeleton.bone(height: 20),
           SizedBox(height: AppSpaceTokens.s24),
-          AppBone(height: 44),
+          Skeleton.bone(height: 44),
         ],
       ),
     );
@@ -136,7 +139,8 @@ class _AdReceiptsScreenState extends ConsumerState<AdReceiptsScreen> {
     },
   );
 
-  Widget _list(BuildContext context, List<Receipt> all) {
+  Widget _list(BuildContext context, PagedState<Receipt> page) {
+    final all = page.items;
     final currencies = <String>{for (final r in all) r.currency}.toList();
     final shown = <Receipt>[
       for (final r in all)
@@ -147,11 +151,10 @@ class _AdReceiptsScreenState extends ConsumerState<AdReceiptsScreen> {
     final open = shown.contains(_open)
         ? _open
         : (shown.isEmpty ? null : shown.first);
-    final list = ListView(
-      padding: appScrollPadding(
-        context,
-        const EdgeInsets.only(bottom: AppSpaceTokens.s24),
-      ),
+    final list = PagedChildrenView<Receipt>(
+      state: page,
+      skeleton: const _ReceiptRowSkeleton(),
+      notifier: ref.read(adsReceiptsProvider.notifier),
       children: <Widget>[
         SizedBox(
           height: 40,
@@ -235,6 +238,70 @@ class _AdReceiptsScreenState extends ConsumerState<AdReceiptsScreen> {
       : child;
 }
 
+/// The currency chips' row (40 px, the 20 margin) before it loads.
+class _ChipsSkeleton extends StatelessWidget {
+  const _ChipsSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return const SizedBox(
+      height: 40,
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
+        child: Row(
+          spacing: AppSpaceTokens.s8,
+          children: <Widget>[_ChipBone(), _ChipBone()],
+        ),
+      ),
+    );
+  }
+}
+
+class _ChipBone extends StatelessWidget {
+  const _ChipBone();
+
+  @override
+  Widget build(BuildContext context) => Skeleton.block(
+    width: 56,
+    height: 40,
+    radius: context.appRadii.pill,
+  );
+}
+
+/// One [ReceiptRow] before it loads: its 64 px row, 16 side padding, the 40
+/// px disc, a title and a date line, and the amount.
+class _ReceiptRowSkeleton extends StatelessWidget {
+  const _ReceiptRowSkeleton();
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: 64),
+    child: const Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: AppSpaceTokens.s16,
+        vertical: AppSpaceTokens.s8,
+      ),
+      child: Row(
+        children: <Widget>[
+          Skeleton.block(width: 40, height: 40, round: true),
+          SizedBox(width: AppSpaceTokens.s12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppSpaceTokens.s8,
+              children: <Widget>[
+                Skeleton.block(width: 160, height: 14),
+                Skeleton.block(width: 100, height: 12),
+              ],
+            ),
+          ),
+          Skeleton.block(width: 64, height: 16),
+        ],
+      ),
+    ),
+  );
+}
+
 String _receiptKey(Receipt r) => r.number ?? '${r.title}-${r.paidAt}';
 
 /// A receipt in a sheet: the budget, the VAT line with its reason (C67), the
@@ -256,7 +323,11 @@ class _ReceiptBody extends StatelessWidget {
     final r = receipt;
     final colors = context.appColors;
     final type = context.appType;
-    final reason = vatReasonLine(r.vat);
+    final apple = r.provider == appleProvider;
+    final credit = r.paidWithCredit;
+    // The App Store collects any tax, and a payment credit made has none.
+    final noVat = apple || credit;
+    final reason = noVat ? null : vatReasonLine(r.vat);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -269,14 +340,21 @@ class _ReceiptBody extends StatelessWidget {
           style: type.caption.copyWith(color: colors.textSecondary),
         ),
         const SizedBox(height: AppSpaceTokens.s12),
-        AdSummaryRow(
-          label: context.l10n.copy040,
-          value: formatMoney(r.amountMinor, currency: r.currency),
+        AppFlatRow.valueLine(
+          title: context.l10n.copy040,
+          value: formatMoney(r.budgetMinor, currency: r.currency),
         ),
-        AdSummaryRow(
-          label: vatLabel(context.l10n, r.vat),
-          value: formatMoney(r.vat.amountMinor, currency: r.currency),
-        ),
+        if (r.creditMinor > 0)
+          AppFlatRow.valueLine(
+            title: context.l10n.adsPromotionCredit,
+            value: '−${formatMoney(r.creditMinor, currency: r.currency)}',
+          ),
+        // The App Store collects any tax: its receipts have no VAT line.
+        if (!noVat)
+          AppFlatRow.valueLine(
+            title: vatLabel(context.l10n, r.vat),
+            value: formatMoney(r.vat.amountMinor, currency: r.currency),
+          ),
         if (reason != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(
@@ -290,23 +368,33 @@ class _ReceiptBody extends StatelessWidget {
               style: type.caption.copyWith(color: colors.textSecondary),
             ),
           ),
-        AdSummaryRow(
-          label: context.l10n.ticketTotal,
-          emphasis: true,
-          value: formatMoney(r.totalMinor, currency: r.currency),
-        ),
-        if (r.pdfUrl != null) ...<Widget>[
-          const SizedBox(height: AppSpaceTokens.s12),
-          Button(
-            label: context.l10n.copy058,
-            kind: ButtonKind.secondary,
-            expand: true,
-            onPressed: () => launchUrl(
-              Uri.parse(r.pdfUrl!),
-              mode: LaunchMode.externalApplication,
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: AppFlatRow.valueLine(
+                title: context.l10n.ticketTotal,
+                emphasis: true,
+                value: formatMoney(r.totalMinor, currency: r.currency),
+              ),
             ),
+            if (r.pdfUrl != null)
+              AppIconButton(
+                icon: AppIcons.download,
+                semanticLabel: context.l10n.copy058,
+                onPressed: () => launchUrl(
+                  Uri.parse(r.pdfUrl!),
+                  mode: LaunchMode.externalApplication,
+                ),
+              ),
+          ],
+        ),
+        if (apple || credit)
+          AppFlatRow.valueLine(
+            title: context.l10n.adsPaidVia,
+            value: credit
+                ? context.l10n.adsPaidWithCredit
+                : context.l10n.adsPaidWithAppStore,
           ),
-        ],
       ],
     );
   }

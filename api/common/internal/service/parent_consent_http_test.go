@@ -73,7 +73,7 @@ func consentOf(t *testing.T, me map[string]any) map[string]any {
 func (g *glue) teen(t *testing.T, name, parent string) *service.Principal {
 	t.Helper()
 	p := g.signIn(t, "uid-"+name, name+"@example.com")
-	if st, body := g.call(t, p, "PUT", "/me/age-band", map[string]any{"band": "13_17", "parent_consent": true, "parent_email": parent}); st != 200 {
+	if st, body := g.call(t, p, "PUT", "/me/age-band", map[string]any{"band": "13_17", "parent_consent": true, "parent_email": parent, "parent_name": "Parent Name"}); st != 200 {
 		t.Fatalf("age band: %d %v", st, body)
 	}
 	return g.refresh(t, p)
@@ -84,16 +84,16 @@ func TestAgeStepEmailsTheParentAndHoldsTheTeenUntilApproved(t *testing.T) {
 	g.s.Config.WebURL = "https://apparule.test"
 	p := g.signIn(t, "uid-tolu", "tolu@example.com")
 
-	if st, body := g.call(t, p, "PUT", "/me/age-band", map[string]any{"band": "13_17", "parent_consent": true, "parent_email": "Tolu@Example.com"}); st != 422 || glueErrCode(body) != "parent_email_own" {
+	if st, body := g.call(t, p, "PUT", "/me/age-band", map[string]any{"band": "13_17", "parent_consent": true, "parent_email": "Tolu@Example.com", "parent_name": "Parent Name"}); st != 422 || glueErrCode(body) != "parent_email_own" {
 		t.Fatalf("the teen's own address is refused: %d %v", st, body)
 	}
-	if st, body := g.call(t, p, "PUT", "/me/age-band", map[string]any{"band": "13_17", "parent_consent": true, "parent_email": "not an address"}); st != 422 || glueErrCode(body) != "validation_failed" {
+	if st, body := g.call(t, p, "PUT", "/me/age-band", map[string]any{"band": "13_17", "parent_consent": true, "parent_email": "not an address", "parent_name": "Parent Name"}); st != 422 || glueErrCode(body) != "validation_failed" {
 		t.Fatalf("a malformed address: %d %v", st, body)
 	}
 	if n := g.mail.count(); n != 0 {
 		t.Fatalf("a refused answer emailed %d", n)
 	}
-	st, me := g.call(t, p, "PUT", "/me/age-band", map[string]any{"band": "13_17", "parent_consent": true, "parent_email": " Mum@Example.com "})
+	st, me := g.call(t, p, "PUT", "/me/age-band", map[string]any{"band": "13_17", "parent_consent": true, "parent_email": " Mum@Example.com ", "parent_name": "Parent Name"})
 	if st != 200 {
 		t.Fatalf("age band: %d %v", st, me)
 	}
@@ -111,7 +111,7 @@ func TestAgeStepEmailsTheParentAndHoldsTheTeenUntilApproved(t *testing.T) {
 		t.Fatalf("email: %q %q", sent.Subject, sent.Text)
 	}
 	// A retried answer inside ten minutes sends nothing new.
-	if st, _ := g.call(t, p, "PUT", "/me/age-band", map[string]any{"band": "13_17", "parent_consent": true, "parent_email": "mum@example.com"}); st != 200 || g.mailsTo("mum@example.com") != 1 {
+	if st, _ := g.call(t, p, "PUT", "/me/age-band", map[string]any{"band": "13_17", "parent_consent": true, "parent_email": "mum@example.com", "parent_name": "Parent Name"}); st != 200 || g.mailsTo("mum@example.com") != 1 {
 		t.Fatalf("a retry: %d, %d emails", st, g.mailsTo("mum@example.com"))
 	}
 	token := g.consentLink(t, "mum@example.com")
@@ -205,10 +205,10 @@ func TestAgeStepEmailsTheParentAndHoldsTheTeenUntilApproved(t *testing.T) {
 		t.Fatalf("a used link reads its answer: %d %v", st, link)
 	}
 	// An approved account needs no new link, and answering again keeps the approval.
-	if st, body := g.call(t, p, "POST", "/me/parent-consent", map[string]any{"parent_email": "dad@example.com"}); st != 409 || glueErrCode(body) != "parent_consent_not_needed" {
+	if st, body := g.call(t, p, "POST", "/me/parent-consent", map[string]any{"parent_email": "dad@example.com", "parent_name": "Parent Name"}); st != 409 || glueErrCode(body) != "parent_consent_not_needed" {
 		t.Fatalf("resend after approval: %d %v", st, body)
 	}
-	if st, _ := g.call(t, p, "PUT", "/me/age-band", map[string]any{"band": "13_17", "parent_consent": true, "parent_email": "dad@example.com"}); st != 200 || g.refresh(t, p).AwaitingParent() || g.mailsTo("dad@example.com") != 0 {
+	if st, _ := g.call(t, p, "PUT", "/me/age-band", map[string]any{"band": "13_17", "parent_consent": true, "parent_email": "dad@example.com", "parent_name": "Parent Name"}); st != 200 || g.refresh(t, p).AwaitingParent() || g.mailsTo("dad@example.com") != 0 {
 		t.Fatalf("a repeated answer reopened the approval: %d", st)
 	}
 }
@@ -260,11 +260,11 @@ func TestParentConsentResendReminderExpiryAndDecline(t *testing.T) {
 	first := g.consentLink(t, "ife-mum@example.com")
 
 	// A new link inside ten minutes is refused; after it, the old link is replaced.
-	if st, body := g.call(t, p, "POST", "/me/parent-consent", map[string]any{"parent_email": "ife-aunt@example.com"}); st != 429 {
+	if st, body := g.call(t, p, "POST", "/me/parent-consent", map[string]any{"parent_email": "ife-aunt@example.com", "parent_name": "Parent Name"}); st != 429 {
 		t.Fatalf("too soon: %d %v", st, body)
 	}
 	g.clock.advance(11 * time.Minute)
-	if st, body := g.call(t, p, "POST", "/me/parent-consent", map[string]any{"parent_email": "ife-aunt@example.com"}); st != 200 || consentOf(t, body)["parent_email"] != "ife-aunt@example.com" {
+	if st, body := g.call(t, p, "POST", "/me/parent-consent", map[string]any{"parent_email": "ife-aunt@example.com", "parent_name": "Parent Name"}); st != 200 || consentOf(t, body)["parent_email"] != "ife-aunt@example.com" {
 		t.Fatalf("resend: %d %v", st, body)
 	}
 	second := g.consentLink(t, "ife-aunt@example.com")
@@ -312,7 +312,7 @@ func TestParentConsentResendReminderExpiryAndDecline(t *testing.T) {
 	}
 
 	// A fresh link the parent declines: the teen stays held.
-	if st, body := g.call(t, p, "POST", "/me/parent-consent", map[string]any{"parent_email": "ife-mum@example.com"}); st != 200 {
+	if st, body := g.call(t, p, "POST", "/me/parent-consent", map[string]any{"parent_email": "ife-mum@example.com", "parent_name": "Parent Name"}); st != 200 {
 		t.Fatalf("send again: %d %v", st, body)
 	}
 	third := g.consentLink(t, "ife-mum@example.com")
@@ -333,7 +333,7 @@ func TestAnUnsentParentEmailLeavesNothingToApprove(t *testing.T) {
 	g := glueSetup(t)
 	p := g.signIn(t, "uid-sade", "sade@example.com")
 	g.mail.err = context.DeadlineExceeded
-	if st, body := g.call(t, p, "PUT", "/me/age-band", map[string]any{"band": "13_17", "parent_consent": true, "parent_email": "sade-mum@example.com"}); st != 503 || glueErrCode(body) != "email_unavailable" {
+	if st, body := g.call(t, p, "PUT", "/me/age-band", map[string]any{"band": "13_17", "parent_consent": true, "parent_email": "sade-mum@example.com", "parent_name": "Parent Name"}); st != 503 || glueErrCode(body) != "email_unavailable" {
 		t.Fatalf("send failure: %d %v", st, body)
 	}
 	if n := g.count(t, `SELECT count(*) FROM parent_consent_request WHERE account_id = $1`, p.AccountID); n != 0 {
@@ -343,7 +343,7 @@ func TestAnUnsentParentEmailLeavesNothingToApprove(t *testing.T) {
 		t.Fatal("the teen waits even when the email failed")
 	}
 	g.mail.err = nil
-	if st, body := g.call(t, p, "PUT", "/me/age-band", map[string]any{"band": "13_17", "parent_consent": true, "parent_email": "sade-mum@example.com"}); st != 200 || g.mailsTo("sade-mum@example.com") != 1 {
+	if st, body := g.call(t, p, "PUT", "/me/age-band", map[string]any{"band": "13_17", "parent_consent": true, "parent_email": "sade-mum@example.com", "parent_name": "Parent Name"}); st != 200 || g.mailsTo("sade-mum@example.com") != 1 {
 		t.Fatalf("retry after failure: %d %v", st, body)
 	}
 }

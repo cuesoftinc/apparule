@@ -41,7 +41,7 @@ class FeedPost extends StatefulWidget {
     this.part = FeedPostPart.full,
     this.authorSubtitle,
     this.authorImage,
-    this.ring = StoryRingKind.seen,
+    this.ring = StoryRingKind.none,
     this.repostedBy,
     this.following = true,
     this.mediaCount = 1,
@@ -378,7 +378,7 @@ class _FeedPostState extends State<FeedPost> {
           horizontal: AppLayoutTokens.pageMargin,
         ),
         decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: colors.lineHairline)),
+          border: rowHairline(colors),
         ),
         child: Row(
           children: <Widget>[

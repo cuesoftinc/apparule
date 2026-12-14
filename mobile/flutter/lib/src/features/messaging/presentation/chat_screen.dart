@@ -1,8 +1,10 @@
 import 'dart:async' show Timer, unawaited;
 
+import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
@@ -22,6 +24,7 @@ import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/ui/user_text.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
@@ -115,7 +118,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       client: ref.read(realtimeClientProvider),
       onFrame: _onFrame,
       onPoll: () {
-        if (_thread != null) unawaited(_load());
+        if (_thread != null) unawaited(_sync());
       },
       pollEvery: threadPollEvery,
     )..start();
@@ -128,7 +131,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   void _onFrame(RealtimeFrame frame) {
     if (frame.conversationId != widget.id) return;
     if (frame.type == 'inbox.updated') {
-      unawaited(_load());
+      unawaited(_sync());
     } else if (frame.type == 'typing') {
       _typingClear?.cancel();
       if (!_typing && mounted) setState(() => _typing = true);
@@ -197,8 +200,28 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && _thread != null) {
-      unawaited(_load());
+      unawaited(_sync());
     }
+  }
+
+  /// Shows [change] on the message at once, sends it, and puts the thread
+  /// back with a short toast when the send fails; the thread is re-read
+  /// when it lands.
+  Future<void> _applyToMessage(
+    String id,
+    Message Function(Message) change,
+    Future<void> Function() send,
+  ) async {
+    final before = ref.read(chatMessagesProvider(widget.id)).value?.items;
+    _messages.edit(id, change);
+    final ok = await runAction(
+      context,
+      send,
+      rollback: () {
+        if (mounted && before != null) _messages.mutate((_) => before);
+      },
+    );
+    if (ok && mounted) await _sync();
   }
 
   Future<void> _load() async {
@@ -210,10 +233,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         _loadFailed = false;
         _refreshFailed = false;
       });
-      ref
-        ..invalidate(messagesUnreadCountProvider)
-        ..invalidate(inboxProvider)
-        ..invalidate(requestsProvider);
+      _touchInbox();
     } on Object catch (error) {
       if (!mounted) return;
       setState(() {
@@ -227,6 +247,36 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         }
       });
     }
+  }
+
+  /// The inbox rows follow what this thread read or sent, the pages already
+  /// loaded kept.
+  void _touchInbox() {
+    ref.invalidate(messagesUnreadCountProvider);
+    catchUpInbox(ref);
+  }
+
+  ChatMessagesNotifier get _messages =>
+      ref.read(chatMessagesProvider(widget.id).notifier);
+
+  /// A ping or a poll: the header again and the newest page folded into the
+  /// loaded messages, never the whole thread.
+  Future<void> _sync() async {
+    await _load();
+    try {
+      await _messages.catchUp();
+    } on Object {
+      if (mounted && _thread != null) setState(() => _refreshFailed = true);
+    }
+  }
+
+  /// A message of the viewer's the server accepted (or refused, as Failed)
+  /// takes the place of its pending bubble.
+  void _settle(Message pending, Message sent) {
+    if (!mounted) return;
+    _messages.put(sent);
+    setState(() => _pending.removeWhere((m) => m.id == pending.id));
+    _touchInbox();
   }
 
   Future<void> _send(String text) async {
@@ -272,27 +322,33 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     final replyId = _pendingReply[pending.id];
     try {
       if (pending.kind == MessageKind.photo) {
-        await _repo.sendPhotos(
+        final sent = await _repo.sendPhotos(
           widget.id,
           pending.photos,
           text: trimmed,
           replyToId: replyId,
         );
-        _pending.removeWhere((m) => m.id == pending.id);
-        await _load();
+        _settle(pending, sent);
         return;
       }
       // The look Message Designer attached goes out first, as a card.
       final attached = ref.read(attachedLookProvider)[widget.id];
       if (attached != null) {
-        await _repo.sendPost(widget.id, attached);
+        final card = await _repo.sendPost(widget.id, attached);
+        if (mounted) _messages.put(card);
         ref.read(attachedLookProvider.notifier).clear(widget.id);
       }
-      await _repo.send(widget.id, trimmed, replyToId: replyId);
-      _pending.removeWhere((m) => m.id == pending.id);
-      await _load();
-    } on Object {
+      final sent = await _repo.send(widget.id, trimmed, replyToId: replyId);
+      _settle(pending, sent);
+    } on Object catch (error) {
       if (!mounted) return;
+      if (isRateLimited(error)) {
+        showAppToast(
+          context,
+          context.l10n.slowDownMessages,
+          kind: ToastKind.error,
+        );
+      }
       setState(() {
         final i = _pending.indexWhere((m) => m.id == pending.id);
         if (i >= 0) _pending[i] = pending.copyWith(state: MessageState.failed);
@@ -310,8 +366,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       await _deliver(failed);
       return;
     }
-    await _repo.retry(widget.id, messageId);
-    await _load();
+    final sent = await _repo.retry(widget.id, messageId);
+    if (!mounted) return;
+    _messages.put(sent, replacing: messageId);
+    _touchInbox();
   }
 
   static const int _maxPhotos = 10;
@@ -408,7 +466,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
 
   Future<void> _accept() async {
     await _repo.accept(widget.id);
-    await _load();
+    await _sync();
   }
 
   Future<void> _decline() async {
@@ -425,6 +483,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     final l10n = context.l10n;
     final colors = context.appColors;
     final thread = _thread;
+    final paged = ref.watch(chatMessagesProvider(widget.id));
+    final pagedError = paged.hasValue ? null : paged.error;
+    final gone =
+        _gone ||
+        (pagedError != null &&
+            (isNotFound(pagedError) || isNoAccess(pagedError)));
+    final failed = _loadFailed || (pagedError != null && !gone);
     return Scaffold(
       backgroundColor: widget.ground ?? colors.bgSurface,
       resizeToAvoidBottomInset: false,
@@ -435,9 +500,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
             _header(context, thread),
             ?widget.topCard,
             Expanded(
-              child: thread != null
-                  ? _body(context, thread)
-                  : _gone
+              child: thread != null && paged.hasValue
+                  ? _body(context, thread, paged.requireValue)
+                  : gone
                   ? Center(
                       child: SingleChildScrollView(
                         child: StateMessage(
@@ -450,7 +515,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                         ),
                       ),
                     )
-                  : _loadFailed
+                  : failed
                   ? Center(
                       child: SingleChildScrollView(
                         child: StateMessage(
@@ -465,21 +530,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                           actionLabel: l10n.messagesErrorAction,
                           onAction: () {
                             setState(() => _loadFailed = false);
+                            ref.invalidate(chatMessagesProvider(widget.id));
                             unawaited(_load());
                           },
                         ),
                       ),
                     )
-                  : ListView(
-                      physics: const NeverScrollableScrollPhysics(),
-                      children: const <Widget>[
-                        SkeletonRow(kind: SkeletonRowKind.bubbleReceived),
-                        SkeletonRow(kind: SkeletonRowKind.bubbleSent),
-                        SkeletonRow(kind: SkeletonRowKind.bubbleReceived),
-                        SkeletonRow(kind: SkeletonRowKind.bubbleSent),
-                      ],
-                    ),
+                  : const SkeletonThread(),
             ),
+            if (thread == null || !paged.hasValue)
+              if (!gone && !failed) const SkeletonComposer(),
           ],
         ),
       ),
@@ -489,13 +549,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   /// The row the inbox already holds for this chat, so the header names it
   /// while the thread loads.
   ConversationSummary? _listed() {
-    for (final p in <FutureProvider<List<ConversationSummary>>>[
-      inboxProvider,
-      requestsProvider,
-    ]) {
-      for (final c in ref.read(p).value ?? const <ConversationSummary>[]) {
-        if (c.id == widget.id) return c;
-      }
+    final rows = <ConversationSummary>[
+      ...?ref.read(inboxProvider).value?.items,
+      ...?ref.read(requestsProvider).value?.items,
+    ];
+    for (final c in rows) {
+      if (c.id == widget.id) return c;
     }
     return null;
   }
@@ -638,19 +697,27 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
   String? _other(ConversationThread thread) =>
       thread.members.isEmpty ? null : thread.members.first;
 
-  Widget _body(BuildContext context, ConversationThread thread) {
+  Widget _body(
+    BuildContext context,
+    ConversationThread thread,
+    PagedState<Message> paged,
+  ) {
     final l10n = context.l10n;
     final now = ref.watch(clockProvider)();
     final request = thread.summary.kind == ConversationKind.request;
     final order = thread.summary.kind == ConversationKind.order;
     // An order thread holds its Order Card from the start: it is empty until
     // someone writes.
-    final real = thread.messages.any(
+    final real = paged.items.any(
       (m) =>
           m.kind != MessageKind.system &&
           !(order && m.kind == MessageKind.orderCard),
     );
-    final all = <Message>[...thread.messages, ..._pending];
+    // The loaded messages are newest first; the view draws oldest first.
+    final all = <Message>[...paged.items.reversed, ..._pending];
+    final notifier = _messages;
+    void loadOlder() => unawaited(notifier.loadMore());
+    void retryOlder() => unawaited(notifier.retry());
     final items = <ChatThreadItem>[
       for (final m in all) _item(context, thread, m),
     ];
@@ -701,6 +768,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
               yesterdayLabel: l10n.chatYesterday,
               showComposer: false,
               showDates: false,
+              older: paged,
+              onLoadOlder: loadOlder,
+              onRetryOlder: retryOlder,
             ),
           ),
           SafeArea(
@@ -721,6 +791,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       );
     }
     return ChatThreadView(
+      older: paged,
+      onLoadOlder: loadOlder,
+      onRetryOlder: retryOlder,
       items: real ? items : const <ChatThreadItem>[],
       now: now,
       controller: _controller,
@@ -933,8 +1006,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
     if (!mounted || result == null) return;
     switch (result.action) {
       case MessageAction.react:
-        await _repo.react(widget.id, message.id, result.emoji ?? '');
-        await _load();
+        final emoji = result.emoji ?? '';
+        await _applyToMessage(
+          message.id,
+          (m) => emoji.isEmpty
+              ? m.copyWith(clearReaction: true)
+              : m.copyWith(reaction: emoji),
+          () => _repo.react(widget.id, message.id, emoji),
+        );
       case MessageAction.reply:
         _replyTo_(message);
       case MessageAction.copy:
@@ -956,8 +1035,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
         );
         if (blocked && mounted) _leave();
       case MessageAction.delete:
-        await _repo.deleteMessage(widget.id, message.id);
-        await _load();
+        await _applyToMessage(
+          message.id,
+          (m) => m.copyWith(kind: MessageKind.deleted),
+          () => _repo.deleteMessage(widget.id, message.id),
+        );
     }
   }
 }
@@ -991,12 +1073,12 @@ class _Intro extends StatelessWidget {
               image: seedMediaImageOrNull(summary.avatarAssets.firstOrNull),
             ),
             const SizedBox(height: AppLayoutTokens.itemGap),
-            Text(
+            UserText(
               summary.title,
               style: type.heading.copyWith(color: colors.textPrimary),
             ),
             const SizedBox(height: AppSpaceTokens.s4),
-            Text(
+            UserText(
               city.isEmpty
                   ? '@$username'
                   : l10n.chatIntroHandle(username, city),

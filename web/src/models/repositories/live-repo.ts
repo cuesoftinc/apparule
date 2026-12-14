@@ -154,8 +154,10 @@ export const eventsRepo = {
     apiFetch<EventItem>(`/v1/events/${id}/rsvp`, { method: "DELETE" }),
 
   /** GET /events/{id}/attendees?state= : the host's guest list. */
-  attendees: (id: string, state: RsvpState) =>
-    apiFetch<Page<Attendee>>(`/v1/events/${id}/attendees?state=${state}`),
+  attendees: (id: string, state: RsvpState, cursor?: string) =>
+    apiFetch<Page<Attendee>>(
+      `/v1/events/${id}/attendees?state=${state}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
+    ),
 };
 
 export const fashionWeeksRepo = {

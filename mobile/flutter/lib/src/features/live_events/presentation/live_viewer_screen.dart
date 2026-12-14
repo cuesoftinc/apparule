@@ -4,7 +4,7 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_composer.dart';
@@ -12,13 +12,15 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/broadcast_parts.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/floating_bar_host.dart';
+import 'package:apparule/src/core/ui/floating_composer_host.dart';
 import 'package:apparule/src/core/ui/focus_photo.dart';
+import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/live_badge.dart';
 import 'package:apparule/src/core/ui/live_chat_parts.dart';
 import 'package:apparule/src/core/ui/look_tag_chip.dart';
 import 'package:apparule/src/core/ui/media_overlay.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/viewer_count_chip.dart';
 import 'package:apparule/src/core/utils/formats.dart';
@@ -72,6 +74,10 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
   final TextEditingController _composer = TextEditingController();
   LiveStream? _stream;
   List<LiveComment> _comments = const <LiveComment>[];
+
+  /// Comments the viewer sent that the server has not answered yet.
+  List<LiveComment> _pending = const <LiveComment>[];
+  int _pendingSequence = 0;
   Object? _error;
   bool _loading = true;
   bool _ended = false;
@@ -108,8 +114,7 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
     // A ping reads the room at once; the timer is the fallback while the
     // socket is down and a slow safety read while it is up.
     _rtFrames = client.frames.listen((frame) {
-      if (frame.liveId == widget.id &&
-          (frame.type == 'live.state' || frame.type == 'live.comments')) {
+      if (frame.liveId == widget.id && liveRoomPings.contains(frame.type)) {
         unawaited(_read());
       }
     });
@@ -245,17 +250,50 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
     });
   }
 
+  /// The comment shows and the composer clears at once; the text returns
+  /// and the row leaves if the send fails.
   Future<void> _send(String text) async {
     final id = widget.id;
-    final ok = await runAction(context, () async {
-      final comment = await ref
-          .read(liveRepositoryProvider)
-          .sendComment(id, text);
-      if (mounted) {
-        setState(() => _comments = <LiveComment>[..._comments, comment]);
-      }
-    });
-    if (ok && mounted) _composer.clear();
+    final viewer = ref.read(signedInViewerProvider).value;
+    final local = LiveComment(
+      id: 'pending-${++_pendingSequence}',
+      author: viewer?.username ?? '',
+      avatarAsset: viewer?.avatarUrl ?? '',
+      text: text,
+      at: DateTime.now(),
+    );
+    setState(() => _pending = <LiveComment>[..._pending, local]);
+    _composer.clear();
+    final ok = await runAction(
+      context,
+      () async {
+        final comment = await ref
+            .read(liveRepositoryProvider)
+            .sendComment(id, text);
+        if (mounted) {
+          setState(() {
+            _pending = <LiveComment>[
+              for (final c in _pending)
+                if (c.id != local.id) c,
+            ];
+            if (!_comments.any((c) => c.id == comment.id)) {
+              _comments = <LiveComment>[..._comments, comment];
+            }
+          });
+        }
+      },
+      rollback: () {
+        if (!mounted) return;
+        setState(() {
+          _pending = <LiveComment>[
+            for (final c in _pending)
+              if (c.id != local.id) c,
+          ];
+          if (_composer.text.isEmpty) _composer.text = text;
+        });
+      },
+    );
+    if (!ok && mounted && _composer.text.isEmpty) _composer.text = text;
   }
 
   void _react(LiveReactionKind kind) {
@@ -396,9 +434,10 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
     final ended = _ended;
     final video = ref.watch(liveVideoBuilderProvider);
     final poster = stream == null ? null : livePicture(stream.posterAsset);
-    final shown = _comments.length > _shownComments
-        ? _comments.sublist(_comments.length - _shownComments)
-        : _comments;
+    final all = <LiveComment>[..._comments, ..._pending];
+    final shown = all.length > _shownComments
+        ? all.sublist(all.length - _shownComments)
+        : all;
     final connecting =
         _loading ||
         (!ended &&
@@ -521,7 +560,7 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
       resizeToAvoidBottomInset: false,
       body: ended
           ? stage
-          : FloatingBarHost(
+          : FloatingComposerHost(
               body: stage,
               bar: _loading
                   ? const _ComposerSkeleton()
@@ -562,9 +601,10 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
     final ended = _ended;
     final video = ref.watch(liveVideoBuilderProvider);
     final poster = stream == null ? null : livePicture(stream.posterAsset);
-    final shown = _comments.length > _shownComments
-        ? _comments.sublist(_comments.length - _shownComments)
-        : _comments;
+    final all = <LiveComment>[..._comments, ..._pending];
+    final shown = all.length > _shownComments
+        ? all.sublist(all.length - _shownComments)
+        : all;
     final media = stream == null || _loading
         ? const SizedBox.shrink()
         : !ended && stream.manifestUrl != null
@@ -669,7 +709,7 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
         child: _ChatSkeleton(),
       );
     }
-    if (_comments.isEmpty) {
+    if (_comments.isEmpty && _pending.isEmpty) {
       return Align(
         alignment: AlignmentDirectional.bottomStart,
         child: Text(
@@ -680,7 +720,7 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
         ),
       );
     }
-    final newest = _comments.reversed.toList();
+    final newest = <LiveComment>[..._comments, ..._pending].reversed.toList();
     return ListView.separated(
       reverse: true,
       padding: EdgeInsets.zero,
@@ -820,32 +860,17 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
     unawaited(_read());
   }
 
-  Widget _reportButton(BuildContext context, LiveStream stream) => AppTapArea(
-    onPressed: () => unawaited(_reportStream(stream)),
-    radius: BorderRadius.circular(context.appRadii.full),
-    semanticLabel: context.l10n.reportMoreLabel,
-    builder: (context, state) => SizedBox.square(
-      dimension: 44,
-      child: Icon(
-        AppIcons.more,
-        size: AppIconTokens.md,
-        color: context.appColors.textOnMedia,
-      ),
-    ),
-  );
+  Widget _reportButton(BuildContext context, LiveStream stream) =>
+      AppHeaderButton(
+        icon: AppIcons.more,
+        onMedia: true,
+        onPressed: () => unawaited(_reportStream(stream)),
+        semanticLabel: context.l10n.reportMoreLabel,
+      );
 
-  Widget _closeButton(BuildContext context) => AppTapArea(
+  Widget _closeButton(BuildContext context) => AppCloseButton(
     onPressed: () => leaveScreen(context),
-    radius: BorderRadius.circular(context.appRadii.full),
     semanticLabel: context.l10n.liveViewerClose,
-    builder: (context, state) => SizedBox.square(
-      dimension: 44,
-      child: Icon(
-        AppIcons.close,
-        size: AppIconTokens.md,
-        color: context.appColors.textOnMedia,
-      ),
-    ),
   );
 
   Widget _chat(BuildContext context, List<LiveComment> shown) {
@@ -919,54 +944,65 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
   }
 }
 
+/// The chat while the stream loads: the look rail's chip and comment rows in
+/// the chat's own spacing and end inset.
 class _ChatSkeleton extends StatelessWidget {
   const _ChatSkeleton();
 
   @override
-  Widget build(BuildContext context) => const Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    spacing: AppSpaceTokens.s12,
-    children: <Widget>[
-      Skeleton.block(width: 140, height: 28, radius: 14),
-      _SkeletonComment(),
-      _SkeletonComment(),
-    ],
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsetsDirectional.only(end: 56),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: AppSpaceTokens.s8,
+      children: <Widget>[
+        Skeleton.block(width: 140, height: 32, radius: 16),
+        _SkeletonComment(),
+        _SkeletonComment(),
+        _SkeletonComment(),
+      ],
+    ),
   );
 }
 
+/// One comment row while it loads: the 24 px avatar, the name line over the
+/// text line, in the row's 4 px padding.
 class _SkeletonComment extends StatelessWidget {
   const _SkeletonComment();
 
   @override
-  Widget build(BuildContext context) => const Row(
-    spacing: AppSpaceTokens.s8,
-    children: <Widget>[
-      Skeleton.block(width: 24, height: 24, round: true),
-      Column(
+  Widget build(BuildContext context) {
+    final type = context.appType;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpaceTokens.s4),
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: AppSpaceTokens.s4,
+        spacing: AppSpaceTokens.s8,
         children: <Widget>[
-          Skeleton.block(width: 80, height: 10),
-          Skeleton.block(width: 220, height: 12),
+          const Skeleton.block(width: 24, height: 24, round: true),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              SkeletonText(style: type.label, width: 80),
+              SkeletonText(style: type.body, width: 220),
+            ],
+          ),
         ],
       ),
-    ],
-  );
+    );
+  }
 }
 
+/// The composer while the stream loads: the one 52 px pill the loaded
+/// composer is, its heart inside it.
 class _ComposerSkeleton extends StatelessWidget {
   const _ComposerSkeleton();
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) => Row(
-      spacing: AppSpaceTokens.s8,
-      children: <Widget>[
-        Skeleton.block(width: box.maxWidth - 108, height: 44, radius: 22),
-        const Skeleton.block(width: 44, height: 44, round: true),
-        const Skeleton.block(width: 44, height: 44, round: true),
-      ],
-    ),
+  Widget build(BuildContext context) => const Skeleton.block(
+    width: double.infinity,
+    height: AppLayoutTokens.composerHeight,
+    radius: AppLayoutTokens.composerHeight / 2,
   );
 }
 
@@ -1014,7 +1050,7 @@ class _EndedPane extends ConsumerWidget {
     final next = <LiveStream>[
       if (data != null)
         for (final state in <LiveState>[LiveState.live, LiveState.upcoming])
-          for (final s in data.of(state))
+          for (final s in data.items.of(state))
             if (s.id != current) s,
     ];
     if (next.isEmpty) return Center(child: copy);

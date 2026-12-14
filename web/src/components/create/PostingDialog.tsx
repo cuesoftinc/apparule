@@ -6,8 +6,9 @@
 // or a limit is the lock message.
 import { Button } from "@/components/ui/Button";
 import type { PostJob } from "@/controllers/use-posting-job";
-import { CreatorDialog } from "./CreatorDialog";
-import { CreatorState } from "./CreatorState";
+import { Sheet } from "@/components/ui/Sheet";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { Lock } from "@/components/icons";
 import { NotAcceptedBody, PostingRow } from "./PostingParts";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
@@ -61,7 +62,9 @@ export function PostingDialog({
 
   if (job.phase === "refused") {
     return (
-      <CreatorDialog
+      <Sheet
+        centered
+        bare
         open
         onOpenChange={(open) => {
           if (!open) onDismiss();
@@ -83,13 +86,15 @@ export function PostingDialog({
           onReplace={onReplace}
           onTryAgain={onTryAgain}
         />
-      </CreatorDialog>
+      </Sheet>
     );
   }
 
   if (job.phase === "gone") {
     return (
-      <CreatorDialog
+      <Sheet
+        centered
+        bare
         open
         onOpenChange={(open) => {
           if (!open) onDone();
@@ -97,27 +102,31 @@ export function PostingDialog({
         title={t("Posting")}
         testId="posting-dialog"
       >
-        <CreatorState
-          kind="locked"
-          state="posting-gone"
+        <EmptyState
+          context="notice"
+          role="status"
+          icon={Lock}
+          tonal
           title={t("{gone} are not available", { gone: t(subject.gone) })}
-          body={
+          line={
             job.limitHit
               ? job.kind === "story"
                 ? t("You’ve reached today’s limit of 30 stories.")
                 : t("You’ve reached today’s limit of posts.")
               : t("Try again in a moment, or check your account.")
           }
-          actionLabel={t("Back to Home")}
-          onAction={onHome}
+          ctaLabel={t("Back to Home")}
+          onCta={onHome}
         />
-      </CreatorDialog>
+      </Sheet>
     );
   }
 
   const failed = job.phase === "failed";
   return (
-    <CreatorDialog
+    <Sheet
+      centered
+      bare
       open
       onOpenChange={(open) => {
         if (!open) (failed ? onDismiss : onDone)();
@@ -183,6 +192,6 @@ export function PostingDialog({
           )}
         </div>
       </div>
-    </CreatorDialog>
+    </Sheet>
   );
 }

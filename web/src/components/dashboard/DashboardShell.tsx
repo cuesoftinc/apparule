@@ -17,7 +17,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/auth/AuthContext";
 import { useNotifications } from "@/controllers/use-notifications";
 import { NavRail, DEFAULT_NAV_ITEMS } from "@/components/ui/NavRail";
-import { Spinner } from "@/components/ui/Spinner";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { SplashGround } from "@/components/ui/SplashGround";
 import { AgeStep } from "@/components/parent-consent/AgeStep";
 import { BodyStep } from "@/components/body-choice/BodyStep";
 import { useBodyStepPending } from "@/lib/body-step";
@@ -38,6 +39,7 @@ import {
 } from "@/controllers/use-capabilities";
 import { FxRatesProvider } from "@/controllers/use-fx-rates";
 import { useT } from "@/i18n/I18nProvider";
+import { freshImport } from "@/lib/fresh-import";
 
 /** The pressed control: an element, or the click event a plain onClick passes. */
 function anchorOf(pressed: unknown): HTMLElement | null {
@@ -151,12 +153,8 @@ function ShellGate({ children }: { children: ReactNode }) {
   if (status === "loading") return <ShellLoading />;
   if (status === "signed_out") {
     return (
-      <main
-        aria-busy="true"
-        className="flex min-h-screen items-center justify-center"
-      >
-        <Spinner size={28} kind="gradient" />
-        <span className="sr-only">{t("Loading…")}</span>
+      <main aria-busy="true" className="flex min-h-screen flex-col">
+        <SplashGround label={t("Loading…")} />
       </main>
     );
   }
@@ -189,23 +187,28 @@ function ShellGate({ children }: { children: ReactNode }) {
 /**
  * The pages that draw their own loading frame while the account is read
  * (their views answer an auth status of loading themselves); every other
- * page shows the spinner, centred in the content area.
+ * page shows a content skeleton.
  */
 const LOADING_FRAMES: Record<string, ComponentType> = {
   "/dashboard/create": dynamic(
     () =>
-      import("./create/ComposerView").then((m) => ({
+      freshImport(() => import("./create/ComposerView")).then((m) => ({
         default: m.ComposerLoading,
       })),
-    { loading: () => <ContentSpinner /> },
+    { loading: () => <ContentSkeleton /> },
   ),
 };
 
-function ContentSpinner() {
+/** The content area while the account is read: a title line over the 630 px post column, as the feed and detail pages sit. */
+function ContentSkeleton() {
   const t = useT();
   return (
-    <div className="flex min-h-screen items-center justify-center">
-      <Spinner size={28} kind="gradient" />
+    <div
+      role="status"
+      className="mx-auto flex min-h-screen w-full max-w-[630px] flex-col gap-4 px-page pt-6"
+    >
+      <Skeleton kind="line" className="h-6 w-40 rounded-pill" />
+      <Skeleton kind="card" />
       <span className="sr-only">{t("Loading…")}</span>
     </div>
   );
@@ -215,7 +218,7 @@ function ContentSpinner() {
  * The shell while the signed-in account loads: from 744 the rail stays in
  * its slot (no account yet, so no badges and the profile item's default
  * address), and the content area holds the page's loading frame or the
- * spinner; under 744 the screen is the spinner, as before.
+ * content skeleton; under 744 the screen is the content skeleton alone.
  */
 function ShellLoading() {
   const pathname = usePathname();
@@ -239,7 +242,7 @@ function ShellLoading() {
         aria-busy="true"
         className="min-w-0 flex-1 pb-bar-inset"
       >
-        {Frame ? <Frame /> : <ContentSpinner />}
+        {Frame ? <Frame /> : <ContentSkeleton />}
       </main>
     </div>
   );

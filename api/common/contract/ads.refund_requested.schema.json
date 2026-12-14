@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://apparule.cuesoft.io/contract/ads.refund_requested.schema.json",
   "title": "apparule.ads.refund_requested",
-  "description": "common (outbox) -> commerce, on cuelabs.requests. Refund the unspent remainder of a campaign to the original method within 1 business day, provider fees absorbed (D76). common sends it when a campaign ends, is cancelled after payment, or its promoted post is deleted. commerce works the remainder out from its own ledger (budget paid, minus ad_revenue recognised), so a late spend batch cannot be refunded twice; the answer is a payments.outcome of kind ad_refund_issued or ad_refund_failed. Key: campaign id.",
+  "description": "common (outbox) -> commerce, on cuelabs.requests. Refund the unspent remainder of a campaign to the original method within 1 business day, provider fees absorbed (D76). common sends it when a campaign ends, is cancelled after payment, or its promoted post is deleted. commerce works the remainder out from its own ledger (budget paid, minus ad_revenue recognised), so a late spend batch cannot be refunded twice; the answer is a payments.outcome of kind ad_refund_issued or ad_refund_failed, or ad_credit_issued for what an App Store purchase or promotion credit paid (R112). Key: campaign id.",
   "type": "object",
   "required": ["campaign_id", "reason"],
   "additionalProperties": false,
@@ -30,7 +30,7 @@
         "additionalProperties": false,
         "properties": {
           "reference": { "type": "string" },
-          "provider": { "enum": ["paystack", "stripe"] },
+          "provider": { "enum": ["paystack", "stripe", "apple_iap", "promo_credit"], "description": "What an apple_iap or promo_credit charge paid for comes back as promotion credit (an ad_credit_issued outcome), never as money (R112)." },
           "provider_ref": { "type": "string" },
           "budget_minor": { "type": "integer", "minimum": 1 },
           "vat_minor": { "type": "integer", "minimum": 0 },

@@ -11,6 +11,7 @@ import {
   CircleAlert,
   Ban,
   CalendarDays,
+  CreditCard,
   FileText,
   Landmark,
   MapPin,
@@ -24,6 +25,8 @@ import {
 import { useOrder } from "@/controllers/use-orders";
 import { formatCm, formatMoney } from "@/lib/format";
 import { humanizeMeasureName } from "@/components/ui/ManualMeasureRow";
+import { methodLabel } from "@/components/ui/SessionRow";
+import { regionName } from "@/models/entities/reference";
 import { AccuracyDisclaimer } from "@/components/ui/AccuracyDisclaimer";
 import { SettingsRow } from "@/components/dashboard/settings/SettingsRow";
 import { DECLINE_REASONS, DISPUTE_REASONS } from "./OrderDialogs";
@@ -35,12 +38,11 @@ import {
   OrderPaneError,
   OrderPaneLoading,
   OrderPaneNoAccess,
+  OrderPaneNotFound,
   PaneSection,
 } from "./OrderPane";
 import { useT } from "@/i18n/I18nProvider";
 import { tNow, N_ } from "@/i18n/marker";
-
-const SHOWN = 4;
 
 const GARMENT_LABEL: Record<string, string> = {
   dress: N_("Dress"),
@@ -56,7 +58,6 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
   const router = useRouter();
   const detail = useOrder(orderId);
   const order = detail.order;
-  const [all, setAll] = useState(false);
   const { role } = useViewerRole(order);
   const [editing, setEditing] = useState<null | "parcel" | "customs">(null);
 
@@ -67,6 +68,14 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
         onBack={toOrder}
         drillIn
         backLabel={t("Back to order")}
+      />
+    );
+  }
+  if (detail.notFound) {
+    return (
+      <OrderPaneNotFound
+        title={t("Order")}
+        onBack={() => router.push("/dashboard/orders")}
       />
     );
   }
@@ -97,14 +106,21 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
     ) &&
     ["requested", "quoted", "paid", "in_progress"].includes(order.status);
   const { measurements, measured_at, method } = order.snapshot.values;
-  const shown = all ? measurements : measurements.slice(0, SHOWN);
   const measuredOn = [
     measured_at ? format(new Date(measured_at), "MMM d, yyyy") : "",
-    method ?? "",
+    method ? t(methodLabel(method)) : "",
   ]
     .filter(Boolean)
     .join(" · ");
-  const address = [order.delivery.line1, order.delivery.city]
+  const { delivery } = order;
+  const address = [
+    delivery.line1,
+    delivery.line2,
+    delivery.city,
+    delivery.state,
+    delivery.postal_code,
+    delivery.country ? regionName(delivery.country) : "",
+  ]
     .filter(Boolean)
     .join(", ");
   const declineLabel = order.decline_reason
@@ -147,16 +163,10 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
                 count: measurements.length,
               })}
               subtitle={measuredOn}
-              chevron={measurements.length > SHOWN}
-              onClick={
-                measurements.length > SHOWN
-                  ? () => setAll((v) => !v)
-                  : undefined
-              }
               testId="snapshot-row"
             />
             <ul data-testid="snapshot-values">
-              {shown.map((m) => (
+              {measurements.map((m) => (
                 <li key={m.name}>
                   <SettingsRow
                     icon={Ruler}
@@ -169,9 +179,20 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
             <AccuracyDisclaimer className="px-page py-2" />
           </>
         )}
-        {order.fabric || order.colour || order.target_date ? (
+        {order.fabric ||
+        order.colour ||
+        order.target_date ||
+        order.budget_cents !== null ? (
           <>
             <PaneSection bled>{t("Request")}</PaneSection>
+            {order.budget_cents !== null ? (
+              <SettingsRow
+                icon={CreditCard}
+                title={t("Budget")}
+                subtitle={formatMoney(order.budget_cents, order.currency)}
+                testId="budget-row"
+              />
+            ) : null}
             {order.fabric ? (
               <SettingsRow
                 icon={Shirt}
@@ -198,17 +219,16 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
         <PaneSection bled>{t("Delivery")}</PaneSection>
         <SettingsRow
           icon={MapPin}
-          title={order.delivery.recipient_name}
+          title={delivery.recipient_name}
           subtitle={address}
+          note={delivery.phone || undefined}
+          wrapSubtitle
+          testId="delivery-row"
         />
         {order.notes ? (
           <>
             <PaneSection bled>{t("Notes")}</PaneSection>
-            <SettingsRow
-              icon={StickyNote}
-              title={t("Notes")}
-              subtitle={order.notes}
-            />
+            <SettingsRow icon={StickyNote} title={order.notes} wrap />
           </>
         ) : null}
         {order.shipping ? (

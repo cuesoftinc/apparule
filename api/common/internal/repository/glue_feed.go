@@ -12,7 +12,7 @@ import (
 // visiblePost is the one rule every feed, tab and repost list applies to a post
 // (data-model.md §7.1, §7.9): not held, a Reel ready, its author live and not
 // blocked either way. p is the post, a its author's account, $1 the viewer.
-const visiblePost = `p.hidden_at IS NULL AND p.playback_state = 'ready' AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND NOT app_blocked($1, a.id)` + pressHeld
+const visiblePost = `p.hidden_at IS NULL AND p.playback_state = 'ready' AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND a.deletion_state = 'active' AND NOT app_blocked($1, a.id)` + pressHeld
 
 // FollowingIDs ranks the Following tab: posts and Reels by followed designers,
 // plus those followed accounts reposted, each once, newest first. A repost of a
@@ -25,14 +25,14 @@ func FollowingIDs(ctx context.Context, tx pgx.Tx, viewerID string, max int) ([]s
 		), own AS (
 			SELECT p.id, p.created_at AS at FROM post p
 			JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id
-			WHERE p.designer_id IN (SELECT designer_id FROM followed) AND `+visiblePost+`
+			WHERE p.designer_id IN (SELECT designer_id FROM followed) AND `+visiblePost+` AND NOT `+notInterestedHides+`
 		), shared AS (
 			SELECT r.post_id AS id, max(r.created_at) AS at FROM repost r
 			JOIN followed f ON f.account_id = r.account_id
 			JOIN account ra ON ra.id = r.account_id
 			JOIN post p ON p.id = r.post_id JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id
 			WHERE `+visiblePost+` AND`+discoverable+` AND r.account_id <> a.id AND ra.suspended_at IS NULL AND ra.parent_held IS NOT TRUE AND NOT app_blocked($1, r.account_id)
-				AND r.post_id NOT IN (SELECT id FROM own)
+				AND r.post_id NOT IN (SELECT id FROM own) AND NOT `+notInterestedHides+`
 			GROUP BY r.post_id
 		)
 		SELECT id::text FROM (SELECT id, at FROM own UNION ALL SELECT id, at FROM shared) x ORDER BY at DESC, id LIMIT $2`, viewerID, max)
@@ -40,13 +40,16 @@ func FollowingIDs(ctx context.Context, tx pgx.Tx, viewerID string, max int) ([]s
 
 // ForYouIDs ranks the For You tab: every visible post and Reel of someone else,
 // engagement over age with followed designers ahead. It never carries a repost.
+// A post the viewer said Not interested in is left out, and one from the same
+// designer or with the same style tags ranks lower for a while (notInterestedWeight).
 func ForYouIDs(ctx context.Context, tx pgx.Tx, viewerID string, max int) ([]string, error) {
 	return ids(ctx, tx, `
 		SELECT p.id::text FROM post p JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id
-		WHERE a.id <> $1 AND `+visiblePost+` AND`+discoverable+`
+		WHERE a.id <> $1 AND `+visiblePost+` AND`+discoverable+` AND NOT `+notInterestedHides+`
 		ORDER BY (1 + p.like_count + 2 * p.comment_count + 3 * p.repost_count)::float8
 			* CASE WHEN EXISTS (SELECT 1 FROM follow f WHERE f.follower_id = $1 AND f.designer_id = d.id) THEN 3 ELSE 1 END
-			/ power(extract(epoch FROM now() - p.created_at) / 3600.0 + 2, 1.5) DESC, p.created_at DESC, p.id LIMIT $2`, viewerID, max)
+			/ power(extract(epoch FROM now() - p.created_at) / 3600.0 + 2, 1.5)
+			/ (1 + 3 * `+notInterestedWeight+`) DESC, p.created_at DESC, p.id LIMIT $2`, viewerID, max)
 }
 
 // FeedMeta is what a feed card adds to the post's own columns.

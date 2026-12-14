@@ -15,9 +15,15 @@ WORKER_PY ?= $(HOME)/work/venvs/apparule-media/bin/python
 WORKER_SITE ?= $(HOME)/work/venvs/apparule-media/lib/python3.12/site-packages
 PEOPLE  ?= f_average f_petite_curvy f_tall_slim m_average m_tall_athletic m_stocky
 
-.PHONY: help test test-worker worker test-anny lint format assets assets-relock bodies review render fit-table looks drape look
+
+PORTRAITS ?=
+BACKFILL_ROOT ?=
+.PHONY: help backfill-cutout test test-worker worker test-anny lint format assets assets-relock bodies review render fit-table looks drape look
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN{FS=":.*## "};{printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
+
+backfill-cutout: ## One-off: write a cut-out .png beside each portrait .jpg listed in PORTRAITS, in the local folder BACKFILL_ROOT (add DRY_RUN=1 to only count; never touches a bucket or a jpg)
+	$(PY) tools/backfill_cutout.py --root '$(BACKFILL_ROOT)' --portraits '$(PORTRAITS)' $(if $(DRY_RUN),--dry-run)
 
 test: ## Unit tests on the numpy mannequin (no Anny, no assets)
 	$(PY) -m pytest

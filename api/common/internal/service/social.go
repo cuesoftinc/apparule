@@ -58,7 +58,11 @@ func (s *Services) rankedPage(ctx context.Context, p *Principal, fingerprint, cu
 		if offset > end {
 			offset = end
 		}
-		posts, err := repository.PostsByIDs(ctx, tx, p.AccountID, ids[offset:end], nil)
+		shownIDs, err := repository.WithoutNotInterested(ctx, tx, p.AccountID, ids[offset:end])
+		if err != nil {
+			return err
+		}
+		posts, err := repository.PostsByIDs(ctx, tx, p.AccountID, shownIDs, nil)
 		if err != nil {
 			return err
 		}
@@ -301,6 +305,53 @@ func mediaIDFromURL(u string) string {
 	return u[strings.LastIndex(u, "/")+1:]
 }
 
+// PostPatch is the body of an edit: a field left out stays as published.
+type PostPatch struct {
+	Caption        *string     `json:"caption"`
+	Price          *PriceInput `json:"price"`
+	ClearPrice     bool        `json:"clear_price"`
+	TurnaroundDays *int        `json:"turnaround_days"`
+}
+
+// UpdatePost lets a post's author change its caption, price and turnaround.
+func (s *Services) UpdatePost(ctx context.Context, p *Principal, id string, in PostPatch) (*model.Post, error) {
+	if err := active(p); err != nil {
+		return nil, err
+	}
+	edit := repository.PostEdit{ClearPrice: in.ClearPrice, TurnaroundDays: in.TurnaroundDays}
+	if in.Caption != nil {
+		c := strings.TrimSpace(*in.Caption)
+		if c == "" || len([]rune(c)) > 500 {
+			return nil, invalid("Caption must be 1-500 characters")
+		}
+		edit.Caption = &c
+	}
+	if in.TurnaroundDays != nil && (*in.TurnaroundDays < 1 || *in.TurnaroundDays > 365) {
+		return nil, invalid("turnaround_days must be 1-365")
+	}
+	if in.Price != nil && !in.ClearPrice {
+		amount, code, err := priceOf(in.Price)
+		if err != nil {
+			return nil, err
+		}
+		edit.BasePriceCents, edit.Currency = amount, code
+	}
+	err := s.as(ctx, p, func(tx pgx.Tx) error {
+		designerID, _, err := repository.PostOwner(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if p.DesignerID == nil || *p.DesignerID != designerID {
+			return newErr(403, "forbidden", "Only the author can edit")
+		}
+		return repository.UpdatePost(ctx, tx, id, edit)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return s.Post(ctx, p, id)
+}
+
 func (s *Services) DeletePost(ctx context.Context, p *Principal, id string) error {
 	var keys []string
 	var hls string
@@ -318,6 +369,9 @@ func (s *Services) DeletePost(ctx context.Context, p *Principal, id string) erro
 	}
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		designerID, k, err := repository.PostOwner(ctx, tx, id)
+		if errors.Is(err, repository.ErrNotFound) {
+			return nil // already gone: a repeated delete answers as the first did
+		}
 		if err != nil {
 			return err
 		}
@@ -338,8 +392,23 @@ func (s *Services) DeletePost(ctx context.Context, p *Principal, id string) erro
 		return repository.DeletePost(ctx, tx, id)
 	})
 	if err == nil {
+		// A request or notification keeps showing the post's first picture.
+		var shown map[string]bool
+		if len(keys) > 0 {
+			if err := s.DB.AsSystem(ctx, func(tx pgx.Tx) (err error) {
+				shown, err = repository.PostPicturesStillShown(ctx, tx, keys)
+				return err
+			}); err != nil {
+				shown = map[string]bool{}
+				for _, k := range keys {
+					shown[k] = true // unread: keep every picture rather than break one
+				}
+			}
+		}
 		for _, k := range keys {
-			_ = s.Store.Delete(ctx, k)
+			if !shown[k] {
+				_ = s.Store.Delete(ctx, k)
+			}
 		}
 		s.dropRenderFiles(ctx, renders)
 		s.deleteLadder(ctx, hls)
@@ -378,6 +447,26 @@ func (s *Services) SetSave(ctx context.Context, p *Principal, postID string, on 
 	})
 }
 
+// SetNotInterested is POST and DELETE /posts/{id}/not-interested: hides the post from
+// the caller's feeds and Reels and lowers its designer and style in For You. Both
+// directions are idempotent; taking it back works even after the post became unreadable.
+func (s *Services) SetNotInterested(ctx context.Context, p *Principal, postID string, on bool) error {
+	if err := s.take(ctx, p, ratelimit.Rule{Name: "social", Max: int64(s.Config.Limits.SocialPerMin), Window: time.Minute}); err != nil {
+		return nil
+	}
+	return s.as(ctx, p, func(tx pgx.Tx) error {
+		if !repository.IsUUID(postID) {
+			return repository.ErrNotFound
+		}
+		if on {
+			if _, err := s.visiblePost(ctx, tx, p, postID); err != nil {
+				return err
+			}
+		}
+		return repository.SetNotInterested(ctx, tx, p.AccountID, postID, on)
+	})
+}
+
 // visiblePost returns a post's author, or not_found when the post is gone
 // or a block stands between the caller and its author.
 func (s *Services) visiblePost(ctx context.Context, tx pgx.Tx, p *Principal, postID string) (*repository.PostAuthor, error) {
@@ -409,6 +498,12 @@ func (s *Services) Comments(ctx context.Context, p *Principal, postID string, pg
 }
 
 func (s *Services) AddComment(ctx context.Context, p *Principal, postID, body string, parentID *string) (*model.Comment, error) {
+	return s.AddCommentKeyed(ctx, p, postID, body, parentID, "")
+}
+
+// AddCommentKeyed is AddComment for a send that may repeat: a repeat of the
+// same clientKey returns the comment already made, counts and notifies once.
+func (s *Services) AddCommentKeyed(ctx context.Context, p *Principal, postID, body string, parentID *string, clientKey string) (*model.Comment, error) {
 	body = strings.TrimSpace(body)
 	if body == "" || len([]rune(body)) > 500 {
 		return nil, invalid("Comment body must be 1-500 characters")
@@ -425,10 +520,11 @@ func (s *Services) AddComment(ctx context.Context, p *Principal, postID, body st
 		if err != nil {
 			return err
 		}
-		if out, err = repository.InsertComment(ctx, tx, postID, p.AccountID, body, parentID); err != nil {
+		var created bool
+		if out, created, err = repository.InsertCommentKeyed(ctx, tx, postID, p.AccountID, body, parentID, clientKey); err != nil {
 			return err
 		}
-		if author.AccountID == p.AccountID {
+		if !created || author.AccountID == p.AccountID {
 			return nil
 		}
 		return notify(ctx, tx, note{To: author.AccountID, Kind: "comment", PayloadRef: postID, RefKind: "post",
@@ -459,6 +555,27 @@ func (s *Services) SetCommentLike(ctx context.Context, p *Principal, commentID s
 		return err
 	})
 	return out, err
+}
+
+// DeleteComment removes a comment, with its replies, for its author or the
+// owner of the post it sits on.
+func (s *Services) DeleteComment(ctx context.Context, p *Principal, commentID string) error {
+	if err := active(p); err != nil {
+		return err
+	}
+	if _, err := uuid.Parse(commentID); err != nil {
+		return newErr(404, "not_found", "Not found")
+	}
+	return s.as(ctx, p, func(tx pgx.Tx) error {
+		postID, authorID, ownerID, err := repository.CommentAuthors(ctx, tx, commentID)
+		if err != nil {
+			return err
+		}
+		if authorID != p.AccountID && ownerID != p.AccountID {
+			return newErr(403, "forbidden", "Only the author can delete")
+		}
+		return repository.DeleteComment(ctx, tx, postID, commentID)
+	})
 }
 
 // AddShare counts one share of a visible post and answers the new total.
@@ -536,6 +653,9 @@ func readProfile(ctx context.Context, tx pgx.Tx, viewer, username string) (*mode
 	if id != viewer {
 		acc.Location = nil
 	}
+	if !anonymous {
+		acc.ID = id
+	}
 	return &model.PublicProfile{Kind: "user", Account: &acc, ViewerIsSelf: id == viewer}, nil
 }
 
@@ -574,7 +694,7 @@ func profilePosts(ctx context.Context, tx pgx.Tx, viewer, username string, pg Pa
 	if err != nil || d == nil { // a regular user has no posts, but exists
 		return nil, err
 	}
-	return repository.PostsByDesigner(ctx, tx, viewer, d.ID, pg.Offset, pg.Limit+1, nil)
+	return repository.PostsByDesigner(ctx, tx, viewer, d.ID, pg.Offset, pg.Limit+1, pg.Anchor, nil)
 }
 
 // visibleProfile applies the rule of GET /profiles/{username}: a missing,
@@ -627,7 +747,7 @@ func (s *Services) SavedPosts(ctx context.Context, p *Principal, pg Paging) (any
 	var list []model.Post
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		var err error
-		list, err = repository.SavedPosts(ctx, tx, p.AccountID, pg.Offset, pg.Limit+1, nil)
+		list, err = repository.SavedPosts(ctx, tx, p.AccountID, pg.Offset, pg.Limit+1, pg.Anchor, nil)
 		return err
 	})
 	s.signPosts(ctx, list)
@@ -788,7 +908,7 @@ func (s *Services) SetBlockFrom(ctx context.Context, p *Principal, username stri
 
 // blockSignalsPerHour bounds the staff rows one account's blocks file, as
 // reportsPerHour bounds its reports (a dated default, 8 Dec 2026).
-const blockSignalsPerHour = reportsPerHour
+const blockSignalsPerHour = 20
 
 // blockTogglesPerMinute bounds how often one person can flip a block on one
 // account, and blockRecheckGap how often a block signals api/realtime for it.

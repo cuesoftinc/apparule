@@ -7,7 +7,6 @@ import type {
 import {
   accuracyNote,
   bodyLine,
-  clientInitials,
   contactLine,
   measuredLine,
   ordersLine,
@@ -29,13 +28,6 @@ const session = (over: Partial<ClientSession>): ClientSession => ({
 });
 
 describe("client rows", () => {
-  it("makes initials from the first and last word", () => {
-    expect(clientInitials("Zainab Bello")).toBe("ZB");
-    expect(clientInitials("  ngozi ")).toBe("N");
-    expect(clientInitials("Ada Lovelace King")).toBe("AK");
-    expect(clientInitials("")).toBe("?");
-  });
-
   it("says when a client was last measured, or that none was", () => {
     const now = new Date("2026-12-09T12:00:00Z");
     expect(measuredLine({ measured_at: null })).toBe("Not measured yet");

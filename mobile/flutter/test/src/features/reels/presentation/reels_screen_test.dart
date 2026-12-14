@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/ui/reel_player_skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/features/ads/data/ads_repository_fake.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
@@ -31,18 +32,22 @@ SignedInViewer _designer(String username, {bool adult = true}) =>
 
 void main() {
   testWidgets('draws the first Reel, toggles sound and likes', (tester) async {
-    final reels = await ReelRepositoryFake().reels();
+    final reels = (await ReelRepositoryFake().reelsPage()).items;
     final first = reels.first;
     await _pump(tester, ReelRepositoryFake());
 
     expect(find.text(first.displayName), findsWidgets);
     expect(find.text('Reels'), findsOneWidget);
     expect(find.text('Following'), findsWidgets);
-    expect(find.bySemanticsLabel('Sound off'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('Sound on'),
+      findsOneWidget,
+      reason: 'the Reels tab plays with sound, as Instagram does',
+    );
 
-    await tester.tap(find.bySemanticsLabel('Sound off'));
+    await tester.tap(find.bySemanticsLabel('Sound on'));
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.bySemanticsLabel('Sound on'), findsOneWidget);
+    expect(find.bySemanticsLabel('Sound off'), findsOneWidget);
 
     await tester.tap(find.bySemanticsLabel('Like').first);
     await tester.pump(const Duration(milliseconds: 100));
@@ -52,7 +57,7 @@ void main() {
   testWidgets("the ⋯ of a designer's own Reel offers Boost Reel", (
     tester,
   ) async {
-    final first = (await ReelRepositoryFake().reels()).first;
+    final first = (await ReelRepositoryFake().reelsPage()).items.first;
     tester.view.physicalSize = const Size(393, 852);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -79,7 +84,7 @@ void main() {
   testWidgets('a designer under 18 gets no Boost Reel on their own Reel', (
     tester,
   ) async {
-    final first = (await ReelRepositoryFake().reels()).first;
+    final first = (await ReelRepositoryFake().reelsPage()).items.first;
     tester.view.physicalSize = const Size(393, 852);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -121,7 +126,7 @@ void main() {
   });
 
   testWidgets('a swipe up snaps to the next Reel', (tester) async {
-    final reels = await ReelRepositoryFake().reels();
+    final reels = (await ReelRepositoryFake().reelsPage()).items;
     await _pump(tester, ReelRepositoryFake());
 
     await tester.fling(find.byType(PageView), const Offset(0, -600), 1500);
@@ -140,7 +145,10 @@ void main() {
 
   testWidgets('Loading, Error and Empty', (tester) async {
     await _pump(tester, ReelRepositoryFake(states: true));
-    expect(find.byType(Skeleton), findsNWidgets(10));
+    // The loading Reel is the player skeleton: 20 bones where the loaded
+    // player lands the sound toggle, rail, author row, caption, audio, track.
+    expect(find.byType(ReelPlayerSkeleton), findsOneWidget);
+    expect(find.byType(Skeleton), findsNWidgets(20));
 
     // The failed read lands one frame after the tab switch builds it.
     await tester.tap(find.text('Following').first);

@@ -271,6 +271,16 @@ describe("gateway", () => {
     b.ws.close();
   });
 
+  it("tells the client the room is listening, so it rereads what it missed", async () => {
+    await start();
+    const live = randomUUID();
+    const { ws } = await open(mintTicket(privateKey).ticket);
+    const got = nextMessage(ws);
+    ws.send(JSON.stringify({ t: "subscribe", live_id: live }));
+    expect(await got).toEqual({ t: "subscribed", live_id: live });
+    ws.close();
+  });
+
   it("coalesces live frames to one a second", async () => {
     await start();
     const live = randomUUID();
@@ -494,6 +504,17 @@ describe("gateway", () => {
     });
     await settle();
     expect(gateway.connections()).toBe(0);
+  });
+
+  it("pings a live socket on every heartbeat and keeps it open", async () => {
+    await start({ heartbeatMs: 50 });
+    const { ws } = await open(mintTicket(privateKey).ticket);
+    let pings = 0;
+    ws.on("ping", () => pings++);
+    await new Promise((r) => setTimeout(r, 400));
+    expect(pings).toBeGreaterThanOrEqual(3);
+    expect(ws.readyState).toBe(WebSocket.OPEN);
+    ws.close();
   });
 
   it("drains every socket on shutdown and refuses new ones", async () => {

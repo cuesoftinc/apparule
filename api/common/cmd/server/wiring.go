@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"slices"
+	"sync/atomic"
 	"time"
 
 	"golang.org/x/sync/errgroup"
@@ -27,6 +28,7 @@ type lane interface {
 	Drain(ctx context.Context, budget time.Duration) (bool, error)
 	Running() bool
 	Run(ctx context.Context) error
+	Topic() string
 }
 
 // publisher is the outbox publisher as the server runs it: outbox.Publisher.
@@ -59,6 +61,8 @@ type settleWiring struct {
 	settle     settler
 	jobs       *handler.Jobs
 	settles    *handler.Settle
+	// warming is non-nil while the server holds readiness back until its connections are open.
+	warming *atomic.Bool
 }
 
 // settleParts are the things the settle is wired from; newSettleWiring fills them with the app's own.
@@ -144,8 +148,11 @@ func drainAll(lanes []lane) func(context.Context, time.Duration) bool {
 	}
 }
 
-// ready is the readiness check: the database answers and, where the consumers run between requests, they run.
+// ready is the readiness check: the connections are warm, the database answers and, where the consumers run between requests, they run.
 func (w *settleWiring) ready(ctx context.Context) error {
+	if w.warming != nil && w.warming.Load() {
+		return errors.New("warming up")
+	}
 	if err := w.db.Ping(ctx); err != nil {
 		return err
 	}
@@ -188,4 +195,67 @@ func (w *settleWiring) start(ctx context.Context, g *errgroup.Group) {
 	for _, c := range w.lanes {
 		g.Go(func() error { return c.Run(ctx) })
 	}
+}
+
+// warmer is a part that can open its connections ahead of the first request: kafka.Consumer.
+type warmer interface {
+	Warm(ctx context.Context) error
+}
+
+const (
+	warmAttemptTimeout = 20 * time.Second
+	warmRetryEvery     = 2 * time.Second
+	warmDBConns        = 4
+)
+
+// holdUntilWarm keeps /ready at 503 until every step has succeeded once, retrying a failed round: the startup probe
+// then passes only when the database pool and the Kafka connections are open, so a new revision takes no traffic
+// while they are still dialling. Call it before the server listens.
+func (w *settleWiring) holdUntilWarm(ctx context.Context, steps map[string]func(context.Context) error) {
+	w.warming = &atomic.Bool{}
+	w.warming.Store(true)
+	go func() {
+		started := time.Now()
+		for {
+			actx, cancel := context.WithTimeout(ctx, warmAttemptTimeout)
+			var g errgroup.Group
+			for name, step := range steps {
+				g.Go(func() error {
+					if err := step(actx); err != nil {
+						slog.Warn("warm step failed; retrying", "step", "warm", "part", name, "error", err)
+						return err
+					}
+					return nil
+				})
+			}
+			err := g.Wait()
+			cancel()
+			if err == nil {
+				w.warming.Store(false)
+				slog.Info("connections warm; ready", "step", "warm", "ms", time.Since(started).Milliseconds())
+				return
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(warmRetryEvery):
+			}
+		}
+	}()
+}
+
+// warmSteps names what to open: the pool, the producer and every consumer that can.
+func warmSteps(db interface {
+	Warm(context.Context, int) error
+}, producer warmer, lanes []lane) map[string]func(context.Context) error {
+	steps := map[string]func(context.Context) error{
+		"database": func(ctx context.Context) error { return db.Warm(ctx, warmDBConns) },
+		"producer": producer.Warm,
+	}
+	for _, l := range lanes {
+		if wl, ok := l.(warmer); ok {
+			steps["consumer "+l.Topic()] = wl.Warm
+		}
+	}
+	return steps
 }

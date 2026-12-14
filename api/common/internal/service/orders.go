@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -159,14 +160,17 @@ func (s *Services) CreateRequest(ctx context.Context, p *Principal, postID strin
 			return err
 		}
 		// A-2: posts of designers without verified KYC don't take requests.
-		if designer.PayoutAccount.KYCState != "verified" || author.AccountID == p.AccountID {
-			return conflict("post_unavailable", "This outfit is no longer available")
+		if author.AccountID == p.AccountID {
+			return conflict("post_unavailable", "You can't request your own outfit")
+		}
+		if designer.PayoutAccount.KYCState != "verified" {
+			return conflict("post_unavailable", "This designer isn't taking requests yet")
 		}
 		// Three escrow-timeout strikes in 90 days pause the designer's posts until staff clear it (flows/designer.md §3).
 		if paused, err := repository.DesignerPausedAt(ctx, tx, designer.ID); err != nil {
 			return err
 		} else if paused != nil {
-			return conflict("post_unavailable", "This outfit is no longer available")
+			return conflict("post_unavailable", "This designer isn't taking requests right now")
 		}
 		session, err := repository.GetSession(ctx, tx, in.SessionID)
 		if err != nil || session.CustomerID != p.SelfCustomerID || session.Status != "complete" {
@@ -222,7 +226,7 @@ func (s *Services) CreateRequest(ctx context.Context, p *Principal, postID strin
 		if err := s.publishTransition(ctx, tx, o, "", "requested", "customer", eventID, at); err != nil {
 			return err
 		}
-		title, _, _ := strings.Cut(author.Caption, " — ")
+		title := lookName(author.Caption)
 		if err := notify(ctx, tx, note{To: designer.AccountID, Kind: "status_change", PayloadRef: id, RefKind: "request", NewRequest: true,
 			Msg: say("n.order_requested", "user", p.Username, "title", title, "order", o.OrderNumber), Actor: s.actor(ctx, tx, p), ThumbKey: optional(thumb)}); err != nil {
 			return err
@@ -819,7 +823,9 @@ func (s *Services) threadQuotes(ctx context.Context, tx pgx.Tx, requestID string
 	return out, nil
 }
 
-func (s *Services) Messages(ctx context.Context, p *Principal, id string, pg Paging) (any, error) {
+// Messages is GET /requests/{id}/messages: oldest first, or newest first when
+// newestFirst is set (a thread read from the bottom up pages older rows).
+func (s *Services) Messages(ctx context.Context, p *Principal, id string, pg Paging, newestFirst bool) (any, error) {
 	var rows []repository.MessageRow
 	var quotes map[string]*model.ReplyQuote
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
@@ -827,7 +833,7 @@ func (s *Services) Messages(ctx context.Context, p *Principal, id string, pg Pag
 			return err // party check (RLS)
 		}
 		var err error
-		rows, err = repository.ListMessages(ctx, tx, id, pg.Offset, pg.Limit+1)
+		rows, err = repository.ListMessages(ctx, tx, id, pg.Offset, pg.Limit+1, newestFirst)
 		if err != nil {
 			return err
 		}
@@ -921,6 +927,7 @@ func (s *Services) AddMessage(ctx context.Context, p *Principal, id string, in T
 	var out *model.ThreadMessage
 	var keys []string        // each photo's object key, in order
 	var staged []stagedImage // the tmp uploads to move into the order's folder
+	var peer string          // the other party, pinged once the message is stored
 	copied := false
 	post := func(tx pgx.Tx) error {
 		o, err := repository.GetOrder(ctx, tx, id)
@@ -932,7 +939,7 @@ func (s *Services) AddMessage(ctx context.Context, p *Principal, id string, in T
 		if byDesigner {
 			other = o.CustomerAccountID
 		}
-		keys, staged = nil, nil
+		keys, staged, peer = nil, nil, other
 		if len(photos) > 0 {
 			// Blocks lock the thread to order-essential messages; here that
 			// means the thread stays open but no new attachments (§6.2).
@@ -1049,6 +1056,8 @@ func (s *Services) AddMessage(ctx context.Context, p *Principal, id string, in T
 		}
 		out.Attachments = append(out.Attachments, model.MessageAttachment{ID: photos[i], URL: url})
 	}
+	// The other party's open thread reads the new message at once (the order id is the thread's id).
+	s.ping(ctx, []string{peer}, id, out.ID)
 	return out, nil
 }
 
@@ -1562,4 +1571,23 @@ func (s *Services) Disputes(ctx context.Context, p *Principal, pg Paging) (any, 
 		}
 	}
 	return page(list, pg), err
+}
+
+// lookName is the short name a notification gives a look: the caption up to
+// its first dash, line break, comma or full stop, kept to 48 characters.
+func lookName(caption string) string {
+	name := strings.TrimSpace(caption)
+	for _, cut := range []string{" — ", "\n", ", ", ". "} {
+		name, _, _ = strings.Cut(name, cut)
+	}
+	name = strings.TrimSpace(name)
+	const limit = 48
+	if utf8.RuneCountInString(name) <= limit {
+		return name
+	}
+	cut := []rune(name)[:limit]
+	if i := strings.LastIndex(string(cut), " "); i > limit/2 {
+		return string(cut)[:i] + "…"
+	}
+	return strings.TrimSpace(string(cut)) + "…"
 }

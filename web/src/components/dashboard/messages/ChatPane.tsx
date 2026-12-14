@@ -6,16 +6,17 @@
 // chat" when nothing was saved, a locked composer once you are out of a group
 // or cannot message the account, the Request bar for a request sent to you,
 // and "Waiting for them to accept" after you wrote first.
-import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
-import { useEffect, useRef, useState } from "react";
-import { ChevronLeft } from "@/components/icons";
+import { useLayoutEffect, useRef, useState } from "react";
+import { ChevronLeft, Lock } from "@/components/icons";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { useRouter } from "next/navigation";
 import type { ReportSubjectKind } from "@/models";
 import { useAuth } from "@/auth/AuthContext";
 import { INBOX_REFRESH_EVENT } from "@/controllers/use-inbox";
 import { Composer } from "@/components/ui/Composer";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { PagedFooter } from "@/components/ui/PagedFooter";
 import {
   useConversation,
   type ChatEntry,
@@ -31,7 +32,12 @@ import { moderationRepo } from "@/models/repositories/moderation-repo";
 import { useToasts } from "../toast-context";
 import { ChatBubble, DateDivider, TypingBubble } from "./ChatBubble";
 import { ChatHeader } from "./ChatHeader";
-import { ChatIntro, ChatSkeleton, StaleBanner } from "./ChatStates";
+import {
+  ChatBubblesSkeleton,
+  ChatIntro,
+  ChatSkeleton,
+  StaleBanner,
+} from "./ChatStates";
 import { GroupInfoPanel } from "./GroupInfoPanel";
 import { MessageActionsDialog } from "./MessageActionsDialog";
 import { MESSAGES_FRAME } from "./messages-frame";
@@ -39,9 +45,17 @@ import { PeopleDialog } from "./PeopleDialog";
 import { RoundButton, dayKey, dayLabel } from "./parts";
 import { RequestBar } from "./RequestBar";
 import { copyText } from "@/lib/copy-text";
+import { slowDownMessage } from "@/lib/slow-down";
 import { hideConversation } from "@/lib/hidden-conversations";
 import { useT } from "@/i18n/I18nProvider";
 import { tNow } from "@/i18n/marker";
+
+/** One message's row inside the thread's scroll box. */
+function rowOf(list: HTMLElement, id: string): HTMLElement | null {
+  return list.querySelector<HTMLElement>(
+    `[id=${JSON.stringify(`message-${id}`)}]`,
+  );
+}
 
 export function ChatPane({ id }: { id: string }) {
   const t = useT();
@@ -49,7 +63,10 @@ export function ChatPane({ id }: { id: string }) {
   const { account } = useAuth();
   const { showToast } = useToasts();
   const viewerId = account?.id ?? null;
-  const chat = useConversation(id, viewerId);
+  const chat = useConversation(id, viewerId, (error) => {
+    const message = slowDownMessage(error, "messages");
+    if (message) showToast({ kind: "error", message });
+  });
   const [infoOpen, setInfoOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [working, setWorking] = useState(false);
@@ -69,10 +86,39 @@ export function ChatPane({ id }: { id: string }) {
   const { conversation, entries } = chat;
   const listLength = entries.length;
   const typing = chat.typing;
-  useEffect(() => {
+  // The thread follows its newest message; older messages that load above
+  // keep the row that was on top where it was.
+  const keepTop = useRef<{ id: string; top: number } | null>(null);
+  const firstId = entries[0]?.message.id ?? null;
+  const earlierLoading = chat.earlier === "loading";
+  useLayoutEffect(() => {
     const el = listRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [listLength, typing, chat.loading, infoOpen]);
+    if (!el) return;
+    const held = keepTop.current;
+    if (held) {
+      const node = rowOf(el, held.id);
+      if (node && firstId !== held.id) {
+        el.scrollTop += node.getBoundingClientRect().top - held.top;
+        keepTop.current = null;
+      } else if (!earlierLoading) {
+        keepTop.current = null;
+      }
+      return;
+    }
+    el.scrollTop = el.scrollHeight;
+  }, [listLength, typing, chat.loading, infoOpen, firstId, earlierLoading]);
+  const loadEarlier = () => {
+    const first = entries[0];
+    const node =
+      first && listRef.current
+        ? rowOf(listRef.current, first.message.id)
+        : null;
+    keepTop.current =
+      first && node
+        ? { id: first.message.id, top: node.getBoundingClientRect().top }
+        : null;
+    return chat.loadEarlier();
+  };
 
   const back = () => router.push("/dashboard/messages");
   const toast = (message: string, kind: "neutral" | "error" = "neutral") =>
@@ -263,10 +309,21 @@ export function ChatPane({ id }: { id: string }) {
           data-messages-state=""
           className="flex flex-1 items-center justify-center"
         >
-          <ErrorState
-            title={t("Couldn’t load this chat")}
-            onRetry={() => void chat.reload()}
-          />
+          {chat.gone ? (
+            <EmptyState
+              context="profile"
+              icon={Lock}
+              title={t("This chat isn’t available")}
+              line={t("It may have been removed, or it is not open to you.")}
+              ctaLabel={t("Back to Messages")}
+              onCta={back}
+            />
+          ) : (
+            <ErrorState
+              title={t("Couldn’t load this chat")}
+              onRetry={() => void chat.reload()}
+            />
+          )}
         </div>
       </>
     );
@@ -295,17 +352,16 @@ export function ChatPane({ id }: { id: string }) {
               conversation.request_sent && "justify-end",
             )}
           >
-            {chat.hasEarlier ? (
-              <div className="flex justify-center py-2">
-                <Pressable
-                  type="button"
-                  onClick={() => void chat.loadEarlier()}
-                  className="rounded-pill bg-raised px-3 py-1 text-micro font-semibold text-text-2 hover:bg-hover active:bg-pressed"
-                >
-                  {t("Show Earlier Messages")}
-                </Pressable>
-              </div>
-            ) : null}
+            <PagedFooter
+              edge="start"
+              hasMore={chat.hasEarlier}
+              loading={earlierLoading}
+              failed={chat.earlier === "failed"}
+              onLoadMore={() => void loadEarlier()}
+              count={listLength}
+              skeleton={<ChatBubblesSkeleton />}
+              testId="chat-earlier"
+            />
             {entries.map((entry, index) => {
               const day = dayKey(new Date(entry.message.created_at));
               const previous = entries[index - 1];

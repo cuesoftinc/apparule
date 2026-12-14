@@ -1,4 +1,5 @@
 // The event press, collection and replay screens draw what their hooks load.
+import { noMorePages } from "@/components/ui/fixtures";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CollectionScreen } from "./CollectionScreen";
@@ -38,12 +39,19 @@ describe("EventPressScreen", () => {
           id: "a1",
           state: "requested",
           note: "Covering the show",
-          press: { outlet: "Vogue Africa", person: { display_name: "Ada" } },
+          press: {
+            outlet: "Vogue Africa",
+            person: { display_name: "Ada" },
+            verification: { status: "unverified" },
+          },
         },
       ],
     });
     render(<EventPressScreen id="e1" />);
     expect(screen.getByText("Vogue Africa")).toBeTruthy();
+    expect(
+      screen.getByText("Ada · Not verified · Covering the show"),
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Approve" }));
     expect(decide).toHaveBeenCalledWith("a1", true);
     fireEvent.click(screen.getByRole("button", { name: "Decline" }));
@@ -130,6 +138,7 @@ describe("ReplaysScreen", () => {
     hooks.usePressReplays.mockReturnValue({
       state: ready([replay("processing")]),
       reload: vi.fn(),
+      more: noMorePages,
     });
     render(<ReplaysScreen />);
     fireEvent.click(screen.getByText("Opening Night"));
@@ -140,6 +149,7 @@ describe("ReplaysScreen", () => {
     hooks.usePressReplays.mockReturnValue({
       state: ready([replay("ready")]),
       reload: vi.fn(),
+      more: noMorePages,
     });
     render(<ReplaysScreen />);
     fireEvent.click(screen.getByText("Opening Night"));
@@ -151,6 +161,7 @@ describe("ReplaysScreen", () => {
     hooks.usePressReplays.mockReturnValue({
       state: { status: "denied", reason: "designer_required" },
       reload: vi.fn(),
+      more: noMorePages,
     });
     render(<ReplaysScreen />);
     expect(

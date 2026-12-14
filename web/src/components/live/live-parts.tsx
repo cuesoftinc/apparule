@@ -4,6 +4,7 @@
 // head, the Live Tile, the Date Block, the Event Card and Event Row, the
 // Fashion Week Card, and the page column.
 import { LiveBadge } from "@/components/ui/StoryRing";
+import { MediaTile } from "@/components/ui/MediaTile";
 import { Pressable } from "@/components/ui/Pressable";
 import clsx from "clsx";
 import Image from "next/image";
@@ -57,7 +58,7 @@ export function LiveColumn({
   );
 }
 
-const SECTION_HEAD =
+export const SECTION_HEAD =
   "mt-5 flex items-center justify-between md:mt-8 md:min-h-10";
 
 /** A section head while it loads: the head's own box and a title bar. */
@@ -65,44 +66,6 @@ export function SectionHeadSkeleton() {
   return (
     <div aria-hidden className={SECTION_HEAD}>
       <SkeletonBlock className="h-2.5 w-[86px] rounded-pill" />
-    </div>
-  );
-}
-
-export function SectionHead({
-  title,
-  actionLabel,
-  onAction,
-  href,
-}: {
-  title: string;
-  actionLabel?: string;
-  onAction?: () => void;
-  href?: string;
-}) {
-  const action = actionLabel ? (
-    <span className="inline-flex items-center gap-0.5">
-      {actionLabel}
-      <ChevronRight size={14} aria-hidden />
-    </span>
-  ) : null;
-  // From 744 the link's padding bleeds, so its label ends on the content edge.
-  const classes =
-    "cursor-pointer rounded-card px-1 py-0.5 md:-me-1 text-caption font-medium text-text-2 transition-colors duration-120 ease-standard hover:bg-hover hover:text-text active:bg-pressed motion-reduce:transition-none";
-  return (
-    <div className={SECTION_HEAD}>
-      <h2 className="text-body font-medium text-text md:font-display md:text-title md:font-semibold">
-        {title}
-      </h2>
-      {href && action ? (
-        <Link href={href} className={classes}>
-          {action}
-        </Link>
-      ) : onAction && action ? (
-        <Pressable type="button" onClick={onAction} className={classes}>
-          {action}
-        </Pressable>
-      ) : null}
     </div>
   );
 }
@@ -160,67 +123,54 @@ export function LiveEventTile({ source }: { source: TileSource }) {
       ? `/p/${source.replay.id}`
       : `/dashboard/live/${source.stream.id}`;
   return (
-    <Link
+    <MediaTile
       href={href}
-      data-testid="live-tile"
-      data-kind={source.kind}
-      className={clsx(
-        TILE_ASPECT,
-        "group relative isolate block min-w-0 cursor-pointer overflow-hidden rounded-2xl bg-immersive-card transition-transform duration-120 ease-standard active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100",
-      )}
-    >
-      {image ? (
-        <Image
-          src={image}
-          alt=""
-          fill
-          sizes="(max-width: 743px) 50vw, 300px"
-          className="object-cover transition-transform duration-200 ease-standard group-hover:scale-[1.02] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
-        />
-      ) : null}
-      <div
-        aria-hidden
-        className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-immersive-card via-immersive-card/70 to-transparent"
-      />
-      <div className="absolute inset-x-2.5 top-2.5 flex items-start justify-between">
-        {source.kind === "live" ? <LiveBadge /> : null}
-        {source.kind === "upcoming" ? (
+      testId="live-tile"
+      kind={source.kind}
+      cover={image}
+      sizes="(max-width: 743px) 50vw, 300px"
+      start={
+        source.kind === "live" ? (
+          <LiveBadge />
+        ) : source.kind === "upcoming" ? (
           <span className={clsx(PILL, "bg-media-pill font-semibold")}>
             <CalendarDays size={13} aria-hidden />
             {formatStamp(
               source.stream.scheduled_at ?? new Date().toISOString(),
             )}
           </span>
-        ) : null}
-        {source.kind === "replay" ? (
+        ) : (
           <span className={clsx(PILL, "bg-media-pill font-semibold")}>
             {t("Replay")}
           </span>
-        ) : null}
-        {source.kind === "live" ? (
+        )
+      }
+      end={
+        source.kind === "live" ? (
           <ViewerCount count={source.stream.viewers} />
-        ) : null}
-        {source.kind === "replay" ? (
+        ) : source.kind === "replay" ? (
           <ViewerCount count={source.replay.view_count} />
-        ) : null}
-      </div>
-      <div className="absolute inset-x-2.5 bottom-2.5 flex items-center gap-2">
-        <Avatar
-          size={32}
-          className="rounded-pill ring-2 ring-white/80"
-          name={host.display_name}
-          src={host.avatar_url}
-        />
-        <div className="flex min-w-0 flex-col text-on-media">
-          <span className="truncate font-display text-caption font-bold">
-            {host.display_name}
-          </span>
-          <span className="truncate text-caption text-on-media-soft">
-            {title}
-          </span>
+        ) : null
+      }
+      foot={
+        <div className="flex items-center gap-2">
+          <Avatar
+            size={32}
+            className="rounded-pill ring-2 ring-white/80"
+            name={host.display_name}
+            src={host.avatar_url}
+          />
+          <div className="flex min-w-0 flex-col text-on-media">
+            <span className="truncate font-display text-caption font-bold">
+              {host.display_name}
+            </span>
+            <span className="truncate text-caption text-on-media-soft">
+              {title}
+            </span>
+          </div>
         </div>
-      </div>
-    </Link>
+      }
+    />
   );
 }
 

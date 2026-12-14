@@ -5,6 +5,7 @@ import 'package:apparule/src/core/data/fail_next_seam.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/data/persistence_service.dart';
 import 'package:apparule/src/core/data/seed_json.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/sample/sample_media.dart'
     show sampleAvatarAsset;
 import 'package:apparule/src/core/sample/sample_posts.dart'
@@ -12,7 +13,6 @@ import 'package:apparule/src/core/sample/sample_posts.dart'
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/comment.dart';
 import 'package:apparule/src/features/feed/domain/designer_summary.dart';
-import 'package:apparule/src/features/feed/domain/explore_results.dart';
 import 'package:apparule/src/features/feed/domain/media_refusal.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/domain/public_profile.dart';
@@ -119,6 +119,7 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
   String _viewerUsername = 'temi.adeyemi';
   String _viewerId = 'acc-temi';
   int _commentSequence = 0;
+  final Map<String, PostComment> _commentsByKey = <String, PostComment>{};
   int _postSequence = 0;
 
   Future<void> _ensureLoaded() {
@@ -425,11 +426,12 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
   };
 
   @override
-  Future<ExploreResults> explore({
+  Future<PagedPage<Post>> explorePage({
     String query = '',
     String? tag,
     String? category,
     bool nearMe = false,
+    String? cursor,
   }) async {
     await _ensureLoaded();
     var posts = _posts.toList();
@@ -477,24 +479,29 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
           });
       posts = <Post>[for (final entry in decorated) entry.$3];
     }
-    final designers = needle.isEmpty
-        ? const <DesignerSummary>[]
-        : _designers
-              .where(
-                (designer) =>
-                    designer.username.contains(needle) ||
+    return pageOfList(posts.map(_view).toList(), cursor);
+  }
+
+  @override
+  Future<PagedPage<DesignerSummary>> designersPage(
+    String query, {
+    String? cursor,
+  }) async {
+    await _ensureLoaded();
+    final needle = query.trim().toLowerCase();
+    return pageOfList(
+      needle.isEmpty
+          ? const <DesignerSummary>[]
+          : <DesignerSummary>[
+              for (final designer in _designers)
+                if (designer.username.contains(needle) ||
                     designer.displayName.toLowerCase().contains(needle) ||
-                    (_designerBios[designer.username] ?? '').contains(needle),
-              )
-              .map(
-                (designer) => designer.copyWith(
-                  viewerFollows: _follows.contains(designer.username),
-                ),
-              )
-              .toList();
-    return ExploreResults(
-      posts: posts.map(_view).toList(),
-      designers: designers,
+                    (_designerBios[designer.username] ?? '').contains(needle))
+                  designer.copyWith(
+                    viewerFollows: _follows.contains(designer.username),
+                  ),
+            ],
+      cursor,
     );
   }
 
@@ -516,49 +523,58 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
   }
 
   @override
-  Future<Post> toggleLike(String id) async {
+  Future<Post> setLiked(String id, {required bool on}) async {
     await _ensureLoaded();
     maybeFailNext();
     final post = _postById(id);
-    // Idempotent set semantics with a moving count (web `setEngagement`).
-    final int delta;
-    if (_likedPostIds.add(id)) {
-      delta = 1;
-    } else {
-      _likedPostIds.remove(id);
-      delta = -1;
-    }
-    final updated = post.copyWith(likeCount: post.likeCount + delta);
+    // Idempotent set semantics: the count moves only when the set does.
+    final changed = on ? _likedPostIds.add(id) : _likedPostIds.remove(id);
+    final updated = changed
+        ? post.copyWith(likeCount: max(0, post.likeCount + (on ? 1 : -1)))
+        : post;
     _posts[_posts.indexOf(post)] = updated;
     await _persist((p) => p.writeFakeLikedPostIds(_likedPostIds.toList()));
     return _view(updated);
   }
 
   @override
-  Future<Post> toggleSave(String id) async {
+  Future<Post> setSaved(String id, {required bool on}) async {
     await _ensureLoaded();
     maybeFailNext();
     final post = _postById(id);
-    final on = _savedPostIds.add(id);
-    if (!on) _savedPostIds.remove(id);
-    final updated = post.copyWith(
-      saveCount: on ? post.saveCount + 1 : max(0, post.saveCount - 1),
-    );
+    final changed = on ? _savedPostIds.add(id) : _savedPostIds.remove(id);
+    final updated = changed
+        ? post.copyWith(saveCount: max(0, post.saveCount + (on ? 1 : -1)))
+        : post;
     _posts[_posts.indexOf(post)] = updated;
     await _persist((p) => p.writeFakeSavedPostIds(_savedPostIds.toList()));
     return _view(updated);
   }
 
+  /// The posts the viewer marked Not Interested.
+  final Set<String> notInterestedPostIds = <String>{};
+
   @override
-  Future<Post> toggleRepost(String id) async {
+  Future<void> setNotInterested(String id, {required bool on}) async {
+    await _ensureLoaded();
+    maybeFailNext();
+    _postById(id);
+    if (on) {
+      notInterestedPostIds.add(id);
+    } else {
+      notInterestedPostIds.remove(id);
+    }
+  }
+
+  @override
+  Future<Post> setReposted(String id, {required bool on}) async {
     await _ensureLoaded();
     maybeFailNext();
     final post = _postById(id);
-    final on = _repostedPostIds.add(id);
-    if (!on) _repostedPostIds.remove(id);
-    final updated = post.copyWith(
-      repostCount: post.repostCount + (on ? 1 : -1),
-    );
+    final changed = on ? _repostedPostIds.add(id) : _repostedPostIds.remove(id);
+    final updated = changed
+        ? post.copyWith(repostCount: max(0, post.repostCount + (on ? 1 : -1)))
+        : post;
     _posts[_posts.indexOf(post)] = updated;
     return _view(updated);
   }
@@ -589,13 +605,17 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
   }
 
   @override
-  Future<List<PostComment>> comments(String postId) async {
+  Future<PagedPage<PostComment>> commentsPage(
+    String postId, {
+    String? cursor,
+  }) async {
     await _ensureLoaded();
-    return <PostComment>[
+    final all = <PostComment>[
       for (final comment in _comments)
         if (comment.postId == postId)
           comment.copyWith(liked: _likedCommentIds.contains(comment.id)),
     ]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    return pageOfList(all, cursor);
   }
 
   @override
@@ -603,9 +623,12 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
     String postId,
     String body, {
     String? parentId,
+    String? clientKey,
   }) async {
     await _ensureLoaded();
     maybeFailNext();
+    final sent = clientKey == null ? null : _commentsByKey[clientKey];
+    if (sent != null) return sent;
     final post = _reelIds.contains(postId) ? null : _postById(postId);
     final comment = PostComment(
       id: 'cmt-local-${++_commentSequence}',
@@ -617,6 +640,7 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
       parentId: parentId,
     );
     _comments.add(comment);
+    if (clientKey != null) _commentsByKey[clientKey] = comment;
     // The web store's unit-gated invariant: count mirrors the list.
     if (post != null) {
       _posts[_posts.indexOf(post)] = post.copyWith(
@@ -627,19 +651,42 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
   }
 
   @override
-  Future<PostComment> toggleCommentLike(String commentId) async {
+  Future<PostComment> setCommentLiked(
+    String commentId, {
+    required bool on,
+  }) async {
     await _ensureLoaded();
     maybeFailNext();
     final index = _comments.indexWhere((comment) => comment.id == commentId);
     if (index < 0) throw StateError('Comment not found: $commentId');
     final comment = _comments[index];
-    final liked = _likedCommentIds.add(commentId);
-    if (!liked) _likedCommentIds.remove(commentId);
-    final updated = comment.copyWith(
-      likeCount: comment.likeCount + (liked ? 1 : -1),
-    );
+    final changed = on
+        ? _likedCommentIds.add(commentId)
+        : _likedCommentIds.remove(commentId);
+    final updated = changed
+        ? comment.copyWith(likeCount: max(0, comment.likeCount + (on ? 1 : -1)))
+        : comment;
     _comments[index] = updated;
-    return updated.copyWith(liked: liked);
+    return updated.copyWith(liked: on);
+  }
+
+  @override
+  Future<void> deleteComment(String commentId) async {
+    await _ensureLoaded();
+    maybeFailNext();
+    final comment = _comments.where((c) => c.id == commentId).firstOrNull;
+    if (comment == null) throw StateError('Comment not found: $commentId');
+    final gone = <String>{
+      for (final c in _comments)
+        if (c.id == commentId || c.parentId == commentId) c.id,
+    };
+    _comments.removeWhere((c) => gone.contains(c.id));
+    final post = _posts.where((p) => p.id == comment.postId).firstOrNull;
+    if (post != null) {
+      _posts[_posts.indexOf(post)] = post.copyWith(
+        commentCount: max(0, post.commentCount - gone.length),
+      );
+    }
   }
 
   // -- profiles & social lists (C9/C12 — web store parity) ------------------
@@ -723,24 +770,31 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
   }
 
   @override
-  Future<List<Post>> savedPosts() async {
+  Future<PagedPage<Post>> postsPage(String username, {String? cursor}) async =>
+      pageOfList(await postsBy(username), cursor);
+
+  @override
+  Future<PagedPage<Post>> savedPostsPage({String? cursor}) async {
     await _ensureLoaded();
-    return <Post>[
-      for (final post in _posts)
-        if (_savedPostIds.contains(post.id)) _view(post),
-    ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return pageOfList(
+      <Post>[
+        for (final post in _posts)
+          if (_savedPostIds.contains(post.id)) _view(post),
+      ]..sort((a, b) => b.createdAt.compareTo(a.createdAt)),
+      cursor,
+    );
   }
 
   @override
-  Future<List<Post>> repostsOf(String username) async {
+  Future<PagedPage<Post>> repostsPage(String username, {String? cursor}) async {
     await _ensureLoaded();
-    return const <Post>[];
+    return const PagedPage<Post>(<Post>[]);
   }
 
   @override
-  Future<List<Post>> taggedIn(String username) async {
+  Future<PagedPage<Post>> taggedPage(String username, {String? cursor}) async {
     await _ensureLoaded();
-    return const <Post>[];
+    return const PagedPage<Post>(<Post>[]);
   }
 
   @override
@@ -760,6 +814,18 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
         if (edge.$1 == username) _summaryOf(edge.$2),
     ];
   }
+
+  @override
+  Future<PagedPage<UserSummary>> followersPage(
+    String username, {
+    String? cursor,
+  }) async => pageOfList(await followersOf(username), cursor);
+
+  @override
+  Future<PagedPage<UserSummary>> followingPage(
+    String username, {
+    String? cursor,
+  }) async => pageOfList(await followingOf(username), cursor);
 
   // -- C15 composer (web store `createPost` parity) --------------------------
 

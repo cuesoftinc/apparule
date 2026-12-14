@@ -5,6 +5,7 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
@@ -79,7 +80,10 @@ class _AdEndScreenState extends ConsumerState<AdEndScreen> {
             ? context.pop()
             : AdsCampaignRoute(id: widget.id).go(context),
         backLabel: context.l10n.screenBackLabel,
-        actions: inline ? const <Widget>[] : youActions(context, buttons),
+        actionPlacement: AppActionPlacement.endOfContent,
+        actions: inline || state is AsyncError
+            ? const <Widget>[]
+            : youActions(context, buttons),
         body: switch (state) {
           AsyncData(:final value) => _Body(
             campaign: value,
@@ -105,10 +109,12 @@ class _Body extends StatelessWidget {
   /// The page's buttons drawn under it (an iPad window).
   final List<Widget> actions;
 
-  /// The unspent budget and, with it, the VAT paid on that part (C67).
+  /// The unspent budget and, with it, the VAT paid on that part (C67). What an
+  /// App Store purchase or credit paid for is not refunded; it comes back as
+  /// promotion credit.
   String? _refund(Campaign c) {
     final remaining = c.remainingMinor;
-    if (remaining <= 0) return null;
+    if (remaining <= 0 || c.returnsAsCredit) return null;
     final vat = c.vat.charged && c.budgetMinor > 0
         ? (remaining * c.vat.amountMinor / c.budgetMinor).floor()
         : 0;
@@ -143,14 +149,33 @@ class _Body extends StatelessWidget {
             style: const TextStyle(fontWeight: FontWeight.w600),
           ),
         ),
-        AdListRow(icon: AppIcons.eye, text: context.l10n.adsEndStopsNow),
-        AdListRow(
+        AppFlatRow(
+          icon: AppIcons.eye,
+          title: context.l10n.adsEndStopsNow,
+          chevron: false,
+          divider: true,
+          inset: AppSpaceTokens.s16,
+        ),
+        AppFlatRow(
           icon: AppIcons.creditCard,
-          text: refund == null
+          title: c != null && c.returnsAsCredit && c.remainingMinor > 0
+              ? context.l10n.adsEndCredit(
+                  formatMoney(c.remainingMinor, currency: c.currency),
+                )
+              : refund == null
               ? context.l10n.adsEndNoRefund
               : context.l10n.adsEndRefund(refund),
+          chevron: false,
+          divider: true,
+          inset: AppSpaceTokens.s16,
         ),
-        AdListRow(icon: AppIcons.chart, text: context.l10n.adsEndResultsStay),
+        AppFlatRow(
+          icon: AppIcons.chart,
+          title: context.l10n.adsEndResultsStay,
+          chevron: false,
+          divider: true,
+          inset: AppSpaceTokens.s16,
+        ),
         const SizedBox(height: AppSpaceTokens.s16),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
@@ -161,6 +186,7 @@ class _Body extends StatelessWidget {
             tone: BannerTone.warn,
           ),
         ),
+        const AppScreenTail(),
       ],
     );
     if (actions.isEmpty) return list;

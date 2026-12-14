@@ -23,6 +23,8 @@ type EventVenue struct {
 
 type LivePlayback struct {
 	ManifestURL string `json:"manifest_url"`
+	// Unavailable is set on a test stream, whose manifest sits on a reserved .example host that no player can reach.
+	Unavailable bool `json:"unavailable,omitempty"`
 }
 
 // LiveJoin is the answer to POST /live/{id}/join: the playback a viewer may watch.
@@ -168,6 +170,10 @@ type Event struct {
 	// IsHost is true for the host reading the page; HostFollowed when the reader follows the host.
 	IsHost       bool `json:"is_host,omitempty"`
 	HostFollowed bool `json:"host_followed,omitempty"`
+	// GuestListVisible is the host's choice to show who is coming to people who hold a ticket or an RSVP (off until the host turns it on);
+	// CanSeeGuestList is whether this reader may open that list: the host, or a holder when it is on.
+	GuestListVisible bool `json:"guest_list_visible"`
+	CanSeeGuestList  bool `json:"can_see_guest_list"`
 
 	// Ticketing is null when the event sells no tickets; Lineup is the accepted invitees; MyInvite is the reading designer's invite.
 	Ticketing *EventTicketing `json:"ticketing"`
@@ -175,6 +181,8 @@ type Event struct {
 	MyInvite  *EventMyInvite  `json:"my_invite"`
 
 	CoverKey *string `json:"-"`
+	// Holds is whether the reader has an RSVP or a ticket.
+	Holds bool `json:"-"`
 	// HostAccountID and CreatedBy decide who may read a draft and edit.
 	HostAccountID *string `json:"-"`
 	CreatedBy     *string `json:"-"`
@@ -207,6 +215,9 @@ type FashionWeek struct {
 	// photographers' pit, backstage); only the week's own page carries them.
 	Pictures []FashionWeekPicture `json:"pictures,omitempty"`
 	Events   []Event              `json:"events,omitempty"`
+	// EventCount is the week's published events; RunwayCount is the ones with a live stream.
+	EventCount  int `json:"event_count"`
+	RunwayCount int `json:"runway_count"`
 
 	CoverKey *string `json:"-"`
 }

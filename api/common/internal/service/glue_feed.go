@@ -101,7 +101,11 @@ func (s *Services) Feed(ctx context.Context, p *Principal, tab, cursor string, l
 		if offset > end {
 			offset = end
 		}
-		items, err := s.feedItems(ctx, tx, p, ids[offset:end], tab == FeedFollowing)
+		visibleIDs, err := repository.WithoutNotInterested(ctx, tx, p.AccountID, ids[offset:end])
+		if err != nil {
+			return err
+		}
+		items, err := s.feedItems(ctx, tx, p, visibleIDs, tab == FeedFollowing)
 		if err != nil {
 			return err
 		}

@@ -122,10 +122,10 @@ const NOTIFICATION_KEYS = new Set([
   "ads_and_offers",
 ]);
 const PRIVACY_KEYS = new Set([
-  "ai_processing",
   "nearby_recommendations",
   "model_training",
   "share_links",
+  "appear_on_guest_lists",
 ]);
 
 /**
@@ -730,9 +730,10 @@ export class MockStore {
         | "profile_location"
         | "measurement_template"
         | "body_choice"
+        | "measurement_unit"
       >
     > & {
-      /** An uploaded square picture's media id, or null for the initials. */
+      /** An uploaded square picture's media id, or null for the default silhouette. */
       avatar_media_id?: string | null;
       /** Partial per-event toggles — merged over the existing prefs. */
       notification_prefs?: Partial<NotificationPrefs>;
@@ -830,7 +831,7 @@ export class MockStore {
     }
 
     // The profile photo: an avatar-kind upload of the caller's own that no one
-    // else wears, or null for the initials.
+    // else wears, or null for the default silhouette.
     let avatarUrl: string | null | undefined;
     if (patch.avatar_media_id !== undefined) {
       const mediaId = patch.avatar_media_id;
@@ -926,7 +927,7 @@ export class MockStore {
       }
       // A change is a new consent record; the latest decision wins (api accounts.go).
       account.consent = [
-        ...account.consent.filter((c) => c.document !== "model_training"),
+        ...account.consent,
         {
           document: "model_training",
           version: "1",
@@ -943,6 +944,9 @@ export class MockStore {
     }
     if (patch.measurement_template !== undefined) {
       account.measurement_template = patch.measurement_template;
+    }
+    if (patch.measurement_unit !== undefined) {
+      account.measurement_unit = patch.measurement_unit;
     }
     if (patch.body_choice !== undefined) {
       account.body_choice = patch.body_choice;
@@ -1002,13 +1006,26 @@ export class MockStore {
 
   setAgeBand(
     username: string,
-    input: { band?: string; parent_consent?: boolean; parent_email?: string },
+    input: {
+      band?: string;
+      parent_consent?: boolean;
+      parent_email?: string;
+      parent_name?: string;
+    },
   ): Account {
     const account = this.accountByUsername(username);
+    // Under 13 is refused and nothing is stored (R31).
+    if (input.band === "under_13") {
+      throw new MockApiError(
+        "under_13",
+        "Apparule is for people 13 and over",
+        422,
+      );
+    }
     if (input.band !== "13_17" && input.band !== "18_plus") {
       throw new MockApiError(
         "validation_failed",
-        "band must be 13_17 or 18_plus",
+        "band must be 13_17, 18_plus or under_13",
         422,
       );
     }
@@ -1031,7 +1048,11 @@ export class MockStore {
         422,
       );
     }
-    const sent = this.queueParentConsent(account, input.parent_email ?? "");
+    const sent = this.queueParentConsent(
+      account,
+      input.parent_email ?? "",
+      input.parent_name ?? "",
+    );
     account.age_band = "13_17";
     if (account.parent_consent?.state !== "approved")
       account.parent_consent = sent;
@@ -1045,7 +1066,7 @@ export class MockStore {
   setParentConsentAs(
     username: string,
     kind: ParentConsentFixture,
-    opts: { email?: string; sentAt?: string } = {},
+    opts: { email?: string; name?: string; sentAt?: string } = {},
   ): Account {
     const account = this.accountByUsername(username);
     account.age_band = "13_17";
@@ -1066,7 +1087,11 @@ export class MockStore {
     return deepClone(account);
   }
 
-  sendParentConsent(username: string, parentEmail: string): Account {
+  sendParentConsent(
+    username: string,
+    parentEmail: string,
+    parentName: string,
+  ): Account {
     const account = this.accountByUsername(username);
     if (
       account.age_band !== "13_17" ||
@@ -1088,13 +1113,13 @@ export class MockStore {
       );
     }
     account.parent_consent = {
-      ...this.queueParentConsent(account, parentEmail),
+      ...this.queueParentConsent(account, parentEmail, parentName),
       declined_by: declinedBy,
     };
     return deepClone(account);
   }
 
-  private queueParentConsent(account: Account, raw: string) {
+  private queueParentConsent(account: Account, raw: string, rawName: string) {
     const email = raw.trim().toLowerCase();
     if (!email) {
       throw new MockApiError(
@@ -1117,10 +1142,27 @@ export class MockStore {
         422,
       );
     }
+    const name = rawName.trim();
+    const length = [...name].length;
+    if (length < 2 || length > 80) {
+      throw new MockApiError(
+        "validation_failed",
+        "Enter your parent or guardian's name, 2 to 80 characters",
+        422,
+      );
+    }
+    if (/[^\p{L}\p{M} '’.-]/u.test(name)) {
+      throw new MockApiError(
+        "validation_failed",
+        "Use letters, spaces, apostrophes and hyphens in your parent or guardian's name",
+        422,
+      );
+    }
     const now = Date.now();
     return {
       state: "pending" as const,
       parent_email: email,
+      parent_name: name,
       sent_at: new Date(now).toISOString(),
       expires_at: new Date(now + 7 * 86_400_000).toISOString(),
       expired: false,
@@ -1534,6 +1576,45 @@ export class MockStore {
     return deepClone(post);
   }
 
+  /** PATCH /posts/{id}: the author's caption, price and turnaround. */
+  updatePost(
+    postId: string,
+    actorUsername: string,
+    patch: {
+      caption?: string;
+      price?: { amount_minor: number; currency: string };
+      clear_price?: boolean;
+      turnaround_days?: number;
+    },
+  ): Post {
+    const post = this.posts.find((p) => p.id === postId);
+    if (!post) throw new MockApiError("not_found", "Post not found", 404);
+    if (post.designer.username !== actorUsername) {
+      throw new MockApiError("forbidden", "Only the author can edit", 403);
+    }
+    if (patch.caption !== undefined) {
+      const caption = patch.caption.trim();
+      if (!caption || caption.length > 500) {
+        throw new MockApiError(
+          "validation_failed",
+          "Caption must be 1-500 characters",
+          422,
+        );
+      }
+      post.caption = caption;
+    }
+    if (patch.turnaround_days !== undefined) {
+      post.turnaround_days = patch.turnaround_days;
+    }
+    if (patch.clear_price) {
+      post.base_price_cents = null;
+    } else if (patch.price) {
+      post.base_price_cents = patch.price.amount_minor;
+      post.currency = patch.price.currency;
+    }
+    return deepClone(post);
+  }
+
   deletePost(postId: string, actorUsername: string): void {
     const post = this.posts.find((p) => p.id === postId);
     if (!post) throw new MockApiError("not_found", "Post not found", 404);
@@ -1618,6 +1699,29 @@ export class MockStore {
       parent_id: comment.parent_id ?? null,
       liked: on,
     };
+  }
+
+  /** DELETE /comments/{id}: the author or the post's designer; replies go too. */
+  deleteComment(commentId: string, actorUsername: string): void {
+    const comment = this.comments.find((c) => c.id === commentId);
+    if (!comment) throw new MockApiError("not_found", "Comment not found", 404);
+    const post = this.posts.find((p) => p.id === comment.post_id);
+    if (
+      comment.author.username !== actorUsername &&
+      post?.designer.username !== actorUsername
+    ) {
+      throw new MockApiError("forbidden", "Only the author can delete", 403);
+    }
+    const before = this.comments.length;
+    this.comments = this.comments.filter(
+      (c) => c.id !== commentId && c.parent_id !== commentId,
+    );
+    if (post) {
+      post.comment_count = Math.max(
+        0,
+        post.comment_count - (before - this.comments.length),
+      );
+    }
   }
 
   addComment(
@@ -2030,14 +2134,6 @@ export class MockStore {
       );
     }
     requireConsent(account);
-    // api/common checks the switch after consent and before the template.
-    if (!account.privacy_prefs.ai_processing) {
-      throw new MockApiError(
-        "ai_processing_off",
-        "Photo processing is off in Privacy settings; turn it on to measure by camera, or enter measurements by hand",
-        409,
-      );
-    }
     const poses: [
       pose: "front" | "side",
       name: string,
@@ -2128,18 +2224,21 @@ export class MockStore {
     sessionId: string,
     username: string,
     format: "csv" | "pdf",
+    unit: "cm" | "in" = "in",
   ): { url: string; format: string } {
     const session = this.session(sessionId, username);
     if (format === "pdf") {
+      const inches = unit === "in";
+      const length = (cm: number) =>
+        inches ? `${(cm / 2.54).toFixed(1)} in` : `${cm.toFixed(1)} cm`;
+      const height = session.input_height_cm;
       const pdf = minimalPdf([
-        "Apparule — measurement session export",
-        `Session ${session.id} · method ${session.method}`,
+        "Apparule — measurements",
         `Captured ${new Date(session.created_at).toDateString()}`,
+        ...(height === null ? [] : [`Height ${length(height)}`]),
         "",
         ...session.measurements.map(
-          (m) =>
-            `${m.name}: ${m.value_cm} cm (${m.source}` +
-            `${m.confidence !== null ? `, confidence ${m.confidence}` : ""})`,
+          (m) => `${m.name.replace(/_/g, " ")}: ${length(m.value_cm)}`,
         ),
       ]);
       return {

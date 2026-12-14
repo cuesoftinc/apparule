@@ -88,6 +88,22 @@ describe("useFeed", () => {
     );
   });
 
+  it("a look the server still serves after the block stays out of the feed", async () => {
+    const theirs = post("p1", {
+      designer: { ...post("p1").designer, username: "kente.house" },
+    });
+    feed.mockResolvedValue({ items: [theirs, post("p2")], next_cursor: null });
+
+    const { result } = renderHook(() => useFeed("feed"));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    act(() => announceBlockChange({ username: "kente.house", blocked: true }));
+    expect(result.current.posts.map((p) => p.id)).toEqual(["p2"]);
+    await waitFor(() => expect(feed).toHaveBeenCalledTimes(2));
+    await act(async () => undefined);
+    expect(result.current.posts.map((p) => p.id)).toEqual(["p2"]);
+  });
+
   it("syncPost replaces the rendered item with the server copy", async () => {
     const stale = post("p1");
     feed.mockResolvedValue({ items: [stale, post("p2")], next_cursor: null });
@@ -132,13 +148,13 @@ describe("useFeed", () => {
 
     const { result } = renderHook(() => useFeed("feed"));
     await waitFor(() => expect(result.current.loading).toBe(false));
-    // The feed requests the MI-6 page size, not the api.md default 50.
-    expect(feed).toHaveBeenCalledWith(undefined, 4, "following");
+    // The feed asks for the 20-row page.
+    expect(feed).toHaveBeenCalledWith(undefined, 20, "following");
     expect(result.current.posts).toHaveLength(4);
     expect(result.current.caughtUp).toBe(false);
 
     await act(() => result.current.loadMore());
-    expect(feed).toHaveBeenLastCalledWith("c2", 4, "following");
+    expect(feed).toHaveBeenLastCalledWith("c2", 20, "following");
     expect(result.current.posts.map((p) => p.id)).toEqual([
       "p1",
       "p2",
@@ -168,8 +184,11 @@ describe("useFeed", () => {
     expect(result.current.caughtUp).toBe(false);
 
     // the retry control calls loadMore again: error clears, page appends
-    feed.mockResolvedValueOnce({ items: [post("p2")], next_cursor: null });
+    // scrolling alone does not ask again
     await act(() => result.current.loadMore());
+    expect(result.current.loadMoreError).toBe(true);
+    feed.mockResolvedValueOnce({ items: [post("p2")], next_cursor: null });
+    await act(() => result.current.loadMore(true));
     expect(result.current.loadMoreError).toBe(false);
     expect(result.current.posts.map((p) => p.id)).toEqual(["p1", "p2"]);
     expect(result.current.caughtUp).toBe(true);
@@ -197,6 +216,54 @@ describe("useFeed", () => {
     });
     expect(feed).toHaveBeenCalledTimes(2); // initial load + ONE page fetch
     expect(result.current.posts).toHaveLength(2);
+  });
+
+  it("refresh reads page one again, keeps the loaded pages and adds no duplicate", async () => {
+    feed.mockResolvedValueOnce({
+      items: [post("p1"), post("p2")],
+      next_cursor: "c2",
+    });
+    feed.mockResolvedValueOnce({ items: [post("p3")], next_cursor: null });
+    const { result } = renderHook(() => useFeed("feed"));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await act(() => result.current.loadMore());
+    expect(result.current.posts.map((p) => p.id)).toEqual(["p1", "p2", "p3"]);
+
+    feed.mockResolvedValueOnce({
+      items: [post("p0"), post("p1"), post("p2")],
+      next_cursor: "c2",
+    });
+    await act(() => result.current.refresh());
+    expect(result.current.posts.map((p) => p.id)).toEqual([
+      "p0",
+      "p1",
+      "p2",
+      "p3",
+    ]);
+    expect(result.current.caughtUp).toBe(true);
+  });
+
+  it("a return to the tab reads the feed's first page again", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      feed.mockResolvedValueOnce({ items: [post("p1")], next_cursor: null });
+      const { result } = renderHook(() => useFeed("feed"));
+      await waitFor(() => expect(result.current.loading).toBe(false));
+
+      feed.mockResolvedValueOnce({
+        items: [post("p9"), post("p1")],
+        next_cursor: null,
+      });
+      vi.setSystemTime(Date.now() + 60_000);
+      await act(async () => {
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      await waitFor(() =>
+        expect(result.current.posts.map((p) => p.id)).toEqual(["p9", "p1"]),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("toggleLike is optimistic and rolls back on failure (MI-18)", async () => {

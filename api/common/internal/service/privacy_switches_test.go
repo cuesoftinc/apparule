@@ -1,11 +1,6 @@
 package service_test
 
-import (
-	"context"
-	"testing"
-
-	"github.com/cuesoftinc/apparule/api/common/internal/service"
-)
+import "testing"
 
 // A rename to an app page's name is refused like a taken name.
 func TestRenameToAnAppPageIsRefused(t *testing.T) {
@@ -20,40 +15,6 @@ func TestRenameToAnAppPageIsRefused(t *testing.T) {
 	}
 	if r := e.call(t, kiki, "PATCH", "/api/v1/me", map[string]any{"username": "settings.kiki"}); r.Status != 200 {
 		t.Fatalf("a name that only starts with a page name: %d %s", r.Status, r.Raw)
-	}
-}
-
-// "Process My Photos to Estimate Measurements" off refuses a camera capture
-// and leaves manual entry open.
-func TestPhotoProcessingOffRefusesTheCamera(t *testing.T) {
-	e := setup(t)
-	ctx := context.Background()
-	kiki := e.signIn(t, "uid-kiki", "kiki@example.com")
-	for _, d := range []string{"tos", "privacy"} {
-		if _, err := e.s.RecordConsent(ctx, kiki, d, "2026-07"); err != nil {
-			t.Fatal(err)
-		}
-	}
-	tmpl := "women"
-	if _, err := e.s.UpdateMe(ctx, kiki, service.MePatch{MeasurementTemplate: &tmpl, TemplateSet: true}); err != nil {
-		t.Fatal(err)
-	}
-	set := func(on bool) {
-		t.Helper()
-		if _, err := e.s.UpdateMe(ctx, kiki, service.MePatch{PrivacyPrefs: &map[string]bool{"ai_processing": on}}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	set(false)
-	if _, err := e.s.CreateCapture(ctx, kiki, 168, nil, ""); code(err) != "ai_processing_off" {
-		t.Fatalf("a capture with photo processing off: %v", err)
-	}
-	if _, err := e.s.CreateManualSession(ctx, kiki, []service.ManualInput{{Name: "bust", ValueCM: 90}}, nil, nil, ""); err != nil {
-		t.Fatalf("manual entry with photo processing off: %v", err)
-	}
-	set(true)
-	if _, err := e.s.CreateCapture(ctx, kiki, 168, nil, ""); err != nil {
-		t.Fatalf("a capture with photo processing on: %v", err)
 	}
 }
 

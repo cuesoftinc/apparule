@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:apparule/src/core/ui/user_row.dart';
+import 'package:apparule/src/core/ui/person_row.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_screen.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
@@ -10,7 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../helpers/pending_morph.dart';
 import '../../../../helpers/pump_app.dart';
 
-/// C12 followers/following: count-titled tabs over UserRow lists, the
+/// C12 followers/following: count-titled tabs over PersonRow lists, the
 /// MI-7 morph mutating the same graph every header derives from.
 void main() {
   final pinned = DateTime.utc(2026, 7, 22, 12);
@@ -35,7 +35,7 @@ void main() {
 
     expect(find.text('8 followers'), findsOneWidget);
     expect(find.text('2 following'), findsOneWidget);
-    expect(find.byType(UserRow), findsNWidgets(8));
+    expect(find.byType(PersonRow), findsNWidgets(8));
     // Designer follower rows carry meta + morph; community rows none.
     expect(find.text('Iyabo Aso-Oke House · designer'), findsOneWidget);
     expect(find.text('Chloe Mensah-Roberts'), findsOneWidget);
@@ -51,7 +51,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // adaora follows iyabo.asooke + yabathreadclub.
-    expect(find.byType(UserRow), findsNWidgets(2));
+    expect(find.byType(PersonRow), findsNWidgets(2));
     expect(find.text('iyabo.asooke'), findsOneWidget);
     expect(find.text('yabathreadclub'), findsOneWidget);
   });
@@ -92,7 +92,7 @@ void main() {
       expectMorphed: () => expect(find.text('Following'), findsNWidgets(2)),
     );
     // Both rows stayed rendered through the optimistic frame.
-    expect(find.byType(UserRow), findsNWidgets(2));
+    expect(find.byType(PersonRow), findsNWidgets(2));
   });
 
   testWidgets('unfollow from a row goes through the confirm sheet', (

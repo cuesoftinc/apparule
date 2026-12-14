@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/press/data/press_repository_fake.dart';
 import 'package:apparule/src/features/press/domain/press_models.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,14 +22,17 @@ abstract class PressRepository {
   /// Turns the press role off.
   Future<void> leave();
 
-  Future<List<Accreditation>> myAccreditations();
+  Future<PagedPage<Accreditation>> myAccreditationsPage({String? cursor});
 
   Future<Accreditation> requestAccreditation(String eventId, {String note});
 
   Future<void> withdrawAccreditation(String id);
 
   /// The host's list of requests for [eventId].
-  Future<List<Accreditation>> eventAccreditations(String eventId);
+  Future<PagedPage<Accreditation>> eventAccreditationsPage(
+    String eventId, {
+    String? cursor,
+  });
 
   Future<Accreditation> decideAccreditation(String id, {required bool approve});
 
@@ -52,7 +56,7 @@ abstract class PressRepository {
   });
 
   /// Replays still held for verified press.
-  Future<List<PressReplay>> replays();
+  Future<PagedPage<PressReplay>> replaysPage({String? cursor});
 
   /// Every file of the kit at original size, with fresh signed links. Verified
   /// press, the kit's owner and staff only; others get a no-access error.
@@ -70,9 +74,10 @@ abstract class PressRepository {
   Future<PressAccess> liveAccess(String streamId);
 
   /// The staff queue of [kind] accounts in [state] (staff only).
-  Future<List<StaffVerification>> staffQueue({
+  Future<PagedPage<StaffVerification>> staffQueuePage({
     required VerificationKind kind,
     VerificationStatus state = VerificationStatus.pending,
+    String? cursor,
   });
 
   /// Staff approve or reject [username]'s [kind] account. Rejecting needs a

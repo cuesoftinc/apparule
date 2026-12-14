@@ -3,7 +3,6 @@ package handler
 import (
 	"encoding/json"
 	"net/http"
-	"strconv"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
 )
@@ -171,11 +170,7 @@ func (h *Handlers) ModelPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) ModelTaggedPosts(w http.ResponseWriter, r *http.Request) {
-	limit, err := strconv.Atoi(r.URL.Query().Get("limit"))
-	if err != nil || limit <= 0 {
-		limit = 50
-	}
-	out, err := h.S.ModelTaggedPosts(r.Context(), principal(r), r.PathValue("username"), r.URL.Query().Get("cursor"), min(limit, 100))
+	out, err := h.S.ModelTaggedPosts(r.Context(), principal(r), r.PathValue("username"), r.URL.Query().Get("cursor"), pageLimit(r))
 	h.respond(w, r, http.StatusOK, out, err)
 }
 

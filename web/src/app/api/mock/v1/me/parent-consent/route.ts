@@ -4,11 +4,15 @@ import { getStore } from "@/mocks/store";
 
 export async function POST(request: Request) {
   return handle(async () => {
-    const body = await readJson<{ parent_email?: string }>(request);
+    const body = await readJson<{
+      parent_email?: string;
+      parent_name?: string;
+    }>(request);
     return jsonResponse(
       getStore().sendParentConsent(
         actorUsername(request),
         body.parent_email ?? "",
+        body.parent_name ?? "",
       ),
     );
   });

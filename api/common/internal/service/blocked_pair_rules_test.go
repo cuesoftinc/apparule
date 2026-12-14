@@ -170,7 +170,7 @@ func otherLooksIn(t *testing.T, g *glue, who *service.Principal, posts map[strin
 // blockRows reads the staff queue's blocked rows on [subject].
 func blockRows(t *testing.T, g *glue, staff *service.Principal, subject string) []map[string]any {
 	t.Helper()
-	st, q := g.call(t, staff, "GET", "/moderation/queue?subject_kind=account&limit=100", nil)
+	st, q := g.call(t, staff, "GET", "/moderation/queue?subject_kind=account&limit=50", nil)
 	if st != 200 {
 		t.Fatalf("queue: %d %v", st, q)
 	}
@@ -415,7 +415,7 @@ func TestAStaffDecisionTellsEveryReporter(t *testing.T) {
 // subjectRows are the open queue rows on an account, by reason.
 func subjectRows(t *testing.T, g *glue, staff *service.Principal, subject string) map[string]map[string]any {
 	t.Helper()
-	st, q := g.call(t, staff, "GET", "/moderation/queue?subject_kind=account&limit=100", nil)
+	st, q := g.call(t, staff, "GET", "/moderation/queue?subject_kind=account&limit=50", nil)
 	if st != 200 {
 		t.Fatalf("queue: %d %v", st, q)
 	}

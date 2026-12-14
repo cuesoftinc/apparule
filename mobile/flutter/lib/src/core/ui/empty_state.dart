@@ -21,7 +21,7 @@ enum EmptyStateKind {
   measurements(AppIcons.ruler),
   vault(AppIcons.ruler),
   comments(AppIcons.comment),
-  looks(AppIcons.play),
+  looks(AppIcons.tryOn),
   profileReels(AppIcons.play),
   tagged(AppIcons.user),
   reposts(AppIcons.repost),
@@ -45,7 +45,9 @@ enum EmptyStateKind {
   adsNoPosts(AppIcons.megaphone),
   adReceipts(AppIcons.receipt),
   campaignNoResults(AppIcons.megaphone),
-  orderUnavailable(AppIcons.lock);
+  orderUnavailable(AppIcons.lock),
+  orderNotFound(AppIcons.lock),
+  clientNotFound(AppIcons.lock);
 
   const EmptyStateKind(this.icon);
 
@@ -85,6 +87,8 @@ enum EmptyStateKind {
     EmptyStateKind.adReceipts => l10n.uiAEmptyAdReceiptsTitle,
     EmptyStateKind.campaignNoResults => l10n.uiAEmptyCampaignNoResultsTitle,
     EmptyStateKind.orderUnavailable => l10n.uiAEmptyOrderUnavailableTitle,
+    EmptyStateKind.orderNotFound => l10n.uiAEmptyOrderNotFoundTitle,
+    EmptyStateKind.clientNotFound => l10n.uiAEmptyClientNotFoundTitle,
   };
 
   String body(AppLocalizations l10n) => switch (this) {
@@ -122,6 +126,8 @@ enum EmptyStateKind {
     EmptyStateKind.adReceipts => l10n.uiAEmptyAdReceiptsBody,
     EmptyStateKind.campaignNoResults => l10n.uiAEmptyCampaignNoResultsBody,
     EmptyStateKind.orderUnavailable => l10n.uiAEmptyOrderUnavailableBody,
+    EmptyStateKind.orderNotFound => l10n.uiAEmptyOrderNotFoundBody,
+    EmptyStateKind.clientNotFound => l10n.uiAEmptyClientNotFoundBody,
   };
 
   String? cta(AppLocalizations l10n) => switch (this) {
@@ -136,11 +142,13 @@ enum EmptyStateKind {
     EmptyStateKind.tryOnBody => l10n.uiAEmptyTakeMeasurementsCta,
     EmptyStateKind.cameraPermission => l10n.uiAEmptyOpenSettingsCta,
     EmptyStateKind.postUnavailable => l10n.uiAEmptyBackToHomeCta,
-    EmptyStateKind.profileUnavailable => l10n.uiAEmptyBackCta,
+    EmptyStateKind.profileUnavailable => l10n.uiAEmptyBackToHomeCta,
     EmptyStateKind.adsNoCampaigns => l10n.uiAEmptyBoostALookCta,
     EmptyStateKind.adsDesignerOnly => l10n.uiAEmptyBecomeDesignerCta,
     EmptyStateKind.adsNoPosts => l10n.uiAEmptyCreateAPostCta,
     EmptyStateKind.orderUnavailable => l10n.uiAEmptyBackToOrdersCta,
+    EmptyStateKind.orderNotFound => l10n.uiAEmptyBackToOrdersCta,
+    EmptyStateKind.clientNotFound => l10n.uiAEmptyBackToClientsCta,
     _ => null,
   };
 
@@ -243,14 +251,17 @@ class EmptyStateBody extends StatelessWidget {
   }
 }
 
-/// NotFoundState — the screen state of a profile, post or list that does not
-/// exist (a 404): the [EmptyState] for an unavailable [kind] with one way
-/// back, centred in the body. No retry, since asking again cannot find it.
+/// NotFoundState — the screen state of a profile, post, order or list that
+/// does not exist (a 404): the [EmptyState] for an unavailable [kind] with
+/// one way back, centred in the body. No retry, since asking again cannot
+/// find it.
 class NotFoundState extends StatelessWidget {
   const NotFoundState({required this.kind, required this.onBack, super.key})
     : assert(
         kind == EmptyStateKind.postUnavailable ||
-            kind == EmptyStateKind.profileUnavailable,
+            kind == EmptyStateKind.profileUnavailable ||
+            kind == EmptyStateKind.orderNotFound ||
+            kind == EmptyStateKind.clientNotFound,
         'NotFoundState takes an unavailable kind', // l10n-ok
       );
 

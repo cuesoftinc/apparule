@@ -10,6 +10,7 @@
 // start and tap again to stop.
 import { FileInput } from "@/components/ui/Input";
 import { Pressable } from "@/components/ui/Pressable";
+import { MediaToolButton } from "@/components/ui/MediaToolButton";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
 import {
@@ -20,7 +21,6 @@ import {
   Timer,
   X,
   Zap,
-  type IconComponent,
 } from "@/components/icons";
 import {
   useEffect,
@@ -39,6 +39,7 @@ import type { CreatorKind } from "@/lib/creator-limits";
 import { LIMITS } from "@/lib/creator-limits";
 import { useT } from "@/i18n/I18nProvider";
 import { tNow } from "@/i18n/marker";
+import { iconButtonClass } from "@/components/ui/IconButton";
 
 type Camera = ReturnType<typeof useCamera>;
 
@@ -48,42 +49,6 @@ const SELF_TIMER_SECONDS = 3;
 export function formatClock(ms: number): string {
   const total = Math.floor(ms / 1000);
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
-}
-
-function Tool({
-  icon: Icon,
-  label,
-  disabled,
-  pressed,
-  onClick,
-}: {
-  icon: IconComponent;
-  label: string;
-  disabled?: boolean;
-  pressed?: boolean;
-  onClick?: () => void;
-}) {
-  return (
-    <Pressable
-      type="button"
-      aria-label={label}
-      aria-pressed={pressed}
-      disabled={disabled}
-      onClick={onClick}
-      className={clsx(
-        "grid size-11 place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard motion-reduce:transition-none",
-        "enabled:cursor-pointer enabled:hover:bg-media-pill enabled:active:bg-scrim/70",
-        "disabled:cursor-not-allowed disabled:opacity-40",
-        pressed && "bg-media-pill",
-      )}
-    >
-      <Icon
-        size={20}
-        aria-hidden
-        className="drop-shadow-[0_1px_2px_rgba(14,18,32,0.55)]"
-      />
-    </Pressable>
-  );
 }
 
 export function CameraScreen({
@@ -319,7 +284,11 @@ export function CameraScreen({
               type="button"
               aria-label={t("Close")}
               onClick={onClose}
-              className="absolute start-3 top-[44px] z-20 grid size-11 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-media-pill active:bg-scrim/70 motion-reduce:transition-none"
+              className={iconButtonClass(
+                "md",
+                "on-media",
+                "absolute start-3 top-[44px] z-20",
+              )}
             >
               <X
                 size={22}
@@ -345,14 +314,14 @@ export function CameraScreen({
             </div>
 
             <div className="absolute start-3 top-[88px] z-20 flex flex-col gap-0.5">
-              <Tool
+              <MediaToolButton
                 icon={Zap}
                 label={t("Flash")}
                 disabled={!ready || !torchSupported}
                 pressed={torchOn}
                 onClick={() => void toggleTorch()}
               />
-              <Tool
+              <MediaToolButton
                 icon={Timer}
                 label={t("Timer")}
                 disabled={!ready || recording}
@@ -360,12 +329,20 @@ export function CameraScreen({
                 onClick={() => setSelfTimer((on) => !on)}
               />
               {kind === "story" ? (
-                <Tool icon={Sparkles} label={t("Effects")} disabled />
+                <MediaToolButton
+                  icon={Sparkles}
+                  label={t("Effects")}
+                  disabled
+                />
               ) : (
                 <>
-                  <Tool icon={Sparkles} label={t("Effects")} disabled />
+                  <MediaToolButton
+                    icon={Sparkles}
+                    label={t("Effects")}
+                    disabled
+                  />
                   {designer ? (
-                    <Tool
+                    <MediaToolButton
                       icon={Shirt}
                       label={t("Tag a look")}
                       disabled={!ready || recording}
@@ -382,10 +359,6 @@ export function CameraScreen({
                 role="status"
                 className="absolute inset-x-0 top-[41%] z-10 flex flex-col items-center gap-3 text-body-lg"
               >
-                <span
-                  aria-hidden
-                  className="size-10 animate-spin rounded-pill border-[2.5px] border-on-media border-t-transparent motion-reduce:animate-none"
-                />
                 <span>{t("Starting the camera")}</span>
               </div>
             ) : null}
@@ -434,7 +407,7 @@ export function CameraScreen({
                   aria-label={t("Gallery")}
                   disabled={!ready || recording}
                   onClick={() => fileInput.current?.click()}
-                  className="grid size-11 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-media-pill active:bg-scrim/70 disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
+                  className={iconButtonClass("md", "on-media")}
                 >
                   <ImageIcon
                     size={20}
@@ -479,7 +452,7 @@ export function CameraScreen({
                   aria-label={t("Flip camera")}
                   disabled={!ready || recording}
                   onClick={flip}
-                  className="grid size-11 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-media-pill active:bg-scrim/70 disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
+                  className={iconButtonClass("md", "on-media")}
                 >
                   <RefreshCw
                     size={20}

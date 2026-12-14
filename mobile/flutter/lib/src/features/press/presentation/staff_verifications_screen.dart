@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/paged_children_view.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/badge.dart';
@@ -10,6 +11,9 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/segmented_control.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_form.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -141,30 +145,48 @@ class _StaffVerificationsScreenState
             ),
             Expanded(
               child: switch (queue) {
-                AsyncValue(:final value?) when value.isEmpty =>
+                AsyncValue(:final value?)
+                    when value.items.isEmpty && !value.hasMore =>
                   LiveStateView.empty(
                     icon: AppIcons.shieldCheck,
                     title: l10n.staffVerificationsEmpty,
                   ),
-                AsyncValue(:final value?) => ListView(
-                  padding: const EdgeInsets.only(bottom: AppSpaceTokens.s24),
-                  children: <Widget>[
-                    for (final item in value)
-                      _QueueItem(
-                        key: ValueKey<String>(
-                          '${item.kind.name}:${item.person.username}',
+                AsyncValue(:final value?) =>
+                  PagedChildrenView<StaffVerification>(
+                    state: value,
+                    notifier: ref.read(
+                      staffQueueProvider((_kind, _state)).notifier,
+                    ),
+                    skeleton: const _QueueItemSkeleton(),
+                    screenInsets: false,
+                    children: <Widget>[
+                      for (final item in value.items)
+                        _QueueItem(
+                          key: ValueKey<String>(
+                            '${item.kind.name}:${item.person.username}',
+                          ),
+                          item: item,
+                          onApprove: () => unawaited(_approve(item)),
+                          onReject: () => unawaited(_reject(item)),
                         ),
-                        item: item,
-                        onApprove: () => unawaited(_approve(item)),
-                        onReject: () => unawaited(_reject(item)),
-                      ),
-                  ],
-                ),
+                    ],
+                  ),
                 AsyncError() => LiveLoadFailed(
                   title: l10n.staffVerificationsLoadFailed,
                   onRetry: () => ref.invalidate(staffQueueProvider),
                 ),
-                _ => const LiveRowsSkeleton(),
+                _ => const ExcludeSemantics(
+                  child: SingleChildScrollView(
+                    physics: NeverScrollableScrollPhysics(),
+                    child: Column(
+                      children: <Widget>[
+                        _QueueItemSkeleton(),
+                        _QueueItemSkeleton(),
+                        _QueueItemSkeleton(),
+                      ],
+                    ),
+                  ),
+                ),
               },
             ),
           ],
@@ -283,6 +305,49 @@ class _QueueItem extends StatelessWidget {
                 ),
               ],
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One queue item while it loads: the name beside its badge, the person, two
+/// fact lines, the evidence note and the Approve and Reject buttons.
+class _QueueItemSkeleton extends StatelessWidget {
+  const _QueueItemSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final type = context.appType;
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpaceTokens.s16,
+        vertical: AppSpaceTokens.s12,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: AppSpaceTokens.s8,
+        children: <Widget>[
+          Row(
+            spacing: AppSpaceTokens.s8,
+            children: <Widget>[
+              Expanded(
+                child: SkeletonText(style: type.bodyStrong, width: 180),
+              ),
+              const Skeleton.block(width: 72, height: 24, radius: 12),
+            ],
+          ),
+          SkeletonText(style: type.body, width: 200),
+          SkeletonText(style: type.body, width: 120),
+          SkeletonText(style: type.body, width: 160),
+          SkeletonText(style: type.body, width: 140),
+          const Row(
+            spacing: AppSpaceTokens.s8,
+            children: <Widget>[
+              SkeletonButton(size: ButtonSize.sm, width: 96),
+              SkeletonButton(size: ButtonSize.sm, width: 96),
+            ],
+          ),
         ],
       ),
     );

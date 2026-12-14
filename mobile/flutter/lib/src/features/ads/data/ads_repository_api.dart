@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/api_json.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/ads/data/ads_json.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
@@ -64,6 +65,23 @@ class AdsRepositoryApi implements AdsRepository {
       });
 
   @override
+  Future<PagedPage<Campaign>> campaignsPage({
+    CampaignStatus? status,
+    String? cursor,
+  }) => mapApiErrors(() async {
+    final page = await fetchPage(
+      _dio,
+      '$_ads/campaigns',
+      query: <String, Object?>{'status': ?status?.wireName},
+      cursor: cursor,
+      limit: 20,
+    );
+    return PagedPage<Campaign>(<Campaign>[
+      for (final row in page.items) campaignFromJson(row),
+    ], page.nextCursor);
+  });
+
+  @override
   Future<Campaign> campaign(String id) => mapApiErrors(() async {
     final response = await _dio.get<Map<String, dynamic>>(
       '$_ads/campaigns/$id',
@@ -72,39 +90,44 @@ class AdsRepositoryApi implements AdsRepository {
   });
 
   @override
-  Future<RateCard> rateCard({String? currency, String? region}) =>
-      mapApiErrors(() async {
-        final response = await _dio.get<Map<String, dynamic>>(
-          '$_ads/rate-card',
-          queryParameters: <String, Object?>{
-            'currency': ?currency,
-            if (currency == null) 'region': ?region,
-          },
-        );
-        final json = response.data!;
-        final placements = listOf(json['placements']);
-        int cpm(String placement) =>
-            (placements
-                        .where((p) => p['placement'] == placement)
-                        .firstOrNull?['cpm_minor']
-                    as num?)
-                ?.toInt() ??
-            0;
-        return RateCard(
-          currency: json['currency'] as String? ?? '',
-          currencies: <AdCurrency>[
-            for (final c in listOf(json['supported_currencies']))
-              AdCurrency(
-                code: c['currency'] as String,
-                provider: c['provider'] as String? ?? '',
-                available: c['available'] as bool? ?? false,
-              ),
-          ],
-          minimumMinor: (json['min_budget_minor'] as num?)?.toInt() ?? 0,
-          feedCpmMinor: cpm('feed'),
-          storyCpmMinor: cpm('story'),
-        );
-      });
+  Future<RateCard> rateCard({String? currency, String? region}) => mapApiErrors(
+    () async {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '$_ads/rate-card',
+        queryParameters: <String, Object?>{
+          'currency': ?currency,
+          if (currency == null) 'region': ?region,
+        },
+        // The App Store sells promotion in USD only; the server answers in it.
+        options: store == 'app_store'
+            ? Options(headers: <String, String>{storeHeader: store!})
+            : null,
+      );
+      final json = response.data!;
+      final placements = listOf(json['placements']);
+      int cpm(String placement) =>
+          (placements
+                      .where((p) => p['placement'] == placement)
+                      .firstOrNull?['cpm_minor']
+                  as num?)
+              ?.toInt() ??
+          0;
+      return RateCard(
+        currency: json['currency'] as String? ?? '',
+        currencies: <AdCurrency>[
+          for (final c in listOf(json['supported_currencies']))
+            AdCurrency(
+              code: c['currency'] as String,
+              provider: c['provider'] as String? ?? '',
+              available: c['available'] as bool? ?? false,
+            ),
+        ],
+        minimumMinor: (json['min_budget_minor'] as num?)?.toInt() ?? 0,
+        feedCpmMinor: cpm('feed'),
+        storyCpmMinor: cpm('story'),
+      );
+    },
+  );
 
   @override
   Future<AudienceSize> audienceSize(AudienceDraft audience) =>
@@ -207,6 +230,8 @@ class AdsRepositoryApi implements AdsRepository {
       reference: checkout['reference'] as String,
       cost: costFromJson(checkout, campaign.budgetMinor),
       url: checkout['url'] as String?,
+      productId: checkout['product_id'] as String?,
+      appAccountToken: checkout['app_account_token'] as String?,
     );
   }
 
@@ -219,6 +244,44 @@ class AdsRepositoryApi implements AdsRepository {
         const <String, Object?>{},
         <String, String>{'Idempotency-Key': key, storeHeader: ?store},
       ),
+    );
+  });
+
+  @override
+  Future<AdCredit> credit() => mapApiErrors(() async {
+    final response = await _dio.get<Map<String, dynamic>>('$_ads/credit');
+    return creditFromJson(response.data!);
+  });
+
+  @override
+  Future<IapCatalog> iapProducts() => mapApiErrors(() async {
+    final response = await _dio.get<Map<String, dynamic>>('$_ads/iap/products');
+    final json = response.data!;
+    return IapCatalog(
+      currency: json['currency'] as String,
+      available: json['available'] as bool? ?? false,
+      tiers: <IapTier>[
+        for (final p in listOf(json['products']))
+          IapTier(
+            tier: (p['tier'] as num).toInt(),
+            productId: p['product_id'] as String,
+            budgetMinor: (p['budget_minor'] as num).toInt(),
+          ),
+      ],
+    );
+  });
+
+  @override
+  Future<IapTransactionState> verifyAppleTransaction(
+    String signedTransaction,
+  ) => mapApiErrors(() async {
+    final json = await _post('$_ads/iap/transactions', <String, Object?>{
+      'signed_transaction': signedTransaction,
+    });
+    return IapTransactionState(
+      settled: json['status'] == 'settled',
+      campaignId: json['campaign_id'] as String? ?? '',
+      reference: json['reference'] as String? ?? '',
     );
   });
 
@@ -301,10 +364,18 @@ class AdsRepositoryApi implements AdsRepository {
   });
 
   @override
-  Future<List<Receipt>> receipts() => mapApiErrors(() async {
-    final rows = await fetchAll(_dio, '$_ads/receipts');
-    return <Receipt>[for (final row in rows) receiptFromJson(row)];
-  });
+  Future<PagedPage<Receipt>> receiptsPage({String? cursor}) =>
+      mapApiErrors(() async {
+        final page = await fetchPage(
+          _dio,
+          '$_ads/receipts',
+          cursor: cursor,
+          limit: 20,
+        );
+        return PagedPage<Receipt>(<Receipt>[
+          for (final row in page.items) receiptFromJson(row),
+        ], page.nextCursor);
+      });
 
   @override
   Future<Receipt> receipt(String id) => mapApiErrors(() async {

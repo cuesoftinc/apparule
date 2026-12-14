@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/profile/data/notification_repository_api.dart';
@@ -22,7 +23,9 @@ class _Notes extends NotificationRepositoryFake {
   final List<AppNotification> rows;
 
   @override
-  Future<List<AppNotification>> notifications() async => rows;
+  Future<PagedPage<AppNotification>> notificationsPage({
+    String? cursor,
+  }) async => PagedPage<AppNotification>(rows);
 }
 
 AppNotification _note({
@@ -129,7 +132,9 @@ void main() {
         'next_cursor': null,
       }),
     );
-    final rows = await NotificationRepositoryApi(dio: rig.dio).notifications();
+    final rows = (await NotificationRepositoryApi(
+      dio: rig.dio,
+    ).notificationsPage()).items;
 
     expect(rows[0].params, <String, String>{
       'event': 'Aso Oke Runway',

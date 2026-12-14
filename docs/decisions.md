@@ -155,21 +155,21 @@ checks, calibrated on a held-out set ([flows/upload-gate.md §7](flows/upload-ga
 
 ☑ Ratified as ruling C25 (3 Dec 2026)
 
-## A-13 · Photo processing and nearby recommendations are account settings
+## A-13 · Nearby recommendations is an account setting; model training is a consent
 
-**Recommendation ⭐:** the two privacy switches the phone has always shown,
-**Process My Photos to Estimate Measurements** (`ai_processing`) and **Use My
-City for Nearby Recommendations** (`nearby_recommendations`), are account
-settings in `privacy_prefs`, not consent documents: both on until the person
-switches them off, read and written by `GET /me` and `PATCH /me`, and an off
-`ai_processing` refuses a camera capture with `409 ai_processing_off` while
-manual entry stays open. Web Settings, Privacy carries the same two switches as
-the phone. They are separate from `model_training`, which is a consent document
-(its latest record wins, withdrawals are records, and only accounts aged 18 and
-over can grant it) and so shows in the consent history.
-[api.md §2.1](api.md)
+**Recommendation ⭐:** Privacy has two switches. **Use My City for Nearby
+Recommendations** (`nearby_recommendations`) is an account setting in
+`privacy_prefs`: on until the person switches it off, read and written by
+`GET /me` and `PATCH /me`. The opt-in to use photos to improve the model
+(`model_training`) is a consent document: off and unticked until granted, each
+grant and each withdrawal a new record (the latest wins, and the consent
+history shows it), and only an account aged 18 and over can grant it (a 13 to
+17 account, approved by its parent or not, gets `403 forbidden` with reason
+`minor_not_eligible`). A withdrawal removes that person's copies from the
+training set in the next daily retention run. Web Settings, Privacy carries the
+same two switches as the phone. [api.md §2.1](api.md)
 
-Decided 10 Dec 2026 (#354, #469)
+Decided 10 Dec 2026 (#354, #469); amended 12 Dec 2026 (#469)
 
 ## System design (S-1 … S-15)
 

@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/api_json.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/clients/data/client_book_repository.dart';
 import 'package:apparule/src/features/clients/domain/client_book.dart';
 import 'package:apparule/src/features/measurements/data/capture_draft_store.dart';
@@ -21,31 +22,24 @@ class ClientBookRepositoryApi implements ClientBookRepository {
   static String _client(String id) => '$_clients/${Uri.encodeComponent(id)}';
 
   @override
-  Future<List<Client>> clients({
+  Future<PagedPage<Client>> clientsPage({
     String query = '',
     ClientSort sort = ClientSort.name,
+    String? cursor,
   }) => mapApiErrors(() async {
-    // The book arrives a page at a time; every page is read, up to the
-    // book's own limit of 500.
-    final clients = <Client>[];
-    String? cursor;
-    do {
-      final response = await _dio.get<Map<String, dynamic>>(
-        _clients,
-        queryParameters: <String, Object?>{
-          'limit': 100,
-          if (query.trim().isNotEmpty) 'q': query.trim(),
-          'sort': ?sort.wire,
-          'cursor': ?cursor,
-        },
-      );
-      clients.addAll(<Client>[
-        for (final json in listOf(response.data?['items']))
-          clientFromJson(json),
-      ]);
-      cursor = response.data?['next_cursor'] as String?;
-    } while (cursor != null && clients.length < 500);
-    return clients;
+    final page = await fetchPage(
+      _dio,
+      _clients,
+      query: <String, Object?>{
+        if (query.trim().isNotEmpty) 'q': query.trim(),
+        'sort': ?sort.wire,
+      },
+      cursor: cursor,
+      limit: 20,
+    );
+    return PagedPage<Client>(<Client>[
+      for (final json in page.items) clientFromJson(json),
+    ], page.nextCursor);
   });
 
   @override
@@ -141,13 +135,18 @@ class ClientBookRepositoryApi implements ClientBookRepository {
   });
 
   @override
-  Future<List<MeasurementShare>> myShares() => mapApiErrors(() async {
-    final response = await _dio.get<Map<String, dynamic>>(_shares);
-    return <MeasurementShare>[
-      for (final json in listOf(response.data?['items']))
-        measurementShareFromJson(json),
-    ];
-  });
+  Future<PagedPage<MeasurementShare>> mySharesPage({String? cursor}) =>
+      mapApiErrors(() async {
+        final page = await fetchPage(
+          _dio,
+          _shares,
+          cursor: cursor,
+          limit: 20,
+        );
+        return PagedPage<MeasurementShare>(<MeasurementShare>[
+          for (final json in page.items) measurementShareFromJson(json),
+        ], page.nextCursor);
+      });
 
   @override
   Future<MeasurementShare> shareWith(String designerUsername) =>

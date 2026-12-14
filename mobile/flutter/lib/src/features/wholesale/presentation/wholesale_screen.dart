@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/banner.dart';
@@ -13,6 +14,9 @@ import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/share_origin.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_form.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
@@ -52,7 +56,7 @@ class WholesaleScreen extends ConsumerWidget {
           icon: AppIcons.bag,
           title: l10n.wholesaleClosed,
         ),
-        _ => const LiveRowsSkeleton(),
+        _ => const _CollectionSkeleton(),
       },
     );
   }
@@ -320,16 +324,22 @@ class _CollectionState extends ConsumerState<_Collection> {
           expand: true,
           onPressed: () => unawaited(_ask(context)),
         ),
-        if (open && ref.capabilityOn(Capability.pressBuyers)) ...<Widget>[
-          const SizedBox(height: AppSpaceTokens.s8),
-          Button(
-            label: l10n.wholesaleExportLineSheet,
-            kind: ButtonKind.secondary,
-            expand: true,
-            onPressed: () => unawaited(_exportLineSheet()),
-          ),
-        ],
-        AppSectionHead(l10n.wholesaleLooks),
+        Row(
+          children: <Widget>[
+            Expanded(child: AppSectionHead(l10n.wholesaleLooks)),
+            if (open && ref.capabilityOn(Capability.pressBuyers))
+              Padding(
+                padding: const EdgeInsetsDirectional.only(
+                  end: AppLayoutTokens.pageMargin,
+                ),
+                child: AppIconButton(
+                  icon: AppIcons.download,
+                  semanticLabel: l10n.wholesaleExportLineSheet,
+                  onPressed: () => unawaited(_exportLineSheet()),
+                ),
+              ),
+          ],
+        ),
         if (collection.pricesLocked) ...<Widget>[
           AppBanner(message: l10n.wholesalePricesLocked),
           const SizedBox(height: AppSpaceTokens.s8),
@@ -623,6 +633,73 @@ class _InquiryFormState extends State<InquiryForm> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The designer's collection while it loads, in the loaded layout: the name,
+/// the terms lines, Ask, the Looks head, two looks with their size steppers
+/// and Request Sample, then the order summary and Send Order.
+class _CollectionSkeleton extends StatelessWidget {
+  const _CollectionSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final type = context.appType;
+    Widget look() => Column(
+      children: <Widget>[
+        const AppFlatRowSkeleton(value: true, end: AppFlatSkeletonEnd.none),
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s4,
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s12,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: AppSpaceTokens.s8,
+            children: <Widget>[
+              Wrap(
+                spacing: AppSpaceTokens.s12,
+                runSpacing: AppSpaceTokens.s4,
+                children: <Widget>[
+                  for (var i = 0; i < wholesaleSizes.length; i++)
+                    const Skeleton.block(width: 140, height: 40, radius: 8),
+                ],
+              ),
+              const SkeletonButton(size: ButtonSize.sm, width: 160),
+            ],
+          ),
+        ),
+      ],
+    );
+    return ExcludeSemantics(
+      child: ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(AppSpaceTokens.s16),
+        children: <Widget>[
+          SkeletonText(style: type.heading, width: 200),
+          const SizedBox(height: AppSpaceTokens.s8),
+          SkeletonText(style: type.body, width: 160),
+          SkeletonText(style: type.body, width: 120),
+          const SizedBox(height: AppSpaceTokens.s16),
+          const SkeletonButton(),
+          const AppSectionHeadSkeleton(width: 72),
+          look(),
+          look(),
+          const AppSectionHeadSkeleton(),
+          SkeletonText(style: type.body, width: 200),
+          const SizedBox(height: AppSpaceTokens.s12),
+          SkeletonField(
+            labelWidth: 72,
+            height:
+                2 * SkeletonText.lineHeight(type.body) + 2 * AppSpaceTokens.s12,
+          ),
+          const SizedBox(height: AppSpaceTokens.s12),
+          const SkeletonButton(),
+        ],
+      ),
     );
   }
 }

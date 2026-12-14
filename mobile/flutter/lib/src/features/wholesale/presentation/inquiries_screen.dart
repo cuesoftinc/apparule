@@ -2,11 +2,15 @@ import 'dart:async';
 
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/paged_children_view.dart';
 import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_form.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
@@ -32,13 +36,20 @@ class InquiriesScreen extends ConsumerWidget {
     return LivePage(
       title: l10n.inquiriesTitle,
       body: switch (list) {
-        AsyncValue(:final value?) when value.isEmpty => LiveStateView.empty(
-          icon: AppIcons.messages,
-          title: l10n.inquiriesEmpty,
-        ),
-        AsyncValue(:final value?) => ListView(
+        AsyncValue(:final value?) when value.items.isEmpty && !value.hasMore =>
+          LiveStateView.empty(
+            icon: AppIcons.messages,
+            title: l10n.inquiriesEmpty,
+          ),
+        AsyncValue(:final value?) => PagedChildrenView<Inquiry>(
+          state: value,
+          notifier: ref.read(inquiriesProvider.notifier),
+          skeleton: const AppFlatRowSkeleton(value: true),
+          padding: EdgeInsets.zero,
+          screenInsets: false,
+          systemPadding: true,
           children: <Widget>[
-            for (final inquiry in value)
+            for (final inquiry in value.items)
               AppFlatRow(
                 icon: AppIcons.messages,
                 title: inquiry.subject,
@@ -55,7 +66,7 @@ class InquiriesScreen extends ConsumerWidget {
           title: l10n.inquiriesLoadFailedTitle,
           onRetry: () => ref.invalidate(inquiriesProvider),
         ),
-        _ => const LiveRowsSkeleton(),
+        _ => const AppFlatSkeleton(value: true),
       },
     );
   }
@@ -151,7 +162,7 @@ class _InquiryScreenState extends ConsumerState<InquiryScreen> {
           title: l10n.inquiriesLoadFailedTitle,
           onRetry: () => ref.invalidate(inquiryProvider(widget.id)),
         ),
-        _ => const LiveRowsSkeleton(),
+        _ => const _ThreadSkeleton(),
       },
     );
   }
@@ -301,6 +312,82 @@ class _Bubble extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// A thread while it loads: two message bubbles, the reply field and the Send
+/// and Close buttons, in the loaded thread's layout.
+class _ThreadSkeleton extends StatelessWidget {
+  const _ThreadSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final type = context.appType;
+    const radius = AppRadiusTokens.md;
+    Widget bubble({required bool mine, required double width}) => Align(
+      alignment: mine
+          ? AlignmentDirectional.centerEnd
+          : AlignmentDirectional.centerStart,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: AppSpaceTokens.s8),
+        child: SizedBox(
+          width: width,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(radius),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpaceTokens.s12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: AppSpaceTokens.s4,
+                children: <Widget>[
+                  SkeletonText(style: type.body, width: width - 48),
+                  SkeletonText(style: type.caption, width: 48),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    return ExcludeSemantics(
+      child: Column(
+        children: <Widget>[
+          Expanded(
+            child: ListView(
+              physics: const NeverScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(AppSpaceTokens.s16),
+              children: <Widget>[
+                bubble(mine: false, width: 280),
+                bubble(mine: true, width: 220),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(AppSpaceTokens.s16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: AppSpaceTokens.s8,
+              children: <Widget>[
+                Skeleton.block(
+                  width: double.infinity,
+                  height: kFieldMinHeight,
+                  radius: context.appRadii.md,
+                ),
+                const Row(
+                  spacing: AppSpaceTokens.s8,
+                  children: <Widget>[
+                    Expanded(child: SkeletonButton()),
+                    SkeletonButton(width: 96),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

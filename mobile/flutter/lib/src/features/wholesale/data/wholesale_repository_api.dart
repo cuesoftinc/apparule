@@ -1,6 +1,7 @@
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/api_json.dart';
 import 'package:apparule/src/core/data/not_found.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/wholesale/data/wholesale_repository.dart';
 import 'package:apparule/src/features/wholesale/domain/wholesale_models.dart';
 import 'package:dio/dio.dart';
@@ -137,12 +138,29 @@ class WholesaleRepositoryApi implements WholesaleRepository {
     );
   });
 
+  Future<PagedPage<T>> _page<T>(
+    String path,
+    T Function(Map<String, dynamic> json) from, {
+    Map<String, Object?> query = const <String, Object?>{},
+    String? cursor,
+  }) => mapApiErrors(() async {
+    final page = await fetchPage(
+      _dio,
+      path,
+      query: query,
+      cursor: cursor,
+      limit: 20,
+    );
+    return PagedPage<T>(<T>[
+      for (final json in page.items) from(json),
+    ], page.nextCursor);
+  });
+
   @override
-  Future<List<Inquiry>> inquiries() => mapApiErrors(
-    () async => <Inquiry>[
-      for (final json in await fetchAll(_dio, '/api/v1/me/wholesale-inquiries'))
-        Inquiry.fromJson(json),
-    ],
+  Future<PagedPage<Inquiry>> inquiriesPage({String? cursor}) => _page<Inquiry>(
+    '/api/v1/me/wholesale-inquiries',
+    Inquiry.fromJson,
+    cursor: cursor,
   );
 
   @override
@@ -210,15 +228,14 @@ class WholesaleRepositoryApi implements WholesaleRepository {
   });
 
   @override
-  Future<List<WholesaleOrder>> orders({OrderState? state}) => mapApiErrors(
-    () async => <WholesaleOrder>[
-      for (final json in await fetchAll(
-        _dio,
-        '/api/v1/me/wholesale-orders',
-        query: <String, Object?>{'state': ?state?.name},
-      ))
-        WholesaleOrder.fromJson(json),
-    ],
+  Future<PagedPage<WholesaleOrder>> ordersPage({
+    OrderState? state,
+    String? cursor,
+  }) => _page<WholesaleOrder>(
+    '/api/v1/me/wholesale-orders',
+    WholesaleOrder.fromJson,
+    query: <String, Object?>{'state': ?state?.name},
+    cursor: cursor,
   );
 
   @override
@@ -293,22 +310,29 @@ class WholesaleRepositoryApi implements WholesaleRepository {
   });
 
   @override
-  Future<List<SampleRequest>> samples({SampleState? state}) => mapApiErrors(
-    () async => <SampleRequest>[
-      for (final json in await fetchAll(
-        _dio,
-        '/api/v1/me/sample-requests',
-        query: <String, Object?>{'state': ?state?.name},
-      ))
-        SampleRequest.fromJson(json),
-    ],
+  Future<PagedPage<SampleRequest>> samplesPage({
+    SampleState? state,
+    String? cursor,
+  }) => _page<SampleRequest>(
+    '/api/v1/me/sample-requests',
+    SampleRequest.fromJson,
+    query: <String, Object?>{'state': ?state?.name},
+    cursor: cursor,
   );
 
+  /// One sample request has no route of its own: the list is read page by
+  /// page until it turns up.
   @override
   Future<SampleRequest> sample(String id) async {
-    final found = (await samples()).where((s) => s.id == id);
-    if (found.isEmpty) throw NotFoundError('No such sample request');
-    return found.first;
+    String? cursor;
+    do {
+      final page = await samplesPage(cursor: cursor);
+      for (final found in page.items) {
+        if (found.id == id) return found;
+      }
+      cursor = page.nextCursor;
+    } while (cursor != null);
+    throw NotFoundError('No such sample request');
   }
 
   Future<SampleRequest> _sampleAction(String id, String action, String note) =>

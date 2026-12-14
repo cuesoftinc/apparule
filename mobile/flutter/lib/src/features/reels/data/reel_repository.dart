@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/reels/data/media_upload.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
@@ -11,16 +12,19 @@ enum ReelPostStage { uploading, safetyStarting, checking }
 /// Reels: the viewer lists, like, repost and save toggles, share counts,
 /// posting and the view counts a profile shows.
 abstract class ReelRepository {
-  /// Newest first; [following] limits to designers the viewer follows.
-  Future<List<Reel>> reels({bool following = false});
+  /// One page of the Reels, ranked for the viewer; [following] limits them to
+  /// designers the viewer follows. [cursor] is the previous page's
+  /// `nextCursor`; null opens the first.
+  Future<PagedPage<Reel>> reelsPage({bool following = false, String? cursor});
 
   Future<Reel> reel(String id);
 
-  Future<Reel> toggleLike(String id);
+  /// Sets the viewer's like to [on], idempotently, and reads the Reel back.
+  Future<Reel> setLiked(String id, {required bool on});
 
-  Future<Reel> toggleRepost(String id);
+  Future<Reel> setReposted(String id, {required bool on});
 
-  Future<Reel> toggleSave(String id);
+  Future<Reel> setSaved(String id, {required bool on});
 
   /// Counts the viewer's share of a Reel (once per account) and reads the
   /// Reel back with its new total.
@@ -43,8 +47,8 @@ abstract class ReelRepository {
   /// Deletes an own Reel (a posting the person cancelled).
   Future<void> delete(String id);
 
-  /// The Reels of [username], newest first, with view counts.
-  Future<List<Reel>> viewsFor(String username);
+  /// One page of the Reels of [username], newest first, with view counts.
+  Future<PagedPage<Reel>> viewsPage(String username, {String? cursor});
 }
 
 /// Overridden per entrypoint (di.dart).

@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/fail_next_seam.dart';
 import 'package:apparule/src/core/data/seed_json.dart';
 import 'package:apparule/src/core/sample/sample_people.dart';
@@ -17,6 +18,7 @@ class ProfileRepositoryFake with FailNextSeam implements ProfileRepository {
     AssetBundle? bundle,
     DateTime Function()? now,
     this.viewer,
+    this.teen = false,
   })
     // Instance-scoped bundle, never the global rootBundle — its string
     // cache pins futures to the zone that first loaded them, which
@@ -29,6 +31,10 @@ class ProfileRepositoryFake with FailNextSeam implements ProfileRepository {
   /// person's own name, avatar, bio and city, so the designer persona's own
   /// profile is the designer's, not the shopper's.
   final String? viewer;
+
+  /// Makes the account a 13 to 17 one (tests and previews), whatever the
+  /// seed says.
+  final bool teen;
 
   static const String _meAsset = 'assets/seed/dev/me.json';
 
@@ -93,10 +99,11 @@ class ProfileRepositoryFake with FailNextSeam implements ProfileRepository {
         },
         privacyPrefs: switch (me['privacy_prefs']) {
           final Map<String, dynamic> prefs => PrivacyPrefs(
-            aiProcessing: prefs['ai_processing'] as bool? ?? true,
             nearbyRecommendations:
                 prefs['nearby_recommendations'] as bool? ?? true,
             modelTraining: prefs['model_training'] as bool? ?? false,
+            shareLinks: prefs['share_links'] as bool? ?? false,
+            appearOnGuestLists: prefs['appear_on_guest_lists'] as bool? ?? true,
           ),
           _ => const PrivacyPrefs(),
         },
@@ -112,6 +119,7 @@ class ProfileRepositoryFake with FailNextSeam implements ProfileRepository {
         deletionPending: me['deletion_state'] == 'deletion_pending',
         signInMethod: SignInMethod.fromWire(me['sign_in_method']),
         bodyChoice: BodyChoice.fromWire(me['body_choice']),
+        isTeen: teen || me['age_band'] == '13_17',
       );
       final seeded = _me!;
       final viewer = this.viewer;
@@ -208,6 +216,18 @@ class ProfileRepositoryFake with FailNextSeam implements ProfileRepository {
     return _loadedMe;
   }
 
+  /// The length unit last saved on the account; null until one is.
+  String? measurementUnit_;
+
+  @override
+  Future<String?> measurementUnit() async => measurementUnit_;
+
+  @override
+  Future<void> setMeasurementUnit(String unit) async {
+    maybeFailNext();
+    measurementUnit_ = unit;
+  }
+
   /// The language last saved on the account; null until one is.
   String? language;
 
@@ -230,6 +250,14 @@ class ProfileRepositoryFake with FailNextSeam implements ProfileRepository {
     await _ensureLoaded();
     maybeFailNext();
     final before = _loadedMe;
+    // A 13 to 17 account can never grant the model-training opt-in.
+    if (before.isTeen && prefs.modelTraining) {
+      throw ApiFailure(
+        'Model training is not available to 13 to 17 accounts',
+        status: 403,
+        code: 'model_training_unavailable',
+      );
+    }
     // A change of the model-training opt-in is a new consent record; the
     // latest decision wins (the API's rule).
     final trainingChanged =

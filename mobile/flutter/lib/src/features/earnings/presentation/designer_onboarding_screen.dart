@@ -4,9 +4,11 @@ import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/button.dart';
-import 'package:apparule/src/core/ui/flat_list.dart';
+import 'package:apparule/src/core/ui/choice_row.dart';
 import 'package:apparule/src/core/ui/page_lead.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_form.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/features/earnings/presentation/designer_onboarding_view_model.dart';
 import 'package:apparule/src/features/earnings/presentation/earnings_view_model.dart';
@@ -21,8 +23,9 @@ import 'package:material_ui/material_ui.dart';
 /// Create pinned in the Actions block. Creating hands off to the payout form
 /// ("Post right away — add banking details when you're ready to accept
 /// requests"); an account the API never pays gets neither that line nor the
-/// form and lands on Earnings. The Figma fields with no backend (location,
-/// link, cover photo, terms) are not drawn.
+/// form and lands on Earnings. The brand name starts empty and Create waits
+/// for the Designer terms, as the web form does; the Figma fields with no
+/// backend (location, link, cover photo) are not drawn.
 class DesignerOnboardingScreen extends ConsumerStatefulWidget {
   const DesignerOnboardingScreen({super.key});
 
@@ -38,6 +41,7 @@ class _DesignerOnboardingScreenState
   final TextEditingController _bio = TextEditingController();
   bool _hydrated = false;
   bool _creating = false;
+  bool _agreed = false;
 
   @override
   void dispose() {
@@ -93,7 +97,6 @@ class _DesignerOnboardingScreenState
     if (prefill case AsyncData(:final value) when !_hydrated) {
       _hydrated = true;
       _username.text = value.username;
-      _displayName.text = value.displayName;
     }
 
     final fields = Column(
@@ -121,6 +124,12 @@ class _DesignerOnboardingScreenState
           hintText: l10n.designerOnboardingBioHint,
           helperText: l10n.designerOnboardingBioHelper,
         ),
+        AppChoiceRow(
+          title: l10n.designerOnboardingTerms,
+          selected: _agreed,
+          control: AppChoiceControl.checkbox,
+          onChanged: (value) => setState(() => _agreed = value),
+        ),
         if (payoutsAvailable)
           Text(
             l10n.designerOnboardingFooter,
@@ -140,10 +149,12 @@ class _DesignerOnboardingScreenState
       label: l10n.designerOnboardingCreate,
       loading: _creating,
       expand: true,
-      // Disabled until both required identity fields exist, so an empty
-      // create can never fire (and so never silently no-op).
+      // Disabled until both required identity fields exist and the Designer
+      // terms are agreed, so an empty create can never fire.
       onPressed:
-          _username.text.trim().isEmpty || _displayName.text.trim().isEmpty
+          _username.text.trim().isEmpty ||
+              _displayName.text.trim().isEmpty ||
+              !_agreed
           ? null
           : _create,
     );
@@ -159,7 +170,7 @@ class _DesignerOnboardingScreenState
         backLabel: l10n.screenBackLabel,
         onBack: back,
         lead: AppPageLead(subtitle: l10n.designerOnboardingLead),
-        fields: loading ? const AppFlatSkeleton() : fields,
+        fields: loading ? const _FormSkeleton() : fields,
         actions: <Widget>[create],
       );
     }
@@ -170,14 +181,25 @@ class _DesignerOnboardingScreenState
       onBack: back,
       backLabel: l10n.screenBackLabel,
       actions: <Widget>[create],
+      actionPlacement: AppActionPlacement.endOfContent,
       body: Builder(
         builder: (context) => switch (prefill) {
-          AsyncLoading() when !_hydrated => const SingleChildScrollView(
-            physics: NeverScrollableScrollPhysics(),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[AppFlatSkeleton()],
-            ),
+          AsyncLoading() when !_hydrated => ListView(
+            physics: const NeverScrollableScrollPhysics(),
+            padding: appScrollPadding(context, EdgeInsets.zero),
+            children: <Widget>[
+              AppPageLead(subtitle: l10n.designerOnboardingLead),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(
+                  AppSpaceTokens.s16,
+                  AppSpaceTokens.s8,
+                  AppSpaceTokens.s16,
+                  AppSpaceTokens.s12,
+                ),
+                child: _FormSkeleton(),
+              ),
+              const AppScreenTail(),
+            ],
           ),
           _ => ListView(
             padding: appScrollPadding(context, EdgeInsets.zero),
@@ -192,9 +214,38 @@ class _DesignerOnboardingScreenState
                 ),
                 child: fields,
               ),
+              const AppScreenTail(),
             ],
           ),
         },
+      ),
+    );
+  }
+}
+
+/// The onboarding form loading: the label and field of the username, the
+/// display name and the bio, then the terms row, in the loaded form's order.
+class _FormSkeleton extends StatelessWidget {
+  const _FormSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return const ExcludeSemantics(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpaceTokens.s16,
+        children: <Widget>[
+          SkeletonField(),
+          SkeletonField(labelWidth: 112),
+          SkeletonField(labelWidth: 48),
+          Row(
+            spacing: AppSpaceTokens.s12,
+            children: <Widget>[
+              Skeleton.block(width: 24, height: 24, radius: 6),
+              Expanded(child: Skeleton.block(width: 200, height: 12)),
+            ],
+          ),
+        ],
       ),
     );
   }

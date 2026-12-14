@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/paging/paged_state.dart';
+import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
@@ -64,9 +66,9 @@ void main() {
     final safety = SafetyRepositoryFake();
     final repository = PostRepositoryFake();
     await bootToComments(tester, postRepository: repository, safety: safety);
-    final id = (await repository.comments(
+    final id = (await repository.commentsPage(
       'post-adaora-ivory-mermaid',
-    )).firstWhere((c) => c.body.contains('Beautiful work as always')).id;
+    )).items.firstWhere((c) => c.body.contains('Beautiful work as always')).id;
 
     await tester.longPress(find.textContaining('Beautiful work as always'));
     await tester.pumpAndSettle();
@@ -80,13 +82,27 @@ void main() {
     expect(safety.filedReports.single.subject.id, id);
   });
 
-  testWidgets("a long press on the viewer's own comment opens nothing", (
-    tester,
-  ) async {
-    await bootToComments(tester, safety: SafetyRepositoryFake());
+  testWidgets("a long press on the viewer's own comment offers Delete "
+      'Comment, and confirming removes it', (tester) async {
+    final repository = PostRepositoryFake();
+    await bootToComments(
+      tester,
+      postRepository: repository,
+      safety: SafetyRepositoryFake(),
+    );
     await tester.longPress(find.textContaining('Obsessed with this print'));
     await tester.pumpAndSettle();
     expect(find.text('Report Comment'), findsNothing);
+    expect(find.text('Delete Comment?'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(Button, 'Delete Comment'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Obsessed with this print'), findsNothing);
+    final left = (await repository.commentsPage(
+      'post-adaora-ivory-mermaid',
+    )).items;
+    expect(left.any((c) => c.body.contains('Obsessed with this print')), false);
   });
 
   testWidgets('the composer appends through the repository (MI-18) and '
@@ -102,7 +118,9 @@ void main() {
     expect(find.textContaining('Gorgeous work!'), findsOneWidget);
 
     final post = await repository.post('post-adaora-ivory-mermaid');
-    final comments = await repository.comments('post-adaora-ivory-mermaid');
+    final comments = (await repository.commentsPage(
+      'post-adaora-ivory-mermaid',
+    )).items;
     expect(post.commentCount, 4);
     expect(comments, hasLength(4));
   });
@@ -128,7 +146,9 @@ void main() {
     await tester.pumpAndSettle();
 
     // The reply landed threaded under its parent at the repository.
-    final comments = await repository.comments('post-adaora-ivory-mermaid');
+    final comments = (await repository.commentsPage(
+      'post-adaora-ivory-mermaid',
+    )).items;
     final reply = comments.singleWhere(
       (comment) => comment.body == '@yabathreadclub so good right?',
     );
@@ -220,9 +240,8 @@ void main() {
     await expectContentClearOfTopInsets(tester);
   });
 
-  testWidgets('the Loading lines start at the top of the avatar', (
-    tester,
-  ) async {
+  testWidgets('the Loading rows lay out as a loaded row: ring, then the name '
+      'line 10 below the ring top', (tester) async {
     tester.view
       ..physicalSize = const Size(412, 915)
       ..devicePixelRatio = 1;
@@ -235,16 +254,18 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
 
     final avatar = find.byWidgetPredicate(
-      (w) => w is Skeleton && w.kind == SkeletonKind.avatar,
+      (w) => w is Skeleton && w.round && w.width == 44 && w.height == 44,
     );
-    final line = find.byWidgetPredicate(
-      (w) => w is Skeleton && w.kind == SkeletonKind.block,
+    final nameBone = find.byWidgetPredicate(
+      (w) => w is Skeleton && !w.round && w.width == 96 && w.height == 12,
     );
     expect(avatar, findsNWidgets(5));
-    expect(
-      tester.getTopLeft(line.first).dy,
-      tester.getTopLeft(avatar.first).dy,
-    );
+    expect(nameBone, findsNWidgets(5));
+    final ring = tester.getTopLeft(avatar.first);
+    final name = tester.getTopLeft(nameBone.first);
+    // The loaded row: a 10 inset, then the 12 bone centred in the 20 line.
+    expect(name.dy - ring.dy, 10 + 4);
+    expect(name.dx - ring.dx, 44 + AppLayoutTokens.itemGap);
   });
 
   for (final mode in <ThemeMode>[ThemeMode.light, ThemeMode.dark]) {
@@ -282,12 +303,16 @@ void main() {
 
 class _Loading extends PostRepositoryFake {
   @override
-  Future<List<PostComment>> comments(String postId) =>
-      Completer<List<PostComment>>().future;
+  Future<PagedPage<PostComment>> commentsPage(
+    String postId, {
+    String? cursor,
+  }) => Completer<PagedPage<PostComment>>().future;
 }
 
 class _NoComments extends PostRepositoryFake {
   @override
-  Future<List<PostComment>> comments(String postId) async =>
-      const <PostComment>[];
+  Future<PagedPage<PostComment>> commentsPage(
+    String postId, {
+    String? cursor,
+  }) async => const PagedPage<PostComment>(<PostComment>[]);
 }

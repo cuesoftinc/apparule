@@ -16,6 +16,7 @@ vi.mock("@/models/repositories/orders-repo", () => ({
   },
 }));
 
+import { ApiError } from "@/lib/api";
 import { useThread } from "./use-thread";
 
 const msg = (id: string, author: string, at = Date.now()) => ({
@@ -34,6 +35,23 @@ beforeEach(() => {
 });
 
 describe("useThread", () => {
+  it("a 429 on a send reaches the screen and leaves the bubble failed", async () => {
+    messages.mockResolvedValue({ items: [], next_cursor: null });
+    sendMessage.mockRejectedValue(
+      new ApiError("rate_limited", "Too many", 429, undefined, undefined, 12),
+    );
+    const refused = vi.fn();
+    const { result } = renderHook(() =>
+      useThread("req-1", "acc-kiki", refused),
+    );
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await act(() => result.current.send("hello"));
+    expect(refused).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 429 }),
+    );
+    expect(result.current.messages.at(-1)?.state).toBe("failed");
+  });
+
   it("loads history and appends optimistic sends", async () => {
     const history = msg("m1", "des-a", Date.now() - 60_000);
     messages.mockResolvedValue({ items: [history], next_cursor: null });
@@ -168,5 +186,35 @@ describe("useThread", () => {
       false,
     );
     expect(result.current.messages.map((m) => m.id)).toContain("m-ok");
+  });
+});
+
+describe("useThread paging", () => {
+  it("reads the next page after the last message, with no duplicate, and retries a failed one", async () => {
+    messages
+      .mockResolvedValueOnce({
+        items: [msg("m1", "des-a"), msg("m2", "acc-kiki")],
+        next_cursor: "c2",
+      })
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce({
+        items: [msg("m2", "acc-kiki"), msg("m3", "des-a")],
+        next_cursor: null,
+      });
+    const { result } = renderHook(() => useThread("req-1", "acc-kiki"));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.more.hasMore).toBe(true);
+
+    act(() => result.current.more.loadMore());
+    await waitFor(() => expect(result.current.more.loadMoreFailed).toBe(true));
+    act(() => result.current.more.loadMore());
+    await waitFor(() => expect(result.current.messages).toHaveLength(3));
+    expect(messages).toHaveBeenLastCalledWith("req-1", "c2");
+    expect(result.current.messages.map((m) => m.id)).toEqual([
+      "m1",
+      "m2",
+      "m3",
+    ]);
+    expect(result.current.more.hasMore).toBe(false);
   });
 });

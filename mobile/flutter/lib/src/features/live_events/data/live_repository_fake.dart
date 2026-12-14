@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/sample/sample_world.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
@@ -55,6 +56,10 @@ class LiveRepositoryFake implements LiveRepository {
     return List<LiveStream>.of(_streams)
       ..sort((a, b) => a.state.index.compareTo(b.state.index));
   }
+
+  @override
+  Future<PagedPage<LiveStream>> livePage({String? cursor}) async =>
+      pageOfList(await liveNow(), cursor);
 
   @override
   Future<LiveStream> stream(String id) async =>
@@ -200,6 +205,7 @@ class EventRepositoryFake implements EventRepository {
           hostId: 'acc-${e.host}',
           hostAvatarAsset: host.avatarAsset,
           isHost: e.host == viewer,
+          guestListVisible: true,
         ),
       );
     }
@@ -302,6 +308,7 @@ class EventRepositoryFake implements EventRepository {
         if (_inviteEvents[i.id] == e.id && _inviteeOf[i.id] == viewer) i,
     ];
     return e.copyWith(
+      canSeeGuestList: e.isHost || (e.guestListVisible && e.rsvp == Rsvp.going),
       ticketing: cheapest == null
           ? null
           : EventTicketing(
@@ -341,6 +348,16 @@ class EventRepositoryFake implements EventRepository {
   ]..sort((a, b) => a.startsAt.compareTo(b.startsAt));
 
   @override
+  Future<PagedPage<Event>> eventsPage({
+    String? fashionWeekId,
+    String? cursor,
+  }) async => pageOfList(await events(fashionWeekId: fashionWeekId), cursor);
+
+  @override
+  Future<PagedPage<Event>> myEventsPage({String? cursor}) async =>
+      pageOfList(await myEvents(), cursor);
+
+  @override
   Future<List<Event>> myEvents() async => <Event>[
     for (final e in _events)
       if (e.isHost) _read(e),
@@ -373,6 +390,7 @@ class EventRepositoryFake implements EventRepository {
     String? fashionWeekId,
     String timezone = 'UTC',
     String country = '',
+    bool guestListVisible = false,
     bool online = false,
     String? coverMediaId,
     bool publish = true,
@@ -397,6 +415,9 @@ class EventRepositoryFake implements EventRepository {
       hostId: 'acc-$viewer',
       hostAvatarAsset: host.avatarAsset,
       isHost: true,
+      country: online ? '' : country,
+      guestListVisible: guestListVisible,
+      canSeeGuestList: true,
     );
     _events.add(event);
     return event;
@@ -414,6 +435,7 @@ class EventRepositoryFake implements EventRepository {
     String? fashionWeekId,
     String timezone = 'UTC',
     String country = '',
+    bool guestListVisible = false,
     bool online = false,
     String? coverMediaId,
   }) async {
@@ -442,6 +464,9 @@ class EventRepositoryFake implements EventRepository {
       hostAvatarAsset: old.hostAvatarAsset,
       isHost: true,
       timezone: timezone,
+      country: online ? '' : country,
+      guestListVisible: guestListVisible,
+      canSeeGuestList: true,
     );
     _replace(next);
     return _read(next);
@@ -646,12 +671,17 @@ class EventRepositoryFake implements EventRepository {
   }
 
   @override
-  Future<List<MyTicket>> myTickets() async => <MyTicket>[
-    for (final o in _orders.reversed)
-      if (o.status == TicketOrderStatus.paid)
-        for (final t in o.tickets)
-          MyTicket(ticket: t, order: _orderOf(o), event: _summaryOf(o.eventId)),
-  ];
+  Future<PagedPage<MyTicket>> myTicketsPage({String? cursor}) async =>
+      pageOfList(<MyTicket>[
+        for (final o in _orders.reversed)
+          if (o.status == TicketOrderStatus.paid)
+            for (final t in o.tickets)
+              MyTicket(
+                ticket: t,
+                order: _orderOf(o),
+                event: _summaryOf(o.eventId),
+              ),
+      ], cursor);
 
   @override
   Future<EventInvite> inviteDesigner(
@@ -693,12 +723,15 @@ class EventRepositoryFake implements EventRepository {
   }
 
   @override
-  Future<List<EventInvite>> eventInvites(String eventId) async {
+  Future<PagedPage<EventInvite>> eventInvitesPage(
+    String eventId, {
+    String? cursor,
+  }) async {
     _own(eventId);
-    return <EventInvite>[
+    return pageOfList(<EventInvite>[
       for (final i in _invites)
         if (_inviteEvents[i.id] == eventId) i,
-    ];
+    ], cursor);
   }
 
   void _setInvite(String id, InviteState state) {
@@ -717,12 +750,13 @@ class EventRepositoryFake implements EventRepository {
   }
 
   @override
-  Future<List<EventInvite>> myInvites({
+  Future<PagedPage<EventInvite>> myInvitesPage({
     InviteState? state,
-  }) async => <EventInvite>[
+    String? cursor,
+  }) async => pageOfList(<EventInvite>[
     for (final i in _invites)
       if (_inviteeOf[i.id] == viewer && (state == null || i.state == state)) i,
-  ];
+  ], cursor);
 
   EventInvite _answer(String id, InviteState state) {
     final invite = _invites.firstWhere((i) => i.id == id);
@@ -776,9 +810,13 @@ class EventRepositoryFake implements EventRepository {
   ];
 
   @override
-  Future<List<EventAttendee>> guests(String id, {required bool going}) async {
+  Future<PagedPage<EventAttendee>> guestsPage(
+    String id, {
+    required bool going,
+    String? cursor,
+  }) async {
     const names = <String>['obi.nnamdi', 'chinedu.ok', 'lerato.dlm'];
-    return <EventAttendee>[
+    return pageOfList(<EventAttendee>[
       if (going)
         for (final n in names)
           EventAttendee(
@@ -789,7 +827,7 @@ class EventRepositoryFake implements EventRepository {
             going: true,
             isDesigner: sampleOf(n).isDesigner,
           ),
-    ];
+    ], cursor);
   }
 
   @override
@@ -812,6 +850,10 @@ class EventRepositoryFake implements EventRepository {
         coverAsset: sampleLookAsset(w.still),
       ),
   ];
+
+  @override
+  Future<PagedPage<FashionWeek>> fashionWeeksPage({String? cursor}) async =>
+      pageOfList(await fashionWeeks(), cursor);
 
   @override
   Future<FashionWeek> fashionWeek(String id) async {

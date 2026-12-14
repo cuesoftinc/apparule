@@ -4,11 +4,14 @@ import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
-import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/focus_photo.dart';
+import 'package:apparule/src/core/ui/person_row.dart';
 import 'package:apparule/src/core/ui/progress.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/skeleton_form.dart';
+import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
@@ -121,19 +124,9 @@ class _GoLiveSummaryScreenState extends ConsumerState<GoLiveSummaryScreen> {
       actions: <Widget>[
         if (data.value case final value?)
           ..._actions(context, value.summary)
-        else ...<Widget>[
-          Button(
-            label: l10n.summaryPost,
-            kind: ButtonKind.secondary,
-            expand: true,
-            onPressed: null,
-          ),
-          Button(
-            label: l10n.summaryDiscard,
-            kind: ButtonKind.secondary,
-            expand: true,
-            onPressed: null,
-          ),
+        else if (!data.hasError) ...const <Widget>[
+          SkeletonButton(),
+          SkeletonButton(),
         ],
       ],
     );
@@ -148,26 +141,13 @@ class _GoLiveSummaryScreenState extends ConsumerState<GoLiveSummaryScreen> {
     final l10n = context.l10n;
     final buttons = value != null
         ? _actions(context, value.summary)
-        : <Widget>[
-            Button(
-              label: l10n.summaryPost,
-              kind: ButtonKind.secondary,
-              expand: true,
-              onPressed: null,
-            ),
-            Button(
-              label: l10n.summaryDiscard,
-              kind: ButtonKind.secondary,
-              expand: true,
-              onPressed: null,
-            ),
-          ];
+        : const <Widget>[SkeletonButton(), SkeletonButton()];
     return LiveMediaPage(
       title: l10n.summaryTitle,
       onBack: _leave,
       contentMaxWidth: double.infinity,
       media: value == null
-          ? const SizedBox.shrink()
+          ? const SkeletonFill()
           : FocusPhoto(image: livePicture(value.stream.posterAsset)),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -238,7 +218,10 @@ class _GoLiveSummaryScreenState extends ConsumerState<GoLiveSummaryScreen> {
         AppSpaceTokens.s24,
       ),
     ),
-    children: _contentChildren(context, data),
+    children: <Widget>[
+      ..._contentChildren(context, data),
+      const AppScreenTail(),
+    ],
   );
 
   List<Widget> _contentChildren(
@@ -293,31 +276,11 @@ class _GoLiveSummaryScreenState extends ConsumerState<GoLiveSummaryScreen> {
           ),
         ),
       if (stream.hostName.isNotEmpty)
-        Row(
-          children: <Widget>[
-            Avatar(
-              name: stream.hostName,
-              image: livePicture(stream.hostAvatarAsset),
-            ),
-            const SizedBox(width: AppSpaceTokens.s12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    stream.hostName,
-                    style: type.bodyStrong.copyWith(color: colors.textPrimary),
-                  ),
-                  Text(
-                    l10n.summaryMeta(stream.title, formatCount(s.unique)),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: type.caption.copyWith(color: colors.textSecondary),
-                  ),
-                ],
-              ),
-            ),
-          ],
+        PersonRow(
+          name: stream.hostName,
+          image: livePicture(stream.hostAvatarAsset),
+          meta: l10n.summaryMeta(stream.title, formatCount(s.unique)),
+          horizontalInset: 0,
         ),
       const SizedBox(height: AppSpaceTokens.s24),
       if (wide)
@@ -380,6 +343,8 @@ class _GoLiveSummaryScreenState extends ConsumerState<GoLiveSummaryScreen> {
   }
 }
 
+/// The summary while it loads, in the loaded page's layout: the host row,
+/// six totals (three columns across on the iPad) and the replay row.
 class _SummarySkeleton extends StatelessWidget {
   const _SummarySkeleton({this.scrolls = true});
 
@@ -388,50 +353,93 @@ class _SummarySkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final children = <Widget>[
-      const Row(
-        spacing: AppSpaceTokens.s12,
+    final type = context.appType;
+    final wide = LiveLayout.wide(context);
+    Widget stat() => SizedBox(
+      width: wide ? null : 104,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          LiveBar(width: 44, height: 44, round: true),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: AppSpaceTokens.s8,
-            children: <Widget>[
-              LiveBar(width: 200, height: 14),
-              LiveBar(width: 120, height: 12),
-            ],
+          SkeletonText(style: type.caption, width: 64),
+          const SizedBox(height: AppSpaceTokens.s4),
+          SkeletonText(style: type.title, width: 56),
+        ],
+      ),
+    );
+    final stats = <Widget>[for (var i = 0; i < 6; i++) stat()];
+    final children = <Widget>[
+      Row(
+        children: <Widget>[
+          const Skeleton(kind: SkeletonKind.avatar),
+          const SizedBox(width: AppSpaceTokens.s12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                SkeletonText(style: type.bodyStrong, width: 200),
+                SkeletonText(style: type.caption, width: 120),
+              ],
+            ),
           ),
         ],
       ),
       const SizedBox(height: AppSpaceTokens.s24),
-      LayoutBuilder(
-        builder: (context, box) {
-          final w = (box.maxWidth - AppSpaceTokens.s16) / 3;
-          return Wrap(
-            spacing: AppSpaceTokens.s8,
-            runSpacing: AppSpaceTokens.s8,
-            children: <Widget>[
-              for (var i = 0; i < 6; i++) LiveBar(width: w, height: 56),
-            ],
-          );
-        },
-      ),
-      const SizedBox(height: AppSpaceTokens.s24),
-      LayoutBuilder(
-        builder: (context, box) =>
-            LiveBar(width: box.maxWidth, height: 80, radius: 12),
+      if (wide)
+        LiveGrid(
+          columns: 3,
+          gap: AppSpaceTokens.s16,
+          runGap: AppSpaceTokens.s24,
+          children: stats,
+        )
+      else
+        Wrap(
+          spacing: AppSpaceTokens.s16,
+          runSpacing: AppSpaceTokens.s24,
+          children: stats,
+        ),
+      const SizedBox(height: AppSpaceTokens.s32),
+      Row(
+        children: <Widget>[
+          Skeleton.block(
+            width: 56,
+            height: 72,
+            radius: context.appRadii.md,
+          ),
+          const SizedBox(width: AppSpaceTokens.s12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                SkeletonText(style: type.bodyStrong, width: 80),
+                SkeletonText(style: type.caption, width: 160),
+              ],
+            ),
+          ),
+        ],
       ),
     ];
     if (!scrolls) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: children,
+      return ExcludeSemantics(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: children,
+        ),
       );
     }
-    return ListView(
-      physics: const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.all(AppSpaceTokens.s16),
-      children: children,
+    return ExcludeSemantics(
+      child: ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: appScrollPadding(
+          context,
+          const EdgeInsets.fromLTRB(
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s8,
+            AppSpaceTokens.s16,
+            AppSpaceTokens.s24,
+          ),
+        ),
+        children: children,
+      ),
     );
   }
 }

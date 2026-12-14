@@ -1,13 +1,14 @@
 import 'dart:async' show unawaited;
 
+import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
-import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/choice_row.dart';
+import 'package:apparule/src/core/ui/icon_disc.dart';
+import 'package:apparule/src/core/ui/person_row.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/toast.dart';
@@ -143,6 +144,7 @@ class _ReportBody extends ConsumerStatefulWidget {
 class _ReportBodyState extends ConsumerState<_ReportBody> {
   _Reason? _picked;
   _Phase _phase = _Phase.choosing;
+  bool _slowDown = false;
 
   Future<void> _submit() async {
     final reason = _picked;
@@ -153,8 +155,12 @@ class _ReportBodyState extends ConsumerState<_ReportBody> {
           .read(safetyRepositoryProvider)
           .report(widget.subject, reason.wire, detail: reason.note);
       if (mounted) setState(() => _phase = _Phase.sent);
-    } on Object {
-      if (mounted) setState(() => _phase = _Phase.failed);
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _slowDown = isRateLimited(error);
+        _phase = _Phase.failed;
+      });
     }
   }
 
@@ -201,7 +207,9 @@ class _ReportBodyState extends ConsumerState<_ReportBody> {
         if (failed)
           AppBannerRow(
             title: l10n.reportSheetErrorTitle,
-            message: l10n.reportSheetErrorBody,
+            message: _slowDown
+                ? l10n.slowDownReports
+                : l10n.reportSheetErrorBody,
             icon: AppIcons.alertCircle,
             tone: BannerTone.error,
           ),
@@ -256,22 +264,7 @@ class _Sent extends StatelessWidget {
       spacing: AppSpaceTokens.s12,
       children: <Widget>[
         const SizedBox(height: AppSpaceTokens.s12),
-        Center(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: colors.accentTint,
-              shape: BoxShape.circle,
-            ),
-            child: SizedBox.square(
-              dimension: 64,
-              child: Icon(
-                AppIcons.check,
-                size: AppIconTokens.md,
-                color: colors.accentPressed,
-              ),
-            ),
-          ),
-        ),
+        const Center(child: IconDisc(icon: AppIcons.check, size: 64)),
         Text(
           l10n.reportSheetSentTitle,
           textAlign: TextAlign.center,
@@ -408,31 +401,11 @@ class _BlockBodyState extends ConsumerState<_BlockBody> {
             icon: AppIcons.alertCircle,
             tone: BannerTone.error,
           ),
-        Row(
-          spacing: AppSpaceTokens.s12,
-          children: <Widget>[
-            Avatar(name: widget.name, image: widget.image, hairline: true),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: AppSpaceTokens.s2,
-                children: <Widget>[
-                  Text(
-                    widget.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: type.bodyStrong.copyWith(color: colors.textPrimary),
-                  ),
-                  Text(
-                    handle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: type.caption.copyWith(color: colors.textSecondary),
-                  ),
-                ],
-              ),
-            ),
-          ],
+        PersonRow(
+          name: widget.name,
+          meta: handle,
+          image: widget.image,
+          horizontalInset: 0,
         ),
         Text(
           l10n.blockSheetBody,

@@ -1,8 +1,9 @@
 "use client";
 
-// Small shared parts of the Messages screens: a round photo with initials
-// fallback at any size, the 8 px unread dot, the round icon control, and the
+// Small shared parts of the Messages screens: a round photo with the default
+// silhouette fallback at any size, the 8 px unread dot, the round icon control, and the
 // time labels of rows and day dividers.
+import { DefaultAvatarArt } from "@/components/ui/DefaultAvatarArt";
 import { IconButton } from "@/components/ui/IconButton";
 import clsx from "clsx";
 import Image from "next/image";
@@ -13,7 +14,6 @@ import { tNow } from "@/i18n/marker";
 /** The Figma Avatar: hairline border, photo cropped to a circle. */
 export function Face({
   src,
-  name,
   size,
   className,
   ringed = false,
@@ -26,12 +26,6 @@ export function Face({
   ringed?: boolean;
 }) {
   const box = { width: size, height: size };
-  const initials = name
-    .split(/[\s._-]+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase())
-    .join("");
   return (
     <span
       data-testid="face"
@@ -51,13 +45,7 @@ export function Face({
           className="size-full rounded-pill object-cover"
         />
       ) : (
-        <span
-          aria-hidden="true"
-          style={box}
-          className="grid select-none place-items-center bg-border text-micro font-semibold text-text-2"
-        >
-          {initials}
-        </span>
+        <DefaultAvatarArt />
       )}
     </span>
   );

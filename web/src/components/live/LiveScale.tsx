@@ -26,6 +26,7 @@ import { WEB_TRY_ON_ROUTE, tryOnHref } from "@/lib/try-on-link";
 import type { LiveLoad, LiveLook } from "@/models/entities/live";
 import { StatePage } from "./live-page";
 import { tNow, N_ } from "@/i18n/marker";
+import { iconButtonClass } from "@/components/ui/IconButton";
 
 const PILL =
   "inline-flex h-9 cursor-pointer items-center gap-2 rounded-pill border border-on-media-soft px-3 text-caption font-semibold text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/60 active:bg-scrim motion-reduce:transition-none";
@@ -127,7 +128,7 @@ export function LiveLookCard({
           type="button"
           aria-label={tNow("Close look")}
           onClick={onClose}
-          className="grid size-9 cursor-pointer place-items-center rounded-pill transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
+          className={iconButtonClass("sm", "on-media")}
         >
           <X size={20} aria-hidden />
         </Pressable>
@@ -228,7 +229,8 @@ export function RunwayControls({
   onOpenOrder,
 }: {
   runway: ReturnType<typeof useHostRunway>;
-  onOpenOrder: () => void;
+  /** Absent when the host has no looks to order: the control is left out. */
+  onOpenOrder?: () => void;
 }) {
   const { looks, showNext, clipLast } = runway;
   return (
@@ -238,23 +240,25 @@ export function RunwayControls({
         aria-label={tNow("Show next look")}
         disabled={looks.length === 0}
         onClick={() => void showNext()}
-        className="grid size-9 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
+        className={iconButtonClass("sm", "on-media")}
       >
         <Shirt size={22} aria-hidden />
       </Pressable>
-      <Pressable
-        type="button"
-        aria-label={tNow("Running Order")}
-        onClick={onOpenOrder}
-        className="grid size-9 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
-      >
-        <Menu size={22} aria-hidden />
-      </Pressable>
+      {onOpenOrder ? (
+        <Pressable
+          type="button"
+          aria-label={tNow("Running Order")}
+          onClick={onOpenOrder}
+          className={iconButtonClass("sm", "on-media")}
+        >
+          <Menu size={22} aria-hidden />
+        </Pressable>
+      ) : null}
       <Pressable
         type="button"
         aria-label={tNow("Clip the last 30 seconds")}
         onClick={() => void clipLast(30)}
-        className="grid size-9 cursor-pointer place-items-center rounded-pill text-on-media transition-colors duration-120 ease-standard hover:bg-scrim/40 active:bg-scrim/60 motion-reduce:transition-none"
+        className={iconButtonClass("sm", "on-media")}
       >
         <Scissors size={22} aria-hidden />
       </Pressable>

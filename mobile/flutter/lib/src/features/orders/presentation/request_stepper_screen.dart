@@ -18,10 +18,11 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/choice_row.dart';
 import 'package:apparule/src/core/ui/confetti_burst.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
-import 'package:apparule/src/core/ui/floating_action_bar.dart';
-import 'package:apparule/src/core/ui/list_group.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/status_pill.dart';
 import 'package:apparule/src/core/ui/step_indicator.dart';
 import 'package:apparule/src/core/ui/step_slide.dart';
@@ -44,6 +45,7 @@ import 'package:apparule/src/features/orders/presentation/measure_handoff.dart';
 import 'package:apparule/src/features/orders/presentation/pad/request_layout.dart';
 import 'package:apparule/src/features/orders/presentation/pad/request_pad.dart';
 import 'package:apparule/src/features/orders/presentation/request_view_model.dart';
+import 'package:apparule/src/features/profile/presentation/own_country.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -121,6 +123,7 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
   final TextEditingController _postal = TextEditingController();
   final TextEditingController _phone = TextEditingController();
   bool _deliveryPrefilled = false;
+  bool _ownCountryApplied = false;
 
   /// The draft kept on the phone: one key per attempt, written a moment
   /// after each change and read back when the stepper opens again.
@@ -198,7 +201,11 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
   }
 
   void _prefillDelivery(DeliveryAddress? delivery) {
-    if (_deliveryPrefilled || delivery == null) return;
+    if (_deliveryPrefilled) return;
+    if (delivery == null) {
+      _prefillOwnCountry();
+      return;
+    }
     _deliveryPrefilled = true;
     _applying = true;
     _recipient.text = delivery.recipientName;
@@ -208,6 +215,17 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
     _country.text = delivery.country;
     _postal.text = delivery.postalCode;
     _phone.text = delivery.phone;
+    _applying = false;
+  }
+
+  /// With no earlier delivery the country starts on the account's own, else
+  /// the device's region, once it is read; a country already typed stays.
+  void _prefillOwnCountry() {
+    final own = ref.watch(ownCountryProvider);
+    if (own == null || _country.text.isNotEmpty || _ownCountryApplied) return;
+    _ownCountryApplied = true;
+    _applying = true;
+    _country.text = own;
     _applying = false;
   }
 
@@ -470,13 +488,16 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
       },
       backLabel: l10n.screenBackLabel,
       actions: <Widget>[?step?.cta],
+      actionPlacement: AppActionPlacement.endOfContent,
       body: switch (state) {
         AsyncData() => step!.body,
-        AsyncError() => AppLoadFailed(
-          message: l10n.screenLoadFailed,
-          retryLabel: l10n.screenRetry,
-          onRetry: () =>
-              ref.invalidate(requestViewModelProvider(widget.postId)),
+        AsyncError() => Center(
+          child: StateMessage.loadFailed(
+            context,
+            message: l10n.screenLoadFailed,
+            onRetry: () =>
+                ref.invalidate(requestViewModelProvider(widget.postId)),
+          ),
         ),
         _ => const _StepperSkeleton(),
       },
@@ -751,21 +772,21 @@ class _StepperSkeleton extends StatelessWidget {
           Row(
             spacing: AppSpaceTokens.s6,
             children: <Widget>[
-              Expanded(child: AppBone(height: 3)),
-              Expanded(child: AppBone(height: 3)),
-              Expanded(child: AppBone(height: 3)),
+              Expanded(child: Skeleton.bone(height: 3)),
+              Expanded(child: Skeleton.bone(height: 3)),
+              Expanded(child: Skeleton.bone(height: 3)),
             ],
           ),
           SizedBox(height: AppSpaceTokens.s8),
-          AppBone(height: 14, width: 120),
+          Skeleton.bone(height: 14, width: 120),
           SizedBox(height: AppLayoutTokens.blockGap),
-          AppBone(height: 20, width: 220),
+          Skeleton.bone(height: 20, width: 220),
           SizedBox(height: AppLayoutTokens.blockGap),
-          AppBone(height: 72),
+          Skeleton.bone(height: 72),
           SizedBox(height: AppLayoutTokens.itemGap),
-          AppBone(height: 72),
+          Skeleton.bone(height: 72),
           SizedBox(height: AppLayoutTokens.itemGap),
-          AppBone(height: 72),
+          Skeleton.bone(height: 72),
         ],
       ),
     );
@@ -872,6 +893,7 @@ class _SnapshotStep extends ConsumerWidget {
           l10n.requestSnapshotFrozen,
           style: typography.caption.copyWith(color: colors.textSecondary),
         ),
+        const AppScreenTail(),
       ],
     );
   }
@@ -996,7 +1018,7 @@ class _DetailsStep extends StatelessWidget {
           ),
         ],
         const SizedBox(height: AppLayoutTokens.sectionGap),
-        AppSectionLabel(l10n.requestDeliveryHeading),
+        AppSectionHead(l10n.requestDeliveryHeading, inset: 0),
         const SizedBox(height: AppLayoutTokens.itemGap),
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1059,6 +1081,7 @@ class _DetailsStep extends StatelessWidget {
             ),
           ],
         ),
+        const AppScreenTail(),
       ],
     );
   }
@@ -1288,27 +1311,13 @@ class _ReviewStepState extends State<_ReviewStep> {
                       spacing: AppSpaceTokens.s8,
                       children: <Widget>[
                         for (final measurement in session.measurements)
-                          Row(
-                            children: <Widget>[
-                              Expanded(
-                                child: Text(
-                                  humanizeMeasureName(
-                                    measurement.name,
-                                    context.l10n,
-                                  ),
-                                  style: typography.body.copyWith(
-                                    color: colors.textSecondary,
-                                  ),
-                                ),
-                              ),
-                              Text(
-                                formatCm(measurement.valueCm),
-                                style: typography.bodyStrong.copyWith(
-                                  color: colors.textPrimary,
-                                  fontFeatures: tnum,
-                                ),
-                              ),
-                            ],
+                          AppValueLine(
+                            label: humanizeMeasureName(
+                              measurement.name,
+                              context.l10n,
+                            ),
+                            value: formatCm(measurement.valueCm),
+                            emphasis: AppValueLineEmphasis.value,
                           ),
                       ],
                     ),
@@ -1342,6 +1351,7 @@ class _ReviewStepState extends State<_ReviewStep> {
             ],
           ),
         ),
+        const AppScreenTail(),
       ],
     );
   }
@@ -1373,22 +1383,21 @@ class _SuccessView extends StatelessWidget {
     final typography = theme.extension<AppTypography>()!;
 
     return AppScreen(
-      bottomBar: FloatingActionBar.group(
-        primary: Button(
+      actions: <Widget>[
+        Button(
           label: l10n.requestViewOrder,
           expand: true,
           onPressed: () =>
               OrderDetailRoute(id: order.id).pushReplacement(context),
         ),
-        secondaries: <Button>[
-          Button(
-            label: l10n.requestBackToFeed,
-            kind: ButtonKind.secondary,
-            expand: true,
-            onPressed: () => const HomeRoute().go(context),
-          ),
-        ],
-      ),
+        Button(
+          label: l10n.requestBackToFeed,
+          kind: ButtonKind.secondary,
+          expand: true,
+          onPressed: () => const HomeRoute().go(context),
+        ),
+      ],
+      actionPlacement: AppActionPlacement.endOfContent,
       body: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: AppLayoutTokens.pageMargin,
@@ -1430,6 +1439,7 @@ class _SuccessView extends StatelessWidget {
               style: typography.body.copyWith(color: colors.textSecondary),
             ),
             const Spacer(),
+            const AppScreenTail(),
           ],
         ),
       ),

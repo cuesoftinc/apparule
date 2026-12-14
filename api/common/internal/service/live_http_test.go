@@ -1,6 +1,7 @@
 package service_test
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"strings"
@@ -114,6 +115,8 @@ func TestLiveHostingRules(t *testing.T) {
 	}
 	if r := e.call(t, adult, "POST", "/live", map[string]any{"title": "Second"}); r.Status != 409 || r.errCode(t) != "live_already_active" {
 		t.Fatalf("second open stream: %d %s", r.Status, r.Body)
+	} else if !strings.Contains(string(r.Body), got["id"].(string)) {
+		t.Fatalf("the refusal must name the open stream: %s", r.Body)
 	}
 	if r := e.call(t, staff, "POST", "/live", map[string]any{"title": "Staff show"}); r.Status != 201 {
 		t.Fatalf("staff with a profile hosts without a band: %d %s", r.Status, r.Body)
@@ -233,6 +236,35 @@ func TestLiveIngestIsShownOnceAndRekeys(t *testing.T) {
 	e.exec(t, `UPDATE live_stream SET status = 'ended', ended_at = now(), ended_reason = 'host' WHERE id = $1`, id)
 	if r := e.call(t, host, "POST", "/live/"+id+"/ingest", nil); r.Status != 410 || r.errCode(t) != "live_ended" {
 		t.Fatalf("ingest of an ended stream: %d %s", r.Status, r.Body)
+	}
+}
+
+func TestLiveIngestAndStartApplyTheProvidersAnswerOnDemand(t *testing.T) {
+	e := socialSetup(t)
+	host := e.designer(t, "host", true)
+	id := e.newLive(t, host, "Show", nil)
+	settles := 0
+	e.s.SettleLive = func(context.Context) {
+		settles++
+		if settles == 1 {
+			e.channelReady(t, id, id+":create", "firstkey-0123456789ab")
+		} else {
+			e.state(t, "", map[string]any{"stream_id": id, "state": "ingest_connected"})
+		}
+	}
+	if r := e.call(t, host, "POST", "/live/"+id+"/ingest", nil); r.Status != 200 || r.json(t)["stream_key"] != "firstkey-0123456789ab" || settles != 1 {
+		t.Fatalf("ingest after the on-demand settle: %d %s (settles %d)", r.Status, r.Body, settles)
+	}
+	if r := e.call(t, host, "POST", "/live/"+id+"/start", nil); r.Status != 200 || r.json(t)["status"] != "live" || settles != 2 {
+		t.Fatalf("start after the on-demand settle: %d %s (settles %d)", r.Status, r.Body, settles)
+	}
+	// Nothing waiting: a settle runs once per refused call and the answer stays 202.
+	second := e.designer(t, "second", true)
+	other := e.newLive(t, second, "Other", nil)
+	e.s.SettleLive = func(context.Context) { settles++ }
+	before := settles
+	if r := e.call(t, second, "POST", "/live/"+other+"/ingest", nil); r.Status != 202 || settles != before+1 {
+		t.Fatalf("ingest with nothing to apply: %d (settles %d)", r.Status, settles-before)
 	}
 }
 
@@ -886,5 +918,51 @@ func TestLiveLookCommentsSwitchAndNewFollowers(t *testing.T) {
 	sum := e.call(t, host, "GET", "/live/"+id+"/summary", nil)
 	if m := sum.json(t); sum.Status != 200 || m["new_followers"] != float64(1) {
 		t.Fatalf("summary new followers: %d %s", sum.Status, sum.Body)
+	}
+}
+
+func TestLivePlaybackOfATestStreamIsMarkedUnavailable(t *testing.T) {
+	e := socialSetup(t)
+	host := e.designer(t, "host", true)
+	fan := e.shopper(t, "fan")
+	id := e.newLive(t, host, "Show", nil)
+	e.state(t, "", map[string]any{"stream_id": id, "state": "channel_ready", "provider": "fake", "provider_channel": "fake-1",
+		"ingest": map[string]any{"url": "rtmps://fake.example/live", "stream_key": "key-0123456789-abcdef"}, "playback_manifest": "https://fake.example/fake-1/manifest/video.m3u8"})
+	e.state(t, "", map[string]any{"stream_id": id, "state": "ingest_connected"})
+	if r := e.call(t, host, "POST", "/live/"+id+"/start", nil); r.Status != 200 {
+		t.Fatalf("start: %d %s", r.Status, r.Body)
+	}
+	for _, who := range []*service.Principal{host, fan} {
+		r := e.call(t, who, "POST", "/live/"+id+"/join", nil)
+		pb, _ := r.json(t)["playback"].(map[string]any)
+		if r.Status != 200 || pb["unavailable"] != true {
+			t.Fatalf("join of a test stream: %d %s", r.Status, r.Body)
+		}
+	}
+	other := e.goLive(t, e.designer(t, "real", true), "Real")
+	e.exec(t, `UPDATE live_stream SET playback_manifest = 'https://stream.example.com/real/video.m3u8' WHERE id = $1`, other)
+	if r := e.call(t, fan, "POST", "/live/"+other+"/join", nil); r.Status != 200 || strings.Contains(string(r.Body), "unavailable") {
+		t.Fatalf("join of a real stream: %d %s", r.Status, r.Body)
+	}
+}
+
+func TestLiveJoinPingsTheRoomOncePerViewer(t *testing.T) {
+	e := socialSetup(t)
+	host := e.designer(t, "host", true)
+	fan := e.shopper(t, "fan")
+	id := e.goLive(t, host, "Show")
+	states := func() (n int, viewers any) {
+		for _, f := range e.rooms.Frames() {
+			if f.Stream == id && f.Body["t"] == "live.state" {
+				n, viewers = n+1, f.Body["viewers"]
+			}
+		}
+		return n, viewers
+	}
+	before, _ := states()
+	e.call(t, fan, "POST", "/live/"+id+"/join", nil)
+	e.call(t, fan, "POST", "/live/"+id+"/join", nil)
+	if n, viewers := states(); n != before+1 || viewers != float64(1) {
+		t.Fatalf("pings after two joins of one viewer: %d more, viewers %v", n-before, viewers)
 	}
 }

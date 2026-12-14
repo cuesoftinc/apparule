@@ -2,16 +2,13 @@
 
 // Orders and Samples (R122): what the account asked a designer for as a
 // buyer, and what buyers asked of it as a designer, with each one's state.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/Button";
+import { PagedFooter } from "@/components/ui/PagedFooter";
 import { Chip } from "@/components/ui/Chip";
-import {
-  PaneError,
-  PaneHeader,
-  RowsSkeleton,
-} from "@/components/dashboard/settings/PaneParts";
+import { RowsSkeleton } from "@/components/dashboard/settings/PaneParts";
 import {
   useSampleRequests,
   useWholesaleOrders,
@@ -21,6 +18,7 @@ import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 import type { SampleRequest, WholesaleOrder } from "@/models/entities/trade";
 import { StatePill, WHOLESALE_PATH } from "./wholesale-parts";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 type Tab = "orders" | "samples";
 const TABS: { key: Tab; label: string }[] = [
@@ -104,7 +102,11 @@ function List<T extends { id: string }>({
   if (list.status === "loading") return <RowsSkeleton sections={[3]} />;
   if (list.status === "error") {
     return (
-      <PaneError title={t("pressLoadFailedTitle")} onRetry={list.reload} />
+      <ErrorState
+        fill
+        title={t("pressLoadFailedTitle")}
+        onRetry={list.reload}
+      />
     );
   }
   const items = list.items as unknown as T[];
@@ -115,17 +117,15 @@ function List<T extends { id: string }>({
   ) : (
     <>
       <ul aria-label={label}>{items.map(row)}</ul>
-      {list.hasMore ? (
-        <div className="flex justify-center px-4 py-4">
-          <Button
-            kind="secondary"
-            loading={list.loadingMore}
-            onClick={() => void list.more()}
-          >
-            {t("Load More")}
-          </Button>
-        </div>
-      ) : null}
+      <PagedFooter
+        hasMore={list.hasMore}
+        loading={list.loadingMore}
+        failed={list.moreFailed}
+        onLoadMore={() => void list.more()}
+        count={items.length}
+        skeleton={<RowsSkeleton sections={[2]} head={false} />}
+        testId="wholesale-footer"
+      />
     </>
   );
 }
@@ -142,10 +142,9 @@ export function WholesaleDeskScreen() {
       className="mx-auto flex min-w-0 max-w-[640px] flex-1 flex-col"
       data-testid="wholesale-desk"
     >
-      <PaneHeader
+      <PageHeader
         title={t("Orders and Samples")}
-        onBack={() => router.back()}
-        headingLevel={1}
+        back={{ onBack: () => router.back() }}
       />
       <div className="flex flex-wrap gap-2 px-4 pb-3 pt-1">
         {TABS.map((item) => (

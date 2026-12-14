@@ -125,7 +125,7 @@ void main() {
     // The new line is the list's last row: scroll the list to its end.
     final list = find
         .descendant(
-          of: find.byType(ListView),
+          of: find.byType(CustomScrollView),
           matching: find.byType(Scrollable),
         )
         .first;

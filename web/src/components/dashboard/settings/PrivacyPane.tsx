@@ -1,8 +1,10 @@
 "use client";
 
-// Privacy and Consent (B7, data-model.md §4): the two opt-in switches, the
-// blocked accounts with Unblock, the consent history and the capture-data
-// retention note.
+// Privacy and Consent (B7, data-model.md §4): the opt-in switches (model
+// training is off until granted, each grant or withdrawal a new record, and
+// never available under 18), the blocked accounts with Unblock, the consent
+// history and the capture-data retention note.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { useRouter } from "next/navigation";
 import {
   Camera,
@@ -10,13 +12,14 @@ import {
   Link2,
   MapPin,
   Ruler,
+  Users,
   type IconComponent,
 } from "@/components/icons";
 import type { ConsentRecord, PrivacyPrefs } from "@/models";
 import { Switch } from "@/components/ui/Switch";
 import { useToasts } from "../toast-context";
 import { BlockedAccountsSection } from "./BlockedAccountsSection";
-import { PaneError, PaneHeader, RowsSkeleton } from "./PaneParts";
+import { RowsSkeleton } from "./PaneParts";
 import { GroupTitle, SettingsRow } from "./SettingsRow";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useSettingsData } from "./settings-context";
@@ -24,6 +27,7 @@ import { CAPTURE_PHOTOS_NOTE } from "@/lib/account-deletion";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 import { pickLocale } from "@/i18n/active";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 const DAY = () =>
   new Intl.DateTimeFormat(pickLocale("en-GB"), {
@@ -85,6 +89,8 @@ export function PrivacyPane() {
       showToast({ kind: "error", message: N_("Couldn't save the preference") }),
     );
   const history = historyRows(consent);
+  // Under 18 can never grant model training; the switch is shown off and locked.
+  const teen = account?.age_band === "13_17";
 
   return (
     <section
@@ -92,33 +98,22 @@ export function PrivacyPane() {
       className="flex min-w-0 flex-1 flex-col"
       data-testid="privacy-pane"
     >
-      <PaneHeader
+      <PageHeader
         title={t("Privacy and Consent")}
-        onBack={() => router.push(SETTINGS_HOME)}
-        hideBackOnWide
+        back={{ onBack: () => router.push(SETTINGS_HOME), hideFrom: "split" }}
+        headingLevel={2}
       />
       {loading ? (
-        <RowsSkeleton sections={[4, 2]} trailing="switch" />
+        <RowsSkeleton sections={[5, 2]} trailing="switch" />
       ) : error || !account ? (
-        <PaneError
+        <ErrorState
+          fill
           title={t("Couldn't load privacy settings")}
           onRetry={() => void reload()}
         />
       ) : (
         <div className="flex flex-col">
           <GroupTitle>{t("Consent")}</GroupTitle>
-          <SettingsRow
-            icon={Camera}
-            title={t("privacyAiToggle")}
-            subtitle={t("privacyAiHelper")}
-            trailing={
-              <Switch
-                aria-label={t("privacyAiToggle")}
-                checked={account.privacy_prefs.ai_processing}
-                onCheckedChange={(v) => toggle("ai_processing", v)}
-              />
-            }
-          />
           <SettingsRow
             icon={MapPin}
             title={t("privacyNearbyToggle")}
@@ -135,18 +130,15 @@ export function PrivacyPane() {
             icon={Ruler}
             title={t("Help Improve Measurements")}
             subtitle={t(
-              account.age_band === "13_17"
+              teen
                 ? "Only accounts aged 18 and over can switch this on."
                 : "Use my photos and measurements to train the model. Off until you turn it on, and you can withdraw at any time.",
             )}
             trailing={
               <Switch
                 aria-label={t("Help Improve Measurements")}
-                checked={account.privacy_prefs.model_training}
-                disabled={
-                  account.age_band === "13_17" &&
-                  !account.privacy_prefs.model_training
-                }
+                checked={!teen && account.privacy_prefs.model_training}
+                disabled={teen}
                 onCheckedChange={(v) => toggle("model_training", v)}
               />
             }
@@ -160,6 +152,20 @@ export function PrivacyPane() {
                 aria-label={t("Share Links")}
                 checked={account.privacy_prefs.share_links}
                 onCheckedChange={(v) => toggle("share_links", v)}
+              />
+            }
+          />
+          <SettingsRow
+            icon={Users}
+            title={t("Appear on Guest Lists")}
+            subtitle={t(
+              "Let other guests see you on the guest list of events you go to",
+            )}
+            trailing={
+              <Switch
+                aria-label={t("Appear on Guest Lists")}
+                checked={account.privacy_prefs.appear_on_guest_lists}
+                onCheckedChange={(v) => toggle("appear_on_guest_lists", v)}
               />
             }
           />

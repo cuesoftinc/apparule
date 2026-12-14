@@ -145,8 +145,15 @@ void main() {
       'Tagged tab in the Figma words', (tester) async {
     await pump(tester);
 
-    // temi's saved set seeds 2.
+    // Looks lists the account's own looks, so a shopper's is empty; the
+    // saved set (2 seeded) opens from the Saved shortcut.
+    expect(find.byType(ReelGridTile), findsNothing);
+    expect(find.text('No looks yet'), findsOneWidget);
+    await tester.tap(find.text('Saved'));
+    await tester.pumpAndSettle();
     expect(find.byType(ReelGridTile), findsNWidgets(2));
+    await tester.tap(find.bySemanticsLabel('Back'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.bySemanticsLabel('Reels'));
     await tester.pumpAndSettle();

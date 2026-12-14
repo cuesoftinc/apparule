@@ -8,13 +8,25 @@ import { freshnessOf } from "@/models";
 import {
   latestMeasurements,
   vaultRepo,
+  type ExportUnit,
 } from "@/models/repositories/vault-repo";
 import { uuid } from "@/lib/uuid";
+import { useMorePages } from "./use-more-pages";
 
 export function useVault() {
   const [sessions, setSessions] = useState<MeasurementSession[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // The history reads older sessions as its end scrolls in.
+  const more = useMorePages<MeasurementSession>(
+    (cursor) => vaultRepo.sessions(cursor),
+    (items) =>
+      setSessions((prev) => [
+        ...prev,
+        ...items.filter((s) => !prev.some((p) => p.id === s.id)),
+      ]),
+  );
+  const { start: startMore } = more;
 
   // Effect-safe fetch (react-hooks/set-state-in-effect): setState only in
   // promise callbacks; reload() re-arms loading from event handlers.
@@ -23,6 +35,7 @@ export function useVault() {
       vaultRepo.sessions().then(
         (page) => {
           setSessions(page.items);
+          startMore(page.next_cursor);
           setError(null);
           setLoading(false);
         },
@@ -31,7 +44,7 @@ export function useVault() {
           setLoading(false);
         },
       ),
-    [],
+    [startMore],
   );
 
   useEffect(() => {
@@ -111,12 +124,14 @@ export function useVault() {
    * (an inline data URL in TEST_MODE) the view hands to the browser.
    */
   const exportSession = useCallback(
-    (id: string, format: "csv" | "pdf") => vaultRepo.exportSession(id, format),
+    (id: string, format: "csv" | "pdf", unit: ExportUnit) =>
+      vaultRepo.exportSession(id, format, unit),
     [],
   );
 
   return {
     sessions,
+    more,
     latest,
     freshness,
     loading,

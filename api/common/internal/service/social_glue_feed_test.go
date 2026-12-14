@@ -32,10 +32,10 @@ func TestAgeBandRoutesAndTheRulesAroundThem(t *testing.T) {
 	if st, body := g.call(t, p, "PUT", "/me/age-band", map[string]any{"band": "13_17", "parent_consent": true}); st != 422 || glueErrCode(body) != "parent_email_required" {
 		t.Fatalf("13_17 needs the parent's address: %d %v", st, body)
 	}
-	if st, body := g.call(t, p, "PUT", "/me/age-band", map[string]any{"band": "13_17", "parent_consent": true, "parent_email": "parent-age@example.com"}); st != 200 || body["age_band"] != "13_17" {
+	if st, body := g.call(t, p, "PUT", "/me/age-band", map[string]any{"band": "13_17", "parent_consent": true, "parent_email": "parent-age@example.com", "parent_name": "Parent Name"}); st != 200 || body["age_band"] != "13_17" {
 		t.Fatalf("13_17 with consent: %d %v", st, body)
 	}
-	if st, body := g.call(t, p, "PUT", "/me/age-band", map[string]any{"band": "13_17", "parent_consent": true, "parent_email": "parent-age@example.com"}); st != 200 || body["age_band"] != "13_17" {
+	if st, body := g.call(t, p, "PUT", "/me/age-band", map[string]any{"band": "13_17", "parent_consent": true, "parent_email": "parent-age@example.com", "parent_name": "Parent Name"}); st != 200 || body["age_band"] != "13_17" {
 		t.Fatalf("a repeat is fine: %d %v", st, body)
 	}
 	if st, body := g.call(t, p, "PUT", "/me/age-band", map[string]any{"band": "18_plus"}); st != 409 || glueErrCode(body) != "age_band_locked" {
@@ -55,7 +55,7 @@ func TestAgeBandRoutesAndTheRulesAroundThem(t *testing.T) {
 	if g.refresh(t, adult).Minor() {
 		t.Fatal("18_plus is not held to the minor rules")
 	}
-	if st, body := g.call(t, adult, "PUT", "/me/age-band", map[string]any{"band": "13_17", "parent_consent": true, "parent_email": "parent-adult@example.com"}); st != 200 || body["age_band"] != "13_17" {
+	if st, body := g.call(t, adult, "PUT", "/me/age-band", map[string]any{"band": "13_17", "parent_consent": true, "parent_email": "parent-adult@example.com", "parent_name": "Parent Name"}); st != 200 || body["age_band"] != "13_17" {
 		t.Fatalf("the safe direction is always allowed: %d %v", st, body)
 	}
 }
@@ -479,7 +479,7 @@ func TestSponsoredCardsAreInterleavedAfterTheThirdAndEveryFifthAndNeverForMinors
 
 	// A minor or unknown-age viewer never reaches the slotter at all.
 	minor := g.signIn(t, "uid-minor", "minor@example.com")
-	g.call(t, minor, "PUT", "/me/age-band", map[string]any{"band": "13_17", "parent_consent": true, "parent_email": "parent-minor@example.com"})
+	g.call(t, minor, "PUT", "/me/age-band", map[string]any{"band": "13_17", "parent_consent": true, "parent_email": "parent-minor@example.com", "parent_name": "Parent Name"})
 	g.exec(t, `UPDATE account SET parent_consent_state = 'approved' WHERE id = $1`, minor.AccountID)
 	g.follow(t, minor, ada)
 	before := sl.asked

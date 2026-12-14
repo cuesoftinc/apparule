@@ -12,13 +12,17 @@ import 'package:apparule/src/core/ui/app_select.dart';
 import 'package:apparule/src/core/ui/app_time_sheet.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/confirm_sheet.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/focus_photo.dart';
 import 'package:apparule/src/core/ui/progress.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/clock.dart';
+import 'package:apparule/src/core/utils/device_timezone.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/ads/presentation/ads_create_screen.dart'
     show creativeUploadError;
@@ -30,6 +34,7 @@ import 'package:apparule/src/features/live_events/presentation/live_layout.dart'
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
 import 'package:apparule/src/features/live_events/presentation/live_wide_pages.dart';
+import 'package:apparule/src/features/orders/presentation/country_field.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/routing/leave_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -59,6 +64,11 @@ class EventCreateScreen extends ConsumerStatefulWidget {
 class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
   final TextEditingController _name = TextEditingController();
   final TextEditingController _where = TextEditingController();
+
+  /// The venue's country as an ISO code, held for [CountryField].
+  final TextEditingController _country = TextEditingController();
+  bool _guestList = false;
+  bool _countryTouched = false;
   DateTime? _day;
   TimeOfDay _time = const TimeOfDay(hour: 19, minute: 0);
   FashionWeek? _week;
@@ -80,7 +90,27 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
   void dispose() {
     _name.dispose();
     _where.dispose();
+    _country.dispose();
     super.dispose();
+  }
+
+  /// The device's time zone, read once so a publish never waits on it.
+  String _zone = 'UTC';
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_editing) {
+      _country.text = defaultEventCountry(
+        account: ref.read(signedInViewerProvider).value?.country,
+        region: ref.read(deviceRegionProvider),
+      );
+    }
+    unawaited(
+      deviceTimezone().then((zone) {
+        if (mounted) _zone = zone;
+      }),
+    );
   }
 
   bool get _editing => widget.editId != null;
@@ -100,14 +130,54 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
     _time = TimeOfDay(hour: event.startsAt.hour, minute: event.startsAt.minute);
     _week = weeks.where((w) => w.id == event.fashionWeekId).firstOrNull;
     _coverPath = event.coverAsset.isEmpty ? null : event.coverAsset;
+    _country.text = event.country;
+    _guestList = event.guestListVisible;
     _editedEvent = event;
   }
 
   Event? _editedEvent;
 
+  /// The day shown and used until one is picked: today, or tomorrow when
+  /// the default time has already passed today.
+  DateTime _dayOrDefault(DateTime now) {
+    final picked = _day;
+    if (picked != null) return picked;
+    final today = DateTime(now.year, now.month, now.day);
+    final todayAt = DateTime(
+      today.year,
+      today.month,
+      today.day,
+      _time.hour,
+      _time.minute,
+    );
+    return todayAt.isAfter(now) ? today : today.add(const Duration(days: 1));
+  }
+
   DateTime _startsAt(DateTime now) {
-    final day = _day ?? DateTime(now.year, now.month, now.day);
+    final day = _dayOrDefault(now);
     return DateTime(day.year, day.month, day.day, _time.hour, _time.minute);
+  }
+
+  /// True once anything was typed or picked, so Back asks before it drops it.
+  bool get _dirty =>
+      !_editing &&
+      !_saving &&
+      (_name.text.trim().isNotEmpty ||
+          _where.text.trim().isNotEmpty ||
+          _guestList ||
+          _day != null ||
+          _week != null ||
+          _coverPath != null);
+
+  Future<void> _confirmLeave() async {
+    final l10n = context.l10n;
+    final sure = await showConfirmSheet(
+      context,
+      title: l10n.eventCreateDiscardTitle,
+      body: l10n.eventCreateDiscardBody,
+      confirmLabel: l10n.summaryDiscard,
+    );
+    if (sure && mounted) leaveScreen(context);
   }
 
   @override
@@ -136,6 +206,15 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
         ),
       );
     }
+    // The account's country arrives after the form opens: it fills the
+    // field until the host picks one.
+    ref.listen(signedInViewerProvider, (_, viewer) {
+      if (_editing || _countryTouched) return;
+      _country.text = defaultEventCountry(
+        account: viewer.value?.country,
+        region: ref.read(deviceRegionProvider),
+      );
+    });
     final now = ref.watch(clockProvider)();
     // D72: a host under 18 sets no venue, so their event is online.
     final online = !(access?.venue ?? true);
@@ -162,10 +241,12 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
     final nameMissing = _name.text.trim().isEmpty;
     final past = !_startsAt(now).isAfter(now);
     final placeMissing = !online && _place == null;
+    final countryMissing = !online && _country.text.trim().isEmpty;
     final problems = <bool>[
       nameMissing,
       past,
       placeMissing,
+      countryMissing,
     ].where((p) => p).length;
     final showErrors = _tried && problems > 0;
     final mainLabel = _editing
@@ -188,14 +269,6 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
       return LivePage(
         title: title,
         body: const _CreateSkeleton(),
-        actions: <Widget>[
-          Button(
-            label: mainLabel,
-            kind: ButtonKind.secondary,
-            expand: true,
-            onPressed: null,
-          ),
-        ],
       );
     }
     final weeks = ref.watch(_weeksProvider).value ?? const <FashionWeek>[];
@@ -213,15 +286,17 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
       spacing: AppSpaceTokens.s12,
       children: <Widget>[
         Expanded(
+          flex: 3,
           child: Builder(
             builder: (field) => AppSelectField(
               label: l10n.eventCreateDate,
-              value: liveDayYear(_day ?? now),
+              value: _dayLabel(_dayOrDefault(now), now),
               onPressed: () => unawaited(_pickDay(field, now)),
             ),
           ),
         ),
         Expanded(
+          flex: 2,
           child: Builder(
             builder: (field) => AppSelectField(
               label: l10n.eventCreateTime,
@@ -248,6 +323,23 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
                 : null,
             onChanged: (_) => setState(() {}),
           );
+    final country = online
+        ? null
+        : CountryField(
+            controller: _country,
+            label: l10n.eventCreateCountry,
+            errorText: _tried && countryMissing
+                ? l10n.eventCreateCountryMissing
+                : null,
+            onChanged: () => setState(() => _countryTouched = true),
+          );
+    final guestList = AppFlatRow.toggle(
+      title: l10n.eventCreateGuestList,
+      detail: l10n.eventCreateGuestListHelper,
+      inset: 0,
+      value: _guestList,
+      onChanged: (v) => setState(() => _guestList = v),
+    );
     final week = AppSelectField(
       label: l10n.eventCreateWeek,
       value: _week?.name,
@@ -255,13 +347,23 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
       onPressed: weeks.isEmpty ? null : () => unawaited(_pickWeek(weeks)),
     );
     final fields = <Widget>[
+      if (!LiveLayout.wide(context)) ...<Widget>[
+        SizedBox(height: 140, child: _cover(context)),
+        const SizedBox(height: AppSpaceTokens.s12),
+      ],
       name,
       const SizedBox(height: AppSpaceTokens.s12),
       when,
       const SizedBox(height: AppSpaceTokens.s12),
       where,
       const SizedBox(height: AppSpaceTokens.s12),
+      if (country != null) ...<Widget>[
+        country,
+        const SizedBox(height: AppSpaceTokens.s12),
+      ],
       week,
+      const SizedBox(height: AppSpaceTokens.s16),
+      guestList,
     ];
     final publish = Button(
       label: mainLabel,
@@ -301,7 +403,9 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
                         ? l10n.eventCreateNameMissing
                         : past
                         ? l10n.eventCreateFixTime
-                        : l10n.eventCreateLocationMissing),
+                        : placeMissing
+                        ? l10n.eventCreateLocationMissing
+                        : l10n.eventCreateCountryMissing),
               )
             : null,
         fields: fields,
@@ -315,47 +419,70 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
               ),
       );
     }
-    return LivePage(
-      title: title,
-      body: Builder(
-        builder: (context) => ListView(
-          padding: appScrollPadding(
-            context,
-            const EdgeInsets.fromLTRB(
-              AppSpaceTokens.s16,
-              0,
-              AppSpaceTokens.s16,
-              AppSpaceTokens.s24,
+    return PopScope(
+      canPop: !_dirty,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) unawaited(_confirmLeave());
+      },
+      child: LivePage(
+        title: title,
+        onBack: _dirty ? () => unawaited(_confirmLeave()) : null,
+        body: Builder(
+          builder: (context) => ListView(
+            padding: appScrollPadding(
+              context,
+              const EdgeInsets.only(bottom: AppSpaceTokens.s24),
             ),
-          ),
-          children: <Widget>[
-            if (showErrors || _serverError != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppSpaceTokens.s12),
-                child: AppBannerRow(
-                  tone: BannerTone.error,
-                  icon: AppIcons.alertCircle,
-                  title: _serverError != null
-                      ? l10n.goLiveSetupErrorTitle
-                      : l10n.eventCreateFixTitle(problems),
-                  message:
-                      _serverError ??
-                      (nameMissing && past
-                          ? l10n.eventCreateFixBody
-                          : nameMissing
-                          ? l10n.eventCreateNameMissing
-                          : past
-                          ? l10n.eventCreateFixTime
-                          : l10n.eventCreateLocationMissing),
+            children: <Widget>[
+              if (showErrors || _serverError != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpaceTokens.s20,
+                    0,
+                    AppSpaceTokens.s20,
+                    AppSpaceTokens.s12,
+                  ),
+                  child: AppBannerRow(
+                    tone: BannerTone.error,
+                    icon: AppIcons.alertCircle,
+                    title: _serverError != null
+                        ? l10n.goLiveSetupErrorTitle
+                        : l10n.eventCreateFixTitle(problems),
+                    message:
+                        _serverError ??
+                        (nameMissing && past
+                            ? l10n.eventCreateFixBody
+                            : nameMissing
+                            ? l10n.eventCreateNameMissing
+                            : past
+                            ? l10n.eventCreateFixTime
+                            : placeMissing
+                            ? l10n.eventCreateLocationMissing
+                            : l10n.eventCreateCountryMissing),
+                  ),
                 ),
-              ),
-            ...fields,
-          ],
+              // The buttons that end the list sit 20 from the sides, so the
+              // fields do too.
+              for (final field in fields)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpaceTokens.s20,
+                  ),
+                  child: field,
+                ),
+              const AppScreenTail(),
+            ],
+          ),
         ),
+        actions: <Widget>[publish, ?saveDraft],
       ),
-      actions: <Widget>[publish, ?saveDraft],
     );
   }
+
+  /// `Sun 13 Dec`, with the year only when it is not this one, so the Date
+  /// field never clips beside Time.
+  String _dayLabel(DateTime day, DateTime now) =>
+      day.year == now.year ? liveDay(day) : liveDayYear(day);
 
   /// New Event across the iPad window (Figma iPad New Event): the cover
   /// card beside the form in landscape and across the page above it in
@@ -498,7 +625,7 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
       confirmLabel: l10n.dateSheetConfirm,
       previousMonthLabel: l10n.dateSheetPreviousMonth,
       nextMonthLabel: l10n.dateSheetNextMonth,
-      initial: _day ?? now,
+      initial: _dayOrDefault(now),
       first: DateTime(now.year, now.month, now.day),
       last: now.add(const Duration(days: 365)),
     );
@@ -553,7 +680,6 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
   Future<void> _publish(DateTime now, {required bool publish}) async {
     final name = _name.text.trim();
     final startsAt = _startsAt(now);
-    final viewer = ref.read(signedInViewerProvider).value;
     final access = ref.read(hostAccessProvider);
     final online = !(access?.venue ?? true);
     final place = _place;
@@ -562,12 +688,10 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
       _serverError = null;
     });
     if (name.isEmpty || !startsAt.isAfter(now)) return;
-    if (!online && place == null) return;
-    // The venue's country is the account's own, else the device's region.
-    final country = viewer?.country.isNotEmpty ?? false
-        ? viewer!.country
-        : ref.read(deviceRegionProvider) ?? '';
+    final country = _country.text.trim();
+    if (!online && (place == null || country.isEmpty)) return;
     setState(() => _saving = true);
+    final zone = _zone;
     try {
       final repo = ref.read(eventRepositoryProvider);
       final Event event;
@@ -579,11 +703,12 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
           venue: place?.venue ?? '',
           city: place?.city ?? '',
           country: online ? '' : country,
+          guestListVisible: _guestList,
           online: online,
           fashionWeekId: _week?.id,
           coverMediaId: _coverId,
           description: _editedEvent?.description ?? '',
-          timezone: _editedEvent?.timezone ?? eventDefaultTimezone,
+          timezone: zone,
         );
       } else {
         event = await repo.create(
@@ -592,9 +717,11 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
           venue: place?.venue ?? '',
           city: place?.city ?? '',
           country: online ? '' : country,
+          guestListVisible: _guestList,
           online: online,
           fashionWeekId: _week?.id,
           coverMediaId: _coverId,
+          timezone: zone,
           publish: publish,
         );
       }
@@ -624,6 +751,16 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
   bool _isPast(Object error) => apiErrorCode(error) == 'event_in_past';
 }
 
+/// The country a new event starts with: the account's own, else the
+/// device's region, else none.
+String defaultEventCountry({String? account, String? region}) {
+  if (account != null && account.isNotEmpty) return account.toUpperCase();
+  if (region != null && region.isNotEmpty) return region.toUpperCase();
+  return '';
+}
+
+/// A label, its helper line and a switch, as one tappable row.
+
 class _CreateSkeleton extends StatelessWidget {
   const _CreateSkeleton({this.scrolls = true});
 
@@ -643,14 +780,15 @@ class _CreateSkeleton extends StatelessWidget {
     final children = <Widget>[
       LayoutBuilder(
         builder: (context, box) =>
-            LiveBar(width: box.maxWidth, height: 140, radius: 16),
+            Skeleton.block(width: box.maxWidth, height: 140, radius: 16),
       ),
       for (var i = 0; i < 4; i++) ...<Widget>[
         const SizedBox(height: AppSpaceTokens.s12),
-        const LiveBar(width: 80, height: 10),
+        const Skeleton.block(width: 80, height: 10, radius: 8),
         const SizedBox(height: AppSpaceTokens.s8),
         LayoutBuilder(
-          builder: (context, box) => LiveBar(width: box.maxWidth, height: 44),
+          builder: (context, box) =>
+              Skeleton.block(width: box.maxWidth, height: 44, radius: 8),
         ),
       ],
     ];
@@ -671,9 +809,10 @@ class _FieldBar extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     spacing: AppSpaceTokens.s8,
     children: <Widget>[
-      const LiveBar(width: 80, height: 10),
+      const Skeleton.block(width: 80, height: 10, radius: 8),
       LayoutBuilder(
-        builder: (context, box) => LiveBar(width: box.maxWidth, height: 44),
+        builder: (context, box) =>
+            Skeleton.block(width: box.maxWidth, height: 44, radius: 8),
       ),
     ],
   );

@@ -2,6 +2,8 @@ import 'dart:async' show unawaited;
 
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/paging/paged_children_view.dart';
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/chip_row.dart';
@@ -10,6 +12,8 @@ import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
+import 'package:apparule/src/features/live_events/presentation/events_screen.dart'
+    show EventRowsFooterSkeleton;
 import 'package:apparule/src/features/live_events/presentation/fashion_week_picture_strip.dart';
 import 'package:apparule/src/features/live_events/presentation/live_format.dart';
 import 'package:apparule/src/features/live_events/presentation/live_layout.dart';
@@ -41,10 +45,10 @@ class _FashionWeekScreenState extends ConsumerState<FashionWeekScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final detail = ref.watch(fashionWeekDetailProvider(widget.id));
+    final events = ref.watch(weekEventsProvider(widget.id));
     return LivePage(
       title: l10n.fashionWeekTitle,
       body: switch (detail) {
-        AsyncValue(:final value?) => _body(context, value),
         AsyncError(:final error) when isNotFound(error) =>
           LiveStateView.noAccess(
             title: l10n.fashionWeekErrorTitle,
@@ -52,19 +56,30 @@ class _FashionWeekScreenState extends ConsumerState<FashionWeekScreen> {
             onAction: () =>
                 unawaited(const FashionWeeksRoute().push<void>(context)),
           ),
-        AsyncError() => LiveLoadFailed(
+        _ when detail.hasError || events.hasError => LiveLoadFailed(
           title: l10n.fashionWeekErrorTitle,
-          onRetry: () => ref.invalidate(fashionWeekDetailProvider(widget.id)),
+          onRetry: () => ref
+            ..invalidate(fashionWeekDetailProvider(widget.id))
+            ..invalidate(weekEventsProvider(widget.id)),
+        ),
+        _ when detail.hasValue && events.hasValue => _body(
+          context,
+          detail.requireValue,
+          events.requireValue,
         ),
         _ => const _WeekSkeleton(),
       },
     );
   }
 
-  Widget _body(BuildContext context, FashionWeekDetail detail) {
+  Widget _body(
+    BuildContext context,
+    FashionWeekDetail detail,
+    PagedState<Event> page,
+  ) {
     final l10n = context.l10n;
     final week = detail.week;
-    final empty = detail.events.isEmpty && detail.runways.isEmpty;
+    final empty = page.items.isEmpty && !page.hasMore && detail.runways.isEmpty;
     final header = FashionWeekCardHeader(
       week: week,
       cover: detail.cover,
@@ -96,11 +111,16 @@ class _FashionWeekScreenState extends ConsumerState<FashionWeekScreen> {
     // opens on its Events.
     final events = _events ?? detail.runways.isEmpty;
     final showRunways = !events;
-    return ListView(
-      padding: appScrollPadding(
-        context,
-        const EdgeInsets.only(bottom: AppSpaceTokens.s24),
-      ),
+    final notifier = ref.read(weekEventsProvider(widget.id).notifier);
+    return PagedChildrenView<Event>(
+      // The runways chip shows no events to page.
+      state: showRunways ? const PagedState<Event>() : page,
+      notifier: notifier,
+      skeleton: const EventRowsFooterSkeleton(),
+      onRefresh: () async {
+        ref.invalidate(fashionWeekDetailProvider(widget.id));
+        await notifier.refresh();
+      },
       children: <Widget>[
         header,
         FashionWeekPictureStrip(pictures: week.pictures),
@@ -126,17 +146,17 @@ class _FashionWeekScreenState extends ConsumerState<FashionWeekScreen> {
               body: l10n.fashionWeekEmptyBody,
             ),
           ),
-        if (!showRunways && detail.events.isNotEmpty)
-          ...eventRows(context, detail.events),
+        if (!showRunways && page.items.isNotEmpty)
+          ...eventRows(context, page.items),
         if (showRunways &&
             detail.runways.isNotEmpty &&
-            detail.events.isNotEmpty) ...<Widget>[
+            page.items.isNotEmpty) ...<Widget>[
           AppSectionHead(
             l10n.fashionWeekEventsHead,
             actionLabel: l10n.liveSeeAll,
             onAction: () => setState(() => _events = true),
           ),
-          ...eventRows(context, detail.events.take(2).toList()),
+          ...eventRows(context, page.items.take(2).toList()),
         ],
       ],
     );
@@ -275,6 +295,7 @@ class _WeekSkeleton extends StatelessWidget {
         padding: EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
         child: LiveCardBox(child: FashionWeekCardSkeleton()),
       ),
+      FashionWeekPictureStripSkeleton(),
       SizedBox(height: AppSpaceTokens.s16),
       LiveChipsSkeleton(widths: <double>[78, 66]),
       SizedBox(height: AppSpaceTokens.s12),

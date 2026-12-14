@@ -39,6 +39,7 @@ class AuthStepScaffold extends StatelessWidget {
         lead: lead,
         body: body,
         actions: actions,
+        singleColumn: true,
       );
     }
     return Scaffold(
@@ -61,18 +62,16 @@ class AuthStepScaffold extends StatelessWidget {
                     AppLayoutTokens.pageMargin,
                     AppLayoutTokens.blockGap,
                   ),
-                  child: body,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      body,
+                      const SizedBox(height: AppLayoutTokens.blockGap),
+                      actions,
+                    ],
+                  ),
                 ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppLayoutTokens.pageMargin,
-                AppSpaceTokens.s12,
-                AppLayoutTokens.pageMargin,
-                0,
-              ),
-              child: actions,
             ),
           ],
         ),

@@ -4,7 +4,6 @@ import 'package:apparule/src/core/data/reference_repository.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/app_select.dart';
 import 'package:apparule/src/core/ui/toast.dart';
-import 'package:apparule/src/features/orders/presentation/pad/pad_page.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -78,6 +77,7 @@ class _CountryFieldState extends ConsumerState<CountryField> {
       final picked = await showAppSelectSheet<String>(
         context,
         title: context.l10n.requestCountry,
+        searchAbove: 0,
         selected: isoCountryCode(widget.controller.text, countries),
         options: <AppSelectOption<String>>[
           for (final country in countries)
@@ -117,21 +117,14 @@ class _CountryFieldState extends ConsumerState<CountryField> {
         final value = text.isEmpty
             ? null
             : countryByCode(countries, code)?.name ?? text;
-        return widget.pad
-            ? PadSelectField(
-                label: widget.label,
-                value: value,
-                hintText: context.l10n.editProfileCountryHint,
-                errorText: widget.errorText,
-                onPressed: () => unawaited(_pick()),
-              )
-            : AppSelectField(
-                label: widget.label,
-                value: value,
-                hintText: context.l10n.editProfileCountryHint,
-                errorText: widget.errorText,
-                onPressed: () => unawaited(_pick()),
-              );
+        return AppSelectField(
+          label: widget.label,
+          value: value,
+          hintText: context.l10n.editProfileCountryHint,
+          errorText: widget.errorText,
+          underline: widget.pad,
+          onPressed: () => unawaited(_pick()),
+        );
       },
     );
   }

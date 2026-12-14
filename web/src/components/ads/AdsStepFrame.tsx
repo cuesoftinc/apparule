@@ -3,12 +3,12 @@
 // One step of the new campaign: the header, the four progress bars, the
 // "Step n of 4" caption and the step's body, or the step's own loading,
 // failure and no-access message while the rate card is not ready.
+import { PageHeader } from "@/components/dashboard/page-scaffold";
 import clsx from "clsx";
 import { Megaphone } from "@/components/icons";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { useAdDraft } from "@/controllers/use-ad-draft";
-import { AdsPageHeader } from "./AdsPageHeader";
 import { AdsStateMessage } from "./AdsStateMessage";
 import { FormSkeleton } from "./AdsSkeleton";
 import { stepIndexFor } from "./NewCampaignShell";
@@ -103,12 +103,13 @@ export function AdsStepFrame({
 
   return (
     <div data-testid="ad-step" data-step={step.key} className="contents">
-      <AdsPageHeader
+      <PageHeader
         title={t("New Campaign")}
-        backHref={back}
-        backLabel={
-          index === 0 ? t("Back to campaigns") : t("Back to the last step")
-        }
+        back={{
+          href: back,
+          label:
+            index === 0 ? t("Back to campaigns") : t("Back to the last step"),
+        }}
         className="lg:col-span-2 lg:row-start-1"
       />
       <div className="flex min-w-0 flex-col md:mt-6 md:flex-1 lg:col-start-2 lg:row-start-2">

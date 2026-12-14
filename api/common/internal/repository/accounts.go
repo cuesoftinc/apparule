@@ -147,6 +147,7 @@ type SessionState struct {
 	Epoch           int64
 	Suspended       bool
 	DeletionPending bool
+	Revoked         bool // the token's own session was logged out (ReadSession only)
 }
 
 // GetSessionState reads the account's session epoch and suspension. A seeded
@@ -171,13 +172,14 @@ func scanSessionState(row pgx.Row) (SessionState, error) {
 
 // ReadSession is GetSessionState and LoadPrincipal in one round trip, for the check every request makes: the account's session
 // state and the principal it signs in as; ErrNotFound when the account is gone.
-func ReadSession(ctx context.Context, db *DB, accountID string) (SessionState, *Principal, error) {
+func ReadSession(ctx context.Context, db *DB, accountID, jti string) (SessionState, *Principal, error) {
 	var state SessionState
 	var p *Principal
 	err := db.AsSystemPipelined(ctx, func(b *pgx.Batch) {
 		b.Queue(sessionStateSQL, accountID)
 		b.Queue(principalSQL, accountID)
 		b.Queue(rolesSQL, accountID)
+		b.Queue(`SELECT EXISTS (SELECT 1 FROM revoked_session WHERE jti = $1)`, jti)
 	}, func(br pgx.BatchResults) (err error) {
 		if state, err = scanSessionState(br.QueryRow()); err != nil {
 			return err
@@ -189,8 +191,10 @@ func ReadSession(ctx context.Context, db *DB, accountID string) (SessionState, *
 		if err != nil {
 			return err
 		}
-		p.Roles, err = scanIDs(rows)
-		return err
+		if p.Roles, err = scanIDs(rows); err != nil {
+			return err
+		}
+		return translate(br.QueryRow().Scan(&state.Revoked))
 	})
 	return state, p, err
 }
@@ -198,6 +202,23 @@ func ReadSession(ctx context.Context, db *DB, accountID string) (SessionState, *
 // BumpSessionEpoch invalidates every session token issued for the account.
 func BumpSessionEpoch(ctx context.Context, tx pgx.Tx, accountID string) error {
 	_, err := tx.Exec(ctx, `UPDATE account SET session_epoch = session_epoch + 1 WHERE id = $1`, accountID)
+	return translate(err)
+}
+
+// SessionTokenRevoked reports whether the token id was logged out.
+func SessionTokenRevoked(ctx context.Context, tx pgx.Tx, jti string) (bool, error) {
+	var gone bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM revoked_session WHERE jti = $1)`, jti).Scan(&gone)
+	return gone, translate(err)
+}
+
+// RevokeSessionToken ends one session: the token id is refused until the token
+// can no longer parse (expires is its expiry plus the parser's leeway). Lapsed rows are dropped on the way.
+func RevokeSessionToken(ctx context.Context, tx pgx.Tx, jti string, expires, now time.Time) error {
+	if _, err := tx.Exec(ctx, `DELETE FROM revoked_session WHERE expires_at < $1`, now); err != nil {
+		return translate(err)
+	}
+	_, err := tx.Exec(ctx, `INSERT INTO revoked_session (jti, expires_at) VALUES ($1, $2) ON CONFLICT DO NOTHING`, jti, expires)
 	return translate(err)
 }
 
@@ -387,7 +408,7 @@ func ReadAccount(ctx context.Context, db *DB, accountID string) (*model.Account,
 const accountSQL = `SELECT a.id, coalesce(a.google_sub, ''), coalesce(a.email, ''), a.username, coalesce(d.display_name, a.display_name), a.avatar_url,
 			a.profile_location, a.deletion_state, a.is_staff, c.measurement_template, a.notification_prefs, a.created_at,
 			d.id, d.kyc_state, a.apple_sub IS NOT NULL, a.age_band, coalesce(d.bio, a.bio), a.privacy_prefs,
-			CASE WHEN a.messaging_restricted_until > now() THEN a.messaging_restricted_until END, a.review_account, coalesce(a.body_choice, c.measurement_template, 'neutral'), a.body_choice IS NOT NULL, a.language
+			CASE WHEN a.messaging_restricted_until > now() THEN a.messaging_restricted_until END, a.review_account, coalesce(a.body_choice, c.measurement_template, 'neutral'), a.body_choice IS NOT NULL, a.language, a.measurement_unit
 		FROM account a
 		JOIN customer c ON c.account_id = a.id AND c.kind = 'self'
 		LEFT JOIN designer_profile d ON d.account_id = a.id AND d.kind = 'designer'
@@ -405,7 +426,7 @@ func scanAccount(row pgx.Row) (*readAccount, error) {
 	var kyc *string
 	var hasApple, review bool
 	err := row.Scan(&a.ID, &a.GoogleSub, &a.Email, &a.Username, &a.DisplayName, &a.AvatarURL, &location, &a.DeletionState,
-		&a.IsStaff, &a.MeasurementTemplate, &prefs, &a.CreatedAt, &a.designerID, &kyc, &hasApple, &a.AgeBand, &a.Bio, &privacy, &a.MessagingRestrictedUntil, &review, &a.BodyChoice, &a.BodyChosen, &a.Language)
+		&a.IsStaff, &a.MeasurementTemplate, &prefs, &a.CreatedAt, &a.designerID, &kyc, &hasApple, &a.AgeBand, &a.Bio, &privacy, &a.MessagingRestrictedUntil, &review, &a.BodyChoice, &a.BodyChosen, &a.Language, &a.MeasurementUnit)
 	if err != nil {
 		return nil, translate(err)
 	}
@@ -456,6 +477,9 @@ func parentConsentOf(ctx context.Context, tx pgx.Tx, accountID string) (*model.P
 	if req.ParentEmail != "" {
 		// Blank once forgotten (ForgetConsentAddresses): nothing to show.
 		out.ParentEmail = &req.ParentEmail
+	}
+	if req.ParentName != "" {
+		out.ParentName = &req.ParentName
 	}
 	if declined, err := DeclinedConsentEmail(ctx, tx, accountID); err != nil {
 		return nil, err
@@ -596,6 +620,7 @@ type AccountPatch struct {
 	MeasurementTemplate *string
 	BodyChoice          *string
 	Language            *string
+	MeasurementUnit     *string
 	// AvatarKey is the stored photo's object key; a pointer to nil clears it.
 	AvatarKey **string
 }
@@ -654,6 +679,11 @@ func UpdateAccount(ctx context.Context, tx pgx.Tx, accountID string, p AccountPa
 	}
 	if p.Language != nil {
 		if _, err := tx.Exec(ctx, `UPDATE account SET language = $2 WHERE id = $1`, accountID, *p.Language); err != nil {
+			return err
+		}
+	}
+	if p.MeasurementUnit != nil {
+		if _, err := tx.Exec(ctx, `UPDATE account SET measurement_unit = $2 WHERE id = $1`, accountID, *p.MeasurementUnit); err != nil {
 			return err
 		}
 	}
@@ -774,6 +804,20 @@ func SetDeviceToken(ctx context.Context, tx pgx.Tx, accountID, token, platform s
 func DeleteDeviceToken(ctx context.Context, tx pgx.Tx, accountID, token string) error {
 	_, err := tx.Exec(ctx, `DELETE FROM device_token WHERE token = $1 AND account_id = $2`, token, accountID)
 	return err
+}
+
+// DeleteDeviceTokens drops every push token of the account.
+func DeleteDeviceTokens(ctx context.Context, tx pgx.Tx, accountID string) error {
+	_, err := tx.Exec(ctx, `DELETE FROM device_token WHERE account_id = $1`, accountID)
+	return err
+}
+
+// PruneDeviceTokens drops tokens their phone has not registered for olderThan:
+// the app registers at every launch, so a silent token belongs to a phone
+// that was reset, reinstalled or left behind, and FCM refuses it.
+func PruneDeviceTokens(ctx context.Context, tx pgx.Tx, olderThan time.Duration) (int64, error) {
+	tag, err := tx.Exec(ctx, `DELETE FROM device_token WHERE updated_at < now() - make_interval(secs => $1)`, olderThan.Seconds())
+	return tag.RowsAffected(), err
 }
 
 func DeviceTokens(ctx context.Context, tx pgx.Tx, accountID string) ([]string, error) {
