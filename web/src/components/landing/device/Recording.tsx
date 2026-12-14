@@ -15,6 +15,7 @@ import clsx from "clsx";
 import {
   CLIP_THEMES,
   clipFile,
+  posterSrcSet,
   type Clip,
   type ClipId,
 } from "../landing-clips";
@@ -345,6 +346,8 @@ export function Recording({
             // eslint-disable-next-line @next/next/no-img-element -- A1's still, a static file
             <img
               src={clipFile(clip.id, theme, "last")}
+              srcSet={posterSrcSet(clip.id, theme, "last")}
+              sizes={sizes}
               width={POSTER.width}
               height={POSTER.height}
               alt={clip.alt}
@@ -360,6 +363,8 @@ export function Recording({
               {/* eslint-disable @next/next/no-img-element -- the clip's own first and last frames, static files */}
               <img
                 src={clipFile(clip.id, theme, "first")}
+                srcSet={posterSrcSet(clip.id, theme, "first")}
+                sizes={sizes}
                 width={POSTER.width}
                 height={POSTER.height}
                 alt=""
@@ -371,6 +376,8 @@ export function Recording({
               />
               <img
                 src={clipFile(clip.id, theme, "last")}
+                srcSet={posterSrcSet(clip.id, theme, "last")}
+                sizes={sizes}
                 width={POSTER.width}
                 height={POSTER.height}
                 alt=""

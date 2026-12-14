@@ -21,11 +21,12 @@ let accountSync: Promise<void> | null = null;
 
 /**
  * The account holds the pick: a saved unit replaces the browser's copy, and a
- * pick made before it was saved goes up once. Runs once per page load.
+ * pick made before it was saved goes up once. Runs once per page load. It
+ * asks as a probe, so a visitor with no session gets no failed request.
  */
 function syncWithAccount(): Promise<void> {
   accountSync ??= Promise.resolve()
-    .then(() => accountRepo.me())
+    .then(() => accountRepo.restore())
     .then((account) => {
       const saved = account.measurement_unit;
       if (saved === "cm" || saved === "in") {

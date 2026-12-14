@@ -2,6 +2,7 @@ import 'dart:async' show Completer;
 import 'dart:math';
 
 import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/sample/sample_world.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
@@ -101,7 +102,10 @@ class ReelRepositoryFake implements ReelRepository {
   }
 
   @override
-  Future<Reel> reel(String id) async => _reels.firstWhere((r) => r.id == id);
+  Future<Reel> reel(String id) async => _reels.firstWhere(
+    (r) => r.id == id,
+    orElse: () => throw NotFoundError('No Reel $id'),
+  );
 
   Reel _replace(String id, Reel Function(Reel r) change) {
     final i = _reels.indexWhere((r) => r.id == id);

@@ -2,6 +2,8 @@ import 'dart:async' show Timer, unawaited;
 import 'dart:math' as math;
 
 import 'package:apparule/src/core/async/run_action.dart';
+import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/paging/paged_notifier.dart';
 import 'package:apparule/src/core/paging/paged_state.dart';
@@ -15,6 +17,7 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/confirm_sheet.dart';
+import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/feed_tabs.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
@@ -518,7 +521,15 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     // It plays whatever the feed does: an empty, failed or still loading
     // list never covers it with Empty, Error or the skeleton.
     final rest = listed.value ?? const <Reel>[];
-    final feed = lead != null
+    // A linked Reel that does not exist, or the viewer may not see, is Not
+    // Found as a post or a profile is, never the feed's own empty state.
+    final missing = switch (first) {
+      AsyncError(:final error) => isNotFound(error) || isNoAccess(error),
+      _ => false,
+    };
+    final feed = missing
+        ? const AsyncData<List<Reel>>(<Reel>[])
+        : lead != null
         ? AsyncData<List<Reel>>(<Reel>[
             lead,
             for (final r in rest)
@@ -535,6 +546,16 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
       fit: StackFit.expand,
       children: <Widget>[
         switch (feed) {
+          _ when missing => onDark(
+            Builder(
+              builder: (context) => Center(
+                child: NotFoundState(
+                  kind: EmptyStateKind.postUnavailable,
+                  onBack: () => const HomeRoute().go(context),
+                ),
+              ),
+            ),
+          ),
           AsyncValue(:final value?) when value.isEmpty => onDark(
             Builder(
               builder: (context) =>
@@ -563,7 +584,11 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
             ),
             child: SafeArea(
               bottom: false,
-              child: onDark(Builder(builder: _header)),
+              child: onDark(
+                Builder(
+                  builder: (context) => _header(context, tabs: !missing),
+                ),
+              ),
             ),
           ),
         ),
@@ -796,7 +821,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     );
   }
 
-  Widget _header(BuildContext context) {
+  Widget _header(BuildContext context, {bool tabs = true}) {
     final l10n = context.l10n;
     final ink = context.appColors.textOnMedia;
     return AppHeader(
@@ -819,14 +844,16 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
               semanticLabel: l10n.homeCreateLabel,
               onPressed: () => unawaited(showCreateChooser(context)),
             ),
-      center: AppFeedTabs<ReelsTab>(
-        tabs: <(ReelsTab, String)>[
-          (ReelsTab.reels, l10n.reelsTabReels),
-          (ReelsTab.following, l10n.reelsTabFollowing),
-        ],
-        selected: _tab,
-        onChanged: _select,
-      ),
+      center: !tabs
+          ? null
+          : AppFeedTabs<ReelsTab>(
+              tabs: <(ReelsTab, String)>[
+                (ReelsTab.reels, l10n.reelsTabReels),
+                (ReelsTab.following, l10n.reelsTabFollowing),
+              ],
+              selected: _tab,
+              onChanged: _select,
+            ),
     );
   }
 

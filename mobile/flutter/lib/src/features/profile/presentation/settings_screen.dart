@@ -292,9 +292,11 @@ class _SettingsBody extends ConsumerWidget {
               icon: AppIcons.sparkles,
               title: l10n.settingsDesignerActive,
               // Blank until the status is known: a guess ("pending") would
-              // flip to the real line a moment later.
+              // flip to the real line a moment later. The blank keeps the
+              // line's height (words undrawn), so the list does not shift.
+              detailHidden: status == null,
               detail: status == null
-                  ? null
+                  ? l10n.settingsPayoutPendingMeta
                   : switch (status.payoutAccount?.kycState) {
                       KycState.verified => l10n.settingsPayoutVerifiedMeta,
                       KycState.lapsed => l10n.settingsPayoutLapsedMeta,

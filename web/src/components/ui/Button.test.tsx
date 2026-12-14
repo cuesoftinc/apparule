@@ -4,6 +4,17 @@ import userEvent from "@testing-library/user-event";
 import { Button } from "./Button";
 
 describe("Button (§8.2)", () => {
+  it.each([
+    "primary",
+    "secondary",
+    "tonal",
+    "destructive",
+    "quietDanger",
+  ] as const)("%s changes on hover", (kind) => {
+    render(<Button kind={kind}>Go</Button>);
+    expect(screen.getByRole("button").className).toMatch(/hover:/);
+  });
+
   it("quiet-danger is the danger-ladder row rung: quiet chrome + error label", () => {
     render(<Button kind="quietDanger">Delete all</Button>);
     const button = screen.getByRole("button");

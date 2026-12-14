@@ -289,4 +289,18 @@ void main() {
       expect(find.byType(ReelPlayerSkeleton), findsNothing);
     });
   }
+
+  testWidgets('a linked Reel that does not exist is Not Found, not No Reels', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      ReelRepositoryFake(),
+      initialReelId: 'no-such-reel',
+    );
+
+    expect(find.text('This post isn’t available'), findsOneWidget);
+    expect(find.text('Back to Home'), findsOneWidget);
+    expect(find.text('No Reels yet'), findsNothing);
+  });
 }

@@ -64,7 +64,10 @@ describe("/p/{id} metadata", () => {
   it("a post that cannot be read leaves the plain title and no preview of it", async () => {
     repoGet.mockResolvedValue(null);
     const m = await generateMetadata(params("gone"));
-    expect(m).toEqual({ title: "Post — Apparule" });
+    expect(m).toEqual({
+      title: "Post — Apparule",
+      robots: { index: false, follow: false },
+    });
   });
 
   it("renders the permalink body for the id", async () => {

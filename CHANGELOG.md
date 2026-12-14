@@ -17,6 +17,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- A reel link that does not exist now shows Not Found on iPhone and Android instead of "No Reels yet".
+- On iPad, Reset View no longer covers the 3D body's head, the Waist and Hips readouts have room, the profile fills the page, and the page beside the rail has no white strip.
+- The Settings payout line keeps its space while it loads, so the list no longer shifts.
+- Search fields on the web show a focus ring, and danger buttons change on hover.
+- Missing pages are kept out of search results, and signed-out visitors no longer trigger a failed request on shared posts.
+- The landing page sends phones smaller pictures.
 - iPad no longer freezes after you discard a comment, and Discard works on the first tap on iPhone.
 - iPad body rings and labels sit at the right heights, and the Your 3D Body lines wait for the body to load.
 - The iPhone tab bar keeps its glass pill, and the Settings payout line no longer flickers.
