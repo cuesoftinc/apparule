@@ -157,6 +157,28 @@ func TestSecuritySuggestedDesignersExcludeUnbanded(t *testing.T) {
 	}
 }
 
+// A designer who asked to be deleted leaves the designer lists at once, as her profile does.
+func TestDesignerListsHideDeletionPending(t *testing.T) {
+	g := glueSetup(t)
+	viewer := g.person(t, "viewer")
+	staying := g.maker(t, "stayingd")
+	leaving := g.maker(t, "leavingd")
+	g.exec(t, `UPDATE account SET deletion_state = 'deletion_pending', deletion_requested_at = now() WHERE id = $1`, leaving.AccountID)
+	for _, path := range []string{"/designers/suggested", "/designers?q=ingd"} {
+		st, out := g.call(t, viewer, "GET", path, nil)
+		if st != 200 {
+			t.Fatalf("%s: %d %v", path, st, out)
+		}
+		got := map[string]bool{}
+		for _, it := range glueItems(t, out) {
+			got[it["username"].(string)] = true
+		}
+		if !got[staying.Username] || got[leaving.Username] {
+			t.Fatalf("%s %v: want the staying designer only", path, got)
+		}
+	}
+}
+
 // Finding 17: a public profile shows a city for an adult designer, nothing for
 // anyone else, and the full location only to its owner.
 func TestSecurityProfileLocation(t *testing.T) {
