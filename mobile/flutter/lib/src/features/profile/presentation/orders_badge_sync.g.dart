@@ -65,7 +65,7 @@ final class OrdersBadgeSyncProvider
   }
 }
 
-String _$ordersBadgeSyncHash() => r'c68c3142e9331cd37f7f51d7b09c15c007f241be';
+String _$ordersBadgeSyncHash() => r'50fb4a90b2a3e77c2a60419a44cedb426343714b';
 
 /// MI-16 (D22): the Orders-tab badge clears on TAB VISIT, not only when
 /// C10 marks everything read — web DashboardShell parity (it marks
