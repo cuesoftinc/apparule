@@ -243,6 +243,10 @@ class _YourBodyStageState extends State<YourBodyStage> with ViewerLoadWatch {
   /// The Figma leaders, or lines that start on the rings of the rendered view
   /// when it says where they are (a live model is drawn by its own camera).
   List<List<Offset>> _leaders(_StageSpec spec) {
+    // Nothing to lead to while the live body is still loading.
+    if (widget.body.modelUrl != null && !_liveLoaded && !_liveFailed) {
+      return const <List<Offset>>[];
+    }
     final anchors = _anchors(_angle);
     if (anchors == null || (widget.body.modelUrl != null && !_liveFailed)) {
       return spec.leaders;
