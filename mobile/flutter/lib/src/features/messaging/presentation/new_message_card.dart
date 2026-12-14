@@ -259,7 +259,10 @@ class _PeopleCardState extends ConsumerState<PeopleCard> {
         for (final p in _selected)
           RecipientChip(
             name: p.displayName,
-            image: seedMediaImageOrNull(p.avatarAsset),
+            image: seedMediaImageOrNull(
+              p.avatarAsset,
+              width: ImageWidth.avatar,
+            ),
             removeLabel: l10n.newMessageRemove,
             onRemove: () => _toggle(p),
           ),
@@ -419,7 +422,10 @@ class _PeopleCardState extends ConsumerState<PeopleCard> {
                     : (p.city.isEmpty
                           ? '@${p.username}'
                           : l10n.newMessagePerson(p.username, p.city)),
-                image: seedMediaImageOrNull(p.avatarAsset),
+                image: seedMediaImageOrNull(
+                  p.avatarAsset,
+                  width: ImageWidth.avatar,
+                ),
                 onPressed: () => _toggle(p),
               ),
         ],

@@ -169,7 +169,10 @@ class AppShellRoute extends StatefulShellRouteData {
         return AppShell(
           navigationShell: navigationShell,
           tabs: ref.watch(shellTabsProvider),
-          youImage: seedMediaImageOrNull(viewer?.avatarUrl),
+          youImage: seedMediaImageOrNull(
+            viewer?.avatarUrl,
+            width: ImageWidth.avatar,
+          ),
           youName: viewer?.displayName,
         );
       },

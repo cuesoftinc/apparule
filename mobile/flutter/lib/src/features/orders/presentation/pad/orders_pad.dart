@@ -401,7 +401,7 @@ class PadOrderCard extends StatelessWidget {
       ),
       image: order.post.thumbUrl.trim().isEmpty
           ? null
-          : seedMediaImage(order.post.thumbUrl),
+          : seedMediaImage(order.post.thumbUrl, width: ImageWidth.thumb),
       selected: selected,
       onPressed: onPressed,
       semanticLabel: '${order.orderNumber} ${order.post.caption}',

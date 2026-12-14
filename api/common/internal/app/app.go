@@ -65,6 +65,9 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 		services.HLS = &hls.Gateway{Store: store, APIURL: pb.APIURL, Secret: []byte(cfg.Auth.JWTSecret), TTL: 15 * time.Minute,
 			CDN: storage.CDN{Host: pb.CDNHost, KeyName: pb.CDNKeyName, Key: pb.CDNKey}}
 	}
+	if pb := cfg.Playback; pb.CDNImages {
+		services.ImageCDN = storage.CDN{Host: pb.CDNHost, KeyName: pb.CDNKeyName, Key: pb.CDNKey}
+	}
 	if pings := realtime.New(cfg.Redis); pings != nil {
 		services.Pings = pings
 	}

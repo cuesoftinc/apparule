@@ -181,7 +181,7 @@ void main() {
 
     expect(crop.images, hasLength(1));
     expect(
-      crop.images.single,
+      _source(crop.images.single),
       isA<AssetImage>().having(
         (i) => i.assetName,
         'asset',
@@ -193,7 +193,7 @@ void main() {
     expect((await repository.me())!.avatarUrl, '/tmp/cropped-avatar.jpg');
     // The avatar shows the saved photo, and the account every other screen
     // reads is the new one.
-    expect(avatar(tester).image, isA<FileImage>());
+    expect(_source(avatar(tester).image), isA<FileImage>());
     final container = ProviderScope.containerOf(
       tester.element(find.byType(EditProfileScreen)),
     );
@@ -217,7 +217,7 @@ void main() {
     await choose(tester, 'Take Photo');
 
     expect(
-      (crop.images.single as AssetImage).assetName,
+      (_source(crop.images.single)! as AssetImage).assetName,
       'assets/seed/dev/social/looks/ytc-varsity.jpg',
     );
     expect(repository.uploads, hasLength(1));
@@ -284,7 +284,7 @@ void main() {
     expect(find.text('Uploading photo…'), findsOneWidget);
     expect(find.byType(SkeletonFill), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
-    expect(avatar(tester).image, isA<FileImage>());
+    expect(_source(avatar(tester).image), isA<FileImage>());
     expect(changePhotoEnabled(tester), isFalse);
 
     repository.gate!.complete();
@@ -447,3 +447,7 @@ void main() {
     expect(find.text('Profile photo updated'), findsOneWidget);
   });
 }
+
+/// The picture behind its decode size (every picture is a ResizeImage).
+ImageProvider<Object>? _source(ImageProvider<Object>? image) =>
+    image is ResizeImage ? image.imageProvider : image;

@@ -56,7 +56,13 @@ class ProfileTileData {
 ProfileTileData _postTile(Post post, {bool reposted = false}) =>
     ProfileTileData(
       id: post.id,
-      image: post.media.isEmpty ? null : seedMediaImage(post.media.first.url),
+      image: post.media.isEmpty
+          ? null
+          : seedMediaImage(
+              post.media.first.url,
+              width: ImageWidth.tile,
+              rungs: post.media.first.rungs,
+            ),
       label: post.media.isEmpty ? post.caption : post.media.first.altText,
       reposted: reposted,
       turnaroundDays: post.turnaroundDays,
@@ -121,7 +127,10 @@ class ProfileTilesNotifier extends PagedNotifier<ProfileTileData> {
           for (final reel in page.items)
             ProfileTileData(
               id: reel.id,
-              image: seedMediaImageOrNull(reel.posterAsset),
+              image: seedMediaImageOrNull(
+                reel.posterAsset,
+                width: ImageWidth.tile,
+              ),
               label: reel.caption,
               reel: true,
               views: formatCount(reel.views),
@@ -270,7 +279,9 @@ class ProfileTabSliver extends ConsumerWidget {
           ) {
             final item = value.items[index];
             return ReelGridTile(
-              image: item.imageUrl.isEmpty ? null : NetworkImage(item.imageUrl),
+              image: item.imageUrl.isEmpty
+                  ? null
+                  : seedMediaImage(item.imageUrl, width: ImageWidth.tile),
               semanticLabel: item.name,
               kind: ReelGridKind.post,
               onPressed: () => unawaited(

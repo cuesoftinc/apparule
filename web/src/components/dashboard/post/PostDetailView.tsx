@@ -19,7 +19,7 @@ import { useRouter } from "next/navigation";
 import { ShareSheet } from "../feed/ShareSheet";
 import { useCreateConversation } from "@/controllers/use-create-conversation";
 import clsx from "clsx";
-import Image from "next/image";
+import { Picture } from "@/components/ui/Picture";
 import Link from "next/link";
 import {
   Check,
@@ -202,8 +202,9 @@ function MediaPane({
           capped ? MEDIA_CAP[variant] : "md:max-h-full",
         )}
       >
-        <Image
+        <Picture
           src={media[index]?.url ?? ""}
+          variants={media[index]?.variants}
           alt={media[index]?.alt_text ?? ""}
           fill
           priority

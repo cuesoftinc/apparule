@@ -12,6 +12,7 @@ import {
   RefreshCw,
 } from "@/components/icons";
 import Image from "next/image";
+import { Picture } from "@/components/ui/Picture";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
@@ -157,8 +158,9 @@ function LookDialog({
               </span>
               {row.post?.media[0] ? (
                 <span className="relative size-10 shrink-0 overflow-hidden rounded-card bg-raised">
-                  <Image
+                  <Picture
                     src={row.post.media[0].url}
+                    variants={row.post.media[0].variants}
                     alt=""
                     fill
                     sizes="40px"

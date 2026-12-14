@@ -26,7 +26,10 @@ class DesignerRow extends ConsumerWidget {
     final follows =
         ref.watch(followGraphControllerProvider)[designer.username] ??
         designer.viewerFollows;
-    final image = seedMediaImageOrNull(designer.avatarUrl);
+    final image = seedMediaImageOrNull(
+      designer.avatarUrl,
+      width: ImageWidth.avatar,
+    );
     return PersonRow(
       name: designer.displayName,
       meta: designer.locality,

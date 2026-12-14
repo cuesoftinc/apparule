@@ -72,7 +72,10 @@ class _PortfolioViewerState extends State<PortfolioViewer> {
               image: true,
               label: pictures[index].title,
               child: AppPhoto(
-                image: seedMediaImageOrNull(pictures[index].imageUrl),
+                image: seedMediaImageOrNull(
+                  pictures[index].imageUrl,
+                  width: ImageWidth.screen,
+                ),
                 fit: BoxFit.contain,
               ),
             ),

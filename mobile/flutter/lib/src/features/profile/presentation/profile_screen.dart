@@ -393,7 +393,7 @@ Widget _ownHeader(
     kind: ProfileHeaderKind.own,
     layout: layout,
     name: profile.displayName,
-    image: seedMediaImageOrNull(profile.avatarUrl),
+    image: seedMediaImageOrNull(profile.avatarUrl, width: ImageWidth.avatar),
     bio: profile.bio,
     stats: <ProfileStat>[
       ProfileStat(

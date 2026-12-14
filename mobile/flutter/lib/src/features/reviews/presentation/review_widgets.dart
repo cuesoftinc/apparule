@@ -187,7 +187,10 @@ class ReviewCard extends StatelessWidget {
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(context.appRadii.md),
                     child: Image(
-                      image: seedMediaImage(review.photos[index].url),
+                      image: seedMediaImage(
+                        review.photos[index].url,
+                        width: ImageWidth.tile,
+                      ),
                       width: 80,
                       height: 80,
                       fit: BoxFit.cover,

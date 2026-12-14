@@ -17,6 +17,7 @@ import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/text_field.dart' show kFieldMinHeight;
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
+import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/event_calendar.dart';
@@ -152,7 +153,7 @@ class _EventAttendeesScreenState extends ConsumerState<EventAttendeesScreen> {
         if (g.city.isNotEmpty) g.city,
         if (g.isDesigner) l10n.attendeesDesigner else l10n.attendeesShopper,
       ].join(' · '),
-      image: livePicture(g.avatarAsset),
+      image: livePicture(g.avatarAsset, width: ImageWidth.avatar),
       followLabel: l10n.eventFollow,
       followingLabel: l10n.eventFollowing,
       following: g.isDesigner && !guestView

@@ -429,7 +429,10 @@ class _ReelCommentsSheetState extends ConsumerState<ReelCommentsSheet> {
         return CommentRow(
           key: ValueKey<String>(comment.id),
           name: username,
-          image: seedMediaImageOrNull(comment.author.avatarUrl),
+          image: seedMediaImageOrNull(
+            comment.author.avatarUrl,
+            width: ImageWidth.avatar,
+          ),
           text: comment.body,
           age: formatAgo(comment.createdAt, now: widget.now),
           surface: CommentSurface.reels,

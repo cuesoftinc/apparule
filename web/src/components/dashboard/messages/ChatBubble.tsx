@@ -160,6 +160,10 @@ export function PhotoGrid({
           <img
             src={photo.url}
             alt=""
+            width={224}
+            height={224}
+            loading="lazy"
+            decoding="async"
             className="absolute inset-0 size-full object-cover"
           />
           {extra > 0 && i === shown.length - 1 ? (

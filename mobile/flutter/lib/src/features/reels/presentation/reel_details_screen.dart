@@ -257,7 +257,9 @@ class _ReelDetailsState extends ConsumerState<_ReelDetails> {
     }
 
     final options = looks.value ?? const <Post>[];
-    final image = draft.poster == null ? null : seedMediaImage(draft.poster!);
+    final image = draft.poster == null
+        ? null
+        : seedMediaImage(draft.poster!, width: ImageWidth.card);
     final frames = <ImageProvider<Object>?>[for (var i = 0; i < 8; i++) image];
     final covers = <ImageProvider<Object>?>[
       for (var i = 0; i < ReelDraft.coverFrames; i++) image,

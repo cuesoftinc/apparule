@@ -817,7 +817,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen>
                   ClipPreview(path: _path!)
                 else
                   Image(
-                    image: seedMediaImage(_path!),
+                    image: seedMediaImage(_path!, width: ImageWidth.screen),
                     fit: BoxFit.cover,
                     frameBuilder: (context, child, frame, sync) =>
                         frame == null && !sync
@@ -1018,7 +1018,10 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen>
                   Positioned.fill(
                     child: BlurredBackdrop(
                       child: Image(
-                        image: seedMediaImage(_poster ?? _path!),
+                        image: seedMediaImage(
+                          _poster ?? _path!,
+                          width: ImageWidth.screen,
+                        ),
                         fit: BoxFit.cover,
                         excludeFromSemantics: true,
                       ),
@@ -1035,7 +1038,10 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen>
                           ClipPreview(path: _path!)
                         else
                           Image(
-                            image: seedMediaImage(_path!),
+                            image: seedMediaImage(
+                              _path!,
+                              width: ImageWidth.screen,
+                            ),
                             fit: BoxFit.cover,
                             frameBuilder: (context, child, frame, sync) =>
                                 frame == null && !sync
@@ -1249,7 +1255,9 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen>
       );
     }
     final clipOnly = isVideoPath(_path!) && _poster == null;
-    final image = clipOnly ? null : seedMediaImage(_poster ?? _path!);
+    final image = clipOnly
+        ? null
+        : seedMediaImage(_poster ?? _path!, width: ImageWidth.screen);
     final action = Button(
       label: failed ? l10n.homeTryAgain : l10n.storyPostDone,
       kind: failed ? ButtonKind.primary : ButtonKind.secondary,

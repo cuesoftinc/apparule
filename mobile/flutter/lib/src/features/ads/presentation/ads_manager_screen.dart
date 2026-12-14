@@ -385,6 +385,7 @@ class _Body extends ConsumerWidget {
         image: seedMediaImageOrNull(
           c.mediaUrl ??
               (c.creative.mediaAsset.isEmpty ? null : c.creative.mediaAsset),
+          width: ImageWidth.thumb,
         ),
         onPressed: () {
           final opener = onOpen;

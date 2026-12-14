@@ -246,11 +246,14 @@ type Storage struct {
 
 // Playback: API_PUBLIC_URL (https://api.apparule.com) turns on API-served playlists; CDN_HOST, CDN_KEY_NAME and
 // CDN_SIGNING_KEY (base64url, 128 bit) then sign their segments for Cloud CDN, else the store signs each one.
+// CDN_IMAGES=true also serves pictures under media/ from that CDN (one prefix signature per picture and its
+// ladder); set it only once the CDN may fill from media/ (cuesoft-iac), else pictures take the store's URLs.
 type Playback struct {
 	APIURL     string
 	CDNHost    string
 	CDNKeyName string
 	CDNKey     []byte
+	CDNImages  bool
 }
 
 type Ticket struct {
@@ -870,6 +873,7 @@ func playbackFromEnv() Playback {
 		APIURL:     strings.TrimRight(strings.TrimSpace(os.Getenv("API_PUBLIC_URL")), "/"),
 		CDNHost:    strings.TrimSpace(os.Getenv("CDN_HOST")),
 		CDNKeyName: strings.TrimSpace(os.Getenv("CDN_KEY_NAME")),
+		CDNImages:  strings.EqualFold(strings.TrimSpace(os.Getenv("CDN_IMAGES")), "true"),
 	}
 	if raw := strings.TrimSpace(os.Getenv("CDN_SIGNING_KEY")); raw != "" {
 		key, err := base64.URLEncoding.DecodeString(raw)

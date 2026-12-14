@@ -613,17 +613,22 @@ func (s *Sweeper) deleteOrphans(ctx context.Context, now time.Time, orphans *obj
 		for len(old) > 0 {
 			chunk := old[:min(len(old), 500)]
 			old = old[len(chunk):]
+			// A ladder copy (<stem>.w640.webp) has no row of its own: it is held
+			// while its master is, and goes with the master's deletion.
 			keys := make([]string, len(chunk))
 			for i, o := range chunk {
 				keys[i] = o.Key
+				if master, ok := storage.MasterOf(o.Key); ok {
+					keys[i] = master
+				}
 			}
 			held, err := s.heldKeys(ctx, keys)
 			if err != nil {
 				slog.Warn("orphan check failed; next run retries", "error", err)
 				return checksFailed + 1
 			}
-			for _, o := range chunk {
-				if !held[o.Key] {
+			for i, o := range chunk {
+				if !held[keys[i]] {
 					orphans.delete(ctx, s.Store, o.Key, o.Created)
 				}
 			}

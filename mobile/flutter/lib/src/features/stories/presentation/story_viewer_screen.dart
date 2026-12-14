@@ -303,7 +303,7 @@ class _Neighbour extends ConsumerWidget {
                 ColoredBox(color: context.appColors.bgSurface),
                 if (peek != null)
                   Image(
-                    image: seedMediaImage(peek),
+                    image: seedMediaImage(peek, width: ImageWidth.screen),
                     fit: BoxFit.cover,
                     excludeFromSemantics: true,
                   ),
