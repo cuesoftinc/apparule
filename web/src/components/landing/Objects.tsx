@@ -105,6 +105,13 @@ function ObjectPicture({
   );
 }
 
+/** The `sizes` of an object: its CSS width on a phone, a tablet and from 1264, as motion.css picks them. */
+function objectSizes(item: Placement): string {
+  const tablet = item.onTablet?.width ?? item.width;
+  const phone = item.onPhone ? (item.onPhone.width ?? item.width) : tablet;
+  return `(max-width: 743px) ${phone}, (max-width: 1263px) ${tablet}, ${item.width}`;
+}
+
 export function Objects({
   items,
   topFade = true,
@@ -181,7 +188,7 @@ export function Objects({
                   kind={item.kind}
                   width={width}
                   height={height}
-                  sizes={item.width}
+                  sizes={objectSizes(item)}
                 />
               </div>
             </Parallax>

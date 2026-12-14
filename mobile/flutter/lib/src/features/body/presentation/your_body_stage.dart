@@ -296,16 +296,6 @@ class _YourBodyStageState extends State<YourBodyStage> with ViewerLoadWatch {
             ),
           ),
           if (!_liveLoaded) const BodyFigureSkeleton(),
-          if (_liveLoaded)
-            PositionedDirectional(
-              // Below the head, in the empty corner beside the feet.
-              bottom: AppSpaceTokens.s8,
-              start: AppSpaceTokens.s8,
-              child: AppChip(
-                label: l10n.yourBodyResetView,
-                onPressed: _resetView,
-              ),
-            ),
         ],
       ),
     );
@@ -390,6 +380,17 @@ class _YourBodyStageState extends State<YourBodyStage> with ViewerLoadWatch {
               child: AppStat(
                 label: _regionLabel(context, readouts[i].region),
                 value: formatCm(readouts[i].cm),
+              ),
+            ),
+          // Over the head the chip would hide the model, so it sits in the
+          // top row, left of the preview tag, clear of the figure.
+          if (widget.body.modelUrl != null && !_liveFailed && _liveLoaded)
+            PositionedDirectional(
+              start: spec.figure.left,
+              top: AppSpaceTokens.s8,
+              child: AppChip(
+                label: l10n.yourBodyResetView,
+                onPressed: _resetView,
               ),
             ),
           PositionedDirectional(
