@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Designers must be 18 or over: accounts aged 13 to 17 keep the customer, model and creator roles but cannot become a designer or add a payout account.
+
 ### Fixed
 
 - The sandbox seed runs against staging.apparule.com again; its guard now refuses only the production hosts.

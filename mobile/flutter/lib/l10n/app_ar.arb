@@ -798,6 +798,8 @@
   "payoutIntro": "تُدفع الطلبات إلى هذا الحساب. نتحقق منه مع مصرفك عبر Paystack.",
   "payoutBankLabel": "المصرف",
   "payoutBankHint": "اختر مصرفك",
+  "designerMinorTitle": "حسابات المصممين للأشخاص من 18 عامًا فأكثر",
+  "designerMinorBody": "تحتفظ بأدوارك كعميل وعارض وصانع محتوى. تُفتح حسابات المصممين والمدفوعات عند بلوغك 18 عامًا.",
   "payoutNoCountryTitle": "أضف بلدك لإعداد الدفعات",
   "payoutNoCountryBody": "تُحوَّل الدفعات إلى مصرف في البلد المذكور في ملفك الشخصي.",
   "payoutNoCountryCta": "تعديل الملف الشخصي",

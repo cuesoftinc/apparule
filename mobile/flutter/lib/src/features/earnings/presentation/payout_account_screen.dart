@@ -20,6 +20,7 @@ import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/features/earnings/domain/payout.dart';
 import 'package:apparule/src/features/earnings/presentation/connect_payouts_screen.dart';
+import 'package:apparule/src/features/earnings/presentation/designer_minor_state.dart';
 import 'package:apparule/src/features/earnings/presentation/payout_account_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -98,16 +99,22 @@ class _PayoutAccountScreenState extends ConsumerState<PayoutAccountScreen> {
     final state = ref.watch(payoutAccountViewModelProvider);
     final unavailable = state.phase == PayoutFormPhase.unavailable;
     final where = ref.watch(payoutBanksProvider);
-    // Paid through Stripe Connect: no bank form, Stripe's own onboarding.
-    if (where.value?.route == PayoutRoute.stripe) {
-      return const ConnectPayoutsScreen();
-    }
     void back() {
       if (context.canPop()) {
         context.pop();
       } else {
         const SettingsRoute().go(context);
       }
+    }
+
+    // Payouts are for designers aged 18 and over: no bank form and no Stripe
+    // onboarding for an account under 18.
+    if (isUnderEighteen(ref)) {
+      return DesignerMinorScreen(heading: l10n.payoutTitle, onBack: back);
+    }
+    // Paid through Stripe Connect: no bank form, Stripe's own onboarding.
+    if (where.value?.route == PayoutRoute.stripe) {
+      return const ConnectPayoutsScreen();
     }
 
     // No form where it cannot be completed: no country, a country payouts

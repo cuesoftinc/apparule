@@ -28,7 +28,7 @@ func TestRequestCurrencyIsThePostsOrItsDesignersNeverAssumed(t *testing.T) {
 
 	designer := func(uid, location string) string {
 		d := e.signIn(t, uid, uid+"@example.com")
-		if _, err := e.s.EnableDesigner(ctx, d, "Designer "+uid, ""); err != nil {
+		if _, err := enableAdultDesigner(e.s, ctx, d, "Designer "+uid, ""); err != nil {
 			t.Fatal(err)
 		}
 		d = e.refresh(t, d)

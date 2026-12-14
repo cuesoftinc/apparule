@@ -1,8 +1,10 @@
+import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/earnings/domain/payout.dart';
 import 'package:apparule/src/features/earnings/presentation/earnings_screen.dart';
 import 'package:apparule/src/features/earnings/presentation/payout_account_screen.dart';
+import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -88,6 +90,39 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(PayoutAccountScreen), findsOneWidget);
     expect((await earnings.status()).enabled, isTrue);
+  });
+
+  testWidgets('an account under 18 reads why, with no form and no button, '
+      'on both Become a Designer and Payout Account', (tester) async {
+    tester.view.physicalSize = const Size(390, 1800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await pumpBootedApp(
+      tester,
+      reducedMotion: true,
+      authRepository: AuthRepositoryFake(
+        initialSession: AuthRepositoryFake.seedSession,
+      ),
+      signedInViewer: const SignedInViewer(
+        id: 'teen',
+        username: 'teen',
+        displayName: 'Teen',
+      ),
+    );
+    for (final route in <String>[
+      const DesignerOnboardingRoute().location,
+      const PayoutAccountRoute().location,
+    ]) {
+      routerOf(tester).go(route);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Designer accounts are for people aged 18 and over'),
+        findsOneWidget,
+      );
+      expect(find.text('Create Designer Profile'), findsNothing);
+      expect(find.byType(TextField), findsNothing);
+      expect(find.byType(Button), findsNothing);
+    }
   });
 
   testWidgets('an account the API never pays gets no banking line or form '

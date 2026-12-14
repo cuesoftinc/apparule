@@ -798,6 +798,8 @@
   "payoutIntro": "Maombi hulipwa kwenye akaunti hii. Tunaithibitisha na benki yako kupitia Paystack.",
   "payoutBankLabel": "Benki",
   "payoutBankHint": "Chagua benki yako",
+  "designerMinorTitle": "Akaunti za wabunifu ni kwa watu wenye umri wa miaka 18 na zaidi",
+  "designerMinorBody": "Unabaki na majukumu yako ya mteja, modeli na mbunifu wa maudhui. Akaunti za wabunifu na malipo hufunguliwa utakapofikisha miaka 18.",
   "payoutNoCountryTitle": "Ongeza nchi yako ili kusanidi malipo",
   "payoutNoCountryBody": "Malipo huenda kwenye benki ya nchi iliyo kwenye wasifu wako.",
   "payoutNoCountryCta": "Hariri wasifu",

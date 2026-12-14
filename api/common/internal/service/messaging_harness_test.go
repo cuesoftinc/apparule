@@ -95,7 +95,7 @@ func (c *chat) user(t *testing.T, name string) *chatUser {
 func (c *chat) designer(t *testing.T, name string) *chatUser {
 	t.Helper()
 	u := c.user(t, name)
-	if _, err := c.s.EnableDesigner(context.Background(), u.Principal, name+" Designs", ""); err != nil {
+	if _, err := enableAdultDesigner(c.s, context.Background(), u.Principal, name+" Designs", ""); err != nil {
 		t.Fatal(err)
 	}
 	u.Principal = c.refresh(t, u.Principal)

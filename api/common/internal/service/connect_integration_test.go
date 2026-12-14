@@ -94,12 +94,12 @@ func (f *fakeConnect) AccountLink(_ context.Context, id, back, again string) (*m
 func designerIn(t *testing.T, e *env, uid, country string) *service.Principal {
 	t.Helper()
 	p := e.signIn(t, uid, uid+"@example.com")
-	if _, err := e.s.EnableDesigner(context.Background(), p, "Connect "+uid, ""); err != nil {
+	if _, err := enableAdultDesigner(e.s, context.Background(), p, "Connect "+uid, ""); err != nil {
 		t.Fatal(err)
 	}
 	p = e.refresh(t, p)
 	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `UPDATE account SET profile_location = jsonb_build_object('city', 'X', 'state', '', 'country', $2::text) WHERE id = $1`, p.AccountID, country)
+		_, err := tx.Exec(ctx, `UPDATE account SET age_band = '18_plus', profile_location = jsonb_build_object('city', 'X', 'state', '', 'country', $2::text) WHERE id = $1`, p.AccountID, country)
 		return err
 	})
 	return p

@@ -868,6 +868,8 @@
   "payoutIntro": "Requests pay out to this account. We confirm it with your bank through Paystack.",
   "payoutBankLabel": "Bank",
   "payoutBankHint": "Select your bank",
+  "designerMinorTitle": "Designer accounts are for people aged 18 and over",
+  "designerMinorBody": "You keep your customer, model and creator roles. Designer accounts and payouts open when you turn 18.",
   "payoutNoCountryTitle": "Add your country to set up payouts",
   "payoutNoCountryBody": "Payouts go to a bank in the country on your profile.",
   "payoutNoCountryCta": "Edit Profile",

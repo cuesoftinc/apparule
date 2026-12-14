@@ -1349,7 +1349,7 @@ func (e *signinEnv) withOrder(t *testing.T, customerID, status string) {
 	t.Helper()
 	ctx := context.Background()
 	designer := e.signIn(t, "g-designer", "designer@example.com")
-	if _, err := e.s.EnableDesigner(ctx, designer, "Designer", ""); err != nil {
+	if _, err := enableAdultDesigner(e.s, ctx, designer, "Designer", ""); err != nil {
 		t.Fatal(err)
 	}
 	designer = e.refresh(t, designer)

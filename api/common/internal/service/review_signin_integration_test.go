@@ -380,7 +380,7 @@ func TestReviewAccountIsADesignerThatIsNeverPaid(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d, err := e.s.EnableDesigner(ctx, p, "Apparule Guest", "")
+	d, err := enableAdultDesigner(e.s, ctx, p, "Apparule Guest", "")
 	if err != nil || d == nil {
 		t.Fatalf("enable designer = %v", err)
 	}
@@ -578,7 +578,7 @@ func TestSweepAnonymisesADeletedReviewAccount(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.s.EnableDesigner(ctx, p, "Apparule Guest", ""); err != nil {
+	if _, err := enableAdultDesigner(e.s, ctx, p, "Apparule Guest", ""); err != nil {
 		t.Fatal(err)
 	}
 	if p, err = e.s.ResolveSession(ctx, mustClaims(t, e, account)); err != nil {

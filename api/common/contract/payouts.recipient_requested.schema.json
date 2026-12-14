@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://apparule.cuesoft.io/contract/payouts.recipient_requested.schema.json",
   "title": "apparule.payouts.recipient_requested",
-  "description": "common (outbox) -> commerce, on cuelabs.requests. A designer submitted a bank account (pages.md B8). commerce resolves the account name with Paystack, creates the transfer recipient, and answers with a payments.outcome of kind recipient_verified or recipient_failed. The account number travels only by data_ref. Key: designer id.",
+  "description": "common (outbox) -> commerce, on cuelabs.requests. A designer submitted a bank account (pages.md B8); only an account aged 18 and over can, so common never emits it for a 13 to 17 account (`403 forbidden`, `details.reason: age_band`, flows/designer.md §1). commerce resolves the account name with Paystack, creates the transfer recipient, and answers with a payments.outcome of kind recipient_verified or recipient_failed. The account number travels only by data_ref. Key: designer id.",
   "type": "object",
   "required": ["designer_id", "attempt_id", "bank_code", "account_number", "account_holder"],
   "additionalProperties": false,

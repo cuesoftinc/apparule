@@ -797,6 +797,8 @@
   "payoutIntro": "Les demandes sont versées sur ce compte. Nous le confirmons avec votre banque via Paystack.",
   "payoutBankLabel": "Banque",
   "payoutBankHint": "Sélectionnez votre banque",
+  "designerMinorTitle": "Les comptes de styliste sont réservés aux personnes de 18 ans et plus",
+  "designerMinorBody": "Vous gardez vos rôles de client, de modèle et de créateur. Les comptes de styliste et les versements s’ouvrent à 18 ans.",
   "payoutNoCountryTitle": "Ajoutez votre pays pour configurer les versements",
   "payoutNoCountryBody": "Les versements vont vers une banque du pays indiqué sur votre profil.",
   "payoutNoCountryCta": "Modifier le profil",

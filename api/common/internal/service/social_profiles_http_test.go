@@ -67,17 +67,17 @@ func TestProfileListsShareTheProfileVisibilityRuleOverHTTP(t *testing.T) {
 	viewer := p.signIn(t, "uid-viewer", "viewer@example.com")
 	plain := p.signIn(t, "uid-plain", "plain@example.com")
 	designer := p.signIn(t, "uid-designer", "designer@example.com")
-	if _, err := p.s.EnableDesigner(ctx, designer, "Designer", ""); err != nil {
+	if _, err := enableAdultDesigner(p.s, ctx, designer, "Designer", ""); err != nil {
 		t.Fatal(err)
 	}
 	suspendedPlain := p.signIn(t, "uid-sus-plain", "sus-plain@example.com")
 	suspendedDesigner := p.signIn(t, "uid-sus-designer", "sus-designer@example.com")
-	if _, err := p.s.EnableDesigner(ctx, suspendedDesigner, "Suspended", ""); err != nil {
+	if _, err := enableAdultDesigner(p.s, ctx, suspendedDesigner, "Suspended", ""); err != nil {
 		t.Fatal(err)
 	}
 	blockedPlain := p.signIn(t, "uid-blk-plain", "blk-plain@example.com")
 	blockedDesigner := p.signIn(t, "uid-blk-designer", "blk-designer@example.com")
-	if _, err := p.s.EnableDesigner(ctx, blockedDesigner, "Blocked", ""); err != nil {
+	if _, err := enableAdultDesigner(p.s, ctx, blockedDesigner, "Blocked", ""); err != nil {
 		t.Fatal(err)
 	}
 	p.system(t, func(ctx context.Context, tx pgx.Tx) error {

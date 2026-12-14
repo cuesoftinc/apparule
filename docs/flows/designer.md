@@ -6,6 +6,15 @@
 
 ## 1. Becoming a designer (F3-1 / F4-2)
 
+Designers are 18 and over (owner ruling of 14 Dec), the rule Live and Ads
+already hold. `POST /designer-profile` and every payout account route
+(`POST /designer/payout-account`, `/connect`, `/connect/dashboard`) read the
+account's own `age_band` and refuse anything but `18_plus` (a missing band is a
+minor, D72) with `403 forbidden`, `details.reason: age_band`. An account of 13
+to 17 keeps its customer, model and creator roles; Become a Designer and Payout
+Account on the phone and the web say why, with no form and no button. The seeds
+never make a seeded minor a designer.
+
 ```mermaid
 flowchart TD
     U["User taps 'Become a designer'"] --> UN{username claimed?}
