@@ -603,8 +603,12 @@ What it does, in order; any failed step stops it, and every service it has not r
 Every script comes from `main`'s checkout, never the tag's (the release commit is read only as git objects), and no
 registry or cloud sign-in comes before the gate:
 
-1. **Gate.** Refuses unless the run is the release event on `refs/tags/vX.Y.Z`, the tag is that commit and the commit is
-   on `main` (`assert-production-release.sh`), and, in the job that holds the cloud credential, unless `GCP_PROJECT_ID`
+1. **Gate and changes.** Refuses unless the run is the release event on `refs/tags/vX.Y.Z`, the tag is that commit and the commit is
+   on `main` (`assert-production-release.sh`). The changes job then compares the tag with the newest earlier published
+   release whose run of this workflow succeeded (`release-changes.sh`): when nothing under `api/`, `web/`,
+   `docs/api/openapi.yaml`, `.github/scripts/` or this workflow changed, every later step is skipped and the job
+   `production · deploy skipped, API and web unchanged` gives the reason in a notice and the run summary; the run still succeeds. A release whose run failed is never the
+   base, so its changes ship with the next release. The job that holds the cloud credential also refuses unless `GCP_PROJECT_ID`
    and `FIREBASE_PROJECT_ID` are `apparule-website` and `FIREBASE_APPHOSTING_BACKEND_ID` is set
    (`assert-production-target.sh`).
 2. **Tested images.** Takes the newest successful staging run of `release.yml` on the tag's commit or an ancestor of it,
@@ -637,12 +641,16 @@ registry or cloud sign-in comes before the gate:
 8. **Datadog.** Writes each Ready revision, the web's included, and `vX.Y.Z` into the `release_versions` table.
 
 `make check-production-release` fails the build if the workflow gains any other trigger, an environment other than
-`Production`, a staging name, a job whose `if:` is not exactly the release-tag guard, a checkout of anything but
+`Production`, a staging name, a job whose `if:` is not exactly the release-tag guard (with the changes job's verdict on
+every job after it), no `changes` job comparing those paths or no `skipped` job, a skipped job that checks out, signs in or
+runs a script, a checkout of anything but
 `main`, a git command that moves the checked-out tree, a sign-in (an action, or an inline `docker login` or
 `gcloud auth`) or script before its job's gate, a gate, check, deploy, read-back or rollout step with its own `if:` or
 `continue-on-error:`, a gate call that is not the bare script, a digest source but the staging record, or loses the web
 check, rollout or read-back or their order; if `release.yml` stops recording and uploading `staging-digests` after its
-revisions are Ready; and if any other workflow declares an environment that is not the literal `Sandbox` (an expression
+revisions are Ready; if a store workflow (`mobile-android-store.yml`, `mobile-ios-store.yml`) gains a manual or any other
+trigger, runs anything but its gated release commit, or reads a store secret outside its one job in the literal `Store`
+environment; and if any other workflow declares an environment that is not the literal `Sandbox` (an expression
 included). It does not resume the sweeps (§9.2).
 
 ## 9. First deploy and switching the website over

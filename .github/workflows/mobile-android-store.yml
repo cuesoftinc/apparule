@@ -1,28 +1,21 @@
-# Android store release: a manual run from main builds the upload-key-signed prod app bundle and releases it to a Google Play track.
-# It calls the repo's own make targets (docs/mobile-release.md); nothing here signs or uploads by itself.
+# Android store release: a published vX.Y.Z release (never a draft or prerelease; only the release-owners team can create v* tags)
+# builds the upload-key-signed prod app bundle from the release tag and releases it to the Google Play production track as completed.
+# It calls the repo's own make targets (docs/mobile-release.md); nothing here signs or uploads by itself. There is no manual run.
 #
-# Runs in the Production environment, where cuesoft-iac publishes the secrets PLAY_WORKLOAD_IDENTITY_PROVIDER and PLAY_SERVICE_ACCOUNT
-# (the shared cueprise-mobile-play account, keyless through Workload Identity Federation). The owner creates the rest; none is created here:
-#   secrets   APPARULE_ANDROID_KEYSTORE_BASE64  the Android upload keystore, base64
-#             APPARULE_ANDROID_KEYSTORE_PASSWORD, APPARULE_ANDROID_KEY_ALIAS, APPARULE_ANDROID_KEY_PASSWORD
-#   variables DD_APPLICATION_ID, DD_CLIENT_TOKEN  optional, public Datadog RUM values; RUM stays off without both
-#             FIREBASE_API_KEY, FIREBASE_PROJECT_ID, FIREBASE_MESSAGING_SENDER_ID, FIREBASE_APP_ID_IOS, FIREBASE_APP_ID_ANDROID  public push values; the build is refused without them
-# Blocked on the owner: a Play Console account with the app created, the upload keystore and its SHA-256 fingerprint registered, the service account invited.
+# The changes job skips the build, as a named skipped job, when nothing under mobile/ or the store workflows changed since the
+# newest earlier release whose run of this workflow succeeded (.github/scripts/release-changes.sh); the first tag run builds.
+#
+# Runs in the Store environment, which admits only v* tags. cuesoft-iac declares it and publishes all of its secrets:
+#   PLAY_WORKLOAD_IDENTITY_PROVIDER, PLAY_SERVICE_ACCOUNT  the keyless Play publisher, through Workload Identity Federation
+#   APPARULE_ANDROID_KEYSTORE_BASE64                       the Android upload keystore, base64, from Doppler apparule ci
+#   APPARULE_ANDROID_KEYSTORE_PASSWORD, APPARULE_ANDROID_KEY_ALIAS, APPARULE_ANDROID_KEY_PASSWORD  its passwords and alias, same source
+# Repository variables (public): DD_APPLICATION_ID, DD_CLIENT_TOKEN (optional Datadog RUM; off without both) and
+#   FIREBASE_API_KEY, FIREBASE_PROJECT_ID, FIREBASE_MESSAGING_SENDER_ID, FIREBASE_APP_ID_IOS, FIREBASE_APP_ID_ANDROID (push; the build is refused without them).
 name: mobile-android-store
 
 on:
-  workflow_dispatch:
-    inputs:
-      track:
-        description: Google Play track
-        type: choice
-        options: [internal, alpha, beta]
-        default: internal
-      release_status:
-        description: A Play app that has never been published accepts only draft releases
-        type: choice
-        options: [draft, completed]
-        default: draft
+  release:
+    types: [released]
 
 permissions:
   contents: read
@@ -32,22 +25,69 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  changes:
+    name: mobile · Android changes since the last release
+    if: ${{ github.event_name == 'release' && startsWith(github.ref, 'refs/tags/v') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      mobile: ${{ steps.changes.outputs.changed }}
+      reason: ${{ steps.changes.outputs.reason }}
+    steps:
+      - name: Checkout the release tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Check the release is a vX.Y.Z tag on main
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: .github/scripts/assert-production-release.sh "$RELEASE_TAG"
+
+      - name: Find whether the app changed since the last release
+        id: changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          .github/scripts/release-changes.sh "$RELEASE_TAG" mobile-android-store.yml mobile/ .github/workflows/mobile-android-store.yml .github/workflows/mobile-ios-store.yml >> "$GITHUB_OUTPUT"
+          cat "$GITHUB_OUTPUT"
+
+  skipped:
+    name: mobile · Android release skipped, app unchanged
+    needs: changes
+    if: ${{ github.event_name == 'release' && startsWith(github.ref, 'refs/tags/v') && needs.changes.outputs.mobile != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Record why the release was skipped
+        env:
+          REASON: ${{ needs.changes.outputs.reason }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          echo "::notice::Android ${RELEASE_TAG} not released to Google Play, ${REASON}"
+          echo "### Android ${RELEASE_TAG} not released to Google Play, ${REASON}" >> "$GITHUB_STEP_SUMMARY"
+
   release:
     name: mobile · Android bundle to Google Play
-    if: github.ref == 'refs/heads/main'
+    needs: changes
+    if: ${{ github.event_name == 'release' && startsWith(github.ref, 'refs/tags/v') && needs.changes.outputs.mobile == 'true' }}
     runs-on: ubuntu-latest
-    environment: Production
+    environment: Store
     timeout-minutes: 60
     permissions:
       contents: read
       id-token: write # Workload Identity Federation: no JSON keys
     steps:
-      # The build number is the commit count of the checkout, so the history is needed.
-      - name: Checkout
+      # The commit the changes job gated as the release tag on main.
+      - name: Checkout the release tag
         uses: actions/checkout@v7
         with:
-          ref: main
-          fetch-depth: 0
+          ref: ${{ github.sha }}
 
       - name: Setup Java
         uses: actions/setup-java@v6
@@ -65,9 +105,14 @@ jobs:
         working-directory: mobile/flutter
         run: flutter pub get
 
-      # Store build numbers only rise; main's squashed history counts far below the 3504 already uploaded from local builds.
-      - name: Number the build above every earlier upload
-        run: echo "BUILD_NUMBER=$((4000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+      # The version name is the release (v1.2.13 ships as 1.2.13; common.sh refuses anything but MAJOR.MINOR.PATCH). Store
+      # build numbers only rise: 4000 plus the run number stays above the 3504 uploaded from local builds.
+      - name: Name the build after the release and number it above every earlier upload
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          echo "BUILD_NAME=${RELEASE_TAG#v}" >> "$GITHUB_ENV"
+          echo "BUILD_NUMBER=$((4000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
 
       - name: Write the prod environment file and refuse a build that carries dev switches
         env:
@@ -90,13 +135,13 @@ jobs:
           token_format: access_token
           access_token_scopes: https://www.googleapis.com/auth/androidpublisher
 
-      - name: Build the signed bundle and release it
+      - name: Build the signed bundle and release it to production
         env:
           APPARULE_ANDROID_KEYSTORE_BASE64: ${{ secrets.APPARULE_ANDROID_KEYSTORE_BASE64 }}
           APPARULE_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.APPARULE_ANDROID_KEYSTORE_PASSWORD }}
           APPARULE_ANDROID_KEY_ALIAS: ${{ secrets.APPARULE_ANDROID_KEY_ALIAS }}
           APPARULE_ANDROID_KEY_PASSWORD: ${{ secrets.APPARULE_ANDROID_KEY_PASSWORD }}
           ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
-          TRACK: ${{ inputs.track }}
-          RELEASE_STATUS: ${{ inputs.release_status }}
+          TRACK: production
+          RELEASE_STATUS: completed
         run: make mobile-android-release
