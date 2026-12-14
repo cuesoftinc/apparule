@@ -157,7 +157,10 @@ class _NewMessageScreenState extends ConsumerState<NewMessageScreen> {
                           for (final p in _selected)
                             RecipientChip(
                               name: p.displayName,
-                              image: seedMediaImageOrNull(p.avatarAsset),
+                              image: seedMediaImageOrNull(
+                                p.avatarAsset,
+                                width: ImageWidth.avatar,
+                              ),
                               removeLabel: l10n.newMessageRemove,
                               onRemove: () => _toggle(p),
                             ),
@@ -246,7 +249,10 @@ class _NewMessageScreenState extends ConsumerState<NewMessageScreen> {
                                         p.username,
                                         p.city,
                                       )),
-                          image: seedMediaImageOrNull(p.avatarAsset),
+                          image: seedMediaImageOrNull(
+                            p.avatarAsset,
+                            width: ImageWidth.avatar,
+                          ),
                           selected: _group
                               ? _selected.any((s) => s.username == p.username)
                               : null,

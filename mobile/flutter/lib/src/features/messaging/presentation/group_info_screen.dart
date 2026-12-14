@@ -235,7 +235,10 @@ class _BodyState extends ConsumerState<_Body> {
           context,
           ReportSubject(ReportSubjectKind.account, member.username),
           blockName: member.displayName,
-          blockImage: seedMediaImageOrNull(member.avatarAsset),
+          blockImage: seedMediaImageOrNull(
+            member.avatarAsset,
+            width: ImageWidth.avatar,
+          ),
         );
         if (blocked && mounted) _refresh();
     }
@@ -401,7 +404,7 @@ class _AvatarStack extends StatelessWidget {
             child: Avatar(
               name: info.title,
               size: AvatarSize.s64,
-              image: seedMediaImageOrNull(first),
+              image: seedMediaImageOrNull(first, width: ImageWidth.avatar),
             ),
           ),
           PositionedDirectional(
@@ -415,7 +418,7 @@ class _AvatarStack extends StatelessWidget {
               child: Avatar(
                 name: info.title,
                 size: AvatarSize.s64,
-                image: seedMediaImageOrNull(second),
+                image: seedMediaImageOrNull(second, width: ImageWidth.avatar),
               ),
             ),
           ),
@@ -448,7 +451,7 @@ class _MemberLine extends StatelessWidget {
     return PersonRow(
       name: member.displayName,
       meta: roleLabel,
-      image: seedMediaImageOrNull(member.avatarAsset),
+      image: seedMediaImageOrNull(member.avatarAsset, width: ImageWidth.avatar),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         spacing: AppSpaceTokens.s8,

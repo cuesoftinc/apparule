@@ -230,7 +230,10 @@ class _StoryPlayerState extends ConsumerState<StoryPlayer>
       ReportSubject(ReportSubjectKind.story, item.id),
       blockUsername: widget.group.username,
       blockName: item.displayName,
-      blockImage: seedMediaImageOrNull(item.avatarAsset),
+      blockImage: seedMediaImageOrNull(
+        item.avatarAsset,
+        width: ImageWidth.avatar,
+      ),
     );
     if (!mounted) return;
     if (blocked) {
@@ -302,7 +305,10 @@ class _StoryPlayerState extends ConsumerState<StoryPlayer>
                   if (item.video && item.videoUrl != null)
                     ReelVideo(
                       key: ValueKey<String>('story-video-${item.id}'),
-                      poster: seedMediaImage(item.mediaAsset),
+                      poster: seedMediaImage(
+                        item.mediaAsset,
+                        width: ImageWidth.screen,
+                      ),
                       url: item.videoUrl,
                       play: widget.active,
                       paused: _held || _replying || _sheetOpen,
@@ -319,7 +325,10 @@ class _StoryPlayerState extends ConsumerState<StoryPlayer>
                     )
                   else
                     SkeletonImage(
-                      image: seedMediaImage(item.mediaAsset),
+                      image: seedMediaImage(
+                        item.mediaAsset,
+                        width: ImageWidth.screen,
+                      ),
                       tone: SkeletonTone.onMedia,
                       gapless: true,
                     ),
@@ -361,7 +370,10 @@ class _StoryPlayerState extends ConsumerState<StoryPlayer>
           top: m.headerTop,
           child: StoryViewerHeader(
             name: item.displayName,
-            image: seedMediaImageOrNull(item.avatarAsset),
+            image: seedMediaImageOrNull(
+              item.avatarAsset,
+              width: ImageWidth.avatar,
+            ),
             age: formatAgo(item.createdAt, now: now),
             onAuthor: () => PublicProfileRoute(
               username: widget.group.username,
@@ -502,7 +514,10 @@ class _SeenByStrip extends ConsumerWidget {
                       start: i * 22.0,
                       child: Avatar(
                         name: faces[i].displayName,
-                        image: seedMediaImageOrNull(faces[i].avatarAsset),
+                        image: seedMediaImageOrNull(
+                          faces[i].avatarAsset,
+                          width: ImageWidth.avatar,
+                        ),
                         size: AvatarSize.s32,
                       ),
                     ),

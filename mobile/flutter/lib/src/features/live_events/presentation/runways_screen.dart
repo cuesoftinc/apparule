@@ -12,6 +12,7 @@ import 'package:apparule/src/core/ui/event_card.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/live_tile.dart';
 import 'package:apparule/src/core/utils/formats.dart';
+import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
@@ -449,8 +450,8 @@ class RunwayStreamTile extends StatelessWidget {
       kind: kind,
       title: stream.title,
       host: stream.hostName,
-      hostImage: livePicture(stream.hostAvatarAsset),
-      image: livePicture(stream.posterAsset),
+      hostImage: livePicture(stream.hostAvatarAsset, width: ImageWidth.avatar),
+      image: livePicture(stream.posterAsset, width: ImageWidth.card),
       meta: stream.state == LiveState.upcoming && stream.startsAt != null
           ? formatEventStamp(stream.startsAt!)
           : formatCount(stream.watching),

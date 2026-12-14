@@ -185,7 +185,7 @@ class _FollowList extends ConsumerWidget {
         key: ValueKey<String>(row.username),
         name: row.username,
         meta: meta,
-        image: seedMediaImageOrNull(row.avatarUrl),
+        image: seedMediaImageOrNull(row.avatarUrl, width: ImageWidth.avatar),
         verified: row.verified,
         followLabel: l10n.exploreFollow,
         followingLabel: l10n.exploreFollowing,
@@ -198,7 +198,10 @@ class _FollowList extends ConsumerWidget {
             ref,
             username: row.username,
             follows: follows,
-            image: seedMediaImageOrNull(row.avatarUrl),
+            image: seedMediaImageOrNull(
+              row.avatarUrl,
+              width: ImageWidth.avatar,
+            ),
           ),
         ),
       );

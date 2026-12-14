@@ -78,6 +78,7 @@ export function ProfilePhotoField({ account, save }: ProfilePhotoFieldProps) {
           <>
             {/* eslint-disable-next-line @next/next/no-img-element -- a local object URL of the cropped square */}
             <img
+              data-image-size="local"
               src={phase.preview}
               alt=""
               data-testid="photo-preview"

@@ -15,6 +15,7 @@ import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
+import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/live_format.dart';
@@ -148,7 +149,12 @@ class _GoLiveSummaryScreenState extends ConsumerState<GoLiveSummaryScreen> {
       contentMaxWidth: double.infinity,
       media: value == null
           ? const SkeletonFill()
-          : FocusPhoto(image: livePicture(value.stream.posterAsset)),
+          : FocusPhoto(
+              image: livePicture(
+                value.stream.posterAsset,
+                width: ImageWidth.card,
+              ),
+            ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -278,7 +284,7 @@ class _GoLiveSummaryScreenState extends ConsumerState<GoLiveSummaryScreen> {
       if (stream.hostName.isNotEmpty)
         PersonRow(
           name: stream.hostName,
-          image: livePicture(stream.hostAvatarAsset),
+          image: livePicture(stream.hostAvatarAsset, width: ImageWidth.avatar),
           meta: l10n.summaryMeta(stream.title, formatCount(s.unique)),
           horizontalInset: 0,
         ),
@@ -305,7 +311,9 @@ class _GoLiveSummaryScreenState extends ConsumerState<GoLiveSummaryScreen> {
             height: 72,
             child: ClipRRect(
               borderRadius: BorderRadius.circular(context.appRadii.md),
-              child: AppPhoto(image: livePicture(stream.posterAsset)),
+              child: AppPhoto(
+                image: livePicture(stream.posterAsset, width: ImageWidth.card),
+              ),
             ),
           ),
           const SizedBox(width: AppSpaceTokens.s12),

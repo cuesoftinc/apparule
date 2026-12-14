@@ -492,7 +492,7 @@ class _PortfolioFormState extends ConsumerState<_PortfolioForm> {
           SizedBox(
             height: 96,
             child: AppPhoto(
-              image: seedMediaImageOrNull(_picture),
+              image: seedMediaImageOrNull(_picture, width: ImageWidth.card),
               radius: context.appRadii.md,
             ),
           ),

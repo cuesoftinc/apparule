@@ -436,7 +436,10 @@ class _SketchRow extends StatelessWidget {
         AppBadgeKind.rejected,
       ),
     };
-    final preview = seedMediaImageOrNull(sketch.previewUrl);
+    final preview = seedMediaImageOrNull(
+      sketch.previewUrl,
+      width: ImageWidth.card,
+    );
     return AppTapArea(
       onPressed: onPressed,
       radius: BorderRadius.circular(radii.lg),
@@ -552,6 +555,8 @@ class _PostPicker extends ConsumerWidget {
                                   : Image(
                                       image: seedMediaImage(
                                         post.media.first.url,
+                                        width: ImageWidth.thumb,
+                                        rungs: post.media.first.rungs,
                                       ),
                                       fit: BoxFit.cover,
                                     ),

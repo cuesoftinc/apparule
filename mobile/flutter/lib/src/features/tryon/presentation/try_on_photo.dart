@@ -133,7 +133,7 @@ class TryOnPhotoStage extends StatelessWidget {
             cutOut: standing,
             transparent: isCutOutPicture(url),
             child: SkeletonImage(
-              image: seedMediaImage(url),
+              image: seedMediaImage(url, width: ImageWidth.screen),
               fit: fit,
               gapless: true,
               onError: onImageFailed,
@@ -244,7 +244,7 @@ class _Rendering extends StatelessWidget {
             Opacity(
               opacity: 0.4,
               child: SkeletonImage(
-                image: seedMediaImage(previous),
+                image: seedMediaImage(previous, width: ImageWidth.screen),
                 fit: fit,
                 gapless: true,
               ),

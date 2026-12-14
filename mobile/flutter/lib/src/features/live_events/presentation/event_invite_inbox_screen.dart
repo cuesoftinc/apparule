@@ -8,6 +8,7 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/event_card.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/events_screen.dart'
@@ -91,7 +92,7 @@ class InviteCard extends ConsumerWidget {
           goingLabel: event.host == null
               ? null
               : l10n.inviteFrom(event.host!.displayName),
-          cover: livePicture(event.coverAsset),
+          cover: livePicture(event.coverAsset, width: ImageWidth.card),
           onPressed: () =>
               unawaited(EventRoute(id: event.id).push<void>(context)),
         ),

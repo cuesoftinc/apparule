@@ -43,9 +43,12 @@ List<CurrencyChoice> adCurrencyChoices(AppLocalizations l10n, RateCard? card) =>
 
 /// The campaign's creative picture as an image provider, from the engine's
 /// URL or the sample asset.
-ImageProvider<Object>? campaignImage(Campaign c) => seedMediaImageOrNull(
-  c.mediaUrl ?? (c.creative.mediaAsset.isEmpty ? null : c.creative.mediaAsset),
-);
+ImageProvider<Object>? campaignImage(Campaign c, {required double width}) =>
+    seedMediaImageOrNull(
+      c.mediaUrl ??
+          (c.creative.mediaAsset.isEmpty ? null : c.creative.mediaAsset),
+      width: width,
+    );
 
 /// What tapping the campaign row on a screen does: its post, or [fallback].
 VoidCallback? campaignRowTap(
@@ -87,7 +90,7 @@ class CampaignHeaderRow extends ConsumerWidget {
           campaign,
           buy: ref.capabilityAllows(Capability.buyPromotion),
         ),
-    image: campaignImage(campaign),
+    image: campaignImage(campaign, width: ImageWidth.thumb),
     onPressed: onPressed,
   );
 }

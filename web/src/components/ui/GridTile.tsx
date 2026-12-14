@@ -8,8 +8,9 @@
 // skeleton; a Reel draws its view count in a glass chip at the bottom left, a
 // repost its glyph at the top right, a carousel its glyph at the top right.
 import { Pressable } from "./Pressable";
+import { Picture } from "./Picture";
+import type { PictureRung } from "@/lib/picture";
 import clsx from "clsx";
-import Image from "next/image";
 import {
   Camera,
   Copy,
@@ -25,6 +26,8 @@ import { useT } from "@/i18n/I18nProvider";
 
 export interface GridTileProps {
   src?: string;
+  /** The ladder of an API picture: the tile loads its narrowest covering copy. */
+  variants?: readonly PictureRung[];
   alt?: string;
   likeCount?: number;
   commentCount?: number;
@@ -46,6 +49,7 @@ export const PICTURE_TILE_RATIO = 129.667 / 172;
 
 export function GridTile({
   src,
+  variants,
   alt = "",
   likeCount = 0,
   commentCount = 0,
@@ -73,8 +77,9 @@ export function GridTile({
       )}
     >
       {src ? (
-        <Image
+        <Picture
           src={src}
+          variants={variants}
           alt={alt}
           fill
           sizes="(max-width: 743px) 33vw, 300px"

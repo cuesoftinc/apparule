@@ -155,7 +155,9 @@ class _UnderReviewScreenState extends ConsumerState<UnderReviewScreen> {
       );
     }
     final ready = _page == _Page.ready;
-    final image = ready ? seedMediaImageOrNull(_item.imageUrl) : null;
+    final image = ready
+        ? seedMediaImageOrNull(_item.imageUrl, width: ImageWidth.card)
+        : null;
     // The item is shown whole (its head and hem), never cut to the box.
     final picture = image == null
         ? const SizedBox.expand()
@@ -528,7 +530,7 @@ class _Ready extends ConsumerWidget {
     final l10n = context.l10n;
     final colors = context.appColors;
     final type = context.appType;
-    final image = seedMediaImageOrNull(item.imageUrl);
+    final image = seedMediaImageOrNull(item.imageUrl, width: ImageWidth.thumb);
     final fallback = item.story
         ? l10n.safetyReviewItemStory
         : l10n.safetyReviewItemPost;

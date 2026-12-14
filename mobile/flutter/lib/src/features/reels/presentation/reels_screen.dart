@@ -864,7 +864,10 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
             card: context.windowClass.hasRail,
             video: ReelVideo(
               key: ValueKey<String>('reel-video-${reel.id}'),
-              poster: seedMediaImage(reel.posterAsset),
+              poster: seedMediaImage(
+                reel.posterAsset,
+                width: ImageWidth.screen,
+              ),
               url: reel.videoAsset,
               play: current,
               paused: _held,
@@ -875,7 +878,10 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
               retryLabel: l10n.reelsVideoRetry,
             ),
             authorName: reel.displayName,
-            authorImage: seedMediaImageOrNull(reel.avatarAsset),
+            authorImage: seedMediaImageOrNull(
+              reel.avatarAsset,
+              width: ImageWidth.avatar,
+            ),
             caption: reel.caption,
             audioLabel: l10n.reelsOriginalAudio(reel.displayName),
             // No Follow on an own Reel, or before it is known whose it is.

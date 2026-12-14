@@ -213,7 +213,10 @@ class _HomeList extends ConsumerWidget {
                 : e.ad != null
                 ? l10n.homeStorySponsored
                 : null,
-            image: seedMediaImageOrNull(e.avatarAsset),
+            image: seedMediaImageOrNull(
+              e.avatarAsset,
+              width: ImageWidth.avatar,
+            ),
             kind: switch (e.kind) {
               StoryTrayKind.live => StoryRingKind.live,
               StoryTrayKind.own => StoryRingKind.ownAdd,
@@ -580,7 +583,10 @@ class _ReelFeedCardState extends ConsumerState<_ReelFeedCard> {
       authorSubtitle: city == null
           ? l10n.feedMadeToMeasure
           : l10n.homeAuthorSubtitle(city),
-      authorImage: seedMediaImageOrNull(reel.avatarAsset),
+      authorImage: seedMediaImageOrNull(
+        reel.avatarAsset,
+        width: ImageWidth.avatar,
+      ),
       ring: widget.ring,
       repostedBy: widget.repostedBy == null
           ? null
@@ -589,7 +595,7 @@ class _ReelFeedCardState extends ConsumerState<_ReelFeedCard> {
       media: VisibleFraction(
         builder: (context, fraction) => ReelCard(
           video: ReelVideo(
-            poster: seedMediaImage(reel.posterAsset),
+            poster: seedMediaImage(reel.posterAsset, width: ImageWidth.card),
             url: reel.videoAsset,
             play: fraction >= _playsFrom,
             muted: muted,
@@ -656,9 +662,8 @@ class _SponsoredCard extends ConsumerWidget {
     return FeedPost(
       kind: FeedPostKind.sponsored,
       authorName: campaign.name,
-      authorImage: seedMediaImageOrNull(null),
       media: Image(
-        image: seedMediaImage(creative.mediaAsset),
+        image: seedMediaImage(creative.mediaAsset, width: ImageWidth.card),
         fit: BoxFit.cover,
         excludeFromSemantics: true,
       ),

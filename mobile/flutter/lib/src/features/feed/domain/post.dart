@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/models/domain/model_models.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
@@ -25,8 +26,14 @@ abstract class PostDesigner with _$PostDesigner {
 /// mobile surfaces render).
 @freezed
 abstract class PostMedia with _$PostMedia {
-  const factory PostMedia({required String url, required String altText}) =
-      _PostMedia;
+  const factory PostMedia({
+    required String url,
+    required String altText,
+
+    /// Smaller copies of [url] (the API's `variants`), narrowest first; a
+    /// slot loads the narrowest that covers it and falls back to [url].
+    @Default(<PictureRung>[]) List<PictureRung> rungs,
+  }) = _PostMedia;
 }
 
 /// A published outfit post (data-model.md §5 POST; web mock seed parity —

@@ -316,7 +316,10 @@ class _SendToBodyState extends ConsumerState<SendToBody> {
                 for (final p in _selected)
                   RecipientChip(
                     name: p.displayName,
-                    image: seedMediaImageOrNull(p.avatarAsset),
+                    image: seedMediaImageOrNull(
+                      p.avatarAsset,
+                      width: ImageWidth.avatar,
+                    ),
                     removeLabel: l10n.sendToRemove,
                     onRemove: _sending ? null : () => _toggle(p),
                   ),
@@ -374,7 +377,7 @@ class _SendToBodyState extends ConsumerState<SendToBody> {
           : (p.city.isEmpty
                 ? '@${p.username}'
                 : l10n.newMessagePerson(p.username, p.city)),
-      image: seedMediaImageOrNull(p.avatarAsset),
+      image: seedMediaImageOrNull(p.avatarAsset, width: ImageWidth.avatar),
       selected: _selected.any((s) => s.username == p.username),
       trailing: PersonCheck(
         selected: _selected.any((s) => s.username == p.username),

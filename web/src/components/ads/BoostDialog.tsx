@@ -3,7 +3,7 @@
 // AD6 · Boost Sheet: promote one of your own looks with a budget and a
 // number of days. A centred dialog over the page it was opened from.
 import { RangeInput } from "@/components/ui/Input";
-import Image from "next/image";
+import { Picture } from "@/components/ui/Picture";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useAuth } from "@/auth/AuthContext";
@@ -134,8 +134,9 @@ function BoostBody({ post, rate }: { post: Post; rate: AdRateCard }) {
       <div className="flex items-center gap-3">
         <span className="relative block size-[54px] shrink-0 overflow-hidden rounded-card bg-raised">
           {post.media[0] ? (
-            <Image
+            <Picture
               src={post.media[0].url}
+              variants={post.media[0].variants}
               alt=""
               fill
               sizes="54px"

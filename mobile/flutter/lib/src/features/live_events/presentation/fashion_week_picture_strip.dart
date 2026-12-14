@@ -27,7 +27,7 @@ class FashionWeekPictureStrip extends StatelessWidget {
     final l10n = context.l10n;
     final radius = BorderRadius.circular(context.appRadii.md);
     final images = <ImageProvider<Object>>[
-      for (final p in pictures) seedMediaImage(p.url),
+      for (final p in pictures) seedMediaImage(p.url, width: ImageWidth.screen),
     ];
     return Padding(
       padding: const EdgeInsets.only(top: AppSpaceTokens.s12),

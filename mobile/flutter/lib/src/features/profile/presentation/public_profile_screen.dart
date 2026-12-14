@@ -68,7 +68,10 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
       ReportSubject(ReportSubjectKind.account, profile.username),
       blockName: profile.displayName,
       blockLocation: profile.locality,
-      blockImage: seedMediaImageOrNull(profile.avatarUrl),
+      blockImage: seedMediaImageOrNull(
+        profile.avatarUrl,
+        width: ImageWidth.avatar,
+      ),
     );
     if (blocked && mounted) leaveScreen(context);
   }
@@ -79,7 +82,7 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
       profile.username,
       displayName: profile.displayName,
       location: profile.locality,
-      image: seedMediaImageOrNull(profile.avatarUrl),
+      image: seedMediaImageOrNull(profile.avatarUrl, width: ImageWidth.avatar),
     );
     if (blocked && mounted) leaveScreen(context);
   }
@@ -218,7 +221,10 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
       bottomNavigationBar: context.windowClass.hasRail
           ? null
           : ProfileShellBar(
-              youImage: seedMediaImageOrNull(viewer?.avatarUrl),
+              youImage: seedMediaImageOrNull(
+                viewer?.avatarUrl,
+                width: ImageWidth.avatar,
+              ),
               youName: viewer?.displayName ?? context.l10n.reviewByYou,
             ),
       body: SafeArea(
@@ -332,7 +338,7 @@ class _PublicBody extends ConsumerWidget {
               ),
             )
           : null,
-      image: seedMediaImageOrNull(profile.avatarUrl),
+      image: seedMediaImageOrNull(profile.avatarUrl, width: ImageWidth.avatar),
       bio: profile.bio,
       meta: meta,
       metaIcon: AppIcons.mapPin,
@@ -377,7 +383,10 @@ class _PublicBody extends ConsumerWidget {
           ref,
           username: profile.username,
           follows: viewerFollows,
-          image: seedMediaImageOrNull(profile.avatarUrl),
+          image: seedMediaImageOrNull(
+            profile.avatarUrl,
+            width: ImageWidth.avatar,
+          ),
         ),
       ),
       secondaryLabel: l10n.profileMessage,

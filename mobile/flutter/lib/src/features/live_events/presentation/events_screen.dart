@@ -12,6 +12,7 @@ import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/rsvp_control.dart' hide Rsvp;
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/utils/clock.dart';
+import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/fashion_week_screen.dart';
@@ -136,7 +137,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
                   '${first.place} · ${liveDay(first.startsAt)}, '
                   '${liveTime(first.startsAt).replaceAll(':00', '')}',
               goingLabel: l10n.eventsGoing('${first.going}'),
-              cover: livePicture(first.coverAsset),
+              cover: livePicture(first.coverAsset, width: ImageWidth.card),
               trailing: first.status == EventStatus.upcoming
                   ? RsvpControl(
                       value: rsvpToControl(first.rsvp),

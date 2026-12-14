@@ -80,6 +80,7 @@ export function ProcessingConstellation({
           ) : (
             // eslint-disable-next-line @next/next/no-img-element -- blob: capture preview (B4), not a servable asset
             <img
+              data-image-size="local"
               src={imageSrc}
               alt={imageAlt}
               className="absolute inset-0 size-full object-cover opacity-60"

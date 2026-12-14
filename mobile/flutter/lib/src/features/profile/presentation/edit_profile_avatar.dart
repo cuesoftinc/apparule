@@ -249,7 +249,7 @@ class _EditProfileAvatarState extends ConsumerState<EditProfileAvatar>
     }
     final path = await ref.read(avatarCropFlowProvider)(
       context,
-      seedMediaImage(picked.url),
+      seedMediaImage(picked.url, width: ImageWidth.screen),
     );
     if (!mounted || path == null) return;
     _discardPending();
@@ -321,9 +321,10 @@ class _EditProfileAvatarState extends ConsumerState<EditProfileAvatar>
     // The chosen picture shows at once, under the sweep, then the saved
     // photo takes over.
     final image = _phase == _Phase.uploading && pending != null
-        ? seedMediaImage(pending)
+        ? seedMediaImage(pending, width: ImageWidth.avatar)
         : seedMediaImageOrNull(
             _phase == _Phase.removing ? null : widget.profile.avatarUrl,
+            width: ImageWidth.avatar,
           );
     const size = AvatarSize.s96;
     return Column(

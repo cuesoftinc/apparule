@@ -543,7 +543,7 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
         fit: StackFit.expand,
         children: <Widget>[
           if (path != null)
-            FocusPhoto(image: seedMediaImage(path))
+            FocusPhoto(image: seedMediaImage(path, width: ImageWidth.card))
           else
             Center(
               child: Column(

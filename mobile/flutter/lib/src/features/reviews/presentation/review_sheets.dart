@@ -390,7 +390,10 @@ class _ReviewFormState extends ConsumerState<_ReviewForm> {
                   ClipRRect(
                     borderRadius: BorderRadius.circular(context.appRadii.md),
                     child: Image(
-                      image: seedMediaImage(_photos[i]),
+                      image: seedMediaImage(
+                        _photos[i],
+                        width: ImageWidth.thumb,
+                      ),
                       width: 80,
                       height: 80,
                       fit: BoxFit.cover,

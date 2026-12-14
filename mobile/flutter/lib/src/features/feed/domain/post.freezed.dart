@@ -293,7 +293,9 @@ as String?,
 /// @nodoc
 mixin _$PostMedia {
 
- String get url; String get altText;
+ String get url; String get altText;/// Smaller copies of [url] (the API's `variants`), narrowest first; a
+/// slot loads the narrowest that covers it and falls back to [url].
+ List<PictureRung> get rungs;
 /// Create a copy of PostMedia
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -304,16 +306,16 @@ $PostMediaCopyWith<PostMedia> get copyWith => _$PostMediaCopyWithImpl<PostMedia>
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PostMedia&&(identical(other.url, url) || other.url == url)&&(identical(other.altText, altText) || other.altText == altText));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PostMedia&&(identical(other.url, url) || other.url == url)&&(identical(other.altText, altText) || other.altText == altText)&&const DeepCollectionEquality().equals(other.rungs, rungs));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,url,altText);
+int get hashCode => Object.hash(runtimeType,url,altText,const DeepCollectionEquality().hash(rungs));
 
 @override
 String toString() {
-  return 'PostMedia(url: $url, altText: $altText)';
+  return 'PostMedia(url: $url, altText: $altText, rungs: $rungs)';
 }
 
 
@@ -324,7 +326,7 @@ abstract mixin class $PostMediaCopyWith<$Res>  {
   factory $PostMediaCopyWith(PostMedia value, $Res Function(PostMedia) _then) = _$PostMediaCopyWithImpl;
 @useResult
 $Res call({
- String url, String altText
+ String url, String altText, List<PictureRung> rungs
 });
 
 
@@ -341,11 +343,12 @@ class _$PostMediaCopyWithImpl<$Res>
 
 /// Create a copy of PostMedia
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? url = null,Object? altText = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? url = null,Object? altText = null,Object? rungs = null,}) {
   return _then(PostMedia(
 url: null == url ? _self.url : url // ignore: cast_nullable_to_non_nullable
 as String,altText: null == altText ? _self.altText : altText // ignore: cast_nullable_to_non_nullable
-as String,
+as String,rungs: null == rungs ? _self.rungs : rungs // ignore: cast_nullable_to_non_nullable
+as List<PictureRung>,
   ));
 }
 
@@ -430,10 +433,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String url,  String altText)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String url,  String altText,  List<PictureRung> rungs)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _PostMedia() when $default != null:
-return $default(_that.url,_that.altText);case _:
+return $default(_that.url,_that.altText,_that.rungs);case _:
   return orElse();
 
 }
@@ -451,10 +454,10 @@ return $default(_that.url,_that.altText);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String url,  String altText)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String url,  String altText,  List<PictureRung> rungs)  $default,) {final _that = this;
 switch (_that) {
 case _PostMedia():
-return $default(_that.url,_that.altText);case _:
+return $default(_that.url,_that.altText,_that.rungs);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -471,10 +474,10 @@ return $default(_that.url,_that.altText);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String url,  String altText)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String url,  String altText,  List<PictureRung> rungs)?  $default,) {final _that = this;
 switch (_that) {
 case _PostMedia() when $default != null:
-return $default(_that.url,_that.altText);case _:
+return $default(_that.url,_that.altText,_that.rungs);case _:
   return null;
 
 }
@@ -486,11 +489,22 @@ return $default(_that.url,_that.altText);case _:
 
 
 class _PostMedia implements PostMedia {
-  const _PostMedia({required this.url, required this.altText});
+  const _PostMedia({required this.url, required this.altText,  List<PictureRung> rungs = const <PictureRung>[]}): _rungs = rungs;
   
 
 @override final  String url;
 @override final  String altText;
+/// Smaller copies of [url] (the API's `variants`), narrowest first; a
+/// slot loads the narrowest that covers it and falls back to [url].
+ final  List<PictureRung> _rungs;
+/// Smaller copies of [url] (the API's `variants`), narrowest first; a
+/// slot loads the narrowest that covers it and falls back to [url].
+@override@JsonKey() List<PictureRung> get rungs {
+  if (_rungs is EqualUnmodifiableListView) return _rungs;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_rungs);
+}
+
 
 /// Create a copy of PostMedia
 /// with the given fields replaced by the non-null parameter values.
@@ -502,16 +516,16 @@ _$PostMediaCopyWith<_PostMedia> get copyWith => __$PostMediaCopyWithImpl<_PostMe
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _PostMedia&&(identical(other.url, url) || other.url == url)&&(identical(other.altText, altText) || other.altText == altText));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _PostMedia&&(identical(other.url, url) || other.url == url)&&(identical(other.altText, altText) || other.altText == altText)&&const DeepCollectionEquality().equals(other._rungs, _rungs));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,url,altText);
+int get hashCode => Object.hash(runtimeType,url,altText,const DeepCollectionEquality().hash(_rungs));
 
 @override
 String toString() {
-  return 'PostMedia(url: $url, altText: $altText)';
+  return 'PostMedia(url: $url, altText: $altText, rungs: $rungs)';
 }
 
 
@@ -522,7 +536,7 @@ abstract mixin class _$PostMediaCopyWith<$Res> implements $PostMediaCopyWith<$Re
   factory _$PostMediaCopyWith(_PostMedia value, $Res Function(_PostMedia) _then) = __$PostMediaCopyWithImpl;
 @override @useResult
 $Res call({
- String url, String altText
+ String url, String altText, List<PictureRung> rungs
 });
 
 
@@ -539,11 +553,12 @@ class __$PostMediaCopyWithImpl<$Res>
 
 /// Create a copy of PostMedia
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? url = null,Object? altText = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? url = null,Object? altText = null,Object? rungs = null,}) {
   return _then(_PostMedia(
 url: null == url ? _self.url : url // ignore: cast_nullable_to_non_nullable
 as String,altText: null == altText ? _self.altText : altText // ignore: cast_nullable_to_non_nullable
-as String,
+as String,rungs: null == rungs ? _self._rungs : rungs // ignore: cast_nullable_to_non_nullable
+as List<PictureRung>,
   ));
 }
 

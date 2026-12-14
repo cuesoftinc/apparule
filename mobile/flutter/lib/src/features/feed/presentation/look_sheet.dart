@@ -175,7 +175,11 @@ class _LookSheetState extends ConsumerState<LookSheet> {
               height: 220,
               width: double.infinity,
               child: Image(
-                image: seedMediaImage(post.media.first.url),
+                image: seedMediaImage(
+                  post.media.first.url,
+                  width: ImageWidth.card,
+                  rungs: post.media.first.rungs,
+                ),
                 fit: BoxFit.cover,
                 alignment: Alignment.topCenter,
                 excludeFromSemantics: true,
@@ -186,7 +190,10 @@ class _LookSheetState extends ConsumerState<LookSheet> {
         PersonRow(
           name: post.designer.displayName,
           avatarName: post.designer.username,
-          image: seedMediaImageOrNull(post.designer.avatarUrl),
+          image: seedMediaImageOrNull(
+            post.designer.avatarUrl,
+            width: ImageWidth.avatar,
+          ),
           avatarSize: AvatarSize.s32,
           horizontalInset: 0,
           following: ref.watch(
@@ -206,7 +213,10 @@ class _LookSheetState extends ConsumerState<LookSheet> {
                     followGraphControllerProvider,
                   )[post.designer.username] ??
                   false,
-              image: seedMediaImageOrNull(post.designer.avatarUrl),
+              image: seedMediaImageOrNull(
+                post.designer.avatarUrl,
+                width: ImageWidth.avatar,
+              ),
             ),
           ),
         ),

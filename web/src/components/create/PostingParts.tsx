@@ -49,7 +49,12 @@ export function PostingRow({
       >
         {thumb ? (
           // eslint-disable-next-line @next/next/no-img-element -- a local blob URL
-          <img src={thumb} alt="" className="size-full object-cover" />
+          <img
+            data-image-size="local"
+            src={thumb}
+            alt=""
+            className="size-full object-cover"
+          />
         ) : null}
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -155,7 +160,12 @@ export function NotAcceptedBody({
         >
           {thumb ? (
             // eslint-disable-next-line @next/next/no-img-element -- a local blob URL
-            <img src={thumb} alt="" className="size-full object-cover" />
+            <img
+              data-image-size="local"
+              src={thumb}
+              alt=""
+              className="size-full object-cover"
+            />
           ) : null}
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-1">

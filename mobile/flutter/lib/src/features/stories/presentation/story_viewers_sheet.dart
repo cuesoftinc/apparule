@@ -140,7 +140,10 @@ class StoryViewersSheet extends ConsumerWidget {
           for (final v in list)
             PersonRow(
               name: v.displayName,
-              image: seedMediaImageOrNull(v.avatarAsset),
+              image: seedMediaImageOrNull(
+                v.avatarAsset,
+                width: ImageWidth.avatar,
+              ),
               meta: l10n.storyViewedAgo(formatAgo(v.seenAt, now: now)),
               divider: true,
               horizontalInset: 0,
