@@ -241,6 +241,8 @@ def test_config_reads_the_environment_and_names_what_is_missing():
     )
     assert (c.store, c.drape.host, c.drape.steps, c.request_topic) == ("/var/tryon", "gpu1", 1000, "cuelabs.requests")
     assert c.max_poll_interval_ms > c.job_timeout * 1000
+    # Each drape execution takes 4 vCPU of the project's Cloud Run quota: 10 at once starved every other service.
+    assert c.jobs.drape_concurrency == 2
 
 
 def test_the_local_store_keeps_keys_inside_its_directory(tmp_path):
