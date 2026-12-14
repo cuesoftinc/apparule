@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -44,7 +46,8 @@ class ReelPlaylists extends Notifier<Map<String, ({String url, DateTime at})>> {
     try {
       return await _read(id);
     } finally {
-      _reading.remove(id);
+      // The removed entry is this very read; nothing waits on it here.
+      unawaited(_reading.remove(id));
     }
   }
 
