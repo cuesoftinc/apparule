@@ -109,6 +109,25 @@ void main() {
     expect(network.meReads, 2);
   });
 
+  test('a person asking again reads fresh, even right after', () async {
+    final first = me();
+    await pumpEventQueue();
+    network.answerAll();
+    await first;
+
+    // A pull to refresh, a "check again" or the app back in the foreground.
+    MeReadCache.forgetAnswers();
+    final again = me();
+    await pumpEventQueue();
+    expect(network.meReads, 2);
+    network.answerAll();
+    await again;
+
+    // The fresh answer is shared again until the next ask.
+    await me();
+    expect(network.meReads, 2);
+  });
+
   test('another token reads again', () async {
     final first = me();
     await pumpEventQueue();

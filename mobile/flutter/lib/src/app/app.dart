@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:apparule/src/app/adaptive_host.dart';
 import 'package:apparule/src/app/boot_screen.dart';
 import 'package:apparule/src/app/parent_consent_listener.dart';
+import 'package:apparule/src/core/data/me_read_cache.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/l10n/locale_controller.dart';
 import 'package:apparule/src/core/telemetry/telemetry_service.dart';
@@ -78,6 +79,12 @@ class _ApparuleAppState extends ConsumerState<ApparuleApp> {
       .disableAnimations;
   Timer? _hold;
   Timer? _capabilitiesHold;
+
+  /// Back in the foreground, the account is read fresh: whatever changed
+  /// while the app was away (a parent's approval) shows at once.
+  final AppLifecycleListener _foreground = AppLifecycleListener(
+    onResume: MeReadCache.forgetAnswers,
+  );
   bool _splashSettled = false;
   bool _routerShown = false;
   bool _capabilitiesWaited = false;
@@ -106,6 +113,7 @@ class _ApparuleAppState extends ConsumerState<ApparuleApp> {
   void dispose() {
     _hold?.cancel();
     _capabilitiesHold?.cancel();
+    _foreground.dispose();
     super.dispose();
   }
 

@@ -16,7 +16,10 @@ import 'package:dio/dio.dart';
 /// kept answer at its start and at its end, so a read after a change to the
 /// account (age, body, roles, profile) or after a refusal that names the
 /// account's state (a parent's approval pending, an ended session) always
-/// reaches the API. A failed read is never kept.
+/// reaches the API. A failed read is never kept. A person asking again (a
+/// pull to refresh, a "check again", the app coming back to the foreground)
+/// calls [forgetAnswers], so a change made elsewhere (a parent's approval
+/// sent from another phone) is read at once.
 class MeReadCache extends Interceptor {
   MeReadCache({
     this.reuseFor = const Duration(seconds: 10),
@@ -33,6 +36,13 @@ class MeReadCache extends Interceptor {
 
   /// Forgets the kept answer, so the next read reaches the API.
   void drop() => _read = null;
+
+  static int _asked = 0;
+
+  /// Forgets every client's kept answer and the reads already on the wire,
+  /// so the next read reaches the API: called where a person asks for a
+  /// fresh look.
+  static void forgetAnswers() => _asked++;
 
   /// Whom the answer is for: the token, and the language it is read in.
   static String _keyOf(RequestOptions options) =>
@@ -57,7 +67,10 @@ class MeReadCache extends Interceptor {
     }
     final key = _keyOf(options);
     final kept = _read;
-    if (kept != null && kept.key == key && kept.usable(_now(), reuseFor)) {
+    if (kept != null &&
+        kept.key == key &&
+        kept.asked == _asked &&
+        kept.usable(_now(), reuseFor)) {
       unawaited(
         kept.answer.future.then(
           (response) => handler.resolve(_answerFor(response, options)),
@@ -70,7 +83,7 @@ class MeReadCache extends Interceptor {
       );
       return;
     }
-    final read = _Read(key);
+    final read = _Read(key, _asked);
     _read = read;
     options.extra[_leadKey] = read;
     handler.next(options);
@@ -134,9 +147,12 @@ class MeReadCache extends Interceptor {
 }
 
 class _Read {
-  _Read(this.key);
+  _Read(this.key, this.asked);
 
   final String key;
+
+  /// The [MeReadCache.forgetAnswers] count when the read was sent.
+  final int asked;
   final Completer<Response<dynamic>> answer = Completer<Response<dynamic>>();
 
   /// When the answer arrived; null while the read is on the wire.
