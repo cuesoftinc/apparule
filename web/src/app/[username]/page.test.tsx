@@ -24,10 +24,10 @@ beforeEach(() => vi.clearAllMocks());
 describe("/{username}", () => {
   it("forwards to the profile", async () => {
     await expect(ProfileAddressPage(params("ibukun"))).rejects.toThrow(
-      "redirect /dashboard/ibukun",
+      "redirect /u/ibukun",
     );
     await expect(ProfileAddressPage(params("Kiki.Studio"))).rejects.toThrow(
-      "redirect /dashboard/kiki.studio",
+      "redirect /u/kiki.studio",
     );
   });
 

@@ -20,6 +20,7 @@ import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/money.dart';
+import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
 import 'package:apparule/src/features/ads/domain/ads_models.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
@@ -118,7 +119,9 @@ class AdsCampaignScreen extends ConsumerWidget {
     // (C84), the detail under it at its own height.
     if (isYouFormWide(context) && campaign != null) {
       return YouMediaScaffold(
-        media: YouCoverImage(image: campaignImage(campaign)),
+        media: YouCoverImage(
+          image: campaignImage(campaign, width: ImageWidth.card),
+        ),
         child: screen,
       );
     }

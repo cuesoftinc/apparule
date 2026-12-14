@@ -212,6 +212,7 @@ export default function BodyViewerCanvas({
         {fallbackSrc ? (
           // eslint-disable-next-line @next/next/no-img-element -- static fallback picture
           <img
+            data-image-size="full"
             src={fallbackSrc}
             alt={t("Body model preview")}
             className="mx-auto max-h-[520px] w-auto rounded-card"

@@ -162,6 +162,7 @@ export function StoryEditScreen({
         ) : (
           // eslint-disable-next-line @next/next/no-img-element -- a local blob URL
           <img
+            data-image-size="local"
             src={media.previewUrl}
             alt={t("Preview of your story")}
             onLoad={() => setLoaded(true)}

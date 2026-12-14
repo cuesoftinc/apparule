@@ -3,8 +3,15 @@ import 'dart:async';
 import 'package:apparule/src/core/data/api_errors.dart' show isRateLimited;
 import 'package:apparule/src/core/data/not_found.dart' show isNotFound;
 import 'package:apparule/src/features/body/data/portrait_repository.dart';
+import 'package:apparule/src/features/profile/data/profile_repository.dart';
+import 'package:apparule/src/features/profile/domain/body_choice.dart';
+import 'package:apparule/src/features/profile/presentation/settings_view_model.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository.dart'
-    show ConsentRequiredError, NoPersonError, RenderUnavailableError;
+    show
+        ConsentRequiredError,
+        NoPersonError,
+        PhotoConsent,
+        RenderUnavailableError;
 import 'package:apparule/src/features/tryon/domain/try_on_render.dart';
 import 'package:apparule/src/features/tryon/presentation/try_on_view_model.dart'
     show TryOnPhotoPhase, TryOnPolling, TryOnTab, tryOnPollingProvider;
@@ -106,14 +113,43 @@ class MeasurePortraitViewModel extends Notifier<MeasurePortraitState> {
   }
 
   /// A new capture was saved: the portrait is asked for again, the old one
-  /// staying until the new one lands.
+  /// staying until the new one lands. After a Not Now nothing is asked.
   void refresh() {
-    if (state.checking || !state.photoOn) return;
+    if (state.checking ||
+        !state.photoOn ||
+        state.photo == TryOnPhotoPhase.declined) {
+      return;
+    }
     unawaited(_request(silent: state.photoUrl != null));
   }
 
   /// Asks again after a failure or a rate limit.
   void retry() => unawaited(_request());
+
+  /// Woman or Man, answered when the portrait asked which body to show: the
+  /// choice is recorded as the account's body (Settings > Body), what it makes
+  /// stale is dropped, and the portrait is asked for again in that body's
+  /// clothing. A write that fails shows Try Again.
+  Future<void> chooseBody(BodyChoice choice) async {
+    state = state.copyWith(photo: TryOnPhotoPhase.rendering);
+    try {
+      await ref.read(profileRepositoryProvider).setBodyChoice(choice);
+    } on Object {
+      if (_disposed) return;
+      state = state.copyWith(photo: TryOnPhotoPhase.failed);
+      return;
+    }
+    if (_disposed) return;
+    dropBodyReads(ref);
+    ref.invalidate(settingsViewModelProvider);
+    await _request();
+  }
+
+  /// The body question was closed unanswered: Try Again asks it again.
+  void bodyChoiceDismissed() {
+    if (state.photo != TryOnPhotoPhase.bodyChoiceNeeded) return;
+    state = state.copyWith(photo: TryOnPhotoPhase.failed);
+  }
 
   /// The portrait on screen did not load (its signed URL may have expired):
   /// it is forgotten and Try Again asks for it afresh.
@@ -137,16 +173,13 @@ class MeasurePortraitViewModel extends Notifier<MeasurePortraitState> {
     await _request();
   }
 
-  /// Not Now: with no photo sent there is no portrait, so the Measure tab is
-  /// the 3D body alone.
+  /// Not Now: with no photo sent there is no portrait, so the Measure tab
+  /// shows the 3D body; the Photo view keeps a button that asks again. The
+  /// server keeps the answer, so later launches do not ask on their own.
   Future<void> decline() async {
     _consentDeclined = true;
     _seq++;
-    state = state.copyWith(
-      photo: TryOnPhotoPhase.off,
-      tab: TryOnTab.threeD,
-      checking: false,
-    );
+    _declined();
     try {
       await ref
           .read(portraitRepositoryProvider)
@@ -178,6 +211,15 @@ class MeasurePortraitViewModel extends Notifier<MeasurePortraitState> {
       try {
         final latest = await ref.read(portraitRepositoryProvider).latest();
         if (_disposed) return;
+        if (latest != null && latest.failed) {
+          // Shown as failed, not asked for again by itself: asking queues a
+          // new render, which Try Again does.
+          state = state.copyWith(
+            checking: false,
+            photo: TryOnPhotoPhase.failed,
+          );
+          return;
+        }
         if (latest != null && latest.ready) {
           shown = latest;
           cache.latest = latest;
@@ -197,6 +239,12 @@ class MeasurePortraitViewModel extends Notifier<MeasurePortraitState> {
     await _request(silent: shown != null);
   }
 
+  void _declined() => state = state.copyWith(
+    photo: TryOnPhotoPhase.declined,
+    tab: TryOnTab.threeD,
+    checking: false,
+  );
+
   void _off() => state = state.copyWith(
     photo: TryOnPhotoPhase.off,
     tab: TryOnTab.threeD,
@@ -206,7 +254,8 @@ class MeasurePortraitViewModel extends Notifier<MeasurePortraitState> {
   /// Asks for the portrait, and again every [TryOnPolling.every] while it is
   /// being made, up to [TryOnPolling.renderTimeout]. A portrait already on
   /// screen stays undimmed until the server says the new one is still being
-  /// made.
+  /// made. Before asking again it reads whether the render failed: asking
+  /// after a failure would queue a new one, so a failure shows Try Again.
   Future<void> _request({bool silent = false}) async {
     final seq = ++_seq;
     if (!silent && !state.checking) {
@@ -221,32 +270,49 @@ class MeasurePortraitViewModel extends Notifier<MeasurePortraitState> {
     var consentChecked = false;
     var ask = 1;
     while (true) {
+      if (ask > 1) {
+        final failed = await _failedOnServer(repository);
+        if (_disposed || seq != _seq) return;
+        if (failed) {
+          state = state.copyWith(
+            checking: false,
+            photo: TryOnPhotoPhase.failed,
+          );
+          return;
+        }
+      }
       final TryOnRender result;
       try {
         result = await repository.render();
       } on Object catch (error) {
         if (_disposed || seq != _seq) return;
         if (error is ConsentRequiredError) {
+          var stored = PhotoConsent.unasked;
           if (!consentChecked) {
-            // Once only: the stored answer may already be yes.
+            // Once only: the stored answer may already be yes, or a Not Now
+            // from an earlier launch that is not asked again.
             consentChecked = true;
-            var stored = false;
             try {
               stored = await repository.photoConsent();
             } on Object {
-              stored = false;
+              stored = PhotoConsent.unasked;
             }
             if (_disposed || seq != _seq) return;
-            if (stored) continue;
+            if (stored == PhotoConsent.allowed) continue;
           }
-          if (_consentDeclined) {
-            _off();
+          if (_consentDeclined || stored == PhotoConsent.declined) {
+            _declined();
           } else {
             state = state.copyWith(
               photo: TryOnPhotoPhase.consentNeeded,
               checking: false,
             );
           }
+        } else if (error is BodyChoiceRequiredError) {
+          state = state.copyWith(
+            photo: TryOnPhotoPhase.bodyChoiceNeeded,
+            checking: false,
+          );
         } else if (error is NoPersonError ||
             error is RenderUnavailableError ||
             isNotFound(error)) {
@@ -264,6 +330,10 @@ class MeasurePortraitViewModel extends Notifier<MeasurePortraitState> {
         return;
       }
       if (_disposed || seq != _seq) return;
+      if (result.failed) {
+        state = state.copyWith(checking: false, photo: TryOnPhotoPhase.failed);
+        return;
+      }
       if (result.ready) {
         ref.read(measurePortraitCacheProvider).latest = result;
         state = state.copyWith(
@@ -287,6 +357,16 @@ class MeasurePortraitViewModel extends Notifier<MeasurePortraitState> {
       ask++;
       await Future<void>.delayed(polling.every);
       if (_disposed || seq != _seq) return;
+    }
+  }
+
+  /// Whether the server holds the portrait as failed; a read that does not
+  /// answer is not taken for a failure.
+  static Future<bool> _failedOnServer(PortraitRepository repository) async {
+    try {
+      return await repository.failed();
+    } on Object {
+      return false;
     }
   }
 }

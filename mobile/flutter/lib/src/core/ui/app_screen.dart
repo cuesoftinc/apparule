@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
+import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
@@ -15,16 +16,30 @@ import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Where an `AppScreen` puts its actions.
-enum AppActionPlacement { topBar, endOfContent }
+enum AppActionPlacement {
+  /// The first [Button] as the check in the top bar, the rest at the end of
+  /// the content (a form's Save).
+  topBar,
+
+  /// All of them at the end of the content (a one-page flow's Continue).
+  endOfContent,
+
+  /// All of them pinned in a footer above the home indicator or gesture bar
+  /// (a multi-step flow's Next): the same place on every step, whatever each
+  /// step's height; the steps scroll above it.
+  footer,
+}
 
 /// AppScreen — the one screen frame: the ground (or [surface], or a
 /// [background] of its own), the [AppHeader] (large title with eyebrow,
-/// heading and subtitle, or inline) and the [body]. Nothing is pinned to the
-/// bottom but a [bottomBar] composer, which docks in an opaque footer (a
-/// comment field, as Instagram docks it). [actions] follow Instagram's forms:
-/// the primary one is the check in the top bar and the rest, or all of them
-/// for a flow ([actionPlacement]), end the content, where the body places an
-/// `AppScreenTail`.
+/// heading and subtitle, or inline) and the [body]. Only a [bottomBar]
+/// composer (a comment field, as Instagram docks it) and a multi-step flow's
+/// actions ([AppActionPlacement.footer], with [footerLead] such as the page
+/// dots above them) dock in an opaque footer, which keeps clear of the home
+/// indicator and the gesture bar. Otherwise [actions] follow Instagram's
+/// forms: the primary one is the check in the top bar and the rest, or all
+/// of them for a one-page flow ([actionPlacement]), end the content, where
+/// the body places an `AppScreenTail`.
 ///
 /// When the body is one vertical scroller that pads for the header
 /// (`appScrollPadding`), starts at its edge and has more to show than fits,
@@ -48,6 +63,7 @@ class AppScreen extends StatefulWidget {
     this.actions = const <Widget>[],
     this.actionPlacement = AppActionPlacement.topBar,
     this.bottomBar,
+    this.footerLead,
     this.floatBottomBar = false,
     this.surface = false,
     this.background,
@@ -84,11 +100,16 @@ class AppScreen extends StatefulWidget {
   /// Where [actions] go: the first [Button] as the check in the top bar, the
   /// rest at the end of the content ([AppActionPlacement.topBar], a form's
   /// Save), or all of them at the end of the content (`endOfContent`, a
-  /// flow's Continue). Nothing is pinned to the bottom.
+  /// flow's Continue), or pinned in a footer (`footer`, a multi-step flow's
+  /// Next).
   final AppActionPlacement actionPlacement;
 
   /// A custom docked footer (for example a composer) instead of [actions].
   final Widget? bottomBar;
+
+  /// Drawn in the [AppActionPlacement.footer] footer above the actions: a
+  /// flow's progress (its page dots), pinned with them.
+  final Widget? footerLead;
 
   /// Float [bottomBar] as a glass pill over the content on iOS, as iPhone
   /// Instagram floats its DM composer; Android docks it. Only a chat-like
@@ -197,18 +218,32 @@ class _AppScreenState extends State<AppScreen> with TickerProviderStateMixin {
     final ground =
         widget.background ??
         (widget.surface ? colors.bgSurface : context.pageGround);
-    final bars = widget.bottomBar != null;
+    final pinned =
+        widget.bottomBar == null &&
+        widget.actionPlacement == AppActionPlacement.footer &&
+        (widget.actions.isNotEmpty || widget.footerLead != null);
+    final footer = pinned
+        ? _FlowFooter(lead: widget.footerLead, actions: widget.actions)
+        : widget.bottomBar;
+    final bars = footer != null;
     final topBar =
         widget.actionPlacement == AppActionPlacement.topBar &&
         widget.headerAction == null &&
         widget.actions.isNotEmpty &&
         widget.actions.first is Button;
     final primary = topBar ? widget.actions.first as Button : null;
-    final tail = topBar ? widget.actions.skip(1).toList() : widget.actions;
+    final tail = topBar
+        ? widget.actions.skip(1).toList()
+        : widget.actionPlacement == AppActionPlacement.footer
+        ? const <Widget>[]
+        : widget.actions;
     final top = _floating ? _headerHeight : 0.0;
 
+    // Floating over the body, the header shows the content under it through
+    // its own scrolled-under surface (frosted on iOS); docked, it sits on the
+    // ground.
     Widget header = ColoredBox(
-      color: ground,
+      color: _floating ? Colors.transparent : ground,
       child: AppHeader(
         style: widget.heading == null
             ? AppHeaderStyle.inline
@@ -270,19 +305,58 @@ class _AppScreenState extends State<AppScreen> with TickerProviderStateMixin {
     );
     if (bars) {
       frame =
-          widget.floatBottomBar &&
+          !pinned &&
+              widget.floatBottomBar &&
               AppPlatform.resolve(context, widget.platform).isIos
-          ? FloatingComposerHost(body: frame, bar: widget.bottomBar!)
+          ? FloatingComposerHost(body: frame, bar: footer)
           : DockedFooterHost(
               body: frame,
               ground: ground,
-              footer: widget.bottomBar!,
+              footer: footer,
+              padding: pinned
+                  ? const EdgeInsets.fromLTRB(
+                      AppLayoutTokens.pageMargin,
+                      AppSpaceTokens.s12,
+                      AppLayoutTokens.pageMargin,
+                      AppSpaceTokens.s12,
+                    )
+                  : DockedFooterHost.defaultPadding,
             );
     }
     return Scaffold(
       backgroundColor: ground,
       resizeToAvoidBottomInset: !bars,
       body: SafeArea(bottom: false, child: frame),
+    );
+  }
+}
+
+/// A multi-step flow's pinned footer: its progress, then its actions
+/// stacked at full width, the same height on every step.
+class _FlowFooter extends StatelessWidget {
+  const _FlowFooter({required this.lead, required this.actions});
+
+  final Widget? lead;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpaceTokens.s12,
+      children: <Widget>[
+        if (lead case final lead?) Center(child: lead),
+        if (actions.isNotEmpty)
+          ButtonTouchTarget(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: AppSpaceTokens.s8,
+              children: actions,
+            ),
+          ),
+      ],
     );
   }
 }

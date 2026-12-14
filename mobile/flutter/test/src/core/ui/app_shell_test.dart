@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/app_theme.dart';
+import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/app_shell.dart';
@@ -189,10 +190,13 @@ void main() {
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await _pump(tester);
     final full = _pillWidth(tester);
-    await _scroll(tester, AppTab.home, 20);
-    expect(_pillWidth(tester), full);
-    await _scroll(tester, AppTab.home, 40);
-    expect(_pillWidth(tester), lessThan(full));
+    // One frame after the drag it is already tight: a jump, no animation.
+    await slowDrag(tester, find.byKey(const ValueKey('list home')), 40);
+    await tester.pump();
+    expect(
+      _pillWidth(tester),
+      closeTo(full * AppScrollTokens.shrinkWidthScale, 0.01),
+    );
   });
 }
 

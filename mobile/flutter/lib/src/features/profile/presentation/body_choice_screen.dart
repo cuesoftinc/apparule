@@ -7,6 +7,7 @@ import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/page_lead.dart';
 import 'package:apparule/src/features/auth/data/age_gate.dart';
 import 'package:apparule/src/features/auth/presentation/auth_step_scaffold.dart';
+import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:apparule/src/features/profile/domain/body_choice.dart';
 import 'package:apparule/src/features/profile/presentation/body_choice_picker.dart';
 import 'package:apparule/src/features/profile/presentation/settings_view_model.dart';
@@ -15,8 +16,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Which Body Should We Show You? (R118): the optional step after the age
-/// step. Woman, Man or the Unisex body, which an account that skips keeps;
-/// Settings changes it later. Either button goes on to the feed.
+/// step. Woman, Man or the Unisex body; Skip records only that the step was
+/// skipped, so the body stays unchosen and the first portrait asks Woman or
+/// Man. Settings changes it later. Either button goes on to the feed.
 class BodyChoiceScreen extends ConsumerStatefulWidget {
   const BodyChoiceScreen({this.platform, super.key});
 
@@ -37,16 +39,19 @@ class _BodyChoiceScreenState extends ConsumerState<BodyChoiceScreen> {
     await _end(choice);
   }
 
-  /// Records the answer; the step ends even when the write fails, and the
-  /// choice can be made again in Settings.
+  /// Records the answer, or the skip (null), which chooses no body; the step
+  /// ends even when the write fails, and the choice can be made again in
+  /// Settings.
   Future<void> _end(BodyChoice? choice) async {
     setState(() => _saving = true);
     try {
-      final settings = ref.read(settingsViewModelProvider.notifier);
-      final kept =
-          choice ??
-          (await ref.read(settingsViewModelProvider.future))?.bodyChoice;
-      if (kept != null) await settings.setBodyChoice(kept, record: true);
+      if (choice == null) {
+        await ref.read(profileRepositoryProvider).skipBodyStep();
+      } else {
+        await ref
+            .read(settingsViewModelProvider.notifier)
+            .setBodyChoice(choice, record: true);
+      }
     } on Object {
       // Nothing more to do here.
     }

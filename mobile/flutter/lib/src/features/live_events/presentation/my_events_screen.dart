@@ -9,6 +9,7 @@ import 'package:apparule/src/core/ui/chip_row.dart';
 import 'package:apparule/src/core/ui/event_card.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
+import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/events_screen.dart'
     show EventRowsFooterSkeleton, EventRowsSkeleton, eventGrid;
@@ -170,7 +171,7 @@ class _HostEventRow extends StatelessWidget {
         EventStatus.ended => l10n.organiserStatusEnded,
         _ => l10n.eventsGoing('${event.going}'),
       },
-      cover: livePicture(event.coverAsset),
+      cover: livePicture(event.coverAsset, width: ImageWidth.card),
       onPressed: () => unawaited(EventRoute(id: event.id).push<void>(context)),
     );
   }

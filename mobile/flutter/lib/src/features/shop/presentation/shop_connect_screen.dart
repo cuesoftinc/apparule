@@ -7,7 +7,9 @@ import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/page_lead.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/features/auth/presentation/auth_hero.dart';
 import 'package:apparule/src/features/auth/presentation/auth_step_scaffold.dart';
+import 'package:apparule/src/features/onboarding/presentation/onboarding_page.dart';
 import 'package:apparule/src/features/shop/data/shop_repository.dart';
 import 'package:apparule/src/features/shop/domain/shop.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -81,6 +83,12 @@ class _ShopConnectScreenState extends ConsumerState<ShopConnectScreen> {
     final mine = _mine;
     final connected = mine?.connected ?? false;
     return AuthStepScaffold(
+      // A designer at work, the Designers page's own photo: the store is
+      // theirs, so the sign-in's Welcome picture does not belong here.
+      media: AuthHeroPhoto(
+        asset: OnboardingPage.designers.imageAsset,
+        alignment: OnboardingPage.designers.imageAlignment,
+      ),
       header: AppHeader(
         title: context.l10n.copy060,
         backLabel: context.l10n.screenBackLabel,

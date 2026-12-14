@@ -332,3 +332,32 @@ func TestASweepThatSettlesAfterItsJobKeepsTheJobsError(t *testing.T) {
 		t.Fatalf("settled %d times, want once", settled)
 	}
 }
+
+func TestOrphanPassKeepsALadderCopyWhileItsMasterIsHeld(t *testing.T) {
+	old := sweepNow.Add(-48 * time.Hour)
+	store := &fakeStore{objects: map[string][]storage.Object{
+		"p/attachments/": {
+			{Key: "p/attachments/r/kept.jpg", Created: old},
+			{Key: "p/attachments/r/kept.w640.webp", Created: old},
+			{Key: "p/attachments/r/gone.w640.webp", Created: old},
+		},
+	}}
+	job := &Sweeper{Store: store, HeldKeys: func(_ context.Context, keys []string) (map[string]bool, error) {
+		out := map[string]bool{}
+		for _, k := range keys {
+			out[k] = k == "p/attachments/r/kept.jpg"
+		}
+		return out, nil
+	}}
+	counts := map[string]int64{}
+	var total objectTally
+	if failures := job.sweepOrphans(context.Background(), sweepNow, counts, &total); failures != 0 {
+		t.Fatalf("failures = %d", failures)
+	}
+	if !store.holds("p/attachments/r/kept.w640.webp") || !store.holds("p/attachments/r/kept.jpg") {
+		t.Fatal("the orphan pass removed a copy whose master a row still points at")
+	}
+	if store.holds("p/attachments/r/gone.w640.webp") {
+		t.Fatal("the orphan pass kept a copy whose master is gone")
+	}
+}

@@ -118,7 +118,7 @@ class _StoryAdPageState extends ConsumerState<StoryAdPage>
       animation: _progress,
       builder: (context, _) => StoryAdFrame(
         media: Image(
-          image: seedMediaImage(url),
+          image: seedMediaImage(url, width: ImageWidth.screen),
           fit: BoxFit.cover,
           excludeFromSemantics: true,
           loadingBuilder: (context, child, event) => event == null
@@ -132,7 +132,10 @@ class _StoryAdPageState extends ConsumerState<StoryAdPage>
           },
         ),
         advertiser: ad.advertiser,
-        advertiserImage: seedMediaImageOrNull(ad.advertiserAvatar),
+        advertiserImage: seedMediaImageOrNull(
+          ad.advertiserAvatar,
+          width: ImageWidth.avatar,
+        ),
         headline: ad.headline,
         ctaLabel: adCtaLabel(ad.cta, context.l10n),
         onCta: _cta,

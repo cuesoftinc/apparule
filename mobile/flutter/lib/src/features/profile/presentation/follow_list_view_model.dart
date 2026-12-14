@@ -11,7 +11,7 @@ import 'package:apparule/src/features/profile/presentation/profile_view_model.da
 import 'package:apparule/src/features/profile/presentation/public_profile_view_model.dart';
 import 'package:apparule/src/features/stories/presentation/story_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart'
-    show AsyncNotifierProvider;
+    show AsyncNotifierProvider, Provider;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'follow_list_view_model.g.dart';
@@ -125,3 +125,17 @@ class FollowGraphController extends _$FollowGraphController {
       ..invalidate(storyTrayProvider);
   }
 }
+
+/// Whether the signed-in account follows anyone, so a Following feed that
+/// is empty says which: the people followed have not posted, or there is no
+/// one followed yet. The follow overlay counts at once; null while the
+/// following list is being read, or could not be.
+final Provider<bool?> viewerFollowsAnyoneProvider = Provider.autoDispose<bool?>(
+  (ref) {
+    final overlay = ref.watch(followGraphControllerProvider);
+    if (overlay.containsValue(true)) return true;
+    final following = ref.watch(viewerFollowingSetProvider).value;
+    if (following == null) return null;
+    return following.any((username) => overlay[username] ?? true);
+  },
+);

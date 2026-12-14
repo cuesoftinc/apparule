@@ -142,6 +142,7 @@ export function AvatarCropper({
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- a local object URL, drawn at its own pixels */}
         <img
+          data-image-size="local"
           ref={imageRef}
           src={src}
           alt=""

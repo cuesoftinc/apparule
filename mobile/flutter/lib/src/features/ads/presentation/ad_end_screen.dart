@@ -8,6 +8,7 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/utils/money.dart';
+import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
 import 'package:apparule/src/features/ads/domain/campaign.dart';
 import 'package:apparule/src/features/ads/presentation/ads_parts.dart';
@@ -73,7 +74,9 @@ class _AdEndScreenState extends ConsumerState<AdEndScreen> {
     // the window's foot with a band of ground above them.
     final inline = isYouWide(context);
     return YouMediaScaffold(
-      media: YouCoverImage(image: c == null ? null : campaignImage(c)),
+      media: YouCoverImage(
+        image: c == null ? null : campaignImage(c, width: ImageWidth.card),
+      ),
       child: AppScreen(
         title: context.l10n.adsEndCampaign,
         onBack: () => context.canPop()

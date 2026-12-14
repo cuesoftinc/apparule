@@ -307,9 +307,14 @@ class _NotificationRow extends ConsumerWidget {
       name: parts.name,
       detail:
           '${parts.detail} · ${formatAgo(notification.createdAt, now: now)}',
-      image: seedMediaImageOrNull(notification.actorAvatarUrl),
+      image: seedMediaImageOrNull(
+        notification.actorAvatarUrl,
+        width: ImageWidth.avatar,
+      ),
       unread: notification.unread,
-      thumb: thumb == null ? null : seedMediaImage(thumb),
+      thumb: thumb == null
+          ? null
+          : seedMediaImage(thumb, width: ImageWidth.thumb),
       date: isEvent
           ? (
               month: formatDayMonth(eventDay).split(' ').last,

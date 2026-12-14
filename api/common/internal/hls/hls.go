@@ -2,7 +2,10 @@
 // playlist URL without the query of the manifest it came from, so a signature
 // in the query reaches the master and no variant. The master URL carries its
 // token in the path instead, which every relative variant URL inherits, and
-// each segment is answered as an absolute URL signed on its own.
+// each segment is answered as an absolute URL signed on its own. A master
+// playlist is answered with its start rung first: AVPlayer and hls.js start on
+// the first variant listed, so a phone starts on a rung it can fetch quickly
+// and climbs from there instead of stalling on the top rung.
 package hls
 
 import (
@@ -31,7 +34,13 @@ var (
 	postID   = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 	fileName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 	uriAttr  = regexp.MustCompile(`URI="([^"]*)"`)
+	bwAttr   = regexp.MustCompile(`(?:^|[:,])BANDWIDTH=(\d+)`)
 )
+
+// StartBandwidth is the most a variant may peak at to lead the master
+// playlist: the first segment of a rung at or under it (2 s, about 400 KB)
+// arrives within a second on a modest mobile link.
+const StartBandwidth = 1_800_000
 
 // Gateway signs manifest URLs and answers their playlists.
 type Gateway struct {
@@ -92,7 +101,73 @@ func (g *Gateway) Playlist(ctx context.Context, post, token, file string) ([]byt
 	if err != nil {
 		return nil, err
 	}
-	return g.rewrite(ctx, dir, string(raw), exp)
+	return g.rewrite(ctx, dir, StartFirst(string(raw)), exp)
+}
+
+// StartFirst moves the start rung of a master playlist to the front: the
+// variant with the highest BANDWIDTH at or under StartBandwidth, else the
+// lowest. The others keep their order. A media playlist, or a master with
+// one variant, comes back unchanged.
+func StartFirst(body string) string {
+	lines := strings.Split(body, "\n")
+	type variant struct {
+		lines     []string
+		bandwidth int64
+	}
+	var head, tail []string
+	var variants []variant
+	for i := 0; i < len(lines); i++ {
+		line := strings.TrimRight(lines[i], "\r")
+		if !strings.HasPrefix(line, "#EXT-X-STREAM-INF:") {
+			if len(variants) == 0 {
+				head = append(head, lines[i])
+			} else {
+				tail = append(tail, lines[i])
+			}
+			continue
+		}
+		for _, t := range tail {
+			if strings.TrimSpace(t) != "" {
+				// Tags between variants: leave a playlist this does not understand alone.
+				return body
+			}
+		}
+		tail = nil // blank lines between variants (ffmpeg writes them)
+		m := bwAttr.FindStringSubmatch(line)
+		if m == nil || i+1 >= len(lines) {
+			return body
+		}
+		bw, _ := strconv.ParseInt(m[1], 10, 64)
+		variants = append(variants, variant{lines: []string{lines[i], lines[i+1]}, bandwidth: bw})
+		i++
+	}
+	if len(variants) < 2 {
+		return body
+	}
+	start := -1
+	for i, v := range variants {
+		if v.bandwidth <= StartBandwidth && (start < 0 || v.bandwidth > variants[start].bandwidth) {
+			start = i
+		}
+	}
+	if start < 0 {
+		for i, v := range variants {
+			if start < 0 || v.bandwidth < variants[start].bandwidth {
+				start = i
+			}
+		}
+	}
+	if start == 0 {
+		return body
+	}
+	out := append([]string{}, head...)
+	out = append(out, variants[start].lines...)
+	for i, v := range variants {
+		if i != start {
+			out = append(out, v.lines...)
+		}
+	}
+	return strings.Join(append(out, tail...), "\n")
 }
 
 // rewrite leaves absolute URLs and relative playlists alone and signs the rest.

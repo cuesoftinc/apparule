@@ -286,11 +286,33 @@ SKIN_RGB = (140, 97, 71)
 LIGHT = np.array([-0.35, 0.5, 0.8]) / np.linalg.norm([-0.35, 0.5, 0.8])  # from the front, upper left
 
 
+EDGE_SHADE = 0.45  # an outlined edge is drawn this much darker than its cloth: a lapel lying flat on the jacket, a hem over a skirt read only by their edges
+FOLD_DEGREES = 120.0  # neighbouring faces turned further apart than this are a fold (a lapel's roll line), not a wrinkle: on a draped suit 4 of 82 such edges were on the sleeves
 CLOTH_BIAS = 1.0  # cm; cloth lies on the skin, so where they overlap the cloth is painted last, whatever the sort of their centroids says
 
 
+def outline_edges(verts: np.ndarray, faces: np.ndarray) -> dict[int, list[tuple[int, int]]]:
+    """{face: its edges the preview outlines}: the cloth's cut edges (hems, cuffs, necklines), no other face shares, and its folds, where the cloth turns back on
+    itself by more than `FOLD_DEGREES` (a lapel turned over the chest, a collar over the neckline); a lapel lying flat on the same cloth reads only by these."""
+    faces = np.asarray(faces)
+    tri = np.asarray(verts, dtype=float)[faces]
+    normal = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    normal /= np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-12)
+    owner: dict[tuple[int, int], list[int]] = {}
+    for i, t in enumerate(faces):
+        for a, b in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])):
+            owner.setdefault((int(min(a, b)), int(max(a, b))), []).append(i)
+    fold = np.cos(np.radians(FOLD_DEGREES))
+    out: dict[int, list[tuple[int, int]]] = {}
+    for edge, fs in owner.items():
+        if len(fs) == 1 or (len(fs) == 2 and normal[fs[0]] @ normal[fs[1]] < fold):
+            for i in fs:  # with each of its faces, so whichever is painted last still shows it
+                out.setdefault(i, []).append(edge)
+    return out
+
+
 def preview_png(cloth_v: np.ndarray, cloth_f: np.ndarray, body_v: np.ndarray, body_f: np.ndarray, colour: str, size: tuple[int, int] = (480, 720), yaw: float = 0.0) -> bytes:
-    """View of the garment on its body as a PNG on a transparent ground: every triangle flat shaded, painted far to near.
+    """View of the garment on its body as a PNG on a transparent ground: every triangle flat shaded, painted far to near, the cloth's cut edges and folds outlined.
 
     Frame as `write_glb` takes it (y up, +z front, cm); the camera looks down -z so +x is to the right. `yaw` turns the body about its vertical axis in degrees
     (0 front, 90 its left side to the camera, 180 back).
@@ -318,9 +340,14 @@ def preview_png(cloth_v: np.ndarray, cloth_f: np.ndarray, body_v: np.ndarray, bo
     img = Image.new("RGBA", (w * ss, h * ss), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
     depth = tri[:, :, 2].mean(1) + np.where(np.arange(len(faces)) >= len(body_f), CLOTH_BIAS, 0.0)
+    edges = outline_edges(cloth_v, cloth_f)
+    edge_rgb = (*(int(c * EDGE_SHADE) for c in base[-1]), 255) if len(cloth_f) else None
     for i in np.argsort(depth):
         fill = (*map(int, rgb[i]), 255)
         draw.polygon([(px[j], py[j]) for j in faces[i]], fill=fill, outline=fill)
+        for a, b in edges.get(i - len(body_f), ()):  # drawn with its triangle, so a nearer one still covers it
+            a, b = a + len(body_v), b + len(body_v)
+            draw.line([(px[a], py[a]), (px[b], py[b])], fill=edge_rgb, width=ss)
     out = io.BytesIO()
     img.resize((w, h), Image.LANCZOS).save(out, "PNG")
     return out.getvalue()

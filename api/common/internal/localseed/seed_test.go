@@ -515,6 +515,43 @@ func TestRunIsIdempotent(t *testing.T) {
 	if n := count(t, db, `SELECT count(*) FROM notification WHERE kind = 'quote' AND text LIKE '% — KSh 12,000'`); n != 0 {
 		t.Fatalf("%d quote notes kept the earlier spelling", n)
 	}
+	// Before #641 a customer's delivered note read as the designer's payout, and a
+	// rerun added the new line beside it: a rerun rewrites the old row, drops the
+	// twin, and leaves a row the seed did not write on the same order alone.
+	delivered := `kind = 'status_change' AND text ~ '^Order #[A-Z0-9-]+ was delivered$'`
+	deliveredNotes := count(t, db, `SELECT count(*) FROM notification WHERE `+delivered)
+	if deliveredNotes == 0 {
+		t.Fatal("the seed wrote no delivered notes")
+	}
+	if err := db.AsSystem(ctx, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `UPDATE notification SET text = text || ' — payout released to ' || (actor->>'username') WHERE `+delivered); err != nil {
+			return err
+		}
+		// One order also has the twin an earlier rerun added; every order has a support note.
+		if _, err := tx.Exec(ctx, `INSERT INTO notification (account_id, kind, payload_ref, text, actor, actor_account_id, thumb_key)
+			SELECT account_id, kind, payload_ref, split_part(text, ' — ', 1), actor, actor_account_id, thumb_key FROM notification
+			WHERE text LIKE '% — payout released to %' ORDER BY id LIMIT 1`); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `INSERT INTO notification (account_id, kind, payload_ref, text)
+			SELECT account_id, kind, payload_ref, 'Support wrote in the thread of order #' || split_part(split_part(text, '#', 2), ' ', 1)
+			FROM notification WHERE text LIKE '% — payout released to %'`)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Run(ctx, db, store, o); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(t, db, `SELECT count(*) FROM notification WHERE text LIKE '%payout released to%'`); n != 0 {
+		t.Fatalf("%d customer notes still carry the designer's payout line", n)
+	}
+	if n := count(t, db, `SELECT count(*) FROM notification WHERE `+delivered); n != deliveredNotes {
+		t.Fatalf("a rerun left %d delivered notes, want %d", n, deliveredNotes)
+	}
+	if n := count(t, db, `SELECT count(*) FROM notification WHERE kind = 'status_change' AND text LIKE 'Support wrote in the thread of order #%'`); n != deliveredNotes {
+		t.Fatalf("a rerun touched notes it did not write: %d support notes left, want %d", n, deliveredNotes)
+	}
 	// Accounts an earlier run left bare, and an earlier public URL, get the key on a rerun.
 	if err := db.AsSystem(ctx, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `UPDATE account SET avatar_url = CASE WHEN username LIKE 'a%' THEN NULL ELSE 'http://192.168.100.30:8333/test/old.jpg' END WHERE avatar_url IS NOT NULL`)
@@ -785,5 +822,26 @@ func checkInbox(t *testing.T, db *repository.DB, store storage.Store, phone stri
 			WHERE m.kind = 'text' GROUP BY m.body HAVING count(DISTINCT m.conversation_id) > 1) d`, phone).Scan(&dup)
 	}); err != nil || dup != 0 {
 		t.Errorf("a line repeats across chats: %d %v", dup, err)
+	}
+}
+
+// A customer's order note is buyer copy in every state: what the designer is
+// paid belongs on the designer's sheet. The delivered note knows the line an
+// earlier seed wrote in its place, so a rerun rewrites that row.
+func TestCustomerOrderTextIsBuyerCopy(t *testing.T) {
+	for _, status := range walkerOrderStatuses {
+		text, _, earlier := customerOrderText(status, "yabathreadclub", "APR-1084")
+		if l := strings.ToLower(text); strings.Contains(l, "payout") || strings.Contains(l, "released to") {
+			t.Errorf("%s: the customer reads the designer's line %q", status, text)
+		}
+		for _, e := range earlier {
+			if e == text {
+				t.Errorf("%s: an earlier spelling is the current one: %q", status, e)
+			}
+		}
+	}
+	if text, _, earlier := customerOrderText("delivered", "yabathreadclub", "APR-1084"); text != "Order #APR-1084 was delivered" ||
+		len(earlier) != 1 || earlier[0] != "Order #APR-1084 was delivered — payout released to yabathreadclub" {
+		t.Errorf("delivered: %q, earlier %q", text, earlier)
 	}
 }

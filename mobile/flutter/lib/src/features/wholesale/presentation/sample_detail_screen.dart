@@ -130,6 +130,7 @@ class _SampleRequestScreenState extends ConsumerState<SampleRequestScreen> {
             AppBadge(
               label: sampleStateLabel(context, sample.state),
               kind: sampleBadgeKind(sample.state),
+              icon: sampleStateIcon(sample.state),
             ),
           ],
         ),

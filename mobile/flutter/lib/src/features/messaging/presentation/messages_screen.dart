@@ -403,9 +403,13 @@ class _Rows extends ConsumerWidget {
       unread: c.unread,
       orderTag: l10n.messagesOrderTag,
       requestTag: l10n.messagesRequestTag,
-      image: seedMediaImageOrNull(c.avatarAssets.firstOrNull),
+      image: seedMediaImageOrNull(
+        c.avatarAssets.firstOrNull,
+        width: ImageWidth.avatar,
+      ),
       secondImage: seedMediaImageOrNull(
         c.avatarAssets.length > 1 ? c.avatarAssets[1] : null,
+        width: ImageWidth.avatar,
       ),
       selected: inPanes && open == c.id,
       onPressed: () {

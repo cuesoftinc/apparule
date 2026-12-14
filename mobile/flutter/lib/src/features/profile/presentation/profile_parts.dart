@@ -8,7 +8,6 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/split_panes.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
-import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/button.dart' show ButtonSize;
 import 'package:apparule/src/core/ui/chip.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
@@ -20,7 +19,6 @@ import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_form.dart';
 import 'package:apparule/src/core/ui/skeleton_text.dart';
-import 'package:apparule/src/core/ui/tab_bar.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
 import 'package:apparule/src/features/profile/presentation/profile_tiles.dart';
@@ -385,37 +383,6 @@ class ProfileMenuEntry {
 
   /// A danger row (Block).
   final bool destructive;
-}
-
-/// The tab bar a profile screen draws under itself where it sits outside the
-/// shell (another account's profile): no tab lit, each goes to its tab.
-class ProfileShellBar extends ConsumerWidget {
-  const ProfileShellBar({
-    required this.youImage,
-    required this.youName,
-    this.platform,
-    super.key,
-  });
-
-  final ImageProvider<Object>? youImage;
-  final String youName;
-  final AppPlatform? platform;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) => AppTabBar(
-    active: null,
-    tabs: ref.watch(shellTabsProvider),
-    youImage: youImage,
-    youName: youName,
-    platform: platform,
-    onSelect: (tab) => switch (tab) {
-      AppTab.home => const HomeRoute().go(context),
-      AppTab.discover => const ExploreRoute().go(context),
-      AppTab.measure => const MeasureRoute().go(context),
-      AppTab.reels => const ReelsRoute().go(context),
-      AppTab.you => const ProfileRoute().go(context),
-    },
-  );
 }
 
 /// A profile on an expanded window (Figma Profile landscape, 127-464): the

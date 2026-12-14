@@ -1,10 +1,13 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/ui/banner.dart';
+import 'package:apparule/src/core/ui/body_viewer.dart';
 import 'package:apparule/src/core/ui/skeleton_image.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/body/data/portrait_repository_fake.dart';
 import 'package:apparule/src/features/body/presentation/body_3d.dart';
+import 'package:apparule/src/features/measurements/presentation/measure_rings.dart';
 import 'package:apparule/src/features/measurements/presentation/measure_tab_screen.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository.dart'
     show ConsentRequiredError;
@@ -53,6 +56,7 @@ Future<void> _boot(
   PortraitRepositoryFake portrait, {
   bool settle = true,
   Size size = const Size(393, 852),
+  BodyViewerSurfaceBuilder? surface,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
@@ -67,7 +71,8 @@ Future<void> _boot(
     portraitRepository: portrait,
     overrides: <Override>[
       measureBodySurfaceProvider.overrideWithValue(
-        (context, spec) => const SizedBox.expand(key: Key('surface')),
+        surface ??
+            (context, spec) => const SizedBox.expand(key: Key('surface')),
       ),
       tryOnPollingProvider.overrideWithValue(_fast),
     ],
@@ -110,6 +115,49 @@ void main() {
     expect(find.byType(Body3D), findsNothing);
   });
 
+  group('the rings stand only over a drawn body', () {
+    BodyViewerSurfaceBuilder reports({required bool loads}) =>
+        (context, spec) => _Reporting(spec: spec, loads: loads);
+
+    testWidgets('a loaded 3D body carries the rings', (tester) async {
+      await _boot(
+        tester,
+        PortraitRepositoryFake(),
+        surface: reports(loads: true),
+      );
+      await tester.tap(find.text('3D'));
+      await _settle(tester);
+      expect(find.byType(MeasureRings), findsOneWidget);
+    });
+
+    testWidgets('a 3D body that could not be shown has no rings over its '
+        'error', (tester) async {
+      await _boot(
+        tester,
+        PortraitRepositoryFake(),
+        surface: reports(loads: false),
+      );
+      await tester.tap(find.text('3D'));
+      await _settle(tester);
+      expect(
+        find.text('The 3D body could not be shown on this device.'),
+        findsOneWidget,
+      );
+      expect(find.byType(AppBanner), findsOneWidget);
+      expect(find.byType(MeasureRings), findsNothing);
+    });
+
+    testWidgets('a 3D body still loading has no rings over its skeleton', (
+      tester,
+    ) async {
+      await _boot(tester, PortraitRepositoryFake());
+      await tester.tap(find.text('3D'));
+      await _settle(tester);
+      expect(find.byKey(const Key('surface')), findsOneWidget);
+      expect(find.byType(MeasureRings), findsNothing);
+    });
+  });
+
   group('consent', () {
     testWidgets('the one-time sheet also says the portrait; Allow makes it', (
       tester,
@@ -132,15 +180,24 @@ void main() {
       expect(find.byType(SkeletonImage), findsOneWidget);
     });
 
-    testWidgets('Not Now leaves the 3D body alone', (tester) async {
+    testWidgets('Not Now lands on the 3D body; Photo can still ask (N221)', (
+      tester,
+    ) async {
       final repo = PortraitRepositoryFake()..photoConsentRequired = true;
       await _boot(tester, repo);
       await _sheet(tester);
       await tester.tap(find.text('Not Now'));
       await _sheet(tester);
       expect(repo.consentAnswers, <bool>[false]);
-      expect(find.text('Photo'), findsNothing);
       expect(find.byType(Body3D), findsOneWidget);
+      expect(find.text('Use Your Photo'), findsNothing);
+      // The Photo tab is the explicit way back: it offers, never renders.
+      await tester.tap(find.text('Photo'));
+      await _sheet(tester);
+      expect(find.byType(SkeletonImage), findsNothing);
+      await tester.tap(find.text('Use My Photo'));
+      await _sheet(tester);
+      expect(find.text('Use Your Photo'), findsOneWidget);
     });
 
     testWidgets('consent_required with no stored yes opens the sheet', (
@@ -254,4 +311,30 @@ void main() {
       expect(find.byType(TryOnPhotoStage), findsNothing);
     });
   });
+}
+
+/// A surface that reports, after its first frame, that the model loaded or
+/// failed, as model-viewer does.
+class _Reporting extends StatefulWidget {
+  const _Reporting({required this.spec, required this.loads});
+
+  final BodyViewerSurfaceSpec spec;
+  final bool loads;
+
+  @override
+  State<_Reporting> createState() => _ReportingState();
+}
+
+class _ReportingState extends State<_Reporting> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      widget.loads ? widget.spec.onLoaded() : widget.spec.onFailed();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.expand();
 }

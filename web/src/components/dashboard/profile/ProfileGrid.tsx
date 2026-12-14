@@ -223,6 +223,7 @@ export function ProfileGrid({
               <li key={`${tile.kind}-${tile.id}`}>
                 <GridTile
                   src={tile.src ?? undefined}
+                  variants={tile.variants}
                   alt={tile.alt}
                   likeCount={tile.likeCount}
                   commentCount={tile.commentCount}

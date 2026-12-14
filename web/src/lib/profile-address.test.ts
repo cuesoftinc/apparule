@@ -43,9 +43,9 @@ describe("the host in use", () => {
 
 describe("profilePath", () => {
   it("opens the profile, in lower case", () => {
-    expect(profilePath("ibukun")).toBe("/dashboard/ibukun");
-    expect(profilePath("Kiki.Studio")).toBe("/dashboard/kiki.studio");
-    expect(profilePath("kiki%5Fadeyemi")).toBe("/dashboard/kiki_adeyemi");
+    expect(profilePath("ibukun")).toBe("/u/ibukun");
+    expect(profilePath("Kiki.Studio")).toBe("/u/kiki.studio");
+    expect(profilePath("kiki%5Fadeyemi")).toBe("/u/kiki_adeyemi");
   });
 
   it("refuses a reserved name, so the address never opens an app page", () => {

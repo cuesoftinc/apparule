@@ -140,9 +140,24 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
     // Loading on a window that shows the detail beside the list: the
     // loading drawing keeps both panes, as the loaded page has them.
     final loadingPanes = wideWindow && state.isLoading && campaigns == null;
+    // The campaign beside the list is one the filtered list shows: the
+    // chosen one, else the routed one, else the first; a routed campaign
+    // the loaded pages do not hold yet stays open (N222's class).
+    final shown = <Campaign>[
+      for (final c in campaigns ?? const <Campaign>[])
+        if (_matches(c, buy: buy) && _opensDetail(c)) c,
+    ];
+    bool showing(String? id) => shown.any((c) => c.id == id);
+    final routed = widget.openId;
     final open = !panes
         ? null
-        : _selected ?? widget.openId ?? campaigns.firstWhere(_opensDetail).id;
+        : showing(_selected)
+        ? _selected
+        : routed != null &&
+              (campaigns.any((c) => c.id == routed && _matches(c, buy: buy)) ||
+                  !campaigns.any((c) => c.id == routed))
+        ? routed
+        : shown.firstOrNull?.id;
     final create = denied || !adsOn
         ? const <Widget>[]
         : <Widget>[
@@ -230,13 +245,16 @@ class _AdsManagerScreenState extends ConsumerState<AdsManagerScreen> {
       },
       primary: manager,
       secondary: panes
-          ? PaneBack(
-              onBack: () {},
-              child: KeyedSubtree(
-                key: ValueKey<String>(open!),
-                child: AdsCampaignScreen(id: open),
-              ),
-            )
+          ? (open == null
+                // The filter shows no campaign: the list says so.
+                ? const SizedBox.expand()
+                : PaneBack(
+                    onBack: () {},
+                    child: KeyedSubtree(
+                      key: ValueKey<String>(open),
+                      child: AdsCampaignScreen(id: open),
+                    ),
+                  ))
           : const SafeArea(
               bottom: false,
               child: Padding(
@@ -385,6 +403,7 @@ class _Body extends ConsumerWidget {
         image: seedMediaImageOrNull(
           c.mediaUrl ??
               (c.creative.mediaAsset.isEmpty ? null : c.creative.mediaAsset),
+          width: ImageWidth.thumb,
         ),
         onPressed: () {
           final opener = onOpen;

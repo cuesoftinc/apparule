@@ -10,6 +10,7 @@ import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/money.dart';
+import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/ads/data/ads_repository.dart';
 import 'package:apparule/src/features/ads/data/iap_delivery.dart';
 import 'package:apparule/src/features/ads/data/iap_store.dart';
@@ -140,7 +141,9 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
     final amount =
         price ?? (c == null ? '' : formatMoney(total, currency: c.currency));
     return YouMediaScaffold(
-      media: YouCoverImage(image: c == null ? null : campaignImage(c)),
+      media: YouCoverImage(
+        image: c == null ? null : campaignImage(c, width: ImageWidth.card),
+      ),
       child: AppScreen(
         title: context.l10n.adsCampaignPayment,
         onBack: () => context.canPop()

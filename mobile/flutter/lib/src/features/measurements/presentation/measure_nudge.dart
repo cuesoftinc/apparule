@@ -31,7 +31,7 @@ class MeasureNudge extends ConsumerWidget {
         message: l10n.measureNudgeMessage,
         dismissable: true,
         actionLabel: l10n.measureNudgeAction,
-        onAction: () => unawaited(launchCaptureFlow(context, ref)),
+        onAction: () => unawaited(launchCaptureFlow(context)),
       ),
     );
   }

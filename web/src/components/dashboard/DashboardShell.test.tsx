@@ -77,6 +77,21 @@ describe("DashboardShell body step", () => {
     expect(screen.getByTestId("body-step")).toBeInTheDocument();
   });
 
+  it("never asks again once the step was skipped, though no body is chosen", () => {
+    account = baseAccount({
+      age_band: "18_plus",
+      body_chosen: false,
+      body_step_done: true,
+    });
+    render(
+      <DashboardShell>
+        <p>the feed</p>
+      </DashboardShell>,
+    );
+    expect(screen.queryByTestId("body-step")).toBeNull();
+    expect(screen.getByText("the feed")).toBeInTheDocument();
+  });
+
   it("goes straight to the app when the step is not owed", () => {
     account = baseAccount({ age_band: "18_plus" });
     render(

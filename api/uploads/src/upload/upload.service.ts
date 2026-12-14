@@ -13,9 +13,11 @@ import { GateService } from "../moderation/gate.service";
 import { StorageService, type StoredObject } from "../storage/storage.service";
 import type { Pose, TargetKind, TicketClaims } from "../ticket/ticket.service";
 import { detectVideoContainer } from "../video/container";
+import { storePicture } from "./image-variants";
 import {
   type ClipEdit,
   DEFAULT_VIDEO_LIMITS,
+  REEL_VIDEO_LIMITS,
   normaliseVideo,
   type NormalisedVideo,
 } from "../video/normalise-video";
@@ -120,12 +122,11 @@ export class UploadService {
           ticket.jti,
           image.pose ?? String(refs.length),
         );
-        const sha256 = createHash("sha256").update(result.data).digest("hex");
-        const object = await this.storage.store(
+        const object = await storePicture(
+          this.storage,
+          ticket.target.kind,
           key,
-          result.data,
-          "image/jpeg",
-          sha256,
+          result,
         );
         refs.push({
           image,
@@ -236,9 +237,12 @@ export class UploadService {
         ? STORY_VIDEO_SECONDS
         : this.config.video.maxSeconds,
     );
+    // A Reel's clip is the source of its HLS ladder; anything else is served as it is.
+    const limits =
+      ticket.target.kind === "reel" ? REEL_VIDEO_LIMITS : DEFAULT_VIDEO_LIMITS;
     const video = await normaliseVideo(
       clip.file.buffer,
-      { ...DEFAULT_VIDEO_LIMITS, maxSeconds },
+      { ...limits, maxSeconds: Math.min(maxSeconds, limits.maxSeconds) },
       undefined,
       edit,
     );

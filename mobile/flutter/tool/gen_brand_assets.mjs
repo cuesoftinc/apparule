@@ -16,6 +16,9 @@
  *   icon_adaptive_fg.png       1024 white mark, ring 38.8 of 108 dp (Figma Android)
  *   icon_adaptive_mono.png     same geometry (Android 13+ themed icons)
  *   splash_blank.png           transparent, the native launch image on every platform
+ *   ic_stat_apparule.png       the push small icon, written to android res
+ *                              drawable-{m,h,xh,xxh,xxxh}dpi (24 dp, 2 dp padding,
+ *                              white with alpha only: Android tints it)
  *   brand-assets.manifest.json the input and output hashes of the last run
  *
  * Run from mobile/flutter/ (assets are committed, not built):
@@ -65,6 +68,14 @@ const SAFE_DP = 66; // Android adaptive safe circle diameter
 const ACCENT_DARK = "#A296F4"; // accent (Dark)
 const ON_ACCENT_DARK = "#141824"; // on-accent (Dark)
 const ADAPTIVE_DP = 108; // Android adaptive canvas
+
+// Push small icon (status bar and notification header): a 24 dp square, the
+// mark's ink inside 2 dp of padding, pure white whose alpha is the shape.
+const resDir = path.join(flutterRoot, "android", "app", "src", "main", "res");
+const SMALL_ICON = "ic_stat_apparule";
+const SMALL_DP = 24;
+const SMALL_PAD_DP = 2;
+const DENSITIES = { mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 };
 
 /** The ring and the a, as two path strings, from a source mark SVG. */
 function markPaths(file) {
@@ -158,6 +169,38 @@ async function main() {
   // the in-app SplashMark animation (Figma Splash · Motion 450:1887); every
   // platform still draws a launch image, so it is a transparent one.
   await shoot("splash_blank", 96, doc(96, ""));
+
+  // Push small icon, drawn natively at each density (no downscaling), then
+  // every pixel's colour forced to white so only Chromium's alpha remains.
+  const small = new Map();
+  for (const [density, factor] of Object.entries(DENSITIES)) {
+    const size = SMALL_DP * factor;
+    const scale = ((SMALL_DP - 2 * SMALL_PAD_DP) * factor) / (MAX_INK * 2);
+    await page.setViewportSize({ width: size, height: size });
+    await page.setContent(
+      `<!doctype html><style>*{margin:0}html,body{background:transparent}svg{display:block}</style>${doc(size, centred(size, scale, light, ON_ACCENT))}`,
+    );
+    const shot = await page.screenshot({
+      clip: { x: 0, y: 0, width: size, height: size },
+      omitBackground: true,
+    });
+    const alpha = await sharp(shot).ensureAlpha().extractChannel(3).toBuffer();
+    const buf = await sharp({
+      create: {
+        width: size,
+        height: size,
+        channels: 3,
+        background: { r: 255, g: 255, b: 255 },
+      },
+    })
+      .joinChannel(alpha)
+      .png({ compressionLevel: 9 })
+      .toBuffer();
+    const dir = path.join(resDir, `drawable-${density}`);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(path.join(dir, `${SMALL_ICON}.png`), buf);
+    small.set(density, { size, factor, buf });
+  }
 
   await browser.close();
 
@@ -263,9 +306,47 @@ async function main() {
     "icon_adaptive_bg is Violet",
   );
 
+  for (const [density, { size, factor, buf }] of small) {
+    const name = `drawable-${density}/${SMALL_ICON}`;
+    const img = await sharp(buf).raw().toBuffer({ resolveWithObject: true });
+    check(
+      img.info.width === size &&
+        img.info.height === size &&
+        img.info.channels === 4,
+      `${name} is ${size}x${size} RGBA`,
+    );
+    const { data } = img;
+    let white = true;
+    let ink = 0;
+    let outside = 0;
+    const pad = SMALL_PAD_DP * factor;
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const i = (y * size + x) * 4;
+        if (data[i] !== 255 || data[i + 1] !== 255 || data[i + 2] !== 255)
+          white = false;
+        if (data[i + 3] > 8) {
+          ink += 1;
+          if (x < pad - 1 || y < pad - 1 || x > size - pad || y > size - pad)
+            outside += 1;
+        }
+      }
+    }
+    check(white, `${name} is pure white (alpha only)`);
+    check(ink > 0, `${name} has ink`);
+    check(ink < size * size * 0.6, `${name} is a shape, not a solid tile`);
+    check(outside === 0, `${name} ink inside the ${SMALL_PAD_DP} dp padding`);
+    check(data[3] === 0, `${name} has transparent corners`);
+  }
+
   const sha256 = (buf) => createHash("sha256").update(buf).digest("hex");
   for (const [name, { buf }] of files) {
     console.log(`${name}.png  ${buf.length}B  sha256 ${sha256(buf)}`);
+  }
+  for (const [density, { buf }] of small) {
+    console.log(
+      `drawable-${density}/${SMALL_ICON}.png  ${buf.length}B  sha256 ${sha256(buf)}`,
+    );
   }
   console.log(`checks ${checks}, failures ${failures.length}`);
   if (checks === 0) process.exit(1);
@@ -292,6 +373,11 @@ async function main() {
         ]),
     ),
   };
+  for (const [density, { buf }] of [...small].sort()) {
+    manifest.outputs[
+      `android/app/src/main/res/drawable-${density}/${SMALL_ICON}.png`
+    ] = sha256(buf);
+  }
   writeFileSync(
     path.join(brandDir, "brand-assets.manifest.json"),
     `${JSON.stringify(manifest, null, 2)}\n`,

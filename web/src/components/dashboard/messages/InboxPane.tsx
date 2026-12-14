@@ -6,11 +6,13 @@
 // skeleton, empty, error. The Requests folder opens with the "Keep payments
 // in Apparule" banner row.
 import { TabList } from "@/components/ui/TabList";
-import { IconButton } from "@/components/ui/IconButton";
+import { IconButton, iconButtonClass } from "@/components/ui/IconButton";
+import Link from "next/link";
 import { BareInput } from "@/components/ui/Input";
 import clsx from "clsx";
 import {
   Bell,
+  ChevronLeft,
   CircleAlert,
   Mail,
   MessagesSquare,
@@ -62,7 +64,17 @@ export function MessagesHeader({ onCompose }: { onCompose: () => void }) {
         MESSAGES_FRAME.bar,
       )}
     >
-      <span className="w-20 md:hidden" />
+      {/* The phone shows no tab bar on Messages: the arrow goes back Home. */}
+      <span className="w-20 md:hidden">
+        <Link
+          href="/dashboard"
+          prefetch={false}
+          aria-label={t("Back to home")}
+          className={iconButtonClass("md", "default", "-ms-3")}
+        >
+          <ChevronLeft size={24} aria-hidden />
+        </Link>
+      </span>
       <h1 className="font-display text-body-lg font-bold leading-[22px] text-text md:min-w-0 md:flex-1 md:truncate md:text-title-lg md:font-semibold md:leading-[30px]">
         {t("Messages")}
       </h1>

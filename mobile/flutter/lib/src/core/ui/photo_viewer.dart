@@ -1,6 +1,7 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/ui/header.dart';
+import 'package:apparule/src/core/ui/themed_system_bars.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -51,44 +52,46 @@ class _PhotoViewerState extends State<PhotoViewer> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return Scaffold(
-      backgroundColor: AppFixedColors.mediaBlack,
-      body: Stack(
-        children: <Widget>[
-          PageView.builder(
-            key: const ValueKey<String>('photo-viewer-pages'),
-            controller: _pages,
-            itemCount: widget.photos.length,
-            onPageChanged: (i) => setState(() => _index = i),
-            itemBuilder: (context, i) => InteractiveViewer(
-              maxScale: 4,
-              child: Center(
-                child: Image(image: widget.photos[i], fit: BoxFit.contain),
+    return MediaSystemBars(
+      child: Scaffold(
+        backgroundColor: AppFixedColors.mediaBlack,
+        body: Stack(
+          children: <Widget>[
+            PageView.builder(
+              key: const ValueKey<String>('photo-viewer-pages'),
+              controller: _pages,
+              itemCount: widget.photos.length,
+              onPageChanged: (i) => setState(() => _index = i),
+              itemBuilder: (context, i) => InteractiveViewer(
+                maxScale: 4,
+                child: Center(
+                  child: Image(image: widget.photos[i], fit: BoxFit.contain),
+                ),
               ),
             ),
-          ),
-          SafeArea(
-            bottom: false,
-            child: AppHeader(
-              style: AppHeaderStyle.onMedia,
-              leading: AppCloseButton(
-                semanticLabel: l10n.chatPhotoViewerClose,
-                onPressed: () => Navigator.of(context).pop(),
-              ),
-              center: widget.photos.length > 1
-                  ? Center(
-                      child: Text(
-                        l10n.chatPhotoIndex(_index + 1, widget.photos.length),
-                        style: const TextStyle(
-                          color: AppFixedColors.mediaWhite,
+            SafeArea(
+              bottom: false,
+              child: AppHeader(
+                style: AppHeaderStyle.onMedia,
+                leading: AppCloseButton(
+                  semanticLabel: l10n.chatPhotoViewerClose,
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+                center: widget.photos.length > 1
+                    ? Center(
+                        child: Text(
+                          l10n.chatPhotoIndex(_index + 1, widget.photos.length),
+                          style: const TextStyle(
+                            color: AppFixedColors.mediaWhite,
+                          ),
                         ),
-                      ),
-                    )
-                  : null,
-              trailing: const SizedBox(width: 48),
+                      )
+                    : null,
+                trailing: const SizedBox(width: 48),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -35,6 +35,10 @@ function Thumb({ url }: { url: string | null }) {
     <img
       src={url}
       alt=""
+      width={40}
+      height={40}
+      loading="lazy"
+      decoding="async"
       className="size-10 shrink-0 rounded-card bg-raised object-cover"
     />
   ) : (

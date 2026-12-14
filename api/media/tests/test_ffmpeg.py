@@ -7,7 +7,24 @@ from pathlib import Path
 import pytest
 
 from app.config import Settings
-from transcode.ffmpeg import FAILED, UNSUPPORTED, TranscodeError, bitrate, make_ladder, prepare_clip, rungs, scale
+from transcode.ffmpeg import (
+    CRF,
+    FAILED,
+    GOP_SECONDS,
+    LADDER_VERSION,
+    SEGMENT_SECONDS,
+    START_RUNG,
+    UNSUPPORTED,
+    Probe,
+    TranscodeError,
+    bitrate,
+    ladder_args,
+    make_ladder,
+    play_order,
+    prepare_clip,
+    rungs,
+    scale,
+)
 
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is not installed")
 
@@ -33,10 +50,40 @@ def probe(path: Path) -> dict:
 
 
 def test_rungs_top_out_at_the_source_and_never_enlarge():
-    assert rungs(1080, 720) == [720, 480, 360]
-    assert rungs(540, 720) == [540, 480, 360]
-    assert rungs(480, 720) == [480, 360]
-    assert rungs(240, 720) == [240]
+    assert rungs(1080) == [1080, 720, 540, 360]
+    assert rungs(2160) == [1080, 720, 540, 360]
+    assert rungs(720) == [720, 540, 360]
+    assert rungs(1080, 720) == [720, 540, 360]
+    assert rungs(600) == [600, 540, 360]
+    assert rungs(480) == [480, 360]
+    assert rungs(240) == [240]
+
+
+def test_the_ladder_is_the_capped_crf_ladder_of_the_job_templates():
+    # Mirrors cuesoft-iac projects/apparule/media.ts (LADDER): change both together.
+    assert {r: bitrate(r) for r in (1080, 720, 540, 360)} == {1080: 4_500_000, 720: 2_500_000, 540: 1_400_000, 360: 700_000}
+    assert (CRF, SEGMENT_SECONDS, GOP_SECONDS, START_RUNG, LADDER_VERSION) == (21, 2, 2, 540, "r2")
+    # Segments are whole GOPs, so every segment starts on a keyframe.
+    assert SEGMENT_SECONDS % GOP_SECONDS == 0
+
+
+def test_the_start_rung_leads_the_master_playlist():
+    assert play_order([1080, 720, 540, 360]) == [540, 1080, 720, 360]
+    assert play_order([720, 540, 360]) == [540, 720, 360]
+    assert play_order([480, 360]) == [480, 360]
+    assert play_order([600, 540, 360]) == [540, 600, 360]
+    assert play_order([240]) == [240]
+
+
+def test_every_rung_is_high_profile_capped_crf_with_aligned_keyframes():
+    args = ladder_args(Path("in"), Path("out"), Probe(1080, 1920, 10, True), play_order(rungs(1080)))
+    joined = " ".join(args)
+    assert "-crf:v:0 21 -maxrate:v:0 1400000 -bufsize:v:0 2800000" in joined, "the start rung is stream 0"
+    assert "-maxrate:v:1 4500000" in joined
+    assert args[args.index("-profile:v") + 1] == "high" and args[args.index("-preset") + 1] == "medium"
+    assert args[args.index("-force_key_frames") + 1] == "expr:gte(t,n_forced*2)"
+    assert args[args.index("-hls_time") + 1] == "2" and args[args.index("-sc_threshold") + 1] == "0"
+    assert args[-1].endswith("r2_%v.m3u8") and "-b:v:0" not in args
 
 
 def test_scale_keeps_the_short_edge():
@@ -45,26 +92,31 @@ def test_scale_keeps_the_short_edge():
 
 
 def test_bitrate_falls_with_the_rung():
-    assert bitrate(720) > bitrate(480) > bitrate(360) > bitrate(240)
+    assert bitrate(1080) > bitrate(720) > bitrate(540) > bitrate(480) > bitrate(360) > bitrate(240)
 
 
 @needs_ffmpeg
-async def test_a_portrait_clip_becomes_a_three_rung_ladder_with_a_poster(tmp_path):
+async def test_a_portrait_clip_becomes_a_four_rung_ladder_with_a_poster(tmp_path):
     ladder = await make_ladder(settings(), clip(tmp_path, 1080, 1920, 3), "reel")
-    assert ladder.rungs == [720, 480, 360]
+    assert ladder.rungs == [1080, 720, 540, 360]
     assert 2800 <= ladder.duration_ms <= 3300
-    assert {"master.m3u8", "poster.jpg", "v0.m3u8", "v1.m3u8", "v2.m3u8"} <= set(ladder.files)
+    assert {"master.m3u8", "poster.jpg", "r2_0.m3u8", "r2_1.m3u8", "r2_2.m3u8", "r2_3.m3u8"} <= set(ladder.files)
     master = ladder.files["master.m3u8"][0].decode()
-    assert master.count("#EXT-X-STREAM-INF") == 3 and "RESOLUTION=720x1280" in master
-    assert ladder.files["v0.m3u8"][1] == "application/vnd.apple.mpegurl"
+    assert master.count("#EXT-X-STREAM-INF") == 4 and "RESOLUTION=1080x1920" in master
+    # The start rung (540) is the first variant a player meets.
+    first_variant = master.split("#EXT-X-STREAM-INF")[1]
+    assert "RESOLUTION=540x960" in first_variant
+    assert ladder.files["r2_0.m3u8"][1] == "application/vnd.apple.mpegurl"
     assert ladder.files["poster.jpg"][0][:2] == b"\xff\xd8"
     segments = [n for n in ladder.files if n.endswith(".ts")]
-    assert len(segments) >= 6 and all(ladder.files[n][1] == "video/mp2t" for n in segments)
-    # Every rung is the declared size: write the top rung's first segment out and read it back.
+    # 3 s in 2 s segments: two per rung.
+    assert len(segments) == 8 and all(ladder.files[n][1] == "video/mp2t" for n in segments)
+    assert all(n.startswith("r2_") for n in segments)
+    # Every rung is the declared size: write the start rung's first segment out and read it back.
     first = tmp_path / "seg.ts"
-    first.write_bytes(ladder.files["v0_000.ts"][0])
+    first.write_bytes(ladder.files["r2_0_000.ts"][0])
     stream = probe(first)
-    assert (stream["width"], stream["height"]) == (720, 1280)
+    assert (stream["width"], stream["height"]) == (540, 960) and stream["profile"] == "High"
 
 
 def streams(data: bytes, tmp_path: Path) -> list[str]:

@@ -37,6 +37,7 @@ import 'package:apparule/src/core/ui/shutter_button.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/step_indicator.dart';
+import 'package:apparule/src/core/ui/themed_system_bars.dart';
 import 'package:apparule/src/core/ui/tip.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/weight_field.dart';
@@ -295,7 +296,13 @@ class CaptureScreen extends ConsumerWidget {
       backgroundColor: results ? context.pageGround : colors.bgGround,
       body: ownSafeArea ? framedResults : SafeArea(child: framedResults),
     );
-    if (!results) return scaffold;
+    // The viewfinder fills the screen: light bars over it, the app's own
+    // again on the pages after it.
+    if (!results) {
+      return state.step == CaptureStep.camera
+          ? MediaSystemBars(child: scaffold)
+          : scaffold;
+    }
     // The measurements are a page of the You tab on an iPad: the rail
     // beside them and, in landscape, the 3D body beside the list.
     final body = framed && context.windowClass.isExpanded

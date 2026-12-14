@@ -1,6 +1,10 @@
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+/// A feed video plays once this share of it shows ("mostly visible"), and
+/// pauses below it.
+const double feedVideoPlaysFrom = 0.5;
+
 /// VisibleFraction — builds its child with how much of it shows inside the
 /// nearest scrollable's viewport (0 to 1), re-measured on every scroll and
 /// after every layout. A feed card uses it to start its video when most of

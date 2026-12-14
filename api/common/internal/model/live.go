@@ -145,6 +145,9 @@ type EventRsvp struct {
 type EventLive struct {
 	StreamID string `json:"stream_id"`
 	Status   string `json:"status"`
+	// Access is who may watch: "free", or "ticketed" for ticket holders only.
+	// An app that may not sell a ticket opening the stream reads it (iOS).
+	Access string `json:"access,omitempty"`
 }
 
 // Event is the event page and the rows of GET /events.

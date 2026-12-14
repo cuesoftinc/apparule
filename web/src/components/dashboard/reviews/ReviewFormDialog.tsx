@@ -130,6 +130,7 @@ export function ReviewFormDialog({
               >
                 {/* eslint-disable-next-line @next/next/no-img-element -- local preview */}
                 <img
+                  data-image-size="local"
                   src={blobSrc(URL.createObjectURL(file))}
                   alt={t("Photo {number} of your review", { number: i + 1 })}
                   className="size-full object-cover"

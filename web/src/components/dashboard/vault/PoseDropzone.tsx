@@ -87,6 +87,7 @@ export function PoseDropzone({
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- local object URL preview */}
         <img
+          data-image-size="local"
           src={previewUrl}
           alt={t("{label} preview", { label: label })}
           className="size-full object-cover"

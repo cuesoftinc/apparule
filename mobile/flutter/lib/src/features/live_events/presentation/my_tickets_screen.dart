@@ -4,6 +4,7 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/paging/paged_children_view.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/event_card.dart';
+import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/events_screen.dart'
     show EventRowsFooterSkeleton, EventRowsSkeleton, eventGrid;
@@ -75,7 +76,7 @@ class TicketRow extends StatelessWidget {
           '${event.place.isEmpty ? '' : '${event.place} · '}'
           '${liveDay(event.startsAt)}',
       goingLabel: context.l10n.ticketCode(ticket.ticket.code),
-      cover: livePicture(event.coverAsset),
+      cover: livePicture(event.coverAsset, width: ImageWidth.card),
       onPressed: () => unawaited(EventRoute(id: event.id).push<void>(context)),
     );
   }

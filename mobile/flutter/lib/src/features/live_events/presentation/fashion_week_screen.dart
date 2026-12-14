@@ -11,6 +11,7 @@ import 'package:apparule/src/core/ui/event_card.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
+import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/events_screen.dart'
     show EventRowsFooterSkeleton;
@@ -185,7 +186,7 @@ class FashionWeekCardHeader extends StatelessWidget {
         name: week.name,
         range: liveDateRange(context.l10n, week.first, week.last),
         place: week.city,
-        cover: livePicture(cover),
+        cover: livePicture(cover, width: ImageWidth.card),
         eventsLabel: counts,
         actionLabel: context.l10n.fashionWeeksViewShows,
         onPressed: null,
@@ -251,7 +252,7 @@ class EventRowCard extends StatelessWidget {
       day: '${event.startsAt.day}',
       meta: eventRowMeta(event),
       goingLabel: l10n.eventsGoing('${event.going}'),
-      cover: livePicture(event.coverAsset),
+      cover: livePicture(event.coverAsset, width: ImageWidth.card),
       onPressed: () => openLiveEvent(context, event.id),
       selected: LiveListPane.selectedOf(context) == event.id,
     );

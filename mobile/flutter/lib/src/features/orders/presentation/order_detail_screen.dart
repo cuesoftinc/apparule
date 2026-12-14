@@ -82,9 +82,15 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
     if (hasOrderPanes(context)) return OrdersSplit(openId: orderId);
     if (windowClass.hasRail) return OrderDetailPad(orderId: orderId);
     final state = ref.watch(orderDetailViewModelProvider(orderId));
+    final l10n = context.l10n;
+    // The header names the order by its number; the caption, free text of
+    // any length, reads in the summary card below (N222).
+    final number = state.value?.order.orderNumber;
 
     return AppScreen(
-      title: state.value?.order.post.caption ?? '',
+      title: number == null || number.isEmpty
+          ? l10n.padOrderTitlePlain
+          : l10n.padOrderTitle(number),
       onBack: () {
         if (context.canPop()) {
           context.pop();
@@ -724,7 +730,10 @@ class _SummaryCard extends StatelessWidget {
           ClipRRect(
             borderRadius: BorderRadius.circular(radii.md),
             child: Image(
-              image: seedMediaImage(order.post.thumbUrl),
+              image: seedMediaImage(
+                order.post.thumbUrl,
+                width: ImageWidth.thumb,
+              ),
               width: 64,
               height: 64,
               fit: BoxFit.cover,
@@ -1251,7 +1260,7 @@ class _ThreadPhotos extends StatelessWidget {
         borderRadius: BorderRadius.circular(radii.md),
         child: Image(
           key: const ValueKey<String>('order-thread-photo-0'),
-          image: seedMediaImage(urls.first),
+          image: seedMediaImage(urls.first, width: ImageWidth.tile),
           width: _width,
           height: 150,
           fit: BoxFit.cover,
@@ -1267,7 +1276,7 @@ class _ThreadPhotos extends StatelessWidget {
         children: <Widget>[
           Image(
             key: ValueKey<String>('order-thread-photo-$i'),
-            image: seedMediaImage(shown[i]),
+            image: seedMediaImage(shown[i], width: ImageWidth.tile),
             width: tile,
             height: tile,
             fit: BoxFit.cover,
@@ -1406,7 +1415,10 @@ class _ComposerState extends ConsumerState<_Composer> {
                     borderRadius: BorderRadius.circular(radii.md),
                     child: Image(
                       key: ValueKey<String>('order-staged-photo-$i'),
-                      image: seedMediaImage(_staged[i]),
+                      image: seedMediaImage(
+                        _staged[i],
+                        width: ImageWidth.thumb,
+                      ),
                       width: 60,
                       height: 60,
                       fit: BoxFit.cover,

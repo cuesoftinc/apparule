@@ -29,7 +29,8 @@ from worker.config import Config, ConfigError  # noqa: E402
 from worker.contract import Contract  # noqa: E402
 from worker.dispatcher import Dispatcher  # noqa: E402
 from worker.envelope import EnvelopeProducer  # noqa: E402
-from worker.render_handler import GENERIC, MISSING, NETWORK, TOO_LONG, RenderHandler, make_provider  # noqa: E402
+from worker.render_handler import CUT_OUT, GENERIC, MISSING, NETWORK, TOO_LONG, RenderHandler, make_provider  # noqa: E402
+from worker.results import looks_transient  # noqa: E402
 from worker.testing import MemoryStore, RecordingSender  # noqa: E402
 from worker.topics import RENDER_REQUESTED, RENDER_RESULT, TOPIC_REQUESTS, TOPIC_RESULTS  # noqa: E402
 
@@ -59,9 +60,11 @@ class Spy:
         self.calls: list[tuple[bytes, bytes, str]] = []
         self.delay = 0.0
         self.categories: list[str] = []
+        self.options: list[dict | None] = []
 
-    def render(self, person, garment, category="auto", hints=None):
+    def render(self, person, garment, category="auto", hints=None, options=None):
         self.categories.append(category)
+        self.options.append(options)
         step = self.script[min(len(self.calls), len(self.script) - 1)]
         self.calls.append((person, garment, category))
         time.sleep(self.delay)
@@ -80,7 +83,7 @@ class Rig:
         self.local.mkdir(parents=True, exist_ok=True)
         self.body_calls: list[dict] = []
         producer = EnvelopeProducer(self.sender, self.contract, self.store, PREFIX, DLQ)
-        opts = dict(render_timeout=30, transient_wait=0, cancel_grace=1, person_body=self._body) | kw
+        opts = dict(render_timeout=30, transient_wait=0, cancel_grace=1, person_body=self._body, cut_out=lambda picture: png_with_alpha()) | kw
         self.handler = RenderHandler(self.store, producer, provider, self.local, PREFIX, **opts)
         self.dispatcher = Dispatcher({RENDER_REQUESTED: self.handler}, self.contract, self.store, producer, PREFIX, attempts=3, backoff=0)
 
@@ -273,12 +276,13 @@ def test_a_portrait_puts_the_stock_clothing_on_the_customers_photo_and_stores_it
     data = message["data"]
     rig.deliver(message)
     [(key, request_id, result)] = rig.results()
-    image_key = f"{PREFIX}/media/tryon-render/{data['account_id']}/{data['job_id']}.jpg"
+    image_key = f"{PREFIX}/media/tryon-render/{data['account_id']}/{data['job_id']}.png"
     assert (key, request_id) == (data["job_id"], message["request_id"])
     assert result == {"job_id": data["job_id"], "post_id": None, "account_id": data["account_id"], "status": "ready", "image_key": image_key, "reason": None}
-    assert rig.store.objects[image_key][:3] == b"\xff\xd8\xff" and rig.store.types[image_key] == "image/jpeg"
+    assert rig.store.objects[image_key][:4] == b"\x89PNG" and rig.store.types[image_key] == "image/png"
     [(person, garment, category)] = rig.provider.calls
-    assert person == rig.store.objects[data["person"]["key"]] and garment == stock_garment("male") and category == "auto"
+    assert person == rig.store.objects[data["person"]["key"]] and garment == stock_garment("male") and category == "one-pieces"
+    assert rig.provider.options == [{"segmentation_free": False}]
     assert rig.body_calls == [] and not any(p.is_file() for p in rig.local.rglob("*"))
 
 
@@ -301,13 +305,42 @@ def test_a_portrait_cut_out_of_its_backdrop_is_stored_as_a_png_under_the_same_st
     assert len(rig.provider.calls) == 1 and rig.results()[-1][2]["image_key"] == image_key
 
 
-def test_a_portrait_that_cannot_be_cut_out_stays_the_opaque_jpeg(tmp_path):
-    rig = Rig(tmp_path, Spy(), cut_out=lambda picture: None)
+def test_a_portrait_cut_out_that_fails_once_is_tried_again_on_the_same_picture(tmp_path):
+    seen = []
+
+    def flaky(picture):
+        seen.append(picture)
+        return None if len(seen) == 1 else png_with_alpha()
+
+    rig = Rig(tmp_path, Spy(), cut_out=flaky)
+    rig.deliver(rig.request("tryon.render_requested.portrait"))
+    [(_, _, result)] = rig.results()
+    assert result["status"] == "ready" and result["image_key"].endswith(".png")
+    assert len(seen) == 2 and seen[0] == seen[1] and len(rig.provider.calls) == 1  # the cut-out is retried, the paid render is not
+
+
+def test_a_portrait_that_cannot_be_cut_out_fails_for_a_retry_and_never_stores_the_opaque_picture(tmp_path, caplog):
+    tries = []
+    rig = Rig(tmp_path, Spy(), cut_out=lambda picture: tries.append(picture))
     message = rig.request("tryon.render_requested.portrait")
     data = message["data"]
-    rig.deliver(message)
+    with caplog.at_level(logging.WARNING, logger="tryon.worker"):
+        rig.deliver(message)
     [(_, _, result)] = rig.results()
-    assert result["image_key"] == f"{PREFIX}/media/tryon-render/{data['account_id']}/{data['job_id']}.jpg"
+    assert result == {"job_id": data["job_id"], "post_id": None, "account_id": data["account_id"], "status": "failed", "image_key": None, "reason": CUT_OUT}
+    assert not looks_transient(CUT_OUT) and len(tries) == 2 and len(rig.provider.calls) == 1
+    stem = f"{PREFIX}/media/tryon-render/{data['account_id']}/{data['job_id']}"
+    assert f"{stem}.png" not in rig.store.objects and f"{stem}.jpg" not in rig.store.objects
+    [error] = [r for r in caplog.records if r.levelno == logging.ERROR]
+    assert error.job_id == data["job_id"]
+    rig.deliver(message)  # sent again: answered failed from memory, the provider is not paid again
+    assert rig.results()[-1][2]["status"] == "failed" and len(rig.provider.calls) == 1
+
+
+def test_a_cut_out_that_is_not_a_png_is_not_taken_for_one(tmp_path):
+    rig = Rig(tmp_path, Spy(), cut_out=lambda picture: picture)
+    rig.deliver(rig.request("tryon.render_requested.portrait"))
+    assert rig.results()[0][2]["status"] == "failed"
 
 
 def test_a_try_on_picture_is_never_cut_out(tmp_path):
@@ -326,6 +359,68 @@ def test_a_female_portrait_asks_the_provider_for_a_one_piece(tmp_path):
     try_on["data"]["job_id"] = "99999999-9999-4999-8999-999999999999"
     rig.deliver(try_on)
     assert rig.provider.categories == ["one-pieces", "auto"]
+
+
+def test_a_mans_portrait_is_dressed_in_the_mens_set_and_never_the_womens(tmp_path):
+    rig = Rig(tmp_path, Spy())
+    message = rig.request("tryon.render_requested.portrait")
+    message["data"]["wearer"] = "male"
+    rig.deliver(message)
+    [(_, garment, category)] = rig.provider.calls
+    assert garment == stock_garment("male") and garment != stock_garment("female")
+    assert category == "one-pieces" and rig.provider.options == [{"segmentation_free": False}]  # his own trousers come off first
+
+
+def test_a_portrait_for_a_wearer_with_no_base_clothing_is_refused_without_paying_the_provider(tmp_path):
+    from worker import render_handler
+
+    rig = Rig(tmp_path, Spy())
+    message = rig.request("tryon.render_requested.portrait")
+    message["data"]["wearer"] = "neutral"
+    asyncio.run(rig.handler.handle(message["data"], message["request_id"]))  # past the schema, which already forbids it
+    assert rig.provider.calls == [] and rig.results()[-1][2]["status"] == "failed"
+    schema = json.loads((CONTRACT_DIR / "tryon.render_requested.schema.json").read_text(encoding="utf-8"))
+    assert set(render_handler.PORTRAIT_CLOTHING) == set(schema["properties"]["wearer"]["enum"])  # every wearer the API may send has its clothing
+
+
+def test_fashn_is_asked_for_each_wearers_own_set_with_its_settings(tmp_path):
+    sent = []
+
+    def http(method, path, body=None):
+        if method == "POST":
+            sent.append(body["inputs"])
+            return {"id": "j"}
+        return {"status": "completed", "output": ["https://cdn.example/x.png"]}
+
+    for i, wearer in enumerate(("male", "female")):
+        rig = Rig(tmp_path / wearer, render.FashnProvider("k", http=http, fetch=lambda u: jpeg((10, 200, 10)), sleep=lambda s: None))
+        message = rig.request("tryon.render_requested.portrait")
+        message["data"]["wearer"] = wearer
+        rig.deliver(message)
+        assert rig.results()[-1][2]["status"] == "ready"
+        inputs = sent[i]
+        assert inputs["category"] == "one-pieces" and inputs["garment_image"] == render._data_uri(stock_garment(wearer))
+    assert sent[0]["segmentation_free"] is False  # the man's own trousers are taken off before the shorts go on
+    assert "segmentation_free" not in sent[1]  # FASHN's default for the women's set
+
+
+# Each stock picture and its settings are pinned to the clothing version api/common hashes into the portrait: changing one without
+# bumping `portraitClothing` there would leave every old portrait of that wearer on screen in the old clothing.
+STOCK_PINS = {
+    "female": ("2", "5c156d688a5e85815172cd6e7fe494985ca63e0362dcabf4af74a429dfe83106"),
+    "male": ("2", "814f710cf44bb617ade8011d1ba66ab226a30f292f2f0b2c98ec95b8a0d37a8e"),
+}
+
+
+def test_each_stock_picture_is_pinned_to_the_clothing_version_the_api_hashes():
+    import hashlib
+    import re
+
+    go = (Path(__file__).resolve().parents[2] / "common" / "internal" / "service" / "try_on_render.go").read_text(encoding="utf-8")
+    versions = dict(re.findall(r'"(\w+)": "(\w+)"', re.search(r"var portraitClothing = map\[string\]string\{([^}]*)\}", go).group(1)))
+    for wearer, (version, sha) in STOCK_PINS.items():
+        assert hashlib.sha256((STOCK / f"{wearer}.jpg").read_bytes()).hexdigest() == sha, f"{wearer}.jpg changed: bump portraitClothing and the pin"
+        assert versions.get(wearer, "") == version, f"portraitClothing[{wearer}] is not the pinned version"
 
 
 def test_a_portrait_never_takes_the_body_path_even_when_the_job_says_body(tmp_path):

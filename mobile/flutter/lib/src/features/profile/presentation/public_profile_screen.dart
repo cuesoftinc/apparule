@@ -23,7 +23,6 @@ import 'package:apparule/src/features/feed/presentation/home_feed_list_view_mode
 import 'package:apparule/src/features/measurements/presentation/measure_when_needed.dart';
 import 'package:apparule/src/features/messaging/data/conversation_repository.dart';
 import 'package:apparule/src/features/profile/data/roles_repository.dart';
-import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/profile/presentation/follow_control.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/profile_parts.dart';
@@ -68,7 +67,10 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
       ReportSubject(ReportSubjectKind.account, profile.username),
       blockName: profile.displayName,
       blockLocation: profile.locality,
-      blockImage: seedMediaImageOrNull(profile.avatarUrl),
+      blockImage: seedMediaImageOrNull(
+        profile.avatarUrl,
+        width: ImageWidth.avatar,
+      ),
     );
     if (blocked && mounted) leaveScreen(context);
   }
@@ -79,7 +81,7 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
       profile.username,
       displayName: profile.displayName,
       location: profile.locality,
-      image: seedMediaImageOrNull(profile.avatarUrl),
+      image: seedMediaImageOrNull(profile.avatarUrl, width: ImageWidth.avatar),
     );
     if (blocked && mounted) leaveScreen(context);
   }
@@ -93,7 +95,6 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
         : ProfileTab.looks;
     final l10n = context.l10n;
     final state = ref.watch(publicProfileViewModelProvider(widget.username));
-    final viewer = ref.watch(signedInViewerProvider).value;
     final profile = state.value;
     final looks = ref
         .watch(
@@ -132,7 +133,6 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
                     l10n.profileRequestOutfit,
                     () => whenMeasured(
                       context,
-                      ref,
                       () => unawaited(
                         RequestRoute(postId: looks!.first.id).push<void>(
                           context,
@@ -213,14 +213,7 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
 
     return Scaffold(
       backgroundColor: context.appColors.bgSurface,
-      extendBody: !context.windowClass.hasRail,
-      // From medium up the side rail replaces the bottom bar.
-      bottomNavigationBar: context.windowClass.hasRail
-          ? null
-          : ProfileShellBar(
-              youImage: seedMediaImageOrNull(viewer?.avatarUrl),
-              youName: viewer?.displayName ?? context.l10n.reviewByYou,
-            ),
+      // Another account's profile is an internal page: no tab bar.
       body: SafeArea(
         bottom: false,
         child: YouInset(
@@ -332,7 +325,7 @@ class _PublicBody extends ConsumerWidget {
               ),
             )
           : null,
-      image: seedMediaImageOrNull(profile.avatarUrl),
+      image: seedMediaImageOrNull(profile.avatarUrl, width: ImageWidth.avatar),
       bio: profile.bio,
       meta: meta,
       metaIcon: AppIcons.mapPin,
@@ -377,7 +370,10 @@ class _PublicBody extends ConsumerWidget {
           ref,
           username: profile.username,
           follows: viewerFollows,
-          image: seedMediaImageOrNull(profile.avatarUrl),
+          image: seedMediaImageOrNull(
+            profile.avatarUrl,
+            width: ImageWidth.avatar,
+          ),
         ),
       ),
       secondaryLabel: l10n.profileMessage,
@@ -391,7 +387,8 @@ class _PublicBody extends ConsumerWidget {
     final grid = ProfileTabSliver(
       username: profile.username,
       tab: tab,
-      own: false,
+      // Your own profile opened from a link or a search still speaks to you.
+      own: profile.viewerIsSelf,
       isPrivate: profile.isPrivate,
     );
     // A designer's rating sits under the header: the average, the stars and

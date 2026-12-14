@@ -1,10 +1,11 @@
+import 'package:apparule/src/core/public_origin.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
 
 /// A-11 measurement share (decisions.md, ratified 2026-07-31) — the
 /// WhatsApp-to-tailor flow, web parity with
 /// `web/src/components/dashboard/vault/measurements-share.ts`.
-const String kApparuleLink = 'https://apparule.cuesoft.io';
+const String kApparuleLink = kPublicOrigin;
 
 /// Latest value per metric, first-seen order across newest-first
 /// sessions (template order after a scan).

@@ -243,7 +243,7 @@ Future<void> showCaptureOptionsSheet(BuildContext context, WidgetRef ref) {
             mode: CaptureOptionMode.photoUpload,
             onTap: () {
               Navigator.of(sheetContext).pop();
-              unawaited(launchCaptureFlow(context, ref));
+              unawaited(launchCaptureFlow(context));
             },
           ),
           const SizedBox(height: AppSpaceTokens.s12),

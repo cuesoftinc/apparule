@@ -40,7 +40,10 @@ void main() {
               key: key,
               child: SizedBox(
                 width: 393,
-                child: onPlatform(v.platform, EmptyState(kind: kind)),
+                child: onPlatform(
+                  v.platform,
+                  EmptyState(kind: kind, owner: EmptyStateOwner.self),
+                ),
               ),
             ),
           ),

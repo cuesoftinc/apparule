@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/capability"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
 )
@@ -75,9 +76,11 @@ func (h *Handlers) DeleteTryOnRender(w http.ResponseWriter, r *http.Request) {
 }
 
 // RenderPortrait is POST /me/measure/portrait: 200 once the picture is
-// ready, 202 while it is being made.
+// ready, 202 while it is being made. Only a client whose X-Apparule-Handles
+// lists body_choice_required is asked which body to show (409).
 func (h *Handlers) RenderPortrait(w http.ResponseWriter, r *http.Request) {
-	out, err := h.S.RenderPortrait(r.Context(), principal(r))
+	asks := capability.Handles(r.Header.Get(capability.HandlesHeader), capability.AnswerBodyChoiceRequired)
+	out, err := h.S.RenderPortrait(r.Context(), principal(r), asks)
 	status := http.StatusOK
 	if out != nil && out.Status == "rendering" {
 		status = http.StatusAccepted

@@ -48,7 +48,7 @@ _pages = <({String eyebrow, String title, String body, String? badge})>[
     badge: '3D Preview',
   ),
   (
-    eyebrow: 'Try Looks On',
+    eyebrow: 'Designer Sketches',
     title: 'Sketch to 3D Garment',
     body:
         'A flat designer sketch lifts off the page and becomes a draped 3D '

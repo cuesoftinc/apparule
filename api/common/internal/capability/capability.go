@@ -35,6 +35,26 @@ const (
 // (app_store or play); a browser sends none.
 const StoreHeader = "X-Apparule-Store"
 
+// HandlesHeader lists, comma-separated, the newer answers a client can act
+// on. A client that sends none (an app built before it) keeps the older
+// answer: an account that never chose its body gets a portrait guessed from
+// its measurement set instead of 409 body_choice_required.
+const HandlesHeader = "X-Apparule-Handles"
+
+// AnswerBodyChoiceRequired is the HandlesHeader entry of a client that asks
+// which body to show when a portrait answers 409 body_choice_required.
+const AnswerBodyChoiceRequired = "body_choice_required"
+
+// Handles reports whether a HandlesHeader value lists answer.
+func Handles(header, answer string) bool {
+	for _, part := range strings.Split(header, ",") {
+		if strings.EqualFold(strings.TrimSpace(part), answer) {
+			return true
+		}
+	}
+	return false
+}
+
 // Report is GET /api/v1/capabilities: booleans only, no settings.
 type Report struct {
 	UploadsImages bool `json:"uploads_images"`

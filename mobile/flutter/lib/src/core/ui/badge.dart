@@ -50,11 +50,19 @@ class AppBadge extends StatelessWidget {
   const AppBadge({
     required this.label,
     this.kind = AppBadgeKind.neutral,
+    this.icon,
     super.key,
   });
 
   final String label;
+
+  /// The tone, and the glyph when [icon] is not given. The glyphs of the
+  /// campaign kinds (play, pause, calendar) mean campaign states: a badge
+  /// for another kind of state borrows the tone and names its own [icon].
   final AppBadgeKind kind;
+
+  /// The glyph in place of [kind]'s own.
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -63,7 +71,7 @@ class AppBadge extends StatelessWidget {
     final radii = theme.extension<AppRadii>()!;
     final typography = theme.extension<AppTypography>()!;
 
-    final (Color fill, Color ink, IconData? glyph) = switch (kind) {
+    final (Color fill, Color ink, IconData? kindGlyph) = switch (kind) {
       AppBadgeKind.fitsYou => (
         colors.stateFitsTint,
         colors.stateFits,
@@ -109,6 +117,7 @@ class AppBadge extends StatelessWidget {
       ),
       AppBadgeKind.ended => (colors.bgRaised, colors.textSecondary, null),
     };
+    final glyph = icon ?? kindGlyph;
 
     return DecoratedBox(
       decoration: BoxDecoration(

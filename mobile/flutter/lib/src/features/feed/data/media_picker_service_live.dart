@@ -11,6 +11,17 @@ class MediaPickerServiceLive implements MediaPickerService {
 
   final ImagePicker _picker;
 
+  /// Every picked photo is shrunk on the phone to 2048 px on its long edge
+  /// and re-encoded at quality 95 before it is uploaded (flows/vault.md §1,
+  /// docs/flows/image-delivery.md): the gateway re-encodes to the same bound,
+  /// so a 12 MP camera roll photo stops costing 3-5 MB of upload for nothing.
+  /// 95, above the gateway's 90, keeps the second encode's loss small.
+  /// The plugin bakes in the EXIF orientation as it re-encodes; the gateway
+  /// strips what metadata is left. Measurement photos never come through
+  /// here (CameraServiceLive).
+  static const double maxEdge = 2048;
+  static const int quality = 95;
+
   /// Extension fallback when the platform reports no MIME — the
   /// composer's type gate needs a value to compare against the ratified
   /// allow-list (unknown extensions surface as rejects, honestly).
@@ -31,8 +42,20 @@ class MediaPickerServiceLive implements MediaPickerService {
     // contract). `limit` must be ≥2 for the plugin; a single remaining
     // slot falls back to the single-image picker.
     final files = limit >= 2
-        ? await _picker.pickMultiImage(limit: limit)
-        : <XFile>[?await _picker.pickImage(source: ImageSource.gallery)];
+        ? await _picker.pickMultiImage(
+            limit: limit,
+            maxWidth: maxEdge,
+            maxHeight: maxEdge,
+            imageQuality: quality,
+          )
+        : <XFile>[
+            ?await _picker.pickImage(
+              source: ImageSource.gallery,
+              maxWidth: maxEdge,
+              maxHeight: maxEdge,
+              imageQuality: quality,
+            ),
+          ];
     return <PickedMedia>[
       for (final file in files)
         PickedMedia(
@@ -45,7 +68,12 @@ class MediaPickerServiceLive implements MediaPickerService {
 
   @override
   Future<PickedMedia?> takePhoto() async {
-    final file = await _picker.pickImage(source: ImageSource.camera);
+    final file = await _picker.pickImage(
+      source: ImageSource.camera,
+      maxWidth: maxEdge,
+      maxHeight: maxEdge,
+      imageQuality: quality,
+    );
     if (file == null) return null;
     return PickedMedia(
       url: file.path,
@@ -56,7 +84,11 @@ class MediaPickerServiceLive implements MediaPickerService {
 
   @override
   Future<PickedMedia?> pickMedia() async {
-    final file = await _picker.pickMedia();
+    final file = await _picker.pickMedia(
+      maxWidth: maxEdge,
+      maxHeight: maxEdge,
+      imageQuality: quality,
+    );
     if (file == null) return null;
     return PickedMedia(
       url: file.path,

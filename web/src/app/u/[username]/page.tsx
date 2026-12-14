@@ -1,12 +1,27 @@
-// /u/{username}: the shared profile link; it opens the profile.
-import { notFound, redirect } from "next/navigation";
-import { profilePath } from "@/lib/profile-address";
+// /u/{username}: the shared profile link (the apps' Share Profile). It reads
+// for a visitor with no session, and its link preview comes from the profile,
+// so a shared link shows the person; a signed-in reader gets the full profile.
+import type { Metadata } from "next";
+import { headers } from "next/headers";
+import { notFound } from "next/navigation";
+import { profileName } from "@/lib/profile-address";
+import { profilePreviewRepo } from "@/models/repositories/profile-preview-repo";
+import { SharedProfile } from "./SharedProfile";
+import { profileMetadata } from "./profile-metadata";
 
 type Props = { params: Promise<{ username: string }> };
 
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const name = profileName((await params).username);
+  if (!name) return { title: "Profile — Apparule" };
+  return profileMetadata(
+    name,
+    await profilePreviewRepo.get(name, await headers()),
+  );
+}
+
 export default async function SharedProfilePage({ params }: Props) {
-  const { username } = await params;
-  const target = profilePath(username);
-  if (!target) notFound();
-  redirect(target);
+  const name = profileName((await params).username);
+  if (!name) notFound();
+  return <SharedProfile username={name} />;
 }

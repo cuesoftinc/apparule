@@ -75,17 +75,12 @@ Future<MessageActionResult?> showMessageActionsOverlay(
     if (box is RenderBox && box.hasSize && host != context) {
       final area = box.localToGlobal(Offset.zero) & box.size;
       CNTabBarRouteObserver.markAnyModalActive();
-      return showGeneralDialog<MessageActionResult>(
-        context: host,
-        barrierDismissible: true,
-        barrierLabel: l10n.chatActionsTitle,
-        barrierColor: kModalDim,
+      return Sheet.showCard<MessageActionResult>(
+        context,
         transitionDuration: context.reduceMotion
             ? Duration.zero
             : const Duration(milliseconds: 180),
-        transitionBuilder: (context, animation, secondaryAnimation, child) =>
-            FadeTransition(opacity: animation, child: child),
-        pageBuilder: (context, animation, secondaryAnimation) => _AreaOverlay(
+        (context) => _AreaOverlay(
           area: area,
           message: message,
           mine: mine,
@@ -493,33 +488,25 @@ Future<T?> showMessageActions<T>(
   required List<MessageActionItem<T>> actions,
 }) {
   if (!context.windowClass.isCompact) {
-    return showGeneralDialog<T>(
-      context: ModalHost.contextFor(context),
-      barrierDismissible: true,
-      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-      barrierColor: kModalDim,
-      transitionBuilder: (context, animation, secondaryAnimation, child) =>
-          FadeTransition(opacity: animation, child: child),
-      pageBuilder: (sheet, animation, secondaryAnimation) => Material(
-        type: MaterialType.transparency,
-        child: Center(
-          child: SizedBox(
-            width: 340,
-            child: _ActionsCard(
-              title: title,
-              children: <Widget>[
-                for (final action in actions)
-                  MenuItem(
-                    dense: true,
-                    icon: action.icon,
-                    label: action.label,
-                    kind: action.destructive
-                        ? MenuItemKind.destructive
-                        : MenuItemKind.defaultKind,
-                    onPressed: () => Navigator.of(sheet).pop(action.value),
-                  ),
-              ],
-            ),
+    return Sheet.showCard<T>(
+      context,
+      (sheet) => Center(
+        child: SizedBox(
+          width: 340,
+          child: _ActionsCard(
+            title: title,
+            children: <Widget>[
+              for (final action in actions)
+                MenuItem(
+                  dense: true,
+                  icon: action.icon,
+                  label: action.label,
+                  kind: action.destructive
+                      ? MenuItemKind.destructive
+                      : MenuItemKind.defaultKind,
+                  onPressed: () => Navigator.of(sheet).pop(action.value),
+                ),
+            ],
           ),
         ),
       ),

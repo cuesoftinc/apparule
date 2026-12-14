@@ -2,7 +2,7 @@
 import type { Metadata } from "next";
 import { HERO } from "@/components/landing/landing-content";
 import { isOpenSourceEdition } from "@/lib/edition";
-import { absoluteUrl } from "@/lib/site";
+import { COMMERCIAL_URL, OPEN_SOURCE_URL, absoluteUrl } from "@/lib/site";
 
 export const SITE_NAME = "Apparule";
 export const SITE_TITLE = `${SITE_NAME} — ${HERO.headline}`;
@@ -30,8 +30,8 @@ export function ogImage() {
     width: 1200,
     height: 628,
     alt: openSource
-      ? `${SITE_NAME}, an open-source product by CueLABS™: ${HERO.headline}. Self host it from apparule.cuesoft.io`
-      : `${SITE_NAME}: ${HERO.headline}. Get the app at apparule.com`,
+      ? `${SITE_NAME}, an open-source product by CueLABS™: ${HERO.headline}. Self host it from ${new URL(OPEN_SOURCE_URL).host}`
+      : `${SITE_NAME}: ${HERO.headline}. Get the app at ${new URL(COMMERCIAL_URL).host}`,
   };
 }
 

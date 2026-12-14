@@ -19,7 +19,7 @@ import { useRouter } from "next/navigation";
 import { ShareSheet } from "../feed/ShareSheet";
 import { useCreateConversation } from "@/controllers/use-create-conversation";
 import clsx from "clsx";
-import Image from "next/image";
+import { Picture } from "@/components/ui/Picture";
 import Link from "next/link";
 import {
   Check,
@@ -61,6 +61,7 @@ import { copyText } from "@/lib/copy-text";
 import { useT } from "@/i18n/I18nProvider";
 import { N_, tNow } from "@/i18n/marker";
 import { iconButtonClass } from "@/components/ui/IconButton";
+import { siteUrl } from "@/lib/site";
 
 export type PostDetailVariant = "dialog" | "page";
 
@@ -201,8 +202,9 @@ function MediaPane({
           capped ? MEDIA_CAP[variant] : "md:max-h-full",
         )}
       >
-        <Image
+        <Picture
           src={media[index]?.url ?? ""}
+          variants={media[index]?.variants}
           alt={media[index]?.alt_text ?? ""}
           fill
           priority
@@ -496,7 +498,7 @@ export function PostDetailView({
 
   const copyLink = async () => {
     try {
-      await copyText(`${window.location.origin}/p/${post.id}`);
+      await copyText(`${siteUrl()}/p/${post.id}`);
     } catch {
       // clipboard unavailable
     }

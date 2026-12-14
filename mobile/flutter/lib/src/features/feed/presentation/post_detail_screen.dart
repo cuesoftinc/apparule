@@ -207,7 +207,6 @@ class _PostDetailBody extends ConsumerWidget {
             ring: storyRingOf(post.designer.username, tray),
             onRequest: () => whenMeasured(
               context,
-              ref,
               () =>
                   unawaited(RequestRoute(postId: post.id).push<void>(context)),
             ),
@@ -227,7 +226,6 @@ class _PostDetailBody extends ConsumerWidget {
               expand: true,
               onPressed: () => whenMeasured(
                 context,
-                ref,
                 () => unawaited(
                   RequestRoute(postId: post.id).push<void>(context),
                 ),
@@ -481,7 +479,6 @@ class _PostPanes extends ConsumerWidget {
               part: FeedPostPart.details,
               onRequest: () => whenMeasured(
                 context,
-                ref,
                 () => unawaited(
                   RequestRoute(postId: post.id).push<void>(context),
                 ),
@@ -603,7 +600,6 @@ class _PostPanes extends ConsumerWidget {
               part: FeedPostPart.details,
               onRequest: () => whenMeasured(
                 context,
-                ref,
                 () => unawaited(
                   RequestRoute(postId: post.id).push<void>(context),
                 ),

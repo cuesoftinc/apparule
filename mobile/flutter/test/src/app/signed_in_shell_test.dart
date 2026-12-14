@@ -1,8 +1,8 @@
 import 'package:apparule/src/core/ui/app_shell.dart';
 import 'package:apparule/src/core/ui/side_rail.dart';
+import 'package:apparule/src/core/ui/tab_bar.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
-import 'package:apparule/src/features/profile/presentation/profile_parts.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -24,6 +24,10 @@ const AssetImage _aichaImage = AssetImage(
   'assets/seed/dev/social/avatars/aicha.kone.jpg',
 );
 
+/// The picture behind its decode size (every picture is a ResizeImage).
+ImageProvider<Object>? _source(ImageProvider<Object>? image) =>
+    image is ResizeImage ? image.imageProvider : image;
+
 Future<void> _boot(WidgetTester tester, Size size) async {
   useWindow(tester, size);
   await pumpBootedApp(
@@ -42,17 +46,17 @@ void main() {
     await _boot(tester, const Size(393, 852));
     final shell = tester.widget<AppShell>(find.byType(AppShell));
     expect(shell.youName, 'Aicha Kone');
-    expect(shell.youImage, _aichaImage);
+    expect(_source(shell.youImage), _aichaImage);
   });
 
   testWidgets('the iPad side rail shows the signed-in account', (tester) async {
     await _boot(tester, const Size(1194, 834));
     final rail = tester.widget<AppSideRail>(find.byType(AppSideRail));
     expect(rail.youName, 'Aicha Kone');
-    expect(rail.youImage, _aichaImage);
+    expect(_source(rail.youImage), _aichaImage);
   });
 
-  testWidgets('another person’s profile bar shows the signed-in account', (
+  testWidgets('another person’s profile is an internal page: no tab bar', (
     tester,
   ) async {
     await _boot(tester, const Size(393, 852));
@@ -60,8 +64,6 @@ void main() {
       tester,
     ).go(const PublicProfileRoute(username: 'maisonadaora').location);
     await tester.pumpAndSettle();
-    final bar = tester.widget<ProfileShellBar>(find.byType(ProfileShellBar));
-    expect(bar.youName, 'Aicha Kone');
-    expect(bar.youImage, _aichaImage);
+    expect(find.byType(AppTabBar), findsNothing);
   });
 }

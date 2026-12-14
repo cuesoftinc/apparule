@@ -146,7 +146,12 @@ export function PostingDialog({
           >
             {preview ? (
               // eslint-disable-next-line @next/next/no-img-element -- a local blob URL
-              <img src={preview} alt="" className="size-full object-cover" />
+              <img
+                data-image-size="local"
+                src={preview}
+                alt=""
+                className="size-full object-cover"
+              />
             ) : null}
           </span>
         </div>

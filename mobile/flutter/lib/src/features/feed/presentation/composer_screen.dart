@@ -335,7 +335,7 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
       children: <Widget>[
         for (final (index, item) in _media.indexed)
           _MediaTile(
-            image: seedMediaImage(item.url),
+            image: seedMediaImage(item.url, width: ImageWidth.tile),
             stripLabel: _posting
                 ? l10n.composerUploading
                 : (_refusals.containsKey(item)

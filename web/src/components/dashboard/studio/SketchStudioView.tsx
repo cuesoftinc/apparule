@@ -97,7 +97,15 @@ function SketchRow({
     >
       {sketch.preview_url ? (
         // eslint-disable-next-line @next/next/no-img-element -- the designer's own upload
-        <img src={sketch.preview_url} alt="" className={THUMB} />
+        <img
+          src={sketch.preview_url}
+          alt=""
+          width={64}
+          height={80}
+          loading="lazy"
+          decoding="async"
+          className={THUMB}
+        />
       ) : (
         <span className={clsx(THUMB, "bg-border")} aria-hidden />
       )}
@@ -409,6 +417,7 @@ export function SketchStudioView() {
             {upload ? (
               // eslint-disable-next-line @next/next/no-img-element -- local preview of the chosen file
               <img
+                data-image-size="local"
                 src={blobSrc(upload.url)}
                 alt={tNow("Your uploaded sketch")}
                 data-testid="sketch-upload-preview"
