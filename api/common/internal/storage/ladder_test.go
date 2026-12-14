@@ -90,3 +90,39 @@ func TestLadderLeavesACaptureAlone(t *testing.T) {
 		t.Fatalf("copies = %v", inner.copies)
 	}
 }
+
+func TestParseVariantsKeepsOnlyLadderWidths(t *testing.T) {
+	if got := parseVariants("1080, 320,640,320,999,x"); !slices.Equal(got, []int{320, 640, 1080}) {
+		t.Fatalf("parseVariants = %v", got)
+	}
+	if got := parseVariants(""); got != nil {
+		t.Fatalf("an empty record names no copy, got %v", got)
+	}
+}
+
+type recordingStore struct {
+	memStore
+	reads int
+}
+
+func (r *recordingStore) Variants(context.Context, string) ([]int, error) {
+	r.reads++
+	return []int{320}, nil
+}
+
+func TestVariantsReadThroughTheWrappersAndCache(t *testing.T) {
+	inner := &recordingStore{memStore: memStore{objects: map[string]bool{}}}
+	s := cached(withLadder(inner))
+	for range 3 {
+		got, err := Variants(context.Background(), s, "apparule/test/media/p/0.jpg")
+		if err != nil || !slices.Equal(got, []int{320}) {
+			t.Fatalf("Variants = %v %v", got, err)
+		}
+	}
+	if inner.reads != 1 {
+		t.Fatalf("a record is read once and reused, read %d times", inner.reads)
+	}
+	if got, _ := Variants(context.Background(), &memStore{}, "k"); got != nil {
+		t.Fatalf("a store without records offers none, got %v", got)
+	}
+}

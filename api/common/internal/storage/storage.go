@@ -110,8 +110,9 @@ type signedURL struct {
 // image once rather than on every read (GCS signs through IAM on Cloud Run).
 type signCache struct {
 	Store
-	mu   sync.Mutex
-	urls map[signKey]signedURL
+	mu       sync.Mutex
+	urls     map[signKey]signedURL
+	variants variantsCache
 }
 
 func cached(s Store) Store { return &signCache{Store: s, urls: map[signKey]signedURL{}} }

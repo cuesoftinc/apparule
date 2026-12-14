@@ -10,8 +10,26 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/storage"
 )
 
-func TestSignPostMediaOffersTheLadderBelowTheMasterWidth(t *testing.T) {
-	s := &Services{Store: prefixStore{}}
+// recordedStore answers storage.Variants from a map: the widths each master
+// records; an unlisted master records none.
+type recordedStore struct {
+	prefixStore
+	recorded map[string][]int
+}
+
+func (r recordedStore) Variants(_ context.Context, key string) ([]int, error) {
+	return r.recorded[key], nil
+}
+
+var fullLadder = recordedStore{recorded: map[string][]int{
+	"apparule/prd/media/p/0.jpg": {320, 640, 1080},
+	"apparule/prd/media/p/1.jpg": {320},
+	// A poster never gets a ladder, whatever its metadata says.
+	"apparule/prd/media/video/p/poster.jpg": {320, 640},
+}}
+
+func TestSignPostMediaOffersTheRecordedLadderBelowTheMasterWidth(t *testing.T) {
+	s := &Services{Store: fullLadder}
 	posts := []model.Post{{Media: []model.PostMedia{
 		{URL: "apparule/prd/media/p/0.jpg", Width: 1350, Height: 1688},
 		{URL: "apparule/prd/media/p/1.jpg", Width: 600, Height: 600},
@@ -40,10 +58,37 @@ func TestSignPostMediaOffersTheLadderBelowTheMasterWidth(t *testing.T) {
 	}
 }
 
+// A picture stored before the ladder (no backfill yet) records no copies, so
+// the API offers its master alone and never a URL guessed from the naming
+// convention: deploying without the backfill shows no broken image.
+func TestSignPostMediaOffersNoCopyAMasterDoesNotRecord(t *testing.T) {
+	s := &Services{Store: recordedStore{recorded: map[string][]int{
+		"apparule/prd/media/p/1.jpg": {320, 640},
+	}}}
+	media := []*model.PostMedia{
+		{URL: "apparule/prd/media/p/0.jpg", Width: 1350, Height: 1688},
+		{URL: "apparule/prd/media/p/1.jpg", Width: 1350, Height: 1688},
+	}
+	s.signPostMedia(context.Background(), media)
+	if media[0].Variants != nil || !strings.Contains(media[0].URL, "/0.jpg?") {
+		t.Fatalf("an unrecorded master offers itself alone, got %+v", media[0])
+	}
+	if len(media[1].Variants) != 2 || media[1].Variants[1].Width != 640 {
+		t.Fatalf("only the recorded copies, got %+v", media[1].Variants)
+	}
+	// A store that cannot read records (or a stat that fails) offers none.
+	bare := &Services{Store: prefixStore{}}
+	again := []*model.PostMedia{{URL: "apparule/prd/media/p/1.jpg", Width: 1350, Height: 1688}}
+	bare.signPostMedia(context.Background(), again)
+	if again[0].Variants != nil {
+		t.Fatalf("no record, no copies; got %+v", again[0].Variants)
+	}
+}
+
 func TestPicturesOnTheCDNShareOnePrefixSignatureForADay(t *testing.T) {
 	day := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
 	now := day
-	s := &Services{Store: prefixStore{}, Now: func() time.Time { return now },
+	s := &Services{Store: fullLadder, Now: func() time.Time { return now },
 		ImageCDN: storage.CDN{Host: "video.example.com", KeyName: "k", Key: []byte("0123456789abcdef")}}
 	media := []*model.PostMedia{{URL: "apparule/prd/media/p/0.jpg", Width: 1350, Height: 1688}}
 	s.signPostMedia(context.Background(), media)

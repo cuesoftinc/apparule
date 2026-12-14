@@ -19,10 +19,12 @@ const pictureSigners = 8
 // the app keeps it under one URL, and the URL is good for at least a day more.
 const cdnDay = 24 * time.Hour
 
-// signPostMedia signs each post picture's master and its ladder
-// (storage.LadderWidths) in place, a few at a time. A rung is offered only
-// below the master's width; a client that fails to load one falls back to the
-// master URL, which is how a picture stored before its ladder still shows.
+// signPostMedia signs each post picture's master and the copies its master
+// records (storage.Variants: written at upload, or by the backfill once every
+// copy exists) in place, a few at a time. Only recorded copies narrower than
+// the master are offered, never a width guessed from the naming convention,
+// so a picture stored before the ladder offers its master alone. A client
+// that still fails to load a copy falls back to the master URL.
 func (s *Services) signPostMedia(ctx context.Context, media []*model.PostMedia) {
 	sign := s.mediaURL(ctx)
 	sem := make(chan struct{}, pictureSigners)
@@ -38,7 +40,11 @@ func (s *Services) signPostMedia(ctx context.Context, media []*model.PostMedia) 
 			if m.URL == "" || m.Width <= 0 || m.Height <= 0 || !storage.Laddered(s.Store, key) {
 				return
 			}
-			for _, w := range storage.LadderWidths {
+			widths, err := storage.Variants(ctx, s.Store, key)
+			if err != nil {
+				return // the master alone; a stat failure never breaks the picture
+			}
+			for _, w := range widths {
 				if w >= m.Width {
 					break
 				}

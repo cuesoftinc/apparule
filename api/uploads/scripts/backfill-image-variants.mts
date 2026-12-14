@@ -3,8 +3,11 @@
 // (media/ and attachments/ of one environment's prefix, and tmp/ and review/
 // for uploads still waiting), skips what has no ladder by design (capture
 // photos, video posters, try-on renders, 3D previews), and writes each missing
-// rung with the same encoder the gateway uses. It also sets the immutable
-// Cache-Control on a master that has none. Masters are never rewritten.
+// rung with the same encoder the gateway uses. Once a master's copies all
+// exist it records their widths on the master (metadata `variants`), which is
+// what makes api/common offer them; until then clients get the master alone.
+// It also sets the immutable Cache-Control on a master that has none. Master
+// bytes are never rewritten.
 //
 // Dry run by default: it prints what it would write. Run from api/uploads with
 // Application Default Credentials (or GOOGLE_OAUTH_ACCESS_TOKEN) that may write the bucket:
@@ -19,9 +22,11 @@ import { GoogleAuth, OAuth2Client } from "google-auth-library";
 import {
   IMMUTABLE_PRIVATE,
   IMMUTABLE_PUBLIC,
+  VARIANTS_METADATA,
   VARIANT_WIDTHS,
   encodeVariants,
   variantKey,
+  variantsMetadata,
 } from "../src/upload/image-variants.ts";
 
 const args = process.argv.slice(2);
@@ -82,6 +87,7 @@ const totals = {
   rungs: 0,
   bytes: 0,
   headers: 0,
+  recorded: 0,
   failed: 0,
 };
 
@@ -101,39 +107,58 @@ for (const [area, areaHeader] of AREAS) {
     totals.masters++;
     const header = headerFor(rest, areaHeader);
     try {
-      const missing = VARIANT_WIDTHS.filter(
-        (w) => !names.has(variantKey(file.name, w)),
-      );
       const [meta] = await file.getMetadata();
-      if (missing.length > 0) {
-        const data = await masterBytes(file);
-        const { default: sharp } = await import("sharp");
-        const width = (await sharp(data).metadata()).width ?? 0;
-        for (const rung of await encodeVariants(data, width)) {
-          if (!missing.includes(rung.width as (typeof VARIANT_WIDTHS)[number]))
-            continue;
-          const key = variantKey(file.name, rung.width);
-          totals.rungs++;
-          totals.bytes += rung.data.length;
-          console.log(
-            `${apply ? "write" : "would write"} ${key} (${rung.data.length} B)`,
-          );
-          if (apply)
-            await bucket.file(key).save(rung.data, {
-              resumable: false,
-              contentType: "image/webp",
-              metadata: { cacheControl: header },
-            });
-        }
-      } else {
+      const recorded = String(meta.metadata?.[VARIANTS_METADATA] ?? "");
+      const recordedWidths = recorded ? recorded.split(",").map(Number) : [];
+      // A master is done when it records its copies, every recorded copy
+      // exists, and it carries its header: nothing to download.
+      if (
+        recorded &&
+        recordedWidths.every((w) => names.has(variantKey(file.name, w))) &&
+        meta.cacheControl
+      ) {
         totals.complete++;
+        continue;
       }
+      const data = await masterBytes(file);
+      const { default: sharp } = await import("sharp");
+      const width = (await sharp(data).metadata()).width ?? 0;
+      const wanted = VARIANT_WIDTHS.filter((w) => w < width);
+      for (const rung of await encodeVariants(data, width)) {
+        const key = variantKey(file.name, rung.width);
+        if (names.has(key)) continue;
+        totals.rungs++;
+        totals.bytes += rung.data.length;
+        console.log(
+          `${apply ? "write" : "would write"} ${key} (${rung.data.length} B)`,
+        );
+        if (apply)
+          await bucket.file(key).save(rung.data, {
+            resumable: false,
+            contentType: "image/webp",
+            metadata: { cacheControl: header },
+          });
+      }
+      // Recorded only after every copy is written: api/common offers exactly
+      // the recorded widths, so a master never names a copy that is not there.
+      const record = variantsMetadata(wanted)[VARIANTS_METADATA];
+      const patch: {
+        cacheControl?: string;
+        metadata?: Record<string, string>;
+      } = {};
       if (!meta.cacheControl) {
         totals.headers++;
+        patch.cacheControl = header;
+      }
+      if (wanted.length > 0 && record !== recorded) {
+        totals.recorded++;
+        patch.metadata = { [VARIANTS_METADATA]: record };
+      }
+      if (Object.keys(patch).length > 0) {
         console.log(
-          `${apply ? "set" : "would set"} Cache-Control on ${file.name}`,
+          `${apply ? "set" : "would set"} ${JSON.stringify(patch)} on ${file.name}`,
         );
-        if (apply) await file.setMetadata({ cacheControl: header });
+        if (apply) await file.setMetadata(patch);
       }
     } catch (error) {
       totals.failed++;
@@ -144,6 +169,7 @@ for (const [area, areaHeader] of AREAS) {
 
 console.log(
   `${apply ? "done" : "dry run"}: ${totals.masters} pictures, ${totals.complete} already complete, ` +
-    `${totals.rungs} rungs (${Math.round(totals.bytes / 1024)} KiB), ${totals.headers} headers, ${totals.failed} failed`,
+    `${totals.rungs} rungs (${Math.round(totals.bytes / 1024)} KiB), ${totals.headers} headers, ` +
+    `${totals.recorded} ladders recorded, ${totals.failed} failed`,
 );
 process.exit(totals.failed > 0 ? 1 : 0);

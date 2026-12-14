@@ -36,18 +36,25 @@ master:
 | 1080 | `<stem>.w1080.webp` | full-width cards and the post detail |
 | master | `<stem>.jpg` | the lightbox, zoom, and the fallback |
 
-Rungs are written before the master, so a reader that sees the master can
-rely on the rungs. Kinds with a ladder: post media, story, ad creative, event
+Rungs are written before the master, and the master records the widths
+written beside it in its object metadata (`variants: "320,640,1080"`). The API
+offers exactly the recorded widths, never a key guessed from the naming
+convention, so a picture stored before the ladder (or not yet backfilled)
+offers its master alone and never shows a broken image. Kinds with a ladder: post media, story, ad creative, event
 and live covers, avatar, sketch and thread attachment. `capture` has none.
 Video posters, try-on renders and 3D previews are written by other services
 and have none either.
 
 `api/common` carries the rungs wherever the master goes: the storage layer
 (`internal/storage/ladder.go`) copies the rungs before the master from `tmp/`
-to `media/`, deletes them with the master, and the orphan sweep keeps a rung
-while its master is held. The API adds `variants: [{width, height, url}]` to
-each post media item (`internal/service/picture.go`), only for rungs narrower
-than the master.
+to `media/` (a copy keeps the master's metadata, so the record travels with
+it), deletes them with the master, and the orphan sweep keeps a rung while its
+master is held. The API reads the record (`storage.Variants`, cached for ten
+minutes) and adds `variants: [{width, height, url}]` to each post media item
+(`internal/service/picture.go`), only for recorded rungs narrower than the
+master. A master it cannot read offers no rungs. If a rung still fails to
+load, the Flutter app (`FallbackImage`) and the web (`Picture`) load the
+master instead.
 
 ### Quality target
 
@@ -118,14 +125,17 @@ stay out of its reach.
 | --- | --- |
 | `mobile/flutter/test/tool/image_delivery_guard_test.dart` | a feature uses `NetworkImage`, `CachedNetworkImage` or `Image.network` directly; a `seedMediaImage` call has no `width:`; a post-media call has no `rungs:`; an `image_picker` call has no `maxWidth`, `maxHeight` and `imageQuality` |
 | `web/src/lib/image-delivery.guard.test.ts` | a `next/image` or `Picture` has no `sizes` (or `width` and `height`); an `<img>` with a computed `src` has no size and no `data-image-size` reason; a post picture is drawn without its `variants`; a file other than `models/repositories/upload.ts` sends an upload ticket, or that file stops shrinking every field but the measurement photos |
-| `api/uploads` `upload.e2e.spec.ts` | a post upload does not write its rungs and immutable header, or a capture gets anything but its two untouched masters |
+| `api/uploads` `upload.e2e.spec.ts` | a post upload does not write its rungs, its immutable header and the master's `variants` record, or a capture gets anything but its two untouched masters |
+| `api/common` `service/picture_test.go` | the API offers a rung its master does not record (an old or unbackfilled picture) |
+| `seed_media_test.dart`, `components/ui/Picture.test.tsx` | a rung that fails to load does not fall back to the master |
 
 ## 5. Backfill
 
-Pictures stored before the ladder have no rungs; clients fall back to the
-master, so nothing breaks, but they save nothing until the backfill runs. Run
-it before the release that ships the ladder, from `api/uploads`, with
-credentials that may write the bucket:
+Pictures stored before the ladder have no rungs and no record, so the API
+offers their master alone: the release is safe to deploy before the backfill
+and before the CDN change, it just saves nothing on old pictures until the
+backfill runs. Run it from `api/uploads`, with credentials that may write the
+bucket:
 
 ```sh
 cd api/uploads
@@ -139,6 +149,8 @@ node scripts/backfill-image-variants.mts --bucket <bucket> --prefix apparule/prd
 
 It uses Application Default Credentials, or `GOOGLE_OAUTH_ACCESS_TOKEN` with
 `GOOGLE_CLOUD_PROJECT`. `--limit n` stops after n pictures. It never rewrites a
-master; it only adds missing rungs and sets the header on masters that have
-none. It skips measurement photos, video, try-on renders and 3D previews. It is
+master's bytes; it adds missing rungs, then records their widths on the master
+(only after every one is written), and sets the header on masters that have
+none. A master whose record and header are complete is skipped without a
+download. It skips measurement photos, video, try-on renders and 3D previews. It is
 safe to run again.

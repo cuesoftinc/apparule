@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/painting.dart';
@@ -50,8 +54,8 @@ void main() {
     );
     expect(provider, isA<ResizeImage>());
     final inner = (provider as ResizeImage).imageProvider;
-    expect(inner, isA<FallbackImage>());
-    final fallback = inner as FallbackImage;
+    expect(inner, isA<FallbackImage<CachedNetworkImageProvider>>());
+    final fallback = inner as FallbackImage<CachedNetworkImageProvider>;
     expect(
       fallback.primary.cacheKey,
       'https://storage.googleapis.com/b/0.w1080.webp',
@@ -73,5 +77,57 @@ void main() {
       (inner as CachedNetworkImageProvider).cacheKey,
       'https://video.apparule.com/a/0.jpg',
     );
+  });
+
+  group('a copy that does not load', () {
+    // 2x1 and 3x1 PNGs: which one decoded tells which provider won.
+    final copy = MemoryImage(
+      base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAADU'
+        'lEQVR4nGP4z8AARAAI/gH/xp559wAAAABJRU5ErkJggg==',
+      ),
+    );
+    final master = MemoryImage(
+      base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAMAAAABCAIAAACUgoPjAAAADU'
+        'lEQVR4nGP4z8AAQQAR+AL+4+XvtgAAAABJRU5ErkJggg==',
+      ),
+    );
+    // Bytes no codec reads: what a 404 page or a missing copy comes to.
+    final broken = MemoryImage(Uint8List.fromList(utf8.encode('Not Found')));
+
+    Future<Object> load(ImageProvider<Object> provider) {
+      final done = Completer<Object>();
+      provider
+          .resolve(ImageConfiguration.empty)
+          .addListener(
+            ImageStreamListener(
+              (image, _) => done.complete(image.image.width),
+              onError: (error, _) => done.complete(error),
+            ),
+          );
+      return done.future;
+    }
+
+    testWidgets('falls back to the master', (tester) async {
+      final width = await tester.runAsync(
+        () => load(FallbackImage<MemoryImage>(broken, master)),
+      );
+      expect(width, 3);
+    });
+
+    testWidgets('a copy that loads is used, not the master', (tester) async {
+      final width = await tester.runAsync(
+        () => load(FallbackImage<MemoryImage>(copy, master)),
+      );
+      expect(width, 2);
+    });
+
+    testWidgets('a master that fails too reports the error', (tester) async {
+      final result = await tester.runAsync(
+        () => load(FallbackImage<MemoryImage>(broken, broken)),
+      );
+      expect(result, isNot(isA<int>()));
+    });
   });
 }

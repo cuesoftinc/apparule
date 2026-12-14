@@ -156,22 +156,24 @@ ImageProvider<Object>? seedMediaImageOrNull(
     : seedMediaImage(url, width: width, rungs: rungs);
 
 /// A smaller copy of a picture with its master behind it: the copy loads, and
-/// if it fails (a picture stored before its ladder, a copy not yet in place)
-/// the master loads instead, so a slot never stays empty for want of a rung.
+/// if it fails (a 404, a copy not yet in place) the master loads instead, so
+/// a slot never stays empty for want of a rung. [P] is the providers' type
+/// (CachedNetworkImageProvider in the app).
 @immutable
-class FallbackImage extends ImageProvider<FallbackImage> {
+class FallbackImage<P extends ImageProvider<P>>
+    extends ImageProvider<FallbackImage<P>> {
   const FallbackImage(this.primary, this.fallback);
 
-  final CachedNetworkImageProvider primary;
-  final CachedNetworkImageProvider fallback;
+  final P primary;
+  final P fallback;
 
   @override
-  Future<FallbackImage> obtainKey(ImageConfiguration configuration) =>
-      SynchronousFuture<FallbackImage>(this);
+  Future<FallbackImage<P>> obtainKey(ImageConfiguration configuration) =>
+      SynchronousFuture<FallbackImage<P>>(this);
 
   @override
   ImageStreamCompleter loadImage(
-    FallbackImage key,
+    FallbackImage<P> key,
     ImageDecoderCallback decode,
   ) => _FallbackCompleter(
     () => primary.loadImage(primary, decode),
@@ -180,7 +182,7 @@ class FallbackImage extends ImageProvider<FallbackImage> {
 
   @override
   bool operator ==(Object other) =>
-      other is FallbackImage &&
+      other is FallbackImage<P> &&
       other.primary == primary &&
       other.fallback == fallback;
 
