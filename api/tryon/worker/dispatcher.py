@@ -102,7 +102,8 @@ class Dispatcher:
     async def _unhandled(self, value: dict) -> None:
         event = value["type"]
         request_id = value.get("request_id") if isinstance(value.get("request_id"), str) else None
-        log.warning("no handler for a request of ours; dead-lettered", extra={"request_id": request_id, "event": event})
+        # ERROR: the request's row stays queued until someone configures the handler and requeues it (the garment3d.open_age_seconds monitor).
+        log.error("no handler for a request of ours; dead-lettered", extra={"request_id": request_id, "event": event})
         await self._dead_letter(value, NO_HANDLER, f"no handler for {event} on this worker", 0, None)
 
     async def _reject(self, handler: RequestHandler, value: dict, exc: InvalidMessage, request_id: str | None) -> None:

@@ -67,7 +67,8 @@ def build(config: Config):
 
     With none, None: no garment processor."""
     if not (config.jobs.drape or config.drape.host or config.drape.local):
-        log.warning("no drape configured (TRYON_DRAPE_JOB or DRAPE_HOST): garment requests are not consumed, renders and fits still run")
+        # ERROR: every garment request is then dead-lettered and its post stays "Making the 3D Dress" until it is requeued.
+        log.error("no drape configured (TRYON_DRAPE_JOB or DRAPE_HOST): garment requests are dead-lettered unhandled, renders and fits still run")
         return None
     if not config.drape.garmentcode_dir:
         raise ConfigError("GARMENTCODE_DIR is required")

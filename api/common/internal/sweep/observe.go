@@ -16,28 +16,35 @@ import (
 var moneyAttentions = []string{"refund_needed", "not_applied"}
 
 // Observe emits the gauges that only the database can answer (system-design.md
-// §9.3): the age of the oldest unpublished outbox row and the unresolved money
-// outcomes. It runs with the captures pass, so a quiet system still reports.
+// §9.3): the age of the oldest unpublished outbox row, the unresolved money
+// outcomes and the garment 3D requests the tryon worker has not answered (a
+// worker with no drape configured dead-letters them and they wait for ever). It runs with the captures pass, so a quiet system still reports.
 // A read that fails is logged and skipped; it never fails the sweep.
 func (s *Sweeper) Observe(ctx context.Context) {
 	var oldest time.Duration
 	var money []repository.MoneyGauge
+	var garments repository.GarmentGauge
 	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) (err error) {
 		if oldest, err = repository.OutboxOldestUnpublished(ctx, tx); err != nil {
 			return err
 		}
-		money, err = repository.UnresolvedMoneyOutcomes(ctx, tx)
+		if money, err = repository.UnresolvedMoneyOutcomes(ctx, tx); err != nil {
+			return err
+		}
+		garments, err = repository.OpenGarment3D(ctx, tx)
 		return err
 	})
 	if err != nil {
 		slog.WarnContext(ctx, "gauges not read; the next pass retries", "step", "sweep", "error", err)
 		return
 	}
-	emitGauges(oldest, money)
+	emitGauges(oldest, money, garments)
 }
 
-func emitGauges(oldest time.Duration, money []repository.MoneyGauge) {
+func emitGauges(oldest time.Duration, money []repository.MoneyGauge, garments repository.GarmentGauge) {
 	metrics.Gauge(metrics.OutboxUnpublishedAge, oldest.Seconds())
+	metrics.Gauge(metrics.Garment3DOpen, float64(garments.Open))
+	metrics.Gauge(metrics.Garment3DOpenAge, garments.Oldest.Seconds())
 	open := map[string]repository.MoneyGauge{}
 	for _, m := range money {
 		open[m.Attention] = m
