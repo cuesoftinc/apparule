@@ -7,6 +7,7 @@ import { KafkaProducerService } from "../kafka/kafka-producer.service";
 import { MODERATION_DECIDED } from "../kafka/topics";
 import { WakeService } from "../kafka/wake.service";
 import { StorageService, type StoredObject } from "../storage/storage.service";
+import { storePicture } from "../upload/image-variants";
 import type { TicketClaims } from "../ticket/ticket.service";
 import { GateAdmission } from "./gate-admission";
 import { gateKindFor } from "./gate-kind";
@@ -230,18 +231,23 @@ export class GateService {
     try {
       const held = [];
       for (const [index, image] of images.entries()) {
-        const object = await this.storage.store(
-          this.storage.reviewKey(
-            ticket.target.kind,
-            ticket.target.id,
-            verdict.decision_id,
-            index,
-            image.media === "video" ? "mp4" : "jpg",
-          ),
-          image.data,
-          image.media === "video" ? "video/mp4" : "image/jpeg",
-          createHash("sha256").update(image.data).digest("hex"),
+        const key = this.storage.reviewKey(
+          ticket.target.kind,
+          ticket.target.id,
+          verdict.decision_id,
+          index,
+          image.media === "video" ? "mp4" : "jpg",
         );
+        // A picture keeps its ladder, so a copy restored on appeal has it too.
+        const object =
+          image.media === "video"
+            ? await this.storage.store(
+                key,
+                image.data,
+                "video/mp4",
+                createHash("sha256").update(image.data).digest("hex"),
+              )
+            : await storePicture(this.storage, ticket.target.kind, key, image);
         held.push({ object, width: image.width, height: image.height });
       }
       return {

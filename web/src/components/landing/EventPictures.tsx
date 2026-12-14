@@ -128,6 +128,7 @@ function Viewer({
       {/* the thumbnail, already loaded, blurred to fill the screen behind the picture */}
       {/* eslint-disable-next-line @next/next/no-img-element -- a decorative backdrop */}
       <img
+        data-image-size="static"
         src={eventPicture(event.art, picture.kind)}
         alt=""
         aria-hidden="true"

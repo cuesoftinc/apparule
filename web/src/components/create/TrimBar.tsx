@@ -127,6 +127,7 @@ export function TrimBar({
           {frames.map((url, index) => (
             // eslint-disable-next-line @next/next/no-img-element -- local blob frames
             <img
+              data-image-size="local"
               key={index}
               src={url}
               alt=""

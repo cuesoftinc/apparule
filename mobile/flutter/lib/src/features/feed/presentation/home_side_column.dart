@@ -179,7 +179,10 @@ class _FreshnessCard extends ConsumerWidget {
       child: PersonRow(
         name: l10n.vaultHeading,
         avatarName: profile?.displayName ?? '',
-        image: seedMediaImageOrNull(profile?.avatarUrl),
+        image: seedMediaImageOrNull(
+          profile?.avatarUrl,
+          width: ImageWidth.avatar,
+        ),
         ring: ring,
         meta: measured,
         horizontalInset: AppSpaceTokens.s16,

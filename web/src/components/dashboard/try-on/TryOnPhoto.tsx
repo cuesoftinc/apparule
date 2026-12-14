@@ -151,6 +151,9 @@ export function TryOnPhoto({
           <img
             src={picture.imageUrl}
             alt=""
+            width={768}
+            height={1152}
+            decoding="async"
             draggable={false}
             data-testid="try-on-photo-previous"
             className={`absolute inset-0 size-full rounded-card opacity-40 ${imageClassName}`}
@@ -174,6 +177,9 @@ export function TryOnPhoto({
       <img
         src={state.picture.imageUrl}
         alt={copy.alt}
+        width={768}
+        height={1152}
+        decoding="async"
         draggable={false}
         data-testid="try-on-photo-picture"
         className={`size-full rounded-card ${imageClassName}`}

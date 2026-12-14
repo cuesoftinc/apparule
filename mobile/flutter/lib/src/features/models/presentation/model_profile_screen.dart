@@ -107,7 +107,10 @@ class _ProfileBody extends ConsumerWidget {
         extraMeta: <String>[
           if (profile.city case final city? when city.isNotEmpty) city,
         ],
-        image: seedMediaImageOrNull(profile.person.avatarUrl),
+        image: seedMediaImageOrNull(
+          profile.person.avatarUrl,
+          width: ImageWidth.avatar,
+        ),
         avatarSize: AvatarSize.s64,
         nameStyle: type.title,
         horizontalInset: AppSpaceTokens.s16,

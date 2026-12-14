@@ -1,3 +1,4 @@
+import type { PictureRung } from "@/lib/picture";
 import type { AccountRef, Playback } from "./reel";
 // POST / POST_MEDIA / COMMENT entities — data-model.md §5, §6.5.
 
@@ -11,6 +12,8 @@ export interface PostMedia {
   alt_text: string;
   width: number;
   height: number;
+  /** Smaller copies of `url` (WebP), narrowest first; Picture picks one per slot. */
+  variants?: PictureRung[];
 }
 
 export interface PostDesigner {

@@ -1,0 +1,123 @@
+# Flow: Image Delivery
+
+> Every picture is stored once as a clean JPEG master and beside it as a WebP
+> ladder of display widths. Each surface asks for the narrowest rung that
+> covers its slot and decodes at that size. Measurement photos are never
+> resized, re-encoded or laddered. Video is out of scope here (the HLS ladder
+> lives with the video pipeline).
+
+## 1. Upload
+
+| Client | What leaves the device |
+| --- | --- |
+| Flutter (`media_picker_service_live.dart`) | every `image_picker` call caps the long edge at 2048 px with quality 90 (`maxWidth`, `maxHeight`, `imageQuality`) |
+| Web (`src/lib/shrink-photo.ts`, used by `uploadWithTicket`) | a photo larger than 2048 px, or not a JPEG, is redrawn with its EXIF orientation applied and sent as a JPEG at quality 0.9; a photo already within bounds goes unchanged |
+| Both, measurement photos (`image_front`, `image_side`, the camera capture) | sent byte for byte as taken; no client shrinks them |
+
+`api/uploads` then cleans every image the same way it always has: rotate by
+EXIF, strip all metadata, fit inside 2048 px and encode a mozjpeg JPEG at
+quality 90. That master is what every older client already reads.
+
+## 2. The ladder
+
+`api/uploads/src/upload/image-variants.ts` writes, beside each master
+`<stem>.jpg`, one WebP per width in `VARIANT_WIDTHS` that is narrower than the
+master:
+
+| Rung | Key | Serves |
+| --- | --- | --- |
+| 320 | `<stem>.w320.webp` | avatars, thumbnails, small tiles |
+| 640 | `<stem>.w640.webp` | grid tiles, cards on phones |
+| 1080 | `<stem>.w1080.webp` | full-width cards and the post detail |
+| master | `<stem>.jpg` | the lightbox, zoom, and the fallback |
+
+Rungs are written before the master, so a reader that sees the master can
+rely on the rungs. Kinds with a ladder: post media, story, ad creative, event
+and live covers, avatar, sketch and thread attachment. `capture` has none.
+Video posters, try-on renders and 3D previews are written by other services
+and have none either.
+
+`api/common` carries the rungs wherever the master goes: the storage layer
+(`internal/storage/ladder.go`) copies the rungs before the master from `tmp/`
+to `media/`, deletes them with the master, and the orphan sweep keeps a rung
+while its master is held. The API adds `variants: [{width, height, url}]` to
+each post media item (`internal/service/picture.go`), only for rungs narrower
+than the master.
+
+### Quality target
+
+Each rung is WebP at quality 90, effort 5, with smart subsampling. It was
+chosen against the master resized to the same width with SSIMULACRA2 and
+butteraugli on 13 real pictures (production and staging):
+
+| Rung | Average bytes | Minimum SSIMULACRA2 | Worst butteraugli max |
+| --- | --- | --- | --- |
+| 1080 WebP q90 | 170 KB | 80.4 | 1.89 |
+| 640 WebP q90 | 78 KB | 81.3 | 1.95 |
+| 320 WebP q90 | 23 to 45 KB | 84.3 | 1.94 |
+| 1080 JPEG q88 (rejected) | 172 KB | 81.2 | 2.44 |
+
+SSIMULACRA2 above 80 and butteraugli under 2 read as no visible loss at
+viewing distance. mozjpeg needs as many bytes as WebP and never gets
+butteraugli under 2.4, so the ladder is WebP. AVIF is not used because Flutter
+cannot decode it on every platform the app ships to. Every client that reads
+`variants` decodes WebP (Flutter, Safari 14+, Chrome, Firefox).
+
+## 3. Delivery
+
+| Header | On |
+| --- | --- |
+| `Cache-Control: public, max-age=31536000, immutable` | masters and rungs of public kinds |
+| `Cache-Control: private, max-age=31536000, immutable` | sketches and thread attachments |
+| none | measurement photos |
+
+A key never changes content (a new upload gets a new key), so a year is safe.
+
+The bucket is private and served by signed URLs. A V4 signature changes every
+time it is minted, so the clients key their caches on the URL without its
+query (Flutter `seedMediaImage`, web `Picture`).
+
+`CDN_IMAGES=true` on `api/common` serves pictures under `media/` through the
+media Cloud CDN (`CDN_HOST`) with one signed URL prefix per picture, expiring at
+the end of the next UTC day so the URL stays stable for a day and the CDN and
+the device cache can hit. It needs the CDN's fill permission widened from
+`media/video/` to `media/` (cuesoft-iac `projects/apparule/media.ts`); set the
+flag only after that change is applied.
+
+## 4. Clients
+
+| Client | Rule |
+| --- | --- |
+| Flutter | every remote picture goes through `seedMediaImage(url, width:, rungs:)` in `lib/src/core/utils/seed_media.dart`. `width` is the slot in logical pixels (`ImageWidth.avatar`, `thumb`, `tile`, `card`, `screen`); it picks the narrowest rung at least as wide as the slot times the device pixel ratio and decodes at that size (`ResizeImage`). A rung that fails falls back to the master |
+| Web | remote post pictures render through `components/ui/Picture.tsx` (next/image with a per-picture loader that returns the rung for each srcset width, falling back to the master on error). A raw `<img>` carries `width`, `height`, `loading="lazy"` and `decoding="async"`, or `data-image-size="full"` (lightbox, 3D viewer), `"local"` (a blob preview) or `"static"` (a bundled asset) |
+
+### Guards that fail the build
+
+| Guard | Fails when |
+| --- | --- |
+| `mobile/flutter/test/tool/image_delivery_guard_test.dart` | a feature uses `NetworkImage`, `CachedNetworkImage` or `Image.network` directly; a `seedMediaImage` call has no `width:`; a post-media call has no `rungs:`; an `image_picker` call has no `maxWidth`, `maxHeight` and `imageQuality` |
+| `web/src/lib/image-delivery.guard.test.ts` | a `next/image` or `Picture` has no `sizes` (or `width` and `height`); an `<img>` with a computed `src` has no size and no `data-image-size` reason; a post picture is drawn without its `variants`; a file other than `models/repositories/upload.ts` sends an upload ticket, or that file stops shrinking every field but the measurement photos |
+| `api/uploads` `upload.e2e.spec.ts` | a post upload does not write its rungs and immutable header, or a capture gets anything but its two untouched masters |
+
+## 5. Backfill
+
+Pictures stored before the ladder have no rungs; clients fall back to the
+master, so nothing breaks, but they save nothing until the backfill runs. Run
+it before the release that ships the ladder, from `api/uploads`, with
+credentials that may write the bucket:
+
+```sh
+cd api/uploads
+# dry run: lists every rung and header it would write
+node scripts/backfill-image-variants.mts --bucket <bucket> --prefix apparule/stg
+# write
+node scripts/backfill-image-variants.mts --bucket <bucket> --prefix apparule/stg --apply
+# production: dry run first, then
+node scripts/backfill-image-variants.mts --bucket <bucket> --prefix apparule/prd --apply --confirm-production
+```
+
+It uses Application Default Credentials, or `GOOGLE_OAUTH_ACCESS_TOKEN` with
+`GOOGLE_CLOUD_PROJECT`. `--limit n` stops after n pictures. It never rewrites a
+master; it only adds missing rungs and sets the header on masters that have
+none. It skips measurement photos, video, try-on renders and 3D previews. It is
+safe to run again.

@@ -119,7 +119,12 @@ const photo = (width = 600, height = 900) =>
 
 describe("POST /api/v1/uploads", () => {
   let app: INestApplication;
-  const stored: Array<{ key: string; data: Buffer; contentType: string }> = [];
+  const stored: Array<{
+    key: string;
+    data: Buffer;
+    contentType: string;
+    cacheControl?: string;
+  }> = [];
   const sent: Array<{ topic: string; key: string; data: Sent }> = [];
   let failKafka = false;
   let failStorageUnder: string | null = null;
@@ -159,10 +164,11 @@ describe("POST /api/v1/uploads", () => {
           data: Buffer,
           contentType: string,
           sha256: string,
+          cacheControl?: string,
         ): Promise<StoredObject> => {
           if (failStorageUnder && key.includes(failStorageUnder))
             throw new Error("disk full");
-          stored.push({ key, data, contentType });
+          stored.push({ key, data, contentType, cacheControl });
           return {
             bucket: "b",
             key,
@@ -322,6 +328,54 @@ describe("POST /api/v1/uploads", () => {
     });
     const media = sent.find((e) => e.topic === "apparule.media.uploaded");
     expect(media?.data.images).toHaveLength(2);
+  });
+
+  it("stores a WebP ladder beside each post picture, written before its master", async () => {
+    await request(app.getHttpServer())
+      .post("/api/v1/uploads")
+      .set(
+        "Upload-Ticket",
+        signer.issue({
+          target: { kind: "post_media", id: POST_ID },
+          poses: undefined,
+          max_files: 10,
+        }),
+      )
+      .attach("images", await photo(1350, 1688), "look.jpg")
+      .expect(202);
+    const keys = stored.map((s) => s.key.replace(/^.*\//, ""));
+    expect(keys).toEqual([
+      "0.w320.webp",
+      "0.w640.webp",
+      "0.w1080.webp",
+      "0.jpg",
+    ]);
+    for (const s of stored) {
+      expect(s.cacheControl).toBe("public, max-age=31536000, immutable");
+      const meta = await sharp(s.data).metadata();
+      expect(meta.exif).toBeUndefined();
+      expect(s.data.includes(Buffer.from("TestCam"))).toBe(false);
+    }
+    const webp = stored.filter((s) => s.key.endsWith(".webp"));
+    expect(webp.map((s) => s.contentType)).toEqual(Array(3).fill("image/webp"));
+    const widths = await Promise.all(
+      webp.map(async (s) => (await sharp(s.data).metadata()).width),
+    );
+    expect(widths).toEqual([320, 640, 1080]);
+  });
+
+  it("stores a capture's measurement photos alone, with no ladder and no cache header", async () => {
+    await request(app.getHttpServer())
+      .post("/api/v1/uploads")
+      .set("Upload-Ticket", signer.issue())
+      .attach("image_front", await photo(1350, 1688), "a.jpg")
+      .attach("image_side", await photo(1350, 1688), "b.jpg")
+      .expect(202);
+    expect(stored.map((s) => s.key.replace(/^.*\//, ""))).toEqual([
+      "front.jpg",
+      "side.jpg",
+    ]);
+    expect(stored.every((s) => s.cacheControl === undefined)).toBe(true);
   });
 
   const ticketFor = (kind: string, max_files = 1) =>
@@ -816,8 +870,11 @@ describe("POST /api/v1/uploads", () => {
       expect(res.body.error.code).toBe("refused_unsure");
       expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
 
-      // Both images held under review/, none under tmp/.
-      expect(stored.map((s) => s.key)).toEqual([
+      // Both images held under review/ with their ladders, none under tmp/.
+      expect(stored.every((s) => s.key.includes("/review/"))).toBe(true);
+      expect(
+        stored.filter((s) => s.key.endsWith(".jpg")).map((s) => s.key),
+      ).toEqual([
         `apparule/test/review/post_media/${POST_ID}/${decision}/0.jpg`,
         `apparule/test/review/post_media/${POST_ID}/${decision}/1.jpg`,
       ]);

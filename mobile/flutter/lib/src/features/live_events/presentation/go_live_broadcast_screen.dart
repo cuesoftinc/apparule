@@ -15,6 +15,7 @@ import 'package:apparule/src/core/ui/themed_system_bars.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/viewer_count_chip.dart';
 import 'package:apparule/src/core/utils/formats.dart';
+import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/live_events/data/broadcast_service.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/data/live_scale_repository.dart';
@@ -368,7 +369,10 @@ class _GoLiveBroadcastScreenState extends ConsumerState<GoLiveBroadcastScreen> {
                                   c.author,
                                 ),
                                 name: c.author,
-                                image: livePicture(c.avatarAsset),
+                                image: livePicture(
+                                  c.avatarAsset,
+                                  width: ImageWidth.avatar,
+                                ),
                                 text: c.text,
                                 pressVerified: c.pressVerified,
                                 buyerVerified: c.buyerVerified,
@@ -460,7 +464,7 @@ class _GoLiveBroadcastScreenState extends ConsumerState<GoLiveBroadcastScreen> {
     Widget comment(LiveComment c) => LiveCommentRow(
       key: ValueKey<String>(c.id),
       name: c.author,
-      image: livePicture(c.avatarAsset),
+      image: livePicture(c.avatarAsset, width: ImageWidth.avatar),
       text: c.text,
       pressVerified: c.pressVerified,
       buyerVerified: c.buyerVerified,

@@ -73,7 +73,12 @@ export function CheckingDialog({
         <div className="size-[68px] shrink-0 overflow-hidden rounded-card bg-border/40">
           {previewUrl ? (
             // eslint-disable-next-line @next/next/no-img-element -- local object URL preview
-            <img src={previewUrl} alt="" className="size-full object-cover" />
+            <img
+              data-image-size="local"
+              src={previewUrl}
+              alt=""
+              className="size-full object-cover"
+            />
           ) : null}
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1">

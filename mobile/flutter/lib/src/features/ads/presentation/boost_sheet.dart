@@ -307,7 +307,11 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
       media: YouCoverImage(
         image: media == null || media.isEmpty
             ? null
-            : seedMediaImage(media.first.url),
+            : seedMediaImage(
+                media.first.url,
+                width: ImageWidth.card,
+                rungs: media.first.rungs,
+              ),
       ),
       child: AppScreen(
         title: context.l10n.copy053,
@@ -485,7 +489,11 @@ class _BoostBodyState extends ConsumerState<_BoostBody> {
             child: post.media.isEmpty
                 ? null
                 : Image(
-                    image: seedMediaImage(post.media.first.url),
+                    image: seedMediaImage(
+                      post.media.first.url,
+                      width: ImageWidth.thumb,
+                      rungs: post.media.first.rungs,
+                    ),
                     fit: BoxFit.cover,
                   ),
           ),

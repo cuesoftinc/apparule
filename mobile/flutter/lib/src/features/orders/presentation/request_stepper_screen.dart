@@ -449,7 +449,9 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
       return RequestPadLayout(
         title: l10n.profileRequestOutfit,
         onBack: back,
-        image: look == null ? null : seedMediaImage(look),
+        image: look == null
+            ? null
+            : seedMediaImage(look, width: ImageWidth.thumb),
         body: switch (state) {
           AsyncData() => step!.body,
           AsyncError() => PadStepFrame(

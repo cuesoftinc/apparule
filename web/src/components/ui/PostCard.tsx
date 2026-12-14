@@ -14,7 +14,7 @@ import { Button } from "./Button";
 import { Pressable } from "./Pressable";
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
-import Image from "next/image";
+import { Picture } from "@/components/ui/Picture";
 import Link from "next/link";
 import { Check, Heart, Megaphone, Repeat2, Shirt } from "@/components/icons";
 import type { Post } from "@/models";
@@ -240,8 +240,9 @@ export function PostCard({
             sizes={mediaSizes}
           />
         ) : (
-          <Image
+          <Picture
             src={media[Math.min(slide, media.length - 1)]?.url ?? ""}
+            variants={media[Math.min(slide, media.length - 1)]?.variants}
             alt={media[Math.min(slide, media.length - 1)]?.alt_text ?? ""}
             fill
             priority={mediaPriority}

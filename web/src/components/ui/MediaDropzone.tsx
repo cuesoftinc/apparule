@@ -150,7 +150,12 @@ export function MediaUploadTile({
       )}
     >
       {/* eslint-disable-next-line @next/next/no-img-element -- local blob/object URLs during upload */}
-      <img src={src} alt={altText ?? ""} className="size-full object-cover" />
+      <img
+        data-image-size="local"
+        src={src}
+        alt={altText ?? ""}
+        className="size-full object-cover"
+      />
       <span
         aria-hidden
         className="absolute start-1 top-1 grid size-5 cursor-grab place-items-center rounded-card bg-black/40 text-white"

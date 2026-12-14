@@ -322,6 +322,17 @@ type PostMedia struct {
 	AltText  string `json:"alt_text"`
 	Width    int    `json:"width"`
 	Height   int    `json:"height"`
+	// Variants are smaller copies of the picture at URL (WebP or JPEG), narrowest
+	// first; a client shows the narrowest that covers its slot and falls back to
+	// URL, the full-size master, when one fails to load.
+	Variants []MediaVariant `json:"variants,omitempty"`
+}
+
+// MediaVariant is one rung of a picture's ladder.
+type MediaVariant struct {
+	Width  int    `json:"width"`
+	Height int    `json:"height"`
+	URL    string `json:"url"`
 }
 
 type Post struct {

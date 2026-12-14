@@ -499,7 +499,7 @@ class PadOrderLook extends StatelessWidget {
     final photo = ColoredBox(
       color: colors.bgRaised,
       child: Image(
-        image: seedMediaImage(order.post.thumbUrl),
+        image: seedMediaImage(order.post.thumbUrl, width: ImageWidth.thumb),
         fit: fill ? BoxFit.contain : BoxFit.cover,
         semanticLabel: order.post.caption,
       ),
@@ -602,7 +602,10 @@ class PadOrderSummary extends StatelessWidget {
           ClipRRect(
             borderRadius: BorderRadius.circular(context.appRadii.md),
             child: Image(
-              image: seedMediaImage(order.post.thumbUrl),
+              image: seedMediaImage(
+                order.post.thumbUrl,
+                width: ImageWidth.thumb,
+              ),
               width: 64,
               height: 64,
               fit: BoxFit.cover,
