@@ -42,9 +42,8 @@ void main() {
   });
 
   test('the Android manifest gives no Reels or live reason', () {
-    final manifest = File(
-      'android/app/src/main/AndroidManifest.xml',
-    ).readAsStringSync();
+    final manifest = File('android/app/src/main/AndroidManifest.xml')
+        .readAsStringSync();
     final comments = RegExp(
       '<!--(.*?)-->',
       dotAll: true,
@@ -52,5 +51,25 @@ void main() {
     expect(comments, isNotEmpty);
     final named = comments.where(banned.hasMatch).toList();
     expect(named, isEmpty, reason: named.join('\n'));
+  });
+  test('the Android manifest removes every photo and video library permission', () {
+    // Google Play refuses an upload that asks for them without an approved declaration (v1.2.12, 13 Dec 2026).
+    final manifest = File('android/app/src/main/AndroidManifest.xml')
+        .readAsStringSync();
+    for (final name in const [
+      'READ_MEDIA_IMAGES',
+      'READ_MEDIA_VIDEO',
+      'READ_MEDIA_VISUAL_USER_SELECTED',
+      'READ_EXTERNAL_STORAGE',
+      'WRITE_EXTERNAL_STORAGE',
+    ]) {
+      expect(
+        manifest,
+        contains(
+          '<uses-permission android:name="android.permission.$name" tools:node="remove"/>',
+        ),
+        reason: name,
+      );
+    }
   });
 }
