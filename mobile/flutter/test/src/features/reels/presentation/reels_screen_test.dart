@@ -107,9 +107,47 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump();
-    // Boost Reel is all an own Reel's ⋯ holds, so it has no ⋯ at all.
-    expect(find.bySemanticsLabel('More options'), findsNothing);
+    await tester.tap(find.bySemanticsLabel('More options').first);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Boost Reel'), findsNothing);
+    expect(find.text('Delete Reel'), findsOneWidget);
+  });
+
+  testWidgets('any own Reel offers Share and Delete Reel; Delete asks first, '
+      'then the Reel leaves the player', (tester) async {
+    final first = (await ReelRepositoryFake().reelsPage()).items.first;
+    final repository = ReelRepositoryFake(viewer: first.designer);
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpApp(
+      const ReelsScreen(),
+      reelRepository: repository,
+      // Not an advertiser: no Boost Reel, yet the Reel can still go.
+      signedInViewer: _designer(first.designer, adult: false),
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+    Future<void> settle() async {
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    await tester.tap(find.bySemanticsLabel('More options').first);
+    await settle();
+    expect(find.text('Share'), findsWidgets);
+    await tester.tap(find.text('Delete Reel'));
+    await settle();
+    expect(find.text('Delete Reel?'), findsOneWidget);
+    await tester.tap(find.text('Delete Reel').last);
+    await settle();
+    expect(find.text('Reel deleted'), findsOneWidget);
+    final left = (await repository.reelsPage()).items.map((r) => r.id);
+    expect(left, isNot(contains(first.id)));
+    expect(find.text(first.caption), findsNothing);
+    // The toast's timer runs out before the tree goes.
+    await tester.pump(const Duration(seconds: 6));
   });
 
   testWidgets('reposting shows the Reposted toast under the header', (

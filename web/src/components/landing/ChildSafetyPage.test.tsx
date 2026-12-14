@@ -743,15 +743,13 @@ describe("Apparule Child Safety Standards", () => {
     ]);
     // A Reel in the home feed has More (⋯) only when it is an ad; an organic
     // one is reported from the Reels tab, which offers Report on someone
-    // else's Reel (one's own Reel offers Boost Reel only where a boost can be
-    // bought, otherwise nothing).
+    // else's Reel (one's own Reel offers Share and Delete Reel, and Boost Reel
+    // where a boost can be bought).
     expect(APP(`${lib}/feed/presentation/home_screen.dart`)).toMatch(
       /onMenu: ad == null\s+\? null\s+: \(\) => unawaited\(\s+showAdMenu\(/,
     );
     const reels = APP(`${lib}/reels/presentation/reels_screen.dart`);
-    expect(reels).toMatch(
-      /onMenu: _withoutMenu\(reel, viewer, buy: buy\)\s+\? null\s+: \(\) => unawaited\(_menu\(reel\)\),/,
-    );
+    expect(reels).toMatch(/onMenu: \(\) => unawaited\(_menu\(reel\)\),/);
     expect(reels).toMatch(
       /await showReportSheet\(\s+context,\s+ReportSubject\(ReportSubjectKind\.reel, reel\.id\),/,
     );

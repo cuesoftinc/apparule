@@ -14,6 +14,7 @@ import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/confirm_sheet.dart';
 import 'package:apparule/src/core/ui/feed_tabs.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
@@ -32,6 +33,7 @@ import 'package:apparule/src/core/video/feed_sound.dart';
 import 'package:apparule/src/core/video/reel_video_pool.dart';
 import 'package:apparule/src/features/ads/presentation/boost_sheet.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
+import 'package:apparule/src/features/feed/data/deleted_posts.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/presentation/not_interested.dart';
 import 'package:apparule/src/features/feed/presentation/send_to_sheet.dart';
@@ -41,6 +43,8 @@ import 'package:apparule/src/features/messaging/domain/conversation.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart'
     show viewerFollowsAnyoneProvider;
+import 'package:apparule/src/features/profile/presentation/profile_tiles.dart'
+    show profileTilesProvider;
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
 import 'package:apparule/src/features/reels/presentation/reel_comments_sheet.dart';
@@ -300,12 +304,11 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
         .setFollow(reel.designer, follow: true);
   }
 
-  /// A Reel's ⋯: Report on someone else's Reel, and Boost Reel on an
-  /// advertiser's own Reel where the server said this session that promotion
-  /// can be bought; one's own Reel has no ⋯ otherwise (the server refuses a
-  /// report on one's own content, see [_mineOrUnread]), and a ⋯ drawn before
-  /// that changed opens nothing. A block from the report's Sent state drops
-  /// the Reel through the post-block step.
+  /// A Reel's ⋯. Someone else's Reel: Not Interested and Report; a block
+  /// from the report's Sent state drops the Reel through the post-block
+  /// step. One's own Reel (the server refuses a report on it, see
+  /// [_mineOrUnread]): Boost Reel where the server said this session that
+  /// promotion can be bought, Share, and Delete Reel behind a confirm.
   Future<void> _menu(Reel reel) async {
     SignedInViewer? viewer;
     try {
@@ -319,27 +322,48 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     final buy =
         report.allows(Capability.adsMedia) &&
         report.allows(Capability.buyPromotion);
-    if (mine && (!viewer.canAdvertise || !buy)) return;
     if (mine) {
-      final boost = await Sheet.show<bool>(
+      final l10n = context.l10n;
+      final boost = viewer.canAdvertise && buy;
+      final choice = await Sheet.show<_OwnReelOption>(
         context,
-        title: context.l10n.copy065,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Builder(
-              builder: (sheet) => MenuItem(
-                icon: AppIcons.megaphone,
-                label: context.l10n.copy066,
-                onPressed: () => Navigator.of(sheet).pop(true),
+        title: l10n.copy065,
+        child: Builder(
+          builder: (sheet) => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              if (boost)
+                MenuItem(
+                  icon: AppIcons.megaphone,
+                  label: l10n.copy066,
+                  onPressed: () =>
+                      Navigator.of(sheet).pop(_OwnReelOption.boost),
+                ),
+              MenuItem(
+                icon: AppIcons.send,
+                label: l10n.reelsShare,
+                onPressed: () => Navigator.of(sheet).pop(_OwnReelOption.share),
               ),
-            ),
-          ],
+              MenuItem(
+                icon: AppIcons.trash,
+                label: l10n.reelDeleteAction,
+                kind: MenuItemKind.destructive,
+                onPressed: () => Navigator.of(sheet).pop(_OwnReelOption.delete),
+              ),
+            ],
+          ),
         ),
       );
       if (!mounted) return;
-      if (boost ?? false) {
-        await showBoostSheet(context, postId: reel.id);
+      switch (choice) {
+        case _OwnReelOption.boost:
+          await showBoostSheet(context, postId: reel.id);
+        case _OwnReelOption.share:
+          await _share(reel, context);
+        case _OwnReelOption.delete:
+          await _delete(reel);
+        case null:
+          break;
       }
       return;
     }
@@ -376,6 +400,44 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
       blockUsername: reel.designer,
       blockName: reel.displayName,
     );
+  }
+
+  /// Delete Reel, once the author confirmed: the Reel leaves the player, the
+  /// profile grid and every feed at once, and a failure puts it back and says
+  /// so. An opened Reel closes once it is gone.
+  Future<void> _delete(Reel reel) async {
+    final l10n = context.l10n;
+    final sure = await showConfirmSheet(
+      context,
+      title: l10n.reelDeleteTitle,
+      body: l10n.reelDeleteBody,
+      confirmLabel: l10n.reelDeleteAction,
+    );
+    if (!sure || !mounted) return;
+    final hidden = ref.read(deletedPostsProvider.notifier)..hide(reel.id);
+    try {
+      await ref.read(reelRepositoryProvider).delete(reel.id);
+    } on Object {
+      hidden.restore(reel.id);
+      if (mounted) {
+        showTopToast(
+          context,
+          message: l10n.reelDeleteFailed,
+          kind: ToastKind.error,
+        );
+      }
+      return;
+    }
+    ref.invalidate(profileTilesProvider);
+    if (!mounted) return;
+    // The toast sits on the root overlay, so it outlives an opened Reel
+    // that closes.
+    showTopToast(
+      context,
+      message: l10n.reelDeleteDone,
+      kind: ToastKind.success,
+    );
+    if (widget.standalone) leaveScreen(context);
   }
 
   /// One more share, counted once per account; the rail shows the total the
@@ -431,7 +493,11 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
           ],
         ),
       ),
-      ref.watch(notInterestedPostsProvider),
+      // A Reel deleted here leaves at once, as one the viewer hid does.
+      <String>{
+        ...ref.watch(notInterestedPostsProvider),
+        ...ref.watch(deletedPostsProvider),
+      },
       (state, hidden) => state.copyWith(
         items: withoutNotInterested<Reel>(state.items, hidden, (r) => r.id),
       ),
@@ -443,8 +509,10 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
         : ref.watch(reelByIdProvider(firstId));
     // The named Reel leads; one that cannot be read leaves the feed as is.
     final hiddenIds = ref.watch(notInterestedPostsProvider);
+    final deletedIds = ref.watch(deletedPostsProvider);
     final lead = switch (first?.value) {
-      final l? when !hiddenIds.contains(l.id) => l,
+      final l? when !hiddenIds.contains(l.id) && !deletedIds.contains(l.id) =>
+        l,
       _ => null,
     };
     final rest = listed.value;
@@ -836,24 +904,10 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
 
   /// Whether [reel] is, or may be, the viewer's own: true while who is signed
   /// in is still being read, false once that read failed. An own Reel draws
-  /// no Follow (the server refuses following oneself), and its ⋯ only boosts
-  /// it.
+  /// no Follow (the server refuses following oneself).
   static bool _mineOrUnread(Reel reel, AsyncValue<SignedInViewer> viewer) {
     if (!viewer.hasValue) return !viewer.hasError;
     return viewer.requireValue.owns(reel.designer);
-  }
-
-  /// An own Reel's ⋯ offers only Boost Reel, so where the viewer cannot
-  /// boost it has no ⋯ at all, and no Reel has one while who is signed in is
-  /// still being read (it could be the viewer's own).
-  static bool _withoutMenu(
-    Reel reel,
-    AsyncValue<SignedInViewer> viewer, {
-    required bool buy,
-  }) {
-    if (!_mineOrUnread(reel, viewer)) return false;
-    final who = viewer.value;
-    return who == null || !(who.canAdvertise && buy);
   }
 
   Widget _pager(
@@ -863,9 +917,6 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
   }) {
     final l10n = context.l10n;
     final viewer = ref.watch(signedInViewerProvider);
-    final buy =
-        ref.capabilityAllows(Capability.adsMedia) &&
-        ref.capabilityAllows(Capability.buyPromotion);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _syncDuration(reels);
@@ -1022,9 +1073,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
                     .setSaved(reel, on: !reel.saved),
               ),
             ),
-            onMenu: _withoutMenu(reel, viewer, buy: buy)
-                ? null
-                : () => unawaited(_menu(reel)),
+            onMenu: () => unawaited(_menu(reel)),
             onToggleSound: _toggleSound,
           ),
         );
@@ -1032,3 +1081,6 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     );
   }
 }
+
+/// What an own Reel's ⋯ offers.
+enum _OwnReelOption { boost, share, delete }
