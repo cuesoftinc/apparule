@@ -39,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - The feed Sound Toggle stays clear of the floating tab bar.
 - The app draws its first screen without waiting for Datadog or the Low Power Mode check to start.
 - A signed-in relaunch opens on the saved account at once and checks the session behind it, instead of holding the splash for the network.
+- Story videos fetch a fresh link after the app sits idle or a load fails.
 
 ## [1.2.14] - 2026-12-14
 

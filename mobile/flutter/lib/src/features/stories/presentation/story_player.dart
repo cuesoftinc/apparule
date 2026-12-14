@@ -27,6 +27,7 @@ import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
 import 'package:apparule/src/features/stories/data/story_repository.dart';
 import 'package:apparule/src/features/stories/domain/story.dart';
+import 'package:apparule/src/features/stories/presentation/story_playlists.dart';
 import 'package:apparule/src/features/stories/presentation/story_providers.dart';
 import 'package:apparule/src/features/stories/presentation/story_states.dart';
 import 'package:apparule/src/features/stories/presentation/story_viewers_sheet.dart';
@@ -250,6 +251,10 @@ class _StoryPlayerState extends ConsumerState<StoryPlayer>
     final type = context.appType;
     final m = StoryMetrics(context);
     final item = _item;
+    final playlist = StoryPlaylists.of(
+      item,
+      ref.watch(storyPlaylistsProvider.select((m) => m[item.id])),
+    );
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final now = ref.read(clockProvider)();
     final replyBottom = _replying ? keyboard + 12 : m.replyBottom;
@@ -308,7 +313,13 @@ class _StoryPlayerState extends ConsumerState<StoryPlayer>
                         item.mediaAsset,
                         width: ImageWidth.screen,
                       ),
-                      url: item.videoUrl,
+                      url: playlist.url,
+                      // A signed URL goes stale: read again before a
+                      // player opens it, and once when it fails to load.
+                      staleAt: playlist.staleAt,
+                      onRefresh: () => ref
+                          .read(storyPlaylistsProvider.notifier)
+                          .refresh(item),
                       play: widget.active,
                       paused: _held || _replying || _sheetOpen,
                       muted: _muted,
