@@ -5,6 +5,7 @@ import clsx from "clsx";
 import { Parallax } from "./motion/Parallax";
 import { Reveal } from "./motion/Reveal";
 import { OBJECT_FILES, type ObjectKind } from "./object-files";
+import { objectSrcSet } from "./small-variants";
 import { landingAsset } from "@/lib/public-asset";
 
 // The clay tailoring objects that float on a bare section, each section with
@@ -58,10 +59,13 @@ function ObjectPicture({
   kind,
   width,
   height,
+  sizes,
 }: {
   kind: ObjectKind;
   width: number;
   height: number;
+  /** How wide the picture is laid out, as its CSS width. */
+  sizes: string;
 }) {
   const ref = useRef<HTMLImageElement>(null);
   const [near, setNear] = useState(false);
@@ -88,6 +92,8 @@ function ObjectPicture({
     <img
       ref={ref}
       src={near ? landingAsset(`/landing/objects/${kind}.webp`) : undefined}
+      srcSet={near ? objectSrcSet(kind) : undefined}
+      sizes={sizes}
       width={width}
       height={height}
       alt=""
@@ -171,7 +177,12 @@ export function Objects({
                 data-pace={item.pace ?? 0}
                 style={{ rotate: `${item.angle ?? 0}deg` }}
               >
-                <ObjectPicture kind={item.kind} width={width} height={height} />
+                <ObjectPicture
+                  kind={item.kind}
+                  width={width}
+                  height={height}
+                  sizes={item.width}
+                />
               </div>
             </Parallax>
           </Reveal>
