@@ -1,3 +1,6 @@
+import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/choice_card.dart';
+import 'package:apparule/src/core/ui/side_rail.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/messaging/presentation/messaging_providers.dart';
 import 'package:apparule/src/features/safety/data/safety_repository_fake.dart';
@@ -86,6 +89,42 @@ void main() {
       find.text('Pick a conversation or start a new one.'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('the rail + opens the phone Create list beside it (N224)', (
+    tester,
+  ) async {
+    await _open(tester, _landscape, '/home');
+    final plus = find.descendant(
+      of: find.byType(AppSideRail),
+      matching: find.byIcon(AppIcons.plus),
+    );
+    final button = tester.getRect(plus);
+    await tester.tap(plus);
+    await tester.pumpAndSettle();
+    // The same rows as the phone sheet: one list, showCreateChooser.
+    for (final row in <String>['Take Measurements', 'Post an Outfit']) {
+      expect(find.text(row), findsOneWidget);
+    }
+    expect(find.text('Go Live'), findsOneWidget);
+    // Anchored: opens at the plus's trailing side, its top level with it.
+    // The first card sits just past the plus's rail item (the item's own
+    // inset, the 8 gap and the list's 20 inset), never out in the window.
+    final first = tester.getRect(
+      find.ancestor(
+        of: find.text('Take Measurements'),
+        matching: find.byType(ChoiceCard),
+      ),
+    );
+    expect(first.left, greaterThan(button.right));
+    expect(first.left - button.right, lessThan(100));
+    expect(first.left, lessThan(_landscape.width / 3));
+    // Level with the plus, moved up only as far as the list needs to fit
+    // the window: the list spans the plus's height.
+    final last = tester.getRect(find.byType(ChoiceCard).last);
+    expect(first.top, lessThanOrEqualTo(button.center.dy));
+    expect(last.bottom, greaterThanOrEqualTo(button.center.dy));
+    expect(last.bottom, lessThanOrEqualTo(_landscape.height));
   });
 
   test('the Messages folder resets when the list closes', () async {
