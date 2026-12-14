@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Feed videos autoplay muted and the Sound Toggle works; Low Power Mode no longer holds them.
+
 ## [1.2.14] - 2026-12-14
 
 ### Fixed

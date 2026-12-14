@@ -92,6 +92,11 @@ func TestReelLifecycleOverHTTP(t *testing.T) {
 	if len(feed) != 1 || feed[0]["id"] != id || feed[0]["kind"] != "reel" {
 		t.Fatalf("/api/v1/feed: %v", feed)
 	}
+	// The feed card plays the Reel inline: it carries the playlist, not only the poster.
+	if fpb := feed[0]["playback"].(map[string]any); fpb["state"] != "ready" ||
+		fpb["manifest_url"] != "https://signed.test/apparule/test/media/video/"+id+"/master.m3u8" || fpb["poster_url"] == nil {
+		t.Fatalf("/api/v1/feed playback: %v", fpb)
+	}
 	if got := e.call(t, kiki, "POST", "/api/v1/posts/"+id+"/like", nil); got.Status != 204 {
 		t.Fatalf("like: %d", got.Status)
 	}

@@ -982,6 +982,8 @@
   "reelsErrorTitle": "Imeshindwa kupakia Reels",
   "reelsErrorBody": "Angalia muunganisho wako kisha ujaribu tena.",
   "reelsVideoPlay": "Cheza",
+  "reelsVideoHeldMotion": "Punguza Mwendo umewashwa",
+  "reelsVideoHeldData": "Kuokoa data kumewashwa",
   "reelsVideoRetry": "Gusa ili ujaribu tena",
   "reelsSoundOff": "Sauti imezimwa",
   "reelsSoundOn": "Sauti imewashwa",

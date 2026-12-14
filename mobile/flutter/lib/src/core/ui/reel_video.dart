@@ -25,9 +25,10 @@ import 'package:material_ui/material_ui.dart';
 /// paused where it stopped, so coming back resumes it without loading the
 /// clip again. In the background every player is disposed. The next Reel's
 /// player comes ready from the pool. Only one video plays at a time. Under
-/// reduced motion, or the platform's reduced-data setting, nothing
-/// autoplays: the poster shows with a play glyph and a tap starts it. A
-/// player that fails shows the poster with a retry pill.
+/// reduced motion, or the platform's reduced-data setting (Low Data Mode,
+/// Data Saver; never Low Power Mode), nothing autoplays: the poster shows
+/// with a play glyph, a line under it says which setting holds it, and a tap
+/// starts it. A player that fails shows the poster with a retry pill.
 class ReelVideo extends ConsumerStatefulWidget {
   const ReelVideo({
     required this.poster,
@@ -93,6 +94,9 @@ class _ReelVideoState extends ConsumerState<ReelVideo>
   bool _userStarted = false;
   bool _wantsPlay = false;
   bool _needsTap = false;
+
+  /// Why the clip waits for a tap: Reduce Motion, else reduced data.
+  bool _heldByMotion = false;
   bool _queued = false;
   bool _buffering = false;
 
@@ -189,7 +193,12 @@ class _ReelVideoState extends ConsumerState<ReelVideo>
     _apply();
     _updateWaiting();
     if (_controller == null) widget.onProgress?.call(null);
-    if (needsTap != _needsTap) setState(() => _needsTap = needsTap);
+    if (needsTap != _needsTap || _reduceMotion != _heldByMotion) {
+      setState(() {
+        _needsTap = needsTap;
+        _heldByMotion = _reduceMotion;
+      });
+    }
   }
 
   void _ensure() {
@@ -369,24 +378,52 @@ class _ReelVideoState extends ConsumerState<ReelVideo>
           )
         else if (_needsTap)
           Center(
-            child: AppTapArea(
-              onPressed: _startByTap,
-              radius: BorderRadius.circular(context.appRadii.full),
-              semanticLabel: widget.playLabel ?? context.l10n.reelsVideoPlay,
-              builder: (context, state) => Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  color: colors.glassPill,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: colors.glassRim),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                AppTapArea(
+                  onPressed: _startByTap,
+                  radius: BorderRadius.circular(context.appRadii.full),
+                  semanticLabel:
+                      widget.playLabel ?? context.l10n.reelsVideoPlay,
+                  builder: (context, state) => Container(
+                    width: 64,
+                    height: 64,
+                    decoration: BoxDecoration(
+                      color: colors.glassPill,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: colors.glassRim),
+                    ),
+                    child: Icon(
+                      AppIcons.play,
+                      size: AppIconTokens.lg,
+                      color: colors.textOnMedia,
+                    ),
+                  ),
                 ),
-                child: Icon(
-                  AppIcons.play,
-                  size: AppIconTokens.lg,
-                  color: colors.textOnMedia,
+                const SizedBox(height: AppSpaceTokens.s8),
+                // Why it did not start on its own, so a held clip never
+                // reads as a broken one.
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpaceTokens.s12,
+                    vertical: AppSpaceTokens.s4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.glassPill,
+                    borderRadius: BorderRadius.circular(context.appRadii.full),
+                  ),
+                  child: Text(
+                    _heldByMotion
+                        ? context.l10n.reelsVideoHeldMotion
+                        : context.l10n.reelsVideoHeldData,
+                    textAlign: TextAlign.center,
+                    style: context.appType.caption.copyWith(
+                      color: colors.textOnMedia,
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
       ],

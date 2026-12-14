@@ -228,7 +228,8 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     }
   }
 
-  Reel _of(Reel base) => ref.watch(reelEngagementProvider)[base.id] ?? base;
+  Reel _of(Reel base) =>
+      ReelEngagement.over(base, ref.watch(reelEngagementProvider)[base.id]);
 
   /// Reads the Reel back after a comment, so the rail shows its new count;
   /// a failed read keeps the count it had.
@@ -549,9 +550,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
           AsyncError() => onDark(
             Builder(builder: (context) => _stateOf(context, empty: false)),
           ),
-          _ => onDark(
-            ReelPlayerSkeleton(card: context.windowClass.hasRail),
-          ),
+          _ => onDark(ReelPlayerSkeleton(card: context.windowClass.hasRail)),
         },
         Positioned(
           left: 0,
@@ -833,11 +832,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
   /// The empty, or failed, list. An empty Following list says why: the
   /// people followed have posted no Reels ([follows] true), or no one is
   /// followed yet (false); null, not yet known, says only that none are here.
-  Widget _stateOf(
-    BuildContext context, {
-    required bool empty,
-    bool? follows,
-  }) {
+  Widget _stateOf(BuildContext context, {required bool empty, bool? follows}) {
     final l10n = context.l10n;
     final ios = AppPlatform.resolve(context).isIos;
     // The iPad card centres the state in all its room (C84); the phone

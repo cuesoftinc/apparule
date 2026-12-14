@@ -424,9 +424,8 @@ class _WideHomeList extends ConsumerWidget {
             onLoadMore: () => unawaited(
               ref.read(homeFeedListProvider(tab).notifier).loadMore(),
             ),
-            onRetry: () => unawaited(
-              ref.read(homeFeedListProvider(tab).notifier).retry(),
-            ),
+            onRetry: () =>
+                unawaited(ref.read(homeFeedListProvider(tab).notifier).retry()),
             skeleton: const SkeletonRow(kind: SkeletonRowKind.feedPost),
             itemBuilder: (context, item, index) =>
                 row(feedCard(item), first: index == 0),
@@ -554,9 +553,10 @@ class _ReelFeedCardState extends ConsumerState<_ReelFeedCard> {
     if (_hidden) return const SizedBox.shrink();
     final l10n = context.l10n;
     final muted = ref.watch(feedSoundProvider) ?? true;
-    final reel =
-        ref.watch(reelEngagementProvider.select((m) => m[widget.reel.id])) ??
-        widget.reel;
+    final reel = ReelEngagement.over(
+      widget.reel,
+      ref.watch(reelEngagementProvider.select((m) => m[widget.reel.id])),
+    );
     final ad = widget.ad;
     final city = ref.watch(designerLocalityProvider(reel.designer)).value;
     void hide() => setState(() => _hidden = true);
