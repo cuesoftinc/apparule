@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/utils/place.dart';
 import 'package:apparule/src/features/live_events/domain/live_scale.dart';
 import 'package:flutter/foundation.dart';
 
@@ -226,8 +227,7 @@ class Event {
   /// `Landmark Centre, Lagos`, or `Online` for an event with no venue.
   String get place {
     if (online && venue.isEmpty) return 'Online';
-    if (venue.isEmpty) return city;
-    return city.isEmpty ? venue : '$venue, $city';
+    return joinPlace(<String>[venue, city]);
   }
 
   Event copyWith({
@@ -464,8 +464,7 @@ class EventSummary {
   final String city;
   final EventPerson? host;
 
-  String get place =>
-      venue.isEmpty ? city : (city.isEmpty ? venue : '$venue, $city');
+  String get place => joinPlace(<String>[venue, city]);
 }
 
 /// An invite of a designer to an event: the host reads it with its

@@ -23,6 +23,7 @@ import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/device_timezone.dart';
+import 'package:apparule/src/core/utils/place.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/ads/presentation/ads_create_screen.dart'
     show creativeUploadError;
@@ -121,7 +122,7 @@ class _EventCreateScreenState extends ConsumerState<EventCreateScreen> {
     _name.text = event.title;
     _where.text = event.online || event.venue.isEmpty
         ? ''
-        : '${event.venue}, ${event.city}';
+        : joinPlace(<String>[event.venue, event.city]);
     _day = DateTime(
       event.startsAt.year,
       event.startsAt.month,
