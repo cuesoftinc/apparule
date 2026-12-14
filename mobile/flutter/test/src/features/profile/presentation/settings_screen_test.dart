@@ -1,17 +1,20 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/data/height_unit_controller.dart';
+import 'package:apparule/src/core/sample/sample_viewer.dart';
 import 'package:apparule/src/core/theme/theme_mode_controller.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/utils/height_unit.dart';
 import 'package:apparule/src/features/earnings/data/earnings_repository_fake.dart';
 import 'package:apparule/src/features/earnings/domain/payout.dart';
+import 'package:apparule/src/features/earnings/presentation/earnings_view_model.dart';
 import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/features/profile/presentation/appearance_screen.dart';
 import 'package:apparule/src/features/profile/presentation/help_support_screen.dart';
 import 'package:apparule/src/features/profile/presentation/settings_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -103,6 +106,42 @@ void main() {
     expect(find.text('Payouts verified with Paystack'), findsOneWidget);
     expect(find.text('Earnings & Payouts'), findsOneWidget);
     expect(find.text('Become a Designer'), findsNothing);
+  });
+
+  testWidgets('the payout row keeps its height while the status loads', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 1800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final repository = EarningsRepositoryFake(
+      viewer: 'maisonadaora',
+      now: () => pinned,
+      resolveDelay: Duration.zero,
+    );
+    final status = Completer<DesignerStatus>();
+    await tester.pumpApp(
+      const SettingsScreen(),
+      profileRepository: ProfileRepositoryFake(now: () => pinned),
+      earningsRepository: repository,
+      viewerPersona: ViewerPersona.designer,
+      overrides: <Override>[
+        designerStatusProvider.overrideWith((ref) => status.future),
+      ],
+    );
+    await tester.pumpAndSettle();
+    final row = find.ancestor(
+      of: find.text('Designer profile active'),
+      matching: find.byType(AppFlatRow),
+    );
+    expect(find.text('Payouts verified with Paystack'), findsNothing);
+    final before = tester.getSize(row).height;
+
+    status.complete(await repository.status());
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Payouts verified with Paystack'), findsOneWidget);
+    expect(tester.getSize(row).height, before);
   });
 
   testWidgets('a designer the API never pays gets a payout row that says so '
