@@ -282,6 +282,7 @@ void main() {
     await _settle(tester);
     expect(videos.created, isEmpty);
     expect(find.bySemanticsLabel('Play'), findsOneWidget);
+    expect(find.text('Reduce Motion is on'), findsOneWidget);
 
     await tester.tap(find.bySemanticsLabel('Play'));
     await _settle(tester);
@@ -310,6 +311,7 @@ void main() {
     await _settle(tester);
     expect(videos.created, isEmpty);
     expect(find.bySemanticsLabel('Play'), findsOneWidget);
+    expect(find.text('Data saving is on'), findsOneWidget);
 
     await tester.tap(find.bySemanticsLabel('Play'));
     await _settle(tester);

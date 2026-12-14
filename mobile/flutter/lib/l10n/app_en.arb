@@ -2519,6 +2519,14 @@
   "@reelsVideoPlay": {
     "description": "Reels play button over the poster when motion is reduced."
   },
+  "reelsVideoHeldMotion": "Reduce Motion is on",
+  "@reelsVideoHeldMotion": {
+    "description": "Under the play button of a video that did not autoplay because the device's Reduce Motion setting is on."
+  },
+  "reelsVideoHeldData": "Data saving is on",
+  "@reelsVideoHeldData": {
+    "description": "Under the play button of a video that did not autoplay because Low Data Mode (iOS) or Data Saver (Android) is on."
+  },
   "reelsVideoRetry": "Tap to retry",
   "@reelsVideoRetry": {
     "description": "Reels, feed Reel card and story video retry button when a clip fails."

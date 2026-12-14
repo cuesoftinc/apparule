@@ -984,6 +984,8 @@
   "reelsErrorTitle": "Impossible de charger les Reels",
   "reelsErrorBody": "Vérifiez votre connexion et réessayez.",
   "reelsVideoPlay": "Lire",
+  "reelsVideoHeldMotion": "Réduire les animations est activé",
+  "reelsVideoHeldData": "L'économie de données est activée",
   "reelsVideoRetry": "Touchez pour réessayer",
   "reelsSoundOff": "Son coupé",
   "reelsSoundOn": "Son activé",

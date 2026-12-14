@@ -984,6 +984,8 @@
   "reelsErrorTitle": "تعذّر تحميل ريلز",
   "reelsErrorBody": "تحقق من اتصالك وحاول مرة أخرى.",
   "reelsVideoPlay": "تشغيل",
+  "reelsVideoHeldMotion": "تقليل الحركة مفعّل",
+  "reelsVideoHeldData": "توفير البيانات مفعّل",
   "reelsVideoRetry": "اضغط لإعادة المحاولة",
   "reelsSoundOff": "الصوت متوقف",
   "reelsSoundOn": "الصوت مفعّل",

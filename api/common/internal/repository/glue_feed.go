@@ -61,13 +61,16 @@ type FeedMeta struct {
 	Reposted    bool
 	PosterKey   *string
 	State       string
+	// HLSPrefix is the first media's ladder prefix once it is transcoded.
+	HLSPrefix *string
 }
 
 func FeedMetaFor(ctx context.Context, tx pgx.Tx, viewerID string, ids []string) (map[string]FeedMeta, error) {
 	rows, err := tx.Query(ctx, `SELECT p.id::text, p.kind, p.duration_ms, p.view_count, p.repost_count,
 			EXISTS (SELECT 1 FROM repost r WHERE r.post_id = p.id AND r.account_id = $1),
-			(SELECT m.poster_object_key FROM post_media m WHERE m.post_id = p.id ORDER BY m.position LIMIT 1), p.playback_state
-		FROM post p WHERE p.id::text = ANY($2)`, viewerID, ids)
+			pm.poster_object_key, p.playback_state, pm.hls_prefix
+		FROM post p LEFT JOIN LATERAL (SELECT poster_object_key, hls_prefix FROM post_media m WHERE m.post_id = p.id ORDER BY m.position LIMIT 1) pm ON true
+		WHERE p.id::text = ANY($2)`, viewerID, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -76,7 +79,7 @@ func FeedMetaFor(ctx context.Context, tx pgx.Tx, viewerID string, ids []string) 
 	for rows.Next() {
 		var id string
 		var m FeedMeta
-		if err := rows.Scan(&id, &m.Kind, &m.DurationMS, &m.ViewCount, &m.RepostCount, &m.Reposted, &m.PosterKey, &m.State); err != nil {
+		if err := rows.Scan(&id, &m.Kind, &m.DurationMS, &m.ViewCount, &m.RepostCount, &m.Reposted, &m.PosterKey, &m.State, &m.HLSPrefix); err != nil {
 			return nil, err
 		}
 		out[id] = m

@@ -103,14 +103,25 @@ func (s *Services) signReels(ctx context.Context, reels []model.Reel) {
 		if v.PosterKey != "" {
 			v.Playback.PosterURL = sign(v.PosterKey)
 		}
-		if v.ManifestKey != "" {
-			if u, ok := s.hlsURL(v.ManifestKey); ok {
-				v.Playback.ManifestURL = u
-			} else if u, err := s.Store.SignedURL(ctx, v.ManifestKey, manifestTTL); err == nil {
-				v.Playback.ManifestURL = u
-			}
+		if u, ok := s.reelManifestURL(ctx, v.ManifestKey); ok {
+			v.Playback.ManifestURL = u
 		}
 	}
+}
+
+// reelManifestURL is the playback URL of a master playlist key: the API-served
+// playlist when the API serves them, else a signed store URL.
+func (s *Services) reelManifestURL(ctx context.Context, key string) (string, bool) {
+	if key == "" {
+		return "", false
+	}
+	if u, ok := s.hlsURL(key); ok {
+		return u, true
+	}
+	if u, err := s.Store.SignedURL(ctx, key, manifestTTL); err == nil {
+		return u, true
+	}
+	return "", false
 }
 
 // PostOrReel is GET /posts/{id}: a Reel or replay answers with its playback;

@@ -163,13 +163,17 @@ func (s *Services) feedItems(ctx context.Context, tx pgx.Tx, p *Principal, ids [
 			RepostCount: m.RepostCount, Reposted: m.Reposted, RepostedBy: by[post.ID], PosterKey: m.PosterKey}
 		if m.Kind != "image" {
 			out[i].Playback = &model.Playback{State: m.State}
+			if m.State == "ready" && m.HLSPrefix != nil {
+				out[i].ManifestKey = *m.HLSPrefix + "master.m3u8"
+			}
 		}
 	}
 	return out, nil
 }
 
-// signFeedItems signs the image keys the reads left in place, after the
-// transaction has closed.
+// signFeedItems signs the image keys and a ready Reel's playlist the reads
+// left in place, after the transaction has closed: a feed Reel card plays
+// inline, so it needs the playlist as the Reels player does.
 func (s *Services) signFeedItems(ctx context.Context, items []model.FeedItem) {
 	var media []*model.PostMedia
 	for i := range items {
@@ -182,6 +186,9 @@ func (s *Services) signFeedItems(ctx context.Context, items []model.FeedItem) {
 		if items[i].Playback != nil {
 			if poster := s.thumb(ctx, items[i].PosterKey); poster != nil {
 				items[i].Playback.PosterURL = *poster
+			}
+			if u, ok := s.reelManifestURL(ctx, items[i].ManifestKey); ok {
+				items[i].Playback.ManifestURL = u
 			}
 		}
 	}

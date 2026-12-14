@@ -30,6 +30,8 @@ type FeedItem struct {
 	Sponsored   *Sponsored  `json:"sponsored,omitempty"`
 	// PosterKey is the stored poster until the response is signed.
 	PosterKey *string `json:"-"`
+	// ManifestKey is a ready Reel's master playlist until the response is signed.
+	ManifestKey string `json:"-"`
 }
 
 // RepostState is the answer of POST and DELETE /posts/{id}/repost.

@@ -8,9 +8,10 @@ const MethodChannel _channel = MethodChannel(
   'io.cuesoft.apparule/reduced_data',
 );
 
-/// Whether the platform asks apps to save data or power: Low Data Mode or
-/// Low Power Mode on iOS, Data Saver on a metered network or Battery Saver on
-/// Android. A platform that cannot answer says no.
+/// Whether the platform asks apps to save data: Low Data Mode on iOS, Data
+/// Saver on a metered network on Android. Low Power Mode and Battery Saver do
+/// not count: muted feed videos still autoplay under them, as on other social
+/// apps. A platform that cannot answer says no.
 Future<bool> platformReducedData() async {
   try {
     return await _channel.invokeMethod<bool>('isReduced') ?? false;
@@ -21,7 +22,7 @@ Future<bool> platformReducedData() async {
 
 /// True while the platform's reduced-data setting is on; feed videos then
 /// show their poster with a play glyph and start on a tap. Read once before
-/// the first frame ([prime]), so a cold start under Low Power Mode never
+/// the first frame ([prime]), so a cold start under Low Data Mode never
 /// autoplays, and again each time the app comes back to the foreground.
 class ReducedData extends Notifier<bool> with WidgetsBindingObserver {
   static bool _primed = false;

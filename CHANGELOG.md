@@ -34,6 +34,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Cancelled-event and invite banners no longer name a host when a staff-published event has none.
 - Tickets and event invites say "On now" with the end date for a running event, not its past start date.
 - Measure's photo for a Unisex body shows you as photographed, never swapped into the women's or men's set.
+- Feed videos autoplay muted and the Sound Toggle works; Low Power Mode no longer holds them.
+- Feed and Reels videos fetch a fresh link after the app sits idle or a load fails.
+- The feed Sound Toggle stays clear of the floating tab bar.
 
 ## [1.2.14] - 2026-12-14
 
