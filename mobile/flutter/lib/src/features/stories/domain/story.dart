@@ -34,6 +34,7 @@ class StoryItem {
     this.duration,
     this.seen = false,
     this.isOwn = false,
+    this.fetchedAt,
   });
 
   final String id;
@@ -65,6 +66,11 @@ class StoryItem {
   final bool seen;
   final bool isOwn;
 
+  /// When the server sent this item: [videoUrl] is signed for a while from
+  /// then, and the player reads it again once it goes stale. Null on a
+  /// local item, whose URL never expires.
+  final DateTime? fetchedAt;
+
   bool get sponsored => sponsoredCampaignId != null;
 
   /// How long the item plays: 5 s a photo, the clip length a video (SI-1).
@@ -91,6 +97,7 @@ class StoryItem {
     duration: duration,
     seen: seen ?? this.seen,
     isOwn: isOwn,
+    fetchedAt: fetchedAt,
   );
 }
 

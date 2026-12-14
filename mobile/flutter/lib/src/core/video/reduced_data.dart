@@ -23,8 +23,8 @@ Future<bool> platformReducedData() async {
 /// True while the platform's reduced-data setting is on; feed videos then
 /// show their poster with a play glyph and start on a tap. Read once at
 /// launch ([prime], beside the first frame and long before the splash lets
-/// a feed in), so a cold start under Low Data Mode never autoplays, and
-/// again each time the app comes back to the foreground.
+/// a feed in), so a cold start under Low Data Mode never autoplays, and again
+/// each time the app comes back to the foreground.
 class ReducedData extends Notifier<bool> with WidgetsBindingObserver {
   static bool _primed = false;
 
