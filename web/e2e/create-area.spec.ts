@@ -172,8 +172,16 @@ test("Post an Outfit: a photo that fails to go up says so, holds Publish, and Re
 }) => {
   await signIn(page, DESIGNER);
   await page.goto("/dashboard/create");
+  // An enveloped 500 (internal): a bare 500 is Cloud Run still starting the
+  // safety check, which the upload waits out for up to four minutes.
   await page.route("**/api/mock/v1/media", (route) =>
-    route.fulfill({ status: 500, body: "{}" }),
+    route.fulfill({
+      status: 500,
+      contentType: "application/json",
+      body: JSON.stringify({
+        error: { code: "internal", message: "Something went wrong" },
+      }),
+    }),
   );
   await page.getByTestId("media-input").setInputFiles({
     name: "a.jpg",
