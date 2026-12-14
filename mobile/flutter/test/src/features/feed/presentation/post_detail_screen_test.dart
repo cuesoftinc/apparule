@@ -6,8 +6,11 @@ import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/presentation/comments_screen.dart';
 import 'package:apparule/src/features/feed/presentation/not_interested.dart';
+import 'package:apparule/src/features/feed/presentation/post_feed_card.dart';
 import 'package:apparule/src/features/orders/presentation/request_stepper_screen.dart';
 import 'package:apparule/src/features/profile/presentation/public_profile_screen.dart';
+import 'package:apparule/src/features/reels/data/reel_repository_fake.dart';
+import 'package:apparule/src/features/reels/presentation/reels_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -20,6 +23,17 @@ import '../../../../helpers/boot_app.dart';
 class _Closed extends PostRepositoryFake {
   @override
   Future<Post> post(String id) async => throw NoAccessError('closed');
+}
+
+/// A fake whose post read answers a Reel, as `GET /posts/{id}` does for a
+/// Reel or a replay id.
+class _ReelAsPost extends PostRepositoryFake {
+  @override
+  Future<Post> post(String id) async =>
+      (await super.post('post-iyabo-agbada-royal')).copyWith(
+        id: id,
+        reel: true,
+      );
 }
 
 /// Post Detail over the seeded fake: the Feed Post card, like mutation shared
@@ -220,5 +234,33 @@ void main() {
     await tester.pumpAndSettle();
     expect(container.read(notInterestedPostsProvider), isNot(contains(id)));
     expect(repository.notInterestedPostIds, isEmpty);
+  });
+
+  // `/p/{reel id}` links, a like or a comment on a Reel and a shared Reel all
+  // reach `/post/{id}`: the Reel plays, never an empty post.
+  testWidgets('a Reel reached through /post/{id} plays in the Reels player', (
+    tester,
+  ) async {
+    final reel = (await ReelRepositoryFake().reelsPage()).items.first;
+    tester.view.physicalSize = const Size(390, 1600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await pumpBootedApp(
+      tester,
+      reducedMotion: true,
+      authRepository: AuthRepositoryFake(
+        initialSession: AuthRepositoryFake.seedSession,
+      ),
+      postRepository: _ReelAsPost(),
+    );
+    routerOf(tester).go(PostDetailRoute(id: reel.id).location);
+    // The Reel's track repeats, so never settle.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    final player = tester.widget<ReelsScreen>(find.byType(ReelsScreen));
+    expect(player.initialReelId, reel.id);
+    expect(player.standalone, isTrue);
+    expect(find.byType(PostFeedCard), findsNothing);
   });
 }

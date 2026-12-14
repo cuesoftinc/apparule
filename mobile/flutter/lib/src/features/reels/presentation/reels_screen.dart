@@ -447,14 +447,16 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
       final l? when !hiddenIds.contains(l.id) => l,
       _ => null,
     };
-    final rest = listed.value;
-    final feed = lead != null && rest != null
+    // It plays whatever the feed does: an empty, failed or still loading
+    // list never covers it with Empty, Error or the skeleton.
+    final rest = listed.value ?? const <Reel>[];
+    final feed = lead != null
         ? AsyncData<List<Reel>>(<Reel>[
             lead,
             for (final r in rest)
               if (r.id != lead.id) r,
           ])
-        : first != null && first.isLoading && rest != null
+        : first != null && first.isLoading
         ? const AsyncLoading<List<Reel>>()
         : listed;
     // The video, its scrims and the rail follow the app's theme (Figma

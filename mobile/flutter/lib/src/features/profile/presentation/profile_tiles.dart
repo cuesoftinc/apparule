@@ -64,6 +64,7 @@ ProfileTileData _postTile(Post post, {bool reposted = false}) =>
               rungs: post.media.first.rungs,
             ),
       label: post.media.isEmpty ? post.caption : post.media.first.altText,
+      reel: post.reel,
       reposted: reposted,
       turnaroundDays: post.turnaroundDays,
     );

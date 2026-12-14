@@ -21,6 +21,7 @@ import 'package:apparule/src/features/orders/presentation/orders_screen.dart'
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/stories/data/story_repository.dart';
 import 'package:apparule/src/routing/routes.dart';
+import 'package:apparule/src/routing/share_link_routes.dart' show openPost;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -88,9 +89,7 @@ class SharedLookMessageCard extends ConsumerWidget {
         width: ImageWidth.avatar,
       ),
       fitLabel: fits == null ? null : l10n.feedFitTitle,
-      onOpen: post == null
-          ? null
-          : () => PostDetailRoute(id: post.id).push<void>(context),
+      onOpen: post == null ? null : () => openPost(context, post),
     );
   }
 }
