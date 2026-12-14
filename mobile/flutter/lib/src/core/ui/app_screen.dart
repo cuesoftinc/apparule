@@ -343,7 +343,7 @@ class _FlowFooter extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSpaceTokens.s12,
       children: <Widget>[
-        ?lead,
+        if (lead case final lead?) Center(child: lead),
         if (actions.isNotEmpty)
           ButtonTouchTarget(
             child: Column(
