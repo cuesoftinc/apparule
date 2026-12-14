@@ -41,6 +41,10 @@ abstract class ProfileRepository {
   /// onboarding and changeable in Settings.
   Future<Profile> setBodyChoice(BodyChoice choice);
 
+  /// R118: the onboarding body step was skipped. It is not asked again, and
+  /// the body stays unchosen, so the first portrait asks Woman or Man.
+  Future<void> skipBodyStep();
+
   /// The length unit the person picked, `cm` or `in`: the one the measurements
   /// PDF is written in when an export names none.
   Future<void> setMeasurementUnit(String unit);

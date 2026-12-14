@@ -604,9 +604,12 @@ func portraitWearer(choice, template, sessionTemplate *string) string {
 }
 
 // portraitPerson is portraitSource once the caller has agreed to the photo
-// going to a try-on provider (else consent_required) and has chosen their
-// body (else body_choice_required: the clothing is never guessed).
-func (s *Services) portraitPerson(ctx context.Context, tx pgx.Tx, p *Principal) (*renderPerson, error) {
+// going to a try-on provider (else consent_required) and, when the client can
+// ask (askBody), has chosen their body (else body_choice_required: the
+// clothing is never guessed). A client that cannot ask, an app built before
+// the question, keeps the older answer: the wearer read from the measurement
+// set, else the women's set.
+func (s *Services) portraitPerson(ctx context.Context, tx pgx.Tx, p *Principal, askBody bool) (*renderPerson, error) {
 	person, err := s.portraitSource(ctx, tx, p)
 	if err != nil {
 		return nil, err
@@ -618,7 +621,7 @@ func (s *Services) portraitPerson(ctx context.Context, tx pgx.Tx, p *Principal) 
 	if !consented {
 		return nil, consentRequired("try_on_photo")
 	}
-	if !person.bodyChosen {
+	if askBody && !person.bodyChosen {
 		return nil, bodyChoiceRequired()
 	}
 	return person, nil
@@ -646,7 +649,8 @@ func portraitVariantHash(person *renderPerson) string {
 // RenderPortrait is POST /me/measure/portrait: a picture of the caller in
 // stock base clothing for the Measure tab's body panel, made from their own
 // front photo with the same render service and privacy rules as Try On.
-func (s *Services) RenderPortrait(ctx context.Context, p *Principal) (*model.TryOnRender, error) {
+// askBody is whether the client asks which body to show (X-Apparule-Handles).
+func (s *Services) RenderPortrait(ctx context.Context, p *Principal, askBody bool) (*model.TryOnRender, error) {
 	if err := active(p); err != nil {
 		return nil, err
 	}
@@ -655,7 +659,7 @@ func (s *Services) RenderPortrait(ctx context.Context, p *Principal) (*model.Try
 	}
 	var row *repository.TryOnRenderRow
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
-		person, err := s.portraitPerson(ctx, tx, p)
+		person, err := s.portraitPerson(ctx, tx, p, askBody)
 		if err != nil {
 			return err
 		}

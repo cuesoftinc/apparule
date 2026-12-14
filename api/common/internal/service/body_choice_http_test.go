@@ -83,3 +83,49 @@ func TestAnAccountThatNeverChoseReadsTheBodyOfItsMeasurementSet(t *testing.T) {
 		t.Fatalf("nothing was stored as a choice: %q", got)
 	}
 }
+
+// Skipping the body step ends it without choosing a body: the step is not
+// asked again, and the first portrait asks Woman or Man (body_choice_required).
+func TestSkippingTheBodyStepEndsItAndLeavesTheBodyUnchosen(t *testing.T) {
+	s := socialSetup(t)
+	cara := s.shopper(t, "bodyskip")
+	me := func() map[string]any {
+		t.Helper()
+		r := s.call(t, cara, "GET", "/me", nil)
+		if r.Status != 200 {
+			t.Fatalf("me %d %s", r.Status, r.Body)
+		}
+		return r.json(t)
+	}
+	if got := me(); got["body_step_done"] != false || got["body_chosen"] != false {
+		t.Fatalf("before the step: %v", got)
+	}
+	for _, bad := range []any{false, "yes"} {
+		if r := s.call(t, cara, "PATCH", "/me", map[string]any{"body_step_skipped": bad}); r.Status != 422 {
+			t.Fatalf("%v: %d %s", bad, r.Status, r.Body)
+		}
+	}
+	if r := s.call(t, cara, "PATCH", "/me", map[string]any{"body_step_skipped": nil}); r.Status != 200 || r.json(t)["body_step_done"] != false {
+		t.Fatalf("a null skip changes nothing: %d %s", r.Status, r.Body)
+	}
+	if r := s.call(t, cara, "PATCH", "/me", map[string]any{"body_step_skipped": true}); r.Status != 200 || r.json(t)["body_step_done"] != true {
+		t.Fatalf("skip %d %s", r.Status, r.Body)
+	}
+	if got := me(); got["body_step_done"] != true || got["body_chosen"] != false || got["body_choice"] != "neutral" {
+		t.Fatalf("a skipped step chose nothing: %v", got)
+	}
+	if got := s.text(t, `SELECT coalesce(body_choice, 'none') FROM account WHERE id = $1`, cara.AccountID); got != "none" {
+		t.Fatalf("skipping stored a choice: %q", got)
+	}
+	if r := s.call(t, cara, "PATCH", "/me", map[string]any{"body_choice": "men"}); r.Status != 200 {
+		t.Fatalf("choose later %d %s", r.Status, r.Body)
+	}
+	if got := me(); got["body_step_done"] != true || got["body_chosen"] != true {
+		t.Fatalf("chosen after the skip: %v", got)
+	}
+	// An account that chose in the step has ended it too.
+	dami := s.shopper(t, "bodychose")
+	if r := s.call(t, dami, "PATCH", "/me", map[string]any{"body_choice": "women"}); r.Status != 200 || r.json(t)["body_step_done"] != true {
+		t.Fatalf("chose %d %s", r.Status, r.Body)
+	}
+}

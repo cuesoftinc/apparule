@@ -1,5 +1,5 @@
 // The body step (R118): the owner's question, three choices with a silhouette
-// each, Continue saved to the account, Skip recording the body already read.
+// each, Continue saved to the account, Skip recorded with no body chosen.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -57,12 +57,13 @@ describe("BodyStep", () => {
     expect(window.sessionStorage.getItem("apparule.body-step")).toBeNull();
   });
 
-  it("Skip records the body the account already reads, so the step is never asked again", async () => {
+  it("Skip records the skip and chooses no body, so the first portrait asks", async () => {
     render(<BodyStep />);
     await userEvent.click(screen.getByRole("button", { name: "Skip" }));
     await waitFor(() =>
-      expect(updateMe).toHaveBeenCalledWith({ body_choice: "neutral" }),
+      expect(updateMe).toHaveBeenCalledWith({ body_step_skipped: true }),
     );
+    expect(updateMe).toHaveBeenCalledTimes(1);
     expect(window.sessionStorage.getItem("apparule.body-step")).toBeNull();
   });
 

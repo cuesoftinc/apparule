@@ -738,6 +738,8 @@ export class MockStore {
       /** Partial per-event toggles — merged over the existing prefs. */
       notification_prefs?: Partial<NotificationPrefs>;
       privacy_prefs?: Partial<PrivacyPrefs>;
+      /** The body step was skipped: it ends, and no body is chosen. */
+      body_step_skipped?: true;
     },
   ): Account {
     const account = this.accountByUsername(username);
@@ -948,8 +950,13 @@ export class MockStore {
     if (patch.measurement_unit !== undefined) {
       account.measurement_unit = patch.measurement_unit;
     }
+    if (patch.body_step_skipped === true) {
+      account.body_step_done = true;
+    }
     if (patch.body_choice !== undefined) {
       account.body_choice = patch.body_choice;
+      account.body_chosen = true;
+      account.body_step_done = true;
       // The measurement set starts from the body chosen; one already set stays.
       if (patch.body_choice !== "neutral" && !account.measurement_template) {
         account.measurement_template = patch.body_choice;

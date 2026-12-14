@@ -312,7 +312,7 @@ paths:
     patch:
       tags: [auth]
       summary: Update profile incl. username claim/rename (1x/30d), the profile photo and its removal
-      requestBody: { content: { application/json: { schema: { type: object, properties: { username: { type: string, pattern: "^[a-z0-9._]{3,30}$" }, measurement_unit: { enum: [cm, in], description: "the length unit the account reads measurements in; the measurements PDF is written in it when an export names no unit" }, body_choice: { enum: [women, men, neutral], description: "the body the account's 3D models show (R118): Woman, Man or the unisex body; choosing women or men also starts the measurement set when none is set; null changes nothing" }, avatar_media_id: { type: [string, "null"], format: uuid, description: "The profile photo: the id of a ready, unused upload of kind avatar that the caller made (POST /media/tickets, one square image, safety check only). The API stores it, signs it into avatar_url and deletes the photo it replaces. null removes the photo (the app shows initials again); the same id sent again leaves the photo as it is." } } } } } }
+      requestBody: { content: { application/json: { schema: { type: object, properties: { username: { type: string, pattern: "^[a-z0-9._]{3,30}$" }, measurement_unit: { enum: [cm, in], description: "the length unit the account reads measurements in; the measurements PDF is written in it when an export names no unit" }, body_choice: { enum: [women, men, neutral], description: "the body the account's 3D models show (R118): Woman, Man or the unisex body; choosing women or men also starts the measurement set when none is set; null changes nothing" }, body_step_skipped: { const: true, description: "the account skipped the body step of onboarding: body_step_done turns true and the body stays unchosen (body_chosen false), so the first portrait asks which body to show; false is 422, null changes nothing" }, avatar_media_id: { type: [string, "null"], format: uuid, description: "The profile photo: the id of a ready, unused upload of kind avatar that the caller made (POST /media/tickets, one square image, safety check only). The API stores it, signs it into avatar_url and deletes the photo it replaces. null removes the photo (the app shows initials again); the same id sent again leaves the photo as it is." } } } } } }
       responses:
         "200": { description: Account (avatar_url is the signed photo, or null), content: { application/json: { schema: { $ref: "#/components/schemas/Account" } } } }
         "409": { description: name_taken (also for a reserved app page name), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
@@ -1944,12 +1944,14 @@ paths:
     post:
       tags: [vault, try-on]
       summary: "Make the Measure tab's body-panel picture: the caller in stock base clothing, from their own front photo in the latest saved session (never from the body); the photo goes to a try-on provider only with consent"
+      parameters:
+        - { name: X-Apparule-Handles, in: header, required: false, schema: { type: string, example: body_choice_required }, description: "Comma-separated answers this client can act on. Only a client that lists body_choice_required is answered 409 body_choice_required; one that sends none (an app built before the question) gets the portrait dressed for the measurement set, else the women's set" }
       responses:
         "200": { description: "Picture ready (or failed: status failed with reason)", content: { application/json: { schema: { $ref: "#/components/schemas/TryOnRender" } } } }
         "202": { description: "Being made (status rendering); ask again or read GET", content: { application/json: { schema: { $ref: "#/components/schemas/TryOnRender" } } } }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { description: "account_disabled (deletion pending)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-        "409": { description: "no_person (no front photo in the latest saved session; details.next capture_photo) | consent_required (details.consent try_on_photo when the consent is off) | body_choice_required (the account never chose its body: the app asks Women or Men first)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "no_person (no front photo in the latest saved session; details.next capture_photo) | consent_required (details.consent try_on_photo when the consent is off) | body_choice_required (only when X-Apparule-Handles lists it: the account never chose its body, so the app asks Women or Men first)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "429": { description: "rate_limited (Retry-After): 20 pictures a day shared with Try On, or 3 portraits an hour (limits are configurable)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "503": { description: "capability_unavailable (details.capability try_on_render)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
     get:
@@ -3220,7 +3222,8 @@ components:
         bio: { type: string, description: "at most 300 characters; set by PATCH /me" }
         measurement_unit: { enum: [cm, in, null], description: "the length unit the account picked; null until it picks one" }
         body_choice: { enum: [women, men, neutral], description: "the body the account's 3D models show (Measure, Try On, Vault) with its default hair and measurement set; set by PATCH /me. neutral is the unisex body; an account that never chose reads its measurement_template's body, else neutral" }
-        body_chosen: { type: boolean, description: "false until the account picks a body (the body step after the age step, or Settings); the apps ask an adult account that has not" }
+        body_chosen: { type: boolean, description: "false until the account picks a body (the body step after the age step, Settings, or the portrait's Which Body question)" }
+        body_step_done: { type: boolean, description: "true once the body step after the age step ended: a body chosen, or the step skipped (PATCH /me body_step_skipped). The apps show the step to an adult account while it is false" }
         language: { enum: [en, fr, pt, sw, ar, null], description: "the interface language the account picked, set by PATCH /me/language; null until it picks one or signs in (the first sign-in takes the Accept-Language header's). Notifications, push and email are written in it, English when null" }
         sign_in_method: { enum: [google, apple, email], description: "how the account signs in" }
         age_band: { enum: ["13_17", "18_plus", null], description: "set by PUT /me/age-band; null until answered, and null is held to the 13_17 rules (D72)" }

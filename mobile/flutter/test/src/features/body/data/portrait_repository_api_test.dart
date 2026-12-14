@@ -61,6 +61,8 @@ void main() {
     final post = adapter.requests.single;
     expect(post.options.method, 'POST');
     expect(post.options.path, '/api/v1/me/measure/portrait');
+    // This app asks which body to show, so the API may answer that it must.
+    expect(post.options.headers['X-Apparule-Handles'], 'body_choice_required');
     expect(got.ready, isTrue);
     expect(got.imageUrl, 'https://cdn.example/p.jpg?sig=1');
     expect(got.personKind, TryOnPersonKind.photo);

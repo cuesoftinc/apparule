@@ -119,6 +119,56 @@ void main() {
     expect(await doneWith('13_17'), isTrue);
   });
 
+  test('the body step is owed to an adult until a body is chosen or the '
+      'step skipped', () async {
+    Future<bool> owedWith(Map<String, Object?> me) => AgeConsentRepositoryApi(
+      dio: RecordingDio(
+        (options, body) => jsonReply(200, <String, Object?>{'id': 'a1', ...me}),
+      ).dio,
+    ).bodyOwed();
+
+    expect(
+      await owedWith(<String, Object?>{
+        'age_band': '18_plus',
+        'body_chosen': false,
+        'body_step_done': false,
+      }),
+      isTrue,
+    );
+    // An API from before the skip was recorded says nothing of it.
+    expect(
+      await owedWith(<String, Object?>{
+        'age_band': '18_plus',
+        'body_chosen': false,
+      }),
+      isTrue,
+    );
+    // Skipped: the body stays unchosen, and the step is not asked again.
+    expect(
+      await owedWith(<String, Object?>{
+        'age_band': '18_plus',
+        'body_chosen': false,
+        'body_step_done': true,
+      }),
+      isFalse,
+    );
+    expect(
+      await owedWith(<String, Object?>{
+        'age_band': '18_plus',
+        'body_chosen': true,
+        'body_step_done': true,
+      }),
+      isFalse,
+    );
+    expect(
+      await owedWith(<String, Object?>{
+        'age_band': '13_17',
+        'body_chosen': false,
+      }),
+      isFalse,
+    );
+  });
+
   test('a failed read is not taken as no answer', () async {
     final rig = RecordingDio(
       (options, body) => jsonReply(503, <String, Object?>{

@@ -4,6 +4,7 @@ import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/feed/presentation/home_screen.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
+import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
 import 'package:apparule/src/features/profile/domain/body_choice.dart';
 import 'package:apparule/src/features/profile/presentation/body_choice_screen.dart';
 import 'package:apparule/src/features/profile/presentation/body_silhouette.dart';
@@ -86,14 +87,19 @@ void main() {
     expect(me?.bodyChoice, BodyChoice.men);
   });
 
-  testWidgets('Skip records the body already read', (tester) async {
+  testWidgets('Skip records the skip and chooses no body, so the first '
+      'portrait asks', (tester) async {
     await _bootToBodyStep(tester);
+    final profiles =
+        _container(tester).read(profileRepositoryProvider)
+            as ProfileRepositoryFake;
+    final before = (await profiles.me())?.bodyChoice;
 
     await tester.tap(find.text('Skip'));
     await tester.pumpAndSettle();
 
     expect(find.byType(HomeScreen), findsOneWidget);
-    final me = await _container(tester).read(profileRepositoryProvider).me();
-    expect(me?.bodyChoice, BodyChoice.neutral);
+    expect(profiles.bodyStepSkipped, isTrue);
+    expect((await profiles.me())?.bodyChoice, before);
   });
 }

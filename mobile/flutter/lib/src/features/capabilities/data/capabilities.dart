@@ -54,6 +54,11 @@ bool get promoPaymentHidden =>
 /// The header a store build names its store in on `GET /api/v1/capabilities`.
 const String storeHeader = 'X-Apparule-Store';
 
+/// The header a client lists the newer answers it can act on in, so the
+/// server sends them only to an app that handles them; an app built before
+/// one gets the older answer.
+const String handlesHeader = 'X-Apparule-Handles';
+
 /// The store a release build is published through: `app_store` on iPhone and
 /// iPad, `play` on Android, null elsewhere.
 String? storeFor(TargetPlatform platform) => switch (platform) {
