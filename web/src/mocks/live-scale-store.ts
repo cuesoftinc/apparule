@@ -11,6 +11,7 @@ import type {
 import { MockApiError } from "./http";
 import { getLiveStore } from "./live-store";
 import { getTradeStore } from "./trade-store";
+import { landingAsset } from "@/lib/public-asset";
 
 const KEY = Symbol.for("apparule.mock-live-scale-store");
 
@@ -66,10 +67,10 @@ export function loadOf(viewers: number, slow: number): LiveLoad {
 }
 
 const COVERS = [
-  "/landing/look-ankara-suit.w960.webp",
-  "/landing/look-red-carpet.w960.webp",
-  "/landing/couple-agbada.w960.webp",
-  "/landing/designer-red-gele.w960.webp",
+  landingAsset("/landing/look-ankara-suit.w960.webp"),
+  landingAsset("/landing/look-red-carpet.w960.webp"),
+  landingAsset("/landing/couple-agbada.w960.webp"),
+  landingAsset("/landing/designer-red-gele.w960.webp"),
 ];
 
 function seedLooks(stream: LiveStream, now: number): LiveLook[] {

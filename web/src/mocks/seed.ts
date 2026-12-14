@@ -7,6 +7,7 @@
 //   #APR-1058 (little senator, ₦62,000, delivered/paid-out) · measurements
 //   (shoulder 42.5 cm etc. with freshness) · feed posts referencing the
 //   CC-licensed photos in web/public/demo (see ATTRIBUTIONS.md there).
+import { publicAsset } from "@/lib/public-asset";
 import type {
   Account,
   Comment,
@@ -129,7 +130,7 @@ export const seedAccounts: Account[] = [
     // Suggestion-rail avatars are real photos from the licensed pool
     // (audit 2026-07-20: initials-only reads as broken beside the canvas).
     // Each designer fronts their OWN published work — no new assets.
-    avatar_url: "/demo/outfit-w15.jpg",
+    avatar_url: publicAsset("/demo/outfit-w15.jpg"),
     profile_location: { city: "Lagos", state: "Lagos", country: "NG" },
     deletion_state: "active",
     designer: { enabled: true, kyc_complete: true, payouts_available: true },
@@ -169,7 +170,7 @@ export const seedAccounts: Account[] = [
     email: "eniola@example.com",
     username: "eniola.stitches",
     display_name: "Eniola Stitches",
-    avatar_url: "/demo/outfit-w18.jpg", // her own atelier post photo
+    avatar_url: publicAsset("/demo/outfit-w18.jpg"), // her own atelier post photo
     // The one non-Lagos designer: kiki (Lagos) ranks her LAST under the
     // explore "near me" proximity ordering — the visible contrast case.
     profile_location: { city: "Abuja", state: "FCT", country: "NG" },
@@ -330,7 +331,7 @@ export const seedDesigners: DesignerProfile[] = [
     username: "tunde.o",
     display_name: "Tunde Okonkwo",
     bio: "Agbada, senator suits, and sharp menswear.",
-    avatar_url: "/demo/outfit-w15.jpg", // mirrors acc-tunde — one identity
+    avatar_url: publicAsset("/demo/outfit-w15.jpg"), // mirrors acc-tunde — one identity
     payout_account: {
       provider_ref: "PSTK-RCP-77310",
       bank_name: "Access Bank",
@@ -368,7 +369,7 @@ export const seedDesigners: DesignerProfile[] = [
     username: "eniola.stitches",
     display_name: "Eniola Stitches",
     bio: "Bespoke womenswear from the Abuja atelier — corporate and occasion.",
-    avatar_url: "/demo/outfit-w18.jpg", // mirrors acc-eniola — one identity
+    avatar_url: publicAsset("/demo/outfit-w18.jpg"), // mirrors acc-eniola — one identity
     payout_account: {
       provider_ref: "PSTK-RCP-55492",
       bank_name: "UBA",
@@ -424,7 +425,8 @@ function makePost(input: SeedPostInput): Post {
       id: designer.id,
       username: designer.username,
       display_name: designer.display_name,
-      avatar_url: designer.avatar_url ?? `/demo/${input.media[0]!.file}`,
+      avatar_url:
+        designer.avatar_url ?? publicAsset(`/demo/${input.media[0]!.file}`),
       verified: designer.verified,
       city: designer.location?.city,
     },
@@ -436,7 +438,7 @@ function makePost(input: SeedPostInput): Post {
     media: input.media.map((m, i) => ({
       id: `${input.id}-m${i}`,
       post_id: input.id,
-      url: `/demo/${m.file}`,
+      url: publicAsset(`/demo/${m.file}`),
       position: i,
       alt_text: m.alt,
       width: 1024,
@@ -1575,7 +1577,7 @@ export const seedOrders: CommissionRequest[] = [
     post: {
       id: "post-ankara-gown",
       caption: "Ankara maxi skirt with structured waistband",
-      thumb_url: "/demo/outfit-w01.jpg",
+      thumb_url: publicAsset("/demo/outfit-w01.jpg"),
     },
     customer: { id: "acc-kiki", username: "kiki.adeyemi", avatar_url: null },
     designer: { id: "des-amara", username: "amara.designs", avatar_url: null },
@@ -1661,7 +1663,7 @@ export const seedOrders: CommissionRequest[] = [
     post: {
       id: "post-asooke-set",
       caption: "Little senator",
-      thumb_url: "/demo/outfit-w13.jpg",
+      thumb_url: publicAsset("/demo/outfit-w13.jpg"),
     },
     customer: { id: "acc-kiki", username: "kiki.adeyemi", avatar_url: null },
     designer: { id: "des-bisi", username: "maisonbisi", avatar_url: null },
@@ -1900,7 +1902,7 @@ export const seedThreadMessages = [
     request_id: "req-apr-1042",
     author_id: "acc-kiki",
     body: "Hi Amara! Excited about this one — here's my inspiration.",
-    image_url: "/demo/outfit-w01.jpg",
+    image_url: publicAsset("/demo/outfit-w01.jpg"),
     created_at: daysAgoAt(8, "09:31"), // shortly after requesting (09:14)
   },
   {
@@ -1916,7 +1918,7 @@ export const seedThreadMessages = [
     request_id: "req-apr-1042",
     author_id: "des-amara",
     body: "Fabric cut today — progress shot attached.",
-    image_url: "/demo/outfit-w10.jpg",
+    image_url: publicAsset("/demo/outfit-w10.jpg"),
     created_at: daysAgoAt(2, "16:12"),
   },
   {
@@ -2015,7 +2017,7 @@ export const seedNotifications: Notification[] = [
     payload_ref: "req-apr-1033",
     text: "amara.designs quoted your request #APR-1033 — ₦40,000",
     actor: { username: "amara.designs", avatar_url: null },
-    thumb_url: "/demo/outfit-w16.jpg",
+    thumb_url: publicAsset("/demo/outfit-w16.jpg"),
     read_at: null,
     created_at: hoursAgo(6),
   },
@@ -2027,7 +2029,7 @@ export const seedNotifications: Notification[] = [
     // Matches cmt-5 (bisi's reply, 2.8d) — read when kiki next opened the app.
     text: "maisonbisi replied to your comment on Little senator",
     actor: { username: "maisonbisi", avatar_url: null },
-    thumb_url: "/demo/outfit-w13.jpg",
+    thumb_url: publicAsset("/demo/outfit-w13.jpg"),
     read_at: daysAgo(2),
     created_at: daysAgo(2.8),
   },
@@ -2038,7 +2040,7 @@ export const seedNotifications: Notification[] = [
     payload_ref: "req-apr-1058",
     text: "Payout released for order #APR-1058 — ₦55,800",
     actor: { username: "kiki.adeyemi", avatar_url: null },
-    thumb_url: "/demo/outfit-w13.jpg",
+    thumb_url: publicAsset("/demo/outfit-w13.jpg"),
     read_at: daysAgo(6),
     created_at: daysAgo(7),
   },
@@ -2049,7 +2051,7 @@ export const seedNotifications: Notification[] = [
     payload_ref: "req-apr-1031",
     text: "kiki.adeyemi requested Ceremonial robe set (#APR-1031)",
     actor: { username: "kiki.adeyemi", avatar_url: null },
-    thumb_url: "/demo/outfit-w17.jpg",
+    thumb_url: publicAsset("/demo/outfit-w17.jpg"),
     read_at: null,
     created_at: daysAgo(1),
   },
@@ -2060,7 +2062,7 @@ export const seedNotifications: Notification[] = [
     payload_ref: "req-apr-1042",
     text: "amara.designs started work on your order #APR-1042",
     actor: { username: "amara.designs", avatar_url: null },
-    thumb_url: "/demo/outfit-w01.jpg",
+    thumb_url: publicAsset("/demo/outfit-w01.jpg"),
     read_at: daysAgo(4),
     created_at: daysAgo(5),
   },
@@ -2071,7 +2073,7 @@ export const seedNotifications: Notification[] = [
     payload_ref: "post-ankara-gown",
     text: "maisonbisi liked your comment",
     actor: { username: "maisonbisi", avatar_url: null },
-    thumb_url: "/demo/outfit-w01.jpg",
+    thumb_url: publicAsset("/demo/outfit-w01.jpg"),
     read_at: null,
     created_at: hoursAgo(20),
   },
@@ -2082,7 +2084,7 @@ export const seedNotifications: Notification[] = [
     payload_ref: "req-apr-1058",
     text: "Order #APR-1058 was delivered",
     actor: { username: "maisonbisi", avatar_url: null },
-    thumb_url: "/demo/outfit-w13.jpg",
+    thumb_url: publicAsset("/demo/outfit-w13.jpg"),
     read_at: daysAgo(6),
     created_at: daysAgo(7),
   },
@@ -2094,7 +2096,7 @@ export const seedNotifications: Notification[] = [
     // Fresh activity — someone browsing an older post minutes ago.
     text: "ada.eze liked your comment on Resort one-piece",
     actor: { username: "ada.eze", avatar_url: null },
-    thumb_url: "/demo/outfit-w05.jpg",
+    thumb_url: publicAsset("/demo/outfit-w05.jpg"),
     read_at: null,
     created_at: hoursAgo(0.6),
   },
@@ -2123,7 +2125,7 @@ export const seedReports: Report[] = [
     subject_id: "post-agbada",
     subject_preview: {
       text: "Ceremonial robe set — traditional cut, made for movement.",
-      thumb_url: "/demo/outfit-w17.jpg",
+      thumb_url: publicAsset("/demo/outfit-w17.jpg"),
       author_username: "tunde.o",
       author_display_name: "Tunde Studio",
       author_city: "Lagos",
@@ -2262,7 +2264,7 @@ export const seedReviews: { owner: string; review: ReviewStatus }[] = [
     review: {
       post_id: "post-review-1",
       caption: "Strapless Ankara dress, cut to your measurements.",
-      thumb_url: "/demo/outfit-w01.jpg",
+      thumb_url: publicAsset("/demo/outfit-w01.jpg"),
       created_at: hoursAgo(1),
       step: 2,
       steps: 4,

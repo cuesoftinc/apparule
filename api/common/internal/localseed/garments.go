@@ -1,6 +1,8 @@
 package localseed
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -25,8 +27,17 @@ type garmentSeed struct {
 	colour string
 }
 
-func (r *run) garmentKey(st *postState) string {
-	return fmt.Sprintf("%s/media/garment3d/%s/%s.glb", r.prefix, st.id, st.spec.Key)
+// garmentKey names a seeded garment by its post and its own bytes: a re-seed with a re-textured glb is a
+// new key, so a new signed URL, and the phone's copy kept by URL path (mobile local_glb.dart) and every
+// cache on the way are never served the old garment. Remove lists the post's folder, so it needs no hash.
+func (r *run) garmentKey(st *postState, glb []byte) string {
+	sum := sha256.Sum256(glb)
+	return fmt.Sprintf("%s%s-%s.glb", r.garmentDir(st.id), st.spec.Key, hex.EncodeToString(sum[:6]))
+}
+
+// garmentDir is the folder of a post's 3D garments, with its closing slash.
+func (r *run) garmentDir(postID string) string {
+	return fmt.Sprintf("%s/media/garment3d/%s/", r.prefix, postID)
 }
 
 // loadGarments reads every 3D garment that is there for a seeded post. A post
@@ -55,7 +66,7 @@ func (r *run) loadGarments() ([]garmentSeed, error) {
 		if (meta.Wearer != "female" && meta.Wearer != "male") || !garmentColour.MatchString(meta.Colour) {
 			return nil, fmt.Errorf("seed garment %s: wearer and colour are not valid", st.spec.Key)
 		}
-		out = append(out, garmentSeed{post: st, glb: glb, key: r.garmentKey(st), wearer: meta.Wearer, colour: meta.Colour})
+		out = append(out, garmentSeed{post: st, glb: glb, key: r.garmentKey(st, glb), wearer: meta.Wearer, colour: meta.Colour})
 	}
 	return out, nil
 }

@@ -12,10 +12,13 @@
 // Non-demo srcs (blob: capture previews, absolute URLs) pass through
 // untouched — the browser then treats every srcset candidate as the same URL.
 
+import { publicAsset } from "./public-asset";
+
 /** Variant width buckets — keep in sync with scripts/generate-demo-image-variants.mjs. */
 export const VARIANT_WIDTHS = [128, 384, 640, 960];
 
-const DEMO_PICTURE = /^\/demo\/([\w.-]+)\.jpg$/;
+// the original's ?v= names the original's bytes; the variant carries its own
+const DEMO_PICTURE = /^\/demo\/([\w.-]+)\.jpg(?:\?v=[0-9a-f]+)?$/;
 
 /** Whether `src` is a demo pool picture, which has a WebP file at every bucket. */
 export const isDemoPicture = (src: string): boolean => DEMO_PICTURE.test(src);
@@ -33,5 +36,5 @@ export default function demoImageLoader({
   const bucket =
     VARIANT_WIDTHS.find((w) => w >= width) ??
     VARIANT_WIDTHS[VARIANT_WIDTHS.length - 1];
-  return `/demo/${match[1]}.w${bucket}.webp`;
+  return publicAsset(`/demo/${match[1]}.w${bucket}.webp`);
 }

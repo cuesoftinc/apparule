@@ -1,4 +1,5 @@
 // The words and urls behind every title, link card and structured-data node; the landing's own copy, never new claims.
+import { publicAsset } from "@/lib/public-asset";
 import type { Metadata } from "next";
 import { HERO } from "@/components/landing/landing-content";
 import { isOpenSourceEdition } from "@/lib/edition";
@@ -26,7 +27,9 @@ export const CUESOFT_PROFILES = [
 export function ogImage() {
   const openSource = isOpenSourceEdition();
   return {
-    url: openSource ? "/og-image-open-source.png" : "/og-image.png",
+    url: openSource
+      ? publicAsset("/og-image-open-source.png")
+      : publicAsset("/og-image.png"),
     width: 1200,
     height: 628,
     alt: openSource

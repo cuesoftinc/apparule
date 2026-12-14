@@ -2,6 +2,7 @@
 import { tNow } from "@/i18n/marker";
 import { CLIP_THEMES } from "../landing-clips";
 import "./capture-screen.css";
+import { landingAsset } from "@/lib/public-asset";
 
 export type CapturePose = "front" | "side";
 
@@ -9,7 +10,7 @@ export type CapturePose = "front" | "side";
 export const capturePhoto = (
   pose: CapturePose,
   theme: (typeof CLIP_THEMES)[number],
-) => `/landing/capture-${pose}-${theme}.w632.webp`;
+) => landingAsset(`/landing/capture-${pose}-${theme}.w632.webp`);
 
 // The app's Body Capture screen, drawn from its own words: the front photo
 // first, then the side photo. The words come from the catalog, so every

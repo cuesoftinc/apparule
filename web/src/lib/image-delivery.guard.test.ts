@@ -91,6 +91,8 @@ describe("image delivery", () => {
         const src = /\ssrc=(\{|")/.exec(tag);
         if (!src || src[1] === '"') continue; // a literal bundled path
         if (/\ssrc=\{`\/[^$]/.test(tag)) continue; // a bundled template path
+        // a bundled path or template with its content hash (src/lib/public-asset.ts)
+        if (/\ssrc=\{(public|landing)Asset\(\s*["`]\/[^$]/.test(tag)) continue;
         const sized =
           (has(tag, "width") && has(tag, "height")) || has(tag, "srcSet");
         const said = /data-image-size="(local|static|full)"/.test(tag);

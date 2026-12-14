@@ -9,6 +9,7 @@ import type {
 } from "@/models/entities/reel";
 import { MockApiError } from "./http";
 import { uuid } from "@/lib/uuid";
+import { landingAsset, publicAsset } from "@/lib/public-asset";
 
 export const REEL_ID_PREFIX = "reel-";
 
@@ -24,7 +25,7 @@ const DESIGNERS: Record<string, AccountRef> = {
     id: "acc-reel-zainab",
     username: "atelier.zainab",
     display_name: "Atelier Zainab",
-    avatar_url: "/reels/avatar-atelier.ifeoma.jpg",
+    avatar_url: publicAsset("/reels/avatar-atelier.ifeoma.jpg"),
     is_designer: true,
     verified: true,
     viewer_follows: false,
@@ -33,7 +34,7 @@ const DESIGNERS: Record<string, AccountRef> = {
     id: "acc-reel-kola",
     username: "kola.studio",
     display_name: "Kola Studio",
-    avatar_url: "/reels/avatar-iyabo.asooke.jpg",
+    avatar_url: publicAsset("/reels/avatar-iyabo.asooke.jpg"),
     is_designer: true,
     verified: true,
     viewer_follows: true,
@@ -42,7 +43,7 @@ const DESIGNERS: Record<string, AccountRef> = {
     id: "acc-amara",
     username: "amara.designs",
     display_name: "Amara Designs",
-    avatar_url: "/demo/outfit-w15.jpg",
+    avatar_url: publicAsset("/demo/outfit-w15.jpg"),
     is_designer: true,
     verified: false,
     viewer_follows: false,
@@ -51,7 +52,7 @@ const DESIGNERS: Record<string, AccountRef> = {
     id: "acc-reel-nneka",
     username: "nneka.obi",
     display_name: "Nneka Obi",
-    avatar_url: "/reels/avatar-chinedu.ok.jpg",
+    avatar_url: publicAsset("/reels/avatar-chinedu.ok.jpg"),
     is_designer: true,
     verified: false,
     viewer_follows: true,
@@ -82,7 +83,7 @@ const REEL_SEEDS: ReelSeed[] = [
     designer: "zainab",
     caption:
       "Walking the Ankara look from sketch to street, every seam cut to the client's own measurements.",
-    poster: "/reels/ytc-ankara-bomber.jpg",
+    poster: publicAsset("/reels/ytc-ankara-bomber.jpg"),
     look_title: "Ankara Suit",
     price: { amount_minor: 8500, currency: "GBP" },
     duration_ms: 24_000,
@@ -97,7 +98,7 @@ const REEL_SEEDS: ReelSeed[] = [
     id: "reel-agbada-fitting",
     designer: "kola",
     caption: "A cream agbada fitting in the studio, last pins before it ships.",
-    poster: "/reels/marchetti-agbada-suit.jpg",
+    poster: publicAsset("/reels/marchetti-agbada-suit.jpg"),
     look_title: "Cream Agbada",
     price: { amount_minor: 4500000, currency: "NGN" },
     duration_ms: 31_000,
@@ -112,7 +113,7 @@ const REEL_SEEDS: ReelSeed[] = [
     id: "reel-kaftan-street",
     designer: "nneka",
     caption: "Green kaftan with hand-stitched panels, shot in Yaba.",
-    poster: "/landing/look-kaftan.w960.webp",
+    poster: landingAsset("/landing/look-kaftan.w960.webp"),
     price: { amount_minor: 12000, currency: "EUR" },
     duration_ms: 18_000,
     likes: 902,
@@ -126,7 +127,7 @@ const REEL_SEEDS: ReelSeed[] = [
     id: "reel-two-piece",
     designer: "zainab",
     caption: "Royal blue agbada, made for a wedding guest in Lagos.",
-    poster: "/reels/iyabo-agbada-royal.jpg",
+    poster: publicAsset("/reels/iyabo-agbada-royal.jpg"),
     duration_ms: 27_000,
     likes: 410,
     comments: 9,
@@ -139,7 +140,7 @@ const REEL_SEEDS: ReelSeed[] = [
     id: "reel-amara-ankara-wrap",
     designer: "amara",
     caption: "An ankara wrap dress, pinned and pressed in the studio.",
-    poster: "/demo/outfit-w01.jpg",
+    poster: publicAsset("/demo/outfit-w01.jpg"),
     duration_ms: 21_000,
     likes: 640,
     comments: 22,
@@ -153,7 +154,7 @@ const REEL_SEEDS: ReelSeed[] = [
     id: "reel-amara-street-fit",
     designer: "amara",
     caption: "Street fitting for a two piece set, shot in Surulere.",
-    poster: "/demo/outfit-w06.jpg",
+    poster: publicAsset("/demo/outfit-w06.jpg"),
     duration_ms: 17_000,
     likes: 410,
     comments: 12,
@@ -167,7 +168,7 @@ const REEL_SEEDS: ReelSeed[] = [
     id: "reel-amara-sketch-to-cut",
     designer: "amara",
     caption: "From sketch to cut in sixty seconds.",
-    poster: "/demo/outfit-w10.jpg",
+    poster: publicAsset("/demo/outfit-w10.jpg"),
     duration_ms: 60_000,
     likes: 980,
     comments: 40,
@@ -198,7 +199,7 @@ function seedComments(): ReelComment[] {
       parent_id: null,
       author: {
         ...COMMENT_AUTHORS.tunde,
-        avatar_url: "/reels/avatar-kemi.asoebi.jpg",
+        avatar_url: publicAsset("/reels/avatar-kemi.asoebi.jpg"),
       },
       body: "That walk is everything. Does the suit come in sizes above 16?",
       like_count: 31,
@@ -210,7 +211,7 @@ function seedComments(): ReelComment[] {
       parent_id: null,
       author: {
         ...COMMENT_AUTHORS.zainab,
-        avatar_url: "/reels/avatar-atelier.ifeoma.jpg",
+        avatar_url: publicAsset("/reels/avatar-atelier.ifeoma.jpg"),
       },
       body: "@tunde Yes! Every suit is cut to your measurements, in any size.",
       like_count: 12,
@@ -222,7 +223,7 @@ function seedComments(): ReelComment[] {
       parent_id: "rc-2",
       author: {
         ...COMMENT_AUTHORS.mira,
-        avatar_url: "/reels/avatar-aisha.garba.atelier.jpg",
+        avatar_url: publicAsset("/reels/avatar-aisha.garba.atelier.jpg"),
       },
       body: "The print on this suit is gorgeous, saving it for my sister’s wedding.",
       like_count: 5,

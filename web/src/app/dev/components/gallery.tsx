@@ -2,6 +2,7 @@
 
 // The QA-loop gallery body — renders every W1 component in its variant
 // axes. Sample data mirrors the mock-server seed narrative.
+import { publicAsset } from "@/lib/public-asset";
 import { useState, type ReactNode } from "react";
 import { Ellipsis, Ruler } from "@/components/icons";
 import type {
@@ -107,7 +108,7 @@ const samplePost: Post = {
     {
       id: "m0",
       post_id: "post-ankara-gown",
-      url: "/demo/outfit-w00.jpg",
+      url: publicAsset("/demo/outfit-w00.jpg"),
       position: 0,
       alt_text: "Model in a vibrant ankara gown",
       width: 1024,
@@ -116,7 +117,7 @@ const samplePost: Post = {
     {
       id: "m1",
       post_id: "post-ankara-gown",
-      url: "/demo/outfit-w01.jpg",
+      url: publicAsset("/demo/outfit-w01.jpg"),
       position: 1,
       alt_text: "Ankara look, full-length",
       width: 1024,
@@ -136,7 +137,7 @@ const sampleOrder: CommissionRequest = {
   post: {
     id: "post-ankara-gown",
     caption: "Ankara midi gown with structured shoulders",
-    thumb_url: "/demo/outfit-w00.jpg",
+    thumb_url: publicAsset("/demo/outfit-w00.jpg"),
   },
   customer: { id: "acc-kiki", username: "kiki.adeyemi", avatar_url: null },
   designer: { id: "des-amara", username: "amara.designs", avatar_url: null },
@@ -226,7 +227,7 @@ const sampleNotification: Notification = {
   payload_ref: "req-apr-1042",
   text: "amara.designs started work on your order #APR-1042",
   actor: { username: "amara.designs", avatar_url: null },
-  thumb_url: "/demo/outfit-w00.jpg",
+  thumb_url: publicAsset("/demo/outfit-w00.jpg"),
   read_at: null,
   created_at: daysAgo(0.2),
 };
@@ -684,13 +685,13 @@ export function ComponentGallery() {
       <Section title="GridTile">
         <div className={`${PICTURE_GRID} max-w-xl grid-cols-3`}>
           <GridTile
-            src="/demo/outfit-w19.jpg"
+            src={publicAsset("/demo/outfit-w19.jpg")}
             alt="Outfit"
             likeCount={519}
             commentCount={6}
           />
           <GridTile
-            src="/demo/outfit-w05.jpg"
+            src={publicAsset("/demo/outfit-w05.jpg")}
             alt="Outfit"
             likeCount={128}
             commentCount={2}
@@ -771,7 +772,7 @@ export function ComponentGallery() {
           <ThreadBubble
             side="sent"
             content="image"
-            imageUrl="/demo/outfit-w14.jpg"
+            imageUrl={publicAsset("/demo/outfit-w14.jpg")}
           />
           <ThreadBubble side="sent" text="Sending…" state="sending" />
           <ThreadBubble
@@ -873,11 +874,14 @@ export function ComponentGallery() {
           <MediaDropzone state="error" onFiles={() => {}} />
           <div className="flex gap-2">
             <MediaUploadTile
-              src="/demo/outfit-w00.jpg"
+              src={publicAsset("/demo/outfit-w00.jpg")}
               altText="Ankara gown"
               onRemove={() => {}}
             />
-            <MediaUploadTile src="/demo/outfit-w01.jpg" onRemove={() => {}} />
+            <MediaUploadTile
+              src={publicAsset("/demo/outfit-w01.jpg")}
+              onRemove={() => {}}
+            />
           </div>
         </div>
       </Section>
@@ -951,21 +955,21 @@ export function ComponentGallery() {
             <span className="text-caption text-text-2">processing</span>
             <ProcessingConstellation
               state="processing"
-              imageSrc="/demo/outfit-w00.jpg"
+              imageSrc={publicAsset("/demo/outfit-w00.jpg")}
             />
           </div>
           <div className="flex flex-col gap-2">
             <span className="text-caption text-text-2">success</span>
             <ProcessingConstellation
               state="success"
-              imageSrc="/demo/outfit-w00.jpg"
+              imageSrc={publicAsset("/demo/outfit-w00.jpg")}
             />
           </div>
           <div className="flex flex-col gap-2">
             <span className="text-caption text-text-2">failed</span>
             <ProcessingConstellation
               state="failed"
-              imageSrc="/demo/outfit-w00.jpg"
+              imageSrc={publicAsset("/demo/outfit-w00.jpg")}
             />
           </div>
         </div>
@@ -1126,14 +1130,14 @@ export function ComponentGallery() {
         </div>
         <div className="flex gap-6 overflow-x-auto">
           <WalkthroughStep
-            imageSrc="/demo/outfit-w10.jpg"
+            imageSrc={publicAsset("/demo/outfit-w10.jpg")}
             imageAlt="Capture step"
             title="Capture"
             body="Two photos and your height — the AI does the rest."
             step={0}
           />
           <WalkthroughStep
-            imageSrc="/demo/outfit-w14.jpg"
+            imageSrc={publicAsset("/demo/outfit-w14.jpg")}
             imageAlt="Vault step"
             title="Vault"
             body="Your measurements, versioned and private."

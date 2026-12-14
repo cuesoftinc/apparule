@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { ReelCard } from "@/components/reels/ReelCard";
 import type { Reel } from "@/models/entities/reel";
+import { landingAsset, publicAsset } from "@/lib/public-asset";
 
 const BASE: Reel = {
   id: "reel-agbada-fitting",
@@ -12,14 +13,17 @@ const BASE: Reel = {
     id: "acc-reel-kola",
     username: "kola.studio",
     display_name: "Kola Studio",
-    avatar_url: "/reels/avatar-iyabo.asooke.jpg",
+    avatar_url: publicAsset("/reels/avatar-iyabo.asooke.jpg"),
     is_designer: true,
   },
   caption:
     "Kola Studio bespoke tailoring, cut to your measure and ready in two weeks.",
   price: { amount_minor: 8500, currency: "GBP" },
   duration_ms: 20_000,
-  playback: { state: "ready", poster_url: "/reels/marchetti-agbada-suit.jpg" },
+  playback: {
+    state: "ready",
+    poster_url: publicAsset("/reels/marchetti-agbada-suit.jpg"),
+  },
   like_count: 1800,
   comment_count: 24,
   repost_count: 41,
@@ -39,9 +43,12 @@ const SPONSORED: Reel = {
     id: "acc-nneka",
     username: "nneka.obi",
     display_name: "Nneka Obi",
-    avatar_url: "/reels/avatar-chinedu.ok.jpg",
+    avatar_url: publicAsset("/reels/avatar-chinedu.ok.jpg"),
   },
-  playback: { state: "ready", poster_url: "/landing/look-kaftan.w960.webp" },
+  playback: {
+    state: "ready",
+    poster_url: landingAsset("/landing/look-kaftan.w960.webp"),
+  },
   sponsored: {
     serve_id: "serve-1",
     label: "Sponsored",

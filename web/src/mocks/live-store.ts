@@ -36,6 +36,7 @@ import { MockApiError } from "./http";
 import { getModelsStore } from "./models-store";
 import { getStore } from "./store";
 import { getTradeStore } from "./trade-store";
+import { landingAsset, publicAsset } from "@/lib/public-asset";
 
 const KEY = Symbol.for("apparule.mock-live-store");
 const DAY = 86_400_000;
@@ -60,44 +61,87 @@ const HOSTS = {
   zainab: person(
     "atelier.zainab",
     "Atelier Zainab",
-    "/landing/gele-portrait.w480.webp",
+    landingAsset("/landing/gele-portrait.w480.webp"),
     true,
   ),
-  ade: person("house.ade", "House of Adé", "/demo/outfit-w17.jpg", true),
-  kola: person("kola.studio", "Kola Studio", "/demo/outfit-w10.jpg", true),
+  ade: person(
+    "house.ade",
+    "House of Adé",
+    publicAsset("/demo/outfit-w17.jpg"),
+    true,
+  ),
+  kola: person(
+    "kola.studio",
+    "Kola Studio",
+    publicAsset("/demo/outfit-w10.jpg"),
+    true,
+  ),
 };
 
 const GUESTS: AccountRef[] = [
-  person("chidi.okafor", "Chidi Okafor", "/reels/avatar-chinedu.ok.jpg"),
+  person(
+    "chidi.okafor",
+    "Chidi Okafor",
+    publicAsset("/reels/avatar-chinedu.ok.jpg"),
+  ),
   person(
     "nneka.obi",
     "Nneka Obi",
-    "/landing/designer-red-gele.w480.webp",
+    landingAsset("/landing/designer-red-gele.w480.webp"),
     true,
   ),
-  person("tunde.bello", "Tunde Bello", "/reels/avatar-iyabo.asooke.jpg"),
-  person("amaka.eze", "Amaka Eze", "/reels/avatar-atelier.ifeoma.jpg"),
+  person(
+    "tunde.bello",
+    "Tunde Bello",
+    publicAsset("/reels/avatar-iyabo.asooke.jpg"),
+  ),
+  person(
+    "amaka.eze",
+    "Amaka Eze",
+    publicAsset("/reels/avatar-atelier.ifeoma.jpg"),
+  ),
   person(
     "zainab.musa",
     "Zainab Musa",
-    "/landing/gele-portrait.w480.webp",
+    landingAsset("/landing/gele-portrait.w480.webp"),
     true,
   ),
   person(
     "folake.adeyemi",
     "Folake Adeyemi",
-    "/landing/look-iro-buba.w480.webp",
+    landingAsset("/landing/market-iro-buba.w480.webp"),
   ),
-  person("emeka.eze", "Emeka Eze", "/reels/avatar-aisha.garba.atelier.jpg"),
-  person("ife.adewale", "Ife Adewale", "/reels/avatar-kemi.asoebi.jpg", true),
+  person(
+    "emeka.eze",
+    "Emeka Eze",
+    publicAsset("/reels/avatar-aisha.garba.atelier.jpg"),
+  ),
+  person(
+    "ife.adewale",
+    "Ife Adewale",
+    publicAsset("/reels/avatar-kemi.asoebi.jpg"),
+    true,
+  ),
 ];
 
 /** Said Interested, so they list under that tab. */
 const INTERESTED: AccountRef[] = [
-  person("kemi.alabi", "Kemi Alabi", "/landing/look-iro-buba.w480.webp"),
-  person("seun.ojo", "Seun Ojo", "/reels/avatar-chinedu.ok.jpg"),
-  person("ada.nwosu", "Ada Nwosu", "/reels/avatar-atelier.ifeoma.jpg"),
-  person("bola.taiwo", "Bola Taiwo", "/landing/gele-portrait.w480.webp"),
+  person(
+    "kemi.alabi",
+    "Kemi Alabi",
+    landingAsset("/landing/market-iro-buba.w480.webp"),
+  ),
+  person("seun.ojo", "Seun Ojo", publicAsset("/reels/avatar-chinedu.ok.jpg")),
+  person(
+    "ada.nwosu",
+    "Ada Nwosu",
+    publicAsset("/reels/avatar-atelier.ifeoma.jpg"),
+  ),
+  person(
+    "bola.taiwo",
+    "Bola Taiwo",
+    landingAsset("/landing/gele-portrait.w480.webp"),
+  ),
 ];
 
 const GUEST_CITY: Record<string, string> = {
@@ -116,14 +160,14 @@ const GUEST_CITY: Record<string, string> = {
 };
 
 const COVER = {
-  suit: "/landing/look-ankara-suit.w960.webp",
-  agbada: "/demo/outfit-w17.jpg",
-  show: "/landing/fashion-weeks/lagos-fashion-week.webp",
-  walk: "/landing/look-red-carpet.w960.webp",
-  gele: "/landing/designer-red-gele.w960.webp",
-  couple: "/landing/couple-agbada.w960.webp",
-  nigeria: "/landing/fashion-weeks/nigeria-fashion-week.webp",
-  edo: "/landing/fashion-weeks/edo-carnival.webp",
+  suit: landingAsset("/landing/look-ankara-suit.w960.webp"),
+  agbada: publicAsset("/demo/outfit-w17.jpg"),
+  show: landingAsset("/landing/fashion-weeks/lagos-fashion-week.webp"),
+  walk: landingAsset("/landing/look-red-carpet.w960.webp"),
+  gele: landingAsset("/landing/designer-red-gele.w960.webp"),
+  couple: landingAsset("/landing/couple-agbada.w960.webp"),
+  nigeria: landingAsset("/landing/fashion-weeks/nigeria-fashion-week.webp"),
+  edo: landingAsset("/landing/fashion-weeks/edo-carnival.webp"),
 };
 
 interface StoredStream {
@@ -440,11 +484,14 @@ const WEEK_PICTURES: Record<string, FashionWeekPicture[] | undefined> = {
     { kind: "pit", url: COVER.edo },
     {
       kind: "backstage",
-      url: "/landing/fashion-weeks/accra-fashion-week.webp",
+      url: landingAsset("/landing/fashion-weeks/accra-fashion-week.webp"),
     },
   ],
   "accra-fashion-week": [
-    { kind: "runway", url: "/landing/fashion-weeks/accra-fashion-week.webp" },
+    {
+      kind: "runway",
+      url: landingAsset("/landing/fashion-weeks/accra-fashion-week.webp"),
+    },
     { kind: "backstage", url: COVER.show },
   ],
 };
@@ -484,7 +531,7 @@ function seedWeeks(now: number): FashionWeek[] {
       country: "Ghana",
       starts_on: ymd(now + 30 * DAY),
       ends_on: ymd(now + 33 * DAY),
-      cover_url: "/landing/fashion-weeks/accra-fashion-week.webp",
+      cover_url: landingAsset("/landing/fashion-weeks/accra-fashion-week.webp"),
       runway_count: 3,
       event_count: 4,
     },

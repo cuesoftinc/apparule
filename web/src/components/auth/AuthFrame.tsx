@@ -12,6 +12,7 @@
 // The photograph covers its box and is framed on the model's head at every
 // box shape: the head is centred where the box crops, and never cut.
 // Lock: e2e/auth-frame.spec.ts.
+import { publicAsset } from "@/lib/public-asset";
 import type { CSSProperties, ReactNode } from "react";
 import Image from "next/image";
 import clsx from "clsx";
@@ -20,7 +21,7 @@ import { N_ } from "@/i18n/marker";
 
 /** The Figma Welcome Hero photograph and its Fits You pill. */
 const HERO = {
-  src: "/demo/welcome-hero.jpg",
+  src: publicAsset("/demo/welcome-hero.jpg"),
   alt: N_("A smiling woman in a strapless Ankara dress"),
   pill: N_("Fits You · Bust 36.5 in · Shoulder 15.0 in"),
   width: 960,

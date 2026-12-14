@@ -1,7 +1,7 @@
 {
   "header": {
-    "light": "https://apparule.com/email/header.png",
-    "dark": "https://apparule.com/email/header-dark.png",
+    "light": "https://apparule.com/email/header.png?v=642f982e8d",
+    "dark": "https://apparule.com/email/header-dark.png?v=0dac14def7",
     "alt": "Apparule",
     "width": "600",
     "height": "99"

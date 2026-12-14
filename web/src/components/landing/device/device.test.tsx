@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CLIPS, type Clip } from "../landing-clips";
 import { FRAME, SCREEN } from "./DeviceFrame";
 import { Device, playingNow } from "./Recording";
+import { landingAsset } from "@/lib/public-asset";
 
 // The device frame and the recording player (spec C85 §1.7, §1.5).
 
@@ -103,7 +104,7 @@ describe("Device before a clip exists", () => {
     ).toEqual(["light", "dark"]);
     for (const img of stills) {
       expect(img.getAttribute("src")).toMatch(
-        /^\/landing\/phone-feed-(light|dark)\.w(411|822)\.webp$/,
+        /^\/landing\/phone-feed-(light|dark)\.w(411|822)\.webp\?v=[0-9a-f]{10}$/,
       );
       expect(img).toHaveAttribute("alt", CLIPS["feed-android"].alt);
       expect(img).toHaveAttribute("loading", "lazy");
@@ -127,8 +128,8 @@ describe("Device before a clip exists", () => {
         i.getAttribute("src"),
       ),
     ).toEqual([
-      "/landing/clips/vault-light-last.avif",
-      "/landing/clips/vault-dark-last.avif",
+      landingAsset("/landing/clips/vault-light-last.avif"),
+      landingAsset("/landing/clips/vault-dark-last.avif"),
     ]);
   });
 });
@@ -149,7 +150,7 @@ describe("Device with a recording", () => {
     }
     expect(
       container.querySelector("img[data-poster='first']")?.getAttribute("src"),
-    ).toBe("/landing/clips/vault-light-first.avif");
+    ).toBe(landingAsset("/landing/clips/vault-light-first.avif"));
     expect(
       container.querySelector("img[data-poster='last']")?.className,
     ).toContain("motion-reduce:block");
@@ -165,8 +166,8 @@ describe("Device with a recording", () => {
     expect(
       [...light.querySelectorAll("source")].map((s) => s.getAttribute("src")),
     ).toEqual([
-      "/landing/clips/vault-light-512.webm",
-      "/landing/clips/vault-light-512.mp4",
+      landingAsset("/landing/clips/vault-light-512.webm"),
+      landingAsset("/landing/clips/vault-light-512.mp4"),
     ]);
     expect(dark.querySelectorAll("source")).toHaveLength(0);
   });

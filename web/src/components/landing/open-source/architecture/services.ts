@@ -1,3 +1,4 @@
+import { landingAsset } from "@/lib/public-asset";
 // The services of the Apparule stack, the one list the 3D map, its accessible list and its tests read.
 // Roles are the words of docs/architecture.md and the service READMEs; `compose` names the docker-compose.yml service each node stands for.
 
@@ -22,7 +23,9 @@ export type IconKind =
   | "push";
 
 export function iconSrc(kind: IconKind, dark: boolean): string {
-  return `/landing/architecture/icons/${kind}${dark ? "-dark" : ""}.svg`;
+  return landingAsset(
+    `/landing/architecture/icons/${kind}${dark ? "-dark" : ""}.svg`,
+  );
 }
 
 export interface ArchGroup {

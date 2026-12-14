@@ -7,7 +7,7 @@ export const MEDIA_BASE =
 /** The folder of the show media under the media base. */
 export const EVENTS_DIR = `${MEDIA_BASE}/events`;
 
-/** Bumped whenever a show's clips, posters or stills are replaced in the bucket, so a browser or an edge never serves the old file under the same name. */
+/** Rewritten by scripts/upload-landing-media.sh on every upload, so a replaced show file is a new URL and the media edge's 30-day cache never serves the old one. */
 export const EVENTS_REV = "20261211b";
 
 /** A replaceable show file with its revision. */

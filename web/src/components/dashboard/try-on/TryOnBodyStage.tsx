@@ -6,8 +6,9 @@
 import { useMemo } from "react";
 import { BodyViewer } from "@/components/body-viewer/BodyViewer";
 import type { GarmentLook } from "@/components/body-viewer/garmentLook";
+import { landingAsset } from "@/lib/public-asset";
 
-export const DEFAULT_HDRI_URL = "/landing/models/studio.hdr";
+export const DEFAULT_HDRI_URL = landingAsset("/landing/models/studio.hdr");
 
 export interface TryOnBodyStageProps {
   /** The .glb to show: the shopper's body wearing the garment, or a garment alone. */

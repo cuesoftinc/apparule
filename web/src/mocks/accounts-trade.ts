@@ -1,6 +1,7 @@
 // TEST_MODE twin of the press and buyer account routes added with R122 (staff
 // queue, public press profile, live press access, kit downloads, wholesale
 // orders and samples). TradeStore.route hands every path here first.
+import { publicAsset } from "@/lib/public-asset";
 import type {
   BuyerProfile,
   PressProfile,
@@ -205,7 +206,7 @@ export function routeAccounts(
         kind,
         caption: im.caption,
         filename: `${kind}-${String(n).padStart(2, "0")}.jpg`,
-        url: im.url ?? "/demo/outfit-w00.jpg",
+        url: im.url ?? publicAsset("/demo/outfit-w00.jpg"),
       };
     });
     if (r[2]) {

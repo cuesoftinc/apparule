@@ -48,8 +48,9 @@ import { RunningOrderSheet, entryOfPost } from "./RunningOrderSheet";
 import { useT } from "@/i18n/I18nProvider";
 import { N_, tNow } from "@/i18n/marker";
 import { iconButtonClass } from "@/components/ui/IconButton";
+import { landingAsset } from "@/lib/public-asset";
 
-const STILL = "/landing/look-ankara-suit.w960.webp";
+const STILL = landingAsset("/landing/look-ankara-suit.w960.webp");
 
 const lookTitle = (post: Post) =>
   post.caption.split("\n")[0].slice(0, 48) || tNow("Untitled look");
