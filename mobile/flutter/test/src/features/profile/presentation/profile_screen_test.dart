@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
+import 'package:apparule/src/core/ui/profile_tabs.dart';
 import 'package:apparule/src/core/ui/reel_grid_tile.dart';
 import 'package:apparule/src/core/ui/story_ring.dart';
 import 'package:apparule/src/core/utils/clock.dart';
@@ -47,6 +48,31 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('a portrait iPad stacks the tabs under the header, full width', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1032, 1376);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpApp(
+      reducedMotion: true,
+      const ProfileScreen(),
+      postRepository: PostRepositoryFake(now: () => pinned),
+      profileRepository: ProfileRepositoryFake(now: () => pinned),
+      measurementRepository: MeasurementRepositoryFake(now: () => pinned),
+      earningsRepository: EarningsRepositoryFake(
+        now: () => pinned,
+        resolveDelay: Duration.zero,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final tabs = tester.getRect(find.byType(ProfileTabs));
+    final header = tester.getRect(find.text('Edit Profile'));
+    expect(tabs.top, greaterThan(header.bottom));
+    expect(tabs.width, greaterThan(800));
+  });
 
   testWidgets('renders the header: handle, identity, counts off the lists, '
       'Edit Profile beside Share Profile', (tester) async {
