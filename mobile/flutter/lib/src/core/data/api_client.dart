@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/data/me_read_cache.dart';
 import 'package:apparule/src/core/data/parent_consent_refusals.dart';
 import 'package:apparule/src/core/data/persistence_service.dart';
 import 'package:apparule/src/core/data/session_ended.dart';
@@ -23,7 +24,8 @@ part 'api_client.g.dart';
 /// Every request names the language the person reads the app in
 /// (`Accept-Language`: the pick in Settings, else the device's), so a
 /// sign-in gives a new account that language and the emailed code is
-/// written in it.
+/// written in it. Every reader of `GET /me` close together shares one read
+/// ([MeReadCache]).
 const String _retriedKey = 'connection_retried';
 const Duration _retryPause = Duration(milliseconds: 600);
 
@@ -93,6 +95,8 @@ Dio apiClient(Ref ref) {
       },
     ),
   );
+  // After the token is set, so each answer is kept for the token it read.
+  dio.interceptors.add(MeReadCache());
   ref.read(telemetryServiceProvider).instrumentHttp(dio);
   ref.onDispose(dio.close);
   return dio;

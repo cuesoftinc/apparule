@@ -13,6 +13,7 @@ import 'package:cupertino_native_better/cupertino_native_better.dart'
     show CNTabBarRouteObserver;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show NavigatorObserver;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -46,10 +47,15 @@ GoRouter router(Ref ref) {
   var ageRead = false;
   ref
     ..onDispose(sessionRefresh.dispose)
-    ..listen(authSessionProvider, (previous, next) {
-      ageRead = false;
-      sessionRefresh.value++;
-    })
+    // Another account (or none), not a new name or picture on this one: the
+    // age gate reads again only then, so only then is its answer unread.
+    ..listen(
+      authSessionProvider.select((session) => session.value?.uid),
+      (previous, next) {
+        ageRead = false;
+        sessionRefresh.value++;
+      },
+    )
     // The age answer is read for each account that signs in; the sign-in
     // redirect waits for it, so its landing re-evaluates the redirect.
     ..listen(ageGateProvider, (previous, next) {

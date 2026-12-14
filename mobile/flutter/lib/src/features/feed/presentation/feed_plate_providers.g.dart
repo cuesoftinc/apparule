@@ -93,21 +93,27 @@ final class DesignerLocalityFamily extends $Family
 
 /// The Fit Badge detail ("Bust 36.5 in · Shoulder 15.0 in") read off the
 /// viewer's own vault; `null` when the vault holds no bust, chest or
-/// shoulder yet, so the badge is left off rather than invented.
+/// shoulder yet, so the badge is left off rather than invented. Read from
+/// the vault Home already holds ([vaultViewModelProvider]), so a launch
+/// reads the vault once (N250) and a saved measurement updates the badge.
 
 @ProviderFor(feedFitDetail)
 final feedFitDetailProvider = FeedFitDetailProvider._();
 
 /// The Fit Badge detail ("Bust 36.5 in · Shoulder 15.0 in") read off the
 /// viewer's own vault; `null` when the vault holds no bust, chest or
-/// shoulder yet, so the badge is left off rather than invented.
+/// shoulder yet, so the badge is left off rather than invented. Read from
+/// the vault Home already holds ([vaultViewModelProvider]), so a launch
+/// reads the vault once (N250) and a saved measurement updates the badge.
 
 final class FeedFitDetailProvider
     extends $FunctionalProvider<AsyncValue<String?>, String?, FutureOr<String?>>
     with $FutureModifier<String?>, $FutureProvider<String?> {
   /// The Fit Badge detail ("Bust 36.5 in · Shoulder 15.0 in") read off the
   /// viewer's own vault; `null` when the vault holds no bust, chest or
-  /// shoulder yet, so the badge is left off rather than invented.
+  /// shoulder yet, so the badge is left off rather than invented. Read from
+  /// the vault Home already holds ([vaultViewModelProvider]), so a launch
+  /// reads the vault once (N250) and a saved measurement updates the badge.
   FeedFitDetailProvider._()
     : super(
         from: null,
@@ -133,4 +139,4 @@ final class FeedFitDetailProvider
   }
 }
 
-String _$feedFitDetailHash() => r'e47e71ef7ef0b2520de170d5d079620995c361c7';
+String _$feedFitDetailHash() => r'25ef110cd18c48e8313fdaacb55ced48cd827028';

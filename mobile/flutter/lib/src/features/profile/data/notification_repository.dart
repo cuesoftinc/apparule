@@ -25,8 +25,9 @@ abstract class NotificationRepository {
   /// C10 swipe-to-clear.
   Future<void> remove(String id);
 
-  /// Unread order-kind rows — the MI-16 Orders tab badge count.
-  Future<int> unreadOrderCount();
+  /// Every unread row, across all pages: the Home bell's dot and the MI-16
+  /// Orders tab badge (its order-kind rows) both read this one answer.
+  Future<List<AppNotification>> unread();
 }
 
 /// A repository whose last read could not load the order updates: the list

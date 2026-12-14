@@ -28,7 +28,7 @@ class OrdersBadgeSync extends _$OrdersBadgeSync {
     try {
       await ref.read(notificationRepositoryProvider).markOrderKindsRead();
       if (!ref.mounted) return;
-      ref.invalidate(ordersTabBadgeProvider);
+      ref.invalidate(unreadNotificationsProvider);
     } finally {
       _marking = false;
     }

@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/data/me_read_cache.dart';
 import 'package:apparule/src/core/paging/tick_spinner.dart';
 import 'package:apparule/src/core/ui/app_haptics.dart';
 import 'package:apparule/src/core/ui/scroll_inset.dart';
@@ -65,6 +66,7 @@ class AppRefreshScrollView extends StatelessWidget {
     final refresh = onRefresh;
     Future<void> refreshed() async {
       AppHaptics.light();
+      MeReadCache.forgetAnswers();
       await refresh!();
     }
 

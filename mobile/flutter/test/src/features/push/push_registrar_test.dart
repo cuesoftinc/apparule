@@ -8,6 +8,19 @@ import 'package:apparule/src/features/push/data/push_service_fake.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+/// Holds each registration until the test lets it through.
+class _SlowDevices extends DeviceRepositoryFake {
+  int calls = 0;
+  final Completer<void> gate = Completer<void>();
+
+  @override
+  Future<void> register(String token, {required String platform}) async {
+    calls++;
+    await gate.future;
+    return super.register(token, platform: platform);
+  }
+}
+
 class _FailingDevices extends DeviceRepositoryFake {
   bool fail = true;
 
@@ -46,6 +59,20 @@ void main() {
       expect(registrar.registeredToken, 'fake-device-token');
     },
   );
+
+  test('a token reported again while it registers is sent once', () async {
+    final slow = _SlowDevices();
+    final registrar = build(repo: slow);
+
+    final started = registrar.start();
+    await pumpEventQueue();
+    final again = registrar.register('fake-device-token');
+    slow.gate.complete();
+    await Future.wait(<Future<void>>[started, again]);
+
+    expect(slow.calls, 1);
+    expect(registrar.registeredToken, 'fake-device-token');
+  });
 
   test('a denied permission registers nothing', () async {
     service.granted = false;

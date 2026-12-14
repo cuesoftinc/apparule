@@ -122,7 +122,7 @@ class BlockActions extends Notifier<void> {
       ..invalidate(followListProvider)
       ..invalidate(viewerFollowingSetProvider)
       ..invalidate(notificationsViewModelProvider)
-      ..invalidate(homeUnreadNotificationsProvider)
+      ..invalidate(unreadNotificationsProvider)
       ..invalidate(inboxProvider)
       ..invalidate(requestsProvider)
       ..invalidate(messagesUnreadCountProvider)

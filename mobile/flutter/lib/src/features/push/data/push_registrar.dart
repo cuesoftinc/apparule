@@ -26,6 +26,8 @@ class PushRegistrar {
   final String Function() _platform;
   final List<Duration> retryDelays;
   String? _registered;
+  String? _registering;
+  Future<void>? _registration;
   Timer? _retry;
 
   /// The token the account holds for this phone, if any.
@@ -43,10 +45,20 @@ class PushRegistrar {
     }
   }
 
-  /// Registers [token], unless the account already holds it.
-  Future<void> register(String token, {int attempt = 0}) async {
-    if (token == _registered) return;
+  /// Registers [token], unless the account already holds it or is being
+  /// handed it now: iOS reports the launch's token as a refresh while the
+  /// first registration is still on the wire (N250 sent it twice).
+  Future<void> register(String token, {int attempt = 0}) {
+    if (token == _registered) return Future<void>.value();
+    if (token == _registering) return _registration!;
     _retry?.cancel();
+    _registering = token;
+    final registration = _register(token, attempt);
+    _registration = registration;
+    return registration;
+  }
+
+  Future<void> _register(String token, int attempt) async {
     try {
       await _devices.register(token, platform: _platform());
       _registered = token;
@@ -58,6 +70,11 @@ class PushRegistrar {
           () => unawaited(register(token, attempt: attempt + 1)),
         );
       }
+    } finally {
+      if (_registering == token) {
+        _registering = null;
+        _registration = null;
+      }
     }
   }
 
@@ -67,6 +84,8 @@ class PushRegistrar {
     _retry?.cancel();
     final token = _registered;
     _registered = null;
+    _registering = null;
+    _registration = null;
     if (token == null) return;
     try {
       await _devices.unregister(token).timeout(const Duration(seconds: 5));

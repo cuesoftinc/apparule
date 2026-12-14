@@ -35,7 +35,7 @@ class _Notes implements NotificationRepository {
   Future<void> remove(String id) async {}
 
   @override
-  Future<int> unreadOrderCount() async => 0;
+  Future<List<AppNotification>> unread() async => const <AppNotification>[];
 }
 
 class _CountingConsent extends AgeConsentRepositoryFake {
