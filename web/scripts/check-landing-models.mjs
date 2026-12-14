@@ -28,6 +28,10 @@ const BINARY = /\.(png|jpe?g|webp|avif|gif|glb|mp4|webm)$/i;
 // a re-encode or a resize of the same picture lands within a few bits; a new picture of the
 // same pose (the same scene re-rendered from the new model) lands well over 20
 const SAME_PICTURE_BITS = 12;
+// only the bare model renders and photographs are matched by look; app screens, clip posters
+// and scene posters are re-recorded often and keep most of their layout, so they match by bytes
+const BY_LOOK =
+  /(body-render-|sample_|models\/photo-|capture-(front|side)-(light|dark)\.w|try-on-render|onboarding\/body\.)/;
 // a retired picture keeps its difference hash only when every current picture is this far away
 const DISTINCT_BITS = 24;
 
@@ -112,7 +116,11 @@ async function currentHashes(files) {
       continue; // deleted in the working tree
     }
     let dh = null;
-    if (PICTURE.test(file)) dh = await dhash(bytes).catch(() => null);
+    if (PICTURE.test(file))
+      dh = await dhash(bytes).catch((e) => {
+        problems.push(`${file} could not be read as a picture: ${e.message}`);
+        return null;
+      });
     result.push({ file, sha256: sha256(bytes), dhash: dh });
   }
   return result;
@@ -140,13 +148,13 @@ if (retireAt !== -1) {
       console.error(`skipped ${spec}: still in use, byte for byte`);
       continue;
     }
-    if (PICTURE.test(was)) {
-      const dh = await dhash(bytes).catch(() => null);
+    if (PICTURE.test(was) && BY_LOOK.test(was)) {
+      const dh = await dhash(bytes);
       const nearest = Math.min(
         256,
         ...current.filter((c) => c.dhash).map((c) => distance(c.dhash, dh)),
       );
-      if (dh && nearest > DISTINCT_BITS) entry.dhash = dh;
+      if (nearest > DISTINCT_BITS) entry.dhash = dh;
     }
     manifest.retired.push(entry);
     known.add(entry.sha256);
