@@ -3221,6 +3221,46 @@
   "@uploadSafetyStarting": {
     "description": "A posting's stage line while the safety check starts after a quiet spell (it scales to zero, ruling C50; the app waits up to 120 s)."
   },
+  "uploadFailedRefused": "This upload wasn’t accepted.",
+  "@uploadFailedRefused": {
+    "description": "An upload the safety check refused, when the server sent no sentence of its own."
+  },
+  "uploadFailedPaused": "Uploads are paused for now. Try again later.",
+  "@uploadFailedPaused": {
+    "description": "Uploads are paused for this account (too many refused or too many tries), when the server sent no sentence of its own. No retry is offered."
+  },
+  "uploadFailedUnavailable": "Uploads are temporarily unavailable, so nothing was stored. Try again in a minute.",
+  "@uploadFailedUnavailable": {
+    "description": "The upload service, its safety check, queue or storage is briefly unavailable (503, 500 or a timeout). Try Again is offered."
+  },
+  "uploadFailedCapability": "This kind of upload isn’t available right now.",
+  "@uploadFailedCapability": {
+    "description": "This deployment does not take this kind of upload, when the server sent no sentence of its own. No retry is offered."
+  },
+  "uploadFailedTicket": "The upload took too long to start. Try again.",
+  "@uploadFailedTicket": {
+    "description": "The upload ticket was missing or expired; Try Again asks for a new one."
+  },
+  "uploadFailedFile": "This file can’t be uploaded. Choose another one.",
+  "@uploadFailedFile": {
+    "description": "The file itself can never be uploaded (type, size, length, unreadable), when the server sent no sentence of its own. The person picks another file."
+  },
+  "uploadFailedOffline": "You’re offline, so nothing was sent. Try again when you’re back online.",
+  "@uploadFailedOffline": {
+    "description": "An upload that never reached the server because the device is offline."
+  },
+  "uploadFailedUnknown": "Couldn’t upload. Try again.",
+  "@uploadFailedUnknown": {
+    "description": "Any other upload failure. Try Again is offered."
+  },
+  "uploadChooseAnother": "Choose Another",
+  "@uploadChooseAnother": {
+    "description": "Posting screen action after a refused or unusable file: back to choose another photo or video."
+  },
+  "uploadNotPostedCard": "Not posted",
+  "@uploadNotPostedCard": {
+    "description": "Processing card line when a story or Reel was not posted because its upload failed; the reason is the note below the card."
+  },
   "storyChecking": "Checking it follows our rules",
   "@storyChecking": {
     "description": "Processing card checking line."

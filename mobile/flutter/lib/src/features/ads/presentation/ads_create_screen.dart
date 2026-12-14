@@ -4,6 +4,7 @@ import 'package:apparule/l10n/generated/app_localizations_en.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/height_unit_controller.dart';
 import 'package:apparule/src/core/data/reference_repository.dart';
+import 'package:apparule/src/core/data/upload_failure.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -33,6 +34,7 @@ import 'package:apparule/src/core/ui/step_indicator.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/ui/upload_failure_text.dart';
 import 'package:apparule/src/core/ui/upload_slot.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/money.dart';
@@ -53,7 +55,6 @@ import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/profile/presentation/viewer_currency.dart';
 import 'package:apparule/src/features/profile/presentation/you_layout.dart';
 import 'package:apparule/src/routing/routes.dart';
-import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -1389,30 +1390,25 @@ class _AdsCreateScreenState extends ConsumerState<AdsCreateScreen> {
   }
 }
 
-/// What the creative slot says when its photo did not go up. Only a photo the
-/// gate judged is called unusable, in the gate's own sentence; a pause or a
-/// limit gives the API's sentence, which names when to try again; a safety
-/// check that did not answer, a lost connection or any other failure says
-/// what happened.
+/// What the creative slot says when its photo did not go up, read through
+/// the one upload mapping (`uploadFailureOf`). Only a photo the gate judged,
+/// or one that can never go, is called unusable, in the gate's own sentence;
+/// a pause or a limit gives the API's sentence, which names when to try
+/// again; a safety check that did not answer, a lost connection or any other
+/// failure says what happened.
 String creativeUploadError(Object error, {AppLocalizations? l10n}) {
   final text = l10n ?? AppLocalizationsEn();
-  if (error is RateLimitedError) return error.message;
-  final code = apiErrorCode(error);
-  if (error is ApiFailure) {
-    if (code != null && code.startsWith('refused')) {
-      return code != 'refused' && error.message.isNotEmpty
-          ? error.message
-          : text.adsUploadUnusable;
-    }
-    if (code == 'capability_unavailable') {
-      return '${text.capabilityOffUploadsImagesTitle}.';
-    }
-    if (error.status == 503) {
-      return text.adsUploadSafetyDown;
-    }
-  }
-  if (error is DioException && error.response == null) {
-    return text.adsUploadOffline;
-  }
-  return text.adsUploadFailed;
+  final failure = uploadFailureOf(error);
+  return switch (failure.kind) {
+    UploadFailureKind.refused ||
+    UploadFailureKind.file => failure.serverMessage ?? text.adsUploadUnusable,
+    UploadFailureKind.capability => '${text.capabilityOffUploadsImagesTitle}.',
+    UploadFailureKind.unavailable when failure.status == 503 =>
+      failure.reason == null || failure.reason == 'moderation_unavailable'
+          ? text.adsUploadSafetyDown
+          : uploadFailureText(text, failure),
+    UploadFailureKind.offline => text.adsUploadOffline,
+    UploadFailureKind.unknown => text.adsUploadFailed,
+    _ => uploadFailureText(text, failure),
+  };
 }
