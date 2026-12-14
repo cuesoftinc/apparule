@@ -3,7 +3,9 @@ import { render, screen } from "@testing-library/react";
 import { ProcessingConstellation } from "./ProcessingConstellation";
 
 describe("ProcessingConstellation (§8.2b)", () => {
-  it("draws the landmark constellation over the photo", () => {
+  // The owner's "Measuring…" screen drew this fixed pose (arms down) over
+  // their own photo (arms out): it read as landmarks in the wrong places.
+  it("shows the photo with no drawn pose over the body", () => {
     render(
       <ProcessingConstellation
         state="processing"
@@ -14,6 +16,12 @@ describe("ProcessingConstellation (§8.2b)", () => {
     // app, default loader under vitest) — assert the asset identity, not
     // the exact pipeline URL.
     expect(screen.getByRole("img").getAttribute("src")).toContain("outfit-w00");
+    expect(screen.queryByTestId("constellation")).toBeNull();
+    expect(screen.queryAllByTestId("landmark")).toHaveLength(0);
+  });
+
+  it("draws the landmark constellation on the bare card", () => {
+    render(<ProcessingConstellation state="processing" />);
     expect(screen.getAllByTestId("landmark").length).toBeGreaterThanOrEqual(13);
   });
 
