@@ -34,6 +34,7 @@ StoryItem storyFromJson(Map<String, dynamic> json, {required String viewer}) {
         : Duration(milliseconds: (media['duration_ms'] as num).toInt()),
     seen: json['seen'] as bool? ?? false,
     isOwn: author.username == viewer,
+    fetchedAt: DateTime.now(),
   );
 }
 

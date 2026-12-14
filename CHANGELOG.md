@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Feed videos autoplay muted and the Sound Toggle works; Low Power Mode no longer holds them.
 - Feed and Reels videos fetch a fresh link after the app sits idle or a load fails.
 - The feed Sound Toggle stays clear of the floating tab bar.
+- Story videos fetch a fresh link after the app sits idle or a load fails.
 
 ## [1.2.14] - 2026-12-14
 
