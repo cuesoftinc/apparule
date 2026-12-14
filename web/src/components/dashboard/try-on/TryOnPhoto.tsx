@@ -6,7 +6,10 @@
 // one way on. The picture is private: the signed url as given, nothing to
 // download or share.
 import { useState } from "react";
+import { BodyChoiceOptions } from "@/components/body-choice/BodyChoiceOptions";
 import { Button } from "@/components/ui/Button";
+import type { BodyChoice } from "@/models/entities/account";
+import { useT } from "@/i18n/I18nProvider";
 import { SkeletonBlock } from "@/components/ui/Skeleton";
 import { pictureOf, type PhotoState } from "@/controllers/try-on-photo-state";
 import { TRY_ON_PHOTO_BOX, TRY_ON_PHOTO_FOOT } from "./TryOnLayout";
@@ -53,7 +56,57 @@ export interface TryOnPhotoProps {
   onAllow: () => Promise<void>;
   onNotNow: () => Promise<void>;
   onDelete: () => Promise<void>;
+  /** The Measure portrait's answer to Which Body Should We Show?: saves the body and asks again. */
+  onChooseBody?: (choice: BodyChoice) => Promise<void>;
 }
+
+/** Woman or Man before a portrait is made for an account that never chose its body. */
+function BodyChoiceAsk({
+  onChoose,
+}: {
+  onChoose: (choice: BodyChoice) => Promise<void>;
+}) {
+  const t = useT();
+  const [saving, setSaving] = useState<BodyChoice | null>(null);
+  const [failed, setFailed] = useState(false);
+  const choose = async (choice: BodyChoice) => {
+    if (saving) return;
+    setSaving(choice);
+    setFailed(false);
+    try {
+      await onChoose(choice);
+    } catch {
+      setFailed(true);
+      setSaving(null);
+    }
+  };
+  return (
+    <div
+      data-testid="try-on-photo-body-choice"
+      className="flex size-full flex-col justify-center gap-3 rounded-card border border-border bg-bg-elev px-6 py-8"
+    >
+      <h2 className="text-center font-display text-body-lg font-bold text-text">
+        {t("measurePortraitBodyChoiceTitle")}
+      </h2>
+      <p className="text-center text-body text-text-2">
+        {t("measurePortraitBodyChoiceBody")}
+      </p>
+      <BodyChoiceOptions
+        selected={saving}
+        choices={PORTRAIT_BODY_CHOICES}
+        onChange={(choice) => void choose(choice)}
+        disabled={saving !== null}
+      />
+      {failed ? (
+        <p role="alert" className="text-center text-caption text-error">
+          {t("Couldn't save your body")}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+const PORTRAIT_BODY_CHOICES: readonly BodyChoice[] = ["women", "men"];
 
 type Notice = Pick<TryOnNoticeCardProps, "title" | "body" | "action">;
 
@@ -133,6 +186,7 @@ export function TryOnPhoto({
   onAllow,
   onNotNow,
   onDelete,
+  onChooseBody,
 }: TryOnPhotoProps) {
   const [deleting, setDeleting] = useState(false);
   // A closed question stays closed until the state is entered again.
@@ -179,6 +233,8 @@ export function TryOnPhoto({
         className={`size-full rounded-card ${imageClassName}`}
       />
     );
+  } else if (state.kind === "body_choice" && onChooseBody) {
+    box = <BodyChoiceAsk onChoose={onChooseBody} />;
   } else if (notice) {
     box = (
       <TryOnNoticeCard
