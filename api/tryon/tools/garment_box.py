@@ -46,8 +46,13 @@ def put(path, v):
     n[ks[-1]]["v"] = v
 
 
+SLEEVE_ANGLE = 50  # the arm's angle below the shoulder line that a sleeve to the wrist is drafted for: the drape bodies stand with their arms about 50 degrees
+# down; GarmentCode's default of 10 drafts for an arm held out, and the spare cloth over the top of the arm crumpled from shoulder to cuff. A short sleeve keeps
+# the default: drafted at 50 one slipped off a man's arm and hung under it
 for k, v in D["settings"].items():
     put(k, v)
+if design["sleeve"]["length"]["v"] >= 1.0 and "sleeve.sleeve_angle" not in D["settings"]:
+    put("sleeve.sleeve_angle", SLEEVE_ANGLE)
 fp = D.get("floor_param")
 gap = D.get("hem_gap", 8.0)
 ext_param, ext_cm = D.get("length_param"), float(D.get("hem_extra") or 0.0)
@@ -60,7 +65,9 @@ import numpy as np  # noqa: E402
 
 from tryon.hem import MAX_PASSES, corrected_floor, lift_lower, panel_of_each_vertex  # noqa: E402
 
-PAST_RANGE = {"pants.length": 1.2}  # GarmentCode's range stops trousers 7 cm off the floor; its pattern drafts longer legs as well
+# GarmentCode's ranges stop short of what a floor-length hem is drafted to (the drape lifts it 5 to 10 cm, so it starts that far below the floor): trousers end
+# 7 cm off the floor, a long skirt's 144 cm at 0.95 reaches only the floor and a shirt-cut kaftan's 129 cm at 3.5 ends 16 cm above it. The patterns draft longer as well.
+PAST_RANGE = {"pants.length": 1.2, "skirt.length": 1.3, "pencil-skirt.length": 1.3, "shirt.length": 5.0}
 
 
 def setting_range(path):
@@ -73,8 +80,8 @@ def setting_range(path):
 
 def fit_length(target, fp):
     """The setting `fp` whose garment is `target` cm long, found by bisection."""
-    lo, hi = D.get("floor_lo", 0.2), D.get("floor_hi", 3.6)
-    lo, hi = max(lo, setting_range(fp)[0]), min(hi, setting_range(fp)[1])
+    low, high = setting_range(fp)
+    lo, hi = max(D.get("floor_lo", 0.2), low), min(D.get("floor_hi", high), high)  # a fixed 3.6 stopped a shirt-cut kaftan 16 cm above the floor
 
     def total(v):
         put(fp, v)
@@ -146,6 +153,8 @@ def widen_hem():
 
 
 MAX_CUFF_OVER_WRIST = 1.6
+WRIST_CUFF = 1.2  # a cuff that ends at the wrist closes round it this loosely, narrower than the hand: at 1.6 times the wrist one sleeve of a symmetric shirt
+# slid over the hand and ended 4 cm past the wrist while the other caught on the forearm 4 cm short; at 1.2 both stopped within a centimetre of it
 
 
 def cuff_circumference():
@@ -160,10 +169,11 @@ def cuff_circumference():
 
 
 def widen_cuffs():
-    """The sleeve end widened (`sleeve.end_width`) until the cuff closes round the arm where it sits, never narrowed."""
+    """The sleeve end widened (`sleeve.end_width`) until the cuff closes round the arm where it sits, never narrowed; a sleeve to the wrist no wider than `WRIST_CUFF`."""
     if not cuff_girth or design["sleeve"]["sleeveless"]["v"] or not design["sleeve"]["cuff"]["type"]["v"]:
         return
-    target = min(cuff_girth, MAX_CUFF_OVER_WRIST * body["wrist"])  # a slice that caught the hand or a hip is not the arm
+    at_wrist = design["sleeve"]["length"]["v"] >= 1.0
+    target = min(cuff_girth, (WRIST_CUFF if at_wrist else MAX_CUFF_OVER_WRIST) * body["wrist"])  # a slice that caught the hand or a hip is not the arm
     low, high = design["sleeve"]["end_width"]["v"], setting_range("sleeve.end_width")[1]
     if cuff_circumference() >= target:
         return
