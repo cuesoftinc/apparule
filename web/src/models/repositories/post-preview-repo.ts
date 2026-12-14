@@ -3,7 +3,7 @@
 // api/common for the post the way a visitor without a session does, and a post
 // that is not publicly readable (private, hidden, deleted, not ready) is null.
 import { env } from "@/config/env";
-import { readAsVisitor, type CallerHeaders } from "./visitor-read";
+import { missingFor, readAsVisitor, type CallerHeaders } from "./visitor-read";
 
 export type { CallerHeaders } from "./visitor-read";
 
@@ -33,5 +33,11 @@ export const postPreviewRepo = {
     if (!isPostId(id)) return null;
     const body = await readAsVisitor<PostPreview>(`/posts/${id}`, caller);
     return body?.designer?.username ? body : null;
+  },
+
+  /** True when the address cannot be a post or the API answers 404 for it, to a visitor and to the caller. */
+  async missing(id: string, caller: CallerHeaders): Promise<boolean> {
+    if (!isPostId(id)) return true;
+    return missingFor(`/posts/${id}`, caller);
   },
 };

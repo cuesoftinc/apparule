@@ -5,7 +5,7 @@
 // gives its name and picture, never its looks.
 import type { PublicProfile } from "@/models";
 import { profileName } from "@/lib/profile-address";
-import { readAsVisitor, type CallerHeaders } from "./visitor-read";
+import { missingFor, readAsVisitor, type CallerHeaders } from "./visitor-read";
 
 /** The parts of a profile a link preview reads. */
 export interface ProfilePreview {
@@ -46,5 +46,12 @@ export const profilePreviewRepo = {
         caller,
       ),
     );
+  },
+
+  /** True when the API answers 404 for this name, to a visitor and to the caller: the page is a real 404. */
+  async missing(username: string, caller: CallerHeaders): Promise<boolean> {
+    const name = profileName(username);
+    if (!name) return true;
+    return missingFor(`/profiles/${encodeURIComponent(name)}`, caller);
   },
 };
