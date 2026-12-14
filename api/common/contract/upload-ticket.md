@@ -72,7 +72,7 @@ Success is `202 {"target": {kind, id}, "status": "processing"}` for a capture,
 5. Fields match the ticket (the allowed poses, no more than `max_files`):
    else `422 validation_failed`.
 6. Each file within `max_bytes`: else `413 file_too_large` (with `pose`).
-7. Magic bytes are JPEG, PNG, WebP or HEIC: else `415 unsupported_type`
+7. Magic bytes are JPEG, PNG or WebP (no HEIC: the re-encode has no HEVC decoder): else `415 unsupported_type`
    (with `pose`).
 8. The image decodes: else `422 undecodable_image` (with `pose`).
 9. The upload gate (post media and attachments only; never captures): the

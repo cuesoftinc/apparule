@@ -99,7 +99,7 @@ export class UploadService {
         throw new ApiError(
           415,
           "unsupported_type",
-          "Upload a JPEG, PNG, WebP or HEIC photo",
+          "Upload a JPEG, PNG or WebP photo",
           detailsFor(image),
         );
       }
@@ -208,7 +208,7 @@ export class UploadService {
         throw new ApiError(
           415,
           "unsupported_type",
-          "Upload a JPEG, PNG, WebP or HEIC photo",
+          "Upload a JPEG, PNG or WebP photo",
           detailsFor(clips[0]),
         );
       return clips[0];
@@ -303,7 +303,7 @@ export class UploadService {
       throw new ApiError(
         415,
         "unsupported_type",
-        "Upload a JPEG, PNG, WebP or HEIC photo",
+        "Upload a JPEG, PNG or WebP photo",
         { field: "cover" },
       );
     return cleanImage({ field: "cover", file });
