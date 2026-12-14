@@ -6,7 +6,7 @@
 // 600 ms first), and moves the state machine in try-on-photo-state.ts. Nothing
 // is asked while the 3D tab is showing, or before `loaded`.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { RenderAnswer } from "@/models";
+import type { PhotoConsent, RenderAnswer } from "@/models";
 import { tryOnRepo } from "@/models/repositories/try-on-repo";
 import {
   pictureOf,
@@ -33,6 +33,13 @@ export interface RenderedPhotoConfig {
   failed?: () => Promise<boolean>;
   /** The server holds a failed picture for this key: shown as failed, not asked again by itself. */
   priorFailed?: boolean;
+  /**
+   * The stored photo consent, where a picture is only ever made from the
+   * person's photo (the portrait): never asked shows the question and declined
+   * shows nothing, without asking the server (which would answer 409
+   * consent_required). Left out where the server falls back to the body.
+   */
+  consent?: PhotoConsent | null;
   options?: RenderOptions;
 }
 
@@ -44,6 +51,8 @@ export function useRenderedPhoto(config: RenderedPhotoConfig) {
   const requested = useRef<{ key: string; nonce: number } | null>(null);
   const wasActive = useRef(false);
   const declined = useRef(false);
+  // The answer given on this screen, which outranks the one read at load.
+  const answered = useRef<PhotoConsent | null>(null);
   const abort = useRef<AbortController | null>(null);
   const configRef = useRef(config);
   const priorRef = useRef<Picture | null>(null);
@@ -80,6 +89,16 @@ export function useRenderedPhoto(config: RenderedPhotoConfig) {
     }
     const done = requested.current;
     if (done && done.key === key && done.nonce === nonce) return;
+    // Only a screen that passes the consent is gated by it (Try On falls back to the body).
+    const consent =
+      configRef.current.consent === undefined
+        ? null
+        : (answered.current ?? configRef.current.consent);
+    if (consent === "unasked" || consent === "declined") {
+      requested.current = { key, nonce };
+      commit(consent === "unasked" ? { kind: "consent" } : { kind: "off" });
+      return;
+    }
     const settle =
       wasActive.current && done && done.nonce === nonce ? PICK_SETTLE_MS : 0;
     wasActive.current = true;
@@ -117,6 +136,7 @@ export function useRenderedPhoto(config: RenderedPhotoConfig) {
   const allow = useCallback(async () => {
     try {
       await tryOnRepo.setConsent(true);
+      answered.current = "allowed";
       retry();
     } catch {
       commit({ kind: "failed", reason: "error", offline: false });
@@ -125,6 +145,7 @@ export function useRenderedPhoto(config: RenderedPhotoConfig) {
 
   const decline = useCallback(async () => {
     declined.current = true;
+    answered.current = "declined";
     await tryOnRepo.setConsent(false).catch(() => undefined);
     retry();
   }, [retry]);
