@@ -58,6 +58,10 @@ type Result struct {
 type Waker struct {
 	client  *http.Client
 	timeout time.Duration
+	// refusedBackoff is the wait before each new try of a call the platform refused at once (Cloud Run answers 429,
+	// 500 or 503 when it cannot start an instance, the project's CPU quota spent): it frees within seconds, and the
+	// next pass is a minute away.
+	refusedBackoff []time.Duration
 	// idTokens: on Cloud Run, sign each call with the service account's ID
 	// token, because the processing services only accept authenticated calls.
 	idTokens bool
@@ -68,10 +72,11 @@ type Waker struct {
 // CLOUD_RUN_JOB) calls are signed; elsewhere they are plain.
 func New() *Waker {
 	return &Waker{
-		client:   &http.Client{},
-		timeout:  SettleTimeout,
-		idTokens: os.Getenv("K_SERVICE") != "" || os.Getenv("CLOUD_RUN_JOB") != "",
-		identity: metadataIdentity,
+		client:         &http.Client{},
+		timeout:        SettleTimeout,
+		refusedBackoff: []time.Duration{2 * time.Second, 4 * time.Second, 8 * time.Second},
+		idTokens:       os.Getenv("K_SERVICE") != "" || os.Getenv("CLOUD_RUN_JOB") != "",
+		identity:       metadataIdentity,
 	}
 }
 
@@ -89,6 +94,19 @@ func (w *Waker) Settle(ctx context.Context, base, reason string) (Result, error)
 	started := time.Now()
 	var sent atomic.Bool
 	caughtUp, err := w.call(ctx, base, &sent)
+	for _, pause := range w.refusedBackoff {
+		if !refusedAtOnce(err) || !hasTime(ctx, pause) {
+			break
+		}
+		slog.InfoContext(ctx, "settle refused by the platform; trying again", "step", "settle", "target", host(base),
+			"reason", reason, "error", err, "wait_ms", pause.Milliseconds())
+		select {
+		case <-ctx.Done():
+		case <-time.After(pause):
+		}
+		sent.Store(false)
+		caughtUp, err = w.call(ctx, base, &sent)
+	}
 	switch {
 	case err == nil:
 		slog.InfoContext(ctx, "settled service", "step", "settle", "target", host(base), "reason", reason, "caught_up", caughtUp)
@@ -101,6 +119,30 @@ func (w *Waker) Settle(ctx context.Context, base, reason string) (Result, error)
 		slog.WarnContext(ctx, "settle failed", "step", "settle", "target", host(base), "reason", reason, "error", err)
 		return Result{Outcome: Failed}, err
 	}
+}
+
+// statusError is a settle the target, or Cloud Run in front of it, answered with an error status.
+type statusError struct{ code int }
+
+func (e statusError) Error() string { return fmt.Sprintf("status %d", e.code) }
+
+// refusedAtOnce is an answer that says the target could not be started or reached yet, not that it failed the work.
+func refusedAtOnce(err error) bool {
+	var s statusError
+	if !errors.As(err, &s) {
+		return false
+	}
+	switch s.code {
+	case http.StatusTooManyRequests, http.StatusInternalServerError, http.StatusBadGateway, http.StatusServiceUnavailable:
+		return true
+	}
+	return false
+}
+
+// hasTime is whether ctx leaves more than pause and a moment to try once more.
+func hasTime(ctx context.Context, pause time.Duration) bool {
+	deadline, ok := ctx.Deadline()
+	return ctx.Err() == nil && (!ok || time.Until(deadline) > pause+time.Second)
 }
 
 func (w *Waker) call(ctx context.Context, base string, sent *atomic.Bool) (bool, error) {
@@ -131,7 +173,7 @@ func (w *Waker) post(ctx context.Context, base, token string, sent *atomic.Bool)
 	defer res.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(res.Body, 64<<10))
 	if res.StatusCode >= 300 {
-		return false, fmt.Errorf("status %d", res.StatusCode)
+		return false, statusError{res.StatusCode}
 	}
 	var answer struct {
 		CaughtUp bool `json:"caught_up"`
