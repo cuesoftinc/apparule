@@ -396,16 +396,7 @@ class _PageMedia extends StatelessWidget {
             active: active,
           )
         else
-          Image(
-            image: AssetImage(page.imageAsset),
-            // A studio picture on a plain backdrop shows whole; a scene
-            // fills the box.
-            fit: backdrop == null ? BoxFit.cover : BoxFit.contain,
-            alignment: backdrop == null
-                ? page.imageAlignment
-                : Alignment.bottomCenter,
-            excludeFromSemantics: true,
-          ),
+          _FeatheredImage(page: page, backdrop: backdrop),
         if (pill != null)
           PositionedDirectional(
             start: AppSpaceTokens.s24,
@@ -447,6 +438,59 @@ class _PageCopy extends StatelessWidget {
         ),
         Text(copy.body, style: type.body.copyWith(color: colors.textSecondary)),
       ],
+    );
+  }
+}
+
+/// A page's picture in a wide media box: a scene fills the box; a studio
+/// picture shows whole on its plain backdrop, its side edges feathered into
+/// the backdrop so they leave no bands where the box is wider than the
+/// picture.
+class _FeatheredImage extends StatelessWidget {
+  const _FeatheredImage({required this.page, required this.backdrop});
+
+  final OnboardingPage page;
+  final Color? backdrop;
+
+  /// Width over height of the studio pictures.
+  static const double _aspect = 820 / 1340;
+
+  /// The share of the picture's width each side fades over.
+  static const double _feather = 0.14;
+
+  @override
+  Widget build(BuildContext context) {
+    final image = Image(
+      image: AssetImage(page.imageAsset),
+      // A studio picture on a plain backdrop shows whole; a scene fills the
+      // box.
+      fit: backdrop == null ? BoxFit.cover : BoxFit.contain,
+      alignment: backdrop == null
+          ? page.imageAlignment
+          : Alignment.bottomCenter,
+      excludeFromSemantics: true,
+    );
+    if (backdrop == null) return image;
+    return LayoutBuilder(
+      builder: (context, box) {
+        final shown = box.maxHeight * _aspect;
+        if (!shown.isFinite || shown >= box.maxWidth) return image;
+        final edge = (box.maxWidth - shown) / 2 / box.maxWidth;
+        final fade = shown * _feather / box.maxWidth;
+        return ShaderMask(
+          blendMode: BlendMode.dstIn,
+          shaderCallback: (rect) => LinearGradient(
+            stops: <double>[edge, edge + fade, 1 - edge - fade, 1 - edge],
+            colors: const <Color>[
+              Color(0x00FFFFFF),
+              Color(0xFFFFFFFF),
+              Color(0xFFFFFFFF),
+              Color(0x00FFFFFF),
+            ],
+          ).createShader(rect),
+          child: image,
+        );
+      },
     );
   }
 }
