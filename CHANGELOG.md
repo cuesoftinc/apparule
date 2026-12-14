@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Share links, payment returns and account deletion use apparule.com, and profiles open publicly at /u/<name>.
+- Photos load as WebP sized to the slot, and uploads are compressed first.
+- Reels start sooner, keep buffering ahead, and the progress bar follows the video.
+- Sheets close on an outside tap and ask before discarding typed text.
+- The tab bar shows on the five main screens only.
+- Step footers stay pinned, the camera recovers after leaving the app, and system bars match media screens.
+- Orders show their title, keep the iPad selection, and load each side on its own.
+- Photo consent is honoured, the Try On footer fits, and copy says "you" or the person's name correctly.
+- iPhone no longer sells paid tickets for events that stream in the app.
+- Try-on renders follow the chosen body, sleeves drape evenly, and a render is charged once.
+- The 3D body loads on iPhone, with one failure state and a skeleton frame while it loads.
+- Settings icons draw correctly again.
+- Onboarding no longer shows the old 3D body render.
+
 ### Security
 
 - The private module token no longer lands in a Docker build layer; it reaches git through the environment of the one download command.
