@@ -605,6 +605,13 @@ paths:
         "503": {"description": "capability_unavailable: the deployment has no upload gate, no video or no transcoder for this kind; details.capability names uploads_images, reels or ads_media (GET /capabilities says so up front)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
   /api/v1/media/batches/{id}:
     get: { tags: [social], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Poll a media batch: awaiting_upload | in_review | ready | refused, with item ids and preview URLs; a refused batch carries moderation (BatchModeration)", responses: { "200": { description: Media batch } } }
+  /api/v1/media/warm:
+    post:
+      tags: [social]
+      summary: "Start the upload gate ahead of an upload: it scales to zero and a cold start takes one to two minutes, so the apps call this without waiting when a composer, camera or Measure opens. Never fails the caller; ready says whether the gate already answered"
+      responses:
+        "202": { description: "Asked; ready is true once the gate answered", content: { application/json: { schema: { type: object, required: [ready], properties: { ready: { type: boolean } } } } } }
+        "429": { description: rate_limited (10 a minute) }
   /api/v1/media/appeals:
     post:
       tags: [social]

@@ -473,6 +473,12 @@ func (h *Handlers) StartPostMedia(w http.ResponseWriter, r *http.Request) {
 	h.respond(w, r, http.StatusCreated, out, err)
 }
 
+// WarmUploadGate starts the upload gate ahead of an upload (it scales to zero); the apps call it without waiting.
+func (h *Handlers) WarmUploadGate(w http.ResponseWriter, r *http.Request) {
+	out, err := h.S.WarmUploadGate(r.Context(), principal(r))
+	h.respond(w, r, http.StatusAccepted, out, err)
+}
+
 func (h *Handlers) MediaBatch(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.MediaBatch(r.Context(), principal(r), r.PathValue("id"))
 	h.respond(w, r, http.StatusOK, out, err)
