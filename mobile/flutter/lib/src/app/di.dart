@@ -3,6 +3,7 @@ import 'package:apparule/src/core/data/persistence_service.dart';
 import 'package:apparule/src/core/data/reference_repository.dart';
 import 'package:apparule/src/core/data/reference_repository_api.dart';
 import 'package:apparule/src/core/data/reference_repository_fake.dart';
+import 'package:apparule/src/core/data/upload_gate_warmer.dart';
 import 'package:apparule/src/core/media/latest_photo_service.dart';
 import 'package:apparule/src/core/media/latest_photo_service_fake.dart';
 import 'package:apparule/src/core/sample/sample_viewer.dart';
@@ -528,6 +529,11 @@ List<Override> fakeRepositoryOverrides({
                 viewer: ref.watch(viewerPersonaProvider).username,
                 apple: isIosApp,
               )),
+  ),
+  uploadGateWarmerProvider.overrideWith(
+    (ref) => apiSocial || apiPosts || apiMeasurements
+        ? UploadGateWarmer(ref.watch(apiClientProvider))
+        : UploadGateWarmer.none(),
   ),
   iapStoreProvider.overrideWith(
     (ref) => iapStore ?? (apiSocial ? IapStoreStoreKit() : IapStoreFake()),

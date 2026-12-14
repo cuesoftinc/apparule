@@ -265,9 +265,8 @@ class _EventScreenState extends ConsumerState<EventScreen> {
             event.status == EventStatus.upcoming);
     final onMore = event.isHost
         ? (editEvent
-              ? () => unawaited(
-                  EventEditRoute(id: event.id).push<void>(context),
-                )
+              ? () =>
+                    unawaited(EventEditRoute(id: event.id).push<void>(context))
               : null)
         : () => unawaited(_report(event));
     final moreLabel = editEvent
@@ -288,7 +287,9 @@ class _EventScreenState extends ConsumerState<EventScreen> {
           title: event.title,
           month: liveMonth(starts),
           day: '${starts.day}',
-          hostedBy: l10n.eventHostedBy(event.hostName),
+          hostedBy: event.hostName.isEmpty
+              ? null
+              : l10n.eventHostedBy(event.hostName),
           timeLine: timeLine,
           venueLine: event.place,
           goingLabel: goingLabel,
@@ -311,7 +312,9 @@ class _EventScreenState extends ConsumerState<EventScreen> {
                 title: event.title,
                 month: liveMonth(starts),
                 day: '${starts.day}',
-                hostedBy: l10n.eventHostedBy(event.hostName),
+                hostedBy: event.hostName.isEmpty
+                    ? null
+                    : l10n.eventHostedBy(event.hostName),
                 timeLine: timeLine,
                 venueLine: event.place,
                 goingLabel: goingLabel,
@@ -405,9 +408,8 @@ class _EventScreenState extends ConsumerState<EventScreen> {
           icon: AppIcons.users,
           title: context.l10n.eventGuestListRow,
           value: formatCount(event.going),
-          onPressed: () => unawaited(
-            EventAttendeesRoute(id: event.id).push<void>(context),
-          ),
+          onPressed: () =>
+              unawaited(EventAttendeesRoute(id: event.id).push<void>(context)),
           inset: 0,
         ),
       if (!event.isHost && open && event.ticketing != null)

@@ -10,10 +10,14 @@ import 'package:dio/dio.dart';
 ///
 /// - [refused]: the gate turned the file away; its sentence is shown, no
 ///   retry.
-/// - [paused]: too many refusals or tries; the sentence says when, no retry
-///   now.
-/// - [unavailable]: ours, for now (the safety check starting, a queue,
-///   storage, a timeout); Try Again.
+/// - [paused]: several refusals paused the account's uploads; the sentence
+///   says when, no retry now.
+/// - [busy]: too many uploads in a short time (`rate_limited`); the sentence
+///   says when, no retry now.
+/// - [starting]: the safety check, or the upload service in front of it, is
+///   still starting (it scales to zero); the apps wait and send again, and
+///   this stands only once that wait ran out. Try Again.
+/// - [unavailable]: ours, for now (a queue, storage, a timeout); Try Again.
 /// - [capability]: this deployment does not take this kind of upload; no
 ///   retry.
 /// - [ticket]: the ticket lapsed; a retry asks for a new one.
@@ -24,6 +28,8 @@ import 'package:dio/dio.dart';
 enum UploadFailureKind {
   refused,
   paused,
+  busy,
+  starting,
   unavailable,
   capability,
   ticket,
@@ -44,9 +50,9 @@ const Map<String, UploadFailureKind> uploadErrorKinds =
       'refused_unsafe': UploadFailureKind.refused,
       'refused': UploadFailureKind.refused,
       'uploads_paused': UploadFailureKind.paused,
-      'rate_limited': UploadFailureKind.paused,
+      'rate_limited': UploadFailureKind.busy,
       'service_unavailable': UploadFailureKind.unavailable,
-      'moderation_unavailable': UploadFailureKind.unavailable,
+      'moderation_unavailable': UploadFailureKind.starting,
       'backend_unavailable': UploadFailureKind.unavailable,
       'internal': UploadFailureKind.unavailable,
       'timeout': UploadFailureKind.unavailable,
@@ -86,12 +92,14 @@ class UploadFailure extends ApiFailure {
 
   /// Whether sending the same file again can work.
   bool get canRetry => switch (kind) {
+    UploadFailureKind.starting ||
     UploadFailureKind.unavailable ||
     UploadFailureKind.ticket ||
     UploadFailureKind.offline ||
     UploadFailureKind.unknown => true,
     UploadFailureKind.refused ||
     UploadFailureKind.paused ||
+    UploadFailureKind.busy ||
     UploadFailureKind.capability ||
     UploadFailureKind.file => false,
   };
@@ -140,11 +148,16 @@ UploadFailure uploadFailureOf(Object error) {
         ),
         _ => UploadFailure(UploadFailureKind.unknown),
       };
-    case RateLimitedError(:final message, :final reason):
+    case RateLimitedError(:final message, :final reason, :final code):
       return UploadFailure(
-        UploadFailureKind.paused,
-        message: message,
+        switch (code) {
+          'uploads_paused' => UploadFailureKind.paused,
+          null => UploadFailureKind.starting,
+          _ => UploadFailureKind.busy,
+        },
+        message: message.startsWith('HTTP ') ? '' : message,
         status: 429,
+        code: code,
         details: reason == null ? null : <String, Object?>{'reason': reason},
       );
     case NoAccessError(:final message):
@@ -181,20 +194,50 @@ UploadFailure _classify({
   required String message,
   required Map<String, Object?>? details,
 }) {
-  final kind =
-      uploadErrorKinds[code] ??
-      switch (status) {
-        429 => UploadFailureKind.paused,
-        401 => UploadFailureKind.ticket,
-        413 || 415 || 422 => UploadFailureKind.file,
-        >= 500 => UploadFailureKind.unavailable,
-        _ => UploadFailureKind.unknown,
-      };
+  final kind = gateStarting(status, code, details)
+      ? UploadFailureKind.starting
+      : uploadErrorKinds[code] ??
+            switch (status) {
+              429 => UploadFailureKind.busy,
+              401 => UploadFailureKind.ticket,
+              413 || 415 || 422 => UploadFailureKind.file,
+              >= 500 => UploadFailureKind.unavailable,
+              _ => UploadFailureKind.unknown,
+            };
   return UploadFailure(
     kind,
     message: message,
     status: status,
     code: code,
     details: details,
+  );
+}
+
+/// Cloud Run's own answers while it cannot start an instance (it scales to
+/// zero, or the project's CPU quota is spent): no error envelope.
+const Set<int> _platformRefusals = <int>{429, 500, 502, 503, 504};
+
+/// Whether an upload's answer means the safety check, or the upload service
+/// in front of it, is still starting: the gateway's 503
+/// `moderation_unavailable` (with `details.starting` once its own wait ran
+/// out), or the platform's 429 or 5xx with no error envelope. The apps keep
+/// "Starting the safety check" on screen and send the same files again.
+bool gateStarting(int status, String? code, Map<Object?, Object?>? details) =>
+    (status == 503 && details?['reason'] == 'moderation_unavailable') ||
+    (code == null && _platformRefusals.contains(status));
+
+/// [gateStarting] for a Dio answer.
+bool gateStartingAnswer(DioException error) {
+  final response = error.response;
+  if (response == null) return false;
+  final body = response.data;
+  final envelope = body is Map && body['error'] is Map
+      ? body['error'] as Map
+      : null;
+  final details = envelope?['details'];
+  return gateStarting(
+    response.statusCode ?? 0,
+    envelope?['code'] is String ? envelope!['code'] as String : null,
+    details is Map ? details : null,
   );
 }

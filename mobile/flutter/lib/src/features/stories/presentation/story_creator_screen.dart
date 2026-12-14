@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:apparule/src/core/app_settings.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/upload_failure.dart';
+import 'package:apparule/src/core/data/upload_gate_warmer.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -112,6 +113,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen>
   void initState() {
     super.initState();
     _cameraService = ref.read(cameraServiceProvider);
+    ref.read(uploadGateWarmerProvider).warm();
     startLatestPhoto();
     // The photo prompt follows the camera's own, never beside it.
     unawaited(_startCamera().whenComplete(loadLatestPhoto));

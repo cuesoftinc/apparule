@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:apparule/src/core/async/run_action.dart';
+import 'package:apparule/src/core/data/upload_gate_warmer.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
@@ -131,6 +132,7 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
   void initState() {
     super.initState();
     _media.addAll(widget.initialMedia);
+    ref.read(uploadGateWarmerProvider).warm();
     _caption.text = widget.initialCaption;
     _posting = widget.debugUploading;
     if (_media.isNotEmpty) {

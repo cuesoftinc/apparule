@@ -75,16 +75,19 @@ class ClipChoices {
 /// accepts it. Returns the ready media id.
 ///
 /// The safety check scales to zero (ruling C50): the first upload after a
-/// quiet spell waits for it to start (52 to 67 s measured on staging). The
-/// gateway answers 503 `moderation_unavailable` at once while the instance
-/// starts, so the same file goes again with the same ticket every
-/// [safetyRetry] until [safetyWait] has passed since the first refusal;
-/// after that the 503 stands.
+/// quiet spell waits for it to start (one to three minutes measured on
+/// staging, longer while the project's CPU quota is spent). The gateway waits
+/// up to about 100 s for it itself, then answers 503 `moderation_unavailable`;
+/// Cloud Run answers 429 or 5xx with no error envelope while it cannot start
+/// the gateway or the gate at all. Either way ([gateStartingAnswer]) the same
+/// file goes again with the same ticket every [safetyRetry] until [safetyWait]
+/// has passed since the first send (inside the ticket's five minutes); after
+/// that the refusal stands.
 class MediaUploader {
   MediaUploader(
     this._dio, {
     this.pollEvery = const Duration(seconds: 1),
-    this.safetyWait = const Duration(seconds: 120),
+    this.safetyWait = const Duration(seconds: 240),
     this.safetyRetry = const Duration(seconds: 15),
     Dio? uploadDio,
   }) : _uploadDio = uploadDio ?? Dio();
@@ -162,19 +165,18 @@ class MediaUploader {
   });
 
   /// Sends again while the safety check starts, every [safetyRetry] until
-  /// [safetyWait] has passed since the first 503; then the 503 stands.
+  /// [safetyWait] has passed since the first send; then the refusal stands.
   Future<void> _throughColdStart(
     Future<void> Function() send,
     void Function()? onSafetyCheckStarting,
   ) async {
-    DateTime? deadline;
+    final deadline = DateTime.now().add(safetyWait);
     for (;;) {
       try {
         await send();
         return;
       } on DioException catch (error) {
-        if (!_safetyCheckStarting(error)) rethrow;
-        deadline ??= DateTime.now().add(safetyWait);
+        if (!gateStartingAnswer(error)) rethrow;
         if (DateTime.now().add(safetyRetry).isAfter(deadline)) rethrow;
         onSafetyCheckStarting?.call();
         await Future<void>.delayed(safetyRetry);
@@ -314,18 +316,6 @@ class MediaUploader {
       status: 422,
       code: outcome is String && outcome.isNotEmpty ? outcome : 'refused',
     );
-  }
-
-  /// The gateway's 503 when the safety check did not answer (it fails
-  /// closed, and answers at once while the instance starts).
-  static bool _safetyCheckStarting(DioException error) {
-    if (error.response?.statusCode != 503) return false;
-    final data = error.response?.data;
-    if (data is! Map) return false;
-    final envelope = data['error'];
-    if (envelope is! Map) return false;
-    final details = envelope['details'];
-    return details is Map && details['reason'] == 'moderation_unavailable';
   }
 
   Future<String> _ready(String batchId) async {

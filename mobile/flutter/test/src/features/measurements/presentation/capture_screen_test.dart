@@ -773,7 +773,7 @@ void main() {
       expect(find.text('Measuring…'), findsNothing);
       // The wait the copy names covers the measured starts (52 to 67 s) and
       // the app's own bound (120 s).
-      expect(find.textContaining('up to two minutes'), findsOneWidget);
+      expect(find.textContaining('up to four minutes'), findsOneWidget);
       repository.release.complete();
       await tester.pump(const Duration(milliseconds: 50));
     });

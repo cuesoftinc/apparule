@@ -30,7 +30,7 @@ const List<({String name, Size size})> _windows = <({String name, Size size})>[
   (name: 'iPad wide', size: Size(1133, 744)),
 ];
 
-const String _postingLine = 'Starting the safety check, up to two minutes';
+const String _postingLine = 'Starting the safety check, up to four minutes';
 
 Future<void> _frames(WidgetTester tester, [int n = 6]) async {
   for (var i = 0; i < n; i++) {
