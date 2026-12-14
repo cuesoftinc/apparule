@@ -1,3 +1,4 @@
+import { publicAsset } from "@/lib/public-asset";
 import type { Reel, ReelComment } from "@/models/entities/reel";
 
 export const fixtureReel: Reel = {
@@ -16,7 +17,7 @@ export const fixtureReel: Reel = {
   price: { amount_minor: 8500, currency: "GBP" },
   look_title: "Ankara Suit",
   duration_ms: 24_000,
-  playback: { state: "ready", poster_url: "/demo/outfit-w10.jpg" },
+  playback: { state: "ready", poster_url: publicAsset("/demo/outfit-w10.jpg") },
   like_count: 3800,
   comment_count: 214,
   repost_count: 96,

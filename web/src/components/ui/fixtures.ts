@@ -1,5 +1,6 @@
 // Shared test fixtures for the component unit tests — mirrors the mock-seed
 // narrative so tests and gallery read the same story.
+import { publicAsset } from "@/lib/public-asset";
 import type {
   Comment,
   CommissionRequest,
@@ -41,7 +42,7 @@ export const fixturePost: Post = {
     {
       id: "m0",
       post_id: "post-ankara-gown",
-      url: "/demo/outfit-w00.jpg",
+      url: publicAsset("/demo/outfit-w00.jpg"),
       position: 0,
       alt_text: "Model in a vibrant ankara gown",
       width: 1024,
@@ -50,7 +51,7 @@ export const fixturePost: Post = {
     {
       id: "m1",
       post_id: "post-ankara-gown",
-      url: "/demo/outfit-w01.jpg",
+      url: publicAsset("/demo/outfit-w01.jpg"),
       position: 1,
       alt_text: "Ankara look, full-length",
       width: 1024,
@@ -70,7 +71,7 @@ export const fixtureOrder: CommissionRequest = {
   post: {
     id: "post-ankara-gown",
     caption: "Ankara midi gown with structured shoulders",
-    thumb_url: "/demo/outfit-w00.jpg",
+    thumb_url: publicAsset("/demo/outfit-w00.jpg"),
   },
   customer: { id: "acc-kiki", username: "kiki.adeyemi", avatar_url: null },
   designer: { id: "des-amara", username: "amara.designs", avatar_url: null },
@@ -153,7 +154,7 @@ export const fixtureNotification: Notification = {
   payload_ref: "req-apr-1042",
   text: "amara.designs started work on your order #APR-1042",
   actor: { username: "amara.designs", avatar_url: null },
-  thumb_url: "/demo/outfit-w00.jpg",
+  thumb_url: publicAsset("/demo/outfit-w00.jpg"),
   read_at: null,
   created_at: daysAgo(0.2),
 };

@@ -2,6 +2,7 @@
 import type { Metadata } from "next";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { publicAsset } from "@/lib/public-asset";
 import { generateMetadata as docsMetadata } from "./docs/api/page";
 import RootLayout, { generateMetadata as layoutMetadata } from "./layout";
 import { generateMetadata as homeMetadata } from "./page";
@@ -42,14 +43,14 @@ const EDITIONS = [
     edition: "open-source",
     origin: "https://apparule.cuesoft.io",
     foreign: /apparule\.com/,
-    card: "/og-image-open-source.png",
+    card: publicAsset("/og-image-open-source.png"),
   },
   {
     name: "commercial",
     edition: "",
     origin: "https://apparule.com",
     foreign: /apparule\.cuesoft\.io/,
-    card: "/og-image.png",
+    card: publicAsset("/og-image.png"),
   },
 ] as const;
 

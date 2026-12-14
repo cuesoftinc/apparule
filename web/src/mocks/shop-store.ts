@@ -1,5 +1,6 @@
 // Mock Cueprise stores: a designer connects an https address and gets a
 // store of three ready-made items; an address with "nowhere" does not answer.
+import { publicAsset } from "@/lib/public-asset";
 import type { Shop } from "@/models/entities/shop";
 import { MockApiError } from "./http";
 
@@ -21,7 +22,7 @@ export function mockShop(username: string): Shop {
     items: ["Lace Top", "Ankara Wrap Skirt", "Aso Oke Cap"].map((name, i) => ({
       id: `item-${i + 1}`,
       name,
-      image_url: `/demo/outfit-w0${[0, 1, 5][i]}.jpg`,
+      image_url: publicAsset(`/demo/outfit-w0${[0, 1, 5][i]}.jpg`),
       price: { amount_minor: 1500000 + i * 250000, currency: "NGN" },
       url: `${store.front}/shop/${name.toLowerCase().replace(/ /g, "-")}`,
     })),

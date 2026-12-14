@@ -15,7 +15,7 @@ import {
 import { PauseMark, PlayMark } from "./landing-glyphs";
 import { CONTROL, FOCUS, MOTION, ty } from "./landing-type";
 import { LandingPill } from "./parts";
-import { landingAsset } from "@/lib/landing-asset";
+import { landingAsset } from "@/lib/public-asset";
 
 /** The clip's length in seconds, shown until the file reports its own. */
 export const RUNWAY_CLIP_SECONDS = 10;

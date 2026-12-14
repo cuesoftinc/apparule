@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { Hero } from "./Hero";
-import { landingAsset } from "@/lib/landing-asset";
+import { landingAsset } from "@/lib/public-asset";
 
 // The hero (the 8 Dec layout): the copy beside the Runway Tile, the Feed Post
 // and the Designer Card; the tile's film loops from its own first frame.

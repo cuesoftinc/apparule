@@ -4,7 +4,7 @@ import {
   LANDING_WIDTHS,
   type LandingPicture,
 } from "./landing-pictures";
-import { landingAsset } from "@/lib/landing-asset";
+import { landingAsset } from "@/lib/public-asset";
 
 interface LandingImageProps {
   picture: LandingPicture;

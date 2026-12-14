@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CLIPS, type Clip } from "../landing-clips";
 import { FRAME, SCREEN } from "./DeviceFrame";
 import { Device, playingNow } from "./Recording";
-import { landingAsset } from "@/lib/landing-asset";
+import { landingAsset } from "@/lib/public-asset";
 
 // The device frame and the recording player (spec C85 §1.7, §1.5).
 

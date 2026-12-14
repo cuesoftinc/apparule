@@ -2,7 +2,7 @@
 import { tNow } from "@/i18n/marker";
 import { CLIP_THEMES } from "../landing-clips";
 import "./capture-screen.css";
-import { landingAsset } from "@/lib/landing-asset";
+import { landingAsset } from "@/lib/public-asset";
 
 export type CapturePose = "front" | "side";
 

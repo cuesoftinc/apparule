@@ -6,7 +6,7 @@
 import { useMemo } from "react";
 import { BodyViewer } from "@/components/body-viewer/BodyViewer";
 import type { GarmentLook } from "@/components/body-viewer/garmentLook";
-import { landingAsset } from "@/lib/landing-asset";
+import { landingAsset } from "@/lib/public-asset";
 
 export const DEFAULT_HDRI_URL = landingAsset("/landing/models/studio.hdr");
 

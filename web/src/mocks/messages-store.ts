@@ -2,6 +2,7 @@
 // groups, messages. State lives on MockStore (`chat`); these are pure
 // functions over it, as stories.ts is. Order rows come from the store's
 // orders (an order thread opens the order); everything else is seeded here.
+import { publicAsset } from "@/lib/public-asset";
 import type {
   AccountRef,
   ChatMessage,
@@ -56,7 +57,7 @@ function p(
     display_name,
     city,
     designer,
-    avatar: `/demo/${avatar}.jpg`,
+    avatar: publicAsset(`/demo/${avatar}.jpg`),
     followed,
   };
 }
@@ -268,7 +269,7 @@ export function seedChat(): ChatState {
         type: "story",
         id: "story-demo-1",
         available: true,
-        thumb_url: "/demo/outfit-w10.jpg",
+        thumb_url: publicAsset("/demo/outfit-w10.jpg"),
       },
     }),
     msg("conv-atelier-fans", "kolastudio", 120, "Nneka joined the group", {

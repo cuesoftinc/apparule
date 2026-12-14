@@ -12,7 +12,7 @@
 // (the fallback guard fails on a screen with no picture).
 import { N_ } from "@/i18n/marker";
 import type { PhoneScreen } from "./landing-pictures";
-import { landingAsset } from "@/lib/landing-asset";
+import { landingAsset } from "@/lib/public-asset";
 
 export type DeviceKind = "iphone" | "android";
 

@@ -2,7 +2,7 @@
 import { N_, tNow } from "@/i18n/marker";
 import clsx from "clsx";
 import { ty } from "./landing-type";
-import { landingAsset } from "@/lib/landing-asset";
+import { landingAsset } from "@/lib/public-asset";
 
 // Official store badge artwork (Figma Store Badge; never recoloured or
 // restyled). The app is not listed in either store yet, so a badge is a

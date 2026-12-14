@@ -22,6 +22,7 @@ vi.mock("./SharedProfile", () => ({
 }));
 
 import SharedProfilePage, { generateMetadata } from "./page";
+import { publicAsset } from "@/lib/public-asset";
 
 const params = (username: string) => ({
   params: Promise.resolve({ username }),
@@ -69,7 +70,7 @@ describe("/u/{username} metadata", () => {
     expect(m.title).toBe("@ada on Apparule");
     expect(m.description).toMatch(/3D body/);
     expect(m.openGraph).toMatchObject({
-      images: [{ url: "/og-image.png" }],
+      images: [{ url: publicAsset("/og-image.png") }],
     });
   });
 

@@ -4,12 +4,13 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { landingAsset } from "./landing-asset";
+import { landingAsset, publicAsset } from "./public-asset";
+import demoImageLoader from "./demo-image-loader";
 import { SCENE_ASSETS } from "@/components/landing/scenes/sceneManager";
 
 const PUBLIC = join(__dirname, "../../public");
 
-describe("landingAsset", () => {
+describe("publicAsset", () => {
   it("versions a file by its own content hash", () => {
     const path = "/landing/models/garment-motion.bin";
     const hash = createHash("sha256")
@@ -31,5 +32,21 @@ describe("landingAsset", () => {
     expect(() => landingAsset("/landing/models/missing.bin")).toThrow(
       "no file at public/landing/models/missing.bin",
     );
+  });
+
+  it("versions every public folder, not only the landing", () => {
+    for (const path of [
+      "/og-image.png",
+      "/demo/outfit-w00.w384.webp",
+      "/reels/avatar-kemi.asoebi.jpg",
+      "/dev-assets/chosen-garment.glb",
+    ])
+      expect(publicAsset(path)).toMatch(/\?v=[0-9a-f]{10}$/);
+  });
+
+  it("hands next/image the demo variant's own versioned URL", () => {
+    expect(
+      demoImageLoader({ src: publicAsset("/demo/outfit-w00.jpg"), width: 300 }),
+    ).toBe(publicAsset("/demo/outfit-w00.w384.webp"));
   });
 });

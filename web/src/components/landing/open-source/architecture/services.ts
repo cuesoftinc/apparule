@@ -1,4 +1,4 @@
-import { landingAsset } from "@/lib/landing-asset";
+import { landingAsset } from "@/lib/public-asset";
 // The services of the Apparule stack, the one list the 3D map, its accessible list and its tests read.
 // Roles are the words of docs/architecture.md and the service READMEs; `compose` names the docker-compose.yml service each node stands for.
 

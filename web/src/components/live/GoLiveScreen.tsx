@@ -48,7 +48,7 @@ import { RunningOrderSheet, entryOfPost } from "./RunningOrderSheet";
 import { useT } from "@/i18n/I18nProvider";
 import { N_, tNow } from "@/i18n/marker";
 import { iconButtonClass } from "@/components/ui/IconButton";
-import { landingAsset } from "@/lib/landing-asset";
+import { landingAsset } from "@/lib/public-asset";
 
 const STILL = landingAsset("/landing/look-ankara-suit.w960.webp");
 

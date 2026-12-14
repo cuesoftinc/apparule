@@ -29,7 +29,7 @@ import {
   SCREEN,
   type DeviceSize,
 } from "./DeviceFrame";
-import { landingAsset } from "@/lib/landing-asset";
+import { landingAsset } from "@/lib/public-asset";
 
 // The recording player of the landing (spec C85 §1.7, §1.5). A recording
 // loops, muted and inline, while its device is at least 60% visible; pauses

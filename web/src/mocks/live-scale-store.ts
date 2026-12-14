@@ -11,7 +11,7 @@ import type {
 import { MockApiError } from "./http";
 import { getLiveStore } from "./live-store";
 import { getTradeStore } from "./trade-store";
-import { landingAsset } from "@/lib/landing-asset";
+import { landingAsset } from "@/lib/public-asset";
 
 const KEY = Symbol.for("apparule.mock-live-scale-store");
 

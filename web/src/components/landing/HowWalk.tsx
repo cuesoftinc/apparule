@@ -16,7 +16,7 @@ import { motionMode } from "./motion/env";
 import { stableViewportHeight } from "./motion/viewport";
 import { scrollLag, subscribeScroll } from "./motion/scroll-loop";
 import "./motion/how-walk.css";
-import { landingAsset } from "@/lib/landing-asset";
+import { landingAsset } from "@/lib/public-asset";
 
 // How It Works, pinned (the Apple-style walk-through): the stage holds for
 // five steps while the scroll plays them one after another, each with its real

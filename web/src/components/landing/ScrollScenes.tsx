@@ -11,7 +11,7 @@ import { registerSurface, type SurfaceStatus } from "./scenes/sceneManager";
 import { OBJECTS } from "./landing-objects";
 import { Reveal } from "./motion/Reveal";
 import { SplitWords } from "./motion/SplitWords";
-import { landingAsset } from "@/lib/landing-asset";
+import { landingAsset } from "@/lib/public-asset";
 
 // No card and no frame: under 1024 the render fills the stage's width above the text; from 1024 it fills its
 // half of the screen to the edge, top to bottom, with the text on the other half and the section's padding on the text side only.

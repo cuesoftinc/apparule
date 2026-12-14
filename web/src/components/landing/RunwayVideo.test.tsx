@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { formatClock, RunwayVideo } from "./RunwayVideo";
-import { landingAsset } from "@/lib/landing-asset";
+import { landingAsset } from "@/lib/public-asset";
 
 // jsdom has no media pipeline: a small fake plays, pauses and seeks.
 const clock = new WeakMap<HTMLMediaElement, number>();

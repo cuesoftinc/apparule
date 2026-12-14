@@ -12,7 +12,7 @@ import { vaultRepo } from "@/models/repositories/vault-repo";
 import { BodyLookPicker } from "./BodyLookPicker";
 import { BodyViewer, type BodyView } from "./BodyViewer";
 import { useT } from "@/i18n/I18nProvider";
-import { landingAsset } from "@/lib/landing-asset";
+import { landingAsset } from "@/lib/public-asset";
 
 export const BODY_HDRI_URL = landingAsset("/landing/models/studio.hdr");
 

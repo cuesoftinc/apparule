@@ -21,7 +21,7 @@ import { claimGl, dropGl, type GlHolder } from "../gl-slot";
 import { whenScrollQuiet } from "./quiet";
 import { STILL_LAYOUT } from "../motion/env";
 import { freshImport } from "@/lib/fresh-import";
-import { landingAsset } from "@/lib/landing-asset";
+import { landingAsset } from "@/lib/public-asset";
 
 export type SurfaceStatus = "loading" | "ready" | "unavailable";
 

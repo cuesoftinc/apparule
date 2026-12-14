@@ -35,7 +35,7 @@ import type {
 import { MockApiError } from "./http";
 import { getModelsStore } from "./models-store";
 import { getStore } from "./store";
-import { landingAsset } from "@/lib/landing-asset";
+import { landingAsset, publicAsset } from "@/lib/public-asset";
 
 const KEY = Symbol.for("apparule.mock-live-store");
 const DAY = 86_400_000;
@@ -63,20 +63,42 @@ const HOSTS = {
     landingAsset("/landing/gele-portrait.w480.webp"),
     true,
   ),
-  ade: person("house.ade", "House of Adé", "/demo/outfit-w17.jpg", true),
-  kola: person("kola.studio", "Kola Studio", "/demo/outfit-w10.jpg", true),
+  ade: person(
+    "house.ade",
+    "House of Adé",
+    publicAsset("/demo/outfit-w17.jpg"),
+    true,
+  ),
+  kola: person(
+    "kola.studio",
+    "Kola Studio",
+    publicAsset("/demo/outfit-w10.jpg"),
+    true,
+  ),
 };
 
 const GUESTS: AccountRef[] = [
-  person("chidi.okafor", "Chidi Okafor", "/reels/avatar-chinedu.ok.jpg"),
+  person(
+    "chidi.okafor",
+    "Chidi Okafor",
+    publicAsset("/reels/avatar-chinedu.ok.jpg"),
+  ),
   person(
     "nneka.obi",
     "Nneka Obi",
     landingAsset("/landing/designer-red-gele.w480.webp"),
     true,
   ),
-  person("tunde.bello", "Tunde Bello", "/reels/avatar-iyabo.asooke.jpg"),
-  person("amaka.eze", "Amaka Eze", "/reels/avatar-atelier.ifeoma.jpg"),
+  person(
+    "tunde.bello",
+    "Tunde Bello",
+    publicAsset("/reels/avatar-iyabo.asooke.jpg"),
+  ),
+  person(
+    "amaka.eze",
+    "Amaka Eze",
+    publicAsset("/reels/avatar-atelier.ifeoma.jpg"),
+  ),
   person(
     "zainab.musa",
     "Zainab Musa",
@@ -88,8 +110,17 @@ const GUESTS: AccountRef[] = [
     "Folake Adeyemi",
     landingAsset("/landing/market-iro-buba.w480.webp"),
   ),
-  person("emeka.eze", "Emeka Eze", "/reels/avatar-aisha.garba.atelier.jpg"),
-  person("ife.adewale", "Ife Adewale", "/reels/avatar-kemi.asoebi.jpg", true),
+  person(
+    "emeka.eze",
+    "Emeka Eze",
+    publicAsset("/reels/avatar-aisha.garba.atelier.jpg"),
+  ),
+  person(
+    "ife.adewale",
+    "Ife Adewale",
+    publicAsset("/reels/avatar-kemi.asoebi.jpg"),
+    true,
+  ),
 ];
 
 /** Said Interested, so they list under that tab. */
@@ -99,8 +130,12 @@ const INTERESTED: AccountRef[] = [
     "Kemi Alabi",
     landingAsset("/landing/market-iro-buba.w480.webp"),
   ),
-  person("seun.ojo", "Seun Ojo", "/reels/avatar-chinedu.ok.jpg"),
-  person("ada.nwosu", "Ada Nwosu", "/reels/avatar-atelier.ifeoma.jpg"),
+  person("seun.ojo", "Seun Ojo", publicAsset("/reels/avatar-chinedu.ok.jpg")),
+  person(
+    "ada.nwosu",
+    "Ada Nwosu",
+    publicAsset("/reels/avatar-atelier.ifeoma.jpg"),
+  ),
   person(
     "bola.taiwo",
     "Bola Taiwo",
@@ -125,7 +160,7 @@ const GUEST_CITY: Record<string, string> = {
 
 const COVER = {
   suit: landingAsset("/landing/look-ankara-suit.w960.webp"),
-  agbada: "/demo/outfit-w17.jpg",
+  agbada: publicAsset("/demo/outfit-w17.jpg"),
   show: landingAsset("/landing/fashion-weeks/lagos-fashion-week.webp"),
   walk: landingAsset("/landing/look-red-carpet.w960.webp"),
   gele: landingAsset("/landing/designer-red-gele.w960.webp"),

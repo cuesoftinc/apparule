@@ -1,4 +1,5 @@
 // Ads fixtures for the component tests.
+import { publicAsset } from "@/lib/public-asset";
 import type {
   AdCampaign,
   AdEstimate,
@@ -20,7 +21,7 @@ export const fixtureCampaign: AdCampaign = {
   creative: {
     kind: "promoted_post",
     post_id: "post-1",
-    media_url: "/demo/outfit-w10.jpg",
+    media_url: publicAsset("/demo/outfit-w10.jpg"),
     headline: "Ankara suit",
     cta: "view_look",
   },
@@ -41,7 +42,7 @@ export const campaigns = (): AdCampaign[] => [
     name: "Aso Oke Agbada",
     creative: {
       ...fixtureCampaign.creative,
-      media_url: "/demo/outfit-w00.jpg",
+      media_url: publicAsset("/demo/outfit-w00.jpg"),
     },
   },
   {

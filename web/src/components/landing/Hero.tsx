@@ -8,7 +8,7 @@ import { HeroArt } from "./HeroArt";
 import { OBJECTS } from "./landing-objects";
 import { Reveal } from "./motion/Reveal";
 import { DesignerCard, FeedPost, LandingButton, Section } from "./parts";
-import { landingAsset } from "@/lib/landing-asset";
+import { landingAsset } from "@/lib/public-asset";
 
 /** The runway clip's own first frame (`make runway-poster`): the film's poster, fetched first. */
 const RUNWAY_POSTER = landingAsset("/landing/runway/hero-walk-first.avif");

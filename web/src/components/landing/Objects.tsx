@@ -5,7 +5,7 @@ import clsx from "clsx";
 import { Parallax } from "./motion/Parallax";
 import { Reveal } from "./motion/Reveal";
 import { OBJECT_FILES, type ObjectKind } from "./object-files";
-import { landingAsset } from "@/lib/landing-asset";
+import { landingAsset } from "@/lib/public-asset";
 
 // The clay tailoring objects that float on a bare section, each section with
 // its own (public/landing/objects): sculpted renders on transparent backgrounds,
