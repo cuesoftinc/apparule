@@ -272,7 +272,7 @@ environments_of() {
 # release job in Store and the only one reading a secret, and nothing allowed to continue on error.
 store_workflows=".github/workflows/mobile-android-store.yml .github/workflows/mobile-ios-store.yml"
 check_store_workflow() {
-  local file=$1 on_block triggers line job job_names='' wrong=0 environments secret_jobs checkouts gated
+  local file=$1 on_block triggers line job job_names='' wrong=0 environments env_readers checkouts gated
   store_problem() { bad=$((bad + 1)); echo "$file: $*"; }
   on_block=$(awk '/^on:/ { inside = 1; next } inside && /^[^[:space:]#]/ { exit } inside { print }' "$file")
   triggers=$(sed -nE 's/^  ([a-z_]+):.*/\1/p' <<<"$on_block" | sort -u | tr '\n' ' ')
@@ -294,8 +294,8 @@ check_store_workflow() {
   [ "$environments" -eq 1 ] && grep -qxF '    environment: Store' "$file" &&
     [ "$(awk '/^  [a-z][a-z0-9_-]*:$/ { job = $1 } /^    environment: Store$/ { print job }' "$file")" = "release:" ] ||
     store_problem "does not run the release job, and it alone, in the literal Store environment"
-  secret_jobs=$(awk '/^  [a-z][a-z0-9_-]*:$/ { job = $1 } /secrets\./ { print job }' "$file" | sort -u | tr '\n' ' ')
-  [ -z "$secret_jobs" ] || [ "$secret_jobs" = "release: " ] || store_problem "reads a secret outside the release job: ${secret_jobs% }"
+  env_readers=$(awk '/^  [a-z][a-z0-9_-]*:$/ { job = $NF } /secrets\./ { print job }' "$file" | sort -u | tr '\n' ' ')
+  [ -z "$env_readers" ] || [ "$env_readers" = "release: " ] || store_problem "reads a secret outside the release job: ${env_readers% }"
   # shellcheck disable=SC2016 # literal text the workflow must hold
   { grep -qF '.github/scripts/assert-production-release.sh "$RELEASE_TAG"' "$file" && grep -qF '.github/scripts/release-changes.sh "$RELEASE_TAG" ' "$file"; } ||
     store_problem "the changes job does not gate the release tag and compare it with the last release"
