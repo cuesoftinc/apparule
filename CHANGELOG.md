@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The app draws its first screen without waiting for Datadog or the Low Power Mode check to start.
+
 ## [1.2.14] - 2026-12-14
 
 ### Fixed
