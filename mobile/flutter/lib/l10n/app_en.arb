@@ -4202,6 +4202,10 @@
     "placeholders": {"title": {"type": "String"}}
   },
   "liveTicketGet": "Get Ticket",
+  "liveTicketHoldersBody": "{title} is open to ticket holders.",
+  "@liveTicketHoldersBody": {
+    "placeholders": {"title": {"type": "String"}}
+  },
   "liveLoadBusy": "A busy room: chat is slower",
   "liveLoadFollowers": "A full room: only followers and ticket holders can chat",
   "liveLoadClosed": "A very full room: chat is closed, the show keeps playing",
@@ -4497,6 +4501,7 @@
   "ticketFailedTitle": "Payment not received",
   "ticketFailedBody": "We have not received your payment yet. Try again.",
   "ticketSoldOutBody": "Not enough tickets are left. Pick fewer.",
+  "ticketNotSoldInApp": "Tickets for this event aren’t sold in the iOS app.",
   "ticketMineTitle": "My Tickets",
   "ticketMineEmptyTitle": "No tickets yet",
   "ticketMineEmptyBody": "Tickets you buy show here with their codes.",

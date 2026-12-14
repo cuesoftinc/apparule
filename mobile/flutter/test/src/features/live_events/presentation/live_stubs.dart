@@ -55,6 +55,8 @@ Event event(
   String country = '',
   bool guestListVisible = false,
   bool canSeeGuestList = false,
+  bool online = false,
+  LiveAccess? liveAccess,
 }) => Event(
   id: id,
   title: 'Night Market $id',
@@ -78,6 +80,8 @@ Event event(
   country: country,
   guestListVisible: guestListVisible,
   canSeeGuestList: canSeeGuestList,
+  online: online,
+  liveAccess: liveAccess,
 );
 
 FashionWeek week(String id, {String country = 'Nigeria'}) => FashionWeek(

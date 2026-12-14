@@ -26,6 +26,7 @@ import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/viewer_count_chip.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/feed/presentation/social_sheets.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/data/live_scale_repository.dart';
@@ -313,21 +314,44 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
     final l10n = context.l10n;
     final error = _error;
     if (error is LiveTicketRequired) {
+      // The wall sells the stream itself, so its ticket reads as an online
+      // one: where this app sells no paid online ticket (iOS) it offers no
+      // way to get one unless the event has a free tier, and an unread event
+      // counts as paid.
+      final eventId = error.eventId;
+      final sells =
+          canBuyOnlineEventTickets ||
+          sellsEventTicket(
+            online: true,
+            priceMinor: eventId == null
+                ? 1
+                : ref
+                          .watch(eventDetailProvider(eventId))
+                          .value
+                          ?.ticketing
+                          ?.fromMinor ??
+                      1,
+          );
       return LivePage(
         title: l10n.liveViewerTitle,
         body: Column(
           children: <Widget>[
             Expanded(
-              child: LiveStateView.noAccess(
-                title: l10n.liveTicketTitle,
-                body: l10n.liveTicketBody(error.title),
-                actionLabel: l10n.liveTicketGet,
-                onAction: () => unawaited(
-                  error.eventId == null
-                      ? const EventsRoute().push<void>(context)
-                      : EventRoute(id: error.eventId!).push<void>(context),
-                ),
-              ),
+              child: sells
+                  ? LiveStateView.noAccess(
+                      title: l10n.liveTicketTitle,
+                      body: l10n.liveTicketBody(error.title),
+                      actionLabel: l10n.liveTicketGet,
+                      onAction: () => unawaited(
+                        eventId == null
+                            ? const EventsRoute().push<void>(context)
+                            : EventRoute(id: eventId).push<void>(context),
+                      ),
+                    )
+                  : LiveStateView.noAccess(
+                      title: l10n.liveTicketTitle,
+                      body: l10n.liveTicketHoldersBody(error.title),
+                    ),
             ),
             PressAccessPanel(
               streamId: widget.id,

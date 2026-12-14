@@ -632,6 +632,29 @@ class _TicketBlock extends StatelessWidget {
     final colors = context.appColors;
     final type = context.appType;
     final ticketing = event.ticketing!;
+    // Every tier is paid (the cheapest is), and this app sells no paid ticket
+    // that opens a stream (an online event, or a ticket-only stream) here: one
+    // neutral line, no price, no button.
+    if (!sellsEventTicket(
+      online: event.online,
+      priceMinor: ticketing.fromMinor,
+      ticketOnlyStream: event.ticketOnlyStream,
+    )) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpaceTokens.s8,
+        children: <Widget>[
+          Text(
+            l10n.ticketTitle,
+            style: type.bodyStrong.copyWith(color: colors.textPrimary),
+          ),
+          Text(
+            l10n.ticketNotSoldInApp,
+            style: type.body.copyWith(color: colors.textSecondary),
+          ),
+        ],
+      );
+    }
     final soldOut = ticketing.soldOut;
     final price = ticketing.isFree
         ? l10n.ticketFree
