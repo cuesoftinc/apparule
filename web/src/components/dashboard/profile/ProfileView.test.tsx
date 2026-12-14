@@ -473,7 +473,7 @@ describe("tabs and states", () => {
     expect(screen.getByText("No Reels yet")).toBeInTheDocument();
   });
 
-  it("a Reel tile shows its views", async () => {
+  it("a Reel tile shows its views and opens that Reel", async () => {
     setup(
       designer("atelier.zainab"),
       {},
@@ -494,7 +494,7 @@ describe("tabs and states", () => {
     await userEvent.click(screen.getByRole("tab", { name: "Reels" }));
     expect(screen.getByTestId("views-chip")).toHaveTextContent("12.4k");
     await userEvent.click(screen.getByRole("button", { name: "Reel one" }));
-    expect(push).toHaveBeenCalledWith("/dashboard/reels");
+    expect(push).toHaveBeenCalledWith("/dashboard/reels?reel=r1");
   });
 
   it("a failed Reels tab keeps the header and retries just that tab", async () => {

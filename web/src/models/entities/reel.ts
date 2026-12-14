@@ -69,6 +69,8 @@ export interface Reel {
   sponsored?: ReelSponsored;
   /** The look's name on the Look Tag ("Ankara Suit"). */
   look_title?: string;
+  /** The look has a garment to try on. */
+  try_on_ready?: boolean;
   created_at: string;
 }
 

@@ -34,8 +34,8 @@ Map<String, Object?> _card(
   'liked': false,
   'saved': false,
   'created_at': '2026-12-05T08:00:00Z',
-  if (kind == 'reel') 'duration_ms': 5000,
-  if (kind == 'reel')
+  if (kind != 'image') 'duration_ms': 5000,
+  if (kind != 'image')
     'playback': {
       'state': 'ready',
       'poster_url': 'https://cdn.example.com/$id-poster.jpg',
@@ -63,6 +63,7 @@ void main() {
               'others': 1,
             },
           ),
+          _card('rp1', kind: 'replay'),
         ],
         'next_cursor': null,
       }),
@@ -72,6 +73,9 @@ void main() {
     expect((items[0] as FeedPostItem).post.id, 'p1');
     expect(items[1], isA<FeedReelItem>());
     expect((items[1] as FeedReelItem).repostedBy, 'Noor Modest');
+    // A live replay is a Reel too: it plays, never draws as an empty post.
+    expect(items[2], isA<FeedReelItem>());
+    expect((items[2] as FeedReelItem).reel.id, 'rp1');
     expect(rig.requests.single.options.queryParameters['tab'], 'following');
   });
 

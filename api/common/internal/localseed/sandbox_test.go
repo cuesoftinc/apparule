@@ -98,7 +98,6 @@ func TestSandboxFromEnvRefusesAnythingElse(t *testing.T) {
 		"inside ci":                 func(m map[string]string) { m["CI"] = "true" },
 		"inside github actions":     func(m map[string]string) { m["GITHUB_ACTIONS"] = "true" },
 		"detect accounts":           func(m map[string]string) { m["SEED_DETECT_ACCOUNTS"] = "1" },
-		"reels":                     func(m map[string]string) { m["SEED_REELS_DIR"] = "dev/seed/reels" },
 		"unknown action":            func(m map[string]string) { m["SEED_ACTION"] = "wipe" },
 		"unknown mode":              func(m map[string]string) { m["SEED_MODE"] = "yes" },
 		"write without confirm":     func(m map[string]string) { m["SEED_MODE"] = "write" },
@@ -436,21 +435,74 @@ func TestSandboxLoadIsInertAndKeepsRealPeopleUntouched(t *testing.T) {
 	}
 }
 
-func TestSandboxRefusesDetectionAndReels(t *testing.T) {
+func TestSandboxRefusesDetection(t *testing.T) {
 	db := testDB(t)
 	spec, _ := Load()
-	for name, mutate := range map[string]func(*Options){
-		"detect": func(o *Options) { o.DetectAccounts = true },
-		"reels":  func(o *Options) { o.ReelsDir = "dev/seed/reels" },
-	} {
-		o := sandboxOptions(writeImages(t, spec))
-		mutate(&o)
-		if _, err := Run(context.Background(), db, newStore(), o); err == nil {
-			t.Fatalf("%s: a sandbox load ran", name)
-		}
+	o := sandboxOptions(writeImages(t, spec))
+	o.DetectAccounts = true
+	if _, err := Run(context.Background(), db, newStore(), o); err == nil {
+		t.Fatal("a detecting sandbox load ran")
 	}
 	if n := count(t, db, `SELECT count(*) FROM account`); n != 0 {
-		t.Fatalf("%d accounts after refused runs", n)
+		t.Fatalf("%d accounts after a refused run", n)
+	}
+}
+
+// The sandbox gets Reels so its feeds are not empty, but only from the
+// owner-generated clips: stock footage has no releases and stays local.
+func TestSandboxLoadsOnlyGeneratedReels(t *testing.T) {
+	db := testDB(t)
+	ctx := context.Background()
+	store := newStore()
+	spec, _ := Load()
+	keys, want := []string{}, map[string]bool{}
+	for _, v := range spec.Reels {
+		keys = append(keys, v.Key)
+		if sandboxClip(v.Key) {
+			want[reelPostID(v.Key)] = true
+		}
+	}
+	if len(want) == 0 || len(want) == len(keys) {
+		t.Fatalf("%d of %d seed Reels are generated: the test proves nothing", len(want), len(keys))
+	}
+	o := sandboxOptions(writeImages(t, spec))
+	o.ReelsDir = reelsDir(t, keys...)
+	if _, err := Run(ctx, db, store, o); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	if err := db.AsSystem(ctx, func(tx pgx.Tx) (err error) {
+		got, err = textColumn(&run{ctx: ctx}, tx, `SELECT id::text FROM post WHERE kind IN ('reel', 'replay') AND playback_state = 'ready'`)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != len(want) {
+		t.Fatalf("%d ready Reels on the sandbox, want the %d generated ones", len(got), len(want))
+	}
+	for _, id := range got {
+		if !want[id] {
+			t.Fatalf("Reel %s is stock footage on the sandbox", id)
+		}
+	}
+	for k := range store.objects {
+		if strings.Contains(k, "/video/") && !want[strings.Split(strings.SplitN(k, "/video/", 2)[1], "/")[0]] {
+			t.Fatalf("object %s is stock footage on the sandbox", k)
+		}
+		if strings.HasSuffix(k, ".mp4") {
+			t.Fatalf("object %s is a video story or source on the sandbox", k)
+		}
+	}
+	if n := count(t, db, `SELECT count(*) FROM outbox`); n != 0 {
+		t.Fatalf("%d outbox rows: a seeded Reel queued work", n)
+	}
+	if _, err := Remove(ctx, db, store, RemoveOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	for k := range store.objects {
+		if strings.Contains(k, "/video/") {
+			t.Fatalf("object %s outlived the removal", k)
+		}
 	}
 }
 

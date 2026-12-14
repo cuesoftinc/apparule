@@ -5,6 +5,7 @@ import { env } from "@/config/env";
 import { ApiError, apiFetch, type Page } from "@/lib/api";
 import type { PostAudience, TagVocabulary } from "@/lib/post-tags";
 import type { Comment, Post } from "../entities/post";
+import { asPost, type PostOrReel } from "./post-or-reel";
 import {
   pollUntil,
   throughColdStart,
@@ -75,8 +76,9 @@ export const postsRepo = {
       method: "POST",
     }),
 
-  /** GET /api/v1/posts/{id} — public permalink /p/{id}. */
-  get: (id: string) => apiFetch<Post>(`/v1/posts/${id}`),
+  /** GET /api/v1/posts/{id} — public permalink /p/{id}; a Reel answers as a video Post. */
+  get: async (id: string): Promise<Post> =>
+    asPost(await apiFetch<PostOrReel>(`/v1/posts/${id}`)),
 
   /**
    * Composer image upload. TEST_MODE: POST /media (the mock's object-storage

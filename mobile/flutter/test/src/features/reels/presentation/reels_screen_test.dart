@@ -1,3 +1,6 @@
+import 'dart:async' show Completer;
+
+import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/ui/reel_player_skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/features/ads/data/ads_repository_fake.dart';
@@ -6,6 +9,7 @@ import 'package:apparule/src/features/profile/presentation/notifications_view_mo
     show viewerFollowingSetProvider;
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/data/reel_repository_fake.dart';
+import 'package:apparule/src/features/reels/domain/reel.dart';
 import 'package:apparule/src/features/reels/presentation/reels_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,17 +21,34 @@ Future<void> _pump(
   WidgetTester tester,
   ReelRepository repository, {
   List<Override> overrides = const <Override>[],
+  String? initialReelId,
 }) async {
   tester.view.physicalSize = const Size(393, 852);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpApp(
-    const ReelsScreen(),
+    ReelsScreen(
+      initialReelId: initialReelId,
+      standalone: initialReelId != null,
+    ),
     reelRepository: repository,
     overrides: overrides,
   );
   // The track repeats, so never settle.
   await tester.pump(const Duration(milliseconds: 400));
+}
+
+/// The sample Reels with a feed that answers [page]: empty, or failing.
+class _FeedOf extends ReelRepositoryFake {
+  _FeedOf(this.page);
+
+  final Future<PagedPage<Reel>> Function() page;
+
+  @override
+  Future<PagedPage<Reel>> reelsPage({
+    bool following = false,
+    String? cursor,
+  }) => page();
 }
 
 /// The `/me` account [username]: a designer, aged 18 and over unless
@@ -245,4 +266,27 @@ void main() {
     expect(find.text('Follow designers to see their Reels'), findsOneWidget);
     expect(find.text('Find Designers'), findsOneWidget);
   });
+
+  // A shared link or a tapped tile names a Reel: it plays first whatever the
+  // feed answers (the web showed "No Reels yet" over a shared Reel).
+  for (final (name, page) in <(String, Future<PagedPage<Reel>> Function())>[
+    ('empty', () async => const PagedPage<Reel>(<Reel>[])),
+    ('failing', () async => throw StateError('Reels unavailable')),
+    ('still loading', () => Completer<PagedPage<Reel>>().future),
+  ]) {
+    testWidgets('the named Reel leads over an $name feed', (tester) async {
+      final named = (await ReelRepositoryFake().reelsPage()).items.last;
+      await _pump(
+        tester,
+        _FeedOf(page),
+        overrides: <Override>[follows(const <String>{})],
+        initialReelId: named.id,
+      );
+
+      expect(find.text(named.displayName), findsWidgets);
+      expect(find.text('Couldn’t load Reels'), findsNothing);
+      expect(find.text('Follow designers to see their Reels'), findsNothing);
+      expect(find.byType(ReelPlayerSkeleton), findsNothing);
+    });
+  }
 }

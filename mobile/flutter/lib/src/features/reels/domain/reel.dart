@@ -58,7 +58,10 @@ class Reel {
   /// The post's 3D garment is ready, so the Try On pill shows on the Reel.
   final bool tryOnReady;
 
-  Duration get duration => Duration(milliseconds: durationMs);
+  /// The clock of the player; a payload with no length (a look opened as a
+  /// Reel) runs the longest Reel, since a zero clock cannot repeat.
+  Duration get duration =>
+      Duration(milliseconds: durationMs > 0 ? durationMs : 20000);
 
   Reel copyWith({
     bool? liked,

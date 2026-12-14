@@ -26,6 +26,8 @@ import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/story_ring.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/whole_picture.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
+import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/presentation/comments_screen.dart';
 import 'package:apparule/src/features/feed/presentation/engagement_actions.dart';
@@ -35,6 +37,7 @@ import 'package:apparule/src/features/feed/presentation/post_detail_view_model.d
 import 'package:apparule/src/features/feed/presentation/post_feed_card.dart';
 import 'package:apparule/src/features/measurements/presentation/measure_when_needed.dart';
 import 'package:apparule/src/features/profile/presentation/viewer_composer_avatar.dart';
+import 'package:apparule/src/features/reels/presentation/reels_screen.dart';
 import 'package:apparule/src/features/reviews/domain/review.dart';
 import 'package:apparule/src/features/reviews/presentation/review_sheets.dart';
 import 'package:apparule/src/routing/leave_screen.dart';
@@ -74,6 +77,17 @@ class PostDetailScreen extends ConsumerWidget {
     final state = ref.watch(postDetailViewModelProvider(postId));
     final ios = AppPlatform.resolve(context).isIos;
     final colors = context.appColors;
+
+    // `/post/{id}` names a Reel or a replay too (a `/p/` link, a like or a
+    // comment on one, a shared Reel): it plays in the Reels player, never as
+    // an empty post. A pane keeps the card, whose tap opens the player.
+    if (!embedded && (state.value?.reel ?? false)) {
+      return CapabilityGate(
+        capability: Capability.reels,
+        surface: CapabilitySurface.tab,
+        child: ReelsScreen(initialReelId: postId, standalone: true),
+      );
+    }
 
     // Figma: the Error and No Access cards start 162 dp (iOS) or 220 dp
     // (Android) below the header.

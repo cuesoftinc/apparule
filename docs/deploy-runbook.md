@@ -693,6 +693,10 @@ step 4 has applied every migration and the seed photographs are in `dev/seed/ima
    an order, a conversation, a comment or a report on them. The review account has orders with seed accounts, so remove
    with `REVIEW_SIGNIN_EMAIL` set, or the removal refuses. Both are safe to rerun.
 
+Reels: with the clips in `SEED_REELS_DIR` (`make seed-reels`), the load posts only the owner-generated clips
+(`origin: generated` in `api/common/internal/localseed/reel_sources.json`) with their ladders; the stock clips stay on the
+local stack, and no video story is written. For You never lists the viewer's own Reels, so check the feeds as a second account.
+
 The store review account ([flows/auth.md](flows/auth.md#store-review-sign-in)): with `REVIEW_SIGNIN_EMAIL` in Doppler
 `apparule/stg`, the same load makes the one account App Review and Play review sign in with, `apparule.guest`
 ("Apparule Guest", a name and bio that do not say what it is for), marked `account.review_account`. Store review needs

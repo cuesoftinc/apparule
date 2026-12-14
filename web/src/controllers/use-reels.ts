@@ -35,7 +35,12 @@ export interface ReelNotice {
 
 export interface UseReelsOptions {
   onNotice?: (notice: ReelNotice) => void;
+  /** The Reel a tap or a link named: it leads the For You list (mobile parity). */
+  leadId?: string | null;
 }
+
+/** The named Reel's read: pending, the Reel, or none (gone or not a Reel). */
+type Lead = { id: string; reel: Reel | null; pending: boolean };
 
 interface ListState {
   reels: Reel[];
@@ -75,14 +80,29 @@ function seedReels(reels: Reel[]) {
 }
 
 export function useReels(tab: ReelsTab, options: UseReelsOptions = {}) {
+  const leadId = options.leadId ?? null;
   const [stored, setList] = useState<ListState>(INITIAL);
+  const [lead, setLead] = useState<Lead | null>(() =>
+    leadId ? { id: leadId, reel: null, pending: true } : null,
+  );
   const engagement = useStoreItems(engagementStore);
   const followed = useStoreItems(followStore);
   const hidden = useStoreItems(hiddenStore);
+  // The named Reel leads For You, even when the list is empty or failed; one
+  // that cannot be read leaves the list as it is.
+  const leading = tab === "reels" ? lead : null;
   const list = useMemo<ListState>(
     () => ({
       ...stored,
-      reels: stored.reels
+      loading: stored.loading || leading?.pending === true,
+      error: stored.error && !leading?.reel,
+      reels: (leading?.reel
+        ? [
+            leading.reel,
+            ...stored.reels.filter((r) => r.id !== leading.reel?.id),
+          ]
+        : stored.reels
+      )
         .filter((r) => hidden.get(r.id)?.hidden !== true)
         .map((r) => {
           const shown = withEngagement(r, engagement);
@@ -104,7 +124,7 @@ export function useReels(tab: ReelsTab, options: UseReelsOptions = {}) {
               };
         }),
     }),
-    [stored, engagement, followed, hidden],
+    [stored, leading, engagement, followed, hidden],
   );
   const [indexState, setIndexState] = useState(0);
   // A hidden Reel leaves the list and the next one slides into its place; the last one steps back.
@@ -164,6 +184,24 @@ export function useReels(tab: ReelsTab, options: UseReelsOptions = {}) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (!leadId) return;
+    let live = true;
+    reelsRepo.get(leadId).then(
+      (reel) => {
+        if (!live) return;
+        if (reel) seedReels([reel]);
+        setLead({ id: leadId, reel, pending: false });
+      },
+      () => {
+        if (live) setLead({ id: leadId, reel: null, pending: false });
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [leadId]);
 
   useEffect(() => {
     const flush = () => flushViews();
@@ -232,6 +270,7 @@ export function useReels(tab: ReelsTab, options: UseReelsOptions = {}) {
       ...s,
       reels: s.reels.map((r) => (r.id === id ? fn(r) : r)),
     }));
+    setLead((l) => (l?.reel?.id === id ? { ...l, reel: fn(l.reel) } : l));
   }, []);
 
   const fail = useCallback((kind: ReelActionKind, retry: () => void) => {

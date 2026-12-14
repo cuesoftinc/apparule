@@ -1,5 +1,5 @@
 {
- "local_use": "LOCAL SEED ONLY, NEVER SHIPPED: no model or property releases; the footage feeds make seed-local on the compose stack and is never uploaded to staging or production, bundled in an app or used in marketing.",
+ "local_use": "LOCAL SEED ONLY, NEVER SHIPPED: the stock clips have no model or property releases; they feed make seed-local on the compose stack and are never uploaded to staging or production, bundled in an app or used in marketing. Only the clips with origin generated (owner-generated, no third-party footage) also load on the sandbox (make seed-sandbox; localseed.sandboxClip).",
  "note": "Stock clips for make seed-reels-fetch, from Mixkit (Pexels clips are allowed by the same rule). Each clip is under the Mixkit Stock Video Free License (commercial and non-commercial use, no attribution required, https://mixkit.co/license/#videoFree); its page was opened and the licence read on the date in checked, and the file downloaded on the date in downloaded. start_s, length_s (20 s cap, ruling C64) and crop_x place the 9:16 cut.",
  "clips": [
   {

@@ -51,7 +51,7 @@ class FeedRepositoryApi implements FeedRepository {
 /// One feed card as the domain item: a post, a Reel, or a sponsored card
 /// wrapping either.
 FeedItem feedItemFromJson(Map<String, dynamic> json) {
-  final isReel = json['kind'] == 'reel';
+  final isReel = isReelJson(json);
   final sponsored = mapOf(json['sponsored']);
   if (sponsored.isNotEmpty) {
     final advertiser = AccountRef.fromJson(mapOf(sponsored['advertiser']));
