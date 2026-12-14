@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   dateBlock,
   eventCardLine,
+  eventDayYear,
   eventPhase,
   eventPlace,
   eventRowLine,
@@ -65,6 +66,12 @@ describe("live-format", () => {
     const before = Date.parse("2026-12-12T10:00:00Z");
     expect(isOnNow(e, before)).toBe(false);
     expect(eventCardLine(e, before)).toBe("Landmark Centre · Sun 13 Dec, 9 AM");
+    // A ticket or an invite carries only the times: the same line.
+    const { starts_at, ends_at, timezone } = e;
+    expect(eventDayYear({ starts_at, ends_at, timezone }, day14)).toBe(
+      "On now · until Sat 26 Dec",
+    );
+    expect(eventDayYear(e, before)).toBe("Sun 13 Dec 2026");
   });
 
   it("writes a week's range", () => {

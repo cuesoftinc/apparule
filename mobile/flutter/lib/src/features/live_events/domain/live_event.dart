@@ -456,6 +456,7 @@ class EventSummary {
     required this.id,
     required this.title,
     required this.startsAt,
+    this.endsAt,
     this.coverAsset = '',
     this.venue = '',
     this.city = '',
@@ -465,6 +466,9 @@ class EventSummary {
   final String id;
   final String title;
   final DateTime startsAt;
+
+  /// When it ends; null from a server that did not say.
+  final DateTime? endsAt;
   final String coverAsset;
   final String venue;
   final String city;

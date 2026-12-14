@@ -1701,6 +1701,7 @@ export class LiveStore {
         id: e.id,
         title: e.title,
         starts_at: e.starts_at,
+        ends_at: e.ends_at,
         timezone: e.timezone,
         cover_url: e.cover_url,
         host: e.host,

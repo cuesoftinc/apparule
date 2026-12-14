@@ -10,7 +10,7 @@ import { useAuth } from "@/auth/AuthContext";
 import { SkeletonBlock } from "@/components/ui/Skeleton";
 import { TILE_ASPECT } from "@/components/ui/tile-shape";
 import { useMyInvites } from "@/controllers/use-invites";
-import { formatDayYear } from "./live-format";
+import { eventDayYear } from "./live-format";
 import { LIVE_PHONE_COLUMN, LiveState } from "./live-page";
 import { TileGrid } from "./live-parts";
 import { EventTile, PillButton } from "./organiser-parts";
@@ -133,10 +133,7 @@ export function InviteInboxScreen() {
                       event={invite.event}
                       line={[
                         invite.event.host?.display_name,
-                        formatDayYear(
-                          invite.event.starts_at,
-                          invite.event.timezone,
-                        ),
+                        eventDayYear(invite.event),
                       ]
                         .filter(Boolean)
                         .join(" · ")}

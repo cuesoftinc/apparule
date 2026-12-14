@@ -36,6 +36,21 @@ void main() {
     );
   });
 
+  test('a ticket or invite of a running event reads "On now · until"', () {
+    final carnival = EventSummary(
+      id: 'e1',
+      title: 'Edo Carnival',
+      startsAt: DateTime(2026, 12, 13, 10),
+      endsAt: DateTime(2026, 12, 26, 22),
+      venue: 'Ring Road',
+      city: 'Benin City',
+    );
+    expect(
+      eventSummaryMeta(_en, carnival, now: DateTime(2026, 12, 14, 12)),
+      'Ring Road, Benin City · On now · until Sat 26 Dec',
+    );
+  });
+
   testWidgets('no host name means no "Hosted by" line', (tester) async {
     await pumpComponent(
       tester,

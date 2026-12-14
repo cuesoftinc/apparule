@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Missing pages are kept out of search results, and signed-out visitors no longer trigger a failed request on shared posts.
 - The landing page sends phones smaller pictures.
 - Cancelled-event and invite banners no longer name a host when a staff-published event has none.
+- Tickets and event invites say "On now" with the end date for a running event, not its past start date.
 
 ## [1.2.14] - 2026-12-14
 

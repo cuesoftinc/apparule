@@ -179,6 +179,7 @@ EventSummary eventSummaryFromJson(Map<String, dynamic> json) {
     id: json['id'] as String,
     title: json['title'] as String? ?? '',
     startsAt: timeOf(json['starts_at']),
+    endsAt: json['ends_at'] == null ? null : timeOf(json['ends_at']),
     coverAsset: json['cover_url'] as String? ?? '',
     venue: venue['name'] as String? ?? '',
     city: venue['city'] as String? ?? '',

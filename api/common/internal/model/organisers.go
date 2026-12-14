@@ -64,9 +64,11 @@ type TicketVerified struct {
 }
 
 type EventSummary struct {
-	ID       string     `json:"id"`
-	Title    string     `json:"title"`
-	StartsAt time.Time  `json:"starts_at"`
+	ID       string    `json:"id"`
+	Title    string    `json:"title"`
+	StartsAt time.Time `json:"starts_at"`
+	// EndsAt lets a list say an event that has started and not ended is on now.
+	EndsAt   time.Time  `json:"ends_at"`
 	CoverURL *string    `json:"cover_url"`
 	Host     *PersonRef `json:"host,omitempty"`
 	CoverKey *string    `json:"-"`

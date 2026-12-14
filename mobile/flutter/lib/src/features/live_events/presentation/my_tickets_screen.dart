@@ -72,9 +72,7 @@ class TicketRow extends StatelessWidget {
       title: event.title,
       month: liveMonth(event.startsAt),
       day: '${event.startsAt.day}',
-      meta:
-          '${event.place.isEmpty ? '' : '${event.place} · '}'
-          '${liveDay(event.startsAt)}',
+      meta: eventSummaryMeta(context.l10n, event),
       goingLabel: context.l10n.ticketCode(ticket.ticket.code),
       cover: livePicture(event.coverAsset, width: ImageWidth.card),
       onPressed: () => unawaited(EventRoute(id: event.id).push<void>(context)),

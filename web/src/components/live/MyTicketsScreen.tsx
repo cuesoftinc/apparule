@@ -13,7 +13,7 @@ import { SkeletonBlock } from "@/components/ui/Skeleton";
 import { TILE_ASPECT } from "@/components/ui/tile-shape";
 import { useMyTickets } from "@/controllers/use-tickets";
 import { copyText } from "@/lib/copy-text";
-import { formatDayYear } from "./live-format";
+import { eventDayYear } from "./live-format";
 import { LIVE_PHONE_COLUMN } from "./live-page";
 import { TileGrid } from "./live-parts";
 import { EventTile, PillButton } from "./organiser-parts";
@@ -101,7 +101,7 @@ export function MyTicketsScreen() {
                   <article data-testid="my-ticket" className="min-w-0">
                     <EventTile
                       event={event}
-                      line={formatDayYear(event.starts_at, event.timezone)}
+                      line={eventDayYear(event)}
                       href={`${HOME}/${event.id}`}
                     />
                     <div className="mt-2 flex h-8 items-center justify-between gap-2 px-0.5">

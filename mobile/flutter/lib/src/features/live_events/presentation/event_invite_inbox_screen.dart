@@ -88,7 +88,7 @@ class InviteCard extends ConsumerWidget {
           title: event.title,
           month: liveMonth(event.startsAt),
           day: '${event.startsAt.day}',
-          meta: eventSummaryMeta(event),
+          meta: eventSummaryMeta(l10n, event),
           goingLabel: switch (event.host?.displayName) {
             final name? when name.isNotEmpty => l10n.inviteFrom(name),
             _ => null,
@@ -135,10 +135,4 @@ class InviteCard extends ConsumerWidget {
     });
     if (done && accept && context.mounted) showAppToast(context, joined);
   }
-}
-
-/// `Landmark Centre, Lagos · Sat 12 Dec`.
-String eventSummaryMeta(EventSummary event) {
-  final day = liveDay(event.startsAt);
-  return event.place.isEmpty ? day : '${event.place} · $day';
 }

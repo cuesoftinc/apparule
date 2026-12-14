@@ -372,6 +372,7 @@ const myInvite = (id: string, title: string): MyEventInvite => ({
     id: `evt-${id}`,
     title,
     starts_at: "2099-12-05T18:00:00Z",
+    ends_at: "2099-12-05T21:00:00Z",
     timezone: "Africa/Lagos",
     cover_url: null,
     host: zainab,

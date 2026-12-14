@@ -77,16 +77,26 @@ export function formatStamp(iso: string): string {
   return `${formatDay(iso)} · ${formatClock(iso)}`;
 }
 
+/** An event's times, as the event itself, a ticket or an invite carries them. */
+type EventTimes = Pick<EventItem, "starts_at" | "ends_at" | "timezone">;
+
 /** An event that has started and not ended: it is on now. */
-export function isOnNow(event: EventItem, now = Date.now()): boolean {
+export function isOnNow(event: EventTimes, now = Date.now()): boolean {
   return Date.parse(event.starts_at) <= now && now < Date.parse(event.ends_at);
 }
 
 /** "On now · until Sat 26 Dec" (what an event on now shows in place of its start). */
-export function onNowUntil(event: EventItem): string {
+export function onNowUntil(event: EventTimes): string {
   return tNow("On now · until {date}", {
     date: formatDay(event.ends_at, event.timezone),
   });
+}
+
+/** "Sat 5 Dec 2099", or "On now · until Sat 26 Dec" (a ticket's or an invite's line). */
+export function eventDayYear(event: EventTimes, now = Date.now()): string {
+  return isOnNow(event, now)
+    ? onNowUntil(event)
+    : formatDayYear(event.starts_at, event.timezone);
 }
 
 /** "Landmark Centre · Sat 5 Dec, 7 PM", or "Landmark Centre · On now · until Sat 26 Dec" (the event card's line). */

@@ -267,6 +267,17 @@ String eventRowMeta(AppLocalizations l10n, Event event, {DateTime? now}) {
   return place.isEmpty ? day : '$place · $day';
 }
 
+/// `Landmark Centre, Lagos · Sat 12 Dec`, or `… · On now · until Sat 26 Dec`
+/// while the event is running (as a ticket or an invite names it).
+String eventSummaryMeta(
+  AppLocalizations l10n,
+  EventSummary event, {
+  DateTime? now,
+}) {
+  final day = eventWhenAt(l10n, event.startsAt, event.endsAt, now: now);
+  return event.place.isEmpty ? day : '${event.place} · $day';
+}
+
 /// When an event is: its start day, or `On now · until Sat 26 Dec` while a
 /// multi-day event is running (its start date alone reads as past).
 String eventWhen(
@@ -274,16 +285,29 @@ String eventWhen(
   Event event, {
   DateTime? now,
   bool withTime = false,
+}) => eventWhenAt(
+  l10n,
+  event.startsAt,
+  event.endsAt,
+  now: now,
+  withTime: withTime,
+);
+
+/// [eventWhen] for an event known only by its times, as a ticket or an
+/// invite names it.
+String eventWhenAt(
+  AppLocalizations l10n,
+  DateTime startsAt,
+  DateTime? endsAt, {
+  DateTime? now,
+  bool withTime = false,
 }) {
   final at = now ?? DateTime.now();
-  final ends = event.endsAt;
-  if (ends != null && !at.isBefore(event.startsAt) && at.isBefore(ends)) {
-    return l10n.eventOnNowUntil(liveDay(ends));
+  if (endsAt != null && !at.isBefore(startsAt) && at.isBefore(endsAt)) {
+    return l10n.eventOnNowUntil(liveDay(endsAt));
   }
-  final day = liveDay(event.startsAt);
-  return withTime
-      ? '$day, ${liveTime(event.startsAt).replaceAll(':00', '')}'
-      : day;
+  final day = liveDay(startsAt);
+  return withTime ? '$day, ${liveTime(startsAt).replaceAll(':00', '')}' : day;
 }
 
 /// A week's page while it loads: the detail pane beside the Fashion Weeks
