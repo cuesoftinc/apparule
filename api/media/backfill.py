@@ -129,7 +129,7 @@ async def encode_ffmpeg(settings: Settings, clip: bytes) -> dict[str, tuple[byte
 
 
 async def encode_transcoder(settings: Settings, reel: Reel, clip: bytes, timeout: float) -> dict[str, tuple[bytes, str]]:
-    from transcode.gcp import GcsBlobs, RestTranscoderApi
+    from transcode.gcp import GcsBlobs, RestTranscoderApi, TemplateMissing
 
     api = RestTranscoderApi(settings.transcoder_project, settings.transcoder_location)
     blobs = GcsBlobs()
@@ -139,7 +139,11 @@ async def encode_transcoder(settings: Settings, reel: Reel, clip: bytes, timeout
     await blobs.put(raw, work + "source", prepared.clip, prepared.content_type or "video/mp4")
     # No job_id label: the media worker's Pub/Sub push ignores this job (gcp.py on_job), and this script waits for it.
     labels = {"post_id": reel.post, "backfill": LADDER_VERSION}
-    name = await api.create_job(template_for(settings, prepared), f"gs://{raw}/{work}source", f"gs://{hls}/{work}", labels)
+    # Unlike the worker, no fallback to the old templates: re-encoding onto the old ladder would gain nothing.
+    try:
+        name = await api.create_job(template_for(settings, prepared), f"gs://{raw}/{work}source", f"gs://{hls}/{work}", labels)
+    except TemplateMissing as exc:
+        raise SystemExit(f"{exc}: apply the r2 templates (cuesoft-iac fix/apparule/video-ladder) before the backfill") from exc
     log.info("transcoder job %s for %s", name, reel.post)
     started = time.monotonic()
     while True:

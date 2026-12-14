@@ -26,6 +26,14 @@ MASTER = "master.m3u8"
 _CODEC = re.compile(r"codec|unsupported|format|stream", re.IGNORECASE)
 
 
+class TemplateMissing(Exception):
+    """The Transcoder has no job template of this name (NOT_FOUND)."""
+
+    def __init__(self, template_id: str):
+        super().__init__(f"job template {template_id} not found")
+        self.template_id = template_id
+
+
 class TranscoderApi(Protocol):
     async def create_job(self, template_id: str, input_uri: str, output_uri: str, labels: dict[str, str]) -> str: ...
 
@@ -65,6 +73,8 @@ class RestTranscoderApi:
     async def create_job(self, template_id: str, input_uri: str, output_uri: str, labels: dict[str, str]) -> str:
         body = {"templateId": template_id, "inputUri": input_uri, "outputUri": output_uri, "labels": labels}
         response = await asyncio.to_thread(self._session.post, f"{API}/{self._parent}/jobs", json=body, timeout=30)
+        if _template_missing(response):
+            raise TemplateMissing(template_id)
         response.raise_for_status()
         return response.json()["name"]
 
@@ -72,6 +82,20 @@ class RestTranscoderApi:
         response = await asyncio.to_thread(self._session.get, f"{API}/{name}", timeout=30)
         response.raise_for_status()
         return response.json()
+
+
+def _template_missing(response) -> bool:
+    """A job refused because its template does not exist: NOT_FOUND (404), or a 400 that says the template is not found."""
+    if response.status_code == 404:
+        return True
+    try:
+        error = response.json().get("error") or {}
+    except ValueError:
+        error = {}
+    if error.get("status") == "NOT_FOUND":
+        return True
+    message = str(error.get("message") or "")
+    return response.status_code == 400 and bool(re.search(r"template", message, re.I)) and bool(re.search(r"not (be )?found|does not exist", message, re.I))
 
 
 class GcsBlobs:
@@ -107,6 +131,18 @@ def template_for(settings: Settings, prepared: Prepared) -> str:
     base = settings.transcoder_template_portrait if portrait else settings.transcoder_template
     hd = settings.transcoder_template_portrait_hd if portrait else settings.transcoder_template_hd
     return hd if hd and prepared.short_edge >= HD_EDGE else base
+
+
+def templates_for(settings: Settings, prepared: Prepared) -> list[str]:
+    """The templates to try in order: the one template_for names, the same shape without the 1080 rung, then the template
+    production ran before the r2 ladder (TRANSCODER_TEMPLATE_FALLBACK*). The code can deploy before cuesoft-iac creates
+    the r2 templates, or a partial apply can name one that is missing; a job then starts from the next template rather
+    than failing."""
+    portrait = prepared.portrait and bool(settings.transcoder_template_portrait)
+    base = settings.transcoder_template_portrait if portrait else settings.transcoder_template
+    fallback = (prepared.portrait and settings.transcoder_template_portrait_fallback) or settings.transcoder_template_fallback
+    chain = [template_for(settings, prepared), base, fallback]
+    return [t for i, t in enumerate(chain) if t and t not in chain[:i]]
 
 
 def job_id_of(message: dict) -> str | None:
@@ -147,10 +183,23 @@ class GcpTranscoder:
         labels = {"job_id": job, "post_id": msg["post_id"], "purpose": msg["purpose"], "duration_ms": str(duration)}
         if request_id:
             labels["request_id"] = request_id
-        template = template_for(self._settings, prepared)
-        name = await self._api.create_job(template, f"gs://{raw}/{source}", f"gs://{hls}/{self._work_prefix(job)}", labels)
+        name = await self._create(templates_for(self._settings, prepared), f"gs://{raw}/{source}", f"gs://{hls}/{self._work_prefix(job)}", labels)
         log.info("transcode submitted", extra={"step": "transcode", "job_id": job, "provider_job": name})
         return name
+
+    async def _create(self, templates: list[str], input_uri: str, output_uri: str, labels: dict[str, str]) -> str:
+        """Starts the job from the first template that exists; a missing one is logged and the next tried."""
+        for i, template in enumerate(templates):
+            try:
+                return await self._api.create_job(template, input_uri, output_uri, labels)
+            except TemplateMissing:
+                if i == len(templates) - 1:
+                    raise
+                log.warning(
+                    "transcode template missing, trying the next",
+                    extra={"step": "transcode", "job_id": labels["job_id"], "template": template, "next": templates[i + 1]},
+                )
+        raise TemplateMissing("")
 
     async def on_job(self, name: str) -> None:
         """A job's notification: nothing while it runs; the ladder copied in and `ready`, or `failed`, once it ends.
