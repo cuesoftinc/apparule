@@ -44,13 +44,12 @@ abstract final class AppIconTokens {
 abstract final class AppScrollTokens {
   static const double hideDistance = 56;
   static const double revealDistance = 24;
-  static const double shrinkTrigger = 30;
-  static const double shrinkReturn = 54;
+  static const double shrinkTrigger = 6;
+  static const double shrinkReturn = 8;
   static const double shrinkWidthScale = 0.84;
   static const double shrinkHeightScale = 0.84;
   static const double shrinkIconScale = 0.82;
   static const double shrinkPreroll = 0.17;
-  static const double shrinkFlickSpeed = 800;
 }
 
 /// Motion curves, shared with the web `--ap-ease-*` variables.

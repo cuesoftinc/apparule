@@ -51,9 +51,10 @@ class _AccountDataScreenState extends ConsumerState<AccountDataScreen> {
   }
 
   Future<void> _armDelete() async {
-    final confirmed = await Navigator.of(context).push<bool>(
-      MaterialPageRoute<bool>(builder: (_) => const DeleteAccountScreen()),
-    );
+    final confirmed = await Navigator.of(context, rootNavigator: true)
+        .push<bool>(
+          MaterialPageRoute<bool>(builder: (_) => const DeleteAccountScreen()),
+        );
     if ((confirmed ?? false) && mounted) {
       showAppToast(
         context,

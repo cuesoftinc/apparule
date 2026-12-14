@@ -9,6 +9,7 @@ import 'package:apparule/src/core/ui/floating_glass.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
 import 'package:apparule/src/core/ui/page_lead.dart';
 import 'package:apparule/src/core/ui/pressable.dart';
+import 'package:apparule/src/core/ui/scrolled_under.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/user_text.dart';
 import 'package:material_ui/material_ui.dart';
@@ -312,11 +313,17 @@ class AppHeader extends StatelessWidget {
   }
 
   /// The header never grows past 1.5x text, so a pinned header leaves room
-  /// for the page under it at the largest text sizes.
+  /// for the page under it at the largest text sizes. Once the page scrolls
+  /// under it, it takes a surface of its own ([ScrolledUnderSurface]); over
+  /// media it never does.
   @override
-  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
-    maxScaleFactor: 1.5,
-    child: Builder(builder: _content),
+  Widget build(BuildContext context) => ScrolledUnderSurface(
+    enabled: style != AppHeaderStyle.onMedia && style != AppHeaderStyle.reels,
+    platform: platform,
+    child: MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.5,
+      child: Builder(builder: _content),
+    ),
   );
 
   Widget _content(BuildContext context) {

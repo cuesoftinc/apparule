@@ -96,7 +96,13 @@ describe("InboxPane", () => {
 
   it("the unread filter and the search narrow the list", () => {
     const { rerender } = render(<InboxPane {...base} unreadOnly />);
-    expect(screen.getAllByRole("link")).toHaveLength(1);
+    // One conversation, and the phone's arrow back Home.
+    const links = screen.getAllByRole("link");
+    expect(links).toHaveLength(2);
+    expect(screen.getByRole("link", { name: "Back to home" })).toHaveAttribute(
+      "href",
+      "/dashboard",
+    );
     expect(screen.getByRole("searchbox")).toHaveAttribute(
       "placeholder",
       "Search unread messages",

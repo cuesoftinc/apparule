@@ -110,17 +110,17 @@ part 'routes.g.dart';
 // without the tab bar (C4/C5/C8-detail/C11).
 
 /// The persistent tab shell (R6): Home, Discover, Measure, Reels, You (C43).
-/// Notifications and Messages are routes inside the Home branch, opened from
-/// the heart and the messages icon in Home's header; Orders, Settings and
-/// the Designer Studio are routes inside the You branch.
+/// Each branch holds only its tab root: the tab bar shows on the five roots
+/// and on no other page. Every other route, Notifications and Messages
+/// (opened from Home's header) and Orders, Settings and the Designer Studio
+/// (opened from You) among them, is declared outside the shell, so it is
+/// pushed on the root navigator above the shell and covers the bar; back
+/// returns to the tab it was opened from, its state kept. `route_chrome.dart`
+/// classifies every route, and `route_chrome_test.dart` holds the line.
 @TypedStatefulShellRoute<AppShellRoute>(
   branches: <TypedStatefulShellBranch<StatefulShellBranchData>>[
     TypedStatefulShellBranch<HomeBranch>(
-      routes: <TypedRoute<RouteData>>[
-        TypedGoRoute<HomeRoute>(path: '/'),
-        TypedGoRoute<NotificationsRoute>(path: '/notifications'),
-        TypedGoRoute<MessagesRoute>(path: '/messages'),
-      ],
+      routes: <TypedRoute<RouteData>>[TypedGoRoute<HomeRoute>(path: '/')],
     ),
     TypedStatefulShellBranch<DiscoverBranch>(
       routes: <TypedRoute<RouteData>>[
@@ -138,9 +138,6 @@ part 'routes.g.dart';
     TypedStatefulShellBranch<YouBranch>(
       routes: <TypedRoute<RouteData>>[
         TypedGoRoute<ProfileRoute>(path: '/profile'),
-        TypedGoRoute<OrdersRoute>(path: '/orders'),
-        TypedGoRoute<SettingsRoute>(path: '/settings'),
-        TypedGoRoute<DesignerStudioRoute>(path: '/studio'),
       ],
     ),
   ],
@@ -156,15 +153,6 @@ class AppShellRoute extends StatefulShellRouteData {
   ) {
     return Consumer(
       builder: (context, ref, _) {
-        final ordersBadge = ref.watch(ordersTabBadgeProvider).value ?? 0;
-        // MI-16 (D22): the badge clears on an Orders visit, which now lives
-        // inside the You branch: mark order kinds read post-frame.
-        if (state.uri.path.startsWith('/orders') && ordersBadge > 0) {
-          final sync = ref.read(ordersBadgeSyncProvider.notifier);
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            unawaited(sync.markVisited());
-          });
-        }
         final viewer = ref.watch(signedInViewerProvider).value;
         return AppShell(
           navigationShell: navigationShell,
@@ -207,6 +195,7 @@ class ReelsRoute extends GoRouteData with $ReelsRoute {
       );
 }
 
+@TypedGoRoute<MessagesRoute>(path: '/messages')
 class MessagesRoute extends GoRouteData with $MessagesRoute {
   const MessagesRoute();
 
@@ -255,15 +244,29 @@ class YouBranch extends StatefulShellBranchData {
   const YouBranch();
 }
 
+@TypedGoRoute<OrdersRoute>(path: '/orders')
 class OrdersRoute extends GoRouteData with $OrdersRoute {
   const OrdersRoute();
 
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      const OrdersScreen();
+  Widget build(BuildContext context, GoRouterState state) => Consumer(
+    builder: (context, ref, child) {
+      // MI-16 (D22): the badge clears on an Orders visit: mark order kinds
+      // read post-frame.
+      if ((ref.watch(ordersTabBadgeProvider).value ?? 0) > 0) {
+        final sync = ref.read(ordersBadgeSyncProvider.notifier);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          unawaited(sync.markVisited());
+        });
+      }
+      return child!;
+    },
+    child: const OrdersScreen(),
+  );
 }
 
 /// The Designer Studio, a page of the You tab for designers (R15).
+@TypedGoRoute<DesignerStudioRoute>(path: '/studio')
 class DesignerStudioRoute extends GoRouteData with $DesignerStudioRoute {
   const DesignerStudioRoute();
 
@@ -559,6 +562,7 @@ class OrderDetailRoute extends GoRouteData with $OrderDetailRoute {
 
 /// C10 — the activity sheet (profile feature, §3: its entry points are
 /// the C2 top-bar bell and the profile tab's bell affordance).
+@TypedGoRoute<NotificationsRoute>(path: '/notifications')
 class NotificationsRoute extends GoRouteData with $NotificationsRoute {
   const NotificationsRoute();
 
@@ -628,6 +632,7 @@ class FollowingRoute extends GoRouteData with $FollowingRoute {
 /// B7 — settings (C9's gear): a route of the You branch, its Figma frames
 /// carry the tab bar. The sub-screens are full-screen siblings (their frames
 /// carry the home indicator), so they draw over the tab bar.
+@TypedGoRoute<SettingsRoute>(path: '/settings')
 class SettingsRoute extends GoRouteData with $SettingsRoute {
   const SettingsRoute();
 
