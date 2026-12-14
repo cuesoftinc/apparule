@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The sandbox seed runs against staging.apparule.com again; its guard now refuses only the production hosts.
 - iPad no longer freezes after you discard a comment, and Discard works on the first tap on iPhone.
 - iPad body rings and labels sit at the right heights, and the Your 3D Body lines wait for the body to load.
 - The iPhone tab bar keeps its glass pill, and the Settings payout line no longer flickers.

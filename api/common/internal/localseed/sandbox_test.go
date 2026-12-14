@@ -865,3 +865,16 @@ func TestSandboxPlanWritesNothingAndFindsTheBlockers(t *testing.T) {
 		t.Fatalf("blockers %v", blockers)
 	}
 }
+
+func TestNamesProductionMatchesHostsExactly(t *testing.T) {
+	for _, v := range []string{"https://apparule.com", "https://www.apparule.com/x", "https://api.apparule.com", "https://media.apparule.com", "https://video.apparule.com", "https://a.com,https://apparule.com", "apparule-website"} {
+		if _, bad := namesProduction(v); !bad {
+			t.Errorf("%q passed the production guard", v)
+		}
+	}
+	for _, v := range []string{"https://staging.apparule.com", "https://staging-api.apparule.com", "https://staging-media.apparule.com", "https://apparule.cuesoft.io", ""} {
+		if m, bad := namesProduction(v); bad {
+			t.Errorf("%q refused as production (%s)", v, m)
+		}
+	}
+}
