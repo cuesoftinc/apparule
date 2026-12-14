@@ -215,15 +215,13 @@ func sandboxFromEnv(getenv func(string) string) (*Config, error) {
 	if d := getenv("SEED_DETECT_ACCOUNTS"); d != "" && d != "0" {
 		return nil, errors.New("SEED_DETECT_ACCOUNTS must be unset or 0: the sandbox seed never follows, orders or notifies for a real account")
 	}
-	if getenv("SEED_REELS_DIR") != "" {
-		return nil, errors.New("SEED_REELS_DIR must be unset: Reels, live streams and replays wait for the media service")
-	}
 	cfg := &Config{
 		Target: TargetSandbox, Action: getenv("SEED_ACTION"), Mode: getenv("SEED_MODE"),
 		DatabaseURL: getenv("DATABASE_URL"), StorageDriver: getenv("STORAGE_DRIVER"),
 		StorageBucket: getenv("STORAGE_BUCKET"), StoragePrefix: strings.TrimRight(getenv("STORAGE_PREFIX"), "/"),
 		ImagesDir:   getenv("SEED_IMAGES_DIR"),
 		GarmentsDir: getenv("SEED_GARMENTS_DIR"),
+		ReelsDir:    getenv("SEED_REELS_DIR"), // only the owner-generated clips load there (sandboxClip)
 	}
 	switch cfg.Action {
 	case "":

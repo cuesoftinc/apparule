@@ -104,8 +104,16 @@ func (m *memStore) Delete(_ context.Context, k string) error {
 	delete(m.objects, k)
 	return nil
 }
-func (m *memStore) List(context.Context, string) ([]storage.Object, error) { return nil, nil }
-func (m *memStore) Copy(context.Context, string, string) error             { return nil }
+func (m *memStore) List(_ context.Context, prefix string) ([]storage.Object, error) {
+	var out []storage.Object
+	for k := range m.objects {
+		if strings.HasPrefix(k, prefix) {
+			out = append(out, storage.Object{Key: k})
+		}
+	}
+	return out, nil
+}
+func (m *memStore) Copy(context.Context, string, string) error { return nil }
 func (m *memStore) SignedURL(_ context.Context, k string, _ time.Duration) (string, error) {
 	return "https://signed.test/" + k, nil
 }

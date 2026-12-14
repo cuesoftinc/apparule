@@ -67,6 +67,18 @@ func Remove(ctx context.Context, db *repository.DB, store storage.Store, o Remov
 	if err != nil {
 		return nil, err
 	}
+	// A Reel's ladder has as many segments as its clip, so its objects are listed.
+	if spec, err := Load(); err == nil {
+		for _, v := range spec.Reels {
+			objects, err := store.List(ctx, fmt.Sprintf("%s/media/video/%s/", r.prefix, reelPostID(v.Key)))
+			if err != nil {
+				return nil, fmt.Errorf("list the %s ladder: %w", v.Key, err)
+			}
+			for _, obj := range objects {
+				keys = append(keys, obj.Key)
+			}
+		}
+	}
 	if o.DryRun {
 		out.Objects = len(dedupe(keys))
 		return out, nil

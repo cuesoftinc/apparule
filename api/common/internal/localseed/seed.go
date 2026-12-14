@@ -68,9 +68,9 @@ type Options struct {
 	DetectAccounts bool
 	// Sandbox loads for the CueLABS sandbox (ruling C76), where real people
 	// sign in beside the seed: nothing is written for any account the seed did
-	// not make (no walkers), no money, live stream or Reel is written, and an
-	// avatar is a Firebase download URL. Run refuses it with DetectAccounts or
-	// ReelsDir set.
+	// not make (no walkers), no money or live stream is written, a Reel only
+	// from an owner-generated clip (sandboxClip) and no video story, and an
+	// avatar is a Firebase download URL. Run refuses it with DetectAccounts set.
 	Sandbox bool
 	// ReviewEmail is REVIEW_SIGNIN_EMAIL, normalized: when set, the load makes
 	// the store review account (review.go).
@@ -142,8 +142,8 @@ func Run(ctx context.Context, db *repository.DB, store storage.Store, o Options)
 	if o.Logf == nil {
 		o.Logf = func(string, ...any) {}
 	}
-	if o.Sandbox && (o.DetectAccounts || o.ReelsDir != "") {
-		return nil, errors.New("a sandbox load never detects accounts and never loads Reels")
+	if o.Sandbox && o.DetectAccounts {
+		return nil, errors.New("a sandbox load never detects accounts")
 	}
 	spec, err := Load()
 	if err != nil {
