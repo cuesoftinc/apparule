@@ -1,2 +1,3 @@
 # Names Doppler apparule/stg holds that apparule/prd must not: NAME # one-line reason. A line with no reason fails the gate.
 NEXT_PUBLIC_TEST_MODE # staging serves the web in TEST_MODE with mock APIs; production never does
+WEB_ORIGINS # staging's web also answers on staging.apparule.com and its App Hosting host besides WEB_URL; production's web is WEB_URL only
