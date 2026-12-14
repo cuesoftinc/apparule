@@ -291,11 +291,15 @@ class _SettingsBody extends ConsumerWidget {
             AppFlatRow(
               icon: AppIcons.sparkles,
               title: l10n.settingsDesignerActive,
-              detail: switch (status?.payoutAccount?.kycState) {
-                KycState.verified => l10n.settingsPayoutVerifiedMeta,
-                KycState.lapsed => l10n.settingsPayoutLapsedMeta,
-                _ => l10n.settingsPayoutPendingMeta,
-              },
+              // Blank until the status is known: a guess ("pending") would
+              // flip to the real line a moment later.
+              detail: status == null
+                  ? null
+                  : switch (status.payoutAccount?.kycState) {
+                      KycState.verified => l10n.settingsPayoutVerifiedMeta,
+                      KycState.lapsed => l10n.settingsPayoutLapsedMeta,
+                      _ => l10n.settingsPayoutPendingMeta,
+                    },
               onPressed: () => const PayoutAccountRoute().push<void>(context),
             )
           else
