@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The sandbox seed runs against staging.apparule.com again; its guard now refuses only the production hosts.
+
 ## [1.2.14] - 2026-12-14
 
 ### Fixed
