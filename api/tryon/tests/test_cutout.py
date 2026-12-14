@@ -68,6 +68,27 @@ def test_the_floor_and_its_shadow_under_the_feet_are_dropped():
     assert rgba[150, 60, 3] == 255  # the legs stay
 
 
+def test_grey_clothing_over_the_feet_is_kept_with_the_feet():
+    """Grey leggings reach into the feet band: only the floor below and beside the feet goes, so the legs and feet stay joined to the body."""
+    image = Image.new("RGB", (W, H), BACKDROP)
+    draw = ImageDraw.Draw(image)
+    draw.ellipse((40, 10, 80, 50), fill=SKIN)
+    draw.rectangle((45, 45, 75, 150), fill=SKIN)
+    draw.rectangle((45, 150, 75, 172), fill=(170, 170, 172))  # grey leggings down to the ankles
+    draw.rectangle((50, 172, 70, 184), fill=SKIN)  # the feet
+    draw.ellipse((36, 182, 84, 190), fill=(215, 215, 215))  # the floor's shadow, over the soles
+    person = np.zeros((H, W), dtype=bool)
+    person[10:173, 45:76] = True
+    person[172:185, 50:71] = True
+    mask = ndi.binary_dilation(person, iterations=2).astype(np.float32)
+    mask[182:190, 36:84] = 1.0  # the segmenter took the shadow as person
+    out = io.BytesIO()
+    image.save(out, format="PNG")
+    rgba = np.asarray(Image.open(io.BytesIO(cutout.cut_out(out.getvalue(), lambda im: mask))).convert("RGBA"))
+    assert rgba[170, 60, 3] == 255 and rgba[177, 60, 3] == 255  # the leggings in the feet band, and the feet
+    assert rgba[188, 60, 3] == 0 and rgba[186, 40, 3] == 0  # the floor under and beside them
+
+
 @pytest.mark.parametrize("fill", [0.0, 1.0])
 def test_a_picture_with_no_clear_person_is_left_alone(fill):
     picture, _ = person_picture()

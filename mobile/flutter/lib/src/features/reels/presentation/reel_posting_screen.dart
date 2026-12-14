@@ -146,7 +146,9 @@ class _ReelPostingState extends ConsumerState<_ReelPosting> {
         ),
       );
     }
-    final image = draft.poster == null ? null : seedMediaImage(draft.poster!);
+    final image = draft.poster == null
+        ? null
+        : seedMediaImage(draft.poster!, width: ImageWidth.card);
     final clipOnly = draft.poster == null && draft.video != null;
     final action = Button(
       label: failed ? l10n.homeTryAgain : l10n.storyPostDone,

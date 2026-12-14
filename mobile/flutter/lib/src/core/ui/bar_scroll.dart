@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/motion_tokens.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// BarScrollController — turns scrolling into two amounts, each 0 to 1:
@@ -10,16 +11,15 @@ import 'package:material_ui/material_ui.dart';
 /// hides it over [AppScrollTokens.hideDistance] dp, scrolling up brings it
 /// back over the shorter [AppScrollTokens.revealDistance]; when the finger
 /// lifts it settles to shown or hidden), and [shrunk], the iOS tab bar's
-/// state as Instagram draws it (measured on iPhone): the finger's slow drag
-/// first nudges the bar [AppScrollTokens.shrinkPreroll] of the way over the
-/// trigger distance, then it snaps the rest over [AppDurationTokens.snap],
-/// overshooting by about 4% as it settles.
-/// [AppScrollTokens.shrinkTrigger] dp of slow downward drag tightens it,
-/// [AppScrollTokens.shrinkReturn] dp of upward drag returns it; a fast flick
-/// of a free list ([AppScrollTokens.shrinkFlickSpeed] dp/s; a page swipe on
-/// Reels is always quick) and the momentum after a lift
-/// never tighten it; at the top of the list both amounts are 0. One
-/// controller serves every bar that reacts to the same scroller.
+/// state as iPhone Instagram draws it: it starts to tighten with the first
+/// dp the list moves down, tied to the scroll delta, and snaps tight over
+/// [AppDurationTokens.snap] once the list has moved
+/// [AppScrollTokens.shrinkTrigger] dp, overshooting by about 4% as it
+/// settles; [AppScrollTokens.shrinkReturn] dp of scroll up brings it back
+/// the same way. A finger, a flick, the momentum after a lift and a Reels
+/// page swipe all count; the bounce past either end of the list does not.
+/// At the top of the list both amounts are 0. One controller serves every
+/// bar that reacts to the same scroller.
 class BarScrollController extends ChangeNotifier {
   BarScrollController({required TickerProvider vsync})
     : _settle = AnimationController(
@@ -62,12 +62,11 @@ class BarScrollController extends ChangeNotifier {
   double _shrunkTo = 0;
   double _down = 0;
   double _up = 0;
-  Duration _downSince = Duration.zero;
   ScrollNotification? _last;
-  double _startPixels = 0;
   Timer? _idle;
   double _relaxFrom = 0;
   late final AnimationController _ease;
+  bool _disposed = false;
 
   /// Set from the platform's reduce-motion setting: the tab bar then jumps
   /// between its two sizes with no nudge and no animation.
@@ -91,47 +90,56 @@ class BarScrollController extends ChangeNotifier {
     _last = n;
     if (n is ScrollUpdateNotification) {
       final delta = n.scrollDelta ?? 0;
-      final dragged = n.dragDetails != null;
-      if (n.metrics.pixels <= 0) {
+      final metrics = n.metrics;
+      if (metrics.pixels <= metrics.minScrollExtent) {
         _setHidden(0);
         _down = 0;
         _up = 0;
         _drift = 0;
         _snapTo(0);
+      } else if (_bouncing(metrics, delta)) {
+        // The bounce past either end, out and back, moves nothing.
       } else if (delta > 0) {
         _up = math.max(0, _up - delta);
         _setHidden(_hidden + delta / AppScrollTokens.hideDistance);
-        if (dragged) {
-          _slowDown(
-            delta,
-            n.dragDetails!.sourceTimeStamp,
-            paged: n.metrics is PageMetrics,
-          );
-        }
+        _scrolledDown(delta);
       } else if (delta < 0) {
         _down = math.max(0, _down + delta);
         _setHidden(_hidden + delta / AppScrollTokens.revealDistance);
-        if (dragged) _slowUp(-delta);
+        _scrolledUp(-delta);
       }
     } else if (n is ScrollStartNotification) {
       _idle?.cancel();
-      _startPixels = n.metrics.pixels;
     } else if (n is ScrollEndNotification) {
-      // A page swipe that carried on by its own speed still moved the bar.
-      if (n.metrics is PageMetrics && n.metrics.pixels > 0) {
-        final moved = n.metrics.pixels - _startPixels;
-        if (moved > n.metrics.viewportDimension / 2) _snapTo(1);
-        if (moved < -n.metrics.viewportDimension / 2) _snapTo(0);
+      // A list that grows under a fling ends its scroll during layout; the
+      // settle then starts once the frame is drawn.
+      if (SchedulerBinding.instance.schedulerPhase ==
+          SchedulerPhase.persistentCallbacks) {
+        SchedulerBinding.instance.addPostFrameCallback((_) {
+          if (!_disposed) _settleTop();
+        });
+      } else {
+        _settleTop();
       }
-      _hiddenFrom = _hidden;
-      _hiddenTo = _hidden > 0.5 ? 1 : 0;
-      if (_hiddenTo != _hidden) unawaited(_settle.forward(from: 0));
       // The distance so far counts again if the finger comes back soon, so
       // short strokes add up; after a pause the bar eases back to its rest.
       _idle?.cancel();
       _idle = Timer(AppDurationTokens.shrinkMemory, _relax);
     }
     return false;
+  }
+
+  void _settleTop() {
+    _hiddenFrom = _hidden;
+    _hiddenTo = _hidden > 0.5 ? 1 : 0;
+    if (_hiddenTo != _hidden) unawaited(_settle.forward(from: 0));
+  }
+
+  static bool _bouncing(ScrollMetrics metrics, double delta) {
+    final before = metrics.pixels - delta;
+    return metrics.outOfRange ||
+        before > metrics.maxScrollExtent ||
+        before < metrics.minScrollExtent;
   }
 
   void _relax() {
@@ -142,40 +150,19 @@ class BarScrollController extends ChangeNotifier {
     unawaited(_ease.forward(from: 0));
   }
 
-  void _slowDown(double delta, Duration? now, {required bool paged}) {
+  void _scrolledDown(double delta) {
     if (_shrunkTo == 1) return;
-    final at = now ?? _downSince;
-    if (_down == 0) _downSince = at;
     _down += delta;
-    _up = 0;
-    final seconds = (at - _downSince).inMicroseconds / 1e6;
-    final fast =
-        !paged &&
-        ((_down >= AppScrollTokens.shrinkTrigger &&
-                seconds * AppScrollTokens.shrinkFlickSpeed <
-                    AppScrollTokens.shrinkTrigger) ||
-            (seconds >= 0.03 &&
-                _down / seconds > AppScrollTokens.shrinkFlickSpeed));
-    if (fast) {
-      // A flick: the bar stays still, with no nudge to twitch back.
-      _down = 0;
-      _drift = 0;
-      notifyListeners();
-      return;
-    }
     if (_down >= AppScrollTokens.shrinkTrigger) {
       _snapTo(1);
       return;
     }
-    // The first 30 ms only tell a drag from a flick.
-    if (!paged && seconds < 0.03) return;
     _nudge(_down / AppScrollTokens.shrinkTrigger);
   }
 
-  void _slowUp(double delta) {
+  void _scrolledUp(double delta) {
     if (_shrunkTo == 0) return;
     _up += delta;
-    _down = 0;
     if (_up >= AppScrollTokens.shrinkReturn) {
       _snapTo(0);
       return;
@@ -183,8 +170,9 @@ class BarScrollController extends ChangeNotifier {
     _nudge(-_up / AppScrollTokens.shrinkReturn);
   }
 
-  /// The slow part of the move: [progress] (signed, -1 to 1) of the trigger
-  /// distance moves the bar [AppScrollTokens.shrinkPreroll] of the way.
+  /// The scroll-linked start of the move: [progress] (signed, -1 to 1) of
+  /// the trigger distance moves the bar [AppScrollTokens.shrinkPreroll] of the
+  /// way.
   void _nudge(double progress) {
     if (reduceMotion) return;
     _ease.stop();
@@ -248,6 +236,7 @@ class BarScrollController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _idle?.cancel();
     _ease.dispose();
     _settle.dispose();

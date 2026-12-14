@@ -51,8 +51,38 @@ enum Capability {
 bool get promoPaymentHidden =>
     !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
+/// Whether this run sells a paid ticket that opens an in-app live stream: a
+/// ticket to an online event, or to any event whose stream is for ticket
+/// holders only. The stream is digital content that an iPhone or iPad app may
+/// sell only with In-App Purchase (App Store guideline 3.1.1), so the iOS app
+/// sells none; it names no other way to buy one. Free tickets and in-person
+/// events with no ticket-only stream (3.1.3(e)) are unchanged, Android and the
+/// web are unchanged, and a ticket bought elsewhere still opens the stream on
+/// iOS. Not the web, even on iOS Safari. Tests set
+/// `debugDefaultTargetPlatformOverride`.
+bool get canBuyOnlineEventTickets => !promoPaymentHidden;
+
+/// Whether this run offers a ticket of [priceMinor] to an event that is
+/// [online], or whose live stream is [ticketOnlyStream]: every ticket, except
+/// a paid one that opens a stream where [canBuyOnlineEventTickets] is false.
+/// Every place that sells a ticket asks this (the event page, the ticket
+/// sheet and its pay step, the live stream's ticket wall).
+bool sellsEventTicket({
+  required bool online,
+  required int priceMinor,
+  bool ticketOnlyStream = false,
+}) =>
+    priceMinor <= 0 ||
+    (!online && !ticketOnlyStream) ||
+    canBuyOnlineEventTickets;
+
 /// The header a store build names its store in on `GET /api/v1/capabilities`.
 const String storeHeader = 'X-Apparule-Store';
+
+/// The header a client lists the newer answers it can act on in, so the
+/// server sends them only to an app that handles them; an app built before
+/// one gets the older answer.
+const String handlesHeader = 'X-Apparule-Handles';
 
 /// The store a release build is published through: `app_store` on iPhone and
 /// iPad, `play` on Android, null elsewhere.

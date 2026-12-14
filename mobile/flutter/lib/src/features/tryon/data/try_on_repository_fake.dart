@@ -142,7 +142,11 @@ class TryOnRepositoryFake implements TryOnRepository {
   }
 
   @override
-  Future<bool> photoConsent() async => consent ?? false;
+  Future<PhotoConsent> photoConsent() async => switch (consent) {
+    null => PhotoConsent.unasked,
+    true => PhotoConsent.allowed,
+    false => PhotoConsent.declined,
+  };
 
   @override
   Future<void> setPhotoConsent({required bool allowed}) async {

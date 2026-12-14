@@ -39,6 +39,8 @@ import 'package:apparule/src/features/feed/presentation/social_sheets.dart';
 import 'package:apparule/src/features/measurements/presentation/create_chooser.dart';
 import 'package:apparule/src/features/messaging/domain/conversation.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
+import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart'
+    show viewerFollowsAnyoneProvider;
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
 import 'package:apparule/src/features/reels/presentation/reel_comments_sheet.dart';
@@ -157,7 +159,10 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
   /// at the first wide build, then kept as the window crosses 840.
   bool? _commentsOpen;
 
-  /// How far the playing clip is, 0 to 1; null while no clip runs.
+  /// How far the playing clip is, 0 to 1, from the player's own position;
+  /// null while no clip runs. The bar of a Reel with a clip follows only
+  /// this, so it holds while the clip loads or buffers and never counts on a
+  /// clock of its own.
   final ValueNotifier<double?> _videoProgress = ValueNotifier<double?>(null);
   final Set<String> _followed = <String>{};
   Timer? _toastTimer;
@@ -407,6 +412,10 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
   @override
   Widget build(BuildContext context) {
     ref.watch(feedSoundProvider);
+    // Read with the Following list, so its empty state knows its words.
+    final follows = _tab == ReelsTab.following
+        ? ref.watch(viewerFollowsAnyoneProvider)
+        : null;
     final dark = AppTheme.dark();
     final ground = context.windowClass.hasRail
         ? context.appColors.bgImmersive
@@ -457,7 +466,10 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
       children: <Widget>[
         switch (feed) {
           AsyncValue(:final value?) when value.isEmpty => onDark(
-            Builder(builder: (context) => _stateOf(context, empty: true)),
+            Builder(
+              builder: (context) =>
+                  _stateOf(context, empty: true, follows: follows),
+            ),
           ),
           AsyncValue(:final value?) => _pager(
             context,
@@ -748,7 +760,14 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     );
   }
 
-  Widget _stateOf(BuildContext context, {required bool empty}) {
+  /// The empty, or failed, list. An empty Following list says why: the
+  /// people followed have posted no Reels ([follows] true), or no one is
+  /// followed yet (false); null, not yet known, says only that none are here.
+  Widget _stateOf(
+    BuildContext context, {
+    required bool empty,
+    bool? follows,
+  }) {
     final l10n = context.l10n;
     final ios = AppPlatform.resolve(context).isIos;
     // The iPad card centres the state in all its room (C84); the phone
@@ -763,8 +782,14 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
                   ? StateMessage(
                       kind: StateMessageKind.empty,
                       icon: AppIcons.video,
-                      title: l10n.reelsEmptyTitle,
-                      body: l10n.reelsEmptyBody,
+                      title: switch (follows) {
+                        true => l10n.reelsFollowingQuietTitle,
+                        false => l10n.reelsEmptyTitle,
+                        null => l10n.reelsForYouEmptyTitle,
+                      },
+                      body: follows ?? false
+                          ? l10n.reelsFollowingQuietBody
+                          : l10n.reelsEmptyBody,
                       actionLabel: l10n.reelsFindDesigners,
                       onAction: () => const ExploreRoute().go(context),
                     )
@@ -786,9 +811,14 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     );
   }
 
-  /// The next Reel's clip starts loading, paused, so the swipe lands on it.
+  /// The next Reel's clip starts loading, paused, so the swipe lands on it;
+  /// only once the current clip is playing, so the two never share the
+  /// connection while the one on screen is still loading.
   void _warmNext(List<Reel> reels) {
     if (MediaQuery.disableAnimationsOf(context)) return;
+    final current = reels[_index.clamp(0, reels.length - 1)];
+    final started = (_videoProgress.value ?? 0) > 0;
+    if (current.videoAsset != null && !started) return;
     final next = _index + 1;
     if (next >= reels.length) return;
     final url = _of(reels[next]).videoAsset;
@@ -864,18 +894,33 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
             card: context.windowClass.hasRail,
             video: ReelVideo(
               key: ValueKey<String>('reel-video-${reel.id}'),
-              poster: seedMediaImage(reel.posterAsset),
+              poster: seedMediaImage(
+                reel.posterAsset,
+                width: ImageWidth.screen,
+              ),
               url: reel.videoAsset,
               play: current,
               paused: _held,
               muted: _muted,
               priority: 2,
-              onProgress: current ? (p) => _videoProgress.value = p : null,
+              // A Reel swiped away may report once more before it stops:
+              // only the Reel on screen moves the bar.
+              onProgress: current
+                  ? (p) {
+                      if (i != _index || !mounted) return;
+                      final first = (_videoProgress.value ?? 0) <= 0;
+                      _videoProgress.value = p;
+                      if (first && (p ?? 0) > 0) _warmNext(reels);
+                    }
+                  : null,
               playLabel: l10n.reelsVideoPlay,
               retryLabel: l10n.reelsVideoRetry,
             ),
             authorName: reel.displayName,
-            authorImage: seedMediaImageOrNull(reel.avatarAsset),
+            authorImage: seedMediaImageOrNull(
+              reel.avatarAsset,
+              width: ImageWidth.avatar,
+            ),
             caption: reel.caption,
             audioLabel: l10n.reelsOriginalAudio(reel.displayName),
             // No Follow on an own Reel, or before it is known whose it is.
@@ -896,7 +941,9 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
             paused: current && _held,
             progress: !current
                 ? 0
-                : (playing ? _videoProgress.value : null) ?? _play.value,
+                : playing
+                ? _videoProgress.value ?? 0
+                : _play.value,
             smoothProgress: playing,
             moreLabel: l10n.homeCaptionMore,
             followLabel: l10n.reelsFollow,

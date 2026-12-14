@@ -1,5 +1,6 @@
 import 'package:apparule/src/features/auth/data/auth_repository.dart';
 import 'package:apparule/src/features/body/data/body_repository.dart';
+import 'package:apparule/src/features/body/presentation/measure_portrait_view_model.dart';
 import 'package:apparule/src/features/body/presentation/your_body_view_model.dart';
 import 'package:apparule/src/features/profile/data/profile_repository.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
@@ -7,6 +8,16 @@ import 'package:apparule/src/features/profile/presentation/profile_view_model.da
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'settings_view_model.g.dart';
+
+/// What a new body choice makes stale: the 3D body Measure, Try On and the
+/// Vault draw, Your Body, and the Measure portrait held in memory (a man is
+/// never left in the picture dressed for the body he left).
+void dropBodyReads(Ref ref) {
+  ref.read(measurePortraitCacheProvider).latest = null;
+  ref
+    ..invalidate(body3dProvider)
+    ..invalidate(yourBodyViewModelProvider);
+}
 
 /// The B7 settings ViewModel — one account snapshot shared by the root
 /// screen and the three sub-screens. Toggles apply optimistically
@@ -36,7 +47,10 @@ class SettingsViewModel extends _$SettingsViewModel {
   }
 
   /// R118: the body the 3D models show — optimistic like the toggles (MI-18);
-  /// the 3D body is read again so Measure, Try On and the Vault draw it.
+  /// once the server has it, the 3D body is read again so Measure, Try On and
+  /// the Vault draw it, and the Measure portrait held in memory is dropped and
+  /// asked for again, so a man is never left in the picture dressed for the
+  /// body he left. A write that fails changes nothing.
   /// [record] writes the choice even when it is the body already read, so the
   /// account is no longer asked.
   Future<void> setBodyChoice(BodyChoice choice, {bool record = false}) async {
@@ -51,11 +65,9 @@ class SettingsViewModel extends _$SettingsViewModel {
     } catch (_) {
       state = AsyncData(current);
       rethrow;
-    } finally {
-      ref
-        ..invalidate(body3dProvider)
-        ..invalidate(yourBodyViewModelProvider);
     }
+    dropBodyReads(ref);
+    ref.invalidate(measurePortraitViewModelProvider);
   }
 
   Future<void> setNotificationPrefs(NotificationPrefs prefs) async {

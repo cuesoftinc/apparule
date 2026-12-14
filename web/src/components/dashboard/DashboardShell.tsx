@@ -27,6 +27,7 @@ import { waitingForParent } from "@/components/parent-consent/parent-consent-cop
 import { CreatorsProvider } from "@/components/create/CreatorsProvider";
 import { TabBar } from "@/components/ui/TabBar";
 import { phoneTabItems } from "./PhoneChrome";
+import { isPhoneTabRoot } from "./phone-tab-roots";
 import { SessionExpiryGuard } from "./SessionExpiryGuard";
 import { takeSignInLocation } from "@/lib/session-expiry";
 import { ToastProvider } from "./toast-context";
@@ -297,9 +298,9 @@ function ShellFrame({ children }: { children: ReactNode }) {
   const activeKey = creators.menuOpen
     ? "create"
     : activeKeyFor(pathname, account?.username ?? null);
-  // An open chat owns the whole phone screen: no floating tab bar over the
-  // composer (pages.md D-7, Chat frames at 390).
-  const phoneChat = /^\/dashboard\/messages\/[^/]+/.test(pathname);
+  // The phone tab bar shows only on the five tab roots; every page opened
+  // from them (a chat, Settings, another account's profile) draws none.
+  const phoneBar = isPhoneTabRoot(pathname, account?.username ?? null);
 
   return (
     <div className="flex min-h-screen bg-bg">
@@ -326,7 +327,7 @@ function ShellFrame({ children }: { children: ReactNode }) {
           {children}
         </main>
       </ShellChromeProvider>
-      {phoneChat ? null : (
+      {phoneBar ? (
         <TabBar
           dock
           className="md:hidden"
@@ -338,11 +339,9 @@ function ShellFrame({ children }: { children: ReactNode }) {
             avatarUrl: account?.avatar_url ?? null,
             name: account?.display_name ?? "You",
           })}
-          activeKey={
-            pathname.startsWith("/dashboard/admin") ? "profile" : activeKey
-          }
+          activeKey={activeKey}
         />
-      )}
+      ) : null}
     </div>
   );
 }

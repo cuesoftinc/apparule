@@ -62,6 +62,9 @@ class ProfileRepositoryStates implements ProfileRepository {
       _inner.setBodyChoice(choice);
 
   @override
+  Future<void> skipBodyStep() => _inner.skipBodyStep();
+
+  @override
   Future<String?> measurementUnit() => _inner.measurementUnit();
 
   @override

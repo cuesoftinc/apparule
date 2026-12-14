@@ -180,7 +180,7 @@ describe("Send To", () => {
   it("Share Link copies the permalink; Report and More are not on this card", async () => {
     show();
     await userEvent.click(screen.getByText("Share Link"));
-    expect(copyText).toHaveBeenCalledWith(`${window.location.origin}/p/p1`);
+    expect(copyText).toHaveBeenCalledWith("https://apparule.com/p/p1");
     expect(screen.queryByText("Report Post")).toBeNull();
   });
 });

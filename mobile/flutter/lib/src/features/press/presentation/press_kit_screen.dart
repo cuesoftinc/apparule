@@ -17,6 +17,7 @@ import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
 import 'package:apparule/src/features/press/data/press_repository.dart';
@@ -142,8 +143,11 @@ class _KitReader extends ConsumerWidget {
                   borderRadius: BorderRadius.circular(AppRadiusTokens.sm),
                   child: image.url == null
                       ? const ColoredBox(color: AppFixedColors.imageWash)
-                      : Image.network(
-                          image.url!,
+                      : Image(
+                          image: seedMediaImage(
+                            image.url!,
+                            width: ImageWidth.thumb,
+                          ),
                           fit: BoxFit.cover,
                           semanticLabel: image.caption,
                         ),

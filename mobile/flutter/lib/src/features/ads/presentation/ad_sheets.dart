@@ -263,7 +263,10 @@ class _AdWhyBodyState extends ConsumerState<AdWhyBody> {
           if (ad != null)
             PersonRow(
               name: ad.advertiser,
-              image: seedMediaImageOrNull(ad.advertiserAvatar),
+              image: seedMediaImageOrNull(
+                ad.advertiserAvatar,
+                width: ImageWidth.avatar,
+              ),
               meta: switch (ref
                   .watch(adAdvertiserLineProvider(ad.advertiserUsername))
                   .value) {

@@ -69,6 +69,10 @@ export function LookRail({
               <img
                 src={look.cover_url}
                 alt=""
+                width={36}
+                height={36}
+                loading="lazy"
+                decoding="async"
                 className="size-9 shrink-0 rounded-lg object-cover"
               />
             ) : (
@@ -110,6 +114,10 @@ export function LiveLookCard({
           <img
             src={look.cover_url}
             alt={look.caption}
+            width={80}
+            height={80}
+            loading="lazy"
+            decoding="async"
             className="size-20 shrink-0 rounded-xl object-cover"
           />
         ) : null}

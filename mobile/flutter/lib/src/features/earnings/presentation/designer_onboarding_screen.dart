@@ -1,5 +1,6 @@
 import 'package:apparule/src/core/async/run_action.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
+import 'package:apparule/src/core/public_origin.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
@@ -114,7 +115,10 @@ class _DesignerOnboardingScreenState
           label: l10n.designerOnboardingUsername,
           hintText: l10n.fieldHintUsername,
           controller: _username,
-          helperText: l10n.designerOnboardingUsernameHelper(_username.text),
+          helperText: l10n.designerOnboardingUsernameHelper(
+            kPublicHost,
+            _username.text,
+          ),
           autofillHints: const <String>[AutofillHints.username],
           onChanged: (_) => setState(() {}),
         ),
@@ -181,7 +185,7 @@ class _DesignerOnboardingScreenState
       onBack: back,
       backLabel: l10n.screenBackLabel,
       actions: <Widget>[create],
-      actionPlacement: AppActionPlacement.endOfContent,
+      actionPlacement: AppActionPlacement.footer,
       body: Builder(
         builder: (context) => switch (prefill) {
           AsyncLoading() when !_hydrated => ListView(

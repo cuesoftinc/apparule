@@ -95,7 +95,10 @@ class CommentsForNotifier extends PagedNotifier<CommentLine> {
           id: c.id,
           username: c.author.username,
           name: c.author.username,
-          avatar: seedMediaImageOrNull(c.author.avatarUrl),
+          avatar: seedMediaImageOrNull(
+            c.author.avatarUrl,
+            width: ImageWidth.avatar,
+          ),
           text: c.body,
           at: c.createdAt,
           likes: c.likeCount,

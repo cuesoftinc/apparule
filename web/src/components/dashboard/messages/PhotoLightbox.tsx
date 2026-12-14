@@ -49,6 +49,7 @@ export function PhotoLightbox({ photos, index, onClose }: PhotoLightboxProps) {
           {photo ? (
             // eslint-disable-next-line @next/next/no-img-element -- a signed or local preview, shown at its own size
             <img
+              data-image-size="full"
               data-testid="lightbox-photo"
               src={photo.url}
               alt={t("Photo {number} of {total}", {

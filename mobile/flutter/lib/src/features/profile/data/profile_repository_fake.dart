@@ -216,6 +216,16 @@ class ProfileRepositoryFake with FailNextSeam implements ProfileRepository {
     return _loadedMe;
   }
 
+  /// Whether the onboarding body step was skipped; the body is left as read.
+  bool bodyStepSkipped = false;
+
+  @override
+  Future<void> skipBodyStep() async {
+    await _ensureLoaded();
+    maybeFailNext();
+    bodyStepSkipped = true;
+  }
+
   /// The length unit last saved on the account; null until one is.
   String? measurementUnit_;
 

@@ -12,7 +12,7 @@ class ViewerComposerAvatar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final viewer = ref.watch(signedInViewerProvider).value;
     return AppComposerAvatar(
-      image: seedMediaImageOrNull(viewer?.avatarUrl),
+      image: seedMediaImageOrNull(viewer?.avatarUrl, width: ImageWidth.avatar),
       name: viewer?.displayName,
     );
   }

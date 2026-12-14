@@ -184,13 +184,12 @@
   "scroll": {
     "hide-distance": 56,
     "reveal-distance": 24,
-    "shrink-trigger": 30,
-    "shrink-return": 54,
+    "shrink-trigger": 6,
+    "shrink-return": 8,
     "shrink-width-scale": 0.84,
     "shrink-height-scale": 0.84,
     "shrink-icon-scale": 0.82,
-    "shrink-preroll": 0.17,
-    "shrink-flick-speed": 800
+    "shrink-preroll": 0.17
   },
   "z": {
     "base": 0,

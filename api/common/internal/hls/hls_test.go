@@ -146,7 +146,8 @@ func TestMasterKeepsVariantsRelative(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(out) != master {
+	// Only the order changes (the start rung leads); the variant URLs stay relative.
+	if string(out) != StartFirst(master) || strings.Contains(string(out), "://") {
 		t.Fatalf("master changed:\n%s", out)
 	}
 }
@@ -195,5 +196,45 @@ func TestManifestURLOnlyForAVideoMaster(t *testing.T) {
 	g.APIURL = ""
 	if _, ok := g.ManifestURL("apparule/prd/media/video/" + post + "/master.m3u8"); ok {
 		t.Fatal("without an API URL the single signed URL stays")
+	}
+}
+
+func TestMasterLeadsWithTheStartRung(t *testing.T) {
+	// The production ladder of December 2026: 720 first at 3.1 Mbps.
+	prod := "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=3078437,RESOLUTION=720x1280\nhls-720.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=1416266,RESOLUTION=480x852\nhls-480.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=907664,RESOLUTION=360x640\nhls-360.m3u8\n"
+	got := StartFirst(prod)
+	want := "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1416266,RESOLUTION=480x852\nhls-480.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=3078437,RESOLUTION=720x1280\nhls-720.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=907664,RESOLUTION=360x640\nhls-360.m3u8\n"
+	if got != want {
+		t.Fatalf("start rung not first:\n%s", got)
+	}
+	// ffmpeg's master: blank lines between variants, a tag before them.
+	ff := "#EXTM3U\n#EXT-X-VERSION:6\n#EXT-X-STREAM-INF:BANDWIDTH=2640000,AVERAGE-BANDWIDTH=1200000,RESOLUTION=720x1280\nv0.m3u8\n\n#EXT-X-STREAM-INF:BANDWIDTH=1540000,RESOLUTION=540x960\nv1.m3u8\n\n#EXT-X-STREAM-INF:BANDWIDTH=770000,RESOLUTION=360x640\nv2.m3u8\n\n"
+	if g := StartFirst(ff); !strings.HasPrefix(g, "#EXTM3U\n#EXT-X-VERSION:6\n#EXT-X-STREAM-INF:BANDWIDTH=1540000") || strings.Count(g, "#EXT-X-STREAM-INF") != 3 {
+		t.Fatalf("ffmpeg master:\n%s", g)
+	}
+	// Every rung over the start bandwidth: the lowest leads.
+	high := "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=5000000\na.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=2500000\nb.m3u8\n"
+	if g := StartFirst(high); !strings.HasPrefix(g, "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=2500000\nb.m3u8\n") {
+		t.Fatalf("lowest should lead:\n%s", g)
+	}
+	// A media playlist, and an already ordered master, are left alone.
+	if StartFirst(variant) != variant {
+		t.Fatal("media playlist changed")
+	}
+	if StartFirst(want) != want {
+		t.Fatal("ordered master changed")
+	}
+}
+
+func TestServedMasterLeadsWithTheStartRung(t *testing.T) {
+	g := gateway(cdn())
+	u, _ := g.ManifestURL("apparule/prd/media/video/" + post + "/master.m3u8")
+	p, tok, file := tokenOf(t, u)
+	body, err := g.Playlist(context.Background(), p, tok, file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(string(body), "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=930976") {
+		t.Fatalf("served master:\n%s", body)
 	}
 }

@@ -90,7 +90,7 @@
       "account_id": "acc-temi",
       "kind": "status_change",
       "payload_ref": "req-apr-1058",
-      "text": "Order #APR-1058 was delivered — payout released to yabathreadclub",
+      "text": "Order #APR-1058 was delivered",
       "actor": {
         "username": "yabathreadclub",
         "avatar_url": "/social/avatars/yabathreadclub.jpg"

@@ -100,9 +100,9 @@ class TryOnRepositoryApi implements TryOnRepository {
   }
 
   @override
-  Future<bool> photoConsent() => mapApiErrors(() async {
+  Future<PhotoConsent> photoConsent() => mapApiErrors(() async {
     final response = await _dio.get<Map<String, dynamic>>(consentPath);
-    return response.data?['try_on_photo_consent'] == true;
+    return PhotoConsent.fromJson(response.data);
   });
 
   @override

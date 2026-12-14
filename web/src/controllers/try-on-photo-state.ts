@@ -16,6 +16,8 @@ export type PhotoState =
   | { kind: "ready"; picture: Picture }
   /** The shopper's own photo needs their OK before it is sent. */
   | { kind: "consent" }
+  /** The Measure portrait asks which body to show first: its clothing follows the body, never guessed. */
+  | { kind: "body_choice" }
   /** Nobody to draw: hand off to the vault, to add a photo or measurements, or to choose the body look. */
   | { kind: "no_person"; next: NoPersonNext }
   | { kind: "rate_limited"; previous: Picture | null }
@@ -54,6 +56,8 @@ export function stateForOutcome(
       };
     case "consent_required":
       return declined ? { kind: "off" } : { kind: "consent" };
+    case "body_choice_required":
+      return { kind: "body_choice" };
     case "no_person":
       return { kind: "no_person", next: outcome.next };
     case "rate_limited":

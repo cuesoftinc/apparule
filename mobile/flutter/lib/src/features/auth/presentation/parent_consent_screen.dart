@@ -114,9 +114,10 @@ class _ParentConsentScreenState extends ConsumerState<ParentConsentScreen>
   Future<void> _delete() async {
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.of(context);
-    final confirmed = await Navigator.of(context).push<bool>(
-      MaterialPageRoute<bool>(builder: (_) => const DeleteAccountScreen()),
-    );
+    final confirmed = await Navigator.of(context, rootNavigator: true)
+        .push<bool>(
+          MaterialPageRoute<bool>(builder: (_) => const DeleteAccountScreen()),
+        );
     if (confirmed ?? false) {
       showAppToastOn(
         messenger,
@@ -277,7 +278,7 @@ class _ParentConsentScreenState extends ConsumerState<ParentConsentScreen>
             onPressed: _sending ? null : _send,
           ),
       ],
-      actionPlacement: AppActionPlacement.endOfContent,
+      actionPlacement: AppActionPlacement.footer,
     );
     // A held account's only screen fills the iPad window at the page
     // margins (C84); in Settings it is the detail pane's page.

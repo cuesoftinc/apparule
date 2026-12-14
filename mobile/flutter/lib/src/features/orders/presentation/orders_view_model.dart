@@ -11,6 +11,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// at a time. The API lists one role per call, so the two lists are read side
 /// by side and merged by the time of their last event; a reload behind an
 /// invalidation keeps as many orders on the list as were showing.
+///
+/// The two sides load independently: a side whose first page fails is left
+/// out and named in [OrdersViewModel.failedSides] (the screen shows an
+/// inline error with Retry), and the other side still lists. Only both
+/// failing is the list's own error state.
 final AsyncNotifierProvider<OrdersViewModel, PagedState<Order>>
 ordersViewModelProvider =
     AsyncNotifierProvider.autoDispose<OrdersViewModel, PagedState<Order>>(
@@ -23,6 +28,11 @@ class OrdersViewModel extends PagedNotifier<Order> {
   /// Whether the viewer has orders as a designer: what shows the role
   /// switch. Known as soon as the first page is.
   bool get hasDesignerBook => _merge?.designerSeen ?? false;
+
+  /// The sides whose first page failed to load, so the list shows only the
+  /// other one. A retry is a [refresh]: it reads both sides again.
+  Set<OrderRole> get failedSides =>
+      _merge?.failed.keys.toSet() ?? const <OrderRole>{};
 
   @override
   Future<PagedState<Order>> build() => readPagesUpTo<Order>(
@@ -61,6 +71,9 @@ class _OrderMerge {
   };
   final Map<OrderRole, String?> _cursor = <OrderRole, String?>{};
   final Set<OrderRole> _done = <OrderRole>{};
+
+  /// The sides whose first page failed, with the failure.
+  final Map<OrderRole, Object> failed = <OrderRole, Object>{};
   bool designerSeen = false;
   int emitted = 0;
 
@@ -72,7 +85,16 @@ class _OrderMerge {
     final queue = _queued[role]!;
     while (queue.isEmpty && !_done.contains(role)) {
       final first = !_cursor.containsKey(role);
-      final page = await _repository.ordersPage(role, cursor: _cursor[role]);
+      final PagedPage<Order> page;
+      try {
+        page = await _repository.ordersPage(role, cursor: _cursor[role]);
+      } on Object catch (error) {
+        // A later page failing is the list's load-more error, as before.
+        if (!first) rethrow;
+        failed[role] = error;
+        _done.add(role);
+        return;
+      }
       queue.addAll(page.items);
       _cursor[role] = page.nextCursor;
       if (page.nextCursor == null) _done.add(role);
@@ -88,6 +110,13 @@ class _OrderMerge {
       await Future.wait(<Future<void>>[
         for (final role in OrderRole.values) _fill(role),
       ]);
+      // Neither side loaded: the list has nothing to show but the failure.
+      if (failed.length == OrderRole.values.length) {
+        Error.throwWithStackTrace(
+          failed[OrderRole.customer]!,
+          StackTrace.current,
+        );
+      }
       final heads = <Queue<Order>>[
         for (final queue in _queued.values)
           if (queue.isNotEmpty) queue,

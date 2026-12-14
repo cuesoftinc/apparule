@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
@@ -11,6 +12,7 @@ import 'package:apparule/src/core/ui/adaptive/modal_host.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
+import 'package:apparule/src/core/ui/sheet_route.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The MI-10 stepper header spec (Figma 50:256): a full-bleed 4px progress
@@ -135,16 +137,30 @@ class Sheet extends StatelessWidget {
   /// compact windows, the window-centred card from medium windows up (so it
   /// centres on the whole window and its scrim dims the rail too). For a
   /// sheet whose title or body reads providers itself.
+  ///
+  /// The one way the app opens a modal sheet (the sheet guard test fails on
+  /// any other): a tap on the scrim, Back, the close button and a swipe down
+  /// all close it, and none of them drops typed text without asking
+  /// ([SheetDraftGuard]).
   static Future<T?> showBuilt<T>(BuildContext context, WidgetBuilder builder) {
     if (!context.windowClass.isCompact) return showCard<T>(context, builder);
-    return showModalBottomSheet<T>(
-      context: context,
-      isScrollControlled: true,
-      useRootNavigator: true,
-      backgroundColor: Colors.transparent,
-      barrierColor: kModalDim,
-      builder: builder,
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final localizations = MaterialLocalizations.of(context);
+    late final SheetRoute<T> route;
+    route = SheetRoute<T>(
+      capturedThemes: InheritedTheme.capture(
+        from: context,
+        to: navigator.context,
+      ),
+      barrierLabel: localizations.scrimLabel,
+      barrierOnTapHint: localizations.scrimOnTapHint(
+        localizations.bottomSheetLabel,
+      ),
+      modalBarrierColor: kModalDim,
+      builder: (context) =>
+          route.watchDrafts(_OutsideCloses(child: builder(context))),
     );
+    return navigator.push(route);
   }
 
   /// Opens [builder] centred on the window-wide host of a medium or expanded
@@ -154,16 +170,25 @@ class Sheet extends StatelessWidget {
     BuildContext context,
     WidgetBuilder builder, {
     Color barrierColor = kModalDim,
-  }) => showGeneralDialog<T>(
-    context: ModalHost.contextFor(context),
-    barrierDismissible: true,
-    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-    barrierColor: barrierColor,
-    transitionBuilder: (context, animation, secondaryAnimation, child) =>
-        FadeTransition(opacity: animation, child: child),
-    pageBuilder: (context, animation, secondaryAnimation) =>
-        Material(type: MaterialType.transparency, child: builder(context)),
-  );
+    Duration transitionDuration = const Duration(milliseconds: 200),
+  }) {
+    late final SheetCardRoute<T> route;
+    route = SheetCardRoute<T>(
+      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      barrierColor: barrierColor,
+      transitionDuration: transitionDuration,
+      transitionBuilder: (context, animation, secondaryAnimation, child) =>
+          FadeTransition(opacity: animation, child: child),
+      pageBuilder: (context, animation, secondaryAnimation) =>
+          route.watchDrafts(
+            Material(type: MaterialType.transparency, child: builder(context)),
+          ),
+    );
+    return Navigator.of(
+      ModalHost.contextFor(context),
+      rootNavigator: true,
+    ).push(route);
+  }
 
   /// The width of a picker popover on an iPad window: the designed
   /// picker's own width (a month grid of seven 40 px days, three time chips
@@ -175,13 +200,15 @@ class Sheet extends StatelessWidget {
   /// iPadOS shows pickers (below the field, or above it when the room below
   /// is short; the page stays undimmed and a tap outside closes it), never a
   /// card centred over a dimmed window (C84); on a phone the bottom sheet of
-  /// [show].
+  /// [show]. With [beside] it opens at the anchor's trailing side, level
+  /// with it: the side rail's controls, which a card below would cover.
   static Future<T?> showAnchored<T>(
     BuildContext context, {
     required BuildContext anchor,
     required String title,
     required Widget child,
     double width = popoverWidth,
+    bool beside = false,
   }) {
     if (context.windowClass.isCompact) {
       return show<T>(context, title: title, child: child);
@@ -199,26 +226,31 @@ class Sheet extends StatelessWidget {
         ),
       );
     }
-    return showGeneralDialog<T>(
-      context: host,
-      barrierDismissible: true,
+    late final SheetCardRoute<T> route;
+    route = SheetCardRoute<T>(
       barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
       barrierColor: Colors.transparent,
       transitionBuilder: (context, animation, secondaryAnimation, child) =>
           FadeTransition(opacity: animation, child: child),
-      pageBuilder: (context, animation, secondaryAnimation) => Material(
-        type: MaterialType.transparency,
-        child: CustomSingleChildLayout(
-          delegate: _PopoverLayout(
-            anchor: rect,
-            width: width,
-            padding: MediaQuery.paddingOf(context),
-            keyboard: MediaQuery.viewInsetsOf(context).bottom,
+      pageBuilder: (context, animation, secondaryAnimation) =>
+          route.watchDrafts(
+            Material(
+              type: MaterialType.transparency,
+              child: CustomSingleChildLayout(
+                delegate: _PopoverLayout(
+                  anchor: rect,
+                  width: width,
+                  padding: MediaQuery.paddingOf(context),
+                  keyboard: MediaQuery.viewInsetsOf(context).bottom,
+                  beside: beside,
+                  textDirection: Directionality.of(anchor),
+                ),
+                child: _Popover(title: title, child: child),
+              ),
+            ),
           ),
-          child: _Popover(title: title, child: child),
-        ),
-      ),
     );
+    return navigator.push(route);
   }
 
   @override
@@ -239,8 +271,11 @@ class Sheet extends StatelessWidget {
 
     // The surface runs to the screen's bottom edge; the home indicator or
     // gesture bar inset is padding inside it (Figma `Safe Area`).
+    // Only the panel's own height: the scrim above it stays uncovered, so a
+    // tap there closes the sheet.
     return Align(
       alignment: Alignment.bottomCenter,
+      heightFactor: 1,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: cardWidth, maxHeight: maxHeight),
         child: ClipRRect(
@@ -293,7 +328,8 @@ class Sheet extends StatelessWidget {
                         label: context.l10n.chatPhotoViewerClose,
                         button: true,
                         child: InkResponse(
-                          onTap: onClose ?? () => Navigator.of(context).pop(),
+                          onTap:
+                              onClose ?? () => Navigator.of(context).maybePop(),
                           radius: 24,
                           child: SizedBox(
                             width: AppLayoutTokens.touchTarget,
@@ -411,7 +447,8 @@ class _SheetCardState extends State<_SheetCard> {
       if (close != null) {
         close();
       } else {
-        Navigator.of(context).pop();
+        setState(() => _drag = 0);
+        unawaited(Navigator.of(context).maybePop());
       }
     } else {
       setState(() => _drag = 0);
@@ -465,7 +502,8 @@ class _SheetCardState extends State<_SheetCard> {
                       button: true,
                       child: InkResponse(
                         onTap:
-                            sheet.onClose ?? () => Navigator.of(context).pop(),
+                            sheet.onClose ??
+                            () => Navigator.of(context).maybePop(),
                         radius: 24,
                         child: SizedBox(
                           width: AppLayoutTokens.touchTarget,
@@ -538,12 +576,18 @@ class _PopoverLayout extends SingleChildLayoutDelegate {
     required this.width,
     required this.padding,
     required this.keyboard,
+    this.beside = false,
+    this.textDirection = TextDirection.ltr,
   });
 
   final Rect anchor;
   final double width;
   final EdgeInsets padding;
   final double keyboard;
+
+  /// At the anchor's trailing side, its top level with the anchor's.
+  final bool beside;
+  final TextDirection textDirection;
 
   static const double _gap = AppSpaceTokens.s8;
   static const double _edge = AppSpaceTokens.s16;
@@ -554,6 +598,15 @@ class _PopoverLayout extends SingleChildLayoutDelegate {
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
     final size = constraints.biggest;
+    if (beside) {
+      final across = math.min(width, size.width - 2 * _edge);
+      final room = _bottomLimit(size) - padding.top - _edge;
+      return BoxConstraints(
+        minWidth: across,
+        maxWidth: across,
+        maxHeight: room.clamp(0.0, size.height),
+      );
+    }
     final below = _bottomLimit(size) - anchor.bottom - _gap;
     final above = anchor.top - _gap - padding.top - _edge;
     final room = math.max(below, above);
@@ -566,6 +619,21 @@ class _PopoverLayout extends SingleChildLayoutDelegate {
 
   @override
   Offset getPositionForChild(Size size, Size childSize) {
+    if (beside) {
+      final top = padding.top + _edge;
+      final bottom = _bottomLimit(size);
+      final x = textDirection == TextDirection.rtl
+          ? anchor.left - _gap - childSize.width
+          : anchor.right + _gap;
+      final y = anchor.top.clamp(
+        top,
+        math.max(top, bottom - childSize.height),
+      );
+      return Offset(
+        x.clamp(_edge, math.max(_edge, size.width - _edge - childSize.width)),
+        y.toDouble(),
+      );
+    }
     final left = anchor.left.clamp(
       _edge + padding.left,
       math.max(_edge, size.width - padding.right - _edge - childSize.width),
@@ -592,7 +660,9 @@ class _PopoverLayout extends SingleChildLayoutDelegate {
       anchor != oldDelegate.anchor ||
       width != oldDelegate.width ||
       padding != oldDelegate.padding ||
-      keyboard != oldDelegate.keyboard;
+      keyboard != oldDelegate.keyboard ||
+      beside != oldDelegate.beside ||
+      textDirection != oldDelegate.textDirection;
 }
 
 /// The popover card of [Sheet.showAnchored]: the Surface with a hairline
@@ -662,4 +732,29 @@ class _Popover extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Closes the sheet on a tap anywhere outside the body [child] draws, for a
+/// body that spreads over the whole route (the bottom sheet's surface would
+/// otherwise swallow the tap before the scrim sees it).
+class _OutsideCloses extends StatelessWidget {
+  const _OutsideCloses({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    // The body keeps the sheet's own constraints (its full width).
+    fit: StackFit.passthrough,
+    children: <Widget>[
+      Positioned.fill(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          onTap: () => unawaited(Navigator.of(context).maybePop()),
+        ),
+      ),
+      child,
+    ],
+  );
 }

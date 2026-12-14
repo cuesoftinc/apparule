@@ -14,9 +14,10 @@ enum ProcessingState { processing, success, failed }
 /// ProcessingConstellation — the Figma `ProcessingConstellation` set
 /// (64:748); web sibling `ProcessingConstellation.tsx`. The "AI is
 /// working" moment (MI-12): the MediaPipe-pose landmark constellation
-/// animates over the captured photo while processing; success/failed
-/// freeze it and swap the status line. The constellation strokes the
-/// accent in every state.
+/// animates on the card while processing; success/failed freeze it and swap
+/// the status line. With the captured photo it shows the photo alone: the
+/// constellation is a drawn pose, never laid over a real body it does not
+/// match. The constellation strokes the accent in every state.
 class ProcessingConstellation extends StatelessWidget {
   const ProcessingConstellation({
     required this.state,
@@ -78,18 +79,22 @@ class ProcessingConstellation extends StatelessWidget {
                     fit: BoxFit.cover,
                     opacity: const AlwaysStoppedAnimation<double>(0.6),
                   ),
-                Center(
-                  child: FractionallySizedBox(
-                    heightFactor: 0.85,
-                    child: AspectRatio(
-                      aspectRatio: 200 / 300,
-                      child: _Constellation(
-                        pulsing: state == ProcessingState.processing,
-                        color: colors.accentStart,
+                // The constellation is a drawn pose, not this person's
+                // landmarks (none reach the app): over a real photo it read
+                // as a wrong detection, so it stands only on the bare card.
+                if (image == null)
+                  Center(
+                    child: FractionallySizedBox(
+                      heightFactor: 0.85,
+                      child: AspectRatio(
+                        aspectRatio: 200 / 300,
+                        child: _Constellation(
+                          pulsing: state == ProcessingState.processing,
+                          color: colors.accentStart,
+                        ),
                       ),
                     ),
                   ),
-                ),
               ],
             ),
           ),

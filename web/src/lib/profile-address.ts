@@ -52,8 +52,8 @@ export function profileName(segment: string): string | null {
     : null;
 }
 
-/** The profile page an address segment opens, or null. */
+/** The profile page an address segment opens, or null: the shared link /u/{username}, which a visitor with no session can read. */
 export function profilePath(segment: string): string | null {
   const name = profileName(segment);
-  return name ? `/dashboard/${name}` : null;
+  return name ? `/u/${name}` : null;
 }

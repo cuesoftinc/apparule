@@ -425,7 +425,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       if (_staged.isNotEmpty)
         AppComposerPhotos(
           images: <ImageProvider<Object>>[
-            for (final path in _staged) seedMediaImage(path),
+            for (final path in _staged)
+              seedMediaImage(path, width: ImageWidth.thumb),
           ],
           removeLabel: l10n.chatPhotoRemove,
           onRemove: (i) => setState(() => _staged.removeAt(i)),
@@ -585,11 +586,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
             : summary!.title,
         status: summary == null ? '' : status,
         group: group,
-        image: seedMediaImageOrNull(summary?.avatarAssets.firstOrNull),
+        image: seedMediaImageOrNull(
+          summary?.avatarAssets.firstOrNull,
+          width: ImageWidth.avatar,
+        ),
         secondImage: seedMediaImageOrNull(
           (summary?.avatarAssets.length ?? 0) > 1
               ? summary!.avatarAssets[1]
               : null,
+          width: ImageWidth.avatar,
         ),
         onPressed: thread == null
             ? null
@@ -624,7 +629,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
       ref.read(openGroupInfoProvider.notifier).open(widget.id);
       return;
     }
-    await Navigator.of(context).push<void>(
+    await Navigator.of(context, rootNavigator: true).push<void>(
       MaterialPageRoute<void>(builder: (_) => GroupInfoScreen(id: widget.id)),
     );
   }
@@ -668,6 +673,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
           blockLocation: direct ? thread.memberCities[_other(thread)] : null,
           blockImage: seedMediaImageOrNull(
             thread.summary.avatarAssets.firstOrNull,
+            width: ImageWidth.avatar,
           ),
         );
         // A blocked chat disappears for the blocker, as after a direct block.
@@ -680,7 +686,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
           username,
           displayName: thread.summary.title,
           location: thread.memberCities[username],
-          image: seedMediaImageOrNull(thread.summary.avatarAssets.firstOrNull),
+          image: seedMediaImageOrNull(
+            thread.summary.avatarAssets.firstOrNull,
+            width: ImageWidth.avatar,
+          ),
           from: ReportSubject(ReportSubjectKind.conversation, widget.id),
         );
         if (blocked && mounted) _leave();
@@ -777,7 +786,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
             top: false,
             child: RequestBanner(
               title: summary.title,
-              image: seedMediaImageOrNull(summary.avatarAssets.firstOrNull),
+              image: seedMediaImageOrNull(
+                summary.avatarAssets.firstOrNull,
+                width: ImageWidth.avatar,
+              ),
               subtitle: l10n.chatRequestNote,
               held: l10n.chatRequestHeld,
               note: l10n.chatRequestDecline,
@@ -959,13 +971,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
                     )),
                   )
                   .value,
+              width: ImageWidth.tile,
             )
           : null,
       authorName: thread.memberNames[m.author] ?? m.author,
-      authorImage: seedMediaImageOrNull(thread.memberAvatars[m.author]),
+      authorImage: seedMediaImageOrNull(
+        thread.memberAvatars[m.author],
+        width: ImageWidth.avatar,
+      ),
       reaction: m.reaction,
       photos: <ImageProvider<Object>>[
-        for (final p in m.photos) seedMediaImage(p),
+        for (final p in m.photos) seedMediaImage(p, width: ImageWidth.screen),
       ],
       quote: m.quote == null
           ? null
@@ -1031,6 +1047,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
           blockLocation: other == null ? null : thread.memberCities[other],
           blockImage: seedMediaImageOrNull(
             thread.summary.avatarAssets.firstOrNull,
+            width: ImageWidth.avatar,
           ),
         );
         if (blocked && mounted) _leave();
@@ -1070,7 +1087,10 @@ class _Intro extends StatelessWidget {
             Avatar(
               name: summary.title,
               size: AvatarSize.s96,
-              image: seedMediaImageOrNull(summary.avatarAssets.firstOrNull),
+              image: seedMediaImageOrNull(
+                summary.avatarAssets.firstOrNull,
+                width: ImageWidth.avatar,
+              ),
             ),
             const SizedBox(height: AppLayoutTokens.itemGap),
             UserText(

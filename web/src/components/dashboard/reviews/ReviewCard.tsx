@@ -61,6 +61,10 @@ export function ReviewCard({
               <img
                 src={photo.url}
                 alt={t("Photo from the review")}
+                width={96}
+                height={96}
+                loading="lazy"
+                decoding="async"
                 className="size-full object-cover"
               />
             </li>

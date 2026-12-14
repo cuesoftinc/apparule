@@ -74,10 +74,13 @@ type Services struct {
 	DB    *repository.DB
 	Store storage.Store
 	// HLS serves Reel playlists with signed segments; nil keeps a single signed URL of the master.
-	HLS     *hls.Gateway
-	Tickets *ticket.Signer
-	Limiter *ratelimit.Limiter
-	Config  *config.Config
+	HLS *hls.Gateway
+	// ImageCDN serves pictures under media/ from Cloud CDN when it is enabled
+	// (CDN_IMAGES); otherwise the store signs each one.
+	ImageCDN storage.CDN
+	Tickets  *ticket.Signer
+	Limiter  *ratelimit.Limiter
+	Config   *config.Config
 	// Mailer sends the sign-in code; nil where no sender is configured.
 	Mailer mail.Sender
 	// SMS texts the phone sign-in code; nil until a provider is chosen.
@@ -158,6 +161,9 @@ func (s *Services) mediaURL(ctx context.Context) func(string) string {
 		if strings.HasPrefix(key, "http://") || strings.HasPrefix(key, "https://") {
 			return key
 		}
+		if u, ok := s.cdnPicture(key, key); ok {
+			return u
+		}
 		u, err := s.Store.SignedURL(ctx, key, mediaTTL)
 		if err != nil {
 			slog.WarnContext(ctx, "media url not signed", "key", key, "error", err)
@@ -167,15 +173,16 @@ func (s *Services) mediaURL(ctx context.Context) func(string) string {
 	}
 }
 
-// signPosts signs the image keys a post read left in PostMedia.URL; it runs
-// after the transaction closes.
+// signPosts signs the image keys a post read left in PostMedia.URL, and the
+// ladder beside each; it runs after the transaction closes.
 func (s *Services) signPosts(ctx context.Context, posts []model.Post) {
-	sign := s.mediaURL(ctx)
+	var media []*model.PostMedia
 	for i := range posts {
 		for j := range posts[i].Media {
-			posts[i].Media[j].URL = sign(posts[i].Media[j].URL)
+			media = append(media, &posts[i].Media[j])
 		}
 	}
+	s.signPostMedia(ctx, media)
 }
 
 // dropUnreferenced deletes copies a failed transaction left behind, except the

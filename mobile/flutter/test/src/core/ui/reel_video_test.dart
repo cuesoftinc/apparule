@@ -120,17 +120,43 @@ void main() {
     expect(c.playing, isTrue);
   });
 
-  testWidgets('off screen releases the player', (tester) async {
+  testWidgets('off screen parks the player paused; back on, it resumes '
+      'where it stopped without loading again', (tester) async {
     final videos = FakeReelVideos();
     final shown = await _mount(tester, videos, _video());
     await _settle(tester);
     final c = videos.created.single;
     expect(c.playing, isTrue);
+    c.tick(const Duration(seconds: 2));
 
     shown.value = _video(play: false);
     await _settle(tester);
-    expect(c.disposed, isTrue);
-    expect(videos.live, isEmpty);
+    expect(c.playing, isFalse);
+    expect(c.disposed, isFalse, reason: 'parked in the pool');
+
+    shown.value = _video();
+    await _settle(tester);
+    expect(videos.created, hasLength(1), reason: 'the parked player returns');
+    expect(c.playing, isTrue);
+    expect(c.value.position, const Duration(seconds: 2));
+  });
+
+  testWidgets('the pool keeps two parked players and disposes the oldest', (
+    tester,
+  ) async {
+    final videos = FakeReelVideos();
+    final shown = await _mount(tester, videos, _video(url: 'http://m.test/0'));
+    await _settle(tester);
+    for (var i = 1; i <= 3; i++) {
+      shown.value = _video(url: 'http://m.test/$i');
+      await _settle(tester);
+    }
+    expect(videos.created, hasLength(4));
+    expect(videos.of('/0').single.disposed, isTrue);
+    expect(videos.of('/1').single.disposed, isFalse);
+    expect(videos.of('/2').single.disposed, isFalse);
+    expect(videos.live, hasLength(3), reason: 'two parked and the one playing');
+    expect(videos.playing.single.url.toString(), 'http://m.test/3');
   });
 
   testWidgets('a covered tab (tickers off) releases the player', (
@@ -144,11 +170,32 @@ void main() {
 
     shown.value = tab(on: false);
     await _settle(tester);
-    expect(videos.live, isEmpty);
+    expect(videos.playing, isEmpty);
 
     shown.value = tab(on: true);
     await _settle(tester);
     expect(videos.playing, hasLength(1));
+    expect(videos.created, hasLength(1), reason: 'the same player resumes');
+  });
+
+  testWidgets('an interruption (inactive) pauses and resumes the same player', (
+    tester,
+  ) async {
+    final videos = FakeReelVideos();
+    await _mount(tester, videos, _video());
+    await _settle(tester);
+    final c = videos.created.single..tick(const Duration(seconds: 1));
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await _settle(tester);
+    expect(c.playing, isFalse);
+    expect(c.disposed, isFalse);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await _settle(tester);
+    expect(c.playing, isTrue);
+    expect(c.value.position, const Duration(seconds: 1));
+    expect(videos.created, hasLength(1));
   });
 
   testWidgets('the app in the background releases the player', (tester) async {
@@ -185,7 +232,7 @@ void main() {
     await _settle(tester);
     await _settle(tester);
     expect(videos.playing.map((c) => c.url.toString()), <String>[_b]);
-    expect(videos.of('/a/').single.disposed, isTrue);
+    expect(videos.of('/a/').single.playing, isFalse);
   });
 
   testWidgets('a clip that cannot open shows retry, and retry plays it', (

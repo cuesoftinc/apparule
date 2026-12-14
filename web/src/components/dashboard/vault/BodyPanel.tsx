@@ -184,6 +184,7 @@ export function BodyPanel({
       onAllow={picture.allow}
       onNotNow={picture.decline}
       onDelete={picture.remove}
+      onChooseBody={picture.chooseBody}
     />
   );
   const values = built?.valuesCm ?? {};

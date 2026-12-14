@@ -12,11 +12,14 @@ export function BodyChoiceOptions({
   selected,
   onChange,
   disabled,
+  choices,
 }: {
   /** Null before anything is chosen (onboarding). */
   selected: BodyChoice | null;
   onChange: (choice: BodyChoice) => void;
   disabled?: boolean;
+  /** The cards shown; all three by default (the Measure portrait asks Woman or Man). */
+  choices?: readonly BodyChoice[];
 }) {
   const t = useT();
   const options: { value: BodyChoice; title: string; detail: string }[] = [
@@ -46,25 +49,27 @@ export function BodyChoiceOptions({
         disabled && "pointer-events-none opacity-60",
       )}
     >
-      {options.map((option) => (
-        <ChoiceCard
-          key={option.value}
-          title={option.title}
-          detail={option.detail}
-          selected={selected === option.value}
-          leading={
-            <span className="grid h-16 w-10 shrink-0 place-items-center">
-              <BodySilhouette
-                choice={option.value}
-                className={
-                  selected === option.value ? "text-accent" : "text-text-2"
-                }
-              />
-            </span>
-          }
-          onSelect={() => onChange(option.value)}
-        />
-      ))}
+      {options
+        .filter((option) => !choices || choices.includes(option.value))
+        .map((option) => (
+          <ChoiceCard
+            key={option.value}
+            title={option.title}
+            detail={option.detail}
+            selected={selected === option.value}
+            leading={
+              <span className="grid h-16 w-10 shrink-0 place-items-center">
+                <BodySilhouette
+                  choice={option.value}
+                  className={
+                    selected === option.value ? "text-accent" : "text-text-2"
+                  }
+                />
+              </span>
+            }
+            onSelect={() => onChange(option.value)}
+          />
+        ))}
     </div>
   );
 }

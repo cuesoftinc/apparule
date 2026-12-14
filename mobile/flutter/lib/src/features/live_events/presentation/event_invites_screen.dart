@@ -15,6 +15,7 @@ import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
@@ -120,7 +121,7 @@ class _EventInvitesScreenState extends ConsumerState<EventInvitesScreen> {
                   PersonRow(
                     name: p.displayName,
                     meta: '@${p.username}',
-                    image: livePicture(p.avatarAsset),
+                    image: livePicture(p.avatarAsset, width: ImageWidth.avatar),
                     onPressed: () => setState(() => _picked = p),
                   ),
               ],
@@ -142,7 +143,10 @@ class _EventInvitesScreenState extends ConsumerState<EventInvitesScreen> {
                 PersonRow(
                   name: picked.displayName,
                   meta: '@${picked.username}',
-                  image: livePicture(picked.avatarAsset),
+                  image: livePicture(
+                    picked.avatarAsset,
+                    width: ImageWidth.avatar,
+                  ),
                 ),
                 if (_problem != null)
                   AppBannerRow(
@@ -254,7 +258,10 @@ class _InviteRow extends StatelessWidget {
         PersonRow(
           name: person?.displayName ?? '',
           meta: state,
-          image: livePicture(person?.avatarAsset ?? ''),
+          image: livePicture(
+            person?.avatarAsset ?? '',
+            width: ImageWidth.avatar,
+          ),
           onPressed: person == null
               ? null
               : () => unawaited(

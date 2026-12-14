@@ -1,12 +1,12 @@
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/window_class.dart';
-import 'package:apparule/src/core/ui/body_viewer.dart';
 import 'package:apparule/src/core/ui/measurement_row.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/stop_sheet.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/features/measurements/presentation/measure_body_panel.dart';
 import 'package:apparule/src/features/measurements/presentation/measure_geometry.dart';
+import 'package:apparule/src/features/tryon/presentation/try_on_photo.dart';
 import 'package:apparule/src/features/tryon/presentation/try_on_view_model.dart'
     show TryOnTab;
 import 'package:material_ui/material_ui.dart';
@@ -115,13 +115,17 @@ class MeasureSkeleton extends StatelessWidget {
   }
 }
 
+/// The Photo view's frame (the top bar's bone shows Photo, which comes
+/// first): the portrait lands on exactly this box.
 class _FigureBone extends StatelessWidget {
   const _FigureBone();
 
   @override
-  Widget build(BuildContext context) => const Padding(
-    padding: EdgeInsets.symmetric(vertical: kMeasureFigureInset),
-    child: BodyFigureSkeleton(standing: true),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: kMeasureFigureInset),
+    child: LayoutBuilder(
+      builder: (context, box) => TryOnPhotoBones(height: box.maxHeight),
+    ),
   );
 }
 

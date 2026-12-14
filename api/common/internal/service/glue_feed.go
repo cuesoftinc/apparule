@@ -171,11 +171,14 @@ func (s *Services) feedItems(ctx context.Context, tx pgx.Tx, p *Principal, ids [
 // signFeedItems signs the image keys the reads left in place, after the
 // transaction has closed.
 func (s *Services) signFeedItems(ctx context.Context, items []model.FeedItem) {
-	sign := s.mediaURL(ctx)
+	var media []*model.PostMedia
 	for i := range items {
 		for j := range items[i].Media {
-			items[i].Media[j].URL = sign(items[i].Media[j].URL)
+			media = append(media, &items[i].Media[j])
 		}
+	}
+	s.signPostMedia(ctx, media)
+	for i := range items {
 		if items[i].Playback != nil {
 			if poster := s.thumb(ctx, items[i].PosterKey); poster != nil {
 				items[i].Playback.PosterURL = *poster

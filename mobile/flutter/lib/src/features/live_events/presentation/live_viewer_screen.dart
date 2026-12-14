@@ -21,9 +21,12 @@ import 'package:apparule/src/core/ui/look_tag_chip.dart';
 import 'package:apparule/src/core/ui/media_overlay.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_text.dart';
+import 'package:apparule/src/core/ui/themed_system_bars.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/viewer_count_chip.dart';
 import 'package:apparule/src/core/utils/formats.dart';
+import 'package:apparule/src/core/utils/seed_media.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/feed/presentation/social_sheets.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/data/live_scale_repository.dart';
@@ -311,21 +314,44 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
     final l10n = context.l10n;
     final error = _error;
     if (error is LiveTicketRequired) {
+      // The wall sells the stream itself, so its ticket reads as an online
+      // one: where this app sells no paid online ticket (iOS) it offers no
+      // way to get one unless the event has a free tier, and an unread event
+      // counts as paid.
+      final eventId = error.eventId;
+      final sells =
+          canBuyOnlineEventTickets ||
+          sellsEventTicket(
+            online: true,
+            priceMinor: eventId == null
+                ? 1
+                : ref
+                          .watch(eventDetailProvider(eventId))
+                          .value
+                          ?.ticketing
+                          ?.fromMinor ??
+                      1,
+          );
       return LivePage(
         title: l10n.liveViewerTitle,
         body: Column(
           children: <Widget>[
             Expanded(
-              child: LiveStateView.noAccess(
-                title: l10n.liveTicketTitle,
-                body: l10n.liveTicketBody(error.title),
-                actionLabel: l10n.liveTicketGet,
-                onAction: () => unawaited(
-                  error.eventId == null
-                      ? const EventsRoute().push<void>(context)
-                      : EventRoute(id: error.eventId!).push<void>(context),
-                ),
-              ),
+              child: sells
+                  ? LiveStateView.noAccess(
+                      title: l10n.liveTicketTitle,
+                      body: l10n.liveTicketBody(error.title),
+                      actionLabel: l10n.liveTicketGet,
+                      onAction: () => unawaited(
+                        eventId == null
+                            ? const EventsRoute().push<void>(context)
+                            : EventRoute(id: eventId).push<void>(context),
+                      ),
+                    )
+                  : LiveStateView.noAccess(
+                      title: l10n.liveTicketTitle,
+                      body: l10n.liveTicketHoldersBody(error.title),
+                    ),
             ),
             PressAccessPanel(
               streamId: widget.id,
@@ -359,7 +385,9 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
         LiveLayout.wide(context)) {
       return LiveGatePage(
         title: l10n.liveViewerTitle,
-        media: FocusPhoto(image: livePicture(stream.posterAsset)),
+        media: FocusPhoto(
+          image: livePicture(stream.posterAsset, width: ImageWidth.screen),
+        ),
         heading: l10n.liveViewerNotLiveTitle(stream.hostName),
         body: _reminded
             ? l10n.liveViewerReminded
@@ -433,7 +461,9 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
     final colors = context.appColors;
     final ended = _ended;
     final video = ref.watch(liveVideoBuilderProvider);
-    final poster = stream == null ? null : livePicture(stream.posterAsset);
+    final poster = stream == null
+        ? null
+        : livePicture(stream.posterAsset, width: ImageWidth.screen);
     final all = <LiveComment>[..._comments, ..._pending];
     final shown = all.length > _shownComments
         ? all.sublist(all.length - _shownComments)
@@ -555,17 +585,19 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
           ),
       ],
     );
-    return Scaffold(
-      backgroundColor: colors.bgImmersive,
-      resizeToAvoidBottomInset: false,
-      body: ended
-          ? stage
-          : FloatingComposerHost(
-              body: stage,
-              bar: _loading
-                  ? const _ComposerSkeleton()
-                  : _composerBar(context, stream),
-            ),
+    return MediaSystemBars(
+      child: Scaffold(
+        backgroundColor: colors.bgImmersive,
+        resizeToAvoidBottomInset: false,
+        body: ended
+            ? stage
+            : FloatingComposerHost(
+                body: stage,
+                bar: _loading
+                    ? const _ComposerSkeleton()
+                    : _composerBar(context, stream),
+              ),
+      ),
     );
   }
 
@@ -600,7 +632,9 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
     final l10n = context.l10n;
     final ended = _ended;
     final video = ref.watch(liveVideoBuilderProvider);
-    final poster = stream == null ? null : livePicture(stream.posterAsset);
+    final poster = stream == null
+        ? null
+        : livePicture(stream.posterAsset, width: ImageWidth.screen);
     final all = <LiveComment>[..._comments, ..._pending];
     final shown = all.length > _shownComments
         ? all.sublist(all.length - _shownComments)
@@ -741,7 +775,7 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
                 : null,
             child: LiveCommentRow(
               name: c.author,
-              image: livePicture(c.avatarAsset),
+              image: livePicture(c.avatarAsset, width: ImageWidth.avatar),
               text: c.text,
               pressVerified: c.pressVerified,
               buyerVerified: c.buyerVerified,
@@ -787,7 +821,7 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
         Avatar(
           name: stream.hostName,
           size: AvatarSize.s32,
-          image: livePicture(stream.hostAvatarAsset),
+          image: livePicture(stream.hostAvatarAsset, width: ImageWidth.avatar),
         ),
         const SizedBox(width: AppSpaceTokens.s8),
         Expanded(
@@ -921,7 +955,10 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
                         : null,
                     child: LiveCommentRow(
                       name: c.author,
-                      image: livePicture(c.avatarAsset),
+                      image: livePicture(
+                        c.avatarAsset,
+                        width: ImageWidth.avatar,
+                      ),
                       text: c.text,
                       pressVerified: c.pressVerified,
                       buyerVerified: c.buyerVerified,

@@ -284,6 +284,7 @@ export function Composer({
                 <li key={`${p.file.name}-${i}`} className="relative shrink-0">
                   {/* eslint-disable-next-line @next/next/no-img-element -- a local preview */}
                   <img
+                    data-image-size="local"
                     src={blobSrc(p.url)}
                     alt={t("Photo {number} to send", { number: i + 1 })}
                     className="size-16 rounded-card bg-raised object-cover"

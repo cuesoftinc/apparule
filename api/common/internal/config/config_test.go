@@ -247,6 +247,17 @@ func TestPlaybackFromEnv(t *testing.T) {
 	}
 }
 
+func TestPublicWebURLIsTheDeploymentsOwnWebUnlessSet(t *testing.T) {
+	t.Setenv("PUBLIC_WEB_URL", "")
+	if got := publicWebURL("https://apparule.com"); got != "https://apparule.com" {
+		t.Fatalf("unset = %q", got)
+	}
+	t.Setenv("PUBLIC_WEB_URL", "https://web.example.com/")
+	if got := publicWebURL("https://apparule.com"); got != "https://web.example.com" {
+		t.Fatalf("PUBLIC_WEB_URL = %q", got)
+	}
+}
+
 func TestReviewSignInCapsTakeTheirDefaultsWhenUnset(t *testing.T) {
 	var a Auth
 	if hour, day := a.ReviewRequestCaps(); hour != 10 || day != 30 || a.ReviewFailureLimit() != 10 {

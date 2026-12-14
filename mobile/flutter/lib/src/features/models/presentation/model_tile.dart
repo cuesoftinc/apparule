@@ -119,7 +119,9 @@ class ModelTile extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: <Widget>[
-            AppPhoto(image: seedMediaImageOrNull(imageUrl)),
+            AppPhoto(
+              image: seedMediaImageOrNull(imageUrl, width: ImageWidth.tile),
+            ),
             const Positioned(
               left: 0,
               right: 0,

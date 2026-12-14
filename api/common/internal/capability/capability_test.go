@@ -71,3 +71,17 @@ func TestForStoreTurnsOnlyBuyingPromotionOff(t *testing.T) {
 		t.Fatal("a store list turned buying on where ads are not checked")
 	}
 }
+
+func TestHandlesReadsTheListAClientSends(t *testing.T) {
+	for header, want := range map[string]bool{
+		"":                               false,
+		"body_choice_required":           true,
+		" other , Body_Choice_Required ": true,
+		"other":                          false,
+		"body_choice_required_and_more":  false,
+	} {
+		if got := Handles(header, AnswerBodyChoiceRequired); got != want {
+			t.Errorf("Handles(%q) = %v, want %v", header, got, want)
+		}
+	}
+}

@@ -203,7 +203,25 @@ jobs:
           .github/scripts/copy-to-artifact-registry.sh "$VERSION" "$COMMON" "$MODERATION" "$UPLOADS" "$SEGMENTATION" "$COMMERCE" "$MEDIA" "$REALTIME" "$LIVE_PROVIDER" "$TRYON"
 
       # Deploy by digest from Artifact Registry; each service is read back before the next one starts.
-      # common first: it runs the database migrations on start.
+      # tryon before common, and read back before common starts: common names the worker's stock clothing in each portrait it asks for, so a
+      # common that went first would have a portrait drawn by the old worker in the old clothing and keep it as current. The worker reads
+      # no database, so it does not wait for common's migrations.
+      - name: Deploy api-tryon
+        run: .github/scripts/deploy-if-exists.sh apparule-api-tryon "$TRYON" gcloud run services update apparule-api-tryon --project "$PROJECT" --region "$REGION" --image "$TRYON" --update-env-vars "DD_VERSION=${VERSION},DD_GIT_COMMIT_SHA=${GITHUB_SHA},DD_ENV=production,DD_SERVICE=apparule-api-tryon,DD_TRACE_REMOVE_INTEGRATION_SERVICE_NAMES_ENABLED=true" --quiet
+
+      # The tryon image is also the image of the two Cloud Run jobs the worker starts; each is rolled to the same digest once the stack declares it.
+      - name: Deploy api-tryon jobs
+        env:
+          DEPLOY_KIND: jobs
+        run: |
+          for job in apparule-tryon-drape apparule-tryon-body; do
+            .github/scripts/deploy-if-exists.sh "$job" "$TRYON" gcloud run jobs update "$job" --project "$PROJECT" --region "$REGION" --image "$TRYON" --update-env-vars "DD_VERSION=${VERSION},DD_GIT_COMMIT_SHA=${GITHUB_SHA},DD_ENV=production,DD_SERVICE=${job},DD_TRACE_REMOVE_INTEGRATION_SERVICE_NAMES_ENABLED=true" --quiet
+          done
+
+      - name: Read back api-tryon
+        run: .github/scripts/verify-cloud-run-release.sh "$PROJECT" "$REGION" "$VERSION" apparule-api-tryon "$TRYON"
+
+      # common next: it runs the database migrations on start.
       - name: Deploy api-common
         run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-common --project "$PROJECT" --region "$REGION" --image "$COMMON" --update-env-vars "DD_VERSION=${VERSION},DD_GIT_COMMIT_SHA=${GITHUB_SHA},DD_ENV=production,DD_SERVICE=apparule-api-common,DD_TRACE_REMOVE_INTEGRATION_SERVICE_NAMES_ENABLED=true" --quiet
 
@@ -242,18 +260,6 @@ jobs:
 
       - name: Deploy api-realtime
         run: .github/scripts/deploy-if-exists.sh apparule-api-realtime "$REALTIME" gcloud run services update apparule-api-realtime --project "$PROJECT" --region "$REGION" --image "$REALTIME" --update-env-vars "DD_VERSION=${VERSION},DD_GIT_COMMIT_SHA=${GITHUB_SHA},DD_ENV=production,DD_SERVICE=apparule-api-realtime,DD_TRACE_REMOVE_INTEGRATION_SERVICE_NAMES_ENABLED=true" --quiet
-
-      - name: Deploy api-tryon
-        run: .github/scripts/deploy-if-exists.sh apparule-api-tryon "$TRYON" gcloud run services update apparule-api-tryon --project "$PROJECT" --region "$REGION" --image "$TRYON" --update-env-vars "DD_VERSION=${VERSION},DD_GIT_COMMIT_SHA=${GITHUB_SHA},DD_ENV=production,DD_SERVICE=apparule-api-tryon,DD_TRACE_REMOVE_INTEGRATION_SERVICE_NAMES_ENABLED=true" --quiet
-
-      # The tryon image is also the image of the two Cloud Run jobs the worker starts; each is rolled to the same digest once the stack declares it.
-      - name: Deploy api-tryon jobs
-        env:
-          DEPLOY_KIND: jobs
-        run: |
-          for job in apparule-tryon-drape apparule-tryon-body; do
-            .github/scripts/deploy-if-exists.sh "$job" "$TRYON" gcloud run jobs update "$job" --project "$PROJECT" --region "$REGION" --image "$TRYON" --update-env-vars "DD_VERSION=${VERSION},DD_GIT_COMMIT_SHA=${GITHUB_SHA},DD_ENV=production,DD_SERVICE=${job},DD_TRACE_REMOVE_INTEGRATION_SERVICE_NAMES_ENABLED=true" --quiet
-          done
 
       # The common image's /app/liveprovider, run under datadog-init because a command override replaces the image ENTRYPOINT; the command is set here because the stack's first revision is Google's hello image.
       - name: Deploy api-live-provider

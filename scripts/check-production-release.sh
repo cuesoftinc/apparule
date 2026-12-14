@@ -223,6 +223,17 @@ for svc in media realtime tryon live-provider; do
   grep -qE "deploy-if-exists\.sh apparule-api-${svc} " "$prod" || problem "does not deploy apparule-api-${svc} through deploy-if-exists.sh, which fails a service with no digest"
 done
 
+# tryon rolls out, and is proven serving, before common: common names the worker's stock clothing in each portrait it asks for, so the
+# worker that draws that clothing must already be live, or a portrait in the old clothing is kept as current.
+for wf in "$staging" "$prod"; do
+  names=$(grep -nE '^      - name: ' "$wf")
+  tryon_at=$(awk -F: '/- name: Deploy api-tryon$/ { print $1; exit }' <<<"$names")
+  gate_at=$(awk -F: '/- name: (Wait for api-tryon to be ready|Read back api-tryon)$/ { print $1; exit }' <<<"$names")
+  common_at=$(awk -F: '/- name: Deploy api-common$/ { print $1; exit }' <<<"$names")
+  [ -n "$tryon_at" ] && [ -n "$gate_at" ] && [ -n "$common_at" ] && [ "$tryon_at" -lt "$gate_at" ] && [ "$gate_at" -lt "$common_at" ] ||
+    problem_in "$wf" "does not deploy api-tryon and prove it ready before it deploys api-common"
+done
+
 # Prints line:value for every environment a workflow declares, in scalar, flow or block form; a block with no name prints "".
 environments_of() {
   awk '

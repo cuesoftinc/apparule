@@ -238,7 +238,8 @@ class LiveChipsSkeleton extends StatelessWidget {
 }
 
 /// A seed or served picture as an image provider, or null when empty.
-ImageProvider<Object>? livePicture(String url) => seedMediaImageOrNull(url);
+ImageProvider<Object>? livePicture(String url, {required double width}) =>
+    seedMediaImageOrNull(url, width: width);
 
 /// The RSVP control's value for an event's answer.
 ui.Rsvp rsvpToControl(Rsvp value) => switch (value) {

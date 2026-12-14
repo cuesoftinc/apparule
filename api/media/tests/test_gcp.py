@@ -295,3 +295,115 @@ async def test_the_clip_with_a_silent_track_is_the_one_copied_to_raw(store, monk
     gcp, api, blobs, *_ = build(store=store)
     await Worker(settings(), store, Sent(), gcp=gcp).on_request(msg, None)
     assert blobs.objects[(RAW, f"apparule/local/{msg['job_id']}/source")] == b"clip-with-silence"
+
+
+def test_a_clip_of_1080_or_more_takes_the_template_with_the_1080_rung():
+    from transcode.gcp import template_for
+
+    named = settings(
+        transcoder_template="r2-landscape",
+        transcoder_template_portrait="r2-portrait",
+        transcoder_template_hd="r2-landscape-1080",
+        transcoder_template_portrait_hd="r2-portrait-1080",
+    )
+
+    def clip(portrait: bool, short: int) -> Prepared:
+        return Prepared(b"", 1000, b"", None, portrait, short)
+
+    assert template_for(named, clip(True, 1080)) == "r2-portrait-1080"
+    assert template_for(named, clip(True, 720)) == "r2-portrait"
+    assert template_for(named, clip(False, 2160)) == "r2-landscape-1080"
+    assert template_for(named, clip(False, 1079)) == "r2-landscape"
+    # Without HD templates every clip keeps its shape's template.
+    assert template_for(settings(transcoder_template_portrait="p"), clip(True, 1080)) == "p"
+
+
+class MissingTemplates(Api):
+    """The Transcoder before cuesoft-iac applies the r2 templates: a job from any of `missing` is NOT_FOUND."""
+
+    def __init__(self, missing: set[str]):
+        super().__init__()
+        self.missing = missing
+        self.tried: list[str] = []
+
+    async def create_job(self, template_id, input_uri, output_uri, labels):
+        self.tried.append(template_id)
+        if template_id in self.missing:
+            raise gcp_module.TemplateMissing(template_id)
+        return await super().create_job(template_id, input_uri, output_uri, labels)
+
+
+R2 = {
+    "transcoder_template": "apparule-hls-r2-landscape",
+    "transcoder_template_portrait": "apparule-hls-r2-portrait",
+    "transcoder_template_hd": "apparule-hls-r2-landscape-1080",
+    "transcoder_template_portrait_hd": "apparule-hls-r2-portrait-1080",
+}
+
+
+async def submit_with(store, monkeypatch, api, portrait: bool, short_edge: int):
+    async def prepared(_settings, clip, _purpose):
+        return Prepared(b"\xff\xd8\xff-still", 3250, clip, None, portrait, short_edge)
+
+    monkeypatch.setattr(gcp_module, "prepare_clip", prepared)
+    msg = request()
+    store.objects[msg["source"]["object"]["key"]] = b"clip"
+    gcp, *_ = build(api=api, store=store, **R2)
+    sent = Sent()
+    await Worker(settings(**R2), store, sent, gcp=gcp).on_request(msg, None)
+    return sent
+
+
+@pytest.mark.parametrize(
+    ("portrait", "short_edge", "expected"),
+    [(True, 1080, "apparule-hls-portrait"), (False, 1080, "apparule-hls-landscape"), (True, 720, "apparule-hls-portrait")],
+)
+async def test_a_job_falls_back_to_the_production_template_while_the_r2_ones_are_missing(store, monkeypatch, caplog, portrait, short_edge, expected):
+    api = MissingTemplates(set(R2.values()))
+    sent = await submit_with(store, monkeypatch, api, portrait, short_edge)
+    assert [c[0] for c in api.created] == [expected]
+    assert not [m for m in sent.messages if m[2].get("state") == "failed"]
+    assert "transcode template missing" in caplog.text
+
+
+async def test_a_missing_1080_template_falls_back_to_the_r2_one_of_the_same_shape(store, monkeypatch):
+    api = MissingTemplates({"apparule-hls-r2-portrait-1080"})
+    await submit_with(store, monkeypatch, api, True, 1080)
+    assert api.tried == ["apparule-hls-r2-portrait-1080", "apparule-hls-r2-portrait"]
+    assert api.created[0][0] == "apparule-hls-r2-portrait"
+
+
+def test_the_rest_api_reads_not_found_as_a_missing_template():
+    class Response:
+        def __init__(self, status: int, body: dict):
+            self.status_code, self._body = status, body
+
+        def json(self):
+            return self._body
+
+        def raise_for_status(self):
+            if self.status_code >= 400:
+                raise RuntimeError(self.status_code)
+
+    class Session:
+        def __init__(self, response):
+            self.response = response
+
+        def post(self, *_args, **_kwargs):
+            return self.response
+
+    async def create(response):
+        api = gcp_module.RestTranscoderApi("p", "l", session=Session(response))
+        return await api.create_job("apparule-hls-r2-landscape", "gs://a/b", "gs://c/d/", {})
+
+    import asyncio
+
+    for missing in (
+        Response(404, {"error": {"status": "NOT_FOUND", "message": "Job template not found"}}),
+        Response(400, {"error": {"status": "INVALID_ARGUMENT", "message": "The job template apparule-hls-r2-landscape does not exist"}}),
+    ):
+        with pytest.raises(gcp_module.TemplateMissing):
+            asyncio.run(create(missing))
+    with pytest.raises(RuntimeError):
+        asyncio.run(create(Response(403, {"error": {"status": "PERMISSION_DENIED"}})))
+    assert asyncio.run(create(Response(200, {"name": "projects/p/locations/l/jobs/j"}))) == "projects/p/locations/l/jobs/j"

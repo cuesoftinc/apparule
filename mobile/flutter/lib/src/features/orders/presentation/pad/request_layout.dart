@@ -140,7 +140,7 @@ class RequestSentPad extends StatelessWidget {
     final type = context.appType;
     return RequestPadLayout(
       title: title,
-      image: seedMediaImage(lookUrl),
+      image: seedMediaImage(lookUrl, width: ImageWidth.card),
       body: Align(
         alignment: AlignmentDirectional.centerStart,
         child: SingleChildScrollView(
