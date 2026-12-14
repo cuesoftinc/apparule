@@ -372,6 +372,10 @@ func TestPressKitControlledByItsOwner(t *testing.T) {
 
 	// An event's kit is its host's.
 	ev := e.publishedEvent(t, host, now.Add(48*time.Hour), nil)
+	// The event says whether its kit is published, so a reader never asks for one that would 404.
+	if m := e.call(t, reader, "GET", "/events/"+ev, nil).json(t); m["press_kit_published"] != false {
+		t.Fatalf("an event with no kit says so: %v", m["press_kit_published"])
+	}
 	if r := e.call(t, reader, "GET", "/events/"+ev+"/press-kit", nil); r.Status != 404 {
 		t.Fatalf("an empty event kit: %d", r.Status)
 	}
@@ -387,6 +391,9 @@ func TestPressKitControlledByItsOwner(t *testing.T) {
 	}
 	if r := e.call(t, reader, "GET", "/events/"+ev+"/press-kit", nil); r.Status != 200 || r.json(t)["contact"] != nil {
 		t.Fatalf("event kit for a reader: %d %s", r.Status, r.Body)
+	}
+	if m := e.call(t, reader, "GET", "/events/"+ev, nil).json(t); m["press_kit_published"] != true {
+		t.Fatalf("a published kit is on the event: %v", m["press_kit_published"])
 	}
 }
 

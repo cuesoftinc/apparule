@@ -35,6 +35,7 @@ import type {
 import { MockApiError } from "./http";
 import { getModelsStore } from "./models-store";
 import { getStore } from "./store";
+import { getTradeStore } from "./trade-store";
 
 const KEY = Symbol.for("apparule.mock-live-store");
 const DAY = 86_400_000;
@@ -912,6 +913,7 @@ export class LiveStore {
       can_see_guest_list:
         isHost || (copy.guest_list_visible === true && mine !== undefined),
       is_host: isHost,
+      press_kit_published: getTradeStore().eventKitPublished(e.event.id),
       host_followed: this.follows(viewer, copy.host.username),
       my_rsvp: mine ? { state: mine, remind: true } : undefined,
       live: live
