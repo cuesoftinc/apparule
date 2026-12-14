@@ -40,8 +40,6 @@ ALLOWED = [
      "must equal the contract schemas' $id; registered from disk, never fetched"),
     ("api/uploads/src/contract/contract.service.ts", 'BASE = "https://apparule.cuesoft.io/contract/"',
      "must equal the contract schemas' $id; registered from disk, never fetched"),
-    ("api/common/internal/localseed/guard.go", "staging at apparule.cuesoft.io",
-     "a comment naming the staging deployment the sandbox seed may write to"),
 ]
 
 
