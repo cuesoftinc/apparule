@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"sort"
 	"strings"
@@ -47,25 +46,14 @@ func (s *Services) slot(ctx context.Context, viewerID, placement string, slots [
 		slog.WarnContext(ctx, "ads not served: counters unavailable", "step", "ads.serve", "error", err)
 		return nil, nil
 	}
-	var viewer *repository.AdViewer
-	var cands []repository.AdCandidate
-	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
-		var err error
-		if viewer, err = repository.AdViewerFacts(ctx, tx, viewerID); err != nil {
-			return err
-		}
-		// A null band is 13 to 17 (D72): a minor or an unknown age is never served.
-		if !viewer.Active || viewer.AgeBand == nil || *viewer.AgeBand != "18_plus" {
-			return errSkip
-		}
-		cands, err = repository.AdCandidates(ctx, tx, viewerID, placement, 50)
-		return err
-	})
-	if errors.Is(err, errSkip) {
-		return nil, nil
-	}
+	// The viewer's facts and the candidates are read in one round trip (N250).
+	viewer, cands, err := repository.ReadAdServing(ctx, s.DB, viewerID, placement, 50)
 	if err != nil {
 		return nil, err
+	}
+	// A null band is 13 to 17 (D72): a minor or an unknown age is never served.
+	if !viewer.Active || viewer.AgeBand == nil || *viewer.AgeBand != "18_plus" {
+		return nil, nil
 	}
 	now := s.Now()
 	type scored struct {

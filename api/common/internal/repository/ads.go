@@ -648,26 +648,73 @@ type AdViewer struct {
 	Tags      map[string]bool // style tags of what the viewer liked, saved or follows, 30 days
 }
 
+// The statements AdViewerFacts runs, in the order it reads them: the account, its ad choices, who it follows, and the
+// style tags of what it liked, saved or follows (follows only while its ad choices allow them).
+const (
+	adViewerAccountSQL = `SELECT age_band, profile_location, suspended_at IS NOT NULL, deletion_state FROM account WHERE id = $1`
+	adPreferenceSQL    = `SELECT use_follows, use_location FROM ad_preference WHERE account_id = $1`
+	adFollowsSQL       = `SELECT designer_id FROM follow WHERE follower_id = $1`
+	adTagsSQL          = `SELECT DISTINCT lower(t) FROM (
+			SELECT unnest(p.style_tags) AS t FROM post_like l JOIN post p ON p.id = l.post_id WHERE l.account_id = $1 AND l.created_at > now() - interval '30 days'
+			UNION ALL
+			SELECT unnest(p.style_tags) FROM post_save s JOIN post p ON p.id = s.post_id WHERE s.account_id = $1 AND s.created_at > now() - interval '30 days'
+			UNION ALL
+			SELECT unnest(p.style_tags) FROM follow f JOIN post p ON p.designer_id = f.designer_id
+			WHERE f.follower_id = $1 AND coalesce((SELECT use_follows FROM ad_preference WHERE account_id = $1), true)
+			  AND p.created_at > now() - interval '30 days'
+		) x`
+)
+
+// statements hands out the answer to each statement in turn: one run on a transaction, or the next of a batch.
+type statements interface {
+	row(sql string, args ...any) pgx.Row
+	rows(sql string, args ...any) (pgx.Rows, error)
+}
+
+type txStatements struct {
+	ctx context.Context
+	tx  pgx.Tx
+}
+
+func (t txStatements) row(sql string, args ...any) pgx.Row { return t.tx.QueryRow(t.ctx, sql, args...) }
+func (t txStatements) rows(sql string, args ...any) (pgx.Rows, error) {
+	return t.tx.Query(t.ctx, sql, args...)
+}
+
+type batchStatements struct{ br pgx.BatchResults }
+
+func (b batchStatements) row(string, ...any) pgx.Row            { return b.br.QueryRow() }
+func (b batchStatements) rows(string, ...any) (pgx.Rows, error) { return b.br.Query() }
+
 // AdViewerFacts reads what targeting may use and nothing else (D78).
 func AdViewerFacts(ctx context.Context, tx pgx.Tx, accountID string) (*AdViewer, error) {
+	return readAdViewer(txStatements{ctx, tx}, accountID)
+}
+
+func queueAdViewer(b *pgx.Batch, accountID string) {
+	for _, sql := range []string{adViewerAccountSQL, adPreferenceSQL, adFollowsSQL, adTagsSQL} {
+		b.Queue(sql, accountID)
+	}
+}
+
+func readAdViewer(st statements, accountID string) (*AdViewer, error) {
 	v := &AdViewer{FollowIDs: map[string]bool{}, Tags: map[string]bool{}}
 	var loc []byte
 	var suspended bool
 	var deletion string
-	if err := tx.QueryRow(ctx, `SELECT age_band, profile_location, suspended_at IS NOT NULL, deletion_state FROM account WHERE id = $1`, accountID).
-		Scan(&v.AgeBand, &loc, &suspended, &deletion); err != nil {
+	if err := st.row(adViewerAccountSQL, accountID).Scan(&v.AgeBand, &loc, &suspended, &deletion); err != nil {
 		return nil, translate(err)
 	}
 	v.Active = !suspended && deletion == "active"
 	useFollows, useLocation := true, true
-	if err := tx.QueryRow(ctx, `SELECT use_follows, use_location FROM ad_preference WHERE account_id = $1`, accountID).Scan(&useFollows, &useLocation); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	if err := st.row(adPreferenceSQL, accountID).Scan(&useFollows, &useLocation); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
 	if len(loc) > 0 && useLocation {
 		v.Location = &model.Location{}
 		_ = json.Unmarshal(loc, v.Location)
 	}
-	rows, err := tx.Query(ctx, `SELECT designer_id FROM follow WHERE follower_id = $1`, accountID)
+	rows, err := st.rows(adFollowsSQL, accountID)
 	if err != nil {
 		return nil, err
 	}
@@ -680,14 +727,7 @@ func AdViewerFacts(ctx context.Context, tx pgx.Tx, accountID string) (*AdViewer,
 			v.FollowIDs[id] = true
 		}
 	}
-	rows, err = tx.Query(ctx, `SELECT DISTINCT lower(t) FROM (
-			SELECT unnest(p.style_tags) AS t FROM post_like l JOIN post p ON p.id = l.post_id WHERE l.account_id = $1 AND l.created_at > now() - interval '30 days'
-			UNION ALL
-			SELECT unnest(p.style_tags) FROM post_save s JOIN post p ON p.id = s.post_id WHERE s.account_id = $1 AND s.created_at > now() - interval '30 days'
-			UNION ALL
-			SELECT unnest(p.style_tags) FROM follow f JOIN post p ON p.designer_id = f.designer_id WHERE f.follower_id = $1 AND $2 AND p.created_at > now() - interval '30 days'
-		) x`, accountID, useFollows)
-	if err != nil {
+	if rows, err = st.rows(adTagsSQL, accountID); err != nil {
 		return nil, err
 	}
 	tags, err := ids2(rows)
@@ -698,6 +738,29 @@ func AdViewerFacts(ctx context.Context, tx pgx.Tx, accountID string) (*AdViewer,
 		v.Tags[t] = true
 	}
 	return v, nil
+}
+
+// ReadAdServing is AdViewerFacts and AdCandidates in one round trip, for the ad slot every feed page and story tray
+// asks for (N250: they were six trips and a transaction of their own).
+func ReadAdServing(ctx context.Context, db *DB, viewerID, placement string, limit int) (*AdViewer, []AdCandidate, error) {
+	var viewer *AdViewer
+	var cands []AdCandidate
+	err := db.AsSystemPipelined(ctx, func(b *pgx.Batch) {
+		queueAdViewer(b, viewerID)
+		b.Queue(adCandidatesSQL, viewerID, placement, limit)
+	}, func(br pgx.BatchResults) (err error) {
+		st := batchStatements{br}
+		if viewer, err = readAdViewer(st, viewerID); err != nil {
+			return err
+		}
+		rows, err := br.Query()
+		if err != nil {
+			return err
+		}
+		cands, err = scanAdCandidates(rows)
+		return err
+	})
+	return viewer, cands, err
 }
 
 type AdCandidate struct {
@@ -712,10 +775,17 @@ type AdCandidate struct {
 // placement before targeting: live, funded, approved, not the viewer's own,
 // not blocked either way, not hidden by the viewer, advertiser in good standing.
 func AdCandidates(ctx context.Context, tx pgx.Tx, viewerID, placement string, limit int) ([]AdCandidate, error) {
-	rows, err := tx.Query(ctx, `SELECT `+adCampaignCols+`, a.username, coalesce(d.display_name, a.display_name), a.avatar_url,
+	rows, err := tx.Query(ctx, adCandidatesSQL, viewerID, placement, limit)
+	if err != nil {
+		return nil, err
+	}
+	return scanAdCandidates(rows)
+}
+
+var adCandidatesSQL = `SELECT ` + adCampaignCols + `, a.username, coalesce(d.display_name, a.display_name), a.avatar_url,
 			coalesce((SELECT sum(r.impressions) FROM ad_rollup r WHERE r.campaign_id = c.id AND r.placement = 'feed' AND r.day = (now() AT TIME ZONE 'UTC')::date), 0),
-			coalesce((SELECT sum(r.impressions) FROM ad_rollup r WHERE r.campaign_id = c.id AND r.placement = 'story' AND r.day = (now() AT TIME ZONE 'UTC')::date), 0)`+
-		adCampaignFrom+`
+			coalesce((SELECT sum(r.impressions) FROM ad_rollup r WHERE r.campaign_id = c.id AND r.placement = 'story' AND r.day = (now() AT TIME ZONE 'UTC')::date), 0)` +
+	adCampaignFrom + `
 		JOIN account a ON a.id = c.account_id JOIN designer_profile d ON d.id = c.designer_id
 		WHERE c.status = 'active' AND c.commerce_state = 'active' AND c.paid_at IS NOT NULL AND cr.review_state = 'approved'
 		  AND c.starts_at <= now() AND c.ends_at > now() AND c.spent_minor < c.budget_minor
@@ -724,10 +794,9 @@ func AdCandidates(ctx context.Context, tx pgx.Tx, viewerID, placement string, li
 		  AND NOT app_blocked(c.account_id, $1)
 		  AND NOT EXISTS (SELECT 1 FROM ad_hide h WHERE h.account_id = $1 AND h.campaign_id = c.id)
 		  AND (cr.kind <> 'promoted_post' OR EXISTS (SELECT 1 FROM post p WHERE p.id = cr.post_id AND p.hidden_at IS NULL AND p.playback_state = 'ready' AND (p.press_until IS NULL OR p.press_until <= now())))
-		ORDER BY c.created_at LIMIT $3`, viewerID, placement, limit)
-	if err != nil {
-		return nil, err
-	}
+		ORDER BY c.created_at LIMIT $3`
+
+func scanAdCandidates(rows pgx.Rows) ([]AdCandidate, error) {
 	return collect(rows, func(r pgx.Row) (*AdCandidate, error) {
 		var c AdCandidate
 		var audience []byte
