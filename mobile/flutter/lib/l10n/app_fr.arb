@@ -507,6 +507,8 @@
   "requestBackToFeed": "Retour au fil",
   "ordersAsCustomer": "En tant que client",
   "ordersAsDesigner": "En tant que styliste",
+  "ordersCustomerSideFailed": "Impossible de charger vos commandes en tant que client.",
+  "ordersDesignerSideFailed": "Impossible de charger vos commandes en tant que styliste.",
   "screenBackLabel": "Retour",
   "screenLoadFailed": "Impossible de charger. Réessayez.",
   "screenRetry": "Réessayer",

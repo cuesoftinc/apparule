@@ -1165,6 +1165,12 @@ jobs:
       - name: Analyze
         run: flutter analyze --fatal-infos
 
+      # What use_build_context_synchronously does not see: a suppressed
+      # lint, a context in a deferred callback with no mounted check, and
+      # GlobalKeys a provider shares across stacked routes (N223).
+      - name: No context used after its widget is gone
+        run: dart run tool/check_context_after_await.dart
+
       # The store preflight's sample-data scan, run on every change so a fake
       # outside a _fake.dart file fails here instead of at a store release.
       - name: No sample data on prod paths

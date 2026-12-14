@@ -20,6 +20,7 @@ import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:apparule/src/features/orders/presentation/orders_screen.dart'
     show statusPillOf;
+import 'package:apparule/src/features/orders/presentation/orders_side_failed.dart';
 import 'package:apparule/src/features/orders/presentation/orders_view_model.dart';
 import 'package:apparule/src/features/orders/presentation/pad/order_detail_pad.dart';
 import 'package:apparule/src/features/orders/presentation/pad/pad_page.dart';
@@ -87,15 +88,118 @@ class SelectedOrder extends Notifier<String?> {
   void select(String? orderId) => state = orderId;
 }
 
-/// The status badge each state draws on the iPad frames.
+/// The side the Orders list shows (the As Customer / As Designer switch);
+/// null is [defaultOrderRole]'s pick. Shared by the list and the split so
+/// the order open beside the list is always one the list shows.
+final NotifierProvider<OrdersRoleChoice, OrderRole?> ordersRoleProvider =
+    NotifierProvider.autoDispose<OrdersRoleChoice, OrderRole?>(
+      OrdersRoleChoice.new,
+    );
+
+class OrdersRoleChoice extends Notifier<OrderRole?> {
+  @override
+  OrderRole? build() => null;
+
+  // A notifier setter is the provider's whole write surface.
+  // ignore: use_setters_to_change_properties
+  void choose(OrderRole role) => state = role;
+}
+
+/// The filter chip the Orders list shows.
+final NotifierProvider<OrdersFilterChoice, OrdersFilter> ordersFilterProvider =
+    NotifierProvider.autoDispose<OrdersFilterChoice, OrdersFilter>(
+      OrdersFilterChoice.new,
+    );
+
+class OrdersFilterChoice extends Notifier<OrdersFilter> {
+  @override
+  OrdersFilter build() => OrdersFilter.all;
+
+  // A notifier setter is the provider's whole write surface.
+  // ignore: use_setters_to_change_properties
+  void choose(OrdersFilter filter) => state = filter;
+}
+
+/// Whether the viewer has a designer side: what shows the role switch.
+bool ordersHaveDesignerSide(Iterable<Order> orders, {required bool book}) =>
+    book || orders.any((order) => order.viewerRole == OrderRole.designer);
+
+/// The orders the list shows for [role] and [filter]: one side when the
+/// viewer has both.
+List<Order> visibleOrders(
+  Iterable<Order> orders, {
+  required bool hasDesignerSide,
+  required OrderRole role,
+  required OrdersFilter filter,
+}) => <Order>[
+  for (final order in orders)
+    if ((!hasDesignerSide || order.viewerRole == role) &&
+        filter.admits(order.status))
+      order,
+];
+
+/// The order open beside the list: the [selected] one while the list shows
+/// it, else the first the list shows; never one the list hides (N222). An
+/// order opened by its route ([openId]) that the loaded pages do not hold
+/// yet stays open.
+String? openOrderOf({
+  required String? selected,
+  required String? openId,
+  required List<Order> loaded,
+  required List<Order> visible,
+}) {
+  if (selected != null) {
+    if (visible.any((order) => order.id == selected)) return selected;
+    final loadedHere = loaded.any((order) => order.id == selected);
+    if (!loadedHere && selected == openId) return selected;
+  }
+  return visible.firstOrNull?.id;
+}
+
+/// The status badge tone each state draws on the iPad frames. The glyph is
+/// [orderStatusIcon]'s: the campaign kinds' own glyphs (play, calendar) do
+/// not mean an order state.
 AppBadgeKind padBadgeOf(OrderStatus status) => switch (status) {
   OrderStatus.quoted ||
   OrderStatus.inProgress ||
   OrderStatus.shipped => AppBadgeKind.scheduled,
   OrderStatus.paid || OrderStatus.delivered => AppBadgeKind.active,
   OrderStatus.disputed => AppBadgeKind.tight,
-  _ => AppBadgeKind.neutral,
+  OrderStatus.requested ||
+  OrderStatus.refunded ||
+  OrderStatus.declined ||
+  OrderStatus.cancelled => AppBadgeKind.neutral,
 };
+
+/// The glyph an order state's badge draws: one per state, each naming
+/// where the order stands.
+IconData orderStatusIcon(OrderStatus status) => switch (status) {
+  OrderStatus.requested => AppIcons.mail,
+  OrderStatus.quoted => AppIcons.receipt,
+  OrderStatus.paid => AppIcons.shieldCheck,
+  OrderStatus.inProgress => AppIcons.scissors,
+  OrderStatus.shipped => AppIcons.send,
+  OrderStatus.delivered => AppIcons.circleCheck,
+  OrderStatus.refunded => AppIcons.undo,
+  OrderStatus.declined => AppIcons.block,
+  OrderStatus.disputed => AppIcons.flag,
+  OrderStatus.cancelled => AppIcons.close,
+};
+
+/// An order's state badge on the iPad list and order pages: the state's
+/// label, [padBadgeOf] tone and [orderStatusIcon] glyph.
+class OrderStatusBadge extends StatelessWidget {
+  const OrderStatusBadge({required this.status, super.key});
+
+  final OrderStatus status;
+
+  @override
+  Widget build(BuildContext context) => AppBadge(
+    label: statusPillOf(status).label(context.l10n),
+    kind: padBadgeOf(status),
+    icon: orderStatusIcon(status),
+  );
+}
 
 /// The Orders list on a medium or expanded window: the inline header, the
 /// filter chips and the order cards, or the state in their place. In panes
@@ -119,8 +223,27 @@ class OrdersPadList extends ConsumerStatefulWidget {
 }
 
 class _OrdersPadListState extends ConsumerState<OrdersPadList> {
-  OrderRole? _chosenRole;
-  OrdersFilter _filter = OrdersFilter.all;
+  /// A new side or filter clears the open order unless the list still
+  /// shows it, so the pane beside it never shows an order the list hides.
+  void _choose({OrderRole? role, OrdersFilter? filter}) {
+    if (role != null) ref.read(ordersRoleProvider.notifier).choose(role);
+    if (filter != null) ref.read(ordersFilterProvider.notifier).choose(filter);
+    final pages = ref.read(ordersViewModelProvider).value;
+    final selected = ref.read(selectedOrderProvider);
+    if (pages == null || selected == null) return;
+    final visible = visibleOrders(
+      pages.items,
+      hasDesignerSide: ordersHaveDesignerSide(
+        pages.items,
+        book: ref.read(ordersViewModelProvider.notifier).hasDesignerBook,
+      ),
+      role: ref.read(ordersRoleProvider) ?? defaultOrderRole(pages.items),
+      filter: ref.read(ordersFilterProvider),
+    );
+    if (!visible.any((order) => order.id == selected)) {
+      ref.read(selectedOrderProvider.notifier).select(null);
+    }
+  }
 
   void _open(Order order) {
     final onOpen = widget.onOpen;
@@ -137,24 +260,51 @@ class _OrdersPadListState extends ConsumerState<OrdersPadList> {
     final state = ref.watch(ordersViewModelProvider);
     final pages = state.value;
     final orders = pages?.items;
-    final role = _chosenRole ?? defaultOrderRole(orders ?? const <Order>[]);
-    final hasDesignerSide =
-        (pages != null &&
-            ref.read(ordersViewModelProvider.notifier).hasDesignerBook) ||
-        (orders?.any((order) => order.viewerRole == OrderRole.designer) ??
-            false);
-    final visible = <Order>[
-      for (final order in orders ?? const <Order>[])
-        if ((!hasDesignerSide || order.viewerRole == role) &&
-            _filter.admits(order.status))
-          order,
-    ];
+    final role =
+        ref.watch(ordersRoleProvider) ??
+        defaultOrderRole(orders ?? const <Order>[]);
+    final filter = ref.watch(ordersFilterProvider);
+    final hasDesignerSide = ordersHaveDesignerSide(
+      orders ?? const <Order>[],
+      book:
+          pages != null &&
+          ref.read(ordersViewModelProvider.notifier).hasDesignerBook,
+    );
+    final visible = visibleOrders(
+      orders ?? const <Order>[],
+      hasDesignerSide: hasDesignerSide,
+      role: role,
+      filter: filter,
+    );
     final disambiguate = currenciesClash(<String>[
       for (final order in visible)
         if (order.displayAmountCents != null) order.currency,
     ]);
 
+    final failed = failedOrderSides(ref);
+    // The side shown is the one that failed to load: not "no orders".
+    final sideFailed =
+        failed.isNotEmpty && (!hasDesignerSide || failed.contains(role));
     final content = switch (state) {
+      AsyncData() when visible.isEmpty && !pages!.hasMore && sideFailed =>
+        Center(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: AppSpaceTokens.s40),
+            child: StateMessage(
+              kind: StateMessageKind.error,
+              icon: AppIcons.alertCircle,
+              title: l10n.padOrdersLoadFailedTitle,
+              body: l10n.padOrdersLoadFailedBody,
+              actionLabel: l10n.padTryAgain,
+              onAction: () => unawaited(
+                runAction(
+                  context,
+                  ref.read(ordersViewModelProvider.notifier).refresh,
+                ),
+              ),
+            ),
+          ),
+        ),
       AsyncData() when orders!.isEmpty && !pages!.hasMore => EmptyStateBody(
         kind: EmptyStateKind.orders,
         onCta: () => const ExploreRoute().go(context),
@@ -253,6 +403,15 @@ class _OrdersPadListState extends ConsumerState<OrdersPadList> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
+          // A side that failed to load while the other listed (N222).
+          const OrdersSideFailedBanners(
+            padding: EdgeInsets.fromLTRB(
+              kPadInset,
+              AppSpaceTokens.s8,
+              kPadInset,
+              0,
+            ),
+          ),
           if (hasDesignerSide)
             Padding(
               padding: const EdgeInsets.fromLTRB(
@@ -271,7 +430,7 @@ class _OrdersPadListState extends ConsumerState<OrdersPadList> {
                       (OrderRole.designer, l10n.ordersAsDesigner),
                     ],
                     selected: role,
-                    onChanged: (role) => setState(() => _chosenRole = role),
+                    onChanged: (role) => _choose(role: role),
                   ),
                 ),
               ),
@@ -284,19 +443,19 @@ class _OrdersPadListState extends ConsumerState<OrdersPadList> {
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: kPadInset),
                 children: <Widget>[
-                  for (final filter in OrdersFilter.values) ...<Widget>[
+                  for (final chip in OrdersFilter.values) ...<Widget>[
                     Center(
                       child: AppChip(
-                        label: switch (filter) {
+                        label: switch (chip) {
                           OrdersFilter.all => l10n.padOrdersFilterAll,
                           OrdersFilter.active => l10n.padOrdersFilterActive,
                           OrdersFilter.done => l10n.padOrdersFilterDone,
                         },
-                        selected: _filter == filter,
-                        onPressed: () => setState(() => _filter = filter),
+                        selected: filter == chip,
+                        onPressed: () => _choose(filter: chip),
                       ),
                     ),
-                    if (filter != OrdersFilter.values.last)
+                    if (chip != OrdersFilter.values.last)
                       const SizedBox(width: AppSpaceTokens.s8),
                   ],
                 ],
@@ -395,10 +554,7 @@ class PadOrderCard extends StatelessWidget {
               currency: order.currency,
               disambiguate: disambiguate,
             ),
-      badge: AppBadge(
-        label: statusPillOf(order.status).label(l10n),
-        kind: padBadgeOf(order.status),
-      ),
+      badge: OrderStatusBadge(status: order.status),
       image: order.post.thumbUrl.trim().isEmpty
           ? null
           : seedMediaImage(order.post.thumbUrl, width: ImageWidth.thumb),
@@ -428,6 +584,9 @@ class OrdersSplit extends ConsumerStatefulWidget {
 }
 
 class _OrdersSplitState extends ConsumerState<OrdersSplit> {
+  /// The route's order whose side and filter the list has been turned to.
+  String? _revealed;
+
   @override
   void initState() {
     super.initState();
@@ -450,11 +609,32 @@ class _OrdersSplitState extends ConsumerState<OrdersSplit> {
     );
   }
 
+  /// An order opened by its route turns the list to its side and, if the
+  /// filter hides it, to All: once, so a side the viewer picks after it
+  /// stays picked.
+  void _reveal(List<Order> list) {
+    final id = widget.openId;
+    if (id == null || _revealed == id) return;
+    final order = list.where((order) => order.id == id).firstOrNull;
+    if (order == null) return;
+    _revealed = id;
+    unawaited(
+      Future<void>.microtask(() {
+        if (!mounted) return;
+        ref.read(ordersRoleProvider.notifier).choose(order.viewerRole);
+        if (!ref.read(ordersFilterProvider).admits(order.status)) {
+          ref.read(ordersFilterProvider.notifier).choose(OrdersFilter.all);
+        }
+      }),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final orders = ref.watch(ordersViewModelProvider);
     final pages = orders.value;
     final list = pages?.items;
+    if (list != null) _reveal(list);
     final loading = list == null && !orders.hasError;
     final solo =
         widget.secondary == null &&
@@ -465,8 +645,24 @@ class _OrdersSplitState extends ConsumerState<OrdersSplit> {
       // the state centred in the room below (C84).
       return const OrdersPadList();
     }
+    final selected = ref.watch(selectedOrderProvider) ?? widget.openId;
     final open = widget.secondary == null && list != null
-        ? (ref.watch(selectedOrderProvider) ?? widget.openId ?? list.first.id)
+        ? openOrderOf(
+            selected: selected,
+            openId: widget.openId,
+            loaded: list,
+            visible: visibleOrders(
+              list,
+              hasDesignerSide: ordersHaveDesignerSide(
+                list,
+                book: ref
+                    .read(ordersViewModelProvider.notifier)
+                    .hasDesignerBook,
+              ),
+              role: ref.watch(ordersRoleProvider) ?? defaultOrderRole(list),
+              filter: ref.watch(ordersFilterProvider),
+            ),
+          )
         : null;
     return SplitPanes(
       divider: false,
@@ -483,7 +679,20 @@ class _OrdersSplitState extends ConsumerState<OrdersSplit> {
       secondary:
           widget.secondary ??
           (open == null
-              ? const PadPage(title: '', body: PadOrderDetailSkeleton())
+              ? (list == null
+                    ? const PadPage(title: '', body: PadOrderDetailSkeleton())
+                    // The list shows no order on this side or filter.
+                    : PadPage(
+                        title: '',
+                        body: Center(
+                          child: StateMessage(
+                            kind: StateMessageKind.empty,
+                            icon: AppIcons.bag,
+                            title: context.l10n.padSelectOrderTitle,
+                            body: context.l10n.padSelectOrderBody,
+                          ),
+                        ),
+                      ))
               : OrderDetailPad(
                   key: ValueKey<String>(open),
                   orderId: open,

@@ -10,7 +10,6 @@ import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_select.dart';
 import 'package:apparule/src/core/ui/app_surface.dart';
-import 'package:apparule/src/core/ui/badge.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/confirm_sheet.dart';
@@ -30,7 +29,6 @@ import 'package:apparule/src/features/orders/presentation/order_clock_copy.dart'
 import 'package:apparule/src/features/orders/presentation/order_detail_view_model.dart';
 import 'package:apparule/src/features/orders/presentation/order_settlement_copy.dart';
 import 'package:apparule/src/features/orders/presentation/order_timeline.dart';
-import 'package:apparule/src/features/orders/presentation/orders_screen.dart';
 import 'package:apparule/src/features/orders/presentation/orders_view_model.dart';
 import 'package:apparule/src/features/orders/presentation/pad/orders_pad.dart';
 import 'package:apparule/src/features/orders/presentation/pad/pad_page.dart';
@@ -557,10 +555,7 @@ class PadOrderLook extends StatelessWidget {
                       ),
                     ),
                     AppTrailingCap(
-                      child: AppBadge(
-                        label: statusPillOf(order.status).label(context.l10n),
-                        kind: _badgeOf(order.status),
-                      ),
+                      child: OrderStatusBadge(status: order.status),
                     ),
                   ],
                 ),
@@ -572,8 +567,6 @@ class PadOrderLook extends StatelessWidget {
     );
   }
 }
-
-AppBadgeKind _badgeOf(OrderStatus status) => padBadgeOf(status);
 
 /// The order's look, title, who it is with, price and state badge.
 class PadOrderSummary extends StatelessWidget {
@@ -645,10 +638,7 @@ class PadOrderSummary extends StatelessWidget {
                       ),
                     ),
                     AppTrailingCap(
-                      child: AppBadge(
-                        label: statusPillOf(order.status).label(context.l10n),
-                        kind: _badgeOf(order.status),
-                      ),
+                      child: OrderStatusBadge(status: order.status),
                     ),
                   ],
                 ),

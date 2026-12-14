@@ -51,16 +51,48 @@ selectedSettingsPageProvider =
       SelectedSettingsPage.new,
     );
 
-/// The key that keeps a Settings page's state while it moves between the
-/// split's detail pane and the narrowed page: one per provider scope, so two
-/// windows never share it.
-final Provider<Map<SettingsPage, GlobalKey>> settingsPageKeysProvider =
-    Provider<Map<SettingsPage, GlobalKey>>(
-      (ref) => <SettingsPage, GlobalKey>{
-        for (final page in SettingsPage.values)
-          page: GlobalKey(debugLabel: 'settings ${page.name}'),
-      },
-    );
+/// The keys that keep a Settings page's state while it moves between the
+/// split's detail pane and the narrowed page of one route. One set per
+/// Settings route, not per app: a Settings route pushed over Settings (the
+/// Vault's "Download my data" opens /settings/account over /settings) builds
+/// a second split, and a key the two shared threw a duplicate-key assertion
+/// there. A Scaffold that tree breaks off stays registered with its
+/// messenger until disposed, the likely cause of the page's toast throwing
+/// "Looking up a deactivated widget's ancestor" (N223).
+class SettingsPageKeyScope extends StatefulWidget {
+  const SettingsPageKeyScope({required this.child, super.key});
+
+  final Widget child;
+
+  /// The key for [page] in the nearest scope; none outside one.
+  static GlobalKey? keyOf(BuildContext context, SettingsPage page) => context
+      .dependOnInheritedWidgetOfExactType<_SettingsPageKeys>()
+      ?.keys[page];
+
+  @override
+  State<SettingsPageKeyScope> createState() => _SettingsPageKeyScopeState();
+}
+
+class _SettingsPageKeyScopeState extends State<SettingsPageKeyScope> {
+  final Map<SettingsPage, GlobalKey> _keys = <SettingsPage, GlobalKey>{
+    for (final page in SettingsPage.values)
+      page: GlobalKey(debugLabel: 'settings ${page.name}'),
+  };
+
+  @override
+  Widget build(BuildContext context) =>
+      _SettingsPageKeys(keys: _keys, child: widget.child);
+}
+
+class _SettingsPageKeys extends InheritedWidget {
+  const _SettingsPageKeys({required this.keys, required super.child});
+
+  final Map<SettingsPage, GlobalKey> keys;
+
+  @override
+  bool updateShouldNotify(_SettingsPageKeys oldWidget) =>
+      keys != oldWidget.keys;
+}
 
 class SelectedSettingsPage extends Notifier<SettingsPage?> {
   @override
@@ -124,7 +156,7 @@ class _SettingsSplitState extends ConsumerState<SettingsSplit> {
             .read(selectedSettingsPageProvider.notifier)
             .select(SettingsPage.accountData),
         child: KeyedSubtree(
-          key: ref.watch(settingsPageKeysProvider)[page],
+          key: SettingsPageKeyScope.keyOf(context, page),
           child: page.screen,
         ),
       ),
@@ -158,7 +190,9 @@ class SettingsEntry extends StatelessWidget {
   final SettingsPage page;
 
   @override
-  Widget build(BuildContext context) => context.windowClass.isExpanded
-      ? SettingsSplit(openPage: page)
-      : YouInset(child: page.screen);
+  Widget build(BuildContext context) => SettingsPageKeyScope(
+    child: context.windowClass.isExpanded
+        ? SettingsSplit(openPage: page)
+        : YouInset(child: page.screen),
+  );
 }

@@ -37,6 +37,16 @@ AppBadgeKind orderBadgeKind(OrderState state) => switch (state) {
   OrderState.fulfilled => AppBadgeKind.fitsYou,
 };
 
+/// The glyph an order state's badge draws (the campaign Active play glyph
+/// does not mean an accepted order).
+IconData orderStateIcon(OrderState state) => switch (state) {
+  OrderState.requested => AppIcons.clock,
+  OrderState.accepted => AppIcons.circleCheck,
+  OrderState.declined => AppIcons.block,
+  OrderState.cancelled => AppIcons.close,
+  OrderState.fulfilled => AppIcons.bag,
+};
+
 /// The word for where a sample request stands.
 String sampleStateLabel(BuildContext context, SampleState state) {
   final l10n = context.l10n;
@@ -53,6 +63,14 @@ AppBadgeKind sampleBadgeKind(SampleState state) => switch (state) {
   SampleState.approved => AppBadgeKind.active,
   SampleState.shipped => AppBadgeKind.fitsYou,
   SampleState.declined => AppBadgeKind.rejected,
+};
+
+/// The glyph a sample request's badge draws.
+IconData sampleStateIcon(SampleState state) => switch (state) {
+  SampleState.requested => AppIcons.clock,
+  SampleState.approved => AppIcons.circleCheck,
+  SampleState.shipped => AppIcons.send,
+  SampleState.declined => AppIcons.block,
 };
 
 /// Every order and sample request the account is a party to, as buyer or as
