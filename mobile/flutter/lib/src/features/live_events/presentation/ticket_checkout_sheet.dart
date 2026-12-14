@@ -15,6 +15,7 @@ import 'package:apparule/src/core/ui/skeleton_text.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/money.dart';
+import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/live_events/domain/live_event.dart';
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
@@ -29,7 +30,8 @@ const int maxTicketsPerOrder = 6;
 
 /// The buyer's sheet on an event: pick a tier and a quantity, see the total,
 /// then pay on the provider's page (a free tier is
-/// confirmed at once). Opens My Tickets from the done state.
+/// confirmed at once). Opens My Tickets from the done state. On iOS an online
+/// event's paid tiers are not listed ([sellsEventTicket]).
 Future<void> showTicketCheckoutSheet(
   BuildContext context,
   Event event, {
@@ -79,10 +81,29 @@ class _TicketCheckoutBodyState extends ConsumerState<TicketCheckoutBody> {
     };
   }
 
-  Widget _body(BuildContext context, List<TicketTier> tiers) {
+  /// Whether this app offers [tier] ([sellsEventTicket]): on iOS not a paid
+  /// tier of an online event.
+  bool _sells(TicketTier tier) => sellsEventTicket(
+    online: widget.event.online,
+    priceMinor: tier.priceMinor,
+  );
+
+  Widget _body(BuildContext context, List<TicketTier> all) {
     final l10n = context.l10n;
     final colors = context.appColors;
     final type = context.appType;
+    final tiers = <TicketTier>[
+      for (final t in all)
+        if (_sells(t)) t,
+    ];
+    if (tiers.isEmpty && all.isNotEmpty && _phase == _Phase.choose) {
+      return StateMessage(
+        kind: StateMessageKind.empty,
+        icon: AppIcons.ticket,
+        title: l10n.ticketTitle,
+        body: l10n.ticketOnlineNotSold,
+      );
+    }
     final open = <TicketTier>[
       for (final t in tiers)
         if (!t.soldOut) t,
@@ -230,6 +251,9 @@ class _TicketCheckoutBodyState extends ConsumerState<TicketCheckoutBody> {
       : formatMoney(t.priceMinor, currency: t.currency);
 
   Future<void> _pay(TicketTier tier, int quantity) async {
+    // The one step that opens the provider's page: never for a tier this app
+    // does not sell, whatever led here.
+    if (!_sells(tier)) return;
     final repo = ref.read(eventRepositoryProvider);
     setState(() {
       _phase = _Phase.paying;
