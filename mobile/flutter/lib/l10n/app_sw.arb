@@ -507,6 +507,8 @@
   "requestBackToFeed": "Rudi kwenye mlisho",
   "ordersAsCustomer": "Kama mteja",
   "ordersAsDesigner": "Kama mbunifu",
+  "ordersCustomerSideFailed": "Imeshindikana kupakia oda zako kama mteja.",
+  "ordersDesignerSideFailed": "Imeshindikana kupakia oda zako kama mbunifu.",
   "screenBackLabel": "Rudi",
   "screenLoadFailed": "Imeshindwa kupakia. Jaribu tena.",
   "screenRetry": "Jaribu tena",

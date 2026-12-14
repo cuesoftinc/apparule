@@ -20,6 +20,7 @@ import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:apparule/src/features/orders/presentation/orders_screen.dart'
     show statusPillOf;
+import 'package:apparule/src/features/orders/presentation/orders_side_failed.dart';
 import 'package:apparule/src/features/orders/presentation/orders_view_model.dart';
 import 'package:apparule/src/features/orders/presentation/pad/order_detail_pad.dart';
 import 'package:apparule/src/features/orders/presentation/pad/pad_page.dart';
@@ -280,7 +281,30 @@ class _OrdersPadListState extends ConsumerState<OrdersPadList> {
         if (order.displayAmountCents != null) order.currency,
     ]);
 
+    final failed = failedOrderSides(ref);
+    // The side shown is the one that failed to load: not "no orders".
+    final sideFailed =
+        failed.isNotEmpty && (!hasDesignerSide || failed.contains(role));
     final content = switch (state) {
+      AsyncData() when visible.isEmpty && !pages!.hasMore && sideFailed =>
+        Center(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: AppSpaceTokens.s40),
+            child: StateMessage(
+              kind: StateMessageKind.error,
+              icon: AppIcons.alertCircle,
+              title: l10n.padOrdersLoadFailedTitle,
+              body: l10n.padOrdersLoadFailedBody,
+              actionLabel: l10n.padTryAgain,
+              onAction: () => unawaited(
+                runAction(
+                  context,
+                  ref.read(ordersViewModelProvider.notifier).refresh,
+                ),
+              ),
+            ),
+          ),
+        ),
       AsyncData() when orders!.isEmpty && !pages!.hasMore => EmptyStateBody(
         kind: EmptyStateKind.orders,
         onCta: () => const ExploreRoute().go(context),
@@ -379,6 +403,15 @@ class _OrdersPadListState extends ConsumerState<OrdersPadList> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
+          // A side that failed to load while the other listed (N222).
+          const OrdersSideFailedBanners(
+            padding: EdgeInsets.fromLTRB(
+              kPadInset,
+              AppSpaceTokens.s8,
+              kPadInset,
+              0,
+            ),
+          ),
           if (hasDesignerSide)
             Padding(
               padding: const EdgeInsets.fromLTRB(

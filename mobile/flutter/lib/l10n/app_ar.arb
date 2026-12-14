@@ -507,6 +507,8 @@
   "requestBackToFeed": "العودة إلى الموجز",
   "ordersAsCustomer": "كعميل",
   "ordersAsDesigner": "كمصمم",
+  "ordersCustomerSideFailed": "تعذّر تحميل طلباتك كعميل.",
+  "ordersDesignerSideFailed": "تعذّر تحميل طلباتك كمصمم.",
   "screenBackLabel": "رجوع",
   "screenLoadFailed": "تعذّر التحميل. حاول مرة أخرى.",
   "screenRetry": "إعادة المحاولة",

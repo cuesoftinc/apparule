@@ -1161,6 +1161,14 @@
   "requestBackToFeed": "Back to Feed",
   "ordersAsCustomer": "As Customer",
   "ordersAsDesigner": "As Designer",
+  "ordersCustomerSideFailed": "Couldn’t load your orders as a customer.",
+  "@ordersCustomerSideFailed": {
+    "description": "Inline error above the Orders list when the orders the viewer placed failed to load while their designer orders loaded; the banner action retries."
+  },
+  "ordersDesignerSideFailed": "Couldn’t load your orders as a designer.",
+  "@ordersDesignerSideFailed": {
+    "description": "Inline error above the Orders list when the viewer's designer orders failed to load while their customer orders loaded; the banner action retries."
+  },
   "screenBackLabel": "Back",
   "screenLoadFailed": "We couldn’t load this. Try again.",
   "screenRetry": "Retry",

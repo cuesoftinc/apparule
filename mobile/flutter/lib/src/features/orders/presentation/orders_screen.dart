@@ -23,6 +23,7 @@ import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/earnings/domain/payout.dart';
 import 'package:apparule/src/features/earnings/presentation/earnings_view_model.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
+import 'package:apparule/src/features/orders/presentation/orders_side_failed.dart';
 import 'package:apparule/src/features/orders/presentation/orders_view_model.dart';
 import 'package:apparule/src/features/orders/presentation/pad/orders_pad.dart';
 import 'package:apparule/src/routing/routes.dart';
@@ -159,6 +160,9 @@ class _OrdersBody extends ConsumerWidget {
       for (final order in orders)
         if (!hasDesignerSide || order.viewerRole == role) order,
     ];
+    final failed = failedOrderSides(ref);
+    final sideFailed =
+        failed.isNotEmpty && (!hasDesignerSide || failed.contains(role));
     // Two currencies sharing a symbol on this list read US$ and CA$ (C60).
     final disambiguate = currenciesClash(<String>[
       for (final order in visible)
@@ -204,6 +208,15 @@ class _OrdersBody extends ConsumerWidget {
               onAction: () => const PayoutAccountRoute().push<void>(context),
             ),
           ),
+        // A side that failed to load while the other listed (N222).
+        const OrdersSideFailedBanners(
+          padding: EdgeInsets.fromLTRB(
+            AppLayoutTokens.pageMargin,
+            AppLayoutTokens.itemGap,
+            AppLayoutTokens.pageMargin,
+            0,
+          ),
+        ),
         if (hasDesignerSide)
           Padding(
             padding: const EdgeInsets.fromLTRB(
@@ -228,7 +241,21 @@ class _OrdersBody extends ConsumerWidget {
             ),
           ),
         Expanded(
-          child: visible.isEmpty && !pages.hasMore
+          child: visible.isEmpty && !pages.hasMore && sideFailed
+              // The side shown is the one that failed: not "no orders".
+              ? Center(
+                  child: StateMessage.loadFailed(
+                    context,
+                    message: l10n.screenLoadFailed,
+                    onRetry: () => unawaited(
+                      runAction(
+                        context,
+                        ref.read(ordersViewModelProvider.notifier).refresh,
+                      ),
+                    ),
+                  ),
+                )
+              : visible.isEmpty && !pages.hasMore
               ? EmptyStateBody(
                   kind: EmptyStateKind.orders,
                   onCta: () => const ExploreRoute().go(context),

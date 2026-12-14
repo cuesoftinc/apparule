@@ -507,6 +507,8 @@
   "requestBackToFeed": "Voltar ao feed",
   "ordersAsCustomer": "Como cliente",
   "ordersAsDesigner": "Como estilista",
+  "ordersCustomerSideFailed": "Não foi possível carregar seus pedidos como cliente.",
+  "ordersDesignerSideFailed": "Não foi possível carregar seus pedidos como estilista.",
   "screenBackLabel": "Voltar",
   "screenLoadFailed": "Não foi possível carregar. Tenta novamente.",
   "screenRetry": "Tentar novamente",
