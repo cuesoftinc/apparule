@@ -21,6 +21,7 @@ import 'package:apparule/src/core/ui/look_tag_chip.dart';
 import 'package:apparule/src/core/ui/media_overlay.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_text.dart';
+import 'package:apparule/src/core/ui/themed_system_bars.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/viewer_count_chip.dart';
 import 'package:apparule/src/core/utils/formats.dart';
@@ -555,17 +556,19 @@ class _LiveViewerScreenState extends ConsumerState<LiveViewerScreen> {
           ),
       ],
     );
-    return Scaffold(
-      backgroundColor: colors.bgImmersive,
-      resizeToAvoidBottomInset: false,
-      body: ended
-          ? stage
-          : FloatingComposerHost(
-              body: stage,
-              bar: _loading
-                  ? const _ComposerSkeleton()
-                  : _composerBar(context, stream),
-            ),
+    return MediaSystemBars(
+      child: Scaffold(
+        backgroundColor: colors.bgImmersive,
+        resizeToAvoidBottomInset: false,
+        body: ended
+            ? stage
+            : FloatingComposerHost(
+                body: stage,
+                bar: _loading
+                    ? const _ComposerSkeleton()
+                    : _composerBar(context, stream),
+              ),
+      ),
     );
   }
 
