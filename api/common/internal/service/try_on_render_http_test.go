@@ -37,6 +37,12 @@ func renderSetup(t *testing.T) *renderEnv {
 	return &renderEnv{srEnv: e, ada: ada, viewer: viewer, other: other, post: post}
 }
 
+// chooseBody records who's body choice (Settings > Body), as a portrait needs.
+func (e *renderEnv) chooseBody(t *testing.T, who *service.Principal, choice string) {
+	t.Helper()
+	e.exec(t, `UPDATE account SET body_choice = $2 WHERE id = $1`, who.AccountID, choice)
+}
+
 // vaultSession saves a complete scan for who: height 168, bust 92, waist 74,
 // hip 100, and a confirmed front photo when frontKey is set.
 func (e *srEnv) vaultSession(t *testing.T, who *service.Principal, frontKey string) {
@@ -476,6 +482,7 @@ func TestWithdrawingConsentDeletesThePicturesMadeFromThePhoto(t *testing.T) {
 	consent(true)
 	e.render(t, e.viewer, nil)
 	photo := e.finish(t, e.outbox(t, kafka.EventTryOnRenderRequested)[0])
+	e.chooseBody(t, e.viewer, "women")
 	e.call(t, e.viewer, "POST", "/api/v1/me/measure/portrait", nil)
 	portrait := e.finish(t, e.outbox(t, kafka.EventTryOnRenderRequested)[0])
 	if r := consent(false); r.Status != 200 || r.json(t)["try_on_photo_consent"] != false {
@@ -499,6 +506,7 @@ func TestErasingAnAccountDeletesItsPicturesAndAPostDeletesEveryonesOfIt(t *testi
 	e.call(t, e.viewer, "PUT", "/api/v1/me/try-on-consent", map[string]any{"try_on_photo_consent": true})
 	e.render(t, e.viewer, nil)
 	viewerPic := e.finish(t, e.outbox(t, kafka.EventTryOnRenderRequested)[0])
+	e.chooseBody(t, e.viewer, "women")
 	e.call(t, e.viewer, "POST", "/api/v1/me/measure/portrait", nil)
 	viewerPortrait := e.finish(t, e.outbox(t, kafka.EventTryOnRenderRequested)[0])
 	e.render(t, e.other, nil)
@@ -589,9 +597,15 @@ func TestAPortraitIsMadeFromTheFrontPhotoOnlyAndNeverTheBody(t *testing.T) {
 		t.Fatalf("no consent: %d %s", r.Status, r.Raw)
 	}
 	e.call(t, v, "PUT", "/api/v1/me/try-on-consent", map[string]any{"try_on_photo_consent": true})
+	// A body never chosen is not guessed from the measurement set: the app asks first.
+	e.exec(t, `UPDATE customer SET measurement_template = 'men' WHERE id = $1`, v.SelfCustomerID)
+	if r := portrait("POST"); r.Status != 409 || r.errCode(t) != "body_choice_required" {
+		t.Fatalf("no body chosen: %d %s", r.Status, r.Raw)
+	}
 	if n := e.scalar(t, `SELECT count(*) FROM try_on_render`); n != 0 || len(e.outbox(t, kafka.EventTryOnRenderRequested)) != 0 {
 		t.Fatalf("a refused portrait left a row or a request: %d", n)
 	}
+	e.chooseBody(t, v, "women")
 
 	r := portrait("POST")
 	if r.Status != 202 || r.json(t)["status"] != "rendering" || r.json(t)["image_url"] != nil || strings.Contains(string(r.Raw), front) {
@@ -610,10 +624,10 @@ func TestAPortraitIsMadeFromTheFrontPhotoOnlyAndNeverTheBody(t *testing.T) {
 	if r := portrait("POST"); r.Status != 202 || len(e.outbox(t, kafka.EventTryOnRenderRequested)) != 0 {
 		t.Fatalf("asked again while rendering: %d", r.Status)
 	}
-	// The vault profile's sex picks the wearer, and a new wearer is a new portrait.
-	e.exec(t, `UPDATE customer SET measurement_template = 'men' WHERE id = $1`, v.SelfCustomerID)
+	// The body choice picks the wearer over the vault profile, and a new wearer is a new portrait.
+	e.chooseBody(t, v, "men")
 	if r := portrait("POST"); r.Status != 202 {
-		t.Fatalf("men's profile: %d", r.Status)
+		t.Fatalf("men's body: %d", r.Status)
 	}
 	men := e.outbox(t, kafka.EventTryOnRenderRequested)
 	if len(men) != 1 || men[0]["wearer"] != "male" {
@@ -624,7 +638,7 @@ func TestAPortraitIsMadeFromTheFrontPhotoOnlyAndNeverTheBody(t *testing.T) {
 	if got := e.scalar(t, `SELECT count(*) FROM try_on_render WHERE purpose = 'portrait' AND status = 'ready' AND post_id IS NULL`); got != 1 {
 		t.Fatalf("the portrait is not ready: %d", got)
 	}
-	e.exec(t, `UPDATE customer SET measurement_template = 'women' WHERE id = $1`, v.SelfCustomerID)
+	e.chooseBody(t, v, "neutral") // the unisex body wears the women's set: the same portrait
 	r = portrait("POST")
 	if r.Status != 200 || r.json(t)["status"] != "ready" || r.json(t)["image_url"] != "https://signed.test/"+key {
 		t.Fatalf("ready: %d %s", r.Status, r.Raw)
@@ -632,7 +646,7 @@ func TestAPortraitIsMadeFromTheFrontPhotoOnlyAndNeverTheBody(t *testing.T) {
 	if g := portrait("GET").json(t); g["status"] != "ready" || g["image_url"] != "https://signed.test/"+key {
 		t.Fatalf("current portrait: %v", g)
 	}
-	// The wearer's portrait still rendering is not the current one while the profile says women.
+	// The man's portrait still rendering is not the current one while the body is the unisex one.
 	e.finish(t, men[0])
 
 	// Measuring again with another photo: the old picture is not returned, a new one is asked for.
@@ -680,14 +694,14 @@ func TestPortraitsShareTheDayLimitAndHaveAnHourLimitOfTheirOwn(t *testing.T) {
 	e.call(t, e.viewer, "PUT", "/api/v1/me/try-on-consent", map[string]any{"try_on_photo_consent": true})
 	portrait := func() srReply { return e.call(t, e.viewer, "POST", "/api/v1/me/measure/portrait", nil) }
 	// Each change of wearer is a new portrait to ask for.
-	for i, template := range []string{"women", "men", "women"} {
-		e.exec(t, `UPDATE customer SET measurement_template = $2 WHERE id = $1`, e.viewer.SelfCustomerID, template)
+	for i, choice := range []string{"women", "men", "women"} {
+		e.chooseBody(t, e.viewer, choice)
 		e.exec(t, `UPDATE try_on_render SET status = 'failed' WHERE purpose = 'portrait'`)
 		if r := portrait(); r.Status != 202 {
 			t.Fatalf("portrait %d: %d %s", i, r.Status, r.Raw)
 		}
 	}
-	e.exec(t, `UPDATE customer SET measurement_template = 'men' WHERE id = $1`, e.viewer.SelfCustomerID)
+	e.chooseBody(t, e.viewer, "men")
 	e.exec(t, `UPDATE try_on_render SET status = 'failed' WHERE purpose = 'portrait'`)
 	if r := portrait(); r.Status != 429 || r.Header.Get("Retry-After") == "" {
 		t.Fatalf("fourth portrait in an hour: %d %s", r.Status, r.Raw)

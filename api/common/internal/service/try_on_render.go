@@ -53,6 +53,9 @@ type renderPerson struct {
 	// Look is the body look a body picture is drawn with; nil for a photo.
 	Look   map[string]any
 	Wearer string
+	// bodyChosen is whether the account chose its body (Settings > Body or
+	// onboarding); a portrait is never asked for before it has.
+	bodyChosen bool
 }
 
 // noPerson is the refusal for a shopper there is nobody to draw. next is what is missing:
@@ -561,6 +564,12 @@ func (s *Services) OnTryOnRenderResultFailed(ctx context.Context, raw json.RawMe
 
 // ── The Measure tab's portrait (R60) ─────────────────────────────────────
 
+// bodyChoiceRequired is the refusal of a portrait for an account that never
+// chose its body: the clothing follows the body, so the app asks first.
+func bodyChoiceRequired() *Error {
+	return conflict("body_choice_required", "Choose which body to show first")
+}
+
 func consentRequired(what string) *Error {
 	e := conflict("consent_required", "Allow your photo to be sent to a try-on provider first")
 	e.Details = map[string]any{"consent": what}
@@ -582,7 +591,8 @@ func (s *Services) portraitSource(ctx context.Context, tx pgx.Tx, p *Principal) 
 	if err != nil {
 		return nil, err
 	}
-	return &renderPerson{Kind: "photo", Key: front.Key, Version: front.ID, Wearer: portraitWearer(row.Choice, template, session.Template)}, nil
+	chosen := row.Choice != nil && validBodyChoice(*row.Choice)
+	return &renderPerson{Kind: "photo", Key: front.Key, Version: front.ID, Wearer: portraitWearer(row.Choice, template, session.Template), bodyChosen: chosen}, nil
 }
 
 // portraitWearer is the base clothing a portrait is dressed in: the account's
@@ -594,7 +604,8 @@ func portraitWearer(choice, template, sessionTemplate *string) string {
 }
 
 // portraitPerson is portraitSource once the caller has agreed to the photo
-// going to a try-on provider; otherwise consent_required.
+// going to a try-on provider (else consent_required) and has chosen their
+// body (else body_choice_required: the clothing is never guessed).
 func (s *Services) portraitPerson(ctx context.Context, tx pgx.Tx, p *Principal) (*renderPerson, error) {
 	person, err := s.portraitSource(ctx, tx, p)
 	if err != nil {
@@ -606,6 +617,9 @@ func (s *Services) portraitPerson(ctx context.Context, tx pgx.Tx, p *Principal) 
 	}
 	if !consented {
 		return nil, consentRequired("try_on_photo")
+	}
+	if !person.bodyChosen {
+		return nil, bodyChoiceRequired()
 	}
 	return person, nil
 }
