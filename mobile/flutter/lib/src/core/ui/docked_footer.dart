@@ -13,18 +13,22 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// The host owns no Scaffold: place it in a Scaffold with
 /// `resizeToAvoidBottomInset: false`. Only comment inputs (and the Android
-/// chat composer) dock; pages end with their actions instead.
+/// chat composer) and a multi-step flow's actions (`AppActionPlacement.footer`)
+/// dock; other pages end with their actions instead.
 class DockedFooterHost extends StatelessWidget {
   const DockedFooterHost({
     required this.body,
     required this.footer,
     this.ground,
-    this.padding = const EdgeInsets.symmetric(
-      horizontal: AppLayoutTokens.barMargin,
-      vertical: AppSpaceTokens.s8,
-    ),
+    this.padding = defaultPadding,
     super.key,
   });
+
+  /// A composer's padding: the bar margin at the sides, 8 above and below.
+  static const EdgeInsets defaultPadding = EdgeInsets.symmetric(
+    horizontal: AppLayoutTokens.barMargin,
+    vertical: AppSpaceTokens.s8,
+  );
 
   final Widget body;
 
