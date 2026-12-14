@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- accent-default (Light) in design/tokens/apparule.tokens.json: the tint of the push small icon and the notification header. -->
+    <color name="notification_accent">#6D5BE8</color>
+</resources>
