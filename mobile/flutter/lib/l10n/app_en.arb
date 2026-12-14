@@ -531,7 +531,7 @@
   "@captureProcessingTitle": {
     "description": "C6 processing screen title (canvas 266:8446) — on-media white over the true-black processing surface."
   },
-  "captureProcessingBody": "Mapping 33 landmarks from your two photos — about 15 seconds.",
+  "captureProcessingBody": "Mapping 33 landmarks from your two photos — about a minute.",
   "@captureProcessingBody": {
     "description": "C6 processing detail line (canvas 266:8446; capture-qc.md: 33 pose landmarks)."
   },
@@ -5059,7 +5059,7 @@
       }
     }
   },
-  "clientCaptureProcessingBody": "Mapping 33 landmarks from {name}’s two photos — about 15 seconds.",
+  "clientCaptureProcessingBody": "Mapping 33 landmarks from {name}’s two photos — about a minute.",
   "@clientCaptureProcessingBody": {
     "placeholders": {
       "name": {
