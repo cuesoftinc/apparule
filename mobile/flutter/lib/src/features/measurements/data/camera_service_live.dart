@@ -34,18 +34,37 @@ class CameraStartTimeoutException implements Exception {
 ///   camera it came from.
 /// * Opening that hangs counts only while the app is in front: after
 ///   [startTimeout] of that it fails with [CameraStartTimeoutException].
+/// * The camera belongs to the screen that asked last. A screen replaced by
+///   another (Story to Reel) is disposed after the new one has asked, so its
+///   release is ignored rather than closing the new screen's camera.
+/// * Right after another camera closed, the plugin can list no camera or fail
+///   to open one for a moment: the list is read again after a short wait,
+///   and a failed open is tried once more, the previous controller disposed
+///   first, before the screen hears of it.
 class CameraServiceLive
     with WidgetsBindingObserver
     implements CameraService, VideoCamera, LightMeter {
   CameraServiceLive({
     Future<List<CameraDescription>> Function()? cameras,
     this.startTimeout = const Duration(seconds: 8),
+    this.listWaits = defaultCameraListWaits,
+    this.retryWait = const Duration(milliseconds: 400),
   }) : _listCameras = cameras ?? availableCameras;
 
   final Future<List<CameraDescription>> Function() _listCameras;
 
   /// How long the camera may take to open while the app is in front.
   final Duration startTimeout;
+
+  /// The waits before reading the camera list again while it is empty or
+  /// fails (see [waitForCameras]).
+  final List<Duration> listWaits;
+
+  /// The pause before the one silent second try of a failed open.
+  final Duration retryWait;
+
+  /// The screen the camera is open for: the last to ask.
+  Object? _owner;
 
   /// The open controller; the preview rebuilds whenever it changes.
   final ValueNotifier<CameraController?> _live =
@@ -150,30 +169,52 @@ class CameraServiceLive
   Future<void> initialize({
     bool audio = false,
     CameraFacing facing = CameraFacing.front,
+    Object? owner,
   }) {
+    _owner = owner;
     _held = true;
     _suspended = false;
     _observe(true);
     return _serial(() async {
-      if (isReady) return;
+      // Open already, with the sound this screen asked for: nothing to do.
+      if (isReady && _audio == audio) return;
+      _audio = audio;
       try {
-        _cameras = await _listCameras();
-        if (_cameras.isEmpty) throw const CameraPermissionDeniedException();
-        final camera = _lens(facing) ?? _lens(facing.other) ?? _cameras.first;
-        _audio = audio;
-        await _openOn(camera);
+        await _openFresh(facing);
       } on CameraException catch (error) {
         // Both plugin spellings of a permission denial map to the one
         // domain exception the screen handles.
-        if (error.code == 'CameraAccessDenied' ||
-            error.code == 'CameraAccessDeniedWithoutPrompt' ||
-            error.code == 'CameraAccessRestricted' ||
-            error.code == 'cameraPermission') {
+        if (cameraAccessDenied(error)) {
           throw const CameraPermissionDeniedException();
         }
         rethrow;
       }
     });
+  }
+
+  /// Opens the lens on [facing] (the other one when there is none), once
+  /// more after [retryWait] when the first open fails. A refused permission
+  /// and an open that hung for [startTimeout] reach the screen at once: one
+  /// is final, the other has had its wait. Whatever controller is open goes
+  /// first: the plugin keeps one native session.
+  Future<void> _openFresh(CameraFacing facing) async {
+    for (var attempt = 0; ; attempt++) {
+      await _close();
+      _cameras = await waitForCameras(_listCameras, waits: listWaits);
+      final camera = _lens(facing) ?? _lens(facing.other) ?? _cameras.first;
+      try {
+        await _openOn(camera);
+        return;
+      } on CameraStartTimeoutException {
+        rethrow;
+      } on Object catch (error) {
+        if (attempt > 0 ||
+            (error is CameraException && cameraAccessDenied(error))) {
+          rethrow;
+        }
+        await Future<void>.delayed(retryWait);
+      }
+    }
   }
 
   /// Opens [camera] as the live controller and restarts the light meter.
@@ -407,7 +448,13 @@ class CameraServiceLive
   }
 
   @override
-  Future<void> release() {
+  Future<void> release({Object? owner}) {
+    // A screen replaced by another lets go after the new one asked: the
+    // camera is the new screen's now.
+    if (owner != null && _owner != null && !identical(owner, _owner)) {
+      return Future<void>.value();
+    }
+    _owner = null;
     _held = false;
     _suspended = false;
     _observe(false);
@@ -421,4 +468,44 @@ class CameraServiceLive
     _recording.stop();
     await controller?.dispose();
   }
+}
+
+/// How long [waitForCameras] waits before each new read of the camera list.
+const List<Duration> defaultCameraListWaits = <Duration>[
+  Duration(milliseconds: 250),
+  Duration(milliseconds: 500),
+  Duration(seconds: 1),
+];
+
+/// Whether [error] is the plugin refusing camera access, in any of its
+/// spellings.
+bool cameraAccessDenied(CameraException error) => switch (error.code) {
+  'CameraAccessDenied' ||
+  'CameraAccessDeniedWithoutPrompt' ||
+  'CameraAccessRestricted' ||
+  'cameraPermission' => true,
+  _ => false,
+};
+
+/// The device's cameras from [list], read again after each of [waits] while
+/// the list is empty or the read fails: right after a camera closes, CameraX
+/// can report none for a moment. A refused permission is thrown at once; a
+/// list still empty after the waits throws a `noCamera` [CameraException].
+Future<List<CameraDescription>> waitForCameras(
+  Future<List<CameraDescription>> Function() list, {
+  List<Duration> waits = defaultCameraListWaits,
+}) async {
+  CameraException? failure;
+  for (var attempt = 0; attempt <= waits.length; attempt++) {
+    if (attempt > 0) await Future<void>.delayed(waits[attempt - 1]);
+    try {
+      final cameras = await list();
+      if (cameras.isNotEmpty) return cameras;
+      failure = null;
+    } on CameraException catch (error) {
+      if (cameraAccessDenied(error)) rethrow;
+      failure = error;
+    }
+  }
+  throw failure ?? CameraException('noCamera', 'No camera was found.');
 }

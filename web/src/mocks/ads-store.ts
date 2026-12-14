@@ -2,6 +2,7 @@
 // singleton beside the main store. Campaigns belong to one advertiser (a
 // designer profile); only amara.designs starts with campaigns, so another
 // designer shows the empty state and a customer account has no access.
+import { publicAsset } from "@/lib/public-asset";
 import type {
   AdAudience,
   AdCampaign,
@@ -89,7 +90,7 @@ interface Stored {
   headline_flag: boolean;
 }
 
-const img = (n: string) => `/demo/outfit-${n}.jpg`;
+const img = (n: string) => publicAsset(`/demo/outfit-${n}.jpg`);
 
 function seedCampaigns(now: number): Stored[] {
   const make = (

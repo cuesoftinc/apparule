@@ -76,7 +76,9 @@ class MeasurePortraitState {
 /// The Measure tab portrait's ViewModel: reads the latest portrait, asks for
 /// one from the person's front capture photo (polling while it is made), and
 /// holds the view they are on. The same states, polling and consent rules as
-/// Try On's picture.
+/// Try On's picture, except that the stored photo consent is read first: never
+/// answered asks the question and Not Now shows the 3D body, neither sending
+/// a request (web `useMeasurePortrait`).
 final NotifierProvider<MeasurePortraitViewModel, MeasurePortraitState>
 measurePortraitViewModelProvider =
     NotifierProvider.autoDispose<
@@ -205,6 +207,13 @@ class MeasurePortraitViewModel extends Notifier<MeasurePortraitState> {
   }
 
   Future<void> _start() async {
+    // A portrait is only ever made from the person's photo: the stored
+    // consent is read first, and without it nothing is asked for (the server
+    // would answer 409 consent_required). A read that fails asks as before.
+    final consent = ref
+        .read(portraitRepositoryProvider)
+        .photoConsent()
+        .then<PhotoConsent?>((answer) => answer, onError: (Object _) => null);
     final cache = ref.read(measurePortraitCacheProvider);
     var shown = cache.latest;
     if (shown == null) {
@@ -235,6 +244,22 @@ class MeasurePortraitViewModel extends Notifier<MeasurePortraitState> {
         photoUrl: shown.imageUrl,
         personKind: shown.personKind,
       );
+    }
+    final stored = await consent;
+    if (_disposed) return;
+    if (stored == PhotoConsent.unasked) {
+      // Never answered: the question, and no ask.
+      state = state.copyWith(
+        photo: TryOnPhotoPhase.consentNeeded,
+        checking: false,
+      );
+      return;
+    }
+    if (stored == PhotoConsent.declined) {
+      // A Not Now kept by the server: the 3D body, and no ask.
+      _consentDeclined = true;
+      _declined();
+      return;
     }
     await _request(silent: shown != null);
   }

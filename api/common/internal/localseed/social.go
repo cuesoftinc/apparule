@@ -1,6 +1,7 @@
 package localseed
 
 import (
+	_ "embed" // reel_sources.json, for each clip's origin
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -69,9 +70,34 @@ type clip struct {
 	durationMS int
 }
 
+//go:embed reel_sources.json
+var reelSources []byte
+
+// sandboxClip is true for a clip the owner generated (origin "generated" in
+// reel_sources.json): the only footage with no third-party people in it, so the
+// only footage the sandbox may hold. Stock clips stay on the local stack.
+func sandboxClip(key string) bool {
+	var m struct {
+		Clips []struct {
+			Key    string `json:"key"`
+			Origin string `json:"origin"`
+		} `json:"clips"`
+	}
+	if json.Unmarshal(reelSources, &m) != nil {
+		return false
+	}
+	for _, c := range m.Clips {
+		if c.Key == key {
+			return c.Origin == "generated"
+		}
+	}
+	return false
+}
+
 // storyClip is a Reel clip a story can carry: a story video is at most 15 s.
+// The sandbox holds no video story.
 func (r *run) storyClip(key string) (*clip, bool) {
-	if key == "" {
+	if key == "" || r.o.Sandbox {
 		return nil, false
 	}
 	c, ok := r.loadClip(key)
@@ -81,10 +107,10 @@ func (r *run) storyClip(key string) (*clip, bool) {
 	return c, true
 }
 
-// loadClip reads a Reel's folder as `make seed-reels` leaves it; absent
-// means the Reel or video story is left out.
+// loadClip reads a Reel's folder as `make seed-reels` leaves it; absent, or
+// a stock clip on the sandbox, means the Reel or video story is left out.
 func (r *run) loadClip(key string) (*clip, bool) {
-	if r.o.ReelsDir == "" {
+	if r.o.ReelsDir == "" || (r.o.Sandbox && !sandboxClip(key)) {
 		return nil, false
 	}
 	dir := filepath.Join(r.o.ReelsDir, key)

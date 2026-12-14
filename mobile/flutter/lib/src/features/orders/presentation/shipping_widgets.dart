@@ -17,6 +17,7 @@ import 'package:apparule/src/core/ui/timeline_connector.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/money.dart';
+import 'package:apparule/src/core/utils/place.dart';
 import 'package:apparule/src/features/orders/data/order_repository.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:apparule/src/features/orders/domain/order_exception.dart';
@@ -676,12 +677,12 @@ class _PickupAddressCardState extends ConsumerState<PickupAddressCard> {
               inset: AppSpaceTokens.s16,
               detail: address == null
                   ? l10n.pickupAddLine
-                  : <String>[
+                  : joinPlace(<String>[
                       address.line1,
                       address.city,
                       address.postalCode,
                       address.country,
-                    ].where((part) => part.isNotEmpty).join(', '),
+                    ]),
               onPressed: () => unawaited(_edit()),
             ),
           ),

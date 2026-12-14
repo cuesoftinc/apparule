@@ -1,4 +1,5 @@
 import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/data/upload_failure.dart';
 import 'package:apparule/src/features/earnings/presentation/earnings_view_model.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
@@ -146,11 +147,16 @@ class ReelPostState {
     this.phase = ReelPostPhase.idle,
     this.fraction = 0,
     this.limitHit = false,
+    this.failure,
   });
 
   final ReelPostPhase phase;
   final double fraction;
   final bool limitHit;
+
+  /// Why the post failed, read the way every upload reads it; set while
+  /// [phase] is failed.
+  final UploadFailure? failure;
 }
 
 /// Posts the draft and follows it, so the posting screen can be left while
@@ -195,11 +201,13 @@ class ReelPostController extends Notifier<ReelPostState> {
       state = const ReelPostState(phase: ReelPostPhase.done);
     } on Object catch (error) {
       if (run != _run) return;
+      // An upload's 429 (uploads paused) arrives as an UploadFailure, so it
+      // reads as a failure with the server's sentence, never as Gone.
+      final gone = isNoAccess(error) || isRateLimited(error);
       state = ReelPostState(
-        phase: isNoAccess(error) || isRateLimited(error)
-            ? ReelPostPhase.gone
-            : ReelPostPhase.failed,
+        phase: gone ? ReelPostPhase.gone : ReelPostPhase.failed,
         limitHit: isRateLimited(error),
+        failure: gone ? null : uploadFailureOf(error),
       );
     }
   }

@@ -37,7 +37,7 @@ import { copyText } from "@/lib/copy-text";
 import { Toast } from "@/components/ui/Toast";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
-import { siteUrl } from "@/lib/site";
+import { reelShareUrl } from "@/lib/reel-links";
 
 const WHEEL_THRESHOLD = 30;
 const WHEEL_COOLDOWN_MS = 480;
@@ -88,7 +88,12 @@ function ReelToast({
   );
 }
 
-export function ReelsScreen() {
+export function ReelsScreen({
+  initialReelId = null,
+}: {
+  /** The Reel a tap or a shared link named; it plays first. */
+  initialReelId?: string | null;
+} = {}) {
   const t = useT();
   const { account } = useAuth();
   const [tab, setTab] = useState<ReelsTab>("reels");
@@ -112,7 +117,10 @@ export function ReelsScreen() {
   const bleed = useMediaQuery("(max-width: 1023px)");
   const sheetComments = useMediaQuery("(max-width: 959px)");
 
-  const reels = useReels(tab, { onNotice: setNotice });
+  const reels = useReels(tab, {
+    onNotice: setNotice,
+    leadId: initialReelId,
+  });
   const { current, index, go: step } = reels;
   const count = reels.reels.length;
   const dismissNotice = useCallback(() => setNotice(null), []);
@@ -150,7 +158,7 @@ export function ReelsScreen() {
 
   const share = useCallback(
     async (id: string) => {
-      const url = `${siteUrl()}/p/${id}`;
+      const url = reelShareUrl(id);
       try {
         if (navigator.share) await navigator.share({ url });
         else await copyText(url);

@@ -11,6 +11,7 @@ import { registerSurface, type SurfaceStatus } from "./scenes/sceneManager";
 import { OBJECTS } from "./landing-objects";
 import { Reveal } from "./motion/Reveal";
 import { SplitWords } from "./motion/SplitWords";
+import { landingAsset } from "@/lib/public-asset";
 
 // No card and no frame: under 1024 the render fills the stage's width above the text; from 1024 it fills its
 // half of the screen to the edge, top to bottom, with the text on the other half and the section's padding on the text side only.
@@ -40,14 +41,20 @@ function ScenePoster({ scene }: { scene: Scene }) {
           <picture>
             <source
               media="(min-width: 1024px)"
-              srcSet={`/landing/scenes/${scene.id}-start-${theme}-desktop.avif`}
+              srcSet={landingAsset(
+                `/landing/scenes/${scene.id}-start-${theme}-desktop.avif`,
+              )}
             />
             <source
               media="(min-width: 744px)"
-              srcSet={`/landing/scenes/${scene.id}-start-${theme}-tablet.avif`}
+              srcSet={landingAsset(
+                `/landing/scenes/${scene.id}-start-${theme}-tablet.avif`,
+              )}
             />
             <img
-              src={`/landing/scenes/${scene.id}-start-${theme}-phone.avif`}
+              src={landingAsset(
+                `/landing/scenes/${scene.id}-start-${theme}-phone.avif`,
+              )}
               alt=""
               draggable={false}
               decoding="async"

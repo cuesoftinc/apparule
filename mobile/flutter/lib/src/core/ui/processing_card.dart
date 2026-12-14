@@ -1,9 +1,9 @@
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
-import 'package:apparule/src/core/theme/tokens/radius_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/progress.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -35,6 +35,9 @@ class ProcessingCard extends StatelessWidget {
   final ImageProvider<Object>? image;
   final double? progress;
   final String? retryLabel;
+
+  /// Retry on a failed card; null draws none (a failure that sending the
+  /// same file again cannot mend).
   final VoidCallback? onRetry;
 
   /// A close control at the right while a stage is busy.
@@ -94,23 +97,14 @@ class ProcessingCard extends StatelessWidget {
                     color: colors.stateFits,
                   )
                 else
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(AppRadiusTokens.full),
-                    child: SizedBox(
-                      height: 4,
-                      child: LinearProgressIndicator(
-                        value: stage == ProcessingStage.uploading
-                            ? progress
-                            : null,
-                        backgroundColor: colors.lineHairline,
-                        color: colors.accentDefault,
-                      ),
-                    ),
+                  AppProgressBar(
+                    value: stage == ProcessingStage.uploading ? progress : null,
+                    trackColor: colors.lineHairline,
                   ),
               ],
             ),
           ),
-          if (failed)
+          if (failed && onRetry != null)
             Button(
               label: retryLabel ?? context.l10n.screenRetry,
               onPressed: onRetry,

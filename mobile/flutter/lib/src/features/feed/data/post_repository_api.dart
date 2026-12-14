@@ -1,7 +1,8 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/data/api_errors.dart';
-import 'package:apparule/src/core/data/api_json.dart' show fetchPage, listOf;
+import 'package:apparule/src/core/data/api_json.dart'
+    show fetchPage, listOf, mapOf;
 import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/data/post_repository.dart';
@@ -14,6 +15,8 @@ import 'package:apparule/src/features/feed/domain/user_summary.dart';
 import 'package:apparule/src/features/models/data/model_json.dart';
 import 'package:apparule/src/features/models/domain/model_models.dart';
 import 'package:apparule/src/features/reels/data/media_upload.dart';
+import 'package:apparule/src/features/reels/data/reel_json.dart'
+    show isReelJson;
 import 'package:dio/dio.dart';
 
 /// The real post, feed and comment calls over `/api/v1` (api.md §5): feed,
@@ -66,12 +69,12 @@ class PostRepositoryApi implements PostRepository {
     for (final json in await _items('/api/v1/feed')) _post(json),
   ];
 
-  /// One page of [path] as posts; [keep] drops the items a list leaves out.
+  /// One page of [path] as posts; a Reel among them (reposts, tagged)
+  /// carries [Post.reel], so its tile opens the Reels player.
   Future<PagedPage<Post>> _postsPage(
     String path, {
     Map<String, Object?> query = const <String, Object?>{},
     String? cursor,
-    bool Function(Map<String, dynamic> json)? keep,
   }) async {
     final page = await fetchPage(
       _dio,
@@ -81,8 +84,7 @@ class PostRepositoryApi implements PostRepository {
       limit: _pageSize,
     );
     return PagedPage<Post>(<Post>[
-      for (final json in page.items)
-        if (keep?.call(json) ?? true) _post(json),
+      for (final json in page.items) _post(json),
     ], page.nextCursor);
   }
 
@@ -271,19 +273,11 @@ class PostRepositoryApi implements PostRepository {
 
   @override
   Future<PagedPage<Post>> repostsPage(String username, {String? cursor}) =>
-      _postsPage(
-        '/api/v1/profiles/$username/reposts',
-        cursor: cursor,
-        keep: (json) => json['kind'] != 'reel',
-      );
+      _postsPage('/api/v1/profiles/$username/reposts', cursor: cursor);
 
   @override
   Future<PagedPage<Post>> taggedPage(String username, {String? cursor}) =>
-      _postsPage(
-        '/api/v1/profiles/$username/tagged',
-        cursor: cursor,
-        keep: (json) => json['kind'] != 'reel',
-      );
+      _postsPage('/api/v1/profiles/$username/tagged', cursor: cursor);
 
   @override
   Future<List<UserSummary>> followersOf(String username) async => <UserSummary>[
@@ -382,16 +376,25 @@ class PostRepositoryApi implements PostRepository {
   /// Uploads every photo in one composer batch (the gate judges them on the
   /// way in) and answers the ready media ids in order, once per draft. A
   /// refused photo throws `MediaRefusedException` and keeps nothing.
-  Future<List<String>> _uploaded(List<PostMedia> media) {
+  Future<List<String>> _uploaded(
+    List<PostMedia> media, {
+    void Function()? onSafetyCheckStarting,
+  }) {
     final key = _draftKey(media);
     return _uploads.putIfAbsent(key, () {
       final upload = _uploader.uploadAll(<UploadSource>[
         for (final item in media) UploadSource(item.url),
-      ]);
+      ], onSafetyCheckStarting: onSafetyCheckStarting);
       unawaited(upload.then<void>((_) {}, onError: (_) => _forget(key)));
       return upload;
     });
   }
+
+  @override
+  Future<void> uploadEarly(
+    List<PostMedia> media, {
+    void Function()? onSafetyCheckStarting,
+  }) => _uploaded(media, onSafetyCheckStarting: onSafetyCheckStarting);
 
   /// `POST /posts/tag-suggestions` over the first four pictures.
   @override
@@ -497,10 +500,21 @@ class PostRepositoryApi implements PostRepository {
   /// A post payload as the domain post.
   static Post postFromJson(Map<String, dynamic> json) => _post(json);
 
+  /// Reads both shapes `GET /posts/{id}` answers: a look (`media`,
+  /// `base_price_cents` and `currency`) and a Reel or replay (`playback`,
+  /// `price` as money, no media), so a Reel read as a post keeps its poster
+  /// and price and carries [Post.reel] to open in the Reels player.
   static Post _post(Map<String, dynamic> json) {
     final designer = json['designer'] as Map<String, dynamic>;
+    final price = mapOf(json['price']);
     // A price is read only in the currency the server names; none is assumed.
-    final currency = json['currency'] as String? ?? '';
+    final currency =
+        json['currency'] as String? ?? price['currency'] as String? ?? '';
+    final amount =
+        (json['base_price_cents'] as num?)?.toInt() ??
+        (price['amount_minor'] as num?)?.toInt();
+    final poster = mapOf(json['playback'])['poster_url'] as String?;
+    final media = listOf(json['media']);
     return Post(
       id: json['id'] as String,
       designer: PostDesigner(
@@ -517,19 +531,19 @@ class PostRepositoryApi implements PostRepository {
           tag as String,
       ],
       media: <PostMedia>[
-        for (final item in json['media'] as List<dynamic>? ?? const [])
+        for (final item in media)
           PostMedia(
-            url: (item as Map<String, dynamic>)['url'] as String,
+            url: item['url'] as String,
             altText: item['alt_text'] as String? ?? '',
             rungs: pictureRungsFromJson(item['variants']),
           ),
+        if (media.isEmpty && poster != null && poster.isNotEmpty)
+          PostMedia(url: poster, altText: json['caption'] as String? ?? ''),
       ],
       likeCount: json['like_count'] as int? ?? 0,
       commentCount: json['comment_count'] as int? ?? 0,
       createdAt: DateTime.parse(json['created_at'] as String),
-      basePriceCents: currency.isEmpty
-          ? null
-          : json['base_price_cents'] as int?,
+      basePriceCents: currency.isEmpty ? null : amount,
       currency: currency,
       turnaroundDays: json['turnaround_days'] as int? ?? 0,
       liked: json['liked'] as bool? ?? false,
@@ -542,6 +556,7 @@ class PostRepositoryApi implements PostRepository {
       modelTags: <ModelRef>[
         for (final tag in listOf(json['model_tags'])) modelRefFromJson(tag),
       ],
+      reel: isReelJson(json),
     );
   }
 

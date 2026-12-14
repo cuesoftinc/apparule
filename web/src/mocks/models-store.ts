@@ -24,6 +24,7 @@ import { MockApiError } from "./http";
 import { getLiveStore } from "./live-store";
 import { modelTagRegistry, SEED_MODEL_TAGS } from "./model-tags";
 import { getStore } from "./store";
+import { landingAsset, publicAsset } from "@/lib/public-asset";
 
 const KEY = Symbol.for("apparule.mock-models-store");
 const DAY = 86_400_000;
@@ -67,38 +68,38 @@ const EXTRAS: Extra[] = [
   {
     username: "lola.adebayo",
     display_name: "Lola Adebayo",
-    avatar_url: "/landing/gele-portrait.w480.webp",
+    avatar_url: landingAsset("/landing/gele-portrait.w480.webp"),
   },
   {
     username: "kunle.fashola",
     display_name: "Kunle Fashola",
-    avatar_url: "/reels/avatar-chinedu.ok.jpg",
+    avatar_url: publicAsset("/reels/avatar-chinedu.ok.jpg"),
   },
   {
     username: "dami.junior",
     display_name: "Dami Junior",
-    avatar_url: "/reels/avatar-kemi.asoebi.jpg",
+    avatar_url: publicAsset("/reels/avatar-kemi.asoebi.jpg"),
     minor: true,
   },
 ];
 
 const PICS = [
-  "/demo/outfit-w00.jpg",
-  "/demo/outfit-w01.jpg",
-  "/demo/outfit-w05.jpg",
-  "/demo/outfit-w06.jpg",
-  "/demo/outfit-w10.jpg",
-  "/demo/outfit-w13.jpg",
-  "/demo/outfit-w14.jpg",
-  "/demo/outfit-w15.jpg",
-  "/demo/outfit-w16.jpg",
-  "/demo/outfit-w17.jpg",
-  "/demo/outfit-w18.jpg",
-  "/demo/outfit-w19.jpg",
-  "/landing/look-ankara-suit.w960.webp",
-  "/landing/look-kaftan.w960.webp",
-  "/landing/look-red-carpet.w960.webp",
-  "/landing/couple-agbada.w960.webp",
+  publicAsset("/demo/outfit-w00.jpg"),
+  publicAsset("/demo/outfit-w01.jpg"),
+  publicAsset("/demo/outfit-w05.jpg"),
+  publicAsset("/demo/outfit-w06.jpg"),
+  publicAsset("/demo/outfit-w10.jpg"),
+  publicAsset("/demo/outfit-w13.jpg"),
+  publicAsset("/demo/outfit-w14.jpg"),
+  publicAsset("/demo/outfit-w15.jpg"),
+  publicAsset("/demo/outfit-w16.jpg"),
+  publicAsset("/demo/outfit-w17.jpg"),
+  publicAsset("/demo/outfit-w18.jpg"),
+  publicAsset("/demo/outfit-w19.jpg"),
+  landingAsset("/landing/look-ankara-suit.w960.webp"),
+  landingAsset("/landing/look-kaftan.w960.webp"),
+  landingAsset("/landing/look-red-carpet.w960.webp"),
+  landingAsset("/landing/couple-agbada.w960.webp"),
 ];
 
 const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);

@@ -2,9 +2,10 @@
 # Fails (exit 3) when a production deploy can run from anything but a published vX.Y.Z release tag on main, when the
 # production workflow names the staging environment or project, runs a script from the tag's tree, signs in before its
 # gate, skips a gate, check, deploy or read-back step with its own if: or continue-on-error:, promotes digests staging did
-# not record or leaves out the web rollout and its read-back, or when another workflow
-# names the Production project or any environment but Sandbox, with one exception: mobile-android-store.yml may run in
-# the Production environment, which holds its Play publishing secrets, only as a manual run on main (see play_workflow).
+# not record or leaves out the web rollout and its read-back, deploys without the changes job's verdict or skips without a
+# named skipped job, or when another workflow names the Production project or any environment but Sandbox, with one
+# exception: the two store workflows may run in the Store environment, which holds the signing and store credentials, only
+# on a published release tag (see store_workflows).
 # Exit 1 means it read nothing.
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
@@ -30,9 +31,17 @@ triggers=$(sed -nE 's/^  ([a-z_]+):.*/\1/p' <<<"$on_block" | sort -u | tr '\n' '
 [ "$triggers" = "release " ] || problem "triggers on '${triggers% }', not the release event alone"
 grep -qE '^    types: \[released\]$' <<<"$on_block" || problem "release trigger is not types: [released]"
 
-# Every job carries exactly the ref guard as its if:, and no other; only the deploy job holds credentials, in Production.
+# Every job carries exactly one if:, the release-tag guard: the changes job alone, the skipped job with the changes job's
+# no-change verdict, every other job with its change verdict. Only the deploy job holds credentials, in Production.
 # shellcheck disable=SC2016 # literal text the workflow must hold
-guard='    if: ${{ github.event_name == '"'release'"' && startsWith(github.ref, '"'refs/tags/v'"') }}'
+tag_guard='github.event_name == '"'release'"' && startsWith(github.ref, '"'refs/tags/v'"')'
+guard_for() { # job name, the changes output a verdict reads (the workflow's part)
+  case $1 in
+    changes) echo "    if: \${{ ${tag_guard} }}" ;;
+    skipped) echo "    if: \${{ ${tag_guard} && needs.changes.outputs.$2 != 'true' }}" ;;
+    *) echo "    if: \${{ ${tag_guard} && needs.changes.outputs.$2 == 'true' }}" ;;
+  esac
+}
 jobs=0
 guarded=0
 job=''
@@ -43,7 +52,7 @@ close_job() {
   if [ "$job_ifs" -eq 1 ] && [ "$job_exact" -eq 1 ]; then
     guarded=$((guarded + 1))
   else
-    problem "job $job has $job_ifs job-level if: lines, $job_exact of them the exact release-tag guard"
+    problem "job $job has $job_ifs job-level if: lines, $job_exact of them its exact release-tag guard: $(guard_for "$job" deploy)"
   fi
 }
 while IFS= read -r line; do
@@ -55,12 +64,17 @@ while IFS= read -r line; do
     job_exact=0
   elif [[ "$line" =~ ^\ \ \ \ if: ]]; then
     job_ifs=$((job_ifs + 1))
-    [ "$line" = "$guard" ] && job_exact=$((job_exact + 1))
+    [ "$line" = "$(guard_for "$job" deploy)" ] && job_exact=$((job_exact + 1))
   fi
 done < <(awk '/^jobs:/ { inside = 1; next } inside' "$prod")
 close_job
 [ "$jobs" -gt 0 ] || problem "has no jobs"
 [ "$guarded" -eq "$jobs" ] || problem "$guarded of $jobs jobs carry the release-tag if: guard"
+{ grep -qE '^  changes:$' "$prod" && grep -qE '^  skipped:$' "$prod"; } ||
+  problem "has no changes job deciding the deploy and no skipped job showing a deploy it skipped"
+# shellcheck disable=SC2016 # literal text the workflow must hold
+grep -qF 'release-changes.sh "$RELEASE_TAG" release-production.yml api/ web/ docs/api/openapi.yaml .github/scripts/ .github/workflows/release-production.yml' "$prod" ||
+  problem "the changes job does not compare api/, web/, docs/api/openapi.yaml, the deploy scripts and this workflow with the last release"
 environments=$(grep -cE '^    environment:' "$prod")
 grep -qE '^    environment: Production$' "$prod" || problem "no job runs in the Production environment"
 [ "$environments" -eq "$(grep -cE '^    environment: Production$' "$prod")" ] || problem "a job names an environment other than Production"
@@ -146,6 +160,11 @@ job_tolerant=$(grep -cE '^    continue-on-error:' "$prod")
 critical=$(awk -F'\t' '$3 ~ /[GPRVUABSX]/' <<<"$steps" | wc -l | tr -d ' ')
 while IFS= read -r job; do
   gate_at=$(awk -F'\t' -v j="$job" '$1 == j && $3 ~ /G/ { print $2; exit }' <<<"$steps")
+  # The skipped job only writes its reason: no checkout, sign-in or script, so it needs no gate.
+  if [ "$job" = skipped ]; then
+    [ -z "$(awk -F'\t' '$1 == "skipped" && $3 != "-"' <<<"$steps")" ] || problem "the skipped job does more than write its reason"
+    continue
+  fi
   if [ -z "$gate_at" ]; then
     problem "job $job runs no gate script"
     continue
@@ -246,27 +265,45 @@ environments_of() {
   ' "$1"
 }
 
-# The Android store workflow is the one other workflow allowed in Production: it needs the Play publishing secrets that
-# environment holds. It may run there only as a manual run of main: workflow_dispatch alone, every job guarded to
-# refs/heads/main and in Production, every checkout from main, and nothing allowed to continue on error.
-play_workflow=.github/workflows/mobile-android-store.yml
-play_problem() { bad=$((bad + 1)); echo "$play_workflow: $*"; }
-check_play_workflow() {
-  local file=$play_workflow on_block triggers play_jobs guarded in_production checkouts from_main
+# The two store workflows are the other workflows allowed an environment: Store, which admits only v* tags and holds the
+# signing keys and store credentials. They run only on a published release: the release event alone, no manual trigger,
+# exactly the changes, skipped and release jobs, each with its exact release-tag guard (the release job and the skipped job
+# on the changes job's verdict), the changes job gating the tag before it compares, every checkout the gated commit, only the
+# release job in Store and the only one reading a secret, and nothing allowed to continue on error.
+store_workflows=".github/workflows/mobile-android-store.yml .github/workflows/mobile-ios-store.yml"
+check_store_workflow() {
+  local file=$1 on_block triggers line job job_names='' wrong=0 environments env_readers checkouts gated
+  store_problem() { bad=$((bad + 1)); echo "$file: $*"; }
   on_block=$(awk '/^on:/ { inside = 1; next } inside && /^[^[:space:]#]/ { exit } inside { print }' "$file")
   triggers=$(sed -nE 's/^  ([a-z_]+):.*/\1/p' <<<"$on_block" | sort -u | tr '\n' ' ')
-  [ "$triggers" = "workflow_dispatch " ] || play_problem "triggers on '${triggers% }', not workflow_dispatch alone"
-  play_jobs=$(awk '/^jobs:/ { inside = 1; next } inside && /^  [a-z][a-z0-9_-]*:$/ { n++ } END { print n + 0 }' "$file")
-  guarded=$(grep -cxF "    if: github.ref == 'refs/heads/main'" "$file")
-  in_production=$(grep -cxE '    environment: Production' "$file")
-  [ "$play_jobs" -gt 0 ] && [ "$guarded" -eq "$play_jobs" ] && [ "$(grep -cE '^    if:' "$file")" -eq "$play_jobs" ] ||
-    play_problem "$guarded of $play_jobs jobs carry the exact refs/heads/main if: guard"
-  [ "$in_production" -eq "$play_jobs" ] && [ "$(grep -cE '^    environment:' "$file")" -eq "$play_jobs" ] ||
-    play_problem "$in_production of $play_jobs jobs run in the literal Production environment"
-  checkouts=$(steps_of "$file" | awk -F'\t' '$3 ~ /C/' | wc -l | tr -d ' ')
-  from_main=$(steps_of "$file" | awk -F'\t' '$3 ~ /C/ && $3 ~ /M/' | wc -l | tr -d ' ')
-  [ "$checkouts" -gt 0 ] && [ "$checkouts" -eq "$from_main" ] || play_problem "$from_main of $checkouts checkouts take main"
-  grep -q 'continue-on-error' "$file" && play_problem "carries continue-on-error:"
+  [ "$triggers" = "release " ] || store_problem "triggers on '${triggers% }', not the release event alone"
+  grep -qE '^    types: \[released\]$' <<<"$on_block" || store_problem "release trigger is not types: [released]"
+  grep -q 'workflow_dispatch' "$file" && store_problem "keeps a manual trigger"
+  while IFS= read -r line; do
+    if [[ "$line" =~ ^\ \ ([a-z][a-z0-9_-]*):$ ]]; then
+      job=${BASH_REMATCH[1]}
+      job_names="$job_names$job "
+    elif [[ "$line" =~ ^\ \ \ \ if: ]] && [ "$line" != "$(guard_for "$job" mobile)" ]; then
+      wrong=$((wrong + 1))
+      store_problem "job $job's if: is not its exact release-tag guard: $(guard_for "$job" mobile)"
+    fi
+  done < <(awk '/^jobs:/ { inside = 1; next } inside' "$file")
+  [ "$job_names" = "changes skipped release " ] || store_problem "has jobs '${job_names% }', not changes, skipped and release"
+  [ "$(grep -cE '^    if:' "$file")" -eq 3 ] || store_problem "does not give each of its 3 jobs exactly one if:"
+  environments=$(environments_of "$file" | wc -l | tr -d ' ')
+  [ "$environments" -eq 1 ] && grep -qxF '    environment: Store' "$file" &&
+    [ "$(awk '/^  [a-z][a-z0-9_-]*:$/ { job = $1 } /^    environment: Store$/ { print job }' "$file")" = "release:" ] ||
+    store_problem "does not run the release job, and it alone, in the literal Store environment"
+  env_readers=$(awk '/^  [a-z][a-z0-9_-]*:$/ { job = $NF } /secrets\./ { print job }' "$file" | sort -u | tr '\n' ' ')
+  [ -z "$env_readers" ] || [ "$env_readers" = "release: " ] || store_problem "reads a secret outside the release job: ${env_readers% }"
+  # shellcheck disable=SC2016 # literal text the workflow must hold
+  { grep -qF '.github/scripts/assert-production-release.sh "$RELEASE_TAG"' "$file" && grep -qF '.github/scripts/release-changes.sh "$RELEASE_TAG" ' "$file"; } ||
+    store_problem "the changes job does not gate the release tag and compare it with the last release"
+  checkouts=$(grep -cE 'uses: actions/checkout@' "$file")
+  # shellcheck disable=SC2016 # literal text the workflow must hold
+  gated=$(grep -cxF '          ref: ${{ github.sha }}' "$file")
+  [ "$checkouts" -gt 0 ] && [ "$checkouts" -eq "$gated" ] || store_problem "$gated of $checkouts checkouts take the gated release commit"
+  grep -q 'continue-on-error' "$file" && store_problem "carries continue-on-error:"
   return 0
 }
 
@@ -279,11 +316,12 @@ for file in .github/workflows/*.yml .github/workflows/*.yaml; do
   others=$((others + 1))
   allowed=Sandbox
   production_names='environment:[[:space:]]*Production|name:[[:space:]]*Production|apparule-website'
-  if [ "$file" = "$play_workflow" ]; then
-    check_play_workflow
-    allowed=Production
-    production_names='name:[[:space:]]*Production|apparule-website'
-  fi
+  case " $store_workflows " in
+    *" $file "*)
+      check_store_workflow "$file"
+      allowed=Store
+      ;;
+  esac
   if grep -nE "$production_names" "$file" >/dev/null; then
     bad=$((bad + 1))
     echo "$file: names the Production environment or project: $(grep -nE "$production_names" "$file" | head -n 1)"

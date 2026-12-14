@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/data/upload_failure.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/posting_page.dart';
@@ -12,6 +13,7 @@ import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/ui/upload_failure_text.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/core/video/clip_preview.dart';
 import 'package:apparule/src/features/reels/presentation/reel_creator_state.dart';
@@ -22,7 +24,10 @@ import 'package:material_ui/material_ui.dart';
 /// The Reel posting screen (Figma `Reel Creator · Posting`): the poster, a
 /// processing card that follows the file up and through the rules check, and
 /// Done, because the person may leave while it finishes. Loading is the
-/// check, Error the post that failed (Try Again). On an iPad window the
+/// check, Error the post that failed: the reason the upload gives (the
+/// gate's own sentence for a refusal, the offline note only when no answer
+/// came), with Try Again only where sending again can work and Choose
+/// Another where the file itself cannot go. On an iPad window the
 /// poster fills the media side and the card stands beside or under it (C84).
 class ReelPostingScreen extends StatelessWidget {
   const ReelPostingScreen({super.key});
@@ -91,9 +96,12 @@ class _ReelPostingState extends ConsumerState<_ReelPosting> {
           );
         } else if (next.phase == ReelPostPhase.failed ||
             next.phase == ReelPostPhase.gone) {
+          final failure = next.failure;
           showAppToastOn(
             messenger,
-            l10n.reelPostFailedToast,
+            failure == null || failure.kind == UploadFailureKind.unknown
+                ? l10n.reelPostFailedToast
+                : uploadFailureText(l10n, failure),
             kind: ToastKind.error,
           );
         } else {
@@ -103,6 +111,13 @@ class _ReelPostingState extends ConsumerState<_ReelPosting> {
       });
     }
     const HomeRoute().go(context);
+  }
+
+  /// The file can never go as it is: back to the camera to record or pick
+  /// another, the caption kept.
+  void _chooseAnother() {
+    ref.read(reelPostProvider.notifier).cancel();
+    const ReelRecordRoute().go(context);
   }
 
   @override
@@ -118,6 +133,10 @@ class _ReelPostingState extends ConsumerState<_ReelPosting> {
     final post = ref.watch(reelPostProvider);
     final draft = ref.watch(reelDraftProvider);
     final failed = post.phase == ReelPostPhase.failed;
+    final failure = post.failure;
+    final retry = failed && (failure?.canRetry ?? true);
+    final another =
+        failed && failure != null && uploadNeedsAnotherFile(failure);
     final compact = context.windowClass.isCompact;
     if (post.phase == ReelPostPhase.gone) {
       final gone = StateMessage(
@@ -151,11 +170,17 @@ class _ReelPostingState extends ConsumerState<_ReelPosting> {
         : seedMediaImage(draft.poster!, width: ImageWidth.card);
     final clipOnly = draft.poster == null && draft.video != null;
     final action = Button(
-      label: failed ? l10n.homeTryAgain : l10n.storyPostDone,
-      kind: failed ? ButtonKind.primary : ButtonKind.secondary,
+      label: retry
+          ? l10n.homeTryAgain
+          : another
+          ? l10n.uploadChooseAnother
+          : l10n.storyPostDone,
+      kind: retry || another ? ButtonKind.primary : ButtonKind.secondary,
       expand: true,
-      onPressed: failed
+      onPressed: retry
           ? () => unawaited(ref.read(reelPostProvider.notifier).start())
+          : another
+          ? _chooseAnother
           : _leave,
     );
     final card = ProcessingCard(
@@ -168,7 +193,7 @@ class _ReelPostingState extends ConsumerState<_ReelPosting> {
             },
       title: l10n.reelPostingCardTitle,
       detail: failed
-          ? l10n.reelPostFailedCard
+          ? l10n.uploadNotPostedCard
           : switch (post.phase) {
               ReelPostPhase.starting => l10n.uploadSafetyStarting,
               ReelPostPhase.checking => l10n.storyChecking,
@@ -181,12 +206,21 @@ class _ReelPostingState extends ConsumerState<_ReelPosting> {
           ? 1
           : post.fraction,
       retryLabel: l10n.homeTryAgain,
-      onRetry: () => unawaited(ref.read(reelPostProvider.notifier).start()),
+      onRetry: retry
+          ? () => unawaited(ref.read(reelPostProvider.notifier).start())
+          : null,
       onCancel: failed ? null : _back,
       cancelLabel: l10n.storyPostCancel,
     );
     Widget note(TextAlign align) => Text(
-      failed ? l10n.reelPostFailedNote : l10n.storyPostNote,
+      !failed
+          ? l10n.storyPostNote
+          : failure?.kind == UploadFailureKind.offline
+          ? l10n.reelPostFailedNote
+          : uploadFailureText(
+              l10n,
+              failure ?? UploadFailure(UploadFailureKind.unknown),
+            ),
       textAlign: align,
       style: type.caption.copyWith(
         color: failed ? colors.stateDanger : colors.textSecondary,

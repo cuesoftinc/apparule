@@ -4,6 +4,7 @@
 *
 !web
 !docs/api/openapi.yaml
+!api/common/contract/email/brand.json
 
 # Never ship into the context even under web/ (mirrors web/.dockerignore).
 web/node_modules

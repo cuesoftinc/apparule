@@ -139,6 +139,11 @@ export class TradeStore {
     };
   }
 
+  /** Whether the event's press kit is published (GET /events/{id} press_kit_published). */
+  eventKitPublished(eventId: string): boolean {
+    return this.kits.get(`event:${eventId}`)?.published === true;
+  }
+
   /** Routes one mock request; null when the path is not a trade path. */
   route(
     method: string,

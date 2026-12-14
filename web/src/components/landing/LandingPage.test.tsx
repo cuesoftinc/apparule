@@ -244,7 +244,9 @@ describe("landing clips", () => {
       }
       for (const file of files) {
         read += 1;
-        expect(existsSync(join(PUBLIC, "..", file)), file).toBe(true);
+        expect(existsSync(join(PUBLIC, "..", file.split("?")[0])), file).toBe(
+          true,
+        );
       }
     }
     expect(read).toBeGreaterThan(30);

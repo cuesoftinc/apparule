@@ -34,6 +34,7 @@ import 'package:apparule/src/features/models/presentation/model_tag_chips.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/stories/domain/story.dart';
 import 'package:apparule/src/routing/routes.dart';
+import 'package:apparule/src/routing/share_link_routes.dart' show openPost;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -77,7 +78,8 @@ class PostFeedCard extends ConsumerStatefulWidget {
     super.key,
   });
 
-  /// A tap on the picture opens Post Detail (off on Post Detail itself).
+  /// A tap on the picture opens Post Detail (off on Post Detail itself); a
+  /// Reel's picture always opens the Reels player.
   final bool opensDetail;
 
   /// Set on a sponsored card: what the engine served with it. The card draws
@@ -321,8 +323,10 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
       onRepost: () => unawaited(_repost(post)),
       onComment: () => _openComments(widget.post),
       onOpenComments: () => _openComments(widget.post),
-      onOpen: widget.opensDetail
-          ? () => unawaited(PostDetailRoute(id: post.id).push<void>(context))
+      // A Reel opens the Reels player wherever its card is drawn, the
+      // notifications pane's Post Detail too.
+      onOpen: widget.opensDetail || post.reel
+          ? () => unawaited(openPost(context, post))
           : null,
       onShare: () => unawaited(
         sharePostLink(

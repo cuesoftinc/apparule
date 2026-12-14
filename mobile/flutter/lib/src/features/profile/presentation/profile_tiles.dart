@@ -64,6 +64,7 @@ ProfileTileData _postTile(Post post, {bool reposted = false}) =>
               rungs: post.media.first.rungs,
             ),
       label: post.media.isEmpty ? post.caption : post.media.first.altText,
+      reel: post.reel,
       reposted: reposted,
       turnaroundDays: post.turnaroundDays,
     );
@@ -330,7 +331,7 @@ class ProfileTabSliver extends ConsumerWidget {
     final deleted = ref.watch(deletedPostsProvider);
     final tiles = <ProfileTileData>[
       for (final t in state.items)
-        if (t.reel || !deleted.contains(t.id)) t,
+        if (!deleted.contains(t.id)) t,
     ];
     if (tiles.isEmpty && !state.hasMore) {
       return _Centered(_empty(context), aboveTabBar: aboveTabBar);

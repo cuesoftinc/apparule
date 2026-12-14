@@ -329,7 +329,7 @@ def test_a_garment_with_no_drape_handler_is_dead_lettered_with_a_reason_and_neve
     assert record["original"] == message
     assert record["error_type"] == "NoHandler" and "garment_requested" in record["detail"] and record["attempts"] == 0
     assert rig.results() == [] and rig.processor.calls == []
-    assert [r.message for r in caplog.records if r.name.startswith("tryon")] == ["no handler for a request of ours; dead-lettered"]
+    assert [(r.levelname, r.message) for r in caplog.records if r.name.startswith("tryon")] == [("ERROR", "no handler for a request of ours; dead-lettered")]
 
 
 def test_a_render_request_with_no_handler_is_dead_lettered_too_and_a_garment_with_one_is_not(rig):

@@ -228,12 +228,12 @@ export function eventStill(art: string): string {
 
 /** A generated picture of a show's venue, 600 by 400, for the strip's thumbnails. */
 export function eventPicture(art: string, kind: EventPictureKind): string {
-  return `${EVENTS_DIR}/${art}-${kind}.avif`;
+  return revised(`${EVENTS_DIR}/${art}-${kind}.avif`);
 }
 
 /** The same picture at 1600 by 1067, for the full-screen viewer. */
 export function eventPictureFull(art: string, kind: EventPictureKind): string {
-  return `${EVENTS_DIR}/${art}-${kind}-full.avif`;
+  return revised(`${EVENTS_DIR}/${art}-${kind}-full.avif`);
 }
 
 /** The show's wide still for Reduce Motion: the model mid-runway, 16:9. */

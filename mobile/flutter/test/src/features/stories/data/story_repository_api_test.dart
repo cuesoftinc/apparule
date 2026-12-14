@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:apparule/src/app/di.dart';
 import 'package:apparule/src/core/data/api_viewer.dart';
 import 'package:apparule/src/core/data/not_found.dart';
+import 'package:apparule/src/core/data/upload_failure.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/feed/presentation/home_feed_list_view_model.dart';
 import 'package:apparule/src/features/reels/data/media_upload.dart';
@@ -374,7 +375,11 @@ void main() {
     addTearDown(file.deleteSync);
     await expectLater(
       uploader.upload(UploadSource(file.path), kind: 'story'),
-      throwsA(isA<DioException>()),
+      throwsA(
+        isA<UploadFailure>()
+            .having((e) => e.kind, 'kind', UploadFailureKind.unavailable)
+            .having((e) => e.status, 'status', 503),
+      ),
     );
     expect(cold.requests.length, inInclusiveRange(2, 4));
   });

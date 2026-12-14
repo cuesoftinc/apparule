@@ -8,10 +8,15 @@
 //    just picked, never fetched), "static" (a bundled asset) or "full" (a
 //    picture shown at its own size, such as the photo lightbox);
 //  - a post picture (`media[...]`) drawn without its ladder (`variants`);
-//  - an upload that skips uploadWithTicket, where photos are shrunk.
+//  - an upload that skips uploadWithTicket, where photos are shrunk;
+//  - a srcset width that is not the file's real width: every `*.w<N>.*` file
+//    in public/ is N px wide, and next/image's config widths are the demo
+//    pool's files (a mislabelled candidate makes the browser pick wrong).
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import sharp from "sharp";
 import { describe, expect, it } from "vitest";
+import { VARIANT_WIDTHS } from "./demo-image-loader";
 
 const ROOT = join(__dirname, "..");
 
@@ -86,6 +91,8 @@ describe("image delivery", () => {
         const src = /\ssrc=(\{|")/.exec(tag);
         if (!src || src[1] === '"') continue; // a literal bundled path
         if (/\ssrc=\{`\/[^$]/.test(tag)) continue; // a bundled template path
+        // a bundled path or template with its content hash (src/lib/public-asset.ts)
+        if (/\ssrc=\{(public|landing)Asset\(\s*["`]\/[^$]/.test(tag)) continue;
         const sized =
           (has(tag, "width") && has(tag, "height")) || has(tag, "srcSet");
         const said = /data-image-size="(local|static|full)"/.test(tag);
@@ -117,5 +124,42 @@ describe("image delivery", () => {
     expect(upload).toMatch(
       /MEASUREMENT_FIELDS\.has\(field\)\s*\?\s*file\s*:\s*await shrinkOnce\(file\)/,
     );
+  });
+
+  it("every sized file in public/ is as wide as its name says", async () => {
+    const pub = join(ROOT, "..", "public");
+    const sized: string[] = [];
+    const walk = (dir: string) => {
+      for (const name of readdirSync(dir)) {
+        const path = join(dir, name);
+        if (statSync(path).isDirectory()) walk(path);
+        else if (/\.w\d+\.(webp|avif|jpe?g|png)$/.test(name)) sized.push(path);
+      }
+    };
+    walk(pub);
+    expect(sized.length).toBeGreaterThan(50);
+    const wrong: string[] = [];
+    for (const path of sized) {
+      const named = Number(/\.w(\d+)\.\w+$/.exec(path)![1]);
+      const { width } = await sharp(path).metadata();
+      if (width !== named) wrong.push(`${relative(pub, path)}: ${width}px`);
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it("next/image labels candidates with the demo pool's real widths", () => {
+    const config = readFileSync(join(ROOT, "..", "next.config.ts"), "utf8");
+    const list = (key: string) =>
+      (
+        /\[([\d,\s]*)\]/.exec(config.slice(config.indexOf(`${key}:`)))?.[1] ??
+        ""
+      )
+        .split(",")
+        .map(Number)
+        .filter(Boolean);
+    const widths = [...list("imageSizes"), ...list("deviceSizes")].sort(
+      (a, b) => a - b,
+    );
+    expect(widths).toEqual(VARIANT_WIDTHS);
   });
 });

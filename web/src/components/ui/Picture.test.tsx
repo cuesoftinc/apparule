@@ -17,7 +17,7 @@ const variants = [
 ];
 
 describe("Picture", () => {
-  it("draws the narrowest copy that covers each width", () => {
+  it("labels each copy with its real width, once", () => {
     render(
       <Picture
         src={master}
@@ -29,9 +29,10 @@ describe("Picture", () => {
       />,
     );
     const img = screen.getByAltText("Look");
-    const srcset = img.getAttribute("srcset") ?? "";
-    expect(srcset).toMatch(/0\.w320\.webp\S* 256w/);
-    expect(srcset).toMatch(/0\.w640\.webp\S* 640w/);
+    expect(img.getAttribute("srcset")).toBe(
+      `${variants[0].url} 320w, ${variants[1].url} 640w`,
+    );
+    expect(img.getAttribute("sizes")).toBe("300px");
   });
 
   it("falls back to the master when a copy fails to load (a 404)", () => {
@@ -61,8 +62,9 @@ describe("Picture", () => {
         sizes="300px"
       />,
     );
-    expect(screen.getByAltText("Look").getAttribute("src")).toContain(
-      "/p/0.jpg",
-    );
+    const img = screen.getByAltText("Look");
+    expect(img.getAttribute("src")).toBe(master);
+    // One file at an unknown width: no srcset to mislabel.
+    expect(img.getAttribute("srcset")).toBeNull();
   });
 });

@@ -35,10 +35,11 @@ for (const jpg of jpgs) {
   const base = path.basename(jpg, ".jpg");
   for (const width of WIDTHS) {
     const out = path.join(demoDir, `${base}.w${width}.webp`);
-    // withoutEnlargement: sources top out at 900px wide — the w960 file
-    // simply keeps the intrinsic width rather than upscaling.
+    // Every file is exactly its bucket wide, even from a narrower source:
+    // next/image labels each srcset candidate with the bucket, so the label
+    // must be the file's real width (image-delivery.guard.test.ts checks).
     const info = await sharp(path.join(demoDir, jpg))
-      .resize({ width, withoutEnlargement: true })
+      .resize({ width })
       .webp({ quality: QUALITY })
       .toFile(out);
     files += 1;

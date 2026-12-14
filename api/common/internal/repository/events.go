@@ -16,7 +16,8 @@ const eventCols = `e.id, e.kind, e.title, e.description, cm.object_key, e.starts
 	fw.id, fw.slug, fw.name,
 	e.status, e.going_count, e.interested_count, r.state, r.remind,
 	e.live_stream_id, ls.status, ls.access, e.created_by, e.hidden_by_moderation, (ha.suspended_at IS NOT NULL OR ha.parent_held IS TRUE),
-	e.guest_list_visible, (r.state IS NOT NULL OR EXISTS (SELECT 1 FROM ticket tk WHERE tk.event_id = e.id AND tk.buyer_id = $1))`
+	e.guest_list_visible, (r.state IS NOT NULL OR EXISTS (SELECT 1 FROM ticket tk WHERE tk.event_id = e.id AND tk.buyer_id = $1)),
+	EXISTS (SELECT 1 FROM press_kit pk WHERE pk.event_id = e.id AND pk.published)`
 
 const eventHostJoin = `
 	LEFT JOIN designer_profile d ON d.id = e.host_id
@@ -48,7 +49,8 @@ func scanEvent(r pgx.Row) (*model.Event, error) {
 		&hostID, &hostUser, &hostName, &hostAvatar, &hostDesigner, &hostVerified,
 		&fwID, &fwSlug, &fwName,
 		&e.Status, &e.GoingCount, &e.InterestedCount, &rsvpState, &remind,
-		&liveID, &liveStatus, &liveAccess, &e.CreatedBy, &e.Hidden, &e.HostSuspended, &e.GuestListVisible, &e.Holds)
+		&liveID, &liveStatus, &liveAccess, &e.CreatedBy, &e.Hidden, &e.HostSuspended, &e.GuestListVisible, &e.Holds,
+		&e.PressKitPublished)
 	if err != nil {
 		return nil, translate(err)
 	}

@@ -16651,5 +16651,75 @@
     "pt": "Experimentar looks",
     "sw": "Jaribu mavazi",
     "ar": "جرّب الإطلالات"
+  },
+  "webText1728": {
+    "en": "3D Dress Queued",
+    "fr": "Robe 3D en file d’attente",
+    "pt": "Vestido 3D na fila",
+    "sw": "Gauni la 3D liko foleni",
+    "ar": "الفستان ثلاثي الأبعاد في قائمة الانتظار"
+  },
+  "webText1729": {
+    "en": "The designer's look is waiting its turn to be made in 3D. Try On turns on by itself when it is ready.",
+    "fr": "Le look du styliste attend son tour pour être créé en 3D. L’essayage s’active tout seul quand il est prêt.",
+    "pt": "O look do estilista está à espera da sua vez para ser criado em 3D. A prova ativa-se sozinha quando estiver pronta.",
+    "sw": "Vazi la mbunifu linasubiri zamu yake kutengenezwa kwa 3D. Jaribu Vazi hujiwasha lenyewe likiwa tayari.",
+    "ar": "إطلالة المصمم تنتظر دورها لتُصنع بتقنية ثلاثية الأبعاد. تعمل التجربة تلقائيًا عندما تصبح جاهزة."
+  },
+  "webText1730": {
+    "en": "Still Making the 3D Dress",
+    "fr": "Robe 3D toujours en création",
+    "pt": "Ainda a criar o vestido 3D",
+    "sw": "Bado inatengeneza gauni la 3D",
+    "ar": "لا يزال الفستان ثلاثي الأبعاد قيد الإنشاء"
+  },
+  "webText1731": {
+    "en": "This is taking longer than usual. Check again in a few minutes, or request the look made to your measurements.",
+    "fr": "Cela prend plus de temps que d’habitude. Revérifiez dans quelques minutes ou demandez le look fait à vos mesures.",
+    "pt": "Está a demorar mais do que o habitual. Verifica de novo dentro de alguns minutos ou pede o look feito à tua medida.",
+    "sw": "Hii inachukua muda kuliko kawaida. Angalia tena baada ya dakika chache, au omba vazi lishonwe kwa vipimo vyako.",
+    "ar": "يستغرق هذا وقتًا أطول من المعتاد. تحقّق مرة أخرى بعد بضع دقائق، أو اطلب الإطلالة مصممة على مقاساتك."
+  },
+  "webText1732": {
+    "en": "Check Again",
+    "fr": "Vérifier à nouveau",
+    "pt": "Verificar de novo",
+    "sw": "Angalia Tena",
+    "ar": "تحقّق مرة أخرى"
+  },
+  "webText1733": {
+    "en": "Wait for your photos to upload.",
+    "fr": "Attendez que vos photos soient envoyées.",
+    "pt": "Espera que as tuas fotos sejam carregadas.",
+    "sw": "Subiri picha zako zipakiwe.",
+    "ar": "انتظر حتى يكتمل رفع صورك."
+  },
+  "webText1734": {
+    "en": "A photo didn’t upload. Retry it to publish.",
+    "fr": "Une photo n’a pas été envoyée. Réessayez pour publier.",
+    "pt": "Uma foto não foi carregada. Tenta de novo para publicar.",
+    "sw": "Picha moja haikupakiwa. Ijaribu tena ili uchapishe.",
+    "ar": "لم يتم رفع إحدى الصور. أعد المحاولة للنشر."
+  },
+  "webText1735": {
+    "en": "You’re offline, so nothing was sent. Try again when you’re back online.",
+    "fr": "Vous êtes hors ligne, rien n’a été envoyé. Réessayez une fois reconnecté.",
+    "pt": "Estás offline, por isso nada foi enviado. Tenta de novo quando voltares a estar online.",
+    "sw": "Uko nje ya mtandao, kwa hivyo hakuna kilichotumwa. Jaribu tena ukirudi mtandaoni.",
+    "ar": "أنت غير متصل، لذا لم يُرسل شيء. أعد المحاولة عند عودة الاتصال."
+  },
+  "webText1736": {
+    "en": "Uploads are briefly unavailable, so nothing was stored. Try again in a minute.",
+    "fr": "Les envois sont brièvement indisponibles, rien n’a été enregistré. Réessayez dans une minute.",
+    "pt": "Os carregamentos estão temporariamente indisponíveis, por isso nada foi guardado. Tenta de novo daqui a um minuto.",
+    "sw": "Upakiaji haupatikani kwa muda mfupi, kwa hivyo hakuna kilichohifadhiwa. Jaribu tena baada ya dakika moja.",
+    "ar": "الرفع غير متاح مؤقتًا، لذا لم يُحفظ شيء. أعد المحاولة بعد دقيقة."
+  },
+  "webText1737": {
+    "en": "The upload took too long to start. Try again.",
+    "fr": "L’envoi a mis trop de temps à démarrer. Réessayez.",
+    "pt": "O carregamento demorou demasiado a começar. Tenta de novo.",
+    "sw": "Upakiaji ulichukua muda mrefu kuanza. Jaribu tena.",
+    "ar": "استغرق بدء الرفع وقتًا طويلًا. أعد المحاولة."
   }
 }

@@ -14,14 +14,19 @@ vi.mock("next/navigation", () => ({
   redirect: (to: string) => redirect(to),
 }));
 const repoGet = vi.fn();
+const repoMissing = vi.fn();
 vi.mock("@/models/repositories/profile-preview-repo", () => ({
-  profilePreviewRepo: { get: (...args: unknown[]) => repoGet(...args) },
+  profilePreviewRepo: {
+    get: (...args: unknown[]) => repoGet(...args),
+    missing: (...args: unknown[]) => repoMissing(...args),
+  },
 }));
 vi.mock("./SharedProfile", () => ({
   SharedProfile: ({ username }: { username: string }) => `profile ${username}`,
 }));
 
 import SharedProfilePage, { generateMetadata } from "./page";
+import { publicAsset } from "@/lib/public-asset";
 
 const params = (username: string) => ({
   params: Promise.resolve({ username }),
@@ -30,6 +35,7 @@ const params = (username: string) => ({
 beforeEach(() => {
   vi.clearAllMocks();
   headersMock.mockResolvedValue({ get: () => null });
+  repoMissing.mockResolvedValue(false);
 });
 afterEach(() => vi.unstubAllEnvs());
 
@@ -69,7 +75,7 @@ describe("/u/{username} metadata", () => {
     expect(m.title).toBe("@ada on Apparule");
     expect(m.description).toMatch(/3D body/);
     expect(m.openGraph).toMatchObject({
-      images: [{ url: "/og-image.png" }],
+      images: [{ url: publicAsset("/og-image.png") }],
     });
   });
 
@@ -94,6 +100,14 @@ describe("/u/{username} page", () => {
     const element = await SharedProfilePage(params("Kiki.Studio"));
     expect(element.props.username).toBe("kiki.studio");
     expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it("is a real 404 for a name no one holds, so search drops it", async () => {
+    repoMissing.mockResolvedValue(true);
+    await expect(SharedProfilePage(params("no.one"))).rejects.toThrow(
+      "not found",
+    );
+    expect(repoMissing).toHaveBeenCalledWith("no.one", expect.anything());
   });
 
   it("is a 404 for an app page's name", async () => {

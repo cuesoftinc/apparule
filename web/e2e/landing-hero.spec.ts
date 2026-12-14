@@ -256,14 +256,15 @@ test(`P2 ${EDITION}: under Reduce Motion the film shows its poster and Play, and
   });
   await noWebGL(page);
   const poster = page.waitForResponse((r) =>
-    r.url().endsWith("/landing/runway/hero-walk-first.avif"),
+    new URL(r.url()).pathname.endsWith("/landing/runway/hero-walk-first.avif"),
   );
   await openLanding(page);
   expect((await poster).status()).toBe(200);
   await page.waitForTimeout(1500);
   const video = page.locator("#top video[data-testid='runway-video']");
-  expect(await video.getAttribute("poster")).toBe(
-    "/landing/runway/hero-walk-first.avif",
+  // versioned by the build, so the week-long /landing cache never serves an old poster
+  expect(await video.getAttribute("poster")).toMatch(
+    /^\/landing\/runway\/hero-walk-first\.avif\?v=[0-9a-f]{10}$/,
   );
   expect(
     await video.evaluate((v: HTMLVideoElement) => [v.paused, v.currentTime]),

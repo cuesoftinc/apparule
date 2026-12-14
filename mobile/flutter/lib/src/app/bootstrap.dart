@@ -4,6 +4,7 @@ import 'package:apparule/src/app/provider_retry.dart';
 import 'package:apparule/src/core/telemetry/datadog_telemetry_service.dart';
 import 'package:apparule/src/core/telemetry/telemetry_config.dart';
 import 'package:apparule/src/core/telemetry/telemetry_service.dart';
+import 'package:apparule/src/core/ui/share_origin.dart';
 import 'package:apparule/src/core/utils/app_flavor.dart';
 import 'package:apparule/src/core/video/reduced_data.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -51,6 +52,7 @@ Future<void> _start(
   TelemetryService? telemetry,
 ) async {
   WidgetsFlutterBinding.ensureInitialized();
+  recordShareTaps();
   // Low Power or Low Data Mode is known before the first video can autoplay.
   await ReducedData.prime();
   if (firebaseOptions != null) {

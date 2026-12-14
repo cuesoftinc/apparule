@@ -52,6 +52,10 @@ function refusal(error: unknown): RenderOutcome {
   if (error.status === 503 && error.code === "capability_unavailable") {
     return { kind: "capability_off" };
   }
+  // A ready garment whose look has no picture to dress the person in: the 3D view stands alone.
+  if (error.status === 404 && error.code === "garment_not_ready") {
+    return { kind: "capability_off" };
+  }
   if (error.status === 404) return { kind: "not_found" };
   return { kind: "error", offline: false };
 }

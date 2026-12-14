@@ -9,8 +9,6 @@ import 'package:apparule/src/features/body/data/portrait_repository_fake.dart';
 import 'package:apparule/src/features/body/presentation/body_3d.dart';
 import 'package:apparule/src/features/measurements/presentation/measure_rings.dart';
 import 'package:apparule/src/features/measurements/presentation/measure_tab_screen.dart';
-import 'package:apparule/src/features/tryon/data/try_on_repository.dart'
-    show ConsentRequiredError;
 import 'package:apparule/src/features/tryon/domain/try_on_render.dart';
 import 'package:apparule/src/features/tryon/presentation/try_on_body_stage.dart'
     show TryOnStageCard;
@@ -200,11 +198,8 @@ void main() {
       expect(find.text('Use Your Photo'), findsOneWidget);
     });
 
-    testWidgets('consent_required with no stored yes opens the sheet', (
-      tester,
-    ) async {
-      final repo = PortraitRepositoryFake()
-        ..renders.add(const ConsentRequiredError());
+    testWidgets('no stored answer opens the sheet', (tester) async {
+      final repo = PortraitRepositoryFake()..photoConsentRequired = true;
       await _boot(tester, repo);
       await _sheet(tester);
       expect(find.text('Use Your Photo'), findsOneWidget);

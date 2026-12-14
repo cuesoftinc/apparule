@@ -59,10 +59,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
   }
 
+  // Body Capture's camera is a card on the themed page, so its icons follow
+  // the page, not the media.
   final routes = <String, String Function()>{
     'Story camera': () => const StoryCreatorRoute().location,
     'Reel camera': () => const ReelRecordRoute().location,
-    'measurement camera': () => const CaptureRoute().location,
     'story viewer': () =>
         const StoryViewerRoute(username: 'sartoria.marchetti').location,
     'Reels': () => const ReelsRoute().location,
@@ -95,6 +96,19 @@ void main() {
       }
     });
   }
+
+  testWidgets('Body Capture: dark icons on its light page, not the media '
+      'style', (tester) async {
+    await boot(tester);
+    try {
+      await settle(tester);
+      unawaited(routerOf(tester).push<void>(const CaptureRoute().location));
+      await settle(tester);
+      expect(statusIcons(), Brightness.dark);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
 
   testWidgets('the picture viewer: light icons, dark again on close', (
     tester,

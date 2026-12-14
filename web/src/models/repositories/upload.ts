@@ -142,21 +142,129 @@ export async function pollUntil<T>(
 }
 
 /**
- * The sentence an upload that failed shows: the safety check not answering
- * says so and that nothing was stored; a refusal shows the gateway's own
- * sentence; anything else is the plain failure.
+ * What an upload's failure is, by the gateway's error code (api/uploads, and
+ * the ticket call in api/common). Every code the gateway can answer is named
+ * here; upload-errors.test.ts fails the build when it learns a new one.
+ *
+ * - refused: the gate turned the file away; its sentence is shown, no retry.
+ * - paused: too many refusals or tries; the sentence says when, no retry now.
+ * - file: this file can never go (type, size, length, unreadable, bad trim).
+ * - capability: this site does not take this kind of upload.
+ * - unavailable: ours, for now (the safety check starting, a queue, storage).
+ * - ticket: the ticket lapsed; a retry asks for a new one.
+ * - offline: the request never reached us.
  */
-export function uploadProblem(error: unknown): string {
+export type UploadFailureKind =
+  | "refused"
+  | "paused"
+  | "file"
+  | "capability"
+  | "unavailable"
+  | "ticket"
+  | "offline"
+  | "unknown";
+
+export const UPLOAD_ERROR_KINDS: Readonly<Record<string, UploadFailureKind>> = {
+  refused_not_fashion: "refused",
+  refused_unsure: "refused",
+  refused_unsafe: "refused",
+  uploads_paused: "paused",
+  rate_limited: "paused",
+  unsupported_type: "file",
+  file_too_large: "file",
+  video_too_long: "file",
+  video_too_large: "file",
+  undecodable_image: "file",
+  undecodable_video: "file",
+  invalid_clip_edit: "file",
+  validation_failed: "file",
+  capability_unavailable: "capability",
+  service_unavailable: "unavailable",
+  moderation_unavailable: "unavailable",
+  backend_unavailable: "unavailable",
+  internal: "unavailable",
+  invalid_ticket: "ticket",
+  ticket_expired: "ticket",
+  not_found: "unknown",
+  bad_request: "unknown",
+  unknown_error: "unknown",
+};
+
+export interface UploadFailure {
+  kind: UploadFailureKind;
+  /** The sentence the page shows. */
+  message: string;
+  /** Whether sending the same file again can work. */
+  retry: boolean;
+}
+
+const offline = (error: unknown) =>
+  error instanceof TypeError ||
+  (typeof navigator !== "undefined" && navigator.onLine === false);
+
+/** Reads an upload's error as one of the kinds above, with its sentence. */
+export function uploadFailure(error: unknown): UploadFailure {
   if (isSafetyCheckUnavailable(error)) {
-    return tNow(
-      "The safety check isn’t answering, so nothing was stored. Try again in a few minutes.",
-    );
+    return {
+      kind: "unavailable",
+      message: tNow(
+        "The safety check isn’t answering, so nothing was stored. Try again in a few minutes.",
+      ),
+      retry: true,
+    };
   }
-  if (
-    error instanceof ApiError &&
-    (error.status === 422 || error.code.startsWith("refused_"))
-  ) {
-    return error.message;
+  if (!(error instanceof ApiError)) {
+    return offline(error)
+      ? {
+          kind: "offline",
+          message: tNow(
+            "You’re offline, so nothing was sent. Try again when you’re back online.",
+          ),
+          retry: true,
+        }
+      : {
+          kind: "unknown",
+          message: tNow("Couldn’t upload your photo. Try again."),
+          retry: true,
+        };
   }
-  return tNow("Couldn’t upload your photo. Try again.");
+  const kind =
+    UPLOAD_ERROR_KINDS[error.code] ??
+    (error.status >= 500
+      ? "unavailable"
+      : error.status === 422
+        ? "file"
+        : "unknown");
+  switch (kind) {
+    case "refused":
+    case "paused":
+    case "file":
+    case "capability":
+      return { kind, message: error.message, retry: false };
+    case "unavailable":
+      return {
+        kind,
+        message: tNow(
+          "Uploads are briefly unavailable, so nothing was stored. Try again in a minute.",
+        ),
+        retry: true,
+      };
+    case "ticket":
+      return {
+        kind,
+        message: tNow("The upload took too long to start. Try again."),
+        retry: true,
+      };
+    default:
+      return {
+        kind: "unknown",
+        message: tNow("Couldn’t upload your photo. Try again."),
+        retry: true,
+      };
+  }
+}
+
+/** The sentence an upload that failed shows (uploadFailure's). */
+export function uploadProblem(error: unknown): string {
+  return uploadFailure(error).message;
 }

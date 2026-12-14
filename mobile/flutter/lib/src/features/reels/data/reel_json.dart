@@ -2,6 +2,12 @@ import 'package:apparule/src/core/data/api_json.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
 
+/// Whether a post payload is a Reel: its kind is `reel`, or `replay` for a
+/// live replay, which plays in the same player. A payload with no kind is a
+/// look.
+bool isReelJson(Map<String, dynamic> json) =>
+    json['kind'] == 'reel' || json['kind'] == 'replay';
+
 /// One Reel payload as the domain Reel. Reads both shapes the API sends: the
 /// `/reels` page (`price` as money) and the feed and post card (`base_price_cents`
 /// and `currency`). The poster is the playback poster, then the first media.

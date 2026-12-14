@@ -177,6 +177,10 @@ type Event struct {
 	// CanSeeGuestList is whether this reader may open that list: the host, or a holder when it is on.
 	GuestListVisible bool `json:"guest_list_visible"`
 	CanSeeGuestList  bool `json:"can_see_guest_list"`
+	// PressKitPublished is whether the event's press kit is published, so a
+	// reader who is not the host is offered it (and asks for it) only then: an
+	// unpublished kit is the host's and answers 404 to everyone else.
+	PressKitPublished bool `json:"press_kit_published"`
 
 	// Ticketing is null when the event sells no tickets; Lineup is the accepted invitees; MyInvite is the reading designer's invite.
 	Ticketing *EventTicketing `json:"ticketing"`

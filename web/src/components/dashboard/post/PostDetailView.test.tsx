@@ -44,6 +44,7 @@ vi.mock("next/navigation", () => ({
 const wideMock = vi.fn();
 vi.mock("@/components/reels/use-media-query", () => ({
   useMediaQuery: () => wideMock(),
+  usePrefersReducedMotion: () => false,
 }));
 
 const viewerCurrency = vi.hoisted(() => ({ code: "NGN" as string | null }));
@@ -55,6 +56,8 @@ const fx = vi.hoisted(() => ({
 }));
 vi.mock("@/controllers/use-fx-rates", () => ({ useFxRates: () => fx.table }));
 import { PostDetailView } from "./PostDetailView";
+import { asPost } from "@/models/repositories/post-or-reel";
+import { fixtureReel } from "@/components/reels/fixtures";
 import { readFxTable } from "@/models/entities/fx";
 import { MOCK_FX_RATES } from "@/mocks/fx-rates";
 import { ToastProvider } from "../toast-context";
@@ -377,6 +380,38 @@ describe("share", () => {
     await userEvent.click(screen.getByRole("button", { name: /^Share(,|$)/ }));
     expect(await screen.findByText("Link copied")).toBeInTheDocument();
     expect(screen.queryByRole("dialog", { name: "Send To" })).toBeNull();
+  });
+});
+
+describe("a Reel opened by its link", () => {
+  it("draws the video post, poster first, with nothing undefined read", () => {
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const { price: _price, ...unpriced } = fixtureReel;
+    void _price;
+    postMock.mockReturnValue({
+      ...detail,
+      post: asPost({
+        ...unpriced,
+        playback: {
+          state: "ready",
+          manifest_url: "https://api.example/hls/master.m3u8",
+          poster_url: "/demo/outfit-w10.jpg",
+        },
+      }),
+    });
+    show({ variant: "page" });
+    const media = screen.getByTestId("post-detail-media");
+    expect(
+      within(media).getByAltText(fixtureReel.caption!),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText("Atelier Zainab").length).toBeGreaterThan(0);
+    vi.unstubAllGlobals();
   });
 });
 

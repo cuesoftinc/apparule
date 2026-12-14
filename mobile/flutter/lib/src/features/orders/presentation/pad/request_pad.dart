@@ -19,6 +19,7 @@ import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/core/utils/parse_amount.dart';
+import 'package:apparule/src/core/utils/place.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
 import 'package:apparule/src/features/orders/domain/order_exception.dart';
 import 'package:apparule/src/features/orders/presentation/country_field.dart';
@@ -530,10 +531,7 @@ class _PadReviewStepState extends State<PadReviewStep> {
         row(
           AppIcons.mapPin,
           widget.recipient,
-          <String>[
-            widget.line1,
-            widget.city,
-          ].where((part) => part.trim().isNotEmpty).join(', '),
+          joinPlace(<String>[widget.line1, widget.city]),
         ),
         if (widget.needBy != null)
           row(

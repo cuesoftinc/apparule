@@ -38,9 +38,14 @@ abstract class CameraService {
   ///
   /// [audio] also opens the microphone, for a recording that keeps the
   /// original sound (Reels and stories); measurement captures never do.
+  ///
+  /// [owner] is the screen asking (its State or view model): the camera is
+  /// the newest owner's, so a screen replaced by another (Story to Reel),
+  /// which lets go only after the new one asked, never closes it.
   Future<void> initialize({
     bool audio = false,
     CameraFacing facing = CameraFacing.front,
+    Object? owner,
   });
 
   /// The lens in use.
@@ -64,8 +69,9 @@ abstract class CameraService {
   /// Captures one frame for [pose].
   Future<CapturePhoto> takePhoto({CapturePose pose = CapturePose.front});
 
-  /// Releases the camera (screen dispose).
-  Future<void> release();
+  /// Releases the camera (screen dispose). With [owner], only when that
+  /// screen still holds it.
+  Future<void> release({Object? owner});
 }
 
 /// A clip the camera recorded: the file on the device and how long it ran.

@@ -23,5 +23,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function SharedProfilePage({ params }: Props) {
   const name = profileName((await params).username);
   if (!name) notFound();
+  // Nobody by that name, for a visitor and for the caller: a real 404 status, not a 200 page that says so.
+  if (await profilePreviewRepo.missing(name, await headers())) notFound();
   return <SharedProfile username={name} />;
 }

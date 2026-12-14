@@ -20,6 +20,8 @@ export interface Deps {
   bus: Bus;
   audience: Audience;
   log: Logger;
+  /** How long an upgrade waits for Redis on a cold start before refusing. */
+  busWaitMs?: number;
 }
 
 export interface Gateway {
@@ -34,6 +36,20 @@ const refuse = (socket: Duplex, status: number, text: string) => {
     `HTTP/1.1 ${status} ${text}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`,
   );
   socket.destroy();
+};
+
+const BUS_WAIT_MS = 10_000;
+const BUS_POLL_MS = 100;
+
+// Cloud Run routes to a new instance as soon as it listens, while Redis is
+// still connecting; the first sockets of a cold start wait for it here.
+const busReady = async (bus: Bus, waitMs: number) => {
+  const until = Date.now() + waitMs;
+  while (!bus.ready()) {
+    if (Date.now() >= until) return false;
+    await new Promise((r) => setTimeout(r, BUS_POLL_MS));
+  }
+  return true;
 };
 
 const ticketOf = (req: IncomingMessage): string | undefined =>
@@ -107,6 +123,13 @@ export const createGateway = (deps: Deps): Gateway => {
           why: err instanceof TicketError ? err.message : "ticket",
         });
         return refuse(socket, 401, "Unauthorized");
+      }
+      if (!(await busReady(bus, deps.busWaitMs ?? BUS_WAIT_MS))) {
+        log.error("socket refused", {
+          why: "bus_not_ready",
+          errorKind: "BusNotReady",
+        });
+        return refuse(socket, 503, "Service Unavailable");
       }
       try {
         const ttl = claims.exp - Date.now() / 1000 + 60;

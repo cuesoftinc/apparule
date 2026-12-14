@@ -1,12 +1,15 @@
 // Mock: GET/PATCH/DELETE /api/v1/posts/{id} (public permalink /p/{id}).
 import { actorUsername, handle, jsonResponse, noContent } from "@/mocks/http";
 import { getStore } from "@/mocks/store";
+import { getReelsStore, isReelId } from "@/mocks/reels-store";
 
 type Params = { params: Promise<{ id: string }> };
 
 export async function GET(request: Request, { params }: Params) {
   return handle(async () => {
     const { id } = await params;
+    // A Reel answers in its own shape, as api/common PostOrReel does.
+    if (isReelId(id)) return jsonResponse(getReelsStore().reel(id));
     return jsonResponse(getStore().post(id, actorUsername(request)));
   });
 }

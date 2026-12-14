@@ -455,24 +455,98 @@ void main() {
     expect(adapter.requests[2].options.queryParameters['limit'], 100);
   });
 
-  test('repostsPage reads the reposts endpoint and drops Reels', () async {
-    arrange(
-      (_, _) => _json(200, {
-        'items': [
-          {..._post(), 'kind': 'image'},
-          {..._post(), 'id': 'reel-1', 'kind': 'reel'},
-        ],
-        'next_cursor': null,
-      }),
-    );
+  test(
+    'repostsPage reads the reposts endpoint and keeps Reels as Reels',
+    () async {
+      arrange(
+        (_, _) => _json(200, {
+          'items': [
+            {..._post(), 'kind': 'image'},
+            {..._post(), 'id': 'reel-1', 'kind': 'reel'},
+            {..._post(), 'id': 'replay-1', 'kind': 'replay'},
+          ],
+          'next_cursor': null,
+        }),
+      );
 
-    final page = await repository.repostsPage('maisonadaora');
+      final page = await repository.repostsPage('maisonadaora');
 
-    expect(
-      adapter.requests.single.options.path,
-      '/api/v1/profiles/maisonadaora/reposts',
-    );
-    expect(page.items.map((p) => p.id), <String>['post-1']);
+      expect(
+        adapter.requests.single.options.path,
+        '/api/v1/profiles/maisonadaora/reposts',
+      );
+      expect(page.items.map((p) => (p.id, p.reel)), <(String, bool)>[
+        ('post-1', false),
+        ('reel-1', true),
+        ('replay-1', true),
+      ]);
+    },
+  );
+
+  // GET /posts/{id} answers a Reel's own shape for a Reel or a replay (api
+  // model `Reel`): no media, base_price_cents, currency or turnaround_days,
+  // style_tags may be null and the price is money. Read as a post it keeps
+  // its poster and price and says it is a Reel, so every caller (Post
+  // Detail, the Look Sheet, a shared look, Request) opens or draws it.
+  for (final kind in <String>['reel', 'replay']) {
+    test('a $kind read through GET /posts/{id} is a Reel post', () async {
+      arrange(
+        (_, _) => _json(200, {
+          'id': 'reel-9',
+          'kind': kind,
+          'designer': {
+            'id': 'des-1',
+            'username': 'maisonadaora',
+            'display_name': 'Maison Adaora',
+            'avatar_url': null,
+            'is_designer': true,
+            'verified': true,
+          },
+          'caption': 'Runway walk',
+          'style_tags': null,
+          'price': {'amount_minor': 8500, 'currency': 'GBP'},
+          'duration_ms': 9000,
+          'playback': {
+            'state': 'ready',
+            'manifest_url': 'https://cdn.example.com/r.m3u8',
+            'poster_url': 'https://cdn.example.com/r.jpg',
+          },
+          'like_count': 7,
+          'comment_count': 1,
+          'repost_count': 0,
+          'save_count': 2,
+          'share_count': 0,
+          'view_count': 40,
+          'liked': true,
+          'saved': false,
+          'reposted': false,
+          'try_on_ready': false,
+          'created_at': '2026-12-01T10:00:00Z',
+        }),
+      );
+
+      final post = await repository.post('reel-9');
+
+      expect(adapter.requests.single.options.path, '/api/v1/posts/reel-9');
+      expect(post.reel, isTrue);
+      expect(post.styleTags, isEmpty);
+      expect(post.media.single.url, 'https://cdn.example.com/r.jpg');
+      expect(post.basePriceCents, 8500);
+      expect(post.currency, 'GBP');
+      expect(post.turnaroundDays, 0);
+      expect(post.likeCount, 7);
+      expect(post.liked, isTrue);
+    });
+  }
+
+  test('a look read through GET /posts/{id} is not a Reel', () async {
+    arrange((_, _) => _json(200, {..._post(), 'kind': 'image'}));
+
+    final post = await repository.post('post-1');
+
+    expect(post.reel, isFalse);
+    expect(post.media.single.url, 'https://cdn.example.com/a.jpg');
+    expect(post.basePriceCents, 4500000);
   });
 
   test('taggedPage reads the tagged endpoint', () async {
@@ -492,7 +566,10 @@ void main() {
       adapter.requests.single.options.path,
       '/api/v1/profiles/ibukun/tagged',
     );
-    expect(page.items.map((p) => p.id), <String>['post-7']);
+    expect(page.items.map((p) => (p.id, p.reel)), <(String, bool)>[
+      ('post-7', false),
+      ('reel-2', true),
+    ]);
   });
 
   group('createPost (C15)', () {
@@ -695,11 +772,12 @@ void main() {
     test('any other upload failure stays an API failure', () async {
       arrange((options, _) {
         if (options.path == '/api/v1/media/tickets') return ticket();
+        // A queue outage, not the safety check starting (that is sent again).
         return _json(503, {
           'error': {
             'code': 'service_unavailable',
             'message': 'Uploads are temporarily unavailable',
-            'details': {'reason': 'moderation_unavailable'},
+            'details': {'reason': 'queue_unavailable'},
           },
         });
       });

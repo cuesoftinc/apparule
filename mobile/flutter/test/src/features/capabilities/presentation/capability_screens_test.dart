@@ -459,8 +459,9 @@ class _SoundCamera extends CameraServiceFake {
   Future<void> initialize({
     bool audio = false,
     CameraFacing facing = CameraFacing.front,
+    Object? owner,
   }) {
     this.audio.add(audio);
-    return super.initialize(audio: audio, facing: facing);
+    return super.initialize(audio: audio, facing: facing, owner: owner);
   }
 }

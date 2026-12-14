@@ -77,7 +77,7 @@ func (r *run) coverKey(name string) string {
 // poster when that clip is in ReelsDir, then the look photograph.
 func (r *run) coverSources(s coverSlot) [][]byte {
 	var out [][]byte
-	if s.reel != "" && r.o.ReelsDir != "" {
+	if s.reel != "" && r.o.ReelsDir != "" && (!r.o.Sandbox || sandboxClip(s.reel)) {
 		if data, err := os.ReadFile(filepath.Join(r.o.ReelsDir, s.reel, "poster.jpg")); err == nil {
 			out = append(out, data)
 		}

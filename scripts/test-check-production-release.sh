@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
-# Runs check-production-release.sh against scratch copies of the workflows: the real tree passes, the Android store
-# workflow may use Production only as a manual run of main, and no other workflow may.
+# Runs check-production-release.sh against scratch copies of the workflows: the real tree passes, the two store workflows
+# may use the Store environment only on a published release tag, the production deploy follows the changes verdict, and no
+# other workflow may name Production or Store.
 # Exit 3 when a case fails, 1 when the harness itself cannot run.
 set -uo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd) || exit 1
 work=$(mktemp -d) || exit 1
 trap 'rm -rf "$work"' EXIT
-play=.github/workflows/mobile-android-store.yml
+android=.github/workflows/mobile-android-store.yml
+ios=.github/workflows/mobile-ios-store.yml
+prod=.github/workflows/release-production.yml
+guard="\${{ github.event_name == 'release' && startsWith(github.ref, 'refs/tags/v')"
 passed=0
 failed=0
 
@@ -33,30 +37,52 @@ edit() { # file, text, replacement
 }
 
 fresh; case_ "the repository's own workflows pass" 0 "0 problems"
-fresh; edit $play "  workflow_dispatch:" "  push:"
-case_ "the Android store workflow triggered by anything but workflow_dispatch fails" 3 "not workflow_dispatch alone"
-fresh; edit $play "  workflow_dispatch:" "  workflow_dispatch:"$'\n  pull_request:'
-case_ "the Android store workflow with a second trigger fails" 3 "not workflow_dispatch alone"
-fresh; edit $play "    if: github.ref == 'refs/heads/main'" "    if: github.ref != 'refs/heads/dev'"
-case_ "the Android store job without the main guard fails" 3 "refs/heads/main if: guard"
-fresh; sed -i.bak "/^    if: github.ref == 'refs\/heads\/main'\$/d" "$work/t/$play" && rm "$work/t/$play.bak"
-case_ "the Android store job with no guard fails" 3 "refs/heads/main if: guard"
-fresh; edit $play "          ref: main" "          ref: \${{ github.sha }}"
-case_ "the Android store checkout not from main fails" 3 "checkouts take main"
-fresh; edit $play "    environment: Production" "    environment: Production"$'\n    continue-on-error: true'
-case_ "the Android store workflow with continue-on-error fails" 3 "carries continue-on-error"
-fresh; edit $play "    environment: Production" "    environment: \${{ inputs.track }}"
-case_ "the Android store job in a computed environment fails" 3 "is not the literal Production"
-fresh; edit $play "    environment: Production" "    environment: Staging"
-case_ "the Android store job in another environment fails" 3 "is not the literal Production"
+# Both store workflows run only on a published release tag, in Store.
+for store in $android $ios; do
+  fresh; edit "$store" "  release:"$'\n'"    types: [released]" "  workflow_dispatch:"
+  case_ "${store##*/} on a manual trigger fails" 3 "not the release event alone"
+  fresh; edit "$store" "  release:"$'\n'"    types: [released]" "  release:"$'\n'"    types: [released]"$'\n'"  workflow_dispatch:"
+  case_ "${store##*/} with a manual trigger beside the release fails" 3 "keeps a manual trigger"
+  fresh; edit "$store" "    types: [released]" "    types: [published]"
+  case_ "${store##*/} on prereleases fails" 3 "not types: [released]"
+  fresh; edit "$store" "$guard && needs.changes.outputs.mobile == 'true' }}" "needs.changes.outputs.mobile == 'true' }}"
+  case_ "${store##*/} release job without the tag guard fails" 3 "job release's if: is not its exact release-tag guard"
+  fresh; edit "$store" "$guard && needs.changes.outputs.mobile == 'true' }}" "$guard }}"
+  case_ "${store##*/} release job that ignores the changes verdict fails" 3 "job release's if: is not its exact release-tag guard"
+  fresh; edit "$store" "$guard && needs.changes.outputs.mobile != 'true' }}" "$guard }}"
+  case_ "${store##*/} skipped job that ignores the changes verdict fails" 3 "job skipped's if: is not its exact release-tag guard"
+  fresh; edit "$store" "    environment: Store" "    environment: Production"
+  case_ "${store##*/} in Production fails" 3 "is not the literal Store"
+  fresh; edit "$store" "    environment: Store" "    environment: \${{ github.ref_name }}"
+  case_ "${store##*/} in a computed environment fails" 3 "is not the literal Store"
+  fresh; edit "$store" "    environment: Store" "    environment: Store"$'\n'"    continue-on-error: true"
+  case_ "${store##*/} with continue-on-error fails" 3 "carries continue-on-error"
+  fresh; edit "$store" "          ref: \${{ github.sha }}" "          ref: main"
+  case_ "${store##*/} checkout of anything but the gated commit fails" 3 "checkouts take the gated release commit"
+  fresh; edit "$store" "        run: .github/scripts/assert-production-release.sh \"\$RELEASE_TAG\"" "        run: echo gated"
+  case_ "${store##*/} without the release gate fails" 3 "does not gate the release tag"
+  fresh; edit "$store" "          REASON: \${{ needs.changes.outputs.reason }}" "          REASON: \${{ secrets.ASC_KEY_P8 }}"
+  case_ "${store##*/} reading a secret outside the release job fails" 3 "reads a secret outside the release job"
+done
+# The production deploy runs on the changes job's verdict and shows a skip as its own job.
+fresh; edit $prod "$guard && needs.changes.outputs.deploy == 'true' }}"$'\n'"    runs-on: ubuntu-latest"$'\n'"    timeout-minutes: 10" "$guard }}"$'\n'"    runs-on: ubuntu-latest"$'\n'"    timeout-minutes: 10"
+case_ "the promote job that ignores the changes verdict fails" 3 "job promote has 1 job-level if: lines, 0 of them"
+fresh; edit $prod "  skipped:" "  quiet:"
+case_ "the production workflow without a skipped job fails" 3 "no skipped job"
+fresh; edit $prod "          echo \"::notice::Production" "          .github/scripts/deploy-with-retry.sh true; echo \"::notice::Production"
+case_ "a skipped job that runs a script fails" 3 "the skipped job does more than write its reason"
+fresh; edit $prod "release-production.yml api/ web/ " "release-production.yml api/ "
+case_ "a changes job that does not compare the web fails" 3 "does not compare api/, web/"
 # Every other workflow stays held to Sandbox.
 fresh; other=""
 for f in "$work"/t/.github/workflows/*.yml; do
-  case ${f##*/} in release-production.yml | mobile-android-store.yml) ;; *) other=.github/workflows/${f##*/}; break ;; esac
+  case ${f##*/} in release-production.yml | mobile-android-store.yml | mobile-ios-store.yml) ;; *) other=.github/workflows/${f##*/}; break ;; esac
 done
 [ -n "$other" ] || { echo "harness: no other workflow" >&2; exit 1; }
 printf '\n  extra:\n    environment: Production\n' >>"$work/t/$other"
 case_ "another workflow in Production fails" 3 "$other"
+fresh; printf '\n  extra:\n    environment: Store\n' >>"$work/t/$other"
+case_ "another workflow in Store fails" 3 "environment 'Store' is not the literal Sandbox"
 fresh; edit .github/workflows/release-production.yml "    environment: Production" "    environment: Sandbox"
 case_ "the production workflow in Sandbox still fails" 3 "no job runs in the Production environment"
 

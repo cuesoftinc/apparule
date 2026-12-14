@@ -21,7 +21,9 @@ import 'package:apparule/src/features/live_events/presentation/live_layout.dart'
 import 'package:apparule/src/features/live_events/presentation/live_providers.dart';
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
 import 'package:apparule/src/routing/routes.dart';
+import 'package:apparule/src/routing/share_link_routes.dart' show reelLocation;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Which streams the Runways chips show.
@@ -455,11 +457,11 @@ class RunwayStreamTile extends StatelessWidget {
       meta: stream.state == LiveState.upcoming && stream.startsAt != null
           ? formatEventStamp(stream.startsAt!)
           : formatCount(stream.watching),
+      // A replay is a Reel of kind `replay`: it plays in the Reels player.
       onPressed: () => unawaited(
-        (stream.state == LiveState.replay
-                ? PostDetailRoute(id: stream.id)
-                : LiveViewerRoute(id: stream.id))
-            .push<void>(context),
+        stream.state == LiveState.replay
+            ? context.push<void>(reelLocation(stream.id))
+            : LiveViewerRoute(id: stream.id).push<void>(context),
       ),
     );
   }

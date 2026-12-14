@@ -417,14 +417,16 @@ class _EventScreenState extends ConsumerState<EventScreen> {
           spacing: AppSpaceTokens.s8,
           runSpacing: AppSpaceTokens.s8,
           children: <Widget>[
-            Button(
-              label: l10n.pressKitTitle,
-              kind: ButtonKind.secondary,
-              size: ButtonSize.sm,
-              onPressed: () => unawaited(
-                EventPressKitRoute(id: event.id).push<void>(context),
+            // An unpublished kit is the host's (404 to anyone else).
+            if (event.pressKitPublished)
+              Button(
+                label: l10n.pressKitTitle,
+                kind: ButtonKind.secondary,
+                size: ButtonSize.sm,
+                onPressed: () => unawaited(
+                  EventPressKitRoute(id: event.id).push<void>(context),
+                ),
               ),
-            ),
             if (ref.watch(myRolesProvider).value?.contains(pressRole) ?? false)
               Button(
                 label: l10n.pressRequestPass,

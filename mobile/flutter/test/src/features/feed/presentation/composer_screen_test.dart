@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/data/upload_failure.dart';
 import 'package:apparule/src/core/ui/app_switch.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
@@ -112,6 +113,53 @@ void main() {
     await tester.enterText(find.byType(TextField), '   ');
     await tester.pump();
     expect(topBarActionEnabled(tester, 'Post'), isFalse);
+  });
+
+  testWidgets('Post waits for the photos to upload, a failed upload says why '
+      'with Retry, and Post arms once they are up', (tester) async {
+    final sending = Completer<void>();
+    final posts = PostRepositoryFake()
+      ..earlyUploads.addAll(<Object>[
+        sending.future,
+        UploadFailure(
+          UploadFailureKind.unavailable,
+          status: 503,
+          code: 'service_unavailable',
+          details: <String, Object?>{'reason': 'moderation_unavailable'},
+        ),
+      ]);
+    await bootToComposer(tester, postRepository: posts);
+    await addPhotosAndCaption(tester);
+
+    expect(find.text('Wait for your photos to upload.'), findsOneWidget);
+    expect(topBarActionEnabled(tester, 'Post'), isFalse);
+
+    // The first batch is superseded only by a new set; this one fails.
+    sending.complete();
+    await tester.pumpAndSettle();
+    expect(topBarActionEnabled(tester, 'Post'), isTrue);
+
+    await tester.tap(find.bySemanticsLabel('Remove photo 3'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('A photo didn’t upload. Retry it to publish.'),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'Uploads are temporarily unavailable, so nothing was stored. '
+        'Try again in a minute.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('back online'), findsNothing);
+    expect(topBarActionEnabled(tester, 'Post'), isFalse);
+
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(find.text('Retry'), findsNothing);
+    expect(topBarActionEnabled(tester, 'Post'), isTrue);
+    expect(posts.earlyUploadCalls, 3);
   });
 
   testWidgets('a remove dot drops its tile and the count follows', (

@@ -67,6 +67,24 @@ func Remove(ctx context.Context, db *repository.DB, store storage.Store, o Remov
 	if err != nil {
 		return nil, err
 	}
+	// A Reel's ladder has as many segments as its clip, so its objects are listed.
+	if spec, err := Load(); err == nil {
+		for _, v := range spec.Reels {
+			objects, err := store.List(ctx, fmt.Sprintf("%s/media/video/%s/", r.prefix, reelPostID(v.Key)))
+			if err != nil {
+				return nil, fmt.Errorf("list the %s ladder: %w", v.Key, err)
+			}
+			for _, obj := range objects {
+				keys = append(keys, obj.Key)
+			}
+		}
+	}
+	// A seeded garment's key carries its glb's hash (garmentKey), so its post's folder is listed.
+	garments, err := r.seedGarmentObjects(store)
+	if err != nil {
+		return nil, err
+	}
+	keys = append(keys, garments...)
 	if o.DryRun {
 		out.Objects = len(dedupe(keys))
 		return out, nil
@@ -81,6 +99,29 @@ func Remove(ctx context.Context, db *repository.DB, store storage.Store, o Remov
 		out.Objects++
 	}
 	return out, nil
+}
+
+// seedGarmentObjects are the objects in the garment folder of every seedable post, whichever glb a load
+// put there.
+func (r *run) seedGarmentObjects(store storage.Store) ([]string, error) {
+	spec, err := Load()
+	if err != nil {
+		return nil, nil
+	}
+	var keys []string
+	for _, p := range spec.Posts {
+		if !p.Seedable() {
+			continue
+		}
+		objects, err := store.List(r.ctx, r.garmentDir(seedID("post", p.Key)))
+		if err != nil {
+			return nil, fmt.Errorf("list seed garments of %s: %w", p.Key, err)
+		}
+		for _, o := range objects {
+			keys = append(keys, o.Key)
+		}
+	}
+	return keys, nil
 }
 
 func dedupe(in []string) []string {
@@ -224,8 +265,7 @@ func (r *run) seedObjectKeys(withReview bool) []string {
 	var keys []string
 	for _, p := range spec.Posts {
 		if p.Seedable() {
-			keys = append(keys, fmt.Sprintf("%s/media/%s/0.jpg", r.prefix, seedID("post", p.Key)),
-				fmt.Sprintf("%s/media/garment3d/%s/%s.glb", r.prefix, seedID("post", p.Key), p.Key))
+			keys = append(keys, fmt.Sprintf("%s/media/%s/0.jpg", r.prefix, seedID("post", p.Key)))
 		}
 	}
 	if withReview {

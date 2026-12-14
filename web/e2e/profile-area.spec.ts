@@ -135,7 +135,7 @@ test.describe("desktop 1440", () => {
     await expect(grid.locator("li")).toHaveCount(3);
     await expect(grid.getByTestId("views-chip").first()).toContainText("k");
     await grid.locator("li").first().getByRole("button").click();
-    await page.waitForURL("**/dashboard/reels");
+    await page.waitForURL(/\/dashboard\/reels\?reel=/);
   });
 
   test("Reposts and Tagged show their empty states", async ({ page }) => {

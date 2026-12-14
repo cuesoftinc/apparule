@@ -35,6 +35,7 @@ class CameraServiceFiles implements CameraService {
   Future<void> initialize({
     bool audio = false,
     CameraFacing facing = CameraFacing.front,
+    Object? owner,
   }) async {
     _facing = facing;
   }
@@ -70,5 +71,5 @@ class CameraServiceFiles implements CameraService {
   }
 
   @override
-  Future<void> release() async {}
+  Future<void> release({Object? owner}) async {}
 }

@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- iPad no longer freezes after you discard a comment, and Discard works on the first tap on iPhone.
+- iPad body rings and labels sit at the right heights, and the Your 3D Body lines wait for the body to load.
+- The iPhone tab bar keeps its glass pill, and the Settings payout line no longer flickers.
+- Share Profile opens beside its button on iPad, onboarding fills the iPad screen, and loading bars draw as one bar.
 - Share links, payment returns and account deletion use apparule.com, and profiles open publicly at /u/<name>.
 - Photos load as WebP sized to the slot, and uploads are compressed first.
 - Reels start sooner, keep buffering ahead, and the progress bar follows the video.
@@ -22,10 +26,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - The 3D body loads on iPhone, with one failure state and a skeleton frame while it loads.
 - Settings icons draw correctly again.
 - Onboarding no longer shows the old 3D body render.
+- Every photo, reel and story upload names what went wrong, with the server's own reason when it refuses.
+- Post an Outfit holds Publish until every photo has uploaded, and a failed photo can be retried.
+- A 3D dress still being made says it is queued, then offers Check Again if it takes long.
+- Measure asks for photo consent before it asks for your portrait.
+- Unknown profile, post, event and reel addresses show Not Found.
+- Press Kit shows on an event only once the host publishes it.
+- Live chat and notifications wait for the server to be ready, so a cold start no longer drops them.
+- Photo checks are warmed up before the first request, so the first post is not slow.
+- The Reel camera opens on the first try, and you can delete your own Reel.
+- Body Capture shows dark status bar icons on its light page.
+- Measuring says it takes about a minute, which matches the real wait.
+- Locations no longer repeat a city (Benin City, Benin City).
+- Take Measurements reads your account again if the first read fails, and says so if it still can't.
 
 ### Security
 
 - The private module token no longer lands in a Docker build layer; it reaches git through the environment of the one download command.
+- A page opened from another site is read as a visitor, never with your sign-in, so it cannot reveal whether you follow or own something.
 
 ## [1.2.12] - 2026-12-13
 

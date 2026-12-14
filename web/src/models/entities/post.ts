@@ -28,6 +28,8 @@ export interface PostDesigner {
 
 export interface Post {
   id: string;
+  /** "reel" or "replay" for a video post; absent or "image" for a photo look. */
+  kind?: "image" | "reel" | "replay";
   designer: PostDesigner;
   caption: string;
   style_tags: string[];

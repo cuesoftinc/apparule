@@ -1,3 +1,4 @@
+import 'package:apparule/src/core/utils/place.dart';
 import 'package:apparule/src/features/live_events/domain/live_scale.dart';
 import 'package:flutter/foundation.dart';
 
@@ -163,6 +164,7 @@ class Event {
     this.country = '',
     this.guestListVisible = false,
     this.canSeeGuestList = false,
+    this.pressKitPublished = false,
   });
 
   final String id;
@@ -219,6 +221,10 @@ class Event {
   /// event that shows it.
   final bool canSeeGuestList;
 
+  /// The event's press kit is published. A viewer who is not the host is
+  /// offered it only then: an unpublished kit answers 404 to everyone else.
+  final bool pressKitPublished;
+
   /// The event's stream is for ticket holders only, so a ticket opens it; a
   /// stream whose access the server did not say counts as ticket-only.
   bool get ticketOnlyStream => liveId != null && liveAccess != LiveAccess.free;
@@ -226,8 +232,7 @@ class Event {
   /// `Landmark Centre, Lagos`, or `Online` for an event with no venue.
   String get place {
     if (online && venue.isEmpty) return 'Online';
-    if (venue.isEmpty) return city;
-    return city.isEmpty ? venue : '$venue, $city';
+    return joinPlace(<String>[venue, city]);
   }
 
   Event copyWith({
@@ -274,6 +279,7 @@ class Event {
     country: country,
     guestListVisible: guestListVisible,
     canSeeGuestList: canSeeGuestList ?? this.canSeeGuestList,
+    pressKitPublished: pressKitPublished,
   );
 }
 
@@ -464,8 +470,7 @@ class EventSummary {
   final String city;
   final EventPerson? host;
 
-  String get place =>
-      venue.isEmpty ? city : (city.isEmpty ? venue : '$venue, $city');
+  String get place => joinPlace(<String>[venue, city]);
 }
 
 /// An invite of a designer to an event: the host reads it with its

@@ -18,6 +18,7 @@ import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/ui/user_text.dart';
+import 'package:apparule/src/core/utils/place.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
 import 'package:apparule/src/features/live_events/presentation/live_screen_kit.dart';
@@ -233,10 +234,7 @@ class _QueueItem extends StatelessWidget {
     final v = item.verification;
     final facts = <String>[
       _role(context),
-      <String>[
-        if (item.detail.city.isNotEmpty) item.detail.city,
-        if (item.detail.country.isNotEmpty) item.detail.country,
-      ].join(', '),
+      joinPlace(<String>[item.detail.city, item.detail.country]),
       item.detail.url,
     ].where((line) => line.isNotEmpty).toList();
     return Padding(

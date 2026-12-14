@@ -1,8 +1,11 @@
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/capabilities/presentation/capability_gate.dart';
+import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/reels/presentation/reels_screen.dart';
 import 'package:apparule/src/features/shop/presentation/shop_connect_screen.dart';
+import 'package:apparule/src/routing/routes.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart' show BuildContext;
 
 /// The shared links (R32): `/p/{id}`, `/reels/{id}`, `/u/{username}` and
 /// `/e/{id}` open the screen they name; `/stories/{username}` and the
@@ -46,3 +49,9 @@ bool isShareLinkPath(String path) => const <String>[
 
 /// The location of one Reel, for a tile or a card that opens it.
 String reelLocation(String id) => '/reels/$id';
+
+/// Opens [post] where it plays: a Reel or a replay in the Reels player, a
+/// look in Post Detail.
+Future<void> openPost(BuildContext context, Post post) => post.reel
+    ? context.push<void>(reelLocation(post.id))
+    : PostDetailRoute(id: post.id).push<void>(context);

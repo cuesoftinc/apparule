@@ -20,6 +20,7 @@ class CameraServiceProof implements CameraService {
   Future<void> initialize({
     bool audio = false,
     CameraFacing facing = CameraFacing.front,
+    Object? owner,
   }) async {
     switch (storyProofState()) {
       case 'camera-denied':
@@ -29,7 +30,7 @@ class CameraServiceProof implements CameraService {
       case 'camera-starting':
         return Future<void>.delayed(const Duration(days: 1));
     }
-    return _fake.initialize(facing: facing);
+    return _fake.initialize(facing: facing, owner: owner);
   }
 
   @override
@@ -54,5 +55,5 @@ class CameraServiceProof implements CameraService {
   }
 
   @override
-  Future<void> release() => _fake.release();
+  Future<void> release({Object? owner}) => _fake.release(owner: owner);
 }

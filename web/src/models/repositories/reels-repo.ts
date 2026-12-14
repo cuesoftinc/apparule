@@ -7,6 +7,7 @@ import type {
   ReelsTab,
   RepostResult,
 } from "../entities/reel";
+import { isReelShape, type PostOrReel } from "./post-or-reel";
 
 export interface ReelView {
   post_id: string;
@@ -14,6 +15,12 @@ export interface ReelView {
 }
 
 export const reelsRepo = {
+  /** GET /v1/posts/{id}: the Reel a link names; null when the id is a photo look. */
+  get: async (id: string): Promise<Reel | null> => {
+    const item = await apiFetch<PostOrReel>(`/v1/posts/${id}`);
+    return isReelShape(item) ? item : null;
+  },
+
   /** GET /v1/reels (For You) or /v1/reels/following. */
   list: (tab: ReelsTab, cursor?: string | null, limit = 6) => {
     const query = new URLSearchParams({ limit: String(limit) });

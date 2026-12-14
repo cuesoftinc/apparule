@@ -1,6 +1,7 @@
 // "Add to Calendar": the event as an iCalendar file the browser saves.
 import type { EventItem } from "@/models/entities/live";
 import { tNow } from "@/i18n/marker";
+import { joinPlace } from "@/lib/format";
 
 const stamp = (iso: string) =>
   new Date(iso)
@@ -13,7 +14,7 @@ const escape = (text: string) =>
 
 export function eventIcs(event: EventItem): string {
   const where = event.venue
-    ? [event.venue.name, event.venue.city].join(", ")
+    ? joinPlace([event.venue.name, event.venue.city])
     : tNow("Online");
   return [
     "BEGIN:VCALENDAR",

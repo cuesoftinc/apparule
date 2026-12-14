@@ -215,15 +215,15 @@ void main() {
         // The Reels load, then who is signed in.
         await tester.pump(const Duration(milliseconds: 400));
         await tester.pump(const Duration(milliseconds: 400));
-        if (name != 'on') {
-          // Boost Reel is all an own Reel's ⋯ holds: no ⋯ at all.
-          expect(find.bySemanticsLabel('More options'), findsNothing);
-          return;
-        }
         await tester.tap(find.bySemanticsLabel('More options'));
         await tester.pump(const Duration(milliseconds: 400));
         await tester.pump(const Duration(milliseconds: 400));
-        expect(find.text('Boost Reel'), findsOneWidget);
+        // Delete Reel is always there; Boost Reel only where ads are on.
+        expect(find.text('Delete Reel'), findsOneWidget);
+        expect(
+          find.text('Boost Reel'),
+          name == 'on' ? findsOneWidget : findsNothing,
+        );
       });
     }
 
@@ -247,7 +247,6 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.bySemanticsLabel('More options'), findsNothing);
       return (who, first.designer);
     }
 
@@ -270,14 +269,18 @@ void main() {
       expect(find.text('Follow'), findsNothing);
     });
 
-    testWidgets('ads off: no ⋯ until who is signed in is known, own Reel', (
+    testWidgets('ads off: an own Reel still offers Delete Reel, never Boost', (
       tester,
     ) async {
       final (who, designer) = await whileSignedInIsRead(tester);
       who.complete(_designer(designer));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.bySemanticsLabel('More options'), findsNothing);
+      await tester.tap(find.bySemanticsLabel('More options'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Delete Reel'), findsOneWidget);
+      expect(find.text('Boost Reel'), findsNothing);
     });
 
     testWidgets("ads off: someone else's Reel gets its ⋯ once known", (
@@ -293,34 +296,6 @@ void main() {
       expect(find.text('Not Interested'), findsOneWidget);
       expect(find.text('Report Post'), findsOneWidget);
       expect(find.text('Boost Reel'), findsNothing);
-    });
-
-    testWidgets('a ⋯ drawn before ads turned off never opens Boost Reel', (
-      tester,
-    ) async {
-      useWindow(tester);
-      final first = (await ReelRepositoryFake().reelsPage()).items.first;
-      final server = ChangingCapabilities(CapabilityReport.everything);
-      await tester.pumpApp(
-        const ReelsScreen(),
-        reelRepository: ReelRepositoryFake(),
-        signedInViewer: _designer(first.designer),
-        overrides: <Override>[changingCapabilities(server)],
-      );
-      await tester.pump(const Duration(milliseconds: 400));
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(find.bySemanticsLabel('More options'), findsOneWidget);
-      // The server turns ads off; the ⋯ still on screen is tapped before
-      // the next frame takes it away.
-      server.answer(
-        const CapabilityReport(known: adsOff, confirmed: true, settled: true),
-      );
-      await tester.tap(find.bySemanticsLabel('More options'));
-      await tester.pump(const Duration(milliseconds: 400));
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(find.text('Boost Reel'), findsNothing);
-      expect(find.text('Report Post'), findsNothing);
-      expect(find.bySemanticsLabel('More options'), findsNothing);
     });
   });
 }

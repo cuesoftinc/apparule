@@ -36,6 +36,7 @@ import {
   sheetActive,
   tapChip,
 } from "@/lib/discover-filters";
+import { reelHref } from "@/lib/reel-links";
 import { formatEventStart } from "@/lib/format";
 import { Chip } from "@/components/ui/Chip";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -251,7 +252,7 @@ function LiveResults({
                 hostAvatarUrl={tile.reel.designer.avatar_url}
                 title={tile.reel.caption ?? ""}
                 viewers={tile.reel.view_count}
-                href="/dashboard/reels"
+                href={`/p/${tile.reel.id}`}
               />
             </li>
           ) : (
@@ -460,7 +461,7 @@ export function ExploreView() {
               error={reelResults.error}
               reels={reelResults.reels}
               onRetry={reelResults.retry}
-              onOpen={(id) => router.push(`/reels/${encodeURIComponent(id)}`)}
+              onOpen={(id) => router.push(reelHref(id))}
               onClear={explore.clearSearch}
               query={explore.submitted ?? ""}
               more={reelResults.more}
@@ -600,7 +601,7 @@ export function ExploreView() {
                                 hostAvatarUrl={tile.reel.designer.avatar_url}
                                 title={tile.reel.caption ?? ""}
                                 viewers={tile.reel.view_count}
-                                href="/dashboard/reels"
+                                href={`/p/${tile.reel.id}`}
                               />
                             </li>
                           ) : (

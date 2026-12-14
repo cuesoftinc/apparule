@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:apparule/src/core/app_settings.dart';
 import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/data/upload_failure.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -31,6 +32,7 @@ import 'package:apparule/src/core/ui/skeleton_row.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/toast.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
+import 'package:apparule/src/core/ui/upload_failure_text.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/core/video/clip_preview.dart';
@@ -121,7 +123,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen>
     _ticker?.cancel();
     _textController.dispose();
     _textFocus.dispose();
-    unawaited(_cameraService.release());
+    unawaited(_cameraService.release(owner: this));
     super.dispose();
   }
 
@@ -129,7 +131,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen>
     setState(() => _camera = _CameraState.starting);
     _withSound = ref.read(capabilitiesProvider).allows(Capability.uploadsVideo);
     try {
-      await _cameraService.initialize(audio: _withSound);
+      await _cameraService.initialize(audio: _withSound, owner: this);
       if (mounted) setState(() => _camera = _CameraState.ready);
     } on CameraPermissionDeniedException {
       if (mounted) setState(() => _camera = _CameraState.denied);
@@ -382,26 +384,34 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen>
       }
     } on Object catch (error) {
       if (_cancelled) return;
+      // An upload's 429 (uploads paused) arrives as an UploadFailure, so it
+      // reads as a failure with the server's sentence, never as Gone.
+      final gone = isNoAccess(error) || isRateLimited(error);
+      final failure = gone ? null : uploadFailureOf(error);
       if (_left || !mounted) {
         if (messenger.mounted) {
           showAppToastOn(
             messenger,
-            l10n.storyPostFailedCard,
+            failure == null || failure.kind == UploadFailureKind.unknown
+                ? l10n.storyPostFailedCard
+                : uploadFailureText(l10n, failure),
             kind: ToastKind.error,
           );
         }
         return;
       }
-      setState(
-        () => _post = isNoAccess(error) || isRateLimited(error)
-            ? _PostState.gone
-            : _PostState.failed,
-      );
+      setState(() {
+        _post = gone ? _PostState.gone : _PostState.failed;
+        _failure = failure;
+      });
       _limitHit = isRateLimited(error);
     }
   }
 
   bool _limitHit = false;
+
+  /// Why the last post failed, read the way every upload reads it.
+  UploadFailure? _failure;
 
   Future<void> _openSettings() => openAppSettings();
 
@@ -1222,6 +1232,10 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen>
     final colors = context.appColors;
     final type = context.appType;
     final failed = _post == _PostState.failed;
+    final failure = _failure;
+    final retry = failed && (failure?.canRetry ?? true);
+    final another =
+        failed && failure != null && uploadNeedsAnotherFile(failure);
     final wide = !context.windowClass.isCompact;
     if (_post == _PostState.gone) {
       final gone = StateMessage(
@@ -1259,11 +1273,18 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen>
         ? null
         : seedMediaImage(_poster ?? _path!, width: ImageWidth.screen);
     final action = Button(
-      label: failed ? l10n.homeTryAgain : l10n.storyPostDone,
-      kind: failed ? ButtonKind.primary : ButtonKind.secondary,
+      label: retry
+          ? l10n.homeTryAgain
+          : another
+          ? l10n.uploadChooseAnother
+          : l10n.storyPostDone,
+      kind: retry || another ? ButtonKind.primary : ButtonKind.secondary,
       expand: true,
-      onPressed: failed
+      onPressed: retry
           ? () => unawaited(_publish())
+          : another
+          // The file can never go as it is: back to the camera for another.
+          ? _backToCapture
           : () {
               _left = true;
               _close();
@@ -1279,7 +1300,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen>
             },
       title: l10n.storyPostingCardTitle,
       detail: failed
-          ? l10n.storyPostFailedCard
+          ? l10n.uploadNotPostedCard
           : switch (_post) {
               _PostState.starting => l10n.uploadSafetyStarting,
               _PostState.checking => l10n.storyChecking,
@@ -1290,12 +1311,19 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen>
           ? 1
           : _fraction,
       retryLabel: l10n.homeTryAgain,
-      onRetry: () => unawaited(_publish()),
+      onRetry: retry ? () => unawaited(_publish()) : null,
       onCancel: failed ? null : () => setState(_backToEdit),
       cancelLabel: l10n.storyPostCancel,
     );
     Widget note(TextAlign align) => Text(
-      failed ? l10n.storyPostFailedNote : l10n.storyPostNote,
+      !failed
+          ? l10n.storyPostNote
+          : failure?.kind == UploadFailureKind.offline
+          ? l10n.storyPostFailedNote
+          : uploadFailureText(
+              l10n,
+              failure ?? UploadFailure(UploadFailureKind.unknown),
+            ),
       textAlign: align,
       style: type.caption.copyWith(
         color: failed ? colors.stateDanger : colors.textSecondary,

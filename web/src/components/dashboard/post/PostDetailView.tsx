@@ -20,6 +20,7 @@ import { ShareSheet } from "../feed/ShareSheet";
 import { useCreateConversation } from "@/controllers/use-create-conversation";
 import clsx from "clsx";
 import { Picture } from "@/components/ui/Picture";
+import { AutoplayVideo } from "@/components/media/AutoplayVideo";
 import Link from "next/link";
 import {
   Check,
@@ -202,15 +203,25 @@ function MediaPane({
           capped ? MEDIA_CAP[variant] : "md:max-h-full",
         )}
       >
-        <Picture
-          src={media[index]?.url ?? ""}
-          variants={media[index]?.variants}
-          alt={media[index]?.alt_text ?? ""}
-          fill
-          priority
-          sizes="(max-width: 743px) 100vw, 660px"
-          className="object-cover object-[50%_20%]"
-        />
+        {post.playback?.state === "ready" && post.playback.manifest_url ? (
+          // A video post (a Reel opened by its link) plays where the picture stands.
+          <AutoplayVideo
+            manifest={post.playback.manifest_url}
+            poster={post.playback.poster_url ?? media[0]?.url}
+            label={media[0]?.alt_text || post.caption}
+            sizes="(max-width: 743px) 100vw, 660px"
+          />
+        ) : (
+          <Picture
+            src={media[index]?.url ?? ""}
+            variants={media[index]?.variants}
+            alt={media[index]?.alt_text ?? ""}
+            fill
+            priority
+            sizes="(max-width: 743px) 100vw, 660px"
+            className="object-cover object-[50%_20%]"
+          />
+        )}
         {media.length > 1 ? (
           <>
             <CarouselControls

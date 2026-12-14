@@ -5,9 +5,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const headersMock = vi.fn();
 vi.mock("next/headers", () => ({ headers: () => headersMock() }));
 const repoGet = vi.fn();
+const repoMissing = vi.fn();
 const postId = vi.fn((id: string) => id !== "nope");
 vi.mock("@/models/repositories/post-preview-repo", () => ({
-  postPreviewRepo: { get: (...args: unknown[]) => repoGet(...args) },
+  postPreviewRepo: {
+    get: (...args: unknown[]) => repoGet(...args),
+    missing: (...args: unknown[]) => repoMissing(...args),
+  },
   isPostId: (id: string) => postId(id),
 }));
 vi.mock("./PostPermalink", () => ({
@@ -24,6 +28,7 @@ const params = (id: string, lang?: string) => ({
 beforeEach(() => {
   vi.clearAllMocks();
   headersMock.mockResolvedValue({ get: () => null });
+  repoMissing.mockResolvedValue(false);
 });
 
 describe("/p/{id} metadata", () => {
@@ -72,5 +77,10 @@ describe("/p/{id} page", () => {
   it("is a 404 for an address that cannot be a post", async () => {
     await expect(PostPermalinkPage(params("nope"))).rejects.toThrow();
     await expect(PostPermalinkPage(params("post-1"))).resolves.toBeTruthy();
+  });
+
+  it("is a real 404 for a post no one can read", async () => {
+    repoMissing.mockResolvedValue(true);
+    await expect(PostPermalinkPage(params("post-gone"))).rejects.toThrow();
   });
 });

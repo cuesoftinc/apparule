@@ -2,6 +2,7 @@
 import { N_, tNow } from "@/i18n/marker";
 import clsx from "clsx";
 import { ty } from "./landing-type";
+import { landingAsset } from "@/lib/public-asset";
 
 // Official store badge artwork (Figma Store Badge; never recoloured or
 // restyled). The app is not listed in either store yet, so a badge is a
@@ -29,7 +30,7 @@ function Artwork({ store }: { store: Store }) {
     return (
       // eslint-disable-next-line @next/next/no-img-element -- official artwork, static file
       <img
-        src="/landing/store/google-play.png"
+        src={landingAsset("/landing/store/google-play.png")}
         alt=""
         width={161}
         height={48}
@@ -43,14 +44,14 @@ function Artwork({ store }: { store: Store }) {
       {/* eslint-disable @next/next/no-img-element -- official artwork, static files */}
       <img
         data-image-size="static"
-        src="/landing/store/apple-base.svg"
+        src={landingAsset("/landing/store/apple-base.svg")}
         alt=""
         className="absolute inset-0 size-full"
         draggable={false}
       />
       <img
         data-image-size="static"
-        src="/landing/store/apple-logo.svg"
+        src={landingAsset("/landing/store/apple-logo.svg")}
         alt=""
         className="absolute inset-[21.8%_76.86%_23.76%_8.33%] size-auto"
         style={{ width: "14.81%", height: "54.44%" }}
@@ -58,7 +59,7 @@ function Artwork({ store }: { store: Store }) {
       />
       <img
         data-image-size="static"
-        src="/landing/store/apple-store.svg"
+        src={landingAsset("/landing/store/apple-store.svg")}
         alt=""
         className="absolute"
         style={{
@@ -73,7 +74,7 @@ function Artwork({ store }: { store: Store }) {
       />
       <img
         data-image-size="static"
-        src="/landing/store/apple-download.svg"
+        src={landingAsset("/landing/store/apple-download.svg")}
         alt=""
         className="absolute"
         style={{
