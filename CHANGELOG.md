@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- A reserved App Review sign-up address (REVIEW_SIGNUP_EMAIL, REVIEW_SIGNUP_CODE) signs up with a fixed code; its account can never be a designer, take payouts, sell or pay.
 - Designers must be 18 or over: accounts aged 13 to 17 keep the customer, model and creator roles but cannot become a designer or add a payout account.
 - Docs now list the real sign-in methods and all eight services, record that both editions are one product, and drop Book a Demo and case studies.
 

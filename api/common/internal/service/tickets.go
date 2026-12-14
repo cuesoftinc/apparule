@@ -90,6 +90,11 @@ func (s *Services) CreateTicketTier(ctx context.Context, p *Principal, eventID s
 	if err := active(p); err != nil {
 		return nil, err
 	}
+	if in.PriceMinor > 0 { // selling tickets is selling
+		if err := s.refuseReviewSignUp(p, reviewSignUpSell); err != nil {
+			return nil, err
+		}
+	}
 	for _, k := range []string{"name", "price_minor", "currency", "quantity"} {
 		if !in.Has[k] {
 			return nil, invalid(k + " is required")
@@ -141,6 +146,11 @@ func (s *Services) tierOfHost(ctx context.Context, tx pgx.Tx, p *Principal, id s
 func (s *Services) UpdateTicketTier(ctx context.Context, p *Principal, id string, in TierInput) (*model.TicketTier, error) {
 	if err := active(p); err != nil {
 		return nil, err
+	}
+	if in.Has["price_minor"] && in.PriceMinor > 0 {
+		if err := s.refuseReviewSignUp(p, reviewSignUpSell); err != nil {
+			return nil, err
+		}
 	}
 	var out *model.TicketTier
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
@@ -246,6 +256,11 @@ func (s *Services) checkoutTickets(ctx context.Context, p *Principal, eventID st
 		}
 		if t.EventID != e.ID {
 			return invalid("tier_id must be a ticket tier of this event")
+		}
+		if t.PriceMinor > 0 { // a free ticket is no money; a paid one is
+			if err := s.refuseReviewSignUp(p, reviewSignUpBuy); err != nil {
+				return err
+			}
 		}
 		if err := repository.ReleaseStaleTicketOrders(ctx, tx, t.ID, s.Now().Add(-ticketHold)); err != nil {
 			return err

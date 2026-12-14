@@ -54,3 +54,42 @@ func MarkReviewAccount(ctx context.Context, tx pgx.Tx, accountID string) error {
 	_, err := tx.Exec(ctx, `UPDATE account SET review_account = true WHERE id = $1`, accountID)
 	return translate(err)
 }
+
+// Why the fixed review sign-up code may not open the account at the sign-up address.
+const (
+	ReviewSignUpRefusedStaff    = "staff"    // staff never sign in with a fixed code
+	ReviewSignUpRefusedReview   = "review"   // the store review account has its own address and code
+	ReviewSignUpRefusedLinked   = "linked"   // linked to Google or Apple: that sign-in is its own
+	ReviewSignUpRefusedDesigner = "designer" // a designer, who may hold payout details and sell
+	ReviewSignUpRefusedPayout   = "payout"   // payout details on file
+)
+
+// ReviewSignUpAccountAt reads the account at the normalized review sign-up
+// address, if any, and says whether the fixed sign-up code may open it: only a
+// plain shopper account (or none yet, which the sign-in then creates). reason
+// is "" when it may; accountID is "" when nothing holds the address.
+func ReviewSignUpAccountAt(ctx context.Context, tx pgx.Tx, email string) (accountID, reason string, err error) {
+	var staff, review, linked, designer, payout bool
+	err = tx.QueryRow(ctx, `SELECT a.id::text, a.is_staff, a.review_account, (a.google_sub IS NOT NULL OR a.apple_sub IS NOT NULL),
+			EXISTS (SELECT 1 FROM designer_profile d WHERE d.account_id = a.id AND d.kind = 'designer'),
+			EXISTS (SELECT 1 FROM designer_profile d WHERE d.account_id = a.id
+				AND (d.payout_attempt_id IS NOT NULL OR d.recipient_code IS NOT NULL OR d.kyc_state <> 'none'))
+		FROM account a WHERE lower(a.email) = lower($1)`, email).Scan(&accountID, &staff, &review, &linked, &designer, &payout)
+	switch err = translate(err); {
+	case errors.Is(err, ErrNotFound):
+		return "", "", nil
+	case err != nil:
+		return "", "", err
+	case staff:
+		return accountID, ReviewSignUpRefusedStaff, nil
+	case review:
+		return accountID, ReviewSignUpRefusedReview, nil
+	case linked:
+		return accountID, ReviewSignUpRefusedLinked, nil
+	case payout:
+		return accountID, ReviewSignUpRefusedPayout, nil
+	case designer:
+		return accountID, ReviewSignUpRefusedDesigner, nil
+	}
+	return accountID, "", nil
+}

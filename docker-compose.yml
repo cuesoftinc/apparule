@@ -119,6 +119,9 @@ services:
       # The store review sign-in, off unless .env sets both (flows/auth.md).
       REVIEW_SIGNIN_EMAIL: ${REVIEW_SIGNIN_EMAIL:-}
       REVIEW_SIGNIN_CODE: ${REVIEW_SIGNIN_CODE:-}
+      # The store review sign-up, off unless .env sets both (flows/auth.md).
+      REVIEW_SIGNUP_EMAIL: ${REVIEW_SIGNUP_EMAIL:-}
+      REVIEW_SIGNUP_CODE: ${REVIEW_SIGNUP_CODE:-}
       WEB_URL: ${WEB_URL:-http://localhost:3000}
       WEB_ORIGINS: ${WEB_ORIGINS:-}
       # Proxies in front of common, so the sign-in limits read the real caller.

@@ -54,6 +54,9 @@ func (s *Services) PayAdCampaign(ctx context.Context, p *Principal, id, key stri
 // it: the iOS build (app_store) pays with Apple In-App Purchase, a fixed tier
 // in USD with no VAT line; every other caller pays through Paystack or Stripe.
 func (s *Services) PayAdCampaignFor(ctx context.Context, p *Principal, id, key, store string) (*model.AdCheckout, error) {
+	if err := s.refuseReviewSignUp(p, reviewSignUpBuy); err != nil {
+		return nil, err
+	}
 	if _, err := s.adsEligible(ctx, p); err != nil {
 		return nil, err
 	}

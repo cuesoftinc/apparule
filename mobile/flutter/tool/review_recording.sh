@@ -6,7 +6,10 @@
 # apparule/prd at run time into the host driver's environment only (never an argument, a define, a file or the log),
 # and the driver hands both to the app. CODE_MODE=owner, or no code readable, pauses at the code screen and asks
 # the owner to type it on the phone. [new-email] adds registering and deleting a throwaway account at the end; its
-# emailed code is typed on the phone, or written to $REVIEW_CODE_FILE.
+# emailed code is typed on the phone, or written to $REVIEW_CODE_FILE. With no [new-email], the throwaway account is the
+# reserved sign-up address when REVIEW_SIGNUP_EMAIL is readable by name from Doppler apparule/prd: nothing is emailed to
+# it, and REVIEW_SIGNUP_CODE goes to the app the way the review code does (the driver's environment only; never an
+# argument, a define, a file or the log). CODE_MODE=owner, or no code readable, asks the owner to type it instead.
 # CAPTURE=usb (default) records the wired, unlocked iPhone's screen, and the owner taps and types on the phone itself.
 # CAPTURE=mirror records the iPhone Mirroring window instead; Apple blocks the iPhone camera while mirroring, so the
 # camera scene is then noted, not shown. CAPTURE=none records nothing (the cleanup run).
@@ -34,6 +37,18 @@ if [ "${CODE_MODE:-doppler}" != owner ]; then
 fi
 [ -n "$CODE" ] && echo "review code: read from Doppler, handed to the app by the driver" \
   || echo "review code: the owner types it on the phone when asked"
+SIGNUP_EMAIL=""; SIGNUP_CODE=""
+if [ -z "$NEW_EMAIL" ]; then
+  SIGNUP_EMAIL=$(doppler secrets get REVIEW_SIGNUP_EMAIL -p apparule -c prd --plain 2>/dev/null) || SIGNUP_EMAIL=""
+fi
+if [ -n "$SIGNUP_EMAIL" ]; then
+  [ "${SIGNUP_EMAIL:l}" != "${REVIEW_EMAIL:l}" ] || { echo "REVIEW_SIGNUP_EMAIL must not be the review account: the run deletes it"; exit 2; }
+  if [ "${CODE_MODE:-doppler}" != owner ]; then
+    SIGNUP_CODE=$(doppler secrets get REVIEW_SIGNUP_CODE -p apparule -c prd --plain 2>/dev/null) || SIGNUP_CODE=""
+  fi
+  [ -n "$SIGNUP_CODE" ] && echo "new account: the reserved sign-up address; its code read from Doppler, handed to the app by the driver" \
+    || echo "new account: the reserved sign-up address; the owner types its code on the phone when asked"
+fi
 
 TOOLS=$(mktemp -d)
 [ "$CAPTURE" = usb ] && swiftc -O -o "$TOOLS/capture" tool/review_recording/capture.swift
@@ -63,9 +78,9 @@ DEFINES=(--dart-define-from-file=env/prod.json)
 [ -n "$NEW_EMAIL" ] && DEFINES+=("--dart-define=NEW_EMAIL=$NEW_EMAIL")
 [ "$CAPTURE" = mirror ] && DEFINES+=(--dart-define=REVIEW_MIRRORED=true)
 DEFINES+=(${=EXTRA_DEFINES:-})
-REVIEW_SIGNIN_EMAIL=$REVIEW_EMAIL REVIEW_SIGNIN_CODE=$CODE flutter drive --profile --flavor prod -d "$DEVICE" \
+REVIEW_SIGNIN_EMAIL=$REVIEW_EMAIL REVIEW_SIGNIN_CODE=$CODE REVIEW_SIGNUP_EMAIL=$SIGNUP_EMAIL REVIEW_SIGNUP_CODE=$SIGNUP_CODE flutter drive --profile --flavor prod -d "$DEVICE" \
   --driver=test_driver/app_review_driver.dart --target="$TARGET" "${DEFINES[@]}" >> "$LOG" 2>&1 & RUN=$!
-CODE=""
+CODE=""; SIGNUP_CODE=""
 if [ "$CAPTURE" = mirror ]; then
   until grep -q "Running Xcode build" "$LOG" 2>/dev/null || ! kill -0 $RUN 2>/dev/null; do sleep 1; done
   osascript -e 'tell application "System Events" to tell process "iPhone Mirroring" to click menu item "Home Screen" of menu 1 of menu bar item "View" of menu bar 1' >/dev/null 2>&1 || true

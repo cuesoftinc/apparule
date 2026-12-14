@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/auth"
 	"github.com/cuesoftinc/apparule/api/common/internal/config"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 )
@@ -30,6 +31,19 @@ const (
 	EventReviewFailed         = "auth.review_signin.failed"
 	EventReviewRefused        = "auth.review_signin.refused"
 	EventReviewLockedOut      = "auth.review_signin.locked_out"
+)
+
+// The review sign-up (flows/auth.md "Store review sign-up"): one more address,
+// REVIEW_SIGNUP_EMAIL, takes the fixed code REVIEW_SIGNUP_CODE the same way,
+// but signs up through the ordinary path, so the App Review recording can
+// register and delete an account without an emailed code. The account it opens
+// is a plain shopper's and stays one (reviewSignUp). Its uses are audit lines
+// of their own.
+const (
+	EventReviewSignUpRequested = "auth.review_signup.requested"
+	EventReviewSignUpSignedIn  = "auth.review_signup.signed_in"
+	EventReviewSignUpFailed    = "auth.review_signup.failed"
+	EventReviewSignUpRefused   = "auth.review_signup.refused"
 )
 
 // Why a code request or a guess at the review address went no further.
@@ -156,4 +170,27 @@ func (p *sendPace) wait(ctx context.Context) {
 // carries the code or the address.
 func auditReview(ctx context.Context, level slog.Level, event, msg string, args ...any) {
 	slog.Log(ctx, level, msg, append([]any{"event", event}, args...)...)
+}
+
+// reviewSignUp reports the account at the review sign-up address: while the
+// sign-up is on, it is a shopper and nothing more. Unset, it is an ordinary account.
+func (s *Services) reviewSignUp(p *Principal) bool {
+	return s.Config != nil && p != nil && s.Config.Auth.IsReviewSignUpEmail(auth.NormalizeEmail(p.Email))
+}
+
+// The refusals of the review sign-up account, each `403 forbidden` with
+// `details.reason: review_signup` (flows/auth.md "Store review sign-up").
+const (
+	reviewSignUpDesigner = "This account can't become a designer."
+	reviewSignUpPayout   = "Payout details can't be added to this account."
+	reviewSignUpSell     = "This account can't sell."
+	reviewSignUpBuy      = "This account can't pay for anything."
+)
+
+// refuseReviewSignUp is the one gate: nil for every other account.
+func (s *Services) refuseReviewSignUp(p *Principal, message string) error {
+	if s.reviewSignUp(p) {
+		return forbidden("review_signup", message)
+	}
+	return nil
 }

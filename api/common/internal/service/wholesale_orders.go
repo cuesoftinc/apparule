@@ -131,6 +131,9 @@ func (s *Services) wholesaleOrderOut(ctx context.Context, tx pgx.Tx, p *Principa
 
 // CreateWholesaleOrder is POST /designers/{username}/wholesale-orders: a verified buyer asks for a size run at the designer's wholesale prices.
 func (s *Services) CreateWholesaleOrder(ctx context.Context, p *Principal, username string, in OrderInput) (*model.WholesaleOrder, error) {
+	if err := s.refuseReviewSignUp(p, reviewSignUpBuy); err != nil {
+		return nil, err
+	}
 	if err := active(p); err != nil {
 		return nil, err
 	}

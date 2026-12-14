@@ -44,14 +44,18 @@ final Stopwatch _clock = Stopwatch();
 Completer<String>? _codeWaiter;
 String _reviewCode = '';
 String _reviewEmail = '';
+String _signUpEmail = '';
+String _signUpCode = '';
 
 /// The review account's address, once the host driver has handed it over.
 String get reviewEmail => _reviewEmail;
 
-/// Registers the two extensions the host driver calls: `ext.review.setCode`
-/// with an emailed code the flow is waiting for, and
+/// Registers the extensions the host driver calls: `ext.review.setCode`
+/// with an emailed code the flow is waiting for,
 /// `ext.review.setReviewAccount` with the review account's address and code,
-/// kept in memory only. Neither prints what it receives.
+/// and `ext.review.setSignUp` with the reserved sign-up address and its fixed
+/// code (REVIEW_SIGNUP_EMAIL, REVIEW_SIGNUP_CODE), all kept in memory only.
+/// None prints what it receives.
 void registerReviewExtensions() {
   developer.registerExtension('ext.review.setCode', (method, params) async {
     final waiter = _codeWaiter;
@@ -66,6 +70,11 @@ void registerReviewExtensions() {
   ) async {
     _reviewEmail = params['email'] ?? '';
     _reviewCode = params['code'] ?? '';
+    return developer.ServiceExtensionResponse.result('{"ok":true}');
+  });
+  developer.registerExtension('ext.review.setSignUp', (method, params) async {
+    _signUpEmail = params['email'] ?? '';
+    _signUpCode = params['code'] ?? '';
     return developer.ServiceExtensionResponse.result('{"ok":true}');
   });
 }
@@ -669,8 +678,9 @@ Future<void> tryOnAndOrder(PatrolTester $, ReviewFlowEnv env) async {
 
 /// The whole recording, in the order Apple's request lists: launch, sign in,
 /// the core flows, report and block, camera, ordering, account deletion,
-/// sign out; then, with [ReviewFlowEnv.newEmail], register and delete a
-/// throwaway account.
+/// sign out; then, with [ReviewFlowEnv.newEmail] (else the reserved sign-up
+/// address the host driver handed over), register and delete a throwaway
+/// account.
 Future<void> runReviewFlow(PatrolTester $, ReviewFlowEnv env) async {
   await launchAndSignIn($, env);
   await browse($, env);
@@ -686,13 +696,23 @@ Future<void> runReviewFlow(PatrolTester $, ReviewFlowEnv env) async {
   );
   step('9 sign out');
   await signOut($, env);
-  if (env.newEmail.isEmpty) {
+  final newEmail = env.newEmail.isNotEmpty ? env.newEmail : _signUpEmail;
+  if (newEmail.isEmpty) {
     step('done');
     failOnMissingScenes();
     return;
   }
+  // The reserved sign-up address takes its fixed code (nothing is emailed to
+  // it); without the code the owner types it on the phone.
+  final fixed = newEmail == _signUpEmail && _signUpCode.isNotEmpty;
   step('10 register: new account');
-  await signIn($, env, email: env.newEmail, code: () => emailedCode($, env));
+  await signIn(
+    $,
+    env,
+    email: newEmail,
+    code: () =>
+        fixed ? enterCode($, env, code: _signUpCode) : emailedCode($, env),
+  );
   await firstSignInQuestions($, env);
   await pause($, env, 3);
   step('10 delete: new account');
@@ -700,7 +720,7 @@ Future<void> runReviewFlow(PatrolTester $, ReviewFlowEnv env) async {
     $,
     env,
     confirm: true,
-    signedInAs: env.newEmail,
+    signedInAs: newEmail,
   );
   step('done');
   failOnMissingScenes();

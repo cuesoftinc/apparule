@@ -526,6 +526,9 @@ func (s *Services) EnableDesigner(ctx context.Context, p *Principal, displayName
 	if err := active(p); err != nil {
 		return nil, err
 	}
+	if err := s.refuseReviewSignUp(p, reviewSignUpDesigner); err != nil {
+		return nil, err
+	}
 	var out *model.DesignerProfile
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		if err := requireAdultDesigner(ctx, tx, p.AccountID, designerAgeMessage); err != nil {
