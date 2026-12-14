@@ -26,7 +26,7 @@ flowchart LR
         WEB[web + dashboard<br/>Next.js, App Hosting]
         MOB[Flutter mobile]
     end
-    GS[Google and Apple sign-in<br/>OAuth, plus emailed code]
+    GS[Google and Apple sign-in<br/>OAuth, plus emailed and phone codes]
     subgraph server["GCP Cloud Run (scale to zero)"]
         AC[api/common, Go<br/>CRUD]
         UP[api/uploads, Node<br/>upload gateway]
@@ -68,7 +68,7 @@ flowchart LR
 | Messaging      | Kafka (a shared managed Kafka service)            |
 | Web            | Next.js, React, TypeScript                          |
 | Mobile         | Flutter (primary), native Android/iOS               |
-| Auth & data    | Google, Apple and emailed-code sign-in (session JWTs from `common`); managed Postgres (system of record) & Cloud Storage; shared managed Redis |
+| Auth & data    | Google, Apple, emailed-code and phone-code sign-in (session JWTs from `common`); managed Postgres (system of record) & Cloud Storage; shared managed Redis |
 | Infrastructure | Docker, Helm, Terraform, GCP Cloud Run              |
 
 ## Repository structure
@@ -80,6 +80,9 @@ api/
   moderation/    Python, the fashion-only upload gate's classifier service
   segmentation/  Python, pose QC and body measurements
   commerce/      Python, payment decisions, push and email
+  media/         Python, video transcoding
+  realtime/      Node, WebSocket gateway
+  tryon/         Python, 3D garments and Try On
 web/           Next.js marketing site + user dashboard
 mobile/
   flutter/     Flutter app (primary mobile client)
@@ -110,7 +113,8 @@ function (never by its language).
 ```bash
 cp .env.example .env
 make up      # build + start the stack: web (:3000), common (:8080), segmentation (:8081),
-             # uploads (:8082), commerce (:8083), moderation (:8084), plus Postgres, Kafka, Redis, S3
+             # uploads (:8082), commerce (:8083), moderation (:8084), media, realtime, plus Postgres,
+             # Kafka, Redis, S3 (api/tryon is not in the compose file)
 make logs    # follow logs
 make down    # stop
 ```
