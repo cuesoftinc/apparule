@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api";
 import {
+  SAFETY_HOLD_LINE_MS,
   SAFETY_RETRY_MS,
   SAFETY_WAIT_MS,
   isSafetyCheckUnavailable,
   throughColdStart,
+  uploadFailure,
 } from "./upload";
 
 afterEach(() => vi.useRealTimers());
@@ -53,9 +55,114 @@ describe("cold start", () => {
     await vi.advanceTimersByTimeAsync(SAFETY_RETRY_MS);
     await expect(done).resolves.toBe("stored");
   });
+
+  it("says the check is starting while the gateway holds a sent try", async () => {
+    vi.useFakeTimers();
+    const starting = vi.fn();
+    const done = throughColdStart(
+      (sent) =>
+        new Promise<string>((resolve) => {
+          // Bytes flow for 20 s, then the gateway holds the answer.
+          for (let s = 1; s <= 20; s++) setTimeout(sent, s * 1_000);
+          setTimeout(() => resolve("stored"), 90_000);
+        }),
+      starting,
+    );
+    await vi.advanceTimersByTimeAsync(20_000 + SAFETY_HOLD_LINE_MS - 1);
+    expect(starting).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(starting).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(90_000);
+    await expect(done).resolves.toBe("stored");
+    expect(starting).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("platform refusals and failure kinds", () => {
+  it("treats an envelope-less 429 or 500 as the safety check starting and sends again", async () => {
+    vi.useFakeTimers();
+    expect(
+      isSafetyCheckUnavailable(new ApiError("unknown_error", "x", 429)),
+    ).toBe(true);
+    expect(
+      isSafetyCheckUnavailable(new ApiError("unknown_error", "x", 500)),
+    ).toBe(true);
+    expect(isSafetyCheckUnavailable(new ApiError("internal", "x", 500))).toBe(
+      false,
+    );
+    const send = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError("unknown_error", "x", 429))
+      .mockResolvedValue("stored");
+    const done = throughColdStart(send);
+    await vi.advanceTimersByTimeAsync(SAFETY_RETRY_MS);
+    await expect(done).resolves.toBe("stored");
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it("measures the wait from the first send", async () => {
+    vi.useFakeTimers();
+    const send = vi
+      .fn()
+      .mockRejectedValue(new ApiError("unknown_error", "x", 429));
+    const done = throughColdStart(send).catch((e: unknown) => e);
+    await vi.advanceTimersByTimeAsync(SAFETY_WAIT_MS + SAFETY_RETRY_MS);
+    await done;
+    expect(send).toHaveBeenCalledTimes(1 + SAFETY_WAIT_MS / SAFETY_RETRY_MS);
+  });
+
+  it("gives each answer its own copy", () => {
+    const starting = uploadFailure(new ApiError("unknown_error", "x", 429));
+    expect(starting).toMatchObject({ kind: "starting", retry: true });
+    expect(starting.message).toMatch(/still starting/);
+    const busy = uploadFailure(
+      new ApiError("rate_limited", "Wait until 3 PM.", 429),
+    );
+    expect(busy).toEqual({
+      kind: "busy",
+      message: "Wait until 3 PM.",
+      retry: false,
+    });
+    const paused = uploadFailure(
+      new ApiError("uploads_paused", "Paused until 5 PM.", 429),
+    );
+    expect(paused).toEqual({
+      kind: "paused",
+      message: "Paused until 5 PM.",
+      retry: false,
+    });
+    expect(uploadFailure(new ApiError("internal", "x", 500)).kind).toBe(
+      "unavailable",
+    );
+  });
 });
 
 describe("uploadWithTicket", () => {
+  it("refuses a HEIC measurement photo before sending it", async () => {
+    vi.resetModules();
+    const apiFetch = vi.fn(async () => ({}));
+    vi.doMock("@/lib/api", async (actual) => ({
+      ...(await actual<typeof import("@/lib/api")>()),
+      apiFetch,
+    }));
+    const { uploadWithTicket: upload } = await import("./upload");
+    const heic = new File(["h"], "IMG_0001.HEIC", { type: "image/heic" });
+    await expect(
+      upload(
+        {
+          ticket: "t",
+          url: "/api/v1/uploads",
+          fields: [],
+          max_files: 2,
+          max_bytes: 1,
+          expires_at: "",
+        },
+        [["image_front", heic]],
+      ),
+    ).rejects.toMatchObject({ status: 415, code: "unsupported_type" });
+    expect(apiFetch).not.toHaveBeenCalled();
+  });
+
   it("shrinks a post photo but sends the measurement photos exactly as taken", async () => {
     vi.resetModules();
     const shrinkOnce = vi.fn(

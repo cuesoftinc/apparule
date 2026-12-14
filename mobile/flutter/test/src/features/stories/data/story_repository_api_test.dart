@@ -377,7 +377,7 @@ void main() {
       uploader.upload(UploadSource(file.path), kind: 'story'),
       throwsA(
         isA<UploadFailure>()
-            .having((e) => e.kind, 'kind', UploadFailureKind.unavailable)
+            .having((e) => e.kind, 'kind', UploadFailureKind.starting)
             .having((e) => e.status, 'status', 503),
       ),
     );

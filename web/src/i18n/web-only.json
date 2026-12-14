@@ -5747,11 +5747,11 @@
     "ar": "غير محدد"
   },
   "webText0819": {
-    "en": "It starts up after a quiet spell, which can take up to two minutes. We send {who}’s photos again as soon as it answers.",
-    "fr": "Il redémarre après une période d’inactivité, ce qui peut prendre jusqu’à deux minutes. Nous renvoyons les photos de {who} dès qu’il répond.",
-    "pt": "Arranca depois de um período de inatividade, o que pode demorar até dois minutos. Voltamos a enviar as fotos de {who} assim que responder.",
-    "sw": "Huanza baada ya kutotumika kwa muda, jambo linaloweza kuchukua hadi dakika mbili. Tunatuma tena picha za {who} mara tu inapojibu.",
-    "ar": "يبدأ التشغيل بعد فترة هدوء وقد يستغرق ذلك حتى دقيقتين. نعيد إرسال صور {who} فور استجابته."
+    "en": "It starts up after a quiet spell, which can take up to four minutes. We send {who}’s photos again as soon as it answers.",
+    "fr": "Il redémarre après une période d’inactivité, ce qui peut prendre jusqu’à quatre minutes. Nous renvoyons les photos de {who} dès qu’il répond.",
+    "pt": "Arranca depois de um período de inatividade, o que pode demorar até quatro minutos. Voltamos a enviar as fotos de {who} assim que responder.",
+    "sw": "Huanza baada ya kutotumika kwa muda, jambo linaloweza kuchukua hadi dakika nne. Tunatuma tena picha za {who} mara tu inapojibu.",
+    "ar": "يبدأ التشغيل بعد فترة هدوء وقد يستغرق ذلك حتى أربع دقائق. نعيد إرسال صور {who} فور استجابته."
   },
   "webText0820": {
     "en": "{name} {text}, verify with a tape, view history",
@@ -16721,5 +16721,33 @@
     "pt": "O carregamento demorou demasiado a começar. Tenta de novo.",
     "sw": "Upakiaji ulichukua muda mrefu kuanza. Jaribu tena.",
     "ar": "استغرق بدء الرفع وقتًا طويلًا. أعد المحاولة."
+  },
+  "webText1738": {
+    "en": "The safety check is still starting, so nothing was stored. Try again in a few minutes.",
+    "fr": "La vérification de sécurité démarre encore, rien n’a donc été enregistré. Réessayez dans quelques minutes.",
+    "pt": "A verificação de segurança ainda está a arrancar, por isso nada foi guardado. Tenta daqui a alguns minutos.",
+    "sw": "Ukaguzi wa usalama bado unaanza, kwa hivyo hakuna kilichohifadhiwa. Jaribu tena baada ya dakika chache.",
+    "ar": "لا يزال فحص السلامة قيد التشغيل، لذلك لم يُحفظ شيء. حاول بعد بضع دقائق."
+  },
+  "webText1739": {
+    "en": "You’re uploading faster than we can take. Wait a minute, then try again.",
+    "fr": "Vous envoyez plus vite que nous ne pouvons recevoir. Attendez une minute, puis réessayez.",
+    "pt": "Estás a carregar mais depressa do que conseguimos receber. Espera um minuto e tenta de novo.",
+    "sw": "Unapakia haraka kuliko tunavyoweza kupokea. Subiri dakika moja, kisha ujaribu tena.",
+    "ar": "ترفع أسرع مما يمكننا استقباله. انتظر دقيقة ثم حاول مرة أخرى."
+  },
+  "webText1740": {
+    "en": "On now · until {date}",
+    "fr": "En cours · jusqu’au {date}",
+    "pt": "A decorrer · até {date}",
+    "sw": "Inaendelea · hadi {date}",
+    "ar": "جارٍ الآن · حتى {date}"
+  },
+  "webText1741": {
+    "en": "Upload a JPEG, PNG or WebP photo",
+    "fr": "Envoyez une photo JPEG, PNG ou WebP",
+    "pt": "Carrega uma foto JPEG, PNG ou WebP",
+    "sw": "Pakia picha ya JPEG, PNG au WebP",
+    "ar": "ارفع صورة بصيغة JPEG أو PNG أو WebP"
   }
 }

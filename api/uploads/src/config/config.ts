@@ -58,6 +58,13 @@ export interface Config {
      * never cut off while the gate is still working on it.
      */
     videoTimeoutMs: number;
+    /**
+     * How long an upload may wait for a gate that is starting (it scales to
+     * zero; a cold start takes one to two minutes), counted from its turn at
+     * the gate and never less than the photo or video timeout. It stays under
+     * the service's request timeout (180 s) with the re-encode and the store.
+     */
+    startWaitMs: number;
     /** How long the copies of an "unsure" upload wait in review/ for an appeal. */
     reviewRetentionHours: number;
     /**
@@ -139,6 +146,7 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env): Config => {
     missing.push(
       "MODERATION_VIDEO_TIMEOUT_MS (not below MODERATION_TIMEOUT_MS)",
     );
+  const startWaitMs = positive(env, "MODERATION_START_WAIT_MS", 100_000);
   if (missing.length) {
     throw new Error(`missing or invalid configuration: ${missing.join(", ")}`);
   }
@@ -181,6 +189,7 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env): Config => {
       url: moderationUrl.replace(/\/+$/, ""),
       timeoutMs,
       videoTimeoutMs,
+      startWaitMs,
       reviewRetentionHours: positive(env, "REVIEW_RETENTION_HOURS", 168),
       refusalsPerHour: positive(env, "REFUSALS_PER_HOUR", 5),
       refusalPauseMinutes: positive(env, "REFUSAL_PAUSE_MINUTES", 60),

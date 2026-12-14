@@ -134,8 +134,8 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
               month: liveMonth(first.startsAt),
               day: '${first.startsAt.day}',
               meta:
-                  '${first.place} · ${liveDay(first.startsAt)}, '
-                  '${liveTime(first.startsAt).replaceAll(':00', '')}',
+                  '${first.place} · '
+                  '${eventWhen(l10n, first, withTime: true)}',
               goingLabel: l10n.eventsGoing('${first.going}'),
               cover: livePicture(first.coverAsset, width: ImageWidth.card),
               trailing: first.status == EventStatus.upcoming

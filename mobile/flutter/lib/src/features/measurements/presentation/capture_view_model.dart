@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:apparule/src/core/data/upload_gate_warmer.dart';
 import 'package:apparule/src/core/ui/countdown_ring.dart';
 import 'package:apparule/src/core/ui/qc_hint_chip.dart';
 import 'package:apparule/src/core/utils/capture_pose.dart';
@@ -207,6 +208,7 @@ class CaptureViewModel extends _$CaptureViewModel {
   /// (flows/vault.md §1: collected once, stored per account — when on
   /// file the height step is skipped after Pose 2).
   Future<void> _start() async {
+    ref.read(uploadGateWarmerProvider).warm();
     unawaited(_prefillHeight());
     // A capture the app lost (the connection, or the app was killed) comes
     // back from its draft: both photos go again with the same key; a front

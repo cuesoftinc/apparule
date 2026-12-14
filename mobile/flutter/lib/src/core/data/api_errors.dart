@@ -13,10 +13,14 @@ class NoAccessError extends StateError {
 /// seconds when it sends them and the API's `details.reason` when it names
 /// one (`parent_consent_daily_limit`).
 class RateLimitedError extends StateError {
-  RateLimitedError(super.message, {this.retryAfter, this.reason});
+  RateLimitedError(super.message, {this.retryAfter, this.reason, this.code});
 
   final Duration? retryAfter;
   final String? reason;
+
+  /// The API's `error.code` (`rate_limited`, `uploads_paused`); null when
+  /// the 429 came from the platform with no error envelope.
+  final String? code;
 }
 
 /// Any other API refusal: the status and the stable `error.code`.
@@ -89,6 +93,7 @@ Future<T> mapApiErrors<T>(Future<T> Function() call) async {
           _ => null,
         },
         reason: details is Map ? details['reason'] as String? : null,
+        code: code,
       ),
       _ => ApiFailure(
         message,

@@ -7,7 +7,10 @@
 import { useCallback, useRef, useState } from "react";
 import { ApiError } from "@/lib/api";
 import { GATE_REFUSALS, postsRepo } from "@/models/repositories/posts-repo";
-import { uploadFailure } from "@/models/repositories/upload";
+import {
+  isSafetyCheckUnavailable,
+  uploadFailure,
+} from "@/models/repositories/upload";
 
 export type JobPhase =
   | "uploading"
@@ -69,7 +72,10 @@ function failure(kind: PostJob["kind"], error: unknown): PostJob {
       // Paused after refusals: the sentence says when; trying again now cannot work.
       return { ...base, phase: "refused", message: error.message };
     }
-    if (error.status === 403 || error.status === 429) {
+    if (
+      (error.status === 403 || error.status === 429) &&
+      !isSafetyCheckUnavailable(error)
+    ) {
       return {
         ...base,
         phase: "gone",

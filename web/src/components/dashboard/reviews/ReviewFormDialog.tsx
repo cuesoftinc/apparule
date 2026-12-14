@@ -64,7 +64,7 @@ export function ReviewFormDialog({
     try {
       const photo_ids = files.length
         ? await reviewsRepo.uploadPhotos(orderId, files, () =>
-            setStatus("Starting the safety check, up to two minutes"),
+            setStatus("Starting the safety check, up to four minutes"),
           )
         : [];
       const review = await reviewsRepo.create(orderId, {

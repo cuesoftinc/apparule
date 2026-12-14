@@ -73,6 +73,7 @@ export class GateService {
   private readonly admission: GateAdmission;
   private readonly timeoutMs: number;
   private readonly videoTimeoutMs: number;
+  private readonly startWaitMs: number;
 
   constructor(
     @Inject(CONFIG) config: Pick<Config, "moderation">,
@@ -90,6 +91,7 @@ export class GateService {
     this.admission = new GateAdmission((account) => this.pause.slots(account));
     this.timeoutMs = config.moderation.timeoutMs;
     this.videoTimeoutMs = config.moderation.videoTimeoutMs;
+    this.startWaitMs = config.moderation.startWaitMs ?? 0;
   }
 
   /**
@@ -110,8 +112,13 @@ export class GateService {
     this.assertNotPaused(ticket);
 
     // At most `slots` of an account's uploads are at the gate at once, the rest wait inside its timeout; per instance, like the pause.
+    // The same deadline carries the wait for a gate that is starting (ModerationClient), so a cold gate is waited out.
     const deadline =
-      Date.now() + (media === "video" ? this.videoTimeoutMs : this.timeoutMs);
+      Date.now() +
+      Math.max(
+        media === "video" ? this.videoTimeoutMs : this.timeoutMs,
+        this.startWaitMs,
+      );
     const release = await this.admission.acquire(
       ticket.account_id,
       deadline,

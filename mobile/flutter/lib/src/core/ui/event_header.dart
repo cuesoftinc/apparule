@@ -19,9 +19,9 @@ class EventHeader extends StatelessWidget {
     required this.title,
     required this.month,
     required this.day,
-    required this.hostedBy,
     required this.timeLine,
     required this.venueLine,
+    this.hostedBy,
     this.cover,
     this.goingLabel,
     this.onBack,
@@ -36,8 +36,9 @@ class EventHeader extends StatelessWidget {
   final String month;
   final String day;
 
-  /// `Hosted by Kola Studio`.
-  final String hostedBy;
+  /// `Hosted by Kola Studio`; null hides the line (an event with no named
+  /// host, such as one staff publish).
+  final String? hostedBy;
   final String timeLine;
   final String venueLine;
   final String? goingLabel;
@@ -157,9 +158,9 @@ class EventHeaderInfo extends StatelessWidget {
     required this.title,
     required this.month,
     required this.day,
-    required this.hostedBy,
     required this.timeLine,
     required this.venueLine,
+    this.hostedBy,
     this.goingLabel,
     super.key,
   });
@@ -167,7 +168,7 @@ class EventHeaderInfo extends StatelessWidget {
   final String title;
   final String month;
   final String day;
-  final String hostedBy;
+  final String? hostedBy;
   final String timeLine;
   final String venueLine;
   final String? goingLabel;
@@ -211,12 +212,13 @@ class EventHeaderInfo extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: type.title.copyWith(color: colors.textPrimary),
                   ),
-                  Text(
-                    hostedBy,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: type.body.copyWith(color: colors.textSecondary),
-                  ),
+                  if (hostedBy case final host?)
+                    Text(
+                      host,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: type.body.copyWith(color: colors.textSecondary),
+                    ),
                 ],
               ),
             ),

@@ -11,6 +11,8 @@ String uploadFailureText(AppLocalizations l10n, UploadFailure failure) {
   return switch (failure.kind) {
     UploadFailureKind.refused => server ?? l10n.uploadFailedRefused,
     UploadFailureKind.paused => server ?? l10n.uploadFailedPaused,
+    UploadFailureKind.busy => server ?? l10n.uploadFailedBusy,
+    UploadFailureKind.starting => l10n.uploadFailedStarting,
     UploadFailureKind.capability => server ?? l10n.uploadFailedCapability,
     UploadFailureKind.file => server ?? l10n.uploadFailedFile,
     UploadFailureKind.unavailable => l10n.uploadFailedUnavailable,

@@ -7,7 +7,7 @@ import { ApiError } from "../errors/api-error";
 import { detect } from "../filetype/filetype";
 import { KafkaProducerService } from "../kafka/kafka-producer.service";
 import { CAPTURE_UPLOADED, MEDIA_UPLOADED } from "../kafka/topics";
-import { WakeService } from "../kafka/wake.service";
+import { ACCEPTED_SETTLE_WAIT_MS, WakeService } from "../kafka/wake.service";
 import { VIDEO_TARGETS } from "../moderation/gate-kind";
 import { GateService } from "../moderation/gate.service";
 import { StorageService, type StoredObject } from "../storage/storage.service";
@@ -99,7 +99,7 @@ export class UploadService {
         throw new ApiError(
           415,
           "unsupported_type",
-          "Upload a JPEG, PNG, WebP or HEIC photo",
+          "Upload a JPEG, PNG or WebP photo",
           detailsFor(image),
         );
       }
@@ -171,7 +171,10 @@ export class UploadService {
       });
       throw unavailable("queue_unavailable");
     }
-    await this.wake.common(capture ? CAPTURE_UPLOADED : MEDIA_UPLOADED);
+    await this.wake.common(
+      capture ? CAPTURE_UPLOADED : MEDIA_UPLOADED,
+      ACCEPTED_SETTLE_WAIT_MS,
+    );
 
     this.logger.log({
       message: "upload accepted; stored in tmp/ and handed to common",
@@ -205,7 +208,7 @@ export class UploadService {
         throw new ApiError(
           415,
           "unsupported_type",
-          "Upload a JPEG, PNG, WebP or HEIC photo",
+          "Upload a JPEG, PNG or WebP photo",
           detailsFor(clips[0]),
         );
       return clips[0];
@@ -282,7 +285,7 @@ export class UploadService {
       });
       throw unavailable("queue_unavailable");
     }
-    await this.wake.common(MEDIA_UPLOADED);
+    await this.wake.common(MEDIA_UPLOADED, ACCEPTED_SETTLE_WAIT_MS);
     this.logger.log({
       message: "video accepted; stored in tmp/ and handed to common",
       step: "media.uploaded",
@@ -300,7 +303,7 @@ export class UploadService {
       throw new ApiError(
         415,
         "unsupported_type",
-        "Upload a JPEG, PNG, WebP or HEIC photo",
+        "Upload a JPEG, PNG or WebP photo",
         { field: "cover" },
       );
     return cleanImage({ field: "cover", file });

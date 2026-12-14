@@ -555,7 +555,7 @@
   "@captureSafetyStartingTitle": {
     "description": "C6 processing title while the photo safety check starts after a quiet spell (it scales to zero, ruling C50)."
   },
-  "captureSafetyStartingBody": "It starts up after a quiet spell, which can take up to two minutes. We send your photos again as soon as it answers.",
+  "captureSafetyStartingBody": "It starts up after a quiet spell, which can take up to four minutes. We send your photos again as soon as it answers.",
   "@captureSafetyStartingBody": {
     "description": "Measured cold starts on staging took 52 to 67 s; the app waits up to 120 s (flows/upload-gate.md)."
   },
@@ -3234,7 +3234,7 @@
       }
     }
   },
-  "uploadSafetyStarting": "Starting the safety check, up to two minutes",
+  "uploadSafetyStarting": "Starting the safety check, up to four minutes",
   "@uploadSafetyStarting": {
     "description": "A posting's stage line while the safety check starts after a quiet spell (it scales to zero, ruling C50; the app waits up to 120 s)."
   },
@@ -3246,9 +3246,17 @@
   "@uploadFailedPaused": {
     "description": "Uploads are paused for this account (too many refused or too many tries), when the server sent no sentence of its own. No retry is offered."
   },
+  "uploadFailedBusy": "You’re uploading faster than we can take. Wait a minute, then try again.",
+  "@uploadFailedBusy": {
+    "description": "The API's upload limit (429 rate_limited) refused an upload, when the server sent no sentence of its own. Not the refusals pause. No retry is offered now."
+  },
   "uploadFailedUnavailable": "Uploads are temporarily unavailable, so nothing was stored. Try again in a minute.",
   "@uploadFailedUnavailable": {
     "description": "The upload service, its safety check, queue or storage is briefly unavailable (503, 500 or a timeout). Try Again is offered."
+  },
+  "uploadFailedStarting": "The safety check is still starting, so nothing was stored. Try again in a few minutes.",
+  "@uploadFailedStarting": {
+    "description": "An upload gave up because the safety check (or the upload service in front of it) was still starting after the app waited about four minutes. Nothing was stored. Try Again is offered."
   },
   "uploadFailedCapability": "This kind of upload isn’t available right now.",
   "@uploadFailedCapability": {
@@ -4104,6 +4112,15 @@
   "@eventHostedBy": {
     "placeholders": {
       "name": {
+        "type": "String"
+      }
+    }
+  },
+  "eventOnNowUntil": "On now · until {date}",
+  "@eventOnNowUntil": {
+    "description": "Events list line for an event that has started and not ended yet, instead of its start date. date is the end day, e.g. Sat 26 Dec.",
+    "placeholders": {
+      "date": {
         "type": "String"
       }
     }
@@ -5119,7 +5136,7 @@
       }
     }
   },
-  "clientCaptureSafetyStartingBody": "It starts up after a quiet spell, which can take up to two minutes. We send {name}’s photos again as soon as it answers.",
+  "clientCaptureSafetyStartingBody": "It starts up after a quiet spell, which can take up to four minutes. We send {name}’s photos again as soon as it answers.",
   "@clientCaptureSafetyStartingBody": {
     "placeholders": {
       "name": {

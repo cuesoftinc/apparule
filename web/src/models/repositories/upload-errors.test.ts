@@ -46,6 +46,7 @@ function gatewayCodes(): string[] {
 const statusOf: Partial<Record<UploadFailureKind, number>> = {
   refused: 422,
   paused: 429,
+  busy: 429,
   file: 422,
   capability: 503,
   unavailable: 503,
@@ -77,10 +78,16 @@ describe("upload errors", () => {
       const failure = uploadFailure(
         new ApiError(code, `The gateway on ${code}`, statusOf[kind] ?? 400),
       );
-      expect(failure.kind).toBe(kind);
-      const ownSentence = ["refused", "paused", "file", "capability"].includes(
-        kind,
+      expect(failure.kind).toBe(
+        code === "backend_unavailable" ? "starting" : kind,
       );
+      const ownSentence = [
+        "refused",
+        "paused",
+        "busy",
+        "file",
+        "capability",
+      ].includes(kind);
       expect(failure.message === `The gateway on ${code}`).toBe(ownSentence);
       expect(failure.retry).toBe(!ownSentence);
       expect(failure.message).not.toMatch(/offline/);

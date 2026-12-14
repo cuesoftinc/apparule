@@ -250,7 +250,7 @@ class EventRowCard extends StatelessWidget {
       title: event.title,
       month: liveMonth(event.startsAt),
       day: '${event.startsAt.day}',
-      meta: eventRowMeta(event),
+      meta: eventRowMeta(l10n, event),
       goingLabel: l10n.eventsGoing('${event.going}'),
       cover: livePicture(event.coverAsset, width: ImageWidth.card),
       onPressed: () => openLiveEvent(context, event.id),
@@ -259,11 +259,31 @@ class EventRowCard extends StatelessWidget {
   }
 }
 
-/// `Eko Hotel, Lagos · Sat 12 Dec`.
-String eventRowMeta(Event event) {
+/// `Eko Hotel, Lagos · Sat 12 Dec`; an event that has started and not ended
+/// says so instead: `Eko Hotel, Lagos · On now · until Sat 26 Dec`.
+String eventRowMeta(AppLocalizations l10n, Event event, {DateTime? now}) {
   final place = event.place;
-  final day = liveDay(event.startsAt);
+  final day = eventWhen(l10n, event, now: now);
   return place.isEmpty ? day : '$place · $day';
+}
+
+/// When an event is: its start day, or `On now · until Sat 26 Dec` while a
+/// multi-day event is running (its start date alone reads as past).
+String eventWhen(
+  AppLocalizations l10n,
+  Event event, {
+  DateTime? now,
+  bool withTime = false,
+}) {
+  final at = now ?? DateTime.now();
+  final ends = event.endsAt;
+  if (ends != null && !at.isBefore(event.startsAt) && at.isBefore(ends)) {
+    return l10n.eventOnNowUntil(liveDay(ends));
+  }
+  final day = liveDay(event.startsAt);
+  return withTime
+      ? '$day, ${liveTime(event.startsAt).replaceAll(':00', '')}'
+      : day;
 }
 
 /// A week's page while it loads: the detail pane beside the Fashion Weeks

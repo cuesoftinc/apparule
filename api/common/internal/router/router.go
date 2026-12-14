@@ -182,6 +182,7 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		"GET /api/v1/designers/suggested":           h.SuggestedDesigners,
 		"POST /api/v1/media/tickets":                h.StartPostMedia,
 		"GET /api/v1/media/batches/{id}":            h.MediaBatch,
+		"POST /api/v1/media/warm":                   h.WarmUploadGate,
 		"POST /api/v1/media/appeals":                h.AskForReview,
 
 		// Client book (R21) and measurement shares (R5).

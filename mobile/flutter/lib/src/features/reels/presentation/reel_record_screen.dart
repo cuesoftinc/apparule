@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:apparule/src/core/app_settings.dart';
+import 'package:apparule/src/core/data/upload_gate_warmer.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/fixed_colors.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -75,6 +76,7 @@ class _ReelCameraState extends ConsumerState<_ReelCamera>
   void initState() {
     super.initState();
     _service = ref.read(cameraServiceProvider);
+    ref.read(uploadGateWarmerProvider).warm();
     startLatestPhoto();
     // The camera opens once `GET /me` says the account is a designer.
     ref.listenManual<AsyncValue<DesignerStatus>>(designerStatusProvider, (

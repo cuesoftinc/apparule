@@ -47,6 +47,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Measuring says it takes about a minute, which matches the real wait.
 - Locations no longer repeat a city (Benin City, Benin City).
 - Take Measurements reads your account again if the first read fails, and says so if it still can't.
+- Posting, Reels, stories and Measure wait while the photo safety check starts up, showing "getting ready" instead of an error.
+- The photo safety check starts as soon as you open the composer, a camera or Measure, so the first upload waits less.
+- Upload errors now say what happened: the safety check starting, too many uploads at once, or uploads paused.
+- New Reels and posts appear sooner after the upload is accepted.
+- Events that are running say "On now" with their end date instead of a past start date.
+- An event with no named host no longer shows an empty "Hosted by" line.
+- Customers no longer see designer payout text in their order notifications.
+- HEIC photos are no longer accepted: the server could not read them, and iPhones send JPEG anyway.
 
 ### Security
 

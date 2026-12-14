@@ -43,6 +43,7 @@ describe("GateService media kind", () => {
       moderation: {
         timeoutMs: 10_000,
         videoTimeoutMs: 105_000,
+        startWaitMs: 0,
         reviewRetentionHours: 1,
         refusalsPerHour: 5,
         refusalPauseMinutes: 60,
@@ -94,6 +95,7 @@ describe("GateService upload pause", () => {
       moderation: {
         timeoutMs: 10_000,
         videoTimeoutMs: 105_000,
+        startWaitMs: 0,
         reviewRetentionHours: 1,
         refusalsPerHour: 5,
         refusalPauseMinutes: 60,
@@ -208,6 +210,7 @@ describe("GateService one account's turn at the gate", () => {
         moderation: {
           timeoutMs: 10_000,
           videoTimeoutMs: 105_000,
+          startWaitMs: 0,
           reviewRetentionHours: 1,
           refusalsPerHour,
           refusalPauseMinutes: 60,

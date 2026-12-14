@@ -62,6 +62,7 @@ const config: Config = {
     url: "http://moderation.test",
     timeoutMs: 1000,
     videoTimeoutMs: 105_000,
+    startWaitMs: 0,
     reviewRetentionHours: 168,
     // The suite's refusals all come from one account: they never pause it.
     refusalsPerHour: 1000,
