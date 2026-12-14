@@ -1635,6 +1635,7 @@
   "eventEndedBannerBody": "Watch the replay or see who went.",
   "eventCancelledBannerTitle": "This event was cancelled",
   "eventCancelledBannerBody": "{host} cancelled it. Everyone who said Going was told.",
+  "eventCancelledBannerBodyNoHost": "Everyone who said Going is told it was cancelled.",
   "eventAbout": "About",
   "eventFollow": "Follow",
   "eventFollowing": "Following",

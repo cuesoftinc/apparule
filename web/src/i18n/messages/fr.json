@@ -1451,6 +1451,7 @@
   "eventEndedBannerBody": "Regardez la rediffusion ou voyez qui y était.",
   "eventCancelledBannerTitle": "Cet événement a été annulé",
   "eventCancelledBannerBody": "{host} l’a annulé. Toutes les personnes qui avaient dit y aller ont été prévenues.",
+  "eventCancelledBannerBodyNoHost": "Toutes les personnes qui ont dit y aller sont prévenues de l’annulation.",
   "eventAbout": "À propos",
   "eventFollow": "Suivre",
   "eventFollowing": "Abonné",
