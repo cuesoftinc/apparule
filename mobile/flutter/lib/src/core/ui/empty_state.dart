@@ -9,11 +9,19 @@ import 'package:material_ui/material_ui.dart';
 /// the body above it.
 const double kHomeIndicatorZone = 40;
 
+/// Whose list an empty profile list is: the signed-in person's own, or
+/// someone else's. The kinds whose words differ ([EmptyStateKind.byOwner])
+/// take one, so an own profile never reads "this designer".
+enum EmptyStateOwner { self, other }
+
 /// What an empty list says: the glyph, the title, the body and the one
 /// optional action. Copy is the Figma `Empty State` instances' own; a kind
 /// whose screen has no Figma frame keeps the same voice.
 enum EmptyStateKind {
   followingFeed(AppIcons.users),
+
+  /// The Following feed of a viewer who follows people who have not posted.
+  followingFeedQuiet(AppIcons.users),
   forYouFeed(AppIcons.sparkles),
   discover(AppIcons.search),
   notifications(AppIcons.bell),
@@ -53,8 +61,18 @@ enum EmptyStateKind {
 
   final IconData icon;
 
+  /// The kinds that say one thing on the viewer's own profile and another on
+  /// someone else's; [EmptyState] needs an [EmptyStateOwner] for them.
+  bool get byOwner => switch (this) {
+    EmptyStateKind.profileReels ||
+    EmptyStateKind.tagged ||
+    EmptyStateKind.reposts => true,
+    _ => false,
+  };
+
   String title(AppLocalizations l10n) => switch (this) {
     EmptyStateKind.followingFeed => l10n.uiAEmptyFollowingFeedTitle,
+    EmptyStateKind.followingFeedQuiet => l10n.uiAEmptyFollowingFeedQuietTitle,
     EmptyStateKind.forYouFeed => l10n.uiAEmptyForYouFeedTitle,
     EmptyStateKind.discover => l10n.uiAEmptyDiscoverTitle,
     EmptyStateKind.notifications => l10n.uiAEmptyNotificationsTitle,
@@ -91,8 +109,25 @@ enum EmptyStateKind {
     EmptyStateKind.clientNotFound => l10n.uiAEmptyClientNotFoundTitle,
   };
 
-  String body(AppLocalizations l10n) => switch (this) {
+  /// The body; a [byOwner] kind reads [owner] (own words while null).
+  String body(AppLocalizations l10n, {EmptyStateOwner? owner}) {
+    final other = owner == EmptyStateOwner.other;
+    return switch (this) {
+      EmptyStateKind.profileReels =>
+        other
+            ? l10n.uiAEmptyProfileReelsBody
+            : l10n.uiAEmptyProfileReelsBodySelf,
+      EmptyStateKind.tagged =>
+        other ? l10n.profileTaggedEmptyOther : l10n.uiAEmptyTaggedBody,
+      EmptyStateKind.reposts =>
+        other ? l10n.profileRepostsEmptyOther : l10n.uiAEmptyRepostsBody,
+      _ => _body(l10n),
+    };
+  }
+
+  String _body(AppLocalizations l10n) => switch (this) {
     EmptyStateKind.followingFeed => l10n.uiAEmptyFollowingFeedBody,
+    EmptyStateKind.followingFeedQuiet => l10n.uiAEmptyFollowingFeedQuietBody,
     EmptyStateKind.forYouFeed => l10n.uiAEmptyForYouFeedBody,
     EmptyStateKind.discover => l10n.uiAEmptyDiscoverBody,
     EmptyStateKind.notifications => l10n.uiAEmptyNotificationsBody,
@@ -101,7 +136,7 @@ enum EmptyStateKind {
     EmptyStateKind.vault => l10n.uiAEmptyVaultBody,
     EmptyStateKind.comments => l10n.uiAEmptyCommentsBody,
     EmptyStateKind.looks => l10n.uiAEmptyLooksBody,
-    EmptyStateKind.profileReels => l10n.uiAEmptyProfileReelsBody,
+    EmptyStateKind.profileReels => l10n.uiAEmptyProfileReelsBodySelf,
     EmptyStateKind.tagged => l10n.uiAEmptyTaggedBody,
     EmptyStateKind.reposts => l10n.uiAEmptyRepostsBody,
     EmptyStateKind.privateAccount => l10n.uiAEmptyPrivateAccountBody,
@@ -132,6 +167,7 @@ enum EmptyStateKind {
 
   String? cta(AppLocalizations l10n) => switch (this) {
     EmptyStateKind.followingFeed => l10n.uiAEmptyFindDesignersCta,
+    EmptyStateKind.followingFeedQuiet => l10n.uiAEmptyFindDesignersCta,
     EmptyStateKind.forYouFeed => l10n.uiAEmptyExploreLooksCta,
     EmptyStateKind.discover => l10n.uiAEmptyClearFiltersCta,
     EmptyStateKind.orders => l10n.uiAEmptyBrowseDesignersCta,
@@ -165,6 +201,7 @@ enum EmptyStateKind {
 class EmptyState extends StatelessWidget {
   const EmptyState({
     required this.kind,
+    this.owner,
     this.title,
     this.body,
     this.ctaLabel,
@@ -174,6 +211,10 @@ class EmptyState extends StatelessWidget {
   });
 
   final EmptyStateKind kind;
+
+  /// Whose list it is; required by a [EmptyStateKind.byOwner] kind unless
+  /// the screen names its own [body].
+  final EmptyStateOwner? owner;
 
   /// Copy overrides for a screen that names its own words.
   final String? title;
@@ -185,12 +226,16 @@ class EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    assert(
+      !kind.byOwner || owner != null || body != null,
+      'EmptyState(${kind.name}) needs an owner: self or other', // l10n-ok
+    );
     final l10n = context.l10n;
     return StateMessage(
       kind: StateMessageKind.empty,
       icon: kind.icon,
       title: title ?? kind.title(l10n),
-      body: body ?? kind.body(l10n),
+      body: body ?? kind.body(l10n, owner: owner),
       actionLabel: ctaLabel ?? kind.cta(l10n),
       onAction: onCta,
       secondaryLabel: kind.secondaryCta(l10n),
@@ -204,6 +249,7 @@ class EmptyState extends StatelessWidget {
 class EmptyStateBody extends StatelessWidget {
   const EmptyStateBody({
     required this.kind,
+    this.owner,
     this.title,
     this.body,
     this.ctaLabel,
@@ -215,6 +261,7 @@ class EmptyStateBody extends StatelessWidget {
   });
 
   final EmptyStateKind kind;
+  final EmptyStateOwner? owner;
   final String? title;
   final String? body;
   final String? ctaLabel;
@@ -239,6 +286,7 @@ class EmptyStateBody extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s16),
           child: EmptyState(
             kind: kind,
+            owner: owner,
             title: title,
             body: body,
             ctaLabel: ctaLabel,

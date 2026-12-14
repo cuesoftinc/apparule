@@ -158,6 +158,7 @@ class MeasureBodyStage extends ConsumerWidget {
     required this.onTryAgain,
     required this.onImageFailed,
     required this.onMeasure,
+    this.onAllowPhoto,
     this.allPills = false,
     super.key,
   });
@@ -177,6 +178,9 @@ class MeasureBodyStage extends ConsumerWidget {
   final VoidCallback onTryAgain;
   final VoidCallback onImageFailed;
   final VoidCallback onMeasure;
+
+  /// Asks for the photo consent from the Photo view (after Not Now too).
+  final VoidCallback? onAllowPhoto;
   final bool allPills;
 
   /// The render the Photo view draws for [angle], or null for the front.
@@ -214,6 +218,7 @@ class MeasureBodyStage extends ConsumerWidget {
             onTryAgain: onTryAgain,
             onImageFailed: render == null ? onImageFailed : null,
             onAddMeasurements: onMeasure,
+            onAllowPhoto: onAllowPhoto,
             height: figureHeight,
             fit: BoxFit.contain,
             cutOut: true,

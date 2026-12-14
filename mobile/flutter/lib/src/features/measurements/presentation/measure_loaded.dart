@@ -86,6 +86,8 @@ class _MeasureLoadedState extends ConsumerState<MeasureLoaded> {
     if (mounted) setState(() {});
   }
 
+  /// The photo consent: on its own only while never answered, and from the
+  /// Photo view's button whenever the person asks (after Not Now too).
   Future<void> _askConsent() async {
     final allowed = await showTryOnConsentSheet(context, portrait: true);
     if (!mounted) return;
@@ -313,6 +315,7 @@ class _MeasureLoadedState extends ConsumerState<MeasureLoaded> {
       onTryAgain: _vm.retry,
       onImageFailed: _vm.imageFailed,
       onMeasure: _measureAgain,
+      onAllowPhoto: () => unawaited(_askConsent()),
       allPills: !context.windowClass.isCompact,
     );
     final viewRow = MeasureViewRow(

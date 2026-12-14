@@ -34,29 +34,32 @@ class FitScreenFrame extends StatelessWidget {
       children: <Widget>[
         header,
         Expanded(
-          child: Builder(
-            builder: (context) => CustomScrollView(
-              slivers: <Widget>[
-                SliverPadding(
-                  padding: appScrollPadding(context, EdgeInsets.zero),
-                  sliver: SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        ...children,
-                        if (bar != null)
-                          AppEndAction(
-                            maxWidth: context.windowClass.isCompact
-                                ? null
-                                : wideBarWidth,
-                            child: bar,
-                          ),
-                      ],
+          child: LayoutBuilder(
+            builder: (context, viewport) => FitViewport(
+              height: viewport.maxHeight,
+              child: CustomScrollView(
+                slivers: <Widget>[
+                  SliverPadding(
+                    padding: appScrollPadding(context, EdgeInsets.zero),
+                    sliver: SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          ...children,
+                          if (bar != null)
+                            AppEndAction(
+                              maxWidth: context.windowClass.isCompact
+                                  ? null
+                                  : wideBarWidth,
+                              child: bar,
+                            ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -67,6 +70,22 @@ class FitScreenFrame extends StatelessWidget {
       body: SafeArea(child: body),
     );
   }
+}
+
+/// FitViewport — the height of a [FitScreenFrame]'s scrolling content, under
+/// its header, so a part sized to the first screen (Try On's picture, which
+/// leaves room for its note) can read it.
+class FitViewport extends InheritedWidget {
+  const FitViewport({required this.height, required super.child, super.key});
+
+  final double height;
+
+  /// The height, or null outside a [FitScreenFrame].
+  static double? maybeHeightOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<FitViewport>()?.height;
+
+  @override
+  bool updateShouldNotify(FitViewport oldWidget) => height != oldWidget.height;
 }
 
 /// The 12 px gap above the stage and the 20 px side padding; a canvas wider

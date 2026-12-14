@@ -50,8 +50,13 @@ enum TryOnPhotoPhase {
   rendering,
 
   /// The shopper has to say whether their photo may go to the try-on
-  /// provider.
+  /// provider. Nothing is being made: the picture waits for the answer.
   consentNeeded,
+
+  /// The person said Not Now (this session or before, as the server keeps
+  /// it): nothing is made from their photo, and the consent is offered again
+  /// only from the Photo view's own button, never on its own.
+  declined,
 
   /// The picture is ready.
   ready,
@@ -429,19 +434,20 @@ class TryOnViewModel extends _$TryOnViewModel {
       } on Object catch (error) {
         if (_disposed || seq != _photoSeq) return;
         if (error is ConsentRequiredError) {
+          var stored = PhotoConsent.unasked;
           if (!consentChecked) {
-            // Once only: the stored answer may already be yes.
+            // Once only: the stored answer may already be yes, or a Not Now
+            // from an earlier visit that is not asked again.
             consentChecked = true;
-            var stored = false;
             try {
               stored = await repository.photoConsent();
             } on Object {
-              stored = false;
+              stored = PhotoConsent.unasked;
             }
             if (_disposed || seq != _photoSeq) return;
-            if (stored) continue;
+            if (stored == PhotoConsent.allowed) continue;
           }
-          if (_consentDeclined) {
+          if (_consentDeclined || stored == PhotoConsent.declined) {
             _photoOff();
           } else {
             state = state.copyWith(photo: TryOnPhotoPhase.consentNeeded);

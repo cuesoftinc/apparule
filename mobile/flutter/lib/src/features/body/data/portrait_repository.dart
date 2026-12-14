@@ -1,6 +1,10 @@
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository.dart'
-    show ConsentRequiredError, NoPersonError, RenderUnavailableError;
+    show
+        ConsentRequiredError,
+        NoPersonError,
+        PhotoConsent,
+        RenderUnavailableError;
 import 'package:apparule/src/features/tryon/domain/try_on_render.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,9 +26,9 @@ abstract class PortraitRepository {
   /// Removes the person's portraits.
   Future<void> deletePortrait();
 
-  /// Whether the person allows their photo to go to the try-on provider (the
-  /// answer Try On asks for too).
-  Future<bool> photoConsent();
+  /// The person's stored answer about their photo going to the try-on
+  /// provider (the answer Try On asks for too).
+  Future<PhotoConsent> photoConsent();
 
   /// Records the answer to the photo consent.
   Future<void> setPhotoConsent({required bool allowed});
@@ -81,9 +85,9 @@ class PortraitRepositoryApi implements PortraitRepository {
   });
 
   @override
-  Future<bool> photoConsent() => mapApiErrors(() async {
+  Future<PhotoConsent> photoConsent() => mapApiErrors(() async {
     final response = await _dio.get<Map<String, dynamic>>(consentPath);
-    return response.data?['try_on_photo_consent'] == true;
+    return PhotoConsent.fromJson(response.data);
   });
 
   @override

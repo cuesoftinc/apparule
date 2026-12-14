@@ -152,17 +152,72 @@ void main() {
       expect(repo.consentAnswers, <bool>[true]);
     });
 
-    test('Not Now stores the answer and is the 3D body alone', () async {
+    test('Not Now stores the answer and shows the 3D body', () async {
       final repo = PortraitRepositoryFake()..photoConsentRequired = true;
       final c = _container(repo);
       await _until(c, (s) => s.photo == TryOnPhotoPhase.consentNeeded);
       await _vm(c).decline();
       expect(repo.consentAnswers, <bool>[false]);
-      expect(_state(c).photo, TryOnPhotoPhase.off);
+      expect(_state(c).photo, TryOnPhotoPhase.declined);
       expect(_state(c).shownTab, TryOnTab.threeD);
+      expect(
+        _state(c).photoOn,
+        isTrue,
+        reason: 'the Photo view stays, with its button to ask again',
+      );
       await _pause();
       expect(repo.rendered, 1, reason: 'no photo is sent after Not Now');
     });
+
+    test(
+      'a Not Now from an earlier launch is not asked again (N221)',
+      () async {
+        // The server keeps the decline: false, with the time it was said.
+        final repo = PortraitRepositoryFake()
+          ..photoConsentRequired = true
+          ..consent = false;
+        final c = _container(repo);
+        await _until(c, (s) => s.photo == TryOnPhotoPhase.declined);
+        await _pause();
+        expect(
+          _history.map((s) => s.photo),
+          isNot(contains(TryOnPhotoPhase.consentNeeded)),
+          reason: 'the sheet opens on its own only for a question never asked',
+        );
+        expect(_state(c).shownTab, TryOnTab.threeD);
+        expect(repo.consentAnswers, isEmpty);
+        expect(repo.rendered, 1);
+      },
+    );
+
+    test('nothing is made from the photo before it is allowed', () async {
+      final repo = PortraitRepositoryFake()..photoConsentRequired = true;
+      final c = _container(repo);
+      await _until(c, (s) => s.photo == TryOnPhotoPhase.consentNeeded);
+      await _pause();
+      expect(
+        _history.map((s) => s.photo),
+        isNot(contains(TryOnPhotoPhase.ready)),
+      );
+      expect(repo.rendered, 1, reason: 'only the ask the server refused');
+    });
+
+    test(
+      'after Not Now the Photo view can still ask, and Allow makes it',
+      () async {
+        final repo = PortraitRepositoryFake()
+          ..photoConsentRequired = true
+          ..consent = false;
+        final c = _container(repo);
+        await _until(c, (s) => s.photo == TryOnPhotoPhase.declined);
+        _vm(c).refresh();
+        await _pause();
+        expect(repo.rendered, 1, reason: 'a new capture asks nothing after No');
+        await _vm(c).allow();
+        await _until(c, (s) => s.photo == TryOnPhotoPhase.ready);
+        expect(repo.consentAnswers, <bool>[true]);
+      },
+    );
 
     test('a stored yes is not asked about again', () async {
       final repo = PortraitRepositoryFake()

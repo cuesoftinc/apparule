@@ -248,6 +248,44 @@ void main() {
   );
 
   group('consent', () {
+    testWidgets('behind the sheet nothing says a picture is being made '
+        '(N221)', (tester) async {
+      final repo = TryOnRepositoryFake()..photoConsentRequired = true;
+      await _pump(tester, repo);
+      await _sheet(tester);
+      expect(find.text('Use Your Photo'), findsOneWidget);
+      expect(find.text('Rendering…'), findsNothing);
+      expect(find.text('Making your picture, about 20 seconds'), findsNothing);
+    });
+
+    testWidgets('the stage waiting for consent asks from its own button', (
+      tester,
+    ) async {
+      for (final phase in <TryOnPhotoPhase>[
+        TryOnPhotoPhase.consentNeeded,
+        TryOnPhotoPhase.declined,
+      ]) {
+        var asked = 0;
+        await pumpFitScreen(
+          tester,
+          Scaffold(
+            body: TryOnPhotoStage(
+              phase: phase,
+              imageUrl: null,
+              semanticLabel: 'You',
+              onTryAgain: () {},
+              onAllowPhoto: () => asked++,
+            ),
+          ),
+          brightness: Brightness.light,
+          platform: TargetPlatform.iOS,
+        );
+        expect(find.text('Rendering…'), findsNothing, reason: phase.name);
+        await tester.tap(find.text('Use My Photo'));
+        expect(asked, 1, reason: phase.name);
+      }
+    });
+
     testWidgets('the one-time sheet, Allow makes the picture', (tester) async {
       final repo = TryOnRepositoryFake()..photoConsentRequired = true;
       await _pump(tester, repo);
@@ -295,6 +333,31 @@ void main() {
       expect(find.text('Photo'), findsNothing);
       expect(find.byType(TryOnBodyStage), findsOneWidget);
     });
+  });
+
+  group('the note under the picture (N221)', () {
+    for (final scale in <double>[1, 1.3, 2]) {
+      testWidgets('shows whole on an iPhone at text size $scale', (
+        tester,
+      ) async {
+        tester.view.padding = const FakeViewPadding(top: 62, bottom: 34);
+        addTearDown(tester.view.resetPadding);
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearAllTestValues);
+        await _pump(tester, TryOnRepositoryFake(), size: const Size(402, 874));
+        expect(tester.takeException(), isNull);
+        final note = tester.getRect(find.textContaining('judge the fit'));
+        // The scroll view ends at the home indicator's inset.
+        expect(note.bottom, lessThanOrEqualTo(874 - 34));
+        final picture = tester.getRect(
+          find.descendant(
+            of: find.byType(TryOnPhotoStage),
+            matching: find.byType(AspectRatio),
+          ),
+        );
+        expect(picture.width / picture.height, closeTo(2 / 3, 0.01));
+      });
+    }
   });
 
   group('states', () {

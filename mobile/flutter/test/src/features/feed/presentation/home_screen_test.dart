@@ -7,12 +7,15 @@ import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/feed/data/feed_repository.dart';
 import 'package:apparule/src/features/feed/domain/feed_item.dart';
 import 'package:apparule/src/features/feed/presentation/curated_feed_view_model.dart';
+import 'package:apparule/src/features/profile/presentation/notifications_view_model.dart'
+    show viewerFollowingSetProvider;
 import 'package:apparule/src/features/stories/data/story_repository_fake.dart';
 import 'package:apparule/src/features/stories/domain/story.dart';
 import 'package:apparule/src/features/stories/presentation/story_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../../../helpers/boot_app.dart';
 
@@ -56,7 +59,11 @@ class _TrayWithAd extends StoryRepositoryFake {
 void main() {
   const frame = Size(393, 852);
 
-  Future<void> boot(WidgetTester tester, {FeedRepository? feed}) async {
+  Future<void> boot(
+    WidgetTester tester, {
+    FeedRepository? feed,
+    Set<String>? following,
+  }) async {
     tester.view.physicalSize = frame;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -67,6 +74,10 @@ void main() {
         initialSession: AuthRepositoryFake.seedSession,
       ),
       feedRepository: feed,
+      overrides: <Override>[
+        if (following != null)
+          viewerFollowingSetProvider.overrideWith((ref) async => following),
+      ],
     );
   }
 
@@ -139,7 +150,7 @@ void main() {
   testWidgets('an empty feed shows the Empty State and Find Designers', (
     tester,
   ) async {
-    await boot(tester, feed: _Feed());
+    await boot(tester, feed: _Feed(), following: const <String>{});
     expect(find.text('Follow designers to fill your feed'), findsOneWidget);
     expect(
       find.text('Follow designers to see their stories here'),
@@ -157,5 +168,16 @@ void main() {
     expect(find.text('Check your connection and try again.'), findsOneWidget);
     expect(find.byType(StateMessage), findsOneWidget);
     expect(find.text('Try Again'), findsOneWidget);
+  });
+
+  testWidgets('an empty Following feed of someone who follows people says '
+      'they have not posted (N224)', (tester) async {
+    await boot(tester, feed: _Feed(), following: const <String>{'kemi.asoebi'});
+    expect(find.text('People you follow haven’t posted yet'), findsOneWidget);
+    expect(
+      find.text('No new stories from people you follow'),
+      findsOneWidget,
+    );
+    expect(find.text('Follow designers to fill your feed'), findsNothing);
   });
 }

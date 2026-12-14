@@ -388,7 +388,8 @@ class _PublicBody extends ConsumerWidget {
     final grid = ProfileTabSliver(
       username: profile.username,
       tab: tab,
-      own: false,
+      // Your own profile opened from a link or a search still speaks to you.
+      own: profile.viewerIsSelf,
       isPrivate: profile.isPrivate,
     );
     // A designer's rating sits under the header: the average, the stars and

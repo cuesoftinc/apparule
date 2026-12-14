@@ -228,13 +228,17 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen> {
     ),
   );
 
-  Widget _photoStage(TryOnState state) => TryOnPhotoStage(
+  /// The picture; on the phone page no taller than leaves its note on the
+  /// first screen ([tryOnPhotoRoom]).
+  Widget _photoStage(TryOnState state, {double? maxHeight}) => TryOnPhotoStage(
+    maxHeight: maxHeight,
     phase: state.photo,
     imageUrl: state.photoUrl,
     semanticLabel: context.l10n.tryOnPhotoAlt,
     onTryAgain: _vm.retryPhoto,
     onChooseLook: () => unawaited(_chooseLook()),
     onAddMeasurements: () => unawaited(_takeMeasurements()),
+    onAllowPhoto: () => unawaited(_askConsent()),
     onImageFailed: _vm.photoImageFailed,
     platform: widget.platform,
   );
@@ -401,7 +405,11 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen> {
               AppSpaceTokens.s20,
               0,
             ),
-            child: _photoStage(state),
+            // Read under the frame, where its viewport height is known.
+            child: Builder(
+              builder: (context) =>
+                  _photoStage(state, maxHeight: tryOnPhotoRoom(context)),
+            ),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),
@@ -949,10 +957,9 @@ class _FitSummary extends StatelessWidget {
             const SizedBox(width: AppSpaceTokens.s12),
           ],
           Expanded(
+            // The whole note at any text size: it wraps, never cut short.
             child: Text(
               look.sizeNote,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
               style: typography.caption.copyWith(color: colors.textSecondary),
             ),
           ),
@@ -1009,7 +1016,7 @@ class _OrderBar extends StatelessWidget {
                     if (look.leadDays > 0)
                       Text(
                         l10n.tryOnReadyIn(look.leadDays),
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: typography.caption.copyWith(
                           color: colors.textSecondary,
@@ -1019,12 +1026,16 @@ class _OrderBar extends StatelessWidget {
                       final int cents,
                       final String currency,
                     ))
-                      Text(
-                        formatMoney(cents, currency: currency),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: typography.heading.copyWith(
-                          color: colors.textPrimary,
+                      // A price is never cut: past its room it scales down.
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(
+                          formatMoney(cents, currency: currency),
+                          maxLines: 1,
+                          style: typography.heading.copyWith(
+                            color: colors.textPrimary,
+                          ),
                         ),
                       ),
                   ],
@@ -1086,9 +1097,9 @@ class _FabricAndColour extends StatelessWidget {
           width: _labelWidth,
           child: Padding(
             padding: const EdgeInsets.only(top: _labelInset),
+            // Wraps under a large text size rather than being cut off.
             child: Text(
               label,
-              maxLines: 1,
               style: typography.bodyStrong.copyWith(color: colors.textPrimary),
             ),
           ),
@@ -1220,14 +1231,17 @@ class _TryOnBones extends StatelessWidget {
           padding: EdgeInsets.only(top: AppSpaceTokens.s12),
           child: Center(child: _TabsBone()),
         ),
-        const Padding(
-          padding: EdgeInsets.fromLTRB(
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
             AppSpaceTokens.s20,
             AppSpaceTokens.s12,
             AppSpaceTokens.s20,
             0,
           ),
-          child: TryOnPhotoBones(),
+          child: Builder(
+            builder: (context) =>
+                TryOnPhotoBones(maxHeight: tryOnPhotoRoom(context)),
+          ),
         ),
         const Padding(
           padding: EdgeInsets.symmetric(horizontal: AppSpaceTokens.s20),

@@ -30,10 +30,14 @@ class DesignerRow extends ConsumerWidget {
       designer.avatarUrl,
       width: ImageWidth.avatar,
     );
+    // The iPad lays the rows out as cards in columns: the name and the
+    // caption take two lines there, so a studio name is not cut short.
+    final lines = context.windowClass.isCompact ? 1 : 2;
     return PersonRow(
       name: designer.displayName,
       meta: designer.locality,
-      metaLines: context.windowClass.isCompact ? 1 : 2,
+      nameLines: lines,
+      metaLines: lines,
       image: image,
       verified: designer.verified,
       following: follows,

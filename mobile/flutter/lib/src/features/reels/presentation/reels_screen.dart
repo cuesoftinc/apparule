@@ -39,6 +39,8 @@ import 'package:apparule/src/features/feed/presentation/social_sheets.dart';
 import 'package:apparule/src/features/measurements/presentation/create_chooser.dart';
 import 'package:apparule/src/features/messaging/domain/conversation.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
+import 'package:apparule/src/features/profile/presentation/follow_list_view_model.dart'
+    show viewerFollowsAnyoneProvider;
 import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
 import 'package:apparule/src/features/reels/presentation/reel_comments_sheet.dart';
@@ -410,6 +412,10 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
   @override
   Widget build(BuildContext context) {
     ref.watch(feedSoundProvider);
+    // Read with the Following list, so its empty state knows its words.
+    final follows = _tab == ReelsTab.following
+        ? ref.watch(viewerFollowsAnyoneProvider)
+        : null;
     final dark = AppTheme.dark();
     final ground = context.windowClass.hasRail
         ? context.appColors.bgImmersive
@@ -460,7 +466,10 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
       children: <Widget>[
         switch (feed) {
           AsyncValue(:final value?) when value.isEmpty => onDark(
-            Builder(builder: (context) => _stateOf(context, empty: true)),
+            Builder(
+              builder: (context) =>
+                  _stateOf(context, empty: true, follows: follows),
+            ),
           ),
           AsyncValue(:final value?) => _pager(
             context,
@@ -751,7 +760,14 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     );
   }
 
-  Widget _stateOf(BuildContext context, {required bool empty}) {
+  /// The empty, or failed, list. An empty Following list says why: the
+  /// people followed have posted no Reels ([follows] true), or no one is
+  /// followed yet (false); null, not yet known, says only that none are here.
+  Widget _stateOf(
+    BuildContext context, {
+    required bool empty,
+    bool? follows,
+  }) {
     final l10n = context.l10n;
     final ios = AppPlatform.resolve(context).isIos;
     // The iPad card centres the state in all its room (C84); the phone
@@ -766,8 +782,14 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
                   ? StateMessage(
                       kind: StateMessageKind.empty,
                       icon: AppIcons.video,
-                      title: l10n.reelsEmptyTitle,
-                      body: l10n.reelsEmptyBody,
+                      title: switch (follows) {
+                        true => l10n.reelsFollowingQuietTitle,
+                        false => l10n.reelsEmptyTitle,
+                        null => l10n.reelsForYouEmptyTitle,
+                      },
+                      body: follows ?? false
+                          ? l10n.reelsFollowingQuietBody
+                          : l10n.reelsEmptyBody,
                       actionLabel: l10n.reelsFindDesigners,
                       onAction: () => const ExploreRoute().go(context),
                     )

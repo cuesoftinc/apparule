@@ -177,7 +177,10 @@ void main() {
   });
 
   test('the consent is the one answer Try On reads', () async {
-    expect(await PortraitRepositoryApi(dio).photoConsent(), isTrue);
+    expect(
+      await PortraitRepositoryApi(dio).photoConsent(),
+      PhotoConsent.allowed,
+    );
     await PortraitRepositoryApi(dio).setPhotoConsent(allowed: false);
     final put = adapter.requests.last;
     expect(put.options.path, '/api/v1/me/try-on-consent');
