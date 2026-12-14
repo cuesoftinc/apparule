@@ -279,6 +279,11 @@ class ReelsStore {
     this.comments = seedComments();
   }
 
+  /** GET /posts/{id} of a Reel: the Reel's own shape, as the API answers it. */
+  reel(id: string): Reel {
+    return this.project(this.get(id));
+  }
+
   /** One designer's Reels, newest first, whether or not the feeds list them. */
   profileReels(username: string): Reel[] {
     return [...this.reels.values()]
