@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/auth"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
@@ -1121,4 +1122,54 @@ func TestClientConsentRecreatedEntryAfterAnAgreementNeedsANewOne(t *testing.T) {
 	}
 	e.clock.advance(3 * time.Minute)
 	e.askConsent(t, ada, again)
+}
+
+// The book reads each entry's inherited answer in the same few queries however many entries there are: no query per client.
+func TestClientListInheritedConsentCostsTheSameQueriesForOneEntryOrMany(t *testing.T) {
+	e := srSetup(t)
+	ada := e.cbDesigner(t, "ada")
+	made := 0
+	remake := func(n int) {
+		for i := 0; i < n; i++ {
+			made++
+			contact := fmt.Sprintf("remade%d@client.example.com", made)
+			id := e.consentClient(t, ada, contact)
+			e.answer(t, e.askConsent(t, ada, id), "decline")
+			e.call(t, ada, "DELETE", "/api/v1/designer/clients/"+id, nil)
+			e.consentClient(t, ada, contact)
+			e.clock.advance(3 * time.Minute)
+		}
+	}
+	cfg := e.s.DB.Pool.Config()
+	count := &trips{}
+	cfg.ConnConfig.Tracer = count
+	pool, err := pgxpool.NewWithConfig(context.Background(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	list := func(want int) int64 {
+		t.Helper()
+		e.call(t, ada, "GET", "/api/v1/designer/clients", nil) // the first call prepares its statements
+		count.n.Store(0)
+		r := e.call(t, ada, "GET", "/api/v1/designer/clients", nil)
+		inherited := 0
+		for _, it := range r.json(t)["items"].([]any) {
+			if c, _ := it.(map[string]any)["consent"].(map[string]any); c != nil && c["inherited"] == true {
+				inherited++
+			}
+		}
+		if inherited != want {
+			t.Fatalf("the book lists %d inherited entries, want %d: %s", inherited, want, r.Raw)
+		}
+		return count.n.Load()
+	}
+	e.s.DB = &repository.DB{Pool: pool}
+	remake(1)
+	one := list(1)
+	remake(5)
+	many := list(6)
+	if one != many {
+		t.Fatalf("the book made %d round trips with one inherited entry and %d with six", one, many)
+	}
 }

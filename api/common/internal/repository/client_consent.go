@@ -57,11 +57,14 @@ const clientConsentCols = `k.id, k.customer_id, k.designer_account_id, k.channel
 const clientConsentFrom = ` FROM client_consent k JOIN customer c ON c.id = k.customer_id JOIN account d ON d.id = k.designer_account_id
 	LEFT JOIN designer_profile p ON p.account_id = d.id`
 
-func scanClientConsent(r pgx.Row) (*ClientConsentRow, error) {
+func scanClientConsent(r pgx.Row) (*ClientConsentRow, error) { return scanClientConsentFrom(r) }
+
+// scanClientConsentFrom scans a consent row, after the columns in lead.
+func scanClientConsentFrom(r pgx.Row, lead ...any) (*ClientConsentRow, error) {
 	var c ClientConsentRow
 	var customer *string // null once its entry was deleted
-	err := r.Scan(&c.ID, &customer, &c.DesignerID, &c.Channel, &c.RecipientHash, &c.CopyHash, &c.Measures, &c.CreatedAt, &c.ExpiresAt, &c.SentAt, &c.OpenedAt,
-		&c.Decision, &c.DecidedAt, &c.TextVersion, &c.AgeBand, &c.AnsweredBy, &c.RevokedAt, &c.SupersededAt, &c.SuspendedAt, &c.SuspensionOutcome, &c.SuspensionResolvedAt, &c.ClientName, &c.ClientContact, &c.DesignerUser, &c.DesignerName)
+	err := r.Scan(append(lead, &c.ID, &customer, &c.DesignerID, &c.Channel, &c.RecipientHash, &c.CopyHash, &c.Measures, &c.CreatedAt, &c.ExpiresAt, &c.SentAt, &c.OpenedAt,
+		&c.Decision, &c.DecidedAt, &c.TextVersion, &c.AgeBand, &c.AnsweredBy, &c.RevokedAt, &c.SupersededAt, &c.SuspendedAt, &c.SuspensionOutcome, &c.SuspensionResolvedAt, &c.ClientName, &c.ClientContact, &c.DesignerUser, &c.DesignerName)...)
 	if err != nil {
 		return nil, translate(err)
 	}
@@ -339,6 +342,58 @@ func ClientContact(ctx context.Context, tx pgx.Tx, customerID string) (string, e
 	var c string
 	err := tx.QueryRow(ctx, `SELECT coalesce(contact, '') FROM customer WHERE id = $1`, customerID).Scan(&c)
 	return c, translate(err)
+}
+
+// ClientContacts is the contact of each entry, "" for an entry with none, in one query.
+func ClientContacts(ctx context.Context, tx pgx.Tx, ids []string) (map[string]string, error) {
+	rows, err := tx.Query(ctx, `SELECT id::text, coalesce(contact, '') FROM customer WHERE id = ANY($1::uuid[])`, ids)
+	if err != nil {
+		return nil, translate(err)
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var id, contact string
+		if err := rows.Scan(&id, &contact); err != nil {
+			return nil, translate(err)
+		}
+		out[id] = contact
+	}
+	return out, translate(rows.Err())
+}
+
+// LatestConsentsToRecipients is LatestConsentToRecipient for many entries in one query: hashes maps an entry to the
+// hash of its contact, and the result maps an entry to the newest sent ask to that contact made for another entry.
+func LatestConsentsToRecipients(ctx context.Context, tx pgx.Tx, hashes map[string]string) (map[string]*ClientConsentRow, error) {
+	out := map[string]*ClientConsentRow{}
+	if len(hashes) == 0 {
+		return out, nil
+	}
+	ids, hs := make([]string, 0, len(hashes)), make([]string, 0, len(hashes))
+	for id, h := range hashes {
+		ids, hs = append(ids, id), append(hs, h)
+	}
+	rows, err := tx.Query(ctx, `SELECT DISTINCT ON (t.cid) t.cid::text, `+strings.Replace(clientConsentCols, "c.display_name,", "coalesce(c.display_name, ''),", 1)+`
+		FROM unnest($1::uuid[], $2::text[]) AS t(cid, h)
+		JOIN customer e ON e.id = t.cid
+		JOIN client_consent k ON k.recipient_hash = t.h AND k.workspace_id = e.workspace_id
+		LEFT JOIN customer c ON c.id = k.customer_id JOIN account d ON d.id = k.designer_account_id
+		LEFT JOIN designer_profile p ON p.account_id = d.id
+		WHERE k.customer_id IS DISTINCT FROM t.cid AND k.sent_at IS NOT NULL AND (k.decision IS NULL OR k.decision IN ('granted', 'declined'))
+		ORDER BY t.cid, k.created_at DESC, k.id DESC`, ids, hs)
+	if err != nil {
+		return nil, translate(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var cid string
+		r, err := scanClientConsentFrom(rows, &cid)
+		if err != nil {
+			return nil, err
+		}
+		out[cid] = r
+	}
+	return out, translate(rows.Err())
 }
 
 // LatestConsentToRecipient is the newest sent ask, in the entry's workspace, to a recipient, made for another entry or for

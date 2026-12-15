@@ -190,23 +190,49 @@ func (s *Services) attachConsents(ctx context.Context, tx pgx.Tx, ids []string, 
 		set(id, s.clientConsentModel(r, now))
 	}
 	// An entry nobody asked yet takes the answer given for its contact in the workspace (a deleted and re-made client).
+	var bare []string
 	for _, id := range ids {
-		if _, ok := latest[id]; ok {
-			continue
+		if _, ok := latest[id]; !ok {
+			bare = append(bare, id)
 		}
-		row, err := s.inheritedConsentRow(ctx, tx, id)
-		if err != nil {
-			return err
-		}
-		if row == nil {
-			continue
-		}
+	}
+	inherited, err := s.inheritedConsentRows(ctx, tx, bare)
+	if err != nil {
+		return err
+	}
+	for id, row := range inherited {
 		c := s.clientConsentModel(row, now)
 		c.State, c.Inherited = inheritedState(row, now), true
 		c.AskAgainAfter = coolingOffEnd(row, c.State, now)
 		set(id, c)
 	}
 	return nil
+}
+
+// inheritedConsentRows is inheritedConsentRow for a page of entries in two queries, however many there are.
+func (s *Services) inheritedConsentRows(ctx context.Context, tx pgx.Tx, ids []string) (map[string]*repository.ClientConsentRow, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	contacts, err := repository.ClientContacts(ctx, tx, ids)
+	if err != nil {
+		return nil, err
+	}
+	hashes := map[string]string{}
+	for id, contact := range contacts {
+		if contact == "" {
+			continue
+		}
+		if _, to, err := copyRecipient(contact, ""); err == nil {
+			hashes[id] = s.consentHash(to)
+		}
+	}
+	var rows map[string]*repository.ClientConsentRow
+	err = repository.Bypass(ctx, tx, func() (err error) {
+		rows, err = repository.LatestConsentsToRecipients(ctx, tx, hashes)
+		return err
+	})
+	return rows, err
 }
 
 // clientConsentState is the state of the client's latest ask, "" when it was never asked.
