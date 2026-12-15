@@ -333,19 +333,11 @@ func (s *Services) FitTryOn(ctx context.Context, p *Principal, postID string) (*
 		if garment == nil || garment.Status != "ready" || garment.GLBKey == nil {
 			return newErr(http.StatusNotFound, "garment_not_ready", "This look has no 3D garment yet")
 		}
-		sessionID, err := repository.LatestCompleteSession(ctx, tx, p.SelfCustomerID)
-		if errors.Is(err, repository.ErrNotFound) {
-			return noMeasurements()
-		}
+		session, girths, err := bodySession(ctx, tx, p.SelfCustomerID, true)
 		if err != nil {
 			return err
 		}
-		session, err := repository.GetSession(ctx, tx, sessionID)
-		if err != nil {
-			return err
-		}
-		girths, ok := bodyGirthsOf(session)
-		if !ok || len(girths) != 3 {
+		if session == nil {
 			return noMeasurements()
 		}
 		measures["height"] = math.Round(*session.InputHeightCM*10) / 10

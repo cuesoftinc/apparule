@@ -74,7 +74,8 @@ func (s *Services) BodyModel(ctx context.Context, p *Principal) (*model.BodyMode
 		return nil, err
 	}
 	var (
-		sessions []*repository.SessionRow
+		sess     *repository.SessionRow
+		girths   map[string]float64
 		template *string
 		row      repository.BodyLookRow
 		build    *repository.BodyBuildRow
@@ -87,17 +88,13 @@ func (s *Services) BodyModel(ctx context.Context, p *Principal) (*model.BodyMode
 		if build, err = repository.GetBodyBuild(ctx, tx, p.SelfCustomerID); err != nil {
 			return err
 		}
-		sessions, err = repository.ListSessions(ctx, tx, p.SelfCustomerID, 0, bodyScan)
+		sess, girths, err = bodySession(ctx, tx, p.SelfCustomerID, false)
 		return err
 	})
 	if err != nil {
 		return nil, err
 	}
-	for _, sess := range sessions {
-		girths, ok := bodyGirthsOf(sess)
-		if !ok {
-			continue
-		}
+	if sess != nil {
 		sex := bodySexOf(row.Choice, template, sess.Template)
 		look := bodyLookOf(sex, row)
 		height := math.Round(*sess.InputHeightCM*10) / 10
@@ -120,6 +117,23 @@ func (s *Services) BodyModel(ctx context.Context, p *Principal) (*model.BodyMode
 	}
 	sex := bodySexOf(row.Choice, template, nil)
 	return &model.BodyModel{Status: "no_measurements", Sex: sex, Look: bodyLookOf(sex, row)}, nil
+}
+
+// bodySession is the caller's newest session (of the last bodyScan) whose measures
+// make a body: a height and the waist with one more girth, or bust, waist and hip
+// when full. A newer partial session never hides an older whole one, so Measure's
+// body and Try On's fit read the same session; nil when there is none.
+func bodySession(ctx context.Context, tx pgx.Tx, customerID string, full bool) (*repository.SessionRow, map[string]float64, error) {
+	sessions, err := repository.ListSessions(ctx, tx, customerID, 0, bodyScan)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, sess := range sessions {
+		if girths, ok := bodyGirthsOf(sess); ok && (!full || len(girths) == 3) {
+			return sess, girths, nil
+		}
+	}
+	return nil, nil, nil
 }
 
 func bodyGirthsOf(row *repository.SessionRow) (map[string]float64, bool) {
