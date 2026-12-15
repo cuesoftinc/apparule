@@ -4,9 +4,10 @@
 // Each virtual user is one signed-in customer and loops over three journeys:
 //   feed     GET /feed (for_you), then up to FEED_PAGES more pages by cursor
 //   capture  POST /me/sessions, POST the two photos to the upload gateway with the ticket, poll the session to a result
-//   pay      POST /posts/{POST_ID}/requests, the designer quotes it, and only with PAY_CHECKOUT=1 the customer POST /requests/{id}/pay.
-//            /pay calls the payment provider, so PAY_CHECKOUT=1 is for a provider in test mode (a Paystack sk_test_ key) and the
-//            runner sets it only after checking that key's prefix; the checkout is never opened, so no card is ever charged
+//   pay      POST /posts/{POST_ID}/requests, then the designer quotes it: the order and quote writes that precede a checkout.
+//            It stops there on purpose: /pay needs a shipping rate chosen first, and staging's carrier is live (SHIPPING_CARRIER
+//            terminal), so quoting one calls a real carrier; after that /pay calls Paystack. Add the leg once staging runs
+//            SHIPPING_CARRIER=fake with a Paystack sk_test_ key, which is the only case where it is safe to call
 //
 // It never signs in and never mints a session. TOKENS_FILE is a JSON array of bearer tokens of test accounts made on
 // staging (at least VUS of them; a token is reused when there are fewer); DESIGNER_TOKEN is the token of the designer who
@@ -33,7 +34,6 @@ const THINK = Number(__ENV.THINK_SECONDS || 1);
 const SUBJECT = "../api/segmentation/tests/fixtures/benchmark/subject_001_women/";
 const FRONT = open(__ENV.FRONT || SUBJECT + "front.jpg", "b");
 const SIDE = open(__ENV.SIDE || SUBJECT + "side.jpg", "b");
-const PAY_CHECKOUT = __ENV.PAY_CHECKOUT === "1";
 const POST_CURRENCY = __ENV.POST_CURRENCY || "NGN";
 const TOKENS = JSON.parse(open(__ENV.TOKENS_FILE || "tokens.json"));
 
@@ -44,12 +44,21 @@ const captureWhole = new Trend("capture_whole_ms", true);
 const rateLimited = new Counter("rate_limited_429");
 const captureEnded = new Counter("capture_ended");
 const journeyDone = new Counter("journey_done");
+// How every photo upload answered (202 is accepted; the rest say what refused it: 429 rate limit, 503 busy gate or queue, other).
+const uploadAnswers = { 202: new Counter("upload_202"), 429: new Counter("upload_429"), 503: new Counter("upload_503"), other: new Counter("upload_other") };
 
 export const options = {
   scenarios: {
     customers: { executor: "constant-vus", vus: VUS, duration: DURATION },
   },
   thresholds: {
+    // Never failing bounds: they make k6 report each route's own latency in the summary.
+    ...Object.fromEntries(
+      ["GET /feed", "POST /me/sessions", "POST /uploads", "GET /sessions/{id}", "DELETE /sessions/{id}", "POST /posts/{id}/requests", "POST /requests/{id}/quote"].map((name) => [
+        `http_req_duration{name:${name}}`,
+        ["max>=0"],
+      ]),
+    ),
     // A threshold that fails the run marks what sizing must cover; the sizes are read from the runbook table, not from here.
     http_req_failed: ["rate<0.05"],
     http_req_duration: ["p(95)<2000"],
@@ -108,10 +117,13 @@ function capture(token) {
       http.post(
         `${API}/api/v1/me/sessions`,
         JSON.stringify({ method: "capture", input_height_cm: 170 }),
-        authed(token, {
-          "content-type": "application/json",
-          "idempotency-key": key(),
-        }),
+        Object.assign(
+          authed(token, {
+            "content-type": "application/json",
+            "idempotency-key": key(),
+          }),
+          { tags: { name: "POST /me/sessions" } },
+        ),
       ),
       "capture",
     );
@@ -132,6 +144,7 @@ function capture(token) {
       ),
       "capture",
     );
+    (uploadAnswers[sent.status] || uploadAnswers.other).add(1);
     if (!check(sent, { "photos accepted 202": (r) => r.status === 202 }))
       return;
     const t0 = Date.now();
@@ -234,18 +247,6 @@ function pay(token) {
       "pay",
     );
     if (!check(quoted, { quoted: (r) => r.status === 200 })) return;
-    if (!PAY_CHECKOUT) return;
-    const paid = note429(
-      http.post(
-        `${API}/api/v1/requests/${id}/pay`,
-        null,
-        Object.assign(authed(token, { "idempotency-key": key() }), {
-          tags: { name: "POST /requests/{id}/pay" },
-        }),
-      ),
-      "pay",
-    );
-    check(paid, { "pay answers a checkout": (r) => r.status === 200 });
   });
 }
 

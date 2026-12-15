@@ -16,18 +16,13 @@ mkdir -p "$out"; chmod 700 "$out"
 cleanup() { kill "${sampler:-0}" 2>/dev/null || true; rm -f "$out/tokens.json" "$out/designer.json"; node loadtest/accounts.mjs down | tee "$out/teardown.txt"; }
 trap cleanup EXIT
 
-# /pay calls the payment provider. It runs only against a provider in test mode, read from the key's prefix without printing the key.
-pay=0
-case "${PAYSTACK_SECRET_KEY:-}" in sk_test_*) pay=1 ;; esac
-[ "$pay" = 1 ] || echo "loadtest: PAYSTACK_SECRET_KEY on staging is not a Paystack test key: the pay leg stops at the quote and never calls /pay"
-
 node loadtest/accounts.mjs up "$VUS" "$out"
 sample() { while :; do echo "$(date -u +%H:%M:%S) $(printf "SELECT count(*), count(*) FILTER (WHERE state = 'active') FROM pg_stat_activity WHERE datname = current_database();" | $LOADTEST_SQL | tr -d ' ' | sed -n 2p)"; sleep 10; done; }
 sample > "$out/db-connections.txt" 2>/dev/null & sampler=$!
 start=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 k6 run --summary-export "$out/summary.json" \
   -e API="$API" -e UPLOADS="$UPLOADS" -e TOKENS_FILE="$out/tokens.json" -e DESIGNER_TOKEN="$(jq -r .token "$out/designer.json")" -e POST_ID="$(jq -r .post_id "$out/designer.json")" \
-  -e VUS="$VUS" -e DURATION="$DURATION" -e JOURNEYS="$JOURNEYS" -e PAY_CHECKOUT="$pay" loadtest/capture-feed-pay.js | tee "$out/k6.txt" || true
+  -e VUS="$VUS" -e DURATION="$DURATION" -e JOURNEYS="$JOURNEYS" loadtest/capture-feed-pay.js | tee "$out/k6.txt" || true
 end=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 sleep 70
 { echo "window $start $end"; loadtest/instances.sh "$start" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"; } | tee "$out/instances.txt"
