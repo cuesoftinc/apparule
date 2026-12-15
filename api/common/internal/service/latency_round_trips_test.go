@@ -3,6 +3,7 @@ package service_test
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -170,6 +171,23 @@ func TestLiveReaperWithNoStreamOpenIsOneRoundTrip(t *testing.T) {
 		}
 	}
 	count.want(t, "live_reaper with no stream open", 1)
+
+	// A stream scheduled for tomorrow has nothing to reap yet; one due within the half hour opens its channel.
+	e.designer(t, "host")
+	e.exec(t, `INSERT INTO live_stream (host_id, title, scheduled_at, status) SELECT id, 'Tomorrow', $1, 'scheduled' FROM designer_profile`,
+		e.clock.now().Add(24*time.Hour))
+	count.n.Store(0)
+	if err := e.s.LiveReaper(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	count.want(t, "live_reaper with a stream scheduled for tomorrow", 1)
+	e.exec(t, `UPDATE live_stream SET scheduled_at = $1`, e.clock.now().Add(20*time.Minute))
+	if err := e.s.LiveReaper(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if count.n.Swap(0) <= 1 {
+		t.Error("live_reaper skipped a stream whose channel is due")
+	}
 }
 
 // GET /explore was a transaction of nine trips: the ranking, then the snapshot and the page's posts in one more.

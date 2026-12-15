@@ -1353,7 +1353,7 @@ func (s *Services) LiveReaper(ctx context.Context) error {
 	if err := s.DB.SystemPipeline(ctx, func(pl *repository.Pipeline) error {
 		return pl.Send(ctx, func(b *pgx.Batch) {
 			repository.QueueLivePurgeComments(b, liveCommentKeep, 5000)
-			repository.QueueLiveAnyOpen(b, &open)
+			repository.QueueLiveAnyOpen(b, &open, now)
 		})
 	}); err != nil {
 		errs = append(errs, fmt.Errorf("purge comments: %w", err))
