@@ -960,8 +960,13 @@ jobs:
           path: web/playwright-report
           retention-days: 7
 
-      # Lighthouse mobile on the home page of the build above (TEST_MODE): the median of three runs must score 90 or more for
-      # accessibility (web/lighthouserc.json); performance is recorded, not gated (a shared runner's timings swing 0.5 to 0.8); the scores go to the run summary and the reports to the lighthouse-reports artifact.
+      # Lighthouse mobile on the home page of the build above (TEST_MODE), three runs, every gate on the median run
+      # (web/lighthouserc.json): accessibility 90 or more; performance 75 or more; first contentful paint 2 s or less; layout shift 0.1 or
+      # less. The roadmap's performance target is 90, and a shared runner cannot hold it: the median of the last five green runs was
+      # 0.81, 0.82, 0.81, 0.82, 0.79 (single runs 0.59 to 0.82, a cold first run and total blocking time are the noise; largest contentful
+      # paint sits near 4.8 s). So the performance gate is a regression floor with a margin of 0.03 under the lowest median seen, not the
+      # target, and first contentful paint (1.36 to 1.47 s) and layout shift (0 to 0.004) are gated because they do not move between
+      # runs. Raise the floor as the score rises; 90 stays the target. The scores go to the run summary, the reports to the lighthouse-reports artifact.
       - name: Serve the TEST_MODE build for Lighthouse
         run: |
           npm run start -- -p 3100 --hostname 127.0.0.1 > "${RUNNER_TEMP}/lighthouse-server.log" 2>&1 &
@@ -974,7 +979,7 @@ jobs:
           echo "::error::the TEST_MODE build did not answer on port 3100"
           exit 1
 
-      - name: Lighthouse mobile (accessibility of 90 or more)
+      - name: Lighthouse mobile (accessibility, performance floor, paint and layout gates)
         id: lighthouse
         uses: treosh/lighthouse-ci-action@v13
         with:
@@ -990,9 +995,9 @@ jobs:
           {
             echo "### Lighthouse mobile, home page (TEST_MODE)"
             echo
-            echo "| Category | Score (median run) | Floor |"
+            echo "| Category | Score (median run) | Gate (median of three) |"
             echo "| --- | --- | --- |"
-            jq -r '.[] | select(.isRepresentativeRun) | .summary | "| Performance | \(.performance * 100 | round) | 90 |\n| Accessibility | \(.accessibility * 100 | round) | 90 |\n| Best practices | \(.["best-practices"] * 100 | round) | |\n| SEO | \(.seo * 100 | round) | |"' <<<"$MANIFEST"
+            jq -r '.[] | select(.isRepresentativeRun) | .summary | "| Performance | \(.performance * 100 | round) | 75 (target 90) |\n| Accessibility | \(.accessibility * 100 | round) | 90 |\n| Best practices | \(.["best-practices"] * 100 | round) | |\n| SEO | \(.seo * 100 | round) | |"' <<<"$MANIFEST"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Stop the Lighthouse server
