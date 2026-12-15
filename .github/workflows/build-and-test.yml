@@ -33,6 +33,7 @@ jobs:
       moderation: ${{ steps.scope.outputs.moderation }}
       commerce: ${{ steps.scope.outputs.commerce }}
       media: ${{ steps.scope.outputs.media }}
+      tryon: ${{ steps.scope.outputs.tryon }}
       web: ${{ steps.scope.outputs.web }}
       web_e2e: ${{ steps.scope.outputs.web_e2e }}
       compose_journey: ${{ steps.scope.outputs.compose_journey }}
@@ -107,6 +108,12 @@ jobs:
               - *workflow
               - *contract
               - 'api/media/**'
+            # The render test reads the Go service that sends the try-on render request.
+            tryon:
+              - *workflow
+              - *contract
+              - 'api/tryon/**'
+              - 'api/common/internal/service/try_on_render.go'
             # The unit tests read the Go services, the upload gate, the mobile strings, assets and landing clip recorder, and the compose and topic files.
             web:
               - *workflow
@@ -186,7 +193,7 @@ jobs:
             echo "::notice::Changed-file count is '$CHANGED_FILES'; running every job"
             all=true
           fi
-          for name in common uploads realtime segmentation body3d moderation commerce media web web_e2e compose_journey mobile terraform never_log audit_go audit_python audit_node helm; do
+          for name in common uploads realtime segmentation body3d moderation commerce media tryon web web_e2e compose_journey mobile terraform never_log audit_go audit_python audit_node helm; do
             if [ "$all" = true ] && ! { [ "$EVENT" = push ] && [ "$name" = web_e2e ]; }; then
               value=true
             else
@@ -307,6 +314,12 @@ jobs:
 
       - name: Test production release scripts
         run: make test-production-release-scripts
+
+      - name: Check every api service has a job that runs its tests
+        run: make check-api-test-jobs
+
+      - name: Test the api test-job check
+        run: make test-check-api-test-jobs
 
   credential-scripts:
     name: scripts · no secret in a command's arguments
@@ -796,6 +809,37 @@ jobs:
       - name: Tests (ffmpeg makes real ladders; validate against api/common/contract)
         run: pytest
 
+  tryon:
+    name: api/tryon · lint + test
+    needs: changes
+    if: needs.changes.outputs.tryon == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api/tryon
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: api/tryon/requirements*.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements-worker.txt -r requirements-dev.txt
+
+      - name: Lint
+        run: ruff check .
+
+      - name: Format check
+        run: ruff format --check .
+
+      - name: Tests (numpy mannequin, no Anny, no assets; validate against api/common/contract)
+        run: pytest
+
   web:
     name: web · lint + typecheck + unit
     needs: changes
@@ -1253,7 +1297,7 @@ jobs:
   # The one required check: every job above passed or was skipped for want of a change.
   ci-done:
     name: CI done
-    needs: [changes, image-plan, images, release-identity, credential-scripts, public-host, never-log, audit-go, audit-python, audit-node, common, uploads, realtime, uploads-video-sandbox, segmentation, body3d, moderation, moderation-decode-memory, commerce, media, web, web-e2e, compose-journey, web-e2e-open-source, mobile, mobile-ios, terraform, helm, web-e2e-glyph]
+    needs: [changes, image-plan, images, release-identity, credential-scripts, public-host, never-log, audit-go, audit-python, audit-node, common, uploads, realtime, uploads-video-sandbox, segmentation, body3d, moderation, moderation-decode-memory, commerce, media, tryon, web, web-e2e, compose-journey, web-e2e-open-source, mobile, mobile-ios, terraform, helm, web-e2e-glyph]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
