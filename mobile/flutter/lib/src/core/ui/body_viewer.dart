@@ -91,6 +91,13 @@ const String kBodyViewerHdriUrl =
 /// it: grey top 154 against 165, thigh skin 126,71,46 against 141,96,70).
 const double kBodyViewerExposure = 2.6;
 const double kBodyViewerShadow = 0.4;
+const double kBodyViewerShadowSoftness = 1;
+
+/// The one lighting of every 3D body on the phone: the Measure body and the
+/// Try On body are drawn by [buildBodyModelViewer], so the same person looks
+/// the same in both. A test fails the build if a second model-viewer or its
+/// own exposure or shadow appears anywhere else.
+const String kBodyViewerToneMapping = 'aces';
 
 /// What the platform surface needs to draw one body view.
 class BodyViewerSurfaceSpec {
@@ -123,26 +130,26 @@ class BodyViewerSurfaceSpec {
 
 /// The seam between [BodyViewer3D] and the platform web view.
 typedef BodyViewerSurfaceBuilder =
-    Widget Function(BuildContext context, BodyViewerSurfaceSpec spec);
+    Widget Function(
+      BuildContext context,
+      BodyViewerSurfaceSpec spec,
+    );
 
 const String _channel = 'BodyViewer';
 
-// ACES filmic tone mapping, and load, error and hand-moved reports from
-// model-viewer. An
-// HDRI that cannot be fetched (offline) rejects inside model-viewer with a
-// network error or one naming the image and leaves the body unlit; the
-// built-in neutral environment replaces it. Other rejections are left alone.
-final String _viewerJs =
+/// The script every 3D body view runs: ACES filmic tone mapping, load and
+/// error reports to [channel], and [extra] (a surface's own listeners). An
+/// HDRI that cannot be fetched (offline) rejects inside model-viewer with a
+/// network error or one naming the image and leaves the body unlit; the
+/// built-in neutral environment replaces it. Other rejections are left alone.
+@visibleForTesting
+String bodyViewerScript(String channel, {String extra = ''}) =>
     '''
 const viewer = document.querySelector('model-viewer');
-viewer.setAttribute('tone-mapping', 'aces');
-viewer.addEventListener('load', () => $_channel.postMessage('load'));
-${glbErrorReportJs(_channel)}
-viewer.addEventListener('camera-change', (event) => {
-  if (event.detail && event.detail.source === 'user-interaction') {
-    $_channel.postMessage('moved');
-  }
-});
+viewer.setAttribute('tone-mapping', '$kBodyViewerToneMapping');
+viewer.addEventListener('load', () => $channel.postMessage('load'));
+${glbErrorReportJs(channel)}
+$extra
 window.addEventListener('unhandledrejection', (event) => {
   const env = viewer.environmentImage;
   if (!env || env === 'neutral') return;
@@ -150,6 +157,48 @@ window.addEventListener('unhandledrejection', (event) => {
   const text = String((reason && (reason.message || reason.url)) || reason);
   if (text.includes(env) || /failed to fetch|load failed|networkerror/i.test(text)) {
     viewer.environmentImage = 'neutral';
+  }
+});
+''';
+
+/// The one model-viewer of every 3D body: the lighting (HDRI, exposure,
+/// shadow, softness, tone mapping) is fixed here; a surface chooses only its
+/// model, label, camera, channel and listeners.
+Widget buildBodyModelViewer({
+  required String src,
+  required String alt,
+  required String channel,
+  required String cameraOrbit,
+  required void Function(Future<void> Function(String)) onRunJs,
+  required Set<JavascriptChannel> javascriptChannels,
+  String environmentImage = kBodyViewerHdriUrl,
+  String extraJs = '',
+}) => ModelViewer(
+  src: src,
+  alt: alt,
+  environmentImage: environmentImage,
+  disablePan: true,
+  cameraOrbit: cameraOrbit,
+  cameraTarget: 'auto auto auto',
+  fieldOfView: '28deg',
+  minCameraOrbit: 'auto 40deg auto',
+  maxCameraOrbit: 'auto 100deg auto',
+  exposure: kBodyViewerExposure,
+  shadowIntensity: kBodyViewerShadow,
+  shadowSoftness: kBodyViewerShadowSoftness,
+  interactionPrompt: InteractionPrompt.none,
+  debugLogging: false,
+  relatedJs: bodyViewerScript(channel, extra: extraJs),
+  onWebViewCreated: (controller) => onRunJs(controller.runJavaScript),
+  javascriptChannels: javascriptChannels,
+);
+
+// Hand-turn and zoom reports: the Measure body's camera is driven from outside.
+const String _movedJs =
+    '''
+viewer.addEventListener('camera-change', (event) => {
+  if (event.detail && event.detail.source === 'user-interaction') {
+    $_channel.postMessage('moved');
   }
 });
 ''';
@@ -222,23 +271,14 @@ class _ModelViewerSurfaceState extends State<_ModelViewerSurface> {
     return LocalGlb(
       source: spec.modelSource,
       onFailed: spec.onFailed,
-      builder: (context, source) => ModelViewer(
+      builder: (context, source) => buildBodyModelViewer(
         src: source,
         alt: context.l10n.measureBodyModelAlt,
+        channel: _channel,
         environmentImage: spec.environmentImage,
-        disablePan: true,
         cameraOrbit: _orbitFor(spec.angle),
-        cameraTarget: 'auto auto auto',
-        fieldOfView: '28deg',
-        minCameraOrbit: 'auto 40deg auto',
-        maxCameraOrbit: 'auto 100deg auto',
-        exposure: kBodyViewerExposure,
-        shadowIntensity: kBodyViewerShadow,
-        shadowSoftness: 1,
-        interactionPrompt: InteractionPrompt.none,
-        debugLogging: false,
-        relatedJs: _viewerJs,
-        onWebViewCreated: (controller) => _runJs = controller.runJavaScript,
+        extraJs: _movedJs,
+        onRunJs: (run) => _runJs = run,
         javascriptChannels: <JavascriptChannel>{
           JavascriptChannel(
             _channel,

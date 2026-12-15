@@ -1,6 +1,7 @@
 import 'package:apparule/src/core/ui/body_viewer.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:model_viewer_plus/model_viewer_plus.dart';
 
 import '../../../helpers/pump_app.dart';
 
@@ -16,6 +17,35 @@ class _RecordingSurface {
 }
 
 void main() {
+  group('buildBodyModelViewer', () {
+    test('lights every body with the one shared config', () {
+      final widget =
+          buildBodyModelViewer(
+                src: 'file:///body.glb',
+                alt: 'body',
+                channel: 'Any',
+                cameraOrbit: '0deg 84deg auto',
+                onRunJs: (_) {},
+                javascriptChannels: const <JavascriptChannel>{},
+              )
+              as ModelViewer;
+      expect(widget.exposure, kBodyViewerExposure);
+      expect(widget.shadowIntensity, kBodyViewerShadow);
+      expect(widget.shadowSoftness, kBodyViewerShadowSoftness);
+      expect(widget.environmentImage, kBodyViewerHdriUrl);
+      expect(widget.relatedJs, contains("'tone-mapping', 'aces'"));
+    });
+
+    test('the same script lights both viewers, only the channel differs', () {
+      final measure = bodyViewerScript('BodyViewer');
+      final tryOn = bodyViewerScript('TryOnStage');
+      expect(
+        measure.replaceAll('BodyViewer', '_'),
+        tryOn.replaceAll('TryOnStage', '_'),
+      );
+    });
+  });
+
   group('BodyViewer3D', () {
     testWidgets('draws the model at the front angle with the HDRI', (
       tester,

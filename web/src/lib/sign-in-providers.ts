@@ -8,6 +8,8 @@ export interface SignInProviders {
   apple: boolean;
   email: boolean;
   phone: boolean;
+  /** The origin the provider callbacks land on: sign-in has to start there. */
+  callbackOrigin?: string;
 }
 
 /** TEST_MODE has no API: every method shows, as the mock account signs in with each. */
@@ -46,15 +48,30 @@ export const signInProviders = async ({
     });
     if (!response.ok) return UNKNOWN_PROVIDERS;
     const body = (await response.json()) as Partial<
-      Record<keyof SignInProviders, unknown>
+      Record<keyof SignInProviders | "callback_origin", unknown>
     > | null;
+    const callbackOrigin = originOrUndefined(body?.callback_origin);
     return {
       google: body?.google !== false,
       apple: body?.apple === true,
       email: body?.email !== false,
       phone: body?.phone === true,
+      ...(callbackOrigin ? { callbackOrigin } : {}),
     };
   } catch {
     return UNKNOWN_PROVIDERS;
   }
 };
+
+/** The origin of an http(s) address the API named, or nothing. */
+function originOrUndefined(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:"
+      ? url.origin
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
