@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Try On's 3D view drapes top-and-bottom looks again: each release now updates the garment drape step in its own region, where it had been left on an old version.
+
 ## [1.2.18] - 2026-12-15
 
 ## [1.2.17] - 2026-12-15

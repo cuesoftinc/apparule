@@ -209,14 +209,10 @@ jobs:
       - name: Deploy api-tryon
         run: .github/scripts/deploy-if-exists.sh apparule-api-tryon "$TRYON" gcloud run services update apparule-api-tryon --project "$PROJECT" --region "$REGION" --image "$TRYON" --update-env-vars "DD_VERSION=${VERSION},DD_GIT_COMMIT_SHA=${GITHUB_SHA},DD_ENV=production,DD_SERVICE=apparule-api-tryon,DD_TRACE_REMOVE_INTEGRATION_SERVICE_NAMES_ENABLED=true" --quiet
 
-      # The tryon image is also the image of the two Cloud Run jobs the worker starts; each is rolled to the same digest once the stack declares it.
+      # The tryon image is also the image of the Cloud Run jobs the worker starts. Each is rolled to the same digest in the project and region the
+      # worker starts it in (the drape job is on the L4 in europe-west4) and read back; a job the worker names that does not take it fails the release.
       - name: Deploy api-tryon jobs
-        env:
-          DEPLOY_KIND: jobs
-        run: |
-          for job in apparule-tryon-drape apparule-tryon-body; do
-            .github/scripts/deploy-if-exists.sh "$job" "$TRYON" gcloud run jobs update "$job" --project "$PROJECT" --region "$REGION" --image "$TRYON" --update-env-vars "DD_VERSION=${VERSION},DD_GIT_COMMIT_SHA=${GITHUB_SHA},DD_ENV=production,DD_SERVICE=${job},DD_TRACE_REMOVE_INTEGRATION_SERVICE_NAMES_ENABLED=true" --quiet
-          done
+        run: .github/scripts/deploy-tryon-jobs.sh "$TRYON" production "$VERSION"
 
       - name: Read back api-tryon
         run: .github/scripts/verify-cloud-run-release.sh "$PROJECT" "$REGION" "$VERSION" apparule-api-tryon "$TRYON"
