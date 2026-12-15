@@ -185,6 +185,8 @@ interface StoredStream {
     state: ReplayState;
     post_id: string | null;
     asked_at: number | null;
+    /** The host hid the published replay from viewers. */
+    hidden?: boolean;
   };
   cut: boolean;
   key_issued: boolean;
@@ -655,6 +657,7 @@ export class LiveStore {
       .filter(
         (s) =>
           s.replay.state === "published" &&
+          !s.replay.hidden &&
           s.listed &&
           !this.hidden(viewer, s.stream.host.username),
       )
@@ -905,7 +908,11 @@ export class LiveStore {
       comment_count: s.comments.length,
       heart_count: s.stream.reactions?.heart ?? 0,
       new_followers: s.unique > 0 ? 86 : 0,
-      replay: { state: s.replay.state, post_id: s.replay.post_id },
+      replay: {
+        state: s.replay.state,
+        post_id: s.replay.post_id,
+        hidden: s.replay.hidden === true,
+      },
     };
   }
 
@@ -927,6 +934,32 @@ export class LiveStore {
     return { id: `post-${id}`, playback_state: "processing" };
   }
 
+  private ownReplay(viewer: string, postId: string): StoredStream {
+    const s = this.streams.find(
+      (x) => x.replay.post_id === postId && x.replay.state === "published",
+    );
+    if (!s || s.stream.host.username !== viewer) {
+      throw new MockApiError("not_found", "Not found", 404);
+    }
+    return s;
+  }
+
+  /** PUT /posts/{id}/hidden: true when the id is a live replay of this host. */
+  setReplayHidden(viewer: string, postId: string, hidden: boolean) {
+    this.ownReplay(viewer, postId).replay.hidden = hidden;
+    return { post_id: postId, hidden };
+  }
+
+  /** DELETE /posts/{id} on a replay: the recording stays, so it can be posted again. */
+  deleteReplay(viewer: string, postId: string) {
+    const s = this.ownReplay(viewer, postId);
+    s.replay = { state: "ready", post_id: null, asked_at: null };
+  }
+
+  isReplayPost(postId: string): boolean {
+    return this.streams.some((s) => s.replay.post_id === postId);
+  }
+
   slowMode(viewer: string, id: string, seconds: number): LiveStream {
     const s = this.own(viewer, id);
     s.stream.comments_slow_mode_s = Math.min(30, Math.max(0, seconds));
@@ -946,6 +979,12 @@ export class LiveStore {
     const mine = e.rsvps.get(viewer);
     const live = this.streams.find(
       (s) => s.stream.event_id === e.event.id && s.stream.status === "live",
+    );
+    const replayOf = this.streams.find(
+      (s) =>
+        s.stream.event_id === e.event.id &&
+        s.replay.state === "published" &&
+        (!s.replay.hidden || s.stream.host.username === viewer),
     );
     const invite = this.invites.find(
       (i) =>
@@ -970,7 +1009,13 @@ export class LiveStore {
             started_at: live.stream.started_at,
             viewers: live.stream.viewers,
           }
-        : undefined,
+        : replayOf
+          ? {
+              stream_id: replayOf.stream.id,
+              status: "ended",
+              replay_post_id: replayOf.replay.post_id,
+            }
+          : undefined,
       ticketing: this.ticketing(e.event.id),
       lineup: this.invites
         .filter((i) => i.event_id === e.event.id && i.state === "accepted")

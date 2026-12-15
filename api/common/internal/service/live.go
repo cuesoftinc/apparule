@@ -941,10 +941,10 @@ func (s *Services) SetSlowMode(ctx context.Context, p *Principal, id string, sec
 
 // ── Summary and replay ──────────────────────────────────────────────────
 
-func replayState(row *repository.LiveRow, postState string) model.LiveReplay {
+func replayState(row *repository.LiveRow, postState string, hidden bool) model.LiveReplay {
 	switch {
 	case row.ReplayPostID != nil && postState == "ready":
-		return model.LiveReplay{State: "published", PostID: row.ReplayPostID}
+		return model.LiveReplay{State: "published", PostID: row.ReplayPostID, Hidden: hidden}
 	case row.ReplayPostID != nil:
 		return model.LiveReplay{State: "processing", PostID: row.ReplayPostID}
 	case row.RecordingKey != nil:
@@ -964,9 +964,9 @@ func (s *Services) LiveSummary(ctx context.Context, p *Principal, id string) (*m
 		if row.Status != "ended" && row.Status != "cut" {
 			return conflict("live_not_ended", "The live hasn't ended")
 		}
-		state := ""
+		state, hidden := "", false
 		if row.ReplayPostID != nil {
-			if state, err = repository.LiveReplayState(ctx, tx, *row.ReplayPostID); err != nil {
+			if state, hidden, err = repository.LiveReplayState(ctx, tx, *row.ReplayPostID); err != nil {
 				return err
 			}
 		}
@@ -985,7 +985,7 @@ func (s *Services) LiveSummary(ctx context.Context, p *Principal, id string) (*m
 			}
 		}
 		out = &model.LiveSummary{Status: row.Status, StartedAt: started, EndedAt: ended, DurationS: int(ended.Sub(started).Seconds()), NewFollowers: followers,
-			PeakViewers: row.Peak, UniqueViewer: row.Unique, CommentCount: row.CommentCount, HeartCount: row.HeartCount, Replay: replayState(row, state)}
+			PeakViewers: row.Peak, UniqueViewer: row.Unique, CommentCount: row.CommentCount, HeartCount: row.HeartCount, Replay: replayState(row, state, hidden)}
 		if row.StartedAt == nil {
 			out.DurationS = 0
 		}
@@ -1484,4 +1484,29 @@ func (s *Services) LiveReaper(ctx context.Context) error {
 			return repository.LiveFlushCounts(ctx, tx, id, peak, unique)
 		})
 	return errors.Join(errs...)
+}
+
+// ReplayHiddenInput is the body of PUT /posts/{id}/hidden.
+type ReplayHiddenInput struct {
+	Hidden bool `json:"hidden"`
+}
+
+// SetReplayHidden is PUT /posts/{id}/hidden: the host hides a replay from viewers or shows it
+// again, without deleting it. Asking twice leaves it as asked.
+func (s *Services) SetReplayHidden(ctx context.Context, p *Principal, postID string, in ReplayHiddenInput) (map[string]any, error) {
+	designerID, err := requireDesigner(p, "Hiding a replay is for the host")
+	if err != nil {
+		return nil, err
+	}
+	if !validUUID(postID) {
+		return nil, repository.ErrNotFound
+	}
+	err = s.as(ctx, p, func(tx pgx.Tx) error {
+		ok, err := repository.SetReplayHidden(ctx, tx, designerID, postID, in.Hidden)
+		if err == nil && !ok {
+			err = repository.ErrNotFound
+		}
+		return err
+	})
+	return map[string]any{"post_id": postID, "hidden": in.Hidden}, err
 }

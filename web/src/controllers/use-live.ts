@@ -613,5 +613,44 @@ export function useLiveSummary(id: string) {
     }
   }, [id, update]);
 
-  return { state, reload, post, posting, postFailed };
+  const [editing, setEditing] = useState(false);
+  /** Hide the published replay from viewers or show it again, or delete it. */
+  const change = useCallback(
+    async (act: (postId: string) => Promise<unknown>): Promise<boolean> => {
+      if (state.status !== "ready" || !state.data.summary.replay.post_id)
+        return false;
+      setEditing(true);
+      try {
+        await act(state.data.summary.replay.post_id);
+        const summary = await liveRepo.summary(id);
+        update((data) => ({ ...data, summary }));
+        return true;
+      } catch {
+        return false;
+      } finally {
+        setEditing(false);
+      }
+    },
+    [id, state, update],
+  );
+  const setHidden = useCallback(
+    (hidden: boolean) =>
+      change((postId) => liveRepo.setReplayHidden(postId, hidden)),
+    [change],
+  );
+  const remove = useCallback(
+    () => change((postId) => liveRepo.deleteReplay(postId)),
+    [change],
+  );
+
+  return {
+    state,
+    reload,
+    post,
+    posting,
+    postFailed,
+    editing,
+    setHidden,
+    remove,
+  };
 }

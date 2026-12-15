@@ -78,6 +78,8 @@ type LiveComment struct {
 type LiveReplay struct {
 	State  string  `json:"state"`
 	PostID *string `json:"post_id"`
+	// Hidden is true while the host has hidden the published replay from viewers.
+	Hidden bool `json:"hidden"`
 }
 
 type LiveSummary struct {
@@ -122,6 +124,8 @@ type ReplayReel struct {
 	Saved        bool           `json:"saved"`
 	Reposted     bool           `json:"reposted"`
 	CreatedAt    time.Time      `json:"created_at"`
+	// HostHidden is true while the host has hidden the replay; only the host reads it then.
+	HostHidden bool `json:"host_hidden"`
 }
 
 type LiveList struct {
@@ -148,6 +152,8 @@ type EventLive struct {
 	// Access is who may watch: "free", or "ticketed" for ticket holders only.
 	// An app that may not sell a ticket opening the stream reads it (iOS).
 	Access string `json:"access,omitempty"`
+	// ReplayPostID is the published replay this viewer may watch, once the stream has ended.
+	ReplayPostID *string `json:"replay_post_id,omitempty"`
 }
 
 // Event is the event page and the rows of GET /events.

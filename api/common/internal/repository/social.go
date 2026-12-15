@@ -565,7 +565,7 @@ const postReadable = `p.hidden_at IS NULL AND p.playback_state = 'ready' AND a.s
 // readableFor is postReadable for a viewer, given as the SQL of their account id: a replay
 // in its press-only window reads only for its author and verified press.
 func readableFor(viewer string) string {
-	return postReadable + ` AND (p.press_until IS NULL OR p.press_until <= now() OR a.id = ` + viewer + ` OR app_press_verified(` + viewer + `))`
+	return postReadable + ` AND (p.press_until IS NULL OR p.press_until <= now() OR a.id = ` + viewer + ` OR app_press_verified(` + viewer + `)) AND ` + replayAccess(viewer)
 }
 
 func GetPostAuthor(ctx context.Context, tx pgx.Tx, viewerID, postID string) (*PostAuthor, error) {

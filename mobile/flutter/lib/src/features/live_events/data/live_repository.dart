@@ -44,6 +44,12 @@ abstract class LiveRepository {
 
   /// Posts the recording of an ended stream as a Reel.
   Future<void> publishReplay(String id);
+
+  /// Hides a published replay from viewers, or shows it again.
+  Future<void> setReplayHidden(String postId, {required bool hidden});
+
+  /// Deletes a published replay; the recording stays and can be posted again.
+  Future<void> deleteReplay(String postId);
 }
 
 /// Events and fashion weeks.

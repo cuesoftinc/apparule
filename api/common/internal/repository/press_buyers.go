@@ -430,7 +430,7 @@ func SetPressUntil(ctx context.Context, tx pgx.Tx, postID string, until *time.Ti
 
 // PressReplays lists the replays still held for press.
 func PressReplays(ctx context.Context, tx pgx.Tx, viewerID string, offset, limit int) ([]model.ReplayReel, error) {
-	rows, err := tx.Query(ctx, `SELECT `+replayCols+replayFrom+` WHERE p.kind = 'replay' AND p.playback_state = 'ready' AND p.hidden_at IS NULL AND p.press_until > now()
+	rows, err := tx.Query(ctx, `SELECT `+replayCols+replayFrom+` WHERE p.kind = 'replay' AND p.playback_state = 'ready' AND p.hidden_at IS NULL AND p.host_hidden_at IS NULL AND p.press_until > now()
 			AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND NOT app_blocked(a.id, $1)
 		ORDER BY p.created_at DESC, p.id OFFSET $2 LIMIT $3`, liveViewerArg(viewerID), offset, limit)
 	if err != nil {

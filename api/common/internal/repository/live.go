@@ -524,7 +524,7 @@ const replayCols = `p.id, p.kind, a.id, a.username, a.display_name, a.avatar_url
 	p.like_count, p.comment_count, p.repost_count, p.save_count, p.share_count, p.view_count,
 	EXISTS (SELECT 1 FROM post_like l WHERE l.post_id = p.id AND l.account_id = $1),
 	EXISTS (SELECT 1 FROM post_save s WHERE s.post_id = p.id AND s.account_id = $1),
-	EXISTS (SELECT 1 FROM repost rp WHERE rp.post_id = p.id AND rp.account_id = $1), p.created_at`
+	EXISTS (SELECT 1 FROM repost rp WHERE rp.post_id = p.id AND rp.account_id = $1), p.created_at, p.host_hidden_at IS NOT NULL`
 
 const replayFrom = ` FROM post p JOIN designer_profile dp ON dp.id = p.designer_id JOIN account a ON a.id = dp.account_id`
 
@@ -532,7 +532,7 @@ func scanReplay(r pgx.Row) (*model.ReplayReel, error) {
 	var p model.ReplayReel
 	err := r.Scan(&p.ID, &p.Kind, &p.Designer.ID, &p.Designer.Username, &p.Designer.DisplayName, &p.Designer.AvatarURL, &p.Designer.Verified,
 		&p.Caption, &p.StyleTags, &p.DurationMS, &p.Playback.State, &p.Playback.ErrorCode, &p.Playback.HLSPrefix, &p.Playback.PosterKey,
-		&p.LikeCount, &p.CommentCount, &p.RepostCount, &p.SaveCount, &p.ShareCount, &p.ViewCount, &p.Liked, &p.Saved, &p.Reposted, &p.CreatedAt)
+		&p.LikeCount, &p.CommentCount, &p.RepostCount, &p.SaveCount, &p.ShareCount, &p.ViewCount, &p.Liked, &p.Saved, &p.Reposted, &p.CreatedAt, &p.HostHidden)
 	p.Designer.IsDesigner = true
 	if p.StyleTags == nil {
 		p.StyleTags = []string{}
@@ -556,11 +556,10 @@ func LiveReplays(ctx context.Context, tx pgx.Tx, viewerID string, offset, limit 
 	return collect(rows, scanReplay)
 }
 
-// LiveReplayState reads the playback state of a stream's replay post.
-func LiveReplayState(ctx context.Context, tx pgx.Tx, postID string) (string, error) {
-	var state string
-	err := tx.QueryRow(ctx, `SELECT playback_state FROM post WHERE id = $1`, postID).Scan(&state)
-	return state, translate(err)
+// LiveReplayState reads the playback state of a stream's replay post and whether its host hid it.
+func LiveReplayState(ctx context.Context, tx pgx.Tx, postID string) (state string, hidden bool, err error) {
+	err = tx.QueryRow(ctx, `SELECT playback_state, host_hidden_at IS NOT NULL FROM post WHERE id = $1`, postID).Scan(&state, &hidden)
+	return state, hidden, translate(err)
 }
 
 // LiveOpenOfHost lists a host's streams that are scheduled, preparing or live, by account.
@@ -587,4 +586,12 @@ func LiveInsertCutReport(ctx context.Context, tx pgx.Tx, streamID, hostAccountID
 		VALUES (NULL, 'live', $1, $2, 'other', $3, 'system', now() + interval '24 hours', $4)`,
 		streamID, mustJSON(storedPreview{Text: text, AuthorUsername: &hostUsername}), text, hostAccountID)
 	return err
+}
+
+// SetReplayHidden hides a host's replay from viewers, or shows it again. It reports false for a
+// post that is not the designer's replay.
+func SetReplayHidden(ctx context.Context, tx pgx.Tx, designerID, postID string, hidden bool) (bool, error) {
+	tag, err := tx.Exec(ctx, `UPDATE post SET host_hidden_at = CASE WHEN $3 THEN coalesce(host_hidden_at, now()) END
+		WHERE id = $1 AND designer_id = $2 AND kind = 'replay'`, postID, designerID, hidden)
+	return tag.RowsAffected() > 0, err
 }

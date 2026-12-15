@@ -52,6 +52,7 @@ var crossAccount = map[string]crossCase{
 	"PUT /api/v1/me/wholesale/looks/{post_id}":       {id: ofPost, body: map[string]any{"price_minor": 500000, "currency": "NGN", "min_units": 5}},
 	"POST /api/v1/posts/{id}/garment-3d":             {id: ofPost, body: map[string]any{"sketch_id": "00000000-0000-4000-8000-00000000beef"}},
 	"PUT /api/v1/posts/{id}/press-early-access":      {id: ofPost, body: map[string]any{"enabled": true}},
+	"PUT /api/v1/posts/{id}/hidden":                  {id: ofPost, body: map[string]any{"hidden": true}},
 	"PUT /api/v1/posts/{id}/try-on":                  {id: ofPost, body: map[string]any{"enabled": true}},
 }
 

@@ -270,9 +270,7 @@ void main() {
 
     testWidgets(
       'a running order replaces the pinned look and marks the one on now',
-      (
-        tester,
-      ) async {
+      (tester) async {
         final live = StubLive()
           ..streams = <LiveStream>[
             aStream('s1', lookPostId: 'post-ifeoma-lace-gown'),
@@ -291,9 +289,7 @@ void main() {
 
     testWidgets(
       'a full room narrows the chat and says so; a closed one stops it',
-      (
-        tester,
-      ) async {
+      (tester) async {
         final live = StubLive()
           ..streams = <LiveStream>[
             aStream(
@@ -313,9 +309,7 @@ void main() {
 
     testWidgets(
       'a ticketed show with no ticket says so and points at the event',
-      (
-        tester,
-      ) async {
+      (tester) async {
         final live = StubLive()
           ..streams = <LiveStream>[aStream('s1')]
           ..oneError = LiveTicketRequired(
@@ -766,9 +760,7 @@ void main() {
 
     testWidgets(
       'a host picks a ticketed show, sees its tiers, and goes live ticketed',
-      (
-        tester,
-      ) async {
+      (tester) async {
         final live = StubLive();
         final scale = LiveScaleRepositoryFake();
         final hosted = event('e1', isHost: true);
@@ -815,9 +807,7 @@ void main() {
 
     testWidgets(
       'a ticketed show with no tier waits and asks the server nothing',
-      (
-        tester,
-      ) async {
+      (tester) async {
         final live = StubLive();
         final hosted = event('e1', isHost: true);
         await _pump(
@@ -1119,6 +1109,27 @@ void main() {
       await tester.tap(find.text('Post as Reel'));
       await tester.pumpAndSettle();
       expect(live.calls, contains('replay s1'));
+    });
+
+    testWidgets('a posted replay can be hidden from viewers by its host', (
+      tester,
+    ) async {
+      final live = StubLive()
+        ..streams = <LiveStream>[aStream('s1', state: LiveState.ended)]
+        ..summaryValue = const LiveSummary(
+          durationSeconds: 60,
+          peak: 1,
+          unique: 2,
+          comments: 3,
+          hearts: 4,
+          replay: ReplayState.published,
+          replayPostId: 'rp1',
+        );
+      await _pump(tester, const GoLiveSummaryScreen(id: 's1'), live: live);
+      expect(find.text('Delete Replay'), findsOneWidget);
+      await tester.tap(find.text('Hide Replay'));
+      await tester.pumpAndSettle();
+      expect(live.calls, contains('hidden rp1 true'));
     });
 
     testWidgets('a failed read offers Try Again', (tester) async {

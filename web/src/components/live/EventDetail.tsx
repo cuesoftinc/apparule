@@ -460,7 +460,11 @@ function EventBody({
             </Link>
           ) : phase === "ended" ? (
             <Link
-              href="/dashboard/live?show=replays"
+              href={
+                event.live?.replay_post_id
+                  ? `/p/${event.live.replay_post_id}`
+                  : "/dashboard/live?show=replays"
+              }
               className={clsx(
                 FOOT,
                 "bg-accent text-on-accent hover:bg-accent-pressed active:bg-accent-pressed active:scale-[0.98] motion-reduce:active:scale-100",

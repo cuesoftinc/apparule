@@ -525,10 +525,62 @@ func TestATicketedShowsReplayIsForHoldersOnly(t *testing.T) {
 	if publicKind() == nil {
 		t.Fatal("a ticketed replay is on a public permalink")
 	}
+	// Its comments and the event page keep to the same rule.
+	if r := e.call(t, walker, "GET", "/posts/"+post+"/comments", nil); r.Status != 404 {
+		t.Fatalf("a viewer with no ticket reads the replay's comments: %d", r.Status)
+	}
+	replayOf := func(who *service.Principal) any {
+		return e.call(t, who, "GET", "/events/"+event, nil).json(t)["live"].(map[string]any)["replay_post_id"]
+	}
+	if replayOf(holder) != post || replayOf(walker) != nil {
+		t.Fatalf("the event page names the replay: holder %v, walker %v", replayOf(holder), replayOf(walker))
+	}
 	// The same show, once free, shows its replay to everyone.
 	e.exec(t, `UPDATE live_stream SET access = 'free' WHERE id = $1`, id)
-	if listed(walker) != 1 || reel(walker) != 1 || publicKind() != nil {
+	if listed(walker) != 1 || reel(walker) != 1 || publicKind() != nil || replayOf(walker) != post {
 		t.Fatalf("a free show's replay: list %d, reel %d, public %v", listed(walker), reel(walker), publicKind())
+	}
+}
+
+func TestAHostCanHideAndShowAReplay(t *testing.T) {
+	e := socialSetup(t)
+	host := e.designer(t, "host", true)
+	other := e.designer(t, "other", true)
+	walker := e.shopper(t, "walker")
+	id, event := ticketedLive(t, e, host)
+	e.exec(t, `UPDATE live_stream SET access = 'free' WHERE id = $1`, id)
+	post := endedWithReplay(t, e, host, id)
+	seen := func(who *service.Principal) (listed, reels int, onEvent bool) {
+		listed = len(e.call(t, who, "GET", "/live", nil).json(t)["replays"].([]any))
+		reels = len(e.call(t, who, "GET", "/profiles/"+host.Username+"/reels", nil).json(t)["items"].([]any))
+		_, onEvent = e.call(t, who, "GET", "/events/"+event, nil).json(t)["live"].(map[string]any)["replay_post_id"]
+		return
+	}
+	if l, r, ev := seen(walker); l != 1 || r != 1 || !ev {
+		t.Fatalf("a shown replay: list %d, reels %d, event %v", l, r, ev)
+	}
+	if r := e.call(t, other, "PUT", "/posts/"+post+"/hidden", map[string]any{"hidden": true}); r.Status != 404 {
+		t.Fatalf("another designer hides the replay: %d", r.Status)
+	}
+	for i := 0; i < 2; i++ { // asking twice leaves it hidden
+		if r := e.call(t, host, "PUT", "/posts/"+post+"/hidden", map[string]any{"hidden": true}); r.Status != 200 {
+			t.Fatalf("hide: %d %s", r.Status, r.Body)
+		}
+	}
+	if l, r, ev := seen(walker); l != 0 || r != 0 || ev {
+		t.Fatalf("a hidden replay: list %d, reels %d, event %v", l, r, ev)
+	}
+	if l, r, ev := seen(host); l != 1 || r != 1 || !ev {
+		t.Fatalf("the host still sees a hidden replay: list %d, reels %d, event %v", l, r, ev)
+	}
+	if r := e.call(t, walker, "GET", "/posts/"+post, nil); r.Status != 404 {
+		t.Fatalf("a hidden replay by its id: %d", r.Status)
+	}
+	if r := e.call(t, host, "PUT", "/posts/"+post+"/hidden", map[string]any{"hidden": false}); r.Status != 200 {
+		t.Fatalf("show: %d %s", r.Status, r.Body)
+	}
+	if l, r, ev := seen(walker); l != 1 || r != 1 || !ev {
+		t.Fatalf("a shown-again replay: list %d, reels %d, event %v", l, r, ev)
 	}
 }
 

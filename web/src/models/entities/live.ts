@@ -123,7 +123,12 @@ export interface LiveSummary {
   comment_count: number;
   heart_count: number;
   new_followers: number;
-  replay: { state: ReplayState; post_id?: string | null };
+  replay: {
+    state: ReplayState;
+    post_id?: string | null;
+    /** The host hid the published replay from viewers. */
+    hidden?: boolean;
+  };
 }
 
 export interface LiveIngest {
@@ -182,6 +187,8 @@ export interface EventItem {
     status: string;
     started_at?: string | null;
     viewers?: number;
+    /** The published replay this reader may watch, once the stream ended. */
+    replay_post_id?: string | null;
   };
   share_url: string;
   is_host: boolean;

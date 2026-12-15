@@ -59,6 +59,7 @@ var restricted = map[string]Capability{
 	"PUT /api/v1/me/ship-from":                               Designer,
 	"POST /api/v1/posts/{id}/garment-3d":                     Designer,
 	"PUT /api/v1/posts/{id}/press-early-access":              Designer,
+	"PUT /api/v1/posts/{id}/hidden":                          Designer,
 	"PUT /api/v1/posts/{id}/try-on":                          Designer,
 
 	"POST /api/v1/ads/audience-size":                 Designer,

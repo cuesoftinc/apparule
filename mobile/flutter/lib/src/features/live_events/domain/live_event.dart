@@ -155,6 +155,7 @@ class Event {
     this.hostFollowed = false,
     this.liveId,
     this.liveAccess,
+    this.replayPostId,
     this.shareUrl = '',
     this.isHost = false,
     this.ticketing,
@@ -194,6 +195,10 @@ class Event {
   /// Who may watch [liveId]: free, or ticket holders only; null when the
   /// server did not say.
   final LiveAccess? liveAccess;
+
+  /// The replay of the ended stream this viewer may watch, as a Reel; null
+  /// while there is none, or when it is hidden or ticket-only for them.
+  final String? replayPostId;
   final String shareUrl;
 
   /// The viewer hosts this event.
@@ -270,6 +275,7 @@ class Event {
     hostFollowed: hostFollowed ?? this.hostFollowed,
     liveId: liveId,
     liveAccess: liveAccess,
+    replayPostId: replayPostId,
     shareUrl: shareUrl,
     isHost: isHost,
     ticketing: clearTicketing ? null : ticketing ?? this.ticketing,
@@ -354,6 +360,7 @@ class LiveSummary {
     this.newFollowers = 0,
     this.replay = ReplayState.none,
     this.replayPostId,
+    this.replayHidden = false,
     this.cut = false,
   });
 
@@ -367,6 +374,9 @@ class LiveSummary {
   final int newFollowers;
   final ReplayState replay;
   final String? replayPostId;
+
+  /// The host hid the published replay from viewers.
+  final bool replayHidden;
 
   /// Staff ended the live.
   final bool cut;

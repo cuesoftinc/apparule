@@ -93,6 +93,17 @@ export const liveRepo = {
       method: "POST",
     }),
 
+  /** PUT /posts/{id}/hidden: the host hides a replay from viewers or shows it again. */
+  setReplayHidden: (postId: string, hidden: boolean) =>
+    apiFetch<{ post_id: string; hidden: boolean }>(
+      `/v1/posts/${postId}/hidden`,
+      { method: "PUT", json: { hidden } },
+    ),
+
+  /** DELETE /posts/{id}: the replay goes for good; the recording can be posted again. */
+  deleteReplay: (postId: string) =>
+    apiFetch<void>(`/v1/posts/${postId}`, { method: "DELETE" }),
+
   /** POST /live/{id}/slow-mode */
   slowMode: (id: string, seconds: number) =>
     apiFetch<LiveStream>(`/v1/live/${id}/slow-mode`, {

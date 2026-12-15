@@ -136,3 +136,12 @@ func (h *Handlers) CutLive(w http.ResponseWriter, r *http.Request) {
 
 // icsSuffix splits "<id>.ics" from the {id} segment of /events/{id}.
 func icsSuffix(id string) (string, bool) { return strings.CutSuffix(id, ".ics") }
+
+func (h *Handlers) SetReplayHidden(w http.ResponseWriter, r *http.Request) {
+	var in service.ReplayHiddenInput
+	if !decode(w, r, &in) {
+		return
+	}
+	out, err := h.S.SetReplayHidden(r.Context(), principal(r), r.PathValue("id"), in)
+	h.respond(w, r, http.StatusOK, out, err)
+}

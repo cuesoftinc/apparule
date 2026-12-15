@@ -43,7 +43,9 @@ import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
 import 'package:apparule/src/routing/leave_screen.dart';
 import 'package:apparule/src/routing/routes.dart';
+import 'package:apparule/src/routing/share_link_routes.dart' show reelLocation;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Event (Figma 419:9794 and its Live, Ended, Cancelled, Loading, Error and
@@ -180,7 +182,9 @@ class _EventScreenState extends ConsumerState<EventScreen> {
         l10n.eventWatchReplay,
         ButtonKind.primary,
         () => unawaited(
-          event.liveId == null
+          event.replayPostId != null
+              ? context.push<void>(reelLocation(event.replayPostId!))
+              : event.liveId == null
               ? const RunwaysRoute().push<void>(context)
               : LiveViewerRoute(id: event.liveId!).push<void>(context),
         ),

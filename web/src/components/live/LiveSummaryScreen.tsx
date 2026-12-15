@@ -13,6 +13,8 @@ import { useToasts } from "@/components/dashboard/toast-context";
 import { AdsStateMessage } from "@/components/ads/AdsStateMessage";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { useState } from "react";
 import { Skeleton, SkeletonBlock } from "@/components/ui/Skeleton";
 import { useLiveSummary } from "@/controllers/use-live";
 import { formatCount } from "@/lib/format";
@@ -72,14 +74,22 @@ function Loaded({
   posting,
   postFailed,
   onPost,
+  editing,
+  onHidden,
+  onDelete,
 }: {
   summary: LiveSummary;
   stream: LiveStream | null;
   posting: boolean;
   postFailed: boolean;
   onPost: () => void;
+  editing: boolean;
+  onHidden: (hidden: boolean) => void;
+  onDelete: () => void;
 }) {
   const t = useT();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const hidden = summary.replay.hidden === true;
   const cut = summary.status === "cut";
   const busy = summary.replay.state === "processing";
   return (
@@ -149,7 +159,9 @@ function Loaded({
           <p className="text-caption text-text-2">
             {postFailed
               ? t("Couldn't post the replay")
-              : REPLAY_LINE[summary.replay.state]}
+              : hidden
+                ? t("Hidden from viewers")
+                : REPLAY_LINE[summary.replay.state]}
           </p>
           {busy ? (
             <div
@@ -165,6 +177,41 @@ function Loaded({
           <CircleAlert size={22} className="shrink-0 text-error" aria-hidden />
         ) : null}
       </div>
+      {summary.replay.state === "published" ? (
+        <div
+          className="mt-4 flex gap-3 px-3"
+          data-testid="summary-replay-actions"
+        >
+          <Button
+            kind="secondary"
+            loading={editing}
+            onClick={() => onHidden(!hidden)}
+          >
+            {hidden ? t("Show Replay") : t("Hide Replay")}
+          </Button>
+          <Button
+            kind="secondary"
+            disabled={editing}
+            onClick={() => setConfirmDelete(true)}
+          >
+            {t("Delete Replay")}
+          </Button>
+        </div>
+      ) : null}
+      <ConfirmDialog
+        open={confirmDelete}
+        onOpenChange={setConfirmDelete}
+        title={t("Delete this replay?")}
+        body={t(
+          "Viewers can no longer watch it. Your recording stays, so you can post it again.",
+        )}
+        confirmLabel={t("Delete Replay")}
+        destructive
+        onConfirm={async () => {
+          setConfirmDelete(false);
+          onDelete();
+        }}
+      />
       <div className="mt-8">
         {stream ? <HighlightsPanel id={stream.id} /> : null}
       </div>
@@ -191,7 +238,16 @@ function Loaded({
 
 export function LiveSummaryScreen({ id }: { id: string }) {
   const t = useT();
-  const { state, reload, post, posting, postFailed } = useLiveSummary(id);
+  const {
+    state,
+    reload,
+    post,
+    posting,
+    postFailed,
+    editing,
+    setHidden,
+    remove,
+  } = useLiveSummary(id);
   const { showToast } = useToasts();
   return (
     <LiveColumn testId="live-summary" state={state.status}>
@@ -231,6 +287,36 @@ export function LiveSummaryScreen({ id }: { id: string }) {
           stream={state.data.stream}
           posting={posting}
           postFailed={postFailed}
+          editing={editing}
+          onHidden={(hidden) =>
+            void setHidden(hidden).then((ok) =>
+              showToast(
+                ok
+                  ? {
+                      kind: "success",
+                      message: hidden
+                        ? N_("Replay hidden")
+                        : N_("Replay shown"),
+                    }
+                  : {
+                      kind: "error",
+                      message: N_("Couldn't change the replay"),
+                    },
+              ),
+            )
+          }
+          onDelete={() =>
+            void remove().then((ok) =>
+              showToast(
+                ok
+                  ? { kind: "success", message: N_("Replay deleted") }
+                  : {
+                      kind: "error",
+                      message: N_("Couldn't delete the replay"),
+                    },
+              ),
+            )
+          }
           onPost={() =>
             void post().then(
               (ok) =>

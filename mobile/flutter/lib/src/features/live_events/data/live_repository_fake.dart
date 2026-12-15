@@ -160,6 +160,23 @@ class LiveRepositoryFake implements LiveRepository {
   @override
   Future<void> publishReplay(String id) async {}
 
+  /// Replays the host hid, by post id.
+  final Set<String> hiddenReplays = <String>{};
+
+  @override
+  Future<void> setReplayHidden(String postId, {required bool hidden}) async {
+    if (hidden) {
+      hiddenReplays.add(postId);
+    } else {
+      hiddenReplays.remove(postId);
+    }
+  }
+
+  @override
+  Future<void> deleteReplay(String postId) async {
+    hiddenReplays.remove(postId);
+  }
+
   @override
   Future<LiveStream> end(String id) async {
     final i = _streams.indexWhere((s) => s.id == id);

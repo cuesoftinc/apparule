@@ -5,6 +5,7 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/confirm_sheet.dart';
 import 'package:apparule/src/core/ui/focus_photo.dart';
 import 'package:apparule/src/core/ui/person_row.dart';
 import 'package:apparule/src/core/ui/progress.dart';
@@ -70,6 +71,7 @@ class _GoLiveSummaryScreenState extends ConsumerState<GoLiveSummaryScreen> {
   static const Duration _recordingWait = Duration(minutes: 2);
 
   bool _posting = false;
+  bool _editing = false;
   Timer? _refresh;
   late final DateTime _opened;
 
@@ -187,6 +189,29 @@ class _GoLiveSummaryScreenState extends ConsumerState<GoLiveSummaryScreen> {
           loading: _posting,
           onPressed: canPost ? () => unawaited(_post()) : null,
         ),
+      if (!summary.cut &&
+          summary.replay == ReplayState.published &&
+          summary.replayPostId != null) ...<Widget>[
+        Button(
+          label: summary.replayHidden ? l10n.replayShow : l10n.replayHide,
+          kind: ButtonKind.secondary,
+          expand: true,
+          loading: _editing,
+          onPressed: _editing
+              ? null
+              : () => unawaited(
+                  _setHidden(summary.replayPostId!, !summary.replayHidden),
+                ),
+        ),
+        Button(
+          label: l10n.replayDelete,
+          kind: ButtonKind.secondary,
+          expand: true,
+          onPressed: _editing
+              ? null
+              : () => unawaited(_delete(summary.replayPostId!)),
+        ),
+      ],
       Button(
         label: l10n.summaryDiscard,
         kind: ButtonKind.secondary,
@@ -194,6 +219,52 @@ class _GoLiveSummaryScreenState extends ConsumerState<GoLiveSummaryScreen> {
         onPressed: _leave,
       ),
     ];
+  }
+
+  Future<void> _setHidden(String postId, bool hidden) async {
+    setState(() => _editing = true);
+    final ok = await runAction(
+      context,
+      () => ref
+          .read(liveRepositoryProvider)
+          .setReplayHidden(postId, hidden: hidden),
+    );
+    if (!mounted) return;
+    setState(() => _editing = false);
+    if (ok) {
+      showAppToast(
+        context,
+        hidden ? context.l10n.replayHiddenToast : context.l10n.replayShownToast,
+        kind: ToastKind.success,
+      );
+      ref.invalidate(summaryProvider(widget.id));
+    }
+  }
+
+  Future<void> _delete(String postId) async {
+    final l10n = context.l10n;
+    final sure = await showConfirmSheet(
+      context,
+      title: l10n.replayDeleteTitle,
+      body: l10n.replayDeleteBody,
+      confirmLabel: l10n.replayDelete,
+    );
+    if (!sure || !mounted) return;
+    setState(() => _editing = true);
+    final ok = await runAction(
+      context,
+      () => ref.read(liveRepositoryProvider).deleteReplay(postId),
+    );
+    if (!mounted) return;
+    setState(() => _editing = false);
+    if (ok) {
+      showAppToast(
+        context,
+        context.l10n.replayDeletedToast,
+        kind: ToastKind.success,
+      );
+      ref.invalidate(summaryProvider(widget.id));
+    }
   }
 
   Future<void> _post() async {
@@ -267,7 +338,8 @@ class _GoLiveSummaryScreenState extends ConsumerState<GoLiveSummaryScreen> {
     final replayText = switch (s.replay) {
       ReplayState.processing => l10n.summaryProcessing,
       ReplayState.ready => l10n.summaryReplayReady,
-      ReplayState.published => l10n.summaryReplayPublished,
+      ReplayState.published =>
+        s.replayHidden ? l10n.replayHiddenLine : l10n.summaryReplayPublished,
       ReplayState.failed => l10n.summaryReplayFailed,
       ReplayState.none =>
         waiting ? l10n.summaryProcessing : l10n.summaryReplayNone,
@@ -408,11 +480,7 @@ class _SummarySkeleton extends StatelessWidget {
       const SizedBox(height: AppSpaceTokens.s32),
       Row(
         children: <Widget>[
-          Skeleton.block(
-            width: 56,
-            height: 72,
-            radius: context.appRadii.md,
-          ),
+          Skeleton.block(width: 56, height: 72, radius: context.appRadii.md),
           const SizedBox(width: AppSpaceTokens.s12),
           Expanded(
             child: Column(
