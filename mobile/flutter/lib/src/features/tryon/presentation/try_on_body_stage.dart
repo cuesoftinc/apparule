@@ -94,7 +94,10 @@ class TryOnStageSurfaceSpec {
 
 /// The seam between [TryOnBodyStage] and the web view; tests pass their own.
 typedef TryOnStageSurfaceBuilder =
-    Widget Function(BuildContext context, TryOnStageSurfaceSpec spec);
+    Widget Function(
+      BuildContext context,
+      TryOnStageSurfaceSpec spec,
+    );
 
 /// The surface every [TryOnBodyStage] draws when it is given none: the web
 /// view. Tests and goldens override it with a stand-in.
@@ -233,23 +236,6 @@ class TryOnStageCard extends StatelessWidget {
 
 const String _channel = 'TryOnStage';
 
-final String _viewerJs =
-    '''
-const viewer = document.querySelector('model-viewer');
-viewer.setAttribute('tone-mapping', 'aces');
-viewer.addEventListener('load', () => $_channel.postMessage('load'));
-${glbErrorReportJs(_channel)}
-window.addEventListener('unhandledrejection', (event) => {
-  const env = viewer.environmentImage;
-  if (!env || env === 'neutral') return;
-  const reason = event.reason;
-  const text = String((reason && (reason.message || reason.url)) || reason);
-  if (text.includes(env) || /failed to fetch|load failed|networkerror/i.test(text)) {
-    viewer.environmentImage = 'neutral';
-  }
-});
-''';
-
 /// Production surface: model-viewer in a web view, built once per glb. The
 /// appearance is applied as the model loads and on every later change.
 Widget modelViewerStageSurface(
@@ -289,23 +275,12 @@ class _ModelViewerStageSurfaceState extends State<_ModelViewerStageSurface> {
     return LocalGlb(
       source: spec.glbUrl,
       onFailed: spec.onFailed,
-      builder: (context, source) => ModelViewer(
+      builder: (context, source) => buildBodyModelViewer(
         src: source,
         alt: context.l10n.tryOnStageAlt,
-        environmentImage: kBodyViewerHdriUrl,
-        disablePan: true,
+        channel: _channel,
         cameraOrbit: '0deg 84deg auto',
-        cameraTarget: 'auto auto auto',
-        fieldOfView: '28deg',
-        minCameraOrbit: 'auto 40deg auto',
-        maxCameraOrbit: 'auto 100deg auto',
-        exposure: 1,
-        shadowIntensity: 1,
-        shadowSoftness: 1,
-        interactionPrompt: InteractionPrompt.none,
-        debugLogging: false,
-        relatedJs: _viewerJs,
-        onWebViewCreated: (controller) => _runJs = controller.runJavaScript,
+        onRunJs: (run) => _runJs = run,
         javascriptChannels: <JavascriptChannel>{
           JavascriptChannel(
             _channel,

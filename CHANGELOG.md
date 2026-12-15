@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Try On's 3D body and Measure's 3D body now share one lighting setup (light, exposure, shadow, tone mapping) on the app and the web, and a test fails the build if either one lights its own.
+
 ## [1.2.19] - 2026-12-15
 
 ### Fixed

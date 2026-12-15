@@ -6,9 +6,7 @@
 import { useMemo } from "react";
 import { BodyViewer } from "@/components/body-viewer/BodyViewer";
 import type { GarmentLook } from "@/components/body-viewer/garmentLook";
-import { landingAsset } from "@/lib/public-asset";
-
-export const DEFAULT_HDRI_URL = landingAsset("/landing/models/studio.hdr");
+import { BODY_HDRI_URL } from "@/components/body-viewer/bodyLighting";
 
 export interface TryOnBodyStageProps {
   /** The .glb to show: the shopper's body wearing the garment, or a garment alone. */
@@ -17,8 +15,6 @@ export interface TryOnBodyStageProps {
   garment?: GarmentLook | null;
   /** The wearer's skin colour (sRGB hex): the fitted body is plain, so it takes it. */
   skin?: string | null;
-  /** Equirectangular .hdr for the light; defaults to the app's studio. */
-  hdriUrl?: string;
   /** Static picture shown when WebGL or the model is unavailable. */
   fallbackSrc?: string;
   className?: string;
@@ -28,7 +24,6 @@ export function TryOnBodyStage({
   glbUrl,
   garment = null,
   skin = null,
-  hdriUrl = DEFAULT_HDRI_URL,
   fallbackSrc,
   className,
 }: TryOnBodyStageProps) {
@@ -48,7 +43,7 @@ export function TryOnBodyStage({
     <div data-testid="try-on-stage" className={className}>
       <BodyViewer
         modelUrl={glbUrl}
-        hdriUrl={hdriUrl}
+        hdriUrl={BODY_HDRI_URL}
         fallbackSrc={fallbackSrc}
         garment={look}
         skin={skin}

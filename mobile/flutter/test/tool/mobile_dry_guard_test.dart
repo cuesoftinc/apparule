@@ -42,9 +42,7 @@ void main() {
 
   test('error and empty states are StateMessage, never a second class', () {
     final found = <String>[];
-    final own = RegExp(
-      r'class (ErrorState|AppLoadFailed|FitStateMessage)\b',
-    );
+    final own = RegExp(r'class (ErrorState|AppLoadFailed|FitStateMessage)\b');
     for (final file in _libFiles()) {
       if (own.hasMatch(file.readAsStringSync())) found.add(_rel(file));
     }
@@ -355,6 +353,27 @@ void main() {
       }
     }
     expect(found, isEmpty, reason: 'wrap ModelViewer in LocalGlb(builder:)');
+  });
+
+  test('every 3D body is lit by the one shared viewer config', () {
+    // Measure and Try On show the same person; their light, exposure,
+    // shadow and tone mapping live in core/ui/body_viewer.dart only.
+    const shared = 'core/ui/body_viewer.dart';
+    final found = <String>[];
+    final own = RegExp(
+      r'\bModelViewer\(|\bexposure:|\bshadowIntensity:|\bshadowSoftness:|'
+      r"tone-mapping|\.hdr'",
+    );
+    for (final file in _libFiles()) {
+      final rel = _rel(file);
+      if (rel == shared) continue;
+      if (own.hasMatch(file.readAsStringSync())) found.add(rel);
+    }
+    expect(
+      found,
+      isEmpty,
+      reason: 'draw the body with buildBodyModelViewer (core/ui/body_viewer)',
+    );
   });
 
   test('every 3D view times its load and fails with ViewerFailed', () {
