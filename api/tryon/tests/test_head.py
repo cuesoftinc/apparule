@@ -1,6 +1,8 @@
-"""The fitted body wears the shopper's hair: the look reaches the fit, names its hash and lands in the glb as the Measure body's own hair meshes.
+"""The fitted body is the Measure body: the look reaches the fit, names its hash and is handed to body3d, which composes the head, skin and hair.
 
-The hair itself is body3d's (api/segmentation); here a hand-made cover stands in for it, and tests_anny/test_anny_hair.py grows the real one on an Anny body."""
+Here body3d's writer is a recorder (no Anny in CI); tests_anny/test_anny_body.py composes a real Anny body and reads the glb back."""
+
+import json
 
 import numpy as np
 import pytest
@@ -12,23 +14,6 @@ from tryon import head, post3d, service  # noqa: E402
 from worker.remote import fit_hash, fit_look  # noqa: E402
 
 M = {"height": 170, "bust": 90, "waist": 70, "hips": 96}
-
-
-def cover(colour=(20, 16, 14)):
-    """A body3d Hair with one shell triangle and one lining triangle."""
-    head._body3d()
-    from body3d.headcover import Hair
-
-    def part():
-        return {
-            "positions": np.array([[0, 1.6, 0], [0.1, 1.6, 0], [0, 1.7, 0]], np.float32),
-            "normals": np.tile(np.array([0, 0, 1], np.float32), (3, 1)),
-            "uv": np.array([[0, 0], [1, 0], [0, 1]], np.float32),
-            "colours": np.full((3, 4), 255, np.uint8),
-            "indices": np.array([0, 1, 2], np.uint32),
-        }
-
-    return Hair(strands=None, shells=part(), lining=part(), atlas=np.full((4, 4, 4), 200, np.uint8), colour=colour)
 
 
 def test_the_hash_changes_with_the_hair():
@@ -48,40 +33,82 @@ def test_a_malformed_look_is_refused():
             head.read_look(bad)
 
 
-def test_a_fit_with_hair_writes_the_hair_meshes_and_its_colour(tmp_path, monkeypatch):
+PH = {"gender": 1.0, "age": 0.5, "muscle": 0.45, "weight": 0.5, "height": 0.55, "proportions": 0.5}
+
+
+def _store(tmp_path):
     ref, f = tube(15)
     cloth, cf = tube(17)
     np.savez(tmp_path / "p1.cloth.npz", v=cloth, f=cf, ref=ref)
+    return f
+
+
+def _compose(tmp_path, monkeypatch, req, body_for):
+    """The fit with body3d's writer replaced by a recorder: what the Measure body would be composed from."""
     seen = {}
 
-    def wear(v, faces, neck, look):
-        seen["look"] = look
-        return head.Worn(cover(), faces)
+    def write_body_glb(path, params, body_v, extra):
+        seen["params"], seen["body_v"], seen["extra"] = params, body_v, extra
+        path.write_bytes(b"glb")
+        return {}
 
-    monkeypatch.setattr(head, "wear", wear)
-    r = service.fit(tmp_path, {"post_id": "p1", "measures_hash": "abc", "measures": M, "look": {"hair": "afro", "hair_colour": "black"}}, lambda m, w: (tube(19)[0], f))
-    assert r["status"] == "ready" and seen["look"] == ("afro", "black")
-    g = GLTF2().load_binary(r["glb_key"])
-    meshes = {m.name for m in g.meshes}
-    assert {"body", "garment", "hair", "hair_lining"} <= meshes
-    materials = {m.name: m for m in g.materials}
-    assert materials["hair"].alphaMode == "MASK" and materials["hair"].pbrMetallicRoughness.baseColorTexture is not None
-    linear = materials["hair_lining"].pbrMetallicRoughness.baseColorFactor
-    assert linear[:3] == pytest.approx(post3d.srgb_to_linear([20 / 255, 16 / 255, 14 / 255]), abs=1e-6)  # the lining is the hair colour, black
+    monkeypatch.setattr(head, "write_body_glb", write_body_glb)
+    r = service.fit(tmp_path, {"post_id": "p1", "measures_hash": "abc", "measures": M, **req}, body_for)
+    return r, seen
 
 
-def test_a_fit_without_a_look_stays_bare_headed(tmp_path):
-    ref, f = tube(15)
-    cloth, cf = tube(17)
-    np.savez(tmp_path / "p1.cloth.npz", v=cloth, f=cf, ref=ref)
+def test_the_try_on_body_is_the_measure_body_of_the_baseline_character(tmp_path, monkeypatch):
+    f = _store(tmp_path)
+    r, seen = _compose(tmp_path, monkeypatch, {"wearer": "female"}, lambda m, w: (tube(19)[0], f, PH))
+    assert r["status"] == "ready" and seen["params"].character == "F1"  # the photo-textured head, not a flat one
+    assert seen["params"].height == PH["height"] and seen["params"].gender == PH["gender"]
+    r, seen = _compose(tmp_path, monkeypatch, {"wearer": "male", "measures_hash": "man"}, lambda m, w: (tube(19)[0], f, {**PH, "gender": 0.0}))
+    assert seen["params"].character == "M1"
+
+
+def test_the_look_reaches_the_composed_body(tmp_path, monkeypatch):
+    f = _store(tmp_path)
+    look = {"hair": "afro", "hair_colour": "black", "skin_tone": "ebony"}
+    _, seen = _compose(tmp_path, monkeypatch, {"look": look}, lambda m, w: (tube(19)[0], f, PH))
+    p = seen["params"]
+    assert (p.hair, p.hair_colour, p.skin_tone) == ("afro", "black", "ebony")
+    _, seen = _compose(tmp_path, monkeypatch, {"measures_hash": "bare"}, lambda m, w: (tube(19)[0], f, PH))
+    p = seen["params"]
+    assert p.hair is None and p.character == "F1"  # no look: the character's own hair and skin
+
+
+def test_the_default_fitted_body_hands_over_its_phenotype(monkeypatch):
+    f = tube(19)[1]
+    monkeypatch.setattr(post3d, "fit_phenotype", lambda measures, build, wearer, exclude: (PH, tube(19)[0]))
+    fake = type("GC", (), {"build": staticmethod(lambda ph: (tube(19)[0], f)), "arm_mask": staticmethod(lambda: None)})
+    monkeypatch.setattr("tryon.gc_body.build", fake.build, raising=False)
+    monkeypatch.setattr("tryon.gc_body.arm_mask", fake.arm_mask, raising=False)
+    v, faces, ph = service.default_fitted_body(M, "female")
+    assert ph == PH  # without it the fit falls back to a flat body with no head
+
+
+def test_a_body_the_model_did_not_make_stays_plain(tmp_path):
+    f = _store(tmp_path)
     r = service.fit(tmp_path, {"post_id": "p1", "measures_hash": "abc", "measures": M}, lambda m, w: (tube(19)[0], f))
     assert {m.name for m in GLTF2().load_binary(r["glb_key"]).meshes} == {"body", "garment"}
 
 
-def test_a_bad_look_fails_the_fit_with_a_reason(tmp_path):
-    ref, f = tube(15)
+def test_the_garment_is_added_to_the_scene_with_its_own_material():
+    head._body3d()
+    from body3d.gltf import GltfBuilder
+
     cloth, cf = tube(17)
-    np.savez(tmp_path / "p1.cloth.npz", v=cloth, f=cf, ref=ref)
+    g = GltfBuilder()
+    nodes = post3d.garment_nodes(cloth, cf, 0.0, "#336699", {"refit": True})(g)
+    assert len(nodes) == 1 and g.meshes[0]["name"] == "garment"
+    material = g.materials[0]
+    assert material["name"] == "garment" and material["doubleSided"] and "baseColorTexture" not in material["pbrMetallicRoughness"]
+    assert material["pbrMetallicRoughness"]["baseColorFactor"][:3] == pytest.approx(post3d.srgb_to_linear([0x33 / 255, 0x66 / 255, 0x99 / 255]), abs=1e-6)
+    assert json.loads(g.asset_extras["meta"]) == {"refit": True}
+
+
+def test_a_bad_look_fails_the_fit_with_a_reason(tmp_path):
+    f = _store(tmp_path)
     r = service.fit(tmp_path, {"post_id": "p1", "measures_hash": "abc", "measures": M, "look": {"hair": "x"}}, lambda m, w: (tube(19)[0], f))
     assert r["status"] == "failed" and "look" in r["reason"]
 
@@ -97,28 +124,16 @@ def test_the_hash_and_look_carry_the_skin_tone():
         fit_look({**afro, "skin_tone": 3})
 
 
-def _fit(tmp_path, look, h="abc"):
-    ref, f = tube(15)
-    cloth, cf = tube(17)
-    np.savez(tmp_path / "p1.cloth.npz", v=cloth, f=cf, ref=ref)
-    return service.fit(tmp_path, {"post_id": "p1", "measures_hash": h, "measures": M, "look": look}, lambda m, w: (tube(19)[0], f))
-
-
-def _skin(r):
-    return {m.name: m for m in GLTF2().load_binary(r["glb_key"]).materials}["skin"].pbrMetallicRoughness.baseColorFactor[:3]
-
-
-def test_a_fit_body_is_in_the_shoppers_skin_tone_from_the_measure_palette(tmp_path, monkeypatch):
-    monkeypatch.setattr(head, "wear", lambda v, f, neck, look: None)
-    head._body3d()
-    from body3d.params import SKIN_TONES
-
-    for tone in ("ebony", "very_light"):
-        r = _fit(tmp_path, {"hair": "afro", "hair_colour": "black", "skin_tone": tone}, h=tone)
-        assert _skin(r) == pytest.approx(post3d.srgb_to_linear([c / 255.0 for c in SKIN_TONES[tone]]), abs=1e-6)
-    assert _skin(_fit(tmp_path, {"hair": "afro", "hair_colour": "black"}, h="none")) == post3d.DEFAULT_SKIN
-
-
-def test_an_unknown_skin_tone_fails_the_fit_with_a_reason(tmp_path):
-    r = _fit(tmp_path, {"hair": "afro", "hair_colour": "black", "skin_tone": "purple"})
+def test_the_skin_tone_is_one_of_the_measure_palette(tmp_path):
+    assert head.read_skin({"skin_tone": "ebony"}) == "ebony" and head.read_skin({"hair": "afro"}) is None
+    f = _store(tmp_path)
+    look = {"hair": "afro", "hair_colour": "black", "skin_tone": "purple"}
+    r = service.fit(tmp_path, {"post_id": "p1", "measures_hash": "abc", "measures": M, "look": look}, lambda m, w: (tube(19)[0], f))
     assert r["status"] == "failed" and "skin" in r["reason"]
+
+
+def test_fits_made_before_the_face_are_not_reused(monkeypatch):
+    """A fit is named by its body and look; a version in the name leaves every flat-bodied fit behind."""
+    before = fit_hash(M, "female")
+    monkeypatch.setattr("worker.remote.FIT_VERSION", "flat")
+    assert fit_hash(M, "female") != before

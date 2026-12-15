@@ -99,6 +99,7 @@ Every photo post, and every designer sketch, becomes a draped 3D garment (R4, R1
 | Cloth drape | `tools/drape_warp.py` on the GPU host (NVIDIA Warp), about 5 to 10 minutes per garment on the MX250 | the host's CUDA setup is `env.sh` beside the GarmentCode checkout |
 | glb and saved drape | `post3d.write_glb`, `run_job` | the garment mesh and its material are both named `garment`; the apps retint that material |
 | Re-fit to a shopper | `service.py` `POST /v1/fit`, `post3d.transfer`, `gc_body.build`, `post3d.fit_phenotype` | the saved drape is moved onto the shopper's Anny body by displacement transfer, then lifted off the skin; the body comes from a phenotype fitted to height, bust, waist and hips |
+| The fitted body is the Measure body | `head.py` `params_for`, `write_body_glb`, `post3d.garment_nodes`; body3d `build_glb(clothes=False, hold_body=True, extra=)`, `body.conform_to` | the glb's body is body3d's (the baseline character's photo-textured head, skin maps, eyes, brows, lashes, the shopper's hair or hijab), conformed to the body the cloth was draped on and held there from the neck's base down; the garment is one more node with its own material. The image ships `body3d/characters` and the CC0 eyes, brows and lashes (`body3d.fetch_assets`); `FIT_VERSION` in `worker/remote.py` and `fitVersion` in api/common name the composition, so a fit made before it is made again |
 
 `tools/seed_garments.sh` builds the box meshes for `seed/designs/*.json`, the readings of 12 seeded posts (read by eye, not by the model).
 

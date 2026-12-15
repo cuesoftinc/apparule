@@ -9,7 +9,7 @@ frame in decimetres. The floor is moved to Y = 0 here.
 from __future__ import annotations
 
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from typing import Any
 
@@ -171,6 +171,28 @@ def build_geometry(params: BodyParams, height_cm: float | None = None) -> BodyGe
         anthropometry=anthropometry,
         floor_shift=shift,
     )
+
+
+def conform_to(geom: BodyGeometry, vertices: np.ndarray) -> BodyGeometry:
+    """The same body on other vertices of its mesh (glTF frame, metres, floor at y = 0): a body of another pose or build that shares Anny's topology.
+
+    The eyes, tongue and the other vertices of the full mesh that the body mesh leaves out, and the bones, move with the body vertices nearest them, so the head's
+    eyes, brows and lashes and the hair the head grows still sit on the skin. Try On drapes its garment on the body of the fit and writes that same body here."""
+    from scipy.spatial import cKDTree
+
+    if vertices.shape != geom.vertices.shape:
+        raise ValueError(f"a body of {len(geom.vertices)} vertices cannot take {len(vertices)}")
+    moved = vertices - geom.vertices
+    full = geom.full_vertices_native / 10.0
+    shift = np.zeros_like(full)
+    shift[geom.base_index] = moved
+    kept = np.zeros(len(full), dtype=bool)
+    kept[geom.base_index] = True
+    _, nearest = cKDTree(full[kept]).query(full[~kept])
+    shift[~kept] = shift[kept][nearest]
+    tree = cKDTree(geom.vertices)
+    bones = {name: head + moved[tree.query(head)[1]] for name, head in geom.bone_heads.items()}
+    return replace(geom, vertices=vertices, full_vertices_native=(full + shift) * 10.0, bone_heads=bones, height_cm=float(vertices[:, 1].max() * 100))
 
 
 def vertex_normals(vertices: np.ndarray, faces: np.ndarray) -> np.ndarray:

@@ -33,8 +33,12 @@ RUN python3 -m venv /opt/venv && /opt/venv/bin/pip install -r requirements-worke
 COPY --from=sources /src/GarmentCode /opt/garment-drape/src/GarmentCode
 COPY api/tryon/tryon ./tryon
 COPY api/tryon/worker ./worker
-# The shopper's hair on the fitted body is the 3D body's own (api/segmentation/body3d: hair, hair_shells, headwear, garments, body, params, noise).
+# The shopper's body is the Measure body, composed by body3d itself (api/segmentation/body3d): its code, the two baseline characters' sculpted, photo-textured
+# heads (characters/F1 and M1), and its CC0 eyes, brows and lashes, fetched here against their pinned SHA-256 (the HDRI the viewers light with comes with them).
 COPY api/segmentation/body3d/*.py ./body3d/
+COPY api/segmentation/body3d/characters ./body3d/characters
+ENV APPARULE_BODY3D_ASSETS=/app/body3d-assets
+RUN /opt/venv/bin/python -m body3d.fetch_assets
 COPY api/tryon/tools/garment_box.py api/tryon/tools/drape_open.py api/tryon/tools/warm_anny_cache.py ./tools/
 COPY api/tryon/assets/base-clothing ./assets/base-clothing
 COPY api/segmentation/selfie_segmenter.tflite ./assets/selfie_segmenter.tflite

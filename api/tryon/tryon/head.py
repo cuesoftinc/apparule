@@ -1,7 +1,8 @@
-"""The shopper's hair (or head wrap) on the fitted Try On body.
+"""The fitted Try On body is the Measure body: composed by body3d (api/segmentation), not drawn here.
 
-The hair is the 3D body's own (api/segmentation, package `body3d`: `headcover` builds the 14 styles, the hijab and the head wrap from the head's geometry), so the
-fitted body wears what the Measure body wears. Here the Anny body of the fit is put into the geometry body3d reads, and the result is written into the fit's glb.
+body3d's `build_glb` writes the Measure body: the sculpted, photo-textured head of the baseline character (F1 for a woman, M1 for a man), the skin maps, the
+eyes, brows and lashes, and the shopper's hair, hijab or head wrap. Here the Anny body of the fit is put into the geometry it reads and `build_glb` writes it,
+with the garment added as one more node (`post3d.garment_nodes`); the body is composed there only, so the person looks the same in Measure and Try On.
 """
 
 from __future__ import annotations
@@ -9,15 +10,14 @@ from __future__ import annotations
 import os
 import re
 import sys
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
-
-from .export import _Builder
 
 NAME = re.compile(r"^[a-z_]{1,24}$")
+TEXTURE_SIZE = 1024  # the skin maps' side in pixels: the Measure body's (api/segmentation anny_fit.mesh.TEXTURE_SIZE), so the two files weigh the same
 
 
 def _body3d():
@@ -37,117 +37,53 @@ def read_look(raw: object) -> tuple[str, str] | None:
     return raw["hair"], raw["hair_colour"]
 
 
-def read_skin(raw: object) -> list[float] | None:
-    """The look's skin tone as a linear colour (glTF baseColorFactor) from the Measure body's palette, body3d.params.SKIN_TONES.
-
-    None when the look names no tone; an unknown tone is an error."""
+def read_skin(raw: object) -> str | None:
+    """The look's skin tone, one of the Measure body's palette (body3d.params.SKIN_TONES); None when the look names none, an unknown tone is an error."""
     if not isinstance(raw, dict) or raw.get("skin_tone") is None:
         return None
     _body3d()
     from body3d.params import SKIN_TONES
 
-    from .post3d import srgb_to_linear
-
     tone = raw["skin_tone"]
     if not isinstance(tone, str) or tone not in SKIN_TONES:
         raise ValueError("look names an unknown skin tone")
-    return srgb_to_linear([c / 255.0 for c in SKIN_TONES[tone]])
+    return tone
 
 
-def geometry(body_v: np.ndarray, body_f: np.ndarray, neck_cm: np.ndarray | None):
-    """The Anny body of the fit (cm, y up, +z front) as the BodyGeometry body3d grows hair on; the floor goes to y = 0 as `post3d.write_glb` puts it."""
+def params_for(phenotype: dict[str, float], wearer: str, look: tuple[str, str] | None, skin_tone: str | None):
+    """The body3d BodyParams of the fit: the phenotype the fit solved, on the wearer's baseline character (as the Measure body is), in the shopper's look.
+
+    A look names its hair (a style id, or a hijab or head wrap in a fabric colour) and so does the Measure body; without one the character keeps its own
+    hair and skin tone. Everything the fit does not solve (cup size, ethnic weights) stays at the default of the body the cloth was draped on."""
     _body3d()
-    from body3d.body import BodyGeometry, face_parts
-    from body3d.params import BodyParams
+    from body3d.params import PRESETS
 
-    v = (body_v - np.array([0.0, body_v[:, 1].min(), 0.0])) / 100.0
-    part = face_parts(body_f)
-    if neck_cm is None:
-        eyes = v[np.unique(body_f[part == 1])]
-        neck = np.array([0.0, float(eyes[:, 1].mean() - 0.17), 0.0])  # no bone given: the neck joint sits about 17 cm under the eye line
-    else:
-        neck = np.asarray(neck_cm, float) / 100.0
-    empty = np.zeros((0, 3))
-    return BodyGeometry(
-        params=BodyParams(),
-        vertices=v,
-        faces=body_f,
-        face_uv_index=np.zeros((0, 3), np.int64),
-        uv=np.zeros((0, 2)),
-        base_index=np.zeros(0, np.int64),
-        part=part,
-        full_vertices_native=empty,
-        bone_heads={"neck01": neck},
-        height_cm=float(v[:, 1].max() * 100.0),
-        anthropometry={},
-        floor_shift=0.0,
+    character = PRESETS["m1" if wearer == "male" else "f1"]
+    params = replace(
+        character,
+        name="try-on",
+        **{k: float(phenotype[k]) for k in ("gender", "age", "muscle", "weight", "height", "proportions")},
+        cupsize=0.5,
+        african=1 / 3,
+        asian=1 / 3,
+        caucasian=1 / 3,
+        hair=look[0] if look else None,
+        hair_colour=look[1] if look else character.hair_colour,
+        skin_tone=skin_tone or character.skin_tone,
     )
+    params.validate()
+    return params
 
 
-@dataclass
-class Worn:
-    cover: object  # body3d.headcover.Hair or Wrap
-    body_faces: np.ndarray  # the body's faces, less the ears a hijab covers
+def write_body_glb(path: Path, params, body_v: np.ndarray, extra: Callable[[object], list[int]]) -> dict:
+    """The Measure body of `params` written to `path` with `extra`'s nodes (the garment) in the same scene; no underwear, the shopper's garment is the clothing.
 
-
-def wear(body_v: np.ndarray, body_f: np.ndarray, neck_cm: np.ndarray | None, look: tuple[str, str] | None) -> Worn | None:
-    """The hair of `look` grown on this body; None for no look or a bald head."""
-    if look is None:
-        return None
+    `body_v` (cm, GarmentCode frame, floor at 0) is the body the cloth was draped on. It is Anny's mesh in the pose the drape used, about 2 cm off the rest pose
+    body3d builds, so body3d's body is conformed to it and held there from the neck's base down (`hold_body`): the garment then sits on the skin it was
+    fitted to, and the head, eyes and hair follow."""
     _body3d()
-    from body3d.headcover import build_head_cover, hijab_under_cloth
+    from body3d.body import build_geometry, conform_to
+    from body3d.export import build_glb
 
-    geom = geometry(body_v, body_f, neck_cm)
-    cover = build_head_cover(geom, *look)
-    if cover is None:
-        return None
-    faces = body_f[~hijab_under_cloth(geom)] if look[0] == "hijab" else body_f
-    return Worn(cover, faces)
-
-
-def _material(b: _Builder, name: str, texture: int | None, factor: list[float] | None, roughness: float, *, extensions: dict, mask: float | None, double_sided: bool) -> int:
-    from pygltflib import Material, PbrMetallicRoughness, TextureInfo
-
-    pbr = PbrMetallicRoughness(metallicFactor=0.0, roughnessFactor=roughness)
-    if texture is not None:
-        pbr.baseColorTexture = TextureInfo(index=texture)
-    if factor is not None:
-        pbr.baseColorFactor = factor
-    material = Material(name=name, pbrMetallicRoughness=pbr, doubleSided=double_sided, extensions=extensions)
-    if mask is not None:
-        material.alphaMode, material.alphaCutoff = "MASK", mask
-    b.g.materials.append(material)
-    for ext in extensions:
-        if ext not in b.g.extensionsUsed:
-            b.g.extensionsUsed.append(ext)
-    return len(b.g.materials) - 1
-
-
-def add_cover(b: _Builder, cover) -> None:
-    """The hair shells and their lining, or the head wrap, as meshes named `hair`, `hair_lining` and `headwear` (the names the viewers tune)."""
-    _body3d()
-    from body3d.headcover import HAIR_MATERIAL, LINING_EXTENSIONS, WRAP_EXTENSIONS, Hair
-
-    from .post3d import srgb_to_linear
-
-    if isinstance(cover, Hair):
-        tex = b.image(Image.fromarray(cover.atlas, "RGBA"), "PNG")
-        hair = _material(b, "hair", tex, None, HAIR_MATERIAL["roughness"], extensions=HAIR_MATERIAL["extensions"], mask=cover.alpha_cutoff, double_sided=False)
-        linear = srgb_to_linear([c / 255.0 for c in cover.colour])
-        lining = _material(b, "hair_lining", None, [*linear, 1.0], 1.0, extensions=LINING_EXTENSIONS, mask=cover.alpha_cutoff, double_sided=False)
-        for name, part, material in (("hair", cover.shells, hair), ("hair_lining", cover.lining, lining)):
-            b.mesh(name, part["positions"], part["normals"], part["uv"], part["indices"], material, colours=part["colours"])
-        return
-    from pygltflib import NormalMaterialTexture, OcclusionTextureInfo, TextureInfo
-
-    albedo, normal, orm = (b.image(Image.fromarray(a), "PNG") for a in cover.fabric)
-    material = _material(b, "headwear", albedo, None, 1.0, extensions=WRAP_EXTENSIONS, mask=None, double_sided=True)
-    m = b.g.materials[material]
-    m.pbrMetallicRoughness.metallicRoughnessTexture = TextureInfo(index=orm)
-    m.normalTexture, m.occlusionTexture = NormalMaterialTexture(index=normal, scale=0.8), OcclusionTextureInfo(index=orm, strength=1.0)
-    piece = cover.piece
-    uv = piece.uv.copy()
-    uv[:, 1] = 1.0 - uv[:, 1]
-    hem = piece.hem if piece.hem is not None else np.ones(len(piece.positions))
-    colours = (np.concatenate([np.repeat(hem[:, None], 3, axis=1), np.ones((len(hem), 1))], axis=1) * 255.0).round().astype(np.uint8)
-    b.mesh("headwear", piece.positions, piece.normals, uv, piece.faces, material, colours=colours)
+    geometry = conform_to(build_geometry(params), body_v / 100.0)
+    return build_glb(params, path, geometry=geometry, texture_size=TEXTURE_SIZE, clothes=False, hold_body=True, extra=extra)

@@ -17,18 +17,18 @@ from . import head, post3d
 from .fitstore import FitStore, LocalFitStore, open_store, under
 
 SAFE = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
-BodyFor = Callable[[dict[str, float], str], tuple]  # measures, wearer -> body vertices (cm), faces, and the neck joint (cm) when the body knows it
+BodyFor = Callable[[dict[str, float], str], tuple]  # measures, wearer -> body vertices (cm), faces, and the phenotype the body was built from when the model knows it
 
 
 def default_fitted_body(measures: dict[str, float], wearer: str):
-    """(vertices, faces, neck joint) of the body that matches the measures; the neck joint is where a hijab starts."""
+    """(vertices, faces, phenotype) of the body that matches the measures; the phenotype is what body3d builds the shopper's head, skin and hair from."""
     from . import gc_body
 
     def build(ph):
         return gc_body.build(ph)[0]
 
     ph, v = post3d.fit_phenotype(measures, build, wearer, gc_body.arm_mask())
-    return v, gc_body.build(ph)[1], gc_body.bone_head(ph, "neck01")
+    return v, gc_body.build(ph)[1], ph
 
 
 def default_body_for(measures: dict[str, float], wearer: str):
@@ -63,11 +63,17 @@ def fit(store: Path | FitStore, req: dict, body_for: BodyFor = default_fitted_bo
     meta = json.loads(design.read_text()) if design else {}
     with tempfile.TemporaryDirectory(prefix="fit-") as tmp:
         out = under(Path(tmp), f"{post}-{h}.glb")
-        try:
-            worn = head.wear(v, f, rest[0] if rest else None, look)
-        except ValueError as exc:
-            return {"status": "failed", "reason": str(exc)}
-        post3d.refit(cloth, v, f, meta.get("base_colour", "#cccccc"), out, worn, skin)
+        colour = meta.get("base_colour", "#cccccc")
+        phenotype = rest[0] if rest else None
+        if phenotype is None:  # a body the Anny model did not make (the tests' own): plain, without a head
+            post3d.refit(cloth, v, f, colour, out)
+        else:
+            try:
+                params = head.params_for(phenotype, req.get("wearer", "female"), look, skin)
+            except ValueError as exc:
+                return {"status": "failed", "reason": str(exc)}
+            cloth_v, cloth_f = post3d.refit_cloth(cloth, v, f)
+            head.write_body_glb(out, params, v, post3d.garment_nodes(cloth_v, cloth_f, float(v[:, 1].min()), colour, {"refit": True}))
         return {"status": "ready", "glb_key": store.put_fit(post, h, key, out)}
 
 

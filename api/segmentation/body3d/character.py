@@ -105,8 +105,11 @@ def head_frame(geom: BodyGeometry) -> tuple[np.ndarray, float]:
     return origin, float(geom.vertices[:, 1].max() - origin[1])
 
 
-def sculpt(geom: BodyGeometry, ch: Character) -> BodyGeometry:
-    """Refine the body's head and move it onto the character's face. Eye, brow and lash proxies follow through `full_vertices_native`."""
+def sculpt(geom: BodyGeometry, ch: Character, hold_to: np.ndarray | None = None) -> BodyGeometry:
+    """Refine the body's head and move it onto the character's face. Eye, brow and lash proxies follow through `full_vertices_native`.
+
+    `hold_to` (the body's own vertices) keeps the body from the neck's base down where it is: the neck's placement and smoothing reach down the shoulders,
+    and a garment draped on the body would find the skin 2 to 3 cm out of it. The hold fades out up the neck, so the head still meets it."""
     refined = refine_head(geom)
     if len(refined.vertices) != len(ch.target_local):
         raise ValueError("the character was fitted to a different head topology")
@@ -118,6 +121,8 @@ def sculpt(geom: BodyGeometry, ch: Character) -> BodyGeometry:
     if ch.neck is not None:
         place_neck_and_ears(refined, ch, origin, unit)
     smooth_neck_surface(refined, origin[1] + ch.chin_y_local * unit)
+    if hold_to is not None:
+        hold_body(refined, hold_to, geom.bone_heads["neck01"][1], origin[1] + ch.chin_y_local * unit)
     # the eye, brow and lash proxies follow the skin through everything above (fit, lids, pose, neck): nearest-vertex displacement
     disp = refined.vertices - orig
     moving = np.nonzero(np.linalg.norm(disp, axis=1) > 1e-7)[0]
@@ -143,6 +148,13 @@ def sculpt(geom: BodyGeometry, ch: Character) -> BodyGeometry:
     clear_iris(refined)
     refined.character = ch.id
     return refined
+
+
+def hold_body(geom: BodyGeometry, body: np.ndarray, neck_base: float, chin: float) -> None:
+    """Put the body's vertices (the first of the refined mesh's) back to `body` at and below the neck's base, fading to the sculpted ones at the chin."""
+    n = len(body)
+    free = _smooth((body[:, 1] - neck_base) / max(chin - 0.01 - neck_base, 1e-3))
+    geom.vertices[:n] = body + free[:, None] * (geom.vertices[:n] - body)
 
 
 def refine_features(geom: BodyGeometry) -> None:
