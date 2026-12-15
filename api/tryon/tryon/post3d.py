@@ -198,25 +198,16 @@ def write_glb(
     meta: dict | None = None,
     fabric: str = "plain-cotton",
     texture: tuple[np.ndarray, bytes] | None = None,
-    worn=None,
-    skin: list[float] | None = None,
 ) -> dict:
-    """Garment (material named "garment") and optionally a body, y up, metres, floor at 0, facing +z.
+    """Garment (material named "garment") and optionally a plain body, y up, metres, floor at 0, facing +z.
 
-    `worn` is the hair or head wrap of head.wear, `skin` the body's linear colour (head.read_skin)."""
+    The shopper's own fit is not written here but by head.write_body_glb (the Measure body) with `garment_nodes`."""
     floor = float((body_v if body_v is not None else garment_v)[:, 1].min())
     b = _Builder()
     if body_v is not None and body_f is not None:
-        b.g.materials.append(
-            Material(name="skin", pbrMetallicRoughness=PbrMetallicRoughness(baseColorFactor=[*(skin or DEFAULT_SKIN), 1.0], metallicFactor=0.0, roughnessFactor=0.55))
-        )
+        b.g.materials.append(Material(name="skin", pbrMetallicRoughness=PbrMetallicRoughness(baseColorFactor=[*DEFAULT_SKIN, 1.0], metallicFactor=0.0, roughnessFactor=0.55)))
         bv = _frame(body_v, floor)
-        faces = body_f if worn is None else worn.body_faces
-        b.mesh("body", bv, vertex_normals(bv, faces), None, faces, len(b.g.materials) - 1)
-        if worn is not None:
-            from .head import add_cover
-
-            add_cover(b, worn.cover)
+        b.mesh("body", bv, vertex_normals(bv, body_f), None, body_f, len(b.g.materials) - 1)
     rgb = srgb_to_linear([int(base_colour[i : i + 2], 16) / 255 for i in (1, 3, 5)])
     b.g.materials.append(
         Material(name=GARMENT_MATERIAL, doubleSided=True, pbrMetallicRoughness=PbrMetallicRoughness(baseColorFactor=[*rgb, 1.0], metallicFactor=0.0, roughnessFactor=0.8))
@@ -281,11 +272,39 @@ def run_job(job: dict, images: list[Path], out_dir: Path, ad: Adapters) -> dict:
         }
 
 
-def refit(cloth_npz: Path, new_body_v: np.ndarray, new_body_f: np.ndarray, base_colour: str, out: Path, worn=None, skin: list[float] | None = None) -> dict:
-    """The saved drape moved onto the shopper's body, written as one glb with their body (and their hair, when `worn`) in it."""
+def refit_cloth(cloth_npz: Path, new_body_v: np.ndarray, new_body_f: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The saved drape moved onto the shopper's body: its vertices (GarmentCode frame, cm) and faces."""
     z = np.load(cloth_npz)
-    v = transfer(z["v"].astype(float), z["f"], z["ref"].astype(float), new_body_v, new_body_f)
-    return write_glb(out, v, z["f"], new_body_v, new_body_f, base_colour, {"refit": True}, worn=worn, skin=skin)
+    return transfer(z["v"].astype(float), z["f"], z["ref"].astype(float), new_body_v, new_body_f), z["f"]
+
+
+def refit(cloth_npz: Path, new_body_v: np.ndarray, new_body_f: np.ndarray, base_colour: str, out: Path) -> dict:
+    """The saved drape moved onto a plain body, written as one glb with that body in it."""
+    v, f = refit_cloth(cloth_npz, new_body_v, new_body_f)
+    return write_glb(out, v, f, new_body_v, new_body_f, base_colour, {"refit": True})
+
+
+def garment_nodes(garment_v: np.ndarray, garment_f: np.ndarray, floor: float, base_colour: str, meta: dict) -> Callable:
+    """The `extra` of body3d's build_glb that adds the garment (a mesh and a material both named "garment", the name the apps retint) to the body's scene.
+
+    `floor` is the GarmentCode-frame height (cm) of the body's floor. The material is the one `write_glb` writes; the apps retint it by name."""
+
+    def add(gltf) -> list[int]:
+        rgb = srgb_to_linear([int(base_colour[i : i + 2], 16) / 255 for i in (1, 3, 5)])
+        material = gltf.add_material(
+            {
+                "name": GARMENT_MATERIAL,
+                "doubleSided": True,
+                "pbrMetallicRoughness": {"baseColorFactor": [*rgb, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.8},
+            }
+        )
+        gv = _frame(garment_v, floor)
+        attributes = {"POSITION": gv.astype(np.float32), "NORMAL": vertex_normals(gv, garment_f).astype(np.float32)}
+        mesh = gltf.add_mesh(GARMENT_MATERIAL, [{"attributes": attributes, "indices": garment_f.astype(np.uint32), "material": material}])
+        gltf.asset_extras["meta"] = json.dumps(meta)
+        return [gltf.add_node(GARMENT_MATERIAL, mesh=mesh)]
+
+    return add
 
 
 SKIN_RGB = (140, 97, 71)

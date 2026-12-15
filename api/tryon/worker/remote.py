@@ -183,10 +183,16 @@ def fit_look(raw: object) -> dict | None:
     return {"hair": raw["hair"], "hair_colour": raw["hair_colour"], **({"skin_tone": tone} if tone else {})}
 
 
+FIT_VERSION = "measure-body-1"  # bumped when the body a fit is composed of changes: 1 is the Measure body (its head, skin and hair), before it the flat one
+
+
 def fit_hash(measures: dict, wearer: str, look: dict | None = None) -> str:
-    """Names a body: the four measures to a tenth of a centimetre, the wearer, its hair and skin tone, so a new hairstyle or tone is a new fit."""
+    """Names a body: the four measures to a tenth of a centimetre, the wearer, its hair and skin tone, so a new hairstyle or tone is a new fit.
+
+    It also names how the body is composed (FIT_VERSION), so a fit made before the Measure body stays behind instead of being shown again."""
     text = json.dumps(
         [
+            FIT_VERSION,
             wearer,
             *(round(float(measures[k]), 1) for k in MEASURE_KEYS),
             *([look["hair"], look["hair_colour"], *([look["skin_tone"]] if look.get("skin_tone") else [])] if look else []),

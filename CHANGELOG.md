@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - A live stream stopped because our own frame check could not run no longer gives the host a strike or a 7-day pause (the stream still stops and staff review it), but a stream whose picture cannot be read is cut as a normal cut with a strike, and a host cut for an outage a third time within 24 hours gets the strike too; staff can cut a stream only as staff or unsafe frame.
 - The home page's self-host snippets work on a clean machine: `make selfhost-up` starts the stack from the published images with no build or token, and `make helm-selfhost` installs the chart with its dependencies and random secrets. Both refuse to start without a mail key (`BREVO_API_KEY`, `BREVO_FROM_EMAIL`) unless `APPARULE_TRIAL=1` opts into log-only sign-in codes, with a warning.
 - Self-host: the chart's services get a startup probe so the moderation model can load; compose no longer reports `jobs` unhealthy or fails `up` on a slow `uploads` start.
+- Try On's 3D body is now your Measure body: the same face, skin and hair, in place of a plain faceless figure (your fitted looks are made again once).
 - Describing or attaching a 3D garment to another designer's post now answers 404 not_found, as every other record of someone else's does, instead of 403; a test now fails the build if any designer route with an id answers otherwise.
 
 ### Changed

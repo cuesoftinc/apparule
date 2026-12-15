@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -133,13 +134,22 @@ def build_glb(
     geometry: BodyGeometry | None = None,
     skin: SkinMaps | None = None,
     ao_image: str | Path | None = None,
+    clothes: bool = True,
+    hold_body: bool = False,
+    extra: Callable[[GltfBuilder], list[int]] | None = None,
 ) -> dict[str, Any]:
-    """Write the body to `path` and return its metadata (measurements, sizes, params)."""
+    """Write the body to `path` and return its metadata (measurements, sizes, params).
+
+    `clothes=False` leaves out the grey jersey top and shorts (a head wrap or hijab is still worn): Try On puts the shopper's own garment on the body.
+    `hold_body=True` keeps the body from the neck's base down exactly as `geometry` has it (the character's neck and head are still its own): the garment Try On
+    drapes on that body then lies on the skin it was fitted to.
+    `extra` adds nodes of its own to the scene (it is handed the builder and returns the node ids): Try On adds the garment mesh this way, so the body
+    and the garment are one file and the body is composed here only."""
     geom = geometry or build_geometry(params, height_cm)
     params = geom.params
     character = retone(load_character(params.character), params.skin_tone) if params.character else None
     if character is not None and geom.character is None:
-        geom = sculpt(geom, character)
+        geom = sculpt(geom, character, hold_to=geom.vertices if hold_body else None)
     body_faces = geom.faces[geom.part != 1]
     ring_map = measure_rings(geom.vertices, body_faces, geom.bone_heads)
     ao = None
@@ -212,21 +222,23 @@ def build_glb(
     # --- clothes: real garment meshes with a jersey fabric ---
     cloth_pieces: list = []
     if garments:
-        fab_albedo, fab_normal, fab_orm = knit_tile(colour_srgb=CLOTHING_COLOURS[params.clothing])
-        fab_a = gltf.add_texture(gltf.add_image(_png(Image.fromarray(fab_albedo)), "image/png", "fabric_albedo"))
-        fab_n = gltf.add_texture(gltf.add_image(_png(Image.fromarray(fab_normal)), "image/png", "fabric_normal"))
-        fab_o = gltf.add_texture(gltf.add_image(_png(Image.fromarray(fab_orm)), "image/png", "fabric_occlusion_roughness"))
-        cloth = gltf.add_material(
-            {
-                "name": "cloth",
-                "pbrMetallicRoughness": {"baseColorTexture": {"index": fab_a}, "metallicFactor": 0.0, "roughnessFactor": 1.0, "metallicRoughnessTexture": {"index": fab_o}},
-                "normalTexture": {"index": fab_n, "scale": 1.0},
-                "occlusionTexture": {"index": fab_o, "strength": 1.0},
-                "extensions": {"KHR_materials_sheen": {"sheenColorFactor": [0.9, 0.88, 0.85], "sheenRoughnessFactor": 0.4}},
-                "doubleSided": True,
-            }
-        )
-        cloth_pieces = build_garments(geom, ring_map, params)
+        cloth = None
+        if clothes:
+            fab_albedo, fab_normal, fab_orm = knit_tile(colour_srgb=CLOTHING_COLOURS[params.clothing])
+            fab_a = gltf.add_texture(gltf.add_image(_png(Image.fromarray(fab_albedo)), "image/png", "fabric_albedo"))
+            fab_n = gltf.add_texture(gltf.add_image(_png(Image.fromarray(fab_normal)), "image/png", "fabric_normal"))
+            fab_o = gltf.add_texture(gltf.add_image(_png(Image.fromarray(fab_orm)), "image/png", "fabric_occlusion_roughness"))
+            cloth = gltf.add_material(
+                {
+                    "name": "cloth",
+                    "pbrMetallicRoughness": {"baseColorTexture": {"index": fab_a}, "metallicFactor": 0.0, "roughnessFactor": 1.0, "metallicRoughnessTexture": {"index": fab_o}},
+                    "normalTexture": {"index": fab_n, "scale": 1.0},
+                    "occlusionTexture": {"index": fab_o, "strength": 1.0},
+                    "extensions": {"KHR_materials_sheen": {"sheenColorFactor": [0.9, 0.88, 0.85], "sheenRoughnessFactor": 0.4}},
+                    "doubleSided": True,
+                }
+            )
+        cloth_pieces = build_garments(geom, ring_map, params) if clothes else []
         if params.hair in WRAPS:
             wrap = build_wrap(geom, params.hair, params.hair_colour)
             head_images = [
@@ -395,6 +407,9 @@ def build_glb(
         from .vellus import build_vellus
 
         np.savez_compressed(hair_npz, **build_vellus(geom, params))
+
+    if extra is not None:
+        children.extend(extra(gltf))
 
     # --- measurements and rings ---
     measurements = {"height_cm": round(geom.height_cm, 1), **{f"{k}_cm": round(r.circumference_cm, 1) for k, r in ring_map.items()}}

@@ -270,6 +270,11 @@ func signedOrNil(sign func(string) string, key *string) *string {
 
 func tryOnUnavailable() *Error { return CapabilityUnavailable(capability.TryOn3D) }
 
+// fitVersion names how the fitted body is composed; a new one leaves every
+// fit made before it behind. 1 is the Measure body (its sculpted head, skin and
+// hair); before it the fitted body was flat with no face.
+const fitVersion = "measure-body-1"
+
 // measuresHash names a set of measurements, the garment, the wearer and the
 // hair and skin tone the body wears: a changed body, garment, wearer, hairstyle or skin tone is a new fit.
 func measuresHash(measures map[string]float64, garmentKey, wearer string, look model.BodyLook) string {
@@ -282,6 +287,7 @@ func measuresHash(measures map[string]float64, garmentKey, wearer string, look m
 	for _, n := range names {
 		fmt.Fprintf(h, "%s=%.1f\n", n, measures[n])
 	}
+	fmt.Fprintf(h, "version=%s\n", fitVersion)
 	fmt.Fprintf(h, "garment=%s\nwearer=%s\nhair=%s\nhair_colour=%s\nskin_tone=%s\n", garmentKey, wearer, look.Hair, look.HairColour, look.SkinTone)
 	return hex.EncodeToString(h.Sum(nil))
 }

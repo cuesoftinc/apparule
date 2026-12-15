@@ -166,3 +166,58 @@ def test_the_men_head_shipped_in_the_glb_has_no_dark_speckles(tmp_path):
     dark = (speckle_ratio(albedo) < 0.45) & skin_texels(albedo, hair)
     # 2048 x 1024 after the resize and the JPEG, which leave a few dozen texels round the lids and nostrils; 1900 before the lift
     assert dark.sum() < 150, f"{int(dark.sum())} dark speckle texels on the M1 head's skin"
+
+
+def test_a_body_written_for_try_on_has_the_head_texture_no_underwear_and_the_callers_nodes(tmp_path):
+    """Try On composes its body here: `clothes=False` leaves the jersey off and `extra` puts the shopper's garment into the same scene."""
+    path = tmp_path / "tryon.glb"
+    added = {}
+
+    def extra(gltf):
+        material = gltf.add_material({"name": "garment", "pbrMetallicRoughness": {"baseColorFactor": [0.2, 0.3, 0.6, 1.0]}})
+        tri = np.array([[0, 1, 0], [0.1, 1, 0], [0, 1.1, 0]], np.float32)
+        mesh = gltf.add_mesh("garment", [{"attributes": {"POSITION": tri, "NORMAL": np.tile(np.float32([0, 0, 1]), (3, 1))}, "indices": [0, 1, 2], "material": material}])
+        added["node"] = gltf.add_node("garment", mesh=mesh)
+        return [added["node"]]
+
+    build_glb(replace(PRESETS["f1"], hair=None), path, height_cm=172.0, texture_size=512, clothes=False, extra=extra)
+    doc, binary = read_glb(path)
+    materials = {m["name"]: m for m in doc["materials"]}
+    assert "cloth" not in materials and materials["garment"]["pbrMetallicRoughness"]["baseColorFactor"][:3] == pytest.approx([0.2, 0.3, 0.6])
+    assert "garment" in {n["name"] for n in doc["nodes"]}
+    body = next(m for m in doc["meshes"] if m["name"] == "body")
+    assert len(body["primitives"]) == 2  # the body and the character's head
+    for prim in body["primitives"]:
+        assert "TEXCOORD_0" in prim["attributes"]  # the body's UVs, so the skin maps land
+        assert "baseColorTexture" in doc["materials"][prim["material"]]["pbrMetallicRoughness"]
+    assert image_widths(doc, binary)["skin_head_albedo"] >= 512
+
+
+def test_conforming_a_body_moves_its_eyes_and_bones_with_it():
+    """Try On drapes on a body a little off the rest pose: the eyes, the rest of the full mesh and the bones go with the skin they sit on."""
+    from body3d.body import conform_to
+
+    geom = build_geometry(PRESETS["f1"], 172.0)
+    shift = np.array([0.0, 0.0, 0.015])
+    moved = conform_to(geom, geom.vertices + shift)
+    assert np.allclose(moved.vertices, geom.vertices + shift)
+    assert np.allclose(moved.full_vertices_native, geom.full_vertices_native + shift * 10.0, atol=1e-6)  # the eyeballs and all
+    assert np.allclose(moved.bone_heads["neck01"], geom.bone_heads["neck01"] + shift, atol=1e-6)
+    assert moved.height_cm == pytest.approx(geom.height_cm)
+    with pytest.raises(ValueError):
+        conform_to(geom, geom.vertices[:-1])
+
+
+def test_holding_the_body_keeps_it_from_the_neck_down_and_leaves_the_head_the_characters():
+    """A garment draped on the body must find the skin where it was: the neck placement reaches 2 to 3 cm down the shoulders unless it is held."""
+    geom = build_geometry(PRESETS["f1"], 172.0)
+    ch = load("F1")
+    free = sculpt(geom, ch)
+    held = sculpt(geom, ch, hold_to=geom.vertices)
+    n = len(geom.vertices)
+    below = geom.vertices[:, 1] <= geom.bone_heads["neck01"][1]
+    assert np.abs(free.vertices[:n] - geom.vertices)[below].max() > 0.01  # unheld, the shoulders move
+    assert np.abs(held.vertices[:n] - geom.vertices)[below].max() < 1e-9
+    face, _ = local_head(held)
+    other, _ = local_head(free)
+    assert np.abs(face - other).max() < 0.05  # the face itself is the same character's
