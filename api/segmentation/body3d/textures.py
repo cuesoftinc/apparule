@@ -54,6 +54,15 @@ def _local_median(lum: np.ndarray, window: float) -> np.ndarray:
     return np.asarray(Image.fromarray(med).resize((w, h), Image.BILINEAR))
 
 
+def lift_dark_occlusion(orm: np.ndarray, floor: float = 0.85, window: float = SPECKLE_WINDOW) -> np.ndarray:
+    """An occlusion-roughness-metal uint8 image with no occlusion texel under `floor` times the occlusion round it: a crease or an ear's
+    concha is wider than the window and keeps its shade, a dot baked from one noisy vertex does not."""
+    occ = orm[..., 0].astype(np.float32) / 255.0
+    out = orm.copy()
+    out[..., 0] = (np.maximum(occ, floor * _local_median(occ, window)) * 255.0 + 0.5).astype(np.uint8)
+    return out
+
+
 def lift_dark_speckles(albedo: np.ndarray, keep: np.ndarray | None = None, floor: float = SPECKLE_FLOOR, window: float = SPECKLE_WINDOW) -> np.ndarray:
     """An sRGB uint8 skin albedo with every texel lifted to at least `floor` times the median luminance round it, its hue kept.
 
@@ -209,7 +218,9 @@ def make_skin_maps(geom: BodyGeometry, size: int = 2048, ao: np.ndarray | None =
     color = color * (1 - scalp[..., None]) + (0.55 * hair_linear + 0.01) * scalp[..., None]
 
     # Cavity (ambient occlusion) in the ORM map; a hint also darkens the albedo in deep creases.
-    occl = np.clip(1.0 - 0.9 * np.clip(cavity * 220.0, 0.0, 1.0) * (1.0 - 0.8 * neck_zone), 0.35, 1.0)
+    # from the smoothed crease, as the albedo's: raw per-vertex cavity is noisy on a sculpted, refined head and baked into dark occlusion dots
+    # (ear rims, nostrils, jaw) that the character heads carry
+    occl = np.clip(1.0 - 0.9 * crease * (1.0 - 0.8 * neck_zone), 0.35, 1.0)
     if ao is not None:
         occl = np.clip(occl * 0.35 + ao * 0.65, 0.2, 1.0)
     color *= (0.96 + 0.04 * occl)[..., None]

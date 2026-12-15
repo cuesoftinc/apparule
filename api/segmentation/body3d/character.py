@@ -21,6 +21,7 @@ from scipy.spatial import cKDTree
 
 from .body import EYE_RANGE, BodyGeometry
 from .refine import refine_head
+from .textures import lift_dark_occlusion
 
 CHARACTERS_DIR = Path(__file__).parent / "characters"
 IDS = ("F1", "M1")
@@ -75,7 +76,7 @@ def load(character_id: str, directory: str | None = None) -> Character:
         skin_gain=np.array(meta["skin_gain"], dtype=np.float32),
         meta=meta,
         albedo=photo_albedo(root),
-        orm=np.asarray(Image.open(root / "head_orm.jpg").convert("RGB")),
+        orm=lift_dark_occlusion(np.asarray(Image.open(root / "head_orm.jpg").convert("RGB"))),
         normal=np.asarray(Image.open(root / "head_normal.jpg").convert("RGB")),
         hair=hair,
         chin_y_local=float(fit["chin_y_local"]),

@@ -143,18 +143,25 @@ def test_dark_speckles_are_lifted_and_broad_shadows_and_hair_kept():
 
 
 def test_the_men_head_shipped_in_the_glb_has_no_dark_speckles(tmp_path):
-    from body3d.textures import speckle_ratio
+    from scipy import ndimage
+
+    from body3d.textures import _local_median, speckle_ratio
 
     path = tmp_path / "m1.glb"
     build_glb(PRESETS["m1"], path, height_cm=180.0, texture_size=1024)  # the served texture size (anny_fit.mesh.TEXTURE_SIZE)
     doc, binary = read_glb(path)
-    entry = next(i for i in doc["images"] if i["name"] == "skin_head_albedo")
-    view = doc["bufferViews"][entry["bufferView"]]
-    albedo = np.asarray(Image.open(io.BytesIO(binary[view["byteOffset"] : view["byteOffset"] + view["byteLength"]])).convert("RGB"))
-    cover = load("M1").hair["coverage"]
-    hair = np.asarray(Image.fromarray(cover).resize((albedo.shape[1], albedo.shape[0]), Image.BILINEAR)) > 8
-    from scipy import ndimage
 
+    def image(name):
+        entry = next(i for i in doc["images"] if i["name"] == name)
+        view = doc["bufferViews"][entry["bufferView"]]
+        return np.asarray(Image.open(io.BytesIO(binary[view["byteOffset"] : view["byteOffset"] + view["byteLength"]])).convert("RGB"))
+
+    occ = image("skin_head_occlusion_roughness")[..., 0].astype(np.float32) / 255.0
+    head = ndimage.minimum_filter(occ, 21) > 60 / 255  # away from the empty atlas
+    assert ((occ < 0.8 * _local_median(occ, 0.005)) & head).sum() < 5  # no occlusion dot either (14 before)
+    cover = load("M1").hair["coverage"]
+    albedo = image("skin_head_albedo")
+    hair = np.asarray(Image.fromarray(cover).resize((albedo.shape[1], albedo.shape[0]), Image.BILINEAR)) > 8
     hair = ndimage.binary_dilation(hair, iterations=4)
     dark = (speckle_ratio(albedo) < 0.45) & skin_texels(albedo, hair)
     # 2048 x 1024 after the resize and the JPEG, which leave a few dozen texels round the lids and nostrils; 1900 before the lift
