@@ -197,6 +197,24 @@ function Provider({
   );
   const locale = picked ?? device;
   const [messages, setMessages] = useState<Messages>(ENGLISH);
+  // a visitor who reaches for a link before the page has settled starts the full catalog at once, so the
+  // next route (which needs all of it) is not waiting on a chunk that had not been asked for
+  useEffect(() => {
+    if (fullEnglishLoaded()) return;
+    const start = (event: Event) => {
+      if ((event.target as Element | null)?.closest?.("a[href]")) {
+        void loadFullEnglish();
+        for (const name of ["pointerover", "touchstart", "focusin"])
+          document.removeEventListener(name, start, true);
+      }
+    };
+    for (const name of ["pointerover", "touchstart", "focusin"])
+      document.addEventListener(name, start, { capture: true, passive: true });
+    return () => {
+      for (const name of ["pointerover", "touchstart", "focusin"])
+        document.removeEventListener(name, start, true);
+    };
+  }, []);
   // the full catalog arriving fills in entries the home page did not carry; the words stay
   const [catalog, setCatalog] = useState(0);
   useEffect(() => {

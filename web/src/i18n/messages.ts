@@ -37,6 +37,7 @@ export function resetEnglishToLandingPart(): void {
   for (const key of Object.keys(ENGLISH))
     if (!Object.hasOwn(landing, key)) delete ENGLISH[key];
   full = null;
+  fullLoading = null;
   byEnglish = null;
 }
 
