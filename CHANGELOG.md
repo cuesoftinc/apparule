@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Try On's 3D body is now your Measure body: the same face, skin and hair, in place of a plain faceless figure (your fitted looks are made again once).
 - Describing or attaching a 3D garment to another designer's post now answers 404 not_found, as every other record of someone else's does, instead of 403; a test now fails the build if any designer route with an id answers otherwise.
 
+### Added
+
+- A designer can now ask a shop customer who has no Apparule account for consent by link, from the client's page on the app and the web. The customer opens the emailed or texted link without signing in, sees who asks, what for and which measurements, and agrees or declines (a parent or guardian answers for a customer aged 13 to 17, and nobody under 13 can agree); they can withdraw from the same link at any time, which deletes what the designer holds for them. The answer is recorded with its time and the version of the text, the designer sees its status, and once a customer has been asked they are measured and sent their copy only after they agree. An agreement counts only for the contact it was given to; if the designer changes the contact, a new link must be agreed. A withdrawal from an old link whose agreement was replaced by another contact's erases only what the old agreement covered and suspends the new one for staff review (staff uphold or void it through two new moderation routes).
+
 ### Changed
 
 - Try On's 3D body and Measure's 3D body now share one lighting setup (light, exposure, shadow, tone mapping) on the app and the web, and a test fails the build if either one lights its own.

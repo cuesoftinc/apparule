@@ -3107,6 +3107,126 @@
   "clientCopyStopSharingBody": "Les liens déjà envoyés à {name} n’affichent plus ses mesures. Vous pouvez envoyer une nouvelle copie à tout moment.",
   "clientCopyStopSharingFailed": "Impossible d’arrêter le partage — réessayez.",
   "clientCopySharingStopped": "Partage arrêté",
+  "clientConsentTitle": "Consentement",
+  "clientConsentAsk": "Demander le consentement",
+  "clientConsentAskAgain": "Redemander",
+  "clientConsentCancel": "Annuler la demande",
+  "clientConsentSent": "Demande envoyée",
+  "clientConsentFailed": "Impossible d’envoyer la demande — réessayez.",
+  "clientConsentCancelled": "Demande annulée",
+  "clientConsentStateNone": "Non demandé",
+  "clientConsentStatePending": "En attente",
+  "clientConsentStateGranted": "Accepté",
+  "clientConsentStateDeclined": "Refusé",
+  "clientConsentStateWithdrawn": "Retiré",
+  "clientConsentStateExpired": "Expiré",
+  "clientConsentStateSuspended": "En cours d’examen",
+  "clientConsentStateNeedsAgreement": "Nouvel accord requis",
+  "clientConsentNone": "Demandez à {name} d’accepter par lien avant de conserver ses mesures. Aucun compte n’est nécessaire.",
+  "@clientConsentNone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentPending": "En attente de {name}. Le lien fonctionne jusqu’au {date}.",
+  "@clientConsentPending": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentGranted": "{name} a accepté le {date}.",
+  "@clientConsentGranted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentGrantedParent": "Le parent ou tuteur de {name} a accepté le {date}.",
+  "@clientConsentGrantedParent": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentDeclined": "{name} a refusé le {date}. Rien n’est conservé pour cette personne.",
+  "@clientConsentDeclined": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentWithdrawn": "{name} a retiré son accord le {date}. Ses mesures ont été supprimées.",
+  "@clientConsentWithdrawn": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentExpired": "Le lien a expiré avant que {name} ne réponde. Vous pouvez redemander.",
+  "@clientConsentExpired": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentEmailBody": "Nous envoyons à {name}, à {contact}, un lien qui montre ce que vous conserverez et pourquoi, et lui permet d’accepter ou de refuser. Il fonctionne 7 jours sans compte.",
+  "@clientConsentEmailBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "contact": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentTextBody": "Nous envoyons un SMS à {name}, au {contact}, avec un lien qui montre ce que vous conserverez et pourquoi, et lui permet d’accepter ou de refuser. Il fonctionne 7 jours sans compte.",
+  "@clientConsentTextBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "contact": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentMeasures": "La page listera ces mesures :",
+  "clientConsentSuspended": "Apparule examine le consentement de {name}. Rien ne peut être mesuré ni envoyé tant que ce n’est pas réglé.",
+  "clientConsentNeedsAgreement": "{name} doit accepter de nouveau avant que vous mesuriez ou envoyiez. Demandez son consentement.",
+  "clientConsentAskAfter": "Vous pourrez redemander après le {date}.",
+  "clientConsentRequired": "{name} n’a pas encore accepté. Cette personne peut le faire depuis le lien que vous avez envoyé.",
+  "@clientConsentRequired": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "fieldHintState": "État ou région",
   "fieldHintPostalCode": "Code postal",
   "fieldHintPhone": "Numéro avec indicatif du pays",

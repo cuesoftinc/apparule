@@ -155,3 +155,53 @@ func (h *Handlers) ClientCopyOptOut(w http.ResponseWriter, r *http.Request) {
 func (h *Handlers) RevokeClientCopies(w http.ResponseWriter, r *http.Request) {
 	noContent(w, r, h.S.RevokeClientCopies(r.Context(), principal(r), r.PathValue("id")))
 }
+
+// AskClientConsent is POST /designer/clients/{id}/consent: email or text the client a consent link.
+func (h *Handlers) AskClientConsent(w http.ResponseWriter, r *http.Request) {
+	var in service.ClientConsentInput
+	if !decode(w, r, &in) {
+		return
+	}
+	out, err := h.S.AskClientConsent(r.Context(), principal(r), r.PathValue("id"), in)
+	h.respond(w, r, http.StatusOK, out, err)
+}
+
+// CancelClientConsent is DELETE /designer/clients/{id}/consent: stop a link nobody answered.
+func (h *Handlers) CancelClientConsent(w http.ResponseWriter, r *http.Request) {
+	noContent(w, r, h.S.CancelClientConsent(r.Context(), principal(r), r.PathValue("id")))
+}
+
+// ClientConsentOpen and ClientConsentDecide are the shop customer's page behind the emailed or texted link: open
+// without a session (middleware.ClientConsentPath). The token travels in the body, never the path, so no request log
+// records it.
+func (h *Handlers) ClientConsentOpen(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	var in service.ClientConsentToken
+	if !decode(w, r, &in) {
+		return
+	}
+	out, err := h.S.OpenClientConsent(r.Context(), in.Token)
+	h.respond(w, r, http.StatusOK, out, err)
+}
+
+func (h *Handlers) ClientConsentDecide(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	var in service.ClientConsentDecision
+	if !decode(w, r, &in) {
+		return
+	}
+	out, err := h.S.DecideClientConsent(r.Context(), in)
+	h.respond(w, r, http.StatusOK, out, err)
+}
+
+// UpholdClientConsent is POST /moderation/consents/{id}/uphold (staff).
+func (h *Handlers) UpholdClientConsent(w http.ResponseWriter, r *http.Request) {
+	out, err := h.S.UpholdClientConsent(r.Context(), principal(r), r.PathValue("id"))
+	h.respond(w, r, http.StatusOK, out, err)
+}
+
+// VoidClientConsent is POST /moderation/consents/{id}/void (staff).
+func (h *Handlers) VoidClientConsent(w http.ResponseWriter, r *http.Request) {
+	out, err := h.S.VoidClientConsent(r.Context(), principal(r), r.PathValue("id"))
+	h.respond(w, r, http.StatusOK, out, err)
+}

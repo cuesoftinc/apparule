@@ -120,6 +120,8 @@ Routes that need more than a signed-in account:
 | `POST /api/v1/moderation/ads/{creative_id}/decision` | staff |
 | `POST /api/v1/moderation/live/{id}/cut` | staff |
 | `POST /api/v1/moderation/reports/{id}/action` | staff |
+| `POST /api/v1/moderation/consents/{id}/uphold` | staff |
+| `POST /api/v1/moderation/consents/{id}/void` | staff |
 | `POST /api/v1/moderation/requests/{id}/resolve` | staff |
 | `POST /api/v1/staff/fashion-weeks` | staff |
 | `POST /api/v1/staff/verifications/{kind}/{username}` | staff |

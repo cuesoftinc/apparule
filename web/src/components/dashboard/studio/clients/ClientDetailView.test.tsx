@@ -21,6 +21,7 @@ vi.mock("../../toast-context", () => ({
   useToasts: () => ({ showToast: vi.fn() }),
 }));
 
+import type { ClientDetail } from "@/models/entities/client-book";
 import { ClientDetailView } from "./ClientDetailView";
 
 const state = (over: Record<string, unknown> = {}) => ({
@@ -54,5 +55,145 @@ describe("ClientDetailView", () => {
     render(<ClientDetailView clientId="c1" />);
     expect(screen.getByText("Couldn’t load this client")).toBeInTheDocument();
     expect(screen.queryByText("This client isn’t available")).toBeNull();
+  });
+
+  const detail = (over: Partial<ClientDetail> = {}): ClientDetail => ({
+    id: "c1",
+    name: "Zainab Bello",
+    contact: "zainab@example.com",
+    notes: "",
+    template: "women",
+    origin: "manual",
+    share: null,
+    consent: null,
+    measured_at: null,
+    session_count: 0,
+    order_count: 0,
+    created_at: "2026-11-01T00:00:00Z",
+    updated_at: "2026-11-01T00:00:00Z",
+    latest: [],
+    sessions: [],
+    orders: [],
+    ...over,
+  });
+  const consent = (
+    state: NonNullable<ClientDetail["consent"]>["state"],
+  ): NonNullable<ClientDetail["consent"]> => ({
+    state,
+    channel: "email",
+    measures: ["bust"],
+    text_version: state === "granted" ? "1" : null,
+    answered_by: state === "granted" ? "self" : null,
+    requested_at: "2026-12-01T00:00:00Z",
+    expires_at: "2026-12-08T00:00:00Z",
+    decided_at: state === "granted" ? "2026-12-02T00:00:00Z" : null,
+    withdrawn_at: null,
+  });
+  const loaded = (d: ClientDetail, over: Record<string, unknown> = {}) =>
+    useClient.mockReturnValue(
+      state({
+        detail: d,
+        error: false,
+        askConsent: vi.fn(),
+        cancelConsent: vi.fn(),
+        ...over,
+      }),
+    );
+
+  it("asks a client nobody asked, listing the template's measurements in the dialog", async () => {
+    const askConsent = vi.fn().mockResolvedValue(undefined);
+    loaded(detail(), { askConsent });
+    render(<ClientDetailView clientId="c1" />);
+
+    expect(screen.getByTestId("client-consent-state")).toHaveTextContent(
+      "Not asked",
+    );
+    await userEvent.click(screen.getByTestId("consent-ask"));
+    const list = await screen.findByTestId("ask-consent-measures");
+    expect(list).toHaveTextContent("Shoulder");
+    expect(list).toHaveTextContent("Waist");
+    await userEvent.click(screen.getByTestId("ask-consent-send"));
+    expect(askConsent).toHaveBeenCalledTimes(1);
+    expect(askConsent.mock.calls[0]?.[0]).toContain("waist");
+  });
+
+  it("holds measuring until the client agrees, and offers cancel while pending", async () => {
+    const cancelConsent = vi.fn().mockResolvedValue(undefined);
+    loaded(detail({ consent: consent("pending") }), { cancelConsent });
+    render(<ClientDetailView clientId="c1" />);
+
+    expect(screen.getByTestId("client-consent-state")).toHaveTextContent(
+      "Pending",
+    );
+    expect(screen.getByTestId("client-measure")).toBeDisabled();
+    expect(screen.getByTestId("client-consent-required")).toHaveTextContent(
+      "Zainab Bello hasn’t agreed yet",
+    );
+    await userEvent.click(screen.getByTestId("consent-cancel"));
+    expect(cancelConsent).toHaveBeenCalled();
+  });
+
+  it("lets a client who agreed be measured and offers nothing more to ask", () => {
+    loaded(detail({ consent: consent("granted") }));
+    render(<ClientDetailView clientId="c1" />);
+    expect(screen.getByTestId("client-consent-state")).toHaveTextContent(
+      "Consented",
+    );
+    expect(screen.getByTestId("client-measure")).toBeEnabled();
+    expect(screen.queryByTestId("consent-ask")).toBeNull();
+  });
+
+  it("shows what a re-created client inherits, with the date asking opens, and no Ask during the cooling-off", () => {
+    loaded(
+      detail({
+        consent: {
+          ...consent("declined"),
+          inherited: true,
+          ask_again_after: "2026-12-22T10:00:00Z",
+        },
+      }),
+    );
+    const view = render(<ClientDetailView clientId="c1" />);
+    expect(screen.getByTestId("client-consent-state")).toHaveTextContent(
+      "Declined",
+    );
+    expect(screen.getByTestId("consent-ask-after")).toHaveTextContent(
+      "You can ask again after",
+    );
+    expect(screen.queryByTestId("consent-ask")).not.toBeInTheDocument();
+    view.unmount();
+
+    loaded(
+      detail({ consent: { ...consent("needs_agreement"), inherited: true } }),
+    );
+    render(<ClientDetailView clientId="c1" />);
+    expect(screen.getByTestId("client-consent-state")).toHaveTextContent(
+      "Needs a new agreement",
+    );
+    expect(screen.getByTestId("consent-ask")).toBeInTheDocument();
+  });
+
+  it("offers Ask Again after a no and shows no panel for a client who shares from an account", () => {
+    loaded(detail({ consent: consent("declined") }));
+    const view = render(<ClientDetailView clientId="c1" />);
+    expect(screen.getByTestId("consent-ask")).toHaveTextContent("Ask Again");
+    view.unmount();
+
+    loaded(
+      detail({
+        share: {
+          id: "s1",
+          status: "active",
+          requested_by: "client",
+          username: "kiki",
+          display_name: "Kiki",
+          avatar_url: null,
+          consented_at: null,
+          revoked_at: null,
+        },
+      }),
+    );
+    render(<ClientDetailView clientId="c1" />);
+    expect(screen.queryByTestId("client-consent-panel")).toBeNull();
   });
 });

@@ -936,8 +936,9 @@ real.
    person in the photos isn't the account holder, and nothing records
    their consent. This needs a product and legal answer: for example a
    per-customer consent record the shop attests to, or the customer
-   confirming by link. Whatever is chosen, `common` checks it when it
-   issues the upload ticket for that customer's session.
+   confirming by link. _Answered 2026-12-15 (A-14, #404, #406): the
+   customer confirms by link; `common` checks it when it issues the ticket for that customer's session
+   and when a copy is sent (flows/designer.md §7)._
 
 8. **Tax on ad sales** (owner-only). Receipts state ads without tax (D76); whether to charge VAT on ad sales, and where, is a business and legal answer.
 9. **Stripe keys** (owner-only, C37). Until they exist, an ad in a Stripe-only currency answers `provider_unavailable`; Paystack currencies work first.

@@ -38,11 +38,14 @@ import { ManualEntryDialog } from "../../vault/ManualEntryDialog";
 import { swavesPasteText } from "../../vault/swaves-paste";
 import { valueText } from "../../vault/vault-data";
 import { ClientFormDialog } from "./ClientFormDialog";
+import { AskConsentDialog } from "./AskConsentDialog";
 import { SendCopyDialog } from "./SendCopyDialog";
 import { ShareRequestDialog } from "./ShareRequestDialog";
 import {
   accuracyNote,
+  awaitsConsent,
   bodyLine,
+  consentLabel,
   contactLine,
   measuredLine,
   ordersLine,
@@ -72,6 +75,7 @@ type Card =
   | "edit"
   | "share"
   | "copy"
+  | "consent"
   | "stop-copy"
   | "delete";
 
@@ -165,6 +169,120 @@ function SharingPanel({
             {t("Ask to Share Measurements")}
           </Button>
         )}
+      </div>
+    </Panel>
+  );
+}
+
+/** Whether a client's own Apparule account stands in for a consent link (an active share). */
+const hasAccount = (client: ClientDetail) => client.share?.status === "active";
+
+function ConsentPanel({
+  client,
+  onAsk,
+  onCancel,
+  className,
+}: {
+  client: ClientDetail;
+  onAsk: () => void;
+  onCancel: () => void;
+  className?: string;
+}) {
+  const t = useT();
+  const consent = client.consent;
+  const name = client.name;
+  const date = (iso: string | null) =>
+    iso ? DATE().format(new Date(iso)) : "";
+  const line = !consent
+    ? t(
+        "Ask {name} to agree by link before you keep their measurements. They need no account.",
+        { name },
+      )
+    : consent.state === "pending"
+      ? t("Waiting for {name}. The link works until {date}.", {
+          name,
+          date: date(consent.expires_at),
+        })
+      : consent.state === "granted"
+        ? consent.answered_by === "parent"
+          ? t("{name}’s parent or guardian agreed on {date}.", {
+              name,
+              date: date(consent.decided_at),
+            })
+          : t("{name} agreed on {date}.", {
+              name,
+              date: date(consent.decided_at),
+            })
+        : consent.state === "declined"
+          ? t("{name} declined on {date}. Nothing is kept for them.", {
+              name,
+              date: date(consent.decided_at),
+            })
+          : consent.state === "withdrawn"
+            ? t(
+                "{name} withdrew consent on {date}. Their measurements were deleted.",
+                { name, date: date(consent.withdrawn_at) },
+              )
+            : consent.state === "needs_agreement"
+              ? t(
+                  "{name} needs to agree again before you measure or send. Ask them for consent.",
+                  { name },
+                )
+              : consent.state === "suspended"
+                ? t(
+                    "Apparule is reviewing {name}’s consent. Nothing can be measured or sent until that is settled.",
+                    { name },
+                  )
+                : t(
+                    "The link ran out before {name} answered. You can ask again.",
+                    {
+                      name,
+                    },
+                  );
+  return (
+    <Panel title={t("Consent")} className={className}>
+      <div
+        data-testid="client-consent-panel"
+        className="flex flex-col gap-3 rounded-card border border-border bg-bg-elev p-4"
+      >
+        <span
+          data-testid="client-consent-state"
+          className="self-start rounded-pill bg-accent-tint px-2 py-0.5 text-micro font-semibold text-accent"
+        >
+          {consent ? consentLabel(consent.state) : t("Not asked")}
+        </span>
+        <p className="text-body text-text-2">{line}</p>
+        {consent?.ask_again_after ? (
+          <p className="text-body text-text-2" data-testid="consent-ask-after">
+            {t("You can ask again after {date}.", {
+              date: date(consent.ask_again_after),
+            })}
+          </p>
+        ) : null}
+        {consent?.state !== "granted" &&
+        consent?.state !== "suspended" &&
+        !consent?.ask_again_after ? (
+          <div className="flex flex-wrap gap-2">
+            <Button
+              kind="secondary"
+              size="sm"
+              onClick={onAsk}
+              data-testid="consent-ask"
+            >
+              {consent ? t("Ask Again") : t("Ask for Consent")}
+            </Button>
+            {consent?.state === "pending" ? (
+              <Button
+                kind="ghost"
+                size="sm"
+                onClick={onCancel}
+                data-testid="consent-cancel"
+              >
+                {t("Cancel Request")}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
       </div>
     </Panel>
   );
@@ -339,6 +457,12 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
     detail.sessions.find((s) => s.input_height_cm !== null)?.input_height_cm ??
     null;
 
+  const askedMeasures =
+    detail.latest.length > 0
+      ? detail.latest.map((m) => m.name)
+      : MANUAL_TEMPLATES[template].map((m) => m.name);
+  const waiting = awaitsConsent(detail);
+
   const fail = (message: string) => () => showToast({ kind: "error", message });
 
   const dialogs = (
@@ -457,6 +581,19 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
           clientName={detail.name}
           onAsk={async (username) => {
             await client.requestShare(username);
+            showToast({ kind: "success", message: N_("Request sent") });
+          }}
+        />
+      ) : null}
+      {card === "consent" ? (
+        <AskConsentDialog
+          open
+          onOpenChange={(open) => setCard(open ? "consent" : null)}
+          clientName={detail.name}
+          contact={detail.contact}
+          measures={askedMeasures}
+          onSend={async (measures) => {
+            await client.askConsent(measures);
             showToast({ kind: "success", message: N_("Request sent") });
           }}
         />
@@ -587,6 +724,23 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
                   .catch(fail("Couldn’t change the sharing"))
               }
             />
+            {hasAccount(detail) ? null : (
+              <ConsentPanel
+                className="max-[899px]:order-4"
+                client={detail}
+                onAsk={() => setCard("consent")}
+                onCancel={() =>
+                  void client.cancelConsent().then(
+                    () =>
+                      showToast({
+                        kind: "neutral",
+                        message: N_("Request cancelled"),
+                      }),
+                    fail(N_("Couldn’t change the request — try again.")),
+                  )
+                }
+              />
+            )}
             <Panel title={t("Orders")} className="max-[899px]:order-5">
               {detail.orders.length === 0 ? (
                 <p className="text-body text-text-2">
@@ -668,6 +822,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
               <div className="flex flex-wrap items-center gap-3">
                 <Button
                   kind="primary"
+                  disabled={waiting}
                   onClick={() => setCard("options")}
                   data-testid="client-measure"
                 >
@@ -676,6 +831,17 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
                     : t("Measure Again")}
                 </Button>
               </div>
+              {waiting ? (
+                <p
+                  data-testid="client-consent-required"
+                  className="text-caption text-text-2"
+                >
+                  {t(
+                    "{name} hasn’t agreed yet. They can agree from the link you sent.",
+                    { name: detail.name },
+                  )}
+                </p>
+              ) : null}
               {swavesText ? (
                 <div className="-ms-3 flex flex-wrap items-center gap-x-2">
                   <Button
@@ -694,6 +860,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
                   </Button>
                   <Button
                     kind="ghost"
+                    disabled={waiting}
                     data-testid="client-send-copy"
                     onClick={() => setCard("copy")}
                   >

@@ -8,6 +8,7 @@ import type { Client } from "@/models/entities/client-book";
 import { DefaultAvatarArt } from "@/components/ui/DefaultAvatarArt";
 import { SkeletonBlock } from "@/components/ui/Skeleton";
 import {
+  consentBadge,
   contactLine,
   measuredLine,
   ordersLine,
@@ -21,6 +22,7 @@ const ROW = `flex w-full items-center gap-3 ${ROW_BOX}`;
 
 export function ClientRow({ client }: { client: Client }) {
   const badge = shareBadge(client);
+  const consent = consentBadge(client);
   return (
     <ListRow
       href={`/dashboard/studio/clients/${client.id}`}
@@ -44,6 +46,14 @@ export function ClientRow({ client }: { client: Client }) {
                   className="rounded-pill bg-accent-tint px-2 py-0.5 text-micro font-semibold text-accent"
                 >
                   {badge}
+                </span>
+              ) : null}
+              {consent ? (
+                <span
+                  data-testid="client-consent-badge"
+                  className="rounded-pill bg-accent-tint px-2 py-0.5 text-micro font-semibold text-accent"
+                >
+                  {consent}
                 </span>
               ) : null}
               <span>{ordersLine(client.order_count)}</span>

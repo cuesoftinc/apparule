@@ -197,10 +197,7 @@ toggle, support (`/support`, the Apparule support page).
 - States: loading (row skeletons), no clients yet (Add Client), no match for a search (Clear Search), load error (Try
   Again), and a non-designer sees Designers only with Become a Designer. The book is the caller's alone (`404` for another
   designer's client, `403 designer_profile_required` for a non-designer).
-- Not built: asking a client who has no Apparule account for consent by link (#404, open question 7). Until then a client
-  added by hand holds typed measurements the designer took, and photos are taken on the client's behalf under the same
-  consent checks as the designer's own capture. A client with no account gets their copy instead: B11's Send Their Copy
-  emails or texts it to the saved contact, with the designer confirming the client agreed.
+- Consent by link **[As built 2026-12-15, #404, #406]**: a client with no Apparule account is asked from the client's page (Ask for Consent, B11), and each row of the book shows its state as a chip (Pending, Consented, Declined, Withdrawn, Expired); nothing shows for a client nobody asked. Once asked, the client is measured and sent their copy only after they agree. A client added by hand and never asked holds typed measurements the designer took, and photos are taken on the client's behalf under the same consent checks as the designer's own capture, with the designer confirming the client agreed. A client with no account can also get their copy: B11's Send Their Copy emails or texts it to the saved contact.
 
 ### B11 `/dashboard/studio/clients/{id}`: Client **[As built 2026-12-10, R21]**
 - Header Client with Back, Edit and Delete Client; the contact line (or "No contact saved") and the measurement set.
@@ -220,6 +217,15 @@ toggle, support (`/support`, the Apparule support page).
   with its country code) and asks the designer to confirm the client agreed to receive it; Send emails or texts the
   newest values with a link to `/client-copy#<token>`, a public page (no sign-in, never indexed) that shows the values
   for 14 days, in cm or in, with Stop Receiving Copies. Expired and stopped links say so and offer no values.
+- Consent panel **[As built 2026-12-15, #404, #406]** (a client with no Apparule account): the state (Not asked, Pending, Consented
+  with the date and who answered, Declined, Withdrawn, Expired) and Ask for Consent (Ask Again after an answer or an expiry,
+  Cancel Request while Pending). Ask for Consent opens a dialog that shows the contact it goes to and the measures the page
+  will list (the client's saved ones, else the template's) and Send emails or texts the link to `/client-consent#<token>`, a
+  public page (no sign-in, never indexed, five languages). The page names Apparule and Cuesoft and the designer, lists the
+  three purposes (keep the measurements in their client book, use them to make and fit garments, send a copy) and the
+  measures, says what a No or a withdrawal does (everything held for them is deleted), asks the age (18 or over, 13 to 17
+  with a parent or guardian answering, under 13 who can only decline), and has Agree and Decline; once agreed it shows
+  Withdraw My Consent. Taking measurements and Send Their Copy are refused with "{name} hasn't agreed yet" until they agree.
 - Delete This Client? (Keep or Delete) removes the entry, its sessions and photos; the client's own account and
   measurements are untouched.
 - States: loading, load error (Try Again), the client no longer exists (`404`), and every toast (Saved to the client's

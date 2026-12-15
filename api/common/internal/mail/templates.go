@@ -120,6 +120,31 @@ func ClientCopy(to, lang, designer, link string, measures []ClientCopyMeasure) M
 	return Designed(to, i18n.T(lang, "mail.client_copy.subject", "designer", designer), ClientCopySlots(lang, designer, link, measures))
 }
 
+// ClientConsentSlots is the email that asks a shop customer for consent: who is asking, the measures the link's page
+// lists, the button that opens it and the line that says how long it works and that a parent answers for under 18.
+func ClientConsentSlots(lang, designer, link string, measures []string) email.Slots {
+	labels := make([]string, len(measures))
+	for i, m := range measures {
+		labels[i] = MeasureLabel(m)
+	}
+	return chrome(lang, email.Slots{
+		Title:     i18n.T(lang, "mail.client_consent.headline", "designer", designer),
+		Preheader: i18n.T(lang, "mail.client_consent.preheader", "designer", designer),
+		Eyebrow:   i18n.T(lang, "mail.client_consent.eyebrow"),
+		Headline:  i18n.T(lang, "mail.client_consent.headline", "designer", designer),
+		Paragraphs: []string{i18n.T(lang, "mail.client_consent.body", "designer", designer),
+			i18n.T(lang, "mail.client_consent.measures", "list", strings.Join(labels, ", "))},
+		Button: &email.Button{Label: i18n.T(lang, "mail.client_consent.button"), Href: link},
+		Notes:  []string{i18n.T(lang, "mail.client_consent.note")},
+		Reason: i18n.T(lang, "mail.client_consent.reason", "designer", designer),
+	})
+}
+
+// ClientConsent is the message that asks a shop customer for consent, written in lang.
+func ClientConsent(to, lang, designer, link string, measures []string) Message {
+	return Designed(to, i18n.T(lang, "mail.client_consent.subject", "designer", designer), ClientConsentSlots(lang, designer, link, measures))
+}
+
 // MeasureLabel writes a measure's name as a row label: "shoulder_width" is "Shoulder width".
 func MeasureLabel(name string) string {
 	label := strings.ReplaceAll(strings.TrimSpace(name), "_", " ")

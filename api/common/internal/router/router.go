@@ -196,6 +196,10 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		"DELETE /api/v1/designer/clients/{id}/share":     h.StopClientShare,
 		"POST /api/v1/designer/clients/{id}/copy":        h.SendClientCopy,
 		"DELETE /api/v1/designer/clients/{id}/copy":      h.RevokeClientCopies,
+		"POST /api/v1/designer/clients/{id}/consent":     h.AskClientConsent,
+		"DELETE /api/v1/designer/clients/{id}/consent":   h.CancelClientConsent,
+		"POST /api/v1/client-consent/open":               h.ClientConsentOpen,
+		"POST /api/v1/client-consent/decision":           h.ClientConsentDecide,
 		"POST /api/v1/client-copy/open":                  h.ClientCopyOpen,
 		"POST /api/v1/client-copy/opt-out":               h.ClientCopyOptOut,
 		"GET /api/v1/me/measurement-shares":              h.MyShares,
@@ -292,6 +296,8 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		"GET /api/v1/moderation/queue":                  h.ModerationQueue,
 		"POST /api/v1/moderation/reports/{id}/action":   h.ActOnReport,
 		"POST /api/v1/moderation/requests/{id}/resolve": h.ResolveDispute,
+		"POST /api/v1/moderation/consents/{id}/uphold":  h.UpholdClientConsent,
+		"POST /api/v1/moderation/consents/{id}/void":    h.VoidClientConsent,
 		"GET /api/v1/moderation/disputes":               h.Disputes,
 
 		// Designer pause (flows/designer.md §3): staff list and clear it.

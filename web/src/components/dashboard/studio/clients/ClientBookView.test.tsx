@@ -37,6 +37,7 @@ const client = (over: Partial<Client>): Client => ({
   template: "women",
   origin: "manual",
   share: null,
+  consent: null,
   measured_at: null,
   session_count: 0,
   order_count: 0,

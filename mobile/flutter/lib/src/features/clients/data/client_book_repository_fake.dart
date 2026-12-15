@@ -179,6 +179,7 @@ class ClientBookRepositoryFake implements ClientBookRepository {
       template: e.template,
       shared: e.shared,
       share: e.share,
+      consent: e.consent,
       measuredAt: sessions.isEmpty ? null : sessions.first.createdAt,
       sessionCount: sessions.length,
       orderCount: e.share?.status == ShareStatus.active ? e.orders.length : 0,
@@ -325,8 +326,43 @@ class ClientBookRepositoryFake implements ClientBookRepository {
   }
 
   @override
+  Future<void> askConsent(String id, List<String> measures) async {
+    final entry = _find(id);
+    if (entry.contact.trim().isEmpty || measures.isEmpty) {
+      throw ApiFailure(
+        'Add a contact and measurements first',
+        status: 422,
+        code: 'validation_failed',
+      );
+    }
+    final now = DateTime.now();
+    entry.consent = ClientConsent(
+      state: ConsentState.pending,
+      channel: entry.contact.contains('@') ? 'email' : 'sms',
+      measures: measures,
+      answeredByParent: false,
+      requestedAt: now,
+      expiresAt: now.add(const Duration(days: 7)),
+      decidedAt: null,
+      withdrawnAt: null,
+    );
+  }
+
+  @override
+  Future<void> cancelConsent(String id) async {
+    _find(id).consent = null;
+  }
+
+  @override
   Future<void> sendCopy(String id) async {
     final entry = _find(id);
+    if (entry.consent != null && entry.consent!.state != ConsentState.granted) {
+      throw ApiFailure(
+        'Waiting for consent',
+        status: 409,
+        code: 'client_consent_required',
+      );
+    }
     if (entry.sessions.isEmpty) {
       throw ApiFailure(
         'Take measurements first',
@@ -442,6 +478,7 @@ class _Entry {
   final bool shared;
   final DateTime createdAt;
   ClientShare? share;
+  ClientConsent? consent;
   final List<ClientSession> sessions = <ClientSession>[];
   final List<ClientOrder> orders = <ClientOrder>[];
 }

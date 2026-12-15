@@ -154,6 +154,14 @@ export function useClient(id: string) {
       requestShare: (username: string) =>
         clientsRepo.requestShare(id, username).then(replace),
       stopShare: () => clientsRepo.stopShare(id).then(replace),
+      askConsent: async (measures: string[]) => {
+        await clientsRepo.askConsent(id, measures);
+        reload();
+      },
+      cancelConsent: async () => {
+        await clientsRepo.cancelConsent(id);
+        reload();
+      },
       sendCopy: () => clientsRepo.sendCopy(id),
       revokeCopies: () => clientsRepo.revokeCopies(id),
     }),

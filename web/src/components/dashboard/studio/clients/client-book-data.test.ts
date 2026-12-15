@@ -6,7 +6,9 @@ import type {
 } from "@/models/entities/client-book";
 import {
   accuracyNote,
+  awaitsConsent,
   bodyLine,
+  consentBadge,
   contactLine,
   measuredLine,
   ordersLine,
@@ -99,5 +101,41 @@ describe("a client's view of a share", () => {
     );
     expect(shareLine(s("revoked", "client"))).toBe("Stopped");
     expect(shareLine(s("declined", "designer"))).toBe("Declined");
+  });
+});
+
+describe("a client's consent link", () => {
+  const consent = (state: NonNullable<Client["consent"]>["state"]) => ({
+    state,
+    channel: "email" as const,
+    measures: ["bust"],
+    text_version: null,
+    answered_by: null,
+    requested_at: "2026-12-01T00:00:00Z",
+    expires_at: "2026-12-08T00:00:00Z",
+    decided_at: null,
+    withdrawn_at: null,
+  });
+
+  it("names the state, and nothing for a client nobody asked", () => {
+    expect(consentBadge({ consent: null })).toBeNull();
+    expect(consentBadge({ consent: consent("pending") })).toBe("Pending");
+    expect(consentBadge({ consent: consent("granted") })).toBe("Consented");
+    expect(consentBadge({ consent: consent("declined") })).toBe("Declined");
+    expect(consentBadge({ consent: consent("withdrawn") })).toBe("Withdrawn");
+    expect(consentBadge({ consent: consent("expired") })).toBe("Expired");
+  });
+
+  it("holds measuring and copies until the client agrees", () => {
+    expect(awaitsConsent({ consent: null })).toBe(false);
+    expect(awaitsConsent({ consent: consent("granted") })).toBe(false);
+    for (const state of [
+      "pending",
+      "declined",
+      "withdrawn",
+      "expired",
+    ] as const) {
+      expect(awaitsConsent({ consent: consent(state) })).toBe(true);
+    }
   });
 });

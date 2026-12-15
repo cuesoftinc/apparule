@@ -39,7 +39,16 @@ class ClientRow extends StatelessWidget {
     final badge = switch (client.share?.status) {
       ShareStatus.active => l10n.clientSharedBadge,
       ShareStatus.pending => l10n.clientAskedBadge,
-      _ => null,
+      _ => switch (client.consent?.state) {
+        ConsentState.pending => l10n.clientConsentStatePending,
+        ConsentState.granted => l10n.clientConsentStateGranted,
+        ConsentState.declined => l10n.clientConsentStateDeclined,
+        ConsentState.withdrawn => l10n.clientConsentStateWithdrawn,
+        ConsentState.expired => l10n.clientConsentStateExpired,
+        ConsentState.suspended => l10n.clientConsentStateSuspended,
+        ConsentState.needsAgreement => l10n.clientConsentStateNeedsAgreement,
+        null => null,
+      },
     };
     return PersonRow(
       name: client.name,

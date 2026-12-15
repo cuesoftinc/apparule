@@ -171,6 +171,22 @@ same two switches as the phone. [api.md §2.1](api.md)
 
 Decided 10 Dec 2026 (#354, #469); amended 12 Dec 2026 (#469)
 
+## A-14 · A shop's customers are asked for consent by link
+
+**Recommendation ⭐:** A shop customer (a client-book entry with no Apparule account) agrees, or declines, from a signed
+link the designer sends by email or text; no account, no sign-in. The page shows who asks, what for and which
+measures, and the answer records its time, the version of the text, the link's subject (the entry and the designer) and
+who answered. The customer can withdraw from the same link at any time. It reuses the parent approval link (a
+single-purpose signed token in the URL fragment, decide once, withdraw later) and the client copy link's sender and limits;
+there is no parallel mechanism. A customer aged 13 to 17 is answered for by a parent or guardian, and a customer under
+13 can only decline. A decline or a withdrawal deletes the sessions, photos and copy links the designer holds for that
+customer. Once a customer has been asked, the latest answer gates measuring them and sending their copy (the ticket
+checks it); an entry nobody asked, or whose link the designer cancelled, works as before and the designer confirms.
+Cuesoft is the controller of the records, so Apparule asks the customer itself rather than taking the shop's word.
+[flows/designer.md §7](flows/designer.md)
+
+Decided 13 Dec 2026 (#404, #406); built 15 Dec 2026
+
 ## System design (S-1 … S-15)
 
 > **RATIFIED 2026-10-20 (boss).** The decisions in

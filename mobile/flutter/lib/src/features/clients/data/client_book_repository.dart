@@ -38,6 +38,13 @@ abstract class ClientBookRepository {
   /// opens without an account. The designer confirms the client agreed.
   Future<void> sendCopy(String id);
 
+  /// Sends the client a consent link (they need no account) naming the
+  /// measurements it will cover; the API picks email or text from the contact.
+  Future<void> askConsent(String id, List<String> measures);
+
+  /// Cancels a consent link nobody answered.
+  Future<void> cancelConsent(String id);
+
   /// Stops every link already sent for the client: they no longer show the
   /// measurements.
   Future<void> revokeCopies(String id);

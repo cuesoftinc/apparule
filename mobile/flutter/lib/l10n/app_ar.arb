@@ -3107,6 +3107,126 @@
   "clientCopyStopSharingBody": "الروابط المرسلة سابقًا إلى {name} لن تعرض قياساته بعد الآن. يمكنك إرسال نسخة جديدة في أي وقت.",
   "clientCopyStopSharingFailed": "تعذّر إيقاف المشاركة — حاول مرة أخرى.",
   "clientCopySharingStopped": "تم إيقاف المشاركة",
+  "clientConsentTitle": "الموافقة",
+  "clientConsentAsk": "طلب الموافقة",
+  "clientConsentAskAgain": "اطلب مرة أخرى",
+  "clientConsentCancel": "إلغاء الطلب",
+  "clientConsentSent": "تم إرسال الطلب",
+  "clientConsentFailed": "تعذّر إرسال الطلب — حاول مرة أخرى.",
+  "clientConsentCancelled": "أُلغي الطلب",
+  "clientConsentStateNone": "لم يُطلب",
+  "clientConsentStatePending": "قيد الانتظار",
+  "clientConsentStateGranted": "وافق",
+  "clientConsentStateDeclined": "رفض",
+  "clientConsentStateWithdrawn": "سُحبت",
+  "clientConsentStateExpired": "منتهي",
+  "clientConsentStateSuspended": "قيد المراجعة",
+  "clientConsentStateNeedsAgreement": "يحتاج إلى موافقة جديدة",
+  "clientConsentNone": "اطلب من {name} الموافقة عبر رابط قبل أن تحتفظ بقياساته. لا يحتاج إلى حساب.",
+  "@clientConsentNone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentPending": "في انتظار {name}. يعمل الرابط حتى {date}.",
+  "@clientConsentPending": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentGranted": "وافق {name} في {date}.",
+  "@clientConsentGranted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentGrantedParent": "وافق والد {name} أو وصيّه في {date}.",
+  "@clientConsentGrantedParent": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentDeclined": "رفض {name} في {date}. لا يُحفظ شيء له.",
+  "@clientConsentDeclined": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentWithdrawn": "سحب {name} موافقته في {date}. حُذفت قياساته.",
+  "@clientConsentWithdrawn": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentExpired": "انتهى الرابط قبل أن يجيب {name}. يمكنك الطلب مرة أخرى.",
+  "@clientConsentExpired": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentEmailBody": "نرسل إلى {name} على {contact} رابطًا يوضح ما ستحتفظ به ولماذا ويتيح له الموافقة أو الرفض. يعمل 7 أيام دون حساب.",
+  "@clientConsentEmailBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "contact": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentTextBody": "نرسل إلى {name} على {contact} رسالة نصية فيها رابط يوضح ما ستحتفظ به ولماذا ويتيح له الموافقة أو الرفض. يعمل 7 أيام دون حساب.",
+  "@clientConsentTextBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "contact": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentMeasures": "ستعرض الصفحة هذه القياسات:",
+  "clientConsentSuspended": "تراجع Apparule موافقة {name}. لا يمكن قياس أي شيء أو إرساله حتى تُحسم المسألة.",
+  "clientConsentNeedsAgreement": "يحتاج {name} إلى الموافقة مرة أخرى قبل أن تقيس أو ترسل. اطلب موافقته.",
+  "clientConsentAskAfter": "يمكنك الطلب مرة أخرى بعد {date}.",
+  "clientConsentRequired": "لم يوافق {name} بعد. يمكنه الموافقة من الرابط الذي أرسلته.",
+  "@clientConsentRequired": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "fieldHintState": "الولاية أو المنطقة",
   "fieldHintPostalCode": "الرمز البريدي",
   "fieldHintPhone": "رقم الهاتف مع رمز الدولة",

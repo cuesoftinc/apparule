@@ -3,7 +3,7 @@
 // status changes the order, payouts the earnings, payouts turning on the payout settings, follows the follower, a
 // parent or guardian's answer (or an expired link) Parent Approval, and a
 // report decision the support page (the rules it was read against and where
-// to follow up), a cloud instance request the Cloud page, and a wholesale
+// to follow up), a shop customer's consent answer that client's page, a cloud instance request the Cloud page, and a wholesale
 // order or sample request its own screen.
 import type { Notification } from "@/models";
 import { CLOUD_PATH } from "@/lib/cloud";
@@ -25,6 +25,7 @@ export function postOf(n: Notification): string | null {
     case "parent_consent_expired":
     case "measurement_share_request":
     case "measurement_share_revoked":
+    case "client_consent":
     case "report_update":
     case "instance_request":
     case "wholesale_order":
@@ -57,6 +58,8 @@ export function routeOf(n: Notification): string {
     case "measurement_share_request":
     case "measurement_share_revoked":
       return "/dashboard/settings/measurement-sharing";
+    case "client_consent":
+      return `/dashboard/studio/clients/${encodeURIComponent(n.payload_ref)}`;
     case "report_update":
       return SUPPORT_HREF;
     case "instance_request":

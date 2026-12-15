@@ -93,6 +93,11 @@ void main() {
         NotificationKind.measurementShareRevoked,
       ])
         kind: (route) => expect(route, isA<MeasurementSharingRoute>()),
+      // A shop customer's answer to a consent link opens that client.
+      NotificationKind.clientConsent: (route) {
+        route as ClientRoute;
+        expect(route.id, 'post-ytc-ankara-bomber');
+      },
       // A report decision opens Help and Support.
       NotificationKind.reportUpdate: (route) {
         expect(route, isA<HelpSupportRoute>());

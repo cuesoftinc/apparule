@@ -131,14 +131,23 @@ func (s *Services) SendClientCopy(ctx context.Context, p *Principal, clientID st
 	if err := bookDesigner(p); err != nil {
 		return nil, err
 	}
-	if !in.ConsentConfirmed {
-		return nil, invalid("Confirm that your client agreed to receive their measurements")
-	}
 	var job *copyJob
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		row, err := repository.GetClient(ctx, tx, p.WorkspaceID, clientID)
 		if err != nil {
 			return err
+		}
+		// A client who was asked for consent gets their copy only once they agreed, and then needs no tick. The check is made
+		// under the client's consent lock, before the sessions are read.
+		if err := repository.LockClientConsentCustomer(ctx, tx, clientID); err != nil {
+			return err
+		}
+		agreed, err := s.requireClientConsent(ctx, tx, clientID)
+		if err != nil {
+			return err
+		}
+		if !agreed && !in.ConsentConfirmed {
+			return invalid("Confirm that your client agreed to receive their measurements")
 		}
 		kind, to, err := copyRecipient(row.Contact, in.Channel)
 		if err != nil {
@@ -167,19 +176,9 @@ func (s *Services) SendClientCopy(ctx context.Context, p *Principal, clientID st
 		if err := s.checkCopyLimits(ctx, tx, p, clientID, hash, now); err != nil {
 			return err
 		}
-		_, display, err := repository.AccountNames(ctx, tx, p.AccountID)
+		display, err := s.designerLabel(ctx, tx, p)
 		if err != nil {
 			return err
-		}
-		brand, err := repository.DesignerBrandName(ctx, tx, p.AccountID)
-		if err != nil {
-			return err
-		}
-		if brand != "" {
-			display = brand
-		}
-		if display == "" {
-			display = p.Username
 		}
 		job = &copyJob{customer: clientID, hash: hash, kind: kind, to: to, designer: display, expires: now.Add(clientCopyTTL).Truncate(time.Second)}
 		for _, m := range latest {
@@ -205,12 +204,25 @@ func (s *Services) SendClientCopy(ctx context.Context, p *Principal, clientID st
 	detached := context.WithoutCancel(ctx)
 	var refused error
 	err = s.DB.AsSystem(detached, func(tx pgx.Tx) error {
+		// The consent lock first, the order every other path takes it in, then the answer is read again: a withdrawal that
+		// committed since the ask stops the send.
+		if err := repository.LockClientConsentCustomer(detached, tx, job.customer); err != nil {
+			return err
+		}
 		if err := repository.LockClientCopyActors(detached, tx, job.customer, job.hash); err != nil {
 			return err
 		}
 		closed, err := repository.ClientCopyClosed(detached, tx, job.id)
 		if err != nil {
 			return err
+		}
+		if _, err := s.requireClientConsent(detached, tx, job.customer); err != nil {
+			// Not agreed any more: nothing goes out, and the ask is removed.
+			if derr := repository.DeleteClientCopy(detached, tx, job.id); derr != nil {
+				return derr
+			}
+			refused = err
+			return nil
 		}
 		if closed {
 			slog.InfoContext(ctx, "client copy refused", "step", "client_copy", "reason", "closed_before_send")

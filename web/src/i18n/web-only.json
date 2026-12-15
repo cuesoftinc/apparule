@@ -16756,5 +16756,320 @@
     "pt": "Abrir o Apparule",
     "sw": "Fungua Apparule",
     "ar": "افتح Apparule"
+  },
+  "webConsentTitle": {
+    "en": "{designer} asks to keep your measurements",
+    "fr": "{designer} demande à conserver vos mesures",
+    "pt": "{designer} pede para guardar as tuas medidas",
+    "sw": "{designer} anaomba kuhifadhi vipimo vyako",
+    "ar": "يطلب {designer} حفظ قياساتك"
+  },
+  "webConsentIntro": {
+    "en": "Apparule, made by Cuesoft, asks you itself rather than relying on the shop’s word. Read what {designer} (@{username}) would keep and why, then agree or decline. You do not need an account.",
+    "fr": "Apparule, créée par Cuesoft, vous le demande directement plutôt que de s’en remettre à la parole de la boutique. Lisez ce que {designer} (@{username}) conserverait et pourquoi, puis acceptez ou refusez. Aucun compte n’est nécessaire.",
+    "pt": "A Apparule, feita pela Cuesoft, pergunta-te diretamente em vez de confiar na palavra da loja. Lê o que {designer} (@{username}) guardaria e porquê, e depois aceita ou recusa. Não precisas de conta.",
+    "sw": "Apparule, iliyotengenezwa na Cuesoft, inakuuliza yenyewe badala ya kutegemea neno la duka. Soma kile {designer} (@{username}) angehifadhi na kwa nini, kisha kubali au kataa. Huhitaji akaunti.",
+    "ar": "تسألك Apparule من Cuesoft بنفسها بدل الاعتماد على كلام المتجر. اقرأ ما سيحتفظ به {designer} (@{username}) ولماذا، ثم وافق أو ارفض. لا تحتاج إلى حساب."
+  },
+  "webConsentWhatFor": {
+    "en": "What for",
+    "fr": "Pourquoi",
+    "pt": "Para quê",
+    "sw": "Kwa ajili ya nini",
+    "ar": "لأي غرض"
+  },
+  "webConsentPurposeKeep": {
+    "en": "Keep the measurements they take for you in their client book.",
+    "fr": "Conserver les mesures prises pour vous dans son carnet de clients.",
+    "pt": "Guardar as medidas que tirar para ti no caderno de clientes.",
+    "sw": "Kuhifadhi vipimo atakavyochukua kwa ajili yako kwenye daftari lake la wateja.",
+    "ar": "الاحتفاظ بالقياسات التي يأخذها لك في دفتر عملائه."
+  },
+  "webConsentPurposeMake": {
+    "en": "Use them to make and fit your garments.",
+    "fr": "Les utiliser pour confectionner et ajuster vos vêtements.",
+    "pt": "Usá-las para fazer e ajustar as tuas peças.",
+    "sw": "Kuvitumia kushona na kurekebisha mavazi yako.",
+    "ar": "استخدامها لصنع ملابسك وتعديلها."
+  },
+  "webConsentPurposeCopy": {
+    "en": "Send you a copy of your measurements.",
+    "fr": "Vous envoyer une copie de vos mesures.",
+    "pt": "Enviar-te uma cópia das tuas medidas.",
+    "sw": "Kukutumia nakala ya vipimo vyako.",
+    "ar": "إرسال نسخة من قياساتك إليك."
+  },
+  "webConsentWhich": {
+    "en": "Which measurements",
+    "fr": "Quelles mesures",
+    "pt": "Que medidas",
+    "sw": "Vipimo gani",
+    "ar": "أي القياسات"
+  },
+  "webConsentWhichNote": {
+    "en": "Only the body measurements listed here. Nothing else about you is kept.",
+    "fr": "Uniquement les mesures corporelles listées ici. Rien d’autre sur vous n’est conservé.",
+    "pt": "Apenas as medidas corporais listadas aqui. Nada mais sobre ti é guardado.",
+    "sw": "Vipimo vya mwili vilivyoorodheshwa hapa pekee. Hakuna kingine kukuhusu kinachohifadhiwa.",
+    "ar": "قياسات الجسم المذكورة هنا فقط. لا يُحفظ أي شيء آخر عنك."
+  },
+  "webConsentIfNo": {
+    "en": "If you decline or withdraw later",
+    "fr": "Si vous refusez ou retirez votre accord plus tard",
+    "pt": "Se recusares ou retirares o consentimento mais tarde",
+    "sw": "Ukikataa au ukiondoa idhini baadaye",
+    "ar": "إذا رفضت أو سحبت موافقتك لاحقًا"
+  },
+  "webConsentIfNoBody": {
+    "en": "{designer} deletes every measurement, photo and copy held for you. You can withdraw any time from this same link.",
+    "fr": "{designer} supprime toutes les mesures, photos et copies conservées pour vous. Vous pouvez retirer votre accord à tout moment depuis ce même lien.",
+    "pt": "{designer} elimina todas as medidas, fotos e cópias guardadas sobre ti. Podes retirar o consentimento a qualquer momento nesta mesma ligação.",
+    "sw": "{designer} anafuta kila kipimo, picha na nakala zilizohifadhiwa kwa ajili yako. Unaweza kuondoa idhini wakati wowote kupitia kiungo hiki hiki.",
+    "ar": "يحذف {designer} كل قياس وصورة ونسخة محفوظة لك. يمكنك سحب موافقتك في أي وقت من هذا الرابط نفسه."
+  },
+  "webConsentAgeTitle": {
+    "en": "How old are you?",
+    "fr": "Quel âge avez-vous ?",
+    "pt": "Que idade tens?",
+    "sw": "Una umri gani?",
+    "ar": "كم عمرك؟"
+  },
+  "webConsentAdult": {
+    "en": "18 or older",
+    "fr": "18 ans ou plus",
+    "pt": "18 ou mais",
+    "sw": "Miaka 18 au zaidi",
+    "ar": "18 عامًا أو أكثر"
+  },
+  "webConsentAdultDetail": {
+    "en": "You answer for yourself.",
+    "fr": "Vous répondez pour vous-même.",
+    "pt": "Respondes por ti.",
+    "sw": "Unajibu mwenyewe.",
+    "ar": "تجيب عن نفسك."
+  },
+  "webConsentTeen": {
+    "en": "13 to 17",
+    "fr": "13 à 17 ans",
+    "pt": "13 a 17",
+    "sw": "Miaka 13 hadi 17",
+    "ar": "من 13 إلى 17"
+  },
+  "webConsentTeenDetail": {
+    "en": "A parent or guardian must answer.",
+    "fr": "Un parent ou un tuteur doit répondre.",
+    "pt": "Um pai ou encarregado de educação tem de responder.",
+    "sw": "Mzazi au mlezi lazima ajibu.",
+    "ar": "يجب أن يجيب أحد الوالدين أو الوصي."
+  },
+  "webConsentChild": {
+    "en": "Under 13",
+    "fr": "Moins de 13 ans",
+    "pt": "Menos de 13",
+    "sw": "Chini ya miaka 13",
+    "ar": "أقل من 13"
+  },
+  "webConsentChildDetail": {
+    "en": "Apparule cannot keep measurements for you.",
+    "fr": "Apparule ne peut pas conserver de mesures pour vous.",
+    "pt": "A Apparule não pode guardar medidas sobre ti.",
+    "sw": "Apparule haiwezi kuhifadhi vipimo vyako.",
+    "ar": "لا يمكن لـ Apparule حفظ قياسات لك."
+  },
+  "webConsentParentTick": {
+    "en": "I am this customer’s parent or guardian",
+    "fr": "Je suis le parent ou le tuteur de ce client",
+    "pt": "Sou o pai ou encarregado de educação deste cliente",
+    "sw": "Mimi ni mzazi au mlezi wa mteja huyu",
+    "ar": "أنا والد هذا العميل أو وصيّه"
+  },
+  "webConsentUnder13": {
+    "en": "Apparule does not keep measurements for anyone under 13, so you can only decline.",
+    "fr": "Apparule ne conserve les mesures de personne de moins de 13 ans : vous ne pouvez que refuser.",
+    "pt": "A Apparule não guarda medidas de ninguém com menos de 13 anos, por isso só podes recusar.",
+    "sw": "Apparule haihifadhi vipimo vya mtu yeyote chini ya miaka 13, kwa hiyo unaweza kukataa tu.",
+    "ar": "لا تحتفظ Apparule بقياسات أي شخص دون 13 عامًا، لذا يمكنك الرفض فقط."
+  },
+  "webConsentAgree": {
+    "en": "Agree",
+    "fr": "J’accepte",
+    "pt": "Aceito",
+    "sw": "Kubali",
+    "ar": "أوافق"
+  },
+  "webConsentAgreedTitle": {
+    "en": "You agreed",
+    "fr": "Vous avez accepté",
+    "pt": "Aceitaste",
+    "sw": "Umekubali",
+    "ar": "لقد وافقت"
+  },
+  "webConsentAgreedBody": {
+    "en": "{designer} can keep and use the measurements listed. You can withdraw your consent here at any time; everything held for you is then deleted.",
+    "fr": "{designer} peut conserver et utiliser les mesures listées. Vous pouvez retirer votre accord ici à tout moment ; tout ce qui est conservé pour vous est alors supprimé.",
+    "pt": "{designer} pode guardar e usar as medidas listadas. Podes retirar o consentimento aqui a qualquer momento; tudo o que foi guardado sobre ti é então eliminado.",
+    "sw": "{designer} anaweza kuhifadhi na kutumia vipimo vilivyoorodheshwa. Unaweza kuondoa idhini yako hapa wakati wowote; kila kilichohifadhiwa kwa ajili yako kitafutwa.",
+    "ar": "يمكن لـ {designer} حفظ القياسات المذكورة واستخدامها. يمكنك سحب موافقتك هنا في أي وقت، وعندها يُحذف كل ما هو محفوظ لك."
+  },
+  "webConsentWithdraw": {
+    "en": "Withdraw My Consent",
+    "fr": "Retirer mon accord",
+    "pt": "Retirar o meu consentimento",
+    "sw": "Ondoa Idhini Yangu",
+    "ar": "سحب موافقتي"
+  },
+  "webConsentDeclinedTitle": {
+    "en": "You declined",
+    "fr": "Vous avez refusé",
+    "pt": "Recusaste",
+    "sw": "Umekataa",
+    "ar": "لقد رفضت"
+  },
+  "webConsentDeclinedBody": {
+    "en": "{designer} keeps nothing about you and has been told. They cannot ask again for a week.",
+    "fr": "{designer} ne conserve rien sur vous et en a été informé. Il ne peut pas vous redemander avant une semaine.",
+    "pt": "{designer} não guarda nada sobre ti e foi informado. Não pode pedir de novo durante uma semana.",
+    "sw": "{designer} hahifadhi chochote kukuhusu na ameambiwa. Hawezi kuomba tena kwa wiki moja.",
+    "ar": "لا يحتفظ {designer} بأي شيء عنك وقد أُبلغ بذلك. لا يمكنه الطلب مرة أخرى قبل أسبوع."
+  },
+  "webConsentWithdrawnTitle": {
+    "en": "You withdrew your consent",
+    "fr": "Vous avez retiré votre accord",
+    "pt": "Retiraste o consentimento",
+    "sw": "Umeondoa idhini yako",
+    "ar": "لقد سحبت موافقتك"
+  },
+  "webConsentWithdrawnBody": {
+    "en": "{designer} deleted every measurement, photo and copy held for you and has been told.",
+    "fr": "{designer} a supprimé toutes les mesures, photos et copies conservées pour vous et en a été informé.",
+    "pt": "{designer} eliminou todas as medidas, fotos e cópias guardadas sobre ti e foi informado.",
+    "sw": "{designer} amefuta kila kipimo, picha na nakala zilizohifadhiwa kwa ajili yako na ameambiwa.",
+    "ar": "حذف {designer} كل قياس وصورة ونسخة محفوظة لك وقد أُبلغ بذلك."
+  },
+  "webConsentExpiredTitle": {
+    "en": "This link is no longer active",
+    "fr": "Ce lien n’est plus actif",
+    "pt": "Esta ligação já não está ativa",
+    "sw": "Kiungo hiki hakifanyi kazi tena",
+    "ar": "لم يعد هذا الرابط فعّالًا"
+  },
+  "webConsentExpiredBody": {
+    "en": "Ask {designer} to send you a new one.",
+    "fr": "Demandez à {designer} de vous en envoyer un nouveau.",
+    "pt": "Pede a {designer} que te envie uma nova.",
+    "sw": "Mwombe {designer} akutumie kipya.",
+    "ar": "اطلب من {designer} أن يرسل لك رابطًا جديدًا."
+  },
+  "webConsentInvalidLine": {
+    "en": "Open the newest message from Apparule, or ask your designer to send a new request.",
+    "fr": "Ouvrez le message le plus récent d’Apparule, ou demandez à votre styliste de renvoyer une demande.",
+    "pt": "Abre a mensagem mais recente da Apparule, ou pede ao teu designer que envie um novo pedido.",
+    "sw": "Fungua ujumbe mpya zaidi kutoka Apparule, au mwombe mbunifu wako atume ombi jipya.",
+    "ar": "افتح أحدث رسالة من Apparule، أو اطلب من مصممك إرسال طلب جديد."
+  },
+  "webConsentFailed": {
+    "en": "Couldn’t save your answer — try again.",
+    "fr": "Impossible d’enregistrer votre réponse — réessayez.",
+    "pt": "Não foi possível guardar a tua resposta — tenta novamente.",
+    "sw": "Imeshindwa kuhifadhi jibu lako — jaribu tena.",
+    "ar": "تعذّر حفظ إجابتك — حاول مرة أخرى."
+  },
+  "webConsentTextChanged": {
+    "en": "The text changed while you were reading. Reload the page and read it again.",
+    "fr": "Le texte a changé pendant votre lecture. Rechargez la page et relisez-le.",
+    "pt": "O texto mudou enquanto lias. Recarrega a página e lê de novo.",
+    "sw": "Maandishi yalibadilika ulipokuwa unasoma. Pakia ukurasa upya na usome tena.",
+    "ar": "تغيّر النص أثناء قراءتك. أعد تحميل الصفحة واقرأه مرة أخرى."
+  },
+  "webConsentSend": {
+    "en": "Send the Request",
+    "fr": "Envoyer la demande",
+    "pt": "Enviar o pedido",
+    "sw": "Tuma Ombi",
+    "ar": "إرسال الطلب"
+  },
+  "webConsentSendFailed": {
+    "en": "Couldn’t send the request — try again.",
+    "fr": "Impossible d’envoyer la demande — réessayez.",
+    "pt": "Não foi possível enviar o pedido — tenta novamente.",
+    "sw": "Imeshindwa kutuma ombi — jaribu tena.",
+    "ar": "تعذّر إرسال الطلب — حاول مرة أخرى."
+  },
+  "webConsentChangeFailed": {
+    "en": "Couldn’t change the request — try again.",
+    "fr": "Impossible de modifier la demande — réessayez.",
+    "pt": "Não foi possível alterar o pedido — tente novamente.",
+    "sw": "Imeshindwa kubadilisha ombi — jaribu tena.",
+    "ar": "تعذّر تغيير الطلب — حاول مرة أخرى."
+  },
+  "webConsentGrantedBare": {
+    "en": "The shop can keep and use the measurements you agreed to. You can withdraw your consent here at any time; everything held for you is then deleted.",
+    "fr": "La boutique peut conserver et utiliser les mesures que vous avez acceptées. Vous pouvez retirer votre consentement ici à tout moment ; tout ce qui est conservé à votre sujet est alors supprimé.",
+    "pt": "A loja pode guardar e usar as medidas que você aceitou. Você pode retirar o consentimento aqui a qualquer momento; tudo o que é guardado sobre você é então apagado.",
+    "sw": "Duka linaweza kuhifadhi na kutumia vipimo ulivyokubali. Unaweza kuondoa idhini yako hapa wakati wowote; kila kitu kilichohifadhiwa kukuhusu kitafutwa.",
+    "ar": "يمكن للمتجر الاحتفاظ بالقياسات التي وافقت عليها واستخدامها. يمكنك سحب موافقتك هنا في أي وقت، وعندها يُحذف كل ما يُحتفظ به عنك."
+  },
+  "webConsentWithdrawnBare": {
+    "en": "The shop deleted every measurement, photo and copy held for you and has been told.",
+    "fr": "La boutique a supprimé toutes les mesures, photos et copies conservées à votre sujet et en a été informée.",
+    "pt": "A loja apagou todas as medidas, fotos e cópias guardadas sobre você e foi avisada.",
+    "sw": "Duka limefuta kila kipimo, picha na nakala iliyohifadhiwa kukuhusu na limearifiwa.",
+    "ar": "حذف المتجر كل قياس وصورة ونسخة محفوظة عنك وتم إبلاغه."
+  },
+  "webConsentExpiredBare": {
+    "en": "Ask the shop to send you a new one.",
+    "fr": "Demandez à la boutique de vous en envoyer un nouveau.",
+    "pt": "Peça à loja que envie um novo.",
+    "sw": "Liombe duka likutumie jipya.",
+    "ar": "اطلب من المتجر إرسال رابط جديد."
+  },
+  "webConsentReplacedTitle": {
+    "en": "This agreement was replaced by a newer one",
+    "fr": "Cet accord a été remplacé par un plus récent",
+    "pt": "Este acordo foi substituído por um mais recente",
+    "sw": "Makubaliano haya yamebadilishwa na mapya zaidi",
+    "ar": "تم استبدال هذه الموافقة بأخرى أحدث"
+  },
+  "webConsentReplacedLine": {
+    "en": "You can still withdraw it here. Anything recorded under it is then removed.",
+    "fr": "Vous pouvez encore le retirer ici. Tout ce qui a été enregistré sous cet accord est alors supprimé.",
+    "pt": "Você ainda pode retirá-lo aqui. Tudo o que foi registrado sob ele é então removido.",
+    "sw": "Bado unaweza kuyaondoa hapa. Kila kitu kilichorekodiwa chini yake kitaondolewa.",
+    "ar": "لا يزال بإمكانك سحبها هنا. وعندها يُزال كل ما سُجّل بموجبها."
+  },
+  "webConsentReplacedWithdrawnTitle": {
+    "en": "You withdrew this agreement",
+    "fr": "Vous avez retiré cet accord",
+    "pt": "Você retirou este acordo",
+    "sw": "Umeondoa makubaliano haya",
+    "ar": "لقد سحبت هذه الموافقة"
+  },
+  "webConsentReplacedWithdrawnLine": {
+    "en": "The shop has been told. Anything recorded under this agreement was removed.",
+    "fr": "La boutique en a été informée. Tout ce qui a été enregistré sous cet accord a été supprimé.",
+    "pt": "A loja foi avisada. Tudo o que foi registrado sob este acordo foi removido.",
+    "sw": "Duka limearifiwa. Kila kitu kilichorekodiwa chini ya makubaliano haya kimeondolewa.",
+    "ar": "تم إبلاغ المتجر. أُزيل كل ما سُجّل بموجب هذه الموافقة."
+  },
+  "webConsentNeedsAgreementLabel": {
+    "en": "Needs a new agreement",
+    "fr": "Nouvel accord requis",
+    "pt": "Precisa de um novo acordo",
+    "sw": "Inahitaji makubaliano mapya",
+    "ar": "يحتاج إلى موافقة جديدة"
+  },
+  "webConsentNeedsAgreementLine": {
+    "en": "{name} needs to agree again before you measure or send. Ask them for consent.",
+    "fr": "{name} doit accepter de nouveau avant que vous mesuriez ou envoyiez. Demandez son consentement.",
+    "pt": "{name} precisa concordar novamente antes de você medir ou enviar. Peça o consentimento.",
+    "sw": "{name} anahitaji kukubali tena kabla hujapima au kutuma. Muombe idhini.",
+    "ar": "يحتاج {name} إلى الموافقة مرة أخرى قبل أن تقيس أو ترسل. اطلب موافقته."
+  },
+  "webConsentAskAfter": {
+    "en": "You can ask again after {date}.",
+    "fr": "Vous pourrez redemander après le {date}.",
+    "pt": "Você poderá pedir novamente depois de {date}.",
+    "sw": "Unaweza kuomba tena baada ya {date}.",
+    "ar": "يمكنك الطلب مرة أخرى بعد {date}."
   }
 }
