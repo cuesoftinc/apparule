@@ -104,3 +104,7 @@ vi.mock("@/i18n/server", async () => {
     translatorFor,
   };
 });
+
+// Every suite but the landing-part one renders with the whole English catalog, as every route but the home page does.
+import { loadFullEnglish } from "@/i18n/messages";
+await loadFullEnglish();

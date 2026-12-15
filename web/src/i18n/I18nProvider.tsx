@@ -10,13 +10,16 @@ import {
   useContext,
   useEffect,
   useMemo,
+  use,
   useRef,
   useSyncExternalStore,
   useState,
   type ReactNode,
 } from "react";
+import { usePathname } from "next/navigation";
 import { setActiveLocale } from "./active";
 import { setRenderTranslator } from "./marker";
+import { whenSettled } from "@/components/landing/settled";
 import {
   DEFAULT_LOCALE,
   LANG_PARAM,
@@ -29,8 +32,11 @@ import {
 } from "./config";
 import {
   ENGLISH,
+  fullEnglishLoaded,
   keyForEnglish,
+  loadFullEnglish,
   loadMessages,
+  reportMissingKey,
   render,
   type Messages,
 } from "./messages";
@@ -54,7 +60,10 @@ function makeT(locale: Locale, messages: Messages) {
     const key = Object.hasOwn(ENGLISH, keyOrEnglish)
       ? keyOrEnglish
       : keyForEnglish(keyOrEnglish);
-    if (key === undefined || !Object.hasOwn(ENGLISH, key)) return keyOrEnglish;
+    if (key === undefined || !Object.hasOwn(ENGLISH, key)) {
+      reportMissingKey(keyOrEnglish);
+      return keyOrEnglish;
+    }
     const own = Object.hasOwn(messages, key) ? messages[key] : undefined;
     const text = typeof own === "string" ? own : ENGLISH[key];
     return typeof text === "string" ? render(text, locale, args) : keyOrEnglish;
@@ -142,16 +151,38 @@ function writePick(locale: Locale | null): void {
   pickListeners.forEach((listener) => listener());
 }
 
-/** `initial` is what the server chose from the cookie or Accept-Language. */
-export function I18nProvider({
-  initial = DEFAULT_LOCALE,
-  initialPicked = null,
-  children,
-}: {
+// The home page is the one route that paints from the landing part of the English
+// catalog; every other route needs the whole of it in the first render (the
+// server wrote it so), and waits for its chunk, the markup already on screen.
+// There is no Suspense boundary here on purpose: one over the page would let the
+// server flush the shell before the page's own data, hiding the page from a
+// reader without script. The root waits instead, as it did before the split.
+export function I18nProvider(props: ProviderProps) {
+  return (
+    <CatalogGate>
+      <Provider {...props} />
+    </CatalogGate>
+  );
+}
+
+function CatalogGate({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  if (pathname !== "/" && !fullEnglishLoaded()) use(loadFullEnglish());
+  return children;
+}
+
+interface ProviderProps {
   initial?: Locale;
   initialPicked?: Locale | null;
   children: ReactNode;
-}) {
+}
+
+/** `initial` is what the server chose from the cookie or Accept-Language. */
+function Provider({
+  initial = DEFAULT_LOCALE,
+  initialPicked = null,
+  children,
+}: ProviderProps) {
   // A pick kept on this device wins over the server's guess; with none, the
   // browser's own language list decides.
   const picked = useSyncExternalStore(
@@ -166,6 +197,30 @@ export function I18nProvider({
   );
   const locale = picked ?? device;
   const [messages, setMessages] = useState<Messages>(ENGLISH);
+  // a visitor who reaches for a link before the page has settled starts the full catalog at once, so the
+  // next route (which needs all of it) is not waiting on a chunk that had not been asked for
+  useEffect(() => {
+    if (fullEnglishLoaded()) return;
+    const start = (event: Event) => {
+      if ((event.target as Element | null)?.closest?.("a[href]")) {
+        void loadFullEnglish();
+        for (const name of ["pointerover", "touchstart", "focusin"])
+          document.removeEventListener(name, start, true);
+      }
+    };
+    for (const name of ["pointerover", "touchstart", "focusin"])
+      document.addEventListener(name, start, { capture: true, passive: true });
+    return () => {
+      for (const name of ["pointerover", "touchstart", "focusin"])
+        document.removeEventListener(name, start, true);
+    };
+  }, []);
+  // the full catalog arriving fills in entries the home page did not carry; the words stay
+  const [catalog, setCatalog] = useState(0);
+  useEffect(() => {
+    if (fullEnglishLoaded()) return;
+    return whenSettled(() => void loadFullEnglish().then(() => setCatalog(1)));
+  }, []);
   // A screen that shows a marked constant (N_) without asking for `t` would
   // keep its old text when the language changes, so the tree starts afresh.
   const [epoch, setEpoch] = useState(0);
@@ -212,7 +267,9 @@ export function I18nProvider({
       t: makeT(locale, messages),
       setLocale,
     }),
-    [locale, messages, picked, setLocale],
+    // `catalog` makes a new `t` when the full English lands in the same object
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [locale, messages, catalog, picked, setLocale],
   );
   setRenderTranslator(value.t);
   return (

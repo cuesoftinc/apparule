@@ -9,6 +9,7 @@ vi.mock("@/models/repositories/account-repo", () => ({
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
+  usePathname: () => "/dashboard",
 }));
 vi.mock("@/design/ThemeProvider", () => ({
   useTheme: () => ({ preference: "system", setPreference: vi.fn() }),

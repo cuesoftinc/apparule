@@ -1,12 +1,57 @@
-// Message catalogs. English is bundled (it is the source and the fallback);
-// every other language loads when asked for.
-import en from "./messages/en.json";
+// Message catalogs. English is the source and the fallback. The home page ships
+// only the part of it that route can ask for (en.landing.json, read from the
+// code by scripts/extract-landing-messages.mjs); the whole catalog is a
+// separate chunk that loads once the page has settled, at once on any other
+// route, and before any other language is applied. Every other language loads
+// when asked for.
+import landing from "./messages/en.landing.json";
 import type { Locale } from "./config";
 import { freshImport } from "@/lib/fresh-import";
 
 export type Messages = Record<string, string>;
 
-export const ENGLISH: Messages = en;
+/** Starts as the home page's part; `loadFullEnglish` fills in the rest (the entries keep their catalog order). */
+export const ENGLISH: Messages = { ...landing };
+
+let full: Messages | null = null;
+let fullLoading: Promise<void> | null = null;
+
+export function fullEnglishLoaded(): boolean {
+  return full !== null;
+}
+
+/** The whole English catalog, as one chunk; the promise is the same on every call. */
+export function loadFullEnglish(): Promise<void> {
+  fullLoading ??= freshImport(() => import("./messages/en.json")).then(
+    (loaded) => {
+      full = loaded.default;
+      Object.assign(ENGLISH, full);
+      byEnglish = null;
+    },
+  );
+  return fullLoading;
+}
+
+/** For a test: back to the home page's part alone, as the first paint of that route has it. */
+export function resetEnglishToLandingPart(): void {
+  for (const key of Object.keys(ENGLISH))
+    if (!Object.hasOwn(landing, key)) delete ENGLISH[key];
+  full = null;
+  fullLoading = null;
+  byEnglish = null;
+}
+
+/** A key asked for before its catalog entry is here; the screen shows the key until the full catalog lands. */
+let onMissingKey: ((key: string) => void) | null = null;
+export function setMissingKeyHandler(fn: ((key: string) => void) | null) {
+  onMissingKey = fn;
+}
+export function reportMissingKey(text: string): void {
+  if (full !== null || !/^[a-z][A-Za-z0-9]*$/.test(text)) return;
+  if (onMissingKey) onMissingKey(text);
+  else if (process.env.NODE_ENV !== "production")
+    console.warn(`i18n: "${text}" is not in the landing catalog part`);
+}
 
 const loaders: Record<
   Exclude<Locale, "en">,
@@ -20,6 +65,8 @@ const loaders: Record<
 
 export async function loadMessages(locale: Locale): Promise<Messages> {
   if (locale === "en") return ENGLISH;
+  // a language's words are found through the English text, so the whole of it comes first
+  await loadFullEnglish();
   return (await loaders[locale]()).default;
 }
 
@@ -29,7 +76,7 @@ export function keyForEnglish(text: string): string | undefined {
   if (typeof text !== "string") return undefined;
   if (!byEnglish) {
     byEnglish = new Map();
-    for (const [key, value] of Object.entries(ENGLISH)) {
+    for (const [key, value] of Object.entries(full ?? ENGLISH)) {
       if (!byEnglish.has(value)) byEnglish.set(value, key);
     }
   }
