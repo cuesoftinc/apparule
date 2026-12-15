@@ -142,12 +142,23 @@ const baseConfig: NextConfig = {
   devIndicators: testMode ? false : { position: "bottom-right" },
 };
 
+// A public file's URL carries its content hash as ?v= (src/lib/public-asset.ts), so that URL never
+// changes content: browsers and the CDN keep it a year instead of revalidating every 4 hours.
+export const HASHED_PUBLIC_ASSET = {
+  source: "/:path*",
+  has: [{ type: "query" as const, key: "v", value: "[0-9a-f]{10}" }],
+  headers: [
+    { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
+  ],
+};
+
 // `*.dev.tsx` / `*.dev.ts` under src/app are routes only in `next dev`.
 export default function config(phase: string): NextConfig {
   const pageExtensions = ["tsx", "ts", "jsx", "js"];
   const development = phase === PHASE_DEVELOPMENT_SERVER;
   const headers: NextConfig["headers"] = async () => [
     { source: "/:path*", headers: securityHeaders(development) },
+    ...(development ? [] : [HASHED_PUBLIC_ASSET]),
   ];
   return development
     ? {
