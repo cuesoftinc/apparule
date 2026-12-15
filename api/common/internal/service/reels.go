@@ -126,38 +126,43 @@ func (s *Services) reelManifestURL(ctx context.Context, key string) (string, boo
 
 // PostOrReel is GET /posts/{id}: a Reel or replay answers with its playback;
 // any other post answers as before. A post that is not ready is not_found to
-// everyone but its author.
+// everyone but its author. The kind, the post with its parts and engagement,
+// and the Reel are read in one round trip; the kind picks the answer.
 func (s *Services) PostOrReel(ctx context.Context, p *Principal, id string) (any, error) {
+	if !repository.IsUUID(id) {
+		return nil, repository.ErrNotFound
+	}
 	var kind string
-	if err := s.as(ctx, p, func(tx pgx.Tx) (err error) {
-		kind, err = repository.PostKind(ctx, tx, id)
-		return err
+	var post func() (*model.Post, error)
+	var reel func() (*model.Reel, error)
+	var meta map[string]repository.FeedMeta
+	if err := s.DB.AccountPipeline(ctx, p.AccountID, func(pl *repository.Pipeline) error {
+		return pl.Send(ctx, func(b *pgx.Batch) {
+			repository.QueuePostKind(b, &kind, id)
+			post = repository.QueueGetPost(b, p.AccountID, id, nil)
+			repository.QueueFeedMeta(b, &meta, p.AccountID, []string{id})
+			reel = repository.QueueGetReel(b, p.AccountID, id)
+		})
 	}); err != nil {
 		return nil, err
 	}
-	if kind == "image" {
-		post, err := s.Post(ctx, p, id)
+	switch kind {
+	case "":
+		return nil, repository.ErrNotFound
+	case "image":
+		got, err := post()
 		if err != nil {
 			return nil, err
 		}
-		item := model.FeedItem{Post: *post, Kind: kind}
-		err = s.as(ctx, p, func(tx pgx.Tx) error {
-			meta, err := repository.FeedMetaFor(ctx, tx, p.AccountID, []string{id})
-			m := meta[id]
-			item.ViewCount, item.RepostCount, item.Reposted = m.ViewCount, m.RepostCount, m.Reposted
-			return err
-		})
-		return &item, err
+		s.signPosts(ctx, []model.Post{*got}) // copies the header; Media shares the backing array
+		m := meta[id]
+		return &model.FeedItem{Post: *got, Kind: kind, ViewCount: m.ViewCount, RepostCount: m.RepostCount, Reposted: m.Reposted}, nil
 	}
-	var reel *model.Reel
-	err := s.as(ctx, p, func(tx pgx.Tx) (err error) {
-		reel, err = repository.GetReel(ctx, tx, p.AccountID, id)
-		return err
-	})
+	got, err := reel()
 	if err != nil {
 		return nil, err
 	}
-	reels := []model.Reel{*reel}
+	reels := []model.Reel{*got}
 	s.signReels(ctx, reels)
 	return &reels[0], nil
 }

@@ -1346,7 +1346,22 @@ func (s *Services) OnLiveState(ctx context.Context, raw json.RawMessage) error {
 // comments of streams ended over 7 days ago that no report holds.
 func (s *Services) LiveReaper(ctx context.Context) error {
 	now := s.Now()
+	// Most minutes no stream is open: the purge and that check are one round trip, and the steps below (three
+	// each, per list) are skipped. The purge holds nothing the steps read.
 	var errs []error
+	open := false
+	if err := s.DB.SystemPipeline(ctx, func(pl *repository.Pipeline) error {
+		return pl.Send(ctx, func(b *pgx.Batch) {
+			repository.QueueLivePurgeComments(b, liveCommentKeep, 5000)
+			repository.QueueLiveAnyOpen(b, &open, now)
+		})
+	}); err != nil {
+		errs = append(errs, fmt.Errorf("purge comments: %w", err))
+		open = true // unknown: run the steps
+	}
+	if !open {
+		return nil
+	}
 	each := func(step string, list func(tx pgx.Tx) ([]string, error), work func(tx pgx.Tx, id string) error) {
 		var idList []string
 		if err := s.DB.AsSystem(ctx, func(tx pgx.Tx) (err error) { idList, err = list(tx); return err }); err != nil {
@@ -1413,11 +1428,5 @@ func (s *Services) LiveReaper(ctx context.Context) error {
 			}
 			return repository.LiveFlushCounts(ctx, tx, id, peak, unique)
 		})
-	if err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
-		_, err := repository.LivePurgeComments(ctx, tx, liveCommentKeep, 5000)
-		return err
-	}); err != nil {
-		errs = append(errs, fmt.Errorf("purge comments: %w", err))
-	}
 	return errors.Join(errs...)
 }

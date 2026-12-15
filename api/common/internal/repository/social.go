@@ -202,32 +202,54 @@ func discoverableFor(viewer, acct string) string {
 var discoverable = discoverableFor("$1", "a")
 
 func scanPosts(ctx context.Context, tx pgx.Tx, rows pgx.Rows, url MediaURL) ([]model.Post, error) {
+	posts, err := scanPostRows(rows)
+	if err != nil || len(posts) == 0 {
+		return posts, err
+	}
+	ids := make([]string, len(posts))
+	for i := range posts {
+		ids[i] = posts[i].ID
+	}
+	mrows, err := tx.Query(ctx, postMediaSQL, ids)
+	if err != nil {
+		return nil, err
+	}
+	media, err := scanPostMedia(mrows, url)
+	if err != nil {
+		return nil, err
+	}
+	tags, err := ModelTagsOf(ctx, tx, ids)
+	if err != nil {
+		return nil, err
+	}
+	attachPostParts(posts, media, tags)
+	return posts, nil
+}
+
+// scanPostRows reads postCols rows, with empty lists where the post's parts go.
+func scanPostRows(rows pgx.Rows) ([]model.Post, error) {
 	posts, err := collect(rows, func(r pgx.Row) (*model.Post, error) {
 		var p model.Post
 		d := &p.Designer
 		return &p, r.Scan(&p.ID, &d.ID, &d.Username, &d.DisplayName, &d.AvatarURL, &d.Verified, &p.Caption, &p.StyleTags,
 			&p.BasePriceCents, &p.Currency, &p.TurnaroundDays, &p.LikeCount, &p.CommentCount, &p.SaveCount, &p.ShareCount, &p.Liked, &p.Saved, &p.CreatedAt, &p.TryOnReady)
 	})
-	if err != nil || len(posts) == 0 {
-		return posts, err
-	}
-	ids := make([]string, len(posts))
-	index := map[string]int{}
 	for i := range posts {
-		ids[i] = posts[i].ID
-		index[posts[i].ID] = i
 		posts[i].Media = []model.PostMedia{}
 		posts[i].ModelTags = []model.PersonRef{}
 		if posts[i].StyleTags == nil {
 			posts[i].StyleTags = []string{}
 		}
 	}
-	mrows, err := tx.Query(ctx, `SELECT id, post_id, position, object_key, alt_text, width, height FROM post_media
-		WHERE post_id::text = ANY($1) ORDER BY post_id, position`, ids)
-	if err != nil {
-		return nil, err
-	}
-	media, err := collect(mrows, func(r pgx.Row) (*model.PostMedia, error) {
+	return posts, err
+}
+
+// postMediaSQL reads the pictures of the posts in $1, in order.
+const postMediaSQL = `SELECT id, post_id, position, object_key, alt_text, width, height FROM post_media
+		WHERE post_id::text = ANY($1) ORDER BY post_id, position`
+
+func scanPostMedia(rows pgx.Rows, url MediaURL) ([]model.PostMedia, error) {
+	return collect(rows, func(r pgx.Row) (*model.PostMedia, error) {
 		var m model.PostMedia
 		var key string
 		if err := r.Scan(&m.ID, &m.PostID, &m.Position, &key, &m.AltText, &m.Width, &m.Height); err != nil {
@@ -239,26 +261,29 @@ func scanPosts(ctx context.Context, tx pgx.Tx, rows pgx.Rows, url MediaURL) ([]m
 		}
 		return &m, nil
 	})
-	if err != nil {
-		return nil, err
+}
+
+// attachPostParts hangs each picture and model tag on its post; parts of posts not in the list are dropped.
+func attachPostParts(posts []model.Post, media []model.PostMedia, tags map[string][]model.PersonRef) {
+	index := make(map[string]int, len(posts))
+	for i := range posts {
+		index[posts[i].ID] = i
 	}
 	for _, m := range media {
-		p := &posts[index[m.PostID]]
-		p.Media = append(p.Media, m)
-	}
-	tags, err := ModelTagsOf(ctx, tx, ids)
-	if err != nil {
-		return nil, err
+		if i, ok := index[m.PostID]; ok {
+			posts[i].Media = append(posts[i].Media, m)
+		}
 	}
 	for id, list := range tags {
-		posts[index[id]].ModelTags = list
+		if i, ok := index[id]; ok {
+			posts[i].ModelTags = list
+		}
 	}
-	return posts, nil
 }
 
 // GetPost reads a visible post with the viewer's engagement state.
 func GetPost(ctx context.Context, tx pgx.Tx, viewerID, postID string, url MediaURL) (*model.Post, error) {
-	rows, err := tx.Query(ctx, `SELECT `+postCols+postFrom+` WHERE p.id = $2 AND p.hidden_at IS NULL AND (p.playback_state = 'ready' OR a.id = $1)`+notBlocked, viewerID, postID)
+	rows, err := tx.Query(ctx, getPostSQL, viewerID, postID)
 	if err != nil {
 		return nil, err
 	}
@@ -274,7 +299,7 @@ func GetPost(ctx context.Context, tx pgx.Tx, viewerID, postID string, url MediaU
 
 // PostsByIDs reads visible posts in the given order (ranked pages).
 func PostsByIDs(ctx context.Context, tx pgx.Tx, viewerID string, ids []string, url MediaURL) ([]model.Post, error) {
-	rows, err := tx.Query(ctx, `SELECT `+postCols+postFrom+` WHERE p.id::text = ANY($2) AND p.hidden_at IS NULL AND p.playback_state = 'ready'`+notBlocked, viewerID, ids)
+	rows, err := tx.Query(ctx, postsByIDsSQL, viewerID, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -282,7 +307,18 @@ func PostsByIDs(ctx context.Context, tx pgx.Tx, viewerID string, ids []string, u
 	if err != nil {
 		return nil, err
 	}
-	byID := map[string]model.Post{}
+	return inOrder(posts, ids), nil
+}
+
+// getPostSQL reads post $2 for viewer $1: not held, ready unless it is the viewer's own, its author visible.
+const getPostSQL = `SELECT ` + postCols + postFrom + ` WHERE p.id = $2 AND p.hidden_at IS NULL AND (p.playback_state = 'ready' OR a.id = $1)` + notBlocked
+
+// postsByIDsSQL reads the visible, ready posts in $2 for viewer $1.
+const postsByIDsSQL = `SELECT ` + postCols + postFrom + ` WHERE p.id::text = ANY($2) AND p.hidden_at IS NULL AND p.playback_state = 'ready'` + notBlocked
+
+// inOrder lists posts in the order of ids, leaving out ids with no post.
+func inOrder(posts []model.Post, ids []string) []model.Post {
+	byID := make(map[string]model.Post, len(posts))
 	for _, p := range posts {
 		byID[p.ID] = p
 	}
@@ -292,7 +328,7 @@ func PostsByIDs(ctx context.Context, tx pgx.Tx, viewerID string, ids []string, u
 			out = append(out, p)
 		}
 	}
-	return out, nil
+	return out
 }
 
 // FeedIDs ranks the viewer's feed: posts by followed designers, newest
@@ -333,6 +369,17 @@ func priceBandCondition(band string) string {
 // ExploreIDs ranks explore: filtered, newest first; near_me orders by
 // proximity tier (same city > state > country > none, X-10), recency within.
 func ExploreIDs(ctx context.Context, tx pgx.Tx, viewerID string, f ExploreFilter, home *model.Location, max int) ([]string, error) {
+	sql, args := exploreIDsSQL(viewerID, f, home, max)
+	return ids(ctx, tx, sql, args...)
+}
+
+// QueueExploreIDs queues ExploreIDs.
+func QueueExploreIDs(b *pgx.Batch, out *[]string, viewerID string, f ExploreFilter, home *model.Location, max int) {
+	sql, args := exploreIDsSQL(viewerID, f, home, max)
+	QueueIDs(b, out, sql, args...)
+}
+
+func exploreIDsSQL(viewerID string, f ExploreFilter, home *model.Location, max int) (string, []any) {
 	where := []string{"p.hidden_at IS NULL", "p.kind = 'image'", "p.playback_state = 'ready'", discoverable, "NOT " + notInterestedHides}
 	args := []any{viewerID, max}
 	add := func(cond string, v any) {
@@ -368,8 +415,8 @@ func ExploreIDs(ctx context.Context, tx pgx.Tx, viewerID string, f ExploreFilter
 			WHEN a.profile_location->>'state' = ` + s + ` AND a.profile_location->>'city' = ` + ci + ` THEN 0
 			WHEN a.profile_location->>'state' = ` + s + ` THEN 1 ELSE 2 END, ` + order
 	}
-	return ids(ctx, tx, `SELECT p.id::text`+postFrom+` WHERE `+strings.Join(where, " AND ")+notBlocked+
-		` ORDER BY `+order+` LIMIT $2`, args...)
+	return `SELECT p.id::text` + postFrom + ` WHERE ` + strings.Join(where, " AND ") + notBlocked +
+		` ORDER BY ` + order + ` LIMIT $2`, args
 }
 
 func PostsByDesigner(ctx context.Context, tx pgx.Tx, viewerID, designerID string, offset, limit int, upTo time.Time, url MediaURL) ([]model.Post, error) {
@@ -845,10 +892,15 @@ func PublicAccount(ctx context.Context, tx pgx.Tx, username string) (id string, 
 
 // ── Ranked-cursor snapshots ─────────────────────────────────────────────
 
+const (
+	saveSnapshotSQL = `INSERT INTO feed_snapshot (account_id, fingerprint, post_ids) VALUES ($1, $2, $3::uuid[]) RETURNING id`
+	loadSnapshotSQL = `SELECT post_ids::text[] FROM feed_snapshot WHERE id::text = $1 AND account_id = $2 AND fingerprint = $3
+		AND created_at > now() - interval '24 hours'`
+)
+
 func SaveSnapshot(ctx context.Context, tx pgx.Tx, accountID, fingerprint string, postIDs []string) (string, error) {
 	var id string
-	err := tx.QueryRow(ctx, `INSERT INTO feed_snapshot (account_id, fingerprint, post_ids) VALUES ($1, $2, $3::uuid[]) RETURNING id`,
-		accountID, fingerprint, postIDs).Scan(&id)
+	err := tx.QueryRow(ctx, saveSnapshotSQL, accountID, fingerprint, postIDs).Scan(&id)
 	return id, err
 }
 
@@ -856,8 +908,7 @@ func SaveSnapshot(ctx context.Context, tx pgx.Tx, accountID, fingerprint string,
 // query, or ErrNotFound.
 func LoadSnapshot(ctx context.Context, tx pgx.Tx, id, accountID, fingerprint string) ([]string, error) {
 	var out []string
-	err := tx.QueryRow(ctx, `SELECT post_ids::text[] FROM feed_snapshot WHERE id::text = $1 AND account_id = $2 AND fingerprint = $3
-		AND created_at > now() - interval '24 hours'`, id, accountID, fingerprint).Scan(&out)
+	err := tx.QueryRow(ctx, loadSnapshotSQL, id, accountID, fingerprint).Scan(&out)
 	return out, translate(err)
 }
 

@@ -11,8 +11,15 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 )
 
-// trips counts the round trips to the database: a statement run alone, or a whole batch.
+// trips counts the round trips to the database: a statement run alone, a whole batch, or a statement prepared
+// before it runs (none since repository.PoolConfig runs each statement in one trip).
 type trips struct{ n atomic.Int64 }
+
+func (t *trips) TracePrepareStart(ctx context.Context, _ *pgx.Conn, _ pgx.TracePrepareStartData) context.Context {
+	t.n.Add(1)
+	return ctx
+}
+func (t *trips) TracePrepareEnd(context.Context, *pgx.Conn, pgx.TracePrepareEndData) {}
 
 func (t *trips) TraceQueryStart(ctx context.Context, _ *pgx.Conn, _ pgx.TraceQueryStartData) context.Context {
 	t.n.Add(1)

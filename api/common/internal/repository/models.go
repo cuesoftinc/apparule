@@ -249,12 +249,19 @@ func BookingsOf(ctx context.Context, tx pgx.Tx, accountID, as, state string, off
 
 // ModelTagsOf lists the models tagged on each post, by post id.
 func ModelTagsOf(ctx context.Context, tx pgx.Tx, postIDs []string) (map[string][]model.PersonRef, error) {
-	rows, err := tx.Query(ctx, `SELECT t.post_id::text, `+personCols+` FROM post_tag t JOIN`+personFrom+` ON a.id = t.account_id
-		WHERE t.post_id::text = ANY($1) AND t.model AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE
-		AND (app_account() IS NULL OR NOT app_blocked(a.id, app_account())) ORDER BY t.created_at, a.id`, postIDs)
+	rows, err := tx.Query(ctx, modelTagsSQL, postIDs)
 	if err != nil {
 		return nil, err
 	}
+	return scanModelTags(rows)
+}
+
+// modelTagsSQL reads the model tags of the posts in $1 the reader may see.
+const modelTagsSQL = `SELECT t.post_id::text, ` + personCols + ` FROM post_tag t JOIN` + personFrom + ` ON a.id = t.account_id
+		WHERE t.post_id::text = ANY($1) AND t.model AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE
+		AND (app_account() IS NULL OR NOT app_blocked(a.id, app_account())) ORDER BY t.created_at, a.id`
+
+func scanModelTags(rows pgx.Rows) (map[string][]model.PersonRef, error) {
 	defer rows.Close()
 	out := map[string][]model.PersonRef{}
 	for rows.Next() {

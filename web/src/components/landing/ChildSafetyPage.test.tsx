@@ -417,7 +417,7 @@ describe("Apparule Child Safety Standards", () => {
   it("claims no search protection the designer and Explore search lack", () => {
     const social = read("api/common/internal/repository/social.go");
     const search = social.match(/func SearchDesigners[\s\S]*?\n\}/)?.[0] ?? "";
-    const explore = social.match(/func ExploreIDs[\s\S]*?\n\}/)?.[0] ?? "";
+    const explore = social.match(/func exploreIDsSQL[\s\S]*?\n\}/)?.[0] ?? "";
     expect(search).not.toBe("");
     expect(explore).toContain("a.username ILIKE ?");
     if (!search.includes("age_band") || !explore.includes("age_band")) {
