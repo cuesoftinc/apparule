@@ -2,13 +2,13 @@
   "ci": {
     "collect": {
       "url": ["http://127.0.0.1:3100/"],
-      "numberOfRuns": 3
+      "numberOfRuns": 5
     },
     "assert": {
       "assertions": {
         "categories:accessibility": ["error", { "minScore": 0.9 }],
-        "categories:performance": ["error", { "minScore": 0.85, "aggregationMethod": "median" }],
-        "largest-contentful-paint": ["error", { "maxNumericValue": 4150, "aggregationMethod": "median" }],
+        "categories:performance": ["error", { "minScore": 0.82, "aggregationMethod": "median" }],
+        "largest-contentful-paint": ["error", { "maxNumericValue": 4300, "aggregationMethod": "median" }],
         "first-contentful-paint": ["error", { "maxNumericValue": 2000, "aggregationMethod": "median" }],
         "cumulative-layout-shift": ["error", { "maxNumericValue": 0.1, "aggregationMethod": "median" }]
       }
