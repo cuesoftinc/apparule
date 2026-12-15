@@ -107,7 +107,7 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 		root.Handle("POST /internal/realtime/audience", h.RealtimeGuard(http.HandlerFunc(h.RealtimeAudience)))
 		root.Handle("POST /internal/realtime/live-access", h.RealtimeGuard(http.HandlerFunc(h.RealtimeLiveAccess)))
 	}
-	root.Handle("/api/v1/", auth(api))
+	root.Handle("/api/v1/", auth(middleware.InvalidateReadCache(h.ReadCache())(api)))
 
 	return middleware.Chain(mux, middleware.Recover, middleware.RequestID, middleware.Logger, middleware.Language, middleware.CORS(corsOrigins))
 }
@@ -373,5 +373,6 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 	maps.Copy(routes, pressBuyerRoutes(h))
 	maps.Copy(routes, staffMoneyRoutes(h))
 	maps.Copy(routes, instanceRequestRoutes(h))
+	withReadCache(h, routes)
 	return routes
 }

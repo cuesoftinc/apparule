@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
@@ -71,6 +72,57 @@ func (s *Services) Feed(ctx context.Context, p *Principal, tab, cursor string, l
 	if tab != FeedFollowing && tab != FeedForYou {
 		return out, invalid("tab must be following or for_you")
 	}
+	// The organic page is cached per viewer (N280); the sponsored cards are chosen, counted and signed on every
+	// request below, never cached.
+	params := tab + "|" + cursor + "|" + strconv.Itoa(limit)
+	look := s.ReadCache.Get(ctx, "feed", p.AccountID, params)
+	var cached feedPage
+	if look.Hit && json.Unmarshal(look.Body, &cached) == nil {
+		out = model.Page[model.FeedItem]{Items: cached.Items, NextCursor: cached.Next}
+		offset := cached.Offset
+		return s.withSponsored(ctx, p, out, offset), nil
+	}
+	out, offset, err := s.organicFeed(ctx, p, tab, cursor, limit)
+	if err != nil {
+		return out, err
+	}
+	if look.Usable() {
+		if b, err := json.Marshal(feedPage{Items: out.Items, Next: out.NextCursor, Offset: offset}); err == nil {
+			s.ReadCache.Put(ctx, look, feedTTL, b)
+		}
+	}
+	return s.withSponsored(ctx, p, out, offset), nil
+}
+
+// feedTTL is how long a viewer's feed page is reused: the rank is frozen for the cursor's 24 h anyway, so this only
+// bounds how stale other people's like and comment counts and a new post's arrival can be; the viewer's own likes,
+// saves and Not interested, and every post, profile, follow, block and moderation write, drop it at once.
+const feedTTL = 30 * time.Second
+
+// feedPage is what the cache keeps of one organic feed page, signed and before the sponsored cards.
+type feedPage struct {
+	Items  []model.FeedItem `json:"items"`
+	Next   *string          `json:"next"`
+	Offset int              `json:"offset"`
+}
+
+// withSponsored interleaves the sponsored cards the slotter picks for this request after the organic page.
+func (s *Services) withSponsored(ctx context.Context, p *Principal, out model.Page[model.FeedItem], offset int) model.Page[model.FeedItem] {
+	organic := len(out.Items)
+	if organic > 0 && !p.Minor() && s.Slotter != nil {
+		if sponsored, err := s.Slotter.Slot(ctx, p, "feed", organic); err == nil && len(sponsored) > 0 {
+			out.Items = interleave(out.Items, sponsored, offset)
+		}
+	}
+	if out.Items == nil {
+		out.Items = []model.FeedItem{}
+	}
+	return out
+}
+
+// organicFeed reads one page of the feed from the database, signed, and the offset it starts at.
+func (s *Services) organicFeed(ctx context.Context, p *Principal, tab, cursor string, limit int) (model.Page[model.FeedItem], int, error) {
+	var out model.Page[model.FeedItem]
 	fingerprint := "feed:" + tab
 	queueRank := func(b *pgx.Batch, out *[]string) {
 		if tab == FeedFollowing {
@@ -132,19 +184,10 @@ func (s *Services) Feed(ctx context.Context, p *Principal, tab, cursor string, l
 		return nil
 	})
 	if err != nil {
-		return out, err
+		return out, 0, err
 	}
 	s.signFeedItems(ctx, out.Items)
-	organic := len(out.Items)
-	if organic > 0 && !p.Minor() && s.Slotter != nil {
-		if sponsored, err := s.Slotter.Slot(ctx, p, "feed", organic); err == nil && len(sponsored) > 0 {
-			out.Items = interleave(out.Items, sponsored, offset)
-		}
-	}
-	if out.Items == nil {
-		out.Items = []model.FeedItem{}
-	}
-	return out, nil
+	return out, offset, nil
 }
 
 // feedItems builds the cards for ids in order: the post, its Reel columns, the

@@ -21,6 +21,11 @@ func (s *Services) takePublicRead(ctx context.Context, source string) error {
 	return nil
 }
 
+// TakePublicRead is takePublicRead for the read cache's decorator, which counts a cached anonymous read too.
+func (s *Services) TakePublicRead(ctx context.Context, source string) error {
+	return s.takePublicRead(ctx, source)
+}
+
 // PublicPostOrReel is GET /posts/{id} for a reader who is not signed in: the
 // same answer as PostOrReel for a post anyone may read, and not_found for any
 // other. It runs in an anonymous read-only transaction and never carries a

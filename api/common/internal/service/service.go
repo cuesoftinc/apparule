@@ -27,6 +27,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/mail"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
+	"github.com/cuesoftinc/apparule/api/common/internal/readcache"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/shipping"
 	"github.com/cuesoftinc/apparule/api/common/internal/sms"
@@ -83,7 +84,9 @@ type Services struct {
 	ImageCDN storage.CDN
 	Tickets  *ticket.Signer
 	Limiter  *ratelimit.Limiter
-	Config   *config.Config
+	// ReadCache is the Valkey read cache for the hot reads (N280); nil where Valkey is off.
+	ReadCache *readcache.Cache
+	Config    *config.Config
 	// Mailer sends the sign-in code; nil where no sender is configured.
 	Mailer mail.Sender
 	// SMS texts the phone sign-in code; nil until a provider is chosen.

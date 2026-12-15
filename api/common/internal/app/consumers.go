@@ -1,6 +1,12 @@
 package app
 
-import "github.com/cuesoftinc/apparule/api/common/internal/kafka"
+import (
+	"context"
+	"encoding/json"
+
+	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
+	"github.com/cuesoftinc/apparule/api/common/internal/readcache"
+)
 
 // Consumers is the handler set common runs per topic, and the failure
 // recorders for events whose domain keeps a failed-state, shared by the
@@ -40,5 +46,32 @@ func (a *App) Consumers() (map[string]map[string]kafka.Handler, map[string]kafka
 
 		kafka.EventSocialPostTagRequested: s.OnPostTagRequestedFailed,
 	}
+	// A consumer applies a moderation decision, a transcode, a live state, a garment: whatever it changes, the
+	// read cache drops after it, so a post a decision hides is gone from the next read.
+	for _, handlers := range consumers {
+		for event, handle := range handlers {
+			handlers[event] = dropCacheAfterConsumer(s.ReadCache, handle)
+		}
+	}
 	return consumers, failures
+}
+
+// dropCacheAfterConsumer drops the read cache after a handler applied a message.
+func dropCacheAfterConsumer(cache *readcache.Cache, handle kafka.Handler) kafka.Handler {
+	return func(ctx context.Context, data json.RawMessage) error {
+		err := handle(ctx, data)
+		if err == nil {
+			cache.BumpContent(ctx)
+		}
+		return err
+	}
+}
+
+// dropCacheAfterJob drops the read cache after a job ran, whether or not it finished: a part of its work may have landed.
+func dropCacheAfterJob(cache *readcache.Cache, run func(context.Context) error) func(context.Context) error {
+	return func(ctx context.Context) error {
+		err := run(ctx)
+		cache.BumpContent(ctx)
+		return err
+	}
 }

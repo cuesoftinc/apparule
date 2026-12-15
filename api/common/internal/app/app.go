@@ -17,6 +17,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/liveprovider"
 	"github.com/cuesoftinc/apparule/api/common/internal/mail"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
+	"github.com/cuesoftinc/apparule/api/common/internal/readcache"
 	"github.com/cuesoftinc/apparule/api/common/internal/realtime"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
@@ -122,6 +123,10 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 			return nil
 		}
 	}
+	// The read cache shares the limiter's Valkey client: no second pool.
+	if client, prefix := limiter.Client(); client != nil {
+		services.ReadCache = readcache.New(client, prefix)
+	}
 	services.Ads = adsDeps(cfg, limiter)
 	services.Slotter = service.NewAdsSlotter(services)
 	services.ServeCampaign = services.ServeCampaignOf
@@ -191,6 +196,10 @@ func (a *App) Jobs(withMigrate bool, settle func(context.Context)) map[string]fu
 	}
 	sweeper := &sweep.Sweeper{DB: a.DB, Store: a.Store, Services: a.Services, Now: time.Now, Settle: settle, Limits: a.Config.Limits, Budget: budget}
 	jobs := sweeper.Jobs()
+	// A job (retention purge, expiries, sweeps) can hide or remove what readers see; the read cache drops with it.
+	for name, run := range jobs {
+		jobs[name] = dropCacheAfterJob(a.Services.ReadCache, run)
+	}
 	if withMigrate {
 		jobs["migrate"] = func(ctx context.Context) error { return migrations.Apply(ctx, a.DB.Pool) }
 	}
