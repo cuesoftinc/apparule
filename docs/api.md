@@ -419,11 +419,12 @@ Services never call each other over HTTP except where a stateless check cannot w
 - Pagination and idempotency of the social set follow the rules above: every list is `?cursor=` + `limit` answering `{items, next_cursor}` (messages also take `before` and `after`); story creation, message sending, conversation creation, live and campaign creation and ad payment honor `Idempotency-Key`; likes, RSVPs, views and hides are natural toggles or set-once.
 
 
-## 4. Events (ECO-ANALYTICS) **[Planned]**
+## 4. Events (ECO-ANALYTICS) **[Deferred]**
 
 Landing-page events post directly from the web client to the monitoring service's event API
 (D2); product counters (sessions created, requests) are emitted server-side by
-`api/common` once D2 exists. Never measurement values.
+`api/common` once D2 exists. Never measurement values. Deferred by the owner on
+15 Dec 2026: Upstat work comes much later.
 
 ## 5. Internal: the bus **[Built]**
 

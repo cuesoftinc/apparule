@@ -242,7 +242,7 @@ flowchart LR
 
 | Dependency | Needed by | Status |
 | --- | --- | --- |
-| D1 `account.cuesoft.io` facade | future identity facade only | **Not blocking** (X-1): in-app Google sign-in with an API-issued session is the ratified interim; the facade can front the same sign-in later. |
-| D2 Monitoring service event-ingestion API | ECO-ANALYTICS | The monitoring service has no generic event endpoint today, tracked in the monitoring service's roadmap. |
+| D1 ~~`account.cuesoft.io` facade~~ | none | **Dropped** (owner, 15 Dec 2026): sign-in stays in `api/common` (X-1, S-3). |
+| D2 Monitoring service event-ingestion API | ECO-ANALYTICS | **Deferred** (owner, 15 Dec 2026): Upstat work comes much later; the monitoring service has no generic event endpoint today. |
 | D3 `privacy.cuesoft.io` Apparule clause | APP-005 | Content dependency; page links out. |
 | shared Kafka (X-11) | every hand-off | Shared with the sibling products; a sibling product keeps it awake. |
