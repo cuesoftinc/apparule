@@ -749,3 +749,42 @@ func TypingAudience(ctx context.Context, tx pgx.Tx, conv, account string) ([]str
 	}
 	return out, rows.Err()
 }
+
+// ── Fan-out ─────────────────────────────────────────────────────────────
+
+// FanoutReportText is the detail of the staff-review report a fan-out files.
+const FanoutReportText = "Reached more than 25 accounts that do not follow them in an hour: review for restrict_messaging"
+
+// RecordFanout stores one call's attempts at accounts that do not follow the
+// sender and returns how many different accounts the sender has reached or tried
+// to reach within the window. Rows older than a day are dropped as it goes.
+func RecordFanout(ctx context.Context, tx pgx.Tx, sender string, targets []string, window time.Duration) (int, error) {
+	if _, err := tx.Exec(ctx, `INSERT INTO fanout_attempt (sender_id, target_id) SELECT $1::uuid, t FROM unnest($2::uuid[]) AS t`, sender, targets); err != nil {
+		return 0, err
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM fanout_attempt WHERE sender_id = $1::uuid AND at < now() - interval '1 day'`, sender); err != nil {
+		return 0, err
+	}
+	var n int
+	err := tx.QueryRow(ctx, `SELECT count(DISTINCT target_id) FROM fanout_attempt WHERE sender_id = $1::uuid AND at > now() - make_interval(secs => $2)`,
+		sender, window.Seconds()).Scan(&n)
+	return n, err
+}
+
+// FileFanoutReport puts the sender in the staff queue (a system report on the
+// account, reason other) unless one is already open for the same fan-out.
+func FileFanoutReport(ctx context.Context, tx pgx.Tx, sender string) error {
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('fanout:' || $1::text))`, sender); err != nil {
+		return err
+	}
+	var open bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM report WHERE source = 'system' AND subject_kind = 'account' AND subject_id = $1
+		AND status = 'open' AND detail = $2)`, sender, FanoutReportText).Scan(&open); err != nil || open {
+		return err
+	}
+	var username string
+	if err := tx.QueryRow(ctx, `SELECT username FROM account WHERE id = $1::uuid`, sender).Scan(&username); err != nil {
+		return err
+	}
+	return LiveInsertSystemReport(ctx, tx, "account", sender, "other", FanoutReportText, username)
+}

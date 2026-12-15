@@ -893,6 +893,8 @@ func (s *Services) CreateConversation(ctx context.Context, p *Principal, key str
 	if err := active(p); err != nil {
 		return nil, false, err
 	}
+	ctx, fan := withFanout(ctx)
+	defer s.flushFanout(ctx, p, fan)
 	members := make([]string, 0, len(in.Members))
 	seen := map[string]bool{p.AccountID: true}
 	for _, m := range in.Members {
@@ -1111,7 +1113,7 @@ func (s *Services) admitRequest(ctx context.Context, tx pgx.Tx, from, to reposit
 		return "", err
 	}
 	if !follows {
-		if err := s.strangerLimit(ctx, tx, from.ID, 1); err != nil {
+		if err := s.strangerLimit(ctx, tx, from.ID, []string{to.ID}); err != nil {
 			return "", err
 		}
 	}
@@ -1220,7 +1222,7 @@ func (s *Services) memberStates(ctx context.Context, tx pgx.Tx, p *Principal, pe
 		return nil, err
 	}
 	out := make(map[string]string, len(members))
-	strangers := 0
+	var strangers []string
 	for _, m := range members {
 		peer, ok := peers[m]
 		if !ok || blocked[m] {
@@ -1240,7 +1242,7 @@ func (s *Services) memberStates(ctx context.Context, tx pgx.Tx, p *Principal, pe
 			return nil, err
 		}
 		if !followsMe[m] {
-			strangers++
+			strangers = append(strangers, m)
 		}
 		out[m] = state
 	}
@@ -1260,10 +1262,11 @@ func (s *Services) requestOpen(ctx context.Context, tx pgx.Tx, from, account str
 // strangerLimit holds the one hourly cap on people who do not follow the sender:
 // each one reached by a direct message or put into a group counts as a new
 // conversation with a stranger.
-func (s *Services) strangerLimit(ctx context.Context, tx pgx.Tx, me string, adding int) error {
-	if adding == 0 {
+func (s *Services) strangerLimit(ctx context.Context, tx pgx.Tx, me string, adding []string) error {
+	if len(adding) == 0 {
 		return nil
 	}
+	noteStrangers(ctx, adding...) // counted before the cap answers: a throttled attempt is still an attempt (fan-out)
 	direct, err := repository.ConversationsStartedSince(ctx, tx, me, time.Hour, true)
 	if err != nil {
 		return err
@@ -1272,7 +1275,7 @@ func (s *Services) strangerLimit(ctx context.Context, tx pgx.Tx, me string, addi
 	if err != nil {
 		return err
 	}
-	if direct+groups+adding > strangerChatsPerHour {
+	if direct+groups+len(adding) > strangerChatsPerHour {
 		return rateLimited(time.Hour, "Too many new conversations with people who don't follow you; try again later")
 	}
 	return nil
@@ -1285,6 +1288,8 @@ func (s *Services) AddMembers(ctx context.Context, p *Principal, id string, acco
 	if err := active(p); err != nil {
 		return nil, err
 	}
+	ctx, fan := withFanout(ctx)
+	defer s.flushFanout(ctx, p, fan)
 	var members []string
 	seen := map[string]bool{p.AccountID: true}
 	for _, a := range accounts {
