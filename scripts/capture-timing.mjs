@@ -30,10 +30,12 @@ for (const k of ["api", "uploads", "token"]) {
     process.exit(2);
   }
 }
-// Staging lives at staging-*.apparule.com and on run.app hosts of the sandbox project; production is api.apparule.com and the apparule-website project.
-if (/(^|\/\/)(www\.|api\.|uploads\.)apparule\.com|413934040673|apparule-website/.test(a.api + a.uploads)) {
-  console.error("capture-timing: this script is for the sandbox only");
-  process.exit(2);
+// An allowlist: staging's own hosts only (staging-*.apparule.com and the sandbox project's run.app hosts, project number 805800737799).
+for (const host of [a.api, a.uploads]) {
+  if (!/^https:\/\/(staging-[a-z]+\.apparule\.com|apparule-api-[a-z-]+-805800737799\.us-central1\.run\.app)\/?$/.test(host)) {
+    console.error(`capture-timing: this script is for staging only; ${host} is not a staging host`);
+    process.exit(2);
+  }
 }
 
 const api = a.api.replace(/\/$/, "");
