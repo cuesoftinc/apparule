@@ -21,8 +21,8 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/currency"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
-	"github.com/cuesoftinc/apparule/api/common/internal/tagging"
 	"github.com/cuesoftinc/apparule/api/common/internal/storage"
+	"github.com/cuesoftinc/apparule/api/common/internal/tagging"
 )
 
 // namespace makes every seeded id the same on every run.
