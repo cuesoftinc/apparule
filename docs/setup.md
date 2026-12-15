@@ -7,8 +7,8 @@
   while they build (`export GH_PACKAGES_TOKEN=<token>`; `make` uses `gh auth token` when `gh` is signed in). A machine
   without one cannot build the Go and Node images until those libraries are public
   (cuesoftinc/oss-engineering-standards#165). Without a token, run the published images instead:
-  `make local-env && docker compose pull && docker compose up -d --no-build` (the same stack, `cuesoft/apparule-*` from
-  Docker Hub); `make selfhost-up` is that command, and the home page's Docker Compose snippet.
+  `make selfhost-up` (`make local-env`, `docker compose pull`, `docker compose up -d --no-build`: the same stack, with
+  `cuesoft/apparule-*` from Docker Hub). It is the home page's Docker Compose snippet.
 - For native development: Go 1.26 (`api/common`), Node.js 24 (`web`,
   `api/uploads`), Python 3.12 (`api/segmentation`, `api/commerce`), Flutter
   (`mobile/flutter`)
@@ -46,6 +46,21 @@ so only a few values matter locally:
 
 Each service's `.env.example` lists its full set (names follow
 system-design.md §10.3).
+
+## Sign-in mail on a self-hosted install
+
+Sign-in codes are emailed through Brevo. `make selfhost-up` and `make helm-selfhost` refuse to start without a mail key,
+because the alternative, `MAIL_LOG_ONLY=true`, writes every code to the logs and lets anyone who can read them sign in as
+anyone. Two ways in:
+
+- Real mail (use this for real users): `BREVO_API_KEY=<key> BREVO_FROM_EMAIL=<sender> make selfhost-up`, or put both in
+  `.env` first (compose), or export them before `make helm-selfhost` (they go into the `apparule-common` secret, only
+  when that secret is first created).
+- A throwaway trial: `APPARULE_TRIAL=1 make selfhost-up` (or `make helm-selfhost`). It sets `MAIL_LOG_ONLY=true`, prints a
+  warning, and the code is in the log (`docker compose logs common | grep 'mail stub'`, or `kubectl -n apparule logs
+  deploy/common`). Never for real users.
+
+`make up` (the developer path, built from source) still uses the log-only default of `.env.example`.
 
 ## Quick start (Docker)
 
@@ -113,7 +128,7 @@ Compose:
 1. `make local-env`, then `docker compose config -q` prints nothing. Without `make local-env` it fails on
    `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `JWT_SECRET` and `SESSION_SECRET` (this was the gap on a clean clone: the
    old instructions only said `cp .env.example .env`). _Run, 2026-12-10._
-2. `make selfhost-up` (the home page snippet; `make up` builds from source and needs the token) finishes; `docker compose ps` shows every service running or healthy.
+2. `APPARULE_TRIAL=1 make selfhost-up` (the home page snippet; `make up` builds from source and needs the token) finishes; `docker compose ps` shows every service running or healthy.
 3. `curl -fsS localhost:8080/ready` answers 200; http://localhost:3000 loads the landing.
 4. Sign in with the emailed code: request a code on the site, read it in the `mail stub` log line, enter it, and the
    account's home loads. Then, with a Google OAuth web client in `.env` and `http://localhost:3000/api/v1/auth/sso/google/callback`
@@ -122,18 +137,18 @@ Compose:
 
 Kubernetes, on a kind cluster (`kind create cluster --name apparule`):
 
-1. `make check-helm` passes: the chart renders and its guards refuse what they should (36 checks). _Run, 2026-12-15, and in CI._
+1. `make check-helm` passes: the chart renders and its guards refuse what they should (43 checks). _Run, 2026-12-15, and in CI._
 2. Frontend only, which needs nothing but the cluster: build the TEST_MODE web image and load it, then install the
    overlay. The commands are in the header of `deploy/helm/values-local.yaml`; `kubectl -n apparule port-forward svc/web
    3000:3000` shows the site on its in-app mock.
-3. The full stack: `make helm-selfhost`, the home page's Helm snippet, on a cluster kubectl points at (`kubectl config
+3. The full stack: `APPARULE_TRIAL=1 make helm-selfhost` (or with a mail key, above), the home page's Helm snippet, on a cluster kubectl points at (`kubectl config
    current-context` is printed first). The chart deploys the services, the sweeps and the web, and **not** Postgres,
    Kafka, Redis or object storage, so the script applies `deploy/local-k8s/dependencies.yaml` (single-replica stand-ins at
    the names the chart expects: `postgres`, `kafka`, `redis`, `seaweedfs`, with the three bus topics and the app database
    role), creates the four secrets (`apparule-common`, `-uploads`, `-segmentation`, `-commerce`) with random values only
    where they are missing and never overwrites one, then runs `helm upgrade --install apparule deploy/helm -n apparule
    -f deploy/helm/values.yaml --wait`. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` before the first run for Google
-   sign-in; the emailed code works without them (`MAIL_LOG_ONLY`, the code is in `kubectl -n apparule logs deploy/common`).
+   sign-in; the emailed code works with a mail key, or in trial mode from the log.
    The images come from Docker Hub, so nothing is built and no token is needed; the first pull of the moderation and
    segmentation images is several gigabytes, and a pod may restart once or twice while Postgres and Kafka start. Then
    `kubectl -n apparule port-forward svc/common 8080:8080` and `svc/web 3000:3000`, and steps 3 and 4 above against them.

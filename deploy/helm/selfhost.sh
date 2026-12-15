@@ -2,11 +2,12 @@
 # One-command Helm install for a trial cluster (kind, k3d, minikube): the in-cluster dependencies, the four secrets and
 # the chart, in the namespace $NAMESPACE (default apparule), on the cluster kubectl currently points at.
 #
-#   make helm-selfhost
+#   BREVO_API_KEY=... BREVO_FROM_EMAIL=... make helm-selfhost     real mail, the way to run for real users
+#   APPARULE_TRIAL=1 make helm-selfhost                          a throwaway trial: sign-in codes go to the pod's log
+# With neither it refuses to start (deploy/selfhost-mail.sh): log-only mail lets anyone who can read the logs sign in as anyone.
 #
 # Secrets are made with random values only when they are missing; an existing secret is never overwritten, so a rerun
-# keeps the install's sessions and keys. Sign-in with the emailed code works at once (codes go to the common pod's log,
-# MAIL_LOG_ONLY); set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET before the first run for Google sign-in.
+# keeps the install's sessions and keys. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET before the first run for Google sign-in.
 # The dependencies are single-replica stand-ins (deploy/local-k8s/dependencies.yaml); a real install points the chart at
 # managed services (deploy/helm/values.yaml header).
 set -eu
@@ -20,6 +21,9 @@ echo "helm-selfhost: cluster $(kubectl config current-context), namespace $ns"
 b64url() { base64 | tr -d '\n=' | tr '+/' '-_'; }
 rand() { openssl rand -base64 48 | tr -d '\n/+='; }
 have() { kubectl -n "$ns" get secret "$1" >/dev/null 2>&1; }
+
+# Decided before anything is created, and only when apparule-common has to be made: an existing secret keeps its mail setting.
+have apparule-common || mail=$(sh deploy/selfhost-mail.sh)
 
 kubectl get namespace "$ns" >/dev/null 2>&1 || kubectl create namespace "$ns"
 kubectl -n "$ns" apply -f deploy/local-k8s/dependencies.yaml
@@ -42,13 +46,18 @@ if ! have apparule-common || ! have apparule-uploads; then
 fi
 
 if ! have apparule-common; then
+	if [ "$mail" = real ]; then
+		mailargs="--from-literal=BREVO_API_KEY=$BREVO_API_KEY --from-literal=BREVO_FROM_EMAIL=$BREVO_FROM_EMAIL"
+	else
+		mailargs=--from-literal=MAIL_LOG_ONLY=true
+	fi
 	# shellcheck disable=SC2086
 	kubectl -n "$ns" create secret generic apparule-common $store \
 		--from-literal=DATABASE_URL='postgres://apparule_app:apparule_app@postgres:5432/apparule?sslmode=disable' \
 		--from-literal=JWT_SECRET="$(rand)" --from-literal=SESSION_SECRET="$(rand)" \
 		--from-literal=GOOGLE_CLIENT_ID="${GOOGLE_CLIENT_ID:-local-not-set}" \
 		--from-literal=GOOGLE_CLIENT_SECRET="${GOOGLE_CLIENT_SECRET:-local-not-set}" \
-		--from-literal=UPLOAD_TICKET_PRIVATE_KEY="$kid:$seed" --from-literal=MAIL_LOG_ONLY=true
+		--from-literal=UPLOAD_TICKET_PRIVATE_KEY="$kid:$seed" $mailargs
 	kubectl -n "$ns" create secret generic apparule-uploads $store --from-literal=UPLOAD_TICKET_PUBLIC_KEYS="$kid:$pub"
 fi
 for name in segmentation commerce; do

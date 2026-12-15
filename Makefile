@@ -46,12 +46,13 @@ help: ## List available targets
 up: ## Build and start the full stack (detached)
 	docker compose up --build -d
 
-selfhost-up: local-env ## Start the whole stack from the published images: no build and no GitHub token (docs/setup.md)
-	docker compose pull
-	docker compose up -d --no-build
+selfhost-up: local-env ## Start the whole stack from the published images: no build, no GitHub token. Needs BREVO_API_KEY and BREVO_FROM_EMAIL, or APPARULE_TRIAL=1 (docs/setup.md)
+	@mail=$$(sh deploy/selfhost-mail.sh .env) || exit 2; \
+	if [ "$$mail" = real ]; then export MAIL_LOG_ONLY=; else export MAIL_LOG_ONLY=true; fi; \
+	docker compose pull && docker compose up -d --no-build
 	@echo "selfhost-up: web http://localhost:3000, API http://localhost:8080/health (docker compose ps; make down to stop)"
 
-helm-selfhost: ## Install the chart on the cluster kubectl points at, with in-cluster dependencies and random secrets if missing (docs/setup.md)
+helm-selfhost: ## Install the chart on the cluster kubectl points at, with in-cluster dependencies and random secrets if missing. Needs BREVO_API_KEY and BREVO_FROM_EMAIL, or APPARULE_TRIAL=1 (docs/setup.md)
 	sh deploy/helm/selfhost.sh
 
 down: ## Stop and remove the stack

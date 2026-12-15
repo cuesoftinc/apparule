@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- The home page's self-host snippets work on a clean machine: `make selfhost-up` starts the stack from the published images with no build or token, and `make helm-selfhost` installs the chart with its dependencies and random secrets.
+- The home page's self-host snippets work on a clean machine: `make selfhost-up` starts the stack from the published images with no build or token, and `make helm-selfhost` installs the chart with its dependencies and random secrets. Both refuse to start without a mail key (`BREVO_API_KEY`, `BREVO_FROM_EMAIL`) unless `APPARULE_TRIAL=1` opts into log-only sign-in codes, with a warning.
 - Self-host: the chart's services get a startup probe so the moderation model can load; compose no longer reports `jobs` unhealthy or fails `up` on a slow `uploads` start.
 
 ## [1.2.17] - 2026-12-15

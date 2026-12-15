@@ -93,6 +93,21 @@ case $installer in *"pivot_root"*) ok "the installer carries the profile" ;; *) 
 quiet=$(helm template apparule "$here" -s templates/seccomp-profile.yaml 2>&1)
 case $quiet in *"could not find template"*|"") ok "no installer by default" ;; *) bad "no installer by default" ;; esac
 
+# The self-host scripts never default to log-only mail (it puts every sign-in code in the logs): a key means real mail, the
+# trial flag is the one way to log-only, and neither refuses.
+mail=$here/../selfhost-mail.sh
+if env -u BREVO_API_KEY -u BREVO_FROM_EMAIL -u APPARULE_TRIAL sh "$mail" >/dev/null 2>&1; then bad "self-host mail refuses with no key and no trial flag"; else ok "self-host mail refuses with no key and no trial flag"; fi
+[ "$(env -u BREVO_API_KEY -u BREVO_FROM_EMAIL APPARULE_TRIAL=1 sh "$mail" 2>/dev/null)" = trial ] && ok "self-host mail is log-only only with APPARULE_TRIAL=1" || bad "self-host mail is log-only only with APPARULE_TRIAL=1"
+warned=$(env -u BREVO_API_KEY APPARULE_TRIAL=1 sh "$mail" 2>&1 >/dev/null)
+case $warned in *"TRIAL MODE"*"logs"*) ok "trial mode warns that codes go to the logs" ;; *) bad "trial mode warns that codes go to the logs" ;; esac
+[ "$(env -u APPARULE_TRIAL BREVO_API_KEY=k BREVO_FROM_EMAIL=a@b.test sh "$mail" 2>/dev/null)" = real ] && ok "self-host mail is real with a key" || bad "self-host mail is real with a key"
+if env -u BREVO_FROM_EMAIL -u APPARULE_TRIAL BREVO_API_KEY=k sh "$mail" >/dev/null 2>&1; then bad "a key without a sender address is refused"; else ok "a key without a sender address is refused"; fi
+tmp=$(mktemp)
+printf 'BREVO_API_KEY=k\nBREVO_FROM_EMAIL=a@b.test\nMAIL_LOG_ONLY=true\n' > "$tmp"
+[ "$(env -u BREVO_API_KEY -u BREVO_FROM_EMAIL -u APPARULE_TRIAL sh "$mail" "$tmp" 2>/dev/null)" = real ] && ok "a key in the env file is real mail even with MAIL_LOG_ONLY=true there" || bad "a key in the env file is real mail even with MAIL_LOG_ONLY=true there"
+rm -f "$tmp"
+grep -q 'selfhost-mail.sh' "$here/selfhost.sh" && grep -q 'selfhost-mail.sh' "$here/../../Makefile" && ok "both self-host paths run the mail check" || bad "both self-host paths run the mail check"
+
 echo "helm checks: $passed passed, $failed failed"
 [ "$((passed + failed))" -gt 0 ] || exit 1
 [ "$failed" -eq 0 ] || exit 3
