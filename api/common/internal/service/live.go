@@ -1494,15 +1494,14 @@ type ReplayHiddenInput struct {
 // SetReplayHidden is PUT /posts/{id}/hidden: the host hides a replay from viewers or shows it
 // again, without deleting it. Asking twice leaves it as asked.
 func (s *Services) SetReplayHidden(ctx context.Context, p *Principal, postID string, in ReplayHiddenInput) (map[string]any, error) {
-	designerID, err := requireDesigner(p, "Hiding a replay is for the host")
-	if err != nil {
+	if err := active(p); err != nil {
 		return nil, err
 	}
 	if !validUUID(postID) {
 		return nil, repository.ErrNotFound
 	}
-	err = s.as(ctx, p, func(tx pgx.Tx) error {
-		ok, err := repository.SetReplayHidden(ctx, tx, designerID, postID, in.Hidden)
+	err := s.as(ctx, p, func(tx pgx.Tx) error {
+		ok, err := repository.SetReplayHidden(ctx, tx, p.AccountID, postID, in.Hidden)
 		if err == nil && !ok {
 			err = repository.ErrNotFound
 		}

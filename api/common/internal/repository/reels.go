@@ -398,7 +398,8 @@ func ReelObjects(ctx context.Context, tx pgx.Tx, postID string) (hlsPrefix strin
 		hlsPrefix = *prefix
 	}
 	err = Bypass(ctx, tx, func() (err error) {
-		sources, err = ids(ctx, tx, `SELECT source_object_key FROM media_job WHERE post_id = $1 AND source_deleted_at IS NULL`, postID)
+		sources, err = ids(ctx, tx, `SELECT source_object_key FROM media_job WHERE post_id = $1 AND source_deleted_at IS NULL
+			AND NOT EXISTS (SELECT 1 FROM live_stream l WHERE l.replay_post_id = $1)`, postID)
 		return err
 	})
 	return hlsPrefix, sources, err

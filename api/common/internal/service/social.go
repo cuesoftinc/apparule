@@ -391,7 +391,10 @@ func (s *Services) DeletePost(ctx context.Context, p *Principal, id string) erro
 			return err
 		}
 		if p.DesignerID == nil || *p.DesignerID != designerID {
-			return newErr(403, "forbidden", "Only the author can delete")
+			// An organiser's live replays are posted under their creator profile, which is not a designer's.
+			if own, err := repository.OwnsProfile(ctx, tx, p.AccountID, designerID); err != nil || !own {
+				return orForbidden(err, "Only the author can delete")
+			}
 		}
 		keys = k
 		prefix, sources, err := repository.ReelObjects(ctx, tx, id)
@@ -1156,4 +1159,12 @@ func (s *Services) tagAccounts(ctx context.Context, tx pgx.Tx, p *Principal, pos
 		accounts = append(accounts, id)
 	}
 	return repository.TagPost(ctx, tx, postID, accounts)
+}
+
+// orForbidden is err when there is one, else a 403 with message.
+func orForbidden(err error, message string) error {
+	if err != nil {
+		return err
+	}
+	return newErr(403, "forbidden", message)
 }

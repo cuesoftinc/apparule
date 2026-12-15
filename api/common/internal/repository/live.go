@@ -589,9 +589,16 @@ func LiveInsertCutReport(ctx context.Context, tx pgx.Tx, streamID, hostAccountID
 }
 
 // SetReplayHidden hides a host's replay from viewers, or shows it again. It reports false for a
-// post that is not the designer's replay.
-func SetReplayHidden(ctx context.Context, tx pgx.Tx, designerID, postID string, hidden bool) (bool, error) {
+// post that is not a replay of a profile the account owns (a designer or an organiser).
+func SetReplayHidden(ctx context.Context, tx pgx.Tx, accountID, postID string, hidden bool) (bool, error) {
 	tag, err := tx.Exec(ctx, `UPDATE post SET host_hidden_at = CASE WHEN $3 THEN coalesce(host_hidden_at, now()) END
-		WHERE id = $1 AND designer_id = $2 AND kind = 'replay'`, postID, designerID, hidden)
+		WHERE id = $1 AND kind = 'replay' AND designer_id IN (SELECT id FROM designer_profile WHERE account_id = $2)`, postID, accountID, hidden)
 	return tag.RowsAffected() > 0, err
+}
+
+// OwnsProfile reports whether the account owns the creator profile (a designer's, or an organiser's).
+func OwnsProfile(ctx context.Context, tx pgx.Tx, accountID, profileID string) (bool, error) {
+	var ok bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM designer_profile WHERE id = $2 AND account_id = $1)`, accountID, profileID).Scan(&ok)
+	return ok, err
 }

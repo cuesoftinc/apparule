@@ -529,6 +529,17 @@ func TestATicketedShowsReplayIsForHoldersOnly(t *testing.T) {
 	if r := e.call(t, walker, "GET", "/posts/"+post+"/comments", nil); r.Status != 404 {
 		t.Fatalf("a viewer with no ticket reads the replay's comments: %d", r.Status)
 	}
+	byID := func(who *service.Principal) int { return e.call(t, who, "GET", "/posts/"+post, nil).Status }
+	shareable := func(who *service.Principal) (ok bool) {
+		e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+			ok, _ = repository.PostShareable(ctx, tx, post, who.AccountID, []string{"reel", "replay"})
+			return nil
+		})
+		return ok
+	}
+	if byID(holder) != 200 || byID(walker) != 404 || !shareable(holder) || shareable(walker) {
+		t.Fatalf("by id %d %d, shareable %v %v", byID(holder), byID(walker), shareable(holder), shareable(walker))
+	}
 	replayOf := func(who *service.Principal) any {
 		return e.call(t, who, "GET", "/events/"+event, nil).json(t)["live"].(map[string]any)["replay_post_id"]
 	}
@@ -576,6 +587,15 @@ func TestAHostCanHideAndShowAReplay(t *testing.T) {
 	if r := e.call(t, walker, "GET", "/posts/"+post, nil); r.Status != 404 {
 		t.Fatalf("a hidden replay by its id: %d", r.Status)
 	}
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		if ok, _ := repository.PostShareable(ctx, tx, post, walker.AccountID, []string{"reel", "replay"}); ok {
+			t.Error("a hidden replay can be shared")
+		}
+		if ok, _ := repository.PostShareable(ctx, tx, post, host.AccountID, []string{"reel", "replay"}); !ok {
+			t.Error("the host cannot share their hidden replay")
+		}
+		return nil
+	})
 	if r := e.call(t, host, "PUT", "/posts/"+post+"/hidden", map[string]any{"hidden": false}); r.Status != 200 {
 		t.Fatalf("show: %d %s", r.Status, r.Body)
 	}
@@ -733,5 +753,42 @@ func TestAnOrganisersCreatorProfileFailsEveryDesignerCheck(t *testing.T) {
 	e.exec(t, `UPDATE post SET kind = 'reel', duration_ms = 20000, playback_state = 'ready' WHERE id = $1`, post)
 	if reels := e.call(t, shopper, "GET", "/profiles/"+org.Username+"/reels", nil).json(t)["items"].([]any); len(reels) != 1 {
 		t.Fatalf("the organiser's reels grid: %d", len(reels))
+	}
+}
+
+func TestDeletingAReplayKeepsTheRecordingToPostAgain(t *testing.T) {
+	e := socialSetup(t)
+	host := e.designer(t, "host", true)
+	id, _ := ticketedLive(t, e, host)
+	post := endedWithReplay(t, e, host, id)
+	if r := e.call(t, host, "DELETE", "/posts/"+post, nil); r.Status != 204 && r.Status != 200 {
+		t.Fatalf("delete: %d %s", r.Status, r.Body)
+	}
+	if st := e.call(t, host, "GET", "/live/"+id+"/summary", nil).json(t)["replay"].(map[string]any)["state"]; st != "ready" {
+		t.Fatalf("after a delete the recording can be posted again, got %v", st)
+	}
+	if r := e.call(t, host, "POST", "/live/"+id+"/replay", nil); r.Status != 202 {
+		t.Fatalf("post again: %d %s", r.Status, r.Body)
+	}
+}
+
+func TestAnOrganiserCanHideAndDeleteTheirReplay(t *testing.T) {
+	e := socialSetup(t)
+	org := e.organiser(t, "organiser", true)
+	id := e.call(t, org, "POST", "/live", map[string]any{"title": "Opening"}).json(t)["id"].(string)
+	e.channelReady(t, id, id+":create", "key-"+id[:8]+"-0123456789")
+	e.state(t, "", map[string]any{"stream_id": id, "state": "ingest_connected"})
+	if r := e.call(t, org, "POST", "/live/"+id+"/start", nil); r.Status != 200 {
+		t.Fatalf("start: %d %s", r.Status, r.Body)
+	}
+	post := endedWithReplay(t, e, org, id)
+	if r := e.call(t, org, "PUT", "/posts/"+post+"/hidden", map[string]any{"hidden": true}); r.Status != 200 {
+		t.Fatalf("an organiser hides their replay: %d %s", r.Status, r.Body)
+	}
+	if r := e.call(t, org, "DELETE", "/posts/"+post, nil); r.Status != 204 && r.Status != 200 {
+		t.Fatalf("an organiser deletes their replay: %d %s", r.Status, r.Body)
+	}
+	if n := e.count(t, `SELECT count(*) FROM post WHERE id = $1`, post); n != 0 {
+		t.Fatal("the replay is still there")
 	}
 }

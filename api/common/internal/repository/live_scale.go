@@ -137,7 +137,7 @@ func LiveLooksOf(ctx context.Context, tx pgx.Tx, streamID string) ([]model.LiveL
 		FROM live_look ll JOIN live_stream l ON l.id = ll.stream_id JOIN post p ON p.id = ll.post_id
 			JOIN designer_profile dp ON dp.id = p.designer_id JOIN account a ON a.id = dp.account_id
 			LEFT JOIN LATERAL (SELECT object_key FROM post_media WHERE post_id = p.id ORDER BY position LIMIT 1) pm ON true
-		WHERE ll.stream_id = $1 AND p.hidden_at IS NULL AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE ORDER BY ll.position`, streamID)
+		WHERE ll.stream_id = $1 AND p.hidden_at IS NULL AND p.kind <> 'replay' AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE ORDER BY ll.position`, streamID)
 	if err != nil {
 		return nil, err
 	}

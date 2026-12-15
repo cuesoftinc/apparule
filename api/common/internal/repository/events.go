@@ -17,7 +17,7 @@ var eventCols = `e.id, e.kind, e.title, e.description, cm.object_key, e.starts_a
 	e.status, e.going_count, e.interested_count, r.state, r.remind,
 	e.live_stream_id, ls.status, ls.access,
 	(SELECT p.id::text FROM post p JOIN designer_profile rd ON rd.id = p.designer_id JOIN account a ON a.id = rd.account_id
-		WHERE p.id = ls.replay_post_id AND p.hidden_at IS NULL AND p.playback_state = 'ready' AND ` + replayAccess("$1") + `),
+		WHERE p.id = ls.replay_post_id AND ` + readableFor("$1") + `),
 	e.created_by, e.hidden_by_moderation, (ha.suspended_at IS NOT NULL OR ha.parent_held IS TRUE),
 	e.guest_list_visible, (r.state IS NOT NULL OR EXISTS (SELECT 1 FROM ticket tk WHERE tk.event_id = e.id AND tk.buyer_id = $1)),
 	EXISTS (SELECT 1 FROM press_kit pk WHERE pk.event_id = e.id AND pk.published)`

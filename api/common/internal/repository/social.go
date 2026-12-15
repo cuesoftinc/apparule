@@ -311,10 +311,10 @@ func PostsByIDs(ctx context.Context, tx pgx.Tx, viewerID string, ids []string, u
 }
 
 // getPostSQL reads post $2 for viewer $1: not held, ready unless it is the viewer's own, its author visible.
-const getPostSQL = `SELECT ` + postCols + postFrom + ` WHERE p.id = $2 AND p.hidden_at IS NULL AND (p.playback_state = 'ready' OR a.id = $1)` + notBlocked
+var getPostSQL = `SELECT ` + postCols + postFrom + ` WHERE p.id = $2 AND p.hidden_at IS NULL AND (p.playback_state = 'ready' OR a.id = $1) AND ` + replayAccess("$1") + notBlocked
 
 // postsByIDsSQL reads the visible, ready posts in $2 for viewer $1.
-const postsByIDsSQL = `SELECT ` + postCols + postFrom + ` WHERE p.id::text = ANY($2) AND p.hidden_at IS NULL AND p.playback_state = 'ready'` + notBlocked
+var postsByIDsSQL = `SELECT ` + postCols + postFrom + ` WHERE p.id::text = ANY($2) AND p.hidden_at IS NULL AND p.playback_state = 'ready' AND ` + replayAccess("$1") + notBlocked
 
 // inOrder lists posts in the order of ids, leaving out ids with no post.
 func inOrder(posts []model.Post, ids []string) []model.Post {
@@ -854,7 +854,7 @@ func SuggestedDesigners(ctx context.Context, tx pgx.Tx, viewerID, homeCity strin
 		WHERE d.kind = 'designer' AND a.id <> $1 AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND a.deletion_state = 'active' AND a.age_band = '18_plus'
 			AND NOT EXISTS (SELECT 1 FROM follow f WHERE f.follower_id = $1 AND f.designer_id = d.id)
 			AND NOT EXISTS (SELECT 1 FROM block b WHERE (b.blocker_id = $1 AND b.blocked_id = a.id) OR (b.blocker_id = a.id AND b.blocked_id = $1))
-		ORDER BY (coalesce(a.avatar_url, '') <> '' AND EXISTS (SELECT 1 FROM post p WHERE p.designer_id = d.id AND p.hidden_at IS NULL)) DESC,
+		ORDER BY (coalesce(a.avatar_url, '') <> '' AND EXISTS (SELECT 1 FROM post p WHERE p.designer_id = d.id AND p.hidden_at IS NULL AND p.kind <> 'replay')) DESC,
 			($4 <> '' AND lower(a.profile_location->>'city') = lower($4)) DESC,
 			(SELECT count(*) FROM follow f WHERE f.designer_id = d.id) DESC, d.created_at DESC OFFSET $2 LIMIT $3`, viewerID, offset, limit, homeCity)
 	if err != nil {
