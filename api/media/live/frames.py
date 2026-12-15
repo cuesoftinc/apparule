@@ -49,6 +49,8 @@ class FrameSampler:
         frame_seconds: float = 10.0,
         silence_seconds: float = 60.0,
         check_timeout_seconds: float = 30.0,
+        window_seconds: float | None = None,
+        stamp: Callable[[], int] = lambda: int(time.time() * 1000),
         clock: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     ):
@@ -57,22 +59,30 @@ class FrameSampler:
         self._base = f"{prefix.rstrip('/')}/live/{stream_id}/frames/"
         self._every, self._silence, self._check_timeout = frame_seconds, silence_seconds, check_timeout_seconds
         self._clock, self._sleep = clock, sleep
-        self._seq = 0
+        self._window, self._stamp = window_seconds, stamp
+        self._kept: list[str] = []
+        self.judged = 0  # frames the gate gave a verdict on
+        self.grab_failures = 0  # asks for a frame that gave no picture
         self.cut_reason: str | None = None
 
     def frame_key(self, seq: int) -> str:
-        """Names sort in the order the frames were scored (api/common lists them and takes the last three)."""
-        return f"{self._base}{seq:06d}.jpg"
+        """Names are the scoring time in milliseconds, so they sort in the order the frames were scored across windows and
+        restarts (api/common lists them and takes the last three)."""
+        return f"{self._base}{seq:013d}.jpg"
 
     async def run(self) -> str | None:
-        """Samples until the channel is cut (the reason is returned) or the task is cancelled when the stream ends."""
-        answered = self._clock()
-        while True:
+        """Samples until the channel is cut (the reason is returned), the window is over (None: the caller asks again) or the
+        task is cancelled when the stream ends. Time without a judged frame, whatever the cause, runs toward the silence cut."""
+        answered = began = self._clock()
+        while self._window is None or self._clock() - began < self._window:
             started = self._clock()
             frame = await self._grab()
             if frame is None:
-                # No picture to judge (the encoder is not sending): that is the idle rule's, not the gate's silence.
-                answered = self._clock()
+                # No picture could be taken (an unreadable or protected address, a dead output). A frame nobody judged is
+                # not a clean one: it counts toward the same silence as a gate that does not answer, so a stream whose
+                # picture cannot be read does not stay on air unwatched.
+                self.grab_failures += 1
+                log.warning("live frame not taken", extra={"step": "live_frame", "stream": self.stream_id, "error": "no_frame"})
             else:
                 try:
                     verdict = await asyncio.wait_for(self._check(frame), self._check_timeout)
@@ -80,6 +90,7 @@ class FrameSampler:
                     log.warning("live frame not judged", extra={"step": "live_frame", "stream": self.stream_id, "error": type(exc).__name__})
                 else:
                     answered = self._clock()
+                    self.judged += 1
                     await self._keep(frame)
                     # Anything but an allow is a cut: the live gate is safety only, so a refusal is always unsafe.
                     if verdict.get("outcome") != "allowed":
@@ -87,14 +98,16 @@ class FrameSampler:
             if self._clock() - answered >= self._silence:
                 return await self._cut(GATE_UNREACHABLE, None)
             await self._sleep(max(0.0, self._every - (self._clock() - started)))
+        return None
 
     async def _keep(self, frame: bytes) -> None:
         """Stores a scored frame and drops the one that fell out of the last three; a failure here never stops the stream's checks."""
-        self._seq += 1
+        key = self.frame_key(self._stamp())
         try:
-            await self._store.put(self.frame_key(self._seq), frame, "image/jpeg")
-            if self._seq > KEEP_FRAMES:
-                await self._store.delete(self.frame_key(self._seq - KEEP_FRAMES))
+            await self._store.put(key, frame, "image/jpeg")
+            self._kept.append(key)
+            while len(self._kept) > KEEP_FRAMES:
+                await self._store.delete(self._kept.pop(0))
         except Exception as exc:
             log.warning("live frame not kept", extra={"step": "live_frame", "stream": self.stream_id, "error": type(exc).__name__})
 

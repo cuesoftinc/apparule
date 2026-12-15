@@ -58,7 +58,9 @@ func (s *Sweeper) Jobs() map[string]func(context.Context) error {
 		// Tags every published post with no audience tag (R120); counts only unless POST_TAGS_BACKFILL=write or requeue.
 		"post_tags_backfill": s.Services.PostTagsBackfill,
 		"live_reaper":        s.settledAfter(s.Services.LiveReaper),
-		"event_reminders":    s.Services.EventReminders,
+		// Every minute while a stream is open: the live provider samples a window of each connected output.
+		"live_sample":     s.Services.LiveSample,
+		"event_reminders": s.Services.EventReminders,
 		// A parent's approval link: one reminder after three days, closed at a week.
 		"parent_consent": s.Services.ParentConsentSweep,
 		// The ads domain (docs/social-contract.md): counters_flush's ad half and ads_schedule.

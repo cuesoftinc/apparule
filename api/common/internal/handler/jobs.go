@@ -45,6 +45,9 @@ type Jobs struct {
 	// Deadline ends a job's context, sweep and settle alike, before the scheduler stops waiting for the
 	// answer; zero leaves the request's own.
 	Deadline time.Duration
+	// Deadlines gives a job its own, longer end (a job that waits on a sampling window): the scheduler's attempt deadline
+	// for that job is set to match.
+	Deadlines map[string]time.Duration
 }
 
 // Guard passes only the scheduler's invoker: unset configuration fails closed.
@@ -104,9 +107,13 @@ func (j *Jobs) Handle(w http.ResponseWriter, r *http.Request) {
 	}
 	start := time.Now()
 	ctx := r.Context()
-	if j.Deadline > 0 {
+	deadline := j.Deadline
+	if own, ok := j.Deadlines[name]; ok {
+		deadline = own
+	}
+	if deadline > 0 {
 		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, j.Deadline)
+		ctx, cancel = context.WithTimeout(ctx, deadline)
 		defer cancel()
 	}
 	if err := run(ctx); err != nil {

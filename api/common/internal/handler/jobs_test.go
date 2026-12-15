@@ -94,3 +94,24 @@ func TestAJobEndsAtItsDeadlineAndAnswers(t *testing.T) {
 		t.Fatalf("status = %d; want 500 for a job its deadline cut short", rec.Code)
 	}
 }
+
+// A job with its own deadline (the live sampling sweep waits on a window of frame checks) is not ended at the shared one.
+func TestAJobWithItsOwnDeadlineIsNotEndedAtTheSharedOne(t *testing.T) {
+	j := &Jobs{Deadline: 20 * time.Millisecond, Deadlines: map[string]time.Duration{"live_sample": 2 * time.Second}, Run: map[string]func(context.Context) error{
+		"live_sample": func(ctx context.Context) error {
+			select {
+			case <-time.After(100 * time.Millisecond):
+				return nil
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+		},
+	}}
+	req := httptest.NewRequest(http.MethodPost, "/internal/jobs/live_sample", nil)
+	req.SetPathValue("name", "live_sample")
+	rec := httptest.NewRecorder()
+	j.Handle(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d; the sweep was cut at the shared deadline", rec.Code)
+	}
+}

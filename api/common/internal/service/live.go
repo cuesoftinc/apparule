@@ -1349,6 +1349,26 @@ func (s *Services) OnLiveState(ctx context.Context, raw json.RawMessage) error {
 
 // ── Sweeps ──────────────────────────────────────────────────────────────
 
+// LiveSample is the live_sample job, every minute while a stream is open: it wakes the live provider and has it sample a
+// window of every stream whose encoder is sending (flows/trust-safety.md §5). The provider sleeps between requests, so the
+// sampling is a request it answers, never a loop it keeps; a minute with no stream open does not wake it. An error is the
+// job's, so a provider that cannot be reached shows as a failing sweep.
+func (s *Services) LiveSample(ctx context.Context) error {
+	if s.LiveSweep == nil {
+		return nil
+	}
+	open := false
+	if err := s.DB.SystemPipeline(ctx, func(pl *repository.Pipeline) error {
+		return pl.Send(ctx, func(b *pgx.Batch) { repository.QueueLiveAnyOpen(b, &open, s.Now()) })
+	}); err != nil {
+		return fmt.Errorf("live open check: %w", err)
+	}
+	if !open {
+		return nil
+	}
+	return s.LiveSweep(ctx)
+}
+
 // LiveReaper is the live_reaper job (system-design.md §6.7), every minute:
 // open the channel of a stream 30 minutes before it starts, end a stream that
 // was never started (30 minutes), over the cap (4 hours) or without an

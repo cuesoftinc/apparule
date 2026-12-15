@@ -25,6 +25,10 @@ class World:
         self.events: list[str] = []
         self.published: list[dict] = []
         self.scored: list[bytes] = []
+        self.stamps = iter(range(1, 1000))
+
+    def stamp(self) -> int:
+        return next(self.stamps)
 
     async def grab(self):
         self.events.append("grab")
@@ -60,6 +64,7 @@ class World:
             prefix=PREFIX,
             clock=lambda: self.now,
             sleep=self.sleep,
+            stamp=self.stamp,
             **over,
         )
 
@@ -116,11 +121,24 @@ async def test_a_gate_that_answers_again_within_sixty_seconds_keeps_the_stream(s
     assert world.scored == [b"f", b"f", b"f"]
 
 
-async def test_no_picture_is_not_the_gates_silence(store):
+async def test_a_picture_that_cannot_be_read_for_sixty_seconds_cuts_the_stream(store, contract):
+    # A protected or unreadable address gives no frame at all; with nothing judged the stream must not stay on air.
     world = World(store, [None] * 30, [unsafe(1)])
-    world.frames += [b"f"]
-    assert await asyncio.wait_for(world.sampler().run(), 5) == UNSAFE_FRAME
-    assert world.now >= 290  # 30 empty polls, 10 s each, and the stream was still not cut for them
+    sampler = world.sampler()
+    reason = await asyncio.wait_for(sampler.run(), 5)
+    assert reason == GATE_UNREACHABLE
+    assert world.now >= 60 and world.now < 80
+    assert world.events[-2:] == ["stop", "publish"]
+    assert (sampler.judged, sampler.grab_failures) == (0, 7)
+    assert world.scored == []
+    contract.validate_data("apparule.live.state", world.published[0])
+
+
+async def test_a_picture_missing_for_less_than_sixty_seconds_does_not_cut(store):
+    world = World(store, [None] * 3 + [b"f"], [unsafe(1)])
+    sampler = world.sampler()
+    assert await asyncio.wait_for(sampler.run(), 5) == UNSAFE_FRAME
+    assert sampler.grab_failures == 3
 
 
 async def test_the_last_three_scored_frames_are_kept_and_older_ones_dropped(store):
@@ -219,3 +237,16 @@ async def test_the_grabber_returns_a_jpeg_from_a_playable_output_and_none_from_a
     frame = await FrameGrabber(str(source)).grab()
     assert frame is not None and frame[:2] == b"\xff\xd8"
     assert await FrameGrabber(str(tmp_path / "missing.m3u8")).grab() is None
+
+
+async def test_a_window_ends_the_run_without_a_cut_and_the_next_window_keeps_the_order_of_frames(store):
+    first = World(store, [b"a1", b"a2", b"a3"], [allowed(1), allowed(2), allowed(3)])
+    assert await first.sampler(window_seconds=25).run() is None  # frames at 0, 10 and 20 s
+    assert first.events.count("stop") == 0 and first.published == []
+    # The next window starts later, so its frames sort after the first window's, never over them.
+    second = World(store, [b"b1", b"b2"], [allowed(4), allowed(5)])
+    second.stamps = iter(range(100, 1000))
+    await second.sampler(window_seconds=15).run()
+    kept = sorted(store.objects)
+    assert kept[-1].endswith("0000000000101.jpg") and store.objects[kept[-1]] == b"b2"
+    assert [store.objects[k] for k in kept[-2:]] == [b"b1", b"b2"] and all(store.objects[k].startswith(b"a") for k in kept[:-2])
