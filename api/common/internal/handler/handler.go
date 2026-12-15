@@ -12,6 +12,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/capability"
 	"github.com/cuesoftinc/apparule/api/common/internal/middleware"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
+	"github.com/cuesoftinc/apparule/api/common/internal/readcache"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
 	"github.com/cuesoftinc/apparule/api/common/internal/shipping"
 )
@@ -254,7 +255,11 @@ func (h *Handlers) ExportSession(w http.ResponseWriter, r *http.Request) {
 func (h *Handlers) Feed(w http.ResponseWriter, r *http.Request) {
 	pg := paging(r)
 	q := r.URL.Query()
-	out, err := h.S.Feed(r.Context(), principal(r), q.Get("tab"), q.Get("cursor"), pg.Limit)
+	ctx, note := readcache.WithNote(r.Context())
+	out, err := h.S.Feed(ctx, principal(r), q.Get("tab"), q.Get("cursor"), pg.Limit)
+	if state := note.State(); state != "" {
+		w.Header().Set("X-Read-Cache", state)
+	}
 	h.respond(w, r, http.StatusOK, out, err)
 }
 
