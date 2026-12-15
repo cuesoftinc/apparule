@@ -30,7 +30,8 @@ for (const k of ["api", "uploads", "token"]) {
     process.exit(2);
   }
 }
-if (/prod|apparule\.com|apparule-website/.test(a.api + a.uploads)) {
+// Staging lives at staging-*.apparule.com and on run.app hosts of the sandbox project; production is api.apparule.com and the apparule-website project.
+if (/(^|\/\/)(www\.|api\.|uploads\.)apparule\.com|413934040673|apparule-website/.test(a.api + a.uploads)) {
   console.error("capture-timing: this script is for the sandbox only");
   process.exit(2);
 }
@@ -43,6 +44,17 @@ const side = await readFile(a.side);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function one(i) {
+  let sessionId;
+  try {
+    return await capture(i, (id) => (sessionId = id));
+  } finally {
+    // Test records go the same run: the capture is deleted whether it ended or timed out.
+    if (sessionId) await fetch(`${api}/api/v1/sessions/${sessionId}`, { method: "DELETE", headers }).catch(() => {});
+  }
+}
+
+async function capture(i, remember) {
+  const begun = Date.now();
   const started = await fetch(`${api}/api/v1/me/sessions`, {
     method: "POST",
     headers: { ...headers, "content-type": "application/json", "idempotency-key": `timing-${Date.now()}-${i}` },
@@ -50,15 +62,18 @@ async function one(i) {
   });
   if (started.status !== 201) return { i, error: `session ${started.status} ${(await started.text()).slice(0, 120)}` };
   const session = await started.json();
+  remember(session.id);
   const form = new FormData();
   form.set("image_front", new Blob([front], { type: "image/jpeg" }), "front.jpg");
   form.set("image_side", new Blob([side], { type: "image/jpeg" }), "side.jpg");
-  const sent = await fetch(`${uploads}${session.upload.url ?? "/api/v1/uploads"}`, {
+  const target = /^https?:\/\//.test(session.upload.url ?? "") ? session.upload.url : `${uploads}${session.upload.url ?? "/api/v1/uploads"}`;
+  const sent = await fetch(target, {
     method: "POST",
     headers: { "upload-ticket": session.upload.ticket },
     body: form,
   });
   const accepted = Date.now();
+  const uploadMs = accepted - begun; // session start, both photos sent and the gate's decision: the wait before the 202
   if (sent.status !== 202) return { i, error: `upload ${sent.status} ${(await sent.text()).slice(0, 120)}` };
   const limit = accepted + Number(a["timeout-s"]) * 1000;
   while (Date.now() < limit) {
@@ -67,7 +82,7 @@ async function one(i) {
     if (got.status !== 200) continue;
     const s = await got.json();
     if (s.status !== "processing" && s.status !== "awaiting_upload") {
-      return { i, status: s.status, qc: s.qc?.code, ms: Date.now() - accepted };
+      return { i, status: s.status, qc: s.qc?.code, ms: Date.now() - accepted, uploadMs, totalMs: Date.now() - begun };
     }
   }
   return { i, error: "no result before the timeout" };
@@ -77,7 +92,7 @@ const results = [];
 for (let i = 1; i <= Number(a.count); i++) {
   const r = await one(i);
   results.push(r);
-  console.log(`${a.label} ${i}: ${r.error ?? `${r.status}${r.qc ? ` (${r.qc})` : ""} ${r.ms} ms`}`);
+  console.log(`${a.label} ${i}: ${r.error ?? `${r.status}${r.qc ? ` (${r.qc})` : ""} ${r.ms} ms (before the 202: ${r.uploadMs} ms, whole capture ${r.totalMs} ms)`}`);
   if (i < Number(a.count)) await sleep(Number(a["pause-ms"]));
 }
 const times = results.filter((r) => r.ms !== undefined).map((r) => r.ms).sort((x, y) => x - y);

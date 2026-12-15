@@ -540,6 +540,12 @@ measurement-accuracy: ## Score models on the stand-ins' held-out half and the sy
 verify-commerce: ## Test and lint api/commerce
 	cd api/commerce && pytest && ruff check .
 
+.PHONY: loadtest loadtest-teardown
+loadtest: ## Load-test capture, feed and pay on staging (VUS=10 DURATION=3m JOURNEYS=feed,capture,pay; needs k6, doppler, LOADTEST_SQL; docs/deploy-runbook.md 10.4)
+	doppler run --project apparule --config stg -- loadtest/run.sh
+loadtest-teardown: ## Delete the load test's accounts on staging and rescan for zero (run.sh does this on every exit)
+	doppler run --project apparule --config stg -- node loadtest/accounts.mjs down
+
 check-video-pipeline: ## Post a real clip as a Reel and a story on the running stack and play the ladder (deletes what it makes)
 	node scripts/check-video-pipeline.mjs $$(docker compose exec -T postgres psql -U postgres -d apparule -Atc "select d.account_id from designer_profile d join account a on a.id = d.account_id where a.deletion_state = 'active' and a.suspended_at is null and a.session_epoch = 0 order by a.username limit 1")
 
