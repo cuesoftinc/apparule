@@ -25,6 +25,8 @@ const Map<String, int> _tables = <String, int>{
   'lib/src/core/utils/currencies.g.dart': -1,
   // The currency the API's price_band contract is defined in.
   'lib/src/features/feed/presentation/explore_filters.dart': 1,
+  // The currencies Paystack settles (paystack-currencies.test.ts keeps it equal to the API's).
+  'lib/src/core/ui/payment_box.dart': 1,
   // The names the ads currency picker shows.
   'lib/src/features/ads/presentation/ads_parts.dart': 7,
   // Sample content: prices that name their own currency.

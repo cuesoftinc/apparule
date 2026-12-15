@@ -51,7 +51,14 @@ void main() {
       );
 
       expect(find.text('Quote · ₦45,000'), findsOneWidget);
-      expect(find.text('Includes 10% platform fee · ₦4,500'), findsOneWidget);
+      expect(
+        find.text(
+          'Includes 10% platform fee · ₦4,500\n'
+          "Paystack's processing fee is added at checkout and isn't "
+          'refundable.',
+        ),
+        findsOneWidget,
+      );
 
       await tester.tap(find.text('Pay ₦45,000'));
       await tester.pump(const Duration(milliseconds: 200));
@@ -184,10 +191,7 @@ void main() {
         find.text('Your payment is held until you receive your order'),
         findsOneWidget,
       );
-      expect(
-        find.textContaining('14 days after shipping'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('14 days after shipping'), findsOneWidget);
 
       await tester.pumpApp(
         box(state: PaymentBoxState.escrowHeld, role: PaymentRole.designer),

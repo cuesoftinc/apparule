@@ -20,7 +20,7 @@ describe("Paystack currency list", () => {
     /new Set\(\[([^\]]+)\]\)/,
   );
   const app = read("mobile/flutter/lib/src/core/ui/payment_box.dart").match(
-    /const <String>\{([^}]+)\}/,
+    /_paystackCurrencies = '([A-Z ]+)'/,
   );
 
   it("is found in all three places", () => {

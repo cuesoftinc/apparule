@@ -349,15 +349,9 @@ class _PaymentCta {
 /// added at checkout and not refunded (owner, 15 Dec 2026), so a checkout in
 /// one of these shows that line beside its total.
 bool paystackTakes(String? currency) =>
-    currency != null &&
-    const <String>{
-      'NGN',
-      'GHS',
-      'KES',
-      'ZAR',
-      'XOF',
-      'USD',
-    }.contains(currency.toUpperCase());
+    currency != null && _paystackCurrencies.contains(currency.toUpperCase());
+
+final List<String> _paystackCurrencies = 'NGN GHS KES ZAR XOF USD'.split(' ');
 
 /// The Figma `Payment Box` State axis for an ad budget (285:3363).
 enum CheckoutState { checkout, paying, paid, error }

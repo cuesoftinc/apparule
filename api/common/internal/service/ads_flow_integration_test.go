@@ -345,8 +345,15 @@ func TestAdsMixedCurrenciesPayAndRefundInTheirOwn(t *testing.T) {
 			}
 		}
 		want := "Unspent budget was refunded for In " + c.cur
+		// A Paystack payment's refund note ends with the fee rule (owner, 15 Dec 2026).
+		const feeNote = ". Paystack's processing fee isn't refunded."
 		text, _ := note["text"].(string)
-		if !strings.HasSuffix(text, " of unspent budget was refunded for In "+c.cur) || note["push_text"] != want {
+		if p, _ := note["push_text"].(string); strings.TrimSuffix(p, feeNote) != want {
+			t.Fatalf("%s refund push: %v", c.cur, note)
+		}
+		note["push_text"] = want
+		text = strings.TrimSuffix(text, feeNote)
+		if !strings.HasSuffix(text, " of unspent budget was refunded for In "+c.cur) {
 			t.Fatalf("%s refund note: %v", c.cur, note)
 		}
 		if web := string(a.must(t, a.call(t, d, "GET", "/notifications", nil), 200).Raw); !strings.Contains(web, text) {
