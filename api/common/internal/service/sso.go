@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -114,12 +115,26 @@ func (s *Services) RedeemSSOHandoff(ctx context.Context, code, channel, verifier
 // match, so a revoke ends every older token. It returns auth.ErrSessionInvalid
 // for a stale token and the principal otherwise.
 func (s *Services) ResolveSession(ctx context.Context, claims *auth.Claims) (*Principal, error) {
+	// A resolved session is reused for readcache.SessionTTL; a revoke or any change to the account's auth state drops
+	// it first (repository.TouchAuth). A cache that errors reads the database.
+	look := s.ReadCache.GetSession(ctx, claims.Subject, claims.ID, claims.SessionEpoch)
+	if look.Hit {
+		var p Principal
+		if json.Unmarshal(look.Body, &p) == nil && p.AccountID == claims.Subject {
+			return &p, nil
+		}
+	}
 	state, p, err := repository.ReadSession(ctx, s.DB, claims.Subject, claims.ID)
 	if errors.Is(err, repository.ErrNotFound) {
 		return nil, auth.ErrSessionInvalid
 	}
 	if err == nil && (state.Epoch != claims.SessionEpoch || state.Revoked) {
 		return nil, auth.ErrSessionInvalid
+	}
+	if err == nil && look.Usable() {
+		if b, merr := json.Marshal(p); merr == nil {
+			s.ReadCache.PutSession(ctx, look, b)
+		}
 	}
 	return p, err
 }
@@ -134,7 +149,7 @@ func (s *Services) RevokeSessionToken(ctx context.Context, claims *auth.Claims) 
 	}
 	expires = expires.Add(auth.TokenLeeway)
 	return s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
-		return repository.RevokeSessionToken(ctx, tx, claims.ID, expires, now)
+		return repository.RevokeSessionToken(ctx, tx, claims.Subject, claims.ID, expires, now)
 	})
 }
 

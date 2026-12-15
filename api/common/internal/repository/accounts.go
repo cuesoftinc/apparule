@@ -95,6 +95,7 @@ func FindAccountByEmail(ctx context.Context, tx pgx.Tx, email string) (string, e
 // SetStaff sets is_staff on the account with this email (any case) and returns
 // its id, and whether the flag changed.
 func SetStaff(ctx context.Context, tx pgx.Tx, email string, staff bool) (string, bool, error) {
+	TouchAuthAll(tx)
 	id, err := FindAccountByEmail(ctx, tx, email)
 	if err != nil {
 		return "", false, err
@@ -201,6 +202,7 @@ func ReadSession(ctx context.Context, db *DB, accountID, jti string) (SessionSta
 
 // BumpSessionEpoch invalidates every session token issued for the account.
 func BumpSessionEpoch(ctx context.Context, tx pgx.Tx, accountID string) error {
+	TouchAuth(tx, accountID)
 	_, err := tx.Exec(ctx, `UPDATE account SET session_epoch = session_epoch + 1 WHERE id = $1`, accountID)
 	return translate(err)
 }
@@ -214,7 +216,8 @@ func SessionTokenRevoked(ctx context.Context, tx pgx.Tx, jti string) (bool, erro
 
 // RevokeSessionToken ends one session: the token id is refused until the token
 // can no longer parse (expires is its expiry plus the parser's leeway). Lapsed rows are dropped on the way.
-func RevokeSessionToken(ctx context.Context, tx pgx.Tx, jti string, expires, now time.Time) error {
+func RevokeSessionToken(ctx context.Context, tx pgx.Tx, accountID, jti string, expires, now time.Time) error {
+	TouchAuth(tx, accountID)
 	if _, err := tx.Exec(ctx, `DELETE FROM revoked_session WHERE expires_at < $1`, now); err != nil {
 		return translate(err)
 	}
@@ -226,6 +229,7 @@ func RevokeSessionToken(ctx context.Context, tx pgx.Tx, jti string, expires, now
 // is still epoch, and reports whether it did: a token from an earlier epoch has
 // already been revoked and must not end the sessions issued after it.
 func BumpSessionEpochFrom(ctx context.Context, tx pgx.Tx, accountID string, epoch int64) (bool, error) {
+	TouchAuth(tx, accountID)
 	tag, err := tx.Exec(ctx, `UPDATE account SET session_epoch = session_epoch + 1 WHERE id = $1 AND session_epoch = $2`, accountID, epoch)
 	return tag.RowsAffected() == 1, translate(err)
 }
@@ -326,6 +330,7 @@ func scanIDs(rows pgx.Rows) ([]string, error) {
 
 // SetRole adds or removes a role; adding one the account holds is fine.
 func SetRole(ctx context.Context, tx pgx.Tx, accountID, role string, on bool) error {
+	TouchAuth(tx, accountID)
 	if on {
 		_, err := tx.Exec(ctx, `INSERT INTO account_role (account_id, role) VALUES ($1, $2) ON CONFLICT DO NOTHING`, accountID, role)
 		return err
@@ -628,6 +633,7 @@ type AccountPatch struct {
 }
 
 func UpdateAccount(ctx context.Context, tx pgx.Tx, accountID string, p AccountPatch) error {
+	TouchAuth(tx, accountID)
 	if p.Username != nil {
 		if _, err := tx.Exec(ctx, `UPDATE account SET username = $2, username_changed_at = now() WHERE id = $1`, accountID, *p.Username); err != nil {
 			return translate(err)
@@ -745,6 +751,7 @@ func ActiveMoney(ctx context.Context, tx pgx.Tx, accountID string) (bool, error)
 }
 
 func RequestDeletion(ctx context.Context, tx pgx.Tx, accountID string) error {
+	TouchAuth(tx, accountID)
 	_, err := tx.Exec(ctx, `UPDATE account SET deletion_state = 'deletion_pending', deletion_requested_at = now()
 		WHERE id = $1 AND deletion_state = 'active'`, accountID)
 	return err
@@ -753,6 +760,7 @@ func RequestDeletion(ctx context.Context, tx pgx.Tx, accountID string) error {
 // CancelDeletion returns an account flagged for deletion to active; it reports
 // false when the account was not flagged.
 func CancelDeletion(ctx context.Context, tx pgx.Tx, accountID string) (bool, error) {
+	TouchAuth(tx, accountID)
 	tag, err := tx.Exec(ctx, `UPDATE account SET deletion_state = 'active', deletion_requested_at = NULL
 		WHERE id = $1 AND deletion_state = 'deletion_pending'`, accountID)
 	return tag.RowsAffected() == 1, err

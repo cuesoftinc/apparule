@@ -51,6 +51,7 @@ func PauseAd(ctx context.Context, tx pgx.Tx, campaignID, reason string) error {
 // RestrictMessaging bars the account from new conversations and from sending
 // to non-followers for days, extending a running restriction, never shortening it.
 func RestrictMessaging(ctx context.Context, tx pgx.Tx, accountID string, days int) error {
+	TouchAuth(tx, accountID)
 	_, err := tx.Exec(ctx, `UPDATE account SET messaging_restricted_until =
 		greatest(coalesce(messaging_restricted_until, now()), now() + make_interval(days => $2)) WHERE id::text = $1`, accountID, days)
 	return err
@@ -114,6 +115,7 @@ func CutLive(ctx context.Context, tx pgx.Tx, streamID, reason string) (hostAccou
 // RecordStrike stores a strike, suspends hosting for the given time and returns
 // the strikes of the last 90 days (D85).
 func RecordStrike(ctx context.Context, tx pgx.Tx, accountID, kind, reason, subjectID string, suspend time.Duration) (int, error) {
+	TouchAuth(tx, accountID)
 	if _, err := tx.Exec(ctx, `INSERT INTO account_strike (account_id, kind, reason, subject_id) VALUES ($1, $2, $3, $4)`,
 		accountID, kind, reason, subjectID); err != nil {
 		return 0, err

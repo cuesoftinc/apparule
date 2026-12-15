@@ -126,6 +126,7 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 	// The read cache shares the limiter's Valkey client: no second pool.
 	if client, prefix := limiter.Client(); client != nil {
 		services.ReadCache = readcache.New(client, prefix)
+		repository.SetAuthHook(services.ReadCache.BumpAuth)
 	}
 	services.Ads = adsDeps(cfg, limiter)
 	services.Slotter = service.NewAdsSlotter(services)
