@@ -476,7 +476,7 @@ func TestSketchToGarmentAttachesToAPost(t *testing.T) {
 		t.Fatalf("another designer's sketches: %v", got)
 	}
 
-	if r := attach(bola, sketchID); r.Status != 403 {
+	if r := attach(bola, sketchID); r.Status != 404 {
 		t.Fatalf("another designer attaches: %d %s", r.Status, r.Raw)
 	}
 	if r := attach(ada, "00000000-0000-4000-8000-00000000beef"); r.Status != 422 {

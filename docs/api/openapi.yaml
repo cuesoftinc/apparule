@@ -2028,7 +2028,7 @@ paths:
       responses:
         "200": { description: The post's garment (kind sketch, status ready), content: { application/json: { schema: { $ref: "#/components/schemas/Garment3D" } } } }
         "401": { $ref: "#/components/responses/Unauthenticated" }
-        "403": { description: "designer_profile_required | account_disabled | forbidden (details.reason not_author)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "403": { description: "designer_profile_required | account_disabled", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { description: "sketch_not_ready (the sketch is not a ready 3D garment yet)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "422": { description: "validation_failed (details.field sketch_id: not a sketch of the caller's)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
@@ -2049,7 +2049,7 @@ paths:
       responses:
         "200": { description: The look as the caller reads it, content: { application/json: { schema: { $ref: "#/components/schemas/TryOnLook" } } } }
         "401": { $ref: "#/components/responses/Unauthenticated" }
-        "403": { description: "designer_profile_required | account_disabled | forbidden (details.reason not_author)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "403": { description: "designer_profile_required | account_disabled", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { description: "validation_failed (details.field names title, size_label, size_note, fabrics, colours or fit_points; or the body is not JSON)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/posts/{id}/try-on/choice:

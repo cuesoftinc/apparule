@@ -69,7 +69,7 @@ func TestTryOnReadsThePostsGarmentAndSavesTheCallersChoice(t *testing.T) {
 	if st, body := g.call(t, viewer, "PUT", "/posts/"+post+"/try-on", garment); st != 403 {
 		t.Fatalf("a customer describes a garment: %d %v", st, body)
 	}
-	if st, body := g.call(t, bola, "PUT", "/posts/"+post+"/try-on", garment); st != 403 || glueErrCode(body) != "forbidden" {
+	if st, body := g.call(t, bola, "PUT", "/posts/"+post+"/try-on", garment); st != 404 || glueErrCode(body) != "not_found" {
 		t.Fatalf("another designer describes the garment: %d %v", st, body)
 	}
 	bad := map[string]any{"colours": []map[string]any{{"id": "teal", "name": "Teal", "tone": "teal"}}}
