@@ -13,9 +13,12 @@ import (
 // category is one Discover chip: the tags that put a post under it, and for
 // the audience chips the older tags a poster typed before posts were tagged
 // for them (R120). The older tags count only for a post with no audience tag.
+// A city chip also names its city: a post whose designer's profile city is
+// that city is under it too, whatever its tags say.
 type category struct {
 	tags   []string
 	legacy []string
+	city   string // lower case; the designer's profile city, an adult's only
 }
 
 var categories = map[string]category{
@@ -29,7 +32,7 @@ var categories = map[string]category{
 	},
 	"ankara":  {tags: []string{"ankara"}},
 	"aso_oke": {tags: []string{"aso-oke", "asooke"}},
-	"lagos":   {tags: []string{"lagos", "lagosbride"}},
+	"lagos":   {tags: []string{"lagos", "lagosbride"}, city: "lagos"},
 }
 
 // ValidCategory reports whether name is a Discover category.
@@ -40,11 +43,17 @@ func ValidCategory(name string) bool {
 
 // categoryCondition is the SQL a category adds to Explore; arg binds a value
 // and answers its placeholder. It reads p.style_tags, which the GIN index
-// serves; "" means the category is unknown.
+// serves, and for a city chip the designers in that city, which
+// account_profile_city serves; "" means the category is unknown.
 func categoryCondition(name string, arg func(v any) string) string {
 	c, ok := categories[name]
 	if !ok {
 		return ""
+	}
+	if c.city != "" {
+		// Only an account aged 18 and over has a city to match (the publicCity rule).
+		return `(p.style_tags && ` + arg(c.tags) + `::text[] OR p.designer_id IN (SELECT dc.id FROM designer_profile dc JOIN account ac ON ac.id = dc.account_id
+			WHERE ac.age_band = '18_plus' AND lower(ac.profile_location->>'city') = ` + arg(c.city) + `::text))`
 	}
 	if len(c.legacy) == 0 {
 		return `p.style_tags && ` + arg(c.tags) + `::text[]`
