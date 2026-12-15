@@ -3,10 +3,9 @@
 # and its busiest request concurrency, from Cloud Monitoring. Default service apparule-api-common. Needs gcloud signed in.
 set -euo pipefail
 start=$1; end=$2; svc=${3:-apparule-api-common}
-tok=$(gcloud auth print-access-token)
 for metric in container/cpu/utilizations container/memory/utilizations container/max_request_concurrencies; do
   printf '%s ' "$metric"
-  curl -fsS -G -H "Authorization: Bearer $tok" "https://monitoring.googleapis.com/v3/projects/sandbox-e306a/timeSeries" \
+  printf 'header = "Authorization: Bearer %s"\n' "$(gcloud auth print-access-token)" | curl -fsS -G --config - "https://monitoring.googleapis.com/v3/projects/sandbox-e306a/timeSeries" \
     --data-urlencode "filter=metric.type=\"run.googleapis.com/$metric\" AND resource.labels.service_name=\"$svc\"" \
     --data-urlencode "interval.startTime=$start" --data-urlencode "interval.endTime=$end" \
     --data-urlencode 'aggregation.alignmentPeriod=60s' --data-urlencode 'aggregation.perSeriesAligner=ALIGN_PERCENTILE_99' \
