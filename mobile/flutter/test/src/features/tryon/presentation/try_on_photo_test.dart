@@ -167,6 +167,27 @@ void main() {
     expect(find.byType(TryOnBodyStage), findsNothing);
   });
 
+  testWidgets('Try Again after a failed 3D fit retries and stays on 3D', (
+    tester,
+  ) async {
+    final repo = TryOnRepositoryFake();
+    for (var i = 0; i < 20; i++) {
+      repo.fits.add(const TryOnFit.processing());
+    }
+    await _pump(tester, repo, settle: false);
+    await _settle(tester, frames: 1);
+    await tester.tap(find.text('3D'));
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    expect(find.text('Fitting is taking longer than usual.'), findsOneWidget);
+    repo.fits.clear();
+    await tester.tap(find.text('Try Again'));
+    await _settle(tester);
+    expect(find.byType(TryOnBodyStage), findsOneWidget);
+    expect(find.byType(TryOnPhotoStage), findsNothing);
+  });
+
   testWidgets('fabric and colour retint the 3D view live, with no request', (
     tester,
   ) async {

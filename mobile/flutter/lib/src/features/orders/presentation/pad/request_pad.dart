@@ -220,6 +220,7 @@ class PadDetailsStep extends StatelessWidget {
     required this.turnaroundDays,
     required this.currency,
     required this.cta,
+    this.basePriceMinor,
     super.key,
   });
 
@@ -244,6 +245,9 @@ class PadDetailsStep extends StatelessWidget {
   final bool budgetBelowBase;
   final int? turnaroundDays;
   final String currency;
+
+  /// The look's base price, the budget field's placeholder.
+  final int? basePriceMinor;
   final Widget? cta;
 
   @override
@@ -291,10 +295,7 @@ class PadDetailsStep extends StatelessWidget {
         field(
           l10n.requestBudgetLabel,
           budget,
-          hint: formatMoney(
-            majorToMinor(45000, currency: currency),
-            currency: currency,
-          ).replaceFirst(currencySymbol(currency), '').trim(),
+          hint: amountHint(currency: currency, minor: basePriceMinor),
           unit: currencySymbol(currency),
           unitLeading: true,
           keyboardType: TextInputType.number,

@@ -618,6 +618,7 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
                 budgetBelowBase: below,
                 turnaroundDays: turnaround,
                 currency: requestContext.post.currency,
+                basePriceMinor: basePrice,
                 cta: cta,
               )
             : _DetailsStep(
@@ -660,6 +661,7 @@ class _RequestStepperScreenState extends ConsumerState<RequestStepperScreen> {
                     ? requestContext.post.turnaroundDays
                     : null,
                 currency: requestContext.post.currency,
+                basePriceMinor: basePrice,
               );
       default:
         final duplicate = _failure == OrderErrorCode.duplicateRequest;
@@ -922,6 +924,7 @@ class _DetailsStep extends StatelessWidget {
     required this.budgetBelowBase,
     required this.turnaroundDays,
     required this.currency,
+    this.basePriceMinor,
   });
 
   final List<Widget> choices;
@@ -953,6 +956,9 @@ class _DetailsStep extends StatelessWidget {
 
   /// ISO 4217 code of the post's price; the budget field shows its symbol.
   final String currency;
+
+  /// The look's base price, the budget field's placeholder.
+  final int? basePriceMinor;
 
   Future<void> _pickNeedBy(BuildContext context, {BuildContext? anchor}) async {
     final l10n = context.l10n;
@@ -991,10 +997,7 @@ class _DetailsStep extends StatelessWidget {
           controller: budget,
           keyboardType: TextInputType.number,
           onChanged: (_) => onFieldChanged(),
-          hintText: formatMoney(
-            majorToMinor(45000, currency: currency),
-            currency: currency,
-          ).replaceFirst(currencySymbol(currency), '').trim(),
+          hintText: amountHint(currency: currency, minor: basePriceMinor),
           unit: currencySymbol(currency),
           unitLeading: true,
         ),

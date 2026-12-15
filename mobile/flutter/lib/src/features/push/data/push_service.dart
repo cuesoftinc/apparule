@@ -18,6 +18,9 @@ abstract class PushService {
   /// Whether this build can receive push at all.
   bool get isAvailable;
 
+  /// Whether notifications are already allowed, without asking.
+  Future<bool> permissionGranted();
+
   /// Asks the system for permission to show notifications; true when granted.
   Future<bool> requestPermission();
 
@@ -48,6 +51,9 @@ class PushServiceOff implements PushService {
 
   @override
   bool get isAvailable => false;
+
+  @override
+  Future<bool> permissionGranted() async => false;
 
   @override
   Future<bool> requestPermission() async => false;

@@ -89,6 +89,15 @@ String minorToInput(int minor, {required String currency}) {
       : value.toString();
 }
 
+/// The placeholder for an amount field: the reference price ([minor], the
+/// look's base price) written without its currency symbol, or a neutral `0`
+/// when there is none. Never a fixed made-up figure: the symbol sits in the
+/// field's unit, so a hint that is not tied to the look misleads.
+String amountHint({required String currency, int? minor}) => formatMoney(
+  minor ?? 0,
+  currency: currency,
+).replaceFirst(currencySymbol(currency), '').trim();
+
 /// A whole amount in major units (45,000 naira) → minor units, with the
 /// currency's own exponent.
 int majorToMinor(int major, {required String currency}) =>

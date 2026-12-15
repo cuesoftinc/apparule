@@ -48,12 +48,17 @@ class PushServiceFirebase implements PushService {
     return messaging;
   }
 
+  static bool _allowed(NotificationSettings settings) =>
+      settings.authorizationStatus == AuthorizationStatus.authorized ||
+      settings.authorizationStatus == AuthorizationStatus.provisional;
+
   @override
-  Future<bool> requestPermission() async {
-    final settings = await (await _messaging()).requestPermission();
-    return settings.authorizationStatus == AuthorizationStatus.authorized ||
-        settings.authorizationStatus == AuthorizationStatus.provisional;
-  }
+  Future<bool> permissionGranted() async =>
+      _allowed(await (await _messaging()).getNotificationSettings());
+
+  @override
+  Future<bool> requestPermission() async =>
+      _allowed(await (await _messaging()).requestPermission());
 
   @override
   Future<String?> token() async {

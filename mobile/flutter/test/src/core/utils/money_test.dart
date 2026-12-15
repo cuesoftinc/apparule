@@ -192,4 +192,27 @@ void main() {
       expect(parseAmountMinor('', currency: 'NGN'), isNull);
     });
   });
+
+  group('amount placeholders', () {
+    test('amountHint is the reference price without its symbol, else 0', () {
+      expect(amountHint(currency: 'USD', minor: 185000), '1,850');
+      expect(amountHint(currency: 'NGN', minor: 245000000), '2,450,000');
+      expect(amountHint(currency: 'USD'), '0');
+    });
+
+    test('no amount field hint in lib/ is a fixed made-up figure', () {
+      final fixed = RegExp(
+        r"""hint(?:Text)?:\s*(?:r?['"][^'"]*\d,\d{3}|[^,]*majorToMinor\()""",
+      );
+      final hits = <String>[
+        for (final f
+            in Directory('lib')
+                .listSync(recursive: true)
+                .whereType<File>()
+                .where((f) => f.path.endsWith('.dart')))
+          if (fixed.hasMatch(f.readAsStringSync())) f.path,
+      ];
+      expect(hits, isEmpty, reason: 'derive the hint with amountHint()');
+    });
+  });
 }
