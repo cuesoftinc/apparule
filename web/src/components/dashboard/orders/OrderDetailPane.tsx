@@ -36,6 +36,7 @@ import {
   statusLabel,
   type OrderActionKey,
 } from "./orders-copy";
+import { PaystackFeeNote } from "@/components/checkout/PaystackFeeNote";
 import { PickupAddress } from "./PickupAddress";
 import { SettingsRow } from "@/components/dashboard/settings/SettingsRow";
 import { CalendarDays, FileText, Truck } from "@/components/icons";
@@ -207,6 +208,9 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
       footer={
         actions.length > 0 ? (
           <>
+            {role === "customer" && order.status === "quoted" ? (
+              <PaystackFeeNote currency={order.currency} />
+            ) : null}
             {actions.map((action) => (
               <Button
                 key={action.key}

@@ -289,6 +289,7 @@ class _AdAddBudgetScreenState extends ConsumerState<AdAddBudgetScreen> {
                               ? context.l10n.adsTryAgain
                               : context.l10n.adsPayAmount(amountText),
                           message: _message,
+                          currency: apple ? null : c.currency,
                           onAction:
                               minor == null ||
                                   below ||

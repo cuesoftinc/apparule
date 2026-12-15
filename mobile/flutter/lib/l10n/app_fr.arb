@@ -2472,6 +2472,7 @@
   "capabilityOffBodyViewsBody": "Vos mesures fonctionnent comme d’habitude.",
   "payBoxQuoteHeadline": "Devis · {price}",
   "payBoxQuotedFeeBody": "Comprend 10 % de frais de plateforme · {fee}",
+  "payBoxPaystackFeeNote": "Les frais de traitement de Paystack sont ajoutés au paiement et ne sont pas remboursables.",
   "payBoxPay": "Payer {price}",
   "payBoxQuoteSentHeadline": "Devis envoyé · {price}",
   "payBoxQuoteSentBody": "Vous recevez {net} après les 10 % de frais de plateforme",

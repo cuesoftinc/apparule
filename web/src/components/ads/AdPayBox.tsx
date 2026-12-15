@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/Button";
 import type { AdPayState } from "@/controllers/use-ads";
 import { formatMoneyExact } from "./ads-format";
 import { useT } from "@/i18n/I18nProvider";
+import { PaystackFeeNote } from "@/components/checkout/PaystackFeeNote";
 import { tNow } from "@/i18n/marker";
 
 export function payErrorMessage(
@@ -79,6 +80,7 @@ export function AdPayBox({
           <p className="text-micro text-text-2">
             {t("Card details are entered with our payment provider.")}
           </p>
+          <PaystackFeeNote currency={currency} />
           {state.status === "error" ? (
             <p
               role="alert"

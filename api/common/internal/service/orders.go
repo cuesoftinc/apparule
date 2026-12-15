@@ -1387,13 +1387,13 @@ func (s *Services) OnPaymentOutcome(ctx context.Context, raw json.RawMessage) er
 					return err
 				}
 				return notify(ctx, tx, note{To: o.CustomerAccountID, Kind: "status_change", PayloadRef: o.ID, RefKind: "request",
-					Msg: say("n.order_part_refunded", "order", o.OrderNumber), Money: m.Amount, Email: true})
+					Msg: withFeeNote(say("n.order_part_refunded", "order", o.OrderNumber), paidProvider(o)), Money: m.Amount, Email: true})
 			}
 			if err := repository.SetPaymentState(ctx, tx, o.ID, "refunded", nil, nil); err != nil {
 				return err
 			}
 			return notify(ctx, tx, note{To: o.CustomerAccountID, Kind: "status_change", PayloadRef: o.ID, RefKind: "request",
-				Msg: say("n.order_refunded", "order", o.OrderNumber), Money: m.Amount, Email: true})
+				Msg: withFeeNote(say("n.order_refunded", "order", o.OrderNumber), paidProvider(o)), Money: m.Amount, Email: true})
 		}
 		return nil
 	})

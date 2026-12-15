@@ -2472,6 +2472,7 @@
   "capabilityOffBodyViewsBody": "Vipimo vyako vinafanya kazi kama kawaida.",
   "payBoxQuoteHeadline": "Nukuu · {price}",
   "payBoxQuotedFeeBody": "Inajumuisha ada ya jukwaa ya 10% · {fee}",
+  "payBoxPaystackFeeNote": "Ada ya usindikaji ya Paystack huongezwa wakati wa malipo na hairejeshwi.",
   "payBoxPay": "Lipa {price}",
   "payBoxQuoteSentHeadline": "Nukuu imetumwa · {price}",
   "payBoxQuoteSentBody": "Utapokea {net} baada ya ada ya jukwaa ya 10%",

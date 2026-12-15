@@ -2471,6 +2471,7 @@
   "capabilityOffBodyViewsBody": "Your measurements work as usual.",
   "payBoxQuoteHeadline": "Quote · {price}",
   "payBoxQuotedFeeBody": "Includes 10% platform fee · {fee}",
+  "payBoxPaystackFeeNote": "Paystack's processing fee is added at checkout and isn't refundable.",
   "payBoxPay": "Pay {price}",
   "payBoxQuoteSentHeadline": "Quote sent · {price}",
   "payBoxQuoteSentBody": "You receive {net} after the 10% platform fee",

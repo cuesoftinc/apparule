@@ -329,6 +329,7 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
                     : context.l10n.adsPayAmount(amount),
             },
             message: _message,
+            currency: apple || covers ? null : c.currency,
             onAction: _state == CheckoutState.paying
                 ? null
                 : _state == CheckoutState.paid

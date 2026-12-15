@@ -5636,6 +5636,7 @@
       }
     }
   },
+  "payBoxPaystackFeeNote": "Paystack's processing fee is added at checkout and isn't refundable.",
   "payBoxPay": "Pay {price}",
   "@payBoxPay": {
     "placeholders": {
