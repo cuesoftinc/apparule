@@ -466,6 +466,7 @@ func LiveHostFactsOf(ctx context.Context, tx pgx.Tx, accountID string) (LiveHost
 // LiveRecordCut records the strike and the 7-day hosting suspension, and
 // returns how many cuts the account has in the last 90 days.
 func LiveRecordCut(ctx context.Context, tx pgx.Tx, accountID, streamID, reason string) (int, error) {
+	TouchAuth(tx, accountID)
 	if _, err := tx.Exec(ctx, `INSERT INTO account_strike (account_id, kind, reason, subject_id) VALUES ($1, 'live_cut', $2, $3)`,
 		accountID, reason, streamID); err != nil {
 		return 0, err

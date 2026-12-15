@@ -13,6 +13,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/handler"
 	"github.com/cuesoftinc/apparule/api/common/internal/middleware"
 	"github.com/cuesoftinc/apparule/api/common/internal/readcache"
+	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/router"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
 )
@@ -29,6 +30,8 @@ func cacheSetup(t *testing.T) *cached {
 	e := signinSetup(t)
 	mr := miniredis.RunT(t)
 	e.s.ReadCache = readcache.New(redis.NewClient(&redis.Options{Addr: mr.Addr()}), "test")
+	repository.SetAuthHook(e.s.ReadCache.BumpAuth) // as app.New does
+	t.Cleanup(func() { repository.SetAuthHook(nil) })
 	h := router.New(&handler.Handlers{S: e.s}, nil, middleware.Authenticate(e.s.Config, e.s), nil,
 		func(context.Context) error { return nil }, &handler.Jobs{}, nil)
 	srv := httptest.NewServer(h)

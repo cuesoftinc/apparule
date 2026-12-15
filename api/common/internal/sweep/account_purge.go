@@ -307,6 +307,7 @@ func (s *Sweeper) overBudget(started time.Time) bool {
 // to empty, and the outcome: "deleted", "anonymized", or "" when the account
 // is no longer due.
 func (s *Sweeper) purgeAccount(ctx context.Context, tx pgx.Tx, id, settled string) (keys, ladders []string, outcome string, err error) {
+	repository.TouchAuth(tx, id)
 	var designerID *string
 	err = tx.QueryRow(ctx, `SELECT (SELECT d.id::text FROM designer_profile d WHERE d.account_id = a.id)
 		FROM account a WHERE a.id = $1::uuid AND `+settled+` FOR UPDATE OF a`, id).Scan(&designerID)
@@ -400,6 +401,7 @@ func (s *Sweeper) purgeAccount(ctx context.Context, tx pgx.Tx, id, settled strin
 // so a new table can't be missed, and the orders it placed lose the
 // recipient, address, measurements and words AnonymousOrder names.
 func anonymise(ctx context.Context, tx pgx.Tx, accountID, designerID string) error {
+	repository.TouchAuth(tx, accountID)
 	if _, err := tx.Exec(ctx, `DELETE FROM ad_campaign c WHERE c.account_id = $1::uuid AND NOT `+campaignHasMoney, accountID); err != nil {
 		return fmt.Errorf("unpaid campaigns: %w", err)
 	}

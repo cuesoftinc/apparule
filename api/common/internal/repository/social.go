@@ -82,6 +82,7 @@ func CreatorByUsername(ctx context.Context, tx pgx.Tx, username string) (*Design
 
 // EnableDesigner creates the profile if missing and returns its id.
 func EnableDesigner(ctx context.Context, tx pgx.Tx, accountID, displayName, bio string) (string, error) {
+	TouchAuth(tx, accountID)
 	var id string
 	err := tx.QueryRow(ctx, `INSERT INTO designer_profile (account_id, display_name, bio) VALUES ($1, $2, $3)
 		ON CONFLICT (account_id) DO UPDATE SET kind = 'designer', display_name = EXCLUDED.display_name,
@@ -93,6 +94,7 @@ func EnableDesigner(ctx context.Context, tx pgx.Tx, accountID, displayName, bio 
 // StartPayoutAttempt records a bank account submission awaiting commerce's
 // verification (pages.md B8).
 func StartPayoutAttempt(ctx context.Context, tx pgx.Tx, designerID, attemptID, bankCode, bankName, last4 string) error {
+	TouchAuthAll(tx)
 	_, err := tx.Exec(ctx, `UPDATE designer_profile SET kyc_state = 'pending', kyc_reason = NULL, payout_attempt_id = $2,
 		bank_code = $3, bank_name = $4, account_last4 = $5, account_name = NULL, recipient_code = NULL WHERE id = $1`,
 		designerID, attemptID, bankCode, bankName, last4)
@@ -102,6 +104,7 @@ func StartPayoutAttempt(ctx context.Context, tx pgx.Tx, designerID, attemptID, b
 // FinishPayoutAttempt stores commerce's verdict for the current attempt; an
 // outcome for an older attempt changes nothing.
 func FinishPayoutAttempt(ctx context.Context, tx pgx.Tx, designerID, attemptID string, verified bool, recipientCode, accountName, bankName, last4, reason *string) (bool, error) {
+	TouchAuthAll(tx)
 	tag, err := tx.Exec(ctx, `UPDATE designer_profile SET
 			kyc_state = CASE WHEN $3 THEN 'verified' ELSE 'none' END,
 			recipient_code = $4, account_name = coalesce($5, account_name), bank_name = coalesce($6, bank_name),
@@ -113,6 +116,7 @@ func FinishPayoutAttempt(ctx context.Context, tx pgx.Tx, designerID, attemptID s
 // LapseKYC marks a verified payout account the provider no longer accepts as
 // lapsed; false when it was not verified, so only the first rejection counts.
 func LapseKYC(ctx context.Context, tx pgx.Tx, designerID, reason string) (bool, error) {
+	TouchAuthAll(tx)
 	tag, err := tx.Exec(ctx, `UPDATE designer_profile SET kyc_state = 'lapsed', kyc_reason = $2
 		WHERE id = $1 AND kyc_state = 'verified'`, designerID, reason)
 	return tag.RowsAffected() > 0, err
@@ -121,6 +125,7 @@ func LapseKYC(ctx context.Context, tx pgx.Tx, designerID, reason string) (bool, 
 // SetStripeAccount records the Connect account opened for a designer; false
 // when the designer already has one.
 func SetStripeAccount(ctx context.Context, tx pgx.Tx, designerID, accountID string) (bool, error) {
+	TouchAuthAll(tx)
 	tag, err := tx.Exec(ctx, `UPDATE designer_profile SET stripe_account_id = $2, stripe_state = 'pending',
 			kyc_state = CASE WHEN kyc_state = 'verified' THEN kyc_state ELSE 'pending' END
 		WHERE id = $1 AND stripe_account_id IS NULL`, designerID, accountID)
@@ -132,6 +137,7 @@ func SetStripeAccount(ctx context.Context, tx pgx.Tx, designerID, accountID stri
 // account that was verified and is not any more is lapsed, any other is
 // pending. A designer on the Paystack route is never touched (no account).
 func ApplyStripeState(ctx context.Context, tx pgx.Tx, accountID, state string, due []string) (bool, error) {
+	TouchAuthAll(tx)
 	if due == nil {
 		due = []string{}
 	}
@@ -146,6 +152,7 @@ func ApplyStripeState(ctx context.Context, tx pgx.Tx, accountID, state string, d
 // sees the move to active is the one that tells the designer. found is false
 // when no designer holds the account.
 func TransitionStripeState(ctx context.Context, tx pgx.Tx, stripeAccountID, state string, due []string) (was, designerAccount string, found bool, err error) {
+	TouchAuthAll(tx)
 	if due == nil {
 		due = []string{}
 	}
@@ -162,6 +169,7 @@ func TransitionStripeState(ctx context.Context, tx pgx.Tx, stripeAccountID, stat
 // ClearStripeAccount forgets a designer's Connect account once it is closed or
 // let go, so the profile points at nothing Stripe no longer holds.
 func ClearStripeAccount(ctx context.Context, tx pgx.Tx, stripeAccountID string) error {
+	TouchAuthAll(tx)
 	_, err := tx.Exec(ctx, `UPDATE designer_profile SET stripe_account_id = NULL, stripe_state = 'none', stripe_due = '{}', kyc_state = 'none'
 		WHERE stripe_account_id = $1`, stripeAccountID)
 	return err

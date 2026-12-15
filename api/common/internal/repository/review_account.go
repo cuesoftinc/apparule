@@ -51,6 +51,7 @@ func ReviewAccount(ctx context.Context, tx pgx.Tx) (id, email string, err error)
 // refuses a second one, a staff, seeded or linked account, and one whose
 // designer profile holds payout details.
 func MarkReviewAccount(ctx context.Context, tx pgx.Tx, accountID string) error {
+	TouchAuth(tx, accountID)
 	_, err := tx.Exec(ctx, `UPDATE account SET review_account = true WHERE id = $1`, accountID)
 	return translate(err)
 }

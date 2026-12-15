@@ -53,6 +53,7 @@ func scanConsentRequest(row pgx.Row) (*ConsentRequest, error) {
 
 // SetParentConsentState records the account's state; "" clears it.
 func SetParentConsentState(ctx context.Context, tx pgx.Tx, accountID, state string) error {
+	TouchAuth(tx, accountID)
 	_, err := tx.Exec(ctx, `UPDATE account SET parent_consent_state = nullif($2, '') WHERE id = $1`, accountID, state)
 	return err
 }

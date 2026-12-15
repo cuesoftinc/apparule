@@ -314,6 +314,7 @@ func HideComment(ctx context.Context, tx pgx.Tx, id string) error {
 }
 
 func SuspendAccount(ctx context.Context, tx pgx.Tx, id string) error {
+	TouchAuth(tx, id)
 	_, err := tx.Exec(ctx, `UPDATE account SET suspended_at = coalesce(suspended_at, now()) WHERE id = $1`, id)
 	return err
 }

@@ -98,6 +98,7 @@ const publicReplayGate = ` AND (p.host_hidden_at IS NULL) AND NOT EXISTS (SELECT
 // EnsureCreatorProfile gives an account the profile its posts are authored
 // under; an organiser's reels are posted under their account this way.
 func EnsureCreatorProfile(ctx context.Context, tx pgx.Tx, accountID string) (string, error) {
+	TouchAuth(tx, accountID)
 	if _, err := tx.Exec(ctx, `INSERT INTO designer_profile (account_id, display_name, kind)
 		SELECT id, display_name, 'organiser' FROM account WHERE id = $1 ON CONFLICT (account_id) DO NOTHING`, accountID); err != nil {
 		return "", err

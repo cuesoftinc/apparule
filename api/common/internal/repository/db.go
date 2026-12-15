@@ -105,15 +105,17 @@ var accountIDPattern = regexp.MustCompile(`^[0-9a-fA-F-]{1,64}$`)
 // The transaction opens and sets the account in one round trip.
 func (db *DB) AsAccount(ctx context.Context, accountID string, fn func(pgx.Tx) error) error {
 	if !accountIDPattern.MatchString(accountID) {
-		return pgx.BeginFunc(ctx, db.Pool, func(tx pgx.Tx) error {
-			if _, err := tx.Exec(ctx, `SELECT set_config('app.account_id', $1, true)`, accountID); err != nil {
-				return err
-			}
-			return fn(tx)
-		})
+		return withTouch(ctx, func(run func(pgx.Tx) error) error {
+			return pgx.BeginFunc(ctx, db.Pool, func(tx pgx.Tx) error {
+				if _, err := tx.Exec(ctx, `SELECT set_config('app.account_id', $1, true)`, accountID); err != nil {
+					return err
+				}
+				return run(tx)
+			})
+		}, fn)
 	}
 	opts := pgx.TxOptions{BeginQuery: `BEGIN; SELECT set_config('app.account_id', '` + accountID + `', true)`}
-	return pgx.BeginTxFunc(ctx, db.Pool, opts, fn)
+	return withTouch(ctx, func(run func(pgx.Tx) error) error { return pgx.BeginTxFunc(ctx, db.Pool, opts, run) }, fn)
 }
 
 // Pipelined runs the statements queue adds as one round trip and one transaction, after setting the row-level-security
@@ -201,7 +203,7 @@ func (db *DB) AsAnonymous(ctx context.Context, fn func(pgx.Tx) error) error {
 // sweeps, webhooks and staff moderation. The transaction opens and sets the bypass in one round trip.
 func (db *DB) AsSystem(ctx context.Context, fn func(pgx.Tx) error) error {
 	opts := pgx.TxOptions{BeginQuery: `BEGIN; SELECT set_config('app.bypass_rls', 'on', true)`}
-	return pgx.BeginTxFunc(ctx, db.Pool, opts, fn)
+	return withTouch(ctx, func(run func(pgx.Tx) error) error { return pgx.BeginTxFunc(ctx, db.Pool, opts, run) }, fn)
 }
 
 // translate maps driver errors onto the package's sentinel errors.
