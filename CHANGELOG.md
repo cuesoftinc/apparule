@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.16] - 2026-12-15
+
 ### Changed
 
 - The app, site and docs describe Apparule measuring first, then the social feed, try-on and the marketplace.
