@@ -573,11 +573,11 @@ On `cuesoftinc/apparule`:
    `admin/ci`.
 3. The WIF provider trusts this repository, and `apparule-deploy` grants it
    `roles/iam.workloadIdentityUser`.
-   **Environment secret `SMOKE_SESSION_TOKEN`** (Sandbox): a session token for a seeded
-   sandbox account, for the post-deploy smoke journey (one capture, one feed read). Until it
-   exists the journey is reported as not run, never as passed. `make mint-session` (#430) cannot make it: it
-   refuses any database but the local compose stack and any seeded account, and the sandbox `sandbox-db` accepts only the
-   project's own egress address, the office and the other staging projects, so a GitHub-hosted runner cannot reach it.
+   **No smoke secret.** The post-deploy smoke journey signs in as the store review account (REVIEW_SIGNIN_EMAIL and
+   REVIEW_SIGNIN_CODE, Doppler `apparule` stg, which the common service runs with), read by the deploy account from the
+   service's own settings and masked. Run it by hand with
+   `doppler run -p apparule -c stg -- .github/scripts/smoke-journey.sh <common url>`. Each run takes one of the review
+   address's 10 hourly code requests. The sandbox needs `make seed-sandbox` with the review address so the marked account exists.
 4. **Environment `Production`** (made by the cuesoft-iac apparule stack, project `apparule-website`) with the same four
    variables plus `FIREBASE_APPHOSTING_BACKEND_ID` (`apparule-website`) and `FIREBASE_PROJECT_ID` (`apparule-website`);
    its deployment policies allow only `main` and tags `v[0-9]*.[0-9]*.[0-9]*`. The deployer
