@@ -110,7 +110,8 @@ describe("HomePage editions", () => {
     vi.stubEnv("NEXT_PUBLIC_EDITION", undefined);
     const { container } = render(await HomePage());
     const nav = screen.getByRole("navigation", { name: "Home" });
-    expect(within(nav).getAllByRole("link")).toHaveLength(NAV_LINKS.length + 2);
+    // the wordmark, the links, Sign in and Get the App
+    expect(within(nav).getAllByRole("link")).toHaveLength(NAV_LINKS.length + 3);
     const footer = screen.getByRole("contentinfo");
     expect(
       within(footer).queryByRole("navigation", {
