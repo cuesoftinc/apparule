@@ -814,6 +814,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.tryon == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: api/tryon
@@ -838,7 +839,7 @@ jobs:
         run: ruff format --check .
 
       - name: Tests (numpy mannequin, no Anny, no assets; validate against api/common/contract)
-        run: pytest
+        run: pytest -v -o faulthandler_timeout=300
 
   web:
     name: web · lint + typecheck + unit
