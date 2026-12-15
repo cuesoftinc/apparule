@@ -5,8 +5,6 @@ import (
 	"encoding/hex"
 	"fmt"
 	"testing"
-
-	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 )
 
 func sp(s string) *string { return &s }
@@ -37,11 +35,13 @@ func TestRenderWearerFollowsTheBodyChoice(t *testing.T) {
 			if sex == "men" && c.want != "male" || sex == "women" && c.want != "female" {
 				t.Fatalf("the 3D body is %q but the portrait wears %q", sex, c.want)
 			}
-			// A Try On garment that names no wearer is cut for the same body unless the account chose the unisex body.
-			if c.choice == nil || *c.choice != "neutral" {
-				if got := wearerFor(&repository.Garment3DRow{}, wearerTemplateOf(c.choice, c.session)); c.choice != nil && got != c.want {
-					t.Fatalf("try-on wearer = %q, want %q", got, c.want)
-				}
+			// A Try On is the shopper's own body, the one Measure shows (the unisex body keeps F1's head).
+			want := c.want
+			if want == "unisex" {
+				want = "female"
+			}
+			if got := shopperWearer(c.choice, c.template, c.session); got != want {
+				t.Fatalf("try-on wearer = %q, want %q", got, want)
 			}
 		})
 	}
@@ -51,8 +51,8 @@ func TestRenderWearerFollowsTheBodyChoice(t *testing.T) {
 func TestRenderRequestsCarryTheWearer(t *testing.T) {
 	for _, choice := range []string{"men", "women", "neutral"} {
 		person := &renderPerson{Kind: "photo", Key: "k", Version: "v", Wearer: portraitWearer(sp(choice), nil, nil)}
-		// A Try On picture is cut for the garment's wearer (choosePerson), never the portrait's.
-		shopper := &renderPerson{Kind: "photo", Key: "k", Version: "v", Wearer: wearerFor(&repository.Garment3DRow{}, wearerTemplateOf(sp(choice), nil))}
+		// A Try On picture shows the shopper's body (choosePerson), never the garment's wearer.
+		shopper := &renderPerson{Kind: "photo", Key: "k", Version: "v", Wearer: shopperWearer(sp(choice), nil, nil)}
 		for name, req := range map[string]map[string]any{
 			"portrait": portraitRequest("job", "acct", person),
 			"try_on":   renderRequest("job", "acct", "post", shopper, "img", "g.glb", RenderInput{}, nil),

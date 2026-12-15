@@ -387,6 +387,44 @@ func TestFitFollowsTheCallersMeasurementsAndCachesPerMeasurements(t *testing.T) 
 	}
 }
 
+// Try On is the shopper in the garment: the body is the shopper's own character, whatever the garment's wearer is.
+func TestFitUsesTheShoppersBodyNeverTheGarmentsWearer(t *testing.T) {
+	e := srSetup(t)
+	ada, viewer := e.designer(t, "ada"), e.user(t, "viewer")
+	e.adults(t, ada, viewer)
+	fake := &tryon.Fake{}
+	e.s.TryOnFitter = fake
+	ready(e.env, t, viewer)
+	height := 170.0
+	if _, err := e.s.CreateManualSession(context.Background(), viewer, []service.ManualInput{{Name: "bust", ValueCM: 92}, {Name: "waist", ValueCM: 74}, {Name: "hip", ValueCM: 100}}, &height, nil, ""); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ garment, choice, want string }{
+		{"male", "women", "female"},
+		{"female", "men", "male"},
+		{"male", "men", "male"},
+		{"female", "women", "female"},
+	} {
+		post := e.garmentPost(t, ada, "A "+c.garment+" piece for "+c.choice)
+		ev := e.outbox(t, kafka.EventTryOnGarmentRequested)
+		job := ev[len(ev)-1]["job_id"].(string)
+		res := garmentReady(post, job)
+		res["wearer"] = c.garment
+		e.deliverAs(t, kafka.EventTryOnGarmentResult, job, res, e.s.OnGarmentResult)
+		if r := e.call(t, viewer, "PATCH", "/api/v1/me", map[string]any{"body_choice": c.choice}); r.Status != 200 {
+			t.Fatalf("choose %s: %d %s", c.choice, r.Status, r.Raw)
+		}
+		before := len(fake.Calls())
+		if r := e.call(t, viewer, "POST", "/api/v1/posts/"+post+"/try-on/fit", nil); r.Status != 200 {
+			t.Fatalf("fit: %d %s", r.Status, r.Raw)
+		}
+		calls := fake.Calls()
+		if len(calls) != before+1 || calls[before].Wearer != c.want || calls[before].Measures["bust"] != 92 || calls[before].Measures["hips"] != 100 {
+			t.Fatalf("a %s garment on a %s shopper: %+v", c.garment, c.choice, calls[before:])
+		}
+	}
+}
+
 func TestSketchToGarmentAttachesToAPost(t *testing.T) {
 	e := srSetup(t)
 	ada, bola, viewer := e.designer(t, "ada"), e.designer(t, "bola"), e.user(t, "viewer")

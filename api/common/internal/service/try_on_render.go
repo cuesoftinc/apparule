@@ -211,7 +211,7 @@ func (s *Services) choosePerson(ctx context.Context, tx pgx.Tx, p *Principal, ga
 		return nil, err
 	}
 	if consented && front != nil {
-		return &renderPerson{Kind: "photo", Key: front.Key, Version: front.ID, Wearer: wearerFor(garment, wearerTemplateOf(row.Choice, session.Template))}, nil
+		return &renderPerson{Kind: "photo", Key: front.Key, Version: front.ID, Wearer: shopperWearer(row.Choice, template, session.Template)}, nil
 	}
 	// Without a usable photo the body stands in only for a shopper who chose its look,
 	// built from the same session as Measure's body (a newer partial one does not hide it).
@@ -225,7 +225,7 @@ func (s *Services) choosePerson(ctx context.Context, tx pgx.Tx, p *Principal, ga
 	}
 	look := bodyLookOf(sex, row)
 	height := math.Round(*measured.InputHeightCM*10) / 10
-	return &renderPerson{Kind: "body", Key: bodyKey(height, girths), Wearer: wearerFor(garment, wearerTemplateOf(row.Choice, measured.Template)), Measures: map[string]any{
+	return &renderPerson{Kind: "body", Key: bodyKey(height, girths), Wearer: shopperWearer(row.Choice, template, measured.Template), Measures: map[string]any{
 		"height": height, "bust": girths["bust"], "waist": girths["waist"], "hips": girths["hip"]},
 		Look: map[string]any{"sex": wearerFromTemplate(&sex), "hair": look.Hair, "hair_colour": look.HairColour, "skin_tone": look.SkinTone}}, nil
 }

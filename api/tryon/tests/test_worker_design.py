@@ -456,3 +456,42 @@ def test_a_top_read_as_long_as_the_dress_hands_its_length_to_the_skirt_before_it
 def test_a_top_read_only_to_the_hip_or_thigh_never_drafts_the_skirt_shorter_than_its_default(bottom, shirt):
     got = dress({"meta.upper": "FittedShirt", "meta.bottom": bottom, "shirt.length": shirt})["settings"]
     assert SKIRTS[bottom] not in got and got["shirt.length"] == 1.2
+
+
+# A post sells one item, however much else the model in the picture wears: the coach jacket post was drawn as a jumpsuit with trousers.
+def test_a_jacket_post_is_an_upper_body_garment_with_no_legs():
+    outfit = {"meta.upper": "Shirt", "meta.bottom": "Pants", "shirt.length": 1.5, "pants.length": 0.8}
+    for shape in (
+        {"settings": outfit, "floor_param": None},
+        {"pieces": [{"role": "bottom", "settings": {"meta.bottom": "Pants"}}, {"role": "top", "settings": {"meta.upper": "Shirt", "shirt.length": 1.5}}]},
+    ):
+        design = parse_reading(answer(sells="top", **shape), SCHEMA)["design"]
+        assert "pieces" not in design and design["floor_param"] is None
+        assert design["settings"]["meta.upper"] == "Shirt" and "meta.bottom" not in design["settings"] and "pants.length" not in design["settings"]
+
+
+def test_a_trousers_post_is_the_trousers_alone_and_an_outfit_stays_whole():
+    both = {"meta.upper": "Shirt", "meta.bottom": "Pants", "shirt.length": 1.5}
+    trousers = parse_reading(answer(sells="bottom", settings=both, floor_param=None), SCHEMA)["design"]["settings"]
+    assert trousers["meta.bottom"] == "Pants" and "meta.upper" not in trousers and "shirt.length" not in trousers
+    assert parse_reading(answer(sells="outfit", settings=both, floor_param=None), SCHEMA)["design"]["settings"]["meta.bottom"] == "Pants"
+
+
+def test_a_sale_with_nothing_of_that_kind_is_not_a_reading():
+    with pytest.raises(DesignError):
+        parse_reading(answer(sells="top", settings={"meta.bottom": "Pants"}, floor_param=None), SCHEMA)
+
+
+def test_the_caption_reaches_the_reader_and_the_prompt(tmp_path):
+    caption = "오버사이즈 코치 재킷, 3레이어 나일론"
+    assert caption in build_prompt(SCHEMA, None, caption) and '"sells"' in build_prompt(SCHEMA, None)
+    seen = []
+    jpeg = tmp_path / "a.jpg"
+    jpeg.write_bytes(b"\xff\xd8\xff\xe0data")
+
+    def vision(prompt, pictures):
+        seen.append(prompt)
+        return answer(sells="top", settings={"meta.upper": "Shirt", "meta.bottom": "Pants"}, floor_param=None)
+
+    reading = DesignReader(vision, SCHEMA)([jpeg], None, title=caption)
+    assert caption in seen[0] and "meta.bottom" not in reading["design"]["settings"]
