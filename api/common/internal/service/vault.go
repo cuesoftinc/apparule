@@ -48,13 +48,16 @@ func view(s *repository.SessionRow) model.Session {
 // Sessions lists the vault (data-model.md §6.1: the self customer's sessions).
 func (s *Services) Sessions(ctx context.Context, p *Principal, pg Paging) (any, error) {
 	var list []model.Session
-	err := s.as(ctx, p, func(tx pgx.Tx) error {
-		rows, err := repository.ListSessions(ctx, tx, p.SelfCustomerID, pg.Offset, pg.Limit+1)
-		for _, r := range rows {
-			list = append(list, view(r))
-		}
-		return err
+	var rows []*repository.SessionRow
+	// One round trip: the page of sessions with their measurements and poses, under the caller's row-level security.
+	err := s.DB.AccountPipeline(ctx, p.AccountID, func(pl *repository.Pipeline) error {
+		return pl.Send(ctx, func(b *pgx.Batch) {
+			repository.QueueListSessions(b, &rows, p.SelfCustomerID, pg.Offset, pg.Limit+1)
+		})
 	})
+	for _, r := range rows {
+		list = append(list, view(r))
+	}
 	return page(list, pg), err
 }
 

@@ -65,9 +65,12 @@ func scanReels(rows pgx.Rows) ([]model.Reel, error) {
 	})
 }
 
+// getReelSQL reads Reel or replay $2 if viewer $1 may see it.
+const getReelSQL = `SELECT ` + reelCols + reelFrom + ` WHERE p.id::text = $2 AND` + reelVisible
+
 // GetReel reads a visible Reel or replay for the viewer.
 func GetReel(ctx context.Context, tx pgx.Tx, viewerID, id string) (*model.Reel, error) {
-	rows, err := tx.Query(ctx, `SELECT `+reelCols+reelFrom+` WHERE p.id::text = $2 AND`+reelVisible, viewerID, id)
+	rows, err := tx.Query(ctx, getReelSQL, viewerID, id)
 	if err != nil {
 		return nil, err
 	}
@@ -81,10 +84,12 @@ func GetReel(ctx context.Context, tx pgx.Tx, viewerID, id string) (*model.Reel, 
 	return &list[0], nil
 }
 
+const postKindSQL = `SELECT kind FROM post WHERE id::text = $1`
+
 // PostKind is the kind of a post, or ErrNotFound.
 func PostKind(ctx context.Context, tx pgx.Tx, id string) (string, error) {
 	var kind string
-	err := tx.QueryRow(ctx, `SELECT kind FROM post WHERE id::text = $1`, id).Scan(&kind)
+	err := tx.QueryRow(ctx, postKindSQL, id).Scan(&kind)
 	return kind, translate(err)
 }
 

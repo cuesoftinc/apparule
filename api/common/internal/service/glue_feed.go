@@ -71,45 +71,60 @@ func (s *Services) Feed(ctx context.Context, p *Principal, tab, cursor string, l
 	if tab != FeedFollowing && tab != FeedForYou {
 		return out, invalid("tab must be following or for_you")
 	}
+	fingerprint := "feed:" + tab
+	queueRank := func(b *pgx.Batch, out *[]string) {
+		if tab == FeedFollowing {
+			repository.QueueFollowingIDs(b, out, p.AccountID, rankDepth)
+		} else {
+			repository.QueueForYouIDs(b, out, p.AccountID, rankDepth)
+		}
+	}
 	offset := 0
-	err := s.as(ctx, p, func(tx pgx.Tx) error {
-		snapshotID, ids := "", []string(nil)
+	// One connection, two round trips: the ranking (or the cursor's frozen one), then the snapshot it is frozen in
+	// with the page's cards (N250: each statement on its own was a round trip of about 39 ms).
+	err := s.DB.AccountPipeline(ctx, p.AccountID, func(pl *repository.Pipeline) error {
+		var ids, ranked []string
+		cursorID, found := "", false
 		if raw, err := base64.RawURLEncoding.DecodeString(cursor); err == nil && cursor != "" {
 			if id, off, ok := strings.Cut(string(raw), ":"); ok {
 				if n, err := strconv.Atoi(off); err == nil && n >= 0 {
-					if list, err := repository.LoadSnapshot(ctx, tx, id, p.AccountID, "feed:"+tab); err == nil {
-						snapshotID, offset, ids = id, n, list
-					}
+					cursorID, offset = id, n
 				}
 			}
 		}
-		if snapshotID == "" {
-			rank := repository.ForYouIDs
-			if tab == FeedFollowing {
-				rank = repository.FollowingIDs
+		if err := pl.Send(ctx, func(b *pgx.Batch) {
+			if cursorID != "" {
+				repository.QueueLoadSnapshot(b, &ids, &found, cursorID, p.AccountID, fingerprint)
+			} else {
+				queueRank(b, &ranked)
 			}
-			list, err := rank(ctx, tx, p.AccountID, rankDepth)
-			if err != nil {
+		}); err != nil {
+			return err
+		}
+		if cursorID != "" && !found {
+			// The cursor's snapshot is gone: rank again from the top.
+			if err := pl.Send(ctx, func(b *pgx.Batch) { queueRank(b, &ranked) }); err != nil {
 				return err
 			}
-			if snapshotID, err = repository.SaveSnapshot(ctx, tx, p.AccountID, "feed:"+tab, list); err != nil {
-				return err
-			}
-			ids, offset = list, 0
+		}
+		snapshotID := cursorID
+		if !found {
+			snapshotID, ids, offset = "", ranked, 0
 		}
 		end := min(offset+limit, len(ids))
 		if offset > end {
 			offset = end
 		}
-		visibleIDs, err := repository.WithoutNotInterested(ctx, tx, p.AccountID, ids[offset:end])
-		if err != nil {
+		var items func() []model.FeedItem
+		if err := pl.Send(ctx, func(b *pgx.Batch) {
+			if snapshotID == "" {
+				repository.QueueSaveSnapshot(b, &snapshotID, p.AccountID, fingerprint, ids)
+			}
+			items = s.queueFeedItems(b, p, ids[offset:end], tab == FeedFollowing)
+		}); err != nil {
 			return err
 		}
-		items, err := s.feedItems(ctx, tx, p, visibleIDs, tab == FeedFollowing)
-		if err != nil {
-			return err
-		}
-		out.Items = items
+		out.Items = items()
 		if end < len(ids) {
 			next := base64.RawURLEncoding.EncodeToString([]byte(fmt.Sprintf("%s:%d", snapshotID, end)))
 			out.NextCursor = &next
@@ -156,6 +171,43 @@ func (s *Services) feedItems(ctx context.Context, tx pgx.Tx, p *Principal, ids [
 			return nil, err
 		}
 	}
+	return feedCards(posts, meta, by), nil
+}
+
+// queueFeedItems is feedItems for ids not yet filtered by Not interested, queued on one batch: every read is keyed
+// by ids, and the cards are built, without the posts the viewer said Not interested in, once the batch has run.
+func (s *Services) queueFeedItems(b *pgx.Batch, p *Principal, ids []string, attribute bool) func() []model.FeedItem {
+	if len(ids) == 0 {
+		return func() []model.FeedItem { return nil }
+	}
+	visible := repository.QueueNotInterested(b, p.AccountID, ids)
+	posts := repository.QueuePostsByIDs(b, p.AccountID, ids, nil)
+	var meta map[string]repository.FeedMeta
+	repository.QueueFeedMeta(b, &meta, p.AccountID, ids)
+	var by map[string]*model.RepostedBy
+	if attribute {
+		repository.QueueRepostedByFollowed(b, &by, p.AccountID, ids)
+	}
+	return func() []model.FeedItem {
+		keep := map[string]bool{}
+		for _, id := range visible() {
+			keep[id] = true
+		}
+		var shown []model.Post
+		for _, post := range posts() {
+			if keep[post.ID] {
+				shown = append(shown, post)
+			}
+		}
+		return feedCards(shown, meta, by)
+	}
+}
+
+// feedCards puts each post's feed columns and attribution on its card.
+func feedCards(posts []model.Post, meta map[string]repository.FeedMeta, by map[string]*model.RepostedBy) []model.FeedItem {
+	if len(posts) == 0 {
+		return nil
+	}
 	out := make([]model.FeedItem, len(posts))
 	for i, post := range posts {
 		m := meta[post.ID]
@@ -168,7 +220,7 @@ func (s *Services) feedItems(ctx context.Context, tx pgx.Tx, p *Principal, ids [
 			}
 		}
 	}
-	return out, nil
+	return out
 }
 
 // signFeedItems signs the image keys and a ready Reel's playlist the reads

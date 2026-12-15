@@ -27,11 +27,12 @@ type SessionRow struct {
 const sessionCols = `s.id, s.workspace_id, s.customer_id, s.method, s.input_height_cm::float8, s.input_weight_kg::float8, s.status, s.template,
 	s.qc_code, s.qc_pose, s.error_code, s.attempt, s.pipeline_meta, s.processing_since, s.resent_at, s.created_at`
 
-func scanSession(r pgx.Row) (*SessionRow, error) {
+// scanSession reads sessionCols, then any further columns into extra.
+func scanSession(r pgx.Row, extra ...any) (*SessionRow, error) {
 	var s SessionRow
 	var meta []byte
-	err := r.Scan(&s.ID, &s.WorkspaceID, &s.CustomerID, &s.Method, &s.InputHeightCM, &s.InputWeightKG, &s.Status, &s.Template,
-		&s.QCCode, &s.QCPose, &s.ErrorCode, &s.Attempt, &meta, &s.Processing, &s.ResentAt, &s.CreatedAt)
+	err := r.Scan(append([]any{&s.ID, &s.WorkspaceID, &s.CustomerID, &s.Method, &s.InputHeightCM, &s.InputWeightKG, &s.Status, &s.Template,
+		&s.QCCode, &s.QCPose, &s.ErrorCode, &s.Attempt, &meta, &s.Processing, &s.ResentAt, &s.CreatedAt}, extra...)...)
 	if err != nil {
 		return nil, translate(err)
 	}
@@ -57,25 +58,66 @@ func LockSession(ctx context.Context, tx pgx.Tx, id string) (*SessionRow, error)
 // in flight (awaiting_upload, processing, failed_qc, failed) are not part of
 // the vault's history.
 func ListSessions(ctx context.Context, tx pgx.Tx, customerID string, offset, limit int) ([]*SessionRow, error) {
-	rows, err := tx.Query(ctx, `SELECT `+sessionCols+` FROM measurement_session s
-		WHERE s.customer_id = $1 AND s.status IN ('pending_save', 'complete')
-		ORDER BY s.created_at DESC, s.id OFFSET $2 LIMIT $3`, customerID, offset, limit)
+	rows, err := tx.Query(ctx, listSessionsSQL, customerID, offset, limit)
 	if err != nil {
 		return nil, err
 	}
+	return scanSessionsWithDetails(rows)
+}
+
+// QueueListSessions queues ListSessions.
+func QueueListSessions(b *pgx.Batch, out *[]*SessionRow, customerID string, offset, limit int) {
+	b.Queue(listSessionsSQL, customerID, offset, limit).Query(func(rows pgx.Rows) (err error) {
+		*out, err = scanSessionsWithDetails(rows)
+		return err
+	})
+}
+
+// listSessionsSQL reads a page of customer $1's saved sessions with their measurements and capture poses in one
+// statement, where they were three round trips (the sessions, then each list keyed by their ids).
+const listSessionsSQL = `SELECT ` + sessionCols + `,
+		(SELECT json_agg(json_build_object('id', m.id, 'session_id', m.session_id, 'name', m.name, 'value_cm', m.value_cm::float8,
+			'source', m.source, 'confidence', m.confidence::float8) ORDER BY m.position) FROM measurement m WHERE m.session_id = s.id),
+		(SELECT json_agg(json_build_array(c.pose, c.accepted)) FROM capture_asset c WHERE c.session_id = s.id)
+	FROM measurement_session s
+	WHERE s.customer_id = $1 AND s.status IN ('pending_save', 'complete')
+	ORDER BY s.created_at DESC, s.id OFFSET $2 LIMIT $3`
+
+func scanSessionsWithDetails(rows pgx.Rows) ([]*SessionRow, error) {
 	defer rows.Close()
 	var out []*SessionRow
 	for rows.Next() {
-		s, err := scanSession(rows)
+		var measurements, captures []byte
+		s, err := scanSession(rows, &measurements, &captures)
 		if err != nil {
 			return nil, err
 		}
+		s.Measurements = []model.Measurement{}
+		if len(measurements) > 0 {
+			if err := json.Unmarshal(measurements, &s.Measurements); err != nil {
+				return nil, err
+			}
+		}
+		if len(captures) > 0 {
+			var poses [][2]json.RawMessage
+			if err := json.Unmarshal(captures, &poses); err != nil {
+				return nil, err
+			}
+			for _, c := range poses {
+				var pose string
+				var accepted *bool
+				if err := json.Unmarshal(c[0], &pose); err != nil {
+					return nil, err
+				}
+				if err := json.Unmarshal(c[1], &accepted); err != nil {
+					return nil, err
+				}
+				setPose(s, pose, accepted)
+			}
+		}
 		out = append(out, s)
 	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return out, loadSessionDetails(ctx, tx, out)
+	return out, rows.Err()
 }
 
 func loadSessionDetails(ctx context.Context, tx pgx.Tx, sessions []*SessionRow) error {
@@ -115,20 +157,24 @@ func loadSessionDetails(ctx context.Context, tx pgx.Tx, sessions []*SessionRow) 
 		if err := rows.Scan(&sid, &pose, &accepted); err != nil {
 			return err
 		}
-		s := byID[sid]
-		if s.Poses == nil {
-			s.Poses = map[string]string{}
-		}
-		switch {
-		case accepted == nil:
-			s.Poses[pose] = "uploaded"
-		case *accepted:
-			s.Poses[pose] = "accepted"
-		default:
-			s.Poses[pose] = "failed"
-		}
+		setPose(byID[sid], pose, accepted)
 	}
 	return rows.Err()
+}
+
+// setPose records a capture's state: uploaded until QC answers, then accepted or failed.
+func setPose(s *SessionRow, pose string, accepted *bool) {
+	if s.Poses == nil {
+		s.Poses = map[string]string{}
+	}
+	switch {
+	case accepted == nil:
+		s.Poses[pose] = "uploaded"
+	case *accepted:
+		s.Poses[pose] = "accepted"
+	default:
+		s.Poses[pose] = "failed"
+	}
 }
 
 type NewSession struct {

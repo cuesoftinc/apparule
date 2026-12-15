@@ -626,9 +626,12 @@ func (s *Services) Inbox(ctx context.Context, p *Principal, folder, cursor strin
 	}
 	limit = ClampN(limit)
 	var thumbs = map[string]string{}
-	err := s.as(ctx, p, func(tx pgx.Tx) error {
-		entries, err := repository.InboxEntries(ctx, tx, p.AccountID, folder, at, afterID, limit+1)
-		if err != nil {
+	// One connection, two round trips: the page of entries, then every row's parts keyed by its id (N250).
+	err := s.DB.AccountPipeline(ctx, p.AccountID, func(pl *repository.Pipeline) error {
+		var entries []repository.InboxEntry
+		if err := pl.Send(ctx, func(b *pgx.Batch) {
+			repository.QueueInboxEntries(b, &entries, p.AccountID, folder, at, afterID, limit+1)
+		}); err != nil {
 			return err
 		}
 		if len(entries) > limit {
@@ -644,35 +647,24 @@ func (s *Services) Inbox(ctx context.Context, p *Principal, folder, cursor strin
 				convIDs = append(convIDs, e.ID)
 			}
 		}
-		convs := map[string]repository.InboxConv{}
-		others := map[string][]repository.Peer{}
-		if len(convIDs) > 0 {
-			rows, err := repository.InboxConversations(ctx, tx, p.AccountID, convIDs)
-			if err != nil {
-				return err
-			}
-			for _, c := range rows {
-				convs[c.ID] = c
-			}
-			if others, err = repository.OthersIn(ctx, tx, p.AccountID, convIDs); err != nil {
+		var convRows []repository.InboxConv
+		var orderRows []repository.InboxOrder
+		var others map[string][]repository.Peer
+		var peers map[string]repository.Peer
+		if len(entries) > 0 {
+			if err := pl.Send(ctx, func(b *pgx.Batch) {
+				repository.QueueInboxRows(b, p.AccountID, convIDs, orderIDs, &convRows, &others, &orderRows, &peers)
+			}); err != nil {
 				return err
 			}
 		}
+		convs := map[string]repository.InboxConv{}
+		for _, c := range convRows {
+			convs[c.ID] = c
+		}
 		orders := map[string]repository.InboxOrder{}
-		peers := map[string]repository.Peer{}
-		if len(orderIDs) > 0 {
-			rows, err := repository.InboxOrders(ctx, tx, p.AccountID, orderIDs)
-			if err != nil {
-				return err
-			}
-			var ids []string
-			for _, o := range rows {
-				orders[o.RequestID] = o
-				ids = append(ids, o.OtherID)
-			}
-			if peers, err = repository.PeersByID(ctx, tx, ids); err != nil {
-				return err
-			}
+		for _, o := range orderRows {
+			orders[o.RequestID] = o
 		}
 		now := s.now()
 		for _, e := range entries {

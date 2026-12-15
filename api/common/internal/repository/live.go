@@ -307,13 +307,27 @@ func LiveHasOpenReport(ctx context.Context, tx pgx.Tx, id string) (bool, error) 
 
 // LivePurgeComments deletes comments of streams ended over maxAge ago and not held (7 days, D73).
 func LivePurgeComments(ctx context.Context, tx pgx.Tx, maxAge time.Duration, limit int) (int64, error) {
-	tag, err := tx.Exec(ctx, `DELETE FROM live_comment WHERE id IN (
+	tag, err := tx.Exec(ctx, livePurgeCommentsSQL, maxAge.Seconds(), limit)
+	return tag.RowsAffected(), err
+}
+
+const livePurgeCommentsSQL = `DELETE FROM live_comment WHERE id IN (
 		SELECT c.id FROM live_comment c JOIN live_stream l ON l.id = c.stream_id
 		WHERE l.ended_at < now() - make_interval(secs => $1)
 			AND NOT EXISTS (SELECT 1 FROM report r WHERE r.subject_kind = 'live' AND r.subject_id = l.id::text AND r.status = 'open')
 			AND NOT EXISTS (SELECT 1 FROM evidence_hold h WHERE h.subject_kind = 'live' AND h.subject_id = l.id::text AND h.held_until > now())
-		LIMIT $2)`, maxAge.Seconds(), limit)
-	return tag.RowsAffected(), err
+		LIMIT $2)`
+
+// QueueLivePurgeComments queues LivePurgeComments.
+func QueueLivePurgeComments(b *pgx.Batch, maxAge time.Duration, limit int) {
+	b.Queue(livePurgeCommentsSQL, maxAge.Seconds(), limit)
+}
+
+// QueueLiveAnyOpen queues whether any stream is scheduled, preparing or live: every list the reaper works from
+// is empty without one.
+func QueueLiveAnyOpen(b *pgx.Batch, out *bool) {
+	b.Queue(`SELECT EXISTS (SELECT 1 FROM live_stream WHERE status IN ('scheduled', 'preparing', 'live'))`).
+		QueryRow(func(r pgx.Row) error { return r.Scan(out) })
 }
 
 // ── Comments ────────────────────────────────────────────────────────────
