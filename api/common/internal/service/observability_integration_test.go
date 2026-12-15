@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
@@ -124,5 +125,49 @@ func TestCaptureOutboxAndMoneyMetricsAreEmitted(t *testing.T) {
 	}
 	if p, ok := sink.last(metrics.MoneyUnresolved, "attention:not_applied"); !ok || p.value != 0 {
 		t.Fatalf("unresolved not_applied = %+v (sent %v); want an explicit 0", p, ok)
+	}
+}
+
+// A charge booked from its webhook reaches the metrics sink as the seconds from the
+// checkout starting to the confirmation (the payment SLO of #413); a second charge
+// for the same order is refused and sends nothing.
+func TestPaymentConfirmationMetricIsEmitted(t *testing.T) {
+	e, _ := stripeOrders(t)
+	ctx := context.Background()
+	sink := &metricSink{}
+	metrics.SetSink(sink)
+	t.Cleanup(func() { metrics.SetSink(nil) })
+
+	designer := e.signIn(t, "uid-pay-metric-designer", "pay-metric-designer@example.com")
+	if _, err := enableAdultDesigner(e.s, ctx, designer, "Metric Designer", ""); err != nil {
+		t.Fatal(err)
+	}
+	designer = e.refresh(t, designer)
+	customer := e.signIn(t, "uid-pay-metric-customer", "pay-metric-customer@example.com")
+	orderID := insertPaymentOrder(t, e, customer, designer, "apr_metric_1", "pending", "quoted")
+	paid, err := e.s.Pay(ctx, customer, orderID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref := paid.Checkout.Reference
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE payment_attempt SET created_at = now() - interval '30 seconds' WHERE reference = $1`, ref)
+		return err
+	})
+	settle := func() {
+		e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": uuid.NewString(), "kind": "charge_settled", "request_id": orderID,
+			"reference": ref, "provider_ref": "pi_metric", "amount": map[string]any{"amount": 1000, "currency": "NGN"},
+			"fee":    map[string]any{"amount": 100, "currency": "NGN"},
+			"ledger": []map[string]any{{"account": "escrow", "amount": 1000}, {"account": "customer_funds", "amount": -1000}}}, e.s.OnPaymentOutcome)
+	}
+	settle()
+	p, ok := sink.last(metrics.PaymentTimeToConfirm, "outcome:held")
+	if !ok || p.kind != "distribution" || p.value < 29 || p.value > 90 {
+		t.Fatalf("time to confirm = %+v (sent %v); want one distribution near 30 s tagged outcome:held", p, ok)
+	}
+	sent := len(sink.points)
+	settle()
+	if len(sink.points) != sent {
+		t.Fatalf("a refused duplicate charge sent %d more points", len(sink.points)-sent)
 	}
 }

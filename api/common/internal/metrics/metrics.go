@@ -20,6 +20,8 @@ import (
 const (
 	// CaptureTimeToResult is the seconds from a capture entering processing to its result (SLO 9.1), tagged outcome.
 	CaptureTimeToResult = "capture.time_to_result_seconds"
+	// PaymentTimeToConfirm is the seconds from a checkout starting to the webhook that confirmed it was booked (SLO of #413), tagged outcome.
+	PaymentTimeToConfirm = "payment.time_to_confirm_seconds"
 	// PipelineBusy counts captures the sweep failed with pipeline_busy.
 	PipelineBusy = "capture.pipeline_busy"
 	// OutboxUnpublishedAge is the age in seconds of the oldest unpublished outbox row; 0 when none waits.

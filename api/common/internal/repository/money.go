@@ -53,6 +53,13 @@ func PaymentAttemptCheckout(ctx context.Context, tx pgx.Tx, reference string) (p
 	return provider, checkoutID, translate(err)
 }
 
+// PaymentAttemptStartedAt is when the checkout behind a reference was started; pgx.ErrNoRows when none is recorded.
+func PaymentAttemptStartedAt(ctx context.Context, tx pgx.Tx, reference string) (time.Time, error) {
+	var at time.Time
+	err := tx.QueryRow(ctx, `SELECT created_at FROM payment_attempt WHERE reference = $1`, reference).Scan(&at)
+	return at, err
+}
+
 // CountPaymentAttempts counts an order's checkout references so far.
 func CountPaymentAttempts(ctx context.Context, tx pgx.Tx, requestID string) (int, error) {
 	var n int

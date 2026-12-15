@@ -21,6 +21,7 @@ import (
 
 	"github.com/cuesoftinc/apparule/api/common/internal/currency"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
+	"github.com/cuesoftinc/apparule/api/common/internal/metrics"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/payroute"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
@@ -1294,7 +1295,8 @@ func (s *Services) OnPaymentOutcome(ctx context.Context, raw json.RawMessage) er
 	if err := json.Unmarshal(raw, &m); err != nil {
 		return err
 	}
-	return s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+	var confirmedAfter time.Duration
+	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
 		// A reconcile request is answered with one mismatch per item.
 		if m.Kind != "mismatch" {
 			if first, err := s.firstResult(ctx, tx, kafka.EventPaymentsOutcome); err != nil || !first {
@@ -1359,7 +1361,7 @@ func (s *Services) OnPaymentOutcome(ctx context.Context, raw json.RawMessage) er
 			return err
 		}
 		if m.Kind == "charge_settled" {
-			return s.settleCharge(ctx, tx, o, m)
+			return s.settleCharge(ctx, tx, o, m, &confirmedAfter)
 		}
 		if err := repository.AppendLedger(ctx, tx, m.OutcomeID, o.ID, m.Amount.Currency, m.Ledger); err != nil {
 			return err
@@ -1395,12 +1397,17 @@ func (s *Services) OnPaymentOutcome(ctx context.Context, raw json.RawMessage) er
 		}
 		return nil
 	})
+	if err == nil && confirmedAfter > 0 {
+		// Only a charge that was booked counts, once the transaction committed (SLO of #413).
+		metrics.Observe(metrics.PaymentTimeToConfirm, confirmedAfter.Seconds(), "outcome:held")
+	}
+	return err
 }
 
 // settleCharge books escrow for the first charge of an order that is still
 // payable. Any other charge is money escrow must not hold: it is flagged
 // for a human to refund, and nothing is booked.
-func (s *Services) settleCharge(ctx context.Context, tx pgx.Tx, o *repository.OrderRow, m outcomeMsg) error {
+func (s *Services) settleCharge(ctx context.Context, tx pgx.Tx, o *repository.OrderRow, m outcomeMsg, confirmedAfter *time.Duration) error {
 	if o.Status != "quoted" {
 		return refundNeeded(ctx, tx, o, m, "order_not_payable")
 	}
@@ -1425,6 +1432,13 @@ func (s *Services) settleCharge(ctx context.Context, tx pgx.Tx, o *repository.Or
 	}
 	if err := repository.AppendLedger(ctx, tx, m.OutcomeID, o.ID, m.Amount.Currency, m.Ledger); err != nil {
 		return err
+	}
+	// The seconds from the checkout starting to the webhook confirming it.
+	// An order with no recorded attempt (older data) is booked without a measurement.
+	if started, err := repository.PaymentAttemptStartedAt(ctx, tx, *m.Reference); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	} else if d := s.now().Sub(started); err == nil && d > 0 {
+		*confirmedAfter = d
 	}
 	provider := "paystack"
 	if o.Payment != nil && o.Payment.Provider != "" {
