@@ -7,6 +7,7 @@ import (
 	"errors"
 	"log/slog"
 	mrand "math/rand/v2"
+	"strings"
 	"sync"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 
 	"github.com/cuesoftinc/apparule/api/common/internal/auth"
 	"github.com/cuesoftinc/apparule/api/common/internal/config"
+	"github.com/cuesoftinc/apparule/api/common/internal/logging"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 )
 
@@ -186,6 +188,25 @@ const (
 	reviewSignUpSell     = "This account can't sell."
 	reviewSignUpBuy      = "This account can't pay for anything."
 )
+
+// reviewPayoutsAllowed says whether the store review account may hold Paystack payout details. The review account
+// is never paid (App Review must not move money), so the answer is no everywhere except staging run on a Paystack
+// test key: both must hold, so a production service that is misconfigured with a test key, or a staging service
+// that holds a live key, stays closed. Staging's test key moves no real money, which is what lets the
+// commission journey (quote, payment, refund) be proven there with the review designer.
+func reviewPayoutsAllowed(env, paystackSecretKey string) bool {
+	return env == "staging" && strings.HasPrefix(strings.TrimSpace(paystackSecretKey), "sk_test_")
+}
+
+// allowReviewPayouts opens the database's review-account payout trigger (migration 0137) for this transaction when
+// reviewPayoutsAllowed says so; everywhere else it does nothing and the trigger stays closed.
+func (s *Services) allowReviewPayouts(ctx context.Context, tx pgx.Tx) error {
+	if !reviewPayoutsAllowed(logging.Env(), s.Config.Paystack.SecretKey) {
+		return nil
+	}
+	_, err := tx.Exec(ctx, `SELECT set_config('app.review_payouts', 'on', true)`)
+	return err
+}
 
 // refuseReviewSignUp is the one gate: nil for every other account.
 func (s *Services) refuseReviewSignUp(p *Principal, message string) error {

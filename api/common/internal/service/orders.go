@@ -21,6 +21,7 @@ import (
 
 	"github.com/cuesoftinc/apparule/api/common/internal/currency"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
+	"github.com/cuesoftinc/apparule/api/common/internal/logging"
 	"github.com/cuesoftinc/apparule/api/common/internal/metrics"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/payroute"
@@ -1121,7 +1122,9 @@ func (s *Services) SubmitPayoutAccount(ctx context.Context, p *Principal, bankCo
 	if err != nil {
 		return nil, err
 	}
-	if p.ReviewAccount { // the store review account is never paid (flows/auth.md "Store review sign-in")
+	// The store review account is never paid (flows/auth.md "Store review sign-in"), except on staging with a Paystack
+	// test key (reviewPayoutsAllowed), where no real money moves.
+	if p.ReviewAccount && !reviewPayoutsAllowed(logging.Env(), s.Config.Paystack.SecretKey) {
 		return nil, forbidden("payouts_unavailable", "Payout details can't be added to this account.")
 	}
 	if err := s.refuseReviewSignUp(p, reviewSignUpPayout); err != nil {
@@ -1145,6 +1148,9 @@ func (s *Services) SubmitPayoutAccount(ctx context.Context, p *Principal, bankCo
 			return err
 		}
 		attempt := uuid.NewString()
+		if err := s.allowReviewPayouts(ctx, tx); err != nil {
+			return err
+		}
 		if err := repository.StartPayoutAttempt(ctx, tx, designerID, attempt, bankCode, bank, accountNumber[6:]); err != nil {
 			return err
 		}
@@ -1509,6 +1515,9 @@ func (s *Services) storeRecipient(ctx context.Context, tx pgx.Tx, m outcomeMsg) 
 	var code, name, bank, last4 *string
 	if m.Recipient != nil {
 		code, name, bank, last4 = &m.Recipient.RecipientCode, &m.Recipient.AccountName, &m.Recipient.BankName, &m.Recipient.Last4
+	}
+	if err := s.allowReviewPayouts(ctx, tx); err != nil {
+		return err
 	}
 	applied, err := repository.FinishPayoutAttempt(ctx, tx, *m.DesignerID, *m.AttemptID, verified, code, name, bank, last4, m.Reason)
 	if err != nil || !applied || !verified {

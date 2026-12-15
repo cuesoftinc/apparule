@@ -852,3 +852,51 @@ func TestReviewSignInFixedCodeIsOffAfterRepeatedWrongGuesses(t *testing.T) {
 		}
 	})
 }
+
+// Migration 0137: the payout trigger opens for the designer profile only when the transaction says so
+// (the service says so only on staging with a Paystack test key), and a payout row stays refused either way.
+func TestReviewPayoutTriggerOpensOnlyWhenTheTransactionAsksAndNeverForAPayoutRow(t *testing.T) {
+	e := reviewSetup(t)
+	ctx := context.Background()
+	account := e.seedReviewAccount(t)
+	p, err := e.s.ResolveSession(ctx, mustClaims(t, e, account))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d, err := enableAdultDesigner(e.s, ctx, p, "Apparule Guest", ""); err != nil || d == nil {
+		t.Fatalf("enable designer = %v", err)
+	}
+	if p, err = e.s.ResolveSession(ctx, mustClaims(t, e, account)); err != nil || p.DesignerID == nil {
+		t.Fatalf("the review account is not a designer: %v", err)
+	}
+	update := func(open string) error {
+		return e.db.AsSystem(ctx, func(tx pgx.Tx) error {
+			if open != "" {
+				if _, err := tx.Exec(ctx, `SELECT set_config('app.review_payouts', $1, true)`, open); err != nil {
+					return err
+				}
+			}
+			_, err := tx.Exec(ctx, `UPDATE designer_profile SET recipient_code = 'RCP_x' WHERE id = $1`, *p.DesignerID)
+			return err
+		})
+	}
+	for _, closed := range []string{"", "off", "true"} {
+		if err := update(closed); !checkViolation(err, "review_account_no_payout") {
+			t.Errorf("setting %q: %v", closed, err)
+		}
+	}
+	if err := update("on"); err != nil {
+		t.Fatalf("setting on: %v", err)
+	}
+	customer := e.signIn(t, "g-buyer2", "buyer2@example.com")
+	order := e.orderTo(t, customer.AccountID, account, *p.DesignerID)
+	err = e.db.AsSystem(ctx, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT set_config('app.review_payouts', 'on', true)`); err != nil {
+			return err
+		}
+		return repository.UpsertPayout(ctx, tx, order, *p.DesignerID, "USD", "paid", 1000, nil)
+	})
+	if !checkViolation(err, "review_account_no_payout") {
+		t.Fatalf("payout row with the setting on: %v", err)
+	}
+}
