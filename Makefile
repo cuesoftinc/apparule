@@ -115,8 +115,11 @@ seed-sandbox-remove: ## Plan removing exactly the seed accounts and their conten
 review-account-production: ## Plan the store review account on production; CONFIRM=production writes it (needs doppler; docs/deploy-runbook.md 10.1)
 	cd api/common && doppler run --project apparule --config prd -- env REVIEW_GCP_PROJECT=apparule-website REVIEW_MODE=$(if $(filter production,$(CONFIRM)),write,dry-run) $(if $(filter production,$(CONFIRM)),REVIEW_CONFIRM=write-production-apparule-website) go run -trimpath ./cmd/reviewaccount
 
-post-tags-backfill: ## Count the posts with no tags on production (dry run); CONFIRM=production queues them for tagging (needs doppler; docs/deploy-runbook.md 10)
-	cd api/common && doppler run --project apparule --config prd -- env POST_TAGS_BACKFILL=$(if $(filter production,$(CONFIRM)),write,dry-run) go run -trimpath ./cmd/jobs post_tags_backfill
+POST_TAGS_WRITE = $(if $(filter production,$(ENV)),$(filter production,$(CONFIRM)),$(filter staging,$(CONFIRM)))
+
+post-tags-backfill: ## Count the posts with no audience tag on staging (dry run); CONFIRM=staging queues them, ENV=production CONFIRM=production on production, REQUEUE=1 also retries the ones tagging left without an audience; a write then runs the captures job so the tagging starts at once (needs doppler and gcloud; docs/deploy-runbook.md 10)
+	cd api/common && doppler run --project apparule --config $(GARMENT3D_ENV) -- env POST_TAGS_BACKFILL=$(if $(POST_TAGS_WRITE),$(if $(REQUEUE),requeue,write),dry-run) go run -trimpath ./cmd/jobs post_tags_backfill
+	$(if $(POST_TAGS_WRITE),timeout 120 gcloud scheduler jobs run apparule-captures --project $(GARMENT3D_PROJECT) --location us-central1)
 
 GARMENT3D_ENV = $(if $(filter production,$(ENV)),prd,stg)
 GARMENT3D_PROJECT = $(if $(filter production,$(ENV)),apparule-website,sandbox-e306a)

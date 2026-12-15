@@ -338,9 +338,14 @@ type Capabilities struct {
 type Tagging struct {
 	APIKey string
 	Model  string
-	// BackfillWrite is POST_TAGS_BACKFILL=write: the post_tags_backfill job
-	// queues posts; anything else only counts them.
+	// BackfillWrite is POST_TAGS_BACKFILL=write (or requeue): the
+	// post_tags_backfill job queues posts and the captures job queues a few
+	// each pass; anything else only counts them.
 	BackfillWrite bool
+	// BackfillRequeue is POST_TAGS_BACKFILL=requeue: the post_tags_backfill
+	// job first queues again the posts whose tagging left them with no
+	// audience tag. The captures job never does.
+	BackfillRequeue bool
 }
 
 // Enabled reports whether a model is configured.
@@ -434,6 +439,7 @@ type Limits struct {
 // Load reads the environment; it returns every missing setting at once.
 func Load() (*Config, error) {
 	var missing []string
+	backfill := strings.TrimSpace(os.Getenv("POST_TAGS_BACKFILL"))
 	need := func(name string) string {
 		v := strings.TrimSpace(os.Getenv(name))
 		if v == "" {
@@ -538,9 +544,10 @@ func Load() (*Config, error) {
 			PromotionStores: split(os.Getenv("PROMOTION_PURCHASE_STORES")),
 		},
 		Tagging: Tagging{
-			APIKey:        strings.TrimSpace(os.Getenv("ANTHROPIC_API_KEY")),
-			Model:         strings.TrimSpace(os.Getenv("TAGGER_MODEL")),
-			BackfillWrite: strings.TrimSpace(os.Getenv("POST_TAGS_BACKFILL")) == "write",
+			APIKey:          strings.TrimSpace(os.Getenv("ANTHROPIC_API_KEY")),
+			Model:           strings.TrimSpace(os.Getenv("TAGGER_MODEL")),
+			BackfillWrite:   backfill == "write" || backfill == "requeue",
+			BackfillRequeue: backfill == "requeue",
 		},
 		TryOn: TryOn{
 			URL:                    strings.TrimRight(strings.TrimSpace(os.Getenv("TRYON_URL")), "/"),

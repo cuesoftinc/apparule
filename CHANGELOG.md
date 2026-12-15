@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Discover's Men and Women chips find posts again: every published post with no audience tag, including older posts and posts with typed tags, is now tagged.
+
 ## [1.2.15] - 2026-12-15
 
 ### Changed
