@@ -29,6 +29,9 @@ export const LANDING_EXTRA_WIDTHS: Partial<
   Record<LandingPicture, readonly number[]>
 > = { "feed-ankara-dress": [640] };
 
+/** Pictures that also have AVIF files at every width of landingWidths (the hero's feed picture: 36 KB against 53 KB at 640 px). */
+export const LANDING_AVIF: readonly LandingPicture[] = ["feed-ankara-dress"];
+
 /** Every width a picture has a file for, narrowest first. */
 export function landingWidths(picture: LandingPicture): number[] {
   return [...LANDING_WIDTHS, ...(LANDING_EXTRA_WIDTHS[picture] ?? [])].sort(

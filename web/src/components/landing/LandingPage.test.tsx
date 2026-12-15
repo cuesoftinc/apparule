@@ -27,6 +27,7 @@ import {
   clipFile,
 } from "./landing-clips";
 import {
+  LANDING_AVIF,
   LANDING_PICTURES,
   landingWidths,
   type LandingPicture,
@@ -174,6 +175,12 @@ describe("landing pictures", () => {
         expect(
           existsSync(join(PUBLIC, `${slug}.w${width}.webp`)),
           `${slug} ${width}`,
+        ).toBe(true);
+    for (const slug of LANDING_AVIF)
+      for (const width of landingWidths(slug))
+        expect(
+          existsSync(join(PUBLIC, `${slug}.w${width}.avif`)),
+          `${slug} ${width} avif`,
         ).toBe(true);
   });
 

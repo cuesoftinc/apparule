@@ -16,6 +16,8 @@ import sharp from "sharp"; // next's bundled optional dependency
 const WIDTHS = [480, 960];
 /** Keep in sync with LANDING_EXTRA_WIDTHS in src/components/landing/landing-pictures.ts. */
 const EXTRA_WIDTHS = { "feed-ankara-dress": [640] };
+/** Keep in sync with LANDING_AVIF: these also get an AVIF at every width. */
+const AVIF = ["feed-ankara-dress"];
 const QUALITY = 74;
 
 /** slug: source file name (no extension) inside the source folder */
@@ -160,6 +162,14 @@ for (const [slug, name] of Object.entries(PICTURES)) {
       .resize({ width: Math.min(width, meta.width), withoutEnlargement: true })
       .webp({ quality: QUALITY })
       .toFile(path.join(out, `${slug}.w${width}.webp`));
+    if (AVIF.includes(slug))
+      await sharp(file)
+        .resize({
+          width: Math.min(width, meta.width),
+          withoutEnlargement: true,
+        })
+        .avif({ quality: 50, effort: 6 })
+        .toFile(path.join(out, `${slug}.w${width}.avif`));
     files += 1;
     console.log(
       `${slug}.w${width}.webp ${info.width}x${info.height} ${(info.size / 1024).toFixed(1)}KB`,
