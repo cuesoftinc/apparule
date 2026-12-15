@@ -25,7 +25,7 @@ const (
 // drops the content generation, so a new write route is safe until someone proves it can be exempt.
 var keepsCache = map[string]bool{
 	"auth": true, "ads": true, "conversations": true, "events": true, "event-invites": true, "ticket-tiers": true,
-	"ticket-orders": true, "bookings": true, "notifications": true, "sessions": true, "client-copy": true,
+	"bookings": true, "notifications": true, "sessions": true, "client-copy": true,
 	"client-consent": true, "wholesale-orders": true, "wholesale-inquiries": true, "sample-requests": true,
 	"instance-requests": true, "realtime": true,
 }
@@ -45,6 +45,8 @@ func InvalidationFor(method, path string) Invalidation {
 	rest := strings.TrimPrefix(path, "/api/v1/")
 	parts := strings.Split(strings.Trim(rest, "/"), "/")
 	switch {
+	case parts[0] == "events" && len(parts) > 2 && parts[2] == "tickets":
+		return DropsContent // a ticket can unlock a ticket-only replay for its buyer
 	case keepsCache[parts[0]]:
 		return KeepsCache
 	case parts[0] == "me" && len(parts) > 1 && keepsCacheUnderMe[parts[1]]:
