@@ -196,16 +196,22 @@ def test_skin_luminance_is_exported_and_splits_deep_from_light_skin_at_the_viewe
     assert lum["amara"] < lum["chidi"] < 0.2 < lum["mei"] < lum["tom"]  # 0.2 is the viewer's deep-skin threshold
 
 
-def test_a_weight_past_one_makes_a_heavier_body():
-    """Anny clamps phenotypes to [0, 1] unless built to extrapolate; BodyParams allows weight to 3 and the fit reaches past 1 for heavy builds."""
+def test_a_weight_past_one_makes_a_heavier_body_and_its_rings_stay_on_the_trunk():
+    """Anny clamps phenotypes to [0, 1] unless built to extrapolate; BodyParams allows weight to 3 and the fit reaches past 1 for heavy builds.
+    A heavy trunk is wider than a quarter of stature and its thighs meet below the crotch: the rings must still be torso girths."""
     from dataclasses import replace
 
     from body3d import PRESETS
     from body3d.body import build_geometry
     from body3d.rings import measure_rings
 
-    def waist(weight: float) -> float:
+    def torso(weight: float) -> dict[str, float]:
         geom = build_geometry(replace(PRESETS["chidi"], weight=weight), 186.0)
-        return measure_rings(geom.vertices, geom.faces[geom.part == 0], geom.bone_heads)["waist"].circumference_cm
+        rings = measure_rings(geom.vertices, geom.faces[geom.part == 0], geom.bone_heads)
+        return {k: rings[k].circumference_cm for k in ("chest", "waist", "hip")}
 
-    assert waist(2.0) > waist(1.0) + 8.0
+    girths = [torso(w) for w in (1.0, 2.0, 3.0)]
+    for name in ("chest", "waist", "hip"):
+        assert girths[0][name] + 8.0 < girths[1][name] < girths[2][name], name
+    for g in girths:
+        assert 0.7 * g["hip"] < g["waist"] < 1.3 * g["hip"]  # never a hand or a thigh taken for the waist

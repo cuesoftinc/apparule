@@ -178,8 +178,14 @@ def torso_rings(vertices: np.ndarray, faces: np.ndarray, height: float, torso_z:
     hip: the fullest girth from 2 cm above the crotch up to the waist.
     """
 
+    # The widest a torso cut may be before it has met the arms: a quarter of stature, or more on a heavy body, whose trunk is wider than
+    # that well below the armpits (its belly cut at 60% of stature, arms clear of it in the A-pose). A torso cut is never narrower than a
+    # tenth of stature, so a hand beside the hip is never taken for the waist.
+    belly = _horizontal(vertices, faces, 0.60 * height, 0.0, torso_z, min_width=0.10 * height)
+    cap = max(0.24 * height, 1.15 * float(np.ptp(belly.loop[:, 0])) if belly is not None else 0.0)
+
     def torso(y: float) -> Ring | None:
-        return _horizontal(vertices, faces, y, 0.0, torso_z, 0.24 * height)
+        return _horizontal(vertices, faces, y, 0.0, torso_z, cap, min_width=0.10 * height)
 
     found = [(float(y), torso(float(y))) for y in np.arange(0.70 * height, 0.78 * height, 0.004)]
     found = [(y, r) for y, r in found if r is not None]
@@ -242,7 +248,9 @@ def measure_rings(vertices: np.ndarray, faces: np.ndarray, bone_heads: dict[str,
     torso_z = float(bone_heads["spine03"][2]) if "spine03" in bone_heads else 0.0
     rings: dict[str, Ring] = {}
     crotch_y = _crotch_height(vertices, faces, height)
-    rings.update(torso_rings(vertices, faces, height, torso_z, crotch_apex(vertices)))
+    # A heavy body's inner thighs meet across the midline below the crotch, so its lowest midline vertex sits on the thighs; the level where the
+    # legs part is never above the crotch, so the higher of the two is.
+    rings.update(torso_rings(vertices, faces, height, torso_z, max(crotch_apex(vertices), crotch_y)))
     # Neck: smallest contour between the chin and the shoulders.
     neck_lo = bone_heads["neck01"][1]
     neck_hi = bone_heads["neck03"][1]
