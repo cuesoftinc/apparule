@@ -920,6 +920,9 @@ real.
    without Kafka? It would sit behind a flag and be off in cloud.
 3. **Offline scope in the Flutter app.** Which screens must work offline
    (vault read-only? drafts only?) now that Firestore's sync is gone.
+   _Recorded 2026-12-15 as what the app does today: drafts, the kept account
+   and the capabilities report survive offline, the vault does not
+   (decisions.md M-14)._
 4. **Exports.** PDF/CSV generation is formatting, not a decision, so it
    stays in `common` for now. Move to a job if generation gets slow.
 5. **GPU for SMPL (Phase E).** Cloud Run GPU worker pool or a GKE node
