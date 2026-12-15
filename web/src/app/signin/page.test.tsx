@@ -6,6 +6,15 @@ import { OPEN_DELETE_HREF } from "@/components/landing/public-pages-content";
 import { DELETE_ACCOUNT_SCREEN } from "@/lib/support";
 import SignInPage from "./page";
 
+const request = vi.hoisted(() => ({ host: "apparule.test" }));
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers({ host: request.host }),
+}));
+vi.mock("next/navigation", () => ({
+  redirect: (url: string) => {
+    throw new Error(`REDIRECT ${url}`);
+  },
+}));
 const providers = vi.fn<() => Promise<SignInProviders>>();
 vi.mock("@/lib/sign-in-providers", () => ({
   signInProviders: () => providers(),
@@ -187,5 +196,46 @@ describe("sign-in page return path", () => {
   ])("refuses %s and lands on the dashboard", async (_name, redirectTo) => {
     const { container } = await renderPage({ redirectTo });
     expect(landings(container)).toEqual(all("/dashboard"));
+  });
+});
+
+// Sign-in finishes on the host that owns the provider callback: started on any
+// other host of the app, the state it saved would not be there when it returns.
+describe("sign-in starts on the callback host", () => {
+  const withCallback = (callbackOrigin: string) =>
+    providers.mockResolvedValue({
+      google: true,
+      apple: true,
+      email: true,
+      phone: false,
+      callbackOrigin,
+    });
+
+  it("moves /signin from another host to the callback host, keeping the return path", async () => {
+    withCallback("https://apparule.cuesoft.io");
+    request.host = "staging.apparule.com";
+    await expect(
+      renderPage({ redirectTo: "/dashboard/orders" }),
+    ).rejects.toThrow(
+      "REDIRECT https://apparule.cuesoft.io/signin?redirectTo=%2Fdashboard%2Forders&sso_host=1",
+    );
+  });
+
+  it("starts there on the callback host itself", async () => {
+    withCallback("https://apparule.cuesoft.io");
+    request.host = "apparule.cuesoft.io";
+    await renderPage();
+    expect(
+      screen.getByRole("button", { name: /continue with google/i }),
+    ).toBeInTheDocument();
+  });
+
+  it("does not move twice", async () => {
+    withCallback("https://apparule.cuesoft.io");
+    request.host = "staging.apparule.com";
+    await renderPage({ sso_host: "1" });
+    expect(
+      screen.getByRole("button", { name: /continue with google/i }),
+    ).toBeInTheDocument();
   });
 });
