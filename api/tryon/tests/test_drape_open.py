@@ -249,3 +249,39 @@ def test_the_wrist_is_read_on_the_arm_and_not_on_a_foot_further_along_the_same_d
     sleeve = np.array([[15.0 + t, 100.0 - t, 0.0] for t in np.linspace(0.0, 30.0, 31)])
     out = d.free_ends(sleeve, sleeve, np.array(["left_sleeve_f"] * 31, dtype=object), np.zeros(31, dtype=int), ["top"], body_v=body)["top"]
     assert out["cuff_wrist"] == pytest.approx(15.0 * np.sqrt(2) - d.HAND_SHARE * 160.0, abs=0.3)
+
+
+def test_a_hem_corner_kicked_out_past_the_pattern_is_brought_back_to_its_width_and_keeps_its_height():
+    ring = np.array([[28.0 * np.sin(t), 0.0, 28.0 * np.cos(t)] for t in np.linspace(0, 2 * np.pi, 24, endpoint=False)])
+    limit = d.flare_limits(ring, centre_z=0.0, floor=0.0)
+    assert limit.tolist() == pytest.approx([28.0 + d.FLARE_ALLOWANCE] * 24, abs=1e-4)
+    kicked = ring.copy()
+    kicked[5] = [(28.0 + 4.3) * np.sin(1.0), 9.0, (28.0 + 4.3) * np.cos(1.0)]  # the 4.3 cm kick on a skirt set's side seam
+    x = d.wp.array(kicked.astype(np.float32), dtype=d.wp.vec3, device="cpu")
+    d.wp.launch(d.bound_flare, dim=len(kicked), inputs=[x, d.wp.array(limit, dtype=float, device="cpu"), 0.0], device="cpu")
+    out = x.numpy()
+    reach = np.hypot(out[:, 0], out[:, 2])
+    assert reach.max() <= 28.0 + d.FLARE_ALLOWANCE + 1e-3  # no vertex is further out than the pattern plus the allowance
+    assert out[5, 1] == pytest.approx(9.0) and np.allclose(np.delete(out, 5, 0), np.delete(ring, 5, 0), atol=1e-4)  # only the kicked one moved, and not in height
+
+
+def test_the_flare_bound_leaves_cloth_above_the_band_and_the_waist_free():
+    rest = np.array([[30.0, 5.0, 0.0], [30.0, d.FLARE_BAND + 20.0, 0.0]])
+    assert d.flare_limits(rest, centre_z=0.0, floor=0.0).tolist() == pytest.approx([30.0 + d.FLARE_ALLOWANCE, -1.0])
+
+
+def test_a_hem_resting_on_the_floor_never_flares_past_the_pattern_in_a_drape():
+    angles = np.linspace(0, 2 * np.pi, 16, endpoint=False)
+    rows = [3.0, 2.0, 1.0]
+    verts = np.array([[8.0 * np.sin(t), 20.0 + 3.0 * (r - 1.0), 8.0 * np.cos(t)] for r in rows for t in angles])
+    faces = []
+    for r in range(len(rows) - 1):
+        for i in range(len(angles)):
+            a, b = r * len(angles) + i, r * len(angles) + (i + 1) % len(angles)
+            faces += [[a, b, a + len(angles)], [b, b + len(angles) + 0, a + len(angles)]]
+    faces = np.array(faces, dtype=np.int32)
+    kicked = verts.copy()
+    kicked[-4, [0, 2]] *= 1.0 + 4.3 / 8.0  # a hem vertex starts 4.3 cm out
+    frames, _ = d.simulate(kicked, faces, CUBE_V + np.array([100.0, 0, 0]), CUBE_F, set(), None, [], steps=60, device="cpu", rest_v=verts, floor=0.0, log=lambda *_: None)
+    low = np.hypot(frames[-1][:, 0], frames[-1][:, 2] - CUBE_V[:, 2].mean())
+    assert (low[-len(angles) :] <= 8.0 + d.FLARE_ALLOWANCE + 1e-2).all()

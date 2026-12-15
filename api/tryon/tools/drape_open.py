@@ -38,6 +38,8 @@ BODY_FRICTION = 0.5
 GROUND_THICKNESS = 1.0  # cm kept between the cloth and the floor plane (y = 0, the soles): a hem hangs clear of it, never rolls on it
 LAYER_GAP = 1.2  # cm each outer garment starts outside the one under it
 GROUND_FRICTION = 0.5
+FLARE_BAND = 40.0  # cm above the floor: the cloth in it (a hem, trouser legs) never ends further from the body's axis than where the pattern put it, plus FLARE_ALLOWANCE
+FLARE_ALLOWANCE = 1.5  # cm; ground friction and the hem's own folds may take a vertex this far past its box mesh radius
 SELF_RADIUS = 0.5  # cm; two particles closer than twice this are pushed apart: twice it spans a box mesh cell's diagonal half (1 cm cells), so a layer cannot slip between
 SELF_SKIP = 1.6  # cm; particles that start closer than this (neighbours, seams) never repel each other
 ZERO_GRAVITY_FRAMES = 20  # the seams close first
@@ -224,6 +226,21 @@ def ground(x: wp.array(dtype=wp.vec3), prev: wp.array(dtype=wp.vec3), level: flo
     if p[1] < level:
         move = p - prev[i]
         x[i] = wp.vec3(prev[i][0] + move[0] * (1.0 - friction), level, prev[i][2] + move[2] * (1.0 - friction))
+
+
+@wp.kernel
+def bound_flare(x: wp.array(dtype=wp.vec3), limit: wp.array(dtype=float), centre_z: float):
+    """A hem that rests on the floor is pressed from both panels at once and its corner at the side seam flicks up and out past the pattern's own width (4.3 cm on a
+    skirt set): a vertex with a limit (non-negative) is brought back to it round the body's axis, its height left alone."""
+    i = wp.tid()
+    p = x[i]
+    reach = limit[i]
+    if reach >= 0.0:
+        dz = p[2] - centre_z
+        r = wp.sqrt(p[0] * p[0] + dz * dz)
+        if r > reach and r > 1.0e-8:
+            k = reach / r
+            x[i] = wp.vec3(p[0] * k, p[1], centre_z + dz * k)
 
 
 @wp.kernel
@@ -486,6 +503,14 @@ def free_ends(
     return out
 
 
+def flare_limits(rest_v: np.ndarray, centre_z: float, floor: float, band: float = FLARE_BAND, allowance: float = FLARE_ALLOWANCE) -> np.ndarray:
+    """The furthest each vertex may sit from the body's axis (x = 0, z = `centre_z`): its radius in the box mesh `rest_v` plus `allowance`.
+
+    -1 (no limit) above `band` cm over the floor."""
+    radius = np.hypot(rest_v[:, 0], rest_v[:, 2] - centre_z)
+    return np.where(rest_v[:, 1] < floor + band, radius + allowance, -1.0).astype(np.float32)
+
+
 def simulate(
     cloth_v,
     faces,
@@ -554,6 +579,8 @@ def simulate(
         for idx, dirs in (turns or [])
         if len(idx)
     ]
+    centre_z = float(body_v[:, 2].mean())
+    limit = wp.array(flare_limits(cloth_v if rest_v is None else rest_v, centre_z, floor), dtype=float, device=device)
     dt = 1.0 / FPS / SUBSTEPS
     frames = [cloth_v.astype(np.float32)]
     calm = 0
@@ -586,6 +613,7 @@ def simulate(
             wp.launch(apply_corrections, dim=n, inputs=[x, dx, count, 1.0], device=device)
             wp.launch(body_collide, dim=n, inputs=[x, prev, body.id, BODY_THICKNESS, BODY_FRICTION, 30.0], device=device)
             wp.launch(ground, dim=n, inputs=[x, prev, floor + GROUND_THICKNESS, GROUND_FRICTION], device=device)
+            wp.launch(bound_flare, dim=n, inputs=[x, limit, centre_z], device=device)
             wp.launch(finish, dim=n, inputs=[x, prev, v, dt, MAX_SPEED], device=device)
         if frame % 10 == 9:
             now = x.numpy()
