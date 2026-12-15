@@ -400,10 +400,12 @@ def test_a_drape_job_uploads_every_output_then_its_answer(tmp_path, monkeypatch)
 
     monkeypatch.setattr(gpu_job, "warp_present", lambda: True)
     seen = {}
+    readers = []
 
     class Fake:
         def __init__(self, reader, drape, runner):
-            seen["reading"] = reader([], None)
+            seen["reading"] = reader([], None, title="Coach jacket")  # post3d passes the caption the way the processor does
+            readers.append(reader)
             seen["stage"] = type(drape).__name__
 
         def process(self, job, images, out):
@@ -419,6 +421,13 @@ def test_a_drape_job_uploads_every_output_then_its_answer(tmp_path, monkeypatch)
     assert gpu_job.main(["drape"], job_env(tmp_path, key)) == 0
     base = f"{jobs_root(PREFIX)}/{JOB_ID}"
     assert seen == {"reading": READING, "stage": "LocalDrapeStage"}
+    # The stand-in takes whatever the real reader takes: every parameter of DesignReader, by name, binds.
+    import inspect
+
+    from worker.design import DesignReader
+
+    real = [p for p in inspect.signature(DesignReader.__call__).parameters.values() if p.name != "self"]
+    inspect.signature(readers[0]).bind(*[None] * 0, **{p.name: None for p in real})
     assert all(blobs.get(f"{base}/out/{JOB_ID}.{s}") == s.encode() for s in OUTPUTS)
     assert json.loads(blobs.get(f"{base}/result.json")) == {"status": "ready", "wearer": "female", "base_colour": "#336699"}
 
