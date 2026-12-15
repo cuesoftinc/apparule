@@ -74,14 +74,14 @@ spec:
             {{- end }}
           {{- end }}
           # Liveness starts only after the first success: moderation loads a model and takes over a minute, and
-          # without this the kubelet kills it before it listens (five minutes allowed, checked every 5 s).
+          # without this the kubelet kills it before it listens (fifteen minutes allowed, checked every 5 s: a cold node reads the 2 GB image from disk first).
           {{- if $svc.healthPath }}
           startupProbe:
             httpGet:
               path: {{ $svc.healthPath }}
               port: http
             periodSeconds: 5
-            failureThreshold: 60
+            failureThreshold: 180
           livenessProbe:
             httpGet:
               path: {{ $svc.healthPath }}
@@ -95,7 +95,7 @@ spec:
             tcpSocket:
               port: http
             periodSeconds: 5
-            failureThreshold: 60
+            failureThreshold: 180
           livenessProbe:
             tcpSocket:
               port: http
