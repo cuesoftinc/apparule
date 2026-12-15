@@ -88,7 +88,7 @@ class FakeDrape:
 
 def test_the_processor_writes_the_glb_preview_design_and_cloth(tmp_path):
     reading = {"design": {"settings": {"meta.upper": "Shirt"}}, "wearer": "female", "base_colour": "#336699", "summary": "a shirt"}
-    p = GarmentProcessor(lambda images, hint: reading, FakeDrape(), Runner())
+    p = GarmentProcessor(lambda images, hint, title=None: reading, FakeDrape(), Runner())
     out = tmp_path / "out"
     result = p.process({"job_id": "j1", "post_id": "p1"}, [], out)
     assert result["status"] == "ready" and result["wearer"] == "female"
@@ -100,7 +100,7 @@ def test_the_processor_writes_the_glb_preview_design_and_cloth(tmp_path):
 
 
 def test_a_failed_reading_is_a_failed_result_with_the_plain_reason(tmp_path):
-    def read(images, hint):
+    def read(images, hint, title=None):
         raise ValueError("No garment found in the picture.")
 
     result = GarmentProcessor(read, FakeDrape(), Runner()).process({"job_id": "j2", "sketch_id": "s"}, [], tmp_path)

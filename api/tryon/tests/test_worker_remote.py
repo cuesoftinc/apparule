@@ -403,7 +403,7 @@ def test_a_drape_job_uploads_every_output_then_its_answer(tmp_path, monkeypatch)
 
     class Fake:
         def __init__(self, reader, drape, runner):
-            seen["reading"] = reader([], None, title=None)
+            seen["reading"] = reader([], None)
             seen["stage"] = type(drape).__name__
 
         def process(self, job, images, out):
