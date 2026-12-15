@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - Try On's 3D body wears the skin tone you chose, as Measure's body does.
 - Try On's 3D view shows your fitted look as soon as it is ready, without switching tabs.
+- Long dresses keep their length in Try On's 3D view instead of draping as a short top or mini dress; every look's 3D garment is redrawn once.
 
 ## [1.2.16] - 2026-12-15
 
