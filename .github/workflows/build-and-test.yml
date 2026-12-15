@@ -810,11 +810,37 @@ jobs:
         run: pytest
 
   tryon:
-    name: api/tryon · lint + test
+    name: api/tryon · lint + test (${{ matrix.shard }})
     needs: changes
     if: needs.changes.outputs.tryon == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Each garment test drapes and measures a mesh on one core, minutes apiece: the suite is split by file so the shards run side by side.
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: fit
+            args: tests/test_fit.py
+          - shard: garment
+            args: tests/test_garment.py
+          - shard: draft and pattern
+            args: tests/test_draft.py tests/test_pattern.py
+          - shard: clearance, hem and drape
+            args: tests/test_clearance.py tests/test_hem.py tests/test_drape_open.py
+          - shard: export, pipeline, render and texture
+            args: tests/test_export.py tests/test_pipeline.py tests/test_render.py tests/test_texture.py tests/test_post3d.py
+          - shard: worker
+            args: tests/test_worker_design.py tests/test_worker_handler.py tests/test_worker_llm.py tests/test_worker_look.py tests/test_worker_parallel.py tests/test_worker_preview.py tests/test_worker_remote.py tests/test_worker_render.py tests/test_worker_stages.py tests/test_worker_startup.py
+          - shard: everything else
+            args: >-
+              --ignore=tests/test_fit.py --ignore=tests/test_garment.py --ignore=tests/test_draft.py --ignore=tests/test_pattern.py
+              --ignore=tests/test_clearance.py --ignore=tests/test_hem.py --ignore=tests/test_drape_open.py
+              --ignore=tests/test_export.py --ignore=tests/test_pipeline.py --ignore=tests/test_render.py
+              --ignore=tests/test_texture.py --ignore=tests/test_post3d.py --ignore=tests/test_worker_design.py
+              --ignore=tests/test_worker_handler.py --ignore=tests/test_worker_llm.py --ignore=tests/test_worker_look.py
+              --ignore=tests/test_worker_parallel.py --ignore=tests/test_worker_preview.py --ignore=tests/test_worker_remote.py
+              --ignore=tests/test_worker_render.py --ignore=tests/test_worker_stages.py --ignore=tests/test_worker_startup.py
     defaults:
       run:
         working-directory: api/tryon
@@ -839,7 +865,7 @@ jobs:
         run: ruff format --check .
 
       - name: Tests (numpy mannequin, no Anny, no assets; validate against api/common/contract)
-        run: pytest -v -o faulthandler_timeout=300
+        run: pytest -v -o faulthandler_timeout=600 ${{ matrix.args }}
 
   web:
     name: web · lint + typecheck + unit
