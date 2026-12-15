@@ -707,18 +707,22 @@ func TestClientConsentSupersededAgreementNeedsANewLink(t *testing.T) {
 	if r := e.measure(t, ada, id); r.Status != 201 {
 		t.Fatalf("measure once the new contact agreed: %d %s", r.Status, r.Raw)
 	}
-	// The old contact's link can still be used to withdraw. The agreement it gave was replaced by one to another address, so
-	// what the designer recorded before the change is erased, the standing agreement is withdrawn as well, and the person is
-	// told their data was removed (the same-address case is TestClientConsentWithdrawFromAReplacedAgreementToTheSameRecipient).
+	e.exec(t, `UPDATE measurement_session SET created_at = $2 WHERE customer_id = $1`, id, e.clock.now().Add(time.Minute))
+	// The old contact's link can still be used to withdraw. The agreement it gave was replaced by one to another address:
+	// the withdrawal erases what that agreement covered (nothing was recorded in that period here), tells the person so, and
+	// leaves the current contact's agreement and its data alone.
 	r := e.answer(t, oldLink, "withdraw")
 	if r.Status != 200 || r.json(t)["state"] != "withdrawn" || strings.Contains(string(r.Raw), "Zed") {
 		t.Fatalf("the old link after a newer agreement: %d %s", r.Status, r.Raw)
 	}
-	if c := e.consentOf(t, ada, id); c["state"] != "withdrawn" {
-		t.Fatalf("the standing agreement after the conflict: %v", c)
+	if c := e.consentOf(t, ada, id); c["state"] != "granted" {
+		t.Fatalf("the current contact's agreement after the old link withdrew: %v", c)
 	}
-	if r := e.measure(t, ada, id); r.Status != 409 {
-		t.Fatalf("measuring needs a fresh yes: %d %s", r.Status, r.Raw)
+	if n := e.scalar(t, `SELECT count(*) FROM measurement_session WHERE customer_id = $1`, id); n != 1 {
+		t.Fatalf("the current contact's data was touched: %d sessions", n)
+	}
+	if r := e.measure(t, ada, id); r.Status != 201 {
+		t.Fatalf("measuring under the current agreement: %d %s", r.Status, r.Raw)
 	}
 }
 
@@ -792,10 +796,10 @@ func TestClientConsentCoolingOffHoldsForEveryMemberAfterADelete(t *testing.T) {
 	}
 }
 
-// The old contact's link withdraws after a later agreement. Same address: the same person agreed again, so only the old
-// row is revoked and nothing is erased (covered above). A different address: what was recorded before the change is
-// erased, the standing agreement is withdrawn too, staff get a report and the person is told their data was removed.
-func TestClientConsentWithdrawFromAReplacedAgreementToAnotherRecipientErases(t *testing.T) {
+// The old contact's link withdraws after a later agreement to another address: what was recorded under the withdrawn
+// agreement (from its answer up to the later one) is erased and a staff report is filed; the current contact's agreement
+// and what was recorded under it are not touched.
+func TestClientConsentWithdrawFromAReplacedAgreementToAnotherRecipientErasesItsPeriod(t *testing.T) {
 	e := srSetup(t)
 	ada := e.cbDesigner(t, "ada")
 	id := e.consentClient(t, ada, "real@client.example.com")
@@ -804,7 +808,7 @@ func TestClientConsentWithdrawFromAReplacedAgreementToAnotherRecipientErases(t *
 	if r := e.measure(t, ada, id); r.Status != 201 {
 		t.Fatalf("measure: %d %s", r.Status, r.Raw)
 	}
-	// Sessions are stamped by the database; put them on the test clock so "before the new agreement" is exact.
+	// Sessions are stamped by the database; put them on the test clock so each period is exact.
 	firstAt := e.clock.now()
 	e.exec(t, `UPDATE measurement_session SET created_at = $2 WHERE customer_id = $1`, id, firstAt)
 	e.clock.advance(time.Minute)
@@ -821,14 +825,20 @@ func TestClientConsentWithdrawFromAReplacedAgreementToAnotherRecipientErases(t *
 	if r.Status != 200 || r.json(t)["state"] != "withdrawn" || strings.Contains(string(r.Raw), "Zed") {
 		t.Fatalf("the real person's withdrawal: %d %s", r.Status, r.Raw)
 	}
+	if n := e.scalar(t, `SELECT count(*) FROM measurement_session WHERE customer_id = $1 AND created_at = $2`, id, firstAt); n != 0 {
+		t.Fatal("what the withdrawn agreement covered was kept")
+	}
 	if n := e.scalar(t, `SELECT count(*) FROM measurement_session WHERE customer_id = $1`, id); n != 1 {
-		t.Fatalf("what was recorded before the change was kept, or more was erased: %d sessions", n)
+		t.Fatalf("what the current agreement covers was erased: %d sessions", n)
 	}
-	if n := e.scalar(t, `SELECT count(*) FROM client_consent WHERE customer_id = $1 AND decision = 'granted' AND revoked_at IS NOT NULL`, id); n != 2 {
-		t.Fatalf("the old and the standing agreement should both be withdrawn: %d", n)
+	if n := e.scalar(t, `SELECT count(*) FROM client_consent WHERE customer_id = $1 AND decision = 'granted' AND revoked_at IS NOT NULL`, id); n != 1 {
+		t.Fatalf("only the withdrawn agreement should be revoked: %d", n)
 	}
-	if r := e.measure(t, ada, id); r.Status != 409 || r.errCode(t) != "client_consent_required" {
-		t.Fatalf("the designer needs a fresh yes: %d %s", r.Status, r.Raw)
+	if c := e.consentOf(t, ada, id); c["state"] != "granted" {
+		t.Fatalf("the current contact's agreement: %v", c)
+	}
+	if r := e.measure(t, ada, id); r.Status != 201 {
+		t.Fatalf("the designer's measuring under the current agreement: %d %s", r.Status, r.Raw)
 	}
 	if n := e.scalar(t, `SELECT count(*) FROM report WHERE source = 'system' AND subject_kind = 'account' AND detail LIKE 'Consent conflict:%'`); n != 1 {
 		t.Fatalf("staff reports: %d", n)

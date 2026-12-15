@@ -237,13 +237,6 @@ func FirstConflictingConsent(ctx context.Context, tx pgx.Tx, customerID string, 
 		ORDER BY k.decided_at ASC LIMIT 1`, customerID, after, recipientHash))
 }
 
-// StandingConsent is the entry's agreement that stands now: granted, not withdrawn and not replaced. Nil when none.
-func StandingConsent(ctx context.Context, tx pgx.Tx, customerID string) (*ClientConsentRow, error) {
-	return scanClientConsentOrNil(tx.QueryRow(ctx, `SELECT `+clientConsentCols+clientConsentFrom+`
-		WHERE k.customer_id = $1 AND k.decision = 'granted' AND k.revoked_at IS NULL AND k.superseded_at IS NULL
-		ORDER BY k.decided_at DESC LIMIT 1`, customerID))
-}
-
 func scanClientConsentOrNil(r pgx.Row) (*ClientConsentRow, error) {
 	c, err := scanClientConsent(r)
 	if err == ErrNotFound {
@@ -252,9 +245,17 @@ func scanClientConsentOrNil(r pgx.Row) (*ClientConsentRow, error) {
 	return c, err
 }
 
-// ClientSessionsBefore lists the entry's sessions recorded before a time.
-func ClientSessionsBefore(ctx context.Context, tx pgx.Tx, customerID string, before time.Time) ([]string, error) {
-	return ids(ctx, tx, `SELECT id::text FROM measurement_session WHERE customer_id = $1 AND created_at < $2`, customerID, before)
+// ClientSessionsBetween lists the entry's sessions recorded from one time up to another.
+func ClientSessionsBetween(ctx context.Context, tx pgx.Tx, customerID string, from, to time.Time) ([]string, error) {
+	return ids(ctx, tx, `SELECT id::text FROM measurement_session WHERE customer_id = $1 AND created_at >= $2 AND created_at < $3`, customerID, from, to)
+}
+
+// RevokeClientCopiesBetween ends the copy links sent to the entry's contact from one time up to another: the ones a
+// given agreement covered.
+func RevokeClientCopiesBetween(ctx context.Context, tx pgx.Tx, customerID string, from, to, at time.Time) error {
+	_, err := tx.Exec(ctx, `UPDATE client_copy SET revoked_at = coalesce(revoked_at, $4), measurements = '[]'::jsonb, measured_at = NULL
+		WHERE customer_id = $1 AND created_at >= $2 AND created_at < $3`, customerID, from, to, at)
+	return err
 }
 
 // SessionObjectKeys lists the stored photos and exports of the sessions named.
