@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.17] - 2026-12-15
+
 ### Fixed
 
 - Try On's 3D body wears the skin tone you chose, as Measure's body does.
