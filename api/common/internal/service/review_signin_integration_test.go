@@ -853,7 +853,7 @@ func TestReviewSignInFixedCodeIsOffAfterRepeatedWrongGuesses(t *testing.T) {
 	})
 }
 
-// Migration 0137: the payout trigger opens for the designer profile only when the transaction says so
+// Migration 0138: the payout trigger opens for the designer profile only when the transaction says so
 // (the service says so only on staging with a Paystack test key), and a payout row stays refused either way.
 func TestReviewPayoutTriggerOpensOnlyWhenTheTransactionAsksAndNeverForAPayoutRow(t *testing.T) {
 	e := reviewSetup(t)

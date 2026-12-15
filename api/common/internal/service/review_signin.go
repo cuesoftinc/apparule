@@ -198,7 +198,7 @@ func reviewPayoutsAllowed(env, paystackSecretKey string) bool {
 	return env == "staging" && strings.HasPrefix(strings.TrimSpace(paystackSecretKey), "sk_test_")
 }
 
-// allowReviewPayouts opens the database's review-account payout trigger (migration 0137) for this transaction when
+// allowReviewPayouts opens the database's review-account payout trigger (migration 0138) for this transaction when
 // reviewPayoutsAllowed says so; everywhere else it does nothing and the trigger stays closed.
 func (s *Services) allowReviewPayouts(ctx context.Context, tx pgx.Tx) error {
 	if !reviewPayoutsAllowed(logging.Env(), s.Config.Paystack.SecretKey) {
