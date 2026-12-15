@@ -1,8 +1,9 @@
 # Apparule
 
-Fashion body-measurement and social-commerce platform — capture body
-measurements from a phone, keep them in a private vault, and commission
-outfits from designers with a frozen copy of your measurements.
+Body measurements first, then a fashion social app — capture your measurements
+from two phone photos and keep them in a private vault, follow designers and
+watch their looks, try a look on your own 3D body, and commission outfits from
+designers with a frozen copy of your measurements.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![build-and-test](https://github.com/cuesoftinc/apparule/actions/workflows/build-and-test.yml/badge.svg)](https://github.com/cuesoftinc/apparule/actions/workflows/build-and-test.yml)

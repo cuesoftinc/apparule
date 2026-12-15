@@ -12,7 +12,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Apparule — Two photos. A perfect fit.",
     short_name: "Apparule",
     description:
-      "Apparule turns two phone photos into a complete, private body-measurement profile. Commission designers who sew to your measurements — no size charts, no guesswork.",
+      "Apparule turns two phone photos into a complete, private body-measurement profile. Follow designers, try a look on your own 3D body, and commission outfits sewn to your measurements.",
     start_url: "/",
     display: "standalone",
     background_color: "#EEF1F6",
