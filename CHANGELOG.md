@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Try On's 3D body wears the skin tone you chose, as Measure's body does.
+- Try On's 3D view shows your fitted look as soon as it is ready, without switching tabs.
+
 ## [1.2.16] - 2026-12-15
 
 ### Changed
