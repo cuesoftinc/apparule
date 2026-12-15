@@ -28,7 +28,8 @@ import {
 } from "./landing-clips";
 import {
   LANDING_PICTURES,
-  LANDING_WIDTHS,
+  landingWidths,
+  type LandingPicture,
   PHONE_SCREENS,
   PHONE_THEMES,
   PHONE_WIDTHS,
@@ -169,7 +170,7 @@ describe("scene assets", () => {
 describe("landing pictures", () => {
   it("every picture in the manifest has its variants on disk", () => {
     for (const slug of Object.keys(LANDING_PICTURES))
-      for (const width of LANDING_WIDTHS)
+      for (const width of landingWidths(slug as LandingPicture))
         expect(
           existsSync(join(PUBLIC, `${slug}.w${width}.webp`)),
           `${slug} ${width}`,

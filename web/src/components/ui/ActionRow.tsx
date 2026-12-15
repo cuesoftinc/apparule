@@ -7,7 +7,12 @@
 import { Pressable } from "./Pressable";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import clsx from "clsx";
-import { Heart, MessageCircle, Repeat2, Send } from "@/components/icons";
+import {
+  Heart,
+  MessageCircle,
+  Repeat2,
+  Send,
+} from "@/components/icons/first-load";
 import { HangerIcon } from "@/components/icons/HangerIcon";
 import { formatCount } from "@/lib/format";
 import { useT } from "@/i18n/I18nProvider";

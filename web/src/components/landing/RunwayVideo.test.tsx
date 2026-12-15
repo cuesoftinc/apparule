@@ -3,6 +3,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { formatClock, RunwayVideo } from "./RunwayVideo";
 import { landingAsset } from "@/lib/public-asset";
 
+// The film waits for the page to settle (settled.ts); a test settles it by hand.
+let settle: () => void;
+vi.mock("./settled", () => ({
+  whenSettled: (run: () => void) => {
+    settle = run;
+    return () => {};
+  },
+}));
+
 // jsdom has no media pipeline: a small fake plays, pauses and seeks.
 const clock = new WeakMap<HTMLMediaElement, number>();
 const state = new WeakMap<
@@ -98,7 +107,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function setup() {
+function setup({ settled = true }: { settled?: boolean } = {}) {
   render(
     <div style={{ width: 361 }}>
       <RunwayVideo
@@ -108,6 +117,7 @@ function setup() {
     </div>,
   );
   const video = screen.getByTestId("runway-video") as HTMLVideoElement;
+  if (settled) act(() => settle());
   return {
     video,
     play: screen.getByTestId("runway-play"),
@@ -162,6 +172,16 @@ describe("RunwayVideo", () => {
     inView(false);
     expect(pauseSpy).toHaveBeenCalled();
     expect(play).toHaveAccessibleName("Play Runway Walk");
+  });
+
+  it("fetches nothing and plays nothing before the page has settled, then starts the film in view", () => {
+    const { video } = setup({ settled: false });
+    inView(true);
+    expect(video.getAttribute("src")).toBeNull();
+    expect(playSpy).not.toHaveBeenCalled();
+    act(() => settle());
+    expect(video.getAttribute("src")).not.toBeNull();
+    expect(playSpy).toHaveBeenCalledTimes(1);
   });
 
   it("does not autoplay under Reduce Motion but plays on Play", () => {

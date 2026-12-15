@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- The home page loads faster on a phone (issue #458, Lighthouse mobile performance 90 or more): its first load no longer carries the whole icon set, the pictures far below the first screen and the hero film wait until the page has settled, the hero's feed picture and film poster are smaller files, and its scripts come in fewer chunks. The look is unchanged; the CI gate is now performance 90 with a largest-contentful-paint budget, and `npm run check:first-load` fails the lint if the root layout or the home page imports the whole icon set again.
 - Try On's 3D body and Measure's 3D body now share one lighting setup (light, exposure, shadow, tone mapping) on the app and the web, and a test fails the build if either one lights its own.
 
 ## [1.2.19] - 2026-12-15

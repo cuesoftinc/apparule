@@ -12,6 +12,7 @@ import { OBJECTS } from "./landing-objects";
 import { Reveal } from "./motion/Reveal";
 import { SplitWords } from "./motion/SplitWords";
 import { landingAsset } from "@/lib/public-asset";
+import { useNear } from "./use-near";
 
 // No card and no frame: under 1024 the render fills the stage's width above the text; from 1024 it fills its
 // half of the screen to the edge, top to bottom, with the text on the other half and the section's padding on the text side only.
@@ -34,35 +35,44 @@ const POSTER_THEMES = ["light", "dark"] as const;
 
 /** The scene's own first frame, until its canvas holds one: the same framing as the live canvas, per theme and screen band. */
 function ScenePoster({ scene }: { scene: Scene }) {
+  // below the fold: fetched when the scene is near, not at parse (use-near.ts)
+  const [ref, near] = useNear<HTMLDivElement>();
   return (
-    <div aria-hidden="true" data-scene-poster="" className="absolute inset-0">
-      {POSTER_THEMES.map((theme) => (
-        <div key={theme} data-ln-theme={theme} className="absolute inset-0">
-          <picture>
-            <source
-              media="(min-width: 1024px)"
-              srcSet={landingAsset(
-                `/landing/scenes/${scene.id}-start-${theme}-desktop.avif`,
-              )}
-            />
-            <source
-              media="(min-width: 744px)"
-              srcSet={landingAsset(
-                `/landing/scenes/${scene.id}-start-${theme}-tablet.avif`,
-              )}
-            />
-            <img
-              src={landingAsset(
-                `/landing/scenes/${scene.id}-start-${theme}-phone.avif`,
-              )}
-              alt=""
-              draggable={false}
-              decoding="async"
-              className="block size-full object-cover"
-            />
-          </picture>
-        </div>
-      ))}
+    <div
+      ref={ref}
+      aria-hidden="true"
+      data-scene-poster=""
+      className="absolute inset-0"
+    >
+      {POSTER_THEMES.map((theme) =>
+        near ? (
+          <div key={theme} data-ln-theme={theme} className="absolute inset-0">
+            <picture>
+              <source
+                media="(min-width: 1024px)"
+                srcSet={landingAsset(
+                  `/landing/scenes/${scene.id}-start-${theme}-desktop.avif`,
+                )}
+              />
+              <source
+                media="(min-width: 744px)"
+                srcSet={landingAsset(
+                  `/landing/scenes/${scene.id}-start-${theme}-tablet.avif`,
+                )}
+              />
+              <img
+                src={landingAsset(
+                  `/landing/scenes/${scene.id}-start-${theme}-phone.avif`,
+                )}
+                alt=""
+                draggable={false}
+                decoding="async"
+                className="block size-full object-cover"
+              />
+            </picture>
+          </div>
+        ) : null,
+      )}
     </div>
   );
 }

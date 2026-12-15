@@ -5,7 +5,6 @@
 import type { Metadata } from "next";
 import { LandingPage } from "@/components/landing/LandingPage";
 import { DISCORD_URL } from "@/components/landing/open-source-content";
-import { OpenSourceSections } from "@/components/landing/open-source/OpenSourceSections";
 import { PageViewTracker } from "@/components/home/PageViewTracker";
 import {
   localizedPageMetadata,
@@ -13,6 +12,7 @@ import {
 } from "@/data/localized-seo";
 import { SITE_DESCRIPTION, SITE_TITLE } from "@/data/seo";
 import { isOpenSourceEdition } from "@/lib/edition";
+import { freshImport } from "@/lib/fresh-import";
 import { discordRepo } from "@/models/repositories/discord-repo";
 
 export function generateMetadata({
@@ -23,18 +23,22 @@ export function generateMetadata({
   return localizedPageMetadata("/", SITE_TITLE, SITE_DESCRIPTION, searchParams);
 }
 
+// The open-source sections are loaded only for that edition, so the commercial home page does not import their code
+// (a diagram layout, code snippets, an FAQ).
+async function openSourceSections() {
+  if (!isOpenSourceEdition()) return null;
+  const [{ OpenSourceSections }, discordMembers] = await Promise.all([
+    freshImport(() => import("@/components/landing/open-source")),
+    discordRepo.memberCount(DISCORD_URL),
+  ]);
+  return <OpenSourceSections discordMembers={discordMembers} />;
+}
+
 export default async function HomePage() {
-  const discordMembers = isOpenSourceEdition()
-    ? await discordRepo.memberCount(DISCORD_URL)
-    : null;
   return (
     <>
       <PageViewTracker path="/" />
-      <LandingPage>
-        {isOpenSourceEdition() ? (
-          <OpenSourceSections discordMembers={discordMembers} />
-        ) : null}
-      </LandingPage>
+      <LandingPage>{await openSourceSections()}</LandingPage>
     </>
   );
 }

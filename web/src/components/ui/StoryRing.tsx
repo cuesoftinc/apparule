@@ -6,7 +6,7 @@
 import clsx from "clsx";
 import type { ReactNode } from "react";
 import Image from "next/image";
-import { Plus } from "@/components/icons";
+import { Plus } from "@/components/icons/first-load";
 import { DefaultAvatarArt } from "./DefaultAvatarArt";
 import { useT } from "@/i18n/I18nProvider";
 

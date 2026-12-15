@@ -21,6 +21,20 @@ export const LANDING_PICTURES = {
 
 export type LandingPicture = keyof typeof LANDING_PICTURES;
 export const LANDING_WIDTHS = [480, 960] as const;
+/**
+ * Pictures with a width between the two. The hero's feed picture is the first screen's largest contentful paint, laid out
+ * about 360 px wide: on a 1.75x phone that is 630 device px, where the 960 file is 95 KB and this 640 one is 53 KB.
+ */
+export const LANDING_EXTRA_WIDTHS: Partial<
+  Record<LandingPicture, readonly number[]>
+> = { "feed-ankara-dress": [640] };
+
+/** Every width a picture has a file for, narrowest first. */
+export function landingWidths(picture: LandingPicture): number[] {
+  return [...LANDING_WIDTHS, ...(LANDING_EXTRA_WIDTHS[picture] ?? [])].sort(
+    (a, b) => a - b,
+  );
+}
 
 // Phone screens, each in Light and Dark (the feed from Figma file A; the rest taken from the app itself on an
 // iPhone 17 Pro over the sample world, 13 Dec 2026, mobile/flutter integration_test/landing_screens_test.dart), laid out in the
