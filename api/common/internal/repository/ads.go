@@ -785,7 +785,7 @@ var adCandidatesSQL = `SELECT ` + adCampaignCols + `, a.username, coalesce(d.dis
 		  AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND a.deletion_state = 'active'
 		  AND NOT app_blocked(c.account_id, $1)
 		  AND NOT EXISTS (SELECT 1 FROM ad_hide h WHERE h.account_id = $1 AND h.campaign_id = c.id)
-		  AND (cr.kind <> 'promoted_post' OR EXISTS (SELECT 1 FROM post p WHERE p.id = cr.post_id AND p.hidden_at IS NULL AND p.playback_state = 'ready' AND (p.press_until IS NULL OR p.press_until <= now())))
+		  AND (cr.kind <> 'promoted_post' OR EXISTS (SELECT 1 FROM post p WHERE p.id = cr.post_id AND p.hidden_at IS NULL AND p.playback_state = 'ready' AND (p.press_until IS NULL OR p.press_until <= now())` + publicReplayGate + `))
 		ORDER BY c.created_at LIMIT $3`
 
 func scanAdCandidates(rows pgx.Rows) ([]AdCandidate, error) {

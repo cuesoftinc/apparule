@@ -222,6 +222,16 @@ class StubLive implements LiveRepository {
   Future<void> publishReplay(String id) async {
     calls.add('replay $id');
   }
+
+  @override
+  Future<void> setReplayHidden(String postId, {required bool hidden}) async {
+    calls.add('hidden $postId $hidden');
+  }
+
+  @override
+  Future<void> deleteReplay(String postId) async {
+    calls.add('delete $postId');
+  }
 }
 
 /// An event repository the test drives.

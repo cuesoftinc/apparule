@@ -323,6 +323,7 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		"POST /api/v1/live/{id}/reactions":                        h.LiveReact,
 		"POST /api/v1/live/{id}/slow-mode":                        h.LiveSlowMode,
 		"POST /api/v1/live/{id}/replay":                           h.PublishReplay,
+		"PUT /api/v1/posts/{id}/hidden":                           h.SetReplayHidden,
 		"POST /api/v1/moderation/live/{id}/cut":                   h.CutLive,
 		"GET /api/v1/events":                                      h.Events,
 		"POST /api/v1/events":                                     h.CreateEvent,

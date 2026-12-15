@@ -11,11 +11,14 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 )
 
-const eventCols = `e.id, e.kind, e.title, e.description, cm.object_key, e.starts_at, e.ends_at, e.timezone, e.venue, e.online,
+var eventCols = `e.id, e.kind, e.title, e.description, cm.object_key, e.starts_at, e.ends_at, e.timezone, e.venue, e.online,
 	ha.id, ha.username, ha.display_name, ha.avatar_url, (d.id IS NOT NULL AND d.kind = 'designer'), coalesce(d.verified, false),
 	fw.id, fw.slug, fw.name,
 	e.status, e.going_count, e.interested_count, r.state, r.remind,
-	e.live_stream_id, ls.status, ls.access, e.created_by, e.hidden_by_moderation, (ha.suspended_at IS NOT NULL OR ha.parent_held IS TRUE),
+	e.live_stream_id, ls.status, ls.access,
+	(SELECT p.id::text FROM post p JOIN designer_profile rd ON rd.id = p.designer_id JOIN account a ON a.id = rd.account_id
+		WHERE p.id = ls.replay_post_id AND ` + readableFor("$1") + `),
+	e.created_by, e.hidden_by_moderation, (ha.suspended_at IS NOT NULL OR ha.parent_held IS TRUE),
 	e.guest_list_visible, (r.state IS NOT NULL OR EXISTS (SELECT 1 FROM ticket tk WHERE tk.event_id = e.id AND tk.buyer_id = $1)),
 	EXISTS (SELECT 1 FROM press_kit pk WHERE pk.event_id = e.id AND pk.published)`
 
@@ -41,7 +44,7 @@ var eventListed = eventShown + ` AND (ha.id IS NULL OR` + discoverableFor("$1", 
 func scanEvent(r pgx.Row) (*model.Event, error) {
 	var e model.Event
 	var venue []byte
-	var hostID, hostUser, hostName, fwID, fwSlug, fwName, rsvpState, liveID, liveStatus, liveAccess *string
+	var hostID, hostUser, hostName, fwID, fwSlug, fwName, rsvpState, liveID, liveStatus, liveAccess, replayID *string
 	var hostAvatar *string
 	var hostDesigner, hostVerified bool
 	var remind *bool
@@ -49,7 +52,7 @@ func scanEvent(r pgx.Row) (*model.Event, error) {
 		&hostID, &hostUser, &hostName, &hostAvatar, &hostDesigner, &hostVerified,
 		&fwID, &fwSlug, &fwName,
 		&e.Status, &e.GoingCount, &e.InterestedCount, &rsvpState, &remind,
-		&liveID, &liveStatus, &liveAccess, &e.CreatedBy, &e.Hidden, &e.HostSuspended, &e.GuestListVisible, &e.Holds,
+		&liveID, &liveStatus, &liveAccess, &replayID, &e.CreatedBy, &e.Hidden, &e.HostSuspended, &e.GuestListVisible, &e.Holds,
 		&e.PressKitPublished)
 	if err != nil {
 		return nil, translate(err)
@@ -75,6 +78,7 @@ func scanEvent(r pgx.Row) (*model.Event, error) {
 		if liveAccess != nil {
 			e.Live.Access = *liveAccess
 		}
+		e.Live.ReplayPostID = replayID
 	}
 	e.ShareURL = "/e/" + e.ID
 	e.Lineup = []model.PersonRef{}

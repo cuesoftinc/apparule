@@ -109,6 +109,8 @@ type Reel struct {
 	CreatedAt    time.Time   `json:"created_at"`
 	// TryOnReady is true when the look has a garment to try on (the Try On pill).
 	TryOnReady bool `json:"try_on_ready"`
+	// HostHidden is true while the host has hidden the replay; only the host reads it then.
+	HostHidden bool `json:"host_hidden"`
 
 	// Object keys, signed once the transaction has closed.
 	PosterKey   string `json:"-"`

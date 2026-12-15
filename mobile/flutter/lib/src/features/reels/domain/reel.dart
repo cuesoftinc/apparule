@@ -27,6 +27,8 @@ class Reel {
     this.lookLabel,
     this.audioLabel,
     this.tryOnReady = false,
+    this.isReplay = false,
+    this.hostHidden = false,
     this.fetchedAt,
   });
 
@@ -58,6 +60,10 @@ class Reel {
 
   /// The post's 3D garment is ready, so the Try On pill shows on the Reel.
   final bool tryOnReady;
+
+  /// A live replay, which its host may hide from viewers ([hostHidden]).
+  final bool isReplay;
+  final bool hostHidden;
 
   /// When [videoAsset] was read from the server: a signed playlist URL
   /// expires, so a player opened long after reads the Reel again first.
@@ -102,6 +108,8 @@ class Reel {
     lookLabel: lookLabel,
     audioLabel: audioLabel,
     tryOnReady: tryOnReady,
+    isReplay: isReplay,
+    hostHidden: hostHidden,
     fetchedAt: fetchedAt ?? this.fetchedAt,
   );
 }

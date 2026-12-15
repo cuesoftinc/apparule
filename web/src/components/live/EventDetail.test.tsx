@@ -190,6 +190,22 @@ describe("EventDetail", () => {
     expect(screen.queryByRole("button", { name: "Going" })).toBeNull();
   });
 
+  it("Ended: Watch Replay opens the replay itself when the event has one", () => {
+    setup(
+      ready(
+        event({
+          starts_at: BEFORE,
+          ends_at: "2000-01-01T03:00:00Z",
+          live: { stream_id: "s1", status: "ended", replay_post_id: "rp1" },
+        }),
+      ),
+    );
+    expect(screen.getByRole("link", { name: "Watch Replay" })).toHaveAttribute(
+      "href",
+      "/p/rp1",
+    );
+  });
+
   it("Ended: Watch Replay, who went, and no answer chips", () => {
     setup(ready(event({ starts_at: BEFORE, ends_at: "2000-01-01T03:00:00Z" })));
     expect(screen.getByRole("link", { name: "Watch Replay" })).toHaveAttribute(

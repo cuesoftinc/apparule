@@ -41,6 +41,7 @@ import 'package:apparule/src/features/feed/data/post_repository.dart';
 import 'package:apparule/src/features/feed/presentation/not_interested.dart';
 import 'package:apparule/src/features/feed/presentation/send_to_sheet.dart';
 import 'package:apparule/src/features/feed/presentation/social_sheets.dart';
+import 'package:apparule/src/features/live_events/data/live_repository.dart';
 import 'package:apparule/src/features/measurements/presentation/create_chooser.dart';
 import 'package:apparule/src/features/messaging/domain/conversation.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
@@ -356,6 +357,13 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
                 label: l10n.reelsShare,
                 onPressed: () => Navigator.of(sheet).pop(_OwnReelOption.share),
               ),
+              if (reel.isReplay)
+                MenuItem(
+                  icon: reel.hostHidden ? AppIcons.eye : AppIcons.eyeOff,
+                  label: reel.hostHidden ? l10n.replayShow : l10n.replayHide,
+                  onPressed: () =>
+                      Navigator.of(sheet).pop(_OwnReelOption.toggleHidden),
+                ),
               MenuItem(
                 icon: AppIcons.trash,
                 label: l10n.reelDeleteAction,
@@ -372,6 +380,8 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
           await showBoostSheet(context, postId: reel.id);
         case _OwnReelOption.share:
           await _share(reel, context);
+        case _OwnReelOption.toggleHidden:
+          await _setReplayHidden(reel, hidden: !reel.hostHidden);
         case _OwnReelOption.delete:
           await _delete(reel);
         case null:
@@ -412,6 +422,37 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
       blockUsername: reel.designer,
       blockName: reel.displayName,
     );
+  }
+
+  /// Hide Replay or Show Replay: the host's own replay leaves viewers' reads or
+  /// returns; the Reel is read back so the menu names the next choice.
+  Future<void> _setReplayHidden(Reel reel, {required bool hidden}) async {
+    final l10n = context.l10n;
+    try {
+      await ref
+          .read(liveRepositoryProvider)
+          .setReplayHidden(reel.id, hidden: hidden);
+    } on Object {
+      if (mounted) {
+        showTopToast(
+          context,
+          message: l10n.replayChangeFailed,
+          kind: ToastKind.error,
+        );
+      }
+      return;
+    }
+    if (!mounted) return;
+    showTopToast(
+      context,
+      message: hidden ? l10n.replayHiddenToast : l10n.replayShownToast,
+      kind: ToastKind.success,
+    );
+    try {
+      await _apply((r) => r.reel(reel.id));
+    } on Object {
+      return;
+    }
   }
 
   /// Delete Reel, once the author confirmed: the Reel leaves the player, the
@@ -1128,4 +1169,4 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
 }
 
 /// What an own Reel's ⋯ offers.
-enum _OwnReelOption { boost, share, delete }
+enum _OwnReelOption { boost, share, toggleHidden, delete }

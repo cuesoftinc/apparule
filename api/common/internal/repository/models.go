@@ -22,7 +22,7 @@ const modelCols = `a.id, a.username, coalesce(d.display_name, a.display_name), a
 	m.headline, m.bio, m.height_cm, m.sizes, m.city, m.bookable, m.rate_note, m.updated_at, coalesce(a.age_band, ''), (a.suspended_at IS NOT NULL OR a.parent_held IS TRUE),
 	(SELECT count(*) FROM model_portfolio_item i WHERE i.account_id = m.account_id AND i.kind = 'walk'),
 	(SELECT count(*) FROM model_portfolio_item i WHERE i.account_id = m.account_id AND i.kind = 'shoot'),
-	(SELECT count(*) FROM post_tag t JOIN post p ON p.id = t.post_id WHERE t.account_id = m.account_id AND t.model AND p.hidden_at IS NULL AND p.playback_state = 'ready')`
+	(SELECT count(*) FROM post_tag t JOIN post p ON p.id = t.post_id WHERE t.account_id = m.account_id AND t.model AND p.hidden_at IS NULL AND p.playback_state = 'ready' AND p.kind <> 'replay')`
 
 const modelFrom = ` FROM model_profile m JOIN account a ON a.id = m.account_id LEFT JOIN designer_profile d ON d.account_id = a.id
 	JOIN account_role r ON r.account_id = m.account_id AND r.role = 'model'`

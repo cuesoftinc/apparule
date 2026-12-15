@@ -186,6 +186,19 @@ class LiveRepositoryApi implements LiveRepository {
   @override
   Future<void> publishReplay(String id) =>
       mapApiErrors(() => _dio.post<void>('/api/v1/live/$id/replay'));
+
+  @override
+  Future<void> setReplayHidden(String postId, {required bool hidden}) =>
+      mapApiErrors(
+        () => _dio.put<void>(
+          '/api/v1/posts/$postId/hidden',
+          data: <String, dynamic>{'hidden': hidden},
+        ),
+      );
+
+  @override
+  Future<void> deleteReplay(String postId) =>
+      mapApiErrors(() => _dio.delete<void>('/api/v1/posts/$postId'));
 }
 
 /// The real event calls over `/api/v1` (api.md §2.9): the events list, one

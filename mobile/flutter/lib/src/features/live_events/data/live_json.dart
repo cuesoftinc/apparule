@@ -118,6 +118,7 @@ Event eventFromJson(Map<String, dynamic> json) {
     hostFollowed: json['host_followed'] as bool? ?? false,
     isHost: json['is_host'] as bool? ?? false,
     liveId: mapOf(json['live'])['stream_id'] as String?,
+    replayPostId: mapOf(json['live'])['replay_post_id'] as String?,
     liveAccess: switch (mapOf(json['live'])['access']) {
       'ticketed' => LiveAccess.ticketed,
       'free' => LiveAccess.free,
@@ -313,6 +314,7 @@ LiveSummary liveSummaryFromJson(Map<String, dynamic> json) {
       _ => ReplayState.none,
     },
     replayPostId: replay['post_id'] as String?,
+    replayHidden: replay['hidden'] as bool? ?? false,
     cut: json['status'] == 'cut',
   );
 }

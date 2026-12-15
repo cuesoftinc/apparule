@@ -2,6 +2,7 @@
 import { actorUsername, handle, jsonResponse, noContent } from "@/mocks/http";
 import { getStore } from "@/mocks/store";
 import { getReelsStore, isReelId } from "@/mocks/reels-store";
+import { getLiveStore } from "@/mocks/live-store";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -29,6 +30,11 @@ export async function PATCH(request: Request, { params }: Params) {
 export async function DELETE(request: Request, { params }: Params) {
   return handle(async () => {
     const { id } = await params;
+    // A live replay is the host's recording made watchable; deleting it keeps the recording.
+    if (getLiveStore().isReplayPost(id)) {
+      getLiveStore().deleteReplay(actorUsername(request), id);
+      return noContent();
+    }
     getStore().deletePost(id, actorUsername(request));
     return noContent();
   });

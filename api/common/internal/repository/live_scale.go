@@ -76,15 +76,24 @@ func EventTierCount(ctx context.Context, tx pgx.Tx, eventID string) (int, error)
 
 // ticketedReplayGate hides a ticketed show's replay from everyone but its
 // author, the event's host and ticket holders. $1 is the viewer.
-const ticketedReplayGate = ` AND (p.kind <> 'replay' OR NOT EXISTS (
-		SELECT 1 FROM live_stream ls WHERE ls.replay_post_id = p.id AND ls.access = 'ticketed'
-			AND ls.event_id IS NOT NULL AND a.id IS DISTINCT FROM $1::uuid
-			AND NOT EXISTS (SELECT 1 FROM ticket t WHERE t.event_id = ls.event_id AND t.buyer_id = $1::uuid)
-			AND NOT EXISTS (SELECT 1 FROM event e WHERE e.id = ls.event_id AND (e.created_by = $1::uuid OR e.organiser_id = $1::uuid OR
-				e.host_id IN (SELECT dp.id FROM designer_profile dp WHERE dp.account_id = $1::uuid)))))`
+var ticketedReplayGate = ` AND ` + replayAccess("$1")
 
-// PublicReplayGate keeps a ticketed show's replay off public permalinks.
-const publicReplayGate = ` AND NOT EXISTS (SELECT 1 FROM live_stream ls WHERE ls.replay_post_id = p.id AND ls.access = 'ticketed')`
+// replayAccess is the one rule for who may read a replay, for the viewer given as the SQL of their
+// account id: a replay its host hid shows to the host alone, and a ticketed show's replay to
+// the host, the event's organisers and ticket holders; a ticketed stream with no event has no
+// holders, so its replay is the host's alone. Posts of other kinds pass.
+func replayAccess(viewer string) string {
+	v := viewer + `::uuid`
+	return `(p.kind <> 'replay' OR ((p.host_hidden_at IS NULL OR a.id IS NOT DISTINCT FROM ` + v + `) AND NOT EXISTS (
+		SELECT 1 FROM live_stream ls WHERE ls.replay_post_id = p.id AND ls.access = 'ticketed'
+			AND a.id IS DISTINCT FROM ` + v + `
+			AND NOT EXISTS (SELECT 1 FROM ticket t WHERE t.event_id = ls.event_id AND t.buyer_id = ` + v + `)
+			AND NOT EXISTS (SELECT 1 FROM event e WHERE e.id = ls.event_id AND (e.created_by = ` + v + ` OR e.organiser_id = ` + v + ` OR
+				e.host_id IN (SELECT dp.id FROM designer_profile dp WHERE dp.account_id = ` + v + `))))))`
+}
+
+// PublicReplayGate keeps a ticketed show's replay and a hidden one off public permalinks.
+const publicReplayGate = ` AND (p.host_hidden_at IS NULL) AND NOT EXISTS (SELECT 1 FROM live_stream ls WHERE ls.replay_post_id = p.id AND ls.access = 'ticketed')`
 
 // EnsureCreatorProfile gives an account the profile its posts are authored
 // under; an organiser's reels are posted under their account this way.
@@ -129,7 +138,7 @@ func LiveLooksOf(ctx context.Context, tx pgx.Tx, streamID string) ([]model.LiveL
 		FROM live_look ll JOIN live_stream l ON l.id = ll.stream_id JOIN post p ON p.id = ll.post_id
 			JOIN designer_profile dp ON dp.id = p.designer_id JOIN account a ON a.id = dp.account_id
 			LEFT JOIN LATERAL (SELECT object_key FROM post_media WHERE post_id = p.id ORDER BY position LIMIT 1) pm ON true
-		WHERE ll.stream_id = $1 AND p.hidden_at IS NULL AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE ORDER BY ll.position`, streamID)
+		WHERE ll.stream_id = $1 AND p.hidden_at IS NULL AND p.kind <> 'replay' AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE ORDER BY ll.position`, streamID)
 	if err != nil {
 		return nil, err
 	}

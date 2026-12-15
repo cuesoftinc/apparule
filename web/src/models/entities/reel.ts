@@ -71,6 +71,8 @@ export interface Reel {
   look_title?: string;
   /** The look has a garment to try on. */
   try_on_ready?: boolean;
+  /** A replay its host hid; only the host reads it then. */
+  host_hidden?: boolean;
   created_at: string;
 }
 

@@ -381,7 +381,15 @@ export function useReels(tab: ReelsTab, options: UseReelsOptions = {}) {
     [patch],
   );
 
+  /** A deleted replay leaves the list; the next reel takes its place. */
+  const drop = useCallback((id: string) => {
+    setList((s) => ({ ...s, reels: s.reels.filter((r) => r.id !== id) }));
+    setLead((l) => (l?.reel?.id === id ? null : l));
+  }, []);
+
   return {
+    patch,
+    drop,
     reels: list.reels,
     current: list.reels[index] ?? null,
     index,
