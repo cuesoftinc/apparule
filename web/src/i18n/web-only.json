@@ -17001,5 +17001,26 @@
     "pt": "Não foi possível alterar o pedido — tente novamente.",
     "sw": "Imeshindwa kubadilisha ombi — jaribu tena.",
     "ar": "تعذّر تغيير الطلب — حاول مرة أخرى."
+  },
+  "webConsentGrantedBare": {
+    "en": "The shop can keep and use the measurements you agreed to. You can withdraw your consent here at any time; everything held for you is then deleted.",
+    "fr": "La boutique peut conserver et utiliser les mesures que vous avez acceptées. Vous pouvez retirer votre consentement ici à tout moment ; tout ce qui est conservé à votre sujet est alors supprimé.",
+    "pt": "A loja pode guardar e usar as medidas que você aceitou. Você pode retirar o consentimento aqui a qualquer momento; tudo o que é guardado sobre você é então apagado.",
+    "sw": "Duka linaweza kuhifadhi na kutumia vipimo ulivyokubali. Unaweza kuondoa idhini yako hapa wakati wowote; kila kitu kilichohifadhiwa kukuhusu kitafutwa.",
+    "ar": "يمكن للمتجر الاحتفاظ بالقياسات التي وافقت عليها واستخدامها. يمكنك سحب موافقتك هنا في أي وقت، وعندها يُحذف كل ما يُحتفظ به عنك."
+  },
+  "webConsentWithdrawnBare": {
+    "en": "The shop deleted every measurement, photo and copy held for you and has been told.",
+    "fr": "La boutique a supprimé toutes les mesures, photos et copies conservées à votre sujet et en a été informée.",
+    "pt": "A loja apagou todas as medidas, fotos e cópias guardadas sobre você e foi avisada.",
+    "sw": "Duka limefuta kila kipimo, picha na nakala iliyohifadhiwa kukuhusu na limearifiwa.",
+    "ar": "حذف المتجر كل قياس وصورة ونسخة محفوظة عنك وتم إبلاغه."
+  },
+  "webConsentExpiredBare": {
+    "en": "Ask the shop to send you a new one.",
+    "fr": "Demandez à la boutique de vous en envoyer un nouveau.",
+    "pt": "Peça à loja que envie um novo.",
+    "sw": "Liombe duka likutumie jipya.",
+    "ar": "اطلب من المتجر إرسال رابط جديد."
   }
 }

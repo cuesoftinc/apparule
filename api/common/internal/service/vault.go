@@ -911,6 +911,10 @@ func (s *Services) OnCaptureMeasured(ctx context.Context, raw json.RawMessage) e
 			return err
 		}
 		if _, err := s.requireClientConsent(ctx, tx, peek.CustomerID); err != nil {
+			var refused *Error
+			if !errors.As(err, &refused) || refused.Code != "client_consent_required" {
+				return err
+			}
 			consentGone = true
 		}
 		row, err := repository.LockSession(ctx, tx, msg.SessionID)
@@ -919,6 +923,12 @@ func (s *Services) OnCaptureMeasured(ctx context.Context, raw json.RawMessage) e
 		}
 		if err != nil {
 			return err
+		}
+		// pipeline_busy is the sweep's verdict that the result was late, not that the fit failed: a result that lands after it
+		// still reaches the session, which the phone reads again when the person continues.
+		late := row.Status == "failed" && row.ErrorCode != nil && *row.ErrorCode == "pipeline_busy"
+		if (row.Status != "processing" && !late) || row.Attempt != msg.Attempt {
+			return nil // a stale result for an older attempt, or a redelivery
 		}
 		if consentGone {
 			// The client is waiting on, or withdrew, their consent: the result is dropped, with the photos, not kept.
@@ -930,12 +940,6 @@ func (s *Services) OnCaptureMeasured(ctx context.Context, raw json.RawMessage) e
 				droppedKeys = append(droppedKeys, a.Key)
 			}
 			return repository.DeleteSession(ctx, tx, row.ID)
-		}
-		// pipeline_busy is the sweep's verdict that the result was late, not that the fit failed: a result that lands after it
-		// still reaches the session, which the phone reads again when the person continues.
-		late := row.Status == "failed" && row.ErrorCode != nil && *row.ErrorCode == "pipeline_busy"
-		if (row.Status != "processing" && !late) || row.Attempt != msg.Attempt {
-			return nil // a stale result for an older attempt, or a redelivery
 		}
 		for pose, verdict := range msg.Poses {
 			if err := repository.SetAssetVerdict(ctx, tx, row.ID, pose, verdict == "accepted"); err != nil {

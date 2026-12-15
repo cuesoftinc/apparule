@@ -5658,5 +5658,8 @@
   "webConsentTextChanged": "O texto mudou enquanto lias. Recarrega a página e lê de novo.",
   "webConsentSend": "Enviar o pedido",
   "webConsentSendFailed": "Não foi possível enviar o pedido — tenta novamente.",
-  "webConsentChangeFailed": "Não foi possível alterar o pedido — tente novamente."
+  "webConsentChangeFailed": "Não foi possível alterar o pedido — tente novamente.",
+  "webConsentGrantedBare": "A loja pode guardar e usar as medidas que você aceitou. Você pode retirar o consentimento aqui a qualquer momento; tudo o que é guardado sobre você é então apagado.",
+  "webConsentWithdrawnBare": "A loja apagou todas as medidas, fotos e cópias guardadas sobre você e foi avisada.",
+  "webConsentExpiredBare": "Peça à loja que envie um novo."
 }

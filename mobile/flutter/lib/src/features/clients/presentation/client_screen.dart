@@ -727,7 +727,7 @@ class _ConsentCard extends StatelessWidget {
           spacing: AppSpaceTokens.s12,
           children: <Widget>[
             Text(line, style: type.body.copyWith(color: colors.textSecondary)),
-            if (client.awaitsConsent && state != ConsentState.pending)
+            if (state == ConsentState.pending)
               Text(
                 l10n.clientConsentRequired(name),
                 style: type.caption.copyWith(color: colors.textSecondary),

@@ -126,8 +126,26 @@ func consentMeasures(raw []byte) []string {
 	return out
 }
 
-func clientConsentModel(r *repository.ClientConsentRow, now time.Time) *model.ClientConsent {
-	c := &model.ClientConsent{State: consentRowState(r, now), Channel: r.Channel, Measures: consentMeasures(r.Measures),
+// contactCurrent reports whether an ask went to the contact the client entry holds now. An agreement counts only
+// while it does: after the designer changes the contact it is superseded, kept for history, and the designer needs a
+// new agreement from the new contact.
+func (s *Services) contactCurrent(r *repository.ClientConsentRow) bool {
+	_, to, err := copyRecipient(r.ClientContact, r.Channel)
+	return err == nil && s.consentHash(to) == r.RecipientHash
+}
+
+// consentState is the state the designer and the gate read: consentRowState, except that an agreement given to a
+// contact that has since been replaced reads expired, so asking again is offered and measuring waits for it.
+func (s *Services) consentState(r *repository.ClientConsentRow, now time.Time) string {
+	state := consentRowState(r, now)
+	if state == "granted" && !s.contactCurrent(r) {
+		return "expired"
+	}
+	return state
+}
+
+func (s *Services) clientConsentModel(r *repository.ClientConsentRow, now time.Time) *model.ClientConsent {
+	c := &model.ClientConsent{State: s.consentState(r, now), Channel: r.Channel, Measures: consentMeasures(r.Measures),
 		TextVersion: r.TextVersion, AnsweredBy: r.AnsweredBy, RequestedAt: r.CreatedAt, ExpiresAt: r.ExpiresAt, DecidedAt: r.DecidedAt, WithdrawnAt: r.RevokedAt}
 	return c
 }
@@ -143,7 +161,7 @@ func (s *Services) attachConsents(ctx context.Context, tx pgx.Tx, ids []string, 
 	}
 	now := s.Now()
 	for id, r := range latest {
-		set(id, clientConsentModel(r, now))
+		set(id, s.clientConsentModel(r, now))
 	}
 	return nil
 }
@@ -158,7 +176,7 @@ func (s *Services) clientConsentState(ctx context.Context, tx pgx.Tx, customerID
 		return "", err
 	}
 	if r := latest[customerID]; r != nil {
-		return consentRowState(r, s.Now()), nil
+		return s.consentState(r, s.Now()), nil
 	}
 	return "", nil
 }
@@ -303,7 +321,7 @@ func (s *Services) AskClientConsent(ctx context.Context, p *Principal, clientID 
 		}
 		job = &consentJob{customer: clientID, hash: hash, kind: kind, to: to, designer: display, measures: measures,
 			expires: now.Add(clientConsentTTL).Truncate(time.Second)}
-		job.id, err = repository.InsertClientConsent(ctx, tx, clientID, p.AccountID, kind, hash, raw, now, job.expires)
+		job.id, err = repository.InsertClientConsent(ctx, tx, clientID, p.AccountID, p.WorkspaceID, kind, hash, raw, now, job.expires)
 		return err
 	})
 	if err != nil {
@@ -353,15 +371,15 @@ func (s *Services) checkConsentLimits(ctx context.Context, tx pgx.Tx, p *Princip
 	}); err != nil {
 		return err
 	}
-	if r := latest[clientID]; r != nil && consentRowState(r, now) == "granted" && r.RecipientHash == hash {
+	if r := latest[clientID]; r != nil && s.consentState(r, now) == "granted" {
 		return conflict("consent_already_granted", "This client already agreed")
 	}
 	var ended, last *time.Time
 	if err := repository.Bypass(ctx, tx, func() (err error) {
-		if ended, err = repository.LastClientConsentEndAt(ctx, tx, clientID, p.AccountID, hash); err != nil {
+		if ended, err = repository.LastClientConsentEndAt(ctx, tx, clientID, p.WorkspaceID, hash); err != nil {
 			return err
 		}
-		last, err = repository.LastClientConsentAt(ctx, tx, clientID, p.AccountID, hash)
+		last, err = repository.LastClientConsentAt(ctx, tx, clientID, p.WorkspaceID, hash)
 		return err
 	}); err != nil {
 		return err
@@ -472,17 +490,20 @@ func (s *Services) lockClientConsentLink(ctx context.Context, tx pgx.Tx, token s
 	if !row.ExpiresAt.Equal(expires) || row.SentAt == nil {
 		return nil, ErrNotFound
 	}
-	// A link sent to a contact the designer has since replaced shows nothing of the client and answers nothing, an
-	// agreement's withdrawal included: whoever holds the old address or number may not be the client any more, and
-	// withdrawing is the designer's step to take on the new contact (a new link there, which the client can withdraw).
-	if _, to, err := copyRecipient(row.ClientContact, row.Channel); err != nil || s.consentHash(to) != row.RecipientHash {
-		return nil, ErrNotFound
-	}
 	return row, nil
 }
 
-func clientConsentView(r *repository.ClientConsentRow, now time.Time) *ClientConsentView {
+// clientConsentView is what the link's page shows. A link to a contact the designer has since replaced shows nothing of
+// the client or the designer: an agreement still in the record reads granted, so the page offers Withdraw and nothing
+// else, and any other state reads expired.
+func (s *Services) clientConsentView(r *repository.ClientConsentRow, now time.Time) *ClientConsentView {
 	state := consentRowState(r, now)
+	if !s.contactCurrent(r) {
+		if state != "granted" && state != "withdrawn" {
+			state = "expired"
+		}
+		return &ClientConsentView{State: state, Measures: []string{}, Purposes: []string{}, TextVersion: ClientConsentTextVersion, ExpiresAt: r.ExpiresAt, DecidedAt: r.DecidedAt}
+	}
 	v := &ClientConsentView{State: state, ClientName: r.ClientName, Designer: ClientCopyDesigner{Username: r.DesignerUser, DisplayName: r.DesignerName},
 		Measures: []string{}, Purposes: []string{}, TextVersion: ClientConsentTextVersion, ExpiresAt: r.ExpiresAt, DecidedAt: r.DecidedAt, AnsweredBy: r.AnsweredBy}
 	if state == "pending" || state == "granted" {
@@ -503,7 +524,7 @@ func (s *Services) OpenClientConsent(ctx context.Context, token string) (*Client
 			return err
 		}
 		now := s.Now()
-		out = clientConsentView(row, now)
+		out = s.clientConsentView(row, now)
 		if out.State == "open" {
 			return repository.MarkClientConsentOpened(ctx, tx, row.ID, now)
 		}
@@ -530,6 +551,11 @@ func (s *Services) DecideClientConsent(ctx context.Context, in ClientConsentDeci
 		}
 		now := s.Now()
 		state := consentRowState(row, now)
+		// Withdrawing works on any agreement, whatever the contact is now: the designer cannot switch it off by editing the
+		// contact. Nothing else is taken from a link to a replaced contact.
+		if in.Decision != "withdraw" && !s.contactCurrent(row) {
+			return ErrNotFound
+		}
 		if in.Decision == "withdraw" {
 			if state != "granted" {
 				e := conflict("consent_not_granted", "Only an agreement given from this link can be withdrawn")
@@ -544,7 +570,7 @@ func (s *Services) DecideClientConsent(ctx context.Context, in ClientConsentDeci
 				return err
 			}
 			slog.InfoContext(ctx, "client consent recorded", "step", "client_consent", "request_id", row.ID, "decision", "withdrawn")
-			out = clientConsentView(row, now)
+			out = s.clientConsentView(row, now)
 			return s.tellDesigner(ctx, tx, row, "n.client_consent_withdrawn")
 		}
 		switch state {
@@ -575,7 +601,7 @@ func (s *Services) DecideClientConsent(ctx context.Context, in ClientConsentDeci
 			}
 		}
 		slog.InfoContext(ctx, "client consent recorded", "step", "client_consent", "request_id", row.ID, "decision", decision, "age_band", in.AgeBand, "answered_by", in.AnsweredBy)
-		out = clientConsentView(row, now)
+		out = s.clientConsentView(row, now)
 		return s.tellDesigner(ctx, tx, row, note)
 	})
 	if err != nil {

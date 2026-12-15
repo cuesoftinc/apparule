@@ -14,6 +14,8 @@ CREATE TABLE client_consent (
   -- entry opens no link.
   customer_id          uuid REFERENCES customer (id) ON DELETE SET NULL,
   designer_account_id  uuid NOT NULL REFERENCES account (id) ON DELETE CASCADE,
+  -- The designer's workspace, so the gap and the cooling-off hold for every member who asks.
+  workspace_id         uuid NOT NULL REFERENCES workspace (id) ON DELETE CASCADE,
   channel              text NOT NULL CHECK (channel IN ('email', 'sms')),
   recipient_hash       text NOT NULL,
   -- The measure names the page listed, as the designer asked for them.
@@ -41,7 +43,7 @@ CREATE TABLE client_consent (
 CREATE INDEX client_consent_customer ON client_consent (customer_id, created_at DESC);
 CREATE INDEX client_consent_designer ON client_consent (designer_account_id, created_at DESC);
 CREATE INDEX client_consent_recipient ON client_consent (recipient_hash, created_at DESC);
-CREATE INDEX client_consent_designer_recipient ON client_consent (designer_account_id, recipient_hash, created_at DESC);
+CREATE INDEX client_consent_workspace_recipient ON client_consent (workspace_id, recipient_hash, created_at DESC);
 
 ALTER TABLE client_consent ENABLE ROW LEVEL SECURITY;
 ALTER TABLE client_consent FORCE ROW LEVEL SECURITY;

@@ -5658,5 +5658,8 @@
   "webConsentTextChanged": "The text changed while you were reading. Reload the page and read it again.",
   "webConsentSend": "Send the Request",
   "webConsentSendFailed": "Couldn’t send the request — try again.",
-  "webConsentChangeFailed": "Couldn’t change the request — try again."
+  "webConsentChangeFailed": "Couldn’t change the request — try again.",
+  "webConsentGrantedBare": "The shop can keep and use the measurements you agreed to. You can withdraw your consent here at any time; everything held for you is then deleted.",
+  "webConsentWithdrawnBare": "The shop deleted every measurement, photo and copy held for you and has been told.",
+  "webConsentExpiredBare": "Ask the shop to send you a new one."
 }

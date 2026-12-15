@@ -73,10 +73,10 @@ func LockClientConsentRecipient(ctx context.Context, tx pgx.Tx, recipientHash st
 
 // InsertClientConsent records an ask before it is sent; it counts toward the limits at once and is removed if the
 // message cannot be sent.
-func InsertClientConsent(ctx context.Context, tx pgx.Tx, customerID, designerID, channel, recipientHash string, measures []byte, now, expires time.Time) (string, error) {
+func InsertClientConsent(ctx context.Context, tx pgx.Tx, customerID, designerID, workspaceID, channel, recipientHash string, measures []byte, now, expires time.Time) (string, error) {
 	var id string
-	err := tx.QueryRow(ctx, `INSERT INTO client_consent (customer_id, designer_account_id, channel, recipient_hash, measures, created_at, expires_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`, customerID, designerID, channel, recipientHash, measures, now, expires).Scan(&id)
+	err := tx.QueryRow(ctx, `INSERT INTO client_consent (customer_id, designer_account_id, workspace_id, channel, recipient_hash, measures, created_at, expires_at)
+		VALUES ($1, $2, $8, $3, $4, $5, $6, $7) RETURNING id`, customerID, designerID, channel, recipientHash, measures, now, expires, workspaceID).Scan(&id)
 	return id, translate(err)
 }
 
@@ -84,13 +84,16 @@ func InsertClientConsent(ctx context.Context, tx pgx.Tx, customerID, designerID,
 // the client entry as replaced, so only the newest sent link decides. An ask closed before its message was accepted
 // is never marked (ErrNotFound).
 func MarkClientConsentSent(ctx context.Context, tx pgx.Tx, id string, at time.Time) error {
-	var customerID string
+	var customerID *string
 	if err := tx.QueryRow(ctx, `UPDATE client_consent SET sent_at = $2 WHERE id = $1 AND sent_at IS NULL AND decided_at IS NULL RETURNING customer_id`,
 		id, at).Scan(&customerID); err != nil {
 		return translate(err)
 	}
+	if customerID == nil {
+		return nil // the entry was deleted while the message was on its way: nothing left to replace
+	}
 	_, err := tx.Exec(ctx, `UPDATE client_consent SET decision = 'replaced', decided_at = $3
-		WHERE customer_id = $1 AND id <> $2 AND decided_at IS NULL AND sent_at IS NOT NULL`, customerID, id, at)
+		WHERE customer_id = $1 AND id <> $2 AND decided_at IS NULL AND sent_at IS NOT NULL`, *customerID, id, at)
 	return err
 }
 
@@ -167,21 +170,21 @@ func LatestClientConsents(ctx context.Context, tx pgx.Tx, customerIDs []string) 
 }
 
 // LastClientConsentAt is when the newest ask for a client entry was made, nil when none was.
-// It reads the entry's asks and the designer's asks to the same recipient, which outlive a deleted entry.
-func LastClientConsentAt(ctx context.Context, tx pgx.Tx, customerID, designerID, recipientHash string) (*time.Time, error) {
+// It reads the entry's asks and the workspace's asks to the same recipient, which outlive a deleted entry.
+func LastClientConsentAt(ctx context.Context, tx pgx.Tx, customerID, workspaceID, recipientHash string) (*time.Time, error) {
 	var at *time.Time
-	err := tx.QueryRow(ctx, `SELECT max(created_at) FROM client_consent WHERE customer_id = $1 OR (designer_account_id = $2 AND recipient_hash = $3)`,
-		customerID, designerID, recipientHash).Scan(&at)
+	err := tx.QueryRow(ctx, `SELECT max(created_at) FROM client_consent WHERE customer_id = $1 OR (workspace_id = $2 AND recipient_hash = $3)`,
+		customerID, workspaceID, recipientHash).Scan(&at)
 	return at, err
 }
 
 // LastClientConsentEndAt is when the customer last declined or withdrew, nil when never.
-// Like LastClientConsentAt it also reads the designer's asks to the same recipient.
-func LastClientConsentEndAt(ctx context.Context, tx pgx.Tx, customerID, designerID, recipientHash string) (*time.Time, error) {
+// Like LastClientConsentAt it also reads the workspace's asks to the same recipient.
+func LastClientConsentEndAt(ctx context.Context, tx pgx.Tx, customerID, workspaceID, recipientHash string) (*time.Time, error) {
 	var at *time.Time
 	err := tx.QueryRow(ctx, `SELECT max(CASE WHEN decision = 'declined' THEN decided_at ELSE revoked_at END) FROM client_consent
-		WHERE (customer_id = $1 OR (designer_account_id = $2 AND recipient_hash = $3)) AND (decision = 'declined' OR revoked_at IS NOT NULL)`,
-		customerID, designerID, recipientHash).Scan(&at)
+		WHERE (customer_id = $1 OR (workspace_id = $2 AND recipient_hash = $3)) AND (decision = 'declined' OR revoked_at IS NOT NULL)`,
+		customerID, workspaceID, recipientHash).Scan(&at)
 	return at, err
 }
 

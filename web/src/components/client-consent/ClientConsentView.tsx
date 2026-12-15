@@ -150,7 +150,11 @@ function LinkBody({
         tone="neutral"
         icon={Clock}
         title={t("This link is no longer active")}
-        line={t("Ask {designer} to send you a new one.", { designer })}
+        line={
+          designer
+            ? t("Ask {designer} to send you a new one.", { designer })
+            : t("Ask the shop to send you a new one.")
+        }
       />
     );
   }
@@ -177,10 +181,16 @@ function LinkBody({
         tone="success"
         icon={CircleCheck}
         title={t("You withdrew your consent")}
-        line={t(
-          "{designer} deleted every measurement, photo and copy held for you and has been told.",
-          { designer },
-        )}
+        line={
+          designer
+            ? t(
+                "{designer} deleted every measurement, photo and copy held for you and has been told.",
+                { designer },
+              )
+            : t(
+                "The shop deleted every measurement, photo and copy held for you and has been told.",
+              )
+        }
       />
     );
   }
@@ -193,10 +203,16 @@ function LinkBody({
           tone="success"
           icon={CircleCheck}
           title={t("You agreed")}
-          line={t(
-            "{designer} can keep and use the measurements listed. You can withdraw your consent here at any time; everything held for you is then deleted.",
-            { designer },
-          )}
+          line={
+            designer
+              ? t(
+                  "{designer} can keep and use the measurements listed. You can withdraw your consent here at any time; everything held for you is then deleted.",
+                  { designer },
+                )
+              : t(
+                  "The shop can keep and use the measurements you agreed to. You can withdraw your consent here at any time; everything held for you is then deleted.",
+                )
+          }
         />
         <Measures link={link} />
         {error ? <Banner tone="error">{error}</Banner> : null}

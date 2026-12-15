@@ -3,6 +3,7 @@ package service_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -162,8 +163,8 @@ func TestClientConsentLinkSecurity(t *testing.T) {
 	var unsent string
 	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
 		var newID string
-		if err := tx.QueryRow(ctx, `INSERT INTO client_consent (customer_id, designer_account_id, channel, recipient_hash, measures, created_at, expires_at)
-			VALUES ($1, $2, 'email', 'x', '["bust"]', $3, $4) RETURNING id::text`, id, ada.AccountID, e.clock.now(), expires).Scan(&newID); err != nil {
+		if err := tx.QueryRow(ctx, `INSERT INTO client_consent (customer_id, designer_account_id, workspace_id, channel, recipient_hash, measures, created_at, expires_at)
+			VALUES ($1, $2, $5, 'email', 'x', '["bust"]', $3, $4) RETURNING id::text`, id, ada.AccountID, e.clock.now(), expires, ada.WorkspaceID).Scan(&newID); err != nil {
 			return err
 		}
 		var err error
@@ -637,9 +638,10 @@ func TestClientConsentDropsACaptureResultOnceConsentIsGone(t *testing.T) {
 	}
 }
 
-// A link sent to a contact the designer has since replaced shows nothing and answers nothing, withdrawal included; the
-// designer sends a new link to the new contact, which the client can then use.
-func TestClientConsentLinkToAnOldContactShowsNothing(t *testing.T) {
+// A link sent to a contact the designer has since replaced shows nothing of the client or the designer, takes no new
+// answer, and can still withdraw an agreement. The agreement stops counting: the designer's measuring is refused until
+// the new contact agrees.
+func TestClientConsentLinkToAnOldContactOnlyWithdraws(t *testing.T) {
 	e := srSetup(t)
 	ada := e.cbDesigner(t, "ada")
 	id := e.consentClient(t, ada, "old@client.example.com")
@@ -647,24 +649,84 @@ func TestClientConsentLinkToAnOldContactShowsNothing(t *testing.T) {
 	if r := e.answer(t, oldLink, "agree"); r.Status != 200 {
 		t.Fatalf("agree: %d %s", r.Status, r.Raw)
 	}
+	if r := e.measure(t, ada, id); r.Status != 201 {
+		t.Fatalf("measure once agreed: %d %s", r.Status, r.Raw)
+	}
 	if r := e.call(t, ada, "PATCH", "/api/v1/designer/clients/"+id, map[string]any{"contact": "new@client.example.com"}); r.Status != 200 {
 		t.Fatalf("change the contact: %d %s", r.Status, r.Raw)
 	}
+	// The agreement is superseded: no consent until the new contact agrees.
+	if r := e.measure(t, ada, id); r.Status != 409 || r.errCode(t) != "client_consent_required" {
+		t.Fatalf("measuring on the old contact's agreement: %d %s", r.Status, r.Raw)
+	}
+	if r := e.call(t, ada, "POST", "/api/v1/designer/clients/"+id+"/copy", map[string]any{"consent_confirmed": true}); r.Status != 409 {
+		t.Fatalf("a copy on the old contact's agreement: %d %s", r.Status, r.Raw)
+	}
+	// The old link shows no details, takes no new answer, but can withdraw.
 	r := e.call(t, nil, "POST", "/api/v1/client-consent/open", map[string]any{"token": oldLink})
-	if r.Status != 404 || strings.Contains(string(r.Raw), "Zed") || strings.Contains(string(r.Raw), "ada") {
+	if r.Status != 200 || r.json(t)["state"] != "granted" || strings.Contains(string(r.Raw), "Zed") || strings.Contains(string(r.Raw), "ada") ||
+		len(r.json(t)["measures"].([]any)) != 0 {
 		t.Fatalf("the old link shows the client: %d %s", r.Status, r.Raw)
 	}
-	if r := e.answer(t, oldLink, "withdraw"); r.Status != 404 {
-		t.Fatalf("the old link withdrew: %d %s", r.Status, r.Raw)
+	if r := e.answer(t, oldLink, "decline"); r.Status != 404 {
+		t.Fatalf("the old link took a new answer: %d %s", r.Status, r.Raw)
 	}
-	if c := e.consentOf(t, ada, id); c["state"] != "granted" {
-		t.Fatalf("the old contact changed the answer: %v", c)
+	if r := e.answer(t, oldLink, "withdraw"); r.Status != 200 || r.json(t)["state"] != "withdrawn" || strings.Contains(string(r.Raw), "Zed") {
+		t.Fatalf("the old link could not withdraw: %d %s", r.Status, r.Raw)
 	}
-	// The agreement was for the old contact; a new link goes to the new one.
+	if n := e.scalar(t, `SELECT count(*) FROM measurement_session WHERE customer_id = $1`, id); n != 0 {
+		t.Fatalf("a withdrawal left %d sessions", n)
+	}
+	// The designer reads the grant as superseded until a new link to the new contact is answered.
+	if c := e.consentOf(t, ada, id); c["state"] != "withdrawn" {
+		t.Fatalf("designer's view: %v", c)
+	}
+}
+
+func TestClientConsentSupersededAgreementNeedsANewLink(t *testing.T) {
+	e := srSetup(t)
+	ada := e.cbDesigner(t, "ada")
+	id := e.consentClient(t, ada, "old@client.example.com")
+	e.answer(t, e.askConsent(t, ada, id), "agree")
+	e.call(t, ada, "PATCH", "/api/v1/designer/clients/"+id, map[string]any{"contact": "new@client.example.com"})
+	if c := e.consentOf(t, ada, id); c["state"] != "expired" {
+		t.Fatalf("a superseded agreement reads %v", c)
+	}
 	e.clock.advance(3 * time.Minute)
-	newLink := e.askConsent(t, ada, id)
+	newLink := e.askConsent(t, ada, id) // not consent_already_granted
+	if r := e.measure(t, ada, id); r.Status != 409 {
+		t.Fatalf("measuring while the new contact has not answered: %d %s", r.Status, r.Raw)
+	}
 	if r := e.call(t, nil, "POST", "/api/v1/client-consent/open", map[string]any{"token": newLink}); r.Status != 200 || r.json(t)["client_name"] != "Zed Client" {
 		t.Fatalf("the new link: %d %s", r.Status, r.Raw)
+	}
+	if r := e.answer(t, newLink, "agree"); r.Status != 200 {
+		t.Fatalf("agree on the new contact: %d %s", r.Status, r.Raw)
+	}
+	if r := e.measure(t, ada, id); r.Status != 201 {
+		t.Fatalf("measure once the new contact agreed: %d %s", r.Status, r.Raw)
+	}
+}
+
+// A result for an older attempt, or one that lands on a saved session, never deletes it because consent is pending.
+func TestClientConsentStaleResultKeepsASavedSession(t *testing.T) {
+	e := srSetup(t)
+	ada := e.cbDesigner(t, "ada")
+	id := e.consentClient(t, ada, "zed@client.example.com")
+	var session string
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `INSERT INTO measurement_session (workspace_id, customer_id, method, status, template, attempt)
+			SELECT workspace_id, id, 'mediapipe_2d_v2', 'complete', 'women', 2 FROM customer WHERE id = $1 RETURNING id`, id).Scan(&session)
+	})
+	e.askConsent(t, ada, id) // pending
+	raw, _ := json.Marshal(map[string]any{"session_id": session, "attempt": 1, "status": "measured", "method": "mediapipe_2d_v2",
+		"thresholds_version": "qc-test", "poses": map[string]string{"front": "accepted", "side": "accepted"},
+		"measurements": []map[string]any{{"name": "bust", "value_cm": 91.2, "confidence": 0.74}}, "meta": map[string]any{}})
+	if err := e.s.OnCaptureMeasured(context.Background(), raw); err != nil {
+		t.Fatal(err)
+	}
+	if n := e.scalar(t, `SELECT count(*) FROM measurement_session WHERE id = $1`, session); n != 1 {
+		t.Fatal("a stale result deleted a saved session")
 	}
 }
 
@@ -690,5 +752,28 @@ func TestClientConsentRecordOutlivesTheEntry(t *testing.T) {
 	e.clock.advance(3 * time.Minute)
 	if r := e.call(t, ada, "POST", "/api/v1/designer/clients/"+again+"/consent", map[string]any{"measures": []string{"bust"}}); r.Status != 409 || r.errCode(t) != "consent_cooling_off" {
 		t.Fatalf("a re-created entry reset the cooling-off: %d %s", r.Status, r.Raw)
+	}
+}
+
+// The gap and the cooling-off hold for the workspace: another member asking a re-created entry is refused too.
+func TestClientConsentCoolingOffHoldsForEveryMemberAfterADelete(t *testing.T) {
+	e := srSetup(t)
+	ada := e.cbDesigner(t, "ada")
+	bob := e.cbDesigner(t, "bob")
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `INSERT INTO workspace_member (workspace_id, account_id, role) VALUES ($1, $2, 'member')`, ada.WorkspaceID, bob.AccountID)
+		return err
+	})
+	member := *bob
+	member.WorkspaceID = ada.WorkspaceID
+	id := e.consentClient(t, ada, "zed@client.example.com")
+	e.answer(t, e.askConsent(t, ada, id), "decline")
+	e.call(t, ada, "DELETE", "/api/v1/designer/clients/"+id, nil)
+	again := e.consentClient(t, ada, "zed@client.example.com")
+	e.clock.advance(3 * time.Minute)
+	_, err := e.s.AskClientConsent(context.Background(), &member, again, service.ClientConsentInput{Measures: []string{"bust"}})
+	var ae *service.Error
+	if !errors.As(err, &ae) || ae.Code != "consent_cooling_off" {
+		t.Fatalf("another member asked a re-created entry: %v", err)
 	}
 }

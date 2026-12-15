@@ -5658,5 +5658,8 @@
   "webConsentTextChanged": "Maandishi yalibadilika ulipokuwa unasoma. Pakia ukurasa upya na usome tena.",
   "webConsentSend": "Tuma Ombi",
   "webConsentSendFailed": "Imeshindwa kutuma ombi — jaribu tena.",
-  "webConsentChangeFailed": "Imeshindwa kubadilisha ombi — jaribu tena."
+  "webConsentChangeFailed": "Imeshindwa kubadilisha ombi — jaribu tena.",
+  "webConsentGrantedBare": "Duka linaweza kuhifadhi na kutumia vipimo ulivyokubali. Unaweza kuondoa idhini yako hapa wakati wowote; kila kitu kilichohifadhiwa kukuhusu kitafutwa.",
+  "webConsentWithdrawnBare": "Duka limefuta kila kipimo, picha na nakala iliyohifadhiwa kukuhusu na limearifiwa.",
+  "webConsentExpiredBare": "Liombe duka likutumie jipya."
 }
