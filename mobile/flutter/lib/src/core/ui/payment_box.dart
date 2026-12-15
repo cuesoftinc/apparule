@@ -231,7 +231,8 @@ class PaymentBox extends StatelessWidget {
             ? _PaymentShape(
                 headline: l10n.payBoxQuoteHeadline(price),
                 body: paystackTakes(currency)
-                    ? '${l10n.payBoxQuotedFeeBody(fee)}\n${l10n.payBoxPaystackFeeNote}'
+                    ? '${l10n.payBoxQuotedFeeBody(fee)}\n'
+                          '${l10n.payBoxPaystackFeeNote}'
                     : l10n.payBoxQuotedFeeBody(fee),
                 cta: _PaymentCta(l10n.payBoxPay(price), ButtonKind.primary),
               )

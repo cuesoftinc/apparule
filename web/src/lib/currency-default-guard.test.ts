@@ -20,6 +20,8 @@ const TABLES: Record<string, number> = {
   "src/lib/currencies.generated.ts": -1,
   // The currency GET /explore's band edges are written in (a contract fact).
   "src/lib/discover-filters.ts": 1,
+  // The currencies Paystack settles (guarded against the API default by paystack-currencies.test.ts).
+  "src/lib/paystack-currencies.ts": 1,
   // The names the ads currency picker shows.
   "src/components/ads/ads-format.ts": 4,
 };
