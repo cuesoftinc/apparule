@@ -33,6 +33,7 @@ jobs:
       moderation: ${{ steps.scope.outputs.moderation }}
       commerce: ${{ steps.scope.outputs.commerce }}
       media: ${{ steps.scope.outputs.media }}
+      tryon: ${{ steps.scope.outputs.tryon }}
       web: ${{ steps.scope.outputs.web }}
       web_e2e: ${{ steps.scope.outputs.web_e2e }}
       compose_journey: ${{ steps.scope.outputs.compose_journey }}
@@ -107,6 +108,12 @@ jobs:
               - *workflow
               - *contract
               - 'api/media/**'
+            # The render test reads the Go service that sends the try-on render request.
+            tryon:
+              - *workflow
+              - *contract
+              - 'api/tryon/**'
+              - 'api/common/internal/service/try_on_render.go'
             # The unit tests read the Go services, the upload gate, the mobile strings, assets and landing clip recorder, and the compose and topic files.
             web:
               - *workflow
@@ -186,7 +193,7 @@ jobs:
             echo "::notice::Changed-file count is '$CHANGED_FILES'; running every job"
             all=true
           fi
-          for name in common uploads realtime segmentation body3d moderation commerce media web web_e2e compose_journey mobile terraform never_log audit_go audit_python audit_node helm; do
+          for name in common uploads realtime segmentation body3d moderation commerce media tryon web web_e2e compose_journey mobile terraform never_log audit_go audit_python audit_node helm; do
             if [ "$all" = true ] && ! { [ "$EVENT" = push ] && [ "$name" = web_e2e ]; }; then
               value=true
             else
@@ -307,6 +314,12 @@ jobs:
 
       - name: Test production release scripts
         run: make test-production-release-scripts
+
+      - name: Check every api service has a job that runs its tests
+        run: make check-api-test-jobs
+
+      - name: Test the api test-job check
+        run: make test-check-api-test-jobs
 
   credential-scripts:
     name: scripts · no secret in a command's arguments
@@ -796,6 +809,68 @@ jobs:
       - name: Tests (ffmpeg makes real ladders; validate against api/common/contract)
         run: pytest
 
+  tryon:
+    name: api/tryon · lint + test (${{ matrix.shard }})
+    needs: changes
+    if: needs.changes.outputs.tryon == 'true'
+    runs-on: ubuntu-latest
+    # Each garment test drapes and measures a mesh on one core, minutes apiece: the suite is split by file so the shards run side by side.
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: fit, the dress
+            args: tests/test_fit.py::test_bespoke_dress_reads_the_drafted_ease tests/test_fit.py::test_ease_is_garment_girth_minus_body_girth tests/test_fit.py::test_a_dress_drafted_below_the_body_reads_tight tests/test_fit.py::test_a_dress_drafted_very_loose_reads_loose tests/test_fit.py::test_length_label_long_and_short tests/test_fit.py::test_the_estimated_hip_is_noted_on_the_hip_row
+          - shard: fit, the kaftan
+            args: tests/test_fit.py::test_kaftan_tight_and_loose tests/test_fit.py::test_a_stock_kaftan_cut_for_a_smaller_man_clears_the_skin_and_reads_tight tests/test_fit.py::test_a_zone_the_cloth_does_not_reach_reads_not_covered
+          - shard: fit, the readout and any new test
+            args: tests/test_fit.py --deselect=tests/test_fit.py::test_bespoke_dress_reads_the_drafted_ease --deselect=tests/test_fit.py::test_ease_is_garment_girth_minus_body_girth --deselect=tests/test_fit.py::test_a_dress_drafted_below_the_body_reads_tight --deselect=tests/test_fit.py::test_a_dress_drafted_very_loose_reads_loose --deselect=tests/test_fit.py::test_length_label_long_and_short --deselect=tests/test_fit.py::test_the_estimated_hip_is_noted_on_the_hip_row --deselect=tests/test_fit.py::test_kaftan_tight_and_loose --deselect=tests/test_fit.py::test_a_stock_kaftan_cut_for_a_smaller_man_clears_the_skin_and_reads_tight --deselect=tests/test_fit.py::test_a_zone_the_cloth_does_not_reach_reads_not_covered
+          - shard: garment
+            args: tests/test_garment.py
+          - shard: draft and pattern
+            args: tests/test_draft.py tests/test_pattern.py
+          - shard: clearance, hem and drape
+            args: tests/test_clearance.py tests/test_hem.py tests/test_drape_open.py
+          - shard: export, pipeline, render and texture
+            args: tests/test_export.py tests/test_pipeline.py tests/test_render.py tests/test_texture.py tests/test_post3d.py
+          - shard: worker
+            args: tests/test_worker_design.py tests/test_worker_handler.py tests/test_worker_llm.py tests/test_worker_look.py tests/test_worker_parallel.py tests/test_worker_preview.py tests/test_worker_remote.py tests/test_worker_render.py tests/test_worker_stages.py tests/test_worker_startup.py
+          - shard: everything else
+            args: >-
+              --ignore=tests/test_fit.py --ignore=tests/test_garment.py --ignore=tests/test_draft.py --ignore=tests/test_pattern.py
+              --ignore=tests/test_clearance.py --ignore=tests/test_hem.py --ignore=tests/test_drape_open.py
+              --ignore=tests/test_export.py --ignore=tests/test_pipeline.py --ignore=tests/test_render.py
+              --ignore=tests/test_texture.py --ignore=tests/test_post3d.py --ignore=tests/test_worker_design.py
+              --ignore=tests/test_worker_handler.py --ignore=tests/test_worker_llm.py --ignore=tests/test_worker_look.py
+              --ignore=tests/test_worker_parallel.py --ignore=tests/test_worker_preview.py --ignore=tests/test_worker_remote.py
+              --ignore=tests/test_worker_render.py --ignore=tests/test_worker_stages.py --ignore=tests/test_worker_startup.py
+    defaults:
+      run:
+        working-directory: api/tryon
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: api/tryon/requirements*.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements-worker.txt -r requirements-dev.txt
+
+      - name: Lint
+        run: ruff check .
+
+      - name: Format check
+        run: ruff format --check .
+
+      - name: Tests (numpy mannequin, no Anny, no assets; validate against api/common/contract)
+        run: pytest -v -o faulthandler_timeout=600 ${{ matrix.args }}
+
   web:
     name: web · lint + typecheck + unit
     needs: changes
@@ -1253,7 +1328,7 @@ jobs:
   # The one required check: every job above passed or was skipped for want of a change.
   ci-done:
     name: CI done
-    needs: [changes, image-plan, images, release-identity, credential-scripts, public-host, never-log, audit-go, audit-python, audit-node, common, uploads, realtime, uploads-video-sandbox, segmentation, body3d, moderation, moderation-decode-memory, commerce, media, web, web-e2e, compose-journey, web-e2e-open-source, mobile, mobile-ios, terraform, helm, web-e2e-glyph]
+    needs: [changes, image-plan, images, release-identity, credential-scripts, public-host, never-log, audit-go, audit-python, audit-node, common, uploads, realtime, uploads-video-sandbox, segmentation, body3d, moderation, moderation-decode-memory, commerce, media, tryon, web, web-e2e, compose-journey, web-e2e-open-source, mobile, mobile-ios, terraform, helm, web-e2e-glyph]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
