@@ -8,7 +8,7 @@
   without one cannot build the Go and Node images until those libraries are public
   (cuesoftinc/oss-engineering-standards#165). Without a token, run the published images instead:
   `make local-env && docker compose pull && docker compose up -d --no-build` (the same stack, `cuesoft/apparule-*` from
-  Docker Hub).
+  Docker Hub); `make selfhost-up` is that command, and the home page's Docker Compose snippet.
 - For native development: Go 1.26 (`api/common`), Node.js 24 (`web`,
   `api/uploads`), Python 3.12 (`api/segmentation`, `api/commerce`), Flutter
   (`mobile/flutter`)
@@ -113,7 +113,7 @@ Compose:
 1. `make local-env`, then `docker compose config -q` prints nothing. Without `make local-env` it fails on
    `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `JWT_SECRET` and `SESSION_SECRET` (this was the gap on a clean clone: the
    old instructions only said `cp .env.example .env`). _Run, 2026-12-10._
-2. `make up` (or the published-image command under Prerequisites) finishes; `docker compose ps` shows every service running or healthy.
+2. `make selfhost-up` (the home page snippet; `make up` builds from source and needs the token) finishes; `docker compose ps` shows every service running or healthy.
 3. `curl -fsS localhost:8080/ready` answers 200; http://localhost:3000 loads the landing.
 4. Sign in with the emailed code: request a code on the site, read it in the `mail stub` log line, enter it, and the
    account's home loads. Then, with a Google OAuth web client in `.env` and `http://localhost:3000/api/v1/auth/sso/google/callback`
@@ -126,32 +126,17 @@ Kubernetes, on a kind cluster (`kind create cluster --name apparule`):
 2. Frontend only, which needs nothing but the cluster: build the TEST_MODE web image and load it, then install the
    overlay. The commands are in the header of `deploy/helm/values-local.yaml`; `kubectl -n apparule port-forward svc/web
    3000:3000` shows the site on its in-app mock.
-3. The full stack, from a repository that has run `make local-env` (the secrets below come from its `.env`). The chart
-   deploys the services, the sweeps and the web, and **not** Postgres, Kafka, Redis or object storage;
-   `deploy/local-k8s/dependencies.yaml` stands in for them on a trial cluster, answering at the names the chart expects
-   (`postgres`, `kafka`, `redis`, `seaweedfs`), with the three bus topics created and the app database role in place:
-
-   ```bash
-   set -a; . ./.env; set +a
-   kubectl create namespace apparule
-   kubectl -n apparule apply -f deploy/local-k8s/dependencies.yaml
-   S="--from-literal=STORAGE_ACCESS_KEY=minioadmin --from-literal=STORAGE_SECRET_KEY=minioadmin --from-literal=KAFKA_BROKERS=kafka:9092"
-   kubectl -n apparule create secret generic apparule-common $S \
-     --from-literal=DATABASE_URL='postgres://apparule_app:apparule_app@postgres:5432/apparule?sslmode=disable' \
-     --from-literal=JWT_SECRET="$JWT_SECRET" --from-literal=SESSION_SECRET="$SESSION_SECRET" \
-     --from-literal=GOOGLE_CLIENT_ID="$GOOGLE_CLIENT_ID" --from-literal=GOOGLE_CLIENT_SECRET="$GOOGLE_CLIENT_SECRET" \
-     --from-literal=UPLOAD_TICKET_PRIVATE_KEY="$UPLOAD_TICKET_PRIVATE_KEY" --from-literal=MAIL_LOG_ONLY=true
-   kubectl -n apparule create secret generic apparule-uploads $S --from-literal=UPLOAD_TICKET_PUBLIC_KEYS="$UPLOAD_TICKET_PUBLIC_KEYS"
-   kubectl -n apparule create secret generic apparule-segmentation $S
-   kubectl -n apparule create secret generic apparule-commerce $S
-   helm upgrade --install apparule deploy/helm -n apparule -f deploy/helm/values.yaml
-   ```
-
-   The images come from Docker Hub (`cuesoft/apparule-*`, published by `release.yml`), so nothing is built and no token is
-   needed; the first pull of the moderation and segmentation images is several gigabytes. A pod may restart once or twice
-   while Postgres and Kafka start. Every pod ready, then `kubectl -n apparule port-forward svc/common 8080:8080` and
-   `svc/web 3000:3000`, and steps 3 and 4 above against them. `helm install apparule deploy/helm` on its own (the home
-   page snippet) deploys the pods but they cannot start without the four secrets and the dependencies.
+3. The full stack: `make helm-selfhost`, the home page's Helm snippet, on a cluster kubectl points at (`kubectl config
+   current-context` is printed first). The chart deploys the services, the sweeps and the web, and **not** Postgres,
+   Kafka, Redis or object storage, so the script applies `deploy/local-k8s/dependencies.yaml` (single-replica stand-ins at
+   the names the chart expects: `postgres`, `kafka`, `redis`, `seaweedfs`, with the three bus topics and the app database
+   role), creates the four secrets (`apparule-common`, `-uploads`, `-segmentation`, `-commerce`) with random values only
+   where they are missing and never overwrites one, then runs `helm upgrade --install apparule deploy/helm -n apparule
+   -f deploy/helm/values.yaml --wait`. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` before the first run for Google
+   sign-in; the emailed code works without them (`MAIL_LOG_ONLY`, the code is in `kubectl -n apparule logs deploy/common`).
+   The images come from Docker Hub, so nothing is built and no token is needed; the first pull of the moderation and
+   segmentation images is several gigabytes, and a pod may restart once or twice while Postgres and Kafka start. Then
+   `kubectl -n apparule port-forward svc/common 8080:8080` and `svc/web 3000:3000`, and steps 3 and 4 above against them.
 
 ## Running natively (without Docker)
 

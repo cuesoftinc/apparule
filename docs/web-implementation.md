@@ -393,9 +393,9 @@ compose one-liner is now the user-approved Docker Compose | Helm tab pair
 (Figma proposal 415:2), built as `CodeSnippetTabs` in the §8.2b marketing
 kit beside `CodeSnippetBlock` (whose copy-pill grammar, Copy → ✓ Copied
 morph, it reuses). Mirrored two-line commands: `git clone
-https://github.com/cuesoftinc/apparule` shared; `cd apparule && docker
-compose up --build -d` (the repo's `make up`) vs `cd apparule && helm
-install apparule deploy/helm` (the real chart path). Copy targets the
+https://github.com/cuesoftinc/apparule` shared; `cd apparule && make
+selfhost-up` (published images, no build or token) vs `cd apparule && make
+helm-selfhost` (`deploy/helm/selfhost.sh`: dependencies, secrets, chart). Copy targets the
 ACTIVE tab's full block; the rendered `$ ` prompts are decorative
 (select-none) and stay out of the payload. Tab grammar per the frame:
 Micro/12 Semi Bold labels on the dark block, active = 2px `link`

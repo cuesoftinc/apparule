@@ -283,9 +283,9 @@
   "open-source-content.SELF_HOST.ships[3]": "commerce",
   "open-source-content.SELF_HOST.ships[4]": "web",
   "open-source-content.SELF_HOST.subtitle": "Run Apparule for your atelier, your fashion school, or your city's designer community. One command brings up every service — API, CV pipeline, dashboard — on your own Postgres and S3-compatible storage. Your customers' measurements never leave your box.",
-  "open-source-content.SELF_HOST.tabs[0].code": "git clone https://github.com/cuesoftinc/apparule\ncd apparule && docker compose up --build -d",
+  "open-source-content.SELF_HOST.tabs[0].code": "git clone https://github.com/cuesoftinc/apparule\ncd apparule && make selfhost-up",
   "open-source-content.SELF_HOST.tabs[0].label": "Docker Compose",
-  "open-source-content.SELF_HOST.tabs[1].code": "git clone https://github.com/cuesoftinc/apparule\ncd apparule && helm install apparule deploy/helm",
+  "open-source-content.SELF_HOST.tabs[1].code": "git clone https://github.com/cuesoftinc/apparule\ncd apparule && make helm-selfhost",
   "open-source-content.SELF_HOST.tabs[1].label": "Helm",
   "open-source-content.SELF_HOST.title": "Self-Host — Own Your Data"
 }

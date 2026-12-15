@@ -66,11 +66,11 @@ export const SELF_HOST = {
   tabs: [
     {
       label: "Docker Compose",
-      code: "git clone https://github.com/cuesoftinc/apparule\ncd apparule && docker compose up --build -d",
+      code: "git clone https://github.com/cuesoftinc/apparule\ncd apparule && make selfhost-up",
     },
     {
       label: "Helm",
-      code: "git clone https://github.com/cuesoftinc/apparule\ncd apparule && helm install apparule deploy/helm",
+      code: "git clone https://github.com/cuesoftinc/apparule\ncd apparule && make helm-selfhost",
     },
   ],
   note: N_("All services, your storage, no lock-in."),
