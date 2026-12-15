@@ -74,3 +74,6 @@ tmp/
 /dev/seed/reels/
 .coverage
 coverage.out
+
+# Load test output (session tokens are removed after each run)
+loadtest/results/
