@@ -310,6 +310,13 @@ func TestFitFollowsTheCallersMeasurementsAndCachesPerMeasurements(t *testing.T) 
 	if r := fit(viewer); r.Status != 200 || len(fake.Calls()) != 1 || e.scalar(t, `SELECT count(*) FROM garment_fit WHERE post_id = $1 AND account_id = $2`, post, viewer.AccountID) != 1 {
 		t.Fatalf("cached fit: %d %s, %d calls", r.Status, r.Raw, len(fake.Calls()))
 	}
+	// A newer session without the girths does not hide the measured one: the fit stays on it.
+	if _, err := e.s.CreateManualSession(context.Background(), viewer, []service.ManualInput{{Name: "shoulder", ValueCM: 40}}, &height, nil, ""); err != nil {
+		t.Fatal(err)
+	}
+	if r := fit(viewer); r.Status != 200 || len(fake.Calls()) != 1 {
+		t.Fatalf("a newer partial session hid the measured one: %d %s, %d calls", r.Status, r.Raw, len(fake.Calls()))
+	}
 	// The fit carries the look the Measure body wears, and a new hairstyle is a new fit.
 	if calls[0].Look == nil || calls[0].Look.Hair == "" || calls[0].Look.HairColour == "" {
 		t.Fatalf("the fit request names no hair: %+v", calls[0].Look)

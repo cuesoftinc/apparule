@@ -73,14 +73,12 @@ func noPerson(next string) *Error {
 // noPersonNext names what a shopper with nobody to draw still lacks: the body look when
 // their latest session already carries the measurements, else a photo or measurements.
 func (s *Services) noPersonNext(ctx context.Context, tx pgx.Tx, p *Principal) (string, error) {
-	session, _, err := latestFront(ctx, tx, p)
+	session, _, err := bodySession(ctx, tx, p.SelfCustomerID, true)
 	if err != nil {
 		return "", err
 	}
 	if session != nil {
-		if girths, ok := bodyGirthsOf(session); ok && len(girths) == 3 {
-			return "choose_look", nil
-		}
+		return "choose_look", nil
 	}
 	return "capture_photo", nil
 }
@@ -197,34 +195,37 @@ func (s *Services) currentRender(ctx context.Context, tx pgx.Tx, p *Principal, p
 
 // choosePerson chooses who the picture is made on: the shopper's own front
 // photo from their latest saved session when they agreed to it going to a
-// try-on provider, else their body when that
+// try-on provider, else their body when a recent
 // session carries a height, bust, waist and hips; nil when neither.
 func (s *Services) choosePerson(ctx context.Context, tx pgx.Tx, p *Principal, garment *repository.Garment3DRow) (*renderPerson, error) {
 	session, front, err := latestFront(ctx, tx, p)
-	if err != nil || session == nil {
+	if err != nil {
 		return nil, err
 	}
 	template, row, err := repository.CustomerBodyLook(ctx, tx, p.SelfCustomerID)
 	if err != nil {
 		return nil, err
 	}
-	wearer := wearerFor(garment, wearerTemplateOf(row.Choice, session.Template))
 	consented, _, err := repository.TryOnPhotoConsent(ctx, tx, p.AccountID)
 	if err != nil {
 		return nil, err
 	}
 	if consented && front != nil {
-		return &renderPerson{Kind: "photo", Key: front.Key, Version: front.ID, Wearer: wearer}, nil
+		return &renderPerson{Kind: "photo", Key: front.Key, Version: front.ID, Wearer: wearerFor(garment, wearerTemplateOf(row.Choice, session.Template))}, nil
 	}
-	// Without a usable photo the body stands in only for a shopper who chose its look.
-	sex := bodySexOf(row.Choice, template, session.Template)
-	girths, ok := bodyGirthsOf(session)
-	if row.SkinTone == nil || sex == "neutral" || !ok || len(girths) != 3 {
+	// Without a usable photo the body stands in only for a shopper who chose its look,
+	// built from the same session as Measure's body (a newer partial one does not hide it).
+	measured, girths, err := bodySession(ctx, tx, p.SelfCustomerID, true)
+	if err != nil || measured == nil {
+		return nil, err
+	}
+	sex := bodySexOf(row.Choice, template, measured.Template)
+	if row.SkinTone == nil || sex == "neutral" {
 		return nil, nil
 	}
 	look := bodyLookOf(sex, row)
-	height := math.Round(*session.InputHeightCM*10) / 10
-	return &renderPerson{Kind: "body", Key: bodyKey(height, girths), Wearer: wearer, Measures: map[string]any{
+	height := math.Round(*measured.InputHeightCM*10) / 10
+	return &renderPerson{Kind: "body", Key: bodyKey(height, girths), Wearer: wearerFor(garment, wearerTemplateOf(row.Choice, measured.Template)), Measures: map[string]any{
 		"height": height, "bust": girths["bust"], "waist": girths["waist"], "hips": girths["hip"]},
 		Look: map[string]any{"sex": wearerFromTemplate(&sex), "hair": look.Hair, "hair_colour": look.HairColour, "skin_tone": look.SkinTone}}, nil
 }
