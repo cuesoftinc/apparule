@@ -14,8 +14,9 @@ typedef RenderRequest = ({String postId, String? fabricId, String? colourId});
 class TryOnRepositoryFake implements TryOnRepository {
   final List<SavedLook> saved = <SavedLook>[];
 
-  /// The fittings the next calls answer, in order; once spent, a ready one.
-  final List<TryOnFit> fits = <TryOnFit>[];
+  /// What the next [fit] calls answer, in order: a [TryOnFit] to return or an
+  /// error to throw. Once spent, a ready fit.
+  final List<Object> fits = <Object>[];
 
   /// Posts whose fitting was asked for.
   final List<String> fitted = <String>[];
@@ -163,7 +164,11 @@ class TryOnRepositoryFake implements TryOnRepository {
   Future<TryOnFit> fit(String postId) async {
     fitted.add(postId);
     if (noMeasurements) throw const NoMeasurementsError();
-    if (fits.isNotEmpty) return fits.removeAt(0);
+    if (fits.isNotEmpty) {
+      final next = fits.removeAt(0);
+      if (next is TryOnFit) return next;
+      Error.throwWithStackTrace(next, StackTrace.current);
+    }
     return const TryOnFit.ready('https://example.test/fitted.glb');
   }
 

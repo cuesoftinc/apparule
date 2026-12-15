@@ -212,6 +212,15 @@ void main() {
       expect(fit.glbUrl, isNull);
     });
 
+    test('a 200 ready without a glb is an error, not more waiting', () async {
+      fitAnswer = () => stubJson(200, <String, Object?>{'status': 'ready'});
+
+      await expectLater(
+        TryOnRepositoryApi(dio).fit('p-1'),
+        throwsA(isA<StateError>()),
+      );
+    });
+
     test('a 409 no_measurements hands off to Measure', () async {
       fitAnswer = () => stubJson(409, <String, Object?>{
         'error': <String, Object?>{

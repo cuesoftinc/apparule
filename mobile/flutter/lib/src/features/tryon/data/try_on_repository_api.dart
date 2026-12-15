@@ -44,6 +44,9 @@ class TryOnRepositoryApi implements TryOnRepository {
       final glb = data['glb_url'];
       if (response.statusCode == 200 && data['status'] == 'ready') {
         if (glb is String && glb.isNotEmpty) return TryOnFit.ready(glb);
+        // Ready without a body to show is not "still processing": polling on
+        // would wait out the whole timeout for nothing.
+        throw StateError('fit ready without a glb');
       }
       return const TryOnFit.processing();
     } on Object catch (error) {
