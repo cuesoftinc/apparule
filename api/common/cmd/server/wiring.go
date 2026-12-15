@@ -113,6 +113,8 @@ func assembleSettle(in settleParts) *settleWiring {
 		}),
 		Verifier: in.verifier, Audience: cfg.SchedulerAudience, Invoker: cfg.SchedulerInvokerEmail,
 		Deadline: jobDeadline,
+		// live_sample waits for a window of frame checks (75 s, a margin and a start), so it has longer than the rest.
+		Deadlines: map[string]time.Duration{"live_sample": 110 * time.Second},
 	}
 	w.settles = &handler.Settle{
 		Run: w.settle.run, Verifier: in.verifier, Audience: cfg.SchedulerAudience,

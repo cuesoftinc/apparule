@@ -4,6 +4,7 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"time"
@@ -110,6 +111,16 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 			header.Set("Content-Type", "application/json")
 			return waker.Forward(ctx, live, "/webhook", body, header, 20*time.Second)
 		}
+		services.LiveSweep = func(ctx context.Context) error {
+			answer, err := waker.Forward(ctx, live, "/internal/live/sweep", nil, nil, liveSweepWait)
+			if err != nil {
+				return err
+			}
+			if answer.Status != http.StatusOK {
+				return fmt.Errorf("live provider answered %d to a sampling sweep", answer.Status)
+			}
+			return nil
+		}
 	}
 	services.Ads = adsDeps(cfg, limiter)
 	services.Slotter = service.NewAdsSlotter(services)
@@ -193,3 +204,6 @@ func (a *App) Close() {
 		_ = a.Rooms.Close()
 	}
 }
+
+// liveSweepWait is how long a sampling sweep may take: a window (75 s) and its margin (15 s) and a moment to start.
+const liveSweepWait = 100 * time.Second

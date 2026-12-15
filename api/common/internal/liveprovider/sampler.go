@@ -9,6 +9,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/storage"
@@ -45,7 +46,7 @@ func (g *Gateway) WaitSampling() { g.wg.Wait() }
 // The stream leaves the sampling set only after its persisted state is read again under the lock and still says nothing is left to
 // watch, so an encoder that connected while the loop was winding down is not left unsampled.
 func (g *Gateway) startSampling(id string) {
-	if g.cfg.Sampler == nil {
+	if g.cfg.Sampler == nil || g.cfg.SweepOnly {
 		return
 	}
 	g.mu.Lock()
@@ -102,59 +103,126 @@ func (g *Gateway) ask(ctx context.Context, id, manifest string) (SampleResult, e
 	return g.cfg.Sampler.Sample(actx, id, manifest, g.cfg.SampleWindow)
 }
 
-// sampleLoop asks for window after window until the stream ends, the encoder is gone or the stream is cut. Silence is
-// counted from the start of the first ask that failed, judged nothing, or never came back (or from the loop's start), not from
-// when a hung ask gave up: SampleSilence of it cuts the stream, since with nothing able to see it, it does not stay on air (D73).
-// A state that cannot be read counts the same, and a cut whose channel will not close is retried here until it does.
+// sampleLoop asks for window after window until the stream ends, the encoder is gone or the stream is cut: the mode of a
+// provider that stays up (local runs, an always-on instance). A scale-to-zero provider is driven by Sweep instead.
 func (g *Gateway) sampleLoop(ctx context.Context, id string) {
 	var failingSince time.Time
-	silent := func(since time.Time, why string) {
-		if failingSince.IsZero() {
-			failingSince = since
-		}
-		slog.WarnContext(ctx, "live frame sampling got no verdict", "step", "live_sample", "stream", id, "why", why)
-		if g.cfg.Now().Sub(failingSince) >= g.cfg.SampleSilence {
-			g.cut(ctx, id, "moderation_unreachable", "")
-		}
-	}
 	for ctx.Err() == nil {
-		c, err := g.load(ctx, id)
-		if err != nil {
-			silent(g.cfg.Now(), "state unreadable")
-			g.sleep(g.cfg.SamplePause)
-			continue
-		}
-		if c == nil || c.Ended {
+		if g.sampleStep(ctx, id, &failingSince) {
 			return
-		}
-		if pending, err := g.loadCut(ctx, id); err != nil || pending.Reason != "" {
-			if err == nil && !g.cfg.Now().Before(pending.Next) && g.finishCut(ctx, id, "", "") {
-				return
-			}
-			g.sleep(g.cfg.SamplePause)
-			continue
-		}
-		if !c.Connected || c.Manifest == "" {
-			return
-		}
-		started := g.cfg.Now()
-		res, err := g.ask(ctx, id, c.Manifest)
-		if ctx.Err() != nil {
-			return
-		}
-		switch {
-		case err != nil:
-			silent(started, err.Error())
-		case res.Cut != "":
-			g.cut(ctx, id, res.Cut, res.DecisionID)
-			continue
-		case res.Judged == 0:
-			silent(started, "no frame judged")
-		default:
-			failingSince = time.Time{}
 		}
 		g.sleep(g.cfg.SamplePause)
 	}
+}
+
+// sampleStep is one pass over a stream: it carries out a cut that is waiting, or asks for one window and acts on the answer.
+// It reports true when the stream needs no more sampling. Silence is counted from the start of the first ask that failed,
+// judged nothing, or never came back (or from when the stream was first seen unreadable), not from when a hung ask gave up:
+// SampleSilence of it cuts the stream, since with nothing able to see it, it does not stay on air (D73). failingSince is
+// the caller's, so the count can be kept in memory (a loop) or in storage (a sweep per request).
+func (g *Gateway) sampleStep(ctx context.Context, id string, failingSince *time.Time) (stop bool) {
+	silent := func(since time.Time, why string) {
+		if failingSince.IsZero() {
+			*failingSince = since
+		}
+		slog.WarnContext(ctx, "live frame sampling got no verdict", "step", "live_sample", "stream", id, "why", why)
+		if g.cfg.Now().Sub(*failingSince) >= g.cfg.SampleSilence {
+			g.cut(ctx, id, "moderation_unreachable", "")
+		}
+	}
+	c, err := g.load(ctx, id)
+	if err != nil {
+		silent(g.cfg.Now(), "state unreadable")
+		return false
+	}
+	if c == nil || c.Ended {
+		return true
+	}
+	if pending, err := g.loadCut(ctx, id); err != nil || pending.Reason != "" {
+		if err == nil && !g.cfg.Now().Before(pending.Next) && g.finishCut(ctx, id, "", "") {
+			return true
+		}
+		return false
+	}
+	if !c.Connected || c.Manifest == "" {
+		return true
+	}
+	started := g.cfg.Now()
+	res, err := g.ask(ctx, id, c.Manifest)
+	if ctx.Err() != nil {
+		return true
+	}
+	switch {
+	case err != nil:
+		silent(started, err.Error())
+	case res.Cut != "":
+		g.cut(ctx, id, res.Cut, res.DecisionID)
+	case res.Judged == 0:
+		silent(started, "no frame judged")
+	default:
+		*failingSince = time.Time{}
+	}
+	return false
+}
+
+// SweepResult is what one Sweep did.
+type SweepResult struct {
+	Sampled int `json:"sampled"`
+}
+
+func (g *Gateway) silenceKey(id string) string {
+	return fmt.Sprintf("%s/live/%s/sampler.json", g.blobs.Prefix(), id)
+}
+
+func (g *Gateway) loadSilence(ctx context.Context, id string) time.Time {
+	var s struct {
+		Since time.Time `json:"since"`
+	}
+	if raw, err := g.blobs.Get(ctx, g.silenceKey(id)); err == nil {
+		_ = json.Unmarshal(raw, &s)
+	}
+	return s.Since
+}
+
+func (g *Gateway) saveSilence(ctx context.Context, id string, since time.Time) {
+	raw, _ := json.Marshal(map[string]time.Time{"since": since})
+	if err := g.blobs.Put(ctx, g.silenceKey(id), raw, "application/json"); err != nil {
+		slog.WarnContext(ctx, "live sampler state not saved", "step", "live_sample", "stream", id, "error", err)
+	}
+}
+
+// Sweep is the sampling of a provider that sleeps between requests (Cloud Run with CPU only while a request runs): one
+// request, made every minute by api/common while a stream is open, polls the encoders, carries out pending cuts and
+// samples one window of every stream whose encoder is connected, all inside the request, so the instance has its CPU for
+// as long as the windows take. Windows are longer than the minute between requests, so one starts before the last ended
+// and no stream goes unwatched. What counts toward the silence cut is kept in storage between requests.
+func (g *Gateway) Sweep(ctx context.Context) (SweepResult, error) {
+	pollErr := g.Poll(ctx)
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	n := 0
+	for _, id := range g.watched(ctx) {
+		c, err := g.load(ctx, id)
+		if err != nil || c == nil || c.Ended {
+			continue
+		}
+		pending, perr := g.loadCut(ctx, id)
+		if perr == nil && pending.Reason == "" && (!c.Connected || c.Manifest == "") {
+			continue
+		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			failing := g.loadSilence(ctx, id)
+			g.sampleStep(ctx, id, &failing)
+			g.saveSilence(ctx, id, failing)
+			mu.Lock()
+			n++
+			mu.Unlock()
+		}()
+	}
+	wg.Wait()
+	return SweepResult{Sampled: n}, pollErr
 }
 
 // cutState is a cut that has been decided and not yet carried out: it is kept in storage so the channel stays under

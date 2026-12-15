@@ -37,6 +37,9 @@ type GatewayConfig struct {
 	// treated as hung.
 	SampleWindow time.Duration
 	SampleMargin time.Duration
+	// SweepOnly leaves sampling to Sweep, which api/common drives once a minute: for a provider that sleeps between
+	// requests, where a background loop would have no CPU.
+	SweepOnly bool
 	// ManifestSigner turns a playback address into one the sampler can read when playback needs a token (Cloudflare signed
 	// playback); nil leaves it as it is. The token lives for the given time.
 	ManifestSigner func(manifest string, ttl time.Duration) string

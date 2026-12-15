@@ -407,3 +407,39 @@ func TestAnUnreadableStreamRecordDoesNotStopTheSampler(t *testing.T) {
 	ask(t, g, Request{StreamID: streamID, Action: "end", Reason: "host"})
 	g.WaitSampling()
 }
+
+// A provider that sleeps between requests is driven by Sweep: each call samples one window of every connected stream, no
+// loop runs in between, and what counts toward the silence cut survives from one call to the next.
+func TestASweepSamplesEachConnectedStreamAndKeepsSilenceBetweenCalls(t *testing.T) {
+	be := NewFake()
+	g, out, elapsed := samplingGateway(t, be, nil)
+	g.cfg.SweepOnly = true
+	sm := &scriptedSampler{answers: []func(context.Context) (SampleResult, error){
+		func(context.Context) (SampleResult, error) { return SampleResult{Judged: 0}, nil },
+	}}
+	g.cfg.Sampler = sm
+	ask(t, g, Request{StreamID: streamID, Action: "create"})
+	be.Channels["fake-1"].Live = true // what the backend reports, as Poll reads it
+	_ = g.Connected(context.Background(), "fake-1")
+	g.WaitSampling()
+	if sm.count() != 0 {
+		t.Fatal("a sweep-only provider ran a loop of its own")
+	}
+	res, err := g.Sweep(context.Background())
+	if err != nil || res.Sampled != 1 || sm.count() != 1 {
+		t.Fatalf("first sweep %+v %v asks %d", res, err, sm.count())
+	}
+	if strings.Contains(strings.Join(out.states(), ","), "cut") {
+		t.Fatal("one empty window cut the stream")
+	}
+	elapsed.Add(int64(75 * time.Second)) // the next minute's request
+	if _, err := g.Sweep(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(out.states(), ","), "cut") || !be.Channels["fake-1"].Closed {
+		t.Fatalf("two empty windows in a row did not cut: %v", out.states())
+	}
+	if res, _ := g.Sweep(context.Background()); res.Sampled != 0 {
+		t.Fatalf("a cut stream was sampled again: %+v", res)
+	}
+}

@@ -21,6 +21,7 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/config"
+	"github.com/cuesoftinc/apparule/api/common/internal/handler"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/liveprovider"
 	"github.com/cuesoftinc/apparule/api/common/internal/logging"
@@ -82,6 +83,7 @@ func run() error {
 	case "cloudflare", "fake":
 		fake := liveprovider.NewFake()
 		fake.AutoConnect = true
+		fake.ManifestURL = os.Getenv("FAKE_MANIFEST_URL") // staging only: a playable test stream for the frame sampler
 		var be liveprovider.Backend = fake
 		if os.Getenv("LIVE_PROVIDER") == "cloudflare" {
 			cf := liveprovider.NewCloudflare(os.Getenv("CLOUDFLARE_ACCOUNT_ID"), os.Getenv("CLOUDFLARE_STREAM_TOKEN"), os.Getenv("CLOUDFLARE_CUSTOMER_CODE"))
@@ -110,7 +112,16 @@ func run() error {
 				gcfg.ManifestSigner = func(manifest string, ttl time.Duration) string { return signer.SignManifest(manifest, time.Now(), ttl) }
 			}
 		}
+		// On Cloud Run the provider sleeps between requests, so api/common drives the sampling once a minute (POST
+		// /internal/live/sweep) and each window runs inside that request, where the instance has its CPU. The window is
+		// longer than the minute between calls, so the next starts before the last ends.
+		if os.Getenv("LIVE_SAMPLE_MODE") == "sweep" {
+			gcfg.SweepOnly = true
+			gcfg.SampleWindow, gcfg.SampleMargin = 75*time.Second, 15*time.Second
+		}
 		gw := liveprovider.NewGateway(gcfg, be, store, liveprovider.KafkaEmitter{Producer: producer})
+		guard := handler.InternalGuard(handler.NewGoogleVerifier(), strings.TrimRight(os.Getenv("INTERNAL_AUDIENCE"), "/"), strings.Split(os.Getenv("INTERNAL_INVOKERS"), ","))
+		mux.Handle("POST /internal/live/sweep", guard(sweepHandler(gw)))
 		handle = func(ctx context.Context, data json.RawMessage) error {
 			return gw.OnRequest(ctx, kafka.RequestID(ctx), data)
 		}
@@ -188,4 +199,19 @@ func run() error {
 		return srv.Shutdown(shutdown)
 	})
 	return g.Wait()
+}
+
+// sweepHandler runs one sampling sweep. It keeps going if the caller gives up (a scheduler that timed out must not leave
+// streams half-sampled), bounded to the longest a window and its margin can take.
+func sweepHandler(gw *liveprovider.Gateway) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 3*time.Minute)
+		defer cancel()
+		res, err := gw.Sweep(ctx)
+		if err != nil {
+			slog.WarnContext(ctx, "live sweep had errors", "error", err)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(res)
+	})
 }
