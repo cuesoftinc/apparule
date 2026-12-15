@@ -474,18 +474,20 @@ jobs:
           url=$(gcloud run services describe apparule-api-common --region "$REGION" --format 'value(status.url)')
           curl -fsS "$url/ready" && echo
 
-      # One capture and one feed read through the new revisions with a test session (docs/engineering.md E2E smoke). The session is the
-      # SMOKE_SESSION_TOKEN secret of the Sandbox environment; without it the journey is reported as not run, not as passed.
+      # One capture and one feed read through the new revisions (docs/engineering.md E2E smoke). The journey signs in itself as the store
+      # review account (docs/flows/auth.md "Store review sign-in"): REVIEW_SIGNIN_EMAIL and REVIEW_SIGNIN_CODE are the Doppler apparule/stg
+      # values the service already runs with, read from its own settings by the deploy account, so no session token or extra secret is kept.
+      # Both are masked before they are read. An unset pair fails the step (and rolls back), never passes quietly.
       - name: Smoke journey (one capture, one feed read)
-        env:
-          SMOKE_SESSION_TOKEN: ${{ secrets.SMOKE_SESSION_TOKEN }}
         run: |
-          if [ -z "$SMOKE_SESSION_TOKEN" ]; then
-            echo "::warning::The smoke journey did not run: the Sandbox environment has no SMOKE_SESSION_TOKEN secret"
-            echo "The smoke journey did not run: no SMOKE_SESSION_TOKEN secret in the Sandbox environment." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
           url=$(gcloud run services describe apparule-api-common --region "$REGION" --format 'value(status.url)')
+          settings=$(gcloud run services describe apparule-api-common --region "$REGION" --format json \
+            | jq -r '.spec.template.spec.containers[0].env[] | select(.name == "REVIEW_SIGNIN_EMAIL" or .name == "REVIEW_SIGNIN_CODE") | [.name, (.value // "")] | @tsv')
+          while IFS=$'\t' read -r name value; do
+            [ -n "$value" ] && echo "::add-mask::$value"
+          done <<< "$settings"
+          REVIEW_SIGNIN_EMAIL=$(awk -F'\t' '$1 == "REVIEW_SIGNIN_EMAIL" {print $2}' <<< "$settings") \
+          REVIEW_SIGNIN_CODE=$(awk -F'\t' '$1 == "REVIEW_SIGNIN_CODE" {print $2}' <<< "$settings") \
           .github/scripts/smoke-journey.sh "$url"
 
       # A failure from the first deploy statement on, the smoke journey included, puts every service back on the image, DD_VERSION and commit it
