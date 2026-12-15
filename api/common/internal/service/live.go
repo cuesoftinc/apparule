@@ -1103,7 +1103,8 @@ func (s *Services) CutLive(ctx context.Context, p *Principal, id, reason string)
 }
 
 // cutLive cuts an open stream in the caller's transaction: the host gets a
-// strike and a 7-day hosting pause; a second cut within 90 days goes to staff
+// strike and a 7-day hosting pause (not when the frame check itself was
+// unreachable); a second cut within 90 days goes to staff
 // review; the recording is dropped unless a report holds it. It returns the
 // recording key to delete once the transaction commits.
 func (s *Services) cutLive(ctx context.Context, tx pgx.Tx, row *repository.LiveRow, reason string, askMedia bool, peak, unique int) (*string, error) {
@@ -1116,9 +1117,13 @@ func (s *Services) cutLive(ctx context.Context, tx pgx.Tx, row *repository.LiveR
 			return nil, err
 		}
 	}
-	cuts, err := repository.LiveRecordCut(ctx, tx, row.HostAccountID, row.ID, reason)
-	if err != nil {
-		return nil, err
+	// A cut because the frame check could not run (moderation_unreachable) is our outage, not the host's doing: the
+	// stream still stops (fail closed) and staff still get the report below, but the host takes no strike and no pause.
+	cuts := 0
+	if reason != "moderation_unreachable" {
+		if cuts, err = repository.LiveRecordCut(ctx, tx, row.HostAccountID, row.ID, reason); err != nil {
+			return nil, err
+		}
 	}
 	if !askMedia && (reason == "unsafe_frame" || reason == "moderation_unreachable") {
 		// api/media cut it on what the gate saw (or could not see): staff review it with the last frames.

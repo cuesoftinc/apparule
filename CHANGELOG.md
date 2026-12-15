@@ -7,14 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- apparule.com and its public pages now show a Sign in button in the header (and in the phone Menu above Get the App) and a Sign in link in the footer, or Open Apparule for a visitor who is already signed in; a test fails the build if the shared header loses it.
+- Signing in on a second web address no longer ends on "Sign-in was interrupted": sign-in now starts on the address that receives Google's and Apple's reply.
+- A live stream stopped because our frame check could not run no longer gives the host a strike or a 7-day pause from going live; the stream still stops and staff still review it.
+
 ## [1.2.19] - 2026-12-15
 
 ### Fixed
 
-- apparule.com and its public pages now show a Sign in button in the header (and in the phone Menu above Get the App) and a Sign in link in the footer, or Open Apparule for a visitor who is already signed in; a test fails the build if the shared header loses it.
 - Try On's 3D view drapes top-and-bottom looks again: each release now updates the garment drape step in its own region, where it had been left on an old version.
 
 ## [1.2.18] - 2026-12-15
+
+### Added
+
+- Live streams are checked frame by frame while they run, and a stream stops if a frame is unsafe or the check cannot run.
+- A sender who messages 26 people who don't follow them within an hour goes to staff review.
+
+### Fixed
+
+- Try Again on a 3D try-on that timed out stays on the 3D view.
+- The budget hint in a made-to-measure request matches the look's price.
+- Declining notifications is remembered after the app restarts.
 
 ## [1.2.17] - 2026-12-15
 

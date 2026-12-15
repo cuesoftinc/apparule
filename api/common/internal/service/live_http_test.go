@@ -966,3 +966,27 @@ func TestLiveJoinPingsTheRoomOncePerViewer(t *testing.T) {
 		t.Fatalf("pings after two joins of one viewer: %d more, viewers %v", n-before, viewers)
 	}
 }
+
+// An outage of the frame check cuts the stream (fail closed) and files the staff report, but it is not the host's
+// fault: no strike, no 7-day pause, and the host can go live again at once.
+func TestALiveCutForAnUnreachableFrameCheckIsNoStrike(t *testing.T) {
+	e := socialSetup(t)
+	host := e.designer(t, "host", true)
+	id := e.goLive(t, host, "Outage")
+	e.state(t, "", map[string]any{"stream_id": id, "state": "cut", "reason": "moderation_unreachable"})
+	if st := e.text(t, `SELECT status || '/' || cut_reason FROM live_stream WHERE id = $1`, id); st != "cut/moderation_unreachable" {
+		t.Fatalf("media cut: %s", st)
+	}
+	if n := e.count(t, `SELECT count(*) FROM account_strike WHERE account_id = $1`, host.AccountID); n != 0 {
+		t.Fatalf("an outage cut recorded %d strikes", n)
+	}
+	if n := e.count(t, `SELECT count(*) FROM account WHERE id = $1 AND live_suspended_until > now()`, host.AccountID); n != 0 {
+		t.Fatal("an outage cut paused hosting")
+	}
+	if n := e.count(t, `SELECT count(*) FROM report WHERE subject_id = $1 AND status = 'open'`, id); n != 1 {
+		t.Fatalf("an outage cut filed %d staff reports", n)
+	}
+	if r := e.call(t, host, "POST", "/live", map[string]any{"title": "Back"}); r.Status != 201 && r.Status != 200 {
+		t.Fatalf("hosting after an outage cut: %d %s", r.Status, r.Body)
+	}
+}
