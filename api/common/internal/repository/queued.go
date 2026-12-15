@@ -157,3 +157,18 @@ func QueueGetReel(b *pgx.Batch, viewerID, id string) func() (*model.Reel, error)
 		return &list[0], nil
 	}
 }
+
+// QueueNearbyHome queues the read of the viewer's home for near_me ranking: their profile location when their
+// "Use My City for Nearby Recommendations" switch is on, else nil.
+func QueueNearbyHome(b *pgx.Batch, home **model.Location, accountID string) {
+	b.Queue(accountSQL, accountID).QueryRow(func(r pgx.Row) error {
+		a, err := scanAccount(r)
+		if err != nil {
+			return translate(err)
+		}
+		if a.PrivacyPrefs.NearbyRecommendations {
+			*home = a.ProfileLocation
+		}
+		return nil
+	})
+}

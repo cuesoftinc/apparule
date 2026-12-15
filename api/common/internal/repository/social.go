@@ -369,6 +369,17 @@ func priceBandCondition(band string) string {
 // ExploreIDs ranks explore: filtered, newest first; near_me orders by
 // proximity tier (same city > state > country > none, X-10), recency within.
 func ExploreIDs(ctx context.Context, tx pgx.Tx, viewerID string, f ExploreFilter, home *model.Location, max int) ([]string, error) {
+	sql, args := exploreIDsSQL(viewerID, f, home, max)
+	return ids(ctx, tx, sql, args...)
+}
+
+// QueueExploreIDs queues ExploreIDs.
+func QueueExploreIDs(b *pgx.Batch, out *[]string, viewerID string, f ExploreFilter, home *model.Location, max int) {
+	sql, args := exploreIDsSQL(viewerID, f, home, max)
+	QueueIDs(b, out, sql, args...)
+}
+
+func exploreIDsSQL(viewerID string, f ExploreFilter, home *model.Location, max int) (string, []any) {
 	where := []string{"p.hidden_at IS NULL", "p.kind = 'image'", "p.playback_state = 'ready'", discoverable, "NOT " + notInterestedHides}
 	args := []any{viewerID, max}
 	add := func(cond string, v any) {
@@ -404,8 +415,8 @@ func ExploreIDs(ctx context.Context, tx pgx.Tx, viewerID string, f ExploreFilter
 			WHEN a.profile_location->>'state' = ` + s + ` AND a.profile_location->>'city' = ` + ci + ` THEN 0
 			WHEN a.profile_location->>'state' = ` + s + ` THEN 1 ELSE 2 END, ` + order
 	}
-	return ids(ctx, tx, `SELECT p.id::text`+postFrom+` WHERE `+strings.Join(where, " AND ")+notBlocked+
-		` ORDER BY `+order+` LIMIT $2`, args...)
+	return `SELECT p.id::text` + postFrom + ` WHERE ` + strings.Join(where, " AND ") + notBlocked +
+		` ORDER BY ` + order + ` LIMIT $2`, args
 }
 
 func PostsByDesigner(ctx context.Context, tx pgx.Tx, viewerID, designerID string, offset, limit int, upTo time.Time, url MediaURL) ([]model.Post, error) {

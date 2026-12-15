@@ -37,7 +37,7 @@ func (c *trips) want(t *testing.T, what string, n int64) {
 	}
 }
 
-// GET /posts/{id} was three transactions, eleven trips: the kind, the post with its pictures, tags and counts, and
+// GET /posts/{id} was three transactions, twelve trips: the kind, the post with its pictures, tags and counts, and
 // the Reel are now one batch.
 func TestPostDetailIsTheSessionAndOneRoundTrip(t *testing.T) {
 	e := srSetup(t)
@@ -170,4 +170,43 @@ func TestLiveReaperWithNoStreamOpenIsOneRoundTrip(t *testing.T) {
 		}
 	}
 	count.want(t, "live_reaper with no stream open", 1)
+}
+
+// GET /explore was a transaction of nine trips: the ranking, then the snapshot and the page's posts in one more.
+func TestExplorePageIsTheSessionAndTwoRoundTrips(t *testing.T) {
+	e := srSetup(t)
+	ada, viewer := e.designer(t, "ada"), e.user(t, "viewer")
+	e.adults(t, ada, viewer)
+	first, second := e.garmentPost(t, ada, "Adire wrap dress"), e.garmentPost(t, ada, "Aso oke agbada")
+	count := countTrips(t, e)
+	warm := e.call(t, viewer, "GET", "/api/v1/explore?limit=1", nil)
+	if next, _ := warm.json(t)["next_cursor"].(string); next != "" {
+		e.call(t, viewer, "GET", "/api/v1/explore?limit=1&cursor="+next, nil)
+	}
+	e.call(t, viewer, "GET", "/api/v1/explore?limit=1&near_me=true", nil)
+	count.n.Store(0)
+
+	page := e.call(t, viewer, "GET", "/api/v1/explore?limit=1", nil)
+	if items := page.items(t); page.Status != 200 || len(items) != 1 || items[0]["id"] != second {
+		t.Fatalf("first page: %d %s", page.Status, page.Raw)
+	}
+	count.want(t, "explore's first page", 3)
+	next, _ := page.json(t)["next_cursor"].(string)
+	page = e.call(t, viewer, "GET", "/api/v1/explore?limit=1&cursor="+next, nil)
+	if items := page.items(t); page.Status != 200 || len(items) != 1 || items[0]["id"] != first {
+		t.Fatalf("second page: %d %s", page.Status, page.Raw)
+	}
+	count.want(t, "explore's next page", 3)
+	if r := e.call(t, viewer, "GET", "/api/v1/explore?limit=1&near_me=true", nil); r.Status != 200 || len(r.items(t)) != 1 {
+		t.Fatalf("near me: %d %s", r.Status, r.Raw)
+	}
+	count.want(t, "explore near me", 4)
+
+	// Not interested leaves the post out of the page it was frozen in.
+	if r := e.call(t, viewer, "POST", "/api/v1/posts/"+first+"/not-interested", nil); r.Status >= 300 {
+		t.Fatalf("not interested: %d %s", r.Status, r.Raw)
+	}
+	if r := e.call(t, viewer, "GET", "/api/v1/explore?limit=1&cursor="+next, nil); r.Status != 200 || len(r.items(t)) != 0 {
+		t.Fatalf("a hidden post on a frozen page: %d %s", r.Status, r.Raw)
+	}
 }

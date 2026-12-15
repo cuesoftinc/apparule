@@ -30,43 +30,60 @@ const rankDepth = 1000
 // frozen. A cursor is bound to its caller and query; anything else starts
 // a fresh scroll.
 func (s *Services) rankedPage(ctx context.Context, p *Principal, fingerprint, cursor string, limit int,
-	rank func(tx pgx.Tx) ([]string, error)) (model.Page[model.Post], error) {
+	rank func(pl *repository.Pipeline) ([]string, error)) (model.Page[model.Post], error) {
 	var out model.Page[model.Post]
-	err := s.as(ctx, p, func(tx pgx.Tx) error {
-		snapshotID, offset := "", 0
+	// One connection: the cursor's frozen ranking (or rank's own trips), then the snapshot it is frozen in with the
+	// page's posts in one more (N250: each statement on its own was a round trip of about 39 ms).
+	err := s.DB.AccountPipeline(ctx, p.AccountID, func(pl *repository.Pipeline) error {
+		cursorID, offset, found := "", 0, false
 		var ids []string
 		if raw, err := base64.RawURLEncoding.DecodeString(cursor); err == nil && cursor != "" {
 			if id, off, ok := strings.Cut(string(raw), ":"); ok {
 				if n, err := strconv.Atoi(off); err == nil && n >= 0 {
-					if list, err := repository.LoadSnapshot(ctx, tx, id, p.AccountID, fingerprint); err == nil {
-						snapshotID, offset, ids = id, n, list
-					}
+					cursorID, offset = id, n
 				}
 			}
 		}
-		if snapshotID == "" {
-			list, err := rank(tx)
+		if cursorID != "" {
+			if err := pl.Send(ctx, func(b *pgx.Batch) {
+				repository.QueueLoadSnapshot(b, &ids, &found, cursorID, p.AccountID, fingerprint)
+			}); err != nil {
+				return err
+			}
+		}
+		snapshotID := cursorID
+		if !found {
+			list, err := rank(pl)
 			if err != nil {
 				return err
 			}
-			if snapshotID, err = repository.SaveSnapshot(ctx, tx, p.AccountID, fingerprint, list); err != nil {
-				return err
-			}
-			ids = list
+			snapshotID, ids, offset = "", list, 0
 		}
 		end := min(offset+limit, len(ids))
 		if offset > end {
 			offset = end
 		}
-		shownIDs, err := repository.WithoutNotInterested(ctx, tx, p.AccountID, ids[offset:end])
-		if err != nil {
+		page := ids[offset:end]
+		var visible func() []string
+		var posts func() []model.Post
+		if err := pl.Send(ctx, func(b *pgx.Batch) {
+			if snapshotID == "" {
+				repository.QueueSaveSnapshot(b, &snapshotID, p.AccountID, fingerprint, ids)
+			}
+			visible = repository.QueueNotInterested(b, p.AccountID, page)
+			posts = repository.QueuePostsByIDs(b, p.AccountID, page, nil)
+		}); err != nil {
 			return err
 		}
-		posts, err := repository.PostsByIDs(ctx, tx, p.AccountID, shownIDs, nil)
-		if err != nil {
-			return err
+		keep := map[string]bool{}
+		for _, id := range visible() {
+			keep[id] = true
 		}
-		out.Items = posts
+		for _, post := range posts() {
+			if keep[post.ID] {
+				out.Items = append(out.Items, post)
+			}
+		}
 		if end < len(ids) {
 			next := base64.RawURLEncoding.EncodeToString([]byte(fmt.Sprintf("%s:%d", snapshotID, end)))
 			out.NextCursor = &next
@@ -90,19 +107,17 @@ func (s *Services) Explore(ctx context.Context, p *Principal, f repository.Explo
 		turnaround = strconv.Itoa(f.MaxTurnaroundDays)
 	}
 	fingerprint := strings.Join([]string{"explore", f.Q, strings.Join(f.Tags, ","), f.Category, f.PriceBand, turnaround, near}, "|")
-	return s.rankedPage(ctx, p, fingerprint, cursor, limit, func(tx pgx.Tx) ([]string, error) {
+	return s.rankedPage(ctx, p, fingerprint, cursor, limit, func(pl *repository.Pipeline) ([]string, error) {
 		var home *model.Location
 		if f.NearMe {
-			a, err := repository.GetAccount(ctx, tx, p.AccountID)
-			if err != nil {
+			// The phone's "Use My City for Nearby Recommendations" switch: one more trip, near_me only.
+			if err := pl.Send(ctx, func(b *pgx.Batch) { repository.QueueNearbyHome(b, &home, p.AccountID) }); err != nil {
 				return nil, err
 			}
-			// The phone's "Use My City for Nearby Recommendations" switch.
-			if a.PrivacyPrefs.NearbyRecommendations {
-				home = a.ProfileLocation
-			}
 		}
-		return repository.ExploreIDs(ctx, tx, p.AccountID, f, home, rankDepth)
+		var ids []string
+		err := pl.Send(ctx, func(b *pgx.Batch) { repository.QueueExploreIDs(b, &ids, p.AccountID, f, home, rankDepth) })
+		return ids, err
 	})
 }
 
