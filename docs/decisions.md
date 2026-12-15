@@ -495,3 +495,41 @@ gateway answers `503` with `Retry-After` while the bus is away.
   retired on mobile (`firebase_auth` and `google_sign_in` removed);
   `firebase_core` stays for push. Brings mobile in line with X-1's API-driven
   sign-in; the emailed code is two API calls with no browser tab. Apple shows on iOS and web. ☑
+- **M-14 Offline scope: drafts and the kept account, nothing else (RECORDED
+  2026-12-15, read from `mobile/flutter/lib/src`; closes system-design.md §15
+  Q3 and #385)**: the app is online-first and keeps no offline copy of the
+  vault, the feed or any other server data. There is no database and no
+  connectivity package; what survives a lost connection or a killed app is
+  exactly this:
+  - **Capture draft** (`capture_draft_store.dart`): both accepted photos, the
+    height, weight and the attempt's idempotency key, in secure storage beside
+    the token, cleared on sign-out. Reopening Capture with both photos resends
+    them under the same key; the upload itself retries a lost connection three
+    times (1 s, 2 s, 4 s).
+  - **Request draft** (`request_draft_store.dart`): the outfit, vault session,
+    notes, budget, fabric, colour, date and delivery address typed, the step and
+    the attempt's key, in secure storage until the order is created, cleared on
+    sign-out.
+  - **Signed-in account**: the token is in secure storage and the last `/me`
+    answer is kept for it, so a relaunch opens signed in without waiting on the
+    network; an unreachable API keeps the session (only a 401 signs out). The
+    parent-approval hold uses the account this device last read as needing none
+    and otherwise fails closed while offline.
+  - **Capabilities report**: the last answer is kept in SharedPreferences and a
+    cold start opens on it when the read fails; with none kept the boot screen
+    offers Retry. Buying a promotion fails closed (never offered on a cached or
+    unread answer).
+  - **Settings and pictures**: theme, language, height unit and one-time flags
+    in SharedPreferences; images fetched with a signed link are kept in the disk
+    cache under the link without its signature, so seen pictures can redraw.
+  - **Not kept**: vault sessions and measurements, the feed, posts, orders,
+    messages and search results. Try On pictures are held in memory only (they
+    are private to the shopper and never written to disk), and `/me` is reused
+    for 10 seconds in memory. These read the API each time; a failed load shows
+    one sentence and Retry, with the offline glyph on the ads campaign screen,
+    and nothing queues a write to send later (a failed upload shows its offline
+    or retry note).
+  - **Unclear in the code**: no screen is documented or tested as working fully
+    offline, and the disk-cache lifetime of pictures is the package's default,
+    not set here. Whether the vault should read offline (the other option in
+    §15 Q3) is not decided by this entry. ☑
