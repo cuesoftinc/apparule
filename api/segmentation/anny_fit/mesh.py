@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
-MESH_VERSION = 4  # 4: heavy builds keep their girths (the fit tapes the body at the stated height, the export extrapolates weight past 1)
+MESH_VERSION = 5  # 4: heavy builds keep their girths (the fit tapes the body at the stated height, the export extrapolates weight past 1); 5: no dark speckles on the head
 CACHE_SIZE = 32
 SEXES = ("women", "men", "neutral")
 GENDER_OF = {"women": 0.95, "men": 0.05, "neutral": 0.5}
