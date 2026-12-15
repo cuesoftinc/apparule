@@ -37,6 +37,11 @@ BOTTOM_LENGTH = {  # meta.bottom -> the setting that sets its hem; a setting of 
 }
 GODET_BASE_LENGTH = {"Skirt2": "skirt.length", "PencilSkirt": "pencil-skirt.length"}
 UPPER_LENGTH = "shirt.length"  # a dress cut as one long top has no skirt
+# The skirts' lengths share one scale (the share of the leg below the hip), so a length the reading put on the wrong skirt carries over as it is; pants.length
+# (the share of the whole leg) and shirt.length (waist lines from the neck) do not. Each skirt length names the skirt that reads it.
+SKIRT_LENGTH = {"skirt.length": "Skirt2", "pencil-skirt.length": "PencilSkirt", "flare-skirt.length": "SkirtCircle", "levels-skirt.length": "SkirtLevels"}
+# shirt.length (waist lines from the neck) and the skirt length that ends at the same place, from the guide's marks: mid-thigh, knee, ankle.
+SHIRT_TO_SKIRT = ((1.7, 0.2), (2.2, 0.4), (3.5, 0.9))
 
 
 class DesignError(ValueError):
@@ -71,7 +76,7 @@ GUIDE = """How the settings read a garment (measured on GarmentCode's own body, 
 - sleeve.length is the share of the arm: 0.3 a short sleeve, 0.5 the elbow, 0.75 three-quarter, 1.0 the wrist. A fitted long sleeve to the wrist is sleeve.length 1.08 with sleeve.end_width 0.3 (the cuff then fits the wrist); sleeve.end_width 1.0 and above opens the cuff like a bell or a wide kaftan sleeve.
 - FittedShirt is a bodice that always ends at the waist: use it only sewn to a skirt (a dress). A top worn alone, fitted or not (a t-shirt, a blouse, a fitted top), is
   meta.upper Shirt, with shirt.width 1.0 when it is fitted.
-- A one-piece dress is meta.upper (FittedShirt for a fitted bodice) with shirt.length 1.0 and a skirt in meta.bottom; the skirt carries the length to the floor. An A-line skirt (widening from the hip to a wide hem) is Skirt2 with skirt.flare 16 (clearly A-line) to 20 (8 is slight); the hem widens with it; a straight skirt is Skirt2 with skirt.flare 0 or PencilSkirt, and a pencil-skirt.flare of 1.0 keeps its hem as wide as the hip. Without a flare a long skirt hugs the legs and splits open at the sides when they spread. A long top alone (a tunic, kaftan, abaya) is meta.upper with a long shirt.length and no meta.bottom.
+- A one-piece dress is meta.upper (FittedShirt for a fitted bodice) with shirt.length 1.0 and a skirt in meta.bottom; the skirt carries the dress's length, to the knee, mid-calf or floor, so always set the length of the skirt you chose (skirt.length for Skirt2, pencil-skirt.length for PencilSkirt, flare-skirt.length for SkirtCircle): the length of another skirt is ignored and the dress is drafted at its skirt's short default. A slip dress is FittedShirt with sleeve.sleeveless true and a skirt. An A-line skirt (widening from the hip to a wide hem) is Skirt2 with skirt.flare 16 (clearly A-line) to 20 (8 is slight); the hem widens with it; a straight skirt is Skirt2 with skirt.flare 0 or PencilSkirt, and a pencil-skirt.flare of 1.0 keeps its hem as wide as the hip. Without a flare a long skirt hugs the legs and splits open at the sides when they spread. A long top alone (a tunic, kaftan, abaya) is meta.upper with a long shirt.length and no meta.bottom.
 - When the picture shows a top and a bottom that are separate garments (a blazer or jacket over trousers, a tunic over trousers, a shirt with a skirt, a two-piece set), answer `pieces` and leave `settings` out. A single `settings` object with both meta.upper and meta.bottom is sewn into one jumpsuit or dress.
 - A blazer or jacket is meta.upper Shirt with shirt.length 1.5, collar.component.style SimpleLapel, collar.f_collar VNeckHalf, collar.fc_depth in bust lines down to the top button (1.0 when it buttons at the bust, 1.2 for a low single button), collar.component.depth 7 (the lapel's width in cm: a notched blazer lapel is 7 to 8) and sleeve.sleeveless false with sleeve.length 1.0; shirt.width 1.0 for a fitted blazer, 1.1 for a loose one or one over another layer. Buttons, pockets and embroidery are not drafted.
 - Trousers or a skirt that reach the shoe or cover it are floor length: set floor_param. Trousers that stop at the ankle bone are pants.length 0.8 with floor_param null. Wide-leg trousers are Pants with pants.width 1.3 to 1.5 and pants.flare 1.0 to 1.2, and they are floor length (floor_param pants.length) unless the photo shows the ankle; cargo or loose trousers pants.width 1.3. Hijabs, scarves, bags and headwraps are not part of the garment.
@@ -157,10 +162,52 @@ def clamp(settings: dict, schema: dict[str, dict]) -> dict:
     return out
 
 
-def sanitise(settings: dict, schema: dict[str, dict]) -> dict:
-    """The reading's settings with the slips the pattern cannot take: a fitted bodice worn alone, a top sewn to a bottom cut as long as a dress, and a long
-    sleeve left at the default bell cuff."""
+def _skirt_from_shirt(length: float) -> float:
+    """The skirt length (share of the leg below the hip) that ends where a top of `length` waist lines would."""
+    marks = SHIRT_TO_SKIRT
+    i = next((i for i in range(len(marks) - 2) if length <= marks[i + 1][0]), len(marks) - 2)  # the mark segment it falls in, the end ones carried on past
+    (s0, k0), (s1, k1) = marks[i], marks[i + 1]
+    return k0 + (length - s0) * (k1 - k0) / (s1 - s0)
+
+
+def _put_length(out: dict, name: str, value: float, schema: dict[str, dict]) -> None:
+    node = schema.get(name)
+    if node is not None:
+        low, high = node["range"]
+        value = min(max(value, low), high)
+    out[name] = round(float(value), 3)
+
+
+def keep_length(out: dict, schema: dict[str, dict], top_only: bool = False) -> None:
+    """Moves the reading's length onto the setting that draws the hem, so a dress is never drafted at its skirt's default (0.2 of the leg, mid-thigh).
+
+    GarmentCode takes a length setting of a part the design does not use and ignores it. A slip dress read as FittedShirt and Skirt2 with its mid-calf length on
+    pencil-skirt.length was drafted as a mini; read with no skirt at all it became a top ending at the waist. So: a skirt length with no skirt adds the skirt it
+    names (unless the top is long itself, or is one piece of separates), a length on another skirt moves to the skirt in use, and a top sewn to a skirt that
+    was read as long as the dress hands its length to the skirt before it is cut back to the waist."""
+    upper, bottom = out.get("meta.upper"), out.get("meta.bottom")
+    skirt_lengths = [name for name in SKIRT_LENGTH if isinstance(out.get(name), (int, float)) and not isinstance(out.get(name), bool)]
+    if upper and not bottom and skirt_lengths and not top_only and out.get(UPPER_LENGTH, 0) <= JOINED_SHIRT_MAX:
+        skirt = SKIRT_LENGTH[skirt_lengths[0]]
+        if skirt in schema.get("meta.bottom", {}).get("range", ()):
+            bottom = out["meta.bottom"] = skirt
+    if not bottom:
+        return
+    target = hem_param(out, schema)
+    if target not in SKIRT_LENGTH or target in out:
+        return
+    stray = next((name for name in skirt_lengths if name != target), None)
+    if stray is not None:
+        _put_length(out, target, out.pop(stray), schema)
+    elif upper and out.get(UPPER_LENGTH, 0) > JOINED_SHIRT_MAX:
+        _put_length(out, target, _skirt_from_shirt(out[UPPER_LENGTH]), schema)
+
+
+def sanitise(settings: dict, schema: dict[str, dict], top_only: bool = False) -> dict:
+    """The reading's settings with the slips the pattern cannot take: a length on a part the design does not draw, a fitted bodice worn alone, a top sewn to a
+    bottom cut as long as a dress, and a long sleeve left at the default bell cuff. `top_only`: the top of separates, which never gains a skirt."""
     out = dict(settings)
+    keep_length(out, schema, top_only)
     if out.get("meta.upper") == "FittedShirt" and not out.get("meta.bottom"):
         out["meta.upper"] = "Shirt"  # GarmentCode's fitted bodice always ends at the waist: worn alone it is a crop top, whatever its length says
         out.setdefault("shirt.width", ALONE_WIDTH)
@@ -195,7 +242,7 @@ def _piece(role: str, raw: object, schema: dict[str, dict]) -> dict:
     problems = check_design(settings, schema)
     if problems:
         raise DesignError("The garment reading was not usable: " + "; ".join(problems[:3]))
-    settings = sanitise(settings, schema)
+    settings = sanitise(settings, schema, top_only=role == "top")
     floor_param = _floor_param({"floor_param": raw.get("floor_param")}, settings, schema)
     return {"role": role, "settings": settings, "floor_param": floor_param, "hem_gap": _gap(raw.get("hem_gap", DEFAULT_HEM_GAP))}
 

@@ -357,3 +357,96 @@ def test_a_fitted_top_worn_alone_is_drafted_as_a_narrow_shirt_and_a_dress_bodice
     assert tee["settings"]["meta.upper"] == "Shirt"
     dress = parse_reading(answer(settings={"meta.upper": "FittedShirt", "meta.bottom": "PencilSkirt"}), SCHEMA)["design"]["settings"]
     assert dress["meta.upper"] == "FittedShirt"
+
+
+DRESS = flat_schema(  # GarmentCode's own ranges for what a dress reading touches (assets/design_params/default.yaml)
+    {
+        "meta": {
+            "upper": {"v": None, "range": ["FittedShirt", "Shirt", None], "type": "select_null"},
+            "bottom": {
+                "v": None,
+                "range": ["SkirtCircle", "AsymmSkirtCircle", "GodetSkirt", "Pants", "Skirt2", "SkirtManyPanels", "PencilSkirt", "SkirtLevels", None],
+                "type": "select_null",
+            },
+        },
+        "shirt": {"length": {"v": 1.2, "range": [0.5, 3.5], "type": "float"}},
+        "skirt": {"length": {"v": 0.2, "range": [-0.2, 0.95], "type": "float"}, "flare": {"v": 0, "range": [0, 20], "type": "int"}},
+        "flare-skirt": {"length": {"v": 0.2, "range": [-0.2, 0.95], "type": "float"}},
+        "pencil-skirt": {"length": {"v": 0.4, "range": [0.2, 0.95], "type": "float"}},
+        "levels-skirt": {"length": {"v": 0.5, "range": [0.2, 0.95], "type": "float"}},
+        "pants": {"length": {"v": 0.3, "range": [0.2, 0.9], "type": "float"}},
+        "godet-skirt": {"base": {"v": "PencilSkirt", "range": ["Skirt2", "PencilSkirt"], "type": "select"}},
+        "sleeve": {"sleeveless": {"v": True, "range": [True, False], "type": "bool"}},
+    }
+)
+# What production read off "Midnight blue satin slip dress, cut on the bias." (15 Dec): a mid-calf slip dress, its length put on a skirt it does not use.
+SLIP_DRESS = {
+    "garment": True,
+    "wearer": "female",
+    "base_colour": "#191e32",
+    "summary": "A deep blue satin slip dress with thin spaghetti straps, a low scoop neckline, and a midi-length silhouette.",
+    "settings": {"meta.upper": "FittedShirt", "meta.bottom": "Skirt2", "shirt.length": 1.2, "sleeve.sleeveless": True, "pencil-skirt.length": 0.8},
+    "floor_param": None,
+    "hem_gap": 30.0,
+}
+
+
+def dress(settings: dict, floor_param: str | None = None) -> dict:
+    return parse_reading(json.dumps({**SLIP_DRESS, "settings": settings, "floor_param": floor_param}), DRESS)["design"]
+
+
+def test_the_slip_dress_keeps_its_mid_calf_length_on_the_skirt_it_is_drafted_with():
+    design = parse_reading(json.dumps(SLIP_DRESS), DRESS)["design"]
+    assert design["settings"]["meta.upper"] == "FittedShirt" and design["settings"]["meta.bottom"] == "Skirt2"
+    assert design["settings"]["skirt.length"] == 0.8  # was left at Skirt2's default 0.2: a mini, drafted above the knee
+    assert "pencil-skirt.length" not in design["settings"]
+    assert design["settings"]["skirt.flare"] == 16  # long enough to need the flare that keeps it off the legs
+    assert design["floor_param"] is None
+
+
+SKIRTS = {"Skirt2": "skirt.length", "PencilSkirt": "pencil-skirt.length", "SkirtCircle": "flare-skirt.length", "SkirtLevels": "levels-skirt.length"}
+
+
+@pytest.mark.parametrize("bottom", [*SKIRTS, "AsymmSkirtCircle", "SkirtManyPanels", "GodetSkirt"])
+@pytest.mark.parametrize("stray", list(SKIRTS.values()))
+def test_a_dress_length_read_onto_any_other_skirt_moves_to_the_skirt_in_use(bottom, stray):
+    from worker.design import hem_param
+
+    settings = {"meta.upper": "FittedShirt", "meta.bottom": bottom, stray: 0.75}
+    want = hem_param(settings, DRESS)
+    got = dress(settings)["settings"]
+    assert got[want] == 0.75
+    assert all(name == want or name not in got for name in SKIRTS.values())
+
+
+def test_a_length_the_skirt_already_has_is_kept_and_trousers_take_no_skirt_length():
+    assert dress({"meta.upper": "FittedShirt", "meta.bottom": "Skirt2", "skirt.length": 0.4, "pencil-skirt.length": 0.8})["settings"]["skirt.length"] == 0.4
+    jumpsuit = dress({"meta.upper": "Shirt", "meta.bottom": "Pants", "skirt.length": 0.8})["settings"]
+    assert "pants.length" not in jumpsuit  # another scale: the share of the whole leg
+
+
+def test_a_bodice_read_with_a_skirt_length_and_no_skirt_is_a_dress_and_not_a_top():
+    got = dress({"meta.upper": "FittedShirt", "sleeve.sleeveless": True, "pencil-skirt.length": 0.8})["settings"]
+    assert got["meta.upper"] == "FittedShirt" and got["meta.bottom"] == "PencilSkirt" and got["pencil-skirt.length"] == 0.8
+    gown = dress({"meta.upper": "FittedShirt", "skirt.length": 0.9}, floor_param="skirt.length")
+    assert gown["settings"]["meta.bottom"] == "Skirt2" and gown["floor_param"] == "skirt.length"
+
+
+def test_a_long_top_and_the_top_of_separates_never_gain_a_skirt():
+    kaftan = dress({"meta.upper": "Shirt", "shirt.length": 3.0, "skirt.length": 0.8})["settings"]
+    assert "meta.bottom" not in kaftan and kaftan["shirt.length"] == 3.0
+    separates = {
+        "pieces": [
+            {"role": "top", "settings": {"meta.upper": "Shirt", "skirt.length": 0.8}},
+            {"role": "bottom", "settings": {"meta.bottom": "Skirt2", "pencil-skirt.length": 0.7}},
+        ]
+    }
+    bottom, top = parse_reading(json.dumps({**{k: v for k, v in SLIP_DRESS.items() if k != "settings"}, **separates}), DRESS)["design"]["pieces"]
+    assert "meta.bottom" not in top["settings"]
+    assert bottom["settings"]["skirt.length"] == 0.7
+
+
+@pytest.mark.parametrize(("shirt", "skirt"), [(1.7, 0.2), (2.2, 0.4), (2.9, 0.669), (3.5, 0.9)])
+def test_a_top_read_as_long_as_the_dress_hands_its_length_to_the_skirt_before_it_is_cut_to_the_waist(shirt, skirt):
+    got = dress({"meta.upper": "FittedShirt", "meta.bottom": "Skirt2", "shirt.length": shirt})["settings"]
+    assert got["shirt.length"] == 1.2 and got["skirt.length"] == pytest.approx(skirt, abs=1e-3)

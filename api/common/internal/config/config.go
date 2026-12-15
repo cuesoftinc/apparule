@@ -365,14 +365,14 @@ type TryOn struct {
 	RendersPerDay          int
 	RendersPerPostHour     int
 	RendersPerPortraitHour int
-	// RequeueGarments is GARMENT3D_BACKFILL_REQUEUE: "queued" makes the garment3d_backfill job also queue again every post whose garment is still queued or processing (requests the worker never answered), "failed" adds the posts whose garment failed.
+	// RequeueGarments is GARMENT3D_BACKFILL_REQUEUE: "queued" makes the garment3d_backfill job also queue again every post whose garment is still queued or processing (requests the worker never answered), "failed" adds the posts whose garment failed, and "ready" adds the ready ones too, so every photo post's garment is drafted and draped again after the pipeline is fixed (the shopper's cached fits key on the garment's model, so they are redone as well).
 	RequeueGarments string
 }
 
-// requeueMode reads GARMENT3D_BACKFILL_REQUEUE: queued, failed or nothing.
+// requeueMode reads GARMENT3D_BACKFILL_REQUEUE: queued, failed, ready or nothing.
 func requeueMode(v string) string {
 	switch v = strings.TrimSpace(v); v {
-	case "queued", "failed":
+	case "queued", "failed", "ready":
 		return v
 	}
 	return ""

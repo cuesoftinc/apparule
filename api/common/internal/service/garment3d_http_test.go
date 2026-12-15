@@ -263,6 +263,25 @@ func TestBackfillRequeuesOpenGarmentsOnlyWhenAsked(t *testing.T) {
 	if n := e.scalar(t, `SELECT count(*) FROM post_garment3d WHERE post_id = $1 AND status = 'queued' AND reason IS NULL`, broken); n != 1 {
 		t.Fatalf("the failed row was not reopened: %d", n)
 	}
+
+	// ready: a redrape of every garment after a pipeline fix, the ready ones included.
+	if n := e.scalar(t, `SELECT count(*) FROM post_garment3d WHERE post_id = $1 AND status = 'ready'`, done); n != 1 {
+		t.Fatalf("failed mode touched a ready garment: %d", n)
+	}
+	e.s.Config.TryOn.RequeueGarments = "ready"
+	if err := e.s.Garment3DBackfill(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	sent := map[string]bool{}
+	for _, g := range e.outbox(t, kafka.EventTryOnGarmentRequested) {
+		sent[g["post_id"].(string)] = true
+	}
+	if !sent[done] || !sent[lost] || !sent[broken] {
+		t.Fatalf("ready mode sent %v, want the ready posts and the open one", sent)
+	}
+	if n := e.scalar(t, `SELECT count(*) FROM post_garment3d WHERE post_id = $1 AND status = 'queued' AND job_id <> $2`, done, oldJob[done]); n != 1 {
+		t.Fatalf("the ready row did not take a new job: %d", n)
+	}
 }
 
 func TestFitFollowsTheCallersMeasurementsAndCachesPerMeasurements(t *testing.T) {
