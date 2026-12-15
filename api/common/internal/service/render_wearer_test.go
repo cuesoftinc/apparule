@@ -26,7 +26,7 @@ func TestRenderWearerFollowsTheBodyChoice(t *testing.T) {
 		{"never chose, men's profile", nil, sp("men"), nil, "male"},
 		{"never chose, men's session", nil, nil, sp("men"), "male"},
 		{"never chose, women's profile", nil, sp("women"), sp("men"), "female"},
-		{"unisex body wears the women's set", sp("neutral"), sp("men"), sp("men"), "female"},
+		{"unisex body wears no set, its own photo as taken", sp("neutral"), sp("men"), sp("men"), "unisex"},
 		{"nothing known", nil, nil, nil, "female"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -51,12 +51,14 @@ func TestRenderWearerFollowsTheBodyChoice(t *testing.T) {
 func TestRenderRequestsCarryTheWearer(t *testing.T) {
 	for _, choice := range []string{"men", "women", "neutral"} {
 		person := &renderPerson{Kind: "photo", Key: "k", Version: "v", Wearer: portraitWearer(sp(choice), nil, nil)}
+		// A Try On picture is cut for the garment's wearer (choosePerson), never the portrait's.
+		shopper := &renderPerson{Kind: "photo", Key: "k", Version: "v", Wearer: wearerFor(&repository.Garment3DRow{}, wearerTemplateOf(sp(choice), nil))}
 		for name, req := range map[string]map[string]any{
 			"portrait": portraitRequest("job", "acct", person),
-			"try_on":   renderRequest("job", "acct", "post", person, "img", "g.glb", RenderInput{}, nil),
+			"try_on":   renderRequest("job", "acct", "post", shopper, "img", "g.glb", RenderInput{}, nil),
 		} {
 			w, ok := req["wearer"].(string)
-			if !ok || (w != "male" && w != "female") {
+			if !ok || (w != "male" && w != "female" && (name != "portrait" || w != "unisex")) {
 				t.Fatalf("%s for %s: wearer %v", name, choice, req["wearer"])
 			}
 			if choice == "men" && w != "male" {

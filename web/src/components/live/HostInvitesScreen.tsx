@@ -119,7 +119,7 @@ export function HostInvitesScreen({ eventId }: { eventId: string }) {
                 ? t("For {title}", { title: hostEvent.title })
                 : t("New Invite")}
             </h2>
-            <div className="mt-3 flex h-11 items-center gap-2 rounded-card bg-raised ps-3 pe-1">
+            <div className="mt-3 flex h-11 items-center gap-2 rounded-card bg-raised ps-3 pe-1 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">
               <Search size={18} className="shrink-0 text-text-2" aria-hidden />
               <BareInput
                 type="text"

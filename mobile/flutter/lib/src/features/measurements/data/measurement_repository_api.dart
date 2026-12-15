@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:apparule/src/core/data/api_json.dart' show fetchPage;
+import 'package:apparule/src/core/data/upload_failure.dart'
+    show gateStartingAnswer, throughColdStart;
 import 'package:apparule/src/core/paging/paged_state.dart';
 import 'package:apparule/src/core/ui/qc_hint_chip.dart';
 import 'package:apparule/src/core/utils/capture_pose.dart';
@@ -33,8 +35,9 @@ class MeasurementRepositoryApi implements MeasurementRepository {
     Dio? uploadDio,
     this.pollInterval = const Duration(seconds: 1),
     this.processingTimeout = const Duration(seconds: 200),
-    this.safetyWait = const Duration(seconds: 120),
+    this.safetyWait = const Duration(seconds: 240),
     this.safetyRetry = const Duration(seconds: 15),
+    this.safetyHoldLine = const Duration(seconds: 15),
     this.networkRetries = const <Duration>[
       Duration(seconds: 1),
       Duration(seconds: 2),
@@ -45,8 +48,10 @@ class MeasurementRepositoryApi implements MeasurementRepository {
            Dio(
              BaseOptions(
                connectTimeout: const Duration(seconds: 15),
-               sendTimeout: const Duration(seconds: 60),
-               receiveTimeout: const Duration(seconds: 60),
+               // The gateway holds a capture while the safety check starts
+               // (up to about 170 seconds), so the line must outlast it.
+               sendTimeout: const Duration(seconds: 200),
+               receiveTimeout: const Duration(seconds: 200),
              ),
            );
 
@@ -71,13 +76,18 @@ class MeasurementRepositoryApi implements MeasurementRepository {
   final Duration processingTimeout;
 
   /// The safety check scales to zero (ruling C50) and its first answer after
-  /// a quiet spell waits for it to start (measured 52 to 67 s on staging).
-  /// The gateway answers 503 `moderation_unavailable` at once while the
-  /// instance keeps starting, so the same photos go again with the same
-  /// ticket every [safetyRetry] until [safetyWait] has passed since the
-  /// first refusal; after that the 503 stands.
+  /// a quiet spell waits for it to start (up to about 100 s on staging). The
+  /// gateway holds the capture through most of that; when it still answers
+  /// that the check is starting (503 `moderation_unavailable`, or a bare
+  /// platform 429/5xx), the same photos go again with the same ticket every
+  /// [safetyRetry] until [safetyWait] has passed since the first send, inside
+  /// the ticket's five minutes; after that the refusal stands.
   final Duration safetyWait;
   final Duration safetyRetry;
+
+  /// A capture that has sent nothing new for this long is held by the
+  /// gateway while the safety check starts, so the starting line shows.
+  final Duration safetyHoldLine;
 
   /// A lost connection sends the capture again with the same key after each
   /// of these waits (flows/vault.md §1: three tries with backoff); then the
@@ -350,35 +360,23 @@ class MeasurementRepositoryApi implements MeasurementRepository {
     CapturePhoto front,
     CapturePhoto side,
     void Function()? onSafetyCheckStarting,
-  ) async {
-    DateTime? deadline;
-    for (;;) {
-      try {
-        await _uploadDio.postUri<void>(
-          _uploadUri(upload['url'] as String),
-          data: FormData.fromMap(<String, Object?>{
-            'image_front': _part(front, 'image_front'),
-            'image_side': _part(side, 'image_side'),
-          }),
-          options: Options(
-            headers: <String, Object?>{'Upload-Ticket': upload['ticket']},
-          ),
-        );
-        return;
-      } on DioException catch (error) {
-        if (!_safetyCheckUnavailable(error)) rethrow;
-        deadline ??= DateTime.now().add(safetyWait);
-        if (DateTime.now().add(safetyRetry).isAfter(deadline)) rethrow;
-        onSafetyCheckStarting?.call();
-        await Future<void>.delayed(safetyRetry);
-      }
-    }
-  }
-
-  /// The gateway's 503 when the safety check did not answer (it fails closed).
-  static bool _safetyCheckUnavailable(DioException error) =>
-      error.response?.statusCode == 503 &&
-      _details(error)?['reason'] == 'moderation_unavailable';
+  ) => throughColdStart(
+    (progressed) => _uploadDio.postUri<void>(
+      _uploadUri(upload['url'] as String),
+      data: FormData.fromMap(<String, Object?>{
+        'image_front': _part(front, 'image_front'),
+        'image_side': _part(side, 'image_side'),
+      }),
+      options: Options(
+        headers: <String, Object?>{'Upload-Ticket': upload['ticket']},
+      ),
+      onSendProgress: (_, _) => progressed(),
+    ),
+    onSafetyCheckStarting,
+    wait: safetyWait,
+    retry: safetyRetry,
+    holdLine: safetyHoldLine,
+  );
 
   static String? _errorMessage(DioException error) {
     final data = error.response?.data;
@@ -432,7 +430,7 @@ class MeasurementRepositoryApi implements MeasurementRepository {
     if (code == 'capability_unavailable') {
       return CaptureUnavailableException(code, CaptureProblem.uploadsOff);
     }
-    if (_safetyCheckUnavailable(error)) {
+    if (gateStartingAnswer(error)) {
       return const CaptureUnavailableException(
         'moderation_unavailable',
         CaptureProblem.safetyUnavailable,

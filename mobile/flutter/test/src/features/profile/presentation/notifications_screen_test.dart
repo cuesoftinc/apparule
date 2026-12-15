@@ -84,7 +84,10 @@ void main() {
     await openNotifications(tester);
     // The loaded visit still shows its unread rows; the repository —
     // the state the NEXT visit renders — is read.
-    expect(await repository.unreadOrderCount(), 0);
+    expect(
+      (await repository.unread()).where((n) => n.kind.isOrderKind).length,
+      0,
+    );
 
     routerOf(tester).go(const HomeRoute().location);
     await tester.pumpAndSettle();

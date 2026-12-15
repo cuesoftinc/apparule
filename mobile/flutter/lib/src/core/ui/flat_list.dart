@@ -165,6 +165,7 @@ class AppFlatRow extends StatelessWidget {
     required this.title,
     this.icon,
     this.detail,
+    this.detailHidden = false,
     this.value,
     this.onPressed,
     this.chevron = true,
@@ -193,6 +194,7 @@ class AppFlatRow extends StatelessWidget {
     this.inset = AppSpaceTokens.s16,
     super.key,
   }) : _kind = _FlatRowKind.valueLine,
+       detailHidden = false,
        icon = null,
        detail = null,
        onPressed = null,
@@ -220,6 +222,7 @@ class AppFlatRow extends StatelessWidget {
     this.inset = AppLayoutTokens.pageMargin,
     super.key,
   }) : _kind = _FlatRowKind.trailing,
+       detailHidden = false,
        emphasis = false,
        value = null,
        onPressed = null,
@@ -243,6 +246,7 @@ class AppFlatRow extends StatelessWidget {
     this.inset = AppLayoutTokens.pageMargin,
     super.key,
   }) : _kind = _FlatRowKind.toggle,
+       detailHidden = false,
        divider = false,
        emphasis = false,
        toggled = value,
@@ -267,6 +271,7 @@ class AppFlatRow extends StatelessWidget {
     this.focusNode,
     super.key,
   }) : _kind = _FlatRowKind.choice,
+       detailHidden = false,
        divider = false,
        emphasis = false,
        inset = AppLayoutTokens.pageMargin,
@@ -284,6 +289,10 @@ class AppFlatRow extends StatelessWidget {
   final String title;
   final IconData? icon;
   final String? detail;
+
+  /// Reserves [detail]'s line without drawing it (its words are not known
+  /// yet), so the row does not grow when they arrive.
+  final bool detailHidden;
 
   /// A secondary text before the chevron ("System").
   final String? value;
@@ -350,10 +359,15 @@ class AppFlatRow extends StatelessWidget {
                   children: <Widget>[
                     Text(title, style: type.body.copyWith(color: ink)),
                     if (detail != null)
-                      Text(
-                        detail!,
-                        style: type.caption.copyWith(
-                          color: colors.textSecondary,
+                      ExcludeSemantics(
+                        excluding: detailHidden,
+                        child: Text(
+                          detail!,
+                          style: type.caption.copyWith(
+                            color: detailHidden
+                                ? const Color(0x00000000)
+                                : colors.textSecondary,
+                          ),
                         ),
                       ),
                     ?extra,

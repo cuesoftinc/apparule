@@ -28,7 +28,7 @@ func TestProfileHeaderCarriesBioCityAndCountsOverHTTP(t *testing.T) {
 	viewer := e.signIn(t, "uid-header-viewer", "header-viewer@example.com")
 	plain := e.signIn(t, "uid-header-plain", "header-plain@example.com")
 	designer := e.signIn(t, "uid-header-designer", "header-designer@example.com")
-	if _, err := e.s.EnableDesigner(ctx, designer, "Header Designer", "Bridal."); err != nil {
+	if _, err := enableAdultDesigner(e.s, ctx, designer, "Header Designer", "Bridal."); err != nil {
 		t.Fatal(err)
 	}
 	if err := e.s.SetFollow(ctx, plain, designer.Username, true); err != nil {

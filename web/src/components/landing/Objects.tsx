@@ -5,6 +5,7 @@ import clsx from "clsx";
 import { Parallax } from "./motion/Parallax";
 import { Reveal } from "./motion/Reveal";
 import { OBJECT_FILES, type ObjectKind } from "./object-files";
+import { objectSrcSet } from "./small-variants";
 import { landingAsset } from "@/lib/public-asset";
 
 // The clay tailoring objects that float on a bare section, each section with
@@ -58,10 +59,13 @@ function ObjectPicture({
   kind,
   width,
   height,
+  sizes,
 }: {
   kind: ObjectKind;
   width: number;
   height: number;
+  /** How wide the picture is laid out, as its CSS width. */
+  sizes: string;
 }) {
   const ref = useRef<HTMLImageElement>(null);
   const [near, setNear] = useState(false);
@@ -88,6 +92,8 @@ function ObjectPicture({
     <img
       ref={ref}
       src={near ? landingAsset(`/landing/objects/${kind}.webp`) : undefined}
+      srcSet={near ? objectSrcSet(kind) : undefined}
+      sizes={sizes}
       width={width}
       height={height}
       alt=""
@@ -97,6 +103,13 @@ function ObjectPicture({
       style={{ filter: "drop-shadow(0 1.2vw 1.4vw rgb(20 14 50 / 0.26))" }}
     />
   );
+}
+
+/** The `sizes` of an object: its CSS width on a phone, a tablet and from 1264, as motion.css picks them. */
+function objectSizes(item: Placement): string {
+  const tablet = item.onTablet?.width ?? item.width;
+  const phone = item.onPhone ? (item.onPhone.width ?? item.width) : tablet;
+  return `(max-width: 743px) ${phone}, (max-width: 1263px) ${tablet}, ${item.width}`;
 }
 
 export function Objects({
@@ -171,7 +184,12 @@ export function Objects({
                 data-pace={item.pace ?? 0}
                 style={{ rotate: `${item.angle ?? 0}deg` }}
               >
-                <ObjectPicture kind={item.kind} width={width} height={height} />
+                <ObjectPicture
+                  kind={item.kind}
+                  width={width}
+                  height={height}
+                  sizes={objectSizes(item)}
+                />
               </div>
             </Parallax>
           </Reveal>

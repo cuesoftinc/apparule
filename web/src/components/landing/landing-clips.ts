@@ -178,3 +178,17 @@ export function clipFile(
 ): string {
   return landingAsset(`${CLIP_DIR}/${id}-${theme}-${part}.${ext}`);
 }
+
+/** The poster's narrow copy (see scripts/generate-landing-small-variants.mjs) and the poster itself, 704 wide. */
+export const POSTER_WIDTHS = { small: 352, full: 704 } as const;
+
+/** The srcset of a clip's first or last frame. */
+export function posterSrcSet(
+  id: ClipId,
+  theme: (typeof CLIP_THEMES)[number],
+  part: "first" | "last",
+): string {
+  // prettier-ignore
+  const small = landingAsset(`${CLIP_DIR}/${id}-${theme}-${part}.w${POSTER_WIDTHS.small}.avif`);
+  return `${small} ${POSTER_WIDTHS.small}w, ${clipFile(id, theme, part)} ${POSTER_WIDTHS.full}w`;
+}

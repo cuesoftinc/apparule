@@ -2,6 +2,8 @@ import 'dart:async' show Timer, unawaited;
 import 'dart:math' as math;
 
 import 'package:apparule/src/core/async/run_action.dart';
+import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/paging/paged_notifier.dart';
 import 'package:apparule/src/core/paging/paged_state.dart';
@@ -15,6 +17,7 @@ import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:apparule/src/core/ui/confirm_sheet.dart';
+import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/feed_tabs.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/icon_button.dart';
@@ -49,6 +52,7 @@ import 'package:apparule/src/features/reels/data/reel_repository.dart';
 import 'package:apparule/src/features/reels/domain/reel.dart';
 import 'package:apparule/src/features/reels/presentation/reel_comments_sheet.dart';
 import 'package:apparule/src/features/reels/presentation/reel_engagement.dart';
+import 'package:apparule/src/features/reels/presentation/reel_playlists.dart';
 import 'package:apparule/src/features/safety/data/blocked_authors.dart';
 import 'package:apparule/src/features/safety/domain/report_subject.dart';
 import 'package:apparule/src/features/safety/presentation/safety_sheets.dart';
@@ -228,7 +232,15 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     }
   }
 
-  Reel _of(Reel base) => ref.watch(reelEngagementProvider)[base.id] ?? base;
+  /// [reel]'s playlist, read again when the one it carried went stale.
+  ReelPlaylist _playlist(Reel reel) =>
+      ReelPlaylists.of(reel, ref.read(reelPlaylistsProvider)[reel.id]);
+
+  Future<void> _refreshPlaylist(String id) =>
+      ref.read(reelPlaylistsProvider.notifier).refresh(id);
+
+  Reel _of(Reel base) =>
+      ReelEngagement.over(base, ref.watch(reelEngagementProvider)[base.id]);
 
   /// Reads the Reel back after a comment, so the rail shows its new count;
   /// a failed read keeps the count it had.
@@ -473,7 +485,10 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
 
   @override
   Widget build(BuildContext context) {
-    ref.watch(feedSoundProvider);
+    ref
+      ..watch(feedSoundProvider)
+      // A playlist read again redraws its Reel with the fresh URL.
+      ..watch(reelPlaylistsProvider);
     // Read with the Following list, so its empty state knows its words.
     final follows = _tab == ReelsTab.following
         ? ref.watch(viewerFollowsAnyoneProvider)
@@ -518,7 +533,15 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     // It plays whatever the feed does: an empty, failed or still loading
     // list never covers it with Empty, Error or the skeleton.
     final rest = listed.value ?? const <Reel>[];
-    final feed = lead != null
+    // A linked Reel that does not exist, or the viewer may not see, is Not
+    // Found as a post or a profile is, never the feed's own empty state.
+    final missing = switch (first) {
+      AsyncError(:final error) => isNotFound(error) || isNoAccess(error),
+      _ => false,
+    };
+    final feed = missing
+        ? const AsyncData<List<Reel>>(<Reel>[])
+        : lead != null
         ? AsyncData<List<Reel>>(<Reel>[
             lead,
             for (final r in rest)
@@ -535,6 +558,16 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
       fit: StackFit.expand,
       children: <Widget>[
         switch (feed) {
+          _ when missing => onDark(
+            Builder(
+              builder: (context) => Center(
+                child: NotFoundState(
+                  kind: EmptyStateKind.postUnavailable,
+                  onBack: () => const HomeRoute().go(context),
+                ),
+              ),
+            ),
+          ),
           AsyncValue(:final value?) when value.isEmpty => onDark(
             Builder(
               builder: (context) =>
@@ -549,9 +582,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
           AsyncError() => onDark(
             Builder(builder: (context) => _stateOf(context, empty: false)),
           ),
-          _ => onDark(
-            ReelPlayerSkeleton(card: context.windowClass.hasRail),
-          ),
+          _ => onDark(ReelPlayerSkeleton(card: context.windowClass.hasRail)),
         },
         Positioned(
           left: 0,
@@ -563,7 +594,11 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
             ),
             child: SafeArea(
               bottom: false,
-              child: onDark(Builder(builder: _header)),
+              child: onDark(
+                Builder(
+                  builder: (context) => _header(context, tabs: !missing),
+                ),
+              ),
             ),
           ),
         ),
@@ -796,7 +831,7 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     );
   }
 
-  Widget _header(BuildContext context) {
+  Widget _header(BuildContext context, {bool tabs = true}) {
     final l10n = context.l10n;
     final ink = context.appColors.textOnMedia;
     return AppHeader(
@@ -819,25 +854,23 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
               semanticLabel: l10n.homeCreateLabel,
               onPressed: () => unawaited(showCreateChooser(context)),
             ),
-      center: AppFeedTabs<ReelsTab>(
-        tabs: <(ReelsTab, String)>[
-          (ReelsTab.reels, l10n.reelsTabReels),
-          (ReelsTab.following, l10n.reelsTabFollowing),
-        ],
-        selected: _tab,
-        onChanged: _select,
-      ),
+      center: !tabs
+          ? null
+          : AppFeedTabs<ReelsTab>(
+              tabs: <(ReelsTab, String)>[
+                (ReelsTab.reels, l10n.reelsTabReels),
+                (ReelsTab.following, l10n.reelsTabFollowing),
+              ],
+              selected: _tab,
+              onChanged: _select,
+            ),
     );
   }
 
   /// The empty, or failed, list. An empty Following list says why: the
   /// people followed have posted no Reels ([follows] true), or no one is
   /// followed yet (false); null, not yet known, says only that none are here.
-  Widget _stateOf(
-    BuildContext context, {
-    required bool empty,
-    bool? follows,
-  }) {
+  Widget _stateOf(BuildContext context, {required bool empty, bool? follows}) {
     final l10n = context.l10n;
     final ios = AppPlatform.resolve(context).isIos;
     // The iPad card centres the state in all its room (C84); the phone
@@ -891,10 +924,17 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
     if (current.videoAsset != null && !started) return;
     final next = _index + 1;
     if (next >= reels.length) return;
-    final url = _of(reels[next]).videoAsset;
-    if (url != null && url.isNotEmpty) {
-      ref.read(reelVideoPoolProvider).warm(url);
+    final reel = _of(reels[next]);
+    final playlist = _playlist(reel);
+    final url = playlist.url;
+    if (url == null || url.isEmpty) return;
+    // A stale URL is read again first; the fresh one is warmed next time.
+    final staleAt = playlist.staleAt;
+    if (staleAt != null && !DateTime.now().isBefore(staleAt)) {
+      unawaited(_refreshPlaylist(reel.id));
+      return;
     }
+    ref.read(reelVideoPoolProvider).warm(url);
   }
 
   void _syncDuration(List<Reel> reels) {
@@ -940,7 +980,8 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
         }
         final reel = _of(reels[i]);
         final current = i == _index;
-        final playing = current && reel.videoAsset != null;
+        final playlist = _playlist(reel);
+        final playing = current && playlist.url != null;
         return AnimatedBuilder(
           animation: playing ? _videoProgress : _play,
           builder: (context, _) => ReelPlayer(
@@ -951,7 +992,9 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen>
                 reel.posterAsset,
                 width: ImageWidth.screen,
               ),
-              url: reel.videoAsset,
+              url: playlist.url,
+              staleAt: playlist.staleAt,
+              onRefresh: () => _refreshPlaylist(reel.id),
               play: current,
               paused: _held,
               muted: _muted,

@@ -22,7 +22,7 @@ const (
 )
 
 // The one non-local target (ruling C76): the CueLABS sandbox, which is the
-// staging at apparule.cuesoft.io. Nothing else is allowed, production least.
+// staging (staging.apparule.com, staging-api.apparule.com). Nothing else is allowed, production least.
 const (
 	TargetLocal   = "local"
 	TargetSandbox = "sandbox"
@@ -48,9 +48,37 @@ const (
 // The sandbox database is the shared Aiven service of the sandbox project.
 var sandboxDBHost = regexp.MustCompile(`^sandbox-db-sandbox-e306a\.[a-z0-9-]+\.aivencloud\.com$`)
 
-// productionMarkers are what the production project and site are called; a
-// sandbox run refuses when any environment value it reads carries one.
-var productionMarkers = []string{"apparule-website", "apparule.com"}
+// productionProject is what the production project is called; a sandbox run
+// refuses when any environment value it reads carries it.
+const productionProject = "apparule-website"
+
+// productionHosts are the production hosts, matched whole: staging runs under
+// the same domain (staging.apparule.com, staging-api.apparule.com) and passes.
+var productionHosts = map[string]bool{
+	"apparule.com": true, "www.apparule.com": true, "api.apparule.com": true,
+	"media.apparule.com": true, "video.apparule.com": true,
+}
+
+// productionProjectRef finds the project id as a whole word or as the project
+// part of a backend host (apparule-website--apparule-website); the sandbox's
+// own backend, apparule-website--sandbox-e306a, passes.
+var productionProjectRef = regexp.MustCompile(`(^|[^a-z0-9-])apparule-website($|[^a-z0-9-])|--apparule-website`)
+
+var hostToken = regexp.MustCompile(`[a-z0-9.-]+`)
+
+// namesProduction reports the production project or host a value carries.
+func namesProduction(value string) (string, bool) {
+	v := strings.ToLower(value)
+	if productionProjectRef.MatchString(v) {
+		return productionProject, true
+	}
+	for _, tok := range hostToken.FindAllString(v, -1) {
+		if h := strings.Trim(tok, "."); productionHosts[h] {
+			return h, true
+		}
+	}
+	return "", false
+}
 
 // Config is what Run needs, read from the environment by FromEnv.
 type Config struct {
@@ -206,10 +234,8 @@ func sandboxFromEnv(getenv func(string) string) (*Config, error) {
 		}
 	}
 	for _, v := range []string{"DATABASE_URL", "STORAGE_BUCKET", "STORAGE_PREFIX", "WEB_URL", "API_URL", "UPLOADS_URL", "CORS_ORIGINS", "GOOGLE_REDIRECT_URI"} {
-		for _, m := range productionMarkers {
-			if strings.Contains(strings.ToLower(getenv(v)), m) {
-				return nil, fmt.Errorf("%s names production (%s)", v, m)
-			}
+		if m, bad := namesProduction(getenv(v)); bad {
+			return nil, fmt.Errorf("%s names production (%s)", v, m)
 		}
 	}
 	if d := getenv("SEED_DETECT_ACCOUNTS"); d != "" && d != "0" {

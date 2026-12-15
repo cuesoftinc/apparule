@@ -11,6 +11,7 @@ import { DeviceFrame, FRAME, SCREEN } from "./device/DeviceFrame";
 import { PICTURE_CROP } from "./device/Recording";
 import { SplitWords } from "./motion/SplitWords";
 import { OBJECT_FILES } from "./object-files";
+import { objectSrcSet } from "./small-variants";
 import { ease } from "./motion/useScrub";
 import { motionMode } from "./motion/env";
 import { stableViewportHeight } from "./motion/viewport";
@@ -319,6 +320,8 @@ export function HowWalk() {
               src={
                 near ? landingAsset(`/landing/objects/${kind}.webp`) : undefined
               }
+              srcSet={near ? objectSrcSet(kind) : undefined}
+              sizes="18vw"
               alt=""
               width={OBJECT_FILES[kind][0]}
               height={OBJECT_FILES[kind][1]}

@@ -21,7 +21,7 @@ func (g *glue) approvedTeen(t *testing.T, name string) (*service.Principal, stri
 		t.Fatalf("approve: %d %v", st, body)
 	}
 	p = g.refresh(t, p)
-	if _, err := g.s.EnableDesigner(context.Background(), p, strings.ToUpper(name[:1])+name[1:], ""); err != nil {
+	if _, err := enableAdultDesigner(g.s, context.Background(), p, strings.ToUpper(name[:1])+name[1:], ""); err != nil {
 		t.Fatal(err)
 	}
 	p = g.refresh(t, p)

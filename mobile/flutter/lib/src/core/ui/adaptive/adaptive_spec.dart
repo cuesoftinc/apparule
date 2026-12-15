@@ -75,9 +75,22 @@ bool _isLiveImmersive(String path) =>
 /// New Event is a full-screen form, as New Campaign is.
 bool _isEventForm(String path) => path == '/events/new';
 
-/// The pages of Runways, Events, Fashion Weeks and Go Live draw on the
-/// app's Ground on the iPad frames.
+/// The pages built on `LivePage` (Runways, Events, Fashion Weeks, Go Live,
+/// tickets, invites, Models, Bookings, Press, Wholesale) draw on the app's
+/// Ground on the iPad frames, so the strip under the rail is the Ground too.
 bool _onLiveGround(String path) =>
+    const <String>[
+      '/tickets',
+      '/event-invites',
+      '/models',
+      '/bookings',
+      '/press',
+      '/press-profile',
+      '/press-kit',
+      '/staff',
+      '/wholesale',
+      '/buyer',
+    ].any((prefix) => _under(path, prefix)) ||
     _under(path, '/runways') ||
     _under(path, '/events') ||
     _under(path, '/fashion-weeks') ||

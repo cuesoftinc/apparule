@@ -14,7 +14,11 @@ import {
   type TagSuggestion,
 } from "@/models/repositories/posts-repo";
 import { modelTagsRepo } from "@/models/repositories/models-repo";
-import { uploadFailure, uploadProblem } from "@/models/repositories/upload";
+import {
+  uploadFailure,
+  uploadProblem,
+  warmUploadGate,
+} from "@/models/repositories/upload";
 import type { ModelSummary } from "@/models/entities/modelling";
 import type { Post } from "@/models";
 import { uuid } from "@/lib/uuid";
@@ -74,7 +78,7 @@ export type PublishPhase = "idle" | "uploading" | "refused" | "failed";
 
 /**
  * Where a photo sent up early (to be read for tags) stands: on its way, waiting
- * while the safety check starts after a quiet spell (up to two minutes), or
+ * while the safety check starts after a quiet spell (up to four minutes), or
  * failed (Retry sends it again). A photo that is up, or refused by the gate (met
  * again, and shown, at Publish), has no entry.
  */
@@ -148,6 +152,8 @@ export function useComposer({
   onModelTagsFailed?: () => void;
 }) {
   const router = useRouter();
+  // Wake the safety check while the poster picks photos; never waited for.
+  useEffect(() => warmUploadGate(), []);
   const defaultAlt = tNow("Outfit by {designer}", { designer: designerName });
   const [photos, setPhotos] = useState<ComposerPhoto[]>([]);
   const [details, setDetails] = useState<ComposerDetails>({

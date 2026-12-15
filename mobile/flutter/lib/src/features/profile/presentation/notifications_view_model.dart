@@ -12,11 +12,19 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'notifications_view_model.g.dart';
 
+/// Every unread notification, read once for the Home bell's dot and the
+/// Orders tab badge (N250: each read its own at launch). Marking read,
+/// clearing a row or blocking someone invalidates this one read.
+@riverpod
+Future<List<AppNotification>> unreadNotifications(Ref ref) =>
+    ref.watch(notificationRepositoryProvider).unread();
+
 /// The MI-16 Orders-tab badge — unread order-kind notifications; C10
 /// clears it by marking everything read.
 @riverpod
-Future<int> ordersTabBadge(Ref ref) =>
-    ref.watch(notificationRepositoryProvider).unreadOrderCount();
+Future<int> ordersTabBadge(Ref ref) async => (await ref.watch(
+  unreadNotificationsProvider.future,
+)).where((note) => note.kind.isOrderKind).length;
 
 /// The viewer's following set — the C10 follow-row trailing morph
 /// (NotificationRow contract: trailing Follow button on follow kinds)
@@ -91,7 +99,7 @@ class NotificationsViewModel extends PagedNotifier<AppNotification> {
 
   Future<void> markAllRead() async {
     await ref.read(notificationRepositoryProvider).markAllRead();
-    ref.invalidate(ordersTabBadgeProvider);
+    ref.invalidate(unreadNotificationsProvider);
   }
 
   /// C10 swipe-to-clear: the row leaves the list at once (a dismissed row
@@ -111,6 +119,6 @@ class NotificationsViewModel extends PagedNotifier<AppNotification> {
       _cleared.remove(id);
       rethrow;
     }
-    ref.invalidate(ordersTabBadgeProvider);
+    ref.invalidate(unreadNotificationsProvider);
   }
 }

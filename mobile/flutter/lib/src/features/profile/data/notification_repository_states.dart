@@ -226,6 +226,11 @@ class NotificationRepositoryStates
   Future<void> remove(String id) async =>
       _sample.removeWhere((note) => note.id == id);
 
+  /// The sample's unread rows apart from its orders: the bell dots as the
+  /// samples show it, and the Orders tab carries no badge.
   @override
-  Future<int> unreadOrderCount() async => 0;
+  Future<List<AppNotification>> unread() async => <AppNotification>[
+    for (final note in _sampleList())
+      if (note.unread && !note.kind.isOrderKind) note,
+  ];
 }

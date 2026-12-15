@@ -45,6 +45,7 @@ Reel reelFromJson(Map<String, dynamic> json) {
     reposted: json['reposted'] as bool? ?? false,
     saved: json['saved'] as bool? ?? false,
     tryOnReady: json['try_on_ready'] as bool? ?? false,
+    fetchedAt: DateTime.now(),
     lookLabel: amount == null || currency == null
         ? null
         : formatMoney(amount, currency: currency),

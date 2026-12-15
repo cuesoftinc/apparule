@@ -73,7 +73,7 @@ func holdUpload(t *testing.T, e *env, expires time.Time) held {
 	t.Helper()
 	ctx := context.Background()
 	designer := e.signIn(t, "uid-"+uuid.NewString(), "d"+uuid.NewString()[:8]+"@example.com")
-	if _, err := e.s.EnableDesigner(ctx, designer, "Ada Designs", "Bespoke · Lagos"); err != nil {
+	if _, err := enableAdultDesigner(e.s, ctx, designer, "Ada Designs", "Bespoke · Lagos"); err != nil {
 		t.Fatal(err)
 	}
 	designer = e.refresh(t, designer)
@@ -110,7 +110,7 @@ func TestGateDecisionsAreRecordedOnceAndOnlyForRealTickets(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
 	designer := e.signIn(t, "uid-ada", "ada@example.com")
-	if _, err := e.s.EnableDesigner(ctx, designer, "Ada Designs", "Bespoke · Lagos"); err != nil {
+	if _, err := enableAdultDesigner(e.s, ctx, designer, "Ada Designs", "Bespoke · Lagos"); err != nil {
 		t.Fatal(err)
 	}
 	designer = e.refresh(t, designer)
@@ -415,7 +415,7 @@ func newDesigner(t *testing.T, e *env) (*service.Principal, *model.MediaBatch) {
 	t.Helper()
 	ctx := context.Background()
 	designer := e.signIn(t, "uid-"+uuid.NewString(), "d"+uuid.NewString()[:8]+"@example.com")
-	if _, err := e.s.EnableDesigner(ctx, designer, "Ada Designs", "Bespoke · Lagos"); err != nil {
+	if _, err := enableAdultDesigner(e.s, ctx, designer, "Ada Designs", "Bespoke · Lagos"); err != nil {
 		t.Fatal(err)
 	}
 	designer = e.refresh(t, designer)

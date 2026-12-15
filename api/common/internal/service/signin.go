@@ -229,6 +229,7 @@ func (s *Services) RequestEmailCode(ctx context.Context, rawEmail, binding, sour
 	}
 	a := s.Config.Auth
 	review := a.IsReviewSignInEmail(email)
+	signUp := a.IsReviewSignUpEmail(email) // a fixed code stands in for the email here too
 	if !auth.ValidEmailBinding(binding) {
 		if review {
 			AuditReviewRequestRefused(ctx, ReviewRefusalMalformedBinding, sourceHash)
@@ -242,7 +243,7 @@ func (s *Services) RequestEmailCode(ctx context.Context, rawEmail, binding, sour
 		return newErr(http.StatusServiceUnavailable, "email_unavailable", "Email sign-in is not available right now")
 	}
 	code, err := auth.NewEmailCode()
-	if review && err == nil {
+	if (review || signUp) && err == nil {
 		code, err = reviewPlaceholder()
 	}
 	if err != nil {
@@ -296,6 +297,11 @@ func (s *Services) RequestEmailCode(ctx context.Context, rawEmail, binding, sour
 		s.pace.wait(ctx)
 		return nil
 	}
+	if signUp {
+		auditReview(ctx, slog.LevelInfo, EventReviewSignUpRequested, "review sign-up code requested; nothing sent", "source", sourceHash)
+		s.pace.wait(ctx)
+		return nil
+	}
 	minutes := int(a.EmailCodeTTL / time.Minute)
 	started := time.Now()
 	sendErr := s.Mailer.Send(ctx, mail.SignInCode(email, i18n.FromContext(ctx), code, minutes))
@@ -335,10 +341,16 @@ func (s *Services) RequestEmailCode(ctx context.Context, rawEmail, binding, sour
 // takes the same expiry, attempt cap and daily limit. It opens only the one
 // account the seed marked for review, plain, and never creates one; any other
 // account at that address takes it as a wrong guess.
+//
+// The review sign-up address takes its own fixed code the same way, with the
+// same lockout, but then signs in as any first sign-in does: it creates the
+// account, or opens the plain shopper account already there (never staff, the
+// review account, a linked account, a designer or one with payout details).
 func (s *Services) VerifyEmailCode(ctx context.Context, rawEmail, code, binding string) (string, error) {
 	email := auth.NormalizeEmail(rawEmail)
 	a := s.Config.Auth
 	review := a.IsReviewSignInEmail(email)
+	signUp := a.IsReviewSignUpEmail(email)
 	if !auth.ValidEmail(email) || !auth.ValidEmailBinding(binding) {
 		if review {
 			AuditReviewFailed(ctx, ReviewRefusalMalformedBinding)
@@ -346,8 +358,9 @@ func (s *Services) VerifyEmailCode(ctx context.Context, rawEmail, code, binding 
 		return "", auth.ErrEmailCodeInvalid
 	}
 	fixed := a.ReviewSignInCodeMatches(code)
+	fixedSignUp := signUp && a.ReviewSignUpCodeMatches(code)
 	bindingHash := auth.HashEmailBinding(a.SessionSecret, email, binding)
-	good, viaReview, locked := false, false, false
+	good, viaReview, viaSignUp, locked := false, false, false, false
 	var reviewID, refusal string
 	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
 		now := s.Now()
@@ -358,7 +371,7 @@ func (s *Services) VerifyEmailCode(ctx context.Context, rawEmail, code, binding 
 		if err != nil {
 			return err
 		}
-		if review {
+		if review || signUp {
 			// Failed verifies at the address over every binding in a day switch the fixed code off, so a guesser who opens
 			// bindings one after another still has only so many tries; a right guess is then answered as a wrong one.
 			wrong, err := repository.CountReviewFailures(ctx, tx, email, now.Add(-24*time.Hour))
@@ -387,8 +400,17 @@ func (s *Services) VerifyEmailCode(ctx context.Context, rawEmail, code, binding 
 					return repository.ConsumeEmailCodes(ctx, tx, email, now)
 				}
 			}
+			if fixedSignUp && len(live) > 0 && !locked {
+				if reviewID, refusal, err = repository.ReviewSignUpAccountAt(ctx, tx, email); err != nil {
+					return err
+				}
+				if refusal == "" {
+					good, viaSignUp = true, true
+					return repository.ConsumeEmailCodes(ctx, tx, email, now)
+				}
+			}
 		}
-		if review && len(live) > 0 && auth.IsCodeShape(code) {
+		if (review || signUp) && len(live) > 0 && auth.IsCodeShape(code) {
 			// One append-only row per guess that spent an attempt on a live code of the caller's own binding (the bound
 			// RecordEmailCodeFailure uses), so asking for fresh codes never resets the count and verifies with no live
 			// code, which anyone can post, never count.
@@ -416,6 +438,20 @@ func (s *Services) VerifyEmailCode(ctx context.Context, rawEmail, code, binding 
 		}
 		AuditReviewFailed(ctx, why)
 		return "", auth.ErrEmailCodeInvalid
+	case signUp && refusal != "":
+		auditReview(ctx, slog.LevelError, EventReviewSignUpRefused, "review sign-up refused: the account at the sign-up address is not a plain shopper's",
+			"reason", refusal, "account", reviewID)
+		return "", auth.ErrEmailCodeInvalid
+	case signUp && !good:
+		why := ReviewFailedWrongCode
+		switch {
+		case locked && fixedSignUp:
+			why = ReviewFailedVerifyLimit // the fixed code is off for the day after repeated wrong codes
+		case fixedSignUp:
+			why = ReviewFailedNoLiveRequest
+		}
+		auditReview(ctx, slog.LevelWarn, EventReviewSignUpFailed, "review sign-up: the code did not sign in", "reason", why)
+		return "", auth.ErrEmailCodeInvalid
 	case !good:
 		return "", auth.ErrEmailCodeInvalid
 	}
@@ -441,6 +477,9 @@ func (s *Services) VerifyEmailCode(ctx context.Context, rawEmail, code, binding 
 	}
 	if err != nil {
 		return "", err
+	}
+	if viaSignUp {
+		auditReview(ctx, slog.LevelInfo, EventReviewSignUpSignedIn, "review sign-up: signed in with the sign-up code", "account", accountID)
 	}
 	return s.IssueSession(ctx, accountID)
 }

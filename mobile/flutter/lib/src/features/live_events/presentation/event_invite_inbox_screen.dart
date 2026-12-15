@@ -88,10 +88,11 @@ class InviteCard extends ConsumerWidget {
           title: event.title,
           month: liveMonth(event.startsAt),
           day: '${event.startsAt.day}',
-          meta: eventSummaryMeta(event),
-          goingLabel: event.host == null
-              ? null
-              : l10n.inviteFrom(event.host!.displayName),
+          meta: eventSummaryMeta(l10n, event),
+          goingLabel: switch (event.host?.displayName) {
+            final name? when name.isNotEmpty => l10n.inviteFrom(name),
+            _ => null,
+          },
           cover: livePicture(event.coverAsset, width: ImageWidth.card),
           onPressed: () =>
               unawaited(EventRoute(id: event.id).push<void>(context)),
@@ -134,10 +135,4 @@ class InviteCard extends ConsumerWidget {
     });
     if (done && accept && context.mounted) showAppToast(context, joined);
   }
-}
-
-/// `Landmark Centre, Lagos · Sat 12 Dec`.
-String eventSummaryMeta(EventSummary event) {
-  final day = liveDay(event.startsAt);
-  return event.place.isEmpty ? day : '${event.place} · $day';
 }

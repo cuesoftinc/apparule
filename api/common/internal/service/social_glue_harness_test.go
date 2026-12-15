@@ -132,7 +132,7 @@ func (g *glue) person(t *testing.T, name string) *service.Principal {
 func (g *glue) maker(t *testing.T, name string) *service.Principal {
 	t.Helper()
 	p := g.person(t, name)
-	if _, err := g.s.EnableDesigner(context.Background(), p, strings.ToUpper(name[:1])+name[1:], ""); err != nil {
+	if _, err := enableAdultDesigner(g.s, context.Background(), p, strings.ToUpper(name[:1])+name[1:], ""); err != nil {
 		t.Fatal(err)
 	}
 	return g.refresh(t, p)

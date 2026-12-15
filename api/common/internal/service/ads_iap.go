@@ -95,6 +95,9 @@ type IAPTransaction struct {
 // already bound to another charge is refused. The app finishes the StoreKit
 // transaction only once the status is settled.
 func (s *Services) VerifyAppleTransaction(ctx context.Context, p *Principal, signed string) (*IAPTransaction, error) {
+	if err := s.refuseReviewSignUp(p, reviewSignUpBuy); err != nil {
+		return nil, err
+	}
 	if _, err := s.adsEligible(ctx, p); err != nil {
 		return nil, err
 	}

@@ -1,4 +1,5 @@
 import 'package:apparule/src/app/di.dart';
+import 'package:apparule/src/core/data/persistence_service.dart';
 import 'package:apparule/src/core/media/latest_photo_service_live.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service_live.dart';
@@ -22,13 +23,16 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 /// viewfinder for stored, sample or proof frames. A store build sets neither
 /// (tool/store/prod_env_policy.dart refuses them). The capability read names
 /// the store of [platform] (the device's own by default), so the server can
-/// keep purchases the store does not bill out of the app.
+/// keep purchases the store does not bill out of the app. [pushService] and
+/// [persistenceService] let a test run this set over its own stand-ins.
 List<Override> prodOverrides({
   required String apiUrl,
   String socialFake = '',
   String capturePhotos = '',
   TargetPlatform? platform,
   PushConfig push = const PushConfig(),
+  PushService? pushService,
+  PersistenceService? persistenceService,
 }) {
   final api = apiUrl.isNotEmpty;
   final social = api && socialFake != 'true';
@@ -51,8 +55,9 @@ List<Override> prodOverrides({
     mediaPickerService: MediaPickerServiceLive(),
     latestPhotoService: LatestPhotoServiceLive(),
     // Push needs the flavor's Firebase project values; without them it is off.
-    pushService: api && firebase.isAvailable
-        ? firebase
-        : const PushServiceOff(),
+    pushService:
+        pushService ??
+        (api && firebase.isAvailable ? firebase : const PushServiceOff()),
+    persistenceService: persistenceService,
   );
 }

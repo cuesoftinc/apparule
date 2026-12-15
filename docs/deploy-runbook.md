@@ -81,7 +81,7 @@ MediaPipe load, consumer-group join); later ones take a few seconds.
 
 ## 2. Google sign-in and push
 
-Google sign-in only (X-1). `common` runs the OAuth flow itself (flows/auth.md
+Sign-in is Google, Apple, an emailed code or a phone code. `common` runs every flow itself (flows/auth.md
 §2), so no Firebase web config is involved.
 
 1. **Google Cloud → APIs & Services → Credentials → OAuth client ID (Web
@@ -293,7 +293,7 @@ make ticketkey KEY_ID=2026-10
 | `INTERNAL_AUDIENCE` (the service's own `run.app` URL)                                                                                                                                                                 |                        |         | ✓            | ✓             |
 | Moderation (its own table): `INTERNAL_AUDIENCE`, `INTERNAL_INVOKERS` (`apparule-uploads@<project-id>.iam.gserviceaccount.com`), `CLASSIFIER=classifier.siglip:create`, `TEST_MODE=false`, `MODEL_THREADS=2`           |                        |         |              |               |
 | `MODERATION_URL` (the moderation `run.app` URL; empty means moderation is not deployed, see Capabilities below)                                                                                                       | ✓                      | ✓       |              |               |
-| `MODERATION_TIMEOUT_MS`, `MODERATION_VIDEO_TIMEOUT_MS`, `REVIEW_RETENTION_HOURS`                                                                                                                                      |                        | ✓       |              |               |
+| `MODERATION_TIMEOUT_MS`, `MODERATION_VIDEO_TIMEOUT_MS`, `MODERATION_START_WAIT_MS`, `REVIEW_RETENTION_HOURS`                                                                                                                                    |                        | ✓       |              |               |
 | `VIDEO_UPLOADS_ENABLED` (`false` turns clips off; unset is on; the same value on both)                                                                                                                                | ✓                      | ✓       |              |               |
 | `TRANSCODER` (`ffmpeg` or `gcp`; empty means api/media is not deployed), `LIVE_PROVIDER` (`mediamtx` or `gcp`; empty means no live provider)                                                                          | ✓                      |         |              |               |
 | `WAKE_TRYON_URL` (the api/tryon service URL, which sleeps between requests and is woken by `POST /internal/settle` after common publishes a try on request) | ✓ | | | |

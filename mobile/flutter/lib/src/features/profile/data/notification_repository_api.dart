@@ -87,9 +87,10 @@ class NotificationRepositoryApi implements NotificationRepository {
   }
 
   @override
-  Future<int> unreadOrderCount() async => (await _all())
-      .where((note) => note.unread && note.kind.isOrderKind)
-      .length;
+  Future<List<AppNotification>> unread() async => <AppNotification>[
+    for (final note in await _all())
+      if (note.unread) note,
+  ];
 
   AppNotification? _notification(Map<String, dynamic> json) {
     final kind = NotificationKind.values

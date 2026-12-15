@@ -166,6 +166,13 @@ type Auth struct {
 	// sign-in"). Both set, or both empty, which leaves the feature off.
 	ReviewSignInEmail string
 	ReviewSignInCode  string
+	// ReviewSignUpEmail and ReviewSignUpCode are the one address the App Review
+	// recording registers with and the fixed code it takes in place of an
+	// emailed one (REVIEW_SIGNUP_EMAIL, REVIEW_SIGNUP_CODE; flows/auth.md "Store
+	// review sign-up"). The account at that address can never be a designer,
+	// hold payout details, sell or pay. Both set, or both empty (off).
+	ReviewSignUpEmail string
+	ReviewSignUpCode  string
 }
 
 // MinClientAddressSecret is the shortest CLIENT_ADDRESS_SECRET accepted on Cloud Run.
@@ -618,6 +625,8 @@ func Load() (*Config, error) {
 		ClientAddressSecret:       strings.TrimSpace(os.Getenv("CLIENT_ADDRESS_SECRET")),
 		ReviewSignInEmail:         strings.ToLower(strings.TrimSpace(os.Getenv("REVIEW_SIGNIN_EMAIL"))),
 		ReviewSignInCode:          strings.TrimSpace(os.Getenv("REVIEW_SIGNIN_CODE")),
+		ReviewSignUpEmail:         strings.ToLower(strings.TrimSpace(os.Getenv("REVIEW_SIGNUP_EMAIL"))),
+		ReviewSignUpCode:          strings.TrimSpace(os.Getenv("REVIEW_SIGNUP_CODE")),
 	}
 	cfg.HumanProof = loadHumanProof(cfg.WebURL)
 	cfg.HumanProof.settle(cfg.OnCloudRun)
@@ -740,6 +749,7 @@ func (c *Config) RequireAuth() error {
 	}
 	missing = append(missing, c.HumanProof.validate(c.OnCloudRun, c.Redis.Host != "")...)
 	missing = append(missing, c.Auth.validateReviewSignIn()...)
+	missing = append(missing, c.Auth.validateReviewSignUp()...)
 	if len(missing) > 0 {
 		return fmt.Errorf("missing or invalid configuration: %s", strings.Join(missing, ", "))
 	}

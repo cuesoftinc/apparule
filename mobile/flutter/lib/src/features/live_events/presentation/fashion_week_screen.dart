@@ -250,7 +250,7 @@ class EventRowCard extends StatelessWidget {
       title: event.title,
       month: liveMonth(event.startsAt),
       day: '${event.startsAt.day}',
-      meta: eventRowMeta(event),
+      meta: eventRowMeta(l10n, event),
       goingLabel: l10n.eventsGoing('${event.going}'),
       cover: livePicture(event.coverAsset, width: ImageWidth.card),
       onPressed: () => openLiveEvent(context, event.id),
@@ -259,11 +259,55 @@ class EventRowCard extends StatelessWidget {
   }
 }
 
-/// `Eko Hotel, Lagos · Sat 12 Dec`.
-String eventRowMeta(Event event) {
+/// `Eko Hotel, Lagos · Sat 12 Dec`; an event that has started and not ended
+/// says so instead: `Eko Hotel, Lagos · On now · until Sat 26 Dec`.
+String eventRowMeta(AppLocalizations l10n, Event event, {DateTime? now}) {
   final place = event.place;
-  final day = liveDay(event.startsAt);
+  final day = eventWhen(l10n, event, now: now);
   return place.isEmpty ? day : '$place · $day';
+}
+
+/// `Landmark Centre, Lagos · Sat 12 Dec`, or `… · On now · until Sat 26 Dec`
+/// while the event is running (as a ticket or an invite names it).
+String eventSummaryMeta(
+  AppLocalizations l10n,
+  EventSummary event, {
+  DateTime? now,
+}) {
+  final day = eventWhenAt(l10n, event.startsAt, event.endsAt, now: now);
+  return event.place.isEmpty ? day : '${event.place} · $day';
+}
+
+/// When an event is: its start day, or `On now · until Sat 26 Dec` while a
+/// multi-day event is running (its start date alone reads as past).
+String eventWhen(
+  AppLocalizations l10n,
+  Event event, {
+  DateTime? now,
+  bool withTime = false,
+}) => eventWhenAt(
+  l10n,
+  event.startsAt,
+  event.endsAt,
+  now: now,
+  withTime: withTime,
+);
+
+/// [eventWhen] for an event known only by its times, as a ticket or an
+/// invite names it.
+String eventWhenAt(
+  AppLocalizations l10n,
+  DateTime startsAt,
+  DateTime? endsAt, {
+  DateTime? now,
+  bool withTime = false,
+}) {
+  final at = now ?? DateTime.now();
+  if (endsAt != null && !at.isBefore(startsAt) && at.isBefore(endsAt)) {
+    return l10n.eventOnNowUntil(liveDay(endsAt));
+  }
+  final day = liveDay(startsAt);
+  return withTime ? '$day, ${liveTime(startsAt).replaceAll(':00', '')}' : day;
 }
 
 /// A week's page while it loads: the detail pane beside the Fashion Weeks

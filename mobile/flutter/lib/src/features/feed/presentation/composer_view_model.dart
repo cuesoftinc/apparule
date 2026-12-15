@@ -163,7 +163,7 @@ class ComposerTags extends _$ComposerTags {
 
 /// Where the composer's photos, sent up early for the tag suggestion, stand
 /// (web `EarlyUpload`): on their way, waiting while the safety check starts
-/// after a quiet spell (up to two minutes), failed, or up. The photos go in
+/// after a quiet spell (up to four minutes), failed, or up. The photos go in
 /// one batch, so the state is the batch's.
 enum EarlyUploadPhase { idle, sending, starting, failed, up }
 
@@ -211,9 +211,7 @@ class ComposerUploads extends Notifier<EarlyUploadState> {
             media,
             onSafetyCheckStarting: () {
               if (run != _run || !ref.mounted) return;
-              state = const EarlyUploadState(
-                phase: EarlyUploadPhase.starting,
-              );
+              state = const EarlyUploadState(phase: EarlyUploadPhase.starting);
             },
           );
       if (run != _run || !ref.mounted) return;

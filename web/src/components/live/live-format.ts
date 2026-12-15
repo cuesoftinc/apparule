@@ -77,20 +77,46 @@ export function formatStamp(iso: string): string {
   return `${formatDay(iso)} · ${formatClock(iso)}`;
 }
 
-/** "Landmark Centre · Sat 5 Dec, 7 PM" (the event card's line). */
-export function eventCardLine(event: EventItem): string {
+/** An event's times, as the event itself, a ticket or an invite carries them. */
+type EventTimes = Pick<EventItem, "starts_at" | "ends_at" | "timezone">;
+
+/** An event that has started and not ended: it is on now. */
+export function isOnNow(event: EventTimes, now = Date.now()): boolean {
+  return Date.parse(event.starts_at) <= now && now < Date.parse(event.ends_at);
+}
+
+/** "On now · until Sat 26 Dec" (what an event on now shows in place of its start). */
+export function onNowUntil(event: EventTimes): string {
+  return tNow("On now · until {date}", {
+    date: formatDay(event.ends_at, event.timezone),
+  });
+}
+
+/** "Sat 5 Dec 2099", or "On now · until Sat 26 Dec" (a ticket's or an invite's line). */
+export function eventDayYear(event: EventTimes, now = Date.now()): string {
+  return isOnNow(event, now)
+    ? onNowUntil(event)
+    : formatDayYear(event.starts_at, event.timezone);
+}
+
+/** "Landmark Centre · Sat 5 Dec, 7 PM", or "Landmark Centre · On now · until Sat 26 Dec" (the event card's line). */
+export function eventCardLine(event: EventItem, now = Date.now()): string {
   const place = event.venue?.name ?? (event.online ? tNow("Online") : "");
-  const when = `${formatDay(event.starts_at, event.timezone)}, ${formatClock(event.starts_at, event.timezone)}`;
+  const when = isOnNow(event, now)
+    ? onNowUntil(event)
+    : `${formatDay(event.starts_at, event.timezone)}, ${formatClock(event.starts_at, event.timezone)}`;
   return place ? `${place} · ${when}` : when;
 }
 
-/** "House of Adé · Ibadan · Sun 13 Dec" (an event row's line). */
-export function eventRowLine(event: EventItem): string {
+/** "House of Adé · Ibadan · Sun 13 Dec", or "… · On now · until Sat 26 Dec" (an event row's line). */
+export function eventRowLine(event: EventItem, now = Date.now()): string {
   return joinPlace(
     [
       event.host?.display_name,
       event.venue?.city,
-      formatDay(event.starts_at, event.timezone),
+      isOnNow(event, now)
+        ? onNowUntil(event)
+        : formatDay(event.starts_at, event.timezone),
     ],
     " · ",
   );

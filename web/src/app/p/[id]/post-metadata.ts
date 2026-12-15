@@ -7,8 +7,11 @@ import { absoluteUrl, languageUrls, localePath } from "@/lib/site";
 import type { PostPreview } from "@/models/repositories/post-preview-repo";
 import { tNow } from "@/i18n/marker";
 
-/** What the page says when the post cannot be read for a visitor. */
-export const FALLBACK_METADATA: Metadata = { title: "Post — Apparule" };
+/** What the page says when the post cannot be read for a visitor: nothing to index. */
+export const FALLBACK_METADATA: Metadata = {
+  title: "Post — Apparule",
+  robots: { index: false, follow: false },
+};
 
 const DESCRIPTION_MAX = 200;
 

@@ -2,13 +2,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { baseAccount, push } from "./settings-test-utils";
+import { baseAccount, push, showToast } from "./settings-test-utils";
 
 const enable = vi.fn();
 const refreshAccount = vi.fn();
 let account = baseAccount();
 vi.mock("@/models/repositories/designer-repo", () => ({
-  designerRepo: { enable: (...a: unknown[]) => enable(...a) },
+  designerRepo: {
+    enable: (...a: unknown[]) => enable(...a),
+    banks: vi.fn(),
+  },
 }));
 const updateMe = vi.fn();
 vi.mock("@/models/repositories/account-repo", () => ({
@@ -20,11 +23,13 @@ vi.mock("@/controllers/use-countries", () => ({
 vi.mock("@/auth/AuthContext", () => ({
   useAuth: () => ({ account, refreshAccount }),
 }));
+vi.mock("../toast-context", () => ({ useToasts: () => ({ showToast }) }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push, replace: vi.fn(), back: vi.fn() }),
 }));
 
 import { BecomeDesignerPane } from "./BecomeDesignerPane";
+import { PayoutAccountPane } from "./PayoutAccountPane";
 
 async function fillForm() {
   await userEvent.type(screen.getByLabelText("Brand Name"), "Atelier Zainab");
@@ -44,6 +49,25 @@ beforeEach(() => {
 });
 
 describe("BecomeDesignerPane", () => {
+  it.each([
+    ["Become a Designer", BecomeDesignerPane],
+    ["Payout Account", PayoutAccountPane],
+  ])("tells a 13 to 17 account why, with no form: %s", (_name, Pane) => {
+    account = { ...baseAccount(), age_band: "13_17" };
+    render(<Pane />);
+    expect(
+      screen.getByText("Designer accounts are for people aged 18 and over"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Back to Settings" }),
+    ).toHaveAttribute("href", "/dashboard/settings");
+    expect(screen.queryByLabelText("Brand Name")).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: /submit|continue|save/i }),
+    ).toBeNull();
+    expect(enable).not.toHaveBeenCalled();
+  });
+
   it("ticks the terms from the words and links the terms", async () => {
     render(<BecomeDesignerPane />);
     await userEvent.click(screen.getByText("I agree to the Designer terms"));

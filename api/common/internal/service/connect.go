@@ -258,6 +258,12 @@ func (s *Services) StartConnectOnboarding(ctx context.Context, p *Principal, ret
 	if p.ReviewAccount {
 		return nil, forbidden("payouts_unavailable", "Payout details can't be added to this account.")
 	}
+	if err := s.refuseReviewSignUp(p, reviewSignUpPayout); err != nil {
+		return nil, err
+	}
+	if err := s.requireAdultPayouts(ctx, p); err != nil {
+		return nil, err
+	}
 	api := s.connect()
 	if api == nil {
 		return nil, errConnectOff
@@ -431,6 +437,12 @@ func (s *Services) ConnectDashboardLink(ctx context.Context, p *Principal) (*mod
 	}
 	if p.ReviewAccount {
 		return nil, forbidden("payouts_unavailable", "Payout details can't be added to this account.")
+	}
+	if err := s.refuseReviewSignUp(p, reviewSignUpPayout); err != nil {
+		return nil, err
+	}
+	if err := s.requireAdultPayouts(ctx, p); err != nil {
+		return nil, err
 	}
 	api := s.connect()
 	if api == nil {

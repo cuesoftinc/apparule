@@ -47,7 +47,29 @@ func logs(t *testing.T) *capture {
 func plain() *Waker {
 	w := New()
 	w.idTokens = false
+	w.refusedBackoff = []time.Duration{10 * time.Millisecond, 10 * time.Millisecond}
 	return w
+}
+
+// Cloud Run answers 429, 500 or 503 at once while it cannot start the target (the project's CPU quota spent, 14 Dec
+// 2026); the call tries again shortly instead of leaving the work to the next pass a minute later.
+func TestSettleTriesAgainWhenThePlatformRefusesAtOnce(t *testing.T) {
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		switch calls.Add(1) {
+		case 1:
+			w.WriteHeader(http.StatusServiceUnavailable)
+		case 2:
+			w.WriteHeader(http.StatusTooManyRequests)
+		default:
+			_, _ = w.Write([]byte(`{"caught_up":true}`))
+		}
+	}))
+	defer srv.Close()
+	res, err := plain().Settle(context.Background(), srv.URL, "test")
+	if err != nil || res.Outcome != Settled || !res.CaughtUp || calls.Load() != 3 {
+		t.Fatalf("Settle = %+v, %v after %d calls; want settled on the third", res, err, calls.Load())
+	}
 }
 
 func TestSettleWaitsForTheAnswer(t *testing.T) {

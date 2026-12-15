@@ -521,6 +521,44 @@ screen with a fixed code.
   stay set while an app is in review on either store; change the code after
   each review round.
 
+### Store review sign-up
+
+The App Review recording (`mobile/flutter/tool/review_recording.sh`) also
+registers a new account and deletes it, and that account's emailed code would
+otherwise need someone at its inbox. One more address may therefore sign up on
+the emailed-code screen with a fixed code.
+
+- `REVIEW_SIGNUP_EMAIL` and `REVIEW_SIGNUP_CODE` on common, both or neither,
+  held to the same rules as the review sign-in (one plain address not on
+  `apparule.test`, six digits that are not one digit repeated or a run) and to
+  an address that is not `REVIEW_SIGNIN_EMAIL`; a bad value stops the server
+  from starting, and neither leaves the feature off. Only that exact address
+  (compared in constant time after the usual lower-casing) takes the code; the
+  review sign-in code does not open it, and its code opens no other address.
+  The values live only in Doppler `apparule`; no log line carries them.
+- The code request and verify go exactly as for the review sign-in: a stored
+  code nobody holds, nothing sent, the answer paced like a send, the same
+  expiry, attempt caps and `REVIEW_SIGNIN_FAILURE_LIMIT` lockout (its wrong
+  guesses are `review_signin_failure` rows of its own address). Unlike the
+  review sign-in, a right code then signs in as any first sign-in does: it
+  creates the account, or opens the one already at the address if that is a
+  plain shopper's. Staff, the review account, an account linked to Google or
+  Apple, a designer, or one with payout details at the address is refused.
+- While the settings are on, the account at that address is a shopper and
+  nothing more, enforced by the API: becoming a designer, adding payout details
+  (Paystack or Stripe Connect), selling tickets at a price and paying for
+  anything (orders, paid tickets, promotions by card or In-App Purchase,
+  wholesale orders) answer `403 forbidden` with `details.reason` `review_signup`.
+  Free tickets, RSVPs and everything a shopper does without money work.
+- Deleting the account is the ordinary in-app deletion, with its 30-day grace:
+  signing in again at the address inside the grace cancels the deletion, as for
+  anyone.
+- Audit lines: `auth.review_signup.requested` (with the source hash),
+  `auth.review_signup.failed` (`reason` `wrong_code`, `no_live_request` or
+  `verify_limit`), `auth.review_signup.refused` (`reason` `staff`, `review`,
+  `linked`, `designer` or `payout`) and `auth.review_signup.signed_in` (with
+  the account).
+
 ### Account deletion
 
 - `POST /api/v1/me/deletion` is the in-app delete, in one transaction: refuse

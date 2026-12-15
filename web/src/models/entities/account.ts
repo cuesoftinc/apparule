@@ -158,6 +158,17 @@ export interface Account {
   created_at: string;
 }
 
+/**
+ * Whether the account is 13 to 17, so it cannot become a designer or add a
+ * payout account (designers are 18 and over, as Live and Ads are). The shell
+ * asks an unanswered account its age first, as Live does.
+ */
+export function designerAgeBlocked(
+  account: Pick<Account, "age_band"> | null | undefined,
+): boolean {
+  return account?.age_band === "13_17";
+}
+
 /** Whether the API pays this account out: false means no payout setup is offered anywhere. */
 export function payoutsAvailable(
   account: Pick<Account, "designer"> | null | undefined,

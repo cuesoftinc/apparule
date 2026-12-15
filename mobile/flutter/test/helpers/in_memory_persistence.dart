@@ -38,6 +38,15 @@ class InMemoryPersistenceService extends PersistenceService {
   @override
   Future<void> writeSessionToken(String token) async => sessionToken = token;
 
+  /// The account kept beside the token, in memory.
+  String? keptSession;
+
+  @override
+  Future<String?> readKeptSession() async => keptSession;
+
+  @override
+  Future<void> writeKeptSession(String json) async => keptSession = json;
+
   /// The capture draft's secure-storage parts, in memory.
   ({String? meta, String? front, String? side}) captureDraft = (
     meta: null,
@@ -51,6 +60,7 @@ class InMemoryPersistenceService extends PersistenceService {
   @override
   Future<void> clearSessionToken() async {
     sessionToken = null;
+    keptSession = null;
     await clearCaptureDraft();
     await clearRequestDraft();
   }

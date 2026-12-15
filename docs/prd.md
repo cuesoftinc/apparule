@@ -26,12 +26,18 @@ Two distinct things carry the name and must not be conflated:
 `apparule.cuesoft.io` is the single web property serving both: product-led
 landing, documentation hub, and the cloud access point. **[PRD §1.1]**
 
+Owner ruling, 14 Dec 2026 (Q4): the open-source and commercial editions are the
+same product, with the same features. They differ only in the landing and in
+configuration, and anything hosted-only goes behind a capability
+(`GET /api/v1/capabilities`). Apparule Cloud stays on the open-source edition
+only (Q6).
+
 ## 2. Personas and jobs-to-be-done
 
 | Persona | Job-to-be-done | Primary surface |
 | --- | --- | --- |
 | Fashion SMEs & tailors | Replace paper/manual measurement records; retrieve a customer's dimensions when producing a garment | Mobile app (capture) + cloud dashboard (manage) |
-| Apparel product evaluators | Assess whether Apparule fits their workflow before committing | Landing page, interactive walkthrough, demo booking |
+| Apparel product evaluators | Assess whether Apparule fits their workflow before committing | Landing page, interactive walkthrough |
 | Software engineers | Integrate measurement APIs into their own apps; contribute to the project | Developer docs, API reference, GitHub |
 | Internal Cuesoft teams (CueLABS™) | Product experimentation and talent development | Whole stack |
 
@@ -91,8 +97,7 @@ capabilities beyond the web property. Made explicit so they can be scheduled:
 - Subtle Afrocentric geometric patterns for Cuesoft ecosystem alignment. **[PRD §2]**
 - Terminology: "AI-assisted body modeling" in marketing copy; "SMPL pipeline"
   reserved for developer docs. **[PRD §6]**
-- CTAs: "Try Apparule Cloud", "View on GitHub", "Book a Demo". **[PRD §6]**
-- Case studies: retail, fashion SMEs, measurement management. **[PRD §6]**
+- CTAs: "Try Apparule Cloud", "View on GitHub". Book a Demo and case studies were dropped on 13 Dec 2026.
 
 ## 6. Compliance & safety requirements
 

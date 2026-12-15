@@ -63,7 +63,8 @@ AuthRepository authRepository(Ref ref) => throw UnimplementedError(
 );
 
 /// App-wide session state (§5/§9): the first value is the silent restore
-/// (the stored token read back through `/api/v1/me`), then the stream
+/// (the account kept with the stored token, or the token read back through
+/// `/api/v1/me` when none is kept), then the stream
 /// follows the repository's session transitions. The router redirect and
 /// its `refreshListenable` hang off this provider.
 ///

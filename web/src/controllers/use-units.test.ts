@@ -7,7 +7,7 @@ const updateMe = vi.fn();
 
 vi.mock("@/models/repositories/account-repo", () => ({
   accountRepo: {
-    me: () => me(),
+    restore: () => me(),
     updateMe: (p: unknown) => updateMe(p),
   },
 }));
@@ -25,6 +25,14 @@ async function units() {
 }
 
 describe("useUnits", () => {
+  it("asks the account as a quiet probe and writes nothing when signed out", async () => {
+    me.mockRejectedValue(new Error("signed out"));
+    window.localStorage.setItem("apparule.unit_system", "metric");
+    await units();
+    await waitFor(() => expect(me).toHaveBeenCalledTimes(1));
+    expect(updateMe).not.toHaveBeenCalled();
+  });
+
   it("shows a saved cm preference as metric", async () => {
     me.mockResolvedValue({ measurement_unit: "cm" });
     const { result } = await units();

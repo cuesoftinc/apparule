@@ -31,8 +31,12 @@ export function profileMetadata(
   preview: ProfilePreview | null,
 ): Metadata {
   const path = sharedProfilePath(username);
+  // A profile nobody may read is a 404: it is not indexed.
   if (!preview) {
-    return pageMetadata(path, `@${username} on Apparule`, SITE_DESCRIPTION);
+    return {
+      ...pageMetadata(path, `@${username} on Apparule`, SITE_DESCRIPTION),
+      robots: { index: false, follow: false },
+    };
   }
   const name =
     preview.displayName === preview.username

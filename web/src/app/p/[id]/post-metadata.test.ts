@@ -94,6 +94,9 @@ describe("postMetadata (the /p/{id} link preview)", () => {
   });
 
   it("the fallback is the plain Post title", () => {
-    expect(FALLBACK_METADATA).toEqual({ title: "Post — Apparule" });
+    expect(FALLBACK_METADATA).toEqual({
+      title: "Post — Apparule",
+      robots: { index: false, follow: false },
+    });
   });
 });

@@ -44,14 +44,18 @@ final Stopwatch _clock = Stopwatch();
 Completer<String>? _codeWaiter;
 String _reviewCode = '';
 String _reviewEmail = '';
+String _signUpEmail = '';
+String _signUpCode = '';
 
 /// The review account's address, once the host driver has handed it over.
 String get reviewEmail => _reviewEmail;
 
-/// Registers the two extensions the host driver calls: `ext.review.setCode`
-/// with an emailed code the flow is waiting for, and
+/// Registers the extensions the host driver calls: `ext.review.setCode`
+/// with an emailed code the flow is waiting for,
 /// `ext.review.setReviewAccount` with the review account's address and code,
-/// kept in memory only. Neither prints what it receives.
+/// and `ext.review.setSignUp` with the reserved sign-up address and its fixed
+/// code (REVIEW_SIGNUP_EMAIL, REVIEW_SIGNUP_CODE), all kept in memory only.
+/// None prints what it receives.
 void registerReviewExtensions() {
   developer.registerExtension('ext.review.setCode', (method, params) async {
     final waiter = _codeWaiter;
@@ -66,6 +70,11 @@ void registerReviewExtensions() {
   ) async {
     _reviewEmail = params['email'] ?? '';
     _reviewCode = params['code'] ?? '';
+    return developer.ServiceExtensionResponse.result('{"ok":true}');
+  });
+  developer.registerExtension('ext.review.setSignUp', (method, params) async {
+    _signUpEmail = params['email'] ?? '';
+    _signUpCode = params['code'] ?? '';
     return developer.ServiceExtensionResponse.result('{"ok":true}');
   });
 }
@@ -567,6 +576,33 @@ Future<void> reportAndBlock(PatrolTester $, ReviewFlowEnv env) async {
   await unblockAccounts($, env);
 }
 
+/// The photo consent sheet ("Use Your Photo"), which opens by itself on the
+/// Measure tab and in Try On until it is answered: held on screen at a
+/// reading pace so Apple sees what is asked, then Allow. When the Measure
+/// portrait then asks which body to show, Woman and Continue. False when no
+/// sheet showed within [wait].
+Future<bool> allowPhotoConsent(
+  PatrolTester $,
+  ReviewFlowEnv env, {
+  Duration wait = const Duration(seconds: 4),
+}) async {
+  if (!await exists($, find.text('Use Your Photo').hitTestable(), wait)) {
+    return false;
+  }
+  step('consent: use your photo');
+  await pause($, env, 4);
+  await tapText($, env, 'Allow');
+  await pause($, env);
+  if (await exists($, find.text('Which Body Should We Show?').hitTestable())) {
+    step('consent: which body');
+    await pause($, env, 2);
+    await tapText($, env, 'Woman');
+    await tapText($, env, 'Continue');
+    await pause($, env);
+  }
+  return true;
+}
+
 /// Measure: the tab, then the capture flow up to the live camera (camera
 /// permission is a system prompt the owner taps), without taking a photo.
 Future<void> measureWithCamera(PatrolTester $, ReviewFlowEnv env) async {
@@ -574,9 +610,15 @@ Future<void> measureWithCamera(PatrolTester $, ReviewFlowEnv env) async {
   await backToTabs($, env);
   await tapLabel($, env, 'Measure');
   await pause($, env, 3);
+  // The photo consent opens over the tab before any way into the camera.
+  await allowPhotoConsent($, env);
   step('6 measure: start capture');
   if (await maybeTapText($, env, 'Measure Again')) {
     // Measured before: a sheet offers the camera or typing them in.
+    await maybeTapText($, env, 'Use your camera');
+  } else if (await allowPhotoConsent($, env, wait: Duration.zero) &&
+      await maybeTapText($, env, 'Measure Again')) {
+    // The consent showed late, over the tab; the camera is behind it.
     await maybeTapText($, env, 'Use your camera');
   } else if (!await maybeTapText($, env, 'Measure Now')) {
     need('measure: a way into the camera', shown: false);
@@ -643,7 +685,12 @@ Future<void> tryOnAndOrder(PatrolTester $, ReviewFlowEnv env) async {
     return;
   }
   await tapText($, env, 'Try On');
-  await pause($, env, 4);
+  await pause($, env, 2);
+  // The first Try On asks to use the shopper's photo before it renders.
+  if (await allowPhotoConsent($, env, wait: const Duration(seconds: 6))) {
+    await pause($, env, 2);
+  }
+  await pause($, env, 2);
   step('7 order this');
   final order = find.text('Order This');
   final orderShown = await exists($, order, const Duration(seconds: 8));
@@ -669,8 +716,9 @@ Future<void> tryOnAndOrder(PatrolTester $, ReviewFlowEnv env) async {
 
 /// The whole recording, in the order Apple's request lists: launch, sign in,
 /// the core flows, report and block, camera, ordering, account deletion,
-/// sign out; then, with [ReviewFlowEnv.newEmail], register and delete a
-/// throwaway account.
+/// sign out; then, with [ReviewFlowEnv.newEmail] (else the reserved sign-up
+/// address the host driver handed over), register and delete a throwaway
+/// account.
 Future<void> runReviewFlow(PatrolTester $, ReviewFlowEnv env) async {
   await launchAndSignIn($, env);
   await browse($, env);
@@ -686,13 +734,23 @@ Future<void> runReviewFlow(PatrolTester $, ReviewFlowEnv env) async {
   );
   step('9 sign out');
   await signOut($, env);
-  if (env.newEmail.isEmpty) {
+  final newEmail = env.newEmail.isNotEmpty ? env.newEmail : _signUpEmail;
+  if (newEmail.isEmpty) {
     step('done');
     failOnMissingScenes();
     return;
   }
+  // The reserved sign-up address takes its fixed code (nothing is emailed to
+  // it); without the code the owner types it on the phone.
+  final fixed = newEmail == _signUpEmail && _signUpCode.isNotEmpty;
   step('10 register: new account');
-  await signIn($, env, email: env.newEmail, code: () => emailedCode($, env));
+  await signIn(
+    $,
+    env,
+    email: newEmail,
+    code: () =>
+        fixed ? enterCode($, env, code: _signUpCode) : emailedCode($, env),
+  );
   await firstSignInQuestions($, env);
   await pause($, env, 3);
   step('10 delete: new account');
@@ -700,7 +758,7 @@ Future<void> runReviewFlow(PatrolTester $, ReviewFlowEnv env) async {
     $,
     env,
     confirm: true,
-    signedInAs: env.newEmail,
+    signedInAs: newEmail,
   );
   step('done');
   failOnMissingScenes();

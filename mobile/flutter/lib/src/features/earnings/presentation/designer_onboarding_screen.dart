@@ -11,6 +11,7 @@ import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/core/ui/skeleton_form.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
+import 'package:apparule/src/features/earnings/presentation/designer_minor_state.dart';
 import 'package:apparule/src/features/earnings/presentation/designer_onboarding_view_model.dart';
 import 'package:apparule/src/features/earnings/presentation/earnings_view_model.dart';
 import 'package:apparule/src/features/profile/presentation/you_layout.dart';
@@ -147,6 +148,14 @@ class _DesignerOnboardingScreenState
       } else {
         const SettingsRoute().go(context);
       }
+    }
+
+    // Designers are 18 and over: the reason, and no form to fill in.
+    if (isUnderEighteen(ref)) {
+      return DesignerMinorScreen(
+        heading: l10n.designerOnboardingTitle,
+        onBack: back,
+      );
     }
 
     final create = Button(

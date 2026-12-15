@@ -8,6 +8,59 @@ part of 'notifications_view_model.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
+/// Every unread notification, read once for the Home bell's dot and the
+/// Orders tab badge (N250: each read its own at launch). Marking read,
+/// clearing a row or blocking someone invalidates this one read.
+
+@ProviderFor(unreadNotifications)
+final unreadNotificationsProvider = UnreadNotificationsProvider._();
+
+/// Every unread notification, read once for the Home bell's dot and the
+/// Orders tab badge (N250: each read its own at launch). Marking read,
+/// clearing a row or blocking someone invalidates this one read.
+
+final class UnreadNotificationsProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<AppNotification>>,
+          List<AppNotification>,
+          FutureOr<List<AppNotification>>
+        >
+    with
+        $FutureModifier<List<AppNotification>>,
+        $FutureProvider<List<AppNotification>> {
+  /// Every unread notification, read once for the Home bell's dot and the
+  /// Orders tab badge (N250: each read its own at launch). Marking read,
+  /// clearing a row or blocking someone invalidates this one read.
+  UnreadNotificationsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'unreadNotificationsProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$unreadNotificationsHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<List<AppNotification>> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<List<AppNotification>> create(Ref ref) {
+    return unreadNotifications(ref);
+  }
+}
+
+String _$unreadNotificationsHash() =>
+    r'b7e4a0a5ec669bdb8f373ea5de191aee0d2e5f9d';
+
 /// The MI-16 Orders-tab badge — unread order-kind notifications; C10
 /// clears it by marking everything read.
 
@@ -47,7 +100,7 @@ final class OrdersTabBadgeProvider
   }
 }
 
-String _$ordersTabBadgeHash() => r'694c595a052e46a13e9eebc3898913ddf5ebd4f5';
+String _$ordersTabBadgeHash() => r'54838081717d6e6439917bf6c1b5bfe876040760';
 
 /// The viewer's following set — the C10 follow-row trailing morph
 /// (NotificationRow contract: trailing Follow button on follow kinds)

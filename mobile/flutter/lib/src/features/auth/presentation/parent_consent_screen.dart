@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/data/api_errors.dart';
+import 'package:apparule/src/core/data/me_read_cache.dart';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/support_link.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -105,6 +106,7 @@ class _ParentConsentScreenState extends ConsumerState<ParentConsentScreen>
   }
 
   Future<void> _refresh() async {
+    MeReadCache.forgetAnswers();
     ref
       ..invalidate(parentConsentStatusProvider)
       ..invalidate(parentConsentNoticeListProvider);

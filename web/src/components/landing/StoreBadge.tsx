@@ -3,6 +3,7 @@ import { N_, tNow } from "@/i18n/marker";
 import clsx from "clsx";
 import { ty } from "./landing-type";
 import { landingAsset } from "@/lib/public-asset";
+import { BADGE_FULL_WIDTH, BADGE_WIDTH } from "./small-variants";
 
 // Official store badge artwork (Figma Store Badge; never recoloured or
 // restyled). The app is not listed in either store yet, so a badge is a
@@ -31,6 +32,8 @@ function Artwork({ store }: { store: Store }) {
       // eslint-disable-next-line @next/next/no-img-element -- official artwork, static file
       <img
         src={landingAsset("/landing/store/google-play.png")}
+        srcSet={`${landingAsset(`/landing/store/google-play.w${BADGE_WIDTH}.webp`)} ${BADGE_WIDTH}w, ${landingAsset("/landing/store/google-play.png")} ${BADGE_FULL_WIDTH}w`}
+        sizes="161px"
         alt=""
         width={161}
         height={48}

@@ -273,6 +273,7 @@ class EventRepositoryFake implements EventRepository {
       id: e.id,
       title: e.title,
       startsAt: e.startsAt,
+      endsAt: e.endsAt,
       coverAsset: e.coverAsset,
       venue: e.venue,
       city: e.city,

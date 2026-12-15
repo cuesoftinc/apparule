@@ -7,7 +7,6 @@ import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.PowerManager
 import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -27,14 +26,15 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, PlayIntegrityChannel.CHANNEL)
             .setMethodCallHandler(PlayIntegrityChannel(applicationContext))
-        // Data Saver on a metered network, or Battery Saver: feed videos hold their poster until tapped.
+        // Data Saver on a metered network: feed videos hold their poster until tapped. Battery Saver does
+        // not: muted feed videos still autoplay, as on other social apps.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "io.cuesoft.apparule/reduced_data")
             .setMethodCallHandler { call, result ->
                 if (call.method == "isReduced") {
                     val net = getSystemService(ConnectivityManager::class.java)
                     val dataSaver = net.isActiveNetworkMetered &&
                         net.restrictBackgroundStatus == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED
-                    result.success(dataSaver || getSystemService(PowerManager::class.java).isPowerSaveMode)
+                    result.success(dataSaver)
                 } else {
                     result.notImplemented()
                 }

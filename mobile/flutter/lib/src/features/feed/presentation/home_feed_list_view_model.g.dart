@@ -296,4 +296,4 @@ final class HomeUnreadNotificationsProvider
 }
 
 String _$homeUnreadNotificationsHash() =>
-    r'7469bec6b4e252f0505b60e5e94bb586a5155242';
+    r'0e0a5578033ab7d54270ff2ec9da4374b275b7a2';

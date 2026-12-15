@@ -9,27 +9,46 @@ import 'package:integration_test/common.dart';
 /// - the review account from `REVIEW_SIGNIN_EMAIL` and `REVIEW_SIGNIN_CODE`
 ///   in this process's environment (`ext.review.setReviewAccount`, once, at
 ///   start); with no code the test asks the owner to type it on the phone;
+/// - the reserved sign-up address and its fixed code from
+///   `REVIEW_SIGNUP_EMAIL` and `REVIEW_SIGNUP_CODE` (`ext.review.setSignUp`,
+///   once, at start), when the script found them; the throwaway account is
+///   then registered there with no emailed code;
 /// - each emailed code for a throwaway account from the file named by
 ///   `REVIEW_CODE_FILE` (`ext.review.setCode`), deleting the file.
 Future<void> main() async {
   final reviewEmail = Platform.environment['REVIEW_SIGNIN_EMAIL'] ?? '';
   final reviewCode = Platform.environment['REVIEW_SIGNIN_CODE'] ?? '';
+  final signUpEmail = Platform.environment['REVIEW_SIGNUP_EMAIL'] ?? '';
+  final signUpCode = Platform.environment['REVIEW_SIGNUP_CODE'] ?? '';
   final codeFile = File(Platform.environment['REVIEW_CODE_FILE'] ?? '');
   final driver = await FlutterDriver.connect();
   final isolate = driver.appIsolate.id;
-  if (reviewEmail.isNotEmpty) {
+  Future<void> handOver(String extension, Map<String, String> args) async {
     for (var i = 0; i < 20; i++) {
       try {
         await driver.serviceClient.callServiceExtension(
-          'ext.review.setReviewAccount',
+          extension,
           isolateId: isolate,
-          args: <String, String>{'email': reviewEmail, 'code': reviewCode},
+          args: args,
         );
-        break;
+        return;
       } on Object {
         await Future<void>.delayed(const Duration(milliseconds: 500));
       }
     }
+  }
+
+  if (reviewEmail.isNotEmpty) {
+    await handOver('ext.review.setReviewAccount', <String, String>{
+      'email': reviewEmail,
+      'code': reviewCode,
+    });
+  }
+  if (signUpEmail.isNotEmpty) {
+    await handOver('ext.review.setSignUp', <String, String>{
+      'email': signUpEmail,
+      'code': signUpCode,
+    });
   }
   var done = false;
   final feeder = Timer.periodic(const Duration(milliseconds: 500), (_) async {

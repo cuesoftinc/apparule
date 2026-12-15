@@ -53,28 +53,63 @@ func (a Auth) ReviewSignInCodeMatches(code string) bool {
 	return a.ReviewSignInEnabled() && subtle.ConstantTimeCompare([]byte(code), []byte(a.ReviewSignInCode)) == 1
 }
 
+// ReviewSignUpEnabled reports whether both review sign-up settings are present:
+// the feature is off unless REVIEW_SIGNUP_EMAIL and REVIEW_SIGNUP_CODE are set.
+func (a Auth) ReviewSignUpEnabled() bool {
+	return a.ReviewSignUpEmail != "" && a.ReviewSignUpCode != ""
+}
+
+// IsReviewSignUpEmail reports whether a normalized address is exactly the
+// review sign-up address, compared in constant time; false when it is off.
+func (a Auth) IsReviewSignUpEmail(email string) bool {
+	return a.ReviewSignUpEnabled() && subtle.ConstantTimeCompare([]byte(email), []byte(a.ReviewSignUpEmail)) == 1
+}
+
+// ReviewSignUpCodeMatches compares a submitted code with the fixed sign-up code
+// in constant time; false when the feature is off.
+func (a Auth) ReviewSignUpCodeMatches(code string) bool {
+	return a.ReviewSignUpEnabled() && subtle.ConstantTimeCompare([]byte(code), []byte(a.ReviewSignUpCode)) == 1
+}
+
 // validateReviewSignIn refuses a half-set review sign-in, an address that is not
 // one plain address or is on the seed's domain, and a code that is not six
 // digits or is a run anyone tries first. It never prints the code.
 func (a Auth) validateReviewSignIn() []string {
-	if a.ReviewSignInEmail == "" && a.ReviewSignInCode == "" {
+	return validateFixedCode("REVIEW_SIGNIN", "review sign-in", a.ReviewSignInEmail, a.ReviewSignInCode)
+}
+
+// validateReviewSignUp holds the review sign-up to the same rules, and to an
+// address of its own: the review account is never the one the recording
+// registers and deletes.
+func (a Auth) validateReviewSignUp() []string {
+	out := validateFixedCode("REVIEW_SIGNUP", "review sign-up", a.ReviewSignUpEmail, a.ReviewSignUpCode)
+	if a.ReviewSignUpEmail != "" && a.ReviewSignUpEmail == a.ReviewSignInEmail {
+		out = append(out, "REVIEW_SIGNUP_EMAIL (not REVIEW_SIGNIN_EMAIL: the sign-up account is deleted at the end of each recording)")
+	}
+	return out
+}
+
+// validateFixedCode checks one address and its fixed code, named by prefix
+// (PREFIX_EMAIL, PREFIX_CODE). It never prints the code.
+func validateFixedCode(prefix, what, email, code string) []string {
+	if email == "" && code == "" {
 		return nil
 	}
-	if a.ReviewSignInEmail == "" || a.ReviewSignInCode == "" {
-		return []string{"REVIEW_SIGNIN_EMAIL and REVIEW_SIGNIN_CODE (set both, or neither to leave the review sign-in off)"}
+	if email == "" || code == "" {
+		return []string{prefix + "_EMAIL and " + prefix + "_CODE (set both, or neither to leave the " + what + " off)"}
 	}
 	var out []string
-	if addr, err := mail.ParseAddress(a.ReviewSignInEmail); err != nil || addr.Address != a.ReviewSignInEmail || addr.Name != "" ||
-		!strings.Contains(a.ReviewSignInEmail[strings.LastIndex(a.ReviewSignInEmail, "@"):], ".") {
-		out = append(out, "REVIEW_SIGNIN_EMAIL (one plain email address)")
-	} else if strings.HasSuffix(a.ReviewSignInEmail, "@"+reviewSeedDomain) {
-		out = append(out, "REVIEW_SIGNIN_EMAIL (not on "+reviewSeedDomain+", the seed's domain, whose accounts cannot sign in)")
+	if addr, err := mail.ParseAddress(email); err != nil || addr.Address != email || addr.Name != "" ||
+		!strings.Contains(email[strings.LastIndex(email, "@"):], ".") {
+		out = append(out, prefix+"_EMAIL (one plain email address)")
+	} else if strings.HasSuffix(email, "@"+reviewSeedDomain) {
+		out = append(out, prefix+"_EMAIL (not on "+reviewSeedDomain+", the seed's domain, whose accounts cannot sign in)")
 	}
 	switch {
-	case len(a.ReviewSignInCode) != ReviewSignInCodeDigits || strings.Trim(a.ReviewSignInCode, "0123456789") != "":
-		out = append(out, fmt.Sprintf("REVIEW_SIGNIN_CODE (exactly %d digits)", ReviewSignInCodeDigits))
-	case weakReviewCode(a.ReviewSignInCode):
-		out = append(out, "REVIEW_SIGNIN_CODE (not one digit repeated or a run of digits up or down: those are guessed first)")
+	case len(code) != ReviewSignInCodeDigits || strings.Trim(code, "0123456789") != "":
+		out = append(out, fmt.Sprintf("%s_CODE (exactly %d digits)", prefix, ReviewSignInCodeDigits))
+	case weakReviewCode(code):
+		out = append(out, prefix+"_CODE (not one digit repeated or a run of digits up or down: those are guessed first)")
 	}
 	return out
 }

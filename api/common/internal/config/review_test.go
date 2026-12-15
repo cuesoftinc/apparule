@@ -157,3 +157,30 @@ func isConstantTimeCompare(c *ast.CallExpr) bool {
 	x, ok := sel.X.(*ast.Ident)
 	return ok && x.Name == "subtle" && sel.Sel.Name == "ConstantTimeCompare"
 }
+
+// The review sign-up takes the review sign-in's rules under its own names, and
+// an address of its own: the recording deletes the sign-up account.
+func TestRequireAuthHoldsTheReviewSignUpToTheSameRules(t *testing.T) {
+	for _, tt := range []struct{ name, email, code, want string }{
+		{"address only", "signup@cuesoft.io", "", "REVIEW_SIGNUP_EMAIL and REVIEW_SIGNUP_CODE"},
+		{"a run up", "signup@cuesoft.io", "123456", "REVIEW_SIGNUP_CODE"},
+		{"the review address", reviewAddr, "314159", "not REVIEW_SIGNIN_EMAIL"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			c := validAuth()
+			c.Auth.ReviewSignInEmail, c.Auth.ReviewSignInCode = reviewAddr, reviewCode
+			c.Auth.ReviewSignUpEmail, c.Auth.ReviewSignUpCode = tt.email, tt.code
+			if err := c.RequireAuth(); err == nil || !strings.Contains(err.Error(), tt.want) || (tt.code != "" && strings.Contains(err.Error(), tt.code)) {
+				t.Fatalf("RequireAuth = %v, want it to name %q and not print the code", err, tt.want)
+			}
+		})
+	}
+	c := validAuth()
+	c.Auth.ReviewSignUpEmail, c.Auth.ReviewSignUpCode = "signup@cuesoft.io", "314159"
+	if err := c.RequireAuth(); err != nil {
+		t.Fatalf("a good review sign-up is refused: %v", err)
+	}
+	if !c.Auth.IsReviewSignUpEmail("signup@cuesoft.io") || c.Auth.IsReviewSignUpEmail("xsignup@cuesoft.io") || !c.Auth.ReviewSignUpCodeMatches("314159") {
+		t.Fatal("the sign-up address or code does not match exactly")
+	}
+}

@@ -15,7 +15,7 @@ import { useRouter } from "next/navigation";
 import { CircleAlert, Check, CreditCard } from "@/components/icons";
 import { Banner } from "@/components/ui/Banner";
 import { useAuth } from "@/auth/AuthContext";
-import { payoutsAvailable } from "@/models";
+import { designerAgeBlocked, payoutsAvailable } from "@/models";
 import {
   SUPPORT_URL,
   usePayoutAccount,
@@ -28,6 +28,7 @@ import { designerRepo } from "@/models/repositories/designer-repo";
 import { PaneFormSkeleton, PANE_FORM } from "./PaneParts";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ConnectPayouts } from "./ConnectPayouts";
+import { DesignerAgeBlocked } from "./DesignerAgeBlocked";
 import { SETTINGS_HOME } from "./settings-nav";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
@@ -92,6 +93,7 @@ export function PayoutAccountPane() {
     resolution.phase === "resolving" || payout.attaching || unavailable;
   const designer = account?.designer.enabled ?? false;
   const neverPaid = !payoutsAvailable(account);
+  const underAge = designerAgeBlocked(account);
   const banks =
     where.phase === "ready" && where.banks.available ? where.banks.items : [];
   const options = banks.map((b) => ({ value: b.code, label: b.name }));
@@ -107,8 +109,8 @@ export function PayoutAccountPane() {
     [],
   );
   useEffect(() => {
-    if (designer && !neverPaid) void fetchBanks();
-  }, [designer, neverPaid, fetchBanks]);
+    if (designer && !neverPaid && !underAge) void fetchBanks();
+  }, [designer, neverPaid, underAge, fetchBanks]);
   const retryBanks = () => {
     setWhere({ phase: "loading" });
     void fetchBanks();
@@ -147,7 +149,9 @@ export function PayoutAccountPane() {
         back={{ onBack: () => router.push(SETTINGS_HOME), hideFrom: "split" }}
         headingLevel={2}
       />
-      {!designer ? (
+      {underAge ? (
+        <DesignerAgeBlocked />
+      ) : !designer ? (
         <EmptyState
           context="notice"
           role="status"

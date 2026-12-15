@@ -47,8 +47,8 @@ const _StageSpec _iosSpec = _StageSpec(
   figure: Rect.fromLTWH(15, 43, 200, 327),
   statOrigins: <Offset>[
     Offset(231, 91.82),
-    Offset(231, 191.38),
-    Offset(231, 235.38),
+    Offset(231, 172.38),
+    Offset(231, 232.38),
   ],
   leaders: <List<Offset>>[
     <Offset>[
@@ -59,14 +59,14 @@ const _StageSpec _iosSpec = _StageSpec(
     <Offset>[
       Offset(138.17, 182.1),
       Offset(151.58, 182.1),
-      Offset(151.58, 211.38),
-      Offset(224.6, 211.38),
+      Offset(151.58, 192.38),
+      Offset(224.6, 192.38),
     ],
     <Offset>[
       Offset(147.2, 215.9),
       Offset(158.91, 215.9),
-      Offset(158.91, 255.39),
-      Offset(224.6, 255.39),
+      Offset(158.91, 252.39),
+      Offset(224.6, 252.39),
     ],
   ],
   thumbOrigins: <Offset>[Offset(231, 287), Offset(287, 287)],
@@ -79,8 +79,8 @@ const _StageSpec _androidSpec = _StageSpec(
   figure: Rect.fromLTWH(17, 61, 220, 359),
   statOrigins: <Offset>[
     Offset(241, 116.55),
-    Offset(241, 225.86),
-    Offset(241, 269.86),
+    Offset(241, 205.86),
+    Offset(241, 265.86),
   ],
   leaders: <List<Offset>>[
     <Offset>[
@@ -91,14 +91,14 @@ const _StageSpec _androidSpec = _StageSpec(
     <Offset>[
       Offset(152.49, 213.71),
       Offset(167.25, 213.71),
-      Offset(167.25, 245.86),
-      Offset(234.6, 245.86),
+      Offset(167.25, 225.86),
+      Offset(234.6, 225.86),
     ],
     <Offset>[
       Offset(162.41, 250.81),
       Offset(175.29, 250.81),
-      Offset(175.29, 289.85),
-      Offset(234.6, 289.85),
+      Offset(175.29, 285.85),
+      Offset(234.6, 285.85),
     ],
   ],
   thumbOrigins: <Offset>[Offset(241, 321), Offset(297, 321)],
@@ -296,15 +296,6 @@ class _YourBodyStageState extends State<YourBodyStage> with ViewerLoadWatch {
             ),
           ),
           if (!_liveLoaded) const BodyFigureSkeleton(),
-          if (_liveLoaded)
-            PositionedDirectional(
-              top: AppSpaceTokens.s8,
-              end: AppSpaceTokens.s8,
-              child: AppChip(
-                label: l10n.yourBodyResetView,
-                onPressed: _resetView,
-              ),
-            ),
         ],
       ),
     );
@@ -389,6 +380,17 @@ class _YourBodyStageState extends State<YourBodyStage> with ViewerLoadWatch {
               child: AppStat(
                 label: _regionLabel(context, readouts[i].region),
                 value: formatCm(readouts[i].cm),
+              ),
+            ),
+          // Over the head the chip would hide the model, so it sits in the
+          // top row, left of the preview tag, clear of the figure.
+          if (widget.body.modelUrl != null && !_liveFailed && _liveLoaded)
+            PositionedDirectional(
+              start: spec.figure.left,
+              top: AppSpaceTokens.s8,
+              child: AppChip(
+                label: l10n.yourBodyResetView,
+                onPressed: _resetView,
               ),
             ),
           PositionedDirectional(

@@ -76,7 +76,7 @@ func InvitesOfEvent(ctx context.Context, tx pgx.Tx, eventID string, offset, limi
 
 // MyInvites lists the caller's invites, newest first; state "" lists every state but withdrawn.
 func MyInvites(ctx context.Context, tx pgx.Tx, accountID, state string, offset, limit int) ([]model.MyEventInvite, error) {
-	rows, err := tx.Query(ctx, `SELECT i.id, i.state, i.message, i.created_at, e.id, e.title, e.starts_at, cm.object_key,
+	rows, err := tx.Query(ctx, `SELECT i.id, i.state, i.message, i.created_at, e.id, e.title, e.starts_at, e.ends_at, cm.object_key,
 			ha.id, ha.username, coalesce(hd.display_name, ha.display_name), ha.avatar_url, (hd.id IS NOT NULL AND hd.kind = 'designer'), coalesce(hd.verified, false)
 		FROM event_invite i JOIN event e ON e.id = i.event_id LEFT JOIN media cm ON cm.id = e.cover_media_id
 		LEFT JOIN designer_profile hd ON hd.id = e.host_id LEFT JOIN account ha ON ha.id = coalesce(hd.account_id, e.organiser_id)
@@ -90,7 +90,7 @@ func MyInvites(ctx context.Context, tx pgx.Tx, accountID, state string, offset, 
 		var m model.MyEventInvite
 		var hID, hUser, hName, hAvatar *string
 		var hDesigner, hVerified bool
-		if err := r.Scan(&m.ID, &m.State, &m.Message, &m.CreatedAt, &m.Event.ID, &m.Event.Title, &m.Event.StartsAt, &m.Event.CoverKey,
+		if err := r.Scan(&m.ID, &m.State, &m.Message, &m.CreatedAt, &m.Event.ID, &m.Event.Title, &m.Event.StartsAt, &m.Event.EndsAt, &m.Event.CoverKey,
 			&hID, &hUser, &hName, &hAvatar, &hDesigner, &hVerified); err != nil {
 			return nil, err
 		}

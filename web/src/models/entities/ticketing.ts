@@ -95,6 +95,7 @@ export interface MyEventInvite {
     id: string;
     title: string;
     starts_at: string;
+    ends_at: string;
     timezone: string;
     cover_url: string | null;
     host?: AccountRef;

@@ -546,6 +546,9 @@ func (s *Services) orderProvider(cur string) string {
 // charge from the provider's webhook or a verified return (§6.3), never on
 // the client's word.
 func (s *Services) Pay(ctx context.Context, p *Principal, id string) (*model.Order, error) {
+	if err := s.refuseReviewSignUp(p, reviewSignUpBuy); err != nil {
+		return nil, err
+	}
 	var orderNumber string
 	o, err := s.orderActionWith(ctx, p, id, func(tx pgx.Tx, o *repository.OrderRow, out *model.Order) error {
 		if o.Status != "quoted" || o.QuoteCents == nil {
@@ -1119,6 +1122,12 @@ func (s *Services) SubmitPayoutAccount(ctx context.Context, p *Principal, bankCo
 	}
 	if p.ReviewAccount { // the store review account is never paid (flows/auth.md "Store review sign-in")
 		return nil, forbidden("payouts_unavailable", "Payout details can't be added to this account.")
+	}
+	if err := s.refuseReviewSignUp(p, reviewSignUpPayout); err != nil {
+		return nil, err
+	}
+	if err := s.requireAdultPayouts(ctx, p); err != nil {
+		return nil, err
 	}
 	listed, err := s.payoutBank(ctx, p, bankCode)
 	if err != nil {

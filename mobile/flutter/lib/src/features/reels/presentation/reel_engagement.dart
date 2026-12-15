@@ -45,7 +45,20 @@ class ReelEngagement extends _$ReelEngagement {
   }
 
   /// [base] with the viewer's local engagement.
-  Reel shown(Reel base) => state[base.id] ?? base;
+  Reel shown(Reel base) => over(base, state[base.id]);
+
+  /// [base] with the engagement of [local], the copy a tap stored. The
+  /// playlist stays [base]'s: a copy stored from a card read without one (or
+  /// with one since expired) must never stop the clip playing where the Reel
+  /// is read again with it.
+  static Reel over(Reel base, Reel? local) => local == null
+      ? base
+      : base.videoAsset == null
+      ? local
+      : local.copyWith(
+          videoAsset: base.videoAsset,
+          fetchedAt: base.fetchedAt,
+        );
 
   Future<void> setLiked(Reel base, {required bool on}) =>
       _set(base, 'like', on);

@@ -25,9 +25,14 @@ import 'package:material_ui/material_ui.dart';
 /// paused where it stopped, so coming back resumes it without loading the
 /// clip again. In the background every player is disposed. The next Reel's
 /// player comes ready from the pool. Only one video plays at a time. Under
-/// reduced motion, or the platform's reduced-data setting, nothing
-/// autoplays: the poster shows with a play glyph and a tap starts it. A
-/// player that fails shows the poster with a retry pill.
+/// reduced motion, or the platform's reduced-data setting (Low Data Mode,
+/// Data Saver; never Low Power Mode), nothing autoplays: the poster shows
+/// with a play glyph, a line under it says which setting holds it, and a tap
+/// starts it. A signed playlist URL expires: past [staleAt], a clip that has
+/// no player open asks [onRefresh] for a fresh URL before it opens one (the
+/// app coming back from the background, a card scrolled to long after its
+/// list was read), and a player that fails to load asks once too. Only when
+/// that brings nothing does the poster show its retry pill.
 class ReelVideo extends ConsumerStatefulWidget {
   const ReelVideo({
     required this.poster,
@@ -41,6 +46,8 @@ class ReelVideo extends ConsumerStatefulWidget {
     this.onBuffering,
     this.playLabel,
     this.retryLabel,
+    this.staleAt,
+    this.onRefresh,
     super.key,
   });
 
@@ -64,6 +71,13 @@ class ReelVideo extends ConsumerStatefulWidget {
   final ValueChanged<bool>? onBuffering;
   final String? playLabel;
   final String? retryLabel;
+
+  /// When [url] stops being trusted: a signed URL expires after it.
+  final DateTime? staleAt;
+
+  /// Reads the clip again for a fresh [url]; the owner rebuilds this part
+  /// with it. Called when [url] is stale or failed to load.
+  final Future<void> Function()? onRefresh;
 
   @override
   ConsumerState<ReelVideo> createState() => _ReelVideoState();
@@ -93,8 +107,18 @@ class _ReelVideoState extends ConsumerState<ReelVideo>
   bool _userStarted = false;
   bool _wantsPlay = false;
   bool _needsTap = false;
+
+  /// Why the clip waits for a tap: Reduce Motion, else reduced data.
+  bool _heldByMotion = false;
   bool _queued = false;
   bool _buffering = false;
+
+  /// A fresh URL is being read; the poster holds meanwhile.
+  bool _refreshing = false;
+
+  /// The URL a fresh one was last asked for: once per URL, so a read that
+  /// brings the same URL back never loops.
+  String? _refreshedFor;
 
   bool get _hasUrl => widget.url != null && widget.url!.isNotEmpty;
 
@@ -182,14 +206,48 @@ class _ReelVideoState extends ConsumerState<ReelVideo>
     final plays = wants && autoplay && _arbiter.isWinner(_token);
     _wantsPlay = plays && !widget.paused && _resumed;
     if (plays) {
-      _ensure();
+      if (_controller == null && _stale) {
+        _refresh();
+      } else if (!_refreshing) {
+        _ensure();
+      }
     } else {
       _release(park: !_background);
     }
     _apply();
     _updateWaiting();
     if (_controller == null) widget.onProgress?.call(null);
-    if (needsTap != _needsTap) setState(() => _needsTap = needsTap);
+    if (needsTap != _needsTap || _reduceMotion != _heldByMotion) {
+      setState(() {
+        _needsTap = needsTap;
+        _heldByMotion = _reduceMotion;
+      });
+    }
+  }
+
+  bool get _stale {
+    final at = widget.staleAt;
+    return widget.onRefresh != null &&
+        at != null &&
+        _refreshedFor != widget.url &&
+        !DateTime.now().isBefore(at) &&
+        !_pool.holds(widget.url!);
+  }
+
+  /// Asks the owner for a fresh URL; a new one arrives as a new `url`, and
+  /// either way the clip is reconciled again once the read is done.
+  void _refresh() {
+    if (_refreshing) return;
+    _refreshedFor = widget.url;
+    _refreshing = true;
+    unawaited(
+      Future<void>.sync(
+        widget.onRefresh!,
+      ).then((_) {}, onError: (Object _) {}).whenComplete(() {
+        _refreshing = false;
+        _schedule();
+      }),
+    );
   }
 
   void _ensure() {
@@ -271,6 +329,11 @@ class _ReelVideoState extends ConsumerState<ReelVideo>
   void _fail() {
     _release(park: false);
     if (!mounted) return;
+    // An expired URL fails like any other: read the clip again once first.
+    if (widget.onRefresh != null && _hasUrl && _refreshedFor != widget.url) {
+      _refresh();
+      return;
+    }
     setState(() => _failed = true);
   }
 
@@ -298,6 +361,7 @@ class _ReelVideoState extends ConsumerState<ReelVideo>
   }
 
   void _retry() {
+    _refreshedFor = null;
     setState(() => _failed = false);
     _schedule();
   }
@@ -369,24 +433,52 @@ class _ReelVideoState extends ConsumerState<ReelVideo>
           )
         else if (_needsTap)
           Center(
-            child: AppTapArea(
-              onPressed: _startByTap,
-              radius: BorderRadius.circular(context.appRadii.full),
-              semanticLabel: widget.playLabel ?? context.l10n.reelsVideoPlay,
-              builder: (context, state) => Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  color: colors.glassPill,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: colors.glassRim),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                AppTapArea(
+                  onPressed: _startByTap,
+                  radius: BorderRadius.circular(context.appRadii.full),
+                  semanticLabel:
+                      widget.playLabel ?? context.l10n.reelsVideoPlay,
+                  builder: (context, state) => Container(
+                    width: 64,
+                    height: 64,
+                    decoration: BoxDecoration(
+                      color: colors.glassPill,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: colors.glassRim),
+                    ),
+                    child: Icon(
+                      AppIcons.play,
+                      size: AppIconTokens.lg,
+                      color: colors.textOnMedia,
+                    ),
+                  ),
                 ),
-                child: Icon(
-                  AppIcons.play,
-                  size: AppIconTokens.lg,
-                  color: colors.textOnMedia,
+                const SizedBox(height: AppSpaceTokens.s8),
+                // Why it did not start on its own, so a held clip never
+                // reads as a broken one.
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpaceTokens.s12,
+                    vertical: AppSpaceTokens.s4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.glassPill,
+                    borderRadius: BorderRadius.circular(context.appRadii.full),
+                  ),
+                  child: Text(
+                    _heldByMotion
+                        ? context.l10n.reelsVideoHeldMotion
+                        : context.l10n.reelsVideoHeldData,
+                    textAlign: TextAlign.center,
+                    style: context.appType.caption.copyWith(
+                      color: colors.textOnMedia,
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
       ],

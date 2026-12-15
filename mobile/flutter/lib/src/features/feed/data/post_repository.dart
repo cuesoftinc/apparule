@@ -141,7 +141,7 @@ abstract class PostRepository {
   /// Sends the composer's photos up now, once per picked set, so the tag
   /// suggestion can read them and [createPost] with the same [media] reuses
   /// them (web `uploadEarly`). [onSafetyCheckStarting] fires while the safety
-  /// check starts after a quiet spell (up to two minutes). Throws the
+  /// check starts after a quiet spell (up to four minutes). Throws the
   /// upload's failure (an `UploadFailure`, or a `MediaRefusedException` the
   /// composer meets again at publish); a failed upload is forgotten, so the
   /// next call sends it again.

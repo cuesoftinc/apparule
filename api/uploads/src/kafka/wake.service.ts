@@ -4,6 +4,13 @@ import { CONFIG, type Config } from "../config/config";
 
 /** The upload waits at most this long; common finishes its settle regardless and its next pass catches up. */
 const SETTLE_TIMEOUT_MS = 30_000;
+/**
+ * An accepted upload waits only this long: common answers a settle only after it has also settled again the
+ * other services it is still waiting on (up to 25 s when one of them is down or cold), while the apps poll the
+ * batch, which is ready as soon as common's first round has run. Above the 10 s connect timeout, so a timeout
+ * still means the request was sent.
+ */
+export const ACCEPTED_SETTLE_WAIT_MS = 12_000;
 
 /**
  * Settles api/common after an upload event is sent (scale to zero,
@@ -26,7 +33,10 @@ export class WakeService {
     this.onCloudRun = config.onCloudRun;
   }
 
-  async common(reason: string): Promise<void> {
+  async common(
+    reason: string,
+    waitMs: number = SETTLE_TIMEOUT_MS,
+  ): Promise<void> {
     // No URL: compose and Helm run common all the time.
     if (!this.base) return;
     const target = new URL(this.base).host;
@@ -40,7 +50,7 @@ export class WakeService {
       const res = await fetch(`${this.base}/internal/settle`, {
         method: "POST",
         headers,
-        signal: AbortSignal.timeout(SETTLE_TIMEOUT_MS),
+        signal: AbortSignal.timeout(waitMs),
       });
       if (!res.ok) throw new Error(`status ${res.status}`);
       const answer = (await res.json().catch(() => ({}))) as {

@@ -5,7 +5,6 @@ import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/feed/data/feed_repository.dart';
 import 'package:apparule/src/features/feed/domain/feed_item.dart';
 import 'package:apparule/src/features/feed/presentation/curated_feed_view_model.dart';
-import 'package:apparule/src/features/profile/data/notification_repository.dart';
 import 'package:apparule/src/features/profile/presentation/notifications_view_model.dart';
 import 'package:apparule/src/features/safety/data/blocked_authors.dart';
 import 'package:apparule/src/features/stories/domain/story.dart';
@@ -172,8 +171,6 @@ Future<Campaign> feedAdCampaign(Ref ref, String id) =>
 @riverpod
 Future<bool> homeUnreadNotifications(Ref ref) async {
   final live = ref.watch(capabilityShownProvider(Capability.live));
-  final all =
-      (await ref.watch(notificationRepositoryProvider).notificationsPage())
-          .items;
-  return all.any((n) => n.unread && notificationShown(n.kind, live: live));
+  final unread = await ref.watch(unreadNotificationsProvider.future);
+  return unread.any((n) => notificationShown(n.kind, live: live));
 }

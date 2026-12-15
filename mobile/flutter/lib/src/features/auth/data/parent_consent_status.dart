@@ -11,8 +11,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// session, and when a new approved, declined or expired notice arrives.
 final FutureProvider<ParentConsentStatus?> parentConsentStatusProvider =
     FutureProvider<ParentConsentStatus?>((ref) {
+      // Read again for another account, not for a new name or picture.
       ref
-        ..watch(authSessionProvider)
+        ..watch(authSessionProvider.select((session) => session.value?.uid))
         ..watch(parentConsentNoticesProvider);
       return ref.watch(ageConsentRepositoryProvider).parentConsent();
     });
@@ -78,7 +79,7 @@ class ParentClearedAccount extends AsyncNotifier<String?> {
 /// again ([parentConsentNoticesProvider]).
 final FutureProvider<List<AppNotification>> parentConsentNoticeListProvider =
     FutureProvider<List<AppNotification>>((ref) async {
-      ref.watch(authSessionProvider);
+      ref.watch(authSessionProvider.select((session) => session.value?.uid));
       final all =
           (await ref.watch(notificationRepositoryProvider).notificationsPage())
               .items;

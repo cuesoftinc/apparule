@@ -96,8 +96,8 @@ export function CheckingDialog({
             {safetyStarting
               ? t(
                   who
-                    ? "It starts up after a quiet spell, which can take up to two minutes. We send {who}’s photos again as soon as it answers."
-                    : "It starts up after a quiet spell, which can take up to two minutes. We send your photos again as soon as it answers.",
+                    ? "It starts up after a quiet spell, which can take up to four minutes. We send {who}’s photos again as soon as it answers."
+                    : "It starts up after a quiet spell, which can take up to four minutes. We send your photos again as soon as it answers.",
                   { who: who ?? "" },
                 )
               : t("Checking it follows our rules")}

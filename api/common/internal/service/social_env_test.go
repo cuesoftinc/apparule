@@ -123,7 +123,7 @@ func (s *socialEnv) shopper(t *testing.T, name string) *service.Principal {
 func (s *socialEnv) designer(t *testing.T, name string, adult bool) *service.Principal {
 	t.Helper()
 	p := s.shopper(t, name)
-	if _, err := s.s.EnableDesigner(context.Background(), p, name, ""); err != nil {
+	if _, err := enableAdultDesigner(s.s, context.Background(), p, name, ""); err != nil {
 		t.Fatal(err)
 	}
 	if adult {

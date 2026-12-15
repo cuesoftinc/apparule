@@ -1403,6 +1403,7 @@ String creativeUploadError(Object error, {AppLocalizations? l10n}) {
     UploadFailureKind.refused ||
     UploadFailureKind.file => failure.serverMessage ?? text.adsUploadUnusable,
     UploadFailureKind.capability => '${text.capabilityOffUploadsImagesTitle}.',
+    UploadFailureKind.starting => text.adsUploadSafetyDown,
     UploadFailureKind.unavailable when failure.status == 503 =>
       failure.reason == null || failure.reason == 'moderation_unavailable'
           ? text.adsUploadSafetyDown

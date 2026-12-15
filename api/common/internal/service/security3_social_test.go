@@ -43,7 +43,7 @@ func TestSecurity3MediaUploadedTrustsOnlyTmpKeys(t *testing.T) {
 	e := setup(t)
 	ctx := t.Context()
 	designer := e.signIn(t, "uid-ada", "ada@example.com")
-	if _, err := e.s.EnableDesigner(ctx, designer, "Ada Designs", ""); err != nil {
+	if _, err := enableAdultDesigner(e.s, ctx, designer, "Ada Designs", ""); err != nil {
 		t.Fatal(err)
 	}
 	designer = e.refresh(t, designer)

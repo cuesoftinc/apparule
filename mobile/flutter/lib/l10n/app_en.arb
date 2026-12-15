@@ -555,7 +555,7 @@
   "@captureSafetyStartingTitle": {
     "description": "C6 processing title while the photo safety check starts after a quiet spell (it scales to zero, ruling C50)."
   },
-  "captureSafetyStartingBody": "It starts up after a quiet spell, which can take up to two minutes. We send your photos again as soon as it answers.",
+  "captureSafetyStartingBody": "It starts up after a quiet spell, which can take up to four minutes. We send your photos again as soon as it answers.",
   "@captureSafetyStartingBody": {
     "description": "Measured cold starts on staging took 52 to 67 s; the app waits up to 120 s (flows/upload-gate.md)."
   },
@@ -1832,6 +1832,11 @@
   "payoutIntro": "Requests pay out to this account. We confirm it with your bank through Paystack.",
   "payoutBankLabel": "Bank",
   "payoutBankHint": "Select your bank",
+  "designerMinorTitle": "Designer accounts are for people aged 18 and over",
+  "@designerMinorTitle": {
+    "description": "Become a Designer and Payout Account for a 13 to 17 account: designers and payouts are 18 and over, as Live and Ads are. No button."
+  },
+  "designerMinorBody": "You keep your customer, model and creator roles. Designer accounts and payouts open when you turn 18.",
   "payoutNoCountryTitle": "Add your country to set up payouts",
   "@payoutNoCountryTitle": {
     "description": "Payout Account, when the designer's profile names no country: payouts go to a bank in the profile's own country."
@@ -2513,6 +2518,14 @@
   "reelsVideoPlay": "Play",
   "@reelsVideoPlay": {
     "description": "Reels play button over the poster when motion is reduced."
+  },
+  "reelsVideoHeldMotion": "Reduce Motion is on",
+  "@reelsVideoHeldMotion": {
+    "description": "Under the play button of a video that did not autoplay because the device's Reduce Motion setting is on."
+  },
+  "reelsVideoHeldData": "Data saving is on",
+  "@reelsVideoHeldData": {
+    "description": "Under the play button of a video that did not autoplay because Low Data Mode (iOS) or Data Saver (Android) is on."
   },
   "reelsVideoRetry": "Tap to retry",
   "@reelsVideoRetry": {
@@ -3234,7 +3247,7 @@
       }
     }
   },
-  "uploadSafetyStarting": "Starting the safety check, up to two minutes",
+  "uploadSafetyStarting": "Starting the safety check, up to four minutes",
   "@uploadSafetyStarting": {
     "description": "A posting's stage line while the safety check starts after a quiet spell (it scales to zero, ruling C50; the app waits up to 120 s)."
   },
@@ -3246,9 +3259,17 @@
   "@uploadFailedPaused": {
     "description": "Uploads are paused for this account (too many refused or too many tries), when the server sent no sentence of its own. No retry is offered."
   },
+  "uploadFailedBusy": "You’re uploading faster than we can take. Wait a minute, then try again.",
+  "@uploadFailedBusy": {
+    "description": "The API's upload limit (429 rate_limited) refused an upload, when the server sent no sentence of its own. Not the refusals pause. No retry is offered now."
+  },
   "uploadFailedUnavailable": "Uploads are temporarily unavailable, so nothing was stored. Try again in a minute.",
   "@uploadFailedUnavailable": {
     "description": "The upload service, its safety check, queue or storage is briefly unavailable (503, 500 or a timeout). Try Again is offered."
+  },
+  "uploadFailedStarting": "The safety check is still starting, so nothing was stored. Try again in a few minutes.",
+  "@uploadFailedStarting": {
+    "description": "An upload gave up because the safety check (or the upload service in front of it) was still starting after the app waited about four minutes. Nothing was stored. Try Again is offered."
   },
   "uploadFailedCapability": "This kind of upload isn’t available right now.",
   "@uploadFailedCapability": {
@@ -4108,6 +4129,15 @@
       }
     }
   },
+  "eventOnNowUntil": "On now · until {date}",
+  "@eventOnNowUntil": {
+    "description": "Events list line for an event that has started and not ended yet, instead of its start date. date is the end day, e.g. Sat 26 Dec.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "eventGoingInterested": "{going} going · {interested} interested",
   "@eventGoingInterested": {
     "placeholders": {
@@ -4167,6 +4197,7 @@
       }
     }
   },
+  "eventCancelledBannerBodyNoHost": "Everyone who said Going is told it was cancelled.",
   "eventAbout": "About",
   "eventFollow": "Follow",
   "eventFollowing": "Following",
@@ -5119,7 +5150,7 @@
       }
     }
   },
-  "clientCaptureSafetyStartingBody": "It starts up after a quiet spell, which can take up to two minutes. We send {name}’s photos again as soon as it answers.",
+  "clientCaptureSafetyStartingBody": "It starts up after a quiet spell, which can take up to four minutes. We send {name}’s photos again as soon as it answers.",
   "@clientCaptureSafetyStartingBody": {
     "placeholders": {
       "name": {

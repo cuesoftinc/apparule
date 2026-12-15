@@ -526,8 +526,14 @@ func (s *Services) EnableDesigner(ctx context.Context, p *Principal, displayName
 	if err := active(p); err != nil {
 		return nil, err
 	}
+	if err := s.refuseReviewSignUp(p, reviewSignUpDesigner); err != nil {
+		return nil, err
+	}
 	var out *model.DesignerProfile
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
+		if err := requireAdultDesigner(ctx, tx, p.AccountID, designerAgeMessage); err != nil {
+			return err
+		}
 		if _, err := repository.EnableDesigner(ctx, tx, p.AccountID, displayName, bio); err != nil {
 			return err
 		}
@@ -570,6 +576,35 @@ func (s *Services) InstanceRequests(ctx context.Context, p *Principal) ([]model.
 }
 
 // requireDesigner returns the caller's designer id or 403.
+// designerAgeMessage and payoutAgeMessage are the refusals of an account under
+// 18 (owner ruling of 14 Dec: designers are 18 and over; D72: no age band reads
+// as 13 to 17).
+const (
+	designerAgeMessage = "Designer accounts are for people aged 18 and over"
+	payoutAgeMessage   = "Payouts are for designers aged 18 and over"
+)
+
+// requireAdultDesigner is the one age gate of the designer role and of every
+// payout account path: the account's own band, read fresh, must be 18_plus.
+// It answers `403 forbidden` with `details.reason: age_band`, as Live and Ads do.
+func requireAdultDesigner(ctx context.Context, tx pgx.Tx, accountID, message string) error {
+	band, err := repository.AgeBand(ctx, tx, accountID)
+	if err != nil {
+		return err
+	}
+	if band != repository.AgeBand18Plus {
+		return forbiddenReason("age_band", message, nil)
+	}
+	return nil
+}
+
+// requireAdultPayouts runs the gate before a payout path calls a provider.
+func (s *Services) requireAdultPayouts(ctx context.Context, p *Principal) error {
+	return s.as(ctx, p, func(tx pgx.Tx) error {
+		return requireAdultDesigner(ctx, tx, p.AccountID, payoutAgeMessage)
+	})
+}
+
 func requireDesigner(p *Principal, message string) (string, error) {
 	if p.DesignerID == nil {
 		return "", newErr(http.StatusForbidden, "designer_profile_required", message)

@@ -11,6 +11,7 @@ import { clipFrames } from "@/lib/clip";
 import { postsRepo } from "@/models/repositories/posts-repo";
 import { reelsRepo } from "@/models/repositories/reels-repo";
 import { storiesRepo } from "@/models/repositories/stories-repo";
+import { warmUploadGate } from "@/models/repositories/upload";
 import { announcePosted } from "./creator-events";
 import { useCamera, type CapturedMedia } from "./use-creator-camera";
 import { useOwnLooks, type OwnLook } from "./use-own-looks";
@@ -34,6 +35,8 @@ export function useCreatorFlow({
 }) {
   const { account } = useAuth();
   const router = useRouter();
+  // Wake the safety check while the creator records; never waited for.
+  useEffect(() => warmUploadGate(), []);
   const designer = account?.designer.enabled ?? false;
   const canEveryone = designer && account?.age_band !== "13_17";
 

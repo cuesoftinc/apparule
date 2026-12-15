@@ -223,7 +223,7 @@ func TicketsOfOrder(ctx context.Context, tx pgx.Tx, orderID string) ([]model.Tic
 
 // MyTickets lists the caller's tickets, newest first, with their order and event.
 func MyTickets(ctx context.Context, tx pgx.Tx, buyerID string, offset, limit int) ([]model.MyTicket, error) {
-	rows, err := tx.Query(ctx, `SELECT k.id, k.code, k.created_at, `+tkOrderCols+`, e.title, e.starts_at, cm.object_key,
+	rows, err := tx.Query(ctx, `SELECT k.id, k.code, k.created_at, `+tkOrderCols+`, e.title, e.starts_at, e.ends_at, cm.object_key,
 			t.id, t.event_id, t.name, t.price_minor, t.currency, t.quantity, t.sold,
 			ha.id, ha.username, coalesce(hd.display_name, ha.display_name), ha.avatar_url, (hd.id IS NOT NULL AND hd.kind = 'designer'), coalesce(hd.verified, false)
 		FROM ticket k JOIN ticket_order o ON o.id = k.order_id JOIN event e ON e.id = k.event_id JOIN event_ticket_tier t ON t.id = o.tier_id
@@ -242,7 +242,7 @@ func MyTickets(ctx context.Context, tx pgx.Tx, buyerID string, offset, limit int
 		var hDesigner, hVerified bool
 		if err := r.Scan(&m.Ticket.ID, &m.Ticket.Code, &m.CreatedAt,
 			&o.ID, &o.Status, &o.Quantity, &o.AmountMinor, &o.Currency, &o.Reference, &o.EventID, &o.CreatedAt, &o.PaidAt, &o.TierID, &o.BuyerID, &o.Provider,
-			&m.Event.Title, &m.Event.StartsAt, &m.Event.CoverKey,
+			&m.Event.Title, &m.Event.StartsAt, &m.Event.EndsAt, &m.Event.CoverKey,
 			&t.ID, &t.EventID, &t.Name, &t.PriceMinor, &t.Currency, &t.Quantity, &t.Sold,
 			&hID, &hUser, &hName, &hAvatar, &hDesigner, &hVerified); err != nil {
 			return nil, err

@@ -203,8 +203,9 @@ final class AppAttestChannel {
 }
 
 // Reduced data for lib/src/core/video/reduced_data.dart: isReduced is true
-// under Low Data Mode (the path is constrained) or Low Power Mode, when feed
-// videos hold their poster until tapped.
+// under Low Data Mode (the path is constrained), when feed videos hold their
+// poster until tapped. Low Power Mode does not: muted feed videos still
+// autoplay, as on other social apps.
 final class ReducedDataChannel {
   static let name = "io.cuesoft.apparule/reduced_data"
   private static let monitor = NWPathMonitor()
@@ -216,7 +217,7 @@ final class ReducedDataChannel {
     let channel = FlutterMethodChannel(name: name, binaryMessenger: messenger)
     channel.setMethodCallHandler { call, result in
       if call.method == "isReduced" {
-        result(constrained || ProcessInfo.processInfo.isLowPowerModeEnabled)
+        result(constrained)
       } else {
         result(FlutterMethodNotImplemented)
       }

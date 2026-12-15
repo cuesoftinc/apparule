@@ -27,6 +27,7 @@ class Reel {
     this.lookLabel,
     this.audioLabel,
     this.tryOnReady = false,
+    this.fetchedAt,
   });
 
   final String id;
@@ -58,6 +59,11 @@ class Reel {
   /// The post's 3D garment is ready, so the Try On pill shows on the Reel.
   final bool tryOnReady;
 
+  /// When [videoAsset] was read from the server: a signed playlist URL
+  /// expires, so a player opened long after reads the Reel again first.
+  /// Null for a Reel that never came from the server.
+  final DateTime? fetchedAt;
+
   /// The clock of the player; a payload with no length (a look opened as a
   /// Reel) runs the longest Reel, since a zero clock cannot repeat.
   Duration get duration =>
@@ -72,6 +78,7 @@ class Reel {
     int? saves,
     int? shares,
     String? videoAsset,
+    DateTime? fetchedAt,
   }) => Reel(
     id: id,
     designer: designer,
@@ -95,5 +102,6 @@ class Reel {
     lookLabel: lookLabel,
     audioLabel: audioLabel,
     tryOnReady: tryOnReady,
+    fetchedAt: fetchedAt ?? this.fetchedAt,
   );
 }

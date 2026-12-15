@@ -853,3 +853,11 @@ func TestCustomerOrderTextIsBuyerCopy(t *testing.T) {
 		t.Errorf("delivered: %q, earlier %q", text, earlier)
 	}
 }
+
+// A seeded minor never gets the designer role or payout details.
+func TestSeedRefusesAMinorDesigner(t *testing.T) {
+	r := &run{}
+	if err := r.designer(nil, SpecAccount{Username: glueMinors[0]}); err == nil {
+		t.Fatal("a seeded minor became a designer")
+	}
+}

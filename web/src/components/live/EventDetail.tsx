@@ -288,7 +288,7 @@ function EventBody({
             <h2 className="font-display text-title-lg font-bold leading-8 text-text">
               {event.title}
             </h2>
-            {event.host ? (
+            {event.host?.display_name ? (
               <p className="text-body-lg text-text-2">
                 {t("Hosted by")} {event.host.display_name}
               </p>
@@ -373,7 +373,7 @@ function EventBody({
             role="alert"
             title={t("This event was cancelled")}
             line={
-              event.host
+              event.host?.display_name
                 ? t("{host} cancelled it. Everyone who said Going was told.", {
                     host: event.host.display_name,
                   })
@@ -405,7 +405,7 @@ function EventBody({
         </div>
         {event.host || event.is_host ? (
           <div className="mt-4 flex items-center gap-3">
-            {event.host ? (
+            {event.host?.display_name ? (
               <>
                 <Avatar
                   size={44}

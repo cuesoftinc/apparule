@@ -197,7 +197,7 @@ const bookingCols = `b.id, b.state, to_char(b.starts_on, 'YYYY-MM-DD'), to_char(
 	b.model_account_id, b.requester_id,
 	ma.id, ma.username, coalesce(md.display_name, ma.display_name), ma.avatar_url, (md.id IS NOT NULL AND md.kind = 'designer'), coalesce(md.verified, false),
 	ra.id, ra.username, coalesce(rd.display_name, ra.display_name), ra.avatar_url, (rd.id IS NOT NULL AND rd.kind = 'designer'), coalesce(rd.verified, false),
-	e.id, e.title, e.starts_at, cm.object_key`
+	e.id, e.title, e.starts_at, e.ends_at, cm.object_key`
 
 const bookingFrom = ` FROM model_booking b JOIN account ma ON ma.id = b.model_account_id LEFT JOIN designer_profile md ON md.account_id = ma.id
 	JOIN account ra ON ra.id = b.requester_id LEFT JOIN designer_profile rd ON rd.account_id = ra.id
@@ -206,16 +206,16 @@ const bookingFrom = ` FROM model_booking b JOIN account ma ON ma.id = b.model_ac
 func scanBooking(r pgx.Row) (*BookingRow, error) {
 	var b BookingRow
 	var eID, eTitle, eCover *string
-	var eStarts *time.Time
+	var eStarts, eEnds *time.Time
 	m, q := &b.Model, &b.Requester
 	if err := r.Scan(&b.ID, &b.State, &b.StartsOn, &b.EndsOn, &b.Note, &b.RateOfferMinor, &b.Currency, &b.CreatedAt, &b.RespondedAt, &b.ModelID, &b.RequesterID,
 		&m.ID, &m.Username, &m.DisplayName, &m.AvatarURL, &m.IsDesigner, &m.Verified,
 		&q.ID, &q.Username, &q.DisplayName, &q.AvatarURL, &q.IsDesigner, &q.Verified,
-		&eID, &eTitle, &eStarts, &eCover); err != nil {
+		&eID, &eTitle, &eStarts, &eEnds, &eCover); err != nil {
 		return nil, translate(err)
 	}
 	if eID != nil {
-		b.Event = &model.EventSummary{ID: *eID, Title: *eTitle, StartsAt: *eStarts, CoverKey: eCover}
+		b.Event = &model.EventSummary{ID: *eID, Title: *eTitle, StartsAt: *eStarts, EndsAt: *eEnds, CoverKey: eCover}
 	}
 	return &b, nil
 }

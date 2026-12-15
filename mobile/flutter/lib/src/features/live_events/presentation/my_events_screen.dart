@@ -164,7 +164,7 @@ class _HostEventRow extends StatelessWidget {
       title: event.title,
       month: liveMonth(event.startsAt),
       day: '${event.startsAt.day}',
-      meta: eventRowMeta(event),
+      meta: eventRowMeta(l10n, event),
       goingLabel: switch (event.status) {
         EventStatus.draft => l10n.organiserStatusDraft,
         EventStatus.cancelled => l10n.organiserStatusCancelled,
