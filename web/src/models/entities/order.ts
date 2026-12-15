@@ -114,6 +114,19 @@ export interface ThreadMessage {
   created_at: string;
 }
 
+/** The checkout POST /requests/{id}/pay answers with (api/common model.Checkout); `url` is the provider's hosted page when it has one. */
+export interface PayCheckout {
+  provider: "paystack" | "stripe";
+  reference: string;
+  amount_cents: number;
+  currency: string;
+  shipping_cents: number;
+  insurance_cents: number;
+  email: string;
+  public_key: string;
+  url?: string;
+}
+
 export interface Payment {
   id: string;
   request_id: string;
