@@ -333,7 +333,10 @@ class _QuoteFormState extends State<_QuoteForm> {
           controller: _price,
           keyboardType: TextInputType.number,
           onChanged: (_) => setState(() {}),
-          hintText: '45,000',
+          hintText: amountHint(
+            currency: widget.currency,
+            minor: widget.suggestedCents,
+          ),
         ),
         Builder(
           builder: (field) => AppSelectField(

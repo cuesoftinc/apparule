@@ -73,6 +73,15 @@ class Settings(BaseSettings):
     # The top rung's short edge in pixels (1080p, never above the clip's own); lower rungs are 720, 540 and 360.
     top_rung: int = 1080
 
+    # Live frames (flows/trust-safety.md §5): one still to api/moderation this often, and a gate silent for the second
+    # value while frames wait is a cut. MODERATION_URL is api/moderation's address; on Cloud Run the call carries
+    # a Google ID token for it (that service lists this one in its INTERNAL_INVOKERS).
+    live_frame_seconds: float = Field(10.0, gt=0)
+    live_gate_silence_seconds: float = Field(60.0, gt=0)
+    moderation_url: str = ""
+    # One request from the live provider watches a stream this long; it asks again when the window ends (Cloud Run's request limit is longer).
+    live_sample_window_seconds: float = Field(240.0, gt=0, le=3000)
+
     contract_dir: str = "contract"
 
     @model_validator(mode="after")

@@ -1102,6 +1102,87 @@ func TestRateLimitsAnswerWithRetryAfter(t *testing.T) {
 	}
 }
 
+// flows/trust-safety.md §3 (Fan-out): more than 25 non-followers reached or
+// attempted in an hour put the sender in the review queue, and a throttled
+// attempt counts although its transaction rolled back.
+func TestAFanOutOf26NonFollowersReachesTheStaffQueue(t *testing.T) {
+	c := newChat(t)
+	blaster := c.user(t, "blaster")
+	staff := c.user(t, "staff")
+	c.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE account SET is_staff = true WHERE id = $1`, staff.AccountID)
+		return err
+	})
+	queueRows := func() []any {
+		status, q := c.do(t, staff, "GET", "/moderation/queue?subject_kind=account&limit=50", nil)
+		if status != 200 {
+			t.Fatalf("queue: %d %v", status, q)
+		}
+		var rows []any
+		for _, r := range items(t, q) {
+			if r["subject_id"] == blaster.AccountID {
+				rows = append(rows, r)
+			}
+		}
+		return rows
+	}
+	// 10 strangers already hold the same text, 14 more were reached earlier in the hour: 24 attempts.
+	var targets []*chatUser
+	for i := 0; i < 26; i++ {
+		targets = append(targets, c.user(t, fmt.Sprintf("f%02d", i)))
+	}
+	c.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		for i := 0; i < 10; i++ {
+			conv := ""
+			if err := tx.QueryRow(ctx, `INSERT INTO conversation (kind, created_by, direct_key, created_at) VALUES ('direct', $1, $2, now() - interval '2 days') RETURNING id::text`, blaster.AccountID, fmt.Sprintf("fo%02d", i)).Scan(&conv); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, `INSERT INTO conversation_member (conversation_id, account_id, state) VALUES ($1, $2, 'active'), ($1, $3, 'requested')`, conv, blaster.AccountID, targets[i].AccountID); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, `INSERT INTO message (conversation_id, sender_id, kind, body) VALUES ($1, $2, 'text', 'Buy my cloth')`, conv, blaster.AccountID); err != nil {
+				return err
+			}
+		}
+		for i := 0; i < 24; i++ {
+			if _, err := tx.Exec(ctx, `INSERT INTO fanout_attempt (sender_id, target_id) VALUES ($1, $2)`, blaster.AccountID, targets[i].AccountID); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	// The 25th reaches nobody new in the queue: 25 is the most allowed.
+	if status, out := c.do(t, blaster, "POST", "/conversations", map[string]any{"members": []string{targets[24].AccountID}, "message": map[string]any{"kind": "text", "body": "A different note"}}); status != 201 {
+		t.Fatalf("the 25th stranger: %d %v", status, out)
+	}
+	if rows := queueRows(); len(rows) != 0 {
+		t.Fatalf("25 non-followers reached the queue: %v", rows)
+	}
+	// The 26th is throttled (the same text to an 11th stranger), is counted all the same, and files one report.
+	if status, out := c.do(t, blaster, "POST", "/conversations", map[string]any{"members": []string{targets[25].AccountID}, "message": map[string]any{"kind": "text", "body": "Buy my cloth"}}); status != 429 {
+		t.Fatalf("the 26th stranger: %d %v", status, out)
+	}
+	rows := queueRows()
+	if len(rows) != 1 {
+		t.Fatalf("a fan-out of 26 must file one report, got %v", rows)
+	}
+	row := rows[0].(map[string]any)
+	if row["reason"] != "other" || row["source"] != "system" {
+		t.Fatalf("the fan-out report: %v", row)
+	}
+	// Further attempts add no second open report.
+	if status, _ := c.do(t, blaster, "POST", "/conversations", map[string]any{"members": []string{targets[25].AccountID}, "message": map[string]any{"kind": "text", "body": "Buy my cloth"}}); status != 429 {
+		t.Fatalf("a repeat attempt: %d", status)
+	}
+	if n := len(queueRows()); n != 1 {
+		t.Fatalf("a repeat attempt filed a second report: %d", n)
+	}
+	// Staff can restrict messaging on it.
+	if status, out := c.do(t, staff, "POST", "/moderation/reports/"+row["id"].(string)+"/action", map[string]any{"action": "restrict_messaging", "days": 7}); status != 200 {
+		t.Fatalf("restrict_messaging on the fan-out report: %d %v", status, out)
+	}
+}
+
 func TestImagesGoThroughTheAttachmentGate(t *testing.T) {
 	c := newChat(t)
 	amara, kiki, mallory := c.designer(t, "amara"), c.user(t, "kiki"), c.user(t, "mallory")

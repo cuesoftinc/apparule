@@ -40,6 +40,26 @@ def test_profile_pictures_and_attachments_get_safety_only(gate, kind):
 
 
 @pytest.mark.parametrize("scenario", ["fashion", "not_fashion", "unsure"])
+def test_a_live_frame_gets_safety_only_so_a_runway_or_a_room_passes(gate, scenario):
+    verdict = outcome(gate, "live_frame", scenario)
+    assert (verdict["outcome"], verdict["checks"], verdict["gate_kind"], verdict["message"]) == ("allowed", ["safety"], "live_frame", None)
+    assert verdict["items"][0]["fashion_score"] is None
+
+
+@pytest.mark.parametrize("scenario, reason", [("nudity", "nudity_sexual"), ("gore", "gore_violence"), ("hate", "hate_symbols")])
+def test_an_unsafe_live_frame_is_refused_unsafe_with_its_decision_id(gate, scenario, reason):
+    verdict = outcome(gate, "live_frame", scenario)
+    assert (verdict["outcome"], verdict["reason"], verdict["gate_kind"], verdict["index"]) == ("refused_unsafe", reason, "live_frame", 0)
+    assert verdict["decision_id"]
+
+
+def test_a_live_frame_is_a_still_never_a_video(gate):
+    with pytest.raises(GateError) as caught:
+        gate.moderate("live_frame", [video(["fashion"])])
+    assert caught.value.status == 415
+
+
+@pytest.mark.parametrize("scenario", ["fashion", "not_fashion", "unsure"])
 def test_measurement_photos_get_safety_only_so_a_dressed_person_passes(gate, scenario):
     # Two plain photos of a person are not fashion pictures; that never refuses them.
     verdict = outcome(gate, "capture", scenario, scenario)

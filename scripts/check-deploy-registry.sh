@@ -18,11 +18,24 @@ for file in "${files[@]}"; do
     done
     continue
   fi
+  # deploy-tryon-jobs.sh rolls the image it is given; it must refuse anything but an Artifact Registry digest, and each workflow call of it
+  # is checked below as a deploy of the image it passes.
+  if [ "$file" = .github/scripts/deploy-tryon-jobs.sh ]; then
+    # shellcheck disable=SC2016 # literal text the script must hold
+    for needle in '-docker\.pkg\.dev/' '@sha256:' '--image "$image"'; do
+      grep -qF -- "$needle" "$file" || { bad=$((bad + 1)); echo "$file: does not hold $needle"; }
+    done
+    continue
+  fi
   joined=$(sed -e ':a' -e '/\\$/{N;s/\\\n[[:space:]]*/ /;ba' -e '}' "$file") || { echo "cannot read $file" >&2; exit 1; }
   while IFS= read -r line; do
-    [[ "$line" =~ gcloud[[:space:]]+run[[:space:]]+(deploy|services[[:space:]]+update|jobs[[:space:]]+update|jobs[[:space:]]+deploy)([[:space:]]|$) ]] || continue
-    [[ "$line" =~ --image[=[:space:]]+\"?([^\"[:space:]]+) ]] || continue
-    image=${BASH_REMATCH[1]}
+    if [[ "$line" =~ deploy-tryon-jobs\.sh[[:space:]]+\"?([^\"[:space:]]+) ]]; then
+      image=${BASH_REMATCH[1]}
+    else
+      [[ "$line" =~ gcloud[[:space:]]+run[[:space:]]+(deploy|services[[:space:]]+update|jobs[[:space:]]+update|jobs[[:space:]]+deploy)([[:space:]]|$) ]] || continue
+      [[ "$line" =~ --image[=[:space:]]+\"?([^\"[:space:]]+) ]] || continue
+      image=${BASH_REMATCH[1]}
+    fi
     # An image held in a variable resolves through the file's own `NAME: value` env entry.
     if [[ "$image" =~ ^\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?$ ]]; then
       name=${BASH_REMATCH[1]}

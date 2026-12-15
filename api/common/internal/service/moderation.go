@@ -62,11 +62,14 @@ func (s *Services) FileReport(ctx context.Context, p *Principal, kind, subjectID
 	}
 	var target *repository.ReportTarget
 	var existing *model.Report
+	// A live stream's evidence is the last frames the gate scored; they are listed once, outside any transaction.
+	frames := s.liveFrameKeys(ctx, kind, subjectID)
 	if err := s.as(ctx, p, func(tx pgx.Tx) error {
 		var err error
 		if target, err = s.reportTarget(ctx, tx, p, kind, subjectID); err != nil {
 			return err
 		}
+		target.MediaKeys = append(slices.Clone(frames), target.MediaKeys...)
 		if target.OwnerID != nil && *target.OwnerID == p.AccountID {
 			return invalid("You can't report your own content")
 		}
@@ -111,6 +114,7 @@ func (s *Services) FileReport(ctx context.Context, p *Principal, kind, subjectID
 		if err != nil {
 			return err
 		}
+		fresh.MediaKeys = append(slices.Clone(frames), fresh.MediaKeys...)
 		if !reflect.DeepEqual(fresh.Preview, target.Preview) {
 			if err := repository.SetReportPreview(ctx, tx, reportID, fresh.Preview); err != nil {
 				return err
@@ -215,6 +219,11 @@ func (s *Services) ModerationQueueOf(ctx context.Context, p *Principal, kind str
 		s.reportOut(ctx, &list[i])
 		if list[i].Preview != nil {
 			list[i].Preview.ThumbURL = list[i].SubjectPreview.ThumbURL
+			for _, k := range list[i].Preview.FrameKeys {
+				if u := s.thumb(ctx, &k); u != nil {
+					list[i].Preview.Frames = append(list[i].Preview.Frames, *u)
+				}
+			}
 		}
 	}
 	return page(list, pg), err

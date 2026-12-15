@@ -37,6 +37,17 @@ edit() { # file, text, replacement
 }
 
 fresh; case_ "the repository's own workflows pass" 0 "0 problems"
+# The try-on jobs roll only through deploy-tryon-jobs.sh: the job loop that looked the drape job up in the services' region fails.
+# shellcheck disable=SC2016 # literal workflow text
+loop='        run: |'$'\n''          for job in apparule-tryon-drape apparule-tryon-body; do'$'\n''            gcloud run jobs update "$job" --region "$REGION" --image "$TRYON" --quiet'$'\n''          done'
+for wf in $prod .github/workflows/release.yml; do
+  fresh; edit "$wf" "        run: .github/scripts/deploy-tryon-jobs.sh \"\$TRYON\" " "$loop"$'\n''#'
+  case_ "${wf##*/} rolling the try-on jobs in a loop fails" 3 "does not roll the try-on jobs through deploy-tryon-jobs.sh"
+  # shellcheck disable=SC2016 # literal workflow text
+  extra='      - name: Deploy one job'$'\n''        run: gcloud run jobs update apparule-tryon-body --image "$TRYON"'$'\n''      - name: Deploy api-tryon jobs'
+  fresh; edit "$wf" "      - name: Deploy api-tryon jobs" "$extra"
+  case_ "${wf##*/} rolling a job outside the script fails" 3 "rolls a Cloud Run job outside deploy-tryon-jobs.sh"
+done
 # Both store workflows run only on a published release tag, in Store.
 for store in $android $ios; do
   fresh; edit "$store" "  release:"$'\n'"    types: [released]" "  workflow_dispatch:"

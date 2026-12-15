@@ -23,3 +23,9 @@ class GCSStore:
     async def put(self, key: str, data: bytes, content_type: str) -> None:
         blob = self._bucket.blob(key)
         await asyncio.to_thread(blob.upload_from_string, data, content_type=content_type)
+
+    async def delete(self, key: str) -> None:
+        try:
+            await asyncio.to_thread(self._bucket.blob(key).delete)
+        except NotFound:
+            pass

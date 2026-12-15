@@ -15,6 +15,9 @@ type Fake struct {
 	FailClips bool
 	// AutoConnect simulates an encoder that sends the moment a channel opens or is re-keyed, for staging.
 	AutoConnect bool
+	// ManifestURL, when set, is where every channel plays instead of the unplayable fake address: staging points it at a
+	// public test stream so the frame sampler has real pictures to judge.
+	ManifestURL string
 }
 
 // FakeChannel is what the fake remembers of one channel.
@@ -48,7 +51,14 @@ func (f *Fake) Open(_ context.Context, spec ChannelSpec) (Channel, error) {
 func (f *Fake) channel(id string) Channel {
 	c := f.Channels[id]
 	return Channel{ID: id, RTMPURL: "rtmps://fake.example/live", StreamKey: c.Key, SRTURL: "srt://fake.example:778?streamid=" + id,
-		WHIPURL: f.whipURL(id), Manifest: "https://fake.example/" + id + "/manifest/video.m3u8", PlaybackKind: "ll_hls"}
+		WHIPURL: f.whipURL(id), Manifest: f.manifest(id), PlaybackKind: "ll_hls"}
+}
+
+func (f *Fake) manifest(id string) string {
+	if f.ManifestURL != "" {
+		return f.ManifestURL
+	}
+	return "https://fake.example/" + id + "/manifest/video.m3u8"
 }
 
 // whipURL is empty for a simulated encoder: nothing at fake.example takes a camera feed.

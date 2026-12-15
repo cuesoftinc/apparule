@@ -223,6 +223,15 @@ for svc in media realtime tryon live-provider; do
   grep -qE "deploy-if-exists\.sh apparule-api-${svc} " "$prod" || problem "does not deploy apparule-api-${svc} through deploy-if-exists.sh, which fails a service with no digest"
 done
 
+# The try-on jobs are rolled only by deploy-tryon-jobs.sh, which finds each in the region the worker starts it in and reads its image back.
+# A loop over job names in the services' region skipped production's europe-west4 drape job on every release until 15 Dec 2026.
+for wf in "$staging" "$prod"; do
+  # shellcheck disable=SC2016 # literal text the workflow must hold
+  grep -qE '^        run: \.github/scripts/deploy-tryon-jobs\.sh "\$TRYON" ' "$wf" || problem_in "$wf" "does not roll the try-on jobs through deploy-tryon-jobs.sh"
+  grep -nE 'gcloud run jobs (update|deploy)|DEPLOY_KIND' "$wf" > /dev/null &&
+    problem_in "$wf" "rolls a Cloud Run job outside deploy-tryon-jobs.sh, which could miss its region: $(grep -nE 'gcloud run jobs (update|deploy)|DEPLOY_KIND' "$wf" | head -n 1)"
+done
+
 # tryon rolls out, and is proven serving, before common: common names the worker's stock clothing in each portrait it asks for, so the
 # worker that draws that clothing must already be live, or a portrait in the old clothing is kept as current.
 for wf in "$staging" "$prod"; do

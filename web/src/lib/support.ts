@@ -1,6 +1,8 @@
 // The one support destination of every Apparule product (web, app, store listings), the public deletion page and the child safety standards.
 import { COMMERCIAL_URL, absoluteUrl } from "@/lib/site";
 
+/** The sign-in screen, the way into the app from every public page. */
+export const SIGN_IN_PATH = "/signin";
 export const SUPPORT_PATH = "/support";
 // The address the mobile app and both store listings give: the production host.
 export const APP_SUPPORT_URL = `${COMMERCIAL_URL}${SUPPORT_PATH}`;

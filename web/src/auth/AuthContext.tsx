@@ -237,6 +237,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
+/** The session status for a public page: signed out where no provider wraps it (a test, a story). */
+export function useAuthStatus(): AuthStatus {
+  return useContext(AuthContext)?.status ?? "signed_out";
+}
+
 export function useAuth(): AuthContextValue {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error("useAuth must be used within <AuthProvider>");

@@ -77,8 +77,8 @@
       }
     },
     "gate_kind": {
-      "enum": ["post", "video", "show", "product", "avatar", "attachment", "capture"],
-      "description": "What an upload is for; it decides which checks run (docs/flows/upload-gate.md). capture is the two measurement photos, judged for safety only."
+      "enum": ["post", "video", "show", "product", "avatar", "attachment", "capture", "live_frame"],
+      "description": "What an upload is for; it decides which checks run (docs/flows/upload-gate.md). capture is the two measurement photos, judged for safety only; live_frame is a still from a live output, judged for safety only."
     },
     "gate_outcome": { "enum": ["allowed", "refused_not_fashion", "refused_unsure", "refused_unsafe"] },
     "gate_reason": {

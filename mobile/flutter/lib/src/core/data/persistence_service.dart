@@ -37,6 +37,7 @@ class PersistenceService {
   static const String _fakeLikedPostIdsKey = 'fake_liked_post_ids';
   static const String _fakeSavedPostIdsKey = 'fake_saved_post_ids';
   static const String _fakeFollowsKey = 'fake_follows';
+  static const String _pushDeclinedKey = 'push_permission_declined';
   static const String _parentClearedKey = 'parent_consent_cleared_uid';
 
   Future<String?> readSessionToken() =>
@@ -195,6 +196,18 @@ class PersistenceService {
   Future<void> writeCameraPhotoAccessAsked() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_cameraPhotoAskedKey, true);
+  }
+
+  /// Whether the person said no to the notification prompt; the launch then
+  /// never asks again.
+  Future<bool> readPushDeclined() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_pushDeclinedKey) ?? false;
+  }
+
+  Future<void> writePushDeclined() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_pushDeclinedKey, true);
   }
 
   /// The C3 recent-searches list, newest first, capped at 5 by the

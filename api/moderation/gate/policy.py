@@ -24,6 +24,8 @@ CHECKS: dict[str, tuple[str, ...]] = {
     "avatar": ("safety",),
     "attachment": ("safety",),
     "capture": ("safety",),
+    # A frame api/media takes from a live output every 10 s (flows/trust-safety.md §5): safety only, one still image.
+    "live_frame": ("safety",),
 }
 # Kinds that may carry a video.
 VIDEO_KINDS = frozenset({"video", "show"})

@@ -12,6 +12,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - The home page's self-host snippets work on a clean machine: `make selfhost-up` starts the stack from the published images with no build or token, and `make helm-selfhost` installs the chart with its dependencies and random secrets. Both refuse to start without a mail key (`BREVO_API_KEY`, `BREVO_FROM_EMAIL`) unless `APPARULE_TRIAL=1` opts into log-only sign-in codes, with a warning.
 - Self-host: the chart's services get a startup probe so the moderation model can load; compose no longer reports `jobs` unhealthy or fails `up` on a slow `uploads` start.
 
+## [1.2.19] - 2026-12-15
+
+### Fixed
+
+- apparule.com and its public pages now show a Sign in button in the header (and in the phone Menu above Get the App) and a Sign in link in the footer, or Open Apparule for a visitor who is already signed in; a test fails the build if the shared header loses it.
+- Try On's 3D view drapes top-and-bottom looks again: each release now updates the garment drape step in its own region, where it had been left on an old version.
+
+## [1.2.18] - 2026-12-15
+
 ## [1.2.17] - 2026-12-15
 
 ### Fixed

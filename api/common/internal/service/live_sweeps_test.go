@@ -2,6 +2,7 @@ package service_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -141,5 +142,25 @@ func TestLiveCommentsAreKeptSevenDaysUnlessHeld(t *testing.T) {
 		if got := e.count(t, `SELECT count(*) FROM live_comment WHERE stream_id = $1`, id); got != want {
 			t.Fatalf("comments of %s: %d, want %d", id, got, want)
 		}
+	}
+}
+
+// docs/flows/trust-safety.md §5: the live provider sleeps between requests, so common asks it once a minute to sample the
+// streams that are open, and never wakes it for a minute with none.
+func TestLiveSampleAsksTheProviderOnlyWhileAStreamIsOpen(t *testing.T) {
+	e := socialSetup(t)
+	ctx := context.Background()
+	asked := 0
+	e.s.LiveSweep = func(context.Context) error { asked++; return nil }
+	if err := e.s.LiveSample(ctx); err != nil || asked != 0 {
+		t.Fatalf("no stream open: asked %d, err %v", asked, err)
+	}
+	e.goLive(t, e.designer(t, "sampled", true), "On air")
+	if err := e.s.LiveSample(ctx); err != nil || asked != 1 {
+		t.Fatalf("a stream is live: asked %d, err %v", asked, err)
+	}
+	e.s.LiveSweep = func(context.Context) error { return errors.New("provider unreachable") }
+	if err := e.s.LiveSample(ctx); err == nil {
+		t.Fatal("a provider that could not be reached was not reported as a failing sweep")
 	}
 }

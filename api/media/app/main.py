@@ -4,7 +4,7 @@ in cloud it scales to zero (R75): common settles it after publishing a request a
 bus's `cuelabs.requests` lane (consumer group `apparule-media`). It keeps no
 store: a job carries a pointer to the uploaded clip, and the answer
 (`apparule.media.transcode_result`) carries a pointer to the ladder. Live
-channels are not built yet."""
+frames are sampled for the live provider (POST /internal/live/sample)."""
 
 import logging
 import time
@@ -20,6 +20,10 @@ from kafka import topics
 from kafka.consumer import Consumer
 from kafka.producer import Producer
 from kafka.startup import BUDGET_SECONDS, BrokerGate, connect_with_retry
+from live.endpoint import Sampling
+from live.endpoint import router as live_router
+from live.gate import GateClient
+from live.grab import FrameGrabber
 from storage import from_settings
 from telemetry import FlushBeforeResponseEnd
 from telemetry import configure as configure_logging
@@ -69,6 +73,17 @@ async def lifespan(app: FastAPI):
         return {"caught_up": await consumer.drain(budget)}
 
     app.include_router(settle.router(run_settle, settings.internal_audience, settings.invokers))
+    # The live provider asks for one window of frame sampling at a time (live/endpoint.py).
+    sampling = Sampling(
+        store=store,
+        prefix=settings.storage_prefix,
+        gate=GateClient(settings.moderation_url, settings.on_cloud_run, contract),
+        grabber_for=lambda manifest: FrameGrabber(manifest, settings.ffmpeg).grab,
+        frame_seconds=settings.live_frame_seconds,
+        silence_seconds=settings.live_gate_silence_seconds,
+        default_window=settings.live_sample_window_seconds,
+    )
+    app.include_router(live_router(sampling, settings.internal_audience, settings.invokers))
     # A powered-off or slow-to-answer broker (the free Aiven plan sleeps) holds the start instead of failing it.
     gate = BrokerGate()
     restore_connects = gate.install()

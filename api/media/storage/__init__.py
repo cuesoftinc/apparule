@@ -18,6 +18,8 @@ class ObjectStore(Protocol):
 
     async def put(self, key: str, data: bytes, content_type: str) -> None: ...
 
+    async def delete(self, key: str) -> None: ...
+
 
 def from_settings(settings: Settings) -> ObjectStore:
     if settings.storage_driver == "s3":

@@ -16749,5 +16749,12 @@
     "pt": "Carrega uma foto JPEG, PNG ou WebP",
     "sw": "Pakia picha ya JPEG, PNG au WebP",
     "ar": "ارفع صورة بصيغة JPEG أو PNG أو WebP"
+  },
+  "webText1742": {
+    "en": "Open Apparule",
+    "fr": "Ouvrir Apparule",
+    "pt": "Abrir o Apparule",
+    "sw": "Fungua Apparule",
+    "ar": "افتح Apparule"
   }
 }

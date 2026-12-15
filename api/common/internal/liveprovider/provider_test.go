@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
+	"github.com/cuesoftinc/apparule/api/common/internal/storage"
 )
 
 const streamID = "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b"
@@ -41,7 +42,7 @@ func (m *memBlobs) Get(_ context.Context, key string) ([]byte, error) {
 	if v, ok := m.data[key]; ok {
 		return v, nil
 	}
-	return nil, errors.New("missing")
+	return nil, storage.ErrMissing
 }
 
 type fakeMedia struct {
@@ -82,12 +83,17 @@ type sent struct {
 type fakeOut struct {
 	mu   sync.Mutex
 	sent []sent
+	// onEmit sees each message as it is sent.
+	onEmit func(StateMessage)
 }
 
 func (f *fakeOut) Emit(_ context.Context, requestID string, msg StateMessage) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.sent = append(f.sent, sent{requestID, msg})
+	if f.onEmit != nil {
+		f.onEmit(msg)
+	}
 	return nil
 }
 func (f *fakeOut) states() []string {

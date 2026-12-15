@@ -1120,6 +1120,13 @@ func (s *Services) cutLive(ctx context.Context, tx pgx.Tx, row *repository.LiveR
 	if err != nil {
 		return nil, err
 	}
+	if !askMedia && (reason == "unsafe_frame" || reason == "moderation_unreachable") {
+		// api/media cut it on what the gate saw (or could not see): staff review it with the last frames.
+		if err := repository.LiveInsertCutReport(ctx, tx, row.ID, row.HostAccountID,
+			"Live: "+row.Title+" was cut on a frame check ("+reason+")", row.Host.Username); err != nil {
+			return nil, err
+		}
+	}
 	if err := s.endHostStreams(ctx, tx, row.HostAccountID); err != nil {
 		return nil, err
 	}
@@ -1328,6 +1335,9 @@ func (s *Services) OnLiveState(ctx context.Context, raw json.RawMessage) error {
 	switch {
 	case cut:
 		s.afterCut(ctx, row, drop)
+		if m.Reason == "unsafe_frame" || m.Reason == "moderation_unreachable" {
+			s.holdCutFrames(ctx, row.ID)
+		}
 	case ended:
 		row.Status = "ended"
 		s.afterEnd(ctx, row)
@@ -1338,6 +1348,26 @@ func (s *Services) OnLiveState(ctx context.Context, raw json.RawMessage) error {
 }
 
 // ── Sweeps ──────────────────────────────────────────────────────────────
+
+// LiveSample is the live_sample job, every minute while a stream is open: it wakes the live provider and has it sample a
+// window of every stream whose encoder is sending (flows/trust-safety.md §5). The provider sleeps between requests, so the
+// sampling is a request it answers, never a loop it keeps; a minute with no stream open does not wake it. An error is the
+// job's, so a provider that cannot be reached shows as a failing sweep.
+func (s *Services) LiveSample(ctx context.Context) error {
+	if s.LiveSweep == nil {
+		return nil
+	}
+	open := false
+	if err := s.DB.SystemPipeline(ctx, func(pl *repository.Pipeline) error {
+		return pl.Send(ctx, func(b *pgx.Batch) { repository.QueueLiveAnyOpen(b, &open, s.Now()) })
+	}); err != nil {
+		return fmt.Errorf("live open check: %w", err)
+	}
+	if !open {
+		return nil
+	}
+	return s.LiveSweep(ctx)
+}
 
 // LiveReaper is the live_reaper job (system-design.md §6.7), every minute:
 // open the channel of a stream 30 minutes before it starts, end a stream that

@@ -56,6 +56,10 @@ type QueuePreview struct {
 	// ConversationKind is direct or group on a conversation report: a group
 	// report offers remove_member.
 	ConversationKind *string `json:"conversation_kind,omitempty"`
+	// Frames are signed addresses of the live frames held with a live report,
+	// the last three the gate scored, oldest first.
+	Frames    []string `json:"frames,omitempty"`
+	FrameKeys []string `json:"-"`
 }
 
 // EvidenceLine is one held message: the reported one and the lines around it.

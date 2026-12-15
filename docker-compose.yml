@@ -342,6 +342,10 @@ services:
       STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY:-minioadmin}
       STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY:-minioadmin}
       STORAGE_USE_SSL: ${STORAGE_USE_SSL:-false}
+      # The live frame sampler's gate (flows/trust-safety.md section 5): a frame every LIVE_FRAME_SECONDS, a cut after LIVE_GATE_SILENCE_SECONDS of silence.
+      MODERATION_URL: ${MODERATION_URL:-http://moderation:8084}
+      LIVE_FRAME_SECONDS: ${LIVE_FRAME_SECONDS:-10}
+      LIVE_GATE_SILENCE_SECONDS: ${LIVE_GATE_SILENCE_SECONDS:-60}
     depends_on:
       common:
         condition: service_healthy
