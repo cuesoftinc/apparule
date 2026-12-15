@@ -314,6 +314,10 @@ test.describe("Landing — pictures and performance budget", () => {
         await new Promise((r) => setTimeout(r, 40));
       }
     });
+    // a picture below the first screen has no file until it is near or the page has settled (use-near.ts)
+    await page.waitForFunction(
+      () => !document.querySelector(".landing img[src^='data:image/gif']"),
+    );
     await page.waitForLoadState("networkidle");
     expect(failed).toEqual([]);
     const bad = await page.evaluate(() =>

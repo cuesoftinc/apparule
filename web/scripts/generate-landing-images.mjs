@@ -14,6 +14,8 @@ import sharp from "sharp"; // next's bundled optional dependency
 
 /** Keep in sync with LANDING_WIDTHS in src/components/landing/LandingImage.tsx. */
 const WIDTHS = [480, 960];
+/** Keep in sync with LANDING_EXTRA_WIDTHS in src/components/landing/landing-pictures.ts. */
+const EXTRA_WIDTHS = { "feed-ankara-dress": [640] };
 const QUALITY = 74;
 
 /** slug: source file name (no extension) inside the source folder */
@@ -152,7 +154,7 @@ for (const [slug, name] of Object.entries(PICTURES)) {
     .map((ext) => path.join(source, `${name}.${ext}`))
     .find((candidate) => existsSync(candidate));
   const meta = await sharp(file).metadata();
-  for (const width of WIDTHS) {
+  for (const width of [...WIDTHS, ...(EXTRA_WIDTHS[slug] ?? [])]) {
     if (width > meta.width && width !== WIDTHS[0]) continue;
     const info = await sharp(file)
       .resize({ width: Math.min(width, meta.width), withoutEnlargement: true })

@@ -1,17 +1,24 @@
+"use client";
+
 import type { CSSProperties } from "react";
 import {
   LANDING_PICTURES,
-  LANDING_WIDTHS,
+  landingWidths,
   type LandingPicture,
 } from "./landing-pictures";
 import { landingAsset } from "@/lib/public-asset";
+import { useNear } from "./use-near";
+
+/** A transparent 1 by 1 picture: a below-the-fold picture's place until it is near, with nothing to fetch. */
+const PLACEHOLDER =
+  "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 
 interface LandingImageProps {
   picture: LandingPicture;
   alt?: string;
   /** The `sizes` attribute: how wide the picture is laid out. */
   sizes: string;
-  /** Above the fold: loaded at once and fetched first. Everything else is lazy. */
+  /** Above the fold: loaded at once and fetched first. Everything else loads when it is near the screen (use-near.ts). */
   eager?: boolean;
   className?: string;
   /** Where the picture is anchored inside its frame, e.g. "50% 20%". */
@@ -30,18 +37,21 @@ export function LandingImage({
   className,
   position,
 }: LandingImageProps) {
+  const [ref, near] = useNear<HTMLImageElement>();
+  const show = eager || near;
   const [width, height] = LANDING_PICTURES[picture];
-  const srcSet = LANDING_WIDTHS.map(
-    (w) => `${landingAsset(`/landing/${picture}.w${w}.webp`)} ${w}w`,
-  ).join(", ");
+  const srcSet = landingWidths(picture)
+    .map((w) => `${landingAsset(`/landing/${picture}.w${w}.webp`)} ${w}w`)
+    .join(", ");
   const style: CSSProperties | undefined = position
     ? { objectPosition: position }
     : undefined;
   return (
     // eslint-disable-next-line @next/next/no-img-element -- static host, no optimizer: variants are generated ahead
     <img
-      src={landingAsset(`/landing/${picture}.w960.webp`)}
-      srcSet={srcSet}
+      ref={ref}
+      src={show ? landingAsset(`/landing/${picture}.w960.webp`) : PLACEHOLDER}
+      srcSet={show ? srcSet : undefined}
       sizes={sizes}
       width={width}
       height={height}

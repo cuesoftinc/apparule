@@ -16,31 +16,27 @@ export interface IconProps {
 
 export type IconComponent = ComponentType<IconProps>;
 
-/** One app icon: the Phosphor glyph at regular weight, or fill when `filled`. */
-export function defineIcon(
+/**
+ * One app icon drawn: the Phosphor glyph at regular weight, or fill when `filled`.
+ * Called from a component body, never at module load, so the bundler can drop the
+ * glyphs a route does not draw (a call at module level keeps every glyph in the page).
+ */
+export function renderIcon(
   Glyph: PhosphorGlyph,
   name: string,
+  { size = 24, filled = false, "aria-label": label, ...rest }: IconProps,
   flipInRtl = false,
-): IconComponent {
-  function AppIcon({
-    size = 24,
-    filled = false,
-    "aria-label": label,
-    ...rest
-  }: IconProps) {
-    return (
-      <Glyph
-        {...rest}
-        size={size}
-        weight={filled ? "fill" : "regular"}
-        aria-label={label}
-        aria-hidden={label ? undefined : true}
-        role={label ? "img" : undefined}
-        data-app-icon={name}
-        data-app-icon-flip={flipInRtl ? "" : undefined}
-      />
-    );
-  }
-  AppIcon.displayName = name;
-  return AppIcon;
+) {
+  return (
+    <Glyph
+      {...rest}
+      size={size}
+      weight={filled ? "fill" : "regular"}
+      aria-label={label}
+      aria-hidden={label ? undefined : true}
+      role={label ? "img" : undefined}
+      data-app-icon={name}
+      data-app-icon-flip={flipInRtl ? "" : undefined}
+    />
+  );
 }

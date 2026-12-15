@@ -16,6 +16,7 @@ import { PauseMark, PlayMark } from "./landing-glyphs";
 import { CONTROL, FOCUS, MOTION, ty } from "./landing-type";
 import { LandingPill } from "./parts";
 import { landingAsset } from "@/lib/public-asset";
+import { whenSettled } from "./settled";
 
 /** The clip's length in seconds, shown until the file reports its own. */
 export const RUNWAY_CLIP_SECONDS = 10;
@@ -66,6 +67,7 @@ export function RunwayVideo({ poster, alt }: RunwayVideoProps) {
   const inView = useRef(false);
   const userPaused = useRef(false);
   const reduced = useRef(false);
+  const settled = useRef(false);
   const pendingSeek = useRef<number | null>(null);
   const shownSecond = useRef(0);
   const duration = useRef(RUNWAY_CLIP_SECONDS);
@@ -122,6 +124,7 @@ export function RunwayVideo({ poster, alt }: RunwayVideoProps) {
 
     const sync = () => {
       const want =
+        settled.current &&
         inView.current &&
         !userPaused.current &&
         !reduced.current &&
@@ -144,6 +147,11 @@ export function RunwayVideo({ poster, alt }: RunwayVideoProps) {
             { threshold: 0.5 },
           );
     observer?.observe(film);
+    // the film's file (a megabyte and more) is fetched once the first screen has settled, not at hydration
+    const cancelSettled = whenSettled(() => {
+      settled.current = true;
+      if (inView.current) sync();
+    });
     // a tap on a screen that cannot hover shows the cue for 3 s
     let tapTimer: ReturnType<typeof setTimeout> | undefined;
     const onTap = (event: globalThis.PointerEvent) => {
@@ -156,6 +164,7 @@ export function RunwayVideo({ poster, alt }: RunwayVideoProps) {
     query?.addEventListener("change", onMotion);
     document.addEventListener("visibilitychange", sync);
     return () => {
+      cancelSettled();
       observer?.disconnect();
       film.removeEventListener("pointerup", onTap);
       clearTimeout(tapTimer);

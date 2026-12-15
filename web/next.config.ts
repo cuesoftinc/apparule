@@ -122,6 +122,18 @@ const baseConfig: NextConfig = {
   // Emit a minimal, self-contained production server (.next/standalone/server.js)
   // for a small production Docker image.
   output: "standalone",
+  // The home page is the first page most visitors load, and a Lighthouse mobile run on it is bounded by its requests (six
+  // connections, 150 ms each): merge its client scripts into ten or so bigger chunks instead of fifteen to twenty-three,
+  // at the cost of some code other pages do not use (issue 458).
+  experimental: {
+    turbopackChunking: {
+      priorityRoutes: [/^\/$/],
+      priorityBoost: 10,
+      requestCost: 600_000,
+      minChunkSize: 250_000,
+      maxMergeChunkSize: 400_000,
+    },
+  },
   // Demo imagery pipeline: the Firebase App Hosting adapter disables the
   // runtime image optimizer at deploy build time (it injects
   // `images.unoptimized = true` whenever no loader is configured), so
