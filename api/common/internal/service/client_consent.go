@@ -571,13 +571,45 @@ func (s *Services) DecideClientConsent(ctx context.Context, in ClientConsentDeci
 		if in.Decision == "withdraw" && state == "replaced" {
 			// A later agreement replaced this one, so it no longer stands and nothing is deleted for it; the withdrawal is
 			// recorded on it and the page says so.
-			if row.RevokedAt == nil {
-				if err := repository.RevokeClientConsent(ctx, tx, row.ID, now); err != nil {
+			if row.RevokedAt != nil {
+				out = s.clientConsentView(row, now)
+				return nil
+			}
+			if err := repository.RevokeClientConsent(ctx, tx, row.ID, now); err != nil {
+				return err
+			}
+			out = s.clientConsentView(row, now)
+			if row.DecidedAt == nil {
+				return nil
+			}
+			// The same person agreed again: nothing more. A later agreement to another recipient means what was recorded
+			// from then on may not be this person's, and the designer may have steered the contact: the data from before it
+			// is erased, the standing agreement is withdrawn too (the designer needs a fresh yes from the current contact),
+			// staff are told, and the person is told their data was removed.
+			conflict, err := repository.FirstConflictingConsent(ctx, tx, row.CustomerID, *row.DecidedAt, row.RecipientHash)
+			if err != nil || conflict == nil {
+				return err
+			}
+			if keys, err = s.eraseClientDataBefore(ctx, tx, row.CustomerID, *conflict.DecidedAt, now); err != nil {
+				return err
+			}
+			if standing, err := repository.StandingConsent(ctx, tx, row.CustomerID); err != nil {
+				return err
+			} else if standing != nil {
+				if err := repository.RevokeClientConsent(ctx, tx, standing.ID, now); err != nil {
 					return err
 				}
 			}
-			out = s.clientConsentView(row, now)
-			return nil
+			if err := repository.LiveInsertSystemReport(ctx, tx, "account", row.DesignerID, "other",
+				"Consent conflict: an agreement was withdrawn from an old link after the client's contact was changed and agreed from another address or number; the data held before the change was erased and the standing agreement withdrawn. Client entry "+row.CustomerID,
+				row.DesignerUser); err != nil {
+				return err
+			}
+			slog.InfoContext(ctx, "client consent conflict", "step", "client_consent", "request_id", row.ID, "decision", "withdrawn_conflict")
+			withdrawn := *row
+			withdrawn.SupersededAt, withdrawn.RevokedAt = nil, &now
+			out = s.clientConsentView(&withdrawn, now)
+			return s.tellDesigner(ctx, tx, row, "n.client_consent_withdrawn")
 		}
 		if in.Decision == "withdraw" {
 			if state != "granted" {
@@ -688,6 +720,35 @@ func (s *Services) eraseClientData(ctx context.Context, tx pgx.Tx, customerID st
 		return nil, err
 	}
 	return append(keys, trainKeys...), nil
+}
+
+// eraseClientDataBefore is eraseClientData for the sessions recorded before a time, and the copy links, which hold values
+// from any of them. It returns the stored objects to delete once the transaction commits.
+func (s *Services) eraseClientDataBefore(ctx context.Context, tx pgx.Tx, customerID string, before, now time.Time) ([]string, error) {
+	sessions, err := repository.ClientSessionsBefore(ctx, tx, customerID, before)
+	if err != nil {
+		return nil, err
+	}
+	var keys []string
+	if len(sessions) > 0 {
+		if keys, err = repository.SessionObjectKeys(ctx, tx, sessions); err != nil {
+			return nil, err
+		}
+		trainKeys, err := s.dropTraining(ctx, tx, func() ([]string, error) {
+			return repository.DeleteTrainingForSessions(ctx, tx, sessions)
+		})
+		if err != nil {
+			return nil, err
+		}
+		keys = append(keys, trainKeys...)
+		if err := repository.DeleteSessionsByID(ctx, tx, sessions); err != nil {
+			return nil, err
+		}
+	}
+	if err := repository.RevokeClientCopies(ctx, tx, customerID, now); err != nil {
+		return nil, err
+	}
+	return keys, nil
 }
 
 // tellDesigner writes the activity row that tells the designer the customer's answer.

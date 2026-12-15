@@ -228,3 +228,56 @@ func DeleteClientSessions(ctx context.Context, tx pgx.Tx, customerID string) err
 	_, err := tx.Exec(ctx, `DELETE FROM measurement_session WHERE customer_id = $1`, customerID)
 	return err
 }
+
+// FirstConflictingConsent is the first agreement of the client entry given after a time to a recipient other than
+// the one named: the point from which what is held for the entry may belong to someone else. Nil when there is none.
+func FirstConflictingConsent(ctx context.Context, tx pgx.Tx, customerID string, after time.Time, recipientHash string) (*ClientConsentRow, error) {
+	return scanClientConsentOrNil(tx.QueryRow(ctx, `SELECT `+clientConsentCols+clientConsentFrom+`
+		WHERE k.customer_id = $1 AND k.decision = 'granted' AND k.decided_at > $2 AND k.recipient_hash <> $3
+		ORDER BY k.decided_at ASC LIMIT 1`, customerID, after, recipientHash))
+}
+
+// StandingConsent is the entry's agreement that stands now: granted, not withdrawn and not replaced. Nil when none.
+func StandingConsent(ctx context.Context, tx pgx.Tx, customerID string) (*ClientConsentRow, error) {
+	return scanClientConsentOrNil(tx.QueryRow(ctx, `SELECT `+clientConsentCols+clientConsentFrom+`
+		WHERE k.customer_id = $1 AND k.decision = 'granted' AND k.revoked_at IS NULL AND k.superseded_at IS NULL
+		ORDER BY k.decided_at DESC LIMIT 1`, customerID))
+}
+
+func scanClientConsentOrNil(r pgx.Row) (*ClientConsentRow, error) {
+	c, err := scanClientConsent(r)
+	if err == ErrNotFound {
+		return nil, nil
+	}
+	return c, err
+}
+
+// ClientSessionsBefore lists the entry's sessions recorded before a time.
+func ClientSessionsBefore(ctx context.Context, tx pgx.Tx, customerID string, before time.Time) ([]string, error) {
+	return ids(ctx, tx, `SELECT id::text FROM measurement_session WHERE customer_id = $1 AND created_at < $2`, customerID, before)
+}
+
+// SessionObjectKeys lists the stored photos and exports of the sessions named.
+func SessionObjectKeys(ctx context.Context, tx pgx.Tx, sessionIDs []string) ([]string, error) {
+	rows, err := tx.Query(ctx, `SELECT object_key FROM capture_asset WHERE session_id = ANY($1::uuid[])
+		UNION SELECT object_key FROM session_export WHERE session_id = ANY($1::uuid[])`, sessionIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var keys []string
+	for rows.Next() {
+		var k string
+		if err := rows.Scan(&k); err != nil {
+			return nil, err
+		}
+		keys = append(keys, k)
+	}
+	return keys, rows.Err()
+}
+
+// DeleteSessionsByID removes the sessions named with their measurements, photos and exports.
+func DeleteSessionsByID(ctx context.Context, tx pgx.Tx, sessionIDs []string) error {
+	_, err := tx.Exec(ctx, `DELETE FROM measurement_session WHERE id = ANY($1::uuid[])`, sessionIDs)
+	return err
+}
