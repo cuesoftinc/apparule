@@ -238,7 +238,7 @@ paths:
       summary: Say which sign-in methods this deployment runs, so a client shows only working buttons; Apple is true only when all five Apple settings are set
       security: []
       responses:
-        "200": { description: "Booleans only, no settings; cacheable for a minute (Cache-Control public, max-age=60)", content: { application/json: { schema: { type: object, required: [google, apple, email, phone], properties: { google: { type: boolean }, apple: { type: boolean }, email: { type: boolean }, phone: { type: boolean, description: "true only when a text-message provider is wired" } } } } } }
+        "200": { description: "Booleans, plus the callback origin (a public address, no secret); cacheable for a minute (Cache-Control public, max-age=60)", content: { application/json: { schema: { type: object, required: [google, apple, email, phone], properties: { google: { type: boolean }, apple: { type: boolean }, email: { type: boolean }, phone: { type: boolean, description: "true only when a text-message provider is wired" }, callback_origin: { type: string, description: "the scheme and host the Google callback returns to (GOOGLE_REDIRECT_URI); a web client opened on another host moves to it before it starts a sign-in, because the state the flow saves belongs to one host. Left out when that setting is not a web address" } } } } } }
   /api/v1/hls/{post}/{token}/{file}:
     get:
       tags: [reels]

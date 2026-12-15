@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { SignInGate } from "@/auth/SignInGate";
 import { SignInFailureNotice } from "@/auth/SignInFailureNotice";
@@ -7,6 +9,7 @@ import { SignInMethods } from "@/components/auth/SignInMethods";
 import { BrandWordmark } from "@/components/ui/BrandWordmark";
 import { pageMetadata } from "@/data/seo";
 import { safeReturnPath } from "@/lib/return-path";
+import { signInHostRedirect } from "@/lib/sign-in-host";
 import { signInProviders } from "@/lib/sign-in-providers";
 import { PRIVACY_NOTICE_URL, TERMS_URL } from "@/lib/support";
 import { getT } from "@/i18n/server";
@@ -49,6 +52,15 @@ export default async function SignInPage({
   // ?next= is the same, as an ended session sends it.
   const redirectTo = safeReturnPath(query.redirectTo ?? query.next);
   const providers = signInProviders();
+  // sign-in starts only on the host that owns the provider callback
+  const requestHeaders = await headers();
+  const moveTo = signInHostRedirect({
+    callbackOrigin: (await providers).callbackOrigin,
+    requestHost:
+      requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host"),
+    query,
+  });
+  if (moveTo) redirect(moveTo);
   return (
     <AuthFrame>
       <SignInGate redirectTo={redirectTo}>
