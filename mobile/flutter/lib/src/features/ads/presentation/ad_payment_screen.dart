@@ -189,7 +189,10 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
                             CampaignReviewRoute(id: c.id).push<void>(context),
                       ),
                       spendLine:
-                          '${formatMoney(c.budgetMinor, currency: c.currency)} · '
+                          '${formatMoney(
+                            c.budgetMinor,
+                            currency: c.currency,
+                          )} · '
                           '${campaignDates(context.l10n, c)}',
                     ),
                     // An iPad window: the summary beside the payment box, so
@@ -260,7 +263,10 @@ class _AdPaymentScreenState extends ConsumerState<AdPaymentScreen> {
       const SizedBox(height: AppSpaceTokens.s8),
       AppFlatRow.valueLine(
         title: context.l10n.copy040,
-        value: formatMoney(c.budgetMinor, currency: c.currency),
+        value: formatMoney(
+          c.budgetMinor,
+          currency: c.currency,
+        ),
       ),
       if (used)
         AppFlatRow.valueLine(
