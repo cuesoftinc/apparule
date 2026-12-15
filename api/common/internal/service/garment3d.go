@@ -89,8 +89,10 @@ func requeueGarment3D(ctx context.Context, tx pgx.Tx, postID, caption string, ke
 // takes several passes and an empty one changes nothing. With
 // GARMENT3D_BACKFILL_REQUEUE=queued it also sends again the request of every
 // post whose garment is still queued or processing, for requests the worker
-// dropped (it skips garment requests while no drape job is configured), and
-// =failed adds the posts whose garment failed.
+// dropped (it skips garment requests while no drape job is configured),
+// =failed adds the posts whose garment failed, and =ready adds the ready
+// ones too: a redrape of every post after a fix to the garment pipeline. A
+// ready garment's Try On is off while its new job runs.
 func (s *Services) Garment3DBackfill(ctx context.Context) error {
 	queued := 0
 	for queued < garmentBackfillMax {
@@ -123,8 +125,11 @@ func (s *Services) Garment3DBackfill(ctx context.Context) error {
 	requeued := 0
 	if mode := s.Config.TryOn.RequeueGarments; mode != "" {
 		statuses := []string{"queued", "processing"}
-		if mode == "failed" {
+		if mode == "failed" || mode == "ready" {
 			statuses = append(statuses, "failed")
+		}
+		if mode == "ready" {
+			statuses = append(statuses, "ready")
 		}
 		// Rows touched by this run are newer than its start, so a pass never takes one twice.
 		started := time.Now()
