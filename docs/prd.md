@@ -51,7 +51,7 @@ measurement entry must be touch-friendly and responsive. **[PRD §5]**
 | ID | Requirement | Priority | Expanded acceptance criteria |
 | --- | --- | --- | --- |
 | APP-001 | Open-Source Gateway | Must | Prominent GitHub link + contribution guidelines from the landing page; repository README/CONTRIBUTING are the landing targets. |
-| APP-002 | Cloud Access Flow | Must | Sign-in via `account.cuesoft.io` *(X-1: in-app Google sign-in with an API-issued session, interim)*; authenticated users can request a cloud instance; request is tracked and acknowledged. Users must accept product-specific ToS (data retention + accuracy disclaimer) before cloud access. **[PRD §7]** |
+| APP-002 | Cloud Access Flow | Must | Sign-in in the app, handled by `api/common` (X-1; the `account.cuesoft.io` facade is dropped); authenticated users can request a cloud instance; request is tracked and acknowledged. Users must accept product-specific ToS (data retention + accuracy disclaimer) before cloud access. **[PRD §7]** |
 | APP-003 | SMPL Pipeline Demo | Should | Visual/video walkthrough of the SMPL-based measurement process embedded on the landing page. |
 | APP-004 | API Reference | Should | Searchable API documentation for third-party integration. |
 | APP-005 | Privacy Disclosure | Must | Explicit page/section describing how measurements and personal physical data are handled, linking to the Apparule clause in `privacy.cuesoft.io`. |
@@ -60,9 +60,9 @@ measurement entry must be touch-friendly and responsive. **[PRD §5]**
 
 | ID | Requirement | Notes |
 | --- | --- | --- |
-| ECO-AUTH | All login/session management via `account.cuesoft.io` *(X-1 hardened: in-app Google-only sign-in handled by `api/common` now; facade later)* | Not blocking (D1 demoted). **[PRD §4.2]** |
+| ECO-AUTH | ~~All login/session management via `account.cuesoft.io`~~ **Dropped** (owner, 15 Dec 2026): sign-in stays in `api/common` (X-1) | None. **[PRD §4.2]** |
 | ECO-SUPPORT | Route active users needing help to the Apparule support page (`/support`: email and phone) | Link-out only in v1. |
-| ECO-ANALYTICS | Track "Demo Starts" and "GitHub Clicks" via the monitoring service | Depends on the monitoring service exposing a generic event-ingestion API (cross-repo dependency D2, the monitoring service currently has none). |
+| ECO-ANALYTICS | Track "Demo Starts" and "GitHub Clicks" via the monitoring service | **Deferred** (owner, 15 Dec 2026): Upstat work comes much later; needs its generic event-ingestion API (D2). |
 
 ### 3.3 Implied platform requirements **[Proposed]**
 
@@ -119,7 +119,7 @@ capabilities beyond the web property. Made explicit so they can be scheduled:
 
 ## 8. Open questions
 
-1. ~~**`account.cuesoft.io` contract**~~ **RESOLVED (X-1)**: in-app Google-only sign-in handled by `api/common` (Google OAuth with PKCE, API-issued session JWT and cookie); the facade comes later. Original question, protocol (OIDC? opaque token introspection?),
+1. ~~**`account.cuesoft.io` contract**~~ **RESOLVED (X-1)**: in-app Google-only sign-in handled by `api/common` (Google OAuth with PKCE, API-issued session JWT and cookie); the facade is dropped (owner, 15 Dec 2026). Original question, protocol (OIDC? opaque token introspection?),
    token audience/claims, and timeline. Blocks APP-002 and PLAT-003's final shape
    (roadmap D1). Interim: local JWT auth hardened enough for records **[Proposed]**.
 2. ~~**Cloud instance model**~~ **RESOLVED (A-5)**: request queue + manual provisioning. Original, "request a cloud instance" reads as

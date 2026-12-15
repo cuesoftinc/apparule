@@ -16,7 +16,7 @@ home. Everything here is achievable without new backend capabilities.
 | Docs hub `/docs` with deploy guides + SMPL explainer | APP-003 (explainer), APP-004 (seed) | Content sources: repo docs, README |
 | API reference `/docs/api` rendering the api/common OpenAPI spec | APP-004 | Search can be client-side (flexsearch) at this scale |
 | Privacy disclosure page | APP-005, D3 | Links to Apparule clause on privacy.cuesoft.io |
-| Analytics events: Demo Starts, GitHub Clicks | ECO-ANALYTICS | **Blocked by D2** (the monitoring service event API) — ship with a no-op/queued client wrapper so events flow the day D2 lands |
+| Analytics events: Demo Starts, GitHub Clicks | ECO-ANALYTICS | **Deferred** (owner, 15 Dec 2026): Upstat work comes much later (D2) |
 
 **Exit criteria:** PRD §3 sitemap fully served; APP-001/005 acceptance met;
 Lighthouse mobile score ≥ 90 (PRD's mobile-first bias).
@@ -28,7 +28,6 @@ Lighthouse mobile score ≥ 90 (PRD's mobile-first bias).
 | Item | Requirement | Notes |
 | --- | --- | --- |
 | Replace auth stubs with Google-only sign-in in `api/common` (X-1 hardened); email endpoint deleted with no successor | PLAT-003 | flows/auth.md is the contract; removes the `TODO(security-prd)` debt |
-| `account.cuesoft.io` integration once contract exists | ECO-AUTH, D1 | Until then the hardened local auth carries the flow |
 | Consent gate (ToS + retention + accuracy disclaimer) | PRD §7 | `CONSENT_RECORD` model |
 | Instance request flow + minimal dashboard page | APP-002 | Queue + manual ops provisioning via existing helm chart (prd.md §8.2) |
 
@@ -72,8 +71,8 @@ sessions can select `smpl_v1`; landing demo reflects the real pipeline.
 
 | ID | Dependency | Owner | Blocks |
 | --- | --- | --- | --- |
-| D1 | `account.cuesoft.io` facade | Cuesoft ecosystem | Nothing (X-1: API-driven Google sign-in ratified as the interim; facade is cosmetic later) |
-| D2 | Monitoring service generic event-ingestion API | The monitoring service (its PRD names it the ecosystem tracker) | ECO-ANALYTICS in Phase 0 |
+| D1 | ~~`account.cuesoft.io` facade~~ | Dropped (owner, 15 Dec 2026) | Nothing: sign-in stays in `api/common` (X-1, S-3) |
+| D2 | Monitoring service (Upstat) generic event-ingestion API | The monitoring service | ECO-ANALYTICS, deferred (owner, 15 Dec 2026: Upstat comes much later) |
 | D3 | Apparule clause on privacy.cuesoft.io | Cuesoft legal/content | APP-005 copy |
 | R1 | SMPL commercial licensing | Product decision | Phase 3 in cloud |
 
@@ -124,7 +123,7 @@ the code with its tests; the production launch is a separate step.
 | Phase | Status | What is left |
 | --- | --- | --- |
 | **0 Web property** | Built: landing, API reference at `/docs/api`, support and child-safety pages; the docs, privacy and terms link out from the footer | The analytics events wait on D2 (monitoring service event API) |
-| **1 Auth and cloud access** | Built: Google, Sign in with Apple and emailed or texted codes, consent gate, instance requests | `account.cuesoft.io` facade (D1) is cosmetic |
+| **1 Auth and cloud access** | Built: Google, Sign in with Apple and emailed or texted codes, consent gate, instance requests | None (sign-in stays in the API; the `account.cuesoft.io` facade is dropped) |
 | **2 Vault and capture** | Built: sessions, two-pose capture, QC codes, corrections, exports, retention sweeps, on web and mobile | Two-view benchmark that calibrates `mediapipe_2d_v2` (capture-qc.md §3) |
 | **3 Social graph and feed** | Built: profiles, posts, follows, likes, saves, comments, explore, reports, blocks, moderation queue | None |
 | **4 Commerce** | Built: requests, quotes, held payment, shipping, delivery, disputes, reviews, payouts through Paystack and Stripe Connect | None |

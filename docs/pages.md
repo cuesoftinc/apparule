@@ -148,7 +148,7 @@ toggle, support (`/support`, the Apparule support page).
   other actions, these take effect on the press, with no confirm step.
 
 ### B7 `/app/settings`
-- Account (Google sign-in per X-1; `account.cuesoft.io` facade later), creator profile toggle,
+- Account (sign-in in the app per X-1), creator profile toggle,
   payout account (designer), **profile location** (city/state/country,
   optional — explainer: "used to recommend nearby designers"; X-10 tier 1,
   data-model.md §2), notifications, privacy & data (export/delete,
