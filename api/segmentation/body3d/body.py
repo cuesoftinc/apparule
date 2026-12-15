@@ -47,8 +47,11 @@ def _models():
     import anny
     import torch
 
-    body = anny.Anny(phenotypes="all", topology="anny", local_changes="default", facial_actions="all").to(dtype=torch.float32)
-    full = anny.Anny(phenotypes="all", topology="anny-full", local_changes="default", facial_actions="all").to(dtype=torch.float32)
+    # extrapolate: Anny clamps every phenotype to [0, 1] unless told otherwise, so a weight past 1 (a heavy build, see BodyParams.validate)
+    # would export as weight 1; the fit (benchmark.synth.anny_body) extrapolates, so the exported body must too.
+    kw = {"phenotypes": "all", "local_changes": "default", "facial_actions": "all", "extrapolate_phenotypes": True}
+    body = anny.Anny(topology="anny", **kw).to(dtype=torch.float32)
+    full = anny.Anny(topology="anny-full", **kw).to(dtype=torch.float32)
     return anny, torch, body, full
 
 

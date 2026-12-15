@@ -106,3 +106,63 @@ def test_a_body_without_a_character_is_unchanged_by_the_character_code(tmp_path)
     doc, _ = read_glb(path)
     body = next(m for m in doc["meshes"] if m["name"] == "body")
     assert len(body["primitives"]) == 1
+
+
+def skin_texels(albedo: np.ndarray, hair: np.ndarray) -> np.ndarray:
+    """Texels of a head atlas that are skin: not the hair the cards grow from, not the empty atlas outside the head."""
+    from scipy import ndimage
+
+    from body3d.textures import LUMA, srgb_to_linear
+
+    lum = srgb_to_linear(albedo.astype(np.float32) / 255.0) @ LUMA
+    return ~hair & (ndimage.uniform_filter(lum, albedo.shape[1] // 160) > 0.03)
+
+
+def test_dark_speckles_are_lifted_and_broad_shadows_and_hair_kept():
+    from body3d.textures import lift_dark_speckles, speckle_ratio
+
+    rng = np.random.default_rng(7)
+    size = 512
+    skin = np.array([120, 72, 50], dtype=np.float32)
+    texture = np.clip(skin * (1 + 0.05 * rng.standard_normal((size, size, 1))), 0, 255)
+    texture[200:240, 100:400] *= 0.55  # a brow-wide shadow
+    dots = rng.integers(20, size - 20, (300, 2))
+    texture[dots[:, 0], dots[:, 1]] = [8, 6, 5]  # single near-black texels: the speckles
+    texture[:40] = [10, 8, 7]  # hair
+    texture = texture.astype(np.uint8)
+    hair = np.zeros((size, size), dtype=bool)
+    hair[:40] = True
+    before = speckle_ratio(texture)
+    assert ((before < 0.5) & ~hair).sum() >= 250  # the test texture has its speckles
+    out = lift_dark_speckles(texture, keep=hair)
+    after = speckle_ratio(out)
+    assert ((after < 0.5) & ~hair).sum() == 0  # no dark speckle left on the skin
+    assert np.array_equal(out[:40], texture[:40])  # hair untouched
+    brow = (slice(205, 235), slice(110, 390))
+    assert abs(float(out[brow].mean()) / float(texture[brow].mean()) - 1.0) < 0.05  # a broad shadow stays
+
+
+def test_the_men_head_shipped_in_the_glb_has_no_dark_speckles(tmp_path):
+    from scipy import ndimage
+
+    from body3d.textures import _local_median, speckle_ratio
+
+    path = tmp_path / "m1.glb"
+    build_glb(PRESETS["m1"], path, height_cm=180.0, texture_size=1024)  # the served texture size (anny_fit.mesh.TEXTURE_SIZE)
+    doc, binary = read_glb(path)
+
+    def image(name):
+        entry = next(i for i in doc["images"] if i["name"] == name)
+        view = doc["bufferViews"][entry["bufferView"]]
+        return np.asarray(Image.open(io.BytesIO(binary[view["byteOffset"] : view["byteOffset"] + view["byteLength"]])).convert("RGB"))
+
+    occ = image("skin_head_occlusion_roughness")[..., 0].astype(np.float32) / 255.0
+    head = ndimage.minimum_filter(occ, 21) > 60 / 255  # away from the empty atlas
+    assert ((occ < 0.8 * _local_median(occ, 0.005)) & head).sum() < 5  # no occlusion dot either (14 before)
+    cover = load("M1").hair["coverage"]
+    albedo = image("skin_head_albedo")
+    hair = np.asarray(Image.fromarray(cover).resize((albedo.shape[1], albedo.shape[0]), Image.BILINEAR)) > 8
+    hair = ndimage.binary_dilation(hair, iterations=4)
+    dark = (speckle_ratio(albedo) < 0.45) & skin_texels(albedo, hair)
+    # 2048 x 1024 after the resize and the JPEG, which leave a few dozen texels round the lids and nostrils; 1900 before the lift
+    assert dark.sum() < 150, f"{int(dark.sum())} dark speckle texels on the M1 head's skin"

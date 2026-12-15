@@ -10,7 +10,9 @@ import pytest
 import trimesh
 from PIL import Image
 
-from anny_fit.mesh import BodyMesher, Look, clean, default_look
+from anny_fit.mesh import BodyMesher, Look, clean, default_look, tape_girths
+from benchmark.synth.anny_body import JOINT_BONES, Body
+from body3d.body import build_geometry
 from body3d.gltf import read_glb
 
 
@@ -45,6 +47,23 @@ def test_the_fit_follows_the_customers_sex_and_never_one_body(mesher):
     gender = {sex: mesher.fit_shape(sex, 172.0, girths)["gender"] for sex in ("women", "men", "neutral")}
     assert gender["women"] >= 0.9 and gender["men"] <= 0.1  # a clearly female and a clearly male body, not two bodies that meet at 0.5
     assert 0.4 <= gender["neutral"] <= 0.6
+
+
+def test_a_heavy_build_keeps_its_girths_on_the_exported_body(mesher):
+    """N163: a 190 cm man, chest 120, waist 114, hip 115, came out 14 to 24 cm slimmer (weight past 1 clamped by the export, the fit taped a
+    mid-height body scaled up, Powell stopped at 30 evaluations). The body the .glb is built from is taped with the fit's own tape."""
+    girths = clean({"chest": 120, "waist": 114, "hip": 115})
+    params = mesher.params("men", 190.0, girths)
+    assert params.weight > 1.0  # a heavy build sits past Anny's weight 1
+    geom = build_geometry(params, 190.0)
+
+    def anny(a):  # glTF frame back to Anny's: Z up, front -Y
+        return np.stack([a[..., 0], -a[..., 2], a[..., 1]], axis=-1)
+
+    body = Body({}, anny(geom.vertices), {name: anny(geom.bone_heads[bone]) for name, bone in JOINT_BONES.items()})
+    got = tape_girths(mesher.builder.bodies, body, geom.height_cm)
+    for name, want in girths.items():
+        assert got[name] == pytest.approx(want, abs=2.5), f"{name} {got[name]:.1f} cm against {want} cm"
 
 
 GIRTHS = {"bust": 96, "waist": 80, "hip": 98}

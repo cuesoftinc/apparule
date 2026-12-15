@@ -21,6 +21,7 @@ from scipy.spatial import cKDTree
 
 from .body import EYE_RANGE, BodyGeometry
 from .refine import refine_head
+from .textures import lift_dark_occlusion
 
 CHARACTERS_DIR = Path(__file__).parent / "characters"
 IDS = ("F1", "M1")
@@ -74,13 +75,28 @@ def load(character_id: str, directory: str | None = None) -> Character:
         blend=fit["blend"],
         skin_gain=np.array(meta["skin_gain"], dtype=np.float32),
         meta=meta,
-        albedo=np.asarray(Image.open(root / "head_albedo.jpg").convert("RGB")),
-        orm=np.asarray(Image.open(root / "head_orm.jpg").convert("RGB")),
+        albedo=photo_albedo(root),
+        orm=lift_dark_occlusion(np.asarray(Image.open(root / "head_orm.jpg").convert("RGB"))),
         normal=np.asarray(Image.open(root / "head_normal.jpg").convert("RGB")),
         hair=hair,
         chin_y_local=float(fit["chin_y_local"]),
         neck=load_neck(root / "neck.npz"),
     )
+
+
+def photo_albedo(root: Path) -> np.ndarray:
+    """The head's photo albedo with its dark speckles lifted (textures.lift_dark_speckles): the bake's detail boost turns single stubble
+    hairs and pores into near-black texels, which every body wearing the head would show. The hair the cards grow from is left alone."""
+    from scipy import ndimage
+
+    from .textures import lift_dark_speckles
+
+    albedo = np.asarray(Image.open(root / "head_albedo.jpg").convert("RGB"))
+    keep = None
+    if (root / "hair_coverage.png").exists():
+        cover = Image.open(root / "hair_coverage.png").convert("L").resize((albedo.shape[1], albedo.shape[0]), Image.BILINEAR)
+        keep = ndimage.binary_dilation(np.asarray(cover) > 8, iterations=albedo.shape[1] // 512)  # and a few texels round its edge
+    return lift_dark_speckles(albedo, keep)
 
 
 def head_frame(geom: BodyGeometry) -> tuple[np.ndarray, float]:
