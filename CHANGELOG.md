@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- The app, site and docs describe Apparule measuring first, then the social feed, try-on and the marketplace.
+
+### Fixed
+
+- Discover's Lagos chip no longer says "No results found": it now shows the posts of designers whose profile city is Lagos as well as posts tagged lagos.
+- Discover's Men and Women chips find posts again: every published post with no audience tag, including older posts and posts with typed tags, is now tagged.
+- 3D bodies for heavier builds now match their measurements instead of rendering slim; bodies already shown rebuild on their next view.
+- Men's 3D faces no longer show dark specks on the nose, upper lip, jaw and ears.
+- Landing pictures and other site files are cached for a year at their versioned address, so repeat visits load them from cache.
+
 ## [1.2.15] - 2026-12-15
 
 ### Changed

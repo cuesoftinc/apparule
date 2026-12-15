@@ -1,7 +1,9 @@
 # Apparule User Guide
 
-Apparule turns two photos into body measurements you keep in a private vault,
-and lets you share them with a designer to commission clothes made to fit.
+Apparule turns two photos into body measurements you keep in a private vault.
+Around that it is a fashion social app: follow designers and watch their looks,
+try a look on your own 3D body, and share your measurements with a designer to
+commission clothes made to fit.
 This guide is for the people who use it.
 
 | Page                                                           | Read it to                                                         |

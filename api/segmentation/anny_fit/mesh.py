@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
-MESH_VERSION = 3
+MESH_VERSION = 5  # 4: heavy builds keep their girths (the fit tapes the body at the stated height, the export extrapolates weight past 1); 5: no dark speckles on the head
 CACHE_SIZE = 32
 SEXES = ("women", "men", "neutral")
 GENDER_OF = {"women": 0.95, "men": 0.05, "neutral": 0.5}
@@ -18,7 +18,10 @@ FITTED = ("weight", "muscle", "proportions", "cupsize")
 RANGES = {"weight": (0.0, 3.0), "muscle": (0.0, 1.0), "proportions": (0.0, 1.0), "cupsize": (0.0, 1.0)}
 TORSO = ("bust", "chest")
 GIRTHS = ("bust", "waist", "hip")  # bust stands for the chest on a men's template
-MAX_EVALS = 30
+MAX_EVALS = 40  # least-squares function evaluations, finite differences excluded; each solves one body to the stature and tapes it
+# A unit of muscle, proportions or cup size away from the average body costs this many cm of girth error: three girths and four
+# parameters leave a direction the girths do not pin, and it stays at the average. Weight carries no prior, so a heavy build is reached.
+PRIOR = {"weight": 0.0, "muscle": 1.0, "proportions": 1.0, "cupsize": 1.0}
 TEXTURE_SIZE = 1024
 
 
@@ -126,18 +129,12 @@ class BodyMesher:
                 self._cache.popitem(last=False)
             return key, data
 
-    def _quick_girths(self, shape: dict[str, float], scale_to_cm: float) -> dict[str, float]:
-        """Bust, waist and hip of the rest body scaled to the stature, read with the tailor tape's own sections."""
+    def girths_at(self, shape: dict[str, float], height_cm: float) -> dict[str, float]:
+        """Bust, waist and hip of the body the .glb carries: Anny's rest body (body3d exports rest_vertices) with its height parameter solved
+        to `height_cm` as body3d.body.solve_height_param solves it. A taller body is longer, not wider, so scaling a mid-height body to the
+        stature reads girths the exported body does not have."""
         bodies = self.builder.bodies
-        body = bodies.build(shape)
-        tape = bodies.tape(body)
-        scale = scale_to_cm / (tape.stature * 100)
-        lo, hi = tape.band(0.705, 0.745)
-        around = [tape.trunk_girth(z) for z in np.arange(lo, hi + 1e-9, 0.005)]
-        bust = max((g for g in around if g), default=None)
-        hip = tape.trunk_girth(tape.hip_height(*tape.band(0.46, 0.58)))
-        waist = bodies.waist_ring(body.vertices)[1]
-        return {k: v * 100 * scale for k, v in (("bust", bust), ("waist", waist), ("hip", hip)) if v}
+        return tape_girths(bodies, rest_body(bodies, solve_rest_height(bodies, shape, height_cm)), height_cm)
 
     def fit_shape(self, sex: str, height_cm: float, girths: dict[str, float]) -> dict[str, float]:
         """The body's phenotype for the measurement set; a new look on the same set reuses it."""
@@ -149,7 +146,7 @@ class BodyMesher:
         return self._shapes[key]
 
     def _fit_shape(self, sex: str, height_cm: float, girths: dict[str, float]) -> dict[str, float]:
-        from scipy.optimize import minimize
+        from scipy.optimize import least_squares
 
         builder = self.builder
         base = {
@@ -168,18 +165,23 @@ class BodyMesher:
         def shape_of(x) -> dict[str, float]:
             return builder.phenotype(sex, {**base, **dict(zip(free, (float(v) for v in x), strict=True))})
 
-        def loss(x) -> float:
-            got = self._quick_girths(shape_of(x), height_cm)
-            return float(sum((got.get(k, v) - v) ** 2 for k, v in girths.items()))
+        start = np.array([base[k] for k in free])
+        prior = np.array([PRIOR[k] for k in free])
+        names = sorted(girths)
 
-        start = [base[k] for k in free]
-        best = minimize(loss, start, method="Powell", bounds=[RANGES[k] for k in free], options={"maxfev": MAX_EVALS, "xtol": 1e-2, "ftol": 1e-2})
+        def residuals(x) -> np.ndarray:
+            got = self.girths_at(shape_of(x), height_cm)
+            return np.concatenate([[got.get(k, girths[k]) - girths[k] for k in names], prior * (x - start)])
+
+        bounds = ([RANGES[k][0] for k in free], [RANGES[k][1] for k in free])
+        best = least_squares(residuals, start, bounds=bounds, diff_step=0.02, max_nfev=MAX_EVALS)
         return shape_of(best.x)
 
-    def _build(self, sex: str, height_cm: float, girths: dict[str, float], look: Look) -> bytes:
-        from body3d.export import build_glb
+    def params(self, sex: str, height_cm: float, girths: dict[str, float], look: Look | None = None):
+        """The BodyParams the .glb is built from: the fitted phenotype on the sex's baseline character, in the look."""
         from body3d.params import PRESETS, WRAPS
 
+        look = look or default_look(sex)
         shape = self.fit_shape(sex, height_cm, girths)
         character = PRESETS["m1" if sex == "men" else "f1"]  # R154: F1's head for women and the neutral body, M1's for men
         wrap = look.hair in WRAPS  # a head wrap or hijab covers the character's own hair
@@ -201,7 +203,53 @@ class BodyMesher:
             skin_tone=look.skin_tone if look.tone_picked else character.skin_tone,
         )
         params.validate()
+        return params
+
+    def _build(self, sex: str, height_cm: float, girths: dict[str, float], look: Look) -> bytes:
+        from body3d.export import build_glb
+
+        params = self.params(sex, height_cm, girths, look)
         with tempfile.TemporaryDirectory(prefix="body-") as tmp:
             path = Path(tmp) / "body.glb"
             build_glb(params, path, height_cm=height_cm, texture_size=TEXTURE_SIZE)
             return path.read_bytes()
+
+
+def rest_body(bodies, shape: dict[str, float]):
+    """Anny's rest body for a shape (Z up, metres), the vertices body3d exports, with its joints at the rest bone heads."""
+    import torch
+
+    from benchmark.synth.anny_body import JOINT_BONES, Body
+
+    with torch.no_grad():
+        out = bodies.model(pose_parameters=None, phenotype_kwargs=bodies._shape(shape))
+    heads = out["rest_bone_heads"][0].numpy().astype(float)
+    joints = {name: heads[bodies.labels.index(bone)] for name, bone in JOINT_BONES.items()}
+    return Body(dict(shape), out["rest_vertices"][0].numpy().astype(float), joints)
+
+
+def solve_rest_height(bodies, shape: dict[str, float], stature_cm: float, tol_cm: float = 0.05) -> dict[str, float]:
+    """The shape with its `height` parameter bisected so the rest body is `stature_cm` tall (body3d's convention, not the posed body's)."""
+    lo, hi = 0.0, 1.0
+    p = dict(shape)
+    for _ in range(24):
+        p["height"] = (lo + hi) / 2
+        v = rest_body(bodies, p).vertices[:, 2]
+        h = (v.max() - v.min()) * 100
+        if abs(h - stature_cm) <= tol_cm:
+            break
+        lo, hi = (p["height"], hi) if h < stature_cm else (lo, p["height"])
+    return p
+
+
+def tape_girths(bodies, body, stature_cm: float) -> dict[str, float]:
+    """Bust, waist and hip (cm) of an Anny rest body (Z up, metres) read with the tailor tape's own sections, the estimate's convention:
+    the fullest trunk girth at 70.5-74.5% of stature, the model's natural waist ring and the fullest seat girth. Scaled to `stature_cm`."""
+    tape = bodies.tape(body)
+    scale = stature_cm / (tape.stature * 100)
+    lo, hi = tape.band(0.705, 0.745)
+    around = [tape.trunk_girth(z) for z in np.arange(lo, hi + 1e-9, 0.005)]
+    bust = max((g for g in around if g), default=None)
+    hip = tape.trunk_girth(tape.hip_height(*tape.band(0.46, 0.58)))
+    waist = bodies.waist_ring(body.vertices)[1]
+    return {k: v * 100 * scale for k, v in (("bust", bust), ("waist", waist), ("hip", hip)) if v}

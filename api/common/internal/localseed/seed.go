@@ -22,6 +22,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/storage"
+	"github.com/cuesoftinc/apparule/api/common/internal/tagging"
 )
 
 // namespace makes every seeded id the same on every run.
@@ -532,6 +533,9 @@ func (r *run) content(tx pgx.Tx) error {
 	return nil
 }
 
+// taggerWords are the words the server's tagger may add to a post.
+var taggerWords = append(slices.Clone(tagging.Words.Audience), tagging.Words.Descriptive()...)
+
 func (r *run) post(tx pgx.Tx, st *postState, likers []string) error {
 	p := st.spec
 	var exists bool
@@ -549,9 +553,13 @@ func (r *run) post(tx pgx.Tx, st *postState, likers []string) error {
 		r.res.Created.PostImages++
 	}
 	// The publish path does not set the currency yet (C37), so the seed does; the age keeps the feed fresh.
-	if _, err := tx.Exec(r.ctx, `UPDATE post SET caption = $2, style_tags = $3, base_price_cents = $4, currency = $5,
-			turnaround_days = $6, created_at = $7 WHERE id = $1`,
-		st.id, p.Caption, p.Hashtags, p.PriceMinor, *p.Currency, *p.TurnaroundDays, r.ago(p.AgeHours)); err != nil {
+	// The words the tagger added after the hashtags stay: a second run never takes a post back off Women or Men.
+	if _, err := tx.Exec(r.ctx, `UPDATE post SET caption = $2, base_price_cents = $4, currency = $5,
+			turnaround_days = $6, created_at = $7,
+			style_tags = $3::text[] || ARRAY(SELECT t FROM unnest(style_tags) WITH ORDINALITY u(t, i)
+				WHERE t = ANY($8::text[]) AND NOT t = ANY($3::text[]) ORDER BY i)
+		WHERE id = $1`,
+		st.id, p.Caption, p.Hashtags, p.PriceMinor, *p.Currency, *p.TurnaroundDays, r.ago(p.AgeHours), taggerWords); err != nil {
 		return err
 	}
 	for _, u := range likers {

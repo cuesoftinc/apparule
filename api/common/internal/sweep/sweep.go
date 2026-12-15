@@ -55,7 +55,7 @@ func (s *Sweeper) Jobs() map[string]func(context.Context) error {
 		"media":         s.Media,
 		// Queues every published photo post that has no 3D garment yet (Post to 3D).
 		"garment3d_backfill": s.Services.Garment3DBackfill,
-		// Tags every published post that has none (R120); counts only unless POST_TAGS_BACKFILL=write.
+		// Tags every published post with no audience tag (R120); counts only unless POST_TAGS_BACKFILL=write or requeue.
 		"post_tags_backfill": s.Services.PostTagsBackfill,
 		"live_reaper":        s.settledAfter(s.Services.LiveReaper),
 		"event_reminders":    s.Services.EventReminders,
@@ -162,6 +162,13 @@ func (s *Sweeper) Captures(ctx context.Context) error {
 	}
 	slog.Log(ctx, idleLevel(expired, resent, failed), "captures swept", "step", "sweep", "expired", expired, "resent", resent, "failed", failed)
 	metrics.Count(metrics.PipelineBusy, failed)
+	// Posts with no audience tag are queued a few a pass (POST_TAGS_BACKFILL=write);
+	// the settle below drains them. A failure here waits for the next pass.
+	if tagged, err := s.Services.QueueUntaggedPosts(ctx); err != nil {
+		slog.WarnContext(ctx, "post tags pass failed; the next pass retries", "step", "sweep", "error", err)
+	} else if tagged > 0 {
+		slog.InfoContext(ctx, "post tags queued", "step", "sweep", "queued", tagged)
+	}
 	s.Observe(ctx)
 	s.settle(ctx)
 	return nil

@@ -32,6 +32,11 @@ const (
 	// tagBackfillBatch and tagBackfillMax bound one backfill pass.
 	tagBackfillBatch = 100
 	tagBackfillMax   = 1000
+	// tagPassMax bounds the posts one captures pass queues.
+	tagPassMax = 20
+	// tagRequeueAfter is how long a queued tagging may still be in flight:
+	// requeue leaves younger ones alone.
+	tagRequeueAfter = time.Hour
 )
 
 // ParseCategory is explore's category word: ok is false for one that is not a category.
@@ -135,9 +140,11 @@ func (s *Services) OnPostTagRequestedFailed(ctx context.Context, raw json.RawMes
 	return nil
 }
 
-// PostTagsBackfill queues every published post with no tags (job
-// post_tags_backfill). It only counts them unless POST_TAGS_BACKFILL=write;
-// a pass is bounded, so a long backlog takes several passes and an empty one
+// PostTagsBackfill queues every published post with no audience tag (job
+// post_tags_backfill): one with no tags and one whose poster typed only other
+// words. It only counts them unless POST_TAGS_BACKFILL=write; requeue first
+// queues again the posts an earlier tagging left without an audience tag. A
+// pass is bounded, so a long backlog takes several passes and an empty one
 // changes nothing.
 func (s *Services) PostTagsBackfill(ctx context.Context) error {
 	if !s.Config.Tagging.BackfillWrite {
@@ -146,20 +153,50 @@ func (s *Services) PostTagsBackfill(ctx context.Context) error {
 			n, err = repository.CountPostsToTag(ctx, tx)
 			return err
 		})
-		slog.InfoContext(ctx, "post tags backfill dry run: nothing written", "step", "sweep", "posts_without_tags", n, "model_set", s.Tagger != nil)
+		slog.InfoContext(ctx, "post tags backfill dry run: nothing written", "step", "sweep", "posts_without_audience", n, "model_set", s.Tagger != nil)
 		return err
 	}
 	if s.Tagger == nil {
 		return errors.New("post tags backfill needs ANTHROPIC_API_KEY")
 	}
+	if s.Config.Tagging.BackfillRequeue {
+		var n int64
+		if err := s.DB.AsSystem(ctx, func(tx pgx.Tx) (err error) {
+			n, err = repository.RequeuePostTags(ctx, tx, tagRequeueAfter)
+			return err
+		}); err != nil {
+			return err
+		}
+		slog.InfoContext(ctx, "post tags backfill requeued", "step", "sweep", "requeued", n)
+	}
+	queued, err := s.queueUntaggedPosts(ctx, tagBackfillMax)
+	slog.InfoContext(ctx, "post tags backfill", "step", "sweep", "queued", queued)
+	return err
+}
+
+// QueueUntaggedPosts is the captures job's share of the backfill: with
+// POST_TAGS_BACKFILL=write and a model set, each pass queues a few posts that
+// have no audience tag, so one published while the model was off, or written
+// by the seed, still reaches Women and Men. Elsewhere it does nothing.
+func (s *Services) QueueUntaggedPosts(ctx context.Context) (int, error) {
+	if !s.Config.Tagging.BackfillWrite || s.Tagger == nil {
+		return 0, nil
+	}
+	return s.queueUntaggedPosts(ctx, tagPassMax)
+}
+
+// queueUntaggedPosts queues up to max posts PostsToTag lists, in batches.
+func (s *Services) queueUntaggedPosts(ctx context.Context, max int) (int, error) {
 	queued := 0
-	for queued < tagBackfillMax {
-		n := 0
+	for queued < max {
+		batch := min(tagBackfillBatch, max-queued)
+		n, listed := 0, 0
 		err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
-			posts, err := repository.PostsToTag(ctx, tx, tagBackfillBatch)
+			posts, err := repository.PostsToTag(ctx, tx, batch)
 			if err != nil {
 				return err
 			}
+			listed = len(posts)
 			for _, p := range posts {
 				if len(p.Keys) == 0 {
 					// Nothing to read: it is never listed again.
@@ -176,15 +213,14 @@ func (s *Services) PostTagsBackfill(ctx context.Context) error {
 			return nil
 		})
 		if err != nil {
-			return err
+			return queued, err
 		}
 		queued += n
-		if n < tagBackfillBatch {
+		if listed < batch {
 			break
 		}
 	}
-	slog.InfoContext(ctx, "post tags backfill", "step", "sweep", "queued", queued)
-	return nil
+	return queued, nil
 }
 
 // TagSuggestionInput is POST /posts/tag-suggestions.
