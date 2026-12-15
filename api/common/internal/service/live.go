@@ -1072,6 +1072,10 @@ func (s *Services) PublishReplay(ctx context.Context, p *Principal, id, caption 
 
 // ── Staff cut and provider results ──────────────────────────────────────
 
+// liveOutageWaivers is how many moderation_unreachable cuts a host can have had in the last 24 hours before the next one
+// counts as a strike: the first two are taken as our outage.
+const liveOutageWaivers = 2
+
 // CutLive is POST /moderation/live/{id}/cut: end the stream now; the reason is internal (D85).
 func (s *Services) CutLive(ctx context.Context, p *Principal, id, reason string) error {
 	if err := requireStaff(p); err != nil {
@@ -1083,6 +1087,11 @@ func (s *Services) CutLive(ctx context.Context, p *Principal, id, reason string)
 	reason = strings.TrimSpace(reason)
 	if reason == "" {
 		reason = "staff"
+	}
+	// Staff cut for their own reasons or an unsafe frame they saw. The reasons that mean "our check failed" or "the host's
+	// picture could not be read" are the platform's own and are never staff's to name.
+	if reason != "staff" && reason != "unsafe_frame" {
+		return invalid("reason must be staff or unsafe_frame")
 	}
 	peak, unique := s.liveCounts(ctx, id)
 	var row *repository.LiveRow
@@ -1103,8 +1112,9 @@ func (s *Services) CutLive(ctx context.Context, p *Principal, id, reason string)
 }
 
 // cutLive cuts an open stream in the caller's transaction: the host gets a
-// strike and a 7-day hosting pause; a second cut within 90 days goes to staff
-// review; the recording is dropped unless a report holds it. It returns the
+// strike and a 7-day hosting pause (not when the frame check itself was
+// unreachable, up to liveOutageWaivers such cuts a day); a second cut within 90
+// days goes to staff review; the recording is dropped unless a report holds it. It returns the
 // recording key to delete once the transaction commits.
 func (s *Services) cutLive(ctx context.Context, tx pgx.Tx, row *repository.LiveRow, reason string, askMedia bool, peak, unique int) (*string, error) {
 	ok, err := repository.LiveCut(ctx, tx, row.ID, reason, peak, unique)
@@ -1116,11 +1126,26 @@ func (s *Services) cutLive(ctx context.Context, tx pgx.Tx, row *repository.LiveR
 			return nil, err
 		}
 	}
-	cuts, err := repository.LiveRecordCut(ctx, tx, row.HostAccountID, row.ID, reason)
-	if err != nil {
-		return nil, err
+	// A cut because the frame check could not run (moderation_unreachable) is our outage, not the host's doing: the
+	// stream still stops (fail closed) and staff still get the report below, but the host takes no strike and no pause.
+	// One host cut for "outages" again and again is not believable as ours (and could be provoking one), so from the
+	// third such cut in 24 hours the strike is recorded as for any cut. A picture that cannot be read (frame_unreadable)
+	// is the host's and never waived.
+	waived := false
+	if reason == "moderation_unreachable" {
+		earlier, err := repository.LiveOutageCutsOfHost(ctx, tx, row.HostAccountID, row.ID)
+		if err != nil {
+			return nil, err
+		}
+		waived = earlier < liveOutageWaivers
 	}
-	if !askMedia && (reason == "unsafe_frame" || reason == "moderation_unreachable") {
+	cuts := 0
+	if !waived {
+		if cuts, err = repository.LiveRecordCut(ctx, tx, row.HostAccountID, row.ID, reason); err != nil {
+			return nil, err
+		}
+	}
+	if !askMedia && (reason == "unsafe_frame" || reason == "moderation_unreachable" || reason == "frame_unreadable") {
 		// api/media cut it on what the gate saw (or could not see): staff review it with the last frames.
 		if err := repository.LiveInsertCutReport(ctx, tx, row.ID, row.HostAccountID,
 			"Live: "+row.Title+" was cut on a frame check ("+reason+")", row.Host.Username); err != nil {
@@ -1335,7 +1360,7 @@ func (s *Services) OnLiveState(ctx context.Context, raw json.RawMessage) error {
 	switch {
 	case cut:
 		s.afterCut(ctx, row, drop)
-		if m.Reason == "unsafe_frame" || m.Reason == "moderation_unreachable" {
+		if m.Reason == "unsafe_frame" || m.Reason == "moderation_unreachable" || m.Reason == "frame_unreadable" {
 			s.holdCutFrames(ctx, row.ID)
 		}
 	case ended:

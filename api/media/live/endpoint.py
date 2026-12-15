@@ -2,7 +2,7 @@
 
 The provider holds the channel (it opens, closes and cuts it), so it asks this service to watch the output for one window
 (LIVE_SAMPLE_WINDOW_SECONDS, shorter than the request limit of the platform) and asks again when the window ends. The answer is
-`{"cut": null}` when the window passed with nothing wrong, or `{"cut": "unsafe_frame" | "moderation_unreachable",
+`{"cut": null}` when the window passed with nothing wrong, or `{"cut": "unsafe_frame" | "moderation_unreachable" | "frame_unreadable",
 "frame_decision_id": ...}` when the provider must stop the channel and publish `live.state: cut`. Callers are checked as
 POST /internal/settle's are (a Google ID token for INTERNAL_AUDIENCE from INTERNAL_INVOKERS).
 """
@@ -60,12 +60,14 @@ class Sampling:
             window_seconds=seconds or self._default_window,
         )
         reason = await sampler.run()
-        # `judged` lets the provider count a window that judged nothing (a picture that cannot be read) as a silent one.
+        # `judged` lets the provider count a window that judged nothing as a silent one; `grab_failures` and `gate_failures` say
+        # whose fault the silence is (the host's picture could not be read, or the gate did not answer).
         return {
             "cut": reason,
             "frame_decision_id": cut.get("frame_decision_id"),
             "judged": sampler.judged,
             "grab_failures": sampler.grab_failures,
+            "gate_failures": sampler.gate_failures,
         }
 
 

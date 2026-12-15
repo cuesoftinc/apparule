@@ -15,13 +15,35 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/storage"
 )
 
-// SampleResult is one window of frame checks: a Cut reason (unsafe_frame, moderation_unreachable) and the decision that
-// caused it, or a quiet window. Judged is how many frames the gate gave a verdict on: a window that judged none was not a
-// clean one (a picture that cannot be read, a gate that did not answer) and counts as a silent window.
+// SampleResult is one window of frame checks: a Cut reason (unsafe_frame, moderation_unreachable, frame_unreadable) and the
+// decision that caused it, or a quiet window. Judged is how many frames the gate gave a verdict on: a window that judged none
+// was not a clean one (a picture that cannot be read, a gate that did not answer) and counts as a silent window. GrabFailures
+// and GateFailures say whose fault it was: frames that gave no picture (the host's), and frames the gate gave no verdict on
+// (ours).
 type SampleResult struct {
-	Cut        string
-	DecisionID string
-	Judged     int
+	Cut          string
+	DecisionID   string
+	Judged       int
+	GrabFailures int
+	GateFailures int
+}
+
+// silence is the stretch since the last judged frame (or since the stream was first seen unreadable). Platform is true once
+// anything in it was our side: an ask that failed, a state that could not be read, or a window where the gate gave no verdict.
+// A stretch of nothing but unreadable pictures is the host's, and its cut is a normal one.
+type silence struct {
+	Since    time.Time
+	Platform bool
+}
+
+func (s *silence) clear() { *s = silence{} }
+
+// cutReason is the reason a silence cut carries: only a stretch with a platform-side failure is our outage.
+func (s *silence) cutReason() string {
+	if s.Platform {
+		return "moderation_unreachable"
+	}
+	return "frame_unreadable"
 }
 
 // Sampler watches a live output for a window and says whether the stream must be cut. api/media does the sampling
@@ -114,9 +136,9 @@ func (g *Gateway) ask(ctx context.Context, id, manifest string) (res SampleResul
 // sampleLoop asks for window after window until the stream ends, the encoder is gone or the stream is cut: the mode of a
 // provider that stays up (local runs, an always-on instance). A scale-to-zero provider is driven by Sweep instead.
 func (g *Gateway) sampleLoop(ctx context.Context, id string) {
-	var failingSince time.Time
+	var failing silence
 	for ctx.Err() == nil {
-		if g.sampleStep(ctx, id, &failingSince) {
+		if g.sampleStep(ctx, id, &failing) {
 			return
 		}
 		g.sleep(g.cfg.SamplePause)
@@ -127,20 +149,23 @@ func (g *Gateway) sampleLoop(ctx context.Context, id string) {
 // It reports true when the stream needs no more sampling. Silence is counted from the start of the first ask that failed,
 // judged nothing, or never came back (or from when the stream was first seen unreadable), not from when a hung ask gave up:
 // SampleSilence of it cuts the stream, since with nothing able to see it, it does not stay on air (D73). failingSince is
-// the caller's, so the count can be kept in memory (a loop) or in storage (a sweep per request).
-func (g *Gateway) sampleStep(ctx context.Context, id string, failingSince *time.Time) (stop bool) {
-	silent := func(since time.Time, why string) {
-		if failingSince.IsZero() {
-			*failingSince = since
+// the caller's, so the count can be kept in memory (a loop) or in storage (a sweep per request). The cut is
+// moderation_unreachable (our outage, no strike for the host) only when something in the silent stretch was on our side; a
+// stretch where every frame was one the host's picture could not give is frame_unreadable, a cut like any other.
+func (g *Gateway) sampleStep(ctx context.Context, id string, failing *silence) (stop bool) {
+	silent := func(since time.Time, why string, platform bool) {
+		if failing.Since.IsZero() {
+			*failing = silence{Since: since}
 		}
-		slog.WarnContext(ctx, "live frame sampling got no verdict", "step", "live_sample", "stream", id, "why", why)
-		if g.cfg.Now().Sub(*failingSince) >= g.cfg.SampleSilence {
-			g.cut(ctx, id, "moderation_unreachable", "")
+		failing.Platform = failing.Platform || platform
+		slog.WarnContext(ctx, "live frame sampling got no verdict", "step", "live_sample", "stream", id, "why", why, "platform", platform)
+		if g.cfg.Now().Sub(failing.Since) >= g.cfg.SampleSilence {
+			g.cut(ctx, id, failing.cutReason(), "")
 		}
 	}
 	c, err := g.load(ctx, id)
 	if err != nil {
-		silent(g.cfg.Now(), "state unreadable")
+		silent(g.cfg.Now(), "state unreadable", true)
 		return false
 	}
 	if c == nil || c.Ended {
@@ -162,13 +187,13 @@ func (g *Gateway) sampleStep(ctx context.Context, id string, failingSince *time.
 	}
 	switch {
 	case err != nil:
-		silent(started, err.Error())
+		silent(started, err.Error(), true)
 	case res.Cut != "":
 		g.cut(ctx, id, res.Cut, res.DecisionID)
 	case res.Judged == 0:
-		silent(started, "no frame judged")
+		silent(started, "no frame judged", res.GateFailures > 0)
 	default:
-		*failingSince = time.Time{}
+		failing.clear()
 	}
 	return false
 }
@@ -182,18 +207,23 @@ func (g *Gateway) silenceKey(id string) string {
 	return fmt.Sprintf("%s/live/%s/sampler.json", g.blobs.Prefix(), id)
 }
 
-func (g *Gateway) loadSilence(ctx context.Context, id string) time.Time {
+func (g *Gateway) loadSilence(ctx context.Context, id string) silence {
 	var s struct {
-		Since time.Time `json:"since"`
+		Since    time.Time `json:"since"`
+		Platform *bool     `json:"platform"`
 	}
 	if raw, err := g.blobs.Get(ctx, g.silenceKey(id)); err == nil {
 		_ = json.Unmarshal(raw, &s)
 	}
-	return s.Since
+	if s.Since.IsZero() {
+		return silence{}
+	}
+	// A stretch saved before the field existed does not say whose it was: it stays ours, as it was when it began.
+	return silence{Since: s.Since, Platform: s.Platform == nil || *s.Platform}
 }
 
-func (g *Gateway) saveSilence(ctx context.Context, id string, since time.Time) {
-	raw, _ := json.Marshal(map[string]time.Time{"since": since})
+func (g *Gateway) saveSilence(ctx context.Context, id string, s silence) {
+	raw, _ := json.Marshal(map[string]any{"since": s.Since, "platform": s.Platform})
 	if err := g.blobs.Put(ctx, g.silenceKey(id), raw, "application/json"); err != nil {
 		slog.WarnContext(ctx, "live sampler state not saved", "step", "live_sample", "stream", id, "error", err)
 	}
@@ -229,9 +259,10 @@ func (g *Gateway) Sweep(ctx context.Context) (SweepResult, error) {
 				// Whatever else goes wrong in a stream's pass, the pass judged nothing: silence keeps accruing.
 				if r := recover(); r != nil {
 					slog.ErrorContext(ctx, "live sweep pass panicked", "step", "live_sample", "stream", id, "panic", fmt.Sprint(r))
-					if failing.IsZero() {
-						failing = g.cfg.Now()
+					if failing.Since.IsZero() {
+						failing.Since = g.cfg.Now()
 					}
+					failing.Platform = true // a sampler that panics is ours
 				}
 				g.saveSilence(ctx, id, failing)
 			}()
@@ -395,6 +426,8 @@ func (m MediaSampler) Sample(ctx context.Context, streamID, manifest string, win
 		Cut             *string `json:"cut"`
 		FrameDecisionID *string `json:"frame_decision_id"`
 		Judged          *int    `json:"judged"`
+		GrabFailures    *int    `json:"grab_failures"`
+		GateFailures    *int    `json:"gate_failures"`
 	}
 	if err := json.Unmarshal(raw, &out); err != nil {
 		return SampleResult{}, err
@@ -402,6 +435,14 @@ func (m MediaSampler) Sample(ctx context.Context, streamID, manifest string, win
 	r := SampleResult{}
 	if out.Judged != nil {
 		r.Judged = *out.Judged // an answer that does not say counts as a window that judged nothing
+	}
+	if out.GrabFailures != nil {
+		r.GrabFailures = *out.GrabFailures
+	}
+	if out.GateFailures != nil {
+		r.GateFailures = *out.GateFailures
+	} else {
+		r.GateFailures = 1 // an answer that does not say whether the gate failed is not proof that the picture was the host's
 	}
 	if out.Cut != nil {
 		r.Cut = *out.Cut
