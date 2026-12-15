@@ -260,9 +260,9 @@ func Transition(ctx context.Context, tx pgx.Tx, id, from, to, actor string, c Or
 	return AddOrderEvent(ctx, tx, id, to, actor)
 }
 
-// Requote replaces a quote without a transition (flows/designer.md §2).
+// Requote replaces a quote without a transition (flows/designer.md §2). It leaves quoted_at alone: a requote does not restart the 7-day window.
 func Requote(ctx context.Context, tx pgx.Tx, id string, quote int64, due time.Time) error {
-	_, err := tx.Exec(ctx, `UPDATE request SET quote_cents = $2, due_at = $3, quoted_at = now() WHERE id = $1 AND status = 'quoted'`, id, quote, due)
+	_, err := tx.Exec(ctx, `UPDATE request SET quote_cents = $2, due_at = $3 WHERE id = $1 AND status = 'quoted'`, id, quote, due)
 	return err
 }
 

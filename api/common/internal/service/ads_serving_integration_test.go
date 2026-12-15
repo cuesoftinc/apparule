@@ -68,9 +68,11 @@ func TestAdsServeToWhomD77And72Allow(t *testing.T) {
 	a.sql(t, `UPDATE account SET suspended_at = now() WHERE id = $1`, never["a suspended viewer"].AccountID)
 	a.sql(t, `UPDATE account SET deletion_state = 'deletion_pending' WHERE id = $1`, never["a pending-deletion user"].AccountID)
 	for who, p := range never {
-		if got := a.slot(t, p, "feed", 10); len(got) != 0 {
-			t.Fatalf("%s was served an ad: %+v", who, got)
-		}
+		t.Run(who, func(t *testing.T) {
+			if got := a.slot(t, p, "feed", 10); len(got) != 0 {
+				t.Fatalf("%s was served an ad: %+v", who, got)
+			}
+		})
 	}
 	// Hiding is for good: still nothing after more tries, and one more hide changes nothing.
 	a.must(t, a.call(t, hider, "POST", "/ads/serves/"+hidden[0].ServeID+"/hide", nil), 204)
@@ -350,6 +352,13 @@ func TestAdsEventsCountOnceAndOnlyForTheViewerWhoWasServed(t *testing.T) {
 	a.counters.Down = true
 	send(a.viewerOf(t, fresh.ServeID), imp(fresh.ServeID))
 	a.counters.Down = false
+	// ...and bill nothing: no rollup moves and no spend batch follows (flows/ads.md §7, a lost Redis over-bills nothing).
+	if n, _ := a.s.FlushAdCounters(context.Background()); n != 0 {
+		t.Fatalf("an event the counters dropped was billed: %d campaigns flushed", n)
+	}
+	if got := a.outbox(t, kafka.EventAdsSpendBatch); len(got) != 0 {
+		t.Fatalf("a lost counter sent %d spend batches", len(got))
+	}
 
 	// Hide and why belong to the viewer served: another account's id is not found, so is a forged one.
 	for _, path := range []string{"/hide", "/why"} {

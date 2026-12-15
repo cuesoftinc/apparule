@@ -43,7 +43,7 @@ flowchart TD
 
 | Rule | Value |
 | --- | --- |
-| Quote window | 7 days from `requested`, expiry cancels (A-7); T-2d reminder to designer |
+| Quote window | 7 days from the first quote, expiry cancels (A-7); T-2d reminder to designer |
 | Quote contents | `quote_cents` (NGN v1) + `due_at` (≥ today + 1) |
 | Requote | allowed while `quoted` (replaces quote, resets the customer's view, does NOT reset expiry) |
 | Decline | reason required (enum + text); snapshot purged on the 30-day terminal schedule |
@@ -79,8 +79,8 @@ Events: `request_quoted`, `request_declined{reason}`, `payout_released`, **must 
 implementation** (registry-first rule).
 
 - [x] Non-KYC designer's posts serve `post_unavailable` to request attempts: [`TestCommissionMoneyFlow`](../../api/common/internal/service/service_integration_test.go)
-- [ ] Quote expiry + requote semantics proven by fixture tests. Requote while quoted: [`TestCommissionMoneyFlow`](../../api/common/internal/service/service_integration_test.go) (a started checkout keeps its quote) and [`TestChangingTheParcelOrTheDeclaredValueQuotesAgain`](../../api/common/internal/service/shipping_integration_test.go); expiry: [#317](https://github.com/cuesoftinc/apparule/issues/317)
-- [ ] Auto-refund at T+14 fires with strike recording; 3-strike pause works: [#317](https://github.com/cuesoftinc/apparule/issues/317)
+- [x] Quote expiry + requote semantics proven by fixture tests. Requote while quoted: [`TestCommissionMoneyFlow`](../../api/common/internal/service/service_integration_test.go) (a started checkout keeps its quote) and [`TestChangingTheParcelOrTheDeclaredValueQuotesAgain`](../../api/common/internal/service/shipping_integration_test.go); expiry: [#317](https://github.com/cuesoftinc/apparule/issues/317) Expiry: `TestAQuoteExpiresAfterSevenDaysAndARequoteDoesNotRestartTheClock` (a requote no longer restarts the window).
+- [x] Auto-refund at T+14 fires with strike recording; 3-strike pause works: [#317](https://github.com/cuesoftinc/apparule/issues/317) Strikes: `TestThreeEscrowTimeoutRefundsPauseTheDesignerUntilStaffClearIt`, `TestStrikesOlderThan90DaysDoNotCount`.
 - [x] Snapshot visible only within the order; purged post-terminal: [`TestCommissionMoneyFlow`](../../api/common/internal/service/service_integration_test.go) (party only); the purge after a terminal state: [`TestAWithdrawnOrdersMeasurementsLeaveThirtyDaysAfterItCloses`](../../api/common/internal/service/snapshot_purge_integration_test.go)
 - [x] Earnings math ties to the money invariant (engineering §4): [`TestCommissionMoneyFlow`](../../api/common/internal/service/service_integration_test.go) (escrow empty once the payout is released) and [`TestEarningsTotalsAreInTheNewestPaymentsCurrency`](../../api/common/internal/service/orders_stripe_integration_test.go)
 

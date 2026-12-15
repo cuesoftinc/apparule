@@ -85,8 +85,8 @@ and an accepted pose is never discarded by the other pose's failure
 
 `scale = user_height_cm / body_height_px` uses the nose→ankle-midpoint
 distance, which is ~93% of true stature (nose≠crown, ankle≠sole). Corrected:
-`scale = (user_height_cm × 0.93) / body_height_px` **[Decided: ships as
-`method: mediapipe_2d_v2` — the correction shifts all outputs ~7%, so it is a
+`scale = (user_height_cm × 0.80) / body_height_px` (`Calibration.stature_correction`) **[Decided: ships as
+`method: mediapipe_2d_v2` — the correction shifts all outputs, so it is a
 new method identifier, never a silent change to v1 sessions]**. Plausibility band: if the
 implied crown-to-sole pixel height maps outside 0.75–1.33× of the claimed
 height when cross-checked against torso proportions (shoulder-to-hip ÷
@@ -97,7 +97,7 @@ stature expected ≈ 0.25±0.08), flag `pipeline_meta.qc.height_suspect = true`
 views — front width + side depth per landmark pair, combined via an
 elliptical-circumference approximation; the front image alone keeps owning
 the height scale (the nose→ankle axis is most stable in the frontal view).
-The v2 constants (the 0.93 stature correction, the plausibility band, and
+The v2 constants (the 0.80 stature correction, the plausibility band, and
 the ellipse-eccentricity defaults for two-view girths) must be
 re-benchmarked for the two-view method — **[Specified: measurement
 pipeline recalibration needed, backend phase]**.
@@ -426,12 +426,13 @@ remain interpretable after tuning.
 
 - [x] Golden image set: ≥1 fixture per fail code + 5 passing fixtures per
       pose; synthetic (`api/segmentation/tests/fixtures/qc`, `make golden-qc`)
-- [ ] Threshold changes bump `thresholds_version`; old sessions untouched
+- [x] Threshold changes bump `thresholds_version`; old sessions untouched (`api/segmentation/tests/test_qc_thresholds_version.py` pins each released version to the fingerprint of its values; the result echoes the version, `pipeline.py:88`)
 - [x] First-failure-only reporting verified per pose (multi-fault fixture);
       a pose-2 failure leaves the accepted pose-1 image undisturbed
-- [ ] Confidence values populate and render; manual rows null
-- [ ] Height correction ships behind `pipeline_meta.method` rev with the
+- [x] Confidence values populate and render; manual rows null (`api/segmentation/tests/test_estimate.py::test_confidence_in_unit_range_and_sharpness_lowers_it`; the API keeps it: `TestCaptureFlow`; the chip: `web/src/components/ui/MeasurementCard.test.tsx`, `mobile/flutter/test/src/core/ui/capture_results_test.dart`; manual rows null: `TestManualMeasurementsCarryNoConfidence`)
+- [x] Height correction ships behind `pipeline_meta.method` rev with the
       benchmark harness comparing before/after against tape measurements
+      (resolved by decision: the stature share shipped as `mediapipe_2d_v2` at 0.80, a new method id and never a silent change; the typed-height correction was scored against the tapes by `dataset_validation/accuracy.py::height_correction` and not kept, `docs/measurement/real-people-accuracy.md`)
 - [x] `height_suspect` hint ("double-check your height", §3) — shown on
       the web and mobile results from `pipeline_meta.qc.height_suspect`
       [#381, #382]

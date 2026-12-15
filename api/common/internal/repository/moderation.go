@@ -154,10 +154,10 @@ const reportQueueSQL = `WITH open AS (
 	)
 	SELECT r.id, r.reporter_id, ra.username, r.subject_kind, r.subject_id, r.subject_preview, r.reason, r.detail,
 		r.status, r.action, r.action_days, r.actioned_by, ma.username, r.actioned_at, r.created_at, r.source, r.due_at,
-		r.report_count, h.held_until, h.messages,
+		r.report_count, h.held_until, h.messages, h.object_keys,
 		(SELECT c.kind FROM conversation c WHERE r.subject_kind = 'conversation' AND c.id::text = r.subject_id)
 	FROM rows r LEFT JOIN account ra ON ra.id = r.reporter_id LEFT JOIN account ma ON ma.id = r.actioned_by
-	LEFT JOIN LATERAL (SELECT held_until, messages FROM evidence_hold e WHERE e.subject_kind = r.subject_kind AND e.subject_id = r.subject_id
+	LEFT JOIN LATERAL (SELECT held_until, messages, object_keys FROM evidence_hold e WHERE e.subject_kind = r.subject_kind AND e.subject_id = r.subject_id
 		AND e.held_until > now() ORDER BY e.created_at DESC LIMIT 1) h ON true
 	ORDER BY r.grp, CASE WHEN r.grp = 0 THEN r.reason = 'minor_safety' END DESC NULLS LAST, CASE WHEN r.grp = 0 THEN r.due_at END NULLS LAST, CASE WHEN r.grp = 0 THEN r.report_count END DESC,
 		CASE WHEN r.grp = 1 THEN r.actioned_at END DESC NULLS LAST, r.created_at, r.id
@@ -179,6 +179,7 @@ func ModerationQueue(ctx context.Context, tx pgx.Tx, kind string, offset, limit 
 		var count int
 		var until *time.Time
 		var held []byte
+		var heldKeys []string
 		var convKind *string
 		var rep model.Report
 		var preview []byte
@@ -186,12 +187,16 @@ func ModerationQueue(ctx context.Context, tx pgx.Tx, kind string, offset, limit 
 		var days *int16
 		if err := r.Scan(&rep.ID, &reporterID, &reporterName, &rep.SubjectKind, &rep.SubjectID, &preview, &rep.Reason,
 			&rep.Detail, &rep.Status, &rep.Action, &days, &byID, &byName, &rep.ActionedAt, &rep.CreatedAt, &rep.Source, &rep.DueAt,
-			&count, &until, &held, &convKind); err != nil {
+			&count, &until, &held, &heldKeys, &convKind); err != nil {
 			return nil, translate(err)
 		}
 		var stored storedPreview
 		_ = json.Unmarshal(preview, &stored)
 		rep.SubjectPreview = model.ReportPreview{Text: stored.Text, ThumbKey: stored.ThumbKey, AuthorUsername: stored.AuthorUsername}
+		// A story's media is purged after its day; staff read the held copy, which lives 30 days.
+		if rep.SubjectKind == "story" && len(heldKeys) > 0 {
+			rep.SubjectPreview.ThumbKey = &heldKeys[0]
+		}
 		if reporterID != nil && reporterName != nil {
 			rep.Reporter = &model.Ref{ID: *reporterID, Username: *reporterName}
 		}
