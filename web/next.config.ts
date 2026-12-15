@@ -143,14 +143,22 @@ const baseConfig: NextConfig = {
 };
 
 // A public file's URL carries its content hash as ?v= (src/lib/public-asset.ts), so that URL never
-// changes content: browsers and the CDN keep it a year instead of revalidating every 4 hours.
-export const HASHED_PUBLIC_ASSET = {
-  source: "/:path*",
-  has: [{ type: "query" as const, key: "v", value: "[0-9a-f]{10}" }],
-  headers: [
-    { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
-  ],
-};
+// changes content: browsers and the CDN keep it a year instead of revalidating every 4 hours. One rule
+// per file in the manifest, matching its exact path and current hash, so no route, API call or other
+// query can pick up a public, year-long Cache-Control.
+const IMMUTABLE = [
+  { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
+];
+export function hashedPublicAssetRules(hashes: Record<string, string>) {
+  return Object.entries(hashes).map(([path, hash]) => ({
+    source: path,
+    has: [{ type: "query" as const, key: "v", value: hash }],
+    headers: IMMUTABLE,
+  }));
+}
+const HASHED_PUBLIC_ASSETS = hashedPublicAssetRules(
+  JSON.parse(readFileSync("./src/lib/public-asset-hashes.json", "utf8")),
+);
 
 // `*.dev.tsx` / `*.dev.ts` under src/app are routes only in `next dev`.
 export default function config(phase: string): NextConfig {
@@ -158,7 +166,7 @@ export default function config(phase: string): NextConfig {
   const development = phase === PHASE_DEVELOPMENT_SERVER;
   const headers: NextConfig["headers"] = async () => [
     { source: "/:path*", headers: securityHeaders(development) },
-    ...(development ? [] : [HASHED_PUBLIC_ASSET]),
+    ...(development ? [] : HASHED_PUBLIC_ASSETS),
   ];
   return development
     ? {
