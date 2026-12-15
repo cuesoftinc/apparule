@@ -149,6 +149,10 @@ func TestStoryRulesOverHTTP(t *testing.T) {
 	if got := e.postStory(t, ada, mediaID, "everyone"); got.Status != 403 || got.errReason(t) != "age_band" {
 		t.Fatalf("everyone on an unknown-age designer: %d %s", got.Status, got.Raw)
 	}
+	e.exec(t, `UPDATE account SET age_band = '13_17', parent_consent_state = 'approved' WHERE id = $1`, ada.AccountID)
+	if got := e.postStory(t, ada, mediaID, "everyone"); got.Status != 403 || got.errReason(t) != "age_band" {
+		t.Fatalf("everyone on a 13 to 17 designer: %d %s", got.Status, got.Raw)
+	}
 	e.adult(t, ada)
 	if got := e.postStory(t, ada, mediaID, "everyone"); got.Status != 201 {
 		t.Fatalf("everyone on an adult designer: %d %s", got.Status, got.Raw)

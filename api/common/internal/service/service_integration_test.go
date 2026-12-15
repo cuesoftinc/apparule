@@ -463,6 +463,9 @@ func TestCaptureFlow(t *testing.T) {
 	if s.Status != "pending_save" || s.Method != "anny_fit_v1" || len(s.Measurements) != 2 || s.Measurements[0].ValueCM != 91.2 {
 		t.Fatalf("measured: %+v", s)
 	}
+	if c := s.Measurements[0].Confidence; c == nil || *c != 0.74 {
+		t.Fatalf("a pipeline row keeps the confidence the estimator gave it: %v", c)
+	}
 	// One silent push per result: the failed check, then the measurements.
 	if n := len(e.outbox(t, kafka.EventNotificationsCreated)); n != 2 {
 		t.Fatalf("want two capture-result pushes, got %d", n)

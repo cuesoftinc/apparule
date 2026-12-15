@@ -426,12 +426,13 @@ remain interpretable after tuning.
 
 - [x] Golden image set: ≥1 fixture per fail code + 5 passing fixtures per
       pose; synthetic (`api/segmentation/tests/fixtures/qc`, `make golden-qc`)
-- [ ] Threshold changes bump `thresholds_version`; old sessions untouched
+- [x] Threshold changes bump `thresholds_version`; old sessions untouched (`api/segmentation/tests/test_qc_thresholds_version.py` pins each released version to the fingerprint of its values; the result echoes the version, `pipeline.py:88`)
 - [x] First-failure-only reporting verified per pose (multi-fault fixture);
       a pose-2 failure leaves the accepted pose-1 image undisturbed
-- [ ] Confidence values populate and render; manual rows null
+- [x] Confidence values populate and render; manual rows null (`api/segmentation/tests/test_estimate.py::test_confidence_in_unit_range_and_sharpness_lowers_it`; the API keeps it: `TestCaptureFlow`; the chip: `web/src/components/ui/MeasurementCard.test.tsx`, `mobile/flutter/test/src/core/ui/capture_results_test.dart`; manual rows null: `TestManualMeasurementsCarryNoConfidence`)
 - [ ] Height correction ships behind `pipeline_meta.method` rev with the
       benchmark harness comparing before/after against tape measurements
+      (the typed-height correction was scored against the tapes and not kept, `docs/measurement/real-people-accuracy.md`; the shipped stature share is `Calibration.stature_correction`, 0.80, not the 0.93 of §3: owner decides whether a height rev ships)
 - [x] `height_suspect` hint ("double-check your height", §3) — shown on
       the web and mobile results from `pipeline_meta.qc.height_suspect`
       [#381, #382]
