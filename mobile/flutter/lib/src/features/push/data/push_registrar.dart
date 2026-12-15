@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:apparule/src/core/data/persistence_service.dart';
 import 'package:apparule/src/features/push/data/device_repository.dart';
 import 'package:apparule/src/features/push/data/push_service.dart';
 import 'package:flutter/foundation.dart';
@@ -14,6 +15,8 @@ class PushRegistrar {
     required this._service,
     required this._devices,
     required this._platform,
+    this._readDeclined,
+    this._writeDeclined,
     this.retryDelays = const <Duration>[
       Duration(seconds: 5),
       Duration(seconds: 30),
@@ -22,6 +25,12 @@ class PushRegistrar {
   });
 
   final PushService _service;
+
+  /// Whether the person said no to the prompt, kept across launches; held
+  /// for the run only when none is given.
+  final Future<bool> Function()? _readDeclined;
+  final Future<void> Function()? _writeDeclined;
+  bool _declined = false;
   final DeviceRepository _devices;
   final String Function() _platform;
   final List<Duration> retryDelays;
@@ -33,11 +42,19 @@ class PushRegistrar {
   /// The token the account holds for this phone, if any.
   String? get registeredToken => _registered;
 
-  /// After sign-in: permission, then the token.
+  /// After sign-in: permission, then the token. A person who said no to the
+  /// prompt is not asked again at launch.
   Future<void> start() async {
     if (!_service.isAvailable) return;
     try {
-      if (!await _service.requestPermission()) return;
+      if (!await _service.permissionGranted()) {
+        if (_declined || (await _readDeclined?.call() ?? false)) return;
+        if (!await _service.requestPermission()) {
+          _declined = true;
+          await _writeDeclined?.call();
+          return;
+        }
+      }
       final token = await _service.token();
       if (token != null) await register(token);
     } on Object {
@@ -101,6 +118,8 @@ final Provider<PushRegistrar> pushRegistrarProvider = Provider<PushRegistrar>(
     service: ref.watch(pushServiceProvider),
     devices: ref.watch(deviceRepositoryProvider),
     platform: _platformName,
+    readDeclined: ref.watch(persistenceServiceProvider).readPushDeclined,
+    writeDeclined: ref.watch(persistenceServiceProvider).writePushDeclined,
   ),
 );
 

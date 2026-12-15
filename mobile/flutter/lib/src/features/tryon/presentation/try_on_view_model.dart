@@ -240,7 +240,9 @@ class TryOnViewModel extends _$TryOnViewModel {
     _photoSeq++;
     _fitSeq++;
     _requestedKey = null;
-    state = const TryOnState();
+    // The shopper stays on the view they were on (a failed 3D fit retries
+    // on the 3D tab).
+    state = TryOnState(tab: state.tab);
     unawaited(_load());
   }
 
@@ -352,6 +354,8 @@ class TryOnViewModel extends _$TryOnViewModel {
       final options = TryOnOptions.of(look);
       final previous = look.render;
       final saved = TryOnState(
+        // The view the shopper is on (reload keeps it) is the view shown.
+        tab: state.tab,
         look: look,
         options: options,
         fabricId: options.fabric(look.savedFabricId)?.id,

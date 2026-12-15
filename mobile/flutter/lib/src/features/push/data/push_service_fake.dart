@@ -32,6 +32,9 @@ class PushServiceFake implements PushService {
   bool get isAvailable => true;
 
   @override
+  Future<bool> permissionGranted() async => granted && permissionAsks > 0;
+
+  @override
   Future<bool> requestPermission() async {
     permissionAsks++;
     return granted;

@@ -47,6 +47,43 @@ void main() {
     devices = DeviceRepositoryFake();
   });
 
+  test('a person who said no is not asked again at the next launch', () async {
+    var declined = false; // the saved answer, shared by both launches
+    PushRegistrar launch() => PushRegistrar(
+      service: service,
+      devices: devices,
+      platform: () => 'ios',
+      readDeclined: () async => declined,
+      writeDeclined: () async => declined = true,
+    );
+    service.granted = false;
+
+    await launch().start();
+    await launch().start();
+
+    expect(service.permissionAsks, 1);
+    expect(declined, isTrue);
+    expect(devices.registered, isEmpty);
+  });
+
+  test(
+    'permission turned on in system settings registers without asking',
+    () async {
+      final registrar = PushRegistrar(
+        service: service..permissionAsks = 1,
+        devices: devices,
+        platform: () => 'ios',
+        readDeclined: () async => true,
+        writeDeclined: () async {},
+      );
+
+      await registrar.start();
+
+      expect(service.permissionAsks, 1);
+      expect(registrar.registeredToken, 'fake-device-token');
+    },
+  );
+
   test(
     'start asks permission and registers the token with the platform',
     () async {

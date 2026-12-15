@@ -257,6 +257,17 @@ void main() {
     expect(find.text('Required, for example 100001'), findsOneWidget);
   });
 
+  testWidgets("the budget placeholder is the look's own price, not a fixed "
+      'figure', (tester) async {
+    await bootToStepper(tester);
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+
+    // post-adaora-ivory-mermaid's base price is ₦2,450,000.
+    final field = tester.widget<TextField>(find.byType(TextField).at(1));
+    expect(field.decoration?.hintText, '2,450,000');
+  });
+
   testWidgets('D44: a budget below the designer base price raises the '
       'soft warning — warn, never block', (tester) async {
     await bootToStepper(tester);
