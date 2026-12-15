@@ -5657,5 +5657,6 @@
   "webConsentFailed": "Couldn’t save your answer — try again.",
   "webConsentTextChanged": "The text changed while you were reading. Reload the page and read it again.",
   "webConsentSend": "Send the Request",
-  "webConsentSendFailed": "Couldn’t send the request — try again."
+  "webConsentSendFailed": "Couldn’t send the request — try again.",
+  "webConsentChangeFailed": "Couldn’t change the request — try again."
 }

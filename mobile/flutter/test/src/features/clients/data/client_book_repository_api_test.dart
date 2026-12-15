@@ -214,6 +214,48 @@ void main() {
     );
   });
 
+  group('consent by link', () {
+    test('asks and cancels through the consent route', () async {
+      reply = <String, Object?>{'channel': 'email'};
+      await repository.askConsent('c-1', <String>['bust', 'waist']);
+      var request = adapter.requests.last;
+      expect(request.options.path, '/api/v1/designer/clients/c-1/consent');
+      expect(request.options.method, 'POST');
+      expect(jsonDecode(request.body), <String, Object?>{
+        'measures': <String>['bust', 'waist'],
+      });
+      await repository.cancelConsent('c-1');
+      request = adapter.requests.last;
+      expect(request.options.method, 'DELETE');
+    });
+
+    test('reads the state and waits for an answer before measuring', () async {
+      final pending = clientFromJson(<String, Object?>{
+        ..._client(),
+        'consent': <String, Object?>{
+          'state': 'pending',
+          'channel': 'sms',
+          'measures': <String>['bust'],
+          'requested_at': '2026-12-15T10:00:00Z',
+          'expires_at': '2026-12-22T10:00:00Z',
+        },
+      });
+      expect(pending.consent?.state, ConsentState.pending);
+      expect(pending.awaitsConsent, isTrue);
+      final granted = clientFromJson(<String, Object?>{
+        ..._client(),
+        'consent': <String, Object?>{
+          'state': 'granted',
+          'channel': 'email',
+          'answered_by': 'parent',
+        },
+      });
+      expect(granted.awaitsConsent, isFalse);
+      expect(granted.consent?.answeredByParent, isTrue);
+      expect(clientFromJson(_client()).awaitsConsent, isFalse);
+    });
+  });
+
   group('shares', () {
     test("asks and stops through the client's own route", () async {
       reply = _client();

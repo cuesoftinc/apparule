@@ -5657,5 +5657,6 @@
   "webConsentFailed": "Imeshindwa kuhifadhi jibu lako — jaribu tena.",
   "webConsentTextChanged": "Maandishi yalibadilika ulipokuwa unasoma. Pakia ukurasa upya na usome tena.",
   "webConsentSend": "Tuma Ombi",
-  "webConsentSendFailed": "Imeshindwa kutuma ombi — jaribu tena."
+  "webConsentSendFailed": "Imeshindwa kutuma ombi — jaribu tena.",
+  "webConsentChangeFailed": "Imeshindwa kubadilisha ombi — jaribu tena."
 }

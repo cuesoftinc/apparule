@@ -16994,5 +16994,12 @@
     "pt": "Não foi possível enviar o pedido — tenta novamente.",
     "sw": "Imeshindwa kutuma ombi — jaribu tena.",
     "ar": "تعذّر إرسال الطلب — حاول مرة أخرى."
+  },
+  "webConsentChangeFailed": {
+    "en": "Couldn’t change the request — try again.",
+    "fr": "Impossible de modifier la demande — réessayez.",
+    "pt": "Não foi possível alterar o pedido — tente novamente.",
+    "sw": "Imeshindwa kubadilisha ombi — jaribu tena.",
+    "ar": "تعذّر تغيير الطلب — حاول مرة أخرى."
   }
 }

@@ -150,6 +150,11 @@ func (s *Services) createManual(ctx context.Context, p *Principal, customerID st
 		if err := s.requireConsent(ctx, tx, p); err != nil {
 			return err
 		}
+		if customerID != p.SelfCustomerID {
+			if err := s.holdClientConsent(ctx, tx, customerID); err != nil {
+				return err
+			}
+		}
 		if key != "" {
 			if id, err := repository.SessionByIdempotencyKey(ctx, tx, customerID, key); err == nil {
 				row, err := repository.GetSession(ctx, tx, id)
@@ -240,6 +245,11 @@ func (s *Services) createCapture(ctx context.Context, p *Principal, customerID s
 		return &out, rateLimited(wait, "You've sent a lot of measurement photos. "+tryAgainIn(wait))
 	}
 	err = s.as(ctx, p, func(tx pgx.Tx) error {
+		if customerID != p.SelfCustomerID {
+			if err := s.holdClientConsent(ctx, tx, customerID); err != nil {
+				return err
+			}
+		}
 		if err := s.checkUploadsNotPaused(ctx, tx, p); err != nil {
 			return err
 		}
@@ -416,6 +426,12 @@ func (s *Services) SaveSession(ctx context.Context, p *Principal, id string) (*m
 	var trainKeys []trainCopy
 	var trainSubject string
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
+		// The consent lock comes before the session's row lock, the order a withdrawal takes them in.
+		if customerID != p.SelfCustomerID {
+			if err := s.holdClientConsent(ctx, tx, customerID); err != nil {
+				return err
+			}
+		}
 		assets, err := pending(tx)
 		if err != nil {
 			return err
@@ -875,10 +891,27 @@ func (s *Services) OnCaptureMeasured(ctx context.Context, raw json.RawMessage) e
 		return err
 	}
 	var timeToResult time.Duration
+	var droppedKeys []string
 	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
 		timeToResult = 0
+		droppedKeys = droppedKeys[:0]
 		if first, err := s.firstResult(ctx, tx, kafka.EventCaptureMeasured); err != nil || !first {
 			return err
+		}
+		// A client's consent lock comes before the session's row lock, the order a withdrawal takes them in.
+		peek, err := repository.GetSession(ctx, tx, msg.SessionID)
+		if errors.Is(err, repository.ErrNotFound) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		consentGone := false
+		if err := repository.LockClientConsentCustomer(ctx, tx, peek.CustomerID); err != nil {
+			return err
+		}
+		if _, err := s.requireClientConsent(ctx, tx, peek.CustomerID); err != nil {
+			consentGone = true
 		}
 		row, err := repository.LockSession(ctx, tx, msg.SessionID)
 		if errors.Is(err, repository.ErrNotFound) {
@@ -886,6 +919,17 @@ func (s *Services) OnCaptureMeasured(ctx context.Context, raw json.RawMessage) e
 		}
 		if err != nil {
 			return err
+		}
+		if consentGone {
+			// The client is waiting on, or withdrew, their consent: the result is dropped, with the photos, not kept.
+			assets, err := repository.ListAssets(ctx, tx, row.ID)
+			if err != nil {
+				return err
+			}
+			for _, a := range assets {
+				droppedKeys = append(droppedKeys, a.Key)
+			}
+			return repository.DeleteSession(ctx, tx, row.ID)
 		}
 		// pipeline_busy is the sweep's verdict that the result was late, not that the fit failed: a result that lands after it
 		// still reaches the session, which the phone reads again when the person continues.
@@ -939,6 +983,9 @@ func (s *Services) OnCaptureMeasured(ctx context.Context, raw json.RawMessage) e
 		// A silent push so a backgrounded app refreshes (§6.1).
 		return notify(ctx, tx, note{To: owner, Kind: "capture_result", PayloadRef: row.ID, RefKind: "session", Msg: say("n.capture_ready")})
 	})
+	if err == nil {
+		s.dropUnreferenced(ctx, droppedKeys...)
+	}
 	if err == nil && timeToResult > 0 {
 		// Only a result that was stored counts, once the transaction committed (SLO of system-design.md §9.1).
 		metrics.Observe(metrics.CaptureTimeToResult, timeToResult.Seconds(), "outcome:"+msg.Status)

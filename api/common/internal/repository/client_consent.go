@@ -36,14 +36,15 @@ type ClientConsentRow struct {
 	AnsweredBy  *string
 	RevokedAt   *time.Time
 	// The client's entry and the designer, for the page.
-	ClientName   string
-	DesignerUser string
-	DesignerName string
+	ClientName    string
+	ClientContact string
+	DesignerUser  string
+	DesignerName  string
 }
 
 const clientConsentCols = `k.id, k.customer_id, k.designer_account_id, k.channel, k.recipient_hash, k.measures, k.created_at, k.expires_at, k.sent_at, k.opened_at,
 	k.decision, k.decided_at, k.text_version, k.age_band, k.answered_by, k.revoked_at,
-	c.display_name, d.username, coalesce(nullif(p.display_name, ''), nullif(d.display_name, ''), d.username)`
+	c.display_name, c.contact, d.username, coalesce(nullif(p.display_name, ''), nullif(d.display_name, ''), d.username)`
 
 const clientConsentFrom = ` FROM client_consent k JOIN customer c ON c.id = k.customer_id JOIN account d ON d.id = k.designer_account_id
 	LEFT JOIN designer_profile p ON p.account_id = d.id`
@@ -51,7 +52,7 @@ const clientConsentFrom = ` FROM client_consent k JOIN customer c ON c.id = k.cu
 func scanClientConsent(r pgx.Row) (*ClientConsentRow, error) {
 	var c ClientConsentRow
 	err := r.Scan(&c.ID, &c.CustomerID, &c.DesignerID, &c.Channel, &c.RecipientHash, &c.Measures, &c.CreatedAt, &c.ExpiresAt, &c.SentAt, &c.OpenedAt,
-		&c.Decision, &c.DecidedAt, &c.TextVersion, &c.AgeBand, &c.AnsweredBy, &c.RevokedAt, &c.ClientName, &c.DesignerUser, &c.DesignerName)
+		&c.Decision, &c.DecidedAt, &c.TextVersion, &c.AgeBand, &c.AnsweredBy, &c.RevokedAt, &c.ClientName, &c.ClientContact, &c.DesignerUser, &c.DesignerName)
 	if err != nil {
 		return nil, translate(err)
 	}
@@ -100,9 +101,15 @@ func DeleteClientConsent(ctx context.Context, tx pgx.Tx, id string) error {
 
 // ClientConsentCustomer is the client entry an ask belongs to, ErrNotFound when there is no such ask.
 func ClientConsentCustomer(ctx context.Context, tx pgx.Tx, id string) (string, error) {
-	var customerID string
+	var customerID *string
 	err := tx.QueryRow(ctx, `SELECT customer_id FROM client_consent WHERE id = $1`, id).Scan(&customerID)
-	return customerID, translate(err)
+	if err != nil {
+		return "", translate(err)
+	}
+	if customerID == nil {
+		return "", ErrNotFound // its entry was deleted
+	}
+	return *customerID, nil
 }
 
 // LockClientConsent reads one ask with the names its page shows.
@@ -160,17 +167,21 @@ func LatestClientConsents(ctx context.Context, tx pgx.Tx, customerIDs []string) 
 }
 
 // LastClientConsentAt is when the newest ask for a client entry was made, nil when none was.
-func LastClientConsentAt(ctx context.Context, tx pgx.Tx, customerID string) (*time.Time, error) {
+// It reads the entry's asks and the designer's asks to the same recipient, which outlive a deleted entry.
+func LastClientConsentAt(ctx context.Context, tx pgx.Tx, customerID, designerID, recipientHash string) (*time.Time, error) {
 	var at *time.Time
-	err := tx.QueryRow(ctx, `SELECT max(created_at) FROM client_consent WHERE customer_id = $1`, customerID).Scan(&at)
+	err := tx.QueryRow(ctx, `SELECT max(created_at) FROM client_consent WHERE customer_id = $1 OR (designer_account_id = $2 AND recipient_hash = $3)`,
+		customerID, designerID, recipientHash).Scan(&at)
 	return at, err
 }
 
 // LastClientConsentEndAt is when the customer last declined or withdrew, nil when never.
-func LastClientConsentEndAt(ctx context.Context, tx pgx.Tx, customerID string) (*time.Time, error) {
+// Like LastClientConsentAt it also reads the designer's asks to the same recipient.
+func LastClientConsentEndAt(ctx context.Context, tx pgx.Tx, customerID, designerID, recipientHash string) (*time.Time, error) {
 	var at *time.Time
 	err := tx.QueryRow(ctx, `SELECT max(CASE WHEN decision = 'declined' THEN decided_at ELSE revoked_at END) FROM client_consent
-		WHERE customer_id = $1 AND (decision = 'declined' OR revoked_at IS NOT NULL)`, customerID).Scan(&at)
+		WHERE (customer_id = $1 OR (designer_account_id = $2 AND recipient_hash = $3)) AND (decision = 'declined' OR revoked_at IS NOT NULL)`,
+		customerID, designerID, recipientHash).Scan(&at)
 	return at, err
 }
 

@@ -23,6 +23,7 @@ import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/clients/data/client_book_repository.dart';
 import 'package:apparule/src/features/clients/domain/client_book.dart';
+import 'package:apparule/src/features/clients/presentation/ask_consent_sheet.dart';
 import 'package:apparule/src/features/clients/presentation/client_book_providers.dart';
 import 'package:apparule/src/features/clients/presentation/client_form_sheet.dart';
 import 'package:apparule/src/features/clients/presentation/client_widgets.dart';
@@ -196,6 +197,59 @@ class _ClientBody extends ConsumerWidget {
     }
   }
 
+  Future<void> _askConsent(BuildContext context, WidgetRef ref) async {
+    final l10n = context.l10n;
+    final template = client.template ?? MeasurementTemplate.women;
+    final measures = <String>[
+      for (final spec in kManualTemplates[template]!) spec.name,
+    ];
+    final confirmed = await showAskConsentSheet(
+      context,
+      clientName: client.name,
+      contact: client.contact,
+      measures: measures,
+    );
+    if (confirmed != true || !context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref
+          .read(clientBookRepositoryProvider)
+          .askConsent(client.id, measures);
+      _reload(ref);
+      showAppToastOn(
+        messenger,
+        l10n.clientConsentSent,
+        kind: ToastKind.success,
+      );
+    } on Object {
+      showAppToastOn(
+        messenger,
+        l10n.clientConsentFailed,
+        kind: ToastKind.error,
+      );
+    }
+  }
+
+  Future<void> _cancelConsent(BuildContext context, WidgetRef ref) async {
+    final l10n = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(clientBookRepositoryProvider).cancelConsent(client.id);
+      _reload(ref);
+      showAppToastOn(
+        messenger,
+        l10n.clientConsentCancelled,
+        kind: ToastKind.success,
+      );
+    } on Object {
+      showAppToastOn(
+        messenger,
+        l10n.clientActionFailed,
+        kind: ToastKind.error,
+      );
+    }
+  }
+
   Future<void> _sendCopy(BuildContext context, WidgetRef ref) async {
     final l10n = context.l10n;
     final confirmed = await showSendCopySheet(
@@ -335,6 +389,14 @@ class _ClientBody extends ConsumerWidget {
                             _deleteSession(context, ref, session.id),
                           ),
                   ),
+                if (!client.linked) ...<Widget>[
+                  AppSectionHead(l10n.clientConsentTitle),
+                  _ConsentCard(
+                    client: client,
+                    onAsk: () => unawaited(_askConsent(context, ref)),
+                    onCancel: () => unawaited(_cancelConsent(context, ref)),
+                  ),
+                ],
                 AppSectionHead(l10n.clientAccountSection),
                 _SharingCard(
                   client: client,
@@ -379,7 +441,9 @@ class _ClientBody extends ConsumerWidget {
                         label: entries.isEmpty
                             ? l10n.clientTakeMeasurements
                             : l10n.clientMeasureAgain,
-                        onPressed: () => unawaited(_measure(context, ref)),
+                        onPressed: client.awaitsConsent
+                            ? null
+                            : () => unawaited(_measure(context, ref)),
                       ),
                       if (swaves.isNotEmpty)
                         (
@@ -397,7 +461,9 @@ class _ClientBody extends ConsumerWidget {
                         (
                           icon: AppIcons.mail,
                           label: l10n.clientCopySend,
-                          onPressed: () => unawaited(_sendCopy(context, ref)),
+                          onPressed: client.awaitsConsent
+                              ? null
+                              : () => unawaited(_sendCopy(context, ref)),
                         ),
                       if (swaves.isNotEmpty)
                         (
@@ -597,6 +663,87 @@ class _SharingCard extends StatelessWidget {
             else
               Button(
                 label: l10n.clientShareAsk,
+                kind: ButtonKind.secondary,
+                size: ButtonSize.sm,
+                onPressed: onAsk,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Consent by link (B11): what the customer last answered, or how to ask.
+class _ConsentCard extends StatelessWidget {
+  const _ConsentCard({
+    required this.client,
+    required this.onAsk,
+    required this.onCancel,
+  });
+
+  final Client client;
+  final VoidCallback onAsk;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = context.appColors;
+    final type = context.appType;
+    final consent = client.consent;
+    String day(DateTime? at) => at == null ? '' : formatDayMonth(at);
+    final name = client.name;
+    final line = switch (consent?.state) {
+      null => l10n.clientConsentNone(name),
+      ConsentState.pending => l10n.clientConsentPending(
+        name,
+        day(consent!.expiresAt),
+      ),
+      ConsentState.granted =>
+        consent!.answeredByParent
+            ? l10n.clientConsentGrantedParent(name, day(consent.decidedAt))
+            : l10n.clientConsentGranted(name, day(consent.decidedAt)),
+      ConsentState.declined => l10n.clientConsentDeclined(
+        name,
+        day(consent!.decidedAt),
+      ),
+      ConsentState.withdrawn => l10n.clientConsentWithdrawn(
+        name,
+        day(consent!.withdrawnAt ?? consent.decidedAt),
+      ),
+      ConsentState.expired => l10n.clientConsentExpired(name),
+    };
+    final state = consent?.state;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border.all(color: colors.lineHairline),
+        borderRadius: BorderRadius.circular(context.appRadii.md),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpaceTokens.s16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: AppSpaceTokens.s12,
+          children: <Widget>[
+            Text(line, style: type.body.copyWith(color: colors.textSecondary)),
+            if (client.awaitsConsent && state != ConsentState.pending)
+              Text(
+                l10n.clientConsentRequired(name),
+                style: type.caption.copyWith(color: colors.textSecondary),
+              ),
+            if (state == ConsentState.pending)
+              Button(
+                label: l10n.clientConsentCancel,
+                kind: ButtonKind.secondary,
+                size: ButtonSize.sm,
+                onPressed: onCancel,
+              )
+            else if (state != ConsentState.granted)
+              Button(
+                label: state == null
+                    ? l10n.clientConsentAsk
+                    : l10n.clientConsentAskAgain,
                 kind: ButtonKind.secondary,
                 size: ButtonSize.sm,
                 onPressed: onAsk,

@@ -9,7 +9,10 @@ SET LOCAL lock_timeout = '10s';
 
 CREATE TABLE client_consent (
   id                   uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  customer_id          uuid NOT NULL REFERENCES customer (id) ON DELETE CASCADE,
+  -- The record outlives the entry: deleting a client sets this to null, so the send limits and the cooling-off, which
+  -- also read the designer and the recipient, cannot be reset by deleting and re-creating the entry. A row with no
+  -- entry opens no link.
+  customer_id          uuid REFERENCES customer (id) ON DELETE SET NULL,
   designer_account_id  uuid NOT NULL REFERENCES account (id) ON DELETE CASCADE,
   channel              text NOT NULL CHECK (channel IN ('email', 'sms')),
   recipient_hash       text NOT NULL,
@@ -38,6 +41,7 @@ CREATE TABLE client_consent (
 CREATE INDEX client_consent_customer ON client_consent (customer_id, created_at DESC);
 CREATE INDEX client_consent_designer ON client_consent (designer_account_id, created_at DESC);
 CREATE INDEX client_consent_recipient ON client_consent (recipient_hash, created_at DESC);
+CREATE INDEX client_consent_designer_recipient ON client_consent (designer_account_id, recipient_hash, created_at DESC);
 
 ALTER TABLE client_consent ENABLE ROW LEVEL SECURITY;
 ALTER TABLE client_consent FORCE ROW LEVEL SECURITY;

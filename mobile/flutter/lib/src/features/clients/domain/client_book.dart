@@ -44,6 +44,41 @@ class ClientShare {
   final String displayName;
 }
 
+/// Where a consent link stands for a shop customer.
+enum ConsentState {
+  pending,
+  granted,
+  declined,
+  withdrawn,
+  expired;
+
+  static ConsentState? fromWire(String? name) =>
+      values.where((state) => state.name == name).firstOrNull;
+}
+
+/// The consent link sent to a client with no account, as the designer sees it.
+class ClientConsent {
+  const ClientConsent({
+    required this.state,
+    required this.channel,
+    required this.measures,
+    required this.answeredByParent,
+    required this.requestedAt,
+    required this.expiresAt,
+    required this.decidedAt,
+    required this.withdrawnAt,
+  });
+
+  final ConsentState state;
+  final String channel;
+  final List<String> measures;
+  final bool answeredByParent;
+  final DateTime? requestedAt;
+  final DateTime? expiresAt;
+  final DateTime? decidedAt;
+  final DateTime? withdrawnAt;
+}
+
 /// One entry of the book.
 class Client {
   const Client({
@@ -58,6 +93,7 @@ class Client {
     required this.sessionCount,
     required this.orderCount,
     required this.createdAt,
+    this.consent,
   });
 
   final String id;
@@ -69,12 +105,21 @@ class Client {
   /// The entry was made by the client's own share rather than by hand.
   final bool shared;
   final ClientShare? share;
+
+  /// The consent link, once the designer has asked; null when never asked.
+  final ClientConsent? consent;
   final DateTime? measuredAt;
   final int sessionCount;
   final int orderCount;
   final DateTime createdAt;
 
   bool get linked => share?.status == ShareStatus.active;
+
+  /// Asked, not agreed: measuring and sending a copy wait for the answer.
+  bool get awaitsConsent {
+    final state = consent?.state;
+    return state != null && state != ConsentState.granted;
+  }
 }
 
 /// What a designer types for a client.

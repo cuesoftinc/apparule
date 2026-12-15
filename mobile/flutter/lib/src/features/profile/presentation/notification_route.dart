@@ -47,6 +47,8 @@ GoRouteData notificationRoute(
   // A designer's request or stop opens Measurement Sharing (R5).
   NotificationKind.measurementShareRequest ||
   NotificationKind.measurementShareRevoked => const MeasurementSharingRoute(),
+  // A shop customer's answer to a consent link opens that client.
+  NotificationKind.clientConsent => ClientRoute(id: notification.payloadRef),
   // The parent's answer, or an expired link, opens Parent Approval.
   NotificationKind.parentConsentApproved ||
   NotificationKind.parentConsentDeclined ||

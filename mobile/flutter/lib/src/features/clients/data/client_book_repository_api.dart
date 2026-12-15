@@ -130,6 +130,20 @@ class ClientBookRepositoryApi implements ClientBookRepository {
   });
 
   @override
+  Future<void> askConsent(String id, List<String> measures) =>
+      mapApiErrors(() async {
+        await _dio.post<Map<String, dynamic>>(
+          '${_client(id)}/consent',
+          data: <String, Object?>{'measures': measures},
+        );
+      });
+
+  @override
+  Future<void> cancelConsent(String id) => mapApiErrors(() async {
+    await _dio.delete<void>('${_client(id)}/consent');
+  });
+
+  @override
   Future<void> revokeCopies(String id) => mapApiErrors(() async {
     await _dio.delete<void>('${_client(id)}/copy');
   });
@@ -186,6 +200,25 @@ ClientShare? _share(Object? value) {
   );
 }
 
+ClientConsent? _consent(Object? value) {
+  if (value is! Map<String, dynamic>) return null;
+  final state = ConsentState.fromWire(value['state'] as String?);
+  if (state == null) return null;
+  return ClientConsent(
+    state: state,
+    channel: value['channel'] as String? ?? '',
+    measures: <String>[
+      for (final name in value['measures'] as List<dynamic>? ?? <dynamic>[])
+        name.toString(),
+    ],
+    answeredByParent: value['answered_by'] == 'parent',
+    requestedAt: _date(value['requested_at']),
+    expiresAt: _date(value['expires_at']),
+    decidedAt: _date(value['decided_at']),
+    withdrawnAt: _date(value['withdrawn_at']),
+  );
+}
+
 MeasurementTemplate? _template(Object? value) => switch (value) {
   'women' => MeasurementTemplate.women,
   'men' => MeasurementTemplate.men,
@@ -201,6 +234,7 @@ Client clientFromJson(Map<String, dynamic> json) => Client(
   template: _template(json['template']),
   shared: json['origin'] == 'shared',
   share: _share(json['share']),
+  consent: _consent(json['consent']),
   measuredAt: _date(json['measured_at']),
   sessionCount: (json['session_count'] as num?)?.toInt() ?? 0,
   orderCount: (json['order_count'] as num?)?.toInt() ?? 0,

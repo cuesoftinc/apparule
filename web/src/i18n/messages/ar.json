@@ -5657,5 +5657,6 @@
   "webConsentFailed": "تعذّر حفظ إجابتك — حاول مرة أخرى.",
   "webConsentTextChanged": "تغيّر النص أثناء قراءتك. أعد تحميل الصفحة واقرأه مرة أخرى.",
   "webConsentSend": "إرسال الطلب",
-  "webConsentSendFailed": "تعذّر إرسال الطلب — حاول مرة أخرى."
+  "webConsentSendFailed": "تعذّر إرسال الطلب — حاول مرة أخرى.",
+  "webConsentChangeFailed": "تعذّر تغيير الطلب — حاول مرة أخرى."
 }

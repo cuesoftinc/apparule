@@ -2,6 +2,7 @@ package service_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"strings"
@@ -11,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/auth"
+	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
 )
 
@@ -455,7 +457,7 @@ func TestClientConsentTextCancelAndContactChange(t *testing.T) {
 	if r := e.call(t, ada, "PATCH", "/api/v1/designer/clients/"+id, map[string]any{"contact": "new@client.example.com"}); r.Status != 200 {
 		t.Fatalf("change the contact: %d %s", r.Status, r.Raw)
 	}
-	if r := e.answer(t, token, "agree"); r.Status != 410 {
+	if r := e.answer(t, token, "agree"); r.Status != 404 {
 		t.Fatalf("a link to the old contact answered: %d %s", r.Status, r.Raw)
 	}
 	if c := e.consentOf(t, ada, id); c != nil {
@@ -540,5 +542,153 @@ func TestClientConsentAskNeedsAContactAndMeasures(t *testing.T) {
 	}
 	if !strings.Contains(e.mail.sent[0].Text, "Waist") {
 		t.Fatalf("the email lacks the saved measures: %s", e.mail.sent[0].Text)
+	}
+}
+
+// A withdrawal that lands while a measurement is being written must not let the measurement through: the write takes
+// the client's consent lock and reads the answer under it, so a request that waited on the lock sees the new answer.
+func TestClientConsentIsCheckedUnderTheLockThatTheWriteHolds(t *testing.T) {
+	e := srSetup(t)
+	ada := e.cbDesigner(t, "ada")
+	id := e.consentClient(t, ada, "zed@client.example.com")
+	token := e.askConsent(t, ada, id)
+	if r := e.answer(t, token, "agree"); r.Status != 200 {
+		t.Fatalf("agree: %d %s", r.Status, r.Raw)
+	}
+	ctx := context.Background()
+	for name, send := range map[string]func() srReply{
+		"tape": func() srReply { return e.measure(t, ada, id) },
+		"capture": func() srReply {
+			return e.call(t, ada, "POST", "/api/v1/designer/clients/"+id+"/sessions", map[string]any{"input_height_cm": 170})
+		},
+	} {
+		held := make(chan struct{})
+		release := make(chan struct{})
+		done := make(chan error, 1)
+		go func() {
+			done <- e.db.AsSystem(ctx, func(tx pgx.Tx) error {
+				if err := repository.LockClientConsentCustomer(ctx, tx, id); err != nil {
+					return err
+				}
+				close(held)
+				<-release
+				// The customer withdraws while the designer's request waits on the lock.
+				_, err := tx.Exec(ctx, `UPDATE client_consent SET revoked_at = now() WHERE customer_id = $1 AND decision = 'granted'`, id)
+				if err != nil {
+					return err
+				}
+				_, err = tx.Exec(ctx, `DELETE FROM measurement_session WHERE customer_id = $1`, id)
+				return err
+			})
+		}()
+		<-held
+		reply := make(chan srReply, 1)
+		go func() { reply <- send() }()
+		select {
+		case r := <-reply:
+			t.Fatalf("%s did not wait for the consent lock: %d %s", name, r.Status, r.Raw)
+		case <-time.After(400 * time.Millisecond):
+		}
+		close(release)
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+		if r := <-reply; r.Status != 409 || r.errCode(t) != "client_consent_required" {
+			t.Fatalf("%s after the withdrawal: %d %s", name, r.Status, r.Raw)
+		}
+		if n := e.scalar(t, `SELECT count(*) FROM measurement_session WHERE customer_id = $1`, id); n != 0 {
+			t.Fatalf("%s left %d sessions behind", name, n)
+		}
+		// Back to agreed for the next round.
+		e.exec(t, `UPDATE client_consent SET revoked_at = NULL WHERE customer_id = $1 AND decision = 'granted'`, id)
+	}
+}
+
+// A capture result that arrives after the client was asked again, or withdrew, is dropped with its photos.
+func TestClientConsentDropsACaptureResultOnceConsentIsGone(t *testing.T) {
+	e := srSetup(t)
+	ada := e.cbDesigner(t, "ada")
+	id := e.consentClient(t, ada, "zed@client.example.com")
+	token := e.askConsent(t, ada, id)
+	e.answer(t, token, "agree")
+	var session string
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `INSERT INTO measurement_session (workspace_id, customer_id, method, status, template, attempt)
+			SELECT workspace_id, id, 'mediapipe_2d_v2', 'processing', 'women', 1 FROM customer WHERE id = $1 RETURNING id`, id).Scan(&session)
+	})
+	// The customer withdraws: the withdrawal erases sessions, then a new ask is pending, so a straggling result finds none
+	// to write to. Put one back, as the pipeline would have it in flight, to prove the check itself.
+	e.answer(t, token, "withdraw")
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `INSERT INTO measurement_session (workspace_id, customer_id, method, status, template, attempt)
+			SELECT workspace_id, id, 'mediapipe_2d_v2', 'processing', 'women', 1 FROM customer WHERE id = $1 RETURNING id`, id).Scan(&session)
+	})
+	raw, _ := json.Marshal(map[string]any{"session_id": session, "attempt": 1, "status": "measured", "method": "mediapipe_2d_v2",
+		"thresholds_version": "qc-test", "poses": map[string]string{"front": "accepted", "side": "accepted"},
+		"measurements": []map[string]any{{"name": "bust", "value_cm": 91.2, "confidence": 0.74}}, "meta": map[string]any{}})
+	if err := e.s.OnCaptureMeasured(context.Background(), raw); err != nil {
+		t.Fatal(err)
+	}
+	if n := e.scalar(t, `SELECT count(*) FROM measurement_session WHERE id = $1`, session); n != 0 {
+		t.Fatal("a result for a client who withdrew was kept")
+	}
+	if n := e.scalar(t, `SELECT count(*) FROM measurement WHERE session_id = $1`, session); n != 0 {
+		t.Fatal("measurements of a dropped result remain")
+	}
+}
+
+// A link sent to a contact the designer has since replaced shows nothing and answers nothing, withdrawal included; the
+// designer sends a new link to the new contact, which the client can then use.
+func TestClientConsentLinkToAnOldContactShowsNothing(t *testing.T) {
+	e := srSetup(t)
+	ada := e.cbDesigner(t, "ada")
+	id := e.consentClient(t, ada, "old@client.example.com")
+	oldLink := e.askConsent(t, ada, id)
+	if r := e.answer(t, oldLink, "agree"); r.Status != 200 {
+		t.Fatalf("agree: %d %s", r.Status, r.Raw)
+	}
+	if r := e.call(t, ada, "PATCH", "/api/v1/designer/clients/"+id, map[string]any{"contact": "new@client.example.com"}); r.Status != 200 {
+		t.Fatalf("change the contact: %d %s", r.Status, r.Raw)
+	}
+	r := e.call(t, nil, "POST", "/api/v1/client-consent/open", map[string]any{"token": oldLink})
+	if r.Status != 404 || strings.Contains(string(r.Raw), "Zed") || strings.Contains(string(r.Raw), "ada") {
+		t.Fatalf("the old link shows the client: %d %s", r.Status, r.Raw)
+	}
+	if r := e.answer(t, oldLink, "withdraw"); r.Status != 404 {
+		t.Fatalf("the old link withdrew: %d %s", r.Status, r.Raw)
+	}
+	if c := e.consentOf(t, ada, id); c["state"] != "granted" {
+		t.Fatalf("the old contact changed the answer: %v", c)
+	}
+	// The agreement was for the old contact; a new link goes to the new one.
+	e.clock.advance(3 * time.Minute)
+	newLink := e.askConsent(t, ada, id)
+	if r := e.call(t, nil, "POST", "/api/v1/client-consent/open", map[string]any{"token": newLink}); r.Status != 200 || r.json(t)["client_name"] != "Zed Client" {
+		t.Fatalf("the new link: %d %s", r.Status, r.Raw)
+	}
+}
+
+// Deleting the entry and making it again does not reset the gap, the cooling-off or the daily count.
+func TestClientConsentRecordOutlivesTheEntry(t *testing.T) {
+	e := srSetup(t)
+	ada := e.cbDesigner(t, "ada")
+	id := e.consentClient(t, ada, "zed@client.example.com")
+	link := e.askConsent(t, ada, id)
+	if r := e.answer(t, link, "decline"); r.Status != 200 {
+		t.Fatalf("decline: %d %s", r.Status, r.Raw)
+	}
+	if r := e.call(t, ada, "DELETE", "/api/v1/designer/clients/"+id, nil); r.Status != 204 {
+		t.Fatalf("delete: %d %s", r.Status, r.Raw)
+	}
+	if n := e.scalar(t, `SELECT count(*) FROM client_consent WHERE customer_id IS NULL AND decision = 'declined'`); n != 1 {
+		t.Fatalf("the decline did not outlive the entry: %d", n)
+	}
+	if r := e.call(t, nil, "POST", "/api/v1/client-consent/open", map[string]any{"token": link}); r.Status != 404 {
+		t.Fatalf("a link of a deleted entry opened: %d %s", r.Status, r.Raw)
+	}
+	again := e.consentClient(t, ada, "ZED@client.example.com")
+	e.clock.advance(3 * time.Minute)
+	if r := e.call(t, ada, "POST", "/api/v1/designer/clients/"+again+"/consent", map[string]any{"measures": []string{"bust"}}); r.Status != 409 || r.errCode(t) != "consent_cooling_off" {
+		t.Fatalf("a re-created entry reset the cooling-off: %d %s", r.Status, r.Raw)
 	}
 }

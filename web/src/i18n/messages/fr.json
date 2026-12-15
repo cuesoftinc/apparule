@@ -5657,5 +5657,6 @@
   "webConsentFailed": "Impossible d’enregistrer votre réponse — réessayez.",
   "webConsentTextChanged": "Le texte a changé pendant votre lecture. Rechargez la page et relisez-le.",
   "webConsentSend": "Envoyer la demande",
-  "webConsentSendFailed": "Impossible d’envoyer la demande — réessayez."
+  "webConsentSendFailed": "Impossible d’envoyer la demande — réessayez.",
+  "webConsentChangeFailed": "Impossible de modifier la demande — réessayez."
 }

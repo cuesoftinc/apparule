@@ -5657,5 +5657,6 @@
   "webConsentFailed": "Não foi possível guardar a tua resposta — tenta novamente.",
   "webConsentTextChanged": "O texto mudou enquanto lias. Recarrega a página e lê de novo.",
   "webConsentSend": "Enviar o pedido",
-  "webConsentSendFailed": "Não foi possível enviar o pedido — tenta novamente."
+  "webConsentSendFailed": "Não foi possível enviar o pedido — tenta novamente.",
+  "webConsentChangeFailed": "Não foi possível alterar o pedido — tente novamente."
 }

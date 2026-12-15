@@ -181,6 +181,17 @@ func (s *Services) requireClientConsent(ctx context.Context, tx pgx.Tx, customer
 	return false, e
 }
 
+// holdClientConsent takes the client's consent lock, the one an answer and a withdrawal take, and refuses unless the client
+// may be measured. The caller keeps the lock to the end of its transaction, so a withdrawal cannot land between this check
+// and the write it guards. A client who was never asked, and the caller's own vault, pass.
+func (s *Services) holdClientConsent(ctx context.Context, tx pgx.Tx, customerID string) error {
+	if err := repository.LockClientConsentCustomer(ctx, tx, customerID); err != nil {
+		return err
+	}
+	_, err := s.requireClientConsent(ctx, tx, customerID)
+	return err
+}
+
 func cleanMeasures(in []string) ([]string, error) {
 	seen := map[string]bool{}
 	out := []string{}
@@ -334,19 +345,23 @@ func (s *Services) AskClientConsent(ctx context.Context, p *Principal, clientID 
 // checkConsentLimits refuses an ask to a client who already agreed or who declined or withdrew within a week, one that
 // comes too soon after the last, and one past a designer's day count or an address's.
 func (s *Services) checkConsentLimits(ctx context.Context, tx pgx.Tx, p *Principal, clientID, hash string, now time.Time) error {
-	state, err := s.clientConsentState(ctx, tx, clientID)
-	if err != nil {
+	// An agreement given to an earlier contact does not stand in for the new one: the designer sends a new link there.
+	var latest map[string]*repository.ClientConsentRow
+	if err := repository.Bypass(ctx, tx, func() (err error) {
+		latest, err = repository.LatestClientConsents(ctx, tx, []string{clientID})
+		return err
+	}); err != nil {
 		return err
 	}
-	if state == "granted" {
+	if r := latest[clientID]; r != nil && consentRowState(r, now) == "granted" && r.RecipientHash == hash {
 		return conflict("consent_already_granted", "This client already agreed")
 	}
 	var ended, last *time.Time
 	if err := repository.Bypass(ctx, tx, func() (err error) {
-		if ended, err = repository.LastClientConsentEndAt(ctx, tx, clientID); err != nil {
+		if ended, err = repository.LastClientConsentEndAt(ctx, tx, clientID, p.AccountID, hash); err != nil {
 			return err
 		}
-		last, err = repository.LastClientConsentAt(ctx, tx, clientID)
+		last, err = repository.LastClientConsentAt(ctx, tx, clientID, p.AccountID, hash)
 		return err
 	}); err != nil {
 		return err
@@ -455,6 +470,12 @@ func (s *Services) lockClientConsentLink(ctx context.Context, tx pgx.Tx, token s
 		return nil, err
 	}
 	if !row.ExpiresAt.Equal(expires) || row.SentAt == nil {
+		return nil, ErrNotFound
+	}
+	// A link sent to a contact the designer has since replaced shows nothing of the client and answers nothing, an
+	// agreement's withdrawal included: whoever holds the old address or number may not be the client any more, and
+	// withdrawing is the designer's step to take on the new contact (a new link there, which the client can withdraw).
+	if _, to, err := copyRecipient(row.ClientContact, row.Channel); err != nil || s.consentHash(to) != row.RecipientHash {
 		return nil, ErrNotFound
 	}
 	return row, nil

@@ -30,6 +30,10 @@ enum NotificationKind {
   measurementShareRequest('measurement_share_request'),
   measurementShareRevoked('measurement_share_revoked'),
 
+  /// A shop customer answered the consent link a designer sent: the row opens
+  /// that client.
+  clientConsent('client_consent'),
+
   /// What staff decided on a report the person filed (Report Sent's "let
   /// you know what we decide").
   reportUpdate('report_update'),
@@ -74,6 +78,7 @@ enum NotificationKind {
     NotificationKind.parentConsentExpired ||
     NotificationKind.measurementShareRequest ||
     NotificationKind.measurementShareRevoked ||
+    NotificationKind.clientConsent ||
     NotificationKind.reportUpdate ||
     NotificationKind.wholesaleOrder ||
     NotificationKind.wholesaleOrderDecision ||
