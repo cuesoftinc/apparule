@@ -41,6 +41,14 @@ tests/             pytest suite (real ffmpeg for the ladder tests)
 `make verify-media` tests and lints it; `make check-video-pipeline` posts a real
 clip through the running stack and plays the ladder.
 
+## Live frames
+
+`live/frames.py` is the sampler one live channel runs while it airs (`LIVE_FRAME_SECONDS`, 10): a still from the output (`live/grab.py`, ffmpeg) goes to
+`api/moderation` as a `live_frame` (`live/gate.py`, `MODERATION_URL`, an ID token on Cloud Run). A frame the gate refuses stops the channel, then publishes
+`live.state: cut` (`unsafe_frame`, with the decision id); a gate that gives no verdict for `LIVE_GATE_SILENCE_SECONDS` (60) while frames wait cuts it as
+`moderation_unreachable`. The last three scored frames stay under `live/<stream>/frames/` for the staff queue. The live channel worker that starts a sampler
+per stream is not built yet.
+
 ## Re-encoding existing Reels
 
 `backfill.py` moves Reels made before the r2 ladder onto it, from each Reel's own source clip, writing the new files

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -212,6 +213,13 @@ func ModerationQueue(ctx context.Context, tx pgx.Tx, kind string, offset, limit 
 		rep.Preview = &model.QueuePreview{Text: rep.SubjectPreview.Text, AuthorUsername: rep.SubjectPreview.AuthorUsername, ConversationKind: convKind}
 		if len(held) > 0 {
 			_ = json.Unmarshal(held, &rep.Preview.Messages)
+		}
+		if rep.SubjectKind == "live" {
+			for _, k := range heldKeys {
+				if strings.HasSuffix(k, ".jpg") {
+					rep.Preview.FrameKeys = append(rep.Preview.FrameKeys, k)
+				}
+			}
 		}
 		return &rep, nil
 	})

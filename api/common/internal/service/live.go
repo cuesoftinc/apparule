@@ -1120,6 +1120,13 @@ func (s *Services) cutLive(ctx context.Context, tx pgx.Tx, row *repository.LiveR
 	if err != nil {
 		return nil, err
 	}
+	if !askMedia && (reason == "unsafe_frame" || reason == "moderation_unreachable") {
+		// api/media cut it on what the gate saw (or could not see): staff review it with the last frames.
+		if err := repository.LiveInsertCutReport(ctx, tx, row.ID, row.HostAccountID,
+			"Live: "+row.Title+" was cut on a frame check ("+reason+")", row.Host.Username); err != nil {
+			return nil, err
+		}
+	}
 	if err := s.endHostStreams(ctx, tx, row.HostAccountID); err != nil {
 		return nil, err
 	}
@@ -1328,6 +1335,9 @@ func (s *Services) OnLiveState(ctx context.Context, raw json.RawMessage) error {
 	switch {
 	case cut:
 		s.afterCut(ctx, row, drop)
+		if m.Reason == "unsafe_frame" || m.Reason == "moderation_unreachable" {
+			s.holdCutFrames(ctx, row.ID)
+		}
 	case ended:
 		row.Status = "ended"
 		s.afterEnd(ctx, row)

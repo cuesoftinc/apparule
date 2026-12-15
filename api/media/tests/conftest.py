@@ -27,6 +27,10 @@ class MemoryStore:
         self.objects[key] = data
         self.types[key] = content_type
 
+    async def delete(self, key: str) -> None:
+        self.objects.pop(key, None)
+        self.types.pop(key, None)
+
 
 @pytest.fixture(scope="session")
 def contract() -> Contract:

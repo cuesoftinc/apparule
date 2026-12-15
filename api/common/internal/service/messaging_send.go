@@ -342,6 +342,10 @@ func (s *Services) sendTx(ctx context.Context, tx pgx.Tx, p *Principal, c *repos
 			return nil, errMessagingUnavailable()
 		}
 		strangerDirect = !followsMe[o.AccountID]
+		if strangerDirect {
+			// Counted before any check that can refuse the send: a throttled attempt is still an attempt.
+			s.noteStrangers(tx, o.AccountID)
+		}
 		if err := s.reopen(ctx, tx, p, c); err != nil {
 			return nil, err
 		}
@@ -398,6 +402,7 @@ func (s *Services) sendTx(ctx context.Context, tx pgx.Tx, p *Principal, c *repos
 				continue
 			}
 			strangerDirect = true
+			s.noteStrangers(tx, o.AccountID)
 			if n, err := repository.SentSince(ctx, tx, c.ID, p.AccountID, o.RequestSince()); err != nil {
 				return nil, err
 			} else if n >= 1 {

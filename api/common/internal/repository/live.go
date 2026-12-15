@@ -559,3 +559,23 @@ func LiveOpenOfHost(ctx context.Context, tx pgx.Tx, hostAccountID string) ([]str
 	return ids(ctx, tx, `SELECT l.id::text FROM live_stream l LEFT JOIN designer_profile d ON d.id = l.host_id
 		WHERE coalesce(d.account_id, l.organiser_id) = $1 AND l.status IN ('scheduled', 'preparing', 'live') ORDER BY l.created_at`, hostAccountID)
 }
+
+// OpenSystemReport is the newest open report with no reporter on a subject, or "".
+func OpenSystemReport(ctx context.Context, tx pgx.Tx, kind, subjectID string) (string, error) {
+	var id string
+	err := tx.QueryRow(ctx, `SELECT id::text FROM report WHERE source = 'system' AND status = 'open' AND subject_kind = $1 AND subject_id = $2
+		ORDER BY created_at DESC LIMIT 1`, kind, subjectID).Scan(&id)
+	if translate(err) == ErrNotFound {
+		return "", nil
+	}
+	return id, err
+}
+
+// LiveInsertCutReport files the staff-review report of a stream api/media cut on a frame check: no reporter,
+// the stream as subject and its host as the account it belongs to.
+func LiveInsertCutReport(ctx context.Context, tx pgx.Tx, streamID, hostAccountID, text, hostUsername string) error {
+	_, err := tx.Exec(ctx, `INSERT INTO report (reporter_id, subject_kind, subject_id, subject_preview, reason, detail, source, due_at, subject_account_id)
+		VALUES (NULL, 'live', $1, $2, 'other', $3, 'system', now() + interval '24 hours', $4)`,
+		streamID, mustJSON(storedPreview{Text: text, AuthorUsername: &hostUsername}), text, hostAccountID)
+	return err
+}
