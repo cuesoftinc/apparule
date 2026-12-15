@@ -94,7 +94,15 @@ func (g *Gateway) stillWatched(ctx context.Context, id string) bool {
 
 // ask is one window, bounded to the window and a small margin: an answer that never comes must not hold the stream past
 // that, the way a 10-minute client timeout would.
-func (g *Gateway) ask(ctx context.Context, id, manifest string) (SampleResult, error) {
+func (g *Gateway) ask(ctx context.Context, id, manifest string) (res SampleResult, err error) {
+	// A sampler that panics is a window that judged nothing: the failure counts toward the silence cut, it never takes
+	// the process (and every other stream's sampling) down or passes as a clean window.
+	defer func() {
+		if r := recover(); r != nil {
+			slog.ErrorContext(ctx, "live sampler panicked", "step", "live_sample", "stream", id, "panic", fmt.Sprint(r))
+			res, err = SampleResult{}, fmt.Errorf("sampler panicked: %v", r)
+		}
+	}()
 	if g.cfg.ManifestSigner != nil {
 		manifest = g.cfg.ManifestSigner(manifest, g.cfg.SampleWindow+g.cfg.SampleMargin+time.Minute)
 	}
@@ -197,6 +205,9 @@ func (g *Gateway) saveSilence(ctx context.Context, id string, since time.Time) {
 // as long as the windows take. Windows are longer than the minute between requests, so one starts before the last ended
 // and no stream goes unwatched. What counts toward the silence cut is kept in storage between requests.
 func (g *Gateway) Sweep(ctx context.Context) (SweepResult, error) {
+	if g.cfg.Sampler == nil {
+		return SweepResult{}, nil // nothing to sample with: a provider without a media service samples nothing
+	}
 	pollErr := g.Poll(ctx)
 	var wg sync.WaitGroup
 	var mu sync.Mutex
@@ -214,8 +225,17 @@ func (g *Gateway) Sweep(ctx context.Context) (SweepResult, error) {
 		go func() {
 			defer wg.Done()
 			failing := g.loadSilence(ctx, id)
+			defer func() {
+				// Whatever else goes wrong in a stream's pass, the pass judged nothing: silence keeps accruing.
+				if r := recover(); r != nil {
+					slog.ErrorContext(ctx, "live sweep pass panicked", "step", "live_sample", "stream", id, "panic", fmt.Sprint(r))
+					if failing.IsZero() {
+						failing = g.cfg.Now()
+					}
+				}
+				g.saveSilence(ctx, id, failing)
+			}()
 			g.sampleStep(ctx, id, &failing)
-			g.saveSilence(ctx, id, failing)
 			mu.Lock()
 			n++
 			mu.Unlock()

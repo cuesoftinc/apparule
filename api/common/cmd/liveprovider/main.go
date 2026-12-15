@@ -121,7 +121,9 @@ func run() error {
 		}
 		gw := liveprovider.NewGateway(gcfg, be, store, liveprovider.KafkaEmitter{Producer: producer})
 		guard := handler.InternalGuard(handler.NewGoogleVerifier(), strings.TrimRight(os.Getenv("INTERNAL_AUDIENCE"), "/"), strings.Split(os.Getenv("INTERNAL_INVOKERS"), ","))
-		mux.Handle("POST /internal/live/sweep", guard(sweepHandler(gw)))
+		if gcfg.Sampler != nil { // with no media service there is nothing to sweep
+			mux.Handle("POST /internal/live/sweep", guard(sweepHandler(gw)))
+		}
 		handle = func(ctx context.Context, data json.RawMessage) error {
 			return gw.OnRequest(ctx, kafka.RequestID(ctx), data)
 		}

@@ -443,3 +443,39 @@ func TestASweepSamplesEachConnectedStreamAndKeepsSilenceBetweenCalls(t *testing.
 		t.Fatalf("a cut stream was sampled again: %+v", res)
 	}
 }
+
+func TestASweepWithNoSamplerDoesNothing(t *testing.T) {
+	g, out, _ := samplingGateway(t, NewFake(), nil)
+	ask(t, g, Request{StreamID: streamID, Action: "create"})
+	res, err := g.Sweep(context.Background())
+	if err != nil || res.Sampled != 0 || strings.Contains(strings.Join(out.states(), ","), "cut") {
+		t.Fatalf("%+v %v %v", res, err, out.states())
+	}
+}
+
+// A sampler that panics does not take the process down, and what it did not judge counts toward the silence cut.
+func TestASamplerThatPanicsIsAFailedWindowAndTheStreamIsCutInTime(t *testing.T) {
+	be := NewFake()
+	g, out, elapsed := samplingGateway(t, be, nil)
+	g.cfg.SweepOnly = true
+	g.cfg.Sampler = &scriptedSampler{answers: []func(context.Context) (SampleResult, error){
+		func(context.Context) (SampleResult, error) { panic("decoder blew up") },
+	}}
+	ask(t, g, Request{StreamID: streamID, Action: "create"})
+	be.Channels["fake-1"].Live = true
+	_ = g.Connected(context.Background(), "fake-1")
+	if res, err := g.Sweep(context.Background()); err != nil || res.Sampled != 1 {
+		t.Fatalf("first sweep %+v %v", res, err)
+	}
+	if strings.Contains(strings.Join(out.states(), ","), "cut") {
+		t.Fatal("one failed window cut the stream")
+	}
+	if p := g.loadSilence(context.Background(), streamID); p.IsZero() {
+		t.Fatal("the failed window was not recorded as silence")
+	}
+	elapsed.Add(int64(75 * time.Second))
+	_, _ = g.Sweep(context.Background())
+	if !strings.Contains(strings.Join(out.states(), ","), "cut") || !be.Channels["fake-1"].Closed {
+		t.Fatalf("a sampler that keeps panicking never cut the stream: %v", out.states())
+	}
+}
