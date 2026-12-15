@@ -548,7 +548,7 @@ the emailed-code screen with a fixed code.
   nothing more, enforced by the API: becoming a designer, adding payout details
   (Paystack or Stripe Connect), selling tickets at a price and paying for
   anything (orders, paid tickets, promotions by card or In-App Purchase,
-  wholesale orders) answer `403 forbidden` with `details.reason` `review_signup`.
+  wholesale orders) answer `403 forbidden` with `details.reason` `review_signup`; paying is the one refusal staging opens, when the API runs as staging on a Paystack test key (`reviewMoneyTestAllowed`, the same gate as the review designer's test payout details), so the commission journey can be proven there.
   Free tickets, RSVPs and everything a shopper does without money work.
 - Deleting the account is the ordinary in-app deletion, with its 30-day grace:
   signing in again at the address inside the grace cancels the deletion, as for

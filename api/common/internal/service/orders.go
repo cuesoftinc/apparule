@@ -1123,8 +1123,8 @@ func (s *Services) SubmitPayoutAccount(ctx context.Context, p *Principal, bankCo
 		return nil, err
 	}
 	// The store review account is never paid (flows/auth.md "Store review sign-in"), except on staging with a Paystack
-	// test key (reviewPayoutsAllowed), where no real money moves.
-	if p.ReviewAccount && !reviewPayoutsAllowed(logging.Env(), s.Config.Paystack.SecretKey) {
+	// test key (reviewMoneyTestAllowed), where no real money moves.
+	if p.ReviewAccount && !reviewMoneyTestAllowed(logging.Env(), s.Config.Paystack.SecretKey) {
 		return nil, forbidden("payouts_unavailable", "Payout details can't be added to this account.")
 	}
 	if err := s.refuseReviewSignUp(p, reviewSignUpPayout); err != nil {
