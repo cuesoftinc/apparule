@@ -482,7 +482,7 @@ screen with a fixed code.
   `payouts_unavailable`, and `GET /me` says `designer.payouts_available: false`,
   so the phone and the web offer it no payout setup anywhere and the form, if
   opened by its address, says only "Payout details can't be added to this
-  account." with nothing to fill, retry or save ([pages.md B8](../pages.md));
+  account." with nothing to fill, retry or save ([pages.md B8](../pages.md)); the one exception is staging run on a Paystack test key (`sk_test_`), where the account may hold test payout details so the commission journey can be proven (migration 0138, `reviewPayoutsAllowed`); production never opens it, and a payout row for the account stays refused everywhere;
   its looks take no requests, as for any designer without verified payouts. The
   fixed code never creates an account: with no account at the address, or one
   the seed did not mark, it is a wrong guess.
