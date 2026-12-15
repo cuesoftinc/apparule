@@ -1,7 +1,7 @@
 // Sign-in finishes on the host that owns the provider callback (the API's
 // GOOGLE_REDIRECT_URI and APPLE_REDIRECT_URI). The state a sign-in saves
 // before it leaves for Google or Apple belongs to one host, so one started on
-// staging.apparule.com and returned to apparule.cuesoft.io ends in "Sign-in was
+// staging.apparule.com and returned to the other host ends in "Sign-in was
 // interrupted". A visitor who opens /signin on any other host of the app is
 // moved, by a full-page redirect, to the callback host's /signin, with the
 // return path and any message kept, before a sign-in can start.
