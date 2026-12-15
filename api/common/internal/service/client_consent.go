@@ -106,6 +106,8 @@ func errConsentUnavailable() error {
 // unanswered one is pending until its link runs out, and a replaced or cancelled one is expired.
 func consentRowState(r *repository.ClientConsentRow, now time.Time) string {
 	switch {
+	case r.SupersededAt != nil && r.Decision != nil && *r.Decision == repository.ConsentGranted:
+		return "replaced"
 	case r.RevokedAt != nil:
 		return "withdrawn"
 	case r.Decision != nil && *r.Decision == repository.ConsentGranted:
@@ -138,7 +140,7 @@ func (s *Services) contactCurrent(r *repository.ClientConsentRow) bool {
 // contact that has since been replaced reads expired, so asking again is offered and measuring waits for it.
 func (s *Services) consentState(r *repository.ClientConsentRow, now time.Time) string {
 	state := consentRowState(r, now)
-	if state == "granted" && !s.contactCurrent(r) {
+	if state == "replaced" || state == "granted" && !s.contactCurrent(r) {
 		return "expired"
 	}
 	return state
@@ -208,6 +210,16 @@ func (s *Services) holdClientConsent(ctx context.Context, tx pgx.Tx, customerID 
 	}
 	_, err := s.requireClientConsent(ctx, tx, customerID)
 	return err
+}
+
+// holdClientSession is holdClientConsent for a write or a read-out of one session: the caller's own vault passes, a shop
+// client's session needs the client's current agreement when they were asked. Every service path that changes, sends or
+// exports a client's sessions calls it inside the transaction that does the work (TestClientDataRoutesAreGatedByConsent).
+func (s *Services) holdClientSession(ctx context.Context, tx pgx.Tx, p *Principal, customerID string) error {
+	if customerID == p.SelfCustomerID {
+		return nil
+	}
+	return s.holdClientConsent(ctx, tx, customerID)
 }
 
 func cleanMeasures(in []string) ([]string, error) {
@@ -376,10 +388,10 @@ func (s *Services) checkConsentLimits(ctx context.Context, tx pgx.Tx, p *Princip
 	}
 	var ended, last *time.Time
 	if err := repository.Bypass(ctx, tx, func() (err error) {
-		if ended, err = repository.LastClientConsentEndAt(ctx, tx, clientID, p.WorkspaceID, hash); err != nil {
+		if ended, err = repository.LastClientConsentEndAt(ctx, tx, clientID, p.AccountID, p.WorkspaceID, hash); err != nil {
 			return err
 		}
-		last, err = repository.LastClientConsentAt(ctx, tx, clientID, p.WorkspaceID, hash)
+		last, err = repository.LastClientConsentAt(ctx, tx, clientID, p.AccountID, p.WorkspaceID, hash)
 		return err
 	}); err != nil {
 		return err
@@ -498,8 +510,8 @@ func (s *Services) lockClientConsentLink(ctx context.Context, tx pgx.Tx, token s
 // else, and any other state reads expired.
 func (s *Services) clientConsentView(r *repository.ClientConsentRow, now time.Time) *ClientConsentView {
 	state := consentRowState(r, now)
-	if !s.contactCurrent(r) {
-		if state != "granted" && state != "withdrawn" {
+	if state == "replaced" || !s.contactCurrent(r) {
+		if state != "granted" && state != "withdrawn" && state != "replaced" {
 			state = "expired"
 		}
 		return &ClientConsentView{State: state, Measures: []string{}, Purposes: []string{}, TextVersion: ClientConsentTextVersion, ExpiresAt: r.ExpiresAt, DecidedAt: r.DecidedAt}
@@ -556,6 +568,17 @@ func (s *Services) DecideClientConsent(ctx context.Context, in ClientConsentDeci
 		if in.Decision != "withdraw" && !s.contactCurrent(row) {
 			return ErrNotFound
 		}
+		if in.Decision == "withdraw" && state == "replaced" {
+			// A later agreement replaced this one, so it no longer stands and nothing is deleted for it; the withdrawal is
+			// recorded on it and the page says so.
+			if row.RevokedAt == nil {
+				if err := repository.RevokeClientConsent(ctx, tx, row.ID, now); err != nil {
+					return err
+				}
+			}
+			out = s.clientConsentView(row, now)
+			return nil
+		}
 		if in.Decision == "withdraw" {
 			if state != "granted" {
 				e := conflict("consent_not_granted", "Only an agreement given from this link can be withdrawn")
@@ -578,7 +601,7 @@ func (s *Services) DecideClientConsent(ctx context.Context, in ClientConsentDeci
 			e := conflict("consent_already_decided", "This link has already been used")
 			e.Details = map[string]any{"state": state}
 			return e
-		case "expired":
+		case "expired", "replaced":
 			return newErr(http.StatusGone, "consent_link_expired", "This link is no longer active. Ask for a new one")
 		}
 		if in.TextVersion != ClientConsentTextVersion {
@@ -593,6 +616,11 @@ func (s *Services) DecideClientConsent(ctx context.Context, in ClientConsentDeci
 		}
 		if err := repository.DecideClientConsent(ctx, tx, row.ID, decision, in.TextVersion, in.AgeBand, in.AnsweredBy, now); err != nil {
 			return err
+		}
+		if decision == repository.ConsentGranted {
+			if err := repository.SupersedeClientConsents(ctx, tx, row.CustomerID, row.ID, now); err != nil {
+				return err
+			}
 		}
 		row.Decision, row.DecidedAt, row.TextVersion, row.AgeBand, row.AnsweredBy = &decision, &now, &in.TextVersion, &in.AgeBand, &in.AnsweredBy
 		if decision == repository.ConsentDeclined {

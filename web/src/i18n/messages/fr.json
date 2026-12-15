@@ -5661,5 +5661,7 @@
   "webConsentChangeFailed": "Impossible de modifier la demande — réessayez.",
   "webConsentGrantedBare": "La boutique peut conserver et utiliser les mesures que vous avez acceptées. Vous pouvez retirer votre consentement ici à tout moment ; tout ce qui est conservé à votre sujet est alors supprimé.",
   "webConsentWithdrawnBare": "La boutique a supprimé toutes les mesures, photos et copies conservées à votre sujet et en a été informée.",
-  "webConsentExpiredBare": "Demandez à la boutique de vous en envoyer un nouveau."
+  "webConsentExpiredBare": "Demandez à la boutique de vous en envoyer un nouveau.",
+  "webConsentReplacedTitle": "Cet accord a déjà été remplacé",
+  "webConsentReplacedLine": "Un accord plus récent est en vigueur, donc ce lien n’a rien supprimé. Demandez à la boutique si vous voulez retirer celui-là."
 }

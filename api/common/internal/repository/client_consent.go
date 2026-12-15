@@ -35,6 +35,8 @@ type ClientConsentRow struct {
 	AgeBand     *string
 	AnsweredBy  *string
 	RevokedAt   *time.Time
+	// SupersededAt is set on an agreement a later one replaced.
+	SupersededAt *time.Time
 	// The client's entry and the designer, for the page.
 	ClientName    string
 	ClientContact string
@@ -43,7 +45,7 @@ type ClientConsentRow struct {
 }
 
 const clientConsentCols = `k.id, k.customer_id, k.designer_account_id, k.channel, k.recipient_hash, k.measures, k.created_at, k.expires_at, k.sent_at, k.opened_at,
-	k.decision, k.decided_at, k.text_version, k.age_band, k.answered_by, k.revoked_at,
+	k.decision, k.decided_at, k.text_version, k.age_band, k.answered_by, k.revoked_at, k.superseded_at,
 	c.display_name, c.contact, d.username, coalesce(nullif(p.display_name, ''), nullif(d.display_name, ''), d.username)`
 
 const clientConsentFrom = ` FROM client_consent k JOIN customer c ON c.id = k.customer_id JOIN account d ON d.id = k.designer_account_id
@@ -52,7 +54,7 @@ const clientConsentFrom = ` FROM client_consent k JOIN customer c ON c.id = k.cu
 func scanClientConsent(r pgx.Row) (*ClientConsentRow, error) {
 	var c ClientConsentRow
 	err := r.Scan(&c.ID, &c.CustomerID, &c.DesignerID, &c.Channel, &c.RecipientHash, &c.Measures, &c.CreatedAt, &c.ExpiresAt, &c.SentAt, &c.OpenedAt,
-		&c.Decision, &c.DecidedAt, &c.TextVersion, &c.AgeBand, &c.AnsweredBy, &c.RevokedAt, &c.ClientName, &c.ClientContact, &c.DesignerUser, &c.DesignerName)
+		&c.Decision, &c.DecidedAt, &c.TextVersion, &c.AgeBand, &c.AnsweredBy, &c.RevokedAt, &c.SupersededAt, &c.ClientName, &c.ClientContact, &c.DesignerUser, &c.DesignerName)
 	if err != nil {
 		return nil, translate(err)
 	}
@@ -132,6 +134,13 @@ func DecideClientConsent(ctx context.Context, tx pgx.Tx, id, decision, textVersi
 	return err
 }
 
+// SupersedeClientConsents marks every earlier agreement of the client entry as replaced by the agreement just given.
+func SupersedeClientConsents(ctx context.Context, tx pgx.Tx, customerID, keepID string, at time.Time) error {
+	_, err := tx.Exec(ctx, `UPDATE client_consent SET superseded_at = $3 WHERE customer_id = $1 AND id <> $2 AND decision = 'granted' AND superseded_at IS NULL`,
+		customerID, keepID, at)
+	return err
+}
+
 // RevokeClientConsent records that a granted answer was withdrawn.
 func RevokeClientConsent(ctx context.Context, tx pgx.Tx, id string, at time.Time) error {
 	_, err := tx.Exec(ctx, `UPDATE client_consent SET revoked_at = $2 WHERE id = $1 AND decision = 'granted' AND revoked_at IS NULL`, id, at)
@@ -171,20 +180,20 @@ func LatestClientConsents(ctx context.Context, tx pgx.Tx, customerIDs []string) 
 
 // LastClientConsentAt is when the newest ask for a client entry was made, nil when none was.
 // It reads the entry's asks and the workspace's asks to the same recipient, which outlive a deleted entry.
-func LastClientConsentAt(ctx context.Context, tx pgx.Tx, customerID, workspaceID, recipientHash string) (*time.Time, error) {
+func LastClientConsentAt(ctx context.Context, tx pgx.Tx, customerID, designerID, workspaceID, recipientHash string) (*time.Time, error) {
 	var at *time.Time
-	err := tx.QueryRow(ctx, `SELECT max(created_at) FROM client_consent WHERE customer_id = $1 OR (workspace_id = $2 AND recipient_hash = $3)`,
-		customerID, workspaceID, recipientHash).Scan(&at)
+	err := tx.QueryRow(ctx, `SELECT max(created_at) FROM client_consent WHERE customer_id = $1 OR (recipient_hash = $4 AND (designer_account_id = $2 OR workspace_id = $3))`,
+		customerID, designerID, workspaceID, recipientHash).Scan(&at)
 	return at, err
 }
 
 // LastClientConsentEndAt is when the customer last declined or withdrew, nil when never.
 // Like LastClientConsentAt it also reads the workspace's asks to the same recipient.
-func LastClientConsentEndAt(ctx context.Context, tx pgx.Tx, customerID, workspaceID, recipientHash string) (*time.Time, error) {
+func LastClientConsentEndAt(ctx context.Context, tx pgx.Tx, customerID, designerID, workspaceID, recipientHash string) (*time.Time, error) {
 	var at *time.Time
 	err := tx.QueryRow(ctx, `SELECT max(CASE WHEN decision = 'declined' THEN decided_at ELSE revoked_at END) FROM client_consent
-		WHERE (customer_id = $1 OR (workspace_id = $2 AND recipient_hash = $3)) AND (decision = 'declined' OR revoked_at IS NOT NULL)`,
-		customerID, workspaceID, recipientHash).Scan(&at)
+		WHERE (customer_id = $1 OR (recipient_hash = $4 AND (designer_account_id = $2 OR workspace_id = $3))) AND (decision = 'declined' OR revoked_at IS NOT NULL)`,
+		customerID, designerID, workspaceID, recipientHash).Scan(&at)
 	return at, err
 }
 

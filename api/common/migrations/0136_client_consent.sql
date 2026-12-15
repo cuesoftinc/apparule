@@ -33,9 +33,13 @@ CREATE TABLE client_consent (
   age_band             text CHECK (age_band IN ('18_plus', '13_17', 'under_13')),
   answered_by          text CHECK (answered_by IN ('self', 'parent')),
   revoked_at           timestamptz,
+  -- Set on a granted answer once a later agreement for the same entry was given: it is kept for history, no longer
+  -- stands, and a withdrawal from its link deletes nothing.
+  superseded_at        timestamptz,
   CHECK (expires_at > created_at),
   CHECK ((decision IS NULL) = (decided_at IS NULL)),
   CHECK (revoked_at IS NULL OR decision = 'granted'),
+  CHECK (superseded_at IS NULL OR decision = 'granted'),
   CHECK (decision NOT IN ('granted', 'declined') OR (text_version IS NOT NULL AND age_band IS NOT NULL AND answered_by IS NOT NULL)),
   CHECK (decision IS DISTINCT FROM 'granted' OR age_band <> 'under_13'),
   CHECK (age_band IS DISTINCT FROM '13_17' OR answered_by = 'parent')
@@ -43,6 +47,7 @@ CREATE TABLE client_consent (
 CREATE INDEX client_consent_customer ON client_consent (customer_id, created_at DESC);
 CREATE INDEX client_consent_designer ON client_consent (designer_account_id, created_at DESC);
 CREATE INDEX client_consent_recipient ON client_consent (recipient_hash, created_at DESC);
+CREATE INDEX client_consent_designer_recipient ON client_consent (designer_account_id, recipient_hash, created_at DESC);
 CREATE INDEX client_consent_workspace_recipient ON client_consent (workspace_id, recipient_hash, created_at DESC);
 
 ALTER TABLE client_consent ENABLE ROW LEVEL SECURITY;

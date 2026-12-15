@@ -687,7 +687,8 @@ func TestClientConsentSupersededAgreementNeedsANewLink(t *testing.T) {
 	e := srSetup(t)
 	ada := e.cbDesigner(t, "ada")
 	id := e.consentClient(t, ada, "old@client.example.com")
-	e.answer(t, e.askConsent(t, ada, id), "agree")
+	oldLink := e.askConsent(t, ada, id)
+	e.answer(t, oldLink, "agree")
 	e.call(t, ada, "PATCH", "/api/v1/designer/clients/"+id, map[string]any{"contact": "new@client.example.com"})
 	if c := e.consentOf(t, ada, id); c["state"] != "expired" {
 		t.Fatalf("a superseded agreement reads %v", c)
@@ -705,6 +706,21 @@ func TestClientConsentSupersededAgreementNeedsANewLink(t *testing.T) {
 	}
 	if r := e.measure(t, ada, id); r.Status != 201 {
 		t.Fatalf("measure once the new contact agreed: %d %s", r.Status, r.Raw)
+	}
+	// The old contact's link can still be used to withdraw, but the agreement it gave was replaced: nothing is deleted,
+	// the page says so, and the new agreement stands.
+	r := e.answer(t, oldLink, "withdraw")
+	if r.Status != 200 || r.json(t)["state"] != "replaced" || strings.Contains(string(r.Raw), "Zed") {
+		t.Fatalf("the old link after a newer agreement: %d %s", r.Status, r.Raw)
+	}
+	if n := e.scalar(t, `SELECT count(*) FROM measurement_session WHERE customer_id = $1`, id); n != 1 {
+		t.Fatalf("a replaced agreement's withdrawal deleted the data: %d sessions", n)
+	}
+	if c := e.consentOf(t, ada, id); c["state"] != "granted" {
+		t.Fatalf("the new agreement stopped standing: %v", c)
+	}
+	if r := e.measure(t, ada, id); r.Status != 201 {
+		t.Fatalf("measuring after the old link withdrew: %d %s", r.Status, r.Raw)
 	}
 }
 

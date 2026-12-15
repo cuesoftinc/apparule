@@ -5661,5 +5661,7 @@
   "webConsentChangeFailed": "Couldn’t change the request — try again.",
   "webConsentGrantedBare": "The shop can keep and use the measurements you agreed to. You can withdraw your consent here at any time; everything held for you is then deleted.",
   "webConsentWithdrawnBare": "The shop deleted every measurement, photo and copy held for you and has been told.",
-  "webConsentExpiredBare": "Ask the shop to send you a new one."
+  "webConsentExpiredBare": "Ask the shop to send you a new one.",
+  "webConsentReplacedTitle": "This agreement was already replaced",
+  "webConsentReplacedLine": "A newer agreement stands, so nothing was deleted by this link. Ask the shop if you want to withdraw that one."
 }

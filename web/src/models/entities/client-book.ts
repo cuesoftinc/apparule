@@ -128,7 +128,7 @@ export type ConsentAgeBand = "18_plus" | "13_17" | "under_13";
 /** The shop customer's page behind the consent link (POST /client-consent/open and /decision). */
 export interface ClientConsentLink {
   /** open: can be answered; granted can be withdrawn; the others are final. */
-  state: "open" | "granted" | "declined" | "withdrawn" | "expired";
+  state: "open" | "granted" | "declined" | "withdrawn" | "expired" | "replaced";
   client_name: string;
   designer: { username: string; display_name: string };
   measures: string[];

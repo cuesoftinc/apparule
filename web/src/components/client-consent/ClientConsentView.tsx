@@ -158,6 +158,20 @@ function LinkBody({
       />
     );
   }
+  if (link.state === "replaced") {
+    return (
+      <EmptyState
+        context="profile"
+        as="h1"
+        tone="neutral"
+        icon={Clock}
+        title={t("This agreement was already replaced")}
+        line={t(
+          "A newer agreement stands, so nothing was deleted by this link. Ask the shop if you want to withdraw that one.",
+        )}
+      />
+    );
+  }
   if (link.state === "declined") {
     return (
       <EmptyState

@@ -17022,5 +17022,19 @@
     "pt": "Peça à loja que envie um novo.",
     "sw": "Liombe duka likutumie jipya.",
     "ar": "اطلب من المتجر إرسال رابط جديد."
+  },
+  "webConsentReplacedTitle": {
+    "en": "This agreement was already replaced",
+    "fr": "Cet accord a déjà été remplacé",
+    "pt": "Este acordo já foi substituído",
+    "sw": "Makubaliano haya yalishabadilishwa",
+    "ar": "تم استبدال هذه الموافقة بالفعل"
+  },
+  "webConsentReplacedLine": {
+    "en": "A newer agreement stands, so nothing was deleted by this link. Ask the shop if you want to withdraw that one.",
+    "fr": "Un accord plus récent est en vigueur, donc ce lien n’a rien supprimé. Demandez à la boutique si vous voulez retirer celui-là.",
+    "pt": "Um acordo mais recente está em vigor, então este link não apagou nada. Peça à loja se quiser retirar esse.",
+    "sw": "Makubaliano mapya yanaendelea, kwa hiyo kiungo hiki hakikufuta chochote. Liulize duka ukitaka kuondoa hayo.",
+    "ar": "هناك موافقة أحدث سارية، لذلك لم يحذف هذا الرابط شيئًا. اسأل المتجر إذا أردت سحب تلك الموافقة."
   }
 }

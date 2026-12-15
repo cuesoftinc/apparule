@@ -307,6 +307,9 @@ func (s *Services) RetakeTicket(ctx context.Context, p *Principal, sessionID, po
 		if err != nil {
 			return err
 		}
+		if err := s.holdClientSession(ctx, tx, p, row.CustomerID); err != nil {
+			return err
+		}
 		if row.Status != "failed_qc" {
 			return conflict("invalid_transition", "Only a capture that failed its check can be retaken by pose")
 		}
@@ -564,6 +567,9 @@ func (s *Services) AppendCorrections(ctx context.Context, p *Principal, id strin
 		if err != nil {
 			return err
 		}
+		if err := s.holdClientSession(ctx, tx, p, row.CustomerID); err != nil {
+			return err
+		}
 		if row.Status != "complete" && row.Status != "pending_save" {
 			return conflict("invalid_transition", "Only measured sessions take corrections")
 		}
@@ -661,6 +667,9 @@ func (s *Services) ExportSession(ctx context.Context, p *Principal, id, format, 
 		if row, err = repository.GetSession(ctx, tx, id); err != nil {
 			return err
 		}
+		if err := s.holdClientSession(ctx, tx, p, row.CustomerID); err != nil {
+			return err
+		}
 		name, _ = repository.CustomerName(ctx, tx, row.CustomerID)
 		if unit == "" {
 			saved, err := repository.AccountMeasurementUnit(ctx, tx, p.AccountID)
@@ -686,8 +695,12 @@ func (s *Services) ExportSession(ctx context.Context, p *Principal, id, format, 
 		return nil, err
 	}
 	if err := s.as(ctx, p, func(tx pgx.Tx) error {
+		if err := s.holdClientSession(ctx, tx, p, row.CustomerID); err != nil {
+			return err
+		}
 		return repository.InsertExport(ctx, tx, id, row.WorkspaceID, format, key)
 	}); err != nil {
+		s.dropUnreferenced(ctx, key)
 		return nil, err
 	}
 	url, err := s.Store.SignedURL(ctx, key, 15*time.Minute)
