@@ -43,7 +43,7 @@ func Authenticate(cfg *config.Config, sessions Sessions) func(http.Handler) http
 				next.ServeHTTP(w, r.WithContext(optionalPrincipal(cfg, sessions, r)))
 				return
 			}
-			if ClientCopyPath(r) {
+			if ClientCopyPath(r) || ClientConsentPath(r) {
 				next.ServeHTTP(w, r) // a client's link: the handler sees no principal
 				return
 			}
@@ -105,6 +105,13 @@ func ParentConsentPath(r *http.Request) bool {
 func ClientCopyPath(r *http.Request) bool {
 	return r.Method == http.MethodPost &&
 		(r.URL.Path == "/api/v1/client-copy/open" || r.URL.Path == "/api/v1/client-copy/opt-out")
+}
+
+// ClientConsentPath is the page a shop customer opens from the link that asks for their consent (POST
+// /api/v1/client-consent/open and /decision, the token in the body), open without signing in.
+func ClientConsentPath(r *http.Request) bool {
+	return r.Method == http.MethodPost &&
+		(r.URL.Path == "/api/v1/client-consent/open" || r.URL.Path == "/api/v1/client-consent/decision")
 }
 
 // optionalPrincipal resolves the caller's session when there is a valid one,

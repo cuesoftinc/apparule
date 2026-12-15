@@ -754,6 +754,47 @@ paths:
       responses:
         "204": { description: "Revoked" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /api/v1/designer/clients/{id}/consent:
+    post:
+      tags: [designer]
+      summary: "Ask a client with no Apparule account for consent: an email (the designed Apparule layout) or a text to the contact on the entry, with a signed link that opens a page without an account (flows/designer.md section 7). The page lists who asks, what for (keep the measurements in the designer's client book, use them to make and fit garments, send a copy) and the measures named here. Once a client was asked, measuring them and sending their copy need their agreement. The link lives 7 days; a newer link replaces an unanswered one once its message is accepted. Limits: one per client every 2 minutes, 20 a day per designer, 3 a day to one address from every designer (one generic answer), and 7 days after a no"
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { measures: { type: array, maxItems: 40, items: { type: string }, description: "snake_case measure names for the page to list; empty takes the names of the client's saved measurements" }, channel: { enum: [email, sms], description: "optional; the kind of contact on the entry decides when absent" } } } } } }
+      responses:
+        "200": { description: "Sent", content: { application/json: { schema: { type: object, required: [channel, sent_to, expires_at], properties: { channel: { enum: [email, sms] }, sent_to: { type: string, description: "the contact, masked" }, expires_at: { type: string, format: date-time } } } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": {"description": "consent_already_granted | consent_cooling_off (details.until) | client_has_account (the client shares from their own account) | consent_unavailable (the address already got its day's requests; one answer that does not say more)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "validation_failed (no usable contact, no measures to list, a name that is not snake_case) | phone_rejected", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "429": {"description": "rate_limited (details.reason client_consent_daily_limit, or the 2-minute gap)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "503": {"description": "email_unavailable | sms_unavailable", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+    delete:
+      tags: [designer]
+      summary: "Cancel the link nobody answered: it reads expired and the entry reads as never asked. An answer, a decline and a withdrawal are the customer's and stay"
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "204": { description: "Cancelled" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/v1/client-consent/open:
+    post:
+      tags: [designer]
+      summary: "The shop customer's page behind the consent link: who asks, the purposes, the measures, the version of the text and whether the link can still be answered. The link is /client-consent#<token>: the token rides in the fragment, which a browser never sends, and the page posts it here in the body. No side effects but the first-open time; no session needed"
+      security: []
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [token], properties: { token: { type: string, description: "the signed link: the ask id and its expiry, signed by the server for this purpose only" } } } } } }
+      responses:
+        "200": { description: "The page; state is open, granted, declined, withdrawn or expired, and measures and purposes are empty unless the link can still be answered or was agreed", content: { application/json: { schema: { $ref: "#/components/schemas/ClientConsentLink" } } } }
+        "404": {"description": "not_found (a link this server did not sign, one signed for another purpose, or one whose message was never accepted)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+  /api/v1/client-consent/decision:
+    post:
+      tags: [designer]
+      summary: "Agree, decline or withdraw from the link, with no session. A link decides once; a customer who agreed can withdraw from the same link at any time. Declining or withdrawing deletes every measurement session the designer holds for the client, its photos and the copy links already sent. An adult answers for themselves, a 13 to 17 customer is answered for by a parent or guardian (answered_by parent), and under 13 can only decline. Each answer records the time, the text version, the age band and who answered, and tells the designer"
+      security: []
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [token, decision], properties: { token: { type: string }, decision: { enum: [agree, decline, withdraw] }, text_version: { type: string, description: "the version the page showed; required for agree and decline" }, age_band: { enum: ["18_plus", "13_17", "under_13"] }, answered_by: { enum: [self, parent] } } } } } }
+      responses:
+        "200": { description: "The page after the answer", content: { application/json: { schema: { $ref: "#/components/schemas/ClientConsentLink" } } } }
+        "404": {"description": "not_found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "409": {"description": "consent_already_decided (details.state) | consent_not_granted (withdraw before agreeing) | consent_text_changed (the text changed since the page loaded)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "410": {"description": "consent_link_expired (it ran out, was replaced or was cancelled)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        "422": {"description": "validation_failed (unknown decision, a bad age band or answerer) | consent_age_not_allowed (under 13 cannot agree)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
   /api/v1/client-copy/open:
     post:
       tags: [designer]
@@ -3273,6 +3314,19 @@ components:
         avatar_url: { type: [string, "null"] }
         consented_at: { type: [string, "null"], format: date-time }
         revoked_at: { type: [string, "null"], format: date-time }
+    ClientConsent:
+      type: object
+      required: [state, channel, measures, text_version, answered_by, requested_at, expires_at, decided_at, withdrawn_at]
+      properties:
+        state: { enum: [pending, granted, declined, withdrawn, expired] }
+        channel: { enum: [email, sms] }
+        measures: { type: array, items: { type: string }, description: "the measure names the link's page listed" }
+        text_version: { type: [string, "null"], description: "the version of the text the customer saw; set once answered" }
+        answered_by: { enum: [self, parent, null] }
+        requested_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time }
+        decided_at: { type: [string, "null"], format: date-time }
+        withdrawn_at: { type: [string, "null"], format: date-time }
     MeasurementShare:
       allOf:
         - { $ref: "#/components/schemas/ClientShare" }
@@ -3287,6 +3341,7 @@ components:
         template: { enum: [women, men, null] }
         origin: { enum: [manual, shared] }
         share: { oneOf: [{ $ref: "#/components/schemas/ClientShare" }, { type: "null" }] }
+        consent: { oneOf: [{ $ref: "#/components/schemas/ClientConsent" }, { type: "null" }], description: "the state of the consent link sent to the client; null when none was asked (or the designer cancelled it)" }
         measured_at: { type: [string, "null"], format: date-time }
         session_count: { type: integer }
         order_count: { type: integer }
@@ -3408,6 +3463,7 @@ components:
     AgeBandSet: {"type": "object", "required": ["band"], "properties": {"band": {"enum": ["13_17", "18_plus", "under_13"], "description": "under_13 is refused with 422 under_13 and stores nothing"}, "parent_consent": {"type": "boolean", "description": "required true for 13_17 (13+ with a parent's consent); the date of birth is never sent or stored"}, "parent_email": {"type": "string", "format": "email", "description": "required for 13_17: the parent or guardian the approval link is emailed to; never the account's own address"}, "parent_name": {"type": "string", "minLength": 2, "maxLength": 80, "description": "required for 13_17: the parent or guardian's name, trimmed; the approval email greets them by it"}}}
     ParentConsentSend: {"type": "object", "required": ["parent_email", "parent_name"], "properties": {"parent_email": {"type": "string", "format": "email"}, "parent_name": {"type": "string", "minLength": 2, "maxLength": 80}}}
     ClientCopy: {"type": "object", "required": ["state", "client_name", "designer", "expires_at", "measured_at", "measurements"], "properties": {"state": {"enum": ["open", "expired", "stopped"]}, "client_name": {"type": "string"}, "designer": {"type": "object", "required": ["username", "display_name"], "properties": {"username": {"type": "string"}, "display_name": {"type": "string"}}}, "expires_at": {"type": "string", "format": "date-time"}, "measured_at": {"type": ["string", "null"], "format": "date-time"}, "measurements": {"type": "array", "items": {"type": "object", "required": ["name", "value_cm"], "properties": {"name": {"type": "string"}, "value_cm": {"type": "number"}, "source": {"type": "string"}}}}}}
+    ClientConsentLink: {"type": "object", "required": ["state", "client_name", "designer", "measures", "purposes", "text_version", "expires_at", "decided_at", "answered_by"], "properties": {"state": {"enum": ["open", "granted", "declined", "withdrawn", "expired"]}, "client_name": {"type": "string"}, "designer": {"type": "object", "required": ["username", "display_name"], "properties": {"username": {"type": "string"}, "display_name": {"type": "string"}}}, "measures": {"type": "array", "items": {"type": "string"}}, "purposes": {"type": "array", "items": {"enum": ["keep", "make", "copy"]}}, "text_version": {"type": "string"}, "expires_at": {"type": "string", "format": "date-time"}, "decided_at": {"type": ["string", "null"], "format": "date-time"}, "answered_by": {"enum": ["self", "parent", null]}}}
     ParentConsent: {"type": ["object", "null"], "description": "set only for a 13_17 account. Until state is approved the account is held: every route but GET /me, PUT /me/age-band, POST /me/parent-consent, POST /me/deletion, the device routes and the notifications (which list only the parent approval notices for it) answers 403 forbidden with details.reason parent_consent_pending, and nothing of the account is shown to anyone", "required": ["state", "parent_email", "parent_name", "sent_at", "expires_at", "expired", "declined_by"], "properties": {"state": {"enum": ["pending", "approved", "declined"]}, "parent_email": {"type": ["string", "null"], "description": "the newest request's address; null when none was sent"}, "parent_name": {"type": ["string", "null"], "description": "the name given for the parent; null when none was sent, and with the address once it is forgotten"}, "sent_at": {"type": ["string", "null"], "format": "date-time"}, "expires_at": {"type": ["string", "null"], "format": "date-time", "description": "the newest sent link's expiry"}, "expired": {"type": "boolean", "description": "the newest link no longer works (it ran out, or was replaced); send a new one"}, "declined_by": {"type": ["string", "null"], "description": "the address of the parent or guardian who declined; once set a new link goes only there"}}}
     ParentConsentLink: {"type": "object", "required": ["state", "child", "expires_at", "decided_at", "allows", "product"], "properties": {"state": {"enum": ["pending", "approved", "declined", "expired", "replaced"]}, "child": {"type": "object", "required": ["display_name", "username"], "properties": {"display_name": {"type": "string"}, "username": {"type": "string"}}}, "expires_at": {"type": "string", "format": "date-time"}, "decided_at": {"type": ["string", "null"], "format": "date-time"}, "allows": {"type": "array", "items": {"type": "string"}, "description": "what approving lets the child do"}, "product": {"type": "object", "required": ["name", "maker"], "properties": {"name": {"type": "string"}, "maker": {"type": "string"}}}}}
     BlockedAccount: {"type": "object", "required": ["account", "blocked_at"], "properties": {"account": {"$ref": "#/components/schemas/AccountRef"}, "blocked_at": {"type": "string", "format": "date-time"}}}

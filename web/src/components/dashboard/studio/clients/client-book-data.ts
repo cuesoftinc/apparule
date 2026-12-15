@@ -4,6 +4,7 @@ import { CM_PER_IN } from "@/lib/format";
 import type { UnitSystem } from "@/lib/height";
 import type {
   Client,
+  ClientConsentState,
   ClientSession,
   ClientSort,
   MeasurementShare,
@@ -44,6 +45,32 @@ export function shareBadge(client: Pick<Client, "share">): string | null {
     default:
       return null;
   }
+}
+
+/** The word for where a client's consent link stands. */
+export function consentLabel(state: ClientConsentState): string {
+  switch (state) {
+    case "pending":
+      return tNow("Pending");
+    case "granted":
+      return tNow("Consented");
+    case "declined":
+      return tNow("Declined");
+    case "withdrawn":
+      return tNow("Withdrawn");
+    case "expired":
+      return tNow("Expired");
+  }
+}
+
+/** The consent state a card names; null when the client was never asked. */
+export function consentBadge(client: Pick<Client, "consent">): string | null {
+  return client.consent ? consentLabel(client.consent.state) : null;
+}
+
+/** Whether measuring the client and sending their copy wait for their agreement (the API refuses both). */
+export function awaitsConsent(client: Pick<Client, "consent">): boolean {
+  return client.consent !== null && client.consent.state !== "granted";
 }
 
 export function ordersLine(count: number): string {

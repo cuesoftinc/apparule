@@ -92,6 +92,7 @@ const EXEMPT: Record<string, string> = {
   "auth/callback/page.tsx": "a redirect handoff with no visible page",
   "parent-consent/page.tsx": "a one-purpose consent link, wordmark only",
   "client-copy/page.tsx": "a one-purpose measurement link, wordmark only",
+  "client-consent/page.tsx": "a one-purpose consent link, wordmark only",
   "press/[username]/page.tsx": "inside the signed-in shell (its layout)",
   "e/[id]/page.tsx": "redirects to the event inside the app",
   "stories/[username]/page.tsx": "redirects to the profile",

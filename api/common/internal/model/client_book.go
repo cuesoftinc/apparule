@@ -28,6 +28,8 @@ type Client struct {
 	Origin string `json:"origin"`
 	// Share is the link to the client's own Apparule account, nil when none.
 	Share *ClientShare `json:"share"`
+	// Consent is the state of the consent link sent to the client (flows/designer.md section 7), nil when none was asked.
+	Consent *ClientConsent `json:"consent"`
 	// MeasuredAt is the newest measurement session, the designer's own or the
 	// client's shared one; nil before any.
 	MeasuredAt   *time.Time `json:"measured_at"`
@@ -83,4 +85,19 @@ type MeasurementShare struct {
 	ConsentedAt *time.Time `json:"consented_at"`
 	RevokedAt   *time.Time `json:"revoked_at"`
 	CreatedAt   time.Time  `json:"created_at"`
+}
+
+// ClientConsent is what the designer reads of a shop customer's consent link: State is pending, granted, declined,
+// withdrawn or expired.
+type ClientConsent struct {
+	State       string   `json:"state"`
+	Channel     string   `json:"channel"`
+	Measures    []string `json:"measures"`
+	TextVersion *string  `json:"text_version"`
+	// AnsweredBy is self or parent once answered.
+	AnsweredBy  *string    `json:"answered_by"`
+	RequestedAt time.Time  `json:"requested_at"`
+	ExpiresAt   time.Time  `json:"expires_at"`
+	DecidedAt   *time.Time `json:"decided_at"`
+	WithdrawnAt *time.Time `json:"withdrawn_at"`
 }

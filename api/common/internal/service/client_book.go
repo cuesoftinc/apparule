@@ -29,6 +29,8 @@ const clientBookLimit = 500
 const (
 	kindShareRequest = "measurement_share_request"
 	kindShareRevoked = "measurement_share_revoked"
+	// kindClientConsent tells a designer a shop customer answered their consent link.
+	kindClientConsent = "client_consent"
 )
 
 // ClientInput is the body of POST /designer/clients.
@@ -178,9 +180,18 @@ func (s *Services) withStats(ctx context.Context, tx pgx.Tx, p *Principal, rows 
 	if err != nil {
 		return nil, err
 	}
+	ids := make([]string, len(rows))
+	for i, r := range rows {
+		ids[i] = r.ID
+	}
+	consents := map[string]*model.ClientConsent{}
+	if err := s.attachConsents(ctx, tx, ids, func(id string, c *model.ClientConsent) { consents[id] = c }); err != nil {
+		return nil, err
+	}
 	out := make([]model.Client, len(rows))
 	for i, r := range rows {
 		c := r.Client
+		c.Consent = consents[r.ID]
 		if r.LinkedAccountID != "" {
 			st := shared[r.LinkedAccountID]
 			c.SessionCount += st.SessionCount
@@ -295,6 +306,9 @@ func (s *Services) Client(ctx context.Context, p *Principal, id string) (*model.
 			}
 		}
 		out.Client = row.Client
+		if err := s.attachConsents(ctx, tx, []string{id}, func(_ string, c *model.ClientConsent) { out.Consent = c }); err != nil {
+			return err
+		}
 		out.SessionCount = len(out.Sessions)
 		if len(out.Sessions) > 0 {
 			t := out.Sessions[0].CreatedAt
@@ -338,7 +352,16 @@ func (s *Services) UpdateClient(ctx context.Context, p *Principal, id string, in
 		}
 		// Links sent to the old contact must not keep showing the measurements to whoever holds it now.
 		if in.Contact != nil && *in.Contact != before.Contact {
-			return repository.Bypass(ctx, tx, func() error { return repository.RevokeClientCopies(ctx, tx, id, s.Now()) })
+			return repository.Bypass(ctx, tx, func() error {
+				if err := repository.RevokeClientCopies(ctx, tx, id, s.Now()); err != nil {
+					return err
+				}
+				// A consent link that nobody answered went to the old contact too.
+				if err := repository.LockClientConsentCustomer(ctx, tx, id); err != nil {
+					return err
+				}
+				return repository.CancelClientConsents(ctx, tx, id, s.Now())
+			})
 		}
 		return nil
 	})
@@ -387,7 +410,11 @@ func (s *Services) checkClient(ctx context.Context, p *Principal, id string) err
 		return err
 	}
 	return s.as(ctx, p, func(tx pgx.Tx) error {
-		_, err := repository.GetClient(ctx, tx, p.WorkspaceID, id)
+		if _, err := repository.GetClient(ctx, tx, p.WorkspaceID, id); err != nil {
+			return err
+		}
+		// A client who was asked for consent is measured only once they agreed (#406): the ticket checks it.
+		_, err := s.requireClientConsent(ctx, tx, id)
 		return err
 	})
 }

@@ -4,8 +4,11 @@ import { apiFetch, type Page } from "@/lib/api";
 import type {
   Client,
   ClientCopy,
+  ClientConsentLink,
+  ClientConsentSent,
   ClientCopySent,
   ClientDetail,
+  ConsentAgeBand,
   ClientInput,
   ClientSort,
   MeasurementShare,
@@ -83,6 +86,41 @@ export const clientsRepo = {
   /** Stop every link already sent for the client. */
   revokeCopies: (id: string) =>
     apiFetch<void>(`/v1/designer/clients/${id}/copy`, { method: "DELETE" }),
+
+  /** Ask the client for consent by link; the API sends the contact an email or a text. */
+  askConsent: (id: string, measures: string[]) =>
+    apiFetch<ClientConsentSent>(`/v1/designer/clients/${id}/consent`, {
+      method: "POST",
+      json: { measures },
+    }),
+
+  /** Cancel a consent link nobody answered. */
+  cancelConsent: (id: string) =>
+    apiFetch<void>(`/v1/designer/clients/${id}/consent`, { method: "DELETE" }),
+
+  /** POST /client-consent/open: the customer's page; no session. The token goes in the body, never the URL. */
+  consentLink: (token: string) =>
+    apiFetch<ClientConsentLink>("/v1/client-consent/open", {
+      method: "POST",
+      json: { token },
+    }),
+
+  /** POST /client-consent/decision: agree, decline or withdraw from the same link. */
+  decideConsent: (
+    token: string,
+    input:
+      | {
+          decision: "agree" | "decline";
+          text_version: string;
+          age_band: ConsentAgeBand;
+          answered_by: "self" | "parent";
+        }
+      | { decision: "withdraw" },
+  ) =>
+    apiFetch<ClientConsentLink>("/v1/client-consent/decision", {
+      method: "POST",
+      json: { token, ...input },
+    }),
 
   /** POST /client-copy/open: the client's page; no session. The token goes in the body, never the URL. */
   copyLink: (token: string) =>

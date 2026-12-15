@@ -62,4 +62,43 @@ describe("clientsRepo", () => {
       json: { token: "tok" },
     });
   });
+
+  it("asks for consent by link, cancels it, and keeps the link token in the body", async () => {
+    await clientsRepo.askConsent("c1", ["bust", "waist"]);
+    expect(apiFetch).toHaveBeenLastCalledWith(
+      "/v1/designer/clients/c1/consent",
+      { method: "POST", json: { measures: ["bust", "waist"] } },
+    );
+    await clientsRepo.cancelConsent("c1");
+    expect(apiFetch).toHaveBeenLastCalledWith(
+      "/v1/designer/clients/c1/consent",
+      { method: "DELETE" },
+    );
+    await clientsRepo.consentLink("tok");
+    expect(apiFetch).toHaveBeenLastCalledWith("/v1/client-consent/open", {
+      method: "POST",
+      json: { token: "tok" },
+    });
+    await clientsRepo.decideConsent("tok", {
+      decision: "agree",
+      text_version: "1",
+      age_band: "13_17",
+      answered_by: "parent",
+    });
+    expect(apiFetch).toHaveBeenLastCalledWith("/v1/client-consent/decision", {
+      method: "POST",
+      json: {
+        token: "tok",
+        decision: "agree",
+        text_version: "1",
+        age_band: "13_17",
+        answered_by: "parent",
+      },
+    });
+    await clientsRepo.decideConsent("tok", { decision: "withdraw" });
+    expect(apiFetch).toHaveBeenLastCalledWith("/v1/client-consent/decision", {
+      method: "POST",
+      json: { token: "tok", decision: "withdraw" },
+    });
+  });
 });

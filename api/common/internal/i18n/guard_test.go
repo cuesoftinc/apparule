@@ -54,6 +54,7 @@ func TestEveryKeyAServiceNamesIsInTheCatalog(t *testing.T) {
 		"n.accreditation_approved", "n.accreditation_declined",
 		"noun.post", "noun.comment", "noun.reel", "noun.story", "noun.profile", "noun.message", "noun.live", "noun.event", "noun.conversation", "noun.ad", "noun.review", "noun.content",
 		"ad.reason.not_fashion", "ad.reason.unsafe", "ad.reason.misleading", "ad.reason.prohibited_product", "ad.reason.text_policy", "ad.reason.low_quality",
+		"n.client_consent_granted", "n.client_consent_declined", "n.client_consent_withdrawn",
 		"n.event_starts_15", "n.event_starts_today", "n.event_starts_tomorrow", "n.event_starts_24h",
 	} {
 		if !Has(key) {

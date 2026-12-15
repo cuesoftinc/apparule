@@ -3,6 +3,9 @@
 // looked at before the backend ships.
 import type {
   Client,
+  ClientConsent,
+  ClientConsentLink,
+  ClientConsentSent,
   ClientCopy,
   ClientCopySent,
   ClientDetail,
@@ -67,6 +70,22 @@ interface MockCopy {
 }
 
 const COPY_DAYS = 14;
+const CONSENT_DAYS = 7;
+const CONSENT_TEXT_VERSION = "1";
+
+/** One ask of a shop customer for consent by link (flows/designer.md section 7). */
+interface MockConsent {
+  client_id: string;
+  designer: string;
+  channel: "email" | "sms";
+  measures: string[];
+  created_at: string;
+  expires_at: string;
+  decision: "granted" | "declined" | "replaced" | "cancelled" | null;
+  decided_at: string | null;
+  answered_by: "self" | "parent" | null;
+  withdrawn_at: string | null;
+}
 
 const id = (prefix: string) => `${prefix}-${uuid().slice(0, 8)}`;
 
@@ -339,6 +358,7 @@ export class ClientBook {
       template: c.template,
       origin: c.origin,
       share: sh ? this.shareView(sh) : null,
+      consent: this.consentOf(c.id),
       measured_at: sessions[0]?.created_at ?? null,
       session_count: sessions.length,
       order_count: this.ordersOf(designer, c).length,
@@ -472,7 +492,312 @@ export class ClientBook {
   /** The client a session is made for, checked to be the designer's. */
   target(designer: string, clientId: string): MockClient {
     this.requireDesigner(designer);
-    return this.mine(designer, clientId);
+    const c = this.mine(designer, clientId);
+    this.requireConsent(c.id);
+    return c;
+  }
+
+  // -- consent by link -----------------------------------------------------
+
+  private consents = new Map<string, MockConsent>();
+
+  private consentState(k: MockConsent): ClientConsent["state"] | "closed" {
+    if (k.withdrawn_at) return "withdrawn";
+    if (k.decision === "granted") return "granted";
+    if (k.decision === "declined") return "declined";
+    if (k.decision || Date.parse(k.expires_at) <= Date.now()) return "expired";
+    return "pending";
+  }
+
+  /** The newest ask of the client that was not replaced or cancelled, as the designer reads it. */
+  private latestConsent(clientId: string): MockConsent | null {
+    let latest: MockConsent | null = null;
+    for (const k of this.consents.values()) {
+      if (k.client_id !== clientId) continue;
+      if (k.decision === "replaced" || k.decision === "cancelled") continue;
+      if (!latest || k.created_at >= latest.created_at) latest = k;
+    }
+    return latest;
+  }
+
+  private consentOf(clientId: string): ClientConsent | null {
+    const k = this.latestConsent(clientId);
+    if (!k) return null;
+    return {
+      state: this.consentState(k) as ClientConsent["state"],
+      channel: k.channel,
+      measures: k.measures,
+      text_version:
+        k.decision === "granted" || k.decision === "declined"
+          ? CONSENT_TEXT_VERSION
+          : null,
+      answered_by: k.answered_by,
+      requested_at: k.created_at,
+      expires_at: k.expires_at,
+      decided_at: k.decided_at,
+      withdrawn_at: k.withdrawn_at,
+    };
+  }
+
+  /** Once a client was asked, measuring them and sending their copy need their agreement. */
+  private requireConsent(clientId: string): boolean {
+    const k = this.latestConsent(clientId);
+    if (!k) return false;
+    const state = this.consentState(k);
+    if (state === "granted") return true;
+    throw new MockApiError(
+      "client_consent_required",
+      "This client has not agreed yet. They can agree from the link you sent",
+      409,
+      { state },
+    );
+  }
+
+  private eraseClient(clientId: string) {
+    const gone = new Set(
+      this.host.sessions
+        .filter((s) => s.customer_id === clientId)
+        .map((s) => s.id),
+    );
+    this.host.sessions.splice(
+      0,
+      this.host.sessions.length,
+      ...this.host.sessions.filter((s) => !gone.has(s.id)),
+    );
+    for (const copy of this.copies.values()) {
+      if (copy.client_id === clientId) {
+        copy.revoked = true;
+        copy.measurements = [];
+        copy.measured_at = null;
+      }
+    }
+  }
+
+  /** POST /designer/clients/{id}/consent: the mock keeps the link instead of sending it. */
+  askConsent(
+    designer: string,
+    clientId: string,
+    body: { measures?: string[] },
+  ): ClientConsentSent {
+    this.requireDesigner(designer);
+    const c = this.mine(designer, clientId);
+    if (this.linkedAccount(c)) {
+      throw new MockApiError(
+        "client_has_account",
+        "This client shares from their own Apparule account, so no link is needed",
+        409,
+      );
+    }
+    const contact = c.contact.trim();
+    const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact);
+    const phone = /^\+[\d\s().-]{8,18}$/.test(contact);
+    if (!email && !phone) {
+      throw new MockApiError(
+        "validation_failed",
+        contact
+          ? "The contact must be an email address or a phone number with its country code"
+          : "Save an email address or a phone number with its country code for this client first",
+        422,
+      );
+    }
+    const latest = this.latestConsent(c.id);
+    if (latest && this.consentState(latest) === "granted") {
+      throw new MockApiError(
+        "consent_already_granted",
+        "This client already agreed",
+        409,
+      );
+    }
+    const ended = [...this.consents.values()].filter(
+      (k) =>
+        k.client_id === c.id &&
+        (k.decision === "declined" || k.withdrawn_at) &&
+        Date.now() - Date.parse(k.withdrawn_at ?? k.decided_at ?? "") <
+          7 * 86_400_000,
+    );
+    if (ended.length > 0) {
+      throw new MockApiError(
+        "consent_cooling_off",
+        "This client said no recently. Wait a week before asking again",
+        409,
+      );
+    }
+    const measures = [...new Set(body.measures ?? [])];
+    if (measures.length === 0) {
+      throw new MockApiError(
+        "validation_failed",
+        "Choose which measurements to ask about",
+        422,
+      );
+    }
+    for (const k of this.consents.values()) {
+      if (k.client_id === c.id && k.decision === null) k.decision = "replaced";
+    }
+    const now = new Date();
+    const expires_at = new Date(
+      now.getTime() + CONSENT_DAYS * 86_400_000,
+    ).toISOString();
+    this.consents.set(`consent-${id("tok")}`, {
+      client_id: c.id,
+      designer,
+      channel: email ? "email" : "sms",
+      measures,
+      created_at: now.toISOString(),
+      expires_at,
+      decision: null,
+      decided_at: null,
+      answered_by: null,
+      withdrawn_at: null,
+    });
+    return {
+      channel: email ? "email" : "sms",
+      sent_to: email
+        ? `${contact[0]}***${contact.slice(contact.lastIndexOf("@"))}`
+        : `${contact.slice(0, 4)} *** ${contact.slice(-3)}`,
+      expires_at,
+    };
+  }
+
+  /** DELETE /designer/clients/{id}/consent: a link nobody answered is cancelled. */
+  cancelConsent(designer: string, clientId: string): void {
+    this.requireDesigner(designer);
+    this.mine(designer, clientId);
+    for (const k of this.consents.values()) {
+      if (k.client_id === clientId && k.decision === null) {
+        k.decision = "cancelled";
+        k.decided_at = new Date().toISOString();
+      }
+    }
+  }
+
+  private consentOfToken(token: string): MockConsent {
+    if (token === "demo-consent" && !this.consents.has(token)) {
+      const first = this.clients.find((c) => c.origin === "manual");
+      if (!first) throw new MockApiError("not_found", "Not found", 404);
+      this.consents.set(token, {
+        client_id: first.id,
+        designer: first.owner,
+        channel: "email",
+        measures: ["bust", "waist", "hip", "shoulder"],
+        created_at: new Date().toISOString(),
+        expires_at: new Date(
+          Date.now() + CONSENT_DAYS * 86_400_000,
+        ).toISOString(),
+        decision: null,
+        decided_at: null,
+        answered_by: null,
+        withdrawn_at: null,
+      });
+    }
+    const k = this.consents.get(token);
+    if (!k) throw new MockApiError("not_found", "Not found", 404);
+    return k;
+  }
+
+  /** POST /client-consent/open: `demo-consent` opens a fresh ask on the first client in the book. */
+  consentView(token: string): ClientConsentLink {
+    const k = this.consentOfToken(token);
+    const state = this.consentState(k);
+    const client = this.clients.find((c) => c.id === k.client_id);
+    const designer = this.host.accountByUsername(k.designer);
+    const live = state === "pending" || state === "granted";
+    return {
+      state:
+        state === "pending" ? "open" : (state as ClientConsentLink["state"]),
+      client_name: client?.name ?? "",
+      designer: {
+        username: designer.username,
+        display_name: designer.display_name,
+      },
+      measures: live ? k.measures : [],
+      purposes: live ? ["keep", "make", "copy"] : [],
+      text_version: CONSENT_TEXT_VERSION,
+      expires_at: k.expires_at,
+      decided_at: k.decided_at,
+      answered_by: k.answered_by,
+    };
+  }
+
+  /** POST /client-consent/decision: agree, decline or withdraw, with the same rules as the API. */
+  consentDecide(
+    token: string,
+    body: {
+      decision?: string;
+      text_version?: string;
+      age_band?: string;
+      answered_by?: string;
+    },
+  ): ClientConsentLink {
+    const k = this.consentOfToken(token);
+    const state = this.consentState(k);
+    const decision = body.decision;
+    if (decision === "withdraw") {
+      if (state !== "granted") {
+        throw new MockApiError(
+          "consent_not_granted",
+          "Only an agreement given from this link can be withdrawn",
+          409,
+          { state },
+        );
+      }
+      k.withdrawn_at = new Date().toISOString();
+      this.eraseClient(k.client_id);
+      return this.consentView(token);
+    }
+    if (decision !== "agree" && decision !== "decline") {
+      throw new MockApiError(
+        "validation_failed",
+        "decision must be agree, decline or withdraw",
+        422,
+      );
+    }
+    if (state === "granted" || state === "declined" || state === "withdrawn") {
+      throw new MockApiError(
+        "consent_already_decided",
+        "This link has already been used",
+        409,
+        { state },
+      );
+    }
+    if (state === "expired") {
+      throw new MockApiError(
+        "consent_link_expired",
+        "This link is no longer active. Ask for a new one",
+        410,
+      );
+    }
+    if (body.text_version !== CONSENT_TEXT_VERSION) {
+      throw new MockApiError(
+        "consent_text_changed",
+        "The text you saw has changed. Reload the page and read it again",
+        409,
+      );
+    }
+    const band = body.age_band;
+    const by = body.answered_by;
+    if (!(
+      (band === "18_plus" && by === "self") ||
+      (band === "13_17" && by === "parent") ||
+      (band === "under_13" && (by === "self" || by === "parent"))
+    )) {
+      throw new MockApiError(
+        "validation_failed",
+        "Check the age and who is answering",
+        422,
+      );
+    }
+    if (band === "under_13" && decision === "agree") {
+      throw new MockApiError(
+        "consent_age_not_allowed",
+        "Apparule does not keep measurements for anyone under 13",
+        422,
+      );
+    }
+    k.decision = decision === "agree" ? "granted" : "declined";
+    k.decided_at = new Date().toISOString();
+    k.answered_by = by as "self" | "parent";
+    if (k.decision === "declined") this.eraseClient(k.client_id);
+    return this.consentView(token);
   }
 
   checkWeight(kg: number) {
@@ -520,7 +845,8 @@ export class ClientBook {
   ): ClientCopySent {
     this.requireDesigner(designer);
     const c = this.mine(designer, clientId);
-    if (body.consent_confirmed !== true) {
+    const agreed = this.requireConsent(c.id);
+    if (!agreed && body.consent_confirmed !== true) {
       throw new MockApiError(
         "validation_failed",
         "Confirm that your client agreed to receive their measurements",

@@ -18,6 +18,8 @@ func TestOnlyTheParentApprovalScreenIsOpenToAHeldAccount(t *testing.T) {
 		"GET /api/v1/me",
 		"GET /api/v1/me/measurement-shares",
 		"GET /api/v1/notifications",
+		"POST /api/v1/client-consent/decision",
+		"POST /api/v1/client-consent/open",
 		"POST /api/v1/client-copy/open",
 		"POST /api/v1/client-copy/opt-out",
 		"POST /api/v1/me/deletion",

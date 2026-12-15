@@ -1,0 +1,622 @@
+package service
+
+import (
+	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/cuesoftinc/apparule/api/common/internal/auth"
+	"github.com/cuesoftinc/apparule/api/common/internal/i18n"
+	"github.com/cuesoftinc/apparule/api/common/internal/mail"
+	"github.com/cuesoftinc/apparule/api/common/internal/model"
+	"github.com/cuesoftinc/apparule/api/common/internal/repository"
+	"github.com/cuesoftinc/apparule/api/common/internal/sms"
+)
+
+// ── Consent by link for shop customers (#404, #406; flows/designer.md section 7) ──
+//
+// A client-book entry with no Apparule account agrees, or declines, from a signed link sent to its contact. The link is
+// the parent approval link's design (a signed single-purpose token in the fragment, decide once, withdraw from the same
+// link) and the client copy link's sender and limits. Once a client has been asked, the latest answer decides whether
+// the designer may measure them or send their copy.
+
+const (
+	clientConsentTTL          = 7 * 24 * time.Hour
+	clientConsentGap          = 2 * time.Minute
+	clientConsentPerDay       = 20
+	clientConsentPerRecipient = 3
+	clientConsentCoolingOff   = 7 * 24 * time.Hour
+	clientConsentMaxMeasures  = 40
+	// ClientConsentTextVersion is the version of the text the link's page shows. Bump it whenever the purposes or their
+	// wording change: an answer made on an older text is refused, and every answer records the version it saw.
+	ClientConsentTextVersion = "1"
+)
+
+// clientConsentPurposes are the three things a customer agrees to, in the order the page lists them: keep the
+// measurements in the designer's client book, use them to make and fit garments, send the customer a copy.
+var clientConsentPurposes = []string{"keep", "make", "copy"}
+
+// ClientConsentInput is the body of POST /designer/clients/{id}/consent. Measures are the names the page will list;
+// empty takes the names of the client's saved measurements.
+type ClientConsentInput struct {
+	Channel  string   `json:"channel"`
+	Measures []string `json:"measures"`
+}
+
+// ClientConsentSent is what the designer is told once the link is on its way.
+type ClientConsentSent struct {
+	Channel   string    `json:"channel"`
+	SentTo    string    `json:"sent_to"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+// ClientConsentView is what the link's page shows (POST /client-consent/open and /decision). State is open,
+// granted, declined, withdrawn or expired (which also reads a link a newer one replaced and one the designer
+// cancelled); measures and purposes are empty unless the link can still be answered or was agreed.
+type ClientConsentView struct {
+	State       string             `json:"state"`
+	ClientName  string             `json:"client_name"`
+	Designer    ClientCopyDesigner `json:"designer"`
+	Measures    []string           `json:"measures"`
+	Purposes    []string           `json:"purposes"`
+	TextVersion string             `json:"text_version"`
+	ExpiresAt   time.Time          `json:"expires_at"`
+	DecidedAt   *time.Time         `json:"decided_at"`
+	AnsweredBy  *string            `json:"answered_by"`
+}
+
+// ClientConsentToken is the body of POST /client-consent/open.
+type ClientConsentToken struct {
+	Token string `json:"token"`
+}
+
+// ClientConsentDecision is the body of POST /client-consent/decision: agree, decline or withdraw, with the version of
+// the text the customer saw and, for agree and decline, the age they gave and who is answering.
+type ClientConsentDecision struct {
+	Token       string `json:"token"`
+	Decision    string `json:"decision"`
+	TextVersion string `json:"text_version"`
+	AgeBand     string `json:"age_band"`
+	AnsweredBy  string `json:"answered_by"`
+}
+
+// consentHash is the keyed hash an address is kept as for the per-address limit; the address itself is not stored.
+func (s *Services) consentHash(to string) string {
+	m := hmac.New(sha256.New, []byte(s.Config.Auth.SessionSecret))
+	m.Write([]byte("client-consent-recipient\x00" + to))
+	return hex.EncodeToString(m.Sum(nil))
+}
+
+// errConsentUnavailable is the one answer for a link that cannot go to an address that already got its day's links from
+// every designer: whether anyone else sends there stays in the server's log.
+func errConsentUnavailable() error {
+	return conflict("consent_unavailable", "We couldn't send this request to this contact. Contact your client another way")
+}
+
+// consentRowState is the state of an ask at now: revoked reads withdrawn, a granted or declined answer stands, an
+// unanswered one is pending until its link runs out, and a replaced or cancelled one is expired.
+func consentRowState(r *repository.ClientConsentRow, now time.Time) string {
+	switch {
+	case r.RevokedAt != nil:
+		return "withdrawn"
+	case r.Decision != nil && *r.Decision == repository.ConsentGranted:
+		return "granted"
+	case r.Decision != nil && *r.Decision == repository.ConsentDeclined:
+		return "declined"
+	case r.Decision != nil, !r.ExpiresAt.After(now):
+		return "expired"
+	}
+	return "pending"
+}
+
+func consentMeasures(raw []byte) []string {
+	var out []string
+	if err := json.Unmarshal(raw, &out); err != nil || out == nil {
+		return []string{}
+	}
+	return out
+}
+
+func clientConsentModel(r *repository.ClientConsentRow, now time.Time) *model.ClientConsent {
+	c := &model.ClientConsent{State: consentRowState(r, now), Channel: r.Channel, Measures: consentMeasures(r.Measures),
+		TextVersion: r.TextVersion, AnsweredBy: r.AnsweredBy, RequestedAt: r.CreatedAt, ExpiresAt: r.ExpiresAt, DecidedAt: r.DecidedAt, WithdrawnAt: r.RevokedAt}
+	return c
+}
+
+// attachConsents adds each entry's consent state. It reads every member's asks, so the entries are the caller's own.
+func (s *Services) attachConsents(ctx context.Context, tx pgx.Tx, ids []string, set func(id string, c *model.ClientConsent)) error {
+	var latest map[string]*repository.ClientConsentRow
+	if err := repository.Bypass(ctx, tx, func() (err error) {
+		latest, err = repository.LatestClientConsents(ctx, tx, ids)
+		return err
+	}); err != nil {
+		return err
+	}
+	now := s.Now()
+	for id, r := range latest {
+		set(id, clientConsentModel(r, now))
+	}
+	return nil
+}
+
+// clientConsentState is the state of the client's latest ask, "" when it was never asked.
+func (s *Services) clientConsentState(ctx context.Context, tx pgx.Tx, customerID string) (string, error) {
+	var latest map[string]*repository.ClientConsentRow
+	if err := repository.Bypass(ctx, tx, func() (err error) {
+		latest, err = repository.LatestClientConsents(ctx, tx, []string{customerID})
+		return err
+	}); err != nil {
+		return "", err
+	}
+	if r := latest[customerID]; r != nil {
+		return consentRowState(r, s.Now()), nil
+	}
+	return "", nil
+}
+
+// requireClientConsent refuses measuring a client or sending their copy once they were asked and have not agreed.
+// A client who was never asked, or whose unanswered link the designer cancelled, works as before.
+func (s *Services) requireClientConsent(ctx context.Context, tx pgx.Tx, customerID string) (granted bool, err error) {
+	state, err := s.clientConsentState(ctx, tx, customerID)
+	if err != nil {
+		return false, err
+	}
+	switch state {
+	case "":
+		return false, nil
+	case "granted":
+		return true, nil
+	}
+	e := conflict("client_consent_required", "This client has not agreed yet. They can agree from the link you sent")
+	e.Details = map[string]any{"state": state}
+	return false, e
+}
+
+func cleanMeasures(in []string) ([]string, error) {
+	seen := map[string]bool{}
+	out := []string{}
+	for _, n := range in {
+		n = strings.TrimSpace(n)
+		if !nameRe.MatchString(n) {
+			return nil, invalid("Measurement names are snake_case")
+		}
+		if !seen[n] {
+			seen[n] = true
+			out = append(out, n)
+		}
+	}
+	if len(out) > clientConsentMaxMeasures {
+		return nil, invalid("Choose up to 40 measurements")
+	}
+	return out, nil
+}
+
+// designerLabel is the name a message to a client carries for the designer: the brand name, else the display name.
+func (s *Services) designerLabel(ctx context.Context, tx pgx.Tx, p *Principal) (string, error) {
+	_, display, err := repository.AccountNames(ctx, tx, p.AccountID)
+	if err != nil {
+		return "", err
+	}
+	brand, err := repository.DesignerBrandName(ctx, tx, p.AccountID)
+	if err != nil {
+		return "", err
+	}
+	if brand != "" {
+		display = brand
+	}
+	if display == "" {
+		display = p.Username
+	}
+	return display, nil
+}
+
+type consentJob struct {
+	id, customer, hash string
+	kind, to           string
+	designer           string
+	measures           []string
+	expires            time.Time
+}
+
+// AskClientConsent is POST /designer/clients/{id}/consent.
+func (s *Services) AskClientConsent(ctx context.Context, p *Principal, clientID string, in ClientConsentInput) (*ClientConsentSent, error) {
+	if err := bookDesigner(p); err != nil {
+		return nil, err
+	}
+	measures, err := cleanMeasures(in.Measures)
+	if err != nil {
+		return nil, err
+	}
+	var job *consentJob
+	err = s.as(ctx, p, func(tx pgx.Tx) error {
+		row, err := repository.GetClient(ctx, tx, p.WorkspaceID, clientID)
+		if err != nil {
+			return err
+		}
+		if row.LinkedAccountID != "" {
+			return conflict("client_has_account", "This client shares from their own Apparule account, so no link is needed")
+		}
+		kind, to, err := copyRecipient(row.Contact, in.Channel)
+		if err != nil {
+			return err
+		}
+		if kind == "email" && s.Mailer == nil || kind == "sms" && s.SMS == nil {
+			return newErr(http.StatusServiceUnavailable, kind+"_unavailable", "Sending is not available right now")
+		}
+		hash := s.consentHash(to)
+		if err := repository.LockClientConsentCustomer(ctx, tx, clientID); err != nil {
+			return err
+		}
+		if err := repository.LockClientConsentRecipient(ctx, tx, hash); err != nil {
+			return err
+		}
+		if len(measures) == 0 {
+			own, err := repository.ListSessions(ctx, tx, clientID, 0, 200)
+			if err != nil {
+				return err
+			}
+			sessions := make([]model.ClientSession, len(own))
+			for i, r := range own {
+				sessions[i] = clientSession(r, "tailor")
+			}
+			for _, m := range latestOf(sessions) {
+				measures = append(measures, m.Name)
+			}
+			if len(measures) > clientConsentMaxMeasures {
+				measures = measures[:clientConsentMaxMeasures]
+			}
+		}
+		if len(measures) == 0 {
+			return invalid("Choose which measurements to ask about")
+		}
+		now := s.Now()
+		if err := s.checkConsentLimits(ctx, tx, p, clientID, hash, now); err != nil {
+			return err
+		}
+		display, err := s.designerLabel(ctx, tx, p)
+		if err != nil {
+			return err
+		}
+		raw, err := json.Marshal(measures)
+		if err != nil {
+			return err
+		}
+		job = &consentJob{customer: clientID, hash: hash, kind: kind, to: to, designer: display, measures: measures,
+			expires: now.Add(clientConsentTTL).Truncate(time.Second)}
+		job.id, err = repository.InsertClientConsent(ctx, tx, clientID, p.AccountID, kind, hash, raw, now, job.expires)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	// The last check and the delivery run in one transaction that holds the client's lock and the ask's row, so a
+	// cancel committed before it stops the send and one that arrives after waits for it.
+	detached := context.WithoutCancel(ctx)
+	var refused error
+	err = s.DB.AsSystem(detached, func(tx pgx.Tx) error {
+		if err := repository.LockClientConsentCustomer(detached, tx, job.customer); err != nil {
+			return err
+		}
+		closed, err := repository.ClientConsentClosed(detached, tx, job.id)
+		if err != nil {
+			return err
+		}
+		if closed {
+			slog.InfoContext(ctx, "client consent refused", "step", "client_consent", "reason", "closed_before_send")
+			refused = errConsentUnavailable()
+		} else {
+			refused = s.deliverConsent(detached, job)
+		}
+		if refused != nil {
+			return repository.DeleteClientConsent(detached, tx, job.id)
+		}
+		return repository.MarkClientConsentSent(detached, tx, job.id, s.Now())
+	})
+	if err != nil {
+		return nil, err
+	}
+	if refused != nil {
+		return nil, refused
+	}
+	slog.InfoContext(ctx, "client consent asked", "step", "client_consent", "request_id", job.id, "channel", job.kind)
+	return &ClientConsentSent{Channel: job.kind, SentTo: maskContact(job.kind, job.to), ExpiresAt: job.expires}, nil
+}
+
+// checkConsentLimits refuses an ask to a client who already agreed or who declined or withdrew within a week, one that
+// comes too soon after the last, and one past a designer's day count or an address's.
+func (s *Services) checkConsentLimits(ctx context.Context, tx pgx.Tx, p *Principal, clientID, hash string, now time.Time) error {
+	state, err := s.clientConsentState(ctx, tx, clientID)
+	if err != nil {
+		return err
+	}
+	if state == "granted" {
+		return conflict("consent_already_granted", "This client already agreed")
+	}
+	var ended, last *time.Time
+	if err := repository.Bypass(ctx, tx, func() (err error) {
+		if ended, err = repository.LastClientConsentEndAt(ctx, tx, clientID); err != nil {
+			return err
+		}
+		last, err = repository.LastClientConsentAt(ctx, tx, clientID)
+		return err
+	}); err != nil {
+		return err
+	}
+	if ended != nil && now.Sub(*ended) < clientConsentCoolingOff {
+		e := conflict("consent_cooling_off", "This client said no recently. Wait a week before asking again")
+		e.Details = map[string]any{"until": ended.Add(clientConsentCoolingOff)}
+		return e
+	}
+	if last != nil && now.Sub(*last) < clientConsentGap {
+		return rateLimited(clientConsentGap-now.Sub(*last), "Wait a few minutes before asking this client again")
+	}
+	n, err := repository.ClientConsentsBy(ctx, tx, p.AccountID, now.Add(-24*time.Hour))
+	if err != nil {
+		return err
+	}
+	if n >= clientConsentPerDay {
+		e := rateLimited(time.Hour, "Too many requests sent today. Try again tomorrow")
+		e.Details = map[string]any{"reason": "client_consent_daily_limit"}
+		return e
+	}
+	return repository.Bypass(ctx, tx, func() error {
+		n, err := repository.ClientConsentsTo(ctx, tx, hash, now.Add(-24*time.Hour))
+		if err != nil {
+			return err
+		}
+		if n >= clientConsentPerRecipient {
+			slog.InfoContext(ctx, "client consent refused", "step", "client_consent", "reason", "recipient_limit", "client_id", clientID)
+			return errConsentUnavailable()
+		}
+		return nil
+	})
+}
+
+func (s *Services) deliverConsent(ctx context.Context, job *consentJob) error {
+	token, err := auth.SignClientConsentLink(s.Config.Auth.SessionSecret, job.id, job.expires)
+	if err != nil {
+		return err
+	}
+	// The token rides in the fragment, which a browser never sends, so no log records it.
+	link := s.Config.WebURL + "/client-consent#" + token
+	lang := i18n.FromContext(ctx)
+	if job.kind == "email" {
+		if err := s.Mailer.Send(ctx, mail.ClientConsent(job.to, lang, job.designer, link, job.measures)); err != nil {
+			slog.ErrorContext(ctx, "client consent not sent", "step", "client_consent", "channel", "email", "error", err)
+			return newErr(http.StatusServiceUnavailable, "email_unavailable", "We couldn't send the email. Please try again")
+		}
+		return nil
+	}
+	text := i18n.T(lang, "sms.client_consent", "designer", job.designer, "link", link, "date", consentDate(job.expires))
+	if err := s.SMS.Send(ctx, job.to, text); err != nil {
+		slog.ErrorContext(ctx, "client consent not sent", "step", "client_consent", "channel", "sms", "error", err)
+		switch {
+		case sms.IsCode(err, sms.CodeBadRequest):
+			return newErr(http.StatusUnprocessableEntity, "phone_rejected", "That number can't receive a text. Check it and try again")
+		case sms.IsCode(err, sms.CodeRateLimited):
+			return rateLimited(time.Minute, "Too many texts right now. Please try again in a minute")
+		}
+		return newErr(http.StatusServiceUnavailable, "sms_unavailable", "We couldn't send the text. Please try again")
+	}
+	return nil
+}
+
+// CancelClientConsent is DELETE /designer/clients/{id}/consent: the link that nobody answered stops working and the
+// entry reads as never asked. An answer, a decline or a withdrawal is the customer's and stays.
+func (s *Services) CancelClientConsent(ctx context.Context, p *Principal, clientID string) error {
+	if err := bookDesigner(p); err != nil {
+		return err
+	}
+	return s.as(ctx, p, func(tx pgx.Tx) error {
+		if _, err := repository.GetClient(ctx, tx, p.WorkspaceID, clientID); err != nil {
+			return err
+		}
+		return repository.Bypass(ctx, tx, func() error {
+			if err := repository.LockClientConsentCustomer(ctx, tx, clientID); err != nil {
+				return err
+			}
+			return repository.CancelClientConsents(ctx, tx, clientID, s.Now())
+		})
+	})
+}
+
+// lockClientConsentLink checks a link's signature, then reads its ask. A link this server did not sign (or signed for another
+// purpose), one whose ask is gone and one whose message never went out are 404 alike. The client's lock is taken first,
+// the order the send takes it in, so an answer and a new link never interleave.
+func (s *Services) lockClientConsentLink(ctx context.Context, tx pgx.Tx, token string) (*repository.ClientConsentRow, error) {
+	id, expires, err := auth.OpenClientConsentLink(s.Config.Auth.SessionSecret, token)
+	if err != nil {
+		return nil, ErrNotFound
+	}
+	customerID, err := repository.ClientConsentCustomer(ctx, tx, id)
+	if errors.Is(err, repository.ErrNotFound) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err := repository.LockClientConsentCustomer(ctx, tx, customerID); err != nil {
+		return nil, err
+	}
+	row, err := repository.LockClientConsent(ctx, tx, id)
+	if errors.Is(err, repository.ErrNotFound) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !row.ExpiresAt.Equal(expires) || row.SentAt == nil {
+		return nil, ErrNotFound
+	}
+	return row, nil
+}
+
+func clientConsentView(r *repository.ClientConsentRow, now time.Time) *ClientConsentView {
+	state := consentRowState(r, now)
+	v := &ClientConsentView{State: state, ClientName: r.ClientName, Designer: ClientCopyDesigner{Username: r.DesignerUser, DisplayName: r.DesignerName},
+		Measures: []string{}, Purposes: []string{}, TextVersion: ClientConsentTextVersion, ExpiresAt: r.ExpiresAt, DecidedAt: r.DecidedAt, AnsweredBy: r.AnsweredBy}
+	if state == "pending" || state == "granted" {
+		v.Measures, v.Purposes = consentMeasures(r.Measures), clientConsentPurposes
+	}
+	if state == "pending" {
+		v.State = "open"
+	}
+	return v
+}
+
+// OpenClientConsent is POST /client-consent/open: the customer's page behind the link; no session is needed.
+func (s *Services) OpenClientConsent(ctx context.Context, token string) (*ClientConsentView, error) {
+	var out *ClientConsentView
+	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+		row, err := s.lockClientConsentLink(ctx, tx, token)
+		if err != nil {
+			return err
+		}
+		now := s.Now()
+		out = clientConsentView(row, now)
+		if out.State == "open" {
+			return repository.MarkClientConsentOpened(ctx, tx, row.ID, now)
+		}
+		return nil
+	})
+	return out, err
+}
+
+// DecideClientConsent is POST /client-consent/decision. The link decides once: a second answer, a replay and an
+// answer on an expired or replaced link change nothing. A customer who agreed can withdraw from the same link at
+// any time. Declining or withdrawing deletes what the designer holds for the client.
+func (s *Services) DecideClientConsent(ctx context.Context, in ClientConsentDecision) (*ClientConsentView, error) {
+	switch in.Decision {
+	case "agree", "decline", "withdraw":
+	default:
+		return nil, invalid("decision must be agree, decline or withdraw")
+	}
+	var out *ClientConsentView
+	var keys []string
+	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+		row, err := s.lockClientConsentLink(ctx, tx, in.Token)
+		if err != nil {
+			return err
+		}
+		now := s.Now()
+		state := consentRowState(row, now)
+		if in.Decision == "withdraw" {
+			if state != "granted" {
+				e := conflict("consent_not_granted", "Only an agreement given from this link can be withdrawn")
+				e.Details = map[string]any{"state": state}
+				return e
+			}
+			if err := repository.RevokeClientConsent(ctx, tx, row.ID, now); err != nil {
+				return err
+			}
+			row.RevokedAt = &now
+			if keys, err = s.eraseClientData(ctx, tx, row.CustomerID, now); err != nil {
+				return err
+			}
+			slog.InfoContext(ctx, "client consent recorded", "step", "client_consent", "request_id", row.ID, "decision", "withdrawn")
+			out = clientConsentView(row, now)
+			return s.tellDesigner(ctx, tx, row, "n.client_consent_withdrawn")
+		}
+		switch state {
+		case "granted", "declined", "withdrawn":
+			e := conflict("consent_already_decided", "This link has already been used")
+			e.Details = map[string]any{"state": state}
+			return e
+		case "expired":
+			return newErr(http.StatusGone, "consent_link_expired", "This link is no longer active. Ask for a new one")
+		}
+		if in.TextVersion != ClientConsentTextVersion {
+			return conflict("consent_text_changed", "The text you saw has changed. Reload the page and read it again")
+		}
+		if err := checkConsentAnswerer(in); err != nil {
+			return err
+		}
+		decision, note := repository.ConsentGranted, "n.client_consent_granted"
+		if in.Decision == "decline" {
+			decision, note = repository.ConsentDeclined, "n.client_consent_declined"
+		}
+		if err := repository.DecideClientConsent(ctx, tx, row.ID, decision, in.TextVersion, in.AgeBand, in.AnsweredBy, now); err != nil {
+			return err
+		}
+		row.Decision, row.DecidedAt, row.TextVersion, row.AgeBand, row.AnsweredBy = &decision, &now, &in.TextVersion, &in.AgeBand, &in.AnsweredBy
+		if decision == repository.ConsentDeclined {
+			if keys, err = s.eraseClientData(ctx, tx, row.CustomerID, now); err != nil {
+				return err
+			}
+		}
+		slog.InfoContext(ctx, "client consent recorded", "step", "client_consent", "request_id", row.ID, "decision", decision, "age_band", in.AgeBand, "answered_by", in.AnsweredBy)
+		out = clientConsentView(row, now)
+		return s.tellDesigner(ctx, tx, row, note)
+	})
+	if err != nil {
+		return nil, err
+	}
+	// The stored photos go after the commit: storage is never called while a transaction holds a connection.
+	for _, k := range keys {
+		_ = s.Store.Delete(ctx, k)
+	}
+	return out, nil
+}
+
+// checkConsentAnswerer holds the age rules: an adult answers for themselves, a 13 to 17 customer is answered for by a
+// parent or guardian, and under 13 nothing is kept, so only a decline is taken.
+func checkConsentAnswerer(in ClientConsentDecision) error {
+	switch in.AgeBand {
+	case "18_plus":
+		if in.AnsweredBy != "self" {
+			return invalid("An adult answers for themselves")
+		}
+	case "13_17":
+		if in.AnsweredBy != "parent" {
+			return invalid("A parent or guardian answers for a customer under 18")
+		}
+	case "under_13":
+		if in.Decision == "agree" {
+			return newErr(http.StatusUnprocessableEntity, "consent_age_not_allowed", "Apparule does not keep measurements for anyone under 13")
+		}
+		if in.AnsweredBy != "self" && in.AnsweredBy != "parent" {
+			return invalid("answered_by must be self or parent")
+		}
+	default:
+		return invalid("age_band must be 18_plus, 13_17 or under_13")
+	}
+	return nil
+}
+
+// eraseClientData deletes what the designer holds for a client who said no or took it back: every measurement session
+// with its photos, exports and training copies, and every copy link already sent. It returns the stored objects to
+// delete once the transaction commits.
+func (s *Services) eraseClientData(ctx context.Context, tx pgx.Tx, customerID string, now time.Time) ([]string, error) {
+	keys, err := repository.ClientCaptureKeys(ctx, tx, customerID)
+	if err != nil {
+		return nil, err
+	}
+	trainKeys, err := s.dropTraining(ctx, tx, func() ([]string, error) {
+		return repository.DeleteTrainingForCustomer(ctx, tx, customerID)
+	})
+	if err != nil {
+		return nil, err
+	}
+	if err := repository.DeleteClientSessions(ctx, tx, customerID); err != nil {
+		return nil, err
+	}
+	if err := repository.RevokeClientCopies(ctx, tx, customerID, now); err != nil {
+		return nil, err
+	}
+	return append(keys, trainKeys...), nil
+}
+
+// tellDesigner writes the activity row that tells the designer the customer's answer.
+func (s *Services) tellDesigner(ctx context.Context, tx pgx.Tx, row *repository.ClientConsentRow, key string) error {
+	return notify(ctx, tx, note{To: row.DesignerID, Kind: kindClientConsent, PayloadRef: row.CustomerID, RefKind: "customer",
+		Msg: say(key, "client", row.ClientName)})
+}

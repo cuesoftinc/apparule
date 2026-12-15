@@ -14,7 +14,7 @@ import (
 type Capability string
 
 const (
-	// Open is served without signing in: the anonymous reads, the parent's approval page and the client's copy page.
+	// Open is served without signing in: the anonymous reads, the parent's approval page, the client's copy page and the shop customer's consent page.
 	Open Capability = "open"
 	// Account is any signed-in account; the finer rule (party, host, owner) lives in the service.
 	Account Capability = "account"
@@ -38,6 +38,8 @@ var restricted = map[string]Capability{
 	"DELETE /api/v1/designer/clients/{id}/share":             Designer,
 	"POST /api/v1/designer/clients/{id}/copy":                Designer,
 	"DELETE /api/v1/designer/clients/{id}/copy":              Designer,
+	"POST /api/v1/designer/clients/{id}/consent":             Designer,
+	"DELETE /api/v1/designer/clients/{id}/consent":           Designer,
 	"GET /api/v1/designer/cueprise-store":                    Designer,
 	"PUT /api/v1/designer/cueprise-store":                    Designer,
 	"DELETE /api/v1/designer/cueprise-store":                 Designer,
@@ -98,7 +100,7 @@ func CapabilityOf(pattern string) Capability {
 }
 
 // openRead reports whether the pattern is served without a session: the
-// anonymous reads of middleware.AnonymousRead, the parent's approval page and the client's copy page.
+// anonymous reads of middleware.AnonymousRead, the parent's approval page, the client's copy page and the shop customer's consent page.
 func openRead(pattern string) bool {
 	method, path, ok := strings.Cut(pattern, " ")
 	if !ok {
@@ -106,7 +108,7 @@ func openRead(pattern string) bool {
 	}
 	path = strings.NewReplacer("{id}", "x", "{username}", "x").Replace(path)
 	r, err := http.NewRequest(method, path, nil)
-	return err == nil && (middleware.AnonymousRead(r) || middleware.ParentConsentPath(r) || middleware.ClientCopyPath(r))
+	return err == nil && (middleware.AnonymousRead(r) || middleware.ParentConsentPath(r) || middleware.ClientCopyPath(r) || middleware.ClientConsentPath(r))
 }
 
 // refusal is the error a caller without the capability gets, in the shape the

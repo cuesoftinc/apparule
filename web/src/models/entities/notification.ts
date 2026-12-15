@@ -17,6 +17,8 @@ export type NotificationKind =
   // A designer asked to read the account's measurements, or stopped (R5).
   | "measurement_share_request"
   | "measurement_share_revoked"
+  // A shop customer answered the designer's consent link (payload the client entry id).
+  | "client_consent"
   // What staff decided on a report the account filed (flows/trust-safety.md §1).
   | "report_update"
   // A cloud instance request changed status (payload the request id).

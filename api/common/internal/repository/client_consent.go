@@ -1,0 +1,207 @@
+package repository
+
+import (
+	"context"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// The decisions a consent ask ends in. replaced and cancelled close an ask that nobody answered: a newer link took its
+// place, or the designer withdrew it.
+const (
+	ConsentGranted   = "granted"
+	ConsentDeclined  = "declined"
+	ConsentReplaced  = "replaced"
+	ConsentCancelled = "cancelled"
+)
+
+// ClientConsentRow is one ask of a shop customer, with the names its page shows.
+type ClientConsentRow struct {
+	ID            string
+	CustomerID    string
+	DesignerID    string
+	Channel       string
+	RecipientHash string
+	// Measures is the JSON the page listed, ["bust", ...].
+	Measures    []byte
+	CreatedAt   time.Time
+	ExpiresAt   time.Time
+	SentAt      *time.Time
+	OpenedAt    *time.Time
+	Decision    *string
+	DecidedAt   *time.Time
+	TextVersion *string
+	AgeBand     *string
+	AnsweredBy  *string
+	RevokedAt   *time.Time
+	// The client's entry and the designer, for the page.
+	ClientName   string
+	DesignerUser string
+	DesignerName string
+}
+
+const clientConsentCols = `k.id, k.customer_id, k.designer_account_id, k.channel, k.recipient_hash, k.measures, k.created_at, k.expires_at, k.sent_at, k.opened_at,
+	k.decision, k.decided_at, k.text_version, k.age_band, k.answered_by, k.revoked_at,
+	c.display_name, d.username, coalesce(nullif(p.display_name, ''), nullif(d.display_name, ''), d.username)`
+
+const clientConsentFrom = ` FROM client_consent k JOIN customer c ON c.id = k.customer_id JOIN account d ON d.id = k.designer_account_id
+	LEFT JOIN designer_profile p ON p.account_id = d.id`
+
+func scanClientConsent(r pgx.Row) (*ClientConsentRow, error) {
+	var c ClientConsentRow
+	err := r.Scan(&c.ID, &c.CustomerID, &c.DesignerID, &c.Channel, &c.RecipientHash, &c.Measures, &c.CreatedAt, &c.ExpiresAt, &c.SentAt, &c.OpenedAt,
+		&c.Decision, &c.DecidedAt, &c.TextVersion, &c.AgeBand, &c.AnsweredBy, &c.RevokedAt, &c.ClientName, &c.DesignerUser, &c.DesignerName)
+	if err != nil {
+		return nil, translate(err)
+	}
+	return &c, nil
+}
+
+// LockClientConsentCustomer serialises the sends, the answers and the cancels for one client entry, and the limit
+// checks of one recipient, until the transaction ends. The client is always locked first, then the recipient.
+func LockClientConsentCustomer(ctx context.Context, tx pgx.Tx, customerID string) error {
+	_, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('client-consent-customer:' || $1))`, customerID)
+	return err
+}
+
+func LockClientConsentRecipient(ctx context.Context, tx pgx.Tx, recipientHash string) error {
+	_, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('client-consent-recipient:' || $1))`, recipientHash)
+	return err
+}
+
+// InsertClientConsent records an ask before it is sent; it counts toward the limits at once and is removed if the
+// message cannot be sent.
+func InsertClientConsent(ctx context.Context, tx pgx.Tx, customerID, designerID, channel, recipientHash string, measures []byte, now, expires time.Time) (string, error) {
+	var id string
+	err := tx.QueryRow(ctx, `INSERT INTO client_consent (customer_id, designer_account_id, channel, recipient_hash, measures, created_at, expires_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`, customerID, designerID, channel, recipientHash, measures, now, expires).Scan(&id)
+	return id, translate(err)
+}
+
+// MarkClientConsentSent records that the provider accepted the message and closes every other unanswered, sent ask of
+// the client entry as replaced, so only the newest sent link decides. An ask closed before its message was accepted
+// is never marked (ErrNotFound).
+func MarkClientConsentSent(ctx context.Context, tx pgx.Tx, id string, at time.Time) error {
+	var customerID string
+	if err := tx.QueryRow(ctx, `UPDATE client_consent SET sent_at = $2 WHERE id = $1 AND sent_at IS NULL AND decided_at IS NULL RETURNING customer_id`,
+		id, at).Scan(&customerID); err != nil {
+		return translate(err)
+	}
+	_, err := tx.Exec(ctx, `UPDATE client_consent SET decision = 'replaced', decided_at = $3
+		WHERE customer_id = $1 AND id <> $2 AND decided_at IS NULL AND sent_at IS NOT NULL`, customerID, id, at)
+	return err
+}
+
+func DeleteClientConsent(ctx context.Context, tx pgx.Tx, id string) error {
+	_, err := tx.Exec(ctx, `DELETE FROM client_consent WHERE id = $1`, id)
+	return err
+}
+
+// ClientConsentCustomer is the client entry an ask belongs to, ErrNotFound when there is no such ask.
+func ClientConsentCustomer(ctx context.Context, tx pgx.Tx, id string) (string, error) {
+	var customerID string
+	err := tx.QueryRow(ctx, `SELECT customer_id FROM client_consent WHERE id = $1`, id).Scan(&customerID)
+	return customerID, translate(err)
+}
+
+// LockClientConsent reads one ask with the names its page shows.
+func LockClientConsent(ctx context.Context, tx pgx.Tx, id string) (*ClientConsentRow, error) {
+	return scanClientConsent(tx.QueryRow(ctx, `SELECT `+clientConsentCols+clientConsentFrom+` WHERE k.id = $1 FOR UPDATE OF k`, id))
+}
+
+func MarkClientConsentOpened(ctx context.Context, tx pgx.Tx, id string, at time.Time) error {
+	_, err := tx.Exec(ctx, `UPDATE client_consent SET opened_at = $2 WHERE id = $1 AND opened_at IS NULL`, id, at)
+	return err
+}
+
+// DecideClientConsent closes an unanswered ask with the customer's answer.
+func DecideClientConsent(ctx context.Context, tx pgx.Tx, id, decision, textVersion, ageBand, answeredBy string, at time.Time) error {
+	_, err := tx.Exec(ctx, `UPDATE client_consent SET decision = $2, decided_at = $3, text_version = $4, age_band = $5, answered_by = $6
+		WHERE id = $1 AND decided_at IS NULL`, id, decision, at, textVersion, ageBand, answeredBy)
+	return err
+}
+
+// RevokeClientConsent records that a granted answer was withdrawn.
+func RevokeClientConsent(ctx context.Context, tx pgx.Tx, id string, at time.Time) error {
+	_, err := tx.Exec(ctx, `UPDATE client_consent SET revoked_at = $2 WHERE id = $1 AND decision = 'granted' AND revoked_at IS NULL`, id, at)
+	return err
+}
+
+// CancelClientConsents withdraws every ask of the client entry that nobody answered.
+func CancelClientConsents(ctx context.Context, tx pgx.Tx, customerID string, at time.Time) error {
+	_, err := tx.Exec(ctx, `UPDATE client_consent SET decision = 'cancelled', decided_at = $2 WHERE customer_id = $1 AND decided_at IS NULL`, customerID, at)
+	return err
+}
+
+// LatestClientConsents is the newest ask of each client entry named that was sent and not replaced or cancelled: the
+// one whose state the designer reads. It reads every member's rows, so it runs under Bypass after the caller's
+// access to the entries is checked.
+func LatestClientConsents(ctx context.Context, tx pgx.Tx, customerIDs []string) (map[string]*ClientConsentRow, error) {
+	out := map[string]*ClientConsentRow{}
+	if len(customerIDs) == 0 {
+		return out, nil
+	}
+	rows, err := tx.Query(ctx, `SELECT DISTINCT ON (k.customer_id) `+clientConsentCols+clientConsentFrom+`
+		WHERE k.customer_id = ANY($1::uuid[]) AND k.sent_at IS NOT NULL AND (k.decision IS NULL OR k.decision IN ('granted', 'declined'))
+		ORDER BY k.customer_id, k.created_at DESC, k.id DESC`, customerIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		c, err := scanClientConsent(rows)
+		if err != nil {
+			return nil, err
+		}
+		out[c.CustomerID] = c
+	}
+	return out, rows.Err()
+}
+
+// LastClientConsentAt is when the newest ask for a client entry was made, nil when none was.
+func LastClientConsentAt(ctx context.Context, tx pgx.Tx, customerID string) (*time.Time, error) {
+	var at *time.Time
+	err := tx.QueryRow(ctx, `SELECT max(created_at) FROM client_consent WHERE customer_id = $1`, customerID).Scan(&at)
+	return at, err
+}
+
+// LastClientConsentEndAt is when the customer last declined or withdrew, nil when never.
+func LastClientConsentEndAt(ctx context.Context, tx pgx.Tx, customerID string) (*time.Time, error) {
+	var at *time.Time
+	err := tx.QueryRow(ctx, `SELECT max(CASE WHEN decision = 'declined' THEN decided_at ELSE revoked_at END) FROM client_consent
+		WHERE customer_id = $1 AND (decision = 'declined' OR revoked_at IS NOT NULL)`, customerID).Scan(&at)
+	return at, err
+}
+
+// ClientConsentsBy counts the asks a designer made since a time.
+func ClientConsentsBy(ctx context.Context, tx pgx.Tx, designerID string, since time.Time) (int, error) {
+	var n int
+	err := tx.QueryRow(ctx, `SELECT count(*) FROM client_consent WHERE designer_account_id = $1 AND created_at > $2`, designerID, since).Scan(&n)
+	return n, err
+}
+
+// ClientConsentsTo counts the asks any designer made to one recipient since a time; under Bypass.
+func ClientConsentsTo(ctx context.Context, tx pgx.Tx, recipientHash string, since time.Time) (int, error) {
+	var n int
+	err := tx.QueryRow(ctx, `SELECT count(*) FROM client_consent WHERE recipient_hash = $1 AND created_at > $2`, recipientHash, since).Scan(&n)
+	return n, err
+}
+
+// ClientConsentClosed reports whether an ask was answered, replaced or cancelled, and locks its row until the
+// transaction ends, so a cancel waits for a delivery that has passed this check. An ask that is gone reads closed.
+func ClientConsentClosed(ctx context.Context, tx pgx.Tx, id string) (bool, error) {
+	var closed bool
+	err := tx.QueryRow(ctx, `SELECT decided_at IS NOT NULL FROM client_consent WHERE id = $1 FOR UPDATE`, id).Scan(&closed)
+	if err != nil {
+		return true, ignoreNoRows(err)
+	}
+	return closed, nil
+}
+
+// DeleteClientSessions removes every measurement session of a client entry with its measurements, photos and exports.
+// The caller deletes the stored objects (ClientCaptureKeys, read first) once the transaction commits.
+func DeleteClientSessions(ctx context.Context, tx pgx.Tx, customerID string) error {
+	_, err := tx.Exec(ctx, `DELETE FROM measurement_session WHERE customer_id = $1`, customerID)
+	return err
+}

@@ -3107,6 +3107,121 @@
   "clientCopyStopSharingBody": "As ligações já enviadas a {name} deixam de mostrar as medidas. Podes enviar uma nova cópia a qualquer momento.",
   "clientCopyStopSharingFailed": "Não foi possível parar a partilha — tenta novamente.",
   "clientCopySharingStopped": "Partilha parada",
+  "clientConsentTitle": "Consentimento",
+  "clientConsentAsk": "Pedir consentimento",
+  "clientConsentAskAgain": "Pedir de novo",
+  "clientConsentCancel": "Cancelar pedido",
+  "clientConsentSent": "Pedido enviado",
+  "clientConsentFailed": "Não foi possível enviar o pedido — tenta novamente.",
+  "clientConsentCancelled": "Pedido cancelado",
+  "clientConsentStateNone": "Não pedido",
+  "clientConsentStatePending": "Pendente",
+  "clientConsentStateGranted": "Consentido",
+  "clientConsentStateDeclined": "Recusado",
+  "clientConsentStateWithdrawn": "Retirado",
+  "clientConsentStateExpired": "Expirado",
+  "clientConsentNone": "Pede a {name} que aceite por ligação antes de guardares as medidas. Não precisa de conta.",
+  "@clientConsentNone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentPending": "À espera de {name}. A ligação funciona até {date}.",
+  "@clientConsentPending": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentGranted": "{name} aceitou em {date}.",
+  "@clientConsentGranted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentGrantedParent": "O pai ou encarregado de educação de {name} aceitou em {date}.",
+  "@clientConsentGrantedParent": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentDeclined": "{name} recusou em {date}. Nada é guardado.",
+  "@clientConsentDeclined": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentWithdrawn": "{name} retirou o consentimento em {date}. As medidas foram eliminadas.",
+  "@clientConsentWithdrawn": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentExpired": "A ligação expirou antes de {name} responder. Podes pedir de novo.",
+  "@clientConsentExpired": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentEmailBody": "Enviamos a {name}, para {contact}, uma ligação que mostra o que vais guardar e porquê, e permite aceitar ou recusar. Funciona durante 7 dias sem conta.",
+  "@clientConsentEmailBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "contact": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentTextBody": "Enviamos um SMS a {name}, para {contact}, com uma ligação que mostra o que vais guardar e porquê, e permite aceitar ou recusar. Funciona durante 7 dias sem conta.",
+  "@clientConsentTextBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "contact": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentMeasures": "A página vai listar estas medidas:",
+  "clientConsentRequired": "{name} ainda não aceitou. Pode aceitar na ligação que enviaste.",
+  "@clientConsentRequired": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "fieldHintState": "Estado ou região",
   "fieldHintPostalCode": "Código postal",
   "fieldHintPhone": "Telefone com código do país",

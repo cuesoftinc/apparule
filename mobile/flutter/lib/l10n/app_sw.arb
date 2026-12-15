@@ -3107,6 +3107,121 @@
   "clientCopyStopSharingBody": "Viungo vilivyotumwa kwa {name} havionyeshi tena vipimo vyake. Unaweza kutuma nakala mpya wakati wowote.",
   "clientCopyStopSharingFailed": "Imeshindwa kuacha kushiriki — jaribu tena.",
   "clientCopySharingStopped": "Kushiriki kumesimama",
+  "clientConsentTitle": "Idhini",
+  "clientConsentAsk": "Omba Idhini",
+  "clientConsentAskAgain": "Omba Tena",
+  "clientConsentCancel": "Ghairi Ombi",
+  "clientConsentSent": "Ombi limetumwa",
+  "clientConsentFailed": "Imeshindwa kutuma ombi — jaribu tena.",
+  "clientConsentCancelled": "Ombi limeghairiwa",
+  "clientConsentStateNone": "Haijaombwa",
+  "clientConsentStatePending": "Inasubiri",
+  "clientConsentStateGranted": "Amekubali",
+  "clientConsentStateDeclined": "Amekataa",
+  "clientConsentStateWithdrawn": "Imeondolewa",
+  "clientConsentStateExpired": "Imeisha muda",
+  "clientConsentNone": "Mwombe {name} akubali kwa kiungo kabla ya kuhifadhi vipimo vyake. Hahitaji akaunti.",
+  "@clientConsentNone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentPending": "Tunamsubiri {name}. Kiungo kinafanya kazi hadi {date}.",
+  "@clientConsentPending": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentGranted": "{name} alikubali tarehe {date}.",
+  "@clientConsentGranted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentGrantedParent": "Mzazi au mlezi wa {name} alikubali tarehe {date}.",
+  "@clientConsentGrantedParent": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentDeclined": "{name} alikataa tarehe {date}. Hakuna kinachohifadhiwa kwa ajili yake.",
+  "@clientConsentDeclined": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentWithdrawn": "{name} aliondoa idhini tarehe {date}. Vipimo vyake vimefutwa.",
+  "@clientConsentWithdrawn": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentExpired": "Kiungo kiliisha muda kabla {name} hajajibu. Unaweza kuomba tena.",
+  "@clientConsentExpired": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentEmailBody": "Tunamtumia {name} barua pepe kwa {contact} kiungo kinachoonyesha mtakachohifadhi na kwa nini, na kinachomruhusu kukubali au kukataa. Kinafanya kazi kwa siku 7 bila akaunti.",
+  "@clientConsentEmailBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "contact": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentTextBody": "Tunamtumia {name} ujumbe mfupi kwa {contact} wenye kiungo kinachoonyesha mtakachohifadhi na kwa nini, na kinachomruhusu kukubali au kukataa. Kinafanya kazi kwa siku 7 bila akaunti.",
+  "@clientConsentTextBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "contact": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentMeasures": "Ukurasa utaorodhesha vipimo hivi:",
+  "clientConsentRequired": "{name} hajakubali bado. Anaweza kukubali kupitia kiungo ulichotuma.",
+  "@clientConsentRequired": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "fieldHintState": "Jimbo au eneo",
   "fieldHintPostalCode": "Msimbo wa posta",
   "fieldHintPhone": "Namba ya simu yenye msimbo wa nchi",

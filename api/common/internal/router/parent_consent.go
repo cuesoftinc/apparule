@@ -22,4 +22,6 @@ var parentOpen = map[string]bool{
 	"POST /api/v1/parent-consent/decision": true,
 	"POST /api/v1/client-copy/open":        true,
 	"POST /api/v1/client-copy/opt-out":     true,
+	"POST /api/v1/client-consent/open":     true,
+	"POST /api/v1/client-consent/decision": true,
 }

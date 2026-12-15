@@ -15,6 +15,24 @@ export interface ClientShare {
   revoked_at: string | null;
 }
 
+/** The state of the consent link sent to a client with no Apparule account (flows/designer.md section 7). */
+export type ClientConsentState =
+  "pending" | "granted" | "declined" | "withdrawn" | "expired";
+
+export interface ClientConsent {
+  state: ClientConsentState;
+  channel: "email" | "sms";
+  /** The measure names the link's page listed. */
+  measures: string[];
+  /** The version of the text the customer saw; set once answered. */
+  text_version: string | null;
+  answered_by: "self" | "parent" | null;
+  requested_at: string;
+  expires_at: string;
+  decided_at: string | null;
+  withdrawn_at: string | null;
+}
+
 export interface Client {
   id: string;
   name: string;
@@ -24,6 +42,8 @@ export interface Client {
   /** manual: the designer made the entry; shared: the client's share did. */
   origin: "manual" | "shared";
   share: ClientShare | null;
+  /** The consent link sent to the client; null when none was asked. */
+  consent: ClientConsent | null;
   measured_at: string | null;
   session_count: number;
   order_count: number;
@@ -98,4 +118,23 @@ export interface ClientCopy {
   expires_at: string;
   measured_at: string | null;
   measurements: { name: string; value_cm: number }[];
+}
+
+/** POST /designer/clients/{id}/consent: where the link went and until when it works. */
+export type ClientConsentSent = ClientCopySent;
+
+export type ConsentAgeBand = "18_plus" | "13_17" | "under_13";
+
+/** The shop customer's page behind the consent link (POST /client-consent/open and /decision). */
+export interface ClientConsentLink {
+  /** open: can be answered; granted can be withdrawn; the others are final. */
+  state: "open" | "granted" | "declined" | "withdrawn" | "expired";
+  client_name: string;
+  designer: { username: string; display_name: string };
+  measures: string[];
+  purposes: ("keep" | "make" | "copy")[];
+  text_version: string;
+  expires_at: string;
+  decided_at: string | null;
+  answered_by: "self" | "parent" | null;
 }

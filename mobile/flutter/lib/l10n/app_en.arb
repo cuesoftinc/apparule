@@ -6974,6 +6974,121 @@
   },
   "clientCopyStopSharingFailed": "Couldn’t stop sharing — try again.",
   "clientCopySharingStopped": "Sharing stopped",
+  "clientConsentTitle": "Consent",
+  "clientConsentAsk": "Ask for Consent",
+  "clientConsentAskAgain": "Ask Again",
+  "clientConsentCancel": "Cancel Request",
+  "clientConsentSent": "Request sent",
+  "clientConsentFailed": "Couldn’t send the request — try again.",
+  "clientConsentCancelled": "Request cancelled",
+  "clientConsentStateNone": "Not asked",
+  "clientConsentStatePending": "Pending",
+  "clientConsentStateGranted": "Consented",
+  "clientConsentStateDeclined": "Declined",
+  "clientConsentStateWithdrawn": "Withdrawn",
+  "clientConsentStateExpired": "Expired",
+  "clientConsentNone": "Ask {name} to agree by link before you keep their measurements. They need no account.",
+  "@clientConsentNone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentPending": "Waiting for {name}. The link works until {date}.",
+  "@clientConsentPending": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentGranted": "{name} agreed on {date}.",
+  "@clientConsentGranted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentGrantedParent": "{name}’s parent or guardian agreed on {date}.",
+  "@clientConsentGrantedParent": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentDeclined": "{name} declined on {date}. Nothing is kept for them.",
+  "@clientConsentDeclined": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentWithdrawn": "{name} withdrew consent on {date}. Their measurements were deleted.",
+  "@clientConsentWithdrawn": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentExpired": "The link ran out before {name} answered. You can ask again.",
+  "@clientConsentExpired": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentEmailBody": "We email {name} at {contact} a link that shows what you will keep and why, and lets them agree or decline. It works for 7 days without an account.",
+  "@clientConsentEmailBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "contact": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentTextBody": "We text {name} at {contact} a link that shows what you will keep and why, and lets them agree or decline. It works for 7 days without an account.",
+  "@clientConsentTextBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "contact": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentMeasures": "The page will list these measurements:",
+  "clientConsentRequired": "{name} hasn’t agreed yet. They can agree from the link you sent.",
+  "@clientConsentRequired": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "fieldHintState": "State or region",
   "fieldHintPostalCode": "Postal or ZIP code",
   "fieldHintPhone": "Phone number with country code",

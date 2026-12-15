@@ -153,6 +153,69 @@
     "sw": "{designer} amekutumia vipimo vyako",
     "ar": "أرسل لك {designer} قياساتك"
   },
+  "mail.client_consent.subject": {
+    "en": "{designer} asks for your consent to keep your measurements",
+    "fr": "{designer} vous demande votre accord pour conserver vos mesures",
+    "pt": "{designer} pede o teu consentimento para guardar as tuas medidas",
+    "sw": "{designer} anaomba idhini yako ya kuhifadhi vipimo vyako",
+    "ar": "يطلب {designer} موافقتك على حفظ قياساتك"
+  },
+  "mail.client_consent.eyebrow": {
+    "en": "Your Consent",
+    "fr": "Votre accord",
+    "pt": "O teu consentimento",
+    "sw": "Idhini Yako",
+    "ar": "موافقتك"
+  },
+  "mail.client_consent.headline": {
+    "en": "{designer} asks to keep your measurements",
+    "fr": "{designer} demande à conserver vos mesures",
+    "pt": "{designer} pede para guardar as tuas medidas",
+    "sw": "{designer} anaomba kuhifadhi vipimo vyako",
+    "ar": "يطلب {designer} حفظ قياساتك"
+  },
+  "mail.client_consent.preheader": {
+    "en": "See what {designer} would keep and use, then agree or decline. No account needed.",
+    "fr": "Voyez ce que {designer} conserverait et utiliserait, puis acceptez ou refusez. Aucun compte requis.",
+    "pt": "Vê o que {designer} guardaria e usaria, e depois aceita ou recusa. Não precisas de conta.",
+    "sw": "Ona kile {designer} angehifadhi na kutumia, kisha kubali au kataa. Hakuna akaunti inayohitajika.",
+    "ar": "اطّلع على ما سيحفظه {designer} ويستخدمه، ثم وافق أو ارفض. لا حاجة إلى حساب."
+  },
+  "mail.client_consent.body": {
+    "en": "{designer} is a designer on Apparule and would like to keep your body measurements to make and fit your garments. Open the link to see exactly what is kept and why, then agree or decline. Nothing is kept until you agree.",
+    "fr": "{designer} est styliste sur Apparule et souhaite conserver vos mesures corporelles pour confectionner et ajuster vos vêtements. Ouvrez le lien pour voir exactement ce qui est conservé et pourquoi, puis acceptez ou refusez. Rien n’est conservé tant que vous n’avez pas accepté.",
+    "pt": "{designer} é designer na Apparule e gostaria de guardar as tuas medidas corporais para fazer e ajustar as tuas peças. Abre a ligação para ver exatamente o que é guardado e porquê, e depois aceita ou recusa. Nada é guardado até aceitares.",
+    "sw": "{designer} ni mbunifu kwenye Apparule na angependa kuhifadhi vipimo vya mwili wako ili kushona na kurekebisha mavazi yako. Fungua kiungo kuona hasa kinachohifadhiwa na kwa nini, kisha kubali au kataa. Hakuna kinachohifadhiwa hadi ukubali.",
+    "ar": "{designer} مصمم على Apparule ويرغب في حفظ قياسات جسمك لصنع ملابسك وتعديلها. افتح الرابط لترى بالضبط ما يُحفظ ولماذا، ثم وافق أو ارفض. لا يُحفظ شيء حتى توافق."
+  },
+  "mail.client_consent.measures": {
+    "en": "Measurements asked about: {list}.",
+    "fr": "Mesures concernées : {list}.",
+    "pt": "Medidas em causa: {list}.",
+    "sw": "Vipimo vinavyohusika: {list}.",
+    "ar": "القياسات المعنية: {list}."
+  },
+  "mail.client_consent.button": {
+    "en": "Review and Answer",
+    "fr": "Lire et répondre",
+    "pt": "Ver e responder",
+    "sw": "Pitia na Jibu",
+    "ar": "مراجعة والرد"
+  },
+  "mail.client_consent.note": {
+    "en": "The link works for 7 days and needs no account. If you agree, you can withdraw from the same link at any time. If you are under 18, a parent or guardian must answer.",
+    "fr": "Le lien fonctionne pendant 7 jours et ne demande pas de compte. Si vous acceptez, vous pouvez retirer votre accord à tout moment depuis le même lien. Si vous avez moins de 18 ans, un parent ou un tuteur doit répondre.",
+    "pt": "A ligação funciona durante 7 dias e não precisa de conta. Se aceitares, podes retirar o consentimento a qualquer momento na mesma ligação. Se tens menos de 18 anos, um pai ou encarregado de educação tem de responder.",
+    "sw": "Kiungo kinafanya kazi kwa siku 7 na hakihitaji akaunti. Ukikubali, unaweza kuondoa idhini wakati wowote kupitia kiungo hicho hicho. Ikiwa una umri chini ya miaka 18, mzazi au mlezi lazima ajibu.",
+    "ar": "يعمل الرابط 7 أيام ولا يحتاج إلى حساب. إذا وافقت يمكنك سحب موافقتك في أي وقت من الرابط نفسه. إذا كان عمرك أقل من 18 عامًا فيجب أن يجيب أحد الوالدين أو الوصي."
+  },
+  "mail.client_consent.reason": {
+    "en": "You get this email because {designer} added this address to your entry in their client book.",
+    "fr": "Vous recevez cet e-mail parce que {designer} a ajouté cette adresse à votre fiche dans son carnet de clients.",
+    "pt": "Recebes este e-mail porque {designer} adicionou este endereço à tua ficha no caderno de clientes.",
+    "sw": "Unapata barua pepe hii kwa sababu {designer} aliweka anwani hii kwenye kumbukumbu yako katika daftari lake la wateja.",
+    "ar": "تصلك هذه الرسالة لأن {designer} أضاف هذا العنوان إلى بطاقتك في دفتر عملائه."
+  },
   "mail.deleted.eyebrow": {
     "en": "Account Update",
     "fr": "Mise à jour du compte",
@@ -1035,6 +1098,27 @@
     "sw": "Kiungo tulichomtumia mzazi au mlezi wako kimeisha muda. Tuma kipya kupitia Idhini ya mzazi.",
     "ar": "انتهت صلاحية الرابط الذي أُرسل إلى والدك أو وصيّك. أرسل رابطًا جديدًا من موافقة الوالدين."
   },
+  "n.client_consent_granted": {
+    "en": "{client} agreed to let you keep and use their measurements",
+    "fr": "{client} a accepté que vous conserviez et utilisiez ses mesures",
+    "pt": "{client} aceitou que guardes e uses as medidas",
+    "sw": "{client} amekubali uhifadhi na utumie vipimo vyake",
+    "ar": "وافق {client} على أن تحفظ قياساته وتستخدمها"
+  },
+  "n.client_consent_declined": {
+    "en": "{client} declined. Any measurements you held for them were deleted",
+    "fr": "{client} a refusé. Les mesures que vous déteniez pour cette personne ont été supprimées",
+    "pt": "{client} recusou. As medidas que tinhas guardado foram eliminadas",
+    "sw": "{client} amekataa. Vipimo ulivyokuwa navyo kwa ajili yake vimefutwa",
+    "ar": "رفض {client}. حُذفت أي قياسات كنت تحتفظ بها له"
+  },
+  "n.client_consent_withdrawn": {
+    "en": "{client} withdrew their consent. Their measurements were deleted",
+    "fr": "{client} a retiré son accord. Ses mesures ont été supprimées",
+    "pt": "{client} retirou o consentimento. As medidas foram eliminadas",
+    "sw": "{client} ameondoa idhini yake. Vipimo vyake vimefutwa",
+    "ar": "سحب {client} موافقته. حُذفت قياساته"
+  },
   "n.parent_withdrew": {
     "en": "Your parent or guardian withdrew their approval. You can ask them again from Parent Approval.",
     "fr": "Votre parent ou tuteur a retiré son accord. Vous pouvez le lui redemander depuis Accord parental.",
@@ -1566,5 +1650,12 @@
     "pt": "{designer} enviou-te as tuas medidas da Apparule: {link} (válido até {date}, sem conta). Para deixares de receber cópias, abre a ligação e escolhe Deixar de receber cópias.",
     "sw": "{designer} amekutumia vipimo vyako kutoka Apparule: {link} (unafanya kazi hadi {date}, bila akaunti). Ili kuacha kupokea nakala, fungua kiungo na uchague Acha Kupokea Nakala.",
     "ar": "أرسل لك {designer} قياساتك من Apparule: {link} (صالح حتى {date}، دون حساب). لإيقاف النسخ، افتح الرابط واختر إيقاف استلام النسخ."
+  },
+  "sms.client_consent": {
+    "en": "{designer} asks to keep your body measurements on Apparule to make your garments. See what is kept, then agree or decline: {link} (works until {date}, no account needed).",
+    "fr": "{designer} demande à conserver vos mesures corporelles sur Apparule pour confectionner vos vêtements. Voyez ce qui est conservé, puis acceptez ou refusez : {link} (valable jusqu’au {date}, sans compte).",
+    "pt": "{designer} pede para guardar as tuas medidas corporais na Apparule para fazer as tuas peças. Vê o que é guardado e aceita ou recusa: {link} (válido até {date}, sem conta).",
+    "sw": "{designer} anaomba kuhifadhi vipimo vya mwili wako kwenye Apparule ili kushona mavazi yako. Ona kinachohifadhiwa, kisha kubali au kataa: {link} (unafanya kazi hadi {date}, bila akaunti).",
+    "ar": "يطلب {designer} حفظ قياسات جسمك على Apparule لصنع ملابسك. اطّلع على ما يُحفظ ثم وافق أو ارفض: {link} (صالح حتى {date}، دون حساب)."
   }
 }
