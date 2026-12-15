@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- The home page Lighthouse gate rises to performance 87 (median of five), the page's agreed target by owner decision, and largest contentful paint 3.9 s, after two consecutive runner medians of 0.89 and 0.90.
 - The home page now carries only the English catalog entries it can ask for (332 of 5,675, read from its code at build time); the rest loads once the page has settled, and at once on any other page. A test renders the home page with the small part alone, and the lint fails when the part is stale or a home-page component gains a lookup the list does not name.
 - The home page's hero feed picture is also served as AVIF (36 KB against 53 KB at 640 px), so the first screen paints sooner on a phone (issue #458).
 - The home page loads faster on a phone (issue #458, Lighthouse mobile performance 90 or more): its first load no longer carries the whole icon set, the pictures far below the first screen and the hero film wait until the page has settled, the hero's feed picture and film poster are smaller files, and its scripts come in fewer chunks. The look is unchanged; the CI gate is now performance 90 with a largest-contentful-paint budget, and `npm run check:first-load` fails the lint if the root layout or the home page imports the whole icon set again.
