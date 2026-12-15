@@ -3120,6 +3120,7 @@
   "clientConsentStateWithdrawn": "Withdrawn",
   "clientConsentStateExpired": "Expired",
   "clientConsentStateSuspended": "Under review",
+  "clientConsentStateNeedsAgreement": "Needs a new agreement",
   "clientConsentNone": "Ask {name} to agree by link before you keep their measurements. They need no account.",
   "clientConsentPending": "Waiting for {name}. The link works until {date}.",
   "clientConsentGranted": "{name} agreed on {date}.",
@@ -3131,6 +3132,8 @@
   "clientConsentTextBody": "We text {name} at {contact} a link that shows what you will keep and why, and lets them agree or decline. It works for 7 days without an account.",
   "clientConsentMeasures": "The page will list these measurements:",
   "clientConsentSuspended": "Apparule is reviewing {name}’s consent. Nothing can be measured or sent until that is settled.",
+  "clientConsentNeedsAgreement": "{name} needs to agree again before you measure or send. Ask them for consent.",
+  "clientConsentAskAfter": "You can ask again after {date}.",
   "clientConsentRequired": "{name} hasn’t agreed yet. They can agree from the link you sent.",
   "fieldHintState": "State or region",
   "fieldHintPostalCode": "Postal or ZIP code",
@@ -5667,5 +5670,8 @@
   "webConsentReplacedTitle": "This agreement was replaced by a newer one",
   "webConsentReplacedLine": "You can still withdraw it here. Anything recorded under it is then removed.",
   "webConsentReplacedWithdrawnTitle": "You withdrew this agreement",
-  "webConsentReplacedWithdrawnLine": "The shop has been told. Anything recorded under this agreement was removed."
+  "webConsentReplacedWithdrawnLine": "The shop has been told. Anything recorded under this agreement was removed.",
+  "webConsentNeedsAgreementLabel": "Needs a new agreement",
+  "webConsentNeedsAgreementLine": "{name} needs to agree again before you measure or send. Ask them for consent.",
+  "webConsentAskAfter": "You can ask again after {date}."
 }

@@ -150,9 +150,29 @@ func (s *Services) consentState(r *repository.ClientConsentRow, now time.Time) s
 	return state
 }
 
+// coolingOffEnd is when asking again becomes possible after a no or a withdrawal, nil when it already is.
+func coolingOffEnd(r *repository.ClientConsentRow, state string, now time.Time) *time.Time {
+	var ended *time.Time
+	switch state {
+	case "declined":
+		ended = r.DecidedAt
+	case "withdrawn":
+		ended = r.RevokedAt
+	}
+	if ended == nil {
+		return nil
+	}
+	until := ended.Add(clientConsentCoolingOff)
+	if !until.After(now) {
+		return nil
+	}
+	return &until
+}
+
 func (s *Services) clientConsentModel(r *repository.ClientConsentRow, now time.Time) *model.ClientConsent {
 	c := &model.ClientConsent{State: s.consentState(r, now), Channel: r.Channel, Measures: consentMeasures(r.Measures),
 		TextVersion: r.TextVersion, AnsweredBy: r.AnsweredBy, RequestedAt: r.CreatedAt, ExpiresAt: r.ExpiresAt, DecidedAt: r.DecidedAt, WithdrawnAt: r.RevokedAt}
+	c.AskAgainAfter = coolingOffEnd(r, c.State, now)
 	return c
 }
 
@@ -168,6 +188,23 @@ func (s *Services) attachConsents(ctx context.Context, tx pgx.Tx, ids []string, 
 	now := s.Now()
 	for id, r := range latest {
 		set(id, s.clientConsentModel(r, now))
+	}
+	// An entry nobody asked yet takes the answer given for its contact in the workspace (a deleted and re-made client).
+	for _, id := range ids {
+		if _, ok := latest[id]; ok {
+			continue
+		}
+		row, err := s.inheritedConsentRow(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if row == nil {
+			continue
+		}
+		c := s.clientConsentModel(row, now)
+		c.State, c.Inherited = inheritedState(row, now), true
+		c.AskAgainAfter = coolingOffEnd(row, c.State, now)
+		set(id, c)
 	}
 	return nil
 }
@@ -192,26 +229,39 @@ func (s *Services) clientConsentState(ctx context.Context, tx pgx.Tx, customerID
 // answer was, the new entry needs its own agreement, so an earlier agreement reads expired. The state is "" when the
 // contact was never asked about.
 func (s *Services) inheritedConsentState(ctx context.Context, tx pgx.Tx, customerID string) (string, error) {
+	row, err := s.inheritedConsentRow(ctx, tx, customerID)
+	if err != nil || row == nil {
+		return "", err
+	}
+	return inheritedState(row, s.Now()), nil
+}
+
+// inheritedConsentRow is the newest ask, in the workspace, to the entry's contact made for another entry or a deleted one.
+func (s *Services) inheritedConsentRow(ctx context.Context, tx pgx.Tx, customerID string) (*repository.ClientConsentRow, error) {
 	contact, err := repository.ClientContact(ctx, tx, customerID)
 	if err != nil || contact == "" {
-		return "", err
+		return nil, err
 	}
 	_, to, err := copyRecipient(contact, "")
 	if err != nil {
-		return "", nil
+		return nil, nil
 	}
 	var row *repository.ClientConsentRow
-	if err := repository.Bypass(ctx, tx, func() (err error) {
+	err = repository.Bypass(ctx, tx, func() (err error) {
 		row, err = repository.LatestConsentToRecipient(ctx, tx, customerID, s.consentHash(to))
 		return err
-	}); err != nil || row == nil {
-		return "", err
-	}
-	switch state := consentRowState(row, s.Now()); state {
+	})
+	return row, err
+}
+
+// inheritedState maps the earlier answer to what the new entry reads: a no, a withdrawal or a pending ask stand; an
+// agreement does not carry over, so the entry needs a new one.
+func inheritedState(row *repository.ClientConsentRow, now time.Time) string {
+	switch state := consentRowState(row, now); state {
 	case "granted", "suspended", "replaced":
-		return "expired", nil
+		return "needs_agreement"
 	default:
-		return state, nil
+		return state
 	}
 }
 

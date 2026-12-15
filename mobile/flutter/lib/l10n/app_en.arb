@@ -6988,6 +6988,7 @@
   "clientConsentStateWithdrawn": "Withdrawn",
   "clientConsentStateExpired": "Expired",
   "clientConsentStateSuspended": "Under review",
+  "clientConsentStateNeedsAgreement": "Needs a new agreement",
   "clientConsentNone": "Ask {name} to agree by link before you keep their measurements. They need no account.",
   "@clientConsentNone": {
     "placeholders": {
@@ -7086,6 +7087,22 @@
   "@clientConsentSuspended": {
     "placeholders": {
       "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentNeedsAgreement": "{name} needs to agree again before you measure or send. Ask them for consent.",
+  "@clientConsentNeedsAgreement": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clientConsentAskAfter": "You can ask again after {date}.",
+  "@clientConsentAskAfter": {
+    "placeholders": {
+      "date": {
         "type": "String"
       }
     }

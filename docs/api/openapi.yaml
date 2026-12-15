@@ -3340,7 +3340,7 @@ components:
       type: object
       required: [state, channel, measures, text_version, answered_by, requested_at, expires_at, decided_at, withdrawn_at]
       properties:
-        state: { enum: [pending, granted, declined, withdrawn, expired, suspended] }
+        state: { enum: [pending, granted, declined, withdrawn, expired, suspended, needs_agreement] }
         channel: { enum: [email, sms] }
         measures: { type: array, items: { type: string }, description: "the measure names the link's page listed" }
         text_version: { type: [string, "null"], description: "the version of the text the customer saw; set once answered" }
@@ -3349,6 +3349,8 @@ components:
         expires_at: { type: string, format: date-time }
         decided_at: { type: [string, "null"], format: date-time }
         withdrawn_at: { type: [string, "null"], format: date-time }
+        inherited: { type: boolean, description: "true when the entry has no ask of its own and takes the answer given for its contact in the workspace (a deleted and re-made client)" }
+        ask_again_after: { type: [string, "null"], format: date-time, description: "when the cooling-off after a no or a withdrawal ends; null when asking is allowed now" }
     MeasurementShare:
       allOf:
         - { $ref: "#/components/schemas/ClientShare" }

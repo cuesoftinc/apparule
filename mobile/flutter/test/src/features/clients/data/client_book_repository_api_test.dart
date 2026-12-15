@@ -253,6 +253,18 @@ void main() {
       expect(granted.awaitsConsent, isFalse);
       expect(granted.consent?.answeredByParent, isTrue);
       expect(clientFromJson(_client()).awaitsConsent, isFalse);
+      final inherited = clientFromJson(<String, Object?>{
+        ..._client(),
+        'consent': <String, Object?>{
+          'state': 'needs_agreement',
+          'channel': 'email',
+          'inherited': true,
+          'ask_again_after': '2026-12-22T10:00:00Z',
+        },
+      });
+      expect(inherited.consent?.state, ConsentState.needsAgreement);
+      expect(inherited.consent?.askAgainAfter, isNotNull);
+      expect(inherited.awaitsConsent, isTrue);
     });
   });
 

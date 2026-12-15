@@ -3120,6 +3120,7 @@
   "clientConsentStateWithdrawn": "Imeondolewa",
   "clientConsentStateExpired": "Imeisha muda",
   "clientConsentStateSuspended": "Inakaguliwa",
+  "clientConsentStateNeedsAgreement": "Inahitaji makubaliano mapya",
   "clientConsentNone": "Mwombe {name} akubali kwa kiungo kabla ya kuhifadhi vipimo vyake. Hahitaji akaunti.",
   "clientConsentPending": "Tunamsubiri {name}. Kiungo kinafanya kazi hadi {date}.",
   "clientConsentGranted": "{name} alikubali tarehe {date}.",
@@ -3131,6 +3132,8 @@
   "clientConsentTextBody": "Tunamtumia {name} ujumbe mfupi kwa {contact} wenye kiungo kinachoonyesha mtakachohifadhi na kwa nini, na kinachomruhusu kukubali au kukataa. Kinafanya kazi kwa siku 7 bila akaunti.",
   "clientConsentMeasures": "Ukurasa utaorodhesha vipimo hivi:",
   "clientConsentSuspended": "Apparule inakagua idhini ya {name}. Hakuna kinachoweza kupimwa au kutumwa hadi hilo litatuliwe.",
+  "clientConsentNeedsAgreement": "{name} anahitaji kukubali tena kabla hujapima au kutuma. Muombe idhini.",
+  "clientConsentAskAfter": "Unaweza kuomba tena baada ya {date}.",
   "clientConsentRequired": "{name} hajakubali bado. Anaweza kukubali kupitia kiungo ulichotuma.",
   "fieldHintState": "Jimbo au eneo",
   "fieldHintPostalCode": "Msimbo wa posta",
@@ -5667,5 +5670,8 @@
   "webConsentReplacedTitle": "Makubaliano haya yamebadilishwa na mapya zaidi",
   "webConsentReplacedLine": "Bado unaweza kuyaondoa hapa. Kila kitu kilichorekodiwa chini yake kitaondolewa.",
   "webConsentReplacedWithdrawnTitle": "Umeondoa makubaliano haya",
-  "webConsentReplacedWithdrawnLine": "Duka limearifiwa. Kila kitu kilichorekodiwa chini ya makubaliano haya kimeondolewa."
+  "webConsentReplacedWithdrawnLine": "Duka limearifiwa. Kila kitu kilichorekodiwa chini ya makubaliano haya kimeondolewa.",
+  "webConsentNeedsAgreementLabel": "Inahitaji makubaliano mapya",
+  "webConsentNeedsAgreementLine": "{name} anahitaji kukubali tena kabla hujapima au kutuma. Muombe idhini.",
+  "webConsentAskAfter": "Unaweza kuomba tena baada ya {date}."
 }

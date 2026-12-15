@@ -3120,6 +3120,7 @@
   "clientConsentStateWithdrawn": "Retiré",
   "clientConsentStateExpired": "Expiré",
   "clientConsentStateSuspended": "En cours d’examen",
+  "clientConsentStateNeedsAgreement": "Nouvel accord requis",
   "clientConsentNone": "Demandez à {name} d’accepter par lien avant de conserver ses mesures. Aucun compte n’est nécessaire.",
   "clientConsentPending": "En attente de {name}. Le lien fonctionne jusqu’au {date}.",
   "clientConsentGranted": "{name} a accepté le {date}.",
@@ -3131,6 +3132,8 @@
   "clientConsentTextBody": "Nous envoyons un SMS à {name}, au {contact}, avec un lien qui montre ce que vous conserverez et pourquoi, et lui permet d’accepter ou de refuser. Il fonctionne 7 jours sans compte.",
   "clientConsentMeasures": "La page listera ces mesures :",
   "clientConsentSuspended": "Apparule examine le consentement de {name}. Rien ne peut être mesuré ni envoyé tant que ce n’est pas réglé.",
+  "clientConsentNeedsAgreement": "{name} doit accepter de nouveau avant que vous mesuriez ou envoyiez. Demandez son consentement.",
+  "clientConsentAskAfter": "Vous pourrez redemander après le {date}.",
   "clientConsentRequired": "{name} n’a pas encore accepté. Cette personne peut le faire depuis le lien que vous avez envoyé.",
   "fieldHintState": "État ou région",
   "fieldHintPostalCode": "Code postal",
@@ -5667,5 +5670,8 @@
   "webConsentReplacedTitle": "Cet accord a été remplacé par un plus récent",
   "webConsentReplacedLine": "Vous pouvez encore le retirer ici. Tout ce qui a été enregistré sous cet accord est alors supprimé.",
   "webConsentReplacedWithdrawnTitle": "Vous avez retiré cet accord",
-  "webConsentReplacedWithdrawnLine": "La boutique en a été informée. Tout ce qui a été enregistré sous cet accord a été supprimé."
+  "webConsentReplacedWithdrawnLine": "La boutique en a été informée. Tout ce qui a été enregistré sous cet accord a été supprimé.",
+  "webConsentNeedsAgreementLabel": "Nouvel accord requis",
+  "webConsentNeedsAgreementLine": "{name} doit accepter de nouveau avant que vous mesuriez ou envoyiez. Demandez son consentement.",
+  "webConsentAskAfter": "Vous pourrez redemander après le {date}."
 }

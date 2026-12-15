@@ -223,17 +223,22 @@ function ConsentPanel({
                 "{name} withdrew consent on {date}. Their measurements were deleted.",
                 { name, date: date(consent.withdrawn_at) },
               )
-            : consent.state === "suspended"
+            : consent.state === "needs_agreement"
               ? t(
-                  "Apparule is reviewing {name}’s consent. Nothing can be measured or sent until that is settled.",
+                  "{name} needs to agree again before you measure or send. Ask them for consent.",
                   { name },
                 )
-              : t(
-                  "The link ran out before {name} answered. You can ask again.",
-                  {
-                    name,
-                  },
-                );
+              : consent.state === "suspended"
+                ? t(
+                    "Apparule is reviewing {name}’s consent. Nothing can be measured or sent until that is settled.",
+                    { name },
+                  )
+                : t(
+                    "The link ran out before {name} answered. You can ask again.",
+                    {
+                      name,
+                    },
+                  );
   return (
     <Panel title={t("Consent")} className={className}>
       <div
@@ -247,7 +252,16 @@ function ConsentPanel({
           {consent ? consentLabel(consent.state) : t("Not asked")}
         </span>
         <p className="text-body text-text-2">{line}</p>
-        {consent?.state !== "granted" && consent?.state !== "suspended" ? (
+        {consent?.ask_again_after ? (
+          <p className="text-body text-text-2" data-testid="consent-ask-after">
+            {t("You can ask again after {date}.", {
+              date: date(consent.ask_again_after),
+            })}
+          </p>
+        ) : null}
+        {consent?.state !== "granted" &&
+        consent?.state !== "suspended" &&
+        !consent?.ask_again_after ? (
           <div className="flex flex-wrap gap-2">
             <Button
               kind="secondary"

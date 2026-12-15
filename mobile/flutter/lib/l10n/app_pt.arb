@@ -3121,6 +3121,7 @@
   "clientConsentStateWithdrawn": "Retirado",
   "clientConsentStateExpired": "Expirado",
   "clientConsentStateSuspended": "Em análise",
+  "clientConsentStateNeedsAgreement": "Precisa de um novo acordo",
   "clientConsentNone": "Pede a {name} que aceite por ligação antes de guardares as medidas. Não precisa de conta.",
   "@clientConsentNone": {
     "placeholders": {
@@ -3216,6 +3217,8 @@
   },
   "clientConsentMeasures": "A página vai listar estas medidas:",
   "clientConsentSuspended": "A Apparule está analisando o consentimento de {name}. Nada pode ser medido ou enviado até isso ser resolvido.",
+  "clientConsentNeedsAgreement": "{name} precisa concordar novamente antes de você medir ou enviar. Peça o consentimento.",
+  "clientConsentAskAfter": "Você poderá pedir novamente depois de {date}.",
   "clientConsentRequired": "{name} ainda não aceitou. Pode aceitar na ligação que enviaste.",
   "@clientConsentRequired": {
     "placeholders": {

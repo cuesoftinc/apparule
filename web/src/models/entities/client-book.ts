@@ -17,7 +17,13 @@ export interface ClientShare {
 
 /** The state of the consent link sent to a client with no Apparule account (flows/designer.md section 7). */
 export type ClientConsentState =
-  "pending" | "granted" | "declined" | "withdrawn" | "expired" | "suspended";
+  | "pending"
+  | "granted"
+  | "declined"
+  | "withdrawn"
+  | "expired"
+  | "suspended"
+  | "needs_agreement";
 
 export interface ClientConsent {
   state: ClientConsentState;
@@ -31,6 +37,10 @@ export interface ClientConsent {
   expires_at: string;
   decided_at: string | null;
   withdrawn_at: string | null;
+  /** The entry takes the answer given for its contact in the workspace (a deleted and re-made client). */
+  inherited?: boolean;
+  /** When the cooling-off after a no or a withdrawal ends; null when asking is allowed now. */
+  ask_again_after?: string | null;
 }
 
 export interface Client {

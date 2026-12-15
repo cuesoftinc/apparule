@@ -143,6 +143,36 @@ describe("ClientDetailView", () => {
     expect(screen.queryByTestId("consent-ask")).toBeNull();
   });
 
+  it("shows what a re-created client inherits, with the date asking opens, and no Ask during the cooling-off", () => {
+    loaded(
+      detail({
+        consent: {
+          ...consent("declined"),
+          inherited: true,
+          ask_again_after: "2026-12-22T10:00:00Z",
+        },
+      }),
+    );
+    const view = render(<ClientDetailView clientId="c1" />);
+    expect(screen.getByTestId("client-consent-state")).toHaveTextContent(
+      "Declined",
+    );
+    expect(screen.getByTestId("consent-ask-after")).toHaveTextContent(
+      "You can ask again after",
+    );
+    expect(screen.queryByTestId("consent-ask")).not.toBeInTheDocument();
+    view.unmount();
+
+    loaded(
+      detail({ consent: { ...consent("needs_agreement"), inherited: true } }),
+    );
+    render(<ClientDetailView clientId="c1" />);
+    expect(screen.getByTestId("client-consent-state")).toHaveTextContent(
+      "Needs a new agreement",
+    );
+    expect(screen.getByTestId("consent-ask")).toBeInTheDocument();
+  });
+
   it("offers Ask Again after a no and shows no panel for a client who shares from an account", () => {
     loaded(detail({ consent: consent("declined") }));
     const view = render(<ClientDetailView clientId="c1" />);

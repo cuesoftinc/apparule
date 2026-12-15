@@ -51,10 +51,16 @@ enum ConsentState {
   declined,
   withdrawn,
   expired,
-  suspended;
+  suspended,
+  needsAgreement;
 
-  static ConsentState? fromWire(String? name) =>
-      values.where((state) => state.name == name).firstOrNull;
+  static ConsentState? fromWire(String? name) => values
+      .where(
+        (state) =>
+            state.name == name ||
+            (state == needsAgreement && name == 'needs_agreement'),
+      )
+      .firstOrNull;
 }
 
 /// The consent link sent to a client with no account, as the designer sees it.
@@ -68,6 +74,7 @@ class ClientConsent {
     required this.expiresAt,
     required this.decidedAt,
     required this.withdrawnAt,
+    this.askAgainAfter,
   });
 
   final ConsentState state;
@@ -78,6 +85,10 @@ class ClientConsent {
   final DateTime? expiresAt;
   final DateTime? decidedAt;
   final DateTime? withdrawnAt;
+
+  /// When asking again becomes possible after a no or a withdrawal; null
+  /// when it is possible now.
+  final DateTime? askAgainAfter;
 }
 
 /// One entry of the book.

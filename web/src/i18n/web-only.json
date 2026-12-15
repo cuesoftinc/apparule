@@ -17050,5 +17050,26 @@
     "pt": "A loja foi avisada. Tudo o que foi registrado sob este acordo foi removido.",
     "sw": "Duka limearifiwa. Kila kitu kilichorekodiwa chini ya makubaliano haya kimeondolewa.",
     "ar": "تم إبلاغ المتجر. أُزيل كل ما سُجّل بموجب هذه الموافقة."
+  },
+  "webConsentNeedsAgreementLabel": {
+    "en": "Needs a new agreement",
+    "fr": "Nouvel accord requis",
+    "pt": "Precisa de um novo acordo",
+    "sw": "Inahitaji makubaliano mapya",
+    "ar": "يحتاج إلى موافقة جديدة"
+  },
+  "webConsentNeedsAgreementLine": {
+    "en": "{name} needs to agree again before you measure or send. Ask them for consent.",
+    "fr": "{name} doit accepter de nouveau avant que vous mesuriez ou envoyiez. Demandez son consentement.",
+    "pt": "{name} precisa concordar novamente antes de você medir ou enviar. Peça o consentimento.",
+    "sw": "{name} anahitaji kukubali tena kabla hujapima au kutuma. Muombe idhini.",
+    "ar": "يحتاج {name} إلى الموافقة مرة أخرى قبل أن تقيس أو ترسل. اطلب موافقته."
+  },
+  "webConsentAskAfter": {
+    "en": "You can ask again after {date}.",
+    "fr": "Vous pourrez redemander après le {date}.",
+    "pt": "Você poderá pedir novamente depois de {date}.",
+    "sw": "Unaweza kuomba tena baada ya {date}.",
+    "ar": "يمكنك الطلب مرة أخرى بعد {date}."
   }
 }

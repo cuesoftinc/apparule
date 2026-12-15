@@ -3120,6 +3120,7 @@
   "clientConsentStateWithdrawn": "Retirado",
   "clientConsentStateExpired": "Expirado",
   "clientConsentStateSuspended": "Em análise",
+  "clientConsentStateNeedsAgreement": "Precisa de um novo acordo",
   "clientConsentNone": "Pede a {name} que aceite por ligação antes de guardares as medidas. Não precisa de conta.",
   "clientConsentPending": "À espera de {name}. A ligação funciona até {date}.",
   "clientConsentGranted": "{name} aceitou em {date}.",
@@ -3131,6 +3132,8 @@
   "clientConsentTextBody": "Enviamos um SMS a {name}, para {contact}, com uma ligação que mostra o que vais guardar e porquê, e permite aceitar ou recusar. Funciona durante 7 dias sem conta.",
   "clientConsentMeasures": "A página vai listar estas medidas:",
   "clientConsentSuspended": "A Apparule está analisando o consentimento de {name}. Nada pode ser medido ou enviado até isso ser resolvido.",
+  "clientConsentNeedsAgreement": "{name} precisa concordar novamente antes de você medir ou enviar. Peça o consentimento.",
+  "clientConsentAskAfter": "Você poderá pedir novamente depois de {date}.",
   "clientConsentRequired": "{name} ainda não aceitou. Pode aceitar na ligação que enviaste.",
   "fieldHintState": "Estado ou região",
   "fieldHintPostalCode": "Código postal",
@@ -5667,5 +5670,8 @@
   "webConsentReplacedTitle": "Este acordo foi substituído por um mais recente",
   "webConsentReplacedLine": "Você ainda pode retirá-lo aqui. Tudo o que foi registrado sob ele é então removido.",
   "webConsentReplacedWithdrawnTitle": "Você retirou este acordo",
-  "webConsentReplacedWithdrawnLine": "A loja foi avisada. Tudo o que foi registrado sob este acordo foi removido."
+  "webConsentReplacedWithdrawnLine": "A loja foi avisada. Tudo o que foi registrado sob este acordo foi removido.",
+  "webConsentNeedsAgreementLabel": "Precisa de um novo acordo",
+  "webConsentNeedsAgreementLine": "{name} precisa concordar novamente antes de você medir ou enviar. Peça o consentimento.",
+  "webConsentAskAfter": "Você poderá pedir novamente depois de {date}."
 }

@@ -3120,6 +3120,7 @@
   "clientConsentStateWithdrawn": "سُحبت",
   "clientConsentStateExpired": "منتهي",
   "clientConsentStateSuspended": "قيد المراجعة",
+  "clientConsentStateNeedsAgreement": "يحتاج إلى موافقة جديدة",
   "clientConsentNone": "اطلب من {name} الموافقة عبر رابط قبل أن تحتفظ بقياساته. لا يحتاج إلى حساب.",
   "clientConsentPending": "في انتظار {name}. يعمل الرابط حتى {date}.",
   "clientConsentGranted": "وافق {name} في {date}.",
@@ -3131,6 +3132,8 @@
   "clientConsentTextBody": "نرسل إلى {name} على {contact} رسالة نصية فيها رابط يوضح ما ستحتفظ به ولماذا ويتيح له الموافقة أو الرفض. يعمل 7 أيام دون حساب.",
   "clientConsentMeasures": "ستعرض الصفحة هذه القياسات:",
   "clientConsentSuspended": "تراجع Apparule موافقة {name}. لا يمكن قياس أي شيء أو إرساله حتى تُحسم المسألة.",
+  "clientConsentNeedsAgreement": "يحتاج {name} إلى الموافقة مرة أخرى قبل أن تقيس أو ترسل. اطلب موافقته.",
+  "clientConsentAskAfter": "يمكنك الطلب مرة أخرى بعد {date}.",
   "clientConsentRequired": "لم يوافق {name} بعد. يمكنه الموافقة من الرابط الذي أرسلته.",
   "fieldHintState": "الولاية أو المنطقة",
   "fieldHintPostalCode": "الرمز البريدي",
@@ -5667,5 +5670,8 @@
   "webConsentReplacedTitle": "تم استبدال هذه الموافقة بأخرى أحدث",
   "webConsentReplacedLine": "لا يزال بإمكانك سحبها هنا. وعندها يُزال كل ما سُجّل بموجبها.",
   "webConsentReplacedWithdrawnTitle": "لقد سحبت هذه الموافقة",
-  "webConsentReplacedWithdrawnLine": "تم إبلاغ المتجر. أُزيل كل ما سُجّل بموجب هذه الموافقة."
+  "webConsentReplacedWithdrawnLine": "تم إبلاغ المتجر. أُزيل كل ما سُجّل بموجب هذه الموافقة.",
+  "webConsentNeedsAgreementLabel": "يحتاج إلى موافقة جديدة",
+  "webConsentNeedsAgreementLine": "يحتاج {name} إلى الموافقة مرة أخرى قبل أن تقيس أو ترسل. اطلب موافقته.",
+  "webConsentAskAfter": "يمكنك الطلب مرة أخرى بعد {date}."
 }

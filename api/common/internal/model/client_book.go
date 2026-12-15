@@ -100,4 +100,9 @@ type ClientConsent struct {
 	ExpiresAt   time.Time  `json:"expires_at"`
 	DecidedAt   *time.Time `json:"decided_at"`
 	WithdrawnAt *time.Time `json:"withdrawn_at"`
+	// Inherited is true when the entry has no ask of its own and takes the answer given for its contact in the workspace
+	// (the entry was deleted and made again). AskAgainAfter is when the cooling-off after a no or a withdrawal ends,
+	// null when asking is allowed now.
+	Inherited     bool       `json:"inherited"`
+	AskAgainAfter *time.Time `json:"ask_again_after"`
 }

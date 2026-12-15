@@ -1071,12 +1071,29 @@ func TestClientConsentGateSurvivesDeletingAndRecreatingTheEntry(t *testing.T) {
 	if r := e.measure(t, ada, again); r.Status != 409 || r.errCode(t) != "client_consent_required" || !strings.Contains(string(r.Raw), "declined") {
 		t.Fatalf("measuring a re-created entry after a decline: %d %s", r.Status, r.Raw)
 	}
+	// The screen says what the gate says: the entry reads Declined, inherited, with the date asking opens again.
+	c := e.consentOf(t, ada, again)
+	if c["state"] != "declined" || c["inherited"] != true || c["ask_again_after"] == nil {
+		t.Fatalf("the re-created entry reads %v", c)
+	}
+	var listed map[string]any
+	for _, it := range e.call(t, ada, "GET", "/api/v1/designer/clients", nil).json(t)["items"].([]any) {
+		if row := it.(map[string]any); row["id"] == again {
+			listed, _ = row["consent"].(map[string]any)
+		}
+	}
+	if listed["state"] != "declined" || listed["inherited"] != true {
+		t.Fatalf("the book lists the re-created entry as %v", listed)
+	}
 	// The cooling-off holds too, and a new agreement lifts the gate.
 	e.clock.advance(3 * time.Minute)
 	if r := e.call(t, ada, "POST", "/api/v1/designer/clients/"+again+"/consent", map[string]any{"measures": []string{"bust"}}); r.Status != 409 || r.errCode(t) != "consent_cooling_off" {
 		t.Fatalf("asking inside the cooling-off: %d %s", r.Status, r.Raw)
 	}
 	e.clock.advance(8 * 24 * time.Hour)
+	if c := e.consentOf(t, ada, again); c["state"] != "declined" || c["ask_again_after"] != nil {
+		t.Fatalf("after the cooling-off the entry reads %v", c)
+	}
 	e.answer(t, e.askConsent(t, ada, again), "agree")
 	if r := e.measure(t, ada, again); r.Status != 201 {
 		t.Fatalf("measuring once the new entry agreed: %d %s", r.Status, r.Raw)
@@ -1086,4 +1103,22 @@ func TestClientConsentGateSurvivesDeletingAndRecreatingTheEntry(t *testing.T) {
 	if r := e.measure(t, ada, fresh); r.Status != 201 {
 		t.Fatalf("a contact never asked: %d %s", r.Status, r.Raw)
 	}
+}
+
+// An agreement does not carry over to a re-created entry: it reads "needs a new agreement" and can be asked at once.
+func TestClientConsentRecreatedEntryAfterAnAgreementNeedsANewOne(t *testing.T) {
+	e := srSetup(t)
+	ada := e.cbDesigner(t, "ada")
+	id := e.consentClient(t, ada, "zed@client.example.com")
+	e.answer(t, e.askConsent(t, ada, id), "agree")
+	e.call(t, ada, "DELETE", "/api/v1/designer/clients/"+id, nil)
+	again := e.consentClient(t, ada, "zed@client.example.com")
+	if c := e.consentOf(t, ada, again); c["state"] != "needs_agreement" || c["inherited"] != true || c["ask_again_after"] != nil {
+		t.Fatalf("a re-created entry after an agreement reads %v", c)
+	}
+	if r := e.measure(t, ada, again); r.Status != 409 || r.errCode(t) != "client_consent_required" {
+		t.Fatalf("measuring: %d %s", r.Status, r.Raw)
+	}
+	e.clock.advance(3 * time.Minute)
+	e.askConsent(t, ada, again)
 }

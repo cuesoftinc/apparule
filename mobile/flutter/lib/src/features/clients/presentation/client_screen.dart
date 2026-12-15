@@ -714,6 +714,7 @@ class _ConsentCard extends StatelessWidget {
       ),
       ConsentState.expired => l10n.clientConsentExpired(name),
       ConsentState.suspended => l10n.clientConsentSuspended(name),
+      ConsentState.needsAgreement => l10n.clientConsentNeedsAgreement(name),
     };
     final state = consent?.state;
     return DecoratedBox(
@@ -728,6 +729,11 @@ class _ConsentCard extends StatelessWidget {
           spacing: AppSpaceTokens.s12,
           children: <Widget>[
             Text(line, style: type.body.copyWith(color: colors.textSecondary)),
+            if (consent?.askAgainAfter case final until?)
+              Text(
+                l10n.clientConsentAskAfter(formatDayMonth(until)),
+                style: type.caption.copyWith(color: colors.textSecondary),
+              ),
             if (state == ConsentState.pending)
               Text(
                 l10n.clientConsentRequired(name),
@@ -741,7 +747,8 @@ class _ConsentCard extends StatelessWidget {
                 onPressed: onCancel,
               )
             else if (state != ConsentState.granted &&
-                state != ConsentState.suspended)
+                state != ConsentState.suspended &&
+                consent?.askAgainAfter == null)
               Button(
                 label: state == null
                     ? l10n.clientConsentAsk

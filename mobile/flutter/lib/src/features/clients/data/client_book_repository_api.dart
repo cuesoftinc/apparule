@@ -216,6 +216,7 @@ ClientConsent? _consent(Object? value) {
     expiresAt: _date(value['expires_at']),
     decidedAt: _date(value['decided_at']),
     withdrawnAt: _date(value['withdrawn_at']),
+    askAgainAfter: _date(value['ask_again_after']),
   );
 }
 

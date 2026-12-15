@@ -62,6 +62,8 @@ export function consentLabel(state: ClientConsentState): string {
       return tNow("Expired");
     case "suspended":
       return tNow("Under review");
+    case "needs_agreement":
+      return tNow("Needs a new agreement");
   }
 }
 

@@ -3121,6 +3121,7 @@
   "clientConsentStateWithdrawn": "Retiré",
   "clientConsentStateExpired": "Expiré",
   "clientConsentStateSuspended": "En cours d’examen",
+  "clientConsentStateNeedsAgreement": "Nouvel accord requis",
   "clientConsentNone": "Demandez à {name} d’accepter par lien avant de conserver ses mesures. Aucun compte n’est nécessaire.",
   "@clientConsentNone": {
     "placeholders": {
@@ -3216,6 +3217,8 @@
   },
   "clientConsentMeasures": "La page listera ces mesures :",
   "clientConsentSuspended": "Apparule examine le consentement de {name}. Rien ne peut être mesuré ni envoyé tant que ce n’est pas réglé.",
+  "clientConsentNeedsAgreement": "{name} doit accepter de nouveau avant que vous mesuriez ou envoyiez. Demandez son consentement.",
+  "clientConsentAskAfter": "Vous pourrez redemander après le {date}.",
   "clientConsentRequired": "{name} n’a pas encore accepté. Cette personne peut le faire depuis le lien que vous avez envoyé.",
   "@clientConsentRequired": {
     "placeholders": {
