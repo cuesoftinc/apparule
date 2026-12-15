@@ -5665,5 +5665,7 @@
   "webConsentWithdrawnBare": "Duka limefuta kila kipimo, picha na nakala iliyohifadhiwa kukuhusu na limearifiwa.",
   "webConsentExpiredBare": "Liombe duka likutumie jipya.",
   "webConsentReplacedTitle": "Makubaliano haya yamebadilishwa na mapya zaidi",
-  "webConsentReplacedLine": "Hakuna kingine kinachoweza kufanywa kupitia kiungo hiki. Liulize duka ukitaka kuondoa makubaliano mapya zaidi."
+  "webConsentReplacedLine": "Bado unaweza kuyaondoa hapa. Kila kitu kilichorekodiwa chini yake kitaondolewa.",
+  "webConsentReplacedWithdrawnTitle": "Umeondoa makubaliano haya",
+  "webConsentReplacedWithdrawnLine": "Duka limearifiwa. Kila kitu kilichorekodiwa chini ya makubaliano haya kimeondolewa."
 }

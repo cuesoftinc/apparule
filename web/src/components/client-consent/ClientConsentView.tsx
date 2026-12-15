@@ -159,17 +159,45 @@ function LinkBody({
     );
   }
   if (link.state === "replaced") {
+    const withdrawn = Boolean(link.withdrawn_at);
     return (
-      <EmptyState
-        context="profile"
-        as="h1"
-        tone="neutral"
-        icon={Clock}
-        title={t("This agreement was replaced by a newer one")}
-        line={t(
-          "Nothing more can be done from this link. Ask the shop if you want to withdraw the newer agreement.",
+      <div className="flex flex-col gap-6">
+        <EmptyState
+          context="profile"
+          as="h1"
+          tone={withdrawn ? "success" : "neutral"}
+          icon={withdrawn ? CircleCheck : Clock}
+          title={
+            withdrawn
+              ? t("You withdrew this agreement")
+              : t("This agreement was replaced by a newer one")
+          }
+          line={
+            withdrawn
+              ? t(
+                  "The shop has been told. Anything recorded under this agreement was removed.",
+                )
+              : t(
+                  "You can still withdraw it here. Anything recorded under it is then removed.",
+                )
+          }
+        />
+        {withdrawn ? null : (
+          <>
+            {error ? <Banner tone="error">{error}</Banner> : null}
+            <Button
+              kind="secondary"
+              className="w-full"
+              loading={deciding === "withdraw"}
+              disabled={deciding !== null}
+              onClick={() => onAnswer({ decision: "withdraw" })}
+              data-testid="consent-withdraw"
+            >
+              {t("Withdraw My Consent")}
+            </Button>
+          </>
         )}
-      />
+      </div>
     );
   }
   if (link.state === "declined") {

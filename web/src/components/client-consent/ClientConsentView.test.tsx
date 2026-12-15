@@ -169,4 +169,35 @@ describe("ClientConsentView", () => {
       await screen.findByRole("heading", { name: "This link is not valid" }),
     ).toBeInTheDocument();
   });
+
+  it("lets the holder of a replaced link withdraw, with no client or designer details", async () => {
+    const replaced: ClientConsentLink = {
+      ...link("expired"),
+      state: "replaced",
+      client_name: "",
+      designer: { username: "", display_name: "" },
+      withdrawn_at: null,
+    };
+    consentLink.mockResolvedValue(replaced);
+    decideConsent.mockResolvedValue({
+      ...replaced,
+      withdrawn_at: "2026-12-16T11:00:00Z",
+    });
+    render(<ClientConsentView token="t3" />);
+
+    expect(
+      await screen.findByRole("heading", {
+        name: "This agreement was replaced by a newer one",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Zainab|Amara/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByTestId("consent-withdraw"));
+    expect(decideConsent).toHaveBeenCalledWith("t3", { decision: "withdraw" });
+    expect(
+      await screen.findByRole("heading", {
+        name: "You withdrew this agreement",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId("consent-withdraw")).not.toBeInTheDocument();
+  });
 });

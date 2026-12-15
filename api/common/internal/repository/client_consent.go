@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -58,10 +59,14 @@ const clientConsentFrom = ` FROM client_consent k JOIN customer c ON c.id = k.cu
 
 func scanClientConsent(r pgx.Row) (*ClientConsentRow, error) {
 	var c ClientConsentRow
-	err := r.Scan(&c.ID, &c.CustomerID, &c.DesignerID, &c.Channel, &c.RecipientHash, &c.CopyHash, &c.Measures, &c.CreatedAt, &c.ExpiresAt, &c.SentAt, &c.OpenedAt,
+	var customer *string // null once its entry was deleted
+	err := r.Scan(&c.ID, &customer, &c.DesignerID, &c.Channel, &c.RecipientHash, &c.CopyHash, &c.Measures, &c.CreatedAt, &c.ExpiresAt, &c.SentAt, &c.OpenedAt,
 		&c.Decision, &c.DecidedAt, &c.TextVersion, &c.AgeBand, &c.AnsweredBy, &c.RevokedAt, &c.SupersededAt, &c.SuspendedAt, &c.SuspensionOutcome, &c.SuspensionResolvedAt, &c.ClientName, &c.ClientContact, &c.DesignerUser, &c.DesignerName)
 	if err != nil {
 		return nil, translate(err)
+	}
+	if customer != nil {
+		c.CustomerID = *customer
 	}
 	return &c, nil
 }
@@ -327,4 +332,22 @@ func SessionObjectKeys(ctx context.Context, tx pgx.Tx, sessionIDs []string) ([]s
 func DeleteSessionsByID(ctx context.Context, tx pgx.Tx, sessionIDs []string) error {
 	_, err := tx.Exec(ctx, `DELETE FROM measurement_session WHERE id = ANY($1::uuid[])`, sessionIDs)
 	return err
+}
+
+// ClientContact is an entry's contact, empty when it has none.
+func ClientContact(ctx context.Context, tx pgx.Tx, customerID string) (string, error) {
+	var c string
+	err := tx.QueryRow(ctx, `SELECT coalesce(contact, '') FROM customer WHERE id = $1`, customerID).Scan(&c)
+	return c, translate(err)
+}
+
+// LatestConsentToRecipient is the newest sent ask, in the entry's workspace, to a recipient, made for another entry or for
+// an entry that was deleted. A designer who deletes an entry and makes it again for the same contact inherits it.
+func LatestConsentToRecipient(ctx context.Context, tx pgx.Tx, customerID, recipientHash string) (*ClientConsentRow, error) {
+	return scanClientConsentOrNil(tx.QueryRow(ctx, `SELECT `+strings.Replace(clientConsentCols, "c.display_name,", "coalesce(c.display_name, ''),", 1)+`
+		FROM client_consent k LEFT JOIN customer c ON c.id = k.customer_id JOIN account d ON d.id = k.designer_account_id
+		LEFT JOIN designer_profile p ON p.account_id = d.id
+		WHERE k.workspace_id = (SELECT workspace_id FROM customer WHERE id = $1) AND k.recipient_hash = $2
+		AND k.customer_id IS DISTINCT FROM $1::uuid AND k.sent_at IS NOT NULL AND (k.decision IS NULL OR k.decision IN ('granted', 'declined'))
+		ORDER BY k.created_at DESC, k.id DESC LIMIT 1`, customerID, recipientHash))
 }

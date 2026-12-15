@@ -72,6 +72,8 @@ type ClientConsentView struct {
 	ExpiresAt   time.Time          `json:"expires_at"`
 	DecidedAt   *time.Time         `json:"decided_at"`
 	AnsweredBy  *string            `json:"answered_by"`
+	// WithdrawnAt is set on a replaced agreement the person has already withdrawn.
+	WithdrawnAt *time.Time `json:"withdrawn_at"`
 }
 
 // ClientConsentToken is the body of POST /client-consent/open.
@@ -182,7 +184,35 @@ func (s *Services) clientConsentState(ctx context.Context, tx pgx.Tx, customerID
 	if r := latest[customerID]; r != nil {
 		return s.consentState(r, s.Now()), nil
 	}
-	return "", nil
+	return s.inheritedConsentState(ctx, tx, customerID)
+}
+
+// inheritedConsentState gates an entry nobody asked yet when its contact was already asked in the workspace, for a deleted
+// entry or another one: deleting a client and making it again does not undo a no, or a pending ask. Whatever the earlier
+// answer was, the new entry needs its own agreement, so an earlier agreement reads expired. The state is "" when the
+// contact was never asked about.
+func (s *Services) inheritedConsentState(ctx context.Context, tx pgx.Tx, customerID string) (string, error) {
+	contact, err := repository.ClientContact(ctx, tx, customerID)
+	if err != nil || contact == "" {
+		return "", err
+	}
+	_, to, err := copyRecipient(contact, "")
+	if err != nil {
+		return "", nil
+	}
+	var row *repository.ClientConsentRow
+	if err := repository.Bypass(ctx, tx, func() (err error) {
+		row, err = repository.LatestConsentToRecipient(ctx, tx, customerID, s.consentHash(to))
+		return err
+	}); err != nil || row == nil {
+		return "", err
+	}
+	switch state := consentRowState(row, s.Now()); state {
+	case "granted", "suspended", "replaced":
+		return "expired", nil
+	default:
+		return state, nil
+	}
 }
 
 // requireClientConsent refuses measuring a client or sending their copy once they were asked and have not agreed.
@@ -522,7 +552,7 @@ func (s *Services) clientConsentView(r *repository.ClientConsentRow, now time.Ti
 		if state != "granted" && state != "withdrawn" && state != "replaced" {
 			state = "expired"
 		}
-		return &ClientConsentView{State: state, Measures: []string{}, Purposes: []string{}, TextVersion: ClientConsentTextVersion, ExpiresAt: r.ExpiresAt, DecidedAt: r.DecidedAt}
+		return &ClientConsentView{State: state, Measures: []string{}, Purposes: []string{}, TextVersion: ClientConsentTextVersion, ExpiresAt: r.ExpiresAt, DecidedAt: r.DecidedAt, WithdrawnAt: r.RevokedAt}
 	}
 	v := &ClientConsentView{State: state, ClientName: r.ClientName, Designer: ClientCopyDesigner{Username: r.DesignerUser, DisplayName: r.DesignerName},
 		Measures: []string{}, Purposes: []string{}, TextVersion: ClientConsentTextVersion, ExpiresAt: r.ExpiresAt, DecidedAt: r.DecidedAt, AnsweredBy: r.AnsweredBy}
@@ -589,6 +619,7 @@ func (s *Services) DecideClientConsent(ctx context.Context, in ClientConsentDeci
 			if err := repository.RevokeClientConsent(ctx, tx, row.ID, now); err != nil {
 				return err
 			}
+			row.RevokedAt = &now
 			out = s.clientConsentView(row, now)
 			if row.DecidedAt == nil {
 				return nil

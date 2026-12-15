@@ -17031,10 +17031,24 @@
     "ar": "تم استبدال هذه الموافقة بأخرى أحدث"
   },
   "webConsentReplacedLine": {
-    "en": "Nothing more can be done from this link. Ask the shop if you want to withdraw the newer agreement.",
-    "fr": "Rien de plus ne peut être fait depuis ce lien. Demandez à la boutique si vous voulez retirer l’accord plus récent.",
-    "pt": "Nada mais pode ser feito por este link. Peça à loja se quiser retirar o acordo mais recente.",
-    "sw": "Hakuna kingine kinachoweza kufanywa kupitia kiungo hiki. Liulize duka ukitaka kuondoa makubaliano mapya zaidi.",
-    "ar": "لا يمكن فعل المزيد من هذا الرابط. اسأل المتجر إذا أردت سحب الموافقة الأحدث."
+    "en": "You can still withdraw it here. Anything recorded under it is then removed.",
+    "fr": "Vous pouvez encore le retirer ici. Tout ce qui a été enregistré sous cet accord est alors supprimé.",
+    "pt": "Você ainda pode retirá-lo aqui. Tudo o que foi registrado sob ele é então removido.",
+    "sw": "Bado unaweza kuyaondoa hapa. Kila kitu kilichorekodiwa chini yake kitaondolewa.",
+    "ar": "لا يزال بإمكانك سحبها هنا. وعندها يُزال كل ما سُجّل بموجبها."
+  },
+  "webConsentReplacedWithdrawnTitle": {
+    "en": "You withdrew this agreement",
+    "fr": "Vous avez retiré cet accord",
+    "pt": "Você retirou este acordo",
+    "sw": "Umeondoa makubaliano haya",
+    "ar": "لقد سحبت هذه الموافقة"
+  },
+  "webConsentReplacedWithdrawnLine": {
+    "en": "The shop has been told. Anything recorded under this agreement was removed.",
+    "fr": "La boutique en a été informée. Tout ce qui a été enregistré sous cet accord a été supprimé.",
+    "pt": "A loja foi avisada. Tudo o que foi registrado sob este acordo foi removido.",
+    "sw": "Duka limearifiwa. Kila kitu kilichorekodiwa chini ya makubaliano haya kimeondolewa.",
+    "ar": "تم إبلاغ المتجر. أُزيل كل ما سُجّل بموجب هذه الموافقة."
   }
 }

@@ -5665,5 +5665,7 @@
   "webConsentWithdrawnBare": "La boutique a supprimé toutes les mesures, photos et copies conservées à votre sujet et en a été informée.",
   "webConsentExpiredBare": "Demandez à la boutique de vous en envoyer un nouveau.",
   "webConsentReplacedTitle": "Cet accord a été remplacé par un plus récent",
-  "webConsentReplacedLine": "Rien de plus ne peut être fait depuis ce lien. Demandez à la boutique si vous voulez retirer l’accord plus récent."
+  "webConsentReplacedLine": "Vous pouvez encore le retirer ici. Tout ce qui a été enregistré sous cet accord est alors supprimé.",
+  "webConsentReplacedWithdrawnTitle": "Vous avez retiré cet accord",
+  "webConsentReplacedWithdrawnLine": "La boutique en a été informée. Tout ce qui a été enregistré sous cet accord a été supprimé."
 }

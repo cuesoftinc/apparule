@@ -5665,5 +5665,7 @@
   "webConsentWithdrawnBare": "The shop deleted every measurement, photo and copy held for you and has been told.",
   "webConsentExpiredBare": "Ask the shop to send you a new one.",
   "webConsentReplacedTitle": "This agreement was replaced by a newer one",
-  "webConsentReplacedLine": "Nothing more can be done from this link. Ask the shop if you want to withdraw the newer agreement."
+  "webConsentReplacedLine": "You can still withdraw it here. Anything recorded under it is then removed.",
+  "webConsentReplacedWithdrawnTitle": "You withdrew this agreement",
+  "webConsentReplacedWithdrawnLine": "The shop has been told. Anything recorded under this agreement was removed."
 }

@@ -1019,8 +1019,12 @@ func TestClientConsentWithdrawFromAReplacedAgreementToTheSameRecipient(t *testin
 		SELECT customer_id, designer_account_id, workspace_id, channel, recipient_hash, copy_hash, measures, created_at + interval '1 hour', expires_at + interval '1 hour', sent_at,
 			'granted', decided_at + interval '1 hour', text_version, age_band, answered_by FROM client_consent WHERE customer_id = $1`, id)
 	e.exec(t, `UPDATE client_consent SET superseded_at = now() WHERE customer_id = $1 AND created_at = (SELECT min(created_at) FROM client_consent WHERE customer_id = $1)`, id)
+	open := e.call(t, nil, "POST", "/api/v1/client-consent/open", map[string]any{"token": oldLink})
+	if open.Status != 200 || open.json(t)["state"] != "replaced" || open.json(t)["withdrawn_at"] != nil || open.json(t)["client_name"] != "" {
+		t.Fatalf("the replaced link before withdrawing (state replaced, no details, nothing withdrawn yet): %d %s", open.Status, open.Raw)
+	}
 	r := e.answer(t, oldLink, "withdraw")
-	if r.Status != 200 || r.json(t)["state"] != "replaced" {
+	if r.Status != 200 || r.json(t)["state"] != "replaced" || r.json(t)["withdrawn_at"] == nil || r.json(t)["client_name"] != "" {
 		t.Fatalf("withdraw from a replaced agreement to the same recipient: %d %s", r.Status, r.Raw)
 	}
 	if n := e.scalar(t, `SELECT count(*) FROM measurement_session WHERE customer_id = $1`, id); n != 1 {
@@ -1050,5 +1054,36 @@ func TestClientConsentSurvivesAClearedContact(t *testing.T) {
 	}
 	if r := e.measure(t, ada, id); r.Status != 409 || r.errCode(t) != "client_consent_required" {
 		t.Fatalf("measuring with no contact: %d %s", r.Status, r.Raw)
+	}
+}
+
+// Deleting a client who said no, and making the entry again with the same contact, does not lift the gate: the new entry
+// inherits the answer given for that contact in the workspace, and cannot be measured until it has agreed.
+func TestClientConsentGateSurvivesDeletingAndRecreatingTheEntry(t *testing.T) {
+	e := srSetup(t)
+	ada := e.cbDesigner(t, "ada")
+	id := e.consentClient(t, ada, "zed@client.example.com")
+	e.answer(t, e.askConsent(t, ada, id), "decline")
+	if r := e.call(t, ada, "DELETE", "/api/v1/designer/clients/"+id, nil); r.Status != 204 {
+		t.Fatalf("delete: %d %s", r.Status, r.Raw)
+	}
+	again := e.consentClient(t, ada, "ZED@client.example.com")
+	if r := e.measure(t, ada, again); r.Status != 409 || r.errCode(t) != "client_consent_required" || !strings.Contains(string(r.Raw), "declined") {
+		t.Fatalf("measuring a re-created entry after a decline: %d %s", r.Status, r.Raw)
+	}
+	// The cooling-off holds too, and a new agreement lifts the gate.
+	e.clock.advance(3 * time.Minute)
+	if r := e.call(t, ada, "POST", "/api/v1/designer/clients/"+again+"/consent", map[string]any{"measures": []string{"bust"}}); r.Status != 409 || r.errCode(t) != "consent_cooling_off" {
+		t.Fatalf("asking inside the cooling-off: %d %s", r.Status, r.Raw)
+	}
+	e.clock.advance(8 * 24 * time.Hour)
+	e.answer(t, e.askConsent(t, ada, again), "agree")
+	if r := e.measure(t, ada, again); r.Status != 201 {
+		t.Fatalf("measuring once the new entry agreed: %d %s", r.Status, r.Raw)
+	}
+	// A contact nobody asked about is not gated.
+	fresh := e.consentClient(t, ada, "someone@else.example.com")
+	if r := e.measure(t, ada, fresh); r.Status != 201 {
+		t.Fatalf("a contact never asked: %d %s", r.Status, r.Raw)
 	}
 }

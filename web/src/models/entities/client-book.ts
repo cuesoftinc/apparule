@@ -137,4 +137,6 @@ export interface ClientConsentLink {
   expires_at: string;
   decided_at: string | null;
   answered_by: "self" | "parent" | null;
+  /** Set on a replaced agreement the person has already withdrawn. */
+  withdrawn_at?: string | null;
 }

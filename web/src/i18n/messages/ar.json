@@ -5665,5 +5665,7 @@
   "webConsentWithdrawnBare": "حذف المتجر كل قياس وصورة ونسخة محفوظة عنك وتم إبلاغه.",
   "webConsentExpiredBare": "اطلب من المتجر إرسال رابط جديد.",
   "webConsentReplacedTitle": "تم استبدال هذه الموافقة بأخرى أحدث",
-  "webConsentReplacedLine": "لا يمكن فعل المزيد من هذا الرابط. اسأل المتجر إذا أردت سحب الموافقة الأحدث."
+  "webConsentReplacedLine": "لا يزال بإمكانك سحبها هنا. وعندها يُزال كل ما سُجّل بموجبها.",
+  "webConsentReplacedWithdrawnTitle": "لقد سحبت هذه الموافقة",
+  "webConsentReplacedWithdrawnLine": "تم إبلاغ المتجر. أُزيل كل ما سُجّل بموجب هذه الموافقة."
 }
