@@ -16,10 +16,7 @@ import (
 // sessionCached is the read-cache harness with the session hook installed as app.New does.
 func sessionCached(t *testing.T) *cached {
 	t.Helper()
-	c := cacheSetup(t)
-	repository.SetAuthHook(c.s.ReadCache.BumpAuth)
-	t.Cleanup(func() { repository.SetAuthHook(nil) })
-	return c
+	return cacheSetup(t)
 }
 
 // status is GET /me with one fixed token, so the session cache sees the same session twice.
