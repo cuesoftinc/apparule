@@ -17,6 +17,26 @@ describe("signInProviders", () => {
     expect(fetchImpl.mock.calls[0][0]).toBe(`${API}/api/v1/auth/providers`);
   });
 
+  it("keeps the origin the callbacks land on, and drops anything that is not a web address", async () => {
+    const named = answering({
+      google: true,
+      callback_origin: "https://apparule.cuesoft.io",
+    });
+    expect(
+      (
+        await signInProviders({
+          testMode: false,
+          apiUrl: API,
+          fetchImpl: named,
+        })
+      ).callbackOrigin,
+    ).toBe("https://apparule.cuesoft.io");
+    const odd = answering({ google: true, callback_origin: "javascript:x" });
+    expect(
+      await signInProviders({ testMode: false, apiUrl: API, fetchImpl: odd }),
+    ).not.toHaveProperty("callbackOrigin");
+  });
+
   it("hides Apple when the API reports it off", async () => {
     const fetchImpl = answering({ google: true, apple: false, email: true });
     expect(

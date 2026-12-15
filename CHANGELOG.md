@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Signing in on a second web address no longer ends on "Sign-in was interrupted": sign-in now starts on the address that receives Google's and Apple's reply.
 - A live stream stopped because our own frame check could not run no longer gives the host a strike or a 7-day pause (the stream still stops and staff review it), but a stream whose picture cannot be read is cut as a normal cut with a strike, and a host cut for an outage a third time within 24 hours gets the strike too; staff can cut a stream only as staff or unsafe frame.
 
+### Changed
+
+- Try On's 3D body and Measure's 3D body now share one lighting setup (light, exposure, shadow, tone mapping) on the app and the web, and a test fails the build if either one lights its own.
+
 ## [1.2.19] - 2026-12-15
 
 ### Fixed

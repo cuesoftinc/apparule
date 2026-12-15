@@ -9,7 +9,8 @@ vi.mock("@/components/body-viewer/BodyViewer", () => ({
   },
 }));
 
-import { DEFAULT_HDRI_URL, TryOnBodyStage } from "./TryOnBodyStage";
+import { BODY_HDRI_URL } from "@/components/body-viewer/bodyLighting";
+import { TryOnBodyStage } from "./TryOnBodyStage";
 
 const LOOK = {
   colour: "#aabbcc",
@@ -26,7 +27,7 @@ describe("TryOnBodyStage (the one seam to the 3D viewer)", () => {
     expect(viewer).toHaveBeenCalledWith(
       expect.objectContaining({
         modelUrl: "/fit.glb",
-        hdriUrl: DEFAULT_HDRI_URL,
+        hdriUrl: BODY_HDRI_URL,
         garment: LOOK,
       }),
     );
