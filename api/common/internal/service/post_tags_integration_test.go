@@ -172,6 +172,70 @@ func TestExploreCategoryFiltersInSQL(t *testing.T) {
 	}
 }
 
+func TestExploreCityChipMatchesDesignerCityOrTag(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	viewer := e.signIn(t, "uid-city-viewer", "cityviewer@example.com")
+	lagos := e.signIn(t, "uid-lagos", "lagos@example.com")
+	ibadan := e.signIn(t, "uid-ibadan", "ibadan@example.com")
+	for p, name := range map[*service.Principal]string{lagos: "Lagos Atelier", ibadan: "Ibadan Atelier"} {
+		if _, err := enableAdultDesigner(e.s, ctx, p, name, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	everyoneAnswered18(t, e)
+	lagos, ibadan = e.refresh(t, lagos), e.refresh(t, ibadan)
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		for id, city := range map[string]string{lagos.AccountID: "LAGOS", ibadan.AccountID: "Ibadan"} {
+			if _, err := tx.Exec(ctx, `UPDATE account SET profile_location = jsonb_build_object('country', 'NG', 'state', 'x', 'city', $2::text) WHERE id = $1`, id, city); err != nil {
+				return err
+			}
+		}
+		for _, p := range []struct {
+			designer, caption string
+			tags              []string
+		}{
+			{*lagos.DesignerID, "lagos-untagged", nil},
+			{*lagos.DesignerID, "lagos-women", []string{"women", "dress"}},
+			{*ibadan.DesignerID, "ibadan-untagged", nil},
+			{*ibadan.DesignerID, "ibadan-tagged-lagos", []string{"lagos"}},
+		} {
+			if _, err := repository.InsertPost(ctx, tx, repository.NewPost{DesignerID: p.designer, Caption: p.caption, StyleTags: p.tags, TurnaroundDays: 7}, nil); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	explore := func(category string) []string {
+		t.Helper()
+		page, err := e.s.Explore(ctx, viewer, repository.ExploreFilter{Category: category}, "", 50)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, p := range page.Items {
+			out = append(out, p.Caption)
+		}
+		slices.Sort(out)
+		return out
+	}
+	// A Lagos designer's posts, tagged or not, and a post tagged lagos; never an Ibadan designer's other post.
+	if got, want := explore("lagos"), []string{"ibadan-tagged-lagos", "lagos-untagged", "lagos-women"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("lagos: got %v, want %v", got, want)
+	}
+	if got, want := explore("women"), []string{"lagos-women"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("women is unchanged by a designer's city: got %v, want %v", got, want)
+	}
+	// A designer under 18 shows no city, so it puts none of her posts under a city chip.
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE account SET age_band = '13_17' WHERE id = $1`, lagos.AccountID)
+		return err
+	})
+	if got, want := explore("lagos"), []string{"ibadan-tagged-lagos"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("lagos, minor designer: got %v, want %v", got, want)
+	}
+}
+
 func TestExploreCategoryUsesTheTagIndex(t *testing.T) {
 	e := setup(t)
 	var plan string
