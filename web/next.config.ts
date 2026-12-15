@@ -129,9 +129,9 @@ const baseConfig: NextConfig = {
     turbopackChunking: {
       priorityRoutes: [/^\/$/],
       priorityBoost: 10,
-      requestCost: 600_000,
-      minChunkSize: 250_000,
-      maxMergeChunkSize: 400_000,
+      requestCost: 200_000,
+      minChunkSize: 100_000,
+      maxChunkSize: 300_000,
     },
   },
   // Demo imagery pipeline: the Firebase App Hosting adapter disables the
