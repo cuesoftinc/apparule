@@ -79,6 +79,10 @@ String _fieldName(String token, {String digitPrefix = 's'}) {
   return RegExp('^[0-9]').hasMatch(name) ? '$digitPrefix$name' : name;
 }
 
+/// A hex colour in the case the committed web CSS uses (upper case), whatever
+/// case the tokens JSON holds, so a local run and CI write the same bytes.
+String cssHex(String hex) => hex.toUpperCase();
+
 /// `#RRGGBB` → `0xFFRRGGBB`; `#RRGGBBAA` → `0xAARRGGBB`.
 String _colorHex(String hex) {
   final digits = hex.substring(1).toUpperCase();
@@ -316,7 +320,10 @@ void _writeWebCss(Map<String, dynamic> tokens) {
     final lines = <String>[];
     for (final token in _webGlassColors) {
       final value = (colors[token]! as Map<String, dynamic>)[mode];
-      lines.add('$indent--ap-${token.replaceFirst('overlay-', '')}: $value;');
+      lines.add(
+        '$indent--ap-${token.replaceFirst('overlay-', '')}: '
+        '${cssHex(value as String)};',
+      );
     }
     return lines.join('\n');
   }
