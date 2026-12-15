@@ -40,6 +40,8 @@
   "landing-content.FOOTER.columns[0].links[2].label": "For designers",
   "landing-content.FOOTER.columns[0].links[3].href": "#trust",
   "landing-content.FOOTER.columns[0].links[3].label": "Trust and privacy",
+  "landing-content.FOOTER.columns[0].links[4].href": "/signin",
+  "landing-content.FOOTER.columns[0].links[4].label": "Sign in",
   "landing-content.FOOTER.columns[1].heading": "Legal",
   "landing-content.FOOTER.columns[1].links[0].href": "https://privacy.cuesoft.io/apparule/",
   "landing-content.FOOTER.columns[1].links[0].label": "Privacy policy",

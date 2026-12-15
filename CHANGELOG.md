@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- apparule.com and its public pages now show a Sign in button in the header (and in the phone Menu above Get the App) and a Sign in link in the footer, or Open Apparule for a visitor who is already signed in; a test fails the build if the shared header loses it.
 - Try On's 3D view drapes top-and-bottom looks again: each release now updates the garment drape step in its own region, where it had been left on an old version.
 
 ## [1.2.18] - 2026-12-15

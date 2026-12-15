@@ -5,11 +5,20 @@ import clsx from "clsx";
 import { BrandWordmark } from "@/components/ui/BrandWordmark";
 import { isOpenSourceEdition } from "@/lib/edition";
 import { FOOTER } from "./landing-content";
+import { SIGN_IN_PATH } from "@/lib/support";
+import { AccountLink } from "./account-entry";
 import { CONTROL, ty } from "./landing-type";
 import { Reveal } from "./motion/Reveal";
 import { OPEN_SOURCE_FOOTER_COLUMN } from "./open-source-content";
 import { PublicTheme } from "./PublicTheme";
 import { Container } from "./parts";
+
+const footerLink = clsx(
+  ty("body"),
+  "block rounded-lg px-2 py-[11.5px] text-balance",
+  CONTROL,
+  "hover:bg-ln-hover active:bg-ln-pressed",
+);
 
 // Landing Footer (Figma): brand block and three link columns (Explore, Legal,
 // Help), a hairline, then the legal line (ruling C39) and the price note.
@@ -59,21 +68,20 @@ export function LandingFooter({
                 <ul className="m-0 flex list-none flex-col gap-1 p-0">
                   {column.links.map((link) => (
                     <li key={link.label}>
-                      <a
-                        href={
-                          link.href.startsWith("#")
-                            ? `${homeHref}${link.href}`
-                            : link.href
-                        }
-                        className={clsx(
-                          ty("body"),
-                          "block rounded-lg px-2 py-[11.5px] text-balance",
-                          CONTROL,
-                          "hover:bg-ln-hover active:bg-ln-pressed",
-                        )}
-                      >
-                        {link.label}
-                      </a>
+                      {link.href === SIGN_IN_PATH ? (
+                        <AccountLink className={footerLink} />
+                      ) : (
+                        <a
+                          href={
+                            link.href.startsWith("#")
+                              ? `${homeHref}${link.href}`
+                              : link.href
+                          }
+                          className={footerLink}
+                        >
+                          {link.label}
+                        </a>
+                      )}
                     </li>
                   ))}
                 </ul>

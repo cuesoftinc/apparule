@@ -8,6 +8,7 @@ import {
   DELETE_ACCOUNT_PATH,
   PRIVACY_PATH,
   PRIVACY_NOTICE_URL,
+  SIGN_IN_PATH,
   SUPPORT_PATH,
   TERMS_URL,
 } from "@/lib/support";
@@ -345,6 +346,7 @@ export const FOOTER = {
         { label: N_("Scroll scenes"), href: "#scenes" },
         { label: N_("For designers"), href: "#designers" },
         { label: N_("Trust and privacy"), href: "#trust" },
+        { label: N_("Sign in"), href: SIGN_IN_PATH },
       ],
     },
     {
