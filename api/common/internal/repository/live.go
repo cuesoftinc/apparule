@@ -478,6 +478,15 @@ func LiveRecordCut(ctx context.Context, tx pgx.Tx, accountID, streamID, reason s
 	return n, err
 }
 
+// LiveOutageCutsOfHost counts the host's other streams cut as moderation_unreachable in the last 24 hours.
+func LiveOutageCutsOfHost(ctx context.Context, tx pgx.Tx, accountID, exceptStreamID string) (int, error) {
+	var n int
+	err := tx.QueryRow(ctx, `SELECT count(*) FROM live_stream l
+		WHERE l.id::text <> $2 AND l.status = 'cut' AND l.cut_reason = 'moderation_unreachable' AND l.ended_at > now() - interval '24 hours'
+		AND coalesce((SELECT d.account_id FROM designer_profile d WHERE d.id = l.host_id), l.organiser_id)::text = $1`, accountID, exceptStreamID).Scan(&n)
+	return n, err
+}
+
 // LiveInsertSystemReport files a staff-review report with no reporter (D85, D86).
 func LiveInsertSystemReport(ctx context.Context, tx pgx.Tx, kind, subjectID, reason, text, authorUsername string) error {
 	_, err := tx.Exec(ctx, `INSERT INTO report (reporter_id, subject_kind, subject_id, subject_preview, reason, detail, source, due_at)

@@ -26,7 +26,7 @@
     "playback_kind": { "enum": ["hls", "ll_hls"], "description": "On channel_ready: low-latency HLS when the provider runs it." },
     "highlight_id": { "$ref": "defs.schema.json#/$defs/id", "description": "On clip_ready and clip_failed." },
     "playback_manifest": { "type": "string", "description": "The HLS prefix or URL; common signs it on read." },
-    "reason": { "enum": ["host", "idle", "cap", "unsafe_frame", "moderation_unreachable", "staff", "provider_error"], "description": "On ended, cut and failed." },
+    "reason": { "enum": ["host", "idle", "cap", "unsafe_frame", "moderation_unreachable", "frame_unreadable", "staff", "provider_error"], "description": "On ended, cut and failed." },
     "frame_decision_id": { "$ref": "defs.schema.json#/$defs/id", "description": "The api/moderation decision that cut the stream." },
     "recording": { "$ref": "defs.schema.json#/$defs/object_ref", "description": "On recording_ready, under live/<id>/." },
     "duration_s": { "type": "integer", "minimum": 0 }
@@ -34,7 +34,7 @@
   "allOf": [
     { "if": { "properties": { "state": { "const": "channel_ready" } } }, "then": { "required": ["provider", "provider_channel", "ingest", "playback_manifest"] } },
     { "if": { "properties": { "state": { "enum": ["ended", "cut", "failed"] } } }, "then": { "required": ["reason"] } },
-    { "if": { "properties": { "state": { "const": "cut" } } }, "then": { "properties": { "reason": { "enum": ["unsafe_frame", "moderation_unreachable", "staff"] } } } },
+    { "if": { "properties": { "state": { "const": "cut" } } }, "then": { "properties": { "reason": { "enum": ["unsafe_frame", "moderation_unreachable", "frame_unreadable", "staff"] } } } },
     { "if": { "properties": { "state": { "const": "recording_ready" } } }, "then": { "required": ["recording"] } },
     { "if": { "properties": { "state": { "const": "clip_ready" } } }, "then": { "required": ["recording", "highlight_id"] } },
     { "if": { "properties": { "state": { "const": "clip_failed" } } }, "then": { "required": ["highlight_id"] } }

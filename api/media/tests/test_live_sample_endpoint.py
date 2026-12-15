@@ -46,7 +46,7 @@ def test_an_unsafe_frame_answers_with_the_cut_and_the_decision(store):
     gate = Gate([{"outcome": "allowed"}, {"outcome": "refused_unsafe", "decision_id": "d-2"}])
     client, seen = app(store, gate, [b"a", b"b", b"c"])
     out = post(client)
-    assert out.status_code == 200 and out.json() == {"cut": "unsafe_frame", "frame_decision_id": "d-2", "judged": 2, "grab_failures": 0}
+    assert out.status_code == 200 and out.json() == {"cut": "unsafe_frame", "frame_decision_id": "d-2", "judged": 2, "grab_failures": 0, "gate_failures": 0}
     assert gate.calls == 2 and seen == ["https://cdn.example/s/video.m3u8"]
     assert len(store.objects) == 2  # both scored frames are kept for staff
 
@@ -69,8 +69,8 @@ def test_a_window_that_judged_nothing_says_so_and_a_long_unreadable_picture_cuts
     api = FastAPI()
     api.include_router(router(sampling, AUD, [OK], verify=lambda token, audience: {"email_verified": True, "email": token}))
     out = post(TestClient(api))
-    assert out.json()["cut"] == "moderation_unreachable"
-    assert out.json()["judged"] == 0 and out.json()["grab_failures"] > 0
+    assert out.json()["cut"] == "frame_unreadable"
+    assert out.json()["judged"] == 0 and out.json()["grab_failures"] > 0 and out.json()["gate_failures"] == 0
 
 
 def test_only_the_live_provider_may_ask_and_only_for_an_http_manifest(store):

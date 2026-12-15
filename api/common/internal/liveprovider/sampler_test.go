@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -172,6 +174,49 @@ func TestAMediaServiceSilentForSixtySecondsCutsTheStream(t *testing.T) {
 	}
 }
 
+// cutReason is the reason of the cut the stream was announced with ("" when none).
+func cutReason(out *fakeOut) string {
+	for _, s := range out.sent {
+		if s.msg.State == "cut" {
+			return s.msg.Reason
+		}
+	}
+	return ""
+}
+
+// The silence cut is our outage only when something in the silent stretch was ours: a gate that gave no verdict makes it
+// moderation_unreachable even after windows of unreadable pictures, and a stretch of unreadable pictures alone does not.
+func TestASilentStretchIsOursOnlyWhenTheGateFailedInIt(t *testing.T) {
+	grab := func(context.Context) (SampleResult, error) { return SampleResult{GrabFailures: 5}, nil }
+	gate := func(context.Context) (SampleResult, error) {
+		return SampleResult{GrabFailures: 2, GateFailures: 3}, nil
+	}
+	for name, tc := range map[string]struct {
+		answers []func(context.Context) (SampleResult, error)
+		want    string
+	}{
+		"unreadable picture only":       {[]func(context.Context) (SampleResult, error){grab}, "frame_unreadable"},
+		"gate failures in the window":   {[]func(context.Context) (SampleResult, error){gate}, "moderation_unreachable"},
+		"gate failure after unreadable": {[]func(context.Context) (SampleResult, error){grab, gate, grab}, "moderation_unreachable"},
+		"media unreachable":             {[]func(context.Context) (SampleResult, error){func(context.Context) (SampleResult, error) { return SampleResult{}, errors.New("media 503") }}, "moderation_unreachable"},
+		"old failure then a judged window then unreadable": {[]func(context.Context) (SampleResult, error){
+			gate, quiet, grab}, "frame_unreadable"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			be := NewFake()
+			g, out, _ := samplingGateway(t, be, nil)
+			g.cfg.Sampler = &scriptedSampler{answers: tc.answers}
+			ask(t, g, Request{StreamID: streamID, Action: "create"})
+			_ = g.Connected(context.Background(), "fake-1")
+			waitFor(t, "the cut", func() bool { return strings.Contains(strings.Join(out.states(), ","), "cut") })
+			g.WaitSampling()
+			if r := cutReason(out); r != tc.want {
+				t.Fatalf("cut as %q, want %q", r, tc.want)
+			}
+		})
+	}
+}
+
 func TestAStreamThatEndsIsNotSampledAgainAndNoSamplerMeansNoSampling(t *testing.T) {
 	be := NewFake()
 	g, out, _ := samplingGateway(t, be, nil)
@@ -215,8 +260,8 @@ func TestWindowsThatJudgeNothingCutTheStreamAfterSixtySeconds(t *testing.T) {
 			cut = s.msg
 		}
 	}
-	if cut.Reason != "moderation_unreachable" || !be.Channels["fake-1"].Closed {
-		t.Fatalf("cut %+v closed=%v", cut, be.Channels["fake-1"].Closed)
+	if cut.Reason != "frame_unreadable" || !be.Channels["fake-1"].Closed {
+		t.Fatalf("windows that only failed to grab a picture are the host's, cut as %+v closed=%v", cut, be.Channels["fake-1"].Closed)
 	}
 	if n := sm.count(); n < 3 {
 		t.Fatalf("cut after %d asks: one empty window must not cut a stream that was fine a window ago", n)
@@ -470,12 +515,31 @@ func TestASamplerThatPanicsIsAFailedWindowAndTheStreamIsCutInTime(t *testing.T) 
 	if strings.Contains(strings.Join(out.states(), ","), "cut") {
 		t.Fatal("one failed window cut the stream")
 	}
-	if p := g.loadSilence(context.Background(), streamID); p.IsZero() {
-		t.Fatal("the failed window was not recorded as silence")
+	if p := g.loadSilence(context.Background(), streamID); p.Since.IsZero() || !p.Platform {
+		t.Fatalf("the failed window was not recorded as platform-side silence: %+v", p)
 	}
 	elapsed.Add(int64(75 * time.Second))
 	_, _ = g.Sweep(context.Background())
 	if !strings.Contains(strings.Join(out.states(), ","), "cut") || !be.Channels["fake-1"].Closed {
 		t.Fatalf("a sampler that keeps panicking never cut the stream: %v", out.states())
+	}
+	if r := cutReason(out); r != "moderation_unreachable" {
+		t.Fatalf("a sampler panic is ours, cut as %q", r)
+	}
+}
+
+// MediaSampler carries the failure counts that say whose fault a silent window was; an answer that does not say counts as ours.
+func TestMediaSamplerReadsWhoseFaultASilentWindowWas(t *testing.T) {
+	for body, want := range map[string]SampleResult{
+		`{"cut":null,"judged":0,"grab_failures":4,"gate_failures":0}`: {GrabFailures: 4},
+		`{"cut":null,"judged":0,"grab_failures":1,"gate_failures":2}`: {GrabFailures: 1, GateFailures: 2},
+		`{"cut":"frame_unreadable","judged":0}`:                       {Cut: "frame_unreadable", GateFailures: 1},
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte(body)) }))
+		got, err := MediaSampler{URL: srv.URL}.Sample(context.Background(), streamID, "https://m.example/x.m3u8", time.Second)
+		srv.Close()
+		if err != nil || got != want {
+			t.Fatalf("%s: got %+v %v, want %+v", body, got, err, want)
+		}
 	}
 }

@@ -6,7 +6,9 @@ stream takes a frame from the output every `frame_seconds` (LIVE_FRAME_SECONDS,
 
 - on a frame the gate refuses, before the next frame is taken, so no further frame is scored on a stream that was
   already unsafe (the loop is one frame at a time);
-- when the gate has not answered for `silence_seconds` (LIVE_GATE_SILENCE_SECONDS, 60) while frames were waiting to be judged.
+- when `silence_seconds` (LIVE_GATE_SILENCE_SECONDS, 60) pass with no judged frame: `moderation_unreachable` if the gate failed to answer on
+  any frame of that stretch (ours; the host takes no strike), `frame_unreadable` if every frame was a failed grab (the host's picture cannot
+  be read; a normal cut with a strike).
 
 The channel is stopped first and `live.state: cut` is published after (the contract: "an unsafe frame cuts first,
 then the record changes"). The last three scored frames are kept under live/<stream>/frames/ for the staff queue:
@@ -24,7 +26,8 @@ log = logging.getLogger("media")
 KEEP_FRAMES = 3
 STOP_ATTEMPTS = 3
 UNSAFE_FRAME = "unsafe_frame"
-GATE_UNREACHABLE = "moderation_unreachable"
+GATE_UNREACHABLE = "moderation_unreachable"  # the gate did not answer: ours, the host takes no strike
+FRAME_UNREADABLE = "frame_unreadable"  # no frame of the host's picture could be read: the host's, a normal cut
 
 
 class GateUnavailable(Exception):
@@ -63,6 +66,7 @@ class FrameSampler:
         self._kept: list[str] = []
         self.judged = 0  # frames the gate gave a verdict on
         self.grab_failures = 0  # asks for a frame that gave no picture
+        self.gate_failures = 0  # frames the gate gave no verdict on (down, slow, or not an answer)
         self.cut_reason: str | None = None
 
     def frame_key(self, seq: int) -> str:
@@ -74,6 +78,7 @@ class FrameSampler:
         """Samples until the channel is cut (the reason is returned), the window is over (None: the caller asks again) or the
         task is cancelled when the stream ends. Time without a judged frame, whatever the cause, runs toward the silence cut."""
         answered = began = self._clock()
+        stretch_gate = 0  # gate failures since the last judged frame: any of them makes the silence ours
         while self._window is None or self._clock() - began < self._window:
             started = self._clock()
             frame = await self._grab()
@@ -87,16 +92,21 @@ class FrameSampler:
                 try:
                     verdict = await asyncio.wait_for(self._check(frame), self._check_timeout)
                 except (GateUnavailable, TimeoutError) as exc:
+                    self.gate_failures += 1
+                    stretch_gate += 1
                     log.warning("live frame not judged", extra={"step": "live_frame", "stream": self.stream_id, "error": type(exc).__name__})
                 else:
                     answered = self._clock()
+                    stretch_gate = 0
                     self.judged += 1
                     await self._keep(frame)
                     # Anything but an allow is a cut: the live gate is safety only, so a refusal is always unsafe.
                     if verdict.get("outcome") != "allowed":
                         return await self._cut(UNSAFE_FRAME, verdict.get("decision_id"))
             if self._clock() - answered >= self._silence:
-                return await self._cut(GATE_UNREACHABLE, None)
+                # Silence is the platform's when the gate failed on any frame of the stretch; when every frame was a failed
+                # grab, the host's picture could not be read and that is the host's doing.
+                return await self._cut(GATE_UNREACHABLE if stretch_gate else FRAME_UNREADABLE, None)
             await self._sleep(max(0.0, self._every - (self._clock() - started)))
         return None
 

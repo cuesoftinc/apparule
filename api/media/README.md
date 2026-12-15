@@ -45,8 +45,9 @@ clip through the running stack and plays the ladder.
 
 `live/frames.py` is the sampler one live channel runs while it airs (`LIVE_FRAME_SECONDS`, 10): a still from the output (`live/grab.py`, ffmpeg) goes to
 `api/moderation` as a `live_frame` (`live/gate.py`, `MODERATION_URL`, an ID token on Cloud Run). A frame the gate refuses stops the channel, then publishes
-`live.state: cut` (`unsafe_frame`, with the decision id); a gate that gives no verdict for `LIVE_GATE_SILENCE_SECONDS` (60) while frames wait cuts it as
-`moderation_unreachable`. The last three scored frames stay under `live/<stream>/frames/` for the staff queue. The live channel worker that starts a sampler
+`live.state: cut` (`unsafe_frame`, with the decision id); `LIVE_GATE_SILENCE_SECONDS` (60) with no judged frame cuts it: as
+`moderation_unreachable` when the gate failed to answer on any frame of that stretch (ours: no strike for the host), as `frame_unreadable` when every
+frame was a failed grab (the host's picture cannot be read: a normal cut). The sample answer carries `judged`, `grab_failures` and `gate_failures`. The last three scored frames stay under `live/<stream>/frames/` for the staff queue. The live channel worker that starts a sampler
 per stream is not built yet.
 
 ## Re-encoding existing Reels

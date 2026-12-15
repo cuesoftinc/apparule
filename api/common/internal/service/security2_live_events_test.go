@@ -53,7 +53,7 @@ func TestSecurity2LiveStateStaysUnderTheStreamsPrefix(t *testing.T) {
 	cut := e.goLive(t, host, "Risky")
 	foreign := "apparule/test/captures/someone-elses-body-photo.jpg"
 	e.store.objects[foreign] = []byte("photo")
-	if r := e.call(t, staff, "POST", "/moderation/live/"+cut+"/cut", map[string]any{"reason": "x"}); r.Status != 204 && r.Status != 200 {
+	if r := e.call(t, staff, "POST", "/moderation/live/"+cut+"/cut", map[string]any{"reason": "staff"}); r.Status != 204 && r.Status != 200 {
 		t.Fatalf("cut: %d %s", r.Status, r.Body)
 	}
 	e.state(t, "", map[string]any{"stream_id": cut, "state": "recording_ready", "recording": map[string]any{"bucket": "test", "key": foreign}})

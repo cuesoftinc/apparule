@@ -46,7 +46,7 @@ func TestSecurityLiveHostMustStayEligible(t *testing.T) {
 		t.Fatalf("scheduled: %d %s", later.Status, later.Body)
 	}
 	laterID := later.json(t)["id"].(string)
-	if r := e.call(t, staff, "POST", "/moderation/live/"+live+"/cut", map[string]any{"reason": "unsafe"}); r.Status != 204 && r.Status != 200 {
+	if r := e.call(t, staff, "POST", "/moderation/live/"+live+"/cut", map[string]any{"reason": "unsafe_frame"}); r.Status != 204 && r.Status != 200 {
 		t.Fatalf("cut: %d %s", r.Status, r.Body)
 	}
 	if got := e.text(t, `SELECT status FROM live_stream WHERE id = $1`, laterID); got != "ended" {

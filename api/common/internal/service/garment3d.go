@@ -565,7 +565,7 @@ func (s *Services) AttachGarment3D(ctx context.Context, p *Principal, postID, sk
 			return err
 		}
 		if author.DesignerID != designerID {
-			return forbidden("not_author", "Only the post's designer can attach a 3D garment")
+			return ErrNotFound
 		}
 		sketch, err := repository.GetSketch(ctx, tx, designerID, sketchID)
 		if errors.Is(err, repository.ErrNotFound) {
