@@ -57,7 +57,9 @@ func (r Result) Words() []string {
 
 // Merge adds the result's words to what the poster typed, never replacing or
 // reordering a word they gave; an audience word the poster typed wins over
-// the model's, and a word is added once. At most max words stay.
+// the model's, and a word is added once. The model's audience word is always
+// added to a post that has none, even past max, since Discover's Women and
+// Men chips read it; its other words stop at max.
 func Merge(typed []string, r Result, max int) []string {
 	out := slices.Clone(typed)
 	if out == nil {
@@ -65,7 +67,7 @@ func Merge(typed []string, r Result, max int) []string {
 	}
 	hasAudience := HasAudience(out)
 	for _, w := range r.Words() {
-		if slices.Contains(out, w) || (IsAudience(w) && hasAudience) || len(out) >= max {
+		if slices.Contains(out, w) || (IsAudience(w) && hasAudience) || (!IsAudience(w) && len(out) >= max) {
 			continue
 		}
 		out = append(out, w)

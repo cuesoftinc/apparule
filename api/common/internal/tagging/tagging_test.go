@@ -120,6 +120,14 @@ func TestMergeKeepsWhatThePosterTyped(t *testing.T) {
 	}
 }
 
+func TestMergeAddsTheAudienceToAFullPost(t *testing.T) {
+	typed := []string{"a", "b", "c"}
+	got := Merge(typed, Result{Audience: "men", Tags: []string{"suit"}}, 3)
+	if want := []string{"a", "b", "c", "men"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("a post with max typed words never reaches Men: got %v, want %v", got, want)
+	}
+}
+
 func TestHasAudience(t *testing.T) {
 	if HasAudience([]string{"dress", "lagos"}) || !HasAudience([]string{"dress", "unisex"}) {
 		t.Fatal("HasAudience wrong")

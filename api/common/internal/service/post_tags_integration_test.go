@@ -8,12 +8,14 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
+	"github.com/cuesoftinc/apparule/api/common/internal/sweep"
 	"github.com/cuesoftinc/apparule/api/common/internal/tagging"
 )
 
@@ -353,15 +355,16 @@ func TestTagSuggestions(t *testing.T) {
 	}
 }
 
-func TestPostTagsBackfillQueuesEachUntaggedPostOnce(t *testing.T) {
+func TestPostTagsBackfillQueuesEachPostWithoutAnAudienceOnce(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
 	designer := tagDesigner(t, e)
-	// Published before tagging existed: no tags, no tagging queued.
+	// Published before tagging existed, or while it was off: nothing queued.
 	untagged := publishWith(t, e, designer, "Old look one", nil)
 	untaggedTwo := publishWith(t, e, designer, "Old look two", nil)
-	typed := publishWith(t, e, designer, "Typed look", []string{"lagos"})
-	e.withTagger(&fakeTagModel{reply: `{"audience":"women","tags":["dress"]}`})
+	typed := publishWith(t, e, designer, "Typed look", []string{"lagos", "agbada"})
+	e.withTagger(&fakeTagModel{reply: `{"audience":"men","tags":["agbada","traditional"]}`})
+	chosen := publishWith(t, e, designer, "Chosen look", []string{"women", "gown"})
 	e.s.Config.Tagging.BackfillWrite = false
 
 	if err := e.s.PostTagsBackfill(ctx); err != nil {
@@ -382,16 +385,27 @@ func TestPostTagsBackfillQueuesEachUntaggedPostOnce(t *testing.T) {
 		e.deliver(t, kafka.EventSocialPostTagRequested, q, e.s.OnPostTagRequested)
 	}
 	slices.Sort(ids)
-	want := []string{untagged, untaggedTwo}
+	want := []string{untagged, untaggedTwo, typed}
 	slices.Sort(want)
 	if !reflect.DeepEqual(ids, want) {
-		t.Fatalf("queued %v, want the two posts with no tags %v (not %s)", ids, want, typed)
+		t.Fatalf("queued %v, want every post with no audience tag %v (never %s)", ids, want, chosen)
 	}
-	if got := tagsOf(t, e, untagged); !reflect.DeepEqual(got, []string{"women", "dress"}) {
+	if got := tagsOf(t, e, untagged); !reflect.DeepEqual(got, []string{"men", "agbada", "traditional"}) {
 		t.Fatalf("backfilled tags: %v", got)
 	}
-	if got := tagsOf(t, e, typed); !reflect.DeepEqual(got, []string{"lagos"}) {
-		t.Fatalf("a post with tags was changed: %v", got)
+	if got := tagsOf(t, e, typed); !reflect.DeepEqual(got, []string{"lagos", "agbada", "men", "traditional"}) {
+		t.Fatalf("a post with typed tags must keep them and gain the audience: %v", got)
+	}
+	if got := tagsOf(t, e, chosen); !reflect.DeepEqual(got, []string{"women", "gown"}) {
+		t.Fatalf("a post with an audience was changed: %v", got)
+	}
+	viewer := e.signIn(t, "uid-backfill-viewer", "backfill-viewer@example.com")
+	page, err := e.s.Explore(ctx, viewer, repository.ExploreFilter{Category: "men"}, "", 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Items) != 3 {
+		t.Fatalf("Men after the backfill: %d posts, want the 3 it tagged", len(page.Items))
 	}
 	if err := e.s.PostTagsBackfill(ctx); err != nil {
 		t.Fatal(err)
@@ -403,6 +417,71 @@ func TestPostTagsBackfillQueuesEachUntaggedPostOnce(t *testing.T) {
 	e.s.Tagger = nil
 	if err := e.s.PostTagsBackfill(ctx); err == nil {
 		t.Fatal("a write run with no model must say so")
+	}
+}
+
+func TestPostTagsRequeueTriesAgainWhereTheModelCouldNotSay(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	designer := tagDesigner(t, e)
+	e.withTagger(&fakeTagModel{reply: `{"audience":"unknown","tags":[]}`})
+	id := publishWith(t, e, designer, "Unclear look", []string{"lagos"})
+	for _, q := range e.outbox(t, kafka.EventSocialPostTagRequested) {
+		e.deliver(t, kafka.EventSocialPostTagRequested, q, e.s.OnPostTagRequested)
+	}
+	e.s.Config.Tagging.BackfillWrite = true
+	if err := e.s.PostTagsBackfill(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.outbox(t, kafka.EventSocialPostTagRequested); len(got) != 0 {
+		t.Fatalf("write alone queued a post already tried: %v", got)
+	}
+
+	e.s.Config.Tagging.BackfillRequeue = true
+	if err := e.s.PostTagsBackfill(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.outbox(t, kafka.EventSocialPostTagRequested); len(got) != 0 {
+		t.Fatalf("requeue took a tagging that may still be in flight: %v", got)
+	}
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE post SET tag_requested_at = now() - interval '2 hours' WHERE id = $1`, id)
+		return err
+	})
+	e.withTagger(&fakeTagModel{reply: `{"audience":"women","tags":["dress"]}`})
+	if err := e.s.PostTagsBackfill(ctx); err != nil {
+		t.Fatal(err)
+	}
+	queued := e.outbox(t, kafka.EventSocialPostTagRequested)
+	if len(queued) != 1 || queued[0]["post_id"] != id {
+		t.Fatalf("requeue: %v", queued)
+	}
+	e.deliver(t, kafka.EventSocialPostTagRequested, queued[0], e.s.OnPostTagRequested)
+	if got := tagsOf(t, e, id); !reflect.DeepEqual(got, []string{"lagos", "women", "dress"}) {
+		t.Fatalf("tags: %v", got)
+	}
+}
+
+func TestCapturesQueuesPostsWithoutAnAudience(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	designer := tagDesigner(t, e)
+	id := publishWith(t, e, designer, "Published while tagging was off", []string{"menswear"})
+	sw := &sweep.Sweeper{DB: e.db, Store: e.store, Services: e.s, Now: time.Now}
+
+	e.withTagger(&fakeTagModel{reply: `{"audience":"men","tags":["suit"]}`})
+	if err := sw.Captures(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.outbox(t, kafka.EventSocialPostTagRequested); len(got) != 0 {
+		t.Fatalf("captures queued tagging without POST_TAGS_BACKFILL=write: %v", got)
+	}
+	e.s.Config.Tagging.BackfillWrite = true
+	if err := sw.Captures(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.outbox(t, kafka.EventSocialPostTagRequested); len(got) != 1 || got[0]["post_id"] != id {
+		t.Fatalf("captures: %v", got)
 	}
 }
 

@@ -11,7 +11,14 @@ func TestTaggingSettings(t *testing.T) {
 	if !on.Tagging.Enabled() || on.Tagging.APIKey != "sk-test" || on.Tagging.Model != "claude-opus-5-5" || !on.Tagging.BackfillWrite {
 		t.Fatalf("tagging settings: %+v", on.Tagging)
 	}
+	if on.Tagging.BackfillRequeue {
+		t.Fatal("write is not requeue")
+	}
 	if loadWith(t, map[string]string{"ANTHROPIC_API_KEY": "k", "POST_TAGS_BACKFILL": "yes"}).Tagging.BackfillWrite {
-		t.Fatal("only the word write turns the backfill on")
+		t.Fatal("only the words write and requeue turn the backfill on")
+	}
+	requeue := loadWith(t, map[string]string{"ANTHROPIC_API_KEY": "k", "POST_TAGS_BACKFILL": "requeue"}).Tagging
+	if !requeue.BackfillWrite || !requeue.BackfillRequeue {
+		t.Fatalf("requeue writes too: %+v", requeue)
 	}
 }

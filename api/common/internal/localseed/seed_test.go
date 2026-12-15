@@ -307,9 +307,28 @@ func TestRunIsIdempotent(t *testing.T) {
 		return out
 	}
 	before := snapshot()
+	// The tagger reads a seeded post between runs: its words must survive the second run.
+	var tagged string
+	var hashtags []string
+	if err := db.AsSystem(ctx, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `UPDATE post SET style_tags = style_tags || ARRAY['men', 'agbada'], tag_requested_at = now()
+			WHERE id = (SELECT id FROM post WHERE NOT style_tags && ARRAY['men', 'women', 'unisex', 'agbada'] ORDER BY id LIMIT 1)
+			RETURNING id::text, style_tags[1:array_length(style_tags, 1) - 2]`).Scan(&tagged, &hashtags)
+	}); err != nil {
+		t.Fatal(err)
+	}
 	second, err := Run(ctx, db, store, o)
 	if err != nil {
 		t.Fatal(err)
+	}
+	var kept []string
+	if err := db.AsSystem(ctx, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT style_tags FROM post WHERE id = $1`, tagged).Scan(&kept)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if want := append(hashtags, "men", "agbada"); fmt.Sprint(kept) != fmt.Sprint(want) {
+		t.Fatalf("a second run dropped the tagger's words: got %v, want %v", kept, want)
 	}
 	if after := snapshot(); fmt.Sprint(before) != fmt.Sprint(after) {
 		t.Fatalf("a second run changed the row counts: before %v, after %v", before, after)
