@@ -24,7 +24,8 @@ import (
 )
 
 const (
-	bodyModelVersion = 2
+	// bodyModelVersion is in every body key: a new one rebuilds each stored body on its next read (3: heavy builds keep their girths, no head speckles).
+	bodyModelVersion = 3
 	bodyModelTTL     = time.Hour
 	bodyScan         = 20
 	// bodyBuildStale is how long a build may run before it is asked for again; bodyBuildRetry how long a failed one is shown before it is.
