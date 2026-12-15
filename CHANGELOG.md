@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- A skirt in Try On 3D no longer stands 4 cm off the floor along one side seam: the skirt is laid out 0.4 cm off the body's middle, which closed that seam short, so it is now centred on the body before it is draped; a test fails without it.
 - apparule.com and its public pages now show a Sign in button in the header (and in the phone Menu above Get the App) and a Sign in link in the footer, or Open Apparule for a visitor who is already signed in; a test fails the build if the shared header loses it.
 - Signing in on a second web address no longer ends on "Sign-in was interrupted": sign-in now starts on the address that receives Google's and Apple's reply.
 - A live stream stopped because our own frame check could not run no longer gives the host a strike or a 7-day pause (the stream still stops and staff review it), but a stream whose picture cannot be read is cut as a normal cut with a strike, and a host cut for an outage a third time within 24 hours gets the strike too; staff can cut a stream only as staff or unsafe frame.

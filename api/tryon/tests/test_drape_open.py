@@ -285,3 +285,16 @@ def test_a_hem_resting_on_the_floor_never_flares_past_the_pattern_in_a_drape():
     frames, _ = d.simulate(kicked, faces, CUBE_V + np.array([100.0, 0, 0]), CUBE_F, set(), None, [], steps=60, device="cpu", rest_v=verts, floor=0.0, log=lambda *_: None)
     low = np.hypot(frames[-1][:, 0], frames[-1][:, 2] - CUBE_V[:, 2].mean())
     assert (low[-len(angles) :] <= 8.0 + d.FLARE_ALLOWANCE + 1e-2).all()
+
+
+def test_a_skirt_laid_out_off_the_bodys_middle_is_moved_so_its_waist_is_centred_on_it():
+    verts = np.array([[-24.2, 110.0, 0.0], [25.1, 110.0, 0.0], [-40.0, 2.0, 0.0], [40.8, 2.0, 0.0]])
+    out = d.centre_waist(verts, {"lower_interface": [0, 1]}, 0.0)
+    assert (out[0, 0] + out[1, 0]) / 2 == pytest.approx(0.0)  # the waist's middle is on the body's
+    assert np.allclose(out[:, 1:], verts[:, 1:]) and np.allclose(out[:, 0] - verts[:, 0], -0.45)  # all of it moved together, sideways only
+
+
+def test_a_garment_without_a_waist_or_far_off_the_middle_stays_where_the_pattern_put_it():
+    verts = np.array([[-5.0, 100.0, 0.0], [45.0, 100.0, 0.0]])
+    assert d.centre_waist(verts, {}, 0.0) is verts
+    assert d.centre_waist(verts, {"lower_interface": [0, 1]}, 0.0)[0, 0] == pytest.approx(-5.0 - d.WAIST_CENTRE_LIMIT)  # off by 20 cm: moved by the limit at most
