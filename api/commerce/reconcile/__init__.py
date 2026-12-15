@@ -11,7 +11,7 @@ disagreement becomes a payments.outcome of kind mismatch; commerce never
 
 from datetime import UTC, datetime
 
-from payments import money, outcome_id
+from payments import money, outcome_id, settled_amount
 from paystack import Paystack
 
 
@@ -30,7 +30,8 @@ async def compare(paystack: Paystack, msg: dict) -> list[dict]:
         if not reference.startswith("apr_"):
             continue
         key = str(t.get("id"))
-        provider[key] = ("charge", int(t.get("amount", 0)), str(t.get("currency", "NGN")), _created(t))
+        # A customer who bears the fees is charged more than the ledger holds.
+        provider[key] = ("charge", _charged(t), str(t.get("currency", "NGN")), _created(t))
         aliases[reference] = key
         provider_references[key] = reference
     for t in await paystack.transfers(lookup["from"], lookup["to"]):
@@ -86,6 +87,12 @@ async def compare(paystack: Paystack, msg: dict) -> list[dict]:
             }
         )
     return out
+
+
+def _charged(t: dict) -> int:
+    """What the ledger holds for a charge: requested_amount when it fits the charge, else the raw amount (a mismatch)."""
+    settled = settled_amount(t)
+    return settled if settled is not None else int(t.get("amount", 0))
 
 
 def _parse(value: str) -> datetime:

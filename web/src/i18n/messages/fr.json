@@ -5673,5 +5673,13 @@
   "webConsentReplacedWithdrawnLine": "La boutique en a été informée. Tout ce qui a été enregistré sous cet accord a été supprimé.",
   "webConsentNeedsAgreementLabel": "Nouvel accord requis",
   "webConsentNeedsAgreementLine": "{name} doit accepter de nouveau avant que vous mesuriez ou envoyiez. Demandez son consentement.",
-  "webConsentAskAfter": "Vous pourrez redemander après le {date}."
+  "webConsentAskAfter": "Vous pourrez redemander après le {date}.",
+  "webReturnPaidTitle": "Paiement reçu",
+  "webReturnCancelledTitle": "Paiement annulé",
+  "webReturnAdPaidLine": "Votre paiement pour la publicité a abouti. Il peut falloir une minute pour apparaître sur votre campagne.",
+  "webReturnOrderPaidLine": "Le paiement de votre commande a abouti. Il peut falloir une minute pour apparaître sur votre commande.",
+  "webReturnAdCancelledLine": "Vous n’avez pas été débité. Votre publicité est enregistrée, vous pouvez payer quand vous voulez.",
+  "webReturnOrderCancelledLine": "Vous n’avez pas été débité. Votre commande attend toujours son paiement.",
+  "webReturnViewAds": "Voir vos publicités",
+  "webReturnViewOrders": "Voir vos commandes"
 }

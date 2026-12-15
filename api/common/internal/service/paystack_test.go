@@ -79,3 +79,46 @@ func TestPaystackVerificationRequiresSuccessfulAPIResponseAndValidTransaction(t 
 		})
 	}
 }
+
+// A customer-borne fee: Paystack charged 1,647,209 for the 1,612,500 we asked, 34,709 fee.
+func TestPaystackSettledAmountComparesWhatWasRequested(t *testing.T) {
+	n := func(v string) json.Number { return json.Number(v) }
+	tests := []struct {
+		name                    string
+		amount, requested, fees json.Number
+		want                    int64
+	}{
+		{"fee-inclusive charge settles the requested amount", n("1647209"), n("1612500"), n("34709"), 1612500},
+		{"no fee borne by the customer", n("1612500"), n("1612500"), n("0"), 1612500},
+		{"requested absent falls back to amount", n("1612500"), "", "", 1612500},
+		{"requested absent, fee-inclusive amount stays unequal", n("1647209"), "", "", 1647209},
+		{"charged less than requested", n("1612499"), n("1612500"), n("34709"), -1},
+		{"charged beyond requested plus fees", n("1647210"), n("1612500"), n("34709"), -1},
+		{"overcharge with no fee stated", n("1647209"), n("1612500"), "", -1},
+		{"negative fee", n("1612500"), n("1612500"), n("-1"), -1},
+		{"fractional amount", n("1612500.5"), "", "", -1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := paystackSettledAmount(tt.amount, tt.requested, tt.fees); got != tt.want {
+				t.Fatalf("got %d, want %d", got, tt.want)
+			}
+		})
+	}
+}
+
+// A charge that does not fit its requested amount still verifies; settlement rejects it, so a human sees it.
+func TestPaystackVerificationParsesRequestedAmountAndFees(t *testing.T) {
+	body := `{"status":true,"message":"Verification successful","data":{"id":5750000001,"domain":"test","status":"success","reference":"adc_1","amount":1647209,` +
+		`"requested_amount":1612500,"fees":34709,"currency":"NGN","channel":"card","gateway_response":"Successful","fees_split":null,"customer":{"id":1,"email":"a@example.com"}}}`
+	client := &http.Client{Transport: paystackRoundTripper(func(r *http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: 200, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
+	})}
+	got, err := requestPaystackVerification(context.Background(), client, "https://api.paystack.test", "sk_test_secret", "adc_1")
+	if err != nil || got.RequestedAmount != "1612500" || got.Fees != "34709" {
+		t.Fatalf("transaction = %+v, error = %v", got, err)
+	}
+	if raw, _ := json.Marshal(got); !strings.Contains(string(raw), `"requested_amount":1612500`) || !strings.Contains(string(raw), `"fees":34709`) {
+		t.Fatalf("forwarded %s", raw)
+	}
+}

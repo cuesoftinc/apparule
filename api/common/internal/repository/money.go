@@ -235,7 +235,7 @@ func UpsertPayout(ctx context.Context, tx pgx.Tx, requestID, designerID, currenc
 // money flow reads (commerce's settle and ads handlers, the late-duplicate
 // check). Nothing else is stored or passed on, so no payer's name, email,
 // phone, card or bank account stays behind (flows/auth.md §4).
-var ProviderEventFields = []string{"amount", "currency", "domain", "id", "provider_ref", "reference", "status", "transfer_code"}
+var ProviderEventFields = []string{"amount", "currency", "domain", "fees", "id", "provider_ref", "reference", "requested_amount", "status", "transfer_code"}
 
 // MoneyFields is a provider's event data with only ProviderEventFields; data
 // that is not an object becomes {}.

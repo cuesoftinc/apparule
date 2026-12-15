@@ -7,7 +7,7 @@ Anything else is rejected with a reason for a human.
 Transfer and refund webhooks confirm or fail what commerce started.
 """
 
-from payments import ads, money, outcome_id, platform_fee
+from payments import ads, money, outcome_id, platform_fee, settled_amount
 
 
 def decide(msg: dict, fee_bps: int) -> dict | None:
@@ -86,10 +86,9 @@ def _charge(msg: dict, data: dict, base: dict, fee_bps: int) -> dict | None:
         return reject("unknown_reference")
     if data.get("currency") != expected["currency"]:
         return reject("currency_mismatch")
-    amount = data.get("amount")
-    if not isinstance(amount, int) or isinstance(amount, bool):
-        return reject("amount_mismatch")
-    if amount != expected["amount"]:
+    # What we asked for; a customer who bears Paystack's fees was charged more.
+    amount = settled_amount(data)
+    if amount is None or amount != expected["amount"]:
         return reject("amount_mismatch")
     if order["status"] == "paid":
         # A delayed duplicate from Paystack after this exact transaction was

@@ -5673,5 +5673,13 @@
   "webConsentReplacedWithdrawnLine": "Duka limearifiwa. Kila kitu kilichorekodiwa chini ya makubaliano haya kimeondolewa.",
   "webConsentNeedsAgreementLabel": "Inahitaji makubaliano mapya",
   "webConsentNeedsAgreementLine": "{name} anahitaji kukubali tena kabla hujapima au kutuma. Muombe idhini.",
-  "webConsentAskAfter": "Unaweza kuomba tena baada ya {date}."
+  "webConsentAskAfter": "Unaweza kuomba tena baada ya {date}.",
+  "webReturnPaidTitle": "Malipo yamepokelewa",
+  "webReturnCancelledTitle": "Malipo yameghairiwa",
+  "webReturnAdPaidLine": "Malipo ya tangazo lako yamekamilika. Inaweza kuchukua dakika moja kuonekana kwenye kampeni yako.",
+  "webReturnOrderPaidLine": "Malipo ya oda yako yamekamilika. Inaweza kuchukua dakika moja kuonekana kwenye oda yako.",
+  "webReturnAdCancelledLine": "Hukutozwa pesa. Tangazo lako limehifadhiwa, kwa hivyo unaweza kulipa ukiwa tayari.",
+  "webReturnOrderCancelledLine": "Hukutozwa pesa. Oda yako bado inasubiri malipo.",
+  "webReturnViewAds": "Tazama matangazo yako",
+  "webReturnViewOrders": "Tazama oda zako"
 }

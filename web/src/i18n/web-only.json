@@ -17071,5 +17071,61 @@
     "pt": "Você poderá pedir novamente depois de {date}.",
     "sw": "Unaweza kuomba tena baada ya {date}.",
     "ar": "يمكنك الطلب مرة أخرى بعد {date}."
+  },
+  "webReturnPaidTitle": {
+    "en": "Payment received",
+    "fr": "Paiement reçu",
+    "pt": "Pagamento recebido",
+    "sw": "Malipo yamepokelewa",
+    "ar": "تم استلام الدفعة"
+  },
+  "webReturnCancelledTitle": {
+    "en": "Payment cancelled",
+    "fr": "Paiement annulé",
+    "pt": "Pagamento cancelado",
+    "sw": "Malipo yameghairiwa",
+    "ar": "تم إلغاء الدفعة"
+  },
+  "webReturnAdPaidLine": {
+    "en": "Your ad payment went through. It can take a minute to show on your campaign.",
+    "fr": "Votre paiement pour la publicité a abouti. Il peut falloir une minute pour apparaître sur votre campagne.",
+    "pt": "O pagamento do seu anúncio foi concluído. Pode levar um minuto para aparecer na sua campanha.",
+    "sw": "Malipo ya tangazo lako yamekamilika. Inaweza kuchukua dakika moja kuonekana kwenye kampeni yako.",
+    "ar": "تمت دفعة إعلانك بنجاح. قد يستغرق ظهورها في حملتك دقيقة."
+  },
+  "webReturnOrderPaidLine": {
+    "en": "Your order payment went through. It can take a minute to show on your order.",
+    "fr": "Le paiement de votre commande a abouti. Il peut falloir une minute pour apparaître sur votre commande.",
+    "pt": "O pagamento do seu pedido foi concluído. Pode levar um minuto para aparecer no seu pedido.",
+    "sw": "Malipo ya oda yako yamekamilika. Inaweza kuchukua dakika moja kuonekana kwenye oda yako.",
+    "ar": "تمت دفعة طلبك بنجاح. قد يستغرق ظهورها في طلبك دقيقة."
+  },
+  "webReturnAdCancelledLine": {
+    "en": "You were not charged. Your ad is saved, so you can pay when you are ready.",
+    "fr": "Vous n’avez pas été débité. Votre publicité est enregistrée, vous pouvez payer quand vous voulez.",
+    "pt": "Você não foi cobrado. Seu anúncio está salvo, então você pode pagar quando quiser.",
+    "sw": "Hukutozwa pesa. Tangazo lako limehifadhiwa, kwa hivyo unaweza kulipa ukiwa tayari.",
+    "ar": "لم يتم خصم أي مبلغ. إعلانك محفوظ، يمكنك الدفع عندما تكون جاهزاً."
+  },
+  "webReturnOrderCancelledLine": {
+    "en": "You were not charged. Your order is still waiting for payment.",
+    "fr": "Vous n’avez pas été débité. Votre commande attend toujours son paiement.",
+    "pt": "Você não foi cobrado. Seu pedido ainda aguarda o pagamento.",
+    "sw": "Hukutozwa pesa. Oda yako bado inasubiri malipo.",
+    "ar": "لم يتم خصم أي مبلغ. لا يزال طلبك بانتظار الدفع."
+  },
+  "webReturnViewAds": {
+    "en": "View your ads",
+    "fr": "Voir vos publicités",
+    "pt": "Ver seus anúncios",
+    "sw": "Tazama matangazo yako",
+    "ar": "عرض إعلاناتك"
+  },
+  "webReturnViewOrders": {
+    "en": "View your orders",
+    "fr": "Voir vos commandes",
+    "pt": "Ver seus pedidos",
+    "sw": "Tazama oda zako",
+    "ar": "عرض طلباتك"
   }
 }

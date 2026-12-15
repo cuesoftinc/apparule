@@ -8,7 +8,7 @@ nothing here keeps state."""
 
 from datetime import UTC, datetime
 
-from payments import money, outcome_id
+from payments import money, outcome_id, settled_amount
 from paystack import Paystack, PaystackError, PaystackUnavailable
 from stripe import Stripe, StripeError, StripeUnavailable
 
@@ -38,8 +38,7 @@ def charge(msg: dict) -> dict | None:
         return reject("reference_mismatch")
     if data.get("currency") != currency:
         return reject("currency_mismatch")
-    amount = data.get("amount")
-    if not isinstance(amount, int) or isinstance(amount, bool) or amount != budget + vat:
+    if settled_amount(data) != budget + vat:
         return reject("amount_mismatch")
     if ad["campaign_status"] not in PAYABLE:
         return reject("order_not_payable")

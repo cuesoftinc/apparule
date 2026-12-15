@@ -26,8 +26,42 @@ type verifiedTransaction struct {
 	Status    string      `json:"status"`
 	Reference string      `json:"reference"`
 	Amount    json.Number `json:"amount"`
-	Currency  string      `json:"currency"`
-	Domain    string      `json:"domain"`
+	// RequestedAmount is what we asked Paystack to charge and Fees what Paystack
+	// charged on top when the customer bears the fees, so Amount = RequestedAmount
+	// + Fees. Both are absent on a charge whose fees the merchant bears.
+	RequestedAmount json.Number `json:"requested_amount,omitempty"`
+	Fees            json.Number `json:"fees,omitempty"`
+	Currency        string      `json:"currency"`
+	Domain          string      `json:"domain"`
+}
+
+// paystackSettledAmount is the amount a Paystack charge settles, the one to
+// compare with what the checkout was started for: requested_amount when
+// Paystack states it, else amount. A charge for less than was requested, or
+// for more than requested plus the fees, settles nothing: it answers -1, which
+// no checkout amount equals.
+func paystackSettledAmount(amount, requested, fees json.Number) int64 {
+	charged, err := amount.Int64()
+	if err != nil {
+		return -1
+	}
+	if requested == "" {
+		return charged
+	}
+	want, err := requested.Int64()
+	if err != nil || want <= 0 {
+		return -1
+	}
+	var fee int64
+	if fees != "" {
+		if fee, err = fees.Int64(); err != nil || fee < 0 {
+			return -1
+		}
+	}
+	if charged < want || charged > want+fee {
+		return -1
+	}
+	return want
 }
 
 type verifyResponse struct {

@@ -422,11 +422,7 @@ func (s *Services) ticketChargeOf(ctx context.Context, p *Principal, o *reposito
 		if data.Reference != o.Reference {
 			return 0, "", false, conflict("payment_reference_mismatch", "Payment reference did not match")
 		}
-		n, err := data.Amount.Int64()
-		if err != nil {
-			return 0, "", false, failed
-		}
-		return n, data.Currency, data.Status == "success", nil
+		return paystackSettledAmount(data.Amount, data.RequestedAmount, data.Fees), data.Currency, data.Status == "success", nil
 	}
 	return 0, "", false, nil
 }
@@ -528,16 +524,17 @@ func (s *Services) settleTicketWebhook(ctx context.Context, tx pgx.Tx, raw json.
 	var d struct {
 		Reference string      `json:"reference"`
 		Amount    json.Number `json:"amount"`
+		Requested json.Number `json:"requested_amount"`
+		Fees      json.Number `json:"fees"`
 		Currency  string      `json:"currency"`
 	}
 	if err := json.Unmarshal(raw, &d); err != nil {
 		return nil
 	}
-	amount, err := d.Amount.Int64()
-	if err != nil {
+	if _, err := d.Amount.Int64(); err != nil {
 		return nil
 	}
-	return s.settleTicketCharge(ctx, tx, d.Reference, amount, d.Currency)
+	return s.settleTicketCharge(ctx, tx, d.Reference, paystackSettledAmount(d.Amount, d.Requested, d.Fees), d.Currency)
 }
 
 // settleTicketCharge settles a signed provider charge; one that does not fit its order is logged, never retried.
