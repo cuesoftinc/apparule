@@ -142,7 +142,7 @@ READING = {"design": {"settings": {"meta.upper": "Shirt"}}, "wearer": "female", 
 
 def garments(tmp_path, jobs, reader=None):
     blobs = LocalBlobs(tmp_path / "bucket")
-    reader = reader or (lambda images, hint: READING)
+    reader = reader or (lambda images, hint, title=None: READING)
     return blobs, RemoteGarments(blobs, jobs, reader, PREFIX, "tryon-drape", 2700)
 
 
@@ -187,7 +187,7 @@ def test_a_failed_execution_and_an_unreadable_picture_answer_typed_reasons(tmp_p
     class DesignError(ValueError):
         pass
 
-    def reader(images, hint):
+    def reader(images, hint, title=None):
         raise DesignError("No garment found in the picture.")
 
     blobs, unreadable = garments(tmp_path / "y", FakeJobs(), reader)

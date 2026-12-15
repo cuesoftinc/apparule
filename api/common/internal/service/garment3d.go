@@ -273,7 +273,7 @@ func tryOnUnavailable() *Error { return CapabilityUnavailable(capability.TryOn3D
 // fitVersion names how the fitted body is composed; a new one leaves every
 // fit made before it behind. 1 is the Measure body (its sculpted head, skin and
 // hair); before it the fitted body was flat with no face.
-const fitVersion = "measure-body-1"
+const fitVersion = "own-body-1"
 
 // measuresHash names a set of measurements, the garment, the wearer and the
 // hair and skin tone the body wears: a changed body, garment, wearer, hairstyle or skin tone is a new fit.
@@ -292,12 +292,10 @@ func measuresHash(measures map[string]float64, garmentKey, wearer string, look m
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-// wearerFor is the garment's wearer, else the one the measurement template implies.
-func wearerFor(g *repository.Garment3DRow, template *string) string {
-	if g.Wearer != nil && garmentWearers[*g.Wearer] {
-		return *g.Wearer
-	}
-	return wearerFromTemplate(template)
+// shopperWearer is the body a Try On draws: always the shopper's own, the one Measure shows (the account's choice, else the template), never the garment's.
+func shopperWearer(choice, template, sessionTemplate *string) string {
+	sex := bodySexOf(choice, template, sessionTemplate)
+	return wearerFromTemplate(&sex)
 }
 
 // wearerFromTemplate is the wearer a measurement template implies.
@@ -357,7 +355,7 @@ func (s *Services) FitTryOn(ctx context.Context, p *Principal, postID string) (*
 		if err != nil {
 			return err
 		}
-		wearer = wearerFor(garment, wearerTemplateOf(row.Choice, session.Template))
+		wearer = shopperWearer(row.Choice, template, session.Template)
 		look = bodyLookOf(bodySexOf(row.Choice, template, session.Template), row)
 		hash = measuresHash(measures, *garment.GLBKey, wearer, look)
 		cached, err = repository.GetGarmentFit(ctx, tx, postID, p.AccountID, hash)

@@ -230,7 +230,7 @@ def write_glb(
 class Adapters:
     """The slow stages, injected: read a design from images, then drape it (box mesh and cloth drape) and return the cloth."""
 
-    read_design: Callable[[list[Path], str | None], dict]  # images, wearer hint -> {design, wearer, base_colour, summary}
+    read_design: Callable[..., dict]  # images, wearer hint, title= the post caption -> {design, wearer, base_colour, summary}
     drape: Callable[[dict, str], tuple[np.ndarray, np.ndarray, np.ndarray]]  # reading, job id -> (cloth vertices, faces, reference body vertices)
     body: Callable[[str], tuple[np.ndarray, np.ndarray]]  # wearer -> reference body (vertices, faces)
 
@@ -239,7 +239,7 @@ def run_job(job: dict, images: list[Path], out_dir: Path, ad: Adapters) -> dict:
     """One garment_requested job to a garment_result payload; failures answer `failed` with a plain reason."""
     base = {"job_id": job["job_id"], "post_id": job.get("post_id"), "sketch_id": job.get("sketch_id")}
     try:
-        reading = ad.read_design(images, job.get("wearer_hint"))
+        reading = ad.read_design(images, job.get("wearer_hint"), title=job.get("title"))
         cloth_v, cloth_f, ref_v = ad.drape(reading, job["job_id"])
         _, body_f = ad.body(reading["wearer"])
         cloth_v = rest_on_floor(lift_off_skin(cloth_v, cloth_f, ref_v, body_f), ref_v)

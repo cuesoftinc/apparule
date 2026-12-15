@@ -78,22 +78,28 @@ GUIDE = """How the settings read a garment (measured on GarmentCode's own body, 
   meta.upper Shirt, with shirt.width 1.0 when it is fitted.
 - A one-piece dress is meta.upper (FittedShirt for a fitted bodice) with shirt.length 1.0 and a skirt in meta.bottom; the skirt carries the dress's length, to the knee, mid-calf or floor, so always set the length of the skirt you chose (skirt.length for Skirt2, pencil-skirt.length for PencilSkirt, flare-skirt.length for SkirtCircle): the length of another skirt is ignored and the dress is drafted at its skirt's short default. A slip dress is FittedShirt with sleeve.sleeveless true and a skirt. An A-line skirt (widening from the hip to a wide hem) is Skirt2 with skirt.flare 16 (clearly A-line) to 20 (8 is slight); the hem widens with it; a straight skirt is Skirt2 with skirt.flare 0 or PencilSkirt, and a pencil-skirt.flare of 1.0 keeps its hem as wide as the hip. Without a flare a long skirt hugs the legs and splits open at the sides when they spread. A long top alone (a tunic, kaftan, abaya) is meta.upper with a long shirt.length and no meta.bottom.
 - When the picture shows a top and a bottom that are separate garments (a blazer or jacket over trousers, a tunic over trousers, a shirt with a skirt, a two-piece set), answer `pieces` and leave `settings` out. A single `settings` object with both meta.upper and meta.bottom is sewn into one jumpsuit or dress.
+- A caption names what the post sells. Read only that item: a jacket sold on a model who also wears trousers and a hoodie is the jacket alone, a top with no meta.bottom. Say which in `sells`.
+- A coach jacket, bomber, parka or coat is meta.upper Shirt, shirt.length 1.4 to 1.5 (mid-thigh at most), shirt.width 1.2 to 1.3 when oversized, sleeve.sleeveless false and sleeve.length 1.0; no meta.bottom when it is sold alone.
 - A blazer or jacket is meta.upper Shirt with shirt.length 1.5, collar.component.style SimpleLapel, collar.f_collar VNeckHalf, collar.fc_depth in bust lines down to the top button (1.0 when it buttons at the bust, 1.2 for a low single button), collar.component.depth 7 (the lapel's width in cm: a notched blazer lapel is 7 to 8) and sleeve.sleeveless false with sleeve.length 1.0; shirt.width 1.0 for a fitted blazer, 1.1 for a loose one or one over another layer. Buttons, pockets and embroidery are not drafted.
 - Trousers or a skirt that reach the shoe or cover it are floor length: set floor_param. Trousers that stop at the ankle bone are pants.length 0.8 with floor_param null. Wide-leg trousers are Pants with pants.width 1.3 to 1.5 and pants.flare 1.0 to 1.2, and they are floor length (floor_param pants.length) unless the photo shows the ankle; cargo or loose trousers pants.width 1.3. Hijabs, scarves, bags and headwraps are not part of the garment.
 - A wrap or draped bodice has no GarmentCode part: use the nearest neckline (VNeckHalf with a deep fc_depth) and say so in the summary."""  # noqa: E501
 
 
-def build_prompt(schema: dict[str, dict], wearer_hint: str | None) -> str:
+def build_prompt(schema: dict[str, dict], wearer_hint: str | None, title: str | None = None) -> str:
     rows = "\n".join(f"{name}: {node['type']} {json.dumps(node['range'])} (default {json.dumps(node['default'])})" for name, node in schema.items())
     hint = f"The garment is cut for a {wearer_hint}." if wearer_hint else "Say whom the garment is cut for."
+    caption = " ".join((title or "").split())[:300]
+    sold = f"The post's caption, in any language, names what is sold: {caption!r}.\n" if caption else ""
     return (
         "You read the garment worn or drawn in the attached picture(s) into GarmentCode design settings, so a pattern can be drafted and draped.\n"
-        f"{hint}\n\n"
+        f"{hint}\n{sold}\n"
         "Settings you may use (name: type range (default)). `meta.upper` is the top, `meta.bottom` the skirt or trousers, `meta.wb` the waistband; "
         "set at least one of meta.upper and meta.bottom. Leave out what the default already says. A select takes one value of its range, a float or int a number inside it.\n"
         f"{rows}\n\n{GUIDE}\n\n"
         "Answer with one JSON object and nothing else:\n"
-        '{"garment": true, "wearer": "female" or "male", "base_colour": "#rrggbb" (the main fabric colour), "summary": "one plain sentence", '
+        '{"garment": true, "wearer": "female" or "male", "base_colour": "#rrggbb" (the main fabric colour of the item sold), "summary": "one plain sentence", '
+        '"sells": "top" (the item sold is one top, jacket or coat), "bottom" (one pair of trousers or one skirt) '
+        'or "outfit" (a dress, a jumpsuit, a set sold together, or no caption), '
         '"settings": {"meta.upper": ..., ...} (one garment), or '
         '"pieces": [{"role": "top" or "bottom", "settings": {...}, "floor_param": ..., "hem_gap": ...}, ...] (separate garments), '
         '"floor_param": "<the length setting of the skirt, trousers or top you chose: flare-skirt.length for SkirtCircle, AsymmSkirtCircle and SkirtManyPanels, '
@@ -249,6 +255,31 @@ def _piece(role: str, raw: object, schema: dict[str, dict]) -> dict:
     return {"role": role, "settings": settings, "floor_param": floor_param, "hem_gap": _gap(raw.get("hem_gap", DEFAULT_HEM_GAP))}
 
 
+ROLE_OF_SALE = {"top": "top", "bottom": "bottom"}  # the model's `sells` -> the piece kept
+BOTTOM_PREFIXES = ("skirt.", "pencil-skirt.", "flare-skirt.", "levels-skirt.", "godet-skirt.", "pants.", "meta.bottom", "meta.wb")
+TOP_PREFIXES = ("shirt.", "sleeve.", "collar.", "meta.upper")
+
+
+def _one_item(answer: dict, role: str, schema: dict[str, dict]) -> dict:
+    """The answer cut to the one item the post sells: that piece's settings (or the one garment's, without the other part), its own hem."""
+    pieces = answer.get("pieces")
+    piece = next((p for p in pieces if isinstance(p, dict) and p.get("role") == role), None) if isinstance(pieces, list) else None
+    source = piece if piece is not None else answer
+    settings, floor_param = source.get("settings"), source.get("floor_param")
+    if not isinstance(settings, dict):
+        raise DesignError("The garment reading was not usable: it names no settings for what the post sells.")
+    drop = BOTTOM_PREFIXES if role == "top" else TOP_PREFIXES
+    kept = {k: v for k, v in settings.items() if not k.startswith(drop)}
+    if not kept.get("meta.upper" if role == "top" else "meta.bottom"):
+        raise DesignError(f"The garment reading was not usable: the {role} the post sells has no settings.")
+    return {
+        **answer,
+        "settings": kept,
+        "floor_param": floor_param if role == "bottom" or floor_param == UPPER_LENGTH else None,
+        "hem_gap": source.get("hem_gap", answer.get("hem_gap", DEFAULT_HEM_GAP)),
+    }
+
+
 def parse_reading(text: str, schema: dict[str, dict], wearer_hint: str | None = None) -> dict:
     """The model's answer to {design, wearer, base_colour, summary} as `post3d.run_job` takes it; raises DesignError with plain words.
 
@@ -261,6 +292,10 @@ def parse_reading(text: str, schema: dict[str, dict], wearer_hint: str | None = 
     settings = answer.get("settings")
     if answer.get("garment") is False or not (isinstance(settings, dict) and settings) and not (isinstance(pieces, list) and pieces):
         raise DesignError(NO_GARMENT)
+    sells = answer.get("sells")
+    if sells in ROLE_OF_SALE:  # the post sells one item, however much else the model wears: the design is that item alone
+        answer, pieces = _one_item(answer, ROLE_OF_SALE[sells], schema), None
+        settings = answer["settings"]
     if isinstance(pieces, list) and pieces:
         by_role = {}
         for raw in pieces:
@@ -305,12 +340,12 @@ class DesignReader:
         self._schema = schema
         self._max_images = max_images
 
-    def __call__(self, images: list[Path], wearer_hint: str | None) -> dict:
+    def __call__(self, images: list[Path], wearer_hint: str | None, title: str | None = None) -> dict:
         pictures = []
         for path in images[: self._max_images]:
             data = path.read_bytes()
             pictures.append((_media_type(path, data), data))
-        prompt = build_prompt(self._schema, wearer_hint)
+        prompt = build_prompt(self._schema, wearer_hint, title)
         if isinstance(self._vision, GeminiThenClaude):
             return parse_reading(self._vision(prompt, pictures, accept=self._usable(wearer_hint)), self._schema, wearer_hint)
         return parse_reading(self._vision(prompt, pictures), self._schema, wearer_hint)

@@ -55,7 +55,7 @@ class RemoteGarments:
         self,
         blobs: Blobs,
         jobs: RunJobs,
-        reader: Callable[[list[Path], str | None], dict],
+        reader: Callable[..., dict],
         prefix: str,
         job: str,
         limit: float,
@@ -125,7 +125,7 @@ class RemoteGarments:
         result = _json(self._blobs, f"{base}/result.json")
         if result is None:
             try:
-                reading = self._reader(image_paths, job.get("wearer_hint"))
+                reading = self._reader(image_paths, job.get("wearer_hint"), title=job.get("title"))
             except Exception as exc:  # noqa: BLE001  the reason is typed for results.safe_reason
                 return {"job_id": job_id, "status": "failed", "reason": f"{type(exc).__name__}: {exc}"}
             put_new(self._blobs, f"{base}/request.json", json.dumps({"job": job, "reading": reading}).encode(), "application/json")
@@ -183,7 +183,7 @@ def fit_look(raw: object) -> dict | None:
     return {"hair": raw["hair"], "hair_colour": raw["hair_colour"], **({"skin_tone": tone} if tone else {})}
 
 
-FIT_VERSION = "measure-body-1"  # bumped when the body a fit is composed of changes: 1 is the Measure body (its head, skin and hair), before it the flat one
+FIT_VERSION = "own-body-1"  # bumped when the body a fit is composed of changes: 1 is the Measure body (its head, skin and hair), before it the flat one
 
 
 def fit_hash(measures: dict, wearer: str, look: dict | None = None) -> str:

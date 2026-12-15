@@ -39,14 +39,6 @@ func bodySexOf(choice, template, sessionTemplate *string) string {
 	return "neutral"
 }
 
-// wearerTemplateOf is the template a garment's wearer is read from when the garment names none: the account's Woman or Man choice, else the session's own template.
-func wearerTemplateOf(choice, sessionTemplate *string) *string {
-	if choice != nil && (*choice == "women" || *choice == "men") {
-		return choice
-	}
-	return sessionTemplate
-}
-
 // defaultHair is the style a body wears until its owner picks one.
 func defaultHair(sex string) string {
 	switch sex {
