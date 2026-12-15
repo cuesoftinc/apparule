@@ -6,7 +6,13 @@ import {
   negotiate,
   type Locale,
 } from "./config";
-import { ENGLISH, keyForEnglish, loadMessages, render } from "./messages";
+import {
+  ENGLISH,
+  keyForEnglish,
+  loadFullEnglish,
+  loadMessages,
+  render,
+} from "./messages";
 
 type Args = Record<string, string | number>;
 
@@ -26,6 +32,7 @@ export async function getT(): Promise<(text: string, args?: Args) => string> {
 export async function translatorFor(
   locale: Locale,
 ): Promise<(text: string, args?: Args) => string> {
+  await loadFullEnglish();
   const messages = await loadMessages(locale);
   return (text, args) => {
     const key = Object.hasOwn(ENGLISH, text) ? text : keyForEnglish(text);

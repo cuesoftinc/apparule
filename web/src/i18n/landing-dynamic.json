@@ -1,0 +1,12 @@
+{
+  "components/landing/open-source/dash.ts: text": [],
+  "components/landing/open-source/ArchitectureDiagram.tsx: zone.label": [],
+  "components/landing/open-source/ArchitectureDiagram.tsx: groupOf(node.group).label": [],
+  "components/landing/open-source/ArchitectureDiagram.tsx: node.role": [],
+  "components/landing/motion/SplitWords.tsx: text": [],
+  "components/landing/open-source-content.ts: COMMUNITY.card.line": [],
+  "data/localized-seo.ts: title": [],
+  "data/localized-seo.ts: description": [],
+  "components/landing/RunwayEvents.tsx: picture.label": [],
+  "components/landing/EventPictures.tsx: picture.label": []
+}
