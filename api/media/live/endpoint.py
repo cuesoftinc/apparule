@@ -60,7 +60,13 @@ class Sampling:
             window_seconds=seconds or self._default_window,
         )
         reason = await sampler.run()
-        return {"cut": reason, "frame_decision_id": cut.get("frame_decision_id")}
+        # `judged` lets the provider count a window that judged nothing (a picture that cannot be read) as a silent one.
+        return {
+            "cut": reason,
+            "frame_decision_id": cut.get("frame_decision_id"),
+            "judged": sampler.judged,
+            "grab_failures": sampler.grab_failures,
+        }
 
 
 def playable(manifest: str) -> bool:

@@ -16,24 +16,32 @@ import (
 // scriptedSampler answers the gateway's asks for a window of live frame checks.
 type scriptedSampler struct {
 	mu      sync.Mutex
-	answers []func() (SampleResult, error)
+	answers []func(ctx context.Context) (SampleResult, error)
 	calls   []string
-	closed  func() bool
+	asked   []time.Duration // the window each ask was for
+	limits  []time.Duration // how long each ask was given before its context ended
 }
 
-func (s *scriptedSampler) Sample(_ context.Context, streamID, manifest string) (SampleResult, error) {
+// quiet is a window in which frames were judged and all were fine.
+func quiet(context.Context) (SampleResult, error) { return SampleResult{Judged: 3}, nil }
+
+func (s *scriptedSampler) Sample(ctx context.Context, streamID, manifest string, window time.Duration) (SampleResult, error) {
 	s.mu.Lock()
 	s.calls = append(s.calls, streamID+" "+manifest)
+	s.asked = append(s.asked, window)
+	if dl, ok := ctx.Deadline(); ok {
+		s.limits = append(s.limits, time.Until(dl))
+	}
 	if len(s.answers) == 0 {
 		s.mu.Unlock()
-		return SampleResult{}, nil // a quiet window
+		return quiet(ctx)
 	}
 	a := s.answers[0]
 	if len(s.answers) > 1 {
 		s.answers = s.answers[1:]
 	}
 	s.mu.Unlock()
-	return a()
+	return a(ctx)
 }
 
 func (s *scriptedSampler) count() int {
@@ -42,15 +50,20 @@ func (s *scriptedSampler) count() int {
 	return len(s.calls)
 }
 
-func samplingGateway(t *testing.T, be *Fake, sm Sampler) (*Gateway, *fakeOut) {
+func samplingGateway(t *testing.T, be Backend, sm Sampler) (*Gateway, *fakeOut, *atomic.Int64) {
 	t.Helper()
-	blobs, out := &memBlobs{}, &fakeOut{}
+	return samplingGatewayOn(t, &memBlobs{}, be, sm)
+}
+
+func samplingGatewayOn(t *testing.T, blobs Blobs, be Backend, sm Sampler) (*Gateway, *fakeOut, *atomic.Int64) {
+	t.Helper()
+	out := &fakeOut{}
 	base := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
-	var elapsed atomic.Int64
+	elapsed := &atomic.Int64{}
 	g := NewGateway(GatewayConfig{RecordingWait: time.Second, Poll: time.Millisecond, Sampler: sm, SamplePause: time.Millisecond, SampleSilence: time.Minute,
 		Now: func() time.Time { return base.Add(time.Duration(elapsed.Load())) }}, be, blobs, out)
 	g.sleep = func(time.Duration) { elapsed.Add(int64(30 * time.Second)); time.Sleep(time.Millisecond) } // a failing ask costs the time it took
-	return g, out
+	return g, out, elapsed
 }
 
 func waitFor(t *testing.T, what string, ok func() bool) {
@@ -69,11 +82,11 @@ func waitFor(t *testing.T, what string, ok func() bool) {
 func TestAnUnsafeFrameClosesTheChannelThenAnnouncesTheCut(t *testing.T) {
 	be := NewFake()
 	closedBeforeCut := false
-	g, out := samplingGateway(t, be, nil)
+	g, out, _ := samplingGateway(t, be, nil)
 	sm := &scriptedSampler{}
-	sm.answers = []func() (SampleResult, error){
-		func() (SampleResult, error) { return SampleResult{}, nil },
-		func() (SampleResult, error) {
+	sm.answers = []func(context.Context) (SampleResult, error){
+		quiet,
+		func(context.Context) (SampleResult, error) {
 			return SampleResult{Cut: "unsafe_frame", DecisionID: "00000000-0000-4000-8000-000000000002"}, nil
 		},
 	}
@@ -121,9 +134,9 @@ func TestAnUnsafeFrameClosesTheChannelThenAnnouncesTheCut(t *testing.T) {
 
 func TestOneSamplerRunsPerStreamHoweverOftenTheEncoderConnects(t *testing.T) {
 	be := NewFake()
-	g, out := samplingGateway(t, be, nil)
+	g, out, _ := samplingGateway(t, be, nil)
 	release := make(chan struct{})
-	sm := &scriptedSampler{answers: []func() (SampleResult, error){func() (SampleResult, error) { <-release; return SampleResult{Cut: "unsafe_frame"}, nil }}}
+	sm := &scriptedSampler{answers: []func(context.Context) (SampleResult, error){func(context.Context) (SampleResult, error) { <-release; return SampleResult{Cut: "unsafe_frame"}, nil }}}
 	g.cfg.Sampler = sm
 	ask(t, g, Request{StreamID: streamID, Action: "create"})
 	for i := 0; i < 3; i++ {
@@ -142,8 +155,8 @@ func TestOneSamplerRunsPerStreamHoweverOftenTheEncoderConnects(t *testing.T) {
 // A media service that cannot be reached for 60 seconds leaves the stream unwatched: it is cut (D73, fails closed).
 func TestAMediaServiceSilentForSixtySecondsCutsTheStream(t *testing.T) {
 	be := NewFake()
-	g, out := samplingGateway(t, be, nil)
-	g.cfg.Sampler = &scriptedSampler{answers: []func() (SampleResult, error){func() (SampleResult, error) { return SampleResult{}, errors.New("media down") }}}
+	g, out, _ := samplingGateway(t, be, nil)
+	g.cfg.Sampler = &scriptedSampler{answers: []func(context.Context) (SampleResult, error){func(context.Context) (SampleResult, error) { return SampleResult{}, errors.New("media down") }}}
 	ask(t, g, Request{StreamID: streamID, Action: "create"})
 	_ = g.Connected(context.Background(), "fake-1")
 	waitFor(t, "the cut", func() bool { return strings.Contains(strings.Join(out.states(), ","), "cut") })
@@ -161,7 +174,7 @@ func TestAMediaServiceSilentForSixtySecondsCutsTheStream(t *testing.T) {
 
 func TestAStreamThatEndsIsNotSampledAgainAndNoSamplerMeansNoSampling(t *testing.T) {
 	be := NewFake()
-	g, out := samplingGateway(t, be, nil)
+	g, out, _ := samplingGateway(t, be, nil)
 	sm := &scriptedSampler{}
 	g.cfg.Sampler = sm
 	ask(t, g, Request{StreamID: streamID, Action: "create"})
@@ -175,9 +188,222 @@ func TestAStreamThatEndsIsNotSampledAgainAndNoSamplerMeansNoSampling(t *testing.
 		t.Fatal("an ended stream is still sampled")
 	}
 	// With no sampler configured (local runs) nothing starts.
-	g2, _ := samplingGateway(t, NewFake(), nil)
+	g2, _, _ := samplingGateway(t, NewFake(), nil)
 	ask(t, g2, Request{StreamID: streamID, Action: "create"})
 	_ = g2.Connected(context.Background(), "fake-1")
 	g2.WaitSampling()
 	_ = out
+}
+
+// A window in which not one frame was judged (the playback address cannot be read) is not a clean window: asks that judge
+// nothing for SampleSilence cut the stream the way a media service that does not answer does.
+func TestWindowsThatJudgeNothingCutTheStreamAfterSixtySeconds(t *testing.T) {
+	be := NewFake()
+	g, out, _ := samplingGateway(t, be, nil)
+	sm := &scriptedSampler{answers: []func(context.Context) (SampleResult, error){
+		quiet, // one good window first
+		func(context.Context) (SampleResult, error) { return SampleResult{Judged: 0}, nil },
+	}}
+	g.cfg.Sampler = sm
+	ask(t, g, Request{StreamID: streamID, Action: "create"})
+	_ = g.Connected(context.Background(), "fake-1")
+	waitFor(t, "the cut", func() bool { return strings.Contains(strings.Join(out.states(), ","), "cut") })
+	g.WaitSampling()
+	var cut StateMessage
+	for _, s := range out.sent {
+		if s.msg.State == "cut" {
+			cut = s.msg
+		}
+	}
+	if cut.Reason != "moderation_unreachable" || !be.Channels["fake-1"].Closed {
+		t.Fatalf("cut %+v closed=%v", cut, be.Channels["fake-1"].Closed)
+	}
+	if n := sm.count(); n < 3 {
+		t.Fatalf("cut after %d asks: one empty window must not cut a stream that was fine a window ago", n)
+	}
+}
+
+// failingClose is a backend whose channel will not close for the first few asks.
+type failingClose struct {
+	*Fake
+	mu    sync.Mutex
+	fails int
+	tries int
+}
+
+func (f *failingClose) Close(ctx context.Context, channel string) error {
+	f.mu.Lock()
+	f.tries++
+	n := f.tries
+	f.mu.Unlock()
+	if n <= f.fails {
+		return errors.New("provider unavailable")
+	}
+	return f.Fake.Close(ctx, channel)
+}
+
+func (f *failingClose) attempts() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.tries
+}
+
+// A cut that cannot close the channel is not forgotten: the stream stays under enforcement, nothing is announced while it
+// still airs, and the close is retried until it works.
+func TestACutWhoseCloseFailsIsRetriedUntilTheChannelIsClosed(t *testing.T) {
+	be := &failingClose{Fake: NewFake(), fails: 3}
+	g, out, _ := samplingGateway(t, be, nil)
+	sm := &scriptedSampler{answers: []func(context.Context) (SampleResult, error){
+		func(context.Context) (SampleResult, error) {
+			return SampleResult{Cut: "unsafe_frame", DecisionID: "00000000-0000-4000-8000-000000000009"}, nil
+		},
+	}}
+	g.cfg.Sampler = sm
+	ask(t, g, Request{StreamID: streamID, Action: "create"})
+	_ = g.Connected(context.Background(), "fake-1")
+	waitFor(t, "the cut", func() bool { return strings.Contains(strings.Join(out.states(), ","), "cut") })
+	g.WaitSampling()
+	if be.attempts() != 4 || !be.Channels["fake-1"].Closed {
+		t.Fatalf("close tried %d times, closed=%v", be.attempts(), be.Channels["fake-1"].Closed)
+	}
+	var cuts []StateMessage
+	for _, s := range out.sent {
+		if s.msg.State == "cut" {
+			cuts = append(cuts, s.msg)
+		}
+	}
+	if len(cuts) != 1 || cuts[0].Reason != "unsafe_frame" || cuts[0].FrameDecisionID != "00000000-0000-4000-8000-000000000009" {
+		t.Fatalf("cuts %+v: one announcement, with the decision that caused it, after the channel closed", cuts)
+	}
+	if p, _ := g.loadCut(context.Background(), streamID); p.Reason != "" {
+		t.Fatalf("the cut is still pending: %+v", p)
+	}
+}
+
+// With no sampler running (a restart, a stream whose encoder dropped) Poll carries a pending cut out too, once its backoff is over.
+func TestPollRetriesAPendingCutWithBackoff(t *testing.T) {
+	be := &failingClose{Fake: NewFake(), fails: 2}
+	g, out, elapsed := samplingGateway(t, be, nil)
+	ask(t, g, Request{StreamID: streamID, Action: "create"})
+	g.cut(context.Background(), streamID, "unsafe_frame", "")
+	if be.attempts() != 1 || strings.Contains(strings.Join(out.states(), ","), "cut") {
+		t.Fatalf("after one failed close: %d tries, states %v", be.attempts(), out.states())
+	}
+	if err := g.Poll(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if be.attempts() != 1 {
+		t.Fatal("Poll asked again before the backoff was over")
+	}
+	for i := 0; i < 4 && !strings.Contains(strings.Join(out.states(), ","), "cut"); i++ {
+		elapsed.Add(int64(2 * time.Minute))
+		if err := g.Poll(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !strings.Contains(strings.Join(out.states(), ","), "cut") || !be.Channels["fake-1"].Closed || be.attempts() != 3 {
+		t.Fatalf("states %v tries %d", out.states(), be.attempts())
+	}
+}
+
+// A media service that never answers is cut at the end of the window and its margin, not after a client's 10-minute timeout:
+// the ask is given the window and a small margin, and silence is counted from when it began.
+func TestAHungAskIsCutOnTime(t *testing.T) {
+	be := NewFake()
+	g, out, elapsed := samplingGateway(t, be, nil)
+	g.cfg.SampleWindow, g.cfg.SampleMargin = 20*time.Millisecond, 20*time.Millisecond
+	sm := &scriptedSampler{answers: []func(context.Context) (SampleResult, error){
+		func(ctx context.Context) (SampleResult, error) {
+			<-ctx.Done()
+			elapsed.Add(int64(70 * time.Second)) // what the hang cost on the gateway's clock: more than the silence allows
+			return SampleResult{}, ctx.Err()
+		},
+	}}
+	g.cfg.Sampler = sm
+	ask(t, g, Request{StreamID: streamID, Action: "create"})
+	_ = g.Connected(context.Background(), "fake-1")
+	waitFor(t, "the cut", func() bool { return strings.Contains(strings.Join(out.states(), ","), "cut") })
+	g.WaitSampling()
+	if n := sm.count(); n != 1 {
+		t.Fatalf("%d asks: the cut waits for no second hung ask", n)
+	}
+	if len(sm.limits) != 1 || sm.limits[0] > 40*time.Millisecond || sm.asked[0] != 20*time.Millisecond {
+		t.Fatalf("the ask was given %v for a window of %v", sm.limits, sm.asked)
+	}
+	if !be.Channels["fake-1"].Closed {
+		t.Fatal("the channel still airs")
+	}
+}
+
+// The sampling set lives in memory: a restarted provider picks every connected stream up again from storage, whether it
+// polls the encoder or a webhook reports it.
+func TestARestartResumesSamplingForConnectedStreams(t *testing.T) {
+	be := NewFake()
+	blobs := &memBlobs{}
+	before, _, _ := samplingGatewayOn(t, blobs, be, nil)
+	ask(t, before, Request{StreamID: streamID, Action: "create"})
+	_ = before.Connected(context.Background(), "fake-1") // persisted as connected; no sampler was running
+
+	after, _, _ := samplingGatewayOn(t, blobs, be, nil)
+	sm := &scriptedSampler{}
+	after.cfg.Sampler = sm
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { after.Run(ctx, time.Hour, nil); close(done) }()
+	waitFor(t, "sampling after the restart", func() bool { return sm.count() >= 1 })
+	cancel()
+	<-done
+	after.WaitSampling()
+
+	// Where a webhook reports the encoder (RecordingsOnly) Poll still starts it, and a stream whose encoder is gone is not.
+	third, _, _ := samplingGatewayOn(t, blobs, be, nil)
+	third.cfg.RecordingsOnly = true
+	sm3 := &scriptedSampler{}
+	third.cfg.Sampler = sm3
+	if err := third.Poll(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "sampling from Poll", func() bool { return sm3.count() >= 1 })
+	_ = third.Lost(context.Background(), "fake-1")
+	third.WaitSampling()
+}
+
+// flakyBlobs cannot be read while down is set.
+type flakyBlobs struct {
+	*memBlobs
+	down atomic.Bool
+}
+
+func (f *flakyBlobs) Get(ctx context.Context, key string) ([]byte, error) {
+	if f.down.Load() {
+		return nil, errors.New("storage unavailable")
+	}
+	return f.memBlobs.Get(ctx, key)
+}
+
+// Storage that cannot be read is not a stream that does not exist: the loop keeps going (it counts as silence) and asks
+// again when storage is back.
+func TestAnUnreadableStreamRecordDoesNotStopTheSampler(t *testing.T) {
+	be := NewFake()
+	blobs := &flakyBlobs{memBlobs: &memBlobs{}}
+	g, _, _ := samplingGatewayOn(t, blobs, be, nil)
+	g.cfg.SampleSilence = 24 * time.Hour // a short outage: the cut for a long one is the silence rule above
+	sm := &scriptedSampler{answers: []func(context.Context) (SampleResult, error){quiet}}
+	g.cfg.Sampler = sm
+	ask(t, g, Request{StreamID: streamID, Action: "create"})
+	_ = g.Connected(context.Background(), "fake-1")
+	waitFor(t, "a first window", func() bool { return sm.count() >= 1 })
+	blobs.down.Store(true)
+	time.Sleep(50 * time.Millisecond)
+	g.mu.Lock()
+	alive := g.sampling[streamID]
+	g.mu.Unlock()
+	if !alive {
+		t.Fatal("the sampler gave up when its record could not be read")
+	}
+	n := sm.count()
+	blobs.down.Store(false)
+	waitFor(t, "asks after storage came back", func() bool { return sm.count() > n })
+	ask(t, g, Request{StreamID: streamID, Action: "end", Reason: "host"})
+	g.WaitSampling()
 }

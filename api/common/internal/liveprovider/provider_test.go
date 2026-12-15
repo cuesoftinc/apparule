@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
+	"github.com/cuesoftinc/apparule/api/common/internal/storage"
 )
 
 const streamID = "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b"
@@ -41,7 +42,7 @@ func (m *memBlobs) Get(_ context.Context, key string) ([]byte, error) {
 	if v, ok := m.data[key]; ok {
 		return v, nil
 	}
-	return nil, errors.New("missing")
+	return nil, storage.ErrMissing
 }
 
 type fakeMedia struct {

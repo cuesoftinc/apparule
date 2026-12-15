@@ -61,6 +61,8 @@ class FrameSampler:
         self._clock, self._sleep = clock, sleep
         self._window, self._stamp = window_seconds, stamp
         self._kept: list[str] = []
+        self.judged = 0  # frames the gate gave a verdict on
+        self.grab_failures = 0  # asks for a frame that gave no picture
         self.cut_reason: str | None = None
 
     def frame_key(self, seq: int) -> str:
@@ -70,14 +72,17 @@ class FrameSampler:
 
     async def run(self) -> str | None:
         """Samples until the channel is cut (the reason is returned), the window is over (None: the caller asks again) or the
-        task is cancelled when the stream ends."""
+        task is cancelled when the stream ends. Time without a judged frame, whatever the cause, runs toward the silence cut."""
         answered = began = self._clock()
         while self._window is None or self._clock() - began < self._window:
             started = self._clock()
             frame = await self._grab()
             if frame is None:
-                # No picture to judge (the encoder is not sending): that is the idle rule's, not the gate's silence.
-                answered = self._clock()
+                # No picture could be taken (an unreadable or protected address, a dead output). A frame nobody judged is
+                # not a clean one: it counts toward the same silence as a gate that does not answer, so a stream whose
+                # picture cannot be read does not stay on air unwatched.
+                self.grab_failures += 1
+                log.warning("live frame not taken", extra={"step": "live_frame", "stream": self.stream_id, "error": "no_frame"})
             else:
                 try:
                     verdict = await asyncio.wait_for(self._check(frame), self._check_timeout)
@@ -85,6 +90,7 @@ class FrameSampler:
                     log.warning("live frame not judged", extra={"step": "live_frame", "stream": self.stream_id, "error": type(exc).__name__})
                 else:
                     answered = self._clock()
+                    self.judged += 1
                     await self._keep(frame)
                     # Anything but an allow is a cut: the live gate is safety only, so a refusal is always unsafe.
                     if verdict.get("outcome") != "allowed":

@@ -4,29 +4,46 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"time"
+
+	"github.com/cuesoftinc/apparule/api/common/internal/storage"
 )
 
-// SampleResult is one window of frame checks: a Cut reason (unsafe_frame) and the decision that caused it, or nothing wrong.
+// SampleResult is one window of frame checks: a Cut reason (unsafe_frame, moderation_unreachable) and the decision that
+// caused it, or a quiet window. Judged is how many frames the gate gave a verdict on: a window that judged none was not a
+// clean one (a picture that cannot be read, a gate that did not answer) and counts as a silent window.
 type SampleResult struct {
 	Cut        string
 	DecisionID string
+	Judged     int
 }
 
 // Sampler watches a live output for a window and says whether the stream must be cut. api/media does the sampling
 // (MediaSampler); a gate that cannot answer inside the window comes back as a quiet or failed window, never as a cut it did not see.
 type Sampler interface {
-	Sample(ctx context.Context, streamID, manifest string) (SampleResult, error)
+	Sample(ctx context.Context, streamID, manifest string, window time.Duration) (SampleResult, error)
 }
+
+const (
+	defaultSampleWindow = 240 * time.Second
+	// defaultSampleMargin is what an ask may take beyond its window (the request, the answer, a slow start) before it is
+	// treated as hung.
+	defaultSampleMargin = 30 * time.Second
+	cutRetryFirst       = 5 * time.Second
+	cutRetryMax         = time.Minute
+)
 
 // WaitSampling blocks until every sampler loop has returned (tests and shutdown).
 func (g *Gateway) WaitSampling() { g.wg.Wait() }
 
 // startSampling begins watching a stream whose encoder is sending, once: a second connect while the loop runs adds none.
+// The stream leaves the sampling set only after its persisted state is read again under the lock and still says nothing is left to
+// watch, so an encoder that connected while the loop was winding down is not left unsampled.
 func (g *Gateway) startSampling(id string) {
 	if g.cfg.Sampler == nil {
 		return
@@ -45,38 +62,94 @@ func (g *Gateway) startSampling(id string) {
 	g.wg.Add(1)
 	go func() {
 		defer g.wg.Done()
-		defer func() {
+		for {
+			g.sampleLoop(ctx, id)
 			g.mu.Lock()
-			delete(g.sampling, id)
+			if ctx.Err() != nil || !g.stillWatched(ctx, id) {
+				delete(g.sampling, id)
+				g.mu.Unlock()
+				return
+			}
 			g.mu.Unlock()
-		}()
-		g.sampleLoop(ctx, id)
+		}
 	}()
 }
 
-// sampleLoop asks for window after window until the stream ends, the encoder is gone or the stream is cut. Asks that fail for
-// SampleSilence in a row cut the stream: with nothing able to see it, it does not stay on air (D73).
+// stillWatched reads the stream's persisted state: it needs a sampler while it is open and its encoder is connected, or
+// while a cut waits for the channel to close. A state that cannot be read keeps the loop (which counts it as silence).
+func (g *Gateway) stillWatched(ctx context.Context, id string) bool {
+	c, err := g.load(ctx, id)
+	if err != nil {
+		return true
+	}
+	if c == nil || c.Ended {
+		return false
+	}
+	if pending, err := g.loadCut(ctx, id); err != nil || pending.Reason != "" {
+		return true
+	}
+	return c.Connected && c.Manifest != ""
+}
+
+// ask is one window, bounded to the window and a small margin: an answer that never comes must not hold the stream past
+// that, the way a 10-minute client timeout would.
+func (g *Gateway) ask(ctx context.Context, id, manifest string) (SampleResult, error) {
+	if g.cfg.ManifestSigner != nil {
+		manifest = g.cfg.ManifestSigner(manifest, g.cfg.SampleWindow+g.cfg.SampleMargin+time.Minute)
+	}
+	actx, cancel := context.WithTimeout(ctx, g.cfg.SampleWindow+g.cfg.SampleMargin)
+	defer cancel()
+	return g.cfg.Sampler.Sample(actx, id, manifest, g.cfg.SampleWindow)
+}
+
+// sampleLoop asks for window after window until the stream ends, the encoder is gone or the stream is cut. Silence is
+// counted from the start of the first ask that failed, judged nothing, or never came back (or from the loop's start), not from
+// when a hung ask gave up: SampleSilence of it cuts the stream, since with nothing able to see it, it does not stay on air (D73).
+// A state that cannot be read counts the same, and a cut whose channel will not close is retried here until it does.
 func (g *Gateway) sampleLoop(ctx context.Context, id string) {
 	var failingSince time.Time
+	silent := func(since time.Time, why string) {
+		if failingSince.IsZero() {
+			failingSince = since
+		}
+		slog.WarnContext(ctx, "live frame sampling got no verdict", "step", "live_sample", "stream", id, "why", why)
+		if g.cfg.Now().Sub(failingSince) >= g.cfg.SampleSilence {
+			g.cut(ctx, id, "moderation_unreachable", "")
+		}
+	}
 	for ctx.Err() == nil {
 		c, err := g.load(ctx, id)
-		if err != nil || c == nil || c.Ended || !c.Connected || c.Manifest == "" {
+		if err != nil {
+			silent(g.cfg.Now(), "state unreadable")
+			g.sleep(g.cfg.SamplePause)
+			continue
+		}
+		if c == nil || c.Ended {
 			return
 		}
-		res, err := g.cfg.Sampler.Sample(ctx, id, c.Manifest)
-		switch {
-		case err != nil:
-			slog.WarnContext(ctx, "live frame sampling failed", "step", "live_sample", "stream", id, "error", err)
-			if failingSince.IsZero() {
-				failingSince = g.cfg.Now()
-			}
-			if g.cfg.Now().Sub(failingSince) >= g.cfg.SampleSilence {
-				g.cut(ctx, id, "moderation_unreachable", "")
+		if pending, err := g.loadCut(ctx, id); err != nil || pending.Reason != "" {
+			if err == nil && !g.cfg.Now().Before(pending.Next) && g.finishCut(ctx, id, "", "") {
 				return
 			}
+			g.sleep(g.cfg.SamplePause)
+			continue
+		}
+		if !c.Connected || c.Manifest == "" {
+			return
+		}
+		started := g.cfg.Now()
+		res, err := g.ask(ctx, id, c.Manifest)
+		if ctx.Err() != nil {
+			return
+		}
+		switch {
+		case err != nil:
+			silent(started, err.Error())
 		case res.Cut != "":
 			g.cut(ctx, id, res.Cut, res.DecisionID)
-			return
+			continue
+		case res.Judged == 0:
+			silent(started, "no frame judged")
 		default:
 			failingSince = time.Time{}
 		}
@@ -84,32 +157,114 @@ func (g *Gateway) sampleLoop(ctx context.Context, id string) {
 	}
 }
 
-// cut closes the channel and only then announces the cut, so the record never says cut while the channel still airs.
-func (g *Gateway) cut(ctx context.Context, id, reason, decisionID string) {
-	c, err := g.load(ctx, id)
-	if err != nil || c == nil || c.Ended {
-		return
+// cutState is a cut that has been decided and not yet carried out: it is kept in storage so the channel stays under
+// enforcement until Close has worked, whichever process asks again.
+type cutState struct {
+	Reason     string    `json:"reason,omitempty"`
+	DecisionID string    `json:"decision_id,omitempty"`
+	Attempts   int       `json:"attempts,omitempty"`
+	Next       time.Time `json:"next,omitempty"`
+}
+
+func (g *Gateway) cutKey(id string) string {
+	return fmt.Sprintf("%s/live/%s/cut-pending.json", g.blobs.Prefix(), id)
+}
+
+func (g *Gateway) loadCut(ctx context.Context, id string) (cutState, error) {
+	var s cutState
+	raw, err := g.blobs.Get(ctx, g.cutKey(id))
+	if errors.Is(err, storage.ErrMissing) {
+		return s, nil // no object: nothing is pending
 	}
-	c.Ended = true
-	if err := g.save(ctx, c); err != nil {
-		slog.ErrorContext(ctx, "live cut not saved", "step", "live_cut", "stream", id, "error", err)
-		return
+	if err != nil {
+		return s, err
+	}
+	return s, json.Unmarshal(raw, &s)
+}
+
+func (g *Gateway) saveCut(ctx context.Context, id string, s cutState) error {
+	raw, _ := json.Marshal(s)
+	return g.blobs.Put(ctx, g.cutKey(id), raw, "application/json")
+}
+
+// cut decides to cut the stream and carries it out: the decision is written down first, then the channel is closed, and
+// only then is the cut announced, so the record never says cut while the channel still airs.
+func (g *Gateway) cut(ctx context.Context, id, reason, decisionID string) {
+	g.finishCut(ctx, id, reason, decisionID)
+}
+
+// finishCut closes the channel for a decided cut (reason, or the one already pending when it is empty) and announces it.
+// It reports true when there is nothing left to do: the cut is announced, or the stream is over. A Close that fails leaves
+// the cut pending, with a backoff, for the sampler loop and Poll to repeat until it works.
+func (g *Gateway) finishCut(ctx context.Context, id, reason, decisionID string) bool {
+	g.cutMu.Lock()
+	defer g.cutMu.Unlock()
+	c, err := g.load(ctx, id)
+	if err != nil {
+		slog.ErrorContext(ctx, "live cut could not read the stream", "step", "live_cut", "stream", id, "error", err)
+		return false
+	}
+	if c == nil || c.Ended {
+		return true
+	}
+	pending, err := g.loadCut(ctx, id)
+	if err != nil {
+		slog.ErrorContext(ctx, "live cut state unreadable", "step", "live_cut", "stream", id, "error", err)
+		return false
+	}
+	if pending.Reason == "" {
+		if reason == "" {
+			return true
+		}
+		pending = cutState{Reason: reason, DecisionID: decisionID}
+		if err := g.saveCut(ctx, id, pending); err != nil {
+			slog.ErrorContext(ctx, "live cut not written down", "step", "live_cut", "stream", id, "error", err)
+		}
 	}
 	if err := g.be.Close(ctx, c.Channel); err != nil {
-		// Still on air: let the next pass try again, and keep the decision in the log.
-		c.Ended = false
-		_ = g.save(ctx, c)
-		slog.ErrorContext(ctx, "live channel not closed for a cut", "step", "live_cut", "stream", id, "reason", reason, "error", err)
-		return
+		pending.Attempts++
+		wait := cutRetryFirst << min(pending.Attempts-1, 6)
+		pending.Next = g.cfg.Now().Add(min(wait, cutRetryMax))
+		if serr := g.saveCut(ctx, id, pending); serr != nil {
+			slog.ErrorContext(ctx, "live cut retry not written down", "step", "live_cut", "stream", id, "error", serr)
+		}
+		slog.ErrorContext(ctx, "live channel not closed for a cut, still on air", "step", "live_cut", "stream", id, "reason", pending.Reason, "attempt", pending.Attempts, "error", err)
+		return false
 	}
-	if err := g.emit(ctx, "", StateMessage{StreamID: id, State: "cut", Reason: reason, FrameDecisionID: decisionID}); err != nil {
+	if err := g.emit(ctx, "", StateMessage{StreamID: id, State: "cut", Reason: pending.Reason, FrameDecisionID: pending.DecisionID}); err != nil {
 		slog.ErrorContext(ctx, "live cut not announced", "step", "live_cut", "stream", id, "error", err)
-		return
+		return false
 	}
-	slog.WarnContext(ctx, "live stream cut", "step", "live_cut", "stream", id, "reason", reason)
+	slog.WarnContext(ctx, "live stream cut", "step", "live_cut", "stream", id, "reason", pending.Reason)
+	c.Ended = true
 	c.EndedAt = g.cfg.Now()
+	if err := g.save(ctx, c); err != nil {
+		slog.ErrorContext(ctx, "live cut not saved", "step", "live_cut", "stream", id, "error", err)
+		return false
+	}
+	_ = g.saveCut(ctx, id, cutState{})
 	if err := g.publishRecording(ctx, c); err == nil {
 		_ = g.save(ctx, c)
+	}
+	return true
+}
+
+// resume starts sampling again for a stream that is open and either has an encoder connected or has a cut waiting to be
+// carried out: memory of what was being sampled does not survive a restart, storage does. A due cut is retried here too.
+func (g *Gateway) resume(ctx context.Context, c *gatewayChannel) {
+	if c == nil || c.Ended {
+		return
+	}
+	pending, err := g.loadCut(ctx, c.StreamID)
+	if err == nil && pending.Reason != "" {
+		if !g.cfg.Now().Before(pending.Next) {
+			g.finishCut(ctx, c.StreamID, "", "")
+		}
+		g.startSampling(c.StreamID)
+		return
+	}
+	if c.Connected && c.Manifest != "" {
+		g.startSampling(c.StreamID)
 	}
 }
 
@@ -121,8 +276,8 @@ type MediaSampler struct {
 	Client *http.Client
 }
 
-func (m MediaSampler) Sample(ctx context.Context, streamID, manifest string) (SampleResult, error) {
-	body, _ := json.Marshal(map[string]any{"stream_id": streamID, "manifest": manifest})
+func (m MediaSampler) Sample(ctx context.Context, streamID, manifest string, window time.Duration) (SampleResult, error) {
+	body, _ := json.Marshal(map[string]any{"stream_id": streamID, "manifest": manifest, "window_seconds": window.Seconds()})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, m.URL+"/internal/live/sample", bytes.NewReader(body))
 	if err != nil {
 		return SampleResult{}, err
@@ -137,7 +292,7 @@ func (m MediaSampler) Sample(ctx context.Context, streamID, manifest string) (Sa
 	}
 	client := m.Client
 	if client == nil {
-		client = &http.Client{Timeout: 10 * time.Minute}
+		client = http.DefaultClient // the caller bounds the ask with ctx: the window and a small margin
 	}
 	res, err := client.Do(req)
 	if err != nil {
@@ -151,11 +306,15 @@ func (m MediaSampler) Sample(ctx context.Context, streamID, manifest string) (Sa
 	var out struct {
 		Cut             *string `json:"cut"`
 		FrameDecisionID *string `json:"frame_decision_id"`
+		Judged          *int    `json:"judged"`
 	}
 	if err := json.Unmarshal(raw, &out); err != nil {
 		return SampleResult{}, err
 	}
 	r := SampleResult{}
+	if out.Judged != nil {
+		r.Judged = *out.Judged // an answer that does not say counts as a window that judged nothing
+	}
 	if out.Cut != nil {
 		r.Cut = *out.Cut
 	}

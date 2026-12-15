@@ -10,6 +10,8 @@ import (
 	"io"
 	"sync"
 	"time"
+
+	"github.com/cuesoftinc/apparule/api/common/internal/storage"
 )
 
 // ErrNotReady is a backend's answer while a recording is still being made.
@@ -31,6 +33,13 @@ type GatewayConfig struct {
 	// fail in a row before the stream is cut because nothing can see it.
 	SamplePause   time.Duration
 	SampleSilence time.Duration
+	// SampleWindow is how long one ask watches the output, and SampleMargin what the ask may take beyond it before it is
+	// treated as hung.
+	SampleWindow time.Duration
+	SampleMargin time.Duration
+	// ManifestSigner turns a playback address into one the sampler can read when playback needs a token (Cloudflare signed
+	// playback); nil leaves it as it is. The token lives for the given time.
+	ManifestSigner func(manifest string, ttl time.Duration) string
 }
 
 // Gateway answers live.requested for a managed backend: it opens and closes
@@ -43,7 +52,9 @@ type Gateway struct {
 	// mu guards the index of channels the poller watches and the streams being sampled.
 	mu       sync.Mutex
 	sampling map[string]bool
-	wg       sync.WaitGroup
+	// cutMu serialises changes to a stream's record that a cut also makes, so a stale write cannot undo a cut.
+	cutMu sync.Mutex
+	wg    sync.WaitGroup
 	// sleep waits between asks of the sampler; tests replace it.
 	sleep func(time.Duration)
 	// runCtx lives as long as the process: a sampler outlives the request that started it.
@@ -65,6 +76,12 @@ func NewGateway(cfg GatewayConfig, be Backend, blobs Blobs, out Emitter) *Gatewa
 	}
 	if cfg.SampleSilence == 0 {
 		cfg.SampleSilence = time.Minute
+	}
+	if cfg.SampleWindow == 0 {
+		cfg.SampleWindow = defaultSampleWindow
+	}
+	if cfg.SampleMargin == 0 {
+		cfg.SampleMargin = defaultSampleMargin
 	}
 	return &Gateway{cfg: cfg, be: be, blobs: blobs, out: out, sampling: map[string]bool{}, sleep: time.Sleep}
 }
@@ -93,8 +110,11 @@ func (g *Gateway) byChannel(ch string) string {
 
 func (g *Gateway) load(ctx context.Context, id string) (*gatewayChannel, error) {
 	raw, err := g.blobs.Get(ctx, g.key(id))
+	if errors.Is(err, storage.ErrMissing) {
+		return nil, nil // a stream the gateway never opened has no object
+	}
 	if err != nil {
-		return nil, nil //nolint:nilerr // a stream the gateway never opened has no object
+		return nil, err // storage that cannot be read says nothing about the stream: never taken for "no stream"
 	}
 	var c gatewayChannel
 	return &c, json.Unmarshal(raw, &c)
@@ -374,11 +394,8 @@ func (g *Gateway) encoder(ctx context.Context, channel, state string) error {
 		return nil //nolint:nilerr // a channel this gateway never opened
 	}
 	id := string(raw)
-	if c, err := g.load(ctx, id); err == nil && c != nil && !c.Ended && c.Connected != (state == "ingest_connected") {
-		c.Connected = state == "ingest_connected"
-		if err := g.save(ctx, c); err != nil {
-			return err
-		}
+	if err := g.setConnected(ctx, id, state == "ingest_connected"); err != nil {
+		return err
 	}
 	if err := g.emit(ctx, "", StateMessage{StreamID: id, State: state}); err != nil {
 		return err
@@ -387,6 +404,19 @@ func (g *Gateway) encoder(ctx context.Context, channel, state string) error {
 		g.startSampling(id)
 	}
 	return nil
+}
+
+// setConnected records the encoder state of an open stream, reading the record again under the lock a cut takes so a
+// stale write cannot undo it.
+func (g *Gateway) setConnected(ctx context.Context, id string, on bool) error {
+	g.cutMu.Lock()
+	defer g.cutMu.Unlock()
+	c, err := g.load(ctx, id)
+	if err != nil || c == nil || c.Ended || c.Connected == on {
+		return nil
+	}
+	c.Connected = on
+	return g.save(ctx, c)
 }
 
 // recordingGiveUp is how long after an end a pending recording is still asked for.
@@ -402,6 +432,7 @@ func (g *Gateway) Poll(ctx context.Context) error {
 		if err != nil || c == nil {
 			continue
 		}
+		g.resume(ctx, c) // sampling lives in memory; what storage says is connected is sampled, whoever reported it
 		if !c.Ended && g.cfg.RecordingsOnly {
 			continue // the webhook reports the encoder
 		}
@@ -412,12 +443,11 @@ func (g *Gateway) Poll(ctx context.Context) error {
 				continue
 			}
 			if on != c.Connected {
-				c.Connected = on
 				state := "ingest_lost"
 				if on {
 					state = "ingest_connected"
 				}
-				if err := g.save(ctx, c); err != nil {
+				if err := g.setConnected(ctx, id, on); err != nil {
 					errs = append(errs, err)
 					continue
 				}
@@ -460,6 +490,12 @@ func (g *Gateway) Run(ctx context.Context, every time.Duration, onError func(err
 	g.mu.Lock()
 	g.runCtx = ctx
 	g.mu.Unlock()
+	// A restart forgot what was being sampled: pick every connected stream up again before the first tick.
+	for _, id := range g.watched(ctx) {
+		if c, err := g.load(ctx, id); err == nil {
+			g.resume(ctx, c)
+		}
+	}
 	t := time.NewTicker(every)
 	defer t.Stop()
 	for {

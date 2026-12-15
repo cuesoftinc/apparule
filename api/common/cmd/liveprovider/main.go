@@ -100,6 +100,15 @@ func run() error {
 				sm.Token = liveprovider.MetadataToken
 			}
 			gcfg.Sampler = sm
+			// Signed playback needs a token to read the output; the sampler is given one so an unreadable picture is
+			// never mistaken for a clean one.
+			if id, pem := os.Getenv("CLOUDFLARE_STREAM_SIGNING_KEY_ID"), os.Getenv("CLOUDFLARE_STREAM_SIGNING_KEY_PEM"); id != "" && pem != "" {
+				signer, err := liveprovider.NewSigner(id, pem)
+				if err != nil {
+					return err
+				}
+				gcfg.ManifestSigner = func(manifest string, ttl time.Duration) string { return signer.SignManifest(manifest, time.Now(), ttl) }
+			}
 		}
 		gw := liveprovider.NewGateway(gcfg, be, store, liveprovider.KafkaEmitter{Producer: producer})
 		handle = func(ctx context.Context, data json.RawMessage) error {

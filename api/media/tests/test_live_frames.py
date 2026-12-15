@@ -121,11 +121,24 @@ async def test_a_gate_that_answers_again_within_sixty_seconds_keeps_the_stream(s
     assert world.scored == [b"f", b"f", b"f"]
 
 
-async def test_no_picture_is_not_the_gates_silence(store):
+async def test_a_picture_that_cannot_be_read_for_sixty_seconds_cuts_the_stream(store, contract):
+    # A protected or unreadable address gives no frame at all; with nothing judged the stream must not stay on air.
     world = World(store, [None] * 30, [unsafe(1)])
-    world.frames += [b"f"]
-    assert await asyncio.wait_for(world.sampler().run(), 5) == UNSAFE_FRAME
-    assert world.now >= 290  # 30 empty polls, 10 s each, and the stream was still not cut for them
+    sampler = world.sampler()
+    reason = await asyncio.wait_for(sampler.run(), 5)
+    assert reason == GATE_UNREACHABLE
+    assert world.now >= 60 and world.now < 80
+    assert world.events[-2:] == ["stop", "publish"]
+    assert (sampler.judged, sampler.grab_failures) == (0, 7)
+    assert world.scored == []
+    contract.validate_data("apparule.live.state", world.published[0])
+
+
+async def test_a_picture_missing_for_less_than_sixty_seconds_does_not_cut(store):
+    world = World(store, [None] * 3 + [b"f"], [unsafe(1)])
+    sampler = world.sampler()
+    assert await asyncio.wait_for(sampler.run(), 5) == UNSAFE_FRAME
+    assert sampler.grab_failures == 3
 
 
 async def test_the_last_three_scored_frames_are_kept_and_older_ones_dropped(store):

@@ -46,7 +46,7 @@ def test_an_unsafe_frame_answers_with_the_cut_and_the_decision(store):
     gate = Gate([{"outcome": "allowed"}, {"outcome": "refused_unsafe", "decision_id": "d-2"}])
     client, seen = app(store, gate, [b"a", b"b", b"c"])
     out = post(client)
-    assert out.status_code == 200 and out.json() == {"cut": "unsafe_frame", "frame_decision_id": "d-2"}
+    assert out.status_code == 200 and out.json() == {"cut": "unsafe_frame", "frame_decision_id": "d-2", "judged": 2, "grab_failures": 0}
     assert gate.calls == 2 and seen == ["https://cdn.example/s/video.m3u8"]
     assert len(store.objects) == 2  # both scored frames are kept for staff
 
@@ -54,7 +54,23 @@ def test_an_unsafe_frame_answers_with_the_cut_and_the_decision(store):
 def test_a_window_with_nothing_wrong_answers_no_cut(store):
     gate = Gate([{"outcome": "allowed"}] * 50)
     client, _ = app(store, gate, [], window=0.02)
-    assert post(client, window_seconds=0.02).json() == {"cut": None, "frame_decision_id": None}
+    body = post(client, window_seconds=0.02).json()
+    assert (body["cut"], body["frame_decision_id"]) == (None, None) and body["judged"] > 0
+
+
+def test_a_window_that_judged_nothing_says_so_and_a_long_unreadable_picture_cuts(store):
+    def grabber_for(manifest):
+        async def grab():
+            return None  # a protected or unreadable playback address
+
+        return grab
+
+    sampling = Sampling(store=store, prefix="apparule/test", gate=Gate([]), grabber_for=grabber_for, frame_seconds=0.001, silence_seconds=0.05, default_window=1000.0)
+    api = FastAPI()
+    api.include_router(router(sampling, AUD, [OK], verify=lambda token, audience: {"email_verified": True, "email": token}))
+    out = post(TestClient(api))
+    assert out.json()["cut"] == "moderation_unreachable"
+    assert out.json()["judged"] == 0 and out.json()["grab_failures"] > 0
 
 
 def test_only_the_live_provider_may_ask_and_only_for_an_http_manifest(store):
