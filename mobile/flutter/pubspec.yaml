@@ -1,5 +1,5 @@
 name: apparule
-description: Apparule mobile app — AI-assisted body measurements and custom fashion orders.
+description: Apparule mobile app — body measurements from two photos, a fashion social feed, try-on and made-to-measure orders.
 publish_to: 'none'
 
 # Version stamp x.y.z+build — humans own x.y.z, CI stamps the build number
