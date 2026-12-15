@@ -110,6 +110,8 @@ func consentRowState(r *repository.ClientConsentRow, now time.Time) string {
 		return "replaced"
 	case r.RevokedAt != nil:
 		return "withdrawn"
+	case r.Decision != nil && *r.Decision == repository.ConsentGranted && r.SuspendedAt != nil && r.SuspensionResolvedAt == nil:
+		return "suspended"
 	case r.Decision != nil && *r.Decision == repository.ConsentGranted:
 		return "granted"
 	case r.Decision != nil && *r.Decision == repository.ConsentDeclined:
@@ -261,11 +263,11 @@ func (s *Services) designerLabel(ctx context.Context, tx pgx.Tx, p *Principal) (
 }
 
 type consentJob struct {
-	id, customer, hash string
-	kind, to           string
-	designer           string
-	measures           []string
-	expires            time.Time
+	id, customer, hash, copyHash string
+	kind, to                     string
+	designer                     string
+	measures                     []string
+	expires                      time.Time
 }
 
 // AskClientConsent is POST /designer/clients/{id}/consent.
@@ -331,9 +333,9 @@ func (s *Services) AskClientConsent(ctx context.Context, p *Principal, clientID 
 		if err != nil {
 			return err
 		}
-		job = &consentJob{customer: clientID, hash: hash, kind: kind, to: to, designer: display, measures: measures,
+		job = &consentJob{customer: clientID, hash: hash, copyHash: s.copyHash(to), kind: kind, to: to, designer: display, measures: measures,
 			expires: now.Add(clientConsentTTL).Truncate(time.Second)}
-		job.id, err = repository.InsertClientConsent(ctx, tx, clientID, p.AccountID, p.WorkspaceID, kind, hash, raw, now, job.expires)
+		job.id, err = repository.InsertClientConsent(ctx, tx, clientID, p.AccountID, p.WorkspaceID, kind, hash, job.copyHash, raw, now, job.expires)
 		return err
 	})
 	if err != nil {
@@ -385,6 +387,9 @@ func (s *Services) checkConsentLimits(ctx context.Context, tx pgx.Tx, p *Princip
 	}
 	if r := latest[clientID]; r != nil && s.consentState(r, now) == "granted" {
 		return conflict("consent_already_granted", "This client already agreed")
+	} else if r != nil && consentRowState(r, now) == "suspended" {
+		// Asking again would replace an agreement staff are reviewing.
+		return conflict("consent_under_review", "This client's agreement is being reviewed by Apparule")
 	}
 	var ended, last *time.Time
 	if err := repository.Bypass(ctx, tx, func() (err error) {
@@ -510,6 +515,9 @@ func (s *Services) lockClientConsentLink(ctx context.Context, tx pgx.Tx, token s
 // else, and any other state reads expired.
 func (s *Services) clientConsentView(r *repository.ClientConsentRow, now time.Time) *ClientConsentView {
 	state := consentRowState(r, now)
+	if state == "suspended" {
+		state = "granted" // the person who agreed sees their agreement; the hold is between staff and the designer
+	}
 	if state == "replaced" || !s.contactCurrent(r) {
 		if state != "granted" && state != "withdrawn" && state != "replaced" {
 			state = "expired"
@@ -563,6 +571,9 @@ func (s *Services) DecideClientConsent(ctx context.Context, in ClientConsentDeci
 		}
 		now := s.Now()
 		state := consentRowState(row, now)
+		if state == "suspended" {
+			state = "granted"
+		}
 		// Withdrawing works on any agreement, whatever the contact is now: the designer cannot switch it off by editing the
 		// contact. Nothing else is taken from a link to a replaced contact.
 		if in.Decision != "withdraw" && !s.contactCurrent(row) {
@@ -591,11 +602,28 @@ func (s *Services) DecideClientConsent(ctx context.Context, in ClientConsentDeci
 			if err != nil || conflict == nil {
 				return err
 			}
-			if keys, err = s.eraseClientDataBetween(ctx, tx, row.CustomerID, *row.DecidedAt, *conflict.DecidedAt, now); err != nil {
+			start, err := repository.RunStart(ctx, tx, row.CustomerID, *row.DecidedAt, row.RecipientHash)
+			if err != nil {
 				return err
 			}
+			if keys, err = s.eraseClientDataBetween(ctx, tx, row.CustomerID, start, *conflict.DecidedAt, row.CopyHash, now); err != nil {
+				return err
+			}
+			// The current agreement is not touched, but nothing is processed under it until staff have looked: it is
+			// suspended, and staff uphold it (restored) or void it (withdrawn, with its data erased).
+			standing, err := repository.StandingConsent(ctx, tx, row.CustomerID)
+			if err != nil {
+				return err
+			}
+			var held string
+			if standing != nil {
+				if err := repository.SuspendClientConsent(ctx, tx, standing.ID, now); err != nil {
+					return err
+				}
+				held = " Consent id: " + standing.ID
+			}
 			if err := repository.LiveInsertSystemReport(ctx, tx, "account", row.DesignerID, "other",
-				"Consent conflict: an agreement was withdrawn from an old link after the client's contact was changed and agreed from another address or number; the data recorded under the withdrawn agreement was erased; the current contact's agreement stands. Please review for steering. Client entry "+row.CustomerID,
+				"Consent conflict: an agreement was withdrawn from an old link after the client's contact was changed and agreed from another address or number. The data recorded under the withdrawn agreement was erased and the current agreement is suspended for review: uphold restores it, void withdraws it and erases its data. Please review for steering. Client entry "+row.CustomerID+"."+held,
 				row.DesignerUser); err != nil {
 				return err
 			}
@@ -716,10 +744,10 @@ func (s *Services) eraseClientData(ctx context.Context, tx pgx.Tx, customerID st
 	return append(keys, trainKeys...), nil
 }
 
-// eraseClientDataBetween is eraseClientData for what one agreement covered: the sessions recorded from its answer up to
-// the next agreement given to another recipient, and the copy links of the same period. It returns the stored objects to
+// eraseClientDataBetween is eraseClientData for what one agreement covered: the sessions recorded from the start of the unbroken run of agreements to its recipient up to
+// the next agreement given to another recipient, and every copy whose measurements fall in that window or that went to the recipient. It returns the stored objects to
 // delete once the transaction commits.
-func (s *Services) eraseClientDataBetween(ctx context.Context, tx pgx.Tx, customerID string, from, to, now time.Time) ([]string, error) {
+func (s *Services) eraseClientDataBetween(ctx context.Context, tx pgx.Tx, customerID string, from, to time.Time, copyHash string, now time.Time) ([]string, error) {
 	sessions, err := repository.ClientSessionsBetween(ctx, tx, customerID, from, to)
 	if err != nil {
 		return nil, err
@@ -740,7 +768,7 @@ func (s *Services) eraseClientDataBetween(ctx context.Context, tx pgx.Tx, custom
 			return nil, err
 		}
 	}
-	if err := repository.RevokeClientCopiesBetween(ctx, tx, customerID, from, to, now); err != nil {
+	if err := repository.RevokeClientCopiesCovering(ctx, tx, customerID, from, to, copyHash, now); err != nil {
 		return nil, err
 	}
 	return keys, nil
@@ -750,4 +778,87 @@ func (s *Services) eraseClientDataBetween(ctx context.Context, tx pgx.Tx, custom
 func (s *Services) tellDesigner(ctx context.Context, tx pgx.Tx, row *repository.ClientConsentRow, key string) error {
 	return notify(ctx, tx, note{To: row.DesignerID, Kind: kindClientConsent, PayloadRef: row.CustomerID, RefKind: "customer",
 		Msg: say(key, "client", row.ClientName)})
+}
+
+// ClientConsentReview is what the staff routes answer: the agreement and where staff left it.
+type ClientConsentReview struct {
+	ID      string `json:"id"`
+	Outcome string `json:"outcome"`
+}
+
+// UpholdClientConsent is POST /moderation/consents/{id}/uphold: staff looked at a suspended agreement and found it
+// genuine. It counts again. The report that raised it is closed and an audit line names the staff account.
+func (s *Services) UpholdClientConsent(ctx context.Context, p *Principal, id string) (*ClientConsentReview, error) {
+	return s.reviewClientConsent(ctx, p, id, "upheld")
+}
+
+// VoidClientConsent is POST /moderation/consents/{id}/void: staff found the agreement was not the client's. It is
+// withdrawn and what it covers is erased: every session recorded from its answer, and the copies of that data or sent to
+// its recipient. The designer needs a fresh yes.
+func (s *Services) VoidClientConsent(ctx context.Context, p *Principal, id string) (*ClientConsentReview, error) {
+	return s.reviewClientConsent(ctx, p, id, "voided")
+}
+
+func (s *Services) reviewClientConsent(ctx context.Context, p *Principal, id, outcome string) (*ClientConsentReview, error) {
+	if err := requireStaff(p); err != nil {
+		return nil, err
+	}
+	var keys []string
+	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+		customerID, err := repository.ClientConsentCustomer(ctx, tx, id)
+		if err != nil {
+			return ErrNotFound
+		}
+		if err := repository.LockClientConsentCustomer(ctx, tx, customerID); err != nil {
+			return err
+		}
+		row, err := repository.LockClientConsent(ctx, tx, id)
+		if err != nil {
+			return ErrNotFound
+		}
+		if consentRowState(row, s.Now()) != "suspended" {
+			return conflict("consent_not_suspended", "This agreement is not waiting for review")
+		}
+		now := s.Now()
+		if err := repository.ResolveClientConsentSuspension(ctx, tx, id, outcome, now); err != nil {
+			return err
+		}
+		if outcome == "voided" {
+			if keys, err = s.eraseClientDataBetween(ctx, tx, customerID, *row.DecidedAt, now.Add(24*365*time.Hour), row.CopyHash, now); err != nil {
+				return err
+			}
+			if err := s.tellDesigner(ctx, tx, row, "n.client_consent_withdrawn"); err != nil {
+				return err
+			}
+		}
+		if err := repository.CloseConsentConflictReport(ctx, tx, id, p.AccountID, now); err != nil {
+			return err
+		}
+		slog.InfoContext(ctx, "client consent reviewed", "step", "client_consent_review", "request_id", id, "decision", outcome, "staff_id", p.AccountID)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	for _, k := range keys {
+		_ = s.Store.Delete(ctx, k)
+	}
+	return &ClientConsentReview{ID: id, Outcome: outcome}, nil
+}
+
+// holdClientRead refuses showing what is held for a client whose agreement is suspended for staff review.
+func (s *Services) holdClientRead(ctx context.Context, tx pgx.Tx, p *Principal, customerID string) error {
+	if customerID == p.SelfCustomerID {
+		return nil
+	}
+	state, err := s.clientConsentState(ctx, tx, customerID)
+	if err != nil {
+		return err
+	}
+	if state == "suspended" {
+		e := conflict("client_consent_required", "This client's agreement is under review")
+		e.Details = map[string]any{"state": state}
+		return e
+	}
+	return nil
 }

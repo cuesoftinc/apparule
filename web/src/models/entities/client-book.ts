@@ -17,7 +17,7 @@ export interface ClientShare {
 
 /** The state of the consent link sent to a client with no Apparule account (flows/designer.md section 7). */
 export type ClientConsentState =
-  "pending" | "granted" | "declined" | "withdrawn" | "expired";
+  "pending" | "granted" | "declined" | "withdrawn" | "expired" | "suspended";
 
 export interface ClientConsent {
   state: ClientConsentState;

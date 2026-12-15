@@ -713,6 +713,7 @@ class _ConsentCard extends StatelessWidget {
         day(consent!.withdrawnAt ?? consent.decidedAt),
       ),
       ConsentState.expired => l10n.clientConsentExpired(name),
+      ConsentState.suspended => l10n.clientConsentSuspended(name),
     };
     final state = consent?.state;
     return DecoratedBox(
@@ -739,7 +740,8 @@ class _ConsentCard extends StatelessWidget {
                 size: ButtonSize.sm,
                 onPressed: onCancel,
               )
-            else if (state != ConsentState.granted)
+            else if (state != ConsentState.granted &&
+                state != ConsentState.suspended)
               Button(
                 label: state == null
                     ? l10n.clientConsentAsk

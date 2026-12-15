@@ -6987,6 +6987,7 @@
   "clientConsentStateDeclined": "Declined",
   "clientConsentStateWithdrawn": "Withdrawn",
   "clientConsentStateExpired": "Expired",
+  "clientConsentStateSuspended": "Under review",
   "clientConsentNone": "Ask {name} to agree by link before you keep their measurements. They need no account.",
   "@clientConsentNone": {
     "placeholders": {
@@ -7081,6 +7082,14 @@
     }
   },
   "clientConsentMeasures": "The page will list these measurements:",
+  "clientConsentSuspended": "Apparule is reviewing {name}’s consent. Nothing can be measured or sent until that is settled.",
+  "@clientConsentSuspended": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "clientConsentRequired": "{name} hasn’t agreed yet. They can agree from the link you sent.",
   "@clientConsentRequired": {
     "placeholders": {

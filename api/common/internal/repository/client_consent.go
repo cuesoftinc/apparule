@@ -23,6 +23,7 @@ type ClientConsentRow struct {
 	DesignerID    string
 	Channel       string
 	RecipientHash string
+	CopyHash      string
 	// Measures is the JSON the page listed, ["bust", ...].
 	Measures    []byte
 	CreatedAt   time.Time
@@ -37,6 +38,10 @@ type ClientConsentRow struct {
 	RevokedAt   *time.Time
 	// SupersededAt is set on an agreement a later one replaced.
 	SupersededAt *time.Time
+	// SuspendedAt and ResolvedAt: held for staff review, and when staff settled it (SuspensionOutcome upheld or voided).
+	SuspendedAt          *time.Time
+	SuspensionOutcome    *string
+	SuspensionResolvedAt *time.Time
 	// The client's entry and the designer, for the page.
 	ClientName    string
 	ClientContact string
@@ -44,8 +49,8 @@ type ClientConsentRow struct {
 	DesignerName  string
 }
 
-const clientConsentCols = `k.id, k.customer_id, k.designer_account_id, k.channel, k.recipient_hash, k.measures, k.created_at, k.expires_at, k.sent_at, k.opened_at,
-	k.decision, k.decided_at, k.text_version, k.age_band, k.answered_by, k.revoked_at, k.superseded_at,
+const clientConsentCols = `k.id, k.customer_id, k.designer_account_id, k.channel, k.recipient_hash, k.copy_hash, k.measures, k.created_at, k.expires_at, k.sent_at, k.opened_at,
+	k.decision, k.decided_at, k.text_version, k.age_band, k.answered_by, k.revoked_at, k.superseded_at, k.suspended_at, k.suspension_outcome, k.suspension_resolved_at,
 	c.display_name, c.contact, d.username, coalesce(nullif(p.display_name, ''), nullif(d.display_name, ''), d.username)`
 
 const clientConsentFrom = ` FROM client_consent k JOIN customer c ON c.id = k.customer_id JOIN account d ON d.id = k.designer_account_id
@@ -53,8 +58,8 @@ const clientConsentFrom = ` FROM client_consent k JOIN customer c ON c.id = k.cu
 
 func scanClientConsent(r pgx.Row) (*ClientConsentRow, error) {
 	var c ClientConsentRow
-	err := r.Scan(&c.ID, &c.CustomerID, &c.DesignerID, &c.Channel, &c.RecipientHash, &c.Measures, &c.CreatedAt, &c.ExpiresAt, &c.SentAt, &c.OpenedAt,
-		&c.Decision, &c.DecidedAt, &c.TextVersion, &c.AgeBand, &c.AnsweredBy, &c.RevokedAt, &c.SupersededAt, &c.ClientName, &c.ClientContact, &c.DesignerUser, &c.DesignerName)
+	err := r.Scan(&c.ID, &c.CustomerID, &c.DesignerID, &c.Channel, &c.RecipientHash, &c.CopyHash, &c.Measures, &c.CreatedAt, &c.ExpiresAt, &c.SentAt, &c.OpenedAt,
+		&c.Decision, &c.DecidedAt, &c.TextVersion, &c.AgeBand, &c.AnsweredBy, &c.RevokedAt, &c.SupersededAt, &c.SuspendedAt, &c.SuspensionOutcome, &c.SuspensionResolvedAt, &c.ClientName, &c.ClientContact, &c.DesignerUser, &c.DesignerName)
 	if err != nil {
 		return nil, translate(err)
 	}
@@ -75,10 +80,10 @@ func LockClientConsentRecipient(ctx context.Context, tx pgx.Tx, recipientHash st
 
 // InsertClientConsent records an ask before it is sent; it counts toward the limits at once and is removed if the
 // message cannot be sent.
-func InsertClientConsent(ctx context.Context, tx pgx.Tx, customerID, designerID, workspaceID, channel, recipientHash string, measures []byte, now, expires time.Time) (string, error) {
+func InsertClientConsent(ctx context.Context, tx pgx.Tx, customerID, designerID, workspaceID, channel, recipientHash, copyHash string, measures []byte, now, expires time.Time) (string, error) {
 	var id string
-	err := tx.QueryRow(ctx, `INSERT INTO client_consent (customer_id, designer_account_id, workspace_id, channel, recipient_hash, measures, created_at, expires_at)
-		VALUES ($1, $2, $8, $3, $4, $5, $6, $7) RETURNING id`, customerID, designerID, channel, recipientHash, measures, now, expires, workspaceID).Scan(&id)
+	err := tx.QueryRow(ctx, `INSERT INTO client_consent (customer_id, designer_account_id, workspace_id, channel, recipient_hash, copy_hash, measures, created_at, expires_at)
+		VALUES ($1, $2, $8, $3, $4, $9, $5, $6, $7) RETURNING id`, customerID, designerID, channel, recipientHash, measures, now, expires, workspaceID, copyHash).Scan(&id)
 	return id, translate(err)
 }
 
@@ -237,6 +242,47 @@ func FirstConflictingConsent(ctx context.Context, tx pgx.Tx, customerID string, 
 		ORDER BY k.decided_at ASC LIMIT 1`, customerID, after, recipientHash))
 }
 
+// RunStart is when the unbroken run of agreements to one recipient that ends with the agreement given at "at" began: the
+// earliest agreement to that recipient with no agreement to another recipient between it and "at".
+func RunStart(ctx context.Context, tx pgx.Tx, customerID string, at time.Time, recipientHash string) (time.Time, error) {
+	var start time.Time
+	err := tx.QueryRow(ctx, `SELECT min(decided_at) FROM client_consent
+		WHERE customer_id = $1 AND decision = 'granted' AND recipient_hash = $3 AND decided_at <= $2
+		AND decided_at > coalesce((SELECT max(decided_at) FROM client_consent
+			WHERE customer_id = $1 AND decision = 'granted' AND recipient_hash <> $3 AND decided_at < $2), '-infinity'::timestamptz)`,
+		customerID, at, recipientHash).Scan(&start)
+	return start, err
+}
+
+// StandingConsent is the entry's agreement that stands now: granted, not withdrawn and not replaced. Nil when none.
+func StandingConsent(ctx context.Context, tx pgx.Tx, customerID string) (*ClientConsentRow, error) {
+	return scanClientConsentOrNil(tx.QueryRow(ctx, `SELECT `+clientConsentCols+clientConsentFrom+`
+		WHERE k.customer_id = $1 AND k.decision = 'granted' AND k.revoked_at IS NULL AND k.superseded_at IS NULL
+		ORDER BY k.decided_at DESC LIMIT 1`, customerID))
+}
+
+// SuspendClientConsent holds an agreement for staff review.
+func SuspendClientConsent(ctx context.Context, tx pgx.Tx, id string, at time.Time) error {
+	_, err := tx.Exec(ctx, `UPDATE client_consent SET suspended_at = coalesce(suspended_at, $2)
+		WHERE id = $1 AND decision = 'granted' AND revoked_at IS NULL AND suspension_resolved_at IS NULL`, id, at)
+	return err
+}
+
+// ResolveClientConsentSuspension records staff's decision. A void also withdraws the agreement.
+func ResolveClientConsentSuspension(ctx context.Context, tx pgx.Tx, id, outcome string, at time.Time) error {
+	_, err := tx.Exec(ctx, `UPDATE client_consent SET suspension_outcome = $2, suspension_resolved_at = $3,
+		revoked_at = CASE WHEN $2 = 'voided' THEN coalesce(revoked_at, $3) ELSE revoked_at END
+		WHERE id = $1 AND suspended_at IS NOT NULL AND suspension_resolved_at IS NULL`, id, outcome, at)
+	return err
+}
+
+// CloseConsentConflictReport closes the open staff report that names an agreement.
+func CloseConsentConflictReport(ctx context.Context, tx pgx.Tx, consentID, staffID string, at time.Time) error {
+	_, err := tx.Exec(ctx, `UPDATE report SET status = 'actioned', action = 'dismiss', actioned_by = $2, actioned_at = $3
+		WHERE source = 'system' AND status = 'open' AND subject_kind = 'account' AND detail LIKE $1`, "Consent conflict:%Consent id: "+consentID+"%", staffID, at)
+	return err
+}
+
 func scanClientConsentOrNil(r pgx.Row) (*ClientConsentRow, error) {
 	c, err := scanClientConsent(r)
 	if err == ErrNotFound {
@@ -250,11 +296,11 @@ func ClientSessionsBetween(ctx context.Context, tx pgx.Tx, customerID string, fr
 	return ids(ctx, tx, `SELECT id::text FROM measurement_session WHERE customer_id = $1 AND created_at >= $2 AND created_at < $3`, customerID, from, to)
 }
 
-// RevokeClientCopiesBetween ends the copy links sent to the entry's contact from one time up to another: the ones a
-// given agreement covered.
-func RevokeClientCopiesBetween(ctx context.Context, tx pgx.Tx, customerID string, from, to, at time.Time) error {
-	_, err := tx.Exec(ctx, `UPDATE client_copy SET revoked_at = coalesce(revoked_at, $4), measurements = '[]'::jsonb, measured_at = NULL
-		WHERE customer_id = $1 AND created_at >= $2 AND created_at < $3`, customerID, from, to, at)
+// RevokeClientCopiesCovering ends and clears the copy links an agreement covered: every copy whose measurements were taken
+// from one time up to another (measured_at, not when the copy went out), and every copy sent to the agreement's recipient.
+func RevokeClientCopiesCovering(ctx context.Context, tx pgx.Tx, customerID string, from, to time.Time, copyHash string, at time.Time) error {
+	_, err := tx.Exec(ctx, `UPDATE client_copy SET revoked_at = coalesce(revoked_at, $5), measurements = '[]'::jsonb, measured_at = NULL
+		WHERE customer_id = $1 AND (recipient_hash = $4 OR (measured_at >= $2 AND measured_at < $3))`, customerID, from, to, copyHash, at)
 	return err
 }
 

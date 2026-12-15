@@ -309,6 +309,10 @@ func (s *Services) Client(ctx context.Context, p *Principal, id string) (*model.
 		if err := s.attachConsents(ctx, tx, []string{id}, func(_ string, c *model.ClientConsent) { out.Consent = c }); err != nil {
 			return err
 		}
+		// An agreement under staff review shows nothing of what it covers.
+		if out.Consent != nil && out.Consent.State == "suspended" {
+			out.Sessions, out.Latest = []model.ClientSession{}, []model.Measurement{}
+		}
 		out.SessionCount = len(out.Sessions)
 		if len(out.Sessions) > 0 {
 			t := out.Sessions[0].CreatedAt

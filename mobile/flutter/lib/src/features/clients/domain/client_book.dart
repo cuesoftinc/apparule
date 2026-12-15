@@ -50,7 +50,8 @@ enum ConsentState {
   granted,
   declined,
   withdrawn,
-  expired;
+  expired,
+  suspended;
 
   static ConsentState? fromWire(String? name) =>
       values.where((state) => state.name == name).firstOrNull;

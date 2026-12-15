@@ -45,6 +45,7 @@ class ClientRow extends StatelessWidget {
         ConsentState.declined => l10n.clientConsentStateDeclined,
         ConsentState.withdrawn => l10n.clientConsentStateWithdrawn,
         ConsentState.expired => l10n.clientConsentStateExpired,
+        ConsentState.suspended => l10n.clientConsentStateSuspended,
         null => null,
       },
     };

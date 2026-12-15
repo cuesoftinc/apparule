@@ -193,3 +193,15 @@ func (h *Handlers) ClientConsentDecide(w http.ResponseWriter, r *http.Request) {
 	out, err := h.S.DecideClientConsent(r.Context(), in)
 	h.respond(w, r, http.StatusOK, out, err)
 }
+
+// UpholdClientConsent is POST /moderation/consents/{id}/uphold (staff).
+func (h *Handlers) UpholdClientConsent(w http.ResponseWriter, r *http.Request) {
+	out, err := h.S.UpholdClientConsent(r.Context(), principal(r), r.PathValue("id"))
+	h.respond(w, r, http.StatusOK, out, err)
+}
+
+// VoidClientConsent is POST /moderation/consents/{id}/void (staff).
+func (h *Handlers) VoidClientConsent(w http.ResponseWriter, r *http.Request) {
+	out, err := h.S.VoidClientConsent(r.Context(), principal(r), r.PathValue("id"))
+	h.respond(w, r, http.StatusOK, out, err)
+}

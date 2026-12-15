@@ -60,6 +60,8 @@ export function consentLabel(state: ClientConsentState): string {
       return tNow("Withdrawn");
     case "expired":
       return tNow("Expired");
+    case "suspended":
+      return tNow("Under review");
   }
 }
 

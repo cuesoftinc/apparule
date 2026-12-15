@@ -18,6 +18,8 @@ CREATE TABLE client_consent (
   workspace_id         uuid NOT NULL REFERENCES workspace (id) ON DELETE CASCADE,
   channel              text NOT NULL CHECK (channel IN ('email', 'sms')),
   recipient_hash       text NOT NULL,
+  -- The same recipient as the copy links keep it (client_copy.recipient_hash), so a withdrawal can end the copies sent there.
+  copy_hash            text NOT NULL,
   -- The measure names the page listed, as the designer asked for them.
   measures             jsonb NOT NULL,
   created_at           timestamptz NOT NULL DEFAULT now(),
@@ -36,10 +38,18 @@ CREATE TABLE client_consent (
   -- Set on a granted answer once a later agreement for the same entry was given: it is kept for history, no longer
   -- stands, and a withdrawal from its link deletes nothing.
   superseded_at        timestamptz,
+  -- A standing agreement held for staff review because a withdrawal showed a conflict (flows/designer.md section 7):
+  -- while suspended and unresolved it counts as no consent. Staff resolve it: upheld restores it, voided revokes it
+  -- (revoked_at) and erases what it covers.
+  suspended_at         timestamptz,
+  suspension_outcome   text CHECK (suspension_outcome IN ('upheld', 'voided')),
+  suspension_resolved_at timestamptz,
   CHECK (expires_at > created_at),
   CHECK ((decision IS NULL) = (decided_at IS NULL)),
   CHECK (revoked_at IS NULL OR decision = 'granted'),
   CHECK (superseded_at IS NULL OR decision = 'granted'),
+  CHECK (suspended_at IS NULL OR decision = 'granted'),
+  CHECK ((suspension_outcome IS NULL) = (suspension_resolved_at IS NULL)),
   CHECK (decision NOT IN ('granted', 'declined') OR (text_version IS NOT NULL AND age_band IS NOT NULL AND answered_by IS NOT NULL)),
   CHECK (decision IS DISTINCT FROM 'granted' OR age_band <> 'under_13'),
   CHECK (age_band IS DISTINCT FROM '13_17' OR answered_by = 'parent')

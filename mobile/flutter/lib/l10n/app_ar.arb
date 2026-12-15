@@ -3120,6 +3120,7 @@
   "clientConsentStateDeclined": "رفض",
   "clientConsentStateWithdrawn": "سُحبت",
   "clientConsentStateExpired": "منتهي",
+  "clientConsentStateSuspended": "قيد المراجعة",
   "clientConsentNone": "اطلب من {name} الموافقة عبر رابط قبل أن تحتفظ بقياساته. لا يحتاج إلى حساب.",
   "@clientConsentNone": {
     "placeholders": {
@@ -3214,6 +3215,7 @@
     }
   },
   "clientConsentMeasures": "ستعرض الصفحة هذه القياسات:",
+  "clientConsentSuspended": "تراجع Apparule موافقة {name}. لا يمكن قياس أي شيء أو إرساله حتى تُحسم المسألة.",
   "clientConsentRequired": "لم يوافق {name} بعد. يمكنه الموافقة من الرابط الذي أرسلته.",
   "@clientConsentRequired": {
     "placeholders": {

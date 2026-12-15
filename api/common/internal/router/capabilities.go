@@ -79,6 +79,8 @@ var restricted = map[string]Capability{
 	"GET /api/v1/moderation/queue":                            Staff,
 	"POST /api/v1/moderation/reports/{id}/action":             Staff,
 	"POST /api/v1/moderation/requests/{id}/resolve":           Staff,
+	"POST /api/v1/moderation/consents/{id}/uphold":            Staff,
+	"POST /api/v1/moderation/consents/{id}/void":              Staff,
 	"POST /api/v1/staff/fashion-weeks":                        Staff,
 	"PATCH /api/v1/staff/fashion-weeks/{id}":                  Staff,
 	"PUT /api/v1/staff/fashion-weeks/{id}/pictures/{kind}":    Staff,

@@ -3120,6 +3120,7 @@
   "clientConsentStateDeclined": "Amekataa",
   "clientConsentStateWithdrawn": "Imeondolewa",
   "clientConsentStateExpired": "Imeisha muda",
+  "clientConsentStateSuspended": "Inakaguliwa",
   "clientConsentNone": "Mwombe {name} akubali kwa kiungo kabla ya kuhifadhi vipimo vyake. Hahitaji akaunti.",
   "@clientConsentNone": {
     "placeholders": {
@@ -3214,6 +3215,7 @@
     }
   },
   "clientConsentMeasures": "Ukurasa utaorodhesha vipimo hivi:",
+  "clientConsentSuspended": "Apparule inakagua idhini ya {name}. Hakuna kinachoweza kupimwa au kutumwa hadi hilo litatuliwe.",
   "clientConsentRequired": "{name} hajakubali bado. Anaweza kukubali kupitia kiungo ulichotuma.",
   "@clientConsentRequired": {
     "placeholders": {

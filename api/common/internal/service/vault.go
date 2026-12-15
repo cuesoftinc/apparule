@@ -68,6 +68,9 @@ func (s *Services) Session(ctx context.Context, p *Principal, id string) (*model
 		if err != nil {
 			return err
 		}
+		if err := s.holdClientRead(ctx, tx, p, row.CustomerID); err != nil {
+			return err
+		}
 		out = view(row)
 		return nil
 	})

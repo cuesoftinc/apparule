@@ -296,6 +296,8 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		"GET /api/v1/moderation/queue":                  h.ModerationQueue,
 		"POST /api/v1/moderation/reports/{id}/action":   h.ActOnReport,
 		"POST /api/v1/moderation/requests/{id}/resolve": h.ResolveDispute,
+		"POST /api/v1/moderation/consents/{id}/uphold":  h.UpholdClientConsent,
+		"POST /api/v1/moderation/consents/{id}/void":    h.VoidClientConsent,
 		"GET /api/v1/moderation/disputes":               h.Disputes,
 
 		// Designer pause (flows/designer.md §3): staff list and clear it.

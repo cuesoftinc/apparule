@@ -163,8 +163,8 @@ func TestClientConsentLinkSecurity(t *testing.T) {
 	var unsent string
 	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
 		var newID string
-		if err := tx.QueryRow(ctx, `INSERT INTO client_consent (customer_id, designer_account_id, workspace_id, channel, recipient_hash, measures, created_at, expires_at)
-			VALUES ($1, $2, $5, 'email', 'x', '["bust"]', $3, $4) RETURNING id::text`, id, ada.AccountID, e.clock.now(), expires, ada.WorkspaceID).Scan(&newID); err != nil {
+		if err := tx.QueryRow(ctx, `INSERT INTO client_consent (customer_id, designer_account_id, workspace_id, channel, recipient_hash, copy_hash, measures, created_at, expires_at)
+			VALUES ($1, $2, $5, 'email', 'x', 'y', '["bust"]', $3, $4) RETURNING id::text`, id, ada.AccountID, e.clock.now(), expires, ada.WorkspaceID).Scan(&newID); err != nil {
 			return err
 		}
 		var err error
@@ -709,20 +709,20 @@ func TestClientConsentSupersededAgreementNeedsANewLink(t *testing.T) {
 	}
 	e.exec(t, `UPDATE measurement_session SET created_at = $2 WHERE customer_id = $1`, id, e.clock.now().Add(time.Minute))
 	// The old contact's link can still be used to withdraw. The agreement it gave was replaced by one to another address:
-	// the withdrawal erases what that agreement covered (nothing was recorded in that period here), tells the person so, and
-	// leaves the current contact's agreement and its data alone.
+	// the withdrawal erases what that agreement covered (nothing was recorded in that period here) and tells the person so.
+	// The current contact's agreement is suspended for staff, with its data kept.
 	r := e.answer(t, oldLink, "withdraw")
 	if r.Status != 200 || r.json(t)["state"] != "withdrawn" || strings.Contains(string(r.Raw), "Zed") {
 		t.Fatalf("the old link after a newer agreement: %d %s", r.Status, r.Raw)
 	}
-	if c := e.consentOf(t, ada, id); c["state"] != "granted" {
+	if c := e.consentOf(t, ada, id); c["state"] != "suspended" {
 		t.Fatalf("the current contact's agreement after the old link withdrew: %v", c)
 	}
 	if n := e.scalar(t, `SELECT count(*) FROM measurement_session WHERE customer_id = $1`, id); n != 1 {
 		t.Fatalf("the current contact's data was touched: %d sessions", n)
 	}
-	if r := e.measure(t, ada, id); r.Status != 201 {
-		t.Fatalf("measuring under the current agreement: %d %s", r.Status, r.Raw)
+	if r := e.measure(t, ada, id); r.Status != 409 {
+		t.Fatalf("measuring while suspended: %d %s", r.Status, r.Raw)
 	}
 }
 
@@ -796,21 +796,25 @@ func TestClientConsentCoolingOffHoldsForEveryMemberAfterADelete(t *testing.T) {
 	}
 }
 
-// The old contact's link withdraws after a later agreement to another address: what was recorded under the withdrawn
-// agreement (from its answer up to the later one) is erased and a staff report is filed; the current contact's agreement
-// and what was recorded under it are not touched.
-func TestClientConsentWithdrawFromAReplacedAgreementToAnotherRecipientErasesItsPeriod(t *testing.T) {
-	e := srSetup(t)
-	ada := e.cbDesigner(t, "ada")
-	id := e.consentClient(t, ada, "real@client.example.com")
-	oldLink := e.askConsent(t, ada, id)
-	e.answer(t, oldLink, "agree")
+// conflictSetup builds the case the withdrawal rule is about: a client agrees from a real contact and is measured, the
+// designer changes the contact, the new contact agrees and the client is measured again. It returns the old link, the
+// standing (current contact's) agreement and when the first session was recorded.
+type conflictCase struct {
+	oldLink, standing string
+	firstAt           time.Time
+}
+
+func (e *srEnv) conflictSetup(t *testing.T, ada *service.Principal, id string) conflictCase {
+	t.Helper()
+	var c conflictCase
+	c.oldLink = e.askConsent(t, ada, id)
+	e.answer(t, c.oldLink, "agree")
 	if r := e.measure(t, ada, id); r.Status != 201 {
 		t.Fatalf("measure: %d %s", r.Status, r.Raw)
 	}
 	// Sessions are stamped by the database; put them on the test clock so each period is exact.
-	firstAt := e.clock.now()
-	e.exec(t, `UPDATE measurement_session SET created_at = $2 WHERE customer_id = $1`, id, firstAt)
+	c.firstAt = e.clock.now()
+	e.exec(t, `UPDATE measurement_session SET created_at = $2 WHERE customer_id = $1`, id, c.firstAt)
 	e.clock.advance(time.Minute)
 	e.call(t, ada, "PATCH", "/api/v1/designer/clients/"+id, map[string]any{"contact": "designer-owned@example.com"})
 	e.clock.advance(3 * time.Minute)
@@ -819,35 +823,183 @@ func TestClientConsentWithdrawFromAReplacedAgreementToAnotherRecipientErasesItsP
 	if r := e.measure(t, ada, id); r.Status != 201 {
 		t.Fatalf("measure after the new agreement: %d %s", r.Status, r.Raw)
 	}
-	e.exec(t, `UPDATE measurement_session SET created_at = $2 WHERE customer_id = $1 AND created_at <> $3`, id, e.clock.now(), firstAt)
+	e.exec(t, `UPDATE measurement_session SET created_at = $2 WHERE customer_id = $1 AND created_at <> $3`, id, e.clock.now(), c.firstAt)
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT id::text FROM client_consent WHERE customer_id = $1 AND decision = 'granted' AND superseded_at IS NULL`, id).Scan(&c.standing)
+	})
+	return c
+}
 
-	r := e.answer(t, oldLink, "withdraw")
+// The old contact's link withdraws after a later agreement to another address. What was recorded under the withdrawn
+// agreement is erased, staff get a report, and the current agreement is suspended, not revoked and not erased: nothing is
+// processed under it until staff uphold or void it.
+func TestClientConsentConflictSuspendsTheStandingAgreement(t *testing.T) {
+	e := srSetup(t)
+	ada := e.cbDesigner(t, "ada")
+	id := e.consentClient(t, ada, "real@client.example.com")
+	c := e.conflictSetup(t, ada, id)
+
+	r := e.answer(t, c.oldLink, "withdraw")
 	if r.Status != 200 || r.json(t)["state"] != "withdrawn" || strings.Contains(string(r.Raw), "Zed") {
 		t.Fatalf("the real person's withdrawal: %d %s", r.Status, r.Raw)
 	}
-	if n := e.scalar(t, `SELECT count(*) FROM measurement_session WHERE customer_id = $1 AND created_at = $2`, id, firstAt); n != 0 {
+	if n := e.scalar(t, `SELECT count(*) FROM measurement_session WHERE customer_id = $1 AND created_at = $2`, id, c.firstAt); n != 0 {
 		t.Fatal("what the withdrawn agreement covered was kept")
 	}
 	if n := e.scalar(t, `SELECT count(*) FROM measurement_session WHERE customer_id = $1`, id); n != 1 {
 		t.Fatalf("what the current agreement covers was erased: %d sessions", n)
 	}
+	// Suspended: the designer's writes and reads of what is held are refused, and nothing is revoked.
+	if cs := e.consentOf(t, ada, id); cs["state"] != "suspended" {
+		t.Fatalf("the current agreement: %v", cs)
+	}
+	if r := e.measure(t, ada, id); r.Status != 409 || r.errCode(t) != "client_consent_required" || !strings.Contains(string(r.Raw), "suspended") {
+		t.Fatalf("a write while suspended: %d %s", r.Status, r.Raw)
+	}
+	detail := e.call(t, ada, "GET", "/api/v1/designer/clients/"+id, nil).json(t)
+	if s, _ := detail["sessions"].([]any); len(s) != 0 {
+		t.Fatalf("a suspended client's sessions are shown: %v", s)
+	}
+	var kept string
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT id::text FROM measurement_session WHERE customer_id = $1`, id).Scan(&kept)
+	})
+	if r := e.call(t, ada, "GET", "/api/v1/sessions/"+kept, nil); r.Status != 409 {
+		t.Fatalf("a session read while suspended: %d %s", r.Status, r.Raw)
+	}
 	if n := e.scalar(t, `SELECT count(*) FROM client_consent WHERE customer_id = $1 AND decision = 'granted' AND revoked_at IS NOT NULL`, id); n != 1 {
-		t.Fatalf("only the withdrawn agreement should be revoked: %d", n)
+		t.Fatalf("only the withdrawn agreement is revoked: %d", n)
 	}
-	if c := e.consentOf(t, ada, id); c["state"] != "granted" {
-		t.Fatalf("the current contact's agreement: %v", c)
-	}
-	if r := e.measure(t, ada, id); r.Status != 201 {
-		t.Fatalf("the designer's measuring under the current agreement: %d %s", r.Status, r.Raw)
-	}
-	if n := e.scalar(t, `SELECT count(*) FROM report WHERE source = 'system' AND subject_kind = 'account' AND detail LIKE 'Consent conflict:%'`); n != 1 {
+	if n := e.scalar(t, `SELECT count(*) FROM report WHERE source = 'system' AND subject_kind = 'account' AND detail LIKE 'Consent conflict:%Consent id: `+c.standing+`%'`); n != 1 {
 		t.Fatalf("staff reports: %d", n)
 	}
-	if again := e.answer(t, oldLink, "withdraw"); again.Status != 200 {
+	if again := e.answer(t, c.oldLink, "withdraw"); again.Status != 200 {
 		t.Fatalf("a repeat: %d %s", again.Status, again.Raw)
 	}
 	if n := e.scalar(t, `SELECT count(*) FROM report WHERE source = 'system' AND detail LIKE 'Consent conflict:%'`); n != 1 {
 		t.Fatalf("a repeat filed another report: %d", n)
+	}
+}
+
+func (e *srEnv) staff(t *testing.T) *service.Principal {
+	t.Helper()
+	st := e.cbPerson(t, "staffer")
+	e.exec(t, `UPDATE account SET is_staff = true WHERE id = $1`, st.AccountID)
+	return st
+}
+
+// Staff uphold a suspended agreement and it counts again; or void it and it is withdrawn and its data erased. Both close
+// the report, need the staff capability, and answer 409 once the agreement is not waiting.
+func TestClientConsentStaffUpholdOrVoidASuspendedAgreement(t *testing.T) {
+	for _, outcome := range []string{"uphold", "void"} {
+		t.Run(outcome, func(t *testing.T) {
+			e := srSetup(t)
+			ada := e.cbDesigner(t, "ada")
+			id := e.consentClient(t, ada, "real@client.example.com")
+			c := e.conflictSetup(t, ada, id)
+			e.answer(t, c.oldLink, "withdraw")
+			path := "/api/v1/moderation/consents/" + c.standing + "/" + outcome
+			if r := e.call(t, ada, "POST", path, nil); r.Status != 403 {
+				t.Fatalf("a designer settled it: %d %s", r.Status, r.Raw)
+			}
+			st := e.staff(t)
+			if r := e.call(t, st, "POST", "/api/v1/moderation/consents/00000000-0000-4000-8000-000000000000/"+outcome, nil); r.Status != 404 {
+				t.Fatalf("an unknown agreement: %d %s", r.Status, r.Raw)
+			}
+			if r := e.call(t, st, "POST", path, nil); r.Status != 200 {
+				t.Fatalf("%s: %d %s", outcome, r.Status, r.Raw)
+			}
+			if r := e.call(t, st, "POST", path, nil); r.Status != 409 || r.errCode(t) != "consent_not_suspended" {
+				t.Fatalf("a second %s: %d %s", outcome, r.Status, r.Raw)
+			}
+			if n := e.scalar(t, `SELECT count(*) FROM report WHERE detail LIKE 'Consent conflict:%' AND status = 'actioned' AND actioned_by IS NOT NULL`); n != 1 {
+				t.Fatalf("the report was not closed with the staff account: %d", n)
+			}
+			if outcome == "uphold" {
+				if cs := e.consentOf(t, ada, id); cs["state"] != "granted" {
+					t.Fatalf("after uphold: %v", cs)
+				}
+				if r := e.measure(t, ada, id); r.Status != 201 {
+					t.Fatalf("measuring after uphold: %d %s", r.Status, r.Raw)
+				}
+				if n := e.scalar(t, `SELECT count(*) FROM measurement_session WHERE customer_id = $1`, id); n != 2 {
+					t.Fatalf("uphold changed the data: %d sessions", n)
+				}
+				return
+			}
+			if cs := e.consentOf(t, ada, id); cs["state"] != "withdrawn" {
+				t.Fatalf("after void: %v", cs)
+			}
+			if n := e.scalar(t, `SELECT count(*) FROM measurement_session WHERE customer_id = $1`, id); n != 0 {
+				t.Fatalf("void left %d sessions", n)
+			}
+			if r := e.measure(t, ada, id); r.Status != 409 {
+				t.Fatalf("measuring after void: %d %s", r.Status, r.Raw)
+			}
+		})
+	}
+}
+
+// The erasure window starts at the earliest agreement of the unbroken run to the withdrawer's recipient, and copies are
+// matched by when their measurements were taken, plus every copy sent to that recipient.
+func TestClientConsentWindowStartsAtTheUnbrokenRunAndCopiesFollowMeasuredAt(t *testing.T) {
+	e := srSetup(t)
+	ada := e.cbDesigner(t, "ada")
+	id := e.consentClient(t, ada, "real@client.example.com")
+	e.answer(t, e.askConsent(t, ada, id), "agree") // R1, at t0
+	t0 := e.clock.now()
+	// R2: the same recipient agrees again an hour later; it replaces R1.
+	e.exec(t, `INSERT INTO client_consent (customer_id, designer_account_id, workspace_id, channel, recipient_hash, copy_hash, measures, created_at, expires_at, sent_at,
+			decision, decided_at, text_version, age_band, answered_by)
+		SELECT customer_id, designer_account_id, workspace_id, channel, recipient_hash, 'copy-real', measures, created_at + interval '1 hour', expires_at + interval '1 hour', sent_at,
+			'granted', decided_at + interval '1 hour', text_version, age_band, answered_by FROM client_consent WHERE customer_id = $1`, id)
+	e.clock.advance(5 * time.Hour)
+	e.call(t, ada, "PATCH", "/api/v1/designer/clients/"+id, map[string]any{"contact": "designer-owned@example.com"})
+	e.clock.advance(3 * time.Minute)
+	e.answer(t, e.askConsent(t, ada, id), "agree") // G, at about t0 + 5h; it supersedes R1 and R2
+
+	session := func(at time.Time) {
+		e.exec(t, `INSERT INTO measurement_session (workspace_id, customer_id, method, status, template, attempt, created_at)
+			SELECT workspace_id, id, 'mediapipe_2d_v2', 'complete', 'women', 1, $2 FROM customer WHERE id = $1`, id, at)
+	}
+	session(t0.Add(-time.Hour))                   // before the run: kept
+	session(t0.Add(10 * time.Minute))             // under R1: erased
+	session(t0.Add(2 * time.Hour))                // under R2: erased, because the run starts at R1
+	session(t0.Add(5*time.Hour + 10*time.Minute)) // under G: kept
+	copyAt := func(measured time.Time, hash string) {
+		e.exec(t, `INSERT INTO client_copy (customer_id, designer_account_id, channel, recipient_hash, measurements, measured_at, consent_confirmed_at, created_at, expires_at, sent_at)
+			SELECT id, $4, 'email', $3, '[{"name":"bust","value_cm":90}]', $2, now(), now(), now() + interval '7 days', now() FROM customer WHERE id = $1`, id, measured, hash, ada.AccountID)
+	}
+	copyAt(t0.Add(30*time.Minute), "copy-other") // measured in the window: revoked
+	copyAt(t0.Add(-2*time.Hour), "copy-real")    // sent to the withdrawer's recipient: revoked
+	copyAt(t0.Add(6*time.Hour), "copy-other")    // measured after the conflicting agreement: kept
+
+	// The link of R2, the newest agreement to the real recipient.
+	var r2Link string
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		var rid string
+		var expires time.Time
+		if err := tx.QueryRow(ctx, `SELECT id::text, expires_at FROM client_consent WHERE customer_id = $1 AND copy_hash = 'copy-real'`, id).Scan(&rid, &expires); err != nil {
+			return err
+		}
+		var err error
+		r2Link, err = auth.SignClientConsentLink(consentSecret, rid, expires)
+		return err
+	})
+	if r := e.answer(t, r2Link, "withdraw"); r.Status != 200 || r.json(t)["state"] != "withdrawn" {
+		t.Fatalf("withdraw from the second agreement: %d %s", r.Status, r.Raw)
+	}
+	if n := e.scalar(t, `SELECT count(*) FROM measurement_session WHERE customer_id = $1`, id); n != 2 {
+		t.Fatalf("the window should erase the two sessions under the run and keep the other two: %d remain", n)
+	}
+	if n := e.scalar(t, `SELECT count(*) FROM measurement_session WHERE customer_id = $1 AND created_at < $2`, id, t0); n != 1 {
+		t.Fatal("the session before the run was erased")
+	}
+	if n := e.scalar(t, `SELECT count(*) FROM client_copy WHERE customer_id = $1 AND revoked_at IS NOT NULL AND measurements = '[]'::jsonb`, id); n != 2 {
+		t.Fatalf("copies revoked and cleared: %d, want the one measured in the window and the one sent to the recipient", n)
+	}
+	if n := e.scalar(t, `SELECT count(*) FROM client_copy WHERE customer_id = $1 AND revoked_at IS NULL`, id); n != 1 {
+		t.Fatalf("the copy measured after the conflicting agreement was touched: %d live", n)
 	}
 }
 
@@ -862,9 +1014,9 @@ func TestClientConsentWithdrawFromAReplacedAgreementToTheSameRecipient(t *testin
 		t.Fatalf("measure: %d %s", r.Status, r.Raw)
 	}
 	// A later agreement to the same recipient hash replaces the first.
-	e.exec(t, `INSERT INTO client_consent (customer_id, designer_account_id, workspace_id, channel, recipient_hash, measures, created_at, expires_at, sent_at,
+	e.exec(t, `INSERT INTO client_consent (customer_id, designer_account_id, workspace_id, channel, recipient_hash, copy_hash, measures, created_at, expires_at, sent_at,
 			decision, decided_at, text_version, age_band, answered_by)
-		SELECT customer_id, designer_account_id, workspace_id, channel, recipient_hash, measures, created_at + interval '1 hour', expires_at + interval '1 hour', sent_at,
+		SELECT customer_id, designer_account_id, workspace_id, channel, recipient_hash, copy_hash, measures, created_at + interval '1 hour', expires_at + interval '1 hour', sent_at,
 			'granted', decided_at + interval '1 hour', text_version, age_band, answered_by FROM client_consent WHERE customer_id = $1`, id)
 	e.exec(t, `UPDATE client_consent SET superseded_at = now() WHERE customer_id = $1 AND created_at = (SELECT min(created_at) FROM client_consent WHERE customer_id = $1)`, id)
 	r := e.answer(t, oldLink, "withdraw")
