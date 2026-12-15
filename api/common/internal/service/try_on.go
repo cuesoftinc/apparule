@@ -143,7 +143,7 @@ func (s *Services) SetTryOnGarment(ctx context.Context, p *Principal, postID str
 			return err
 		}
 		if author.DesignerID != designerID {
-			return forbidden("not_author", "Only the post's designer can describe its garment")
+			return ErrNotFound
 		}
 		if err := repository.SetPostGarment(ctx, tx, postID, g); err != nil {
 			return err
