@@ -54,7 +54,7 @@ export const options = {
   thresholds: {
     // Never failing bounds: they make k6 report each route's own latency in the summary.
     ...Object.fromEntries(
-      ["GET /feed", "POST /me/sessions", "POST /uploads", "GET /sessions/{id}", "DELETE /sessions/{id}", "POST /posts/{id}/requests", "POST /requests/{id}/quote"].map((name) => [
+      ["GET /feed", "POST /me/sessions", "POST /uploads", "GET /sessions/{id}", "DELETE /sessions/{id}", "POST /posts/{id}/requests", "POST /requests/{id}/quote", "POST /requests/{id}/cancel"].map((name) => [
         `http_req_duration{name:${name}}`,
         ["max>=0"],
       ]),
@@ -247,6 +247,13 @@ function pay(token) {
       "pay",
     );
     if (!check(quoted, { quoted: (r) => r.status === 200 })) return;
+    // One open request per customer and outfit: the customer withdraws it, so the next iteration can ask again (the runner deletes what is left).
+    const withdrawn = http.post(
+      `${API}/api/v1/requests/${id}/cancel`,
+      null,
+      Object.assign(authed(token, { "idempotency-key": key() }), { tags: { name: "POST /requests/{id}/cancel" } }),
+    );
+    check(withdrawn, { "request withdrawn": (r) => r.status === 200 });
   });
 }
 
