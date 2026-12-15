@@ -596,13 +596,13 @@ func TestLiveCutByStaffAndByMedia(t *testing.T) {
 	if r := e.call(t, staff, "POST", "/moderation/live/"+uuid.NewString()+"/cut", nil); r.Status != 404 {
 		t.Fatalf("cut an unknown stream: %d", r.Status)
 	}
-	if r := e.call(t, staff, "POST", "/moderation/live/"+id+"/cut", map[string]any{"reason": "frame showed a minor"}); r.Status != 204 {
+	if r := e.call(t, staff, "POST", "/moderation/live/"+id+"/cut", map[string]any{"reason": "unsafe_frame"}); r.Status != 204 {
 		t.Fatalf("cut: %d %s", r.Status, r.Body)
 	}
 	if asked := e.outbox(t, kafka.EventLiveRequested); len(asked) != 1 || asked[0]["action"] != "end" || asked[0]["reason"] != "staff" {
 		t.Fatalf("a staff cut asks the provider to stop the channel: %v", asked)
 	}
-	if st := e.text(t, `SELECT status || '/' || ended_reason || '/' || cut_reason FROM live_stream WHERE id = $1`, id); st != "cut/cut/frame showed a minor" {
+	if st := e.text(t, `SELECT status || '/' || ended_reason || '/' || cut_reason FROM live_stream WHERE id = $1`, id); st != "cut/cut/unsafe_frame" {
 		t.Fatalf("row after cut: %s", st)
 	}
 	if n := e.count(t, `SELECT count(*) FROM account_strike WHERE account_id = $1 AND kind = 'live_cut' AND subject_id = $2`, host.AccountID, id); n != 1 {
@@ -988,5 +988,82 @@ func TestALiveCutForAnUnreachableFrameCheckIsNoStrike(t *testing.T) {
 	}
 	if r := e.call(t, host, "POST", "/live", map[string]any{"title": "Back"}); r.Status != 201 && r.Status != 200 {
 		t.Fatalf("hosting after an outage cut: %d %s", r.Status, r.Body)
+	}
+}
+
+// A picture the platform cannot read is the host's doing (they can stream garbage on purpose): it is a normal cut with a
+// strike, a 7-day pause and the staff report.
+func TestALiveCutForAnUnreadablePictureIsAStrike(t *testing.T) {
+	e := socialSetup(t)
+	host := e.designer(t, "host", true)
+	id := e.goLive(t, host, "Garbage")
+	e.state(t, "", map[string]any{"stream_id": id, "state": "cut", "reason": "frame_unreadable"})
+	if st := e.text(t, `SELECT status || '/' || cut_reason FROM live_stream WHERE id = $1`, id); st != "cut/frame_unreadable" {
+		t.Fatalf("media cut: %s", st)
+	}
+	if n := e.count(t, `SELECT count(*) FROM account_strike WHERE account_id = $1 AND kind = 'live_cut' AND subject_id = $2`, host.AccountID, id); n != 1 {
+		t.Fatalf("an unreadable-picture cut recorded %d strikes", n)
+	}
+	if n := e.count(t, `SELECT count(*) FROM account WHERE id = $1 AND live_suspended_until > now() + interval '6 days'`, host.AccountID); n != 1 {
+		t.Fatal("an unreadable-picture cut did not pause hosting")
+	}
+	if n := e.count(t, `SELECT count(*) FROM report WHERE subject_id = $1 AND status = 'open'`, id); n != 1 {
+		t.Fatalf("an unreadable-picture cut filed %d staff reports", n)
+	}
+}
+
+// One host cut for an "outage" again and again is not believable as ours: the first two in 24 hours are waived, the third is
+// a strike like any cut.
+func TestTheThirdOutageCutOfAHostWithinADayIsAStrike(t *testing.T) {
+	e := socialSetup(t)
+	host := e.designer(t, "host", true)
+	for i, wantStrikes := range []int{0, 0, 1} {
+		id := e.goLive(t, host, "Outage")
+		e.state(t, "", map[string]any{"stream_id": id, "state": "cut", "reason": "moderation_unreachable"})
+		if n := e.count(t, `SELECT count(*) FROM account_strike WHERE account_id = $1`, host.AccountID); n != wantStrikes {
+			t.Fatalf("after outage cut %d: %d strikes, want %d", i+1, n, wantStrikes)
+		}
+	}
+	if n := e.count(t, `SELECT count(*) FROM account WHERE id = $1 AND live_suspended_until > now()`, host.AccountID); n != 1 {
+		t.Fatal("the third outage cut did not pause hosting")
+	}
+}
+
+// Outage cuts older than a day do not count against the host.
+func TestOutageCutsOlderThanADayAreForgotten(t *testing.T) {
+	e := socialSetup(t)
+	host := e.designer(t, "host", true)
+	for range 2 {
+		id := e.goLive(t, host, "Outage")
+		e.state(t, "", map[string]any{"stream_id": id, "state": "cut", "reason": "moderation_unreachable"})
+		e.exec(t, `UPDATE live_stream SET ended_at = now() - interval '25 hours' WHERE id = $1`, id)
+	}
+	id := e.goLive(t, host, "Outage")
+	e.state(t, "", map[string]any{"stream_id": id, "state": "cut", "reason": "moderation_unreachable"})
+	if n := e.count(t, `SELECT count(*) FROM account_strike WHERE account_id = $1`, host.AccountID); n != 0 {
+		t.Fatalf("old outage cuts counted: %d strikes", n)
+	}
+}
+
+// Staff cut for their own reasons or an unsafe frame; the platform's own reasons are not theirs to name.
+func TestStaffCannotCutWithAPlatformReason(t *testing.T) {
+	e := socialSetup(t)
+	host := e.designer(t, "host", true)
+	staff := e.shopper(t, "staff")
+	e.makeStaff(t, staff)
+	id := e.goLive(t, host, "Risky")
+	for _, reason := range []string{"moderation_unreachable", "frame_unreadable", "frame showed a minor"} {
+		if r := e.call(t, staff, "POST", "/moderation/live/"+id+"/cut", map[string]any{"reason": reason}); r.Status != 422 {
+			t.Fatalf("staff cut with %q: %d %s", reason, r.Status, r.Body)
+		}
+	}
+	if st := e.text(t, `SELECT status FROM live_stream WHERE id = $1`, id); st == "cut" {
+		t.Fatal("a refused reason still cut the stream")
+	}
+	if n := e.count(t, `SELECT count(*) FROM account_strike WHERE account_id = $1`, host.AccountID); n != 0 {
+		t.Fatalf("a refused cut recorded %d strikes", n)
+	}
+	if r := e.call(t, staff, "POST", "/moderation/live/"+id+"/cut", map[string]any{"reason": "unsafe_frame"}); r.Status != 204 {
+		t.Fatalf("staff cut as unsafe_frame: %d %s", r.Status, r.Body)
 	}
 }
