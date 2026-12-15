@@ -76,7 +76,7 @@ def run_drape(config: Config, blobs: Blobs, request_key: str) -> int:
         root = Path(tmp) / "g3d"
         prepare_root(root, config.drape.garmentcode_dir)
         runner = Runner()
-        processor = GarmentProcessor(lambda images, hint: reading, LocalDrapeStage(config.drape, runner, root), runner)
+        processor = GarmentProcessor(lambda images, hint, title=None: reading, LocalDrapeStage(config.drape, runner, root), runner)
         out = Path(tmp) / "out"
         result = processor.process(job, [], out)
         if result.get("status") != "ready":
