@@ -19,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- A designer can now ask a shop customer who has no Apparule account for consent by link, from the client's page on the app and the web. The customer opens the emailed or texted link without signing in, sees who asks, what for and which measurements, and agrees or declines (a parent or guardian answers for a customer aged 13 to 17, and nobody under 13 can agree); they can withdraw from the same link at any time, which deletes what the designer holds for them. The answer is recorded with its time and the version of the text, the designer sees its status, and once a customer has been asked they are measured and sent their copy only after they agree.
+- A designer can now ask a shop customer who has no Apparule account for consent by link, from the client's page on the app and the web. The customer opens the emailed or texted link without signing in, sees who asks, what for and which measurements, and agrees or declines (a parent or guardian answers for a customer aged 13 to 17, and nobody under 13 can agree); they can withdraw from the same link at any time, which deletes what the designer holds for them. The answer is recorded with its time and the version of the text, the designer sees its status, and once a customer has been asked they are measured and sent their copy only after they agree. An agreement counts only for the contact it was given to; if the designer changes the contact, a new link must be agreed. A withdrawal from an old link whose agreement was replaced by another contact's erases only what the old agreement covered and suspends the new one for staff review (staff uphold or void it through two new moderation routes).
 
 ### Changed
 

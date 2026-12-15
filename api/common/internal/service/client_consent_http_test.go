@@ -1033,3 +1033,22 @@ func TestClientConsentWithdrawFromAReplacedAgreementToTheSameRecipient(t *testin
 		t.Fatalf("a report was filed: %d", n)
 	}
 }
+
+// A client whose contact was cleared after they agreed still reads: the contact is nullable, and the agreement is
+// superseded because it no longer matches.
+func TestClientConsentSurvivesAClearedContact(t *testing.T) {
+	e := srSetup(t)
+	ada := e.cbDesigner(t, "ada")
+	id := e.consentClient(t, ada, "zed@client.example.com")
+	e.answer(t, e.askConsent(t, ada, id), "agree")
+	e.exec(t, `UPDATE customer SET contact = NULL WHERE id = $1`, id)
+	if r := e.call(t, ada, "GET", "/api/v1/designer/clients/"+id, nil); r.Status != 200 {
+		t.Fatalf("detail with no contact: %d %s", r.Status, r.Raw)
+	}
+	if r := e.call(t, ada, "GET", "/api/v1/designer/clients", nil); r.Status != 200 {
+		t.Fatalf("list with no contact: %d %s", r.Status, r.Raw)
+	}
+	if r := e.measure(t, ada, id); r.Status != 409 || r.errCode(t) != "client_consent_required" {
+		t.Fatalf("measuring with no contact: %d %s", r.Status, r.Raw)
+	}
+}

@@ -5664,6 +5664,6 @@
   "webConsentGrantedBare": "Duka linaweza kuhifadhi na kutumia vipimo ulivyokubali. Unaweza kuondoa idhini yako hapa wakati wowote; kila kitu kilichohifadhiwa kukuhusu kitafutwa.",
   "webConsentWithdrawnBare": "Duka limefuta kila kipimo, picha na nakala iliyohifadhiwa kukuhusu na limearifiwa.",
   "webConsentExpiredBare": "Liombe duka likutumie jipya.",
-  "webConsentReplacedTitle": "Makubaliano haya yalishabadilishwa",
-  "webConsentReplacedLine": "Makubaliano mapya yanaendelea, kwa hiyo kiungo hiki hakikufuta chochote. Liulize duka ukitaka kuondoa hayo."
+  "webConsentReplacedTitle": "Makubaliano haya yamebadilishwa na mapya zaidi",
+  "webConsentReplacedLine": "Hakuna kingine kinachoweza kufanywa kupitia kiungo hiki. Liulize duka ukitaka kuondoa makubaliano mapya zaidi."
 }

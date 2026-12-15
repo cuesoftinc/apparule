@@ -5664,6 +5664,6 @@
   "webConsentGrantedBare": "A loja pode guardar e usar as medidas que você aceitou. Você pode retirar o consentimento aqui a qualquer momento; tudo o que é guardado sobre você é então apagado.",
   "webConsentWithdrawnBare": "A loja apagou todas as medidas, fotos e cópias guardadas sobre você e foi avisada.",
   "webConsentExpiredBare": "Peça à loja que envie um novo.",
-  "webConsentReplacedTitle": "Este acordo já foi substituído",
-  "webConsentReplacedLine": "Um acordo mais recente está em vigor, então este link não apagou nada. Peça à loja se quiser retirar esse."
+  "webConsentReplacedTitle": "Este acordo foi substituído por um mais recente",
+  "webConsentReplacedLine": "Nada mais pode ser feito por este link. Peça à loja se quiser retirar o acordo mais recente."
 }

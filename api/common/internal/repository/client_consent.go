@@ -51,7 +51,7 @@ type ClientConsentRow struct {
 
 const clientConsentCols = `k.id, k.customer_id, k.designer_account_id, k.channel, k.recipient_hash, k.copy_hash, k.measures, k.created_at, k.expires_at, k.sent_at, k.opened_at,
 	k.decision, k.decided_at, k.text_version, k.age_band, k.answered_by, k.revoked_at, k.superseded_at, k.suspended_at, k.suspension_outcome, k.suspension_resolved_at,
-	c.display_name, c.contact, d.username, coalesce(nullif(p.display_name, ''), nullif(d.display_name, ''), d.username)`
+	c.display_name, coalesce(c.contact, ''), d.username, coalesce(nullif(p.display_name, ''), nullif(d.display_name, ''), d.username)`
 
 const clientConsentFrom = ` FROM client_consent k JOIN customer c ON c.id = k.customer_id JOIN account d ON d.id = k.designer_account_id
 	LEFT JOIN designer_profile p ON p.account_id = d.id`

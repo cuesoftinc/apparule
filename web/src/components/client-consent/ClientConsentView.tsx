@@ -165,9 +165,9 @@ function LinkBody({
         as="h1"
         tone="neutral"
         icon={Clock}
-        title={t("This agreement was already replaced")}
+        title={t("This agreement was replaced by a newer one")}
         line={t(
-          "A newer agreement stands, so nothing was deleted by this link. Ask the shop if you want to withdraw that one.",
+          "Nothing more can be done from this link. Ask the shop if you want to withdraw the newer agreement.",
         )}
       />
     );
