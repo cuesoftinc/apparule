@@ -298,6 +298,13 @@ services:
       STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY:-minioadmin}
       STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY:-minioadmin}
       STORAGE_USE_SSL: ${STORAGE_USE_SSL:-false}
+    # The image's check allows 10s plus three misses: a cold first start on a busy host takes longer, and `docker compose up` fails on it.
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"require('http').get('http://127.0.0.1:8082/health',r=>process.exit(r.statusCode<500?0:1)).on('error',()=>process.exit(1))\""]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 30s
     depends_on:
       common:
         condition: service_healthy
@@ -398,6 +405,9 @@ services:
     # The image common builds; never pulled from a registry.
     image: cuesoft/apparule-api-common:latest
     pull_policy: never
+    # A loop with no server: the image's /health check would leave it unhealthy for good.
+    healthcheck:
+      disable: true
     environment: *common-env
     entrypoint:
       - sh
