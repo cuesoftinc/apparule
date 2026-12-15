@@ -11,6 +11,8 @@ metadata:
     {{- include "chart.selectorLabels" (dict "name" $name "root" $) | nindent 4 }}
     {{- include "chart.labels" $ | nindent 4 }}
 spec:
+  # The default ten minutes marks a rollout failed while a multi-gigabyte image (moderation, segmentation) is still pulling.
+  progressDeadlineSeconds: 1800
   replicas: {{ $svc.replicaCount | default $.Values.replicaCount }}
   selector:
     matchLabels:

@@ -17,7 +17,7 @@ services:
       test: ["CMD-SHELL", "pg_isready -U postgres -d apparule"]
       interval: 5s
       timeout: 3s
-      retries: 20
+      retries: 60
     restart: unless-stopped
 
   kafka:
