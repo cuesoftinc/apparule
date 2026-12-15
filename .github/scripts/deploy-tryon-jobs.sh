@@ -13,7 +13,9 @@ set -uo pipefail
 [ "$#" -eq 3 ] || { echo "usage: deploy-tryon-jobs.sh <image@sha256:digest> <DD_ENV> <DD_VERSION>" >&2; exit 2; }
 image=$1 dd_env=$2 dd_version=$3
 : "${REGION:?REGION is empty}"
-[[ "$image" =~ @sha256:[0-9a-f]{64}$ ]] || { echo "::error::no tested digest to roll the try-on jobs to: '$image'" >&2; exit 1; }
+# Artifact Registry by digest only, as every deploy (scripts/check-deploy-registry.sh holds this file to it).
+[[ "$image" =~ ^[a-z0-9-]+-docker\.pkg\.dev/[^@[:space:]]+@sha256:[0-9a-f]{64}$ ]] ||
+  { echo "::error::no tested Artifact Registry digest to roll the try-on jobs to: '$image'" >&2; exit 1; }
 project=${PROJECT:-$(gcloud config get-value project 2>/dev/null)}
 [ -n "$project" ] || { echo "::error::no project: set PROJECT or gcloud's project" >&2; exit 1; }
 here=$(cd "$(dirname "$0")" && pwd)

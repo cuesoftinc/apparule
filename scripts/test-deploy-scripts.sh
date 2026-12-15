@@ -263,8 +263,11 @@ fresh; run_jobs "$TRYON_IMG" production v1; s=$?
 expect_jobs "jobs: a worker the stack has not declared rolls none" 0 $s "apparule-api-tryon is not declared"
 
 fresh; worker "${PROD[@]}"; run_jobs "$AR/apparule-api-tryon@" production v1; s=$?
-expect_jobs "jobs: no digest fails before any job is touched" 1 $s "no tested digest"
+expect_jobs "jobs: no digest fails before any job is touched" 1 $s "no tested Artifact Registry digest"
 [ ! -f "$STATE/gcloud.calls" ] || { failed=$((failed + 1)); echo "FAIL jobs: no digest touches nothing"; }
+
+fresh; worker "${PROD[@]}"; run_jobs "docker.io/cuesoft/apparule-api-tryon@$D1" production v1; s=$?
+expect_jobs "jobs: an image off Artifact Registry is refused" 1 $s "no tested Artifact Registry digest"
 
 fresh; job apparule-tryon-drape stub-project europe-west4; job apparule-tryon-body stub-project us-central1
 worker TRYON_DRAPE_JOB=apparule-tryon-drape TRYON_DRAPE_JOBS_REGION=europe-west4 TRYON_BODY_JOB=apparule-tryon-body
