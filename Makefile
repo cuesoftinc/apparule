@@ -30,7 +30,7 @@ SEED_GARMENTS_DIR ?= $(HOME)/work/tryon-g3d/seed-garments
 # seed-sandbox and seed-sandbox-remove plan unless CONFIRM=sandbox; DATABASE_URL and STORAGE_* come from Doppler apparule/stg (ruling C76).
 SEED_SANDBOX_ENV = SEED_TARGET=sandbox SEED_GCP_PROJECT=sandbox-e306a SEED_IMAGES_DIR='$(SEED_IMAGES_DIR)' SEED_GARMENTS_DIR='$(SEED_GARMENTS_DIR)' SEED_REELS_DIR='$(SEED_REELS_DIR)' \
 	SEED_MODE=$(if $(filter sandbox,$(CONFIRM)),write,dry-run) $(if $(filter sandbox,$(CONFIRM)),SEED_CONFIRM=write-sandbox-e306a)
-.PHONY: help apple-issuer up down build rebuild logs ps restart clean iap-storekit iap-sync iap-status local-env mint-session test-compose tf-init tf-plan tf-apply tf-destroy \
+.PHONY: help selfhost-up helm-selfhost apple-issuer up down build rebuild logs ps restart clean iap-storekit iap-sync iap-status local-env mint-session test-compose tf-init tf-plan tf-apply tf-destroy \
         test-ads-redis seed-images seed-reels-fetch seed-reels seed-local seed-sandbox seed-sandbox-remove review-account-production post-tags-backfill garment3d-backfill gen-currencies check-currencies email-header email-golden deps-up ticketkey run-common jobs sandbox-migrate-preflight run-uploads run-moderation run-moderation-model up-moderation-model up-measure up-stripe-emulator run-segmentation run-commerce run-web run-mobile brand-assets store-graphics mobile-store-env mobile-store-preflight mobile-ios-archive mobile-ios-upload mobile-ios-release mobile-android-bundle mobile-android-upload mobile-android-release mobile-datadog-symbols og og-check runway-poster runway-scrub runway-film landing-media-upload ankara-print \
         test-common-short check-dd-version check-observability check-python-telemetry-parity check-deploy-registry test-deploy-scripts check-production-release test-production-release-scripts check-secret-args test-credential-scripts check-prod-settings test-check-prod-settings check-api-contract test-check-api-contract check-api-test-jobs test-check-api-test-jobs check-public-host test-public-host-check check-never-log test-never-log-check test-dependency-audit verify verify-common verify-uploads verify-realtime check-video-sandbox seccomp-profile check-seccomp-profile check-helm check-decode-memory gate-time-image gate-time-clips measure-gate-time verify-moderation verify-segmentation verify-commerce verify-media check-video-pipeline verify-web \
         benchmark benchmark-synth benchmark-test golden-qc anny-fit-features anny-fit-train anny-fit-figure anny-fit-probe \
@@ -45,6 +45,15 @@ help: ## List available targets
 
 up: ## Build and start the full stack (detached)
 	docker compose up --build -d
+
+selfhost-up: local-env ## Start the whole stack from the published images: no build, no GitHub token. Needs BREVO_API_KEY and BREVO_FROM_EMAIL, or APPARULE_TRIAL=1 (docs/setup.md)
+	@mail=$$(sh deploy/selfhost-mail.sh .env) || exit 2; \
+	if [ "$$mail" = real ]; then export MAIL_LOG_ONLY=; else export MAIL_LOG_ONLY=true; fi; \
+	docker compose pull && docker compose up -d --no-build
+	@echo "selfhost-up: web http://localhost:3000, API http://localhost:8080/health (docker compose ps; make down to stop)"
+
+helm-selfhost: ## Install the chart on the cluster kubectl points at, with in-cluster dependencies and random secrets if missing. Needs BREVO_API_KEY and BREVO_FROM_EMAIL, or APPARULE_TRIAL=1 (docs/setup.md)
+	sh deploy/helm/selfhost.sh
 
 down: ## Stop and remove the stack
 	docker compose down

@@ -1156,11 +1156,11 @@ export function ComponentGallery() {
             tabs={[
               {
                 label: "Docker Compose",
-                code: "git clone https://github.com/cuesoftinc/apparule\ncd apparule && docker compose up --build -d",
+                code: "git clone https://github.com/cuesoftinc/apparule\ncd apparule && APPARULE_TRIAL=1 make selfhost-up",
               },
               {
                 label: "Helm",
-                code: "git clone https://github.com/cuesoftinc/apparule\ncd apparule && helm install apparule deploy/helm",
+                code: "git clone https://github.com/cuesoftinc/apparule\ncd apparule && APPARULE_TRIAL=1 make helm-selfhost",
               },
             ]}
           />

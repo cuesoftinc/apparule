@@ -163,7 +163,7 @@ describe("SelfHostSection", () => {
       screen.getByRole("tablist", { name: "Install method" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/cd apparule && docker compose up --build -d/),
+      screen.getByText(/cd apparule && APPARULE_TRIAL=1 make selfhost-up/),
     ).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Helm" })).toBeInTheDocument();
     expect(screen.getByText("common")).toBeInTheDocument();
@@ -197,7 +197,7 @@ describe("CodeSnippet", () => {
     expect(helm).toHaveAttribute("aria-selected", "true");
     expect(helm).toHaveFocus();
     expect(
-      screen.getByText(/helm install apparule deploy\/helm/),
+      screen.getByText(/cd apparule && APPARULE_TRIAL=1 make helm-selfhost/),
     ).toBeInTheDocument();
     await userEvent.keyboard("{Home}");
     expect(compose).toHaveAttribute("aria-selected", "true");

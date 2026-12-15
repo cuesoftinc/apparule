@@ -17,7 +17,7 @@ services:
       test: ["CMD-SHELL", "pg_isready -U postgres -d apparule"]
       interval: 5s
       timeout: 3s
-      retries: 20
+      retries: 60
     restart: unless-stopped
 
   kafka:
@@ -96,6 +96,13 @@ services:
     image: cuesoft/apparule-api-common:latest
     ports:
       - "8080:8080"
+    # Common applies every migration before it listens; the image's check gives up after about 80 s, which a slow first start passes.
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 60
+      start_period: 60s
     environment: &common-env
       PORT: "8080"
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
