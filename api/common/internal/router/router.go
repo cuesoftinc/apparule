@@ -84,17 +84,19 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 		root.HandleFunc("POST /api/v1/auth/sso/exchange", sso.ExchangeSSOHandoff)
 		root.HandleFunc("POST /api/v1/auth/logout", sso.Logout)
 	}
+	// A webhook can confirm a payment or a ticket and change what a reader may see: the read cache drops after it.
+	dropCache := middleware.InvalidateReadCache(h.ReadCache())
 	// A Reel's playlists carry their own signed token in the path, so a player's relative variant URL stays authorised.
 	root.HandleFunc("GET /api/v1/hls/{post}/{token}/{file}", h.HLSPlaylist)
 	// Paystack signs its webhooks; no user token (S-12).
-	root.HandleFunc("POST /webhooks/payments", h.PaymentsWebhook)
+	root.Handle("POST /webhooks/payments", dropCache(http.HandlerFunc(h.PaymentsWebhook)))
 	// Apple signs its App Store Server Notifications (v2); no user token.
-	root.HandleFunc("POST /webhooks/apple", h.AppleNotification)
+	root.Handle("POST /webhooks/apple", dropCache(http.HandlerFunc(h.AppleNotification)))
 	// The carrier signs its tracking events; no user token.
-	root.HandleFunc("POST /webhooks/shipping", h.ShippingWebhook)
-	root.HandleFunc("POST /webhooks/shipping/{carrier}", h.ShippingWebhook)
+	root.Handle("POST /webhooks/shipping", dropCache(http.HandlerFunc(h.ShippingWebhook)))
+	root.Handle("POST /webhooks/shipping/{carrier}", dropCache(http.HandlerFunc(h.ShippingWebhook)))
 	// Cloudflare Stream signs its live webhooks; the live provider checks the signature.
-	root.HandleFunc("POST /webhooks/live", h.LiveWebhook)
+	root.Handle("POST /webhooks/live", dropCache(http.HandlerFunc(h.LiveWebhook)))
 	// Cloud Scheduler signs an OIDC token; no user token.
 	root.Handle("POST /internal/jobs/{name}", jobs.Guard(http.HandlerFunc(jobs.Handle)))
 	// Cloud Scheduler's invoker and the other services' accounts; it answers
