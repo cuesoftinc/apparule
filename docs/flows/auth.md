@@ -740,7 +740,7 @@ Events: `auth_signin_completed`, `auth_signin_failed`, `consent_recorded{documen
 
 - [x] Handoff replay is rejected with `handoff_invalid` (test with a reused code: `TestAReusedHandoffIsRefusedWithHandoffInvalid`)
 - [x] Cookie requests from another origin are rejected (`TestCookieRequestAllowed`, `TestAuthenticateGuardsTheSessionCookie`: foreign origin, sibling subdomain, missing headers)
-- [ ] Sign-in works inside IG/webview browsers (full-page redirects only): a manual check, open until recorded (below)
+- [x] Sign-in works inside IG/webview browsers (full-page redirects only): checked by hand on 15 Dec 2026 (below)
 - [x] Stub endpoints deleted; retired screens removed from the router (`TestTheRetiredAuthRoutesAreGone` in `api/common/internal/router/auth_routes_test.go`; the web has only `/signin` and `/auth/callback`, the phone router none of the retired screens)
 - [x] Exactly one ACCOUNT row under concurrent first-login race (`TestConcurrentFirstSignInsMakeOneAccount`, Google and Apple)
 - [x] An Apple token with a bad signature, wrong audience, expired or wrong nonce is rejected (`TestVerifyIDTokenRejects`, `TestAppleNativeRefusesAWrongAudience`, `TestAppleNativeRefusesAWrongNonce`, `TestAppleNativeRefusesAnExpiredToken`)
@@ -751,3 +751,5 @@ Events: `auth_signin_completed`, `auth_signin_failed`, `consent_recorded{documen
 - [x] The review account is a designer with no payout details, and every refused request or guess at its address is one audit line (`TestReviewAccountIsADesignerThatIsNeverPaid`, `TestReviewSignInWritesADistinctAuditLineForEveryUse`, `TestReviewSignInRefusedRequestsEachWriteOneLine`)
 
 The Instagram webview check is by hand, on a phone, on the deployed staging site: open the site from a link in an Instagram DM or story so it loads in the in-app browser, then sign in with Google, with Apple and with an emailed code, and confirm each lands signed in with no popup and no blank page. Record the date, the Instagram and OS versions and the result under this item; no test stands in for it.
+
+Recorded 15 Dec 2026, Samsung Galaxy S24 Ultra (SM-S928B), Android 17, Instagram 458.0.0.58.163, staging (v1.2.18), opened from a link in an Instagram DM so it loaded in Instagram's in-app browser. Google: Google's sign-in page loaded as a full page (no popup, no "browser not secure" block) and, after the password and 2-Step Verification, landed signed in. Apple: Apple's page loaded as a full page and landed signed in. Emailed code: the code arrived and Sign In landed signed in. No popup and no blank page on any of the three. The first Google attempt ended on "Sign-in was interrupted" because it started on staging.apparule.com while staging's Google and Apple callbacks are on apparule.cuesoft.io, so the sign-in state saved on the first host was not there on the second; started on apparule.cuesoft.io it worked. Production starts and ends on apparule.com.
