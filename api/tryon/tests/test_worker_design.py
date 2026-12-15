@@ -446,7 +446,13 @@ def test_a_long_top_and_the_top_of_separates_never_gain_a_skirt():
     assert bottom["settings"]["skirt.length"] == 0.7
 
 
-@pytest.mark.parametrize(("shirt", "skirt"), [(1.7, 0.2), (2.2, 0.4), (2.9, 0.669), (3.5, 0.9)])
+@pytest.mark.parametrize(("shirt", "skirt"), [(1.8, 0.24), (2.2, 0.4), (2.9, 0.669), (3.5, 0.9)])
 def test_a_top_read_as_long_as_the_dress_hands_its_length_to_the_skirt_before_it_is_cut_to_the_waist(shirt, skirt):
     got = dress({"meta.upper": "FittedShirt", "meta.bottom": "Skirt2", "shirt.length": shirt})["settings"]
     assert got["shirt.length"] == 1.2 and got["skirt.length"] == pytest.approx(skirt, abs=1e-3)
+
+
+@pytest.mark.parametrize(("bottom", "shirt"), [("Skirt2", 1.5), ("PencilSkirt", 1.5), ("PencilSkirt", 2.0), ("SkirtLevels", 2.3), ("SkirtCircle", 1.3)])
+def test_a_top_read_only_to_the_hip_or_thigh_never_drafts_the_skirt_shorter_than_its_default(bottom, shirt):
+    got = dress({"meta.upper": "FittedShirt", "meta.bottom": bottom, "shirt.length": shirt})["settings"]
+    assert SKIRTS[bottom] not in got and got["shirt.length"] == 1.2

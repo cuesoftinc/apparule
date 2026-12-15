@@ -200,7 +200,9 @@ def keep_length(out: dict, schema: dict[str, dict], top_only: bool = False) -> N
     if stray is not None:
         _put_length(out, target, out.pop(stray), schema)
     elif upper and out.get(UPPER_LENGTH, 0) > JOINED_SHIRT_MAX:
-        _put_length(out, target, _skirt_from_shirt(out[UPPER_LENGTH]), schema)
+        length = _skirt_from_shirt(out[UPPER_LENGTH])
+        if length > schema.get(target, {}).get("default", -1.0):  # a top read to the hip says nothing of the skirt: it is never drafted shorter than its default
+            _put_length(out, target, length, schema)
 
 
 def sanitise(settings: dict, schema: dict[str, dict], top_only: bool = False) -> dict:
