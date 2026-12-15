@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -71,8 +72,10 @@ type Principal = repository.Principal
 
 // Services is every domain service, sharing one set of dependencies.
 type Services struct {
-	DB    *repository.DB
-	Store storage.Store
+	// fanouts maps a running transaction of `as` to what it reached among non-followers (messaging_fanout.go).
+	fanouts sync.Map
+	DB      *repository.DB
+	Store   storage.Store
 	// HLS serves Reel playlists with signed segments; nil keeps a single signed URL of the master.
 	HLS *hls.Gateway
 	// ImageCDN serves pictures under media/ from Cloud CDN when it is enabled
@@ -247,7 +250,15 @@ func (s *Services) reportOut(ctx context.Context, r *model.Report) *model.Report
 
 // as runs fn as the caller (row-level security on).
 func (s *Services) as(ctx context.Context, p *Principal, fn func(pgx.Tx) error) error {
-	return s.DB.AsAccount(ctx, p.AccountID, fn)
+	fan := &fanout{targets: map[string]bool{}}
+	err := s.DB.AsAccount(ctx, p.AccountID, func(tx pgx.Tx) error {
+		s.fanouts.Store(tx, fan)
+		defer s.fanouts.Delete(tx)
+		return fn(tx)
+	})
+	// Whatever the outcome, and even when the request was cancelled, what the call reached or tried is counted.
+	s.flushFanout(ctx, p, fan)
+	return err
 }
 
 // take applies rate-limit rules for the caller.

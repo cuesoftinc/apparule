@@ -893,8 +893,6 @@ func (s *Services) CreateConversation(ctx context.Context, p *Principal, key str
 	if err := active(p); err != nil {
 		return nil, false, err
 	}
-	ctx, fan := withFanout(ctx)
-	defer s.flushFanout(ctx, p, fan)
 	members := make([]string, 0, len(in.Members))
 	seen := map[string]bool{p.AccountID: true}
 	for _, m := range in.Members {
@@ -1266,7 +1264,7 @@ func (s *Services) strangerLimit(ctx context.Context, tx pgx.Tx, me string, addi
 	if len(adding) == 0 {
 		return nil
 	}
-	noteStrangers(ctx, adding...) // counted before the cap answers: a throttled attempt is still an attempt (fan-out)
+	s.noteStrangers(tx, adding...) // counted before the cap answers: a throttled attempt is still an attempt (fan-out)
 	direct, err := repository.ConversationsStartedSince(ctx, tx, me, time.Hour, true)
 	if err != nil {
 		return err
@@ -1288,8 +1286,6 @@ func (s *Services) AddMembers(ctx context.Context, p *Principal, id string, acco
 	if err := active(p); err != nil {
 		return nil, err
 	}
-	ctx, fan := withFanout(ctx)
-	defer s.flushFanout(ctx, p, fan)
 	var members []string
 	seen := map[string]bool{p.AccountID: true}
 	for _, a := range accounts {

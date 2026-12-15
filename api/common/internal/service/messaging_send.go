@@ -114,8 +114,6 @@ func (s *Services) SendMessage(ctx context.Context, p *Principal, convID string,
 	default:
 		return nil, invalid("kind is text, image, shared_post, shared_reel or shared_story")
 	}
-	ctx, fan := withFanout(ctx)
-	defer s.flushFanout(ctx, p, fan)
 	return s.sendOne(ctx, p, convID, in)
 }
 
@@ -225,8 +223,6 @@ func (s *Services) SendDirect(ctx context.Context, p *Principal, toAccountID str
 	if !validID(toAccountID) || toAccountID == p.AccountID {
 		return nil, errMessagingUnavailable()
 	}
-	ctx, fan := withFanout(ctx)
-	defer s.flushFanout(ctx, p, fan)
 	in = in.clean()
 	if in.Kind == "image" {
 		return nil, invalid("An image goes through a conversation's attachment ticket")
@@ -329,7 +325,6 @@ func (s *Services) sendTx(ctx context.Context, tx pgx.Tx, p *Principal, c *repos
 		return nil, err
 	}
 	strangerDirect := false
-	var strangers []string // who does not follow the sender: counted for the fan-out flag
 	if c.Kind == conversationKindDirect {
 		if len(others) != 1 {
 			return nil, errMessagingUnavailable()
@@ -348,7 +343,8 @@ func (s *Services) sendTx(ctx context.Context, tx pgx.Tx, p *Principal, c *repos
 		}
 		strangerDirect = !followsMe[o.AccountID]
 		if strangerDirect {
-			strangers = append(strangers, o.AccountID)
+			// Counted before any check that can refuse the send: a throttled attempt is still an attempt.
+			s.noteStrangers(tx, o.AccountID)
 		}
 		if err := s.reopen(ctx, tx, p, c); err != nil {
 			return nil, err
@@ -406,7 +402,7 @@ func (s *Services) sendTx(ctx context.Context, tx pgx.Tx, p *Principal, c *repos
 				continue
 			}
 			strangerDirect = true
-			strangers = append(strangers, o.AccountID)
+			s.noteStrangers(tx, o.AccountID)
 			if n, err := repository.SentSince(ctx, tx, c.ID, p.AccountID, o.RequestSince()); err != nil {
 				return nil, err
 			} else if n >= 1 {
@@ -418,9 +414,6 @@ func (s *Services) sendTx(ctx context.Context, tx pgx.Tx, p *Principal, c *repos
 		return nil, err
 	} else if n >= messagesPerMinute {
 		return nil, rateLimited(time.Minute, "You're sending messages too fast; try again shortly")
-	}
-	if strangerDirect {
-		noteStrangers(ctx, strangers...)
 	}
 	if strangerDirect && in.Body != "" {
 		if n, err := repository.SameBodyToStrangers(ctx, tx, p.AccountID, in.Body, time.Hour); err != nil {

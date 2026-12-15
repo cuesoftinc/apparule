@@ -16,30 +16,24 @@ import (
 // queue with restrict_messaging available (flows/trust-safety.md §3, Fan-out).
 const fanoutReachPerHour = 25
 
-type fanoutKey struct{}
-
 // fanout collects the non-followers one call reached or tried to reach. The
 // throttles answer from inside the transaction that then rolls back, so the
-// attempt is read from here after it and written on its own.
+// attempt is kept here and written on its own after the call.
 type fanout struct {
 	mu      sync.Mutex
 	targets map[string]bool
 }
 
-// withFanout makes ctx carry a collector; the caller flushes it once its
-// transaction has finished, whatever the outcome.
-func withFanout(ctx context.Context) (context.Context, *fanout) {
-	f := &fanout{targets: map[string]bool{}}
-	return context.WithValue(ctx, fanoutKey{}, f), f
-}
-
 // noteStrangers records accounts that do not follow the sender as reached or
-// attempted; a call with no collector (a path that does not flush) notes nothing.
-func noteStrangers(ctx context.Context, ids ...string) {
-	f, _ := ctx.Value(fanoutKey{}).(*fanout)
-	if f == nil {
+// attempted by the transaction tx. Every path into a throttle runs in `as`, which
+// owns the collector, so no entry point (message, story reply, group) can miss it.
+func (s *Services) noteStrangers(tx pgx.Tx, ids ...string) {
+	v, ok := s.fanouts.Load(tx)
+	if !ok {
+		slog.Warn("stranger attempt outside a counted transaction", "step", "fanout")
 		return
 	}
+	f := v.(*fanout)
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for _, id := range ids {
@@ -59,6 +53,9 @@ func (s *Services) flushFanout(ctx context.Context, p *Principal, f *fanout) {
 	if len(ids) == 0 {
 		return
 	}
+	// A cancelled or timed-out request still counts: the write has its own short budget.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
 	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
 		n, err := repository.RecordFanout(ctx, tx, p.AccountID, ids, time.Hour)
 		if err != nil || n <= fanoutReachPerHour {
