@@ -104,6 +104,31 @@ describe("DashboardShell body step", () => {
   });
 });
 
+describe("DashboardShell age question", () => {
+  // flows/trust-safety.md §6: every account that has not answered is asked at
+  // sign-in, whatever this device kept from an earlier account.
+  it("asks an account with no age answer", () => {
+    account = baseAccount({ age_band: null });
+    render(
+      <DashboardShell>
+        <p>the feed</p>
+      </DashboardShell>,
+    );
+    expect(screen.getByTestId("age-step")).toBeInTheDocument();
+    expect(screen.queryByText("the feed")).toBeNull();
+  });
+
+  it("does not ask an account that answered", () => {
+    account = baseAccount({ age_band: "18_plus" });
+    render(
+      <DashboardShell>
+        <p>the feed</p>
+      </DashboardShell>,
+    );
+    expect(screen.queryByTestId("age-step")).toBeNull();
+  });
+});
+
 describe("DashboardShell hold", () => {
   it.each([
     ["waiting", {}],

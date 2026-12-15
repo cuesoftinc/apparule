@@ -439,6 +439,16 @@ func TestBlocksEndConversationsWithOneCode(t *testing.T) {
 	kiki, nneka, tolu := c.user(t, "kiki"), c.user(t, "nneka"), c.user(t, "tolu")
 	conv := c.open(t, kiki, nneka, "hi")
 	c.do(t, nneka, "POST", "/conversations/"+conv+"/accept", nil)
+	// A group the blocked side owns, to add the blocker to once the block is set.
+	rae := c.user(t, "rae")
+	c.adult(t, kiki, nneka, tolu, rae)
+	_, grp := c.do(t, kiki, "POST", "/conversations", map[string]any{"members": []string{tolu.AccountID, rae.AccountID}})
+	group := str(grp, "id")
+	_, sent := c.do(t, nneka, "POST", "/conversations/"+conv+"/messages", map[string]any{"kind": "text", "body": "hello"})
+	firstMessage := str(sent, "id")
+	if status, out := c.do(t, kiki, "PUT", "/conversations/"+conv+"/messages/"+firstMessage+"/reaction", map[string]any{"emoji": "❤️"}); status != 204 {
+		t.Fatalf("before the block a reaction lands: %d %v", status, out)
+	}
 	if err := c.s.SetBlock(context.Background(), nneka.Principal, kiki.Username, true); err != nil {
 		t.Fatal(err)
 	}
@@ -453,12 +463,18 @@ func TestBlocksEndConversationsWithOneCode(t *testing.T) {
 	if view["locked"] != true {
 		t.Fatalf("blocked side sees a locked conversation: %v", view)
 	}
-	if _, out := c.do(t, kiki, "GET", "/inbox", nil); len(items(t, out)) != 1 {
+	if _, out := c.do(t, kiki, "GET", "/inbox", nil); len(items(t, out)) != 2 /* the direct row and the group */ {
 		t.Fatalf("blocked side keeps the row: %v", out)
 	}
 	for name, call := range map[string]func() (int, map[string]any){
 		"send": func() (int, map[string]any) {
 			return c.do(t, kiki, "POST", "/conversations/"+conv+"/messages", map[string]any{"kind": "text", "body": "please"})
+		},
+		"add them to a group": func() (int, map[string]any) {
+			return c.do(t, kiki, "POST", "/conversations/"+group+"/members", map[string]any{"members": []string{nneka.AccountID}})
+		},
+		"react": func() (int, map[string]any) {
+			return c.do(t, kiki, "PUT", "/conversations/"+conv+"/messages/"+firstMessage+"/reaction", map[string]any{"emoji": "❤️"})
 		},
 		"start": func() (int, map[string]any) {
 			return c.do(t, kiki, "POST", "/conversations", map[string]any{"members": []string{nneka.AccountID}})
@@ -904,6 +920,12 @@ func TestMinorsRules(t *testing.T) {
 	// Adult to minor non-follower: refused. Minor to adult, minor to minor: a request.
 	if status, out := c.do(t, adult, "POST", "/conversations", map[string]any{"members": []string{minor.AccountID}}); status != 409 || errCode(out) != "messaging_unavailable" {
 		t.Fatalf("adult to minor: %d %v", status, out)
+	}
+	// An account that has not answered the age question is held to the same rule.
+	unknown := c.user(t, "unknown")
+	c.sql(t, `UPDATE account SET age_band = NULL WHERE id = $1`, unknown.AccountID)
+	if status, out := c.do(t, adult, "POST", "/conversations", map[string]any{"members": []string{unknown.AccountID}}); status != 409 || errCode(out) != "messaging_unavailable" {
+		t.Fatalf("adult to an unknown-age account: %d %v", status, out)
 	}
 	conv := c.open(t, minor, adult, "hello")
 	if _, out := c.do(t, adult, "GET", "/inbox?folder=requests", nil); len(items(t, out)) != 1 {

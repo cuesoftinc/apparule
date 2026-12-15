@@ -19,38 +19,44 @@ const visiblePost = `p.hidden_at IS NULL AND p.playback_state = 'ready' AND a.su
 // post whose author is followed does not move it; a reposted post by someone
 // else sorts by its latest followed repost.
 func FollowingIDs(ctx context.Context, tx pgx.Tx, viewerID string, max int) ([]string, error) {
-	return ids(ctx, tx, `
+	return ids(ctx, tx, followingSQL, viewerID, max)
+}
+
+// followingSQL ranks the Following tab for viewer $1, at most $2 posts.
+var followingSQL = `
 		WITH followed AS (
 			SELECT d.id AS designer_id, d.account_id FROM follow f JOIN designer_profile d ON d.id = f.designer_id WHERE f.follower_id = $1
 		), own AS (
 			SELECT p.id, p.created_at AS at FROM post p
 			JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id
-			WHERE p.designer_id IN (SELECT designer_id FROM followed) AND `+visiblePost+` AND NOT `+notInterestedHides+`
+			WHERE p.designer_id IN (SELECT designer_id FROM followed) AND ` + visiblePost + ` AND NOT ` + notInterestedHides + `
 		), shared AS (
 			SELECT r.post_id AS id, max(r.created_at) AS at FROM repost r
 			JOIN followed f ON f.account_id = r.account_id
 			JOIN account ra ON ra.id = r.account_id
 			JOIN post p ON p.id = r.post_id JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id
-			WHERE `+visiblePost+` AND`+discoverable+` AND r.account_id <> a.id AND ra.suspended_at IS NULL AND ra.parent_held IS NOT TRUE AND NOT app_blocked($1, r.account_id)
-				AND r.post_id NOT IN (SELECT id FROM own) AND NOT `+notInterestedHides+`
+			WHERE ` + visiblePost + ` AND` + discoverable + ` AND r.account_id <> a.id AND ra.suspended_at IS NULL AND ra.parent_held IS NOT TRUE AND NOT app_blocked($1, r.account_id)
+				AND r.post_id NOT IN (SELECT id FROM own) AND NOT ` + notInterestedHides + `
 			GROUP BY r.post_id
 		)
-		SELECT id::text FROM (SELECT id, at FROM own UNION ALL SELECT id, at FROM shared) x ORDER BY at DESC, id LIMIT $2`, viewerID, max)
-}
+		SELECT id::text FROM (SELECT id, at FROM own UNION ALL SELECT id, at FROM shared) x ORDER BY at DESC, id LIMIT $2`
 
 // ForYouIDs ranks the For You tab: every visible post and Reel of someone else,
 // engagement over age with followed designers ahead. It never carries a repost.
 // A post the viewer said Not interested in is left out, and one from the same
 // designer or with the same style tags ranks lower for a while (notInterestedWeight).
 func ForYouIDs(ctx context.Context, tx pgx.Tx, viewerID string, max int) ([]string, error) {
-	return ids(ctx, tx, `
+	return ids(ctx, tx, forYouSQL, viewerID, max)
+}
+
+// forYouSQL ranks the For You tab for viewer $1, at most $2 posts.
+var forYouSQL = `
 		SELECT p.id::text FROM post p JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id
-		WHERE a.id <> $1 AND `+visiblePost+` AND`+discoverable+` AND NOT `+notInterestedHides+`
+		WHERE a.id <> $1 AND ` + visiblePost + ` AND` + discoverable + ` AND NOT ` + notInterestedHides + `
 		ORDER BY (1 + p.like_count + 2 * p.comment_count + 3 * p.repost_count)::float8
 			* CASE WHEN EXISTS (SELECT 1 FROM follow f WHERE f.follower_id = $1 AND f.designer_id = d.id) THEN 3 ELSE 1 END
 			/ power(extract(epoch FROM now() - p.created_at) / 3600.0 + 2, 1.5)
-			/ (1 + 3 * `+notInterestedWeight+`) DESC, p.created_at DESC, p.id LIMIT $2`, viewerID, max)
-}
+			/ (1 + 3 * ` + notInterestedWeight + `) DESC, p.created_at DESC, p.id LIMIT $2`
 
 // FeedMeta is what a feed card adds to the post's own columns.
 type FeedMeta struct {
@@ -66,14 +72,20 @@ type FeedMeta struct {
 }
 
 func FeedMetaFor(ctx context.Context, tx pgx.Tx, viewerID string, ids []string) (map[string]FeedMeta, error) {
-	rows, err := tx.Query(ctx, `SELECT p.id::text, p.kind, p.duration_ms, p.view_count, p.repost_count,
-			EXISTS (SELECT 1 FROM repost r WHERE r.post_id = p.id AND r.account_id = $1),
-			pm.poster_object_key, p.playback_state, pm.hls_prefix
-		FROM post p LEFT JOIN LATERAL (SELECT poster_object_key, hls_prefix FROM post_media m WHERE m.post_id = p.id ORDER BY m.position LIMIT 1) pm ON true
-		WHERE p.id::text = ANY($2)`, viewerID, ids)
+	rows, err := tx.Query(ctx, feedMetaSQL, viewerID, ids)
 	if err != nil {
 		return nil, err
 	}
+	return scanFeedMeta(rows)
+}
+
+const feedMetaSQL = `SELECT p.id::text, p.kind, p.duration_ms, p.view_count, p.repost_count,
+			EXISTS (SELECT 1 FROM repost r WHERE r.post_id = p.id AND r.account_id = $1),
+			pm.poster_object_key, p.playback_state, pm.hls_prefix
+		FROM post p LEFT JOIN LATERAL (SELECT poster_object_key, hls_prefix FROM post_media m WHERE m.post_id = p.id ORDER BY m.position LIMIT 1) pm ON true
+		WHERE p.id::text = ANY($2)`
+
+func scanFeedMeta(rows pgx.Rows) (map[string]FeedMeta, error) {
 	defer rows.Close()
 	out := map[string]FeedMeta{}
 	for rows.Next() {
@@ -90,15 +102,21 @@ func FeedMetaFor(ctx context.Context, tx pgx.Tx, viewerID string, ids []string) 
 // RepostedByFollowed attributes each post to the viewer's most recent followed
 // reposter and counts the other followed accounts that reposted it (C43).
 func RepostedByFollowed(ctx context.Context, tx pgx.Tx, viewerID string, ids []string) (map[string]*model.RepostedBy, error) {
-	rows, err := tx.Query(ctx, `SELECT r.post_id::text, a.id, a.username, a.display_name, a.avatar_url, d.verified
+	rows, err := tx.Query(ctx, repostedByFollowedSQL, viewerID, ids)
+	if err != nil {
+		return nil, err
+	}
+	return scanRepostedBy(rows)
+}
+
+const repostedByFollowedSQL = `SELECT r.post_id::text, a.id, a.username, a.display_name, a.avatar_url, d.verified
 		FROM repost r JOIN designer_profile d ON d.account_id = r.account_id JOIN account a ON a.id = r.account_id
 		JOIN follow f ON f.designer_id = d.id AND f.follower_id = $1
 		JOIN post p ON p.id = r.post_id JOIN designer_profile pd ON pd.id = p.designer_id
 		WHERE r.post_id::text = ANY($2) AND r.account_id <> pd.account_id AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND NOT app_blocked($1, a.id)
-		ORDER BY r.post_id, r.created_at DESC, a.id`, viewerID, ids)
-	if err != nil {
-		return nil, err
-	}
+		ORDER BY r.post_id, r.created_at DESC, a.id`
+
+func scanRepostedBy(rows pgx.Rows) (map[string]*model.RepostedBy, error) {
 	defer rows.Close()
 	out := map[string]*model.RepostedBy{}
 	for rows.Next() {

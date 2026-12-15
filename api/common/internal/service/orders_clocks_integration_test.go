@@ -138,3 +138,70 @@ func TestTheRefundOpensAtDueDatePlus14AndTheShopperTakesItAsADispute(t *testing.
 		t.Fatalf("the payment is frozen until staff decide: %d %d %d", bal, pend, frozen)
 	}
 }
+
+// The quote window (flows/designer.md §2, A-7): a quote left 7 days cancels the
+// order and tells both sides; a requote while quoted does not restart the clock.
+func TestAQuoteExpiresAfterSevenDaysAndARequoteDoesNotRestartTheClock(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	r := newOrderRig(t, e, "qexp")
+	in := r.in
+	in.Fabric, in.Colour = "Aso Oke", "Rose"
+	order, err := e.s.CreateRequest(ctx, r.customer, r.post, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.s.Quote(ctx, r.designer, order.ID, 4_500_000, "2026-11-30"); err != nil {
+		t.Fatal(err)
+	}
+	age := func(days int) {
+		e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+			_, err := tx.Exec(ctx, `UPDATE request SET quoted_at = now() - make_interval(days => $2) WHERE id = $1`, order.ID, days)
+			return err
+		})
+	}
+	sweep := func() {
+		job := &sweep.Sweeper{DB: e.db, Services: e.s, Now: e.s.Now}
+		if err := job.Orders(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	status := func() string {
+		got, err := e.s.Order(ctx, r.customer, order.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got.Status
+	}
+
+	age(6)
+	if _, err := e.s.Quote(ctx, r.designer, order.ID, 4_000_000, "2026-11-30"); err != nil {
+		t.Fatal(err) // a requote while quoted
+	}
+	sweep()
+	if status() != "quoted" {
+		t.Fatalf("six days in the quote still stands: %s", status())
+	}
+	var days float64
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT extract(epoch FROM now() - quoted_at) / 86400 FROM request WHERE id = $1`, order.ID).Scan(&days)
+	})
+	if days < 5.9 {
+		t.Fatalf("a requote restarted the 7-day clock: the quote is %.1f days old", days)
+	}
+	age(8)
+	sweep()
+	sweep()
+	if got := status(); got != "cancelled" {
+		t.Fatalf("a quote left past 7 days cancels: %s", got)
+	}
+	for _, who := range []*service.Principal{r.customer, r.designer} {
+		var n int
+		e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+			return tx.QueryRow(ctx, `SELECT count(*) FROM notification WHERE account_id = $1 AND payload_ref = $2 AND kind = 'status_change'`, who.AccountID, order.ID).Scan(&n)
+		})
+		if n == 0 {
+			t.Fatalf("%s was not told the quote expired", who.AccountID)
+		}
+	}
+}

@@ -214,6 +214,9 @@ class TryOnViewModel extends _$TryOnViewModel {
   /// Counts the picture requests: one that is no longer the latest stops.
   int _photoSeq = 0;
 
+  /// Counts the fit loops: one that is no longer the latest stops.
+  int _fitSeq = 0;
+
   /// The fabric and colour the latest picture request was made for.
   String? _requestedKey;
 
@@ -235,6 +238,7 @@ class TryOnViewModel extends _$TryOnViewModel {
   void reload() {
     _debounce?.cancel();
     _photoSeq++;
+    _fitSeq++;
     _requestedKey = null;
     state = const TryOnState();
     unawaited(_load());
@@ -254,6 +258,11 @@ class TryOnViewModel extends _$TryOnViewModel {
   /// meanwhile, or of one that was deleted.
   void selectTab(TryOnTab tab) {
     state = state.copyWith(tab: tab);
+    // Coming to 3D while the fit is still being made asks for it at once, so
+    // a fit stored meanwhile shows without waiting for the next poll.
+    if (tab == TryOnTab.threeD && state.phase == TryOnPhase.fitting) {
+      unawaited(_fit());
+    }
     if (tab == TryOnTab.photo && state.photoOn && _photoStale) {
       unawaited(_requestPhoto());
     }
@@ -385,10 +394,8 @@ class TryOnViewModel extends _$TryOnViewModel {
     }
   }
 
-  void _photoOff() => state = state.copyWith(
-    photo: TryOnPhotoPhase.off,
-    tab: TryOnTab.threeD,
-  );
+  void _photoOff() =>
+      state = state.copyWith(photo: TryOnPhotoPhase.off, tab: TryOnTab.threeD);
 
   /// Asks for the picture of the current fabric and colour, and asks again
   /// every [TryOnPolling.every] while it is being made, up to
@@ -520,37 +527,42 @@ class TryOnViewModel extends _$TryOnViewModel {
     }
   }
 
+  /// Fits the garment to the shopper's body and asks again, with a gentle
+  /// backoff (every, then up to 4x every) until [TryOnPolling.timeout] has
+  /// been spent waiting; the API's 202 means keep waiting. A newer call (a
+  /// reload, or the shopper coming to the 3D view) takes over and this loop
+  /// ends. Once the API has answered 202, a failed ask (a dropped connection,
+  /// a busy fitter) is only a late answer: it is asked again until the
+  /// timeout rather than ending the wait.
   Future<void> _fit() async {
+    final seq = ++_fitSeq;
     final polling = ref.read(tryOnPollingProvider);
     final repository = ref.read(tryOnRepositoryProvider);
-    // The fit runs on a job that can take minutes: ask again with a gentle
-    // backoff (every, then up to 4x every) until [TryOnPolling.timeout] has
-    // been spent waiting; the API's 202 means keep waiting.
     var waited = Duration.zero;
+    var processing = false;
     for (var ask = 1; ; ask++) {
-      final TryOnFit fit;
+      TryOnFit? fit;
+      Object? failure;
       try {
         fit = await repository.fit(postId);
       } on Object catch (error) {
-        if (_disposed) return;
-        if (error is NoMeasurementsError) {
-          state = state.copyWith(phase: TryOnPhase.noMeasurements);
-        } else if (isNotFound(error)) {
-          state = state.copyWith(phase: TryOnPhase.notReady);
-        } else {
-          // The fitter is busy (503): the fit is late, not the look.
-          final busy = error is ApiFailure && error.status == 503;
-          state = state.copyWith(
-            phase: TryOnPhase.failed,
-            failure: busy ? TryOnFailure.timeout : TryOnFailure.load,
-          );
-        }
-        return;
+        failure = error;
       }
-      if (_disposed) return;
-      if (!fit.processing) {
+      if (_disposed || seq != _fitSeq) return;
+      if (failure != null) {
+        final terminal =
+            failure is NoMeasurementsError ||
+            isNotFound(failure) ||
+            !processing;
+        if (terminal) {
+          _fitFailed(failure);
+          return;
+        }
+      } else if (!fit!.processing) {
         state = state.copyWith(phase: TryOnPhase.ready, glbUrl: fit.glbUrl);
         return;
+      } else {
+        processing = true;
       }
       final pause = polling.every * (1 + (ask ~/ 10).clamp(0, 3));
       if (polling.every == Duration.zero || waited + pause > polling.timeout) {
@@ -562,7 +574,22 @@ class TryOnViewModel extends _$TryOnViewModel {
       }
       waited += pause;
       await Future<void>.delayed(pause);
-      if (_disposed) return;
+      if (_disposed || seq != _fitSeq) return;
+    }
+  }
+
+  void _fitFailed(Object error) {
+    if (error is NoMeasurementsError) {
+      state = state.copyWith(phase: TryOnPhase.noMeasurements);
+    } else if (isNotFound(error)) {
+      state = state.copyWith(phase: TryOnPhase.notReady);
+    } else {
+      // The fitter is busy (503): the fit is late, not the look.
+      final busy = error is ApiFailure && error.status == 503;
+      state = state.copyWith(
+        phase: TryOnPhase.failed,
+        failure: busy ? TryOnFailure.timeout : TryOnFailure.load,
+      );
     }
   }
 

@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Try On's 3D body wears the skin tone you chose, as Measure's body does.
+- Try On's 3D view shows your fitted look as soon as it is ready, without switching tabs.
+- Long dresses keep their length in Try On's 3D view instead of draping as a short top or mini dress; every look's 3D garment is redrawn once.
+- Discover, Explore, posts, Inbox and your measurement list load faster: each request makes far fewer trips to the database.
+- A designer's requote no longer restarts the 7-day quote window.
+- Someone you blocked can no longer react to your messages.
+- Staff see the kept evidence copy of a reported story, not the deleted original.
+
 ## [1.2.16] - 2026-12-15
 
 ### Changed

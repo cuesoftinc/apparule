@@ -132,11 +132,11 @@ action tapped, once per `serve_id`. Impressions by the advertiser and by flagged
 
 ## 8. Acceptance
 
-- [ ] a campaign cannot be paid before approval, and a rejected creative is never charged
-- [ ] the money invariant holds across charge, spend, refund (property test over ad accounts)
-- [ ] spend never exceeds the budget under a replayed or duplicated `ads.spend_batch`
-- [ ] no ad is served to an account of 13 to 17, a null band, the advertiser, or a blocked pair (a test per case)
-- [ ] a lost Redis serves no ad and over-bills nothing
-- [ ] the Sponsored label is present on every sponsored card in Light and Dark at every width
-- [ ] estimates under 1,000 never show a number
-- [ ] a mixed-currency run (NGN, USD, GBP, EUR) pays, spends and refunds in its own currency
+- [x] a campaign cannot be paid before approval, and a rejected creative is never charged (`TestAdsReviewPathsAndWhatMayBePaid`)
+- [x] the money invariant holds across charge, spend, refund (property test over ad accounts) (`api/commerce/tests/test_ads_money_properties.py`, a Hypothesis property test: the ledger nets to zero, and what was charged is spent or refunded, never both)
+- [x] spend never exceeds the budget under a replayed or duplicated `ads.spend_batch` (`api/commerce/tests/test_ads_money_properties.py`, `test_ads_money.py::test_spend_never_passes_the_budget_and_marks_it_used`, `TestAdsSpendNeverPassesTheBudgetAndReplaysChangeNothing`)
+- [x] no ad is served to an account of 13 to 17, a null band, the advertiser, or a blocked pair (a test per case) (`TestAdsServeToWhomD77And72Allow`, one named subtest per case)
+- [x] a lost Redis serves no ad and over-bills nothing (`TestAdsServeToWhomD77And72Allow` serves nothing with the counters down; `TestAdsEventsCountOnceAndOnlyForTheViewerWhoWasServed` bills nothing for an event the counters dropped)
+- [x] the Sponsored label is present on every sponsored card in Light and Dark at every width (`web/e2e/ads-sponsored-label.spec.ts`: Light and Dark at 320, 375, 768, 1024 and 1440; the component tests cover the reel and story cards)
+- [x] estimates under 1,000 never show a number (`TestAdsEstimateNeverNamesAReachUnderAThousand`, `web/src/components/ads/EstimateCard.test.tsx`, `mobile/flutter/test/src/features/ads/ads_create_flow_test.dart:48`)
+- [x] a mixed-currency run (NGN, USD, GBP, EUR) pays, spends and refunds in its own currency (`TestAdsMixedCurrenciesPayAndRefundInTheirOwn`)

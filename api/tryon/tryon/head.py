@@ -37,6 +37,23 @@ def read_look(raw: object) -> tuple[str, str] | None:
     return raw["hair"], raw["hair_colour"]
 
 
+def read_skin(raw: object) -> list[float] | None:
+    """The look's skin tone as a linear colour (glTF baseColorFactor) from the Measure body's palette, body3d.params.SKIN_TONES.
+
+    None when the look names no tone; an unknown tone is an error."""
+    if not isinstance(raw, dict) or raw.get("skin_tone") is None:
+        return None
+    _body3d()
+    from body3d.params import SKIN_TONES
+
+    from .post3d import srgb_to_linear
+
+    tone = raw["skin_tone"]
+    if not isinstance(tone, str) or tone not in SKIN_TONES:
+        raise ValueError("look names an unknown skin tone")
+    return srgb_to_linear([c / 255.0 for c in SKIN_TONES[tone]])
+
+
 def geometry(body_v: np.ndarray, body_f: np.ndarray, neck_cm: np.ndarray | None):
     """The Anny body of the fit (cm, y up, +z front) as the BodyGeometry body3d grows hair on; the floor goes to y = 0 as `post3d.write_glb` puts it."""
     _body3d()

@@ -84,3 +84,41 @@ def test_a_bad_look_fails_the_fit_with_a_reason(tmp_path):
     np.savez(tmp_path / "p1.cloth.npz", v=cloth, f=cf, ref=ref)
     r = service.fit(tmp_path, {"post_id": "p1", "measures_hash": "abc", "measures": M, "look": {"hair": "x"}}, lambda m, w: (tube(19)[0], f))
     assert r["status"] == "failed" and "look" in r["reason"]
+
+
+def test_the_hash_and_look_carry_the_skin_tone():
+    afro = {"hair": "afro", "hair_colour": "black"}
+    deep, light = {**afro, "skin_tone": "deep"}, {**afro, "skin_tone": "light"}
+    assert fit_hash(M, "female", deep) != fit_hash(M, "female", light) != fit_hash(M, "female", afro)
+    assert fit_look(deep) == deep and fit_look(afro) == afro
+    with pytest.raises(ValueError):
+        fit_look({**afro, "skin_tone": "../x"})
+    with pytest.raises(ValueError):
+        fit_look({**afro, "skin_tone": 3})
+
+
+def _fit(tmp_path, look, h="abc"):
+    ref, f = tube(15)
+    cloth, cf = tube(17)
+    np.savez(tmp_path / "p1.cloth.npz", v=cloth, f=cf, ref=ref)
+    return service.fit(tmp_path, {"post_id": "p1", "measures_hash": h, "measures": M, "look": look}, lambda m, w: (tube(19)[0], f))
+
+
+def _skin(r):
+    return {m.name: m for m in GLTF2().load_binary(r["glb_key"]).materials}["skin"].pbrMetallicRoughness.baseColorFactor[:3]
+
+
+def test_a_fit_body_is_in_the_shoppers_skin_tone_from_the_measure_palette(tmp_path, monkeypatch):
+    monkeypatch.setattr(head, "wear", lambda v, f, neck, look: None)
+    head._body3d()
+    from body3d.params import SKIN_TONES
+
+    for tone in ("ebony", "very_light"):
+        r = _fit(tmp_path, {"hair": "afro", "hair_colour": "black", "skin_tone": tone}, h=tone)
+        assert _skin(r) == pytest.approx(post3d.srgb_to_linear([c / 255.0 for c in SKIN_TONES[tone]]), abs=1e-6)
+    assert _skin(_fit(tmp_path, {"hair": "afro", "hair_colour": "black"}, h="none")) == post3d.DEFAULT_SKIN
+
+
+def test_an_unknown_skin_tone_fails_the_fit_with_a_reason(tmp_path):
+    r = _fit(tmp_path, {"hair": "afro", "hair_colour": "black", "skin_tone": "purple"})
+    assert r["status"] == "failed" and "skin" in r["reason"]

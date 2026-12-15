@@ -37,7 +37,7 @@ Reasons: `spam`, `inappropriate`, `counterfeit`, `harassment`, `other` (existing
 ## 2. The evidence hold
 
 Stories expire in a day and messages can be deleted, so a report copies what it needs before anything goes: `EVIDENCE_HOLD` (data-model.md §7.8)
-holds the reported item's media (a copy under `evidence/`) and, for a message or conversation, the reported message and the 20 around it. It is the **only** place staff read message text;
+holds the reported item's media (a copy under `evidence/`) and, for a message or conversation, the reported message and the 20 around it. It is the **only** place staff read chat message text (an order in dispute has its own thread, which staff read through the dispute, every read audited, `StaffMessages`);
 there is no staff browse of conversations. It is deleted after 30 days or when the report is dismissed, whichever is first; the deletion of the account it is about never removes it sooner, and a report about a deleted account keeps that person's name and words for its review for no more than 30 days from the report, and sooner once it is closed with no hold left; the deletion of the reporter's account passes it to another report on the same subject, or removes it when there is none (flows/auth.md §4). A reported live stream's recording is kept the same way
 (§5); it is otherwise deleted.
 
@@ -125,12 +125,12 @@ advertiser's campaigns on manual review first; ads are never served to minors, a
 
 ## 8. Acceptance
 
-- [ ] a blocked account gets the same `messaging_unavailable` as a restricted one, in every endpoint of the messaging group
-- [ ] no staff endpoint reads a message outside an evidence hold
-- [ ] a reported story's media is readable by staff after its purge, and gone after 30 days
-- [ ] a `13_17` or unknown-age account never receives an ad, `everyone` stories, or a request from an adult
-- [ ] an account that answered 18 or older finds no `13_17` or unknown-age account it does not follow or share an order with on any discovery surface
-- [ ] every account that has not answered the age question is asked it at sign-in, whatever the device answered before
-- [ ] an unsafe live frame stops the channel before the next frame is scored
-- [ ] a fan-out of 11 non-followers in an hour throttles, of 26 reaches the queue
-- [ ] every new report subject appears in the queue with its evidence
+- [x] a blocked account gets the same `messaging_unavailable` as a restricted one, in every endpoint of the messaging group (`TestBlocksEndConversationsWithOneCode`: send, react, start, attachment, group)
+- [x] no staff endpoint reads a message outside an evidence hold (`TestNoStaffRouteReadsChatOutsideTheEvidenceHold`; the queue preview reads the hold: `TestReportsHoldTheirEvidenceForThirtyDaysAndOnlyThere`)
+- [x] a reported story's media is readable by staff after its purge, and gone after 30 days (`TestAReportedStoryOutlivesItsPurgeInTheHoldAndGoesAfterThirtyDays`)
+- [x] a `13_17` or unknown-age account never receives an ad, `everyone` stories, or a request from an adult (ads: `TestAdsServeToWhomD77And72Allow`; `everyone` stories: `TestStoryRulesOverHTTP`; adult requests: `TestMinorsRules`)
+- [x] an account that answered 18 or older finds no `13_17` or unknown-age account it does not follow or share an order with on any discovery surface (`TestAnAdultDoesNotDiscoverATeenItHasNoTieTo`)
+- [x] every account that has not answered the age question is asked it at sign-in, whatever the device answered before (`web/src/components/dashboard/DashboardShell.test.tsx`; the phone: `mobile/flutter/test/src/routing/age_per_account_test.dart`)
+- [ ] an unsafe live frame stops the channel before the next frame is scored ([#777](https://github.com/cuesoftinc/apparule/issues/777): the sampler is not built)
+- [ ] a fan-out of 11 non-followers in an hour throttles, of 26 reaches the queue ([#778](https://github.com/cuesoftinc/apparule/issues/778): the throttle is proven, the queue step is not built)
+- [ ] every new report subject appears in the queue with its evidence (every subject but a live stream appears with its evidence, `TestEveryReportedSubjectAppearsInTheQueueWithItsEvidence`; a live stream's last three frames wait on [#777](https://github.com/cuesoftinc/apparule/issues/777))

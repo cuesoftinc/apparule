@@ -269,11 +269,14 @@ func LiveFollowerAccounts(ctx context.Context, tx pgx.Tx, designerID, hostAccoun
 		WHERE f.designer_id = $1 AND a.suspended_at IS NULL AND a.parent_held IS NOT TRUE AND NOT app_blocked(a.id, $2) ORDER BY f.created_at LIMIT $3`, designerID, hostAccountID, limit)
 }
 
-// LiveStaleScheduled lists scheduled streams whose channel should open (30 minutes before they start).
+// liveChannelLead is how long before its start a scheduled stream's channel opens.
+const liveChannelLead = 30 * time.Minute
+
+// LiveStaleScheduled lists scheduled streams whose channel should open (liveChannelLead before they start).
 func LiveStaleScheduled(ctx context.Context, tx pgx.Tx, now time.Time) ([]string, error) {
 	return ids(ctx, tx, `SELECT l.id::text FROM live_stream l WHERE l.status = 'scheduled' AND l.scheduled_at <= $1
 		AND NOT EXISTS (SELECT 1 FROM live_stream o WHERE o.host_id IS NOT DISTINCT FROM l.host_id AND o.organiser_id IS NOT DISTINCT FROM l.organiser_id AND o.status IN ('preparing', 'live'))
-		ORDER BY l.scheduled_at`, now.Add(30*time.Minute))
+		ORDER BY l.scheduled_at`, now.Add(liveChannelLead))
 }
 
 // LiveExpiredPreparing lists streams that never went live within 30 minutes.
@@ -307,13 +310,28 @@ func LiveHasOpenReport(ctx context.Context, tx pgx.Tx, id string) (bool, error) 
 
 // LivePurgeComments deletes comments of streams ended over maxAge ago and not held (7 days, D73).
 func LivePurgeComments(ctx context.Context, tx pgx.Tx, maxAge time.Duration, limit int) (int64, error) {
-	tag, err := tx.Exec(ctx, `DELETE FROM live_comment WHERE id IN (
+	tag, err := tx.Exec(ctx, livePurgeCommentsSQL, maxAge.Seconds(), limit)
+	return tag.RowsAffected(), err
+}
+
+const livePurgeCommentsSQL = `DELETE FROM live_comment WHERE id IN (
 		SELECT c.id FROM live_comment c JOIN live_stream l ON l.id = c.stream_id
 		WHERE l.ended_at < now() - make_interval(secs => $1)
 			AND NOT EXISTS (SELECT 1 FROM report r WHERE r.subject_kind = 'live' AND r.subject_id = l.id::text AND r.status = 'open')
 			AND NOT EXISTS (SELECT 1 FROM evidence_hold h WHERE h.subject_kind = 'live' AND h.subject_id = l.id::text AND h.held_until > now())
-		LIMIT $2)`, maxAge.Seconds(), limit)
-	return tag.RowsAffected(), err
+		LIMIT $2)`
+
+// QueueLivePurgeComments queues LivePurgeComments.
+func QueueLivePurgeComments(b *pgx.Batch, maxAge time.Duration, limit int) {
+	b.Queue(livePurgeCommentsSQL, maxAge.Seconds(), limit)
+}
+
+// QueueLiveAnyOpen queues whether any stream is preparing or live, or scheduled with its channel due to open
+// (LiveStaleScheduled): every list the reaper works from is empty without one.
+func QueueLiveAnyOpen(b *pgx.Batch, out *bool, now time.Time) {
+	b.Queue(`SELECT EXISTS (SELECT 1 FROM live_stream WHERE status IN ('preparing', 'live')
+		OR (status = 'scheduled' AND scheduled_at <= $1))`, now.Add(liveChannelLead)).
+		QueryRow(func(r pgx.Row) error { return r.Scan(out) })
 }
 
 // ── Comments ────────────────────────────────────────────────────────────

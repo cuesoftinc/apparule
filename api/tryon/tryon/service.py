@@ -55,6 +55,7 @@ def fit(store: Path | FitStore, req: dict, body_for: BodyFor = default_fitted_bo
         return {"status": "ready", "glb_key": done}
     try:
         look = head.read_look(req.get("look"))
+        skin = head.read_skin(req.get("look"))
     except ValueError as exc:
         return {"status": "failed", "reason": str(exc)}
     v, f, *rest = body_for({k: float(m[k]) for k in post3d.MEASURE_KEYS}, req.get("wearer", "female"))
@@ -66,7 +67,7 @@ def fit(store: Path | FitStore, req: dict, body_for: BodyFor = default_fitted_bo
             worn = head.wear(v, f, rest[0] if rest else None, look)
         except ValueError as exc:
             return {"status": "failed", "reason": str(exc)}
-        post3d.refit(cloth, v, f, meta.get("base_colour", "#cccccc"), out, worn)
+        post3d.refit(cloth, v, f, meta.get("base_colour", "#cccccc"), out, worn, skin)
         return {"status": "ready", "glb_key": store.put_fit(post, h, key, out)}
 
 

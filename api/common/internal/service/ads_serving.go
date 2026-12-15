@@ -42,12 +42,15 @@ func (s *Services) slot(ctx context.Context, viewerID, placement string, slots [
 	if len(slots) == 0 {
 		return nil, nil
 	}
-	if err := s.Ads.Counters.Ping(ctx); err != nil {
-		slog.WarnContext(ctx, "ads not served: counters unavailable", "step", "ads.serve", "error", err)
-		return nil, nil
-	}
+	// The counters are checked while the database is read: the two round trips overlap instead of adding up.
+	pinged := make(chan error, 1)
+	go func() { pinged <- s.Ads.Counters.Ping(ctx) }()
 	// The viewer's facts and the candidates are read in one round trip (N250).
 	viewer, cands, err := repository.ReadAdServing(ctx, s.DB, viewerID, placement, 50)
+	if perr := <-pinged; perr != nil {
+		slog.WarnContext(ctx, "ads not served: counters unavailable", "step", "ads.serve", "error", perr)
+		return nil, nil
+	}
 	if err != nil {
 		return nil, err
 	}

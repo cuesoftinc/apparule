@@ -1176,6 +1176,26 @@ func (s *Services) ReactToMessage(ctx context.Context, p *Principal, convID, mes
 		if c.MyState != conversationStateActive {
 			return errMessagingUnavailable()
 		}
+		if emoji != "" {
+			// A reaction is a message: a blocked or gone peer gets the answer a send gets.
+			members, err := repository.MembersOf(ctx, tx, c.ID)
+			if err != nil {
+				return err
+			}
+			ids := make([]string, len(members))
+			for i, m := range members {
+				ids[i] = m.AccountID
+			}
+			peers, err := repository.PeersByID(ctx, tx, ids)
+			if err != nil {
+				return err
+			}
+			if locked, err := s.locked(ctx, tx, p, c, members, peers); err != nil {
+				return err
+			} else if locked {
+				return errMessagingUnavailable()
+			}
+		}
 		m, err := repository.ChatMessageByID(ctx, tx, c.ID, messageID)
 		if err != nil {
 			return err

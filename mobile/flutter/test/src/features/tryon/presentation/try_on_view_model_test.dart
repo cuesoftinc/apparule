@@ -396,6 +396,95 @@ void main() {
     },
   );
 
+  group('the 3D fit', () {
+    TryOnRepositoryFake repoWith(List<Object> fits) => TryOnRepositoryFake()
+      ..renderUnavailable = true
+      ..fits.addAll(fits);
+
+    test('keeps asking while the API says processing, then shows it', () async {
+      final repo = repoWith(<Object>[
+        const TryOnFit.processing(),
+        const TryOnFit.processing(),
+        const TryOnFit.processing(),
+      ]);
+      final c = _container(repo);
+      await _until(c, (s) => s.phase == TryOnPhase.ready);
+
+      expect(repo.fitted.length, 4);
+      expect(_state(c).glbUrl, 'https://example.test/fitted.glb');
+    });
+
+    test('a dropped ask after a 202 is asked again, not a failure', () async {
+      final repo = repoWith(<Object>[
+        const TryOnFit.processing(),
+        StateError('connection dropped'),
+        const TryOnFit.processing(),
+      ]);
+      final c = _container(repo);
+      await _until(c, (s) => s.phase == TryOnPhase.ready);
+
+      expect(_history.where((s) => s.phase == TryOnPhase.failed), isEmpty);
+      expect(repo.fitted.length, 4);
+    });
+
+    test('a first ask that fails is still a failure', () async {
+      final c = _container(repoWith(<Object>[StateError('x')]));
+      await _until(c, (s) => s.phase == TryOnPhase.failed);
+
+      expect(_state(c).failure, TryOnFailure.load);
+    });
+
+    test('a fit never stored times out', () async {
+      final c = _container(
+        repoWith(List<Object>.filled(40, const TryOnFit.processing())),
+      );
+      await _until(c, (s) => s.phase == TryOnPhase.failed);
+
+      expect(_state(c).failure, TryOnFailure.timeout);
+    });
+
+    test('coming to the 3D view while fitting asks again at once', () async {
+      const slow = TryOnPolling(
+        every: Duration(minutes: 5),
+        timeout: Duration(minutes: 30),
+        renderTimeout: Duration(milliseconds: 25),
+        renderDebounce: Duration(milliseconds: 20),
+      );
+      final repo = repoWith(<Object>[const TryOnFit.processing()]);
+      final c = ProviderContainer(
+        overrides: [
+          tryOnRepositoryProvider.overrideWithValue(repo),
+          bodyRepositoryProvider.overrideWithValue(const BodyRepositoryFake()),
+          tryOnPollingProvider.overrideWithValue(slow),
+        ],
+      );
+      addTearDown(c.dispose);
+      c.listen(tryOnViewModelProvider('p1'), (_, _) {});
+      await _until(c, (s) => s.phase == TryOnPhase.fitting);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(repo.fitted.length, 1);
+
+      _vm(c).selectTab(TryOnTab.threeD);
+      await _until(c, (s) => s.phase == TryOnPhase.ready);
+      expect(repo.fitted.length, 2);
+    });
+
+    test('a reload ends the old loop', () async {
+      final repo = repoWith(<Object>[
+        const TryOnFit.processing(),
+        const TryOnFit.processing(),
+      ]);
+      final c = _container(repo);
+      await _until(c, (s) => s.phase == TryOnPhase.fitting);
+      _vm(c).reload();
+      await _until(c, (s) => s.phase == TryOnPhase.ready);
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+
+      expect(_state(c).phase, TryOnPhase.ready);
+      expect(repo.fitted.length, lessThanOrEqualTo(4));
+    });
+  });
+
   test('reload starts over', () async {
     final repo = TryOnRepositoryFake()
       ..renders.addAll(<Object>[StateError('x')]);

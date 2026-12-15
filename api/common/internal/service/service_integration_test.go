@@ -197,7 +197,12 @@ func setup(t *testing.T) *env {
 
 	// The staging pool is one connection (pool_max_conns=1): a code path that holds a
 	// connection while it acquires another waits on itself, so the tests run on one too.
-	pool, err := pgxpool.New(ctx, appURL(dbName)+"&pool_max_conns=1")
+	// The pool is configured as the services open theirs (repository.PoolConfig).
+	poolCfg, err := repository.PoolConfig(appURL(dbName) + "&pool_max_conns=1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pool, err := pgxpool.NewWithConfig(ctx, poolCfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -457,6 +462,9 @@ func TestCaptureFlow(t *testing.T) {
 	s, _ = e.s.Session(ctx, kiki, started.ID)
 	if s.Status != "pending_save" || s.Method != "anny_fit_v1" || len(s.Measurements) != 2 || s.Measurements[0].ValueCM != 91.2 {
 		t.Fatalf("measured: %+v", s)
+	}
+	if c := s.Measurements[0].Confidence; c == nil || *c != 0.74 {
+		t.Fatalf("a pipeline row keeps the confidence the estimator gave it: %v", c)
 	}
 	// One silent push per result: the failed check, then the measurements.
 	if n := len(e.outbox(t, kafka.EventNotificationsCreated)); n != 2 {

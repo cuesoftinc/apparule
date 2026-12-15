@@ -741,7 +741,7 @@ Events: `auth_signin_completed`, `auth_signin_failed`, `consent_recorded{documen
 - [x] Handoff replay is rejected with `handoff_invalid` (test with a reused code: `TestAReusedHandoffIsRefusedWithHandoffInvalid`)
 - [x] Cookie requests from another origin are rejected (`TestCookieRequestAllowed`, `TestAuthenticateGuardsTheSessionCookie`: foreign origin, sibling subdomain, missing headers)
 - [ ] Sign-in works inside IG/webview browsers (full-page redirects only): a manual check, open until recorded (below)
-- [ ] Stub endpoints deleted; retired screens removed from the router
+- [x] Stub endpoints deleted; retired screens removed from the router (`TestTheRetiredAuthRoutesAreGone` in `api/common/internal/router/auth_routes_test.go`; the web has only `/signin` and `/auth/callback`, the phone router none of the retired screens)
 - [x] Exactly one ACCOUNT row under concurrent first-login race (`TestConcurrentFirstSignInsMakeOneAccount`, Google and Apple)
 - [x] An Apple token with a bad signature, wrong audience, expired or wrong nonce is rejected (`TestVerifyIDTokenRejects`, `TestAppleNativeRefusesAWrongAudience`, `TestAppleNativeRefusesAWrongNonce`, `TestAppleNativeRefusesAnExpiredToken`)
 - [x] An emailed code works once, expires after 10 minutes and is spent after too many wrong tries (`TestEmailCodeSignInAndReplay`, `TestEmailCodeExpires`, `TestEmailCodeIsSpentAfterItsAttemptCap` in `service/signin_integration_test.go`)

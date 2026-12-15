@@ -22,6 +22,31 @@ type InboxEntry struct {
 // answer. A direct conversation the caller blocked the other side of is gone
 // for the caller, and one with no message yet is not listed.
 func InboxEntries(ctx context.Context, tx pgx.Tx, me, folder string, cursor *time.Time, cursorID string, limit int) ([]InboxEntry, error) {
+	sql, args := inboxEntriesSQL(me, folder, cursor, cursorID, limit)
+	rows, err := tx.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, err
+	}
+	return scanInboxEntries(rows)
+}
+
+// QueueInboxEntries queues InboxEntries.
+func QueueInboxEntries(b *pgx.Batch, out *[]InboxEntry, me, folder string, cursor *time.Time, cursorID string, limit int) {
+	sql, args := inboxEntriesSQL(me, folder, cursor, cursorID, limit)
+	b.Queue(sql, args...).Query(func(rows pgx.Rows) (err error) {
+		*out, err = scanInboxEntries(rows)
+		return err
+	})
+}
+
+func scanInboxEntries(rows pgx.Rows) ([]InboxEntry, error) {
+	return collect(rows, func(r pgx.Row) (*InboxEntry, error) {
+		var e InboxEntry
+		return &e, r.Scan(&e.Kind, &e.ID, &e.At)
+	})
+}
+
+func inboxEntriesSQL(me, folder string, cursor *time.Time, cursorID string, limit int) (string, []any) {
 	state := "active"
 	if folder == "requests" {
 		state = "requested"
@@ -34,7 +59,7 @@ func InboxEntries(ctx context.Context, tx pgx.Tx, me, folder string, cursor *tim
 				coalesce((SELECT max(oe.created_at) FROM order_event oe WHERE oe.request_id = r.id), r.created_at))
 		FROM request r`
 	}
-	rows, err := tx.Query(ctx, `SELECT kind, id, at FROM (
+	return `SELECT kind, id, at FROM (
 		SELECT c.kind, c.id::text AS id, coalesce(c.last_message_at, c.created_at) AS at
 		FROM conversation_member m JOIN conversation c ON c.id = m.conversation_id
 		WHERE m.account_id = $1::uuid AND m.state = $2
@@ -42,16 +67,9 @@ func InboxEntries(ctx context.Context, tx pgx.Tx, me, folder string, cursor *tim
 			AND NOT (c.kind = 'direct' AND EXISTS (
 				SELECT 1 FROM conversation_member o JOIN block b ON b.blocker_id = $1::uuid AND b.blocked_id = o.account_id
 				WHERE o.conversation_id = c.id AND o.account_id <> $1::uuid))
-		`+orders+`
+		` + orders + `
 	) t WHERE ($3::timestamptz IS NULL OR (at, id) < ($3, $4))
-	ORDER BY at DESC, id DESC LIMIT $5`, me, state, cursor, cursorID, limit)
-	if err != nil {
-		return nil, err
-	}
-	return collect(rows, func(r pgx.Row) (*InboxEntry, error) {
-		var e InboxEntry
-		return &e, r.Scan(&e.Kind, &e.ID, &e.At)
-	})
+	ORDER BY at DESC, id DESC LIMIT $5`, []any{me, state, cursor, cursorID, limit}
 }
 
 // InboxConv is a conversation row of the Inbox with its last message and the
@@ -72,7 +90,14 @@ type InboxConv struct {
 }
 
 func InboxConversations(ctx context.Context, tx pgx.Tx, me string, ids []string) ([]InboxConv, error) {
-	rows, err := tx.Query(ctx, `SELECT c.id::text, c.kind, c.title, m.muted_until,
+	rows, err := tx.Query(ctx, inboxConversationsSQL, me, ids)
+	if err != nil {
+		return nil, err
+	}
+	return scanInboxConversations(rows)
+}
+
+const inboxConversationsSQL = `SELECT c.id::text, c.kind, c.title, m.muted_until,
 			lm.id::text, lm.kind, lm.body, lm.sender_id::text, lm.reaction, lm.created_at, coalesce(lm.deleted_at IS NOT NULL, false),
 			(SELECT count(*) FROM message x WHERE x.conversation_id = c.id AND x.deleted_at IS NULL AND x.kind <> 'system'
 				AND x.sender_id IS DISTINCT FROM $1::uuid AND x.created_at >= m.joined_at
@@ -80,10 +105,9 @@ func InboxConversations(ctx context.Context, tx pgx.Tx, me string, ids []string)
 					SELECT lr.created_at, lr.id FROM message lr WHERE lr.id = m.last_read_message_id)))
 		FROM conversation c JOIN conversation_member m ON m.conversation_id = c.id AND m.account_id = $1::uuid
 		LEFT JOIN message lm ON lm.id = c.last_message_id
-		WHERE c.id = ANY($2::uuid[])`, me, ids)
-	if err != nil {
-		return nil, err
-	}
+		WHERE c.id = ANY($2::uuid[])`
+
+func scanInboxConversations(rows pgx.Rows) ([]InboxConv, error) {
 	return collect(rows, func(r pgx.Row) (*InboxConv, error) {
 		var c InboxConv
 		return &c, r.Scan(&c.ID, &c.Kind, &c.Title, &c.MutedUntil, &c.LastID, &c.LastKind, &c.LastBody, &c.LastSender,
@@ -95,14 +119,20 @@ func InboxConversations(ctx context.Context, tx pgx.Tx, me string, ids []string)
 // are still in it, for a row's title and faces, and the ones who declined a
 // request the caller made: to its sender a decline reads as a request waiting.
 func OthersIn(ctx context.Context, tx pgx.Tx, me string, convs []string) (map[string][]Peer, error) {
-	rows, err := tx.Query(ctx, `SELECT m.conversation_id::text, `+peerCols+` FROM conversation_member m
-		JOIN account a ON a.id = m.account_id LEFT JOIN designer_profile d ON d.account_id = a.id
-		WHERE m.conversation_id = ANY($2::uuid[]) AND m.account_id <> $1::uuid
-			AND (m.state IN ('active', 'requested') OR (m.state = 'left' AND m.declined_at IS NOT NULL AND m.added_by = $1::uuid))
-		ORDER BY m.joined_at, a.username, a.id`, me, convs)
+	rows, err := tx.Query(ctx, othersInSQL, me, convs)
 	if err != nil {
 		return nil, err
 	}
+	return scanOthersIn(rows)
+}
+
+const othersInSQL = `SELECT m.conversation_id::text, ` + peerCols + ` FROM conversation_member m
+		JOIN account a ON a.id = m.account_id LEFT JOIN designer_profile d ON d.account_id = a.id
+		WHERE m.conversation_id = ANY($2::uuid[]) AND m.account_id <> $1::uuid
+			AND (m.state IN ('active', 'requested') OR (m.state = 'left' AND m.declined_at IS NOT NULL AND m.added_by = $1::uuid))
+		ORDER BY m.joined_at, a.username, a.id`
+
+func scanOthersIn(rows pgx.Rows) (map[string][]Peer, error) {
 	defer rows.Close()
 	out := map[string][]Peer{}
 	for rows.Next() {
@@ -136,7 +166,14 @@ type InboxOrder struct {
 }
 
 func InboxOrders(ctx context.Context, tx pgx.Tx, me string, ids []string) ([]InboxOrder, error) {
-	rows, err := tx.Query(ctx, `SELECT r.id::text, r.order_number, r.post_thumb_key, r.status, r.quote_cents, r.budget_cents, r.currency::text,
+	rows, err := tx.Query(ctx, inboxOrdersSQL, me, ids)
+	if err != nil {
+		return nil, err
+	}
+	return scanInboxOrders(rows)
+}
+
+const inboxOrdersSQL = `SELECT r.id::text, r.order_number, r.post_thumb_key, r.status, r.quote_cents, r.budget_cents, r.currency::text,
 			CASE WHEN r.customer_account_id = $1::uuid THEN r.designer_account_id ELSE r.customer_account_id END::text,
 			lm.body, CASE WHEN lm.author_is_staff THEN 'support' ELSE lm.author_account_id::text END, lm.created_at,
 			greatest(r.created_at, coalesce(lm.created_at, r.created_at),
@@ -145,10 +182,9 @@ func InboxOrders(ctx context.Context, tx pgx.Tx, me string, ids []string) ([]Inb
 				AND n.payload_ref = r.id::text AND n.kind IN ('quote', 'status_change'))
 		FROM request r LEFT JOIN LATERAL (SELECT tm.body, tm.author_account_id, tm.author_is_staff, tm.created_at FROM thread_message tm
 			WHERE tm.request_id = r.id ORDER BY tm.created_at DESC, tm.id DESC LIMIT 1) lm ON true
-		WHERE r.id = ANY($2::uuid[])`, me, ids)
-	if err != nil {
-		return nil, err
-	}
+		WHERE r.id = ANY($2::uuid[])`
+
+func scanInboxOrders(rows pgx.Rows) ([]InboxOrder, error) {
 	return collect(rows, func(r pgx.Row) (*InboxOrder, error) {
 		var o InboxOrder
 		return &o, r.Scan(&o.RequestID, &o.OrderNumber, &o.ThumbKey, &o.Status, &o.QuoteMinor, &o.BudgetMinor, &o.Currency,
@@ -219,4 +255,37 @@ func AttachmentsReservedSince(ctx context.Context, tx pgx.Tx, me string, window 
 	err := tx.QueryRow(ctx, `SELECT count(*) FROM conversation_attachment WHERE account_id = $1::uuid AND created_at > now() - make_interval(secs => $2)`,
 		me, window.Seconds()).Scan(&n)
 	return n, err
+}
+
+// QueueInboxRows queues the reads that fill a page of Inbox entries: the conversations and their other members, the
+// order threads and the other party of each, all keyed by the entries' ids (the order parties by the requests
+// themselves, where PeersByID waited for InboxOrders' answer).
+func QueueInboxRows(b *pgx.Batch, me string, convIDs, orderIDs []string,
+	convs *[]InboxConv, others *map[string][]Peer, orders *[]InboxOrder, peers *map[string]Peer) {
+	*others, *peers = map[string][]Peer{}, map[string]Peer{}
+	if len(convIDs) > 0 {
+		b.Queue(inboxConversationsSQL, me, convIDs).Query(func(rows pgx.Rows) (err error) {
+			*convs, err = scanInboxConversations(rows)
+			return err
+		})
+		b.Queue(othersInSQL, me, convIDs).Query(func(rows pgx.Rows) (err error) {
+			*others, err = scanOthersIn(rows)
+			return err
+		})
+	}
+	if len(orderIDs) > 0 {
+		b.Queue(inboxOrdersSQL, me, orderIDs).Query(func(rows pgx.Rows) (err error) {
+			*orders, err = scanInboxOrders(rows)
+			return err
+		})
+		b.Queue(`SELECT `+peerCols+` FROM account a LEFT JOIN designer_profile d ON d.account_id = a.id
+			WHERE a.id IN (SELECT CASE WHEN r.customer_account_id = $1::uuid THEN r.designer_account_id ELSE r.customer_account_id END
+				FROM request r WHERE r.id = ANY($2::uuid[]))`, me, orderIDs).Query(func(rows pgx.Rows) error {
+			list, err := collect(rows, scanPeer)
+			for _, p := range list {
+				(*peers)[p.ID] = p
+			}
+			return err
+		})
+	}
 }

@@ -124,9 +124,9 @@ post-tags-backfill: ## Count the posts with no audience tag on staging (dry run)
 GARMENT3D_ENV = $(if $(filter production,$(ENV)),prd,stg)
 GARMENT3D_PROJECT = $(if $(filter production,$(ENV)),apparule-website,sandbox-e306a)
 
-garment3d-backfill: ## Queue the 3D garment of every published photo post that has none, then publish the requests and wake the try on worker (scripts/wake-tryon.sh, common's service account by impersonation): staging by default, ENV=production CONFIRM=production for production, REQUEUE=queued also sends again the requests still open and REQUEUE=failed the failed ones too (needs doppler and gcloud; docs/deploy-runbook.md 10)
+garment3d-backfill: ## Queue the 3D garment of every published photo post that has none, then publish the requests and wake the try on worker (scripts/wake-tryon.sh, common's service account by impersonation): staging by default, ENV=production CONFIRM=production for production, REQUEUE=queued also sends again the requests still open, REQUEUE=failed the failed ones too and REQUEUE=ready every garment, ready ones included (a redrape after a garment pipeline fix) (needs doppler and gcloud; docs/deploy-runbook.md 10)
 	@test '$(ENV)' != production -o '$(CONFIRM)' = production || { echo "garment3d-backfill: ENV=production also needs CONFIRM=production" >&2; exit 2; }
-	@case '$(REQUEUE)' in ''|queued|failed) ;; *) echo "garment3d-backfill: REQUEUE is queued or failed" >&2; exit 2;; esac
+	@case '$(REQUEUE)' in ''|queued|failed|ready) ;; *) echo "garment3d-backfill: REQUEUE is queued, failed or ready" >&2; exit 2;; esac
 	cd api/common && doppler run --project apparule --config $(GARMENT3D_ENV) -- env $(if $(REQUEUE),GARMENT3D_BACKFILL_REQUEUE=$(REQUEUE)) go run -trimpath ./cmd/jobs garment3d_backfill
 	timeout 120 gcloud scheduler jobs run apparule-captures --project $(GARMENT3D_PROJECT) --location us-central1
 	sleep 30

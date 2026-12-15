@@ -36,9 +36,20 @@ func WithoutNotInterested(ctx context.Context, tx pgx.Tx, viewerID string, list 
 	if len(list) == 0 {
 		return list, nil
 	}
-	hidden, err := ids(ctx, tx, `SELECT post_id::text FROM post_not_interested WHERE account_id = $1 AND post_id::text = ANY($2)`, viewerID, list)
+	hidden, err := ids(ctx, tx, notInterestedInSQL, viewerID, list)
 	if err != nil || len(hidden) == 0 {
 		return list, err
+	}
+	return without(list, hidden), nil
+}
+
+// notInterestedInSQL is which of the posts in $2 viewer $1 said Not interested in.
+const notInterestedInSQL = `SELECT post_id::text FROM post_not_interested WHERE account_id = $1 AND post_id::text = ANY($2)`
+
+// without keeps list's ids not in hidden, in order.
+func without(list, hidden []string) []string {
+	if len(hidden) == 0 {
+		return list
 	}
 	gone := make(map[string]bool, len(hidden))
 	for _, id := range hidden {
@@ -50,5 +61,5 @@ func WithoutNotInterested(ctx context.Context, tx pgx.Tx, viewerID string, list 
 			out = append(out, id)
 		}
 	}
-	return out, nil
+	return out
 }
