@@ -16,6 +16,7 @@ import { isOpenSourceEdition } from "@/lib/edition";
 import { NAV_LINKS } from "./landing-content";
 import { Glyph } from "./landing-glyphs";
 import { CONTROL, STATE, ty } from "./landing-type";
+import { AccountButton, useAccountEntry } from "./account-entry";
 import { BAR_CTA, MENU_CONTROL, NavMenu, hiddenWhenWide } from "./NavMenu";
 import { OPEN_SOURCE_NAV_LINKS } from "./open-source-content";
 import { Container, LandingButton } from "./parts";
@@ -52,6 +53,9 @@ export function LandingNav({
   const [level, setLevel] = useState<0 | 1 | 2>(0);
   // under 834 the button goes into the Menu when its words and the logo leave no room for both
   const [ctaHidden, setCtaHidden] = useState(false);
+  // ... and Sign in goes into the Menu only when the logo and its own words leave no room
+  const [signHidden, setSignHidden] = useState(false);
+  const entry = useAccountEntry();
   const twin = useRef<HTMLUListElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const scrolled = solid || scrolledBy;
@@ -116,14 +120,25 @@ export function LandingNav({
         inner.clientWidth -
         parseFloat(style.paddingLeft) -
         parseFloat(style.paddingRight);
-      const label = (measure.lastElementChild as HTMLElement).offsetWidth;
+      const label = (
+        measure.children[measure.children.length - 2] as HTMLElement
+      ).offsetWidth;
+      const signLabel = (measure.lastElementChild as HTMLElement).offsetWidth;
       if (view < 834) {
         const logoWidth = (inner.firstElementChild as HTMLElement).offsetWidth;
-        setCtaHidden(logoWidth + label + 48 + 44 + 2 * 8 > room);
+        // Sign in keeps its place before Get the App does
+        const noSign = logoWidth + signLabel + 48 + 44 + 2 * 8 > room;
+        setSignHidden(noSign);
+        setCtaHidden(
+          noSign
+            ? logoWidth + label + 48 + 44 + 2 * 8 > room
+            : logoWidth + signLabel + label + 2 * 48 + 44 + 3 * 8 > room,
+        );
         return setLevel(0);
       }
       setCtaHidden(false);
-      const widths = [...measure.children].slice(0, -1).map((li, i) => ({
+      setSignHidden(false);
+      const widths = [...measure.children].slice(0, -2).map((li, i) => ({
         extra: links[i]?.extra ?? false,
         width: (li as HTMLElement).offsetWidth,
       }));
@@ -134,8 +149,11 @@ export function LandingNav({
       const cta =
         (inner.querySelector("a[href$='#get-the-app']") as HTMLElement | null)
           ?.offsetWidth ?? 0;
+      const sign =
+        (inner.querySelector("[data-account-entry]") as HTMLElement | null)
+          ?.offsetWidth ?? 0;
       const menu = 44 + 8;
-      const spare = room - logo - cta - 8 - 2 * 16;
+      const spare = room - logo - cta - sign - 2 * 8 - 2 * 16;
       const core = widths.filter((item) => !item.extra);
       const wantExtras = openSource && view >= 1280;
       const menuShown = openSource ? view < 1280 : view < 834;
@@ -220,6 +238,10 @@ export function LandingNav({
             ))}
           </ul>
           <div className="flex items-center gap-[8px]">
+            <AccountButton
+              size="nav"
+              className={clsx("whitespace-nowrap", signHidden && "hidden!")}
+            />
             <LandingButton
               href={`${homeHref}#get-the-app`}
               size="nav"
@@ -266,6 +288,11 @@ export function LandingNav({
           <li>
             <span className={clsx(ty("bodyStrong"), "block whitespace-nowrap")}>
               {N_("Get the App")}
+            </span>
+          </li>
+          <li>
+            <span className={clsx(ty("bodyStrong"), "block whitespace-nowrap")}>
+              {entry.label}
             </span>
           </li>
         </ul>

@@ -12,6 +12,7 @@ import {
 import clsx from "clsx";
 import { BrandWordmark } from "@/components/ui/BrandWordmark";
 import { CONTROL, STATE, ty } from "./landing-type";
+import { AccountButton } from "./account-entry";
 import { PublicTheme } from "./PublicTheme";
 import { Container, LandingButton } from "./parts";
 
@@ -343,6 +344,11 @@ export function NavMenu({
         </div>
         <Container className="mt-auto pb-[max(24px,env(safe-area-inset-bottom))]">
           <PublicTheme className="-ms-3 mt-6" />
+          <AccountButton
+            variant="secondary"
+            onClick={close}
+            className="mt-3 h-12! w-full"
+          />
           <LandingButton
             href={`${homeHref}#get-the-app`}
             onClick={close}
