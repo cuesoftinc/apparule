@@ -170,17 +170,28 @@ class RemoteBody:
 
 
 def fit_look(raw: object) -> dict | None:
-    """The hairstyle and hair colour of a fit request, or None when it names none; a malformed look is the caller's error."""
+    """The hairstyle, hair colour and skin tone of a fit request, or None when it names none; a malformed look is the caller's error.
+
+    The skin tone is optional: an older caller sends none."""
     if not raw:
         return None
     if not isinstance(raw, dict) or not all(isinstance(raw.get(k), str) and LOOK_NAME.match(raw[k]) for k in ("hair", "hair_colour")):
         raise ValueError("look needs a hair style and a hair colour")
-    return {"hair": raw["hair"], "hair_colour": raw["hair_colour"]}
+    tone = raw.get("skin_tone")
+    if tone is not None and not (isinstance(tone, str) and LOOK_NAME.match(tone)):
+        raise ValueError("look needs a skin tone name")
+    return {"hair": raw["hair"], "hair_colour": raw["hair_colour"], **({"skin_tone": tone} if tone else {})}
 
 
 def fit_hash(measures: dict, wearer: str, look: dict | None = None) -> str:
-    """Names a body: the four measures to a tenth of a centimetre, the wearer and the hair it wears, so a new hairstyle is a new fit."""
-    text = json.dumps([wearer, *(round(float(measures[k]), 1) for k in MEASURE_KEYS), *([look["hair"], look["hair_colour"]] if look else [])])
+    """Names a body: the four measures to a tenth of a centimetre, the wearer, its hair and skin tone, so a new hairstyle or tone is a new fit."""
+    text = json.dumps(
+        [
+            wearer,
+            *(round(float(measures[k]), 1) for k in MEASURE_KEYS),
+            *([look["hair"], look["hair_colour"], *([look["skin_tone"]] if look.get("skin_tone") else [])] if look else []),
+        ]
+    )
     return hashlib.sha256(text.encode()).hexdigest()[:16]
 
 
