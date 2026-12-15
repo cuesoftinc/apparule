@@ -3,6 +3,7 @@
 import type { CSSProperties } from "react";
 import {
   LANDING_PICTURES,
+  LANDING_AVIF,
   landingWidths,
   type LandingPicture,
 } from "./landing-pictures";
@@ -46,7 +47,12 @@ export function LandingImage({
   const style: CSSProperties | undefined = position
     ? { objectPosition: position }
     : undefined;
-  return (
+  const avifSrcSet = LANDING_AVIF.includes(picture)
+    ? landingWidths(picture)
+        .map((w) => `${landingAsset(`/landing/${picture}.w${w}.avif`)} ${w}w`)
+        .join(", ")
+    : null;
+  const img = (
     // eslint-disable-next-line @next/next/no-img-element -- static host, no optimizer: variants are generated ahead
     <img
       ref={ref}
@@ -63,5 +69,13 @@ export function LandingImage({
       className={className}
       style={style}
     />
+  );
+  return avifSrcSet && show ? (
+    <picture className="contents">
+      <source type="image/avif" srcSet={avifSrcSet} sizes={sizes} />
+      {img}
+    </picture>
+  ) : (
+    img
   );
 }
