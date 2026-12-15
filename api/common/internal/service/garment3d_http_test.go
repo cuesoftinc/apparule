@@ -318,24 +318,31 @@ func TestFitFollowsTheCallersMeasurementsAndCachesPerMeasurements(t *testing.T) 
 		t.Fatalf("a newer partial session hid the measured one: %d %s, %d calls", r.Status, r.Raw, len(fake.Calls()))
 	}
 	// The fit carries the look the Measure body wears, and a new hairstyle is a new fit.
-	if calls[0].Look == nil || calls[0].Look.Hair == "" || calls[0].Look.HairColour == "" {
-		t.Fatalf("the fit request names no hair: %+v", calls[0].Look)
+	if calls[0].Look == nil || calls[0].Look.Hair == "" || calls[0].Look.HairColour == "" || calls[0].Look.SkinTone == "" {
+		t.Fatalf("the fit request names no hair or skin tone: %+v", calls[0].Look)
 	}
 	if r := e.call(t, viewer, "PUT", "/api/v1/me/body/look", map[string]any{"hair": "afro", "hair_colour": "black"}); r.Status != 200 {
 		t.Fatalf("choose a hairstyle: %d %s", r.Status, r.Raw)
 	}
-	if r := fit(viewer); r.Status != 200 || len(fake.Calls()) != 2 || fake.Calls()[1].MeasuresHash == calls[0].MeasuresHash || fake.Calls()[1].Look == nil || *fake.Calls()[1].Look != (tryon.Look{Hair: "afro", HairColour: "black"}) {
+	if r := fit(viewer); r.Status != 200 || len(fake.Calls()) != 2 || fake.Calls()[1].MeasuresHash == calls[0].MeasuresHash || fake.Calls()[1].Look == nil || *fake.Calls()[1].Look != (tryon.Look{Hair: "afro", HairColour: "black", SkinTone: "medium"}) {
 		t.Fatalf("new hairstyle: %d, %d calls", r.Status, len(fake.Calls()))
+	}
+	// The shopper's skin tone reaches the fit, and a new tone is a new fit.
+	if r := e.call(t, viewer, "PUT", "/api/v1/me/body/look", map[string]any{"skin_tone": "ebony"}); r.Status != 200 {
+		t.Fatalf("choose a skin tone: %d %s", r.Status, r.Raw)
+	}
+	if r := fit(viewer); r.Status != 200 || len(fake.Calls()) != 3 || fake.Calls()[2].MeasuresHash == fake.Calls()[1].MeasuresHash || fake.Calls()[2].Look == nil || fake.Calls()[2].Look.SkinTone != "ebony" {
+		t.Fatalf("new skin tone: %d, %d calls", r.Status, len(fake.Calls()))
 	}
 	// New measurements are a new fit.
 	measure(95)
-	if r := fit(viewer); r.Status != 200 || len(fake.Calls()) != 3 || fake.Calls()[2].MeasuresHash == calls[0].MeasuresHash {
+	if r := fit(viewer); r.Status != 200 || len(fake.Calls()) != 4 || fake.Calls()[3].MeasuresHash == calls[0].MeasuresHash {
 		t.Fatalf("new measurements: %d, %d calls", r.Status, len(fake.Calls()))
 	}
 	// The worker still working answers 202 and caches nothing; a failing worker 503.
 	measure(99)
 	fake.Answer = func(tryon.FitRequest) (*tryon.FitResult, error) { return &tryon.FitResult{Status: "processing"}, nil }
-	if r := fit(viewer); r.Status != 202 || r.json(t)["status"] != "processing" || e.scalar(t, `SELECT count(*) FROM garment_fit WHERE account_id = $1`, viewer.AccountID) != 3 {
+	if r := fit(viewer); r.Status != 202 || r.json(t)["status"] != "processing" || e.scalar(t, `SELECT count(*) FROM garment_fit WHERE account_id = $1`, viewer.AccountID) != 4 {
 		t.Fatalf("processing: %d %s", r.Status, r.Raw)
 	}
 	fake.Answer = func(tryon.FitRequest) (*tryon.FitResult, error) { return nil, tryon.ErrUnavailable }

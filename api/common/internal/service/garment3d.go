@@ -266,7 +266,7 @@ func signedOrNil(sign func(string) string, key *string) *string {
 func tryOnUnavailable() *Error { return CapabilityUnavailable(capability.TryOn3D) }
 
 // measuresHash names a set of measurements, the garment, the wearer and the
-// hair the body wears: a changed body, garment, wearer or hairstyle is a new fit.
+// hair and skin tone the body wears: a changed body, garment, wearer, hairstyle or skin tone is a new fit.
 func measuresHash(measures map[string]float64, garmentKey, wearer string, look model.BodyLook) string {
 	names := make([]string, 0, len(measures))
 	for n := range measures {
@@ -277,7 +277,7 @@ func measuresHash(measures map[string]float64, garmentKey, wearer string, look m
 	for _, n := range names {
 		fmt.Fprintf(h, "%s=%.1f\n", n, measures[n])
 	}
-	fmt.Fprintf(h, "garment=%s\nwearer=%s\nhair=%s\nhair_colour=%s\n", garmentKey, wearer, look.Hair, look.HairColour)
+	fmt.Fprintf(h, "garment=%s\nwearer=%s\nhair=%s\nhair_colour=%s\nskin_tone=%s\n", garmentKey, wearer, look.Hair, look.HairColour, look.SkinTone)
 	return hex.EncodeToString(h.Sum(nil))
 }
 
@@ -358,7 +358,7 @@ func (s *Services) FitTryOn(ctx context.Context, p *Principal, postID string) (*
 	if cached != "" {
 		return s.fitReady(ctx, cached), nil
 	}
-	res, err := s.TryOnFitter.Fit(ctx, tryon.FitRequest{PostID: postID, GarmentGLBKey: *garment.GLBKey, Wearer: wearer, Measures: measures, Look: &tryon.Look{Hair: look.Hair, HairColour: look.HairColour}, MeasuresHash: hash})
+	res, err := s.TryOnFitter.Fit(ctx, tryon.FitRequest{PostID: postID, GarmentGLBKey: *garment.GLBKey, Wearer: wearer, Measures: measures, Look: &tryon.Look{Hair: look.Hair, HairColour: look.HairColour, SkinTone: look.SkinTone}, MeasuresHash: hash})
 	if err != nil {
 		slog.WarnContext(ctx, "try on fit failed", "step", "tryon", "post", postID, "error", err)
 		return nil, &Error{Status: http.StatusServiceUnavailable, Code: "tryon_unavailable", Message: "Try On is busy; try again in a moment"}
