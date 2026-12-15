@@ -11,6 +11,7 @@ import type {
   BlockedAccount,
   Comment,
   CommissionRequest,
+  PayCheckout,
   DeclineReason,
   DesignerProfile,
   DisputeReason,
@@ -55,6 +56,7 @@ import { CloudRequests } from "./cloud-requests";
 import { MockApiError } from "./http";
 import { inCategory, type PostCategory } from "./post-category";
 import { modelTagsFor } from "./model-tags";
+import { withOrderContract, withPaymentContract } from "./contract-defaults";
 import {
   addressError,
   defaultCustoms,
@@ -574,7 +576,7 @@ export class MockStore {
   posts: Post[] = deepClone(seedPosts);
   comments: Comment[] = deepClone(seedComments);
   sessions: MeasurementSession[] = deepClone(seedSessions);
-  orders: CommissionRequest[] = deepClone(seedOrders);
+  orders: CommissionRequest[] = deepClone(seedOrders).map(withOrderContract);
   messages: ThreadMessage[] = deepClone(seedThreadMessages);
   notifications: Notification[] = deepClone(seedNotifications);
   /** The tailor client book and its measurement shares (R21, R5). */
@@ -1594,6 +1596,11 @@ export class MockStore {
       })),
       like_count: 0,
       comment_count: 0,
+      // The API's create answer carries the counts, the Try On flag and the model tags from the start.
+      save_count: 0,
+      share_count: 0,
+      try_on_ready: false,
+      model_tags: [],
       liked: false,
       saved: false,
       created_at: new Date().toISOString(),
@@ -2374,7 +2381,9 @@ export class MockStore {
     const out = this.shippingView(order, username);
     const review = this.orderReviews.find((r) => r.order_id === order.id);
     out.reviewed = review !== undefined;
-    out.review = review ? this.reviewOut(review, username) : null;
+    // Like the API, the one-order read carries `review` only once one is left.
+    if (review) out.review = this.reviewOut(review, username);
+    else delete out.review;
     const shipped = order.events.find((e) => e.kind === "shipped");
     // The clock starts at the carrier's delivery when it reported one, else at shipping.
     const arrived = order.shipping?.events.find(
@@ -2723,6 +2732,7 @@ export class MockStore {
       payment: null,
       created_at: now,
     };
+    Object.assign(order, withOrderContract(order));
     this.orders.unshift(order);
     this.notify({
       account_id: order.designer.id,
@@ -2902,7 +2912,10 @@ export class MockStore {
     return deepClone(order);
   }
 
-  pay(orderId: string, customerUsername: string): CommissionRequest {
+  pay(
+    orderId: string,
+    customerUsername: string,
+  ): CommissionRequest & { checkout: PayCheckout } {
     const order = this.orderAsCustomer(orderId, customerUsername);
     if (order.quote_cents === null) {
       throw new MockApiError("invalid_transition", "Order has no quote", 409);
@@ -2931,7 +2944,7 @@ export class MockStore {
     }
     this.transition(order, "paid", "customer");
     // charge.success lands directly in held (Paystack capture model)
-    order.payment = {
+    order.payment = withPaymentContract({
       id: id("pay"),
       request_id: order.id,
       provider: "paystack",
@@ -2942,8 +2955,21 @@ export class MockStore {
       platform_fee_cents: Math.round(order.quote_cents * 0.1),
       shipping_cents: shippingCents,
       insurance_cents: insuranceCents,
+    });
+    // The API answers POST /pay with the checkout to open; the mock needs no redirect, so it holds at once and
+    // still answers the same fields (the stack's order stays quoted until the provider settles it).
+    const checkout: PayCheckout = {
+      provider: "paystack",
+      reference: `mock_${order.id}`,
+      amount_cents: order.payment.amount_cents,
+      currency: order.currency,
+      shipping_cents: shippingCents,
+      insurance_cents: insuranceCents,
+      email: `${customerUsername}@mock.apparule.test`,
+      public_key: "pk_test_mock",
+      url: `/orders/paid?ref=mock_${order.id}`,
     };
-    return this.shippingView(order, customerUsername);
+    return { ...this.shippingView(order, customerUsername), checkout };
   }
 
   shipFroms = new Map<string, ShippingAddress>();
