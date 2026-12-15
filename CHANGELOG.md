@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.15] - 2026-12-15
+
 ### Changed
 
 - A reserved App Review sign-up address (REVIEW_SIGNUP_EMAIL, REVIEW_SIGNUP_CODE) signs up with a fixed code; its account can never be a designer, take payouts, sell or pay.
