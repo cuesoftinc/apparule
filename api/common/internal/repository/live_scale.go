@@ -80,12 +80,13 @@ var ticketedReplayGate = ` AND ` + replayAccess("$1")
 
 // replayAccess is the one rule for who may read a replay, for the viewer given as the SQL of their
 // account id: a replay its host hid shows to the host alone, and a ticketed show's replay to
-// the host, the event's organisers and ticket holders. Posts of other kinds pass.
+// the host, the event's organisers and ticket holders; a ticketed stream with no event has no
+// holders, so its replay is the host's alone. Posts of other kinds pass.
 func replayAccess(viewer string) string {
 	v := viewer + `::uuid`
 	return `(p.kind <> 'replay' OR ((p.host_hidden_at IS NULL OR a.id IS NOT DISTINCT FROM ` + v + `) AND NOT EXISTS (
 		SELECT 1 FROM live_stream ls WHERE ls.replay_post_id = p.id AND ls.access = 'ticketed'
-			AND ls.event_id IS NOT NULL AND a.id IS DISTINCT FROM ` + v + `
+			AND a.id IS DISTINCT FROM ` + v + `
 			AND NOT EXISTS (SELECT 1 FROM ticket t WHERE t.event_id = ls.event_id AND t.buyer_id = ` + v + `)
 			AND NOT EXISTS (SELECT 1 FROM event e WHERE e.id = ls.event_id AND (e.created_by = ` + v + ` OR e.organiser_id = ` + v + ` OR
 				e.host_id IN (SELECT dp.id FROM designer_profile dp WHERE dp.account_id = ` + v + `))))))`

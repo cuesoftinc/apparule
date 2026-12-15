@@ -20,6 +20,8 @@ import type { ReelsTab } from "@/models/entities/reel";
 import { ReportDialog } from "@/components/dashboard/safety/ReportDialog";
 import { MenuItem } from "@/components/ui/Popover";
 import { Sheet } from "@/components/ui/Sheet";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { liveRepo } from "@/models/repositories/live-repo";
 import { hidePost, unhidePost } from "@/controllers/not-interested";
 import { ReelCommentsPanel } from "./ReelCommentsPanel";
 import { ReelNavigation } from "./ReelNavigation";
@@ -103,6 +105,7 @@ export function ReelsScreen({
   const [direction, setDirection] = useState<"next" | "prev" | null>(null);
   const [reportingReel, setReportingReel] = useState<string | null>(null);
   const [menuReel, setMenuReel] = useState<string | null>(null);
+  const [deletingReplay, setDeletingReplay] = useState<string | null>(null);
   const commentButtonFocus = useRef<HTMLElement | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   // The stage box: from 744 the comments sheet covers the reel it belongs
@@ -122,6 +125,9 @@ export function ReelsScreen({
     leadId: initialReelId,
   });
   const { current, index, go: step } = reels;
+  const ownReplay =
+    current?.kind === "replay" &&
+    current.designer.username === account?.username;
   const count = reels.reels.length;
   const dismissNotice = useCallback(() => setNotice(null), []);
 
@@ -279,7 +285,9 @@ export function ReelsScreen({
         onShare={() => void share(current.id)}
         onSave={() => reels.toggleSave(current.id)}
         onMore={
-          current.sponsored || current.designer.username === account?.username
+          current.sponsored ||
+          (current.designer.username === account?.username &&
+            current.kind !== "replay")
             ? undefined
             : () => setMenuReel(current.id)
         }
@@ -394,41 +402,110 @@ export function ReelsScreen({
         size="compact"
       >
         <div role="menu" aria-label={t("Reel Options")}>
-          <MenuItem
-            label={t("Not Interested")}
-            onSelect={() => {
-              const id = menuReel;
-              setMenuReel(null);
-              if (!id) return;
-              void hidePost(id).catch(() =>
-                setNotice({
-                  kind: "error",
-                  message: N_("Couldn't hide this post"),
-                }),
-              );
-              setNotice({
-                kind: "success",
-                message: N_("Post hidden. You'll see fewer like it."),
-                undo: () =>
-                  void unhidePost(id).catch(() =>
+          {ownReplay && current ? (
+            <>
+              <MenuItem
+                label={
+                  current.host_hidden ? t("Show Replay") : t("Hide Replay")
+                }
+                onSelect={() => {
+                  const id = current.id;
+                  const hidden = current.host_hidden !== true;
+                  setMenuReel(null);
+                  liveRepo.setReplayHidden(id, hidden).then(
+                    () => {
+                      reels.patch(id, (r) => ({ ...r, host_hidden: hidden }));
+                      setNotice({
+                        kind: "success",
+                        message: hidden
+                          ? N_("Replay hidden")
+                          : N_("Replay shown"),
+                      });
+                    },
+                    () =>
+                      setNotice({
+                        kind: "error",
+                        message: N_("Couldn't change the replay"),
+                      }),
+                  );
+                }}
+              />
+              <MenuItem
+                label={t("Delete Replay")}
+                destructive
+                onSelect={() => {
+                  setDeletingReplay(current.id);
+                  setMenuReel(null);
+                }}
+              />
+            </>
+          ) : (
+            <>
+              <MenuItem
+                label={t("Not Interested")}
+                onSelect={() => {
+                  const id = menuReel;
+                  setMenuReel(null);
+                  if (!id) return;
+                  void hidePost(id).catch(() =>
                     setNotice({
                       kind: "error",
-                      message: N_("Couldn't bring this post back"),
+                      message: N_("Couldn't hide this post"),
                     }),
-                  ),
-              });
-            }}
-          />
-          <MenuItem
-            label={t("Report Reel")}
-            destructive
-            onSelect={() => {
-              setReportingReel(menuReel);
-              setMenuReel(null);
-            }}
-          />
+                  );
+                  setNotice({
+                    kind: "success",
+                    message: N_("Post hidden. You'll see fewer like it."),
+                    undo: () =>
+                      void unhidePost(id).catch(() =>
+                        setNotice({
+                          kind: "error",
+                          message: N_("Couldn't bring this post back"),
+                        }),
+                      ),
+                  });
+                }}
+              />
+              <MenuItem
+                label={t("Report Reel")}
+                destructive
+                onSelect={() => {
+                  setReportingReel(menuReel);
+                  setMenuReel(null);
+                }}
+              />
+            </>
+          )}
         </div>
       </Sheet>
+
+      <ConfirmDialog
+        open={deletingReplay !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeletingReplay(null);
+        }}
+        title={t("Delete this replay?")}
+        body={t(
+          "Viewers can no longer watch it. Your recording stays, so you can post it again.",
+        )}
+        confirmLabel={t("Delete Replay")}
+        destructive
+        onConfirm={async () => {
+          const id = deletingReplay;
+          setDeletingReplay(null);
+          if (!id) return;
+          try {
+            await liveRepo.deleteReplay(id);
+            reels.drop(id);
+            setNotice({ kind: "success", message: N_("Replay deleted") });
+          } catch {
+            setNotice({
+              kind: "error",
+              message: N_("Couldn't delete the replay"),
+            });
+          }
+        }}
+      />
 
       {current && reportingReel === current.id ? (
         <ReportDialog

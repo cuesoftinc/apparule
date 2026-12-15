@@ -546,6 +546,12 @@ func TestATicketedShowsReplayIsForHoldersOnly(t *testing.T) {
 	if replayOf(holder) != post || replayOf(walker) != nil {
 		t.Fatalf("the event page names the replay: holder %v, walker %v", replayOf(holder), replayOf(walker))
 	}
+	// A ticketed show whose event is gone has no ticket holders: its replay is the host's alone.
+	e.exec(t, `UPDATE live_stream SET event_id = NULL WHERE id = $1`, id)
+	if listed(holder) != 0 || reel(holder) != 0 || byID(holder) != 404 || listed(host) != 1 || reel(host) != 1 {
+		t.Fatalf("a ticketed show with no event: holder list %d reel %d id %d, host list %d", listed(holder), reel(holder), byID(holder), listed(host))
+	}
+	e.exec(t, `UPDATE live_stream SET event_id = $2 WHERE id = $1`, id, event)
 	// The same show, once free, shows its replay to everyone.
 	e.exec(t, `UPDATE live_stream SET access = 'free' WHERE id = $1`, id)
 	if listed(walker) != 1 || reel(walker) != 1 || publicKind() != nil || replayOf(walker) != post {

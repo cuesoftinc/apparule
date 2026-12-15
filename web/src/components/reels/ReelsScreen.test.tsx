@@ -10,6 +10,13 @@ const like = vi.fn();
 const repost = vi.fn();
 const unrepost = vi.fn();
 const comments = vi.fn();
+const setReplayHidden = vi.fn();
+vi.mock("@/models/repositories/live-repo", () => ({
+  liveRepo: {
+    setReplayHidden: (...a: unknown[]) => setReplayHidden(...a),
+    deleteReplay: vi.fn().mockResolvedValue(undefined),
+  },
+}));
 const views = vi.fn();
 vi.mock("@/models/repositories/reels-repo", () => ({
   reelsRepo: {
@@ -406,5 +413,29 @@ describe("ReelsScreen actions", () => {
     render(<ReelsScreen />);
     await screen.findByRole("link", { name: /First Look/ });
     expect(screen.queryByRole("button", { name: "More" })).toBeNull();
+  });
+  it("your own replay offers Hide Replay and Delete Replay, not Report", async () => {
+    list.mockResolvedValue({
+      items: [
+        {
+          ...reel("r1", "Opening Night"),
+          kind: "replay",
+          designer: { ...fixtureReel.designer, username: "kiki.adeyemi" },
+        },
+      ],
+      next_cursor: null,
+    });
+    setReplayHidden.mockResolvedValue({ post_id: "r1", hidden: true });
+    render(<ReelsScreen />);
+    await screen.findByRole("link", { name: /Opening Night/ });
+    await userEvent.click(screen.getByRole("button", { name: "More" }));
+    expect(screen.queryByRole("menuitem", { name: "Report Reel" })).toBeNull();
+    expect(
+      screen.getByRole("menuitem", { name: "Delete Replay" }),
+    ).toBeVisible();
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Hide Replay" }),
+    );
+    expect(setReplayHidden).toHaveBeenCalledWith("r1", true);
   });
 });
