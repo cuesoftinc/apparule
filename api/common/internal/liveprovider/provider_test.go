@@ -82,12 +82,17 @@ type sent struct {
 type fakeOut struct {
 	mu   sync.Mutex
 	sent []sent
+	// onEmit sees each message as it is sent.
+	onEmit func(StateMessage)
 }
 
 func (f *fakeOut) Emit(_ context.Context, requestID string, msg StateMessage) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.sent = append(f.sent, sent{requestID, msg})
+	if f.onEmit != nil {
+		f.onEmit(msg)
+	}
 	return nil
 }
 func (f *fakeOut) states() []string {

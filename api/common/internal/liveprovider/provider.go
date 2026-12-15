@@ -51,6 +51,8 @@ type StateMessage struct {
 	Ingest           *Ingest `json:"ingest,omitempty"`
 	PlaybackManifest string  `json:"playback_manifest,omitempty"`
 	Reason           string  `json:"reason,omitempty"`
+	// FrameDecisionID is the api/moderation decision that cut the stream (on a cut for an unsafe frame).
+	FrameDecisionID string `json:"frame_decision_id,omitempty"`
 	// Recording and DurationS ride recording_ready; Recording and HighlightID ride clip_ready.
 	Recording    *ObjectRef `json:"recording,omitempty"`
 	DurationS    int        `json:"duration_s,omitempty"`

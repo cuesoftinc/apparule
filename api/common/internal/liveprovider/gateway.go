@@ -25,6 +25,12 @@ type GatewayConfig struct {
 	// RecordingsOnly is set where a webhook reports the encoder: the poller then
 	// only fetches recordings that were not ready at the end.
 	RecordingsOnly bool
+	// Sampler watches a live output for unsafe frames (flows/trust-safety.md §5); nil turns sampling off (local runs).
+	Sampler Sampler
+	// SamplePause is the wait before the next ask after a window or a failed ask; SampleSilence is how long asks may
+	// fail in a row before the stream is cut because nothing can see it.
+	SamplePause   time.Duration
+	SampleSilence time.Duration
 }
 
 // Gateway answers live.requested for a managed backend: it opens and closes
@@ -34,8 +40,14 @@ type Gateway struct {
 	be    Backend
 	blobs Blobs
 	out   Emitter
-	// mu guards the index of channels the poller watches.
-	mu sync.Mutex
+	// mu guards the index of channels the poller watches and the streams being sampled.
+	mu       sync.Mutex
+	sampling map[string]bool
+	wg       sync.WaitGroup
+	// sleep waits between asks of the sampler; tests replace it.
+	sleep func(time.Duration)
+	// runCtx lives as long as the process: a sampler outlives the request that started it.
+	runCtx context.Context
 }
 
 func NewGateway(cfg GatewayConfig, be Backend, blobs Blobs, out Emitter) *Gateway {
@@ -48,7 +60,13 @@ func NewGateway(cfg GatewayConfig, be Backend, blobs Blobs, out Emitter) *Gatewa
 	if cfg.Poll == 0 {
 		cfg.Poll = 2 * time.Second
 	}
-	return &Gateway{cfg: cfg, be: be, blobs: blobs, out: out}
+	if cfg.SamplePause == 0 {
+		cfg.SamplePause = 5 * time.Second
+	}
+	if cfg.SampleSilence == 0 {
+		cfg.SampleSilence = time.Minute
+	}
+	return &Gateway{cfg: cfg, be: be, blobs: blobs, out: out, sampling: map[string]bool{}, sleep: time.Sleep}
 }
 
 // gatewayChannel is kept in storage so a restart and a webhook find the channel again.
@@ -57,6 +75,8 @@ type gatewayChannel struct {
 	Channel   string    `json:"channel"`
 	Ended     bool      `json:"ended"`
 	StartedAt time.Time `json:"started_at,omitempty"`
+	// Manifest is where the output plays, what the frame sampler watches.
+	Manifest string `json:"manifest,omitempty"`
 	// Connected is the encoder state last reported; PendingRecording is set when
 	// the recording was not ready as the stream ended and is still waited for.
 	Connected        bool      `json:"connected,omitempty"`
@@ -174,7 +194,7 @@ func (g *Gateway) open(ctx context.Context, requestID string, req Request) error
 		return g.emit(ctx, requestID, StateMessage{StreamID: req.StreamID, State: "failed", Reason: "provider_error"})
 	}
 	sim := g.simulatesEncoder()
-	if err := g.save(ctx, &gatewayChannel{StreamID: req.StreamID, Channel: ch.ID, Connected: sim}); err != nil {
+	if err := g.save(ctx, &gatewayChannel{StreamID: req.StreamID, Channel: ch.ID, Connected: sim, Manifest: ch.Manifest}); err != nil {
 		return err
 	}
 	return g.channelReady(ctx, requestID, req.StreamID, ch)
@@ -192,7 +212,10 @@ func (g *Gateway) channelReady(ctx context.Context, requestID, id string, ch Cha
 		return err
 	}
 	if g.simulatesEncoder() {
-		return g.emit(ctx, "", StateMessage{StreamID: id, State: "ingest_connected"})
+		if err := g.emit(ctx, "", StateMessage{StreamID: id, State: "ingest_connected"}); err != nil {
+			return err
+		}
+		g.startSampling(id)
 	}
 	return nil
 }
@@ -206,8 +229,8 @@ func (g *Gateway) rotate(ctx context.Context, requestID, id string) error {
 	if err != nil {
 		return g.emit(ctx, requestID, StateMessage{StreamID: id, State: "failed", Reason: "provider_error"})
 	}
-	if ch.ID != c.Channel {
-		c.Channel = ch.ID
+	if ch.ID != c.Channel || ch.Manifest != c.Manifest {
+		c.Channel, c.Manifest = ch.ID, ch.Manifest
 		if err := g.save(ctx, c); err != nil {
 			return err
 		}
@@ -350,7 +373,20 @@ func (g *Gateway) encoder(ctx context.Context, channel, state string) error {
 	if err != nil {
 		return nil //nolint:nilerr // a channel this gateway never opened
 	}
-	return g.emit(ctx, "", StateMessage{StreamID: string(raw), State: state})
+	id := string(raw)
+	if c, err := g.load(ctx, id); err == nil && c != nil && !c.Ended && c.Connected != (state == "ingest_connected") {
+		c.Connected = state == "ingest_connected"
+		if err := g.save(ctx, c); err != nil {
+			return err
+		}
+	}
+	if err := g.emit(ctx, "", StateMessage{StreamID: id, State: state}); err != nil {
+		return err
+	}
+	if state == "ingest_connected" {
+		g.startSampling(id)
+	}
+	return nil
 }
 
 // recordingGiveUp is how long after an end a pending recording is still asked for.
@@ -386,6 +422,9 @@ func (g *Gateway) Poll(ctx context.Context) error {
 					continue
 				}
 				errs = append(errs, g.emit(ctx, "", StateMessage{StreamID: id, State: state}))
+				if on {
+					g.startSampling(id)
+				}
 			}
 			continue
 		}
@@ -418,6 +457,9 @@ func (g *Gateway) Poll(ctx context.Context) error {
 
 // Run polls every interval until ctx ends.
 func (g *Gateway) Run(ctx context.Context, every time.Duration, onError func(error)) {
+	g.mu.Lock()
+	g.runCtx = ctx
+	g.mu.Unlock()
 	t := time.NewTicker(every)
 	defer t.Stop()
 	for {

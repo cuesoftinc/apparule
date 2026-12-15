@@ -79,6 +79,8 @@ class Settings(BaseSettings):
     live_frame_seconds: float = Field(10.0, gt=0)
     live_gate_silence_seconds: float = Field(60.0, gt=0)
     moderation_url: str = ""
+    # One request from the live provider watches a stream this long; it asks again when the window ends (Cloud Run's request limit is longer).
+    live_sample_window_seconds: float = Field(240.0, gt=0, le=3000)
 
     contract_dir: str = "contract"
 

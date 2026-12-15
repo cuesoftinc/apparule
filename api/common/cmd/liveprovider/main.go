@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -91,7 +92,16 @@ func run() error {
 			Stream:       os.Getenv("CLOUDFLARE_WEBHOOK_SECRET"),
 			Notification: os.Getenv("CLOUDFLARE_NOTIFICATION_SECRET"),
 		}
-		gw := liveprovider.NewGateway(liveprovider.GatewayConfig{RecordingsOnly: secrets.Any()}, be, store, liveprovider.KafkaEmitter{Producer: producer})
+		gcfg := liveprovider.GatewayConfig{RecordingsOnly: secrets.Any()}
+		// api/media judges a frame of every live output (flows/trust-safety.md §5); unset (local runs) nothing is sampled.
+		if mediaURL := strings.TrimRight(os.Getenv("MEDIA_URL"), "/"); mediaURL != "" {
+			sm := liveprovider.MediaSampler{URL: mediaURL}
+			if os.Getenv("K_SERVICE") != "" {
+				sm.Token = liveprovider.MetadataToken
+			}
+			gcfg.Sampler = sm
+		}
+		gw := liveprovider.NewGateway(gcfg, be, store, liveprovider.KafkaEmitter{Producer: producer})
 		handle = func(ctx context.Context, data json.RawMessage) error {
 			return gw.OnRequest(ctx, kafka.RequestID(ctx), data)
 		}

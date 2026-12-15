@@ -25,6 +25,10 @@ class World:
         self.events: list[str] = []
         self.published: list[dict] = []
         self.scored: list[bytes] = []
+        self.stamps = iter(range(1, 1000))
+
+    def stamp(self) -> int:
+        return next(self.stamps)
 
     async def grab(self):
         self.events.append("grab")
@@ -60,6 +64,7 @@ class World:
             prefix=PREFIX,
             clock=lambda: self.now,
             sleep=self.sleep,
+            stamp=self.stamp,
             **over,
         )
 
@@ -219,3 +224,16 @@ async def test_the_grabber_returns_a_jpeg_from_a_playable_output_and_none_from_a
     frame = await FrameGrabber(str(source)).grab()
     assert frame is not None and frame[:2] == b"\xff\xd8"
     assert await FrameGrabber(str(tmp_path / "missing.m3u8")).grab() is None
+
+
+async def test_a_window_ends_the_run_without_a_cut_and_the_next_window_keeps_the_order_of_frames(store):
+    first = World(store, [b"a1", b"a2", b"a3"], [allowed(1), allowed(2), allowed(3)])
+    assert await first.sampler(window_seconds=25).run() is None  # frames at 0, 10 and 20 s
+    assert first.events.count("stop") == 0 and first.published == []
+    # The next window starts later, so its frames sort after the first window's, never over them.
+    second = World(store, [b"b1", b"b2"], [allowed(4), allowed(5)])
+    second.stamps = iter(range(100, 1000))
+    await second.sampler(window_seconds=15).run()
+    kept = sorted(store.objects)
+    assert kept[-1].endswith("0000000000101.jpg") and store.objects[kept[-1]] == b"b2"
+    assert [store.objects[k] for k in kept[-2:]] == [b"b1", b"b2"] and all(store.objects[k].startswith(b"a") for k in kept[:-2])
