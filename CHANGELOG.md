@@ -7,8 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.20] - 2026-12-16
+
 ### Fixed
 
+- Order payments in any currency now settle: a dollar order paid with Stripe used to take the customer's money and never settle; every currency an order can carry now settles, escrows and refunds in the currency charged, and a naira Paystack payout for an order in another currency stops for a person to review instead of paying cents as kobo.
+- Money requests are stricter and no longer leave an order stuck: a quote that names a different currency than the order is refused, requests with fields they never read are refused, a checkout that could not be created frees the order at once (instead of holding it for 30 minutes), and walking away from a hosted Stripe payment page frees the order too.
+- When Paystack's account refuses a currency, checkout for orders, ads and tickets moves to Stripe instead of failing.
+- Paying a Paystack fee-inclusive amount now settles: a payment that includes the fees the customer chose to bear is accepted for orders, tickets and ads, and a customer returning from a hosted checkout lands on a page that says paid or cancelled.
+- A designer's own replay now offers Hide Replay and Show Replay in the post menu where it opens, as well as Delete.
+- Try On's 3D garment keeps its own colour: an unprinted item takes the colour of its photo or listing (dark grey wool no longer comes out pink-tan), and a print is shown from clean cloth without skin or backdrop.
 - A skirt in Try On 3D no longer stands 4 cm off the floor along one side seam: the skirt is laid out 0.4 cm off the body's middle, which closed that seam short, so it is now centred on the body before it is draped; a test fails without it.
 - apparule.com and its public pages now show a Sign in button in the header (and in the phone Menu above Get the App) and a Sign in link in the footer, or Open Apparule for a visitor who is already signed in; a test fails the build if the shared header loses it.
 - Signing in on a second web address no longer ends on "Sign-in was interrupted": sign-in now starts on the address that receives Google's and Apple's reply.
@@ -22,10 +30,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Replays: a host can hide a replay (and show it again) or delete it from the replay summary on the web and the app; a hidden replay disappears from comments, likes and reports for everyone else, one rule now decides who can open a replay, and the event page links to its replay.
+- Try On's 3D body now wears the Measure base tee and shorts where the garment leaves it bare, drawn under the garment, and the garment's colour, print and fabric come from the seller's photo and listing; As Pictured is the first, default fabric.
+- Try On's 3D garments now show real collars (shirt, coach, bomber and band collars, hoods and turtlenecks), and a front that opens, and paint the placket, buttons, zip, hem band and pockets on plain garments; colour chips still recolour them, and a printed garment keeps its print with no marks. Drawstrings, embroidery and hood cords are not drawn.
 - A designer can now ask a shop customer who has no Apparule account for consent by link, from the client's page on the app and the web. The customer opens the emailed or texted link without signing in, sees who asks, what for and which measurements, and agrees or declines (a parent or guardian answers for a customer aged 13 to 17, and nobody under 13 can agree); they can withdraw from the same link at any time, which deletes what the designer holds for them. The answer is recorded with its time and the version of the text, the designer sees its status, and once a customer has been asked they are measured and sent their copy only after they agree. An agreement counts only for the contact it was given to; if the designer changes the contact, a new link must be agreed. A withdrawal from an old link whose agreement was replaced by another contact's erases only what the old agreement covered and suspends the new one for staff review (staff uphold or void it through two new moderation routes).
 
 ### Changed
 
+- Order payments, profiles and the signed-in session check are quicker: they make far fewer database trips (creating a request 29 down to 12, paying 17 down to 8, a signed-in profile 8 down to 5), and a test fails the build if one goes over its budget.
+- Settling a payment is quicker when many happen at once: simultaneous settles now share one pass over the message queue instead of waiting in turn.
+- Uploads start sooner: a new instance shares one Kafka connection, retries after 2 seconds and is no longer sent traffic before it is ready.
+- Feed, Explore, profiles, looks and post pages are quicker: they are kept for a short time (30 to 60 seconds) and other people's new likes, comments and posts can take that long to appear; deleted, blocked, hidden, private and withdrawn content disappears on the next read, and ticket purchases and payment webhooks drop the saved copies at once.
+- The signed-in session check is remembered for 10 seconds, so signed-in requests are quicker; signing out, signing out everywhere, suspension, role changes and deletion still take effect at once.
+- On staging only, with a Paystack test key, the store-review accounts may hold test payout details and pay, so the commission journey can be proven; production and live keys stay closed.
 - The home page Lighthouse gate rises to performance 87 (median of five), the page's agreed target by owner decision, and largest contentful paint 3.9 s, after two consecutive runner medians of 0.89 and 0.90.
 - The home page now carries only the English catalog entries it can ask for (332 of 5,675, read from its code at build time); the rest loads once the page has settled, and at once on any other page. A test renders the home page with the small part alone, and the lint fails when the part is stale or a home-page component gains a lookup the list does not name.
 - The home page's hero feed picture is also served as AVIF (36 KB against 53 KB at 640 px), so the first screen paints sooner on a phone (issue #458).
