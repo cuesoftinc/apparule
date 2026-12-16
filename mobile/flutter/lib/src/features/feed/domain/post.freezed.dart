@@ -578,7 +578,7 @@ mixin _$Post {
 /// posts and snapshot-less publishes carry `null`.
  String? get snapshotSessionId;/// The post's 3D garment is ready, so Try On is offered on it (the API's
 /// `try_on_ready`).
- bool get tryOnReady;/// The garment length in cm the seller gave (the API's `garment_length_cm`).
+ bool get tryOnReady;/// The garment length in cm the seller gave (`garment_length_cm`).
  double? get garmentLengthCm;/// The 3D garment's reader saw the photo cut off the hem and no length is
 /// given: the author is asked for it (`garment_length_wanted`).
  bool get garmentLengthWanted;/// The models tagged in this look.
@@ -851,7 +851,7 @@ class _Post implements Post {
 /// The post's 3D garment is ready, so Try On is offered on it (the API's
 /// `try_on_ready`).
 @override@JsonKey() final  bool tryOnReady;
-/// The garment length in cm the seller gave (the API's `garment_length_cm`).
+/// The garment length in cm the seller gave (`garment_length_cm`).
 @override final  double? garmentLengthCm;
 /// The 3D garment's reader saw the photo cut off the hem and no length is
 /// given: the author is asked for it (`garment_length_wanted`).
