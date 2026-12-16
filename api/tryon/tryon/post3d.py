@@ -20,6 +20,7 @@ from pygltflib import Material, PbrMetallicRoughness, TextureInfo
 from scipy.optimize import minimize
 from scipy.spatial import cKDTree
 
+from . import details as details_mod
 from .export import FLOAT, _Builder  # noqa: F401
 
 GARMENT_MATERIAL = "garment"  # the apps retint this material by name
@@ -294,13 +295,18 @@ def planar_uv(gv: np.ndarray, normals: np.ndarray, tile_m: float) -> np.ndarray:
     return np.stack([across / tile_m, -gv[:, 1] / tile_m], axis=1).astype(np.float32)
 
 
-def garment_nodes(garment_v: np.ndarray, garment_f: np.ndarray, floor: float, base_colour: str, meta: dict, material: dict | None = None) -> Callable:
+def garment_nodes(
+    garment_v: np.ndarray, garment_f: np.ndarray, floor: float, base_colour: str, meta: dict, material: dict | None = None, details: list[str] | None = None
+) -> Callable:
     """The `extra` of body3d's build_glb that adds the garment (a mesh and a material both named "garment", the name the apps retint) to the body's scene.
 
     `floor` is the GarmentCode-frame height (cm) of the body's floor. The material is the one `write_glb` writes; the apps retint it by name.
     `material` (tryon.fabric.derive_material) is the item as pictured: its colour or printed swatch and its fabric's roughness, sheen and weave strength, so the
-    glb itself carries the real item and the viewers' "As Pictured" leaves the material alone."""
+    glb itself carries the real item and the viewers' "As Pictured" leaves the material alone.
+    `details` (the reading's, what the pattern cannot draw: a placket, buttons, a zip, a hem band, pockets) are painted on a plain garment's cloth as a texture
+    that multiplies its colour (tryon.details); a printed one keeps its print and shows no such marks."""
     mat = material or {}
+    marks = [] if mat.get("swatch") else details_mod.painted(details)
 
     def add(gltf) -> list[int]:
         colour = mat.get("colour") or base_colour
@@ -314,10 +320,16 @@ def garment_nodes(garment_v: np.ndarray, garment_f: np.ndarray, floor: float, ba
             pbr["baseColorTexture"] = {"index": gltf.add_texture(gltf.add_image(base64.b64decode(mat["swatch"]), "image/jpeg", "garment_print"))}
             pbr["baseColorFactor"] = [1.0, 1.0, 1.0, 1.0]  # white: the apps' retint multiplies the print
             attributes["TEXCOORD_0"] = planar_uv(gv, normals, float(mat.get("tile_cm", 36.0)) / 100.0)
+        faces = garment_f
+        if marks:
+            gv, faces, normals, half = details_mod.split_halves(gv, garment_f, normals)
+            png, lay = details_mod.atlas(gv, marks)
+            pbr["baseColorTexture"] = {"index": gltf.add_texture(gltf.add_image(png, "image/png", "garment_details"))}
+            attributes = {"POSITION": gv.astype(np.float32), "NORMAL": normals.astype(np.float32), "TEXCOORD_0": details_mod.uv_for(gv, half, lay)}
         if mat.get("sheen", 0) > 0:
             spec["extensions"] = {"KHR_materials_sheen": {"sheenColorFactor": [float(mat["sheen"])] * 3, "sheenRoughnessFactor": float(mat.get("sheen_roughness", 0.5))}}
-        mesh = gltf.add_mesh(GARMENT_MATERIAL, [{"attributes": attributes, "indices": garment_f.astype(np.uint32), "material": gltf.add_material(spec)}])
-        gltf.asset_extras["meta"] = json.dumps({**meta, **({"fabric": mat["fabric"], "printed": mat["printed"]} if mat else {})})
+        mesh = gltf.add_mesh(GARMENT_MATERIAL, [{"attributes": attributes, "indices": faces.astype(np.uint32), "material": gltf.add_material(spec)}])
+        gltf.asset_extras["meta"] = json.dumps({**meta, **({"fabric": mat["fabric"], "printed": mat["printed"]} if mat else {}), **({"details": marks} if marks else {})})
         return [gltf.add_node(GARMENT_MATERIAL, mesh=mesh)]
 
     return add

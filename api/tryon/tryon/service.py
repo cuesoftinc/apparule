@@ -77,7 +77,7 @@ def fit(store: Path | FitStore, req: dict, body_for: BodyFor = default_fitted_bo
                 out,
                 params,
                 v,
-                post3d.garment_nodes(cloth_v, cloth_f, float(v[:, 1].min()), colour, {"refit": True}, meta.get("material")),
+                post3d.garment_nodes(cloth_v, cloth_f, float(v[:, 1].min()), colour, {"refit": True}, meta.get("material"), meta.get("details")),
                 base=modesty.base_pieces(cloth_v, v),
             )
         return {"status": "ready", "glb_key": store.put_fit(post, h, key, out)}
