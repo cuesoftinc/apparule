@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/logging"
 	"github.com/cuesoftinc/apparule/api/common/internal/sms"
 )
 
@@ -173,6 +174,13 @@ type Auth struct {
 	// hold payout details, sell or pay. Both set, or both empty (off).
 	ReviewSignUpEmail string
 	ReviewSignUpCode  string
+	// TestDesignerEmail and TestDesignerCode are the one address a test designer signs in with, and the fixed code it
+	// takes in place of an emailed one (TEST_DESIGNER_SIGNIN_EMAIL, TEST_DESIGNER_SIGNIN_CODE; flows/auth.md "Test
+	// designer sign-in"). Both are empty in production, where the feature is refused whatever they hold.
+	TestDesignerEmail string
+	TestDesignerCode  string
+	// Production is true when the service runs as production (logging.Env); the test designer is never on there.
+	Production bool
 }
 
 // MinClientAddressSecret is the shortest CLIENT_ADDRESS_SECRET accepted on Cloud Run.
@@ -634,6 +642,9 @@ func Load() (*Config, error) {
 		ReviewSignInCode:          strings.TrimSpace(os.Getenv("REVIEW_SIGNIN_CODE")),
 		ReviewSignUpEmail:         strings.ToLower(strings.TrimSpace(os.Getenv("REVIEW_SIGNUP_EMAIL"))),
 		ReviewSignUpCode:          strings.TrimSpace(os.Getenv("REVIEW_SIGNUP_CODE")),
+		TestDesignerEmail:         strings.ToLower(strings.TrimSpace(os.Getenv("TEST_DESIGNER_SIGNIN_EMAIL"))),
+		TestDesignerCode:          strings.TrimSpace(os.Getenv("TEST_DESIGNER_SIGNIN_CODE")),
+		Production:                logging.Env() == "production",
 	}
 	cfg.HumanProof = loadHumanProof(cfg.WebURL)
 	cfg.HumanProof.settle(cfg.OnCloudRun)
@@ -757,6 +768,7 @@ func (c *Config) RequireAuth() error {
 	missing = append(missing, c.HumanProof.validate(c.OnCloudRun, c.Redis.Host != "")...)
 	missing = append(missing, c.Auth.validateReviewSignIn()...)
 	missing = append(missing, c.Auth.validateReviewSignUp()...)
+	missing = append(missing, c.Auth.validateTestDesigner()...)
 	if len(missing) > 0 {
 		return fmt.Errorf("missing or invalid configuration: %s", strings.Join(missing, ", "))
 	}

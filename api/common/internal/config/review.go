@@ -123,3 +123,35 @@ func weakReviewCode(code string) bool {
 	}
 	return same || up || down
 }
+
+// TestDesignerEnabled reports whether the test designer sign-in is on: both settings present and the service not
+// production. Production refuses a fixed code for this account whatever the settings hold.
+func (a Auth) TestDesignerEnabled() bool {
+	return !a.Production && a.TestDesignerEmail != "" && a.TestDesignerCode != ""
+}
+
+// IsTestDesignerEmail reports whether a normalized address is the test designer address, compared in constant time;
+// false when the feature is off.
+func (a Auth) IsTestDesignerEmail(email string) bool {
+	return a.TestDesignerEnabled() && subtle.ConstantTimeCompare([]byte(email), []byte(a.TestDesignerEmail)) == 1
+}
+
+// TestDesignerCodeMatches compares a submitted code with the fixed test designer code in constant time; false when
+// the feature is off.
+func (a Auth) TestDesignerCodeMatches(code string) bool {
+	return a.TestDesignerEnabled() && subtle.ConstantTimeCompare([]byte(code), []byte(a.TestDesignerCode)) == 1
+}
+
+// validateTestDesigner holds the test designer to the review rules, and to an address of its own: neither the
+// review sign-in's nor the review sign-up's. In production a set value is a start-up refusal, not a quiet no-op:
+// production holds both names empty.
+func (a Auth) validateTestDesigner() []string {
+	if a.Production && (a.TestDesignerEmail != "" || a.TestDesignerCode != "") {
+		return []string{"TEST_DESIGNER_SIGNIN_EMAIL and TEST_DESIGNER_SIGNIN_CODE (empty in production: a fixed code never signs in there)"}
+	}
+	out := validateFixedCode("TEST_DESIGNER_SIGNIN", "test designer sign-in", a.TestDesignerEmail, a.TestDesignerCode)
+	if a.TestDesignerEmail != "" && (a.TestDesignerEmail == a.ReviewSignInEmail || a.TestDesignerEmail == a.ReviewSignUpEmail) {
+		out = append(out, "TEST_DESIGNER_SIGNIN_EMAIL (not the review sign-in or sign-up address: the test designer is not part of App Review)")
+	}
+	return out
+}

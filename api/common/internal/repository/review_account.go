@@ -94,3 +94,32 @@ func ReviewSignUpAccountAt(ctx context.Context, tx pgx.Tx, email string) (accoun
 	}
 	return accountID, "", nil
 }
+
+// Why the fixed test designer code may not open the account at the test designer address.
+const (
+	TestDesignerRefusedStaff  = "staff"  // staff never sign in with a fixed code
+	TestDesignerRefusedReview = "review" // the store review account has its own address and code
+	TestDesignerRefusedLinked = "linked" // linked to Google or Apple: that sign-in is its own
+)
+
+// TestDesignerAccountAt reads the account at the normalized test designer address, if any, and says whether the
+// fixed code may open it: any account but staff, the review account or a linked one (or none yet, which the
+// sign-in then creates). Unlike the review sign-up account it may become a designer and hold payout details.
+func TestDesignerAccountAt(ctx context.Context, tx pgx.Tx, email string) (accountID, reason string, err error) {
+	var staff, review, linked bool
+	err = tx.QueryRow(ctx, `SELECT id::text, is_staff, review_account, (google_sub IS NOT NULL OR apple_sub IS NOT NULL)
+		FROM account WHERE lower(email) = lower($1)`, email).Scan(&accountID, &staff, &review, &linked)
+	switch err = translate(err); {
+	case errors.Is(err, ErrNotFound):
+		return "", "", nil
+	case err != nil:
+		return "", "", err
+	case staff:
+		return accountID, TestDesignerRefusedStaff, nil
+	case review:
+		return accountID, TestDesignerRefusedReview, nil
+	case linked:
+		return accountID, TestDesignerRefusedLinked, nil
+	}
+	return accountID, "", nil
+}

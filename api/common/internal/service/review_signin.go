@@ -48,6 +48,17 @@ const (
 	EventReviewSignUpRefused   = "auth.review_signup.refused"
 )
 
+// The test designer sign-in: one more address, TEST_DESIGNER_SIGNIN_EMAIL, takes the fixed code
+// TEST_DESIGNER_SIGNIN_CODE the same way, so the staging escrow release leg can run with a real designer
+// (the store review account is refused payouts by the database). It opens an ordinary account, creating it on first
+// use, and is never on in production (config.Auth.TestDesignerEnabled). Its uses are audit lines of their own.
+const (
+	EventTestDesignerRequested = "auth.test_designer.requested"
+	EventTestDesignerSignedIn  = "auth.test_designer.signed_in"
+	EventTestDesignerFailed    = "auth.test_designer.failed"
+	EventTestDesignerRefused   = "auth.test_designer.refused"
+)
+
 // Why a code request or a guess at the review address went no further.
 const (
 	ReviewRefusalResendGap        = "resend_gap"
