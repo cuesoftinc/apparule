@@ -36,7 +36,7 @@ abstract class PortraitRepository {
 
   /// Whether the server holds the portrait asked for as failed: a read,
   /// never a new ask (asking again after a failure queues a new render).
-  Future<bool> failed();
+  Future<TryOnRender?> failure();
 
   /// Removes the person's portraits.
   Future<void> deletePortrait();
@@ -105,9 +105,10 @@ class PortraitRepositoryApi implements PortraitRepository {
   }
 
   @override
-  Future<bool> failed() => mapApiErrors(() async {
+  Future<TryOnRender?> failure() => mapApiErrors(() async {
     final response = await _dio.get<Object>(portraitPath);
-    return tryOnRenderFromJson(response.data)?.failed ?? false;
+    final render = tryOnRenderFromJson(response.data);
+    return render != null && render.failed ? render : null;
   });
 
   @override

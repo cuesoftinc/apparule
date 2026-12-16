@@ -220,6 +220,11 @@ class TryOnPhotoStage extends StatelessWidget {
           onTryAgain: onTryAgain,
           platform: platform,
         ),
+        TryOnPhotoPhase.unavailable => _Message(
+          line: l10n.tryOnPhotoUnavailableLine,
+          onTryAgain: onTryAgain,
+          platform: platform,
+        ),
         TryOnPhotoPhase.needsLook => _Message(
           line: l10n.tryOnNeedsLookLine,
           title: l10n.tryOnNeedsLookTitle,

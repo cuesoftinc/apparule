@@ -88,16 +88,21 @@ class PortraitRepositoryFake implements PortraitRepository {
     return bodyChoice == null ? sample : sampleFor(await bodyChoice!());
   }
 
-  /// Whether [failed] reads the portrait as failed on the server.
+  /// Whether [failure] reads the portrait as failed on the server.
   bool serverFailed = false;
 
-  /// How many times [failed] was read.
+  /// Whether that failure is the picture provider being out of credits.
+  bool serverUnavailable = false;
+
+  /// How many times [failure] was read.
   int failedReads = 0;
 
   @override
-  Future<bool> failed() async {
+  Future<TryOnRender?> failure() async {
     failedReads++;
-    return serverFailed;
+    return serverFailed
+        ? TryOnRender.failed(providerUnavailable: serverUnavailable)
+        : null;
   }
 
   @override

@@ -2361,6 +2361,7 @@
   "tryOnNeedsLookCta": "اختيار لون البشرة",
   "tryOnNeedsPersonLine": "أضف صورتك أو قياساتك لترى هذه الإطلالة عليك.",
   "tryOnPhotoRateLimitedLine": "حاول مرة أخرى بعد دقائق",
+  "tryOnPhotoUnavailableLine": "التجربة بالصور غير متاحة حاليًا. حاول مرة أخرى لاحقًا.",
   "tryOnConsentTitle": "استخدام صورتك",
   "tryOnConsentBody": "تُرسل صورتك إلى مزوّد التجربة لدينا لإنشاء هذه الصورة. وحدك تراها ويمكنك حذفها في أي وقت.",
   "tryOnConsentAllow": "السماح",

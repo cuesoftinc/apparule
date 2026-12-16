@@ -79,15 +79,25 @@ void main() {
     await expectLater(PortraitRepositoryApi(dio).render(), throwsStateError);
   });
 
-  test('failed reads the held portrait with a GET and never asks', () async {
-    expect(await PortraitRepositoryApi(dio).failed(), isFalse);
+  test('failure reads the held portrait with a GET and never asks', () async {
+    expect(await PortraitRepositoryApi(dio).failure(), isNull);
     getAnswer = () => stubJson(200, <String, Object?>{
       'status': 'failed',
       'reason': 'The picture could not be finished; try again.',
     });
-    expect(await PortraitRepositoryApi(dio).failed(), isTrue);
+    final failed = await PortraitRepositoryApi(dio).failure();
+    expect(failed?.failed, isTrue);
+    expect(failed?.providerUnavailable, isFalse);
+    getAnswer = () => stubJson(200, <String, Object?>{
+      'status': 'failed',
+      'reason': 'render_provider_out_of_credits',
+    });
+    expect(
+      (await PortraitRepositoryApi(dio).failure())?.providerUnavailable,
+      isTrue,
+    );
     getAnswer = () => stubJson(200, <String, Object?>{'status': 'rendering'});
-    expect(await PortraitRepositoryApi(dio).failed(), isFalse);
+    expect(await PortraitRepositoryApi(dio).failure(), isNull);
     expect(
       adapter.requests.map((r) => r.options.method),
       everyElement('GET'),

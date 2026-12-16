@@ -21,6 +21,8 @@ export type PhotoState =
   /** Nobody to draw: hand off to the vault, to add a photo or measurements, or to choose the body look. */
   | { kind: "no_person"; next: NoPersonNext }
   | { kind: "rate_limited"; previous: Picture | null }
+  /** The picture provider is out of credits: calm, honest, nothing to retry now. */
+  | { kind: "unavailable" }
   | { kind: "failed"; reason: "timeout" | "error"; offline: boolean }
   /** The shopper deleted their pictures of this look. */
   | { kind: "deleted" }
@@ -64,6 +66,8 @@ export function stateForOutcome(
       return { kind: "rate_limited", previous };
     case "capability_off":
       return { kind: "off" };
+    case "unavailable":
+      return { kind: "unavailable" };
     case "not_found":
       return { kind: "failed", reason: "error", offline: false };
     case "timeout":

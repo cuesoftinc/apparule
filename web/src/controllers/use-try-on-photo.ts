@@ -6,7 +6,7 @@ import { useMemo } from "react";
 import type { TryOnLook } from "@/models";
 import { tryOnRepo } from "@/models/repositories/try-on-repo";
 import type { Picture } from "./try-on-photo-state";
-import type { RenderOptions } from "./try-on-render";
+import { failureOf, type RenderOptions } from "./try-on-render";
 import { PICK_SETTLE_MS, useRenderedPhoto } from "./use-rendered-photo";
 
 export { PICK_SETTLE_MS };
@@ -39,9 +39,8 @@ export function useTryOnPhoto(
     active,
     render: (signal) => tryOnRepo.render(postId, choice, signal),
     remove: () => tryOnRepo.deleteRender(postId),
-    failed: async () =>
-      (await tryOnRepo.look(postId)).render?.status === "failed",
-    priorFailed: held?.status === "failed",
+    failed: async () => failureOf((await tryOnRepo.look(postId)).render),
+    priorFailed: failureOf(held),
     options,
   });
 }

@@ -13,6 +13,7 @@ import colorsys
 import io
 import json
 import time
+import urllib.error
 import urllib.request
 from collections.abc import Callable
 from typing import Protocol
@@ -31,6 +32,18 @@ USER_AGENT = "apparule-tryon/1"
 
 class RenderError(RuntimeError):
     """The provider could not make the picture; the message is safe to show as a reason."""
+
+
+# The reason sent when the provider's balance is empty: a stable code the apps turn into words, never retried (the money has to be added first).
+OUT_OF_CREDITS = "render_provider_out_of_credits"
+LOW_CREDITS = 50  # the daily balance check warns below this many credits
+
+
+class OutOfCredits(RenderError):
+    """FASHN answered 429 with `{"error": "OutOfCredits"}`: not a rate limit, nothing improves by asking again."""
+
+    def __init__(self) -> None:
+        super().__init__(OUT_OF_CREDITS)
 
 
 # The eight skin tones, light to deep (sRGB of each tone's skin albedo, as the apps draw them), and the hair and head wrap colours.
@@ -62,6 +75,15 @@ class Provider(Protocol):
         `options` are the picture's own provider settings (`PROVIDER_OPTIONS`); a provider ignores those it does not have."""
 
 
+def out_of_credits(body: bytes) -> bool:
+    """Whether a provider error body says the balance is empty."""
+    try:
+        answer = json.loads(body)
+    except ValueError:
+        return False
+    return isinstance(answer, dict) and answer.get("error") == "OutOfCredits"
+
+
 def _data_uri(b: bytes) -> str:
     im = Image.open(io.BytesIO(b))
     mime = "image/png" if im.format == "PNG" else "image/jpeg"
@@ -90,8 +112,21 @@ class FashnProvider:
         req = urllib.request.Request(
             FASHN_URL + path, json.dumps(body).encode() if body is not None else None, {"Authorization": f"Bearer {self._key}", "Content-Type": "application/json"}, method=method
         )
-        with urllib.request.urlopen(req, timeout=60) as r:  # noqa: S310
-            return json.loads(r.read())
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:  # noqa: S310
+                return json.loads(r.read())
+        except urllib.error.HTTPError as exc:
+            # FASHN answers an empty balance with HTTP 429 and {"error": "OutOfCredits"}, the status of a rate limit: only the body tells them apart.
+            if out_of_credits(exc.read(4096)):
+                raise OutOfCredits() from None
+            raise
+
+    def credits(self) -> int:
+        """The balance in credits (GET /credits answers {"credits": {"total", "subscription", "on_demand"}}; one credit is one picture)."""
+        total = (self._http("GET", "/credits").get("credits") or {}).get("total")
+        if isinstance(total, bool) or not isinstance(total, (int, float)):
+            raise RenderError("provider answered with no credit balance")
+        return int(total)
 
     @staticmethod
     def _download(url: str) -> bytes:

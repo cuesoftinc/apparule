@@ -144,6 +144,9 @@ type Services struct {
 	// LiveSweep asks the live provider to sample one window of every connected stream and waits for it (POST
 	// /internal/live/sweep); nil where there is no provider.
 	LiveSweep func(ctx context.Context) error
+	// TryOnCredits asks the try on worker to read the photo render provider's balance and log it (POST /internal/credits);
+	// nil where there is no worker to wake.
+	TryOnCredits func(ctx context.Context) error
 	// LiveSigner signs Cloudflare Stream playback tokens; nil leaves live playback unsigned.
 	LiveSigner *liveprovider.Signer
 	// LiveTickets decides who enters a ticketed live room; nil reads the ticket table.

@@ -17,6 +17,7 @@ from .caller import oidc_authorizer
 from .cloudrun import RunJobs
 from .config import Config, ConfigError
 from .contract import Contract
+from .credits import check_balance
 from .dispatcher import Dispatcher
 from .envelope import EnvelopeProducer
 from .handler import GarmentHandler
@@ -104,9 +105,8 @@ async def run(config: Config) -> None:
         blobs = open_blobs(config.storage_driver, config.storage_bucket, config.storage_local_dir)
         jobs = RunJobs(config.jobs.project, config.jobs.region)
     person = {"person_body": RemoteBody(blobs, jobs, config.storage_prefix, config.jobs.body, config.jobs.body_timeout)} if config.jobs.body else {}
-    renders = RenderHandler(
-        store, producer, make_provider(config), config.store, config.storage_prefix, config.render_timeout, cancel_grace=config.cancel_grace, **person, **_base(config)
-    )
+    provider = make_provider(config)
+    renders = RenderHandler(store, producer, provider, config.store, config.storage_prefix, config.render_timeout, cancel_grace=config.cancel_grace, **person, **_base(config))
     handlers, garments = handlers_for(config, store, producer, renders)
     dispatcher = Dispatcher(handlers, contract, store, producer, config.storage_prefix, config.attempts, config.backoff, config.max_data_bytes)
     activity = Activity()
@@ -117,7 +117,7 @@ async def run(config: Config) -> None:
     settle = settle_with(consumer, loop, activity, config.settle_budget)
     fit = FitFront(blobs, jobs, config).fit if config.jobs.body else None
     authorize = oidc_authorizer(config.jobs.fit_audience, config.jobs.fit_callers.split(","))
-    server = health.serve(config.port, lambda: consumer.running, fit, authorize, settle)
+    server = health.serve(config.port, lambda: consumer.running, fit, authorize, settle, lambda: check_balance(provider))
     stop = asyncio.Event()
     for sig in (signal.SIGINT, signal.SIGTERM):
         loop.add_signal_handler(sig, stop.set)

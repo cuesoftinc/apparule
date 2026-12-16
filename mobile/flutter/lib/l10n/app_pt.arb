@@ -2361,6 +2361,7 @@
   "tryOnNeedsLookCta": "Escolher tom de pele",
   "tryOnNeedsPersonLine": "Adiciona a tua foto ou as tuas medidas para veres este look em ti.",
   "tryOnPhotoRateLimitedLine": "Tenta novamente dentro de alguns minutos",
+  "tryOnPhotoUnavailableLine": "A Prova por foto está indisponível neste momento. Tenta novamente mais tarde.",
   "tryOnConsentTitle": "Usar a tua foto",
   "tryOnConsentBody": "A tua foto é enviada ao nosso fornecedor de prova para criar esta imagem. Só tu a podes ver e podes eliminá-la a qualquer momento.",
   "tryOnConsentAllow": "Permitir",

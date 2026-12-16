@@ -129,6 +129,23 @@ void main() {
     expect(repo.rendered.length, 2);
   });
 
+  test('a provider out of credits is unavailable, whether the ask answers it '
+      'or the look holds it, and a plain failure stays failed', () async {
+    final asked = TryOnRepositoryFake()
+      ..renders.add(const TryOnRender.failed(providerUnavailable: true));
+    await _until(
+      _container(asked),
+      (s) => s.photo == TryOnPhotoPhase.unavailable,
+    );
+
+    final polled = TryOnRepositoryFake()
+      ..renders.addAll(<Object>[_making, _making]);
+    final c = _container(polled);
+    await _until(c, (s) => s.photo == TryOnPhotoPhase.rendering);
+    polled.previousRender = const TryOnRender.failed(providerUnavailable: true);
+    await _until(c, (s) => s.photo == TryOnPhotoPhase.unavailable);
+  });
+
   test('another error is a failure, a 429 is rate limited', () async {
     final repo = TryOnRepositoryFake()
       ..renders.addAll(<Object>[

@@ -1,7 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api";
 import type { RenderAnswer } from "@/models";
-import { RENDER_POLL_MS, RENDER_TIMEOUT_MS, runRender } from "./try-on-render";
+import {
+  PROVIDER_UNAVAILABLE,
+  RENDER_POLL_MS,
+  RENDER_TIMEOUT_MS,
+  failureOf,
+  runRender,
+} from "./try-on-render";
 
 const ready: RenderAnswer = {
   status: "ready",
@@ -113,11 +119,32 @@ describe("runRender", () => {
 
   it("stops asking once the server reads the render as failed", async () => {
     const render = vi.fn().mockResolvedValue(rendering);
-    const failed = vi.fn().mockResolvedValue(true);
+    const failed = vi.fn().mockResolvedValue("error");
     expect(await runRender(render, failed, clock())).toEqual({
       kind: "error",
       offline: false,
     });
     expect(render).toHaveBeenCalledTimes(1);
+  });
+
+  it("says Photo Try On is unavailable when the provider is out of credits", async () => {
+    const render = vi.fn().mockResolvedValue(rendering);
+    const failed = vi.fn().mockResolvedValue("unavailable");
+    expect(await runRender(render, failed, clock())).toEqual({
+      kind: "unavailable",
+    });
+    expect(render).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads a stored picture's failure from its reason", () => {
+    expect(failureOf(null)).toBeNull();
+    expect(failureOf({ status: "rendering" })).toBeNull();
+    expect(failureOf({ status: "failed", reason: "render_failed" })).toBe(
+      "error",
+    );
+    expect(failureOf({ status: "failed" })).toBe("error");
+    expect(failureOf({ status: "failed", reason: PROVIDER_UNAVAILABLE })).toBe(
+      "unavailable",
+    );
   });
 });

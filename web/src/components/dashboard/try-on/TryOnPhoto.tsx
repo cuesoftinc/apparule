@@ -154,6 +154,12 @@ function noticeFor(
         body: RATE_LIMITED_COPY,
         action: { label: N_("Try Again"), onClick: retry },
       };
+    case "unavailable":
+      return {
+        title: N_("Photo Try On Is Unavailable Right Now"),
+        body: N_("Try again later."),
+        action: { label: N_("Try Again"), onClick: retry },
+      };
     case "failed":
       return {
         title: N_("Couldn’t Make Your Picture"),

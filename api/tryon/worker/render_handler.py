@@ -31,6 +31,7 @@ from .topics import RENDER_RESULT
 log = logging.getLogger("tryon.worker")
 
 SAFE_STEM = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
+OUT_OF_CREDITS_LOG = "render provider out of credits"  # matched by the Datadog monitors in cuesoft-iac; change both together
 GAVE_UP = "The render service could not finish this picture; try again later."
 GENERIC = "The picture could not be made."
 NETWORK = "The render service connection failed."
@@ -73,10 +74,15 @@ class _Guard:
         self.cost_usd = provider.cost_usd
 
     def call(self, fn: Callable, *args):
-        from tryon.render import RenderError
+        from tryon.render import OutOfCredits, RenderError
 
         try:
             return fn(*args)
+        except OutOfCredits as exc:
+            # The one provider failure that needs a person: the balance has to be topped up. The message is stable so a log monitor can match it.
+            log.error(OUT_OF_CREDITS_LOG, extra={"job_id": self._job_id, "provider": self.name, "reason": str(exc), "source": "render"})
+            self.messages.add(str(exc))
+            raise
         except RenderError as exc:
             self.messages.add(str(exc)[:200])
             raise

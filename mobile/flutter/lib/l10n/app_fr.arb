@@ -2361,6 +2361,7 @@
   "tryOnNeedsLookCta": "Choisir le teint",
   "tryOnNeedsPersonLine": "Ajoutez votre photo ou vos mensurations pour voir ce look sur vous.",
   "tryOnPhotoRateLimitedLine": "Réessayez dans quelques minutes",
+  "tryOnPhotoUnavailableLine": "L’essayage photo est indisponible pour le moment. Réessayez plus tard.",
   "tryOnConsentTitle": "Utiliser votre photo",
   "tryOnConsentBody": "Votre photo est envoyée à notre prestataire d’essayage pour créer cette image. Vous seul pouvez la voir, et vous pouvez la supprimer à tout moment.",
   "tryOnConsentAllow": "Autoriser",

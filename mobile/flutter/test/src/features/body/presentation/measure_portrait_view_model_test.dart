@@ -157,6 +157,22 @@ void main() {
     expect(repo.rendered, 1);
   });
 
+  test('a portrait the provider could not make for want of credits reads as '
+      'unavailable, held or on the ask', () async {
+    final held = PortraitRepositoryFake()
+      ..previous = const TryOnRender.failed(providerUnavailable: true);
+    await _until(
+      _container(held),
+      (s) => s.photo == TryOnPhotoPhase.unavailable,
+    );
+    final asked = PortraitRepositoryFake()
+      ..renders.add(const TryOnRender.failed(providerUnavailable: true));
+    await _until(
+      _container(asked),
+      (s) => s.photo == TryOnPhotoPhase.unavailable,
+    );
+  });
+
   test('a failed answer to the ask itself shows Try Again', () async {
     final repo = PortraitRepositoryFake()
       ..renders.add(const TryOnRender.failed());

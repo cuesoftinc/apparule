@@ -44,6 +44,13 @@ enum TryOnFailure { load, timeout }
 /// The two views of Try On: the photo-realistic picture, and the 3D body.
 enum TryOnTab { photo, threeD }
 
+/// The phase of a render the server holds as failed: unavailable when the
+/// provider is out of credits, otherwise failed.
+TryOnPhotoPhase photoPhaseOfFailure(TryOnRender render) =>
+    render.providerUnavailable
+    ? TryOnPhotoPhase.unavailable
+    : TryOnPhotoPhase.failed;
+
 /// Where the photo-realistic picture stands.
 enum TryOnPhotoPhase {
   /// Being made (the previous picture, if any, stays dimmed under it).
@@ -70,6 +77,10 @@ enum TryOnPhotoPhase {
 
   /// The server asked the app to slow down.
   rateLimited,
+
+  /// The picture provider is out of credits: Photo Try On is off for now.
+  /// Try Again asks again once credits are added.
+  unavailable,
 
   /// Measurements are saved but no body look is chosen: the Photo tab sends
   /// the shopper to choose it.
@@ -447,8 +458,8 @@ class TryOnViewModel extends _$TryOnViewModel {
       if (ask > 1) {
         final failed = await _failedOnServer(repository);
         if (_disposed || seq != _photoSeq) return;
-        if (failed) {
-          state = state.copyWith(photo: TryOnPhotoPhase.failed);
+        if (failed != null) {
+          state = state.copyWith(photo: photoPhaseOfFailure(failed));
           return;
         }
       }
@@ -499,7 +510,7 @@ class TryOnViewModel extends _$TryOnViewModel {
       }
       if (_disposed || seq != _photoSeq) return;
       if (result.failed) {
-        state = state.copyWith(photo: TryOnPhotoPhase.failed);
+        state = state.copyWith(photo: photoPhaseOfFailure(result));
         return;
       }
       if (result.ready) {
@@ -524,13 +535,14 @@ class TryOnViewModel extends _$TryOnViewModel {
     }
   }
 
-  /// Whether the server holds this look's picture as failed (the look's
-  /// render, a read); a read that does not answer is not taken for a failure.
-  Future<bool> _failedOnServer(TryOnRepository repository) async {
+  /// The look's render when the server holds this look's picture as failed
+  /// (a read); a read that does not answer is not taken for a failure.
+  Future<TryOnRender?> _failedOnServer(TryOnRepository repository) async {
     try {
-      return (await repository.look(postId)).render?.failed ?? false;
+      final render = (await repository.look(postId)).render;
+      return render != null && render.failed ? render : null;
     } on Object {
-      return false;
+      return null;
     }
   }
 

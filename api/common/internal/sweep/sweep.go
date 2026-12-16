@@ -306,6 +306,9 @@ func (s *Sweeper) Orders(ctx context.Context) error {
 // Retention runs daily (flows/vault.md §1, §3; data-model.md §6.4).
 func (s *Sweeper) Retention(ctx context.Context) error {
 	started := time.Now()
+	// Once a day, with the rest of the daily upkeep: the try on worker reads the render provider's balance and logs it (an empty one is an error
+	// the monitors page on). It never changes how this sweep ends.
+	s.Services.CheckRenderCredits(ctx)
 	var keys []string
 	counts := map[string]int64{}
 	appleHeld, err := s.revokeAppleBeforePurge(ctx, counts)
