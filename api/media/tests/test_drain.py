@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from aiokafka import TopicPartition
 
 from kafka import consumer as consumer_module
-from kafka.consumer import Consumer
+from kafka.consumer import Consumer, Passes
 
 TP = TopicPartition("cuelabs.requests", 0)
 
@@ -89,7 +89,7 @@ def consumer_over(fake, background=False):
     c._consumer = fake
     c._dispatcher = Handled()
     c._background = background
-    c._lock = asyncio.Lock()
+    c._passes = Passes(c._pass)
     c._task = None
     c.running = False
     return c
