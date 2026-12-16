@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import base64
 import json
+import logging
 import re
 from collections.abc import Callable
 from pathlib import Path
@@ -19,6 +20,7 @@ from .config import VisionConfig
 from .llm import GeminiThenClaude, GeminiVertex, RejectedAnswer
 
 Vision = Callable[[str, list[tuple[str, bytes]]], str]
+log = logging.getLogger("worker.design")
 
 DETAILS = ("zip", "buttons", "placket", "hem_band", "drawstring", "pockets", "embroidery", "hood_cord")  # what a reading may report the pattern leaves out
 COLOUR = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -371,6 +373,41 @@ def parse_reading(text: str, schema: dict[str, dict], wearer_hint: str | None = 
     }
 
 
+def people_prompt(summary: str, title: str | None = None) -> str:
+    """The second, small question asked of every picture: how many people, and where the one wearing the garment read is. The reading's own prompt is left
+    as it was, so the seeded reading of a picture of one person does not change."""
+    caption = " ".join((title or "").split())[:300]
+    sold = f"The post's caption: {caption!r}. " if caption else ""
+    return (
+        f"{sold}The garment read off this picture: {summary.rstrip('.') or 'the item the caption sells'}.\n"
+        "How many people are in the foreground (everyone whose clothes could be read, even a person partly in frame; not small figures far behind)? "
+        "Which one person wears that garment (when several do, the one most fully in view, the most central when alike)?\n"
+        'Answer with one JSON object and nothing else: {"people": n, "wearer_box": [ymin, xmin, ymax, xmax] on a 0-1000 scale, that whole person, head to lowest point}'
+    )
+
+
+def parse_people(text: str) -> tuple[int, list[int] | None]:
+    """(people, wearer box) from the answer to `people_prompt`; (1, None) for an answer that cannot be read."""
+    try:
+        answer = _json_object(text)
+    except DesignError:
+        return 1, None
+    return _people(answer.get("people")), _box(answer.get("wearer_box"))
+
+
+def _people(value: object) -> int:
+    """The number of people in the picture; 1 when the answer gave none or nonsense."""
+    return value if isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= 50 else 1
+
+
+def _box(value: object) -> list[int] | None:
+    """[ymin, xmin, ymax, xmax] on the 0-1000 scale with some area, else None."""
+    if not isinstance(value, list) or len(value) != 4 or not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in value):
+        return None
+    y0, x0, y1, x1 = (int(round(min(max(float(v), 0.0), 1000.0))) for v in value)
+    return [y0, x0, y1, x1] if y1 - y0 >= 50 and x1 - x0 >= 20 else None
+
+
 def _media_type(path: Path, data: bytes) -> str:
     if data[:3] == b"\xff\xd8\xff":
         return "image/jpeg"
@@ -381,13 +418,23 @@ def _media_type(path: Path, data: bytes) -> str:
     return MEDIA_TYPES.get(path.suffix.lower(), "image/jpeg")
 
 
-class DesignReader:
-    """The `read_design` adapter of `post3d.Adapters`."""
+Isolate = Callable[[bytes, list[int], str], bytes]  # (the photo, the wearer's box, the reading's summary) -> a JPEG of that wearer alone
+SEVERAL = "The picture shows several people and the garment's wearer could not be told apart."
 
-    def __init__(self, vision: Vision, schema: dict[str, dict], max_images: int = 4):
+
+class DesignReader:
+    """The `read_design` adapter of `post3d.Adapters`.
+
+    After the reading, a second small question (`people_prompt`) counts the people in the first picture and boxes the one wearing the garment read. In a
+    picture of several (a bridal party, a couple in a matching set) that wearer is cut out (`isolate`, worker/isolate.py), and the cut-out is read again
+    and gives the material, so the reading, the colour and the try-on picture are one person's garment. The cut-out rides in the reading as
+    `garment_picture` (base64 JPEG) and the garment handler stores it beside the glb as `<job>.garment.jpg`. A picture of one person keeps its reading."""
+
+    def __init__(self, vision: Vision, schema: dict[str, dict], max_images: int = 4, isolate: Isolate | None = None):
         self._vision = vision
         self._schema = schema
         self._max_images = max_images
+        self._isolate = isolate
 
     def __call__(
         self, images: list[Path], wearer_hint: str | None, title: str | None = None, context: str | None = None, category: str | None = None, garment_length_cm: float | None = None
@@ -398,13 +445,50 @@ class DesignReader:
             pictures.append((_media_type(path, data), data))
         named = category_in(f"{title or ''} {context or ''}") or (category if category in ROLE_OF_SALE else None)  # the post's words, else what it was last read as
         prompt = build_prompt(self._schema, wearer_hint, title, named, garment_length_cm)
-        if isinstance(self._vision, GeminiThenClaude):
-            reading = parse_reading(self._vision(prompt, pictures, accept=self._usable(wearer_hint, named)), self._schema, wearer_hint, named)
-        else:
-            reading = parse_reading(self._vision(prompt, pictures), self._schema, wearer_hint, named)
+        reading = self._read(prompt, pictures, wearer_hint, named)
         role = {"top": "top", "bottom": "bottom"}.get(reading.get("sells"), "outfit")
+        if self._isolate is not None and pictures:
+            try:
+                people, box = parse_people(self._vision(people_prompt(reading.get("summary", ""), title), pictures[:1]))
+            except Exception as exc:  # noqa: BLE001  no answer to the count: the picture is read as one person's, as before this question existed
+                log.warning("people count failed", extra={"error": type(exc).__name__})
+                people, box = 1, None
+            if people > 1:
+                return self._one_wearer(reading, people, box, prompt, pictures[0][1], wearer_hint, named)
         material = material_from_files(images, reading.get("fabric"), reading.get("printed"), role, reading["base_colour"])
         return {**reading, "material": material} if material else reading
+
+    def _read(self, prompt: str, pictures: list[tuple[str, bytes]], wearer_hint: str | None, named: str | None) -> dict:
+        if isinstance(self._vision, GeminiThenClaude):
+            return parse_reading(self._vision(prompt, pictures, accept=self._usable(wearer_hint, named)), self._schema, wearer_hint, named)
+        return parse_reading(self._vision(prompt, pictures), self._schema, wearer_hint, named)
+
+    def _one_wearer(self, first: dict, people: int, box: list[int] | None, prompt: str, photo: bytes, wearer_hint: str | None, named: str | None) -> dict:
+        """The garment of the one wearer the first reading chose, read off a picture of that wearer alone; raises DesignError when it cannot be made,
+        never answering the group photo's reading (that is the mixed garment)."""
+        import io
+
+        from PIL import Image
+
+        from tryon.fabric import derive_material
+
+        from .isolate import IsolateError
+
+        if box is None:
+            raise DesignError(SEVERAL)
+        try:
+            alone = self._isolate(photo, box, first.get("summary", ""))  # type: ignore[misc]
+        except IsolateError as exc:
+            raise DesignError(str(exc)) from None
+        reading = self._read(prompt, [("image/jpeg", alone)], wearer_hint, named)
+        role = {"top": "top", "bottom": "bottom"}.get(reading.get("sells"), "outfit")
+        try:
+            with Image.open(io.BytesIO(alone)) as img:
+                material = derive_material(img, reading.get("fabric"), reading.get("printed"), role, reading["base_colour"])
+        except Exception:  # noqa: BLE001  a material that cannot be read leaves the reading's colour, as for a photo
+            material = None
+        out = {**reading, "people": people, "wearer_box": box, "garment_picture": base64.b64encode(alone).decode()}
+        return {**out, "material": material} if material else out
 
     def _usable(self, wearer_hint: str | None, named: str | None = None):
         """What decides Gemini's text is good enough to keep: it reads into a design (or says there is no garment); anything else goes to Claude."""
@@ -456,3 +540,13 @@ def design_vision(cfg: VisionConfig, env: dict[str, str] | None = None) -> Visio
     if gemini is None and claude is None:
         raise ValueError("No model is set: give VISION_GEMINI_MODEL, or ANTHROPIC_API_KEY or ANTHROPIC_VERTEX_PROJECT_ID with CLOUD_ML_REGION.")
     return GeminiThenClaude(gemini, claude, wait=cfg.timeout)
+
+
+def design_isolate(cfg: VisionConfig) -> Isolate | None:
+    """The image model that cuts one wearer out of a picture of several (worker/isolate.py), on Vertex AI where Gemini reads; None when it is switched off
+    (VISION_ISOLATE_MODEL empty), and then a group photo is read as it is."""
+    if not cfg.isolate_model:
+        return None
+    from .isolate import GeminiIsolate
+
+    return GeminiIsolate(model=cfg.isolate_model, location=cfg.gemini_location, project=cfg.gemini_project, timeout=cfg.timeout)

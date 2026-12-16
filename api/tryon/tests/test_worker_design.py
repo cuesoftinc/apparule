@@ -4,6 +4,7 @@ Needs numpy, scipy, Pillow and pygltflib (the tryon venv): the checks are `tryon
 
 from __future__ import annotations
 
+import base64
 import json
 
 import pytest
@@ -12,7 +13,7 @@ pytest.importorskip("numpy")
 pytest.importorskip("scipy")
 pytest.importorskip("pygltflib")
 
-from worker.design import NO_GARMENT, UNREADABLE, DesignError, DesignReader, build_prompt, category_in, flat_schema, parse_reading  # noqa: E402
+from worker.design import NO_GARMENT, UNREADABLE, DesignError, DesignReader, build_prompt, category_in, flat_schema, parse_people, parse_reading, people_prompt  # noqa: E402
 
 TREE = {
     "meta": {
@@ -601,3 +602,89 @@ def _write(data: bytes):
     f = Path(tempfile.mkdtemp()) / "a.jpg"
     f.write_bytes(data)
     return f
+
+
+def _solid(rgb: tuple[int, int, int], size: tuple[int, int] = (300, 400)) -> bytes:
+    import io
+
+    from PIL import Image
+
+    out = io.BytesIO()
+    Image.new("RGB", size, rgb).save(out, "JPEG", quality=95)
+    return out.getvalue()
+
+
+GROUP = _solid((90, 60, 40))  # the group photo: shadow and skin
+ALONE = _solid((110, 130, 140))  # the one wearer cut out: the dusty blue-grey cloth
+
+
+def _counting(people: int, box, seen: list, reading_for=None):
+    """A fake model: the people question answers `people` and `box`; a reading answers `reading_for(picture)` (the GOOD answer by default)."""
+
+    def vision(prompt, pictures):
+        if prompt.startswith(("The post's caption", "The garment read")) and "How many people" in prompt:
+            seen.append(("count", pictures[0][1]))
+            return json.dumps({"people": people, "wearer_box": box})
+        seen.append(("read", pictures[0][1]))
+        return reading_for(pictures[0][1]) if reading_for else answer(summary="Lace gown")
+
+    return vision
+
+
+def test_a_picture_of_several_people_is_read_off_the_one_wearer_cut_out_of_it():
+    # Kemi Aso-Ebi House: five bridesmaids in five cuts of one lace. Read whole, the reading mixed the cuts and the colour came from shadow and skin, and the
+    # try-on provider, handed the group, drew a bodysuit under an open robe.
+    seen, cut = [], []
+
+    def isolate(photo, box, summary):
+        cut.append((photo, box, summary))
+        return ALONE
+
+    reading = DesignReader(_counting(5, [207, 360, 1000, 629], seen), SCHEMA, isolate=isolate)([_write(GROUP)], None, title="Aso-ebi season in Houston")
+    assert cut == [(GROUP, [207, 360, 1000, 629], "Lace gown")]
+    assert seen == [("read", GROUP), ("count", GROUP), ("read", ALONE)]  # read again off the one wearer
+    assert reading["people"] == 5 and reading["wearer_box"] == [207, 360, 1000, 629]
+    assert base64.b64decode(reading["garment_picture"]) == ALONE  # stored beside the glb, the try-on provider's garment
+    colour = [int(reading["material"]["colour"][i : i + 2], 16) for i in (1, 3, 5)]
+    assert abs(colour[0] - 110) < 12 and abs(colour[2] - 140) < 12  # the cut-out's cloth, not the group's shadow
+
+
+def test_a_picture_of_one_person_keeps_mains_reading_and_is_never_redrawn():
+    seen, cut = [], []
+    reading = DesignReader(_counting(1, [0, 100, 1000, 900], seen), SCHEMA, isolate=lambda *a: cut.append(a) or ALONE)([_write(GROUP)], None)
+    plain = DesignReader(lambda p, pics: answer(summary="Lace gown"), SCHEMA)([_write(GROUP)], None)
+    assert cut == [] and seen == [("read", GROUP), ("count", GROUP)]
+    assert reading == plain and "garment_picture" not in reading  # the same reading and material as without the question
+
+
+def test_the_reading_prompt_is_mains_so_a_seeded_reading_does_not_move():
+    # The reading is seeded (#838): any change to its prompt re-rolls every garment (the kente came back strapless, the cargo's hem moved). The count is a
+    # separate question; these are main's prompts at 5187cedf9.
+    import hashlib
+
+    for args, digest in (
+        ((SCHEMA, None, "Short kente dress", None, None), "88efdafbc51ae12de3c2d94a0b11f4907131719d81ddff5832093f581db503d3"),
+        ((SCHEMA, "female", "Wide-leg trousers", "bottom", 138), "488bfcaed5ed1b4676c25ce08861555a714b805fc585056fb1e19da375e88622"),
+    ):
+        assert hashlib.sha256(build_prompt(*args).encode()).hexdigest() == digest
+
+
+def test_a_group_photo_that_cannot_be_cut_out_fails_and_never_answers_the_mixed_reading():
+    from worker.isolate import IsolateError
+
+    def broken(photo, box, summary):
+        raise IsolateError("The one garment could not be cut out of a picture of several people; try again later.")
+
+    with pytest.raises(DesignError, match="could not be cut out"):
+        DesignReader(_counting(2, [150, 520, 1000, 856], []), SCHEMA, isolate=broken)([_write(GROUP)], None)
+    with pytest.raises(DesignError, match="could not be told apart"):  # several people and no box: no wearer to cut out
+        DesignReader(_counting(3, None, []), SCHEMA, isolate=lambda *a: ALONE)([_write(GROUP)], None)
+
+
+def test_the_people_answer_is_read_or_left_safe():
+    assert parse_people('{"people": 5, "wearer_box": [207.4, 360, 1000, 629]}') == (5, [207, 360, 1000, 629])
+    for people, box in ((0, [0, 0, 10, 10]), ("two", [0, 0]), (True, "box"), (None, [1200, -5, 1400, 1000])):
+        assert parse_people(json.dumps({"people": people, "wearer_box": box})) == (1, None)
+    assert parse_people("no idea") == (1, None)
+    text = people_prompt("Lace gown.", "Aso-ebi season")
+    assert "Lace gown" in text and "Aso-ebi season" in text and "wearer_box" in text

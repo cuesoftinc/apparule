@@ -147,15 +147,29 @@ def test_the_garment_is_the_post_photo_recoloured_for_a_colour_switch(tmp_path):
     assert rig.provider.calls[1][1] == render.garment_picture(Image.open(io.BytesIO(raw)), None, None)
 
 
-def test_the_cleaned_garment_picture_in_the_store_dir_wins_over_the_post_photo(tmp_path):
+def test_the_one_wearer_picture_beside_the_glb_in_the_store_wins_over_the_group_photo(tmp_path):
+    # A group photo's garment keeps the one wearer cut out of it beside its glb (worker/isolate.py); the provider must get that, never the group:
+    # five bridesmaids sent as they were came back as a bodysuit under an open robe with skin blotches. The render worker's own disk is not where it is.
     rig = Rig(tmp_path, Spy())
     message = rig.request()
     message["data"]["colour_hex"] = None
-    cleaned = jpeg((10, 10, 250))
-    (rig.local / "garment.garment.jpg").write_bytes(cleaned)  # the stem of garment_glb_key's file name
+    alone = jpeg((10, 10, 250))
+    glb = message["data"]["garment_glb_key"]
+    rig.store.objects[glb.removesuffix(".glb") + ".garment.jpg"] = alone
+    (rig.local / "garment.garment.jpg").write_bytes(jpeg((250, 10, 10)))  # a file on the worker's disk is not the garment's
     rig.deliver(message)
-    assert rig.provider.calls[0][1] == render.garment_picture(Image.open(io.BytesIO(cleaned)), Image.open(io.BytesIO(cleaned)), None)
+    assert rig.provider.calls[0][1] == render.garment_picture(Image.open(io.BytesIO(alone)), Image.open(io.BytesIO(alone)), None)
     assert [r[2]["status"] for r in rig.results()] == ["ready"]
+
+
+def test_a_garment_of_one_wearer_sends_the_post_photo_unchanged(tmp_path):
+    rig = Rig(tmp_path, Spy())
+    message = rig.request()
+    message["data"]["colour_hex"] = None
+    (rig.local / "garment.garment.jpg").write_bytes(jpeg((250, 10, 10)))
+    rig.deliver(message)
+    raw = rig.store.objects[message["data"]["garment_image_key"]]
+    assert rig.provider.calls[0][1] == render.garment_picture(Image.open(io.BytesIO(raw)), None, None)
 
 
 def test_a_body_render_draws_the_body_from_the_measures_and_reads_no_person_key(tmp_path):

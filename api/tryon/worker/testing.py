@@ -64,7 +64,10 @@ class RecordingSender:
 
 
 class FakeProcessor:
-    """Answers from a script, one step per call: "ok", ("failed", reason), "busy" (a taken quota), "raise" or "block" (waits for cancel()). The last step repeats."""
+    """Answers from a script, one step per call: "ok", "group" (ok, read off one wearer cut out of a group photo), ("failed", reason), "busy" (a taken quota),
+    "raise" or "block" (waits for cancel()). The last step repeats."""
+
+    ALONE = b"\xff\xd8\xff-one-wearer"  # the cut-out a "group" reading carries
 
     def __init__(self, *script) -> None:
         self.script = list(script) or ["ok"]
@@ -91,6 +94,10 @@ class FakeProcessor:
         out_dir.mkdir(parents=True, exist_ok=True)
         job_id = job["job_id"]
         reading = {"design": {"settings": {"meta.upper": "Shirt"}}, "wearer": job.get("wearer_hint") or "female", "base_colour": "#3b4f7a", "summary": "a shirt"}
+        if step == "group":
+            import base64
+
+            reading |= {"people": 5, "wearer_box": [200, 350, 1000, 650], "garment_picture": base64.b64encode(self.ALONE).decode()}
         (out_dir / f"{job_id}.glb").write_bytes(b"glTF-" + job_id.encode())
         (out_dir / f"{job_id}.preview.png").write_bytes(b"\x89PNG-" + job_id.encode())
         (out_dir / f"{job_id}.design.json").write_text(json.dumps(reading))
