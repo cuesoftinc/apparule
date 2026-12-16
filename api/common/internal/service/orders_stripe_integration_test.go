@@ -131,7 +131,7 @@ func TestADollarOrderPaysThroughStripeCheckoutAndSettlesEndToEnd(t *testing.T) {
 	}
 
 	// Nothing is paid yet: the verify call says so and hands nothing over.
-	if got, err := e.s.VerifyPayment(ctx, customer, orderID, c.Reference); err != nil || got != "pending" {
+	if got, err := e.s.VerifyPayment(ctx, customer, orderID, c.Reference, false); err != nil || got != "pending" {
 		t.Fatalf("verify before payment: %q %v", got, err)
 	}
 	if n := len(e.outbox(t, kafka.EventPaymentsProviderEvent)); n != 0 {
@@ -143,7 +143,7 @@ func TestADollarOrderPaysThroughStripeCheckoutAndSettlesEndToEnd(t *testing.T) {
 		_, err := tx.Exec(ctx, `UPDATE payment_attempt SET last_verification_at = NULL WHERE reference = $1`, c.Reference)
 		return err
 	})
-	if got, err := e.s.VerifyPayment(ctx, customer, orderID, c.Reference); err != nil || got != "verification_started" {
+	if got, err := e.s.VerifyPayment(ctx, customer, orderID, c.Reference, false); err != nil || got != "verification_started" {
 		t.Fatalf("verify after payment: %q %v", got, err)
 	}
 	// The webhook for the same session arrives after the verify: stored once.
