@@ -35,6 +35,12 @@ func (f verificationRoundTripper) RoundTrip(r *http.Request) (*http.Response, er
 
 func insertPaymentOrder(t *testing.T, e *env, customer, designer *service.Principal, reference, state, orderStatus string) string {
 	t.Helper()
+	return insertPaymentOrderIn(t, e, customer, designer, reference, state, orderStatus, "NGN")
+}
+
+// insertPaymentOrderIn is insertPaymentOrder for an order quoted in currency.
+func insertPaymentOrderIn(t *testing.T, e *env, customer, designer *service.Principal, reference, state, orderStatus, currency string) string {
+	t.Helper()
 	ctx := context.Background()
 	if designer.DesignerID == nil {
 		t.Fatal("designer profile is missing")
@@ -49,7 +55,7 @@ func insertPaymentOrder(t *testing.T, e *env, customer, designer *service.Princi
 		id, err := repository.InsertOrder(ctx, tx, repository.NewOrder{
 			PostID: postID, PostCaption: "Payment verification test", CustomerAccountID: customer.AccountID,
 			DesignerID: *designer.DesignerID, DesignerAccountID: designer.AccountID,
-			Delivery: model.Delivery{}, Snapshot: model.SnapshotValues{}, Currency: "NGN",
+			Delivery: model.Delivery{}, Snapshot: model.SnapshotValues{}, Currency: currency,
 		})
 		if err != nil {
 			return err
@@ -58,7 +64,7 @@ func insertPaymentOrder(t *testing.T, e *env, customer, designer *service.Princi
 		if _, err := tx.Exec(ctx, `UPDATE request SET status = $2, quote_cents = 1000, quoted_at = now() WHERE id = $1`, id, orderStatus); err != nil {
 			return err
 		}
-		if _, err := repository.StartPayment(ctx, tx, id, reference, "NGN", 1000); err != nil {
+		if _, err := repository.StartPayment(ctx, tx, id, reference, currency, 1000); err != nil {
 			return err
 		}
 		if state != "pending" {

@@ -105,6 +105,86 @@ func TestOrderPaysThroughStripeCheckoutAndSettlesOnce(t *testing.T) {
 	}
 }
 
+// A dollar order is paid through Stripe and settles: the provider event, the
+// outcome and the transition carry USD and pass the contract (outbox validates).
+func TestADollarOrderPaysThroughStripeCheckoutAndSettlesEndToEnd(t *testing.T) {
+	e, stub := stripeOrders(t)
+	ctx := context.Background()
+	designer := e.signIn(t, "uid-usd-designer", "usd-designer@example.com")
+	if _, err := enableAdultDesigner(e.s, ctx, designer, "Stripe Test Designer", ""); err != nil {
+		t.Fatal(err)
+	}
+	designer = e.refresh(t, designer)
+	customer := e.signIn(t, "uid-usd-customer", "usd-customer@example.com")
+	orderID := insertPaymentOrderIn(t, e, customer, designer, "apr_seed_usd", "pending", "quoted", "USD")
+
+	paid, err := e.s.Pay(ctx, customer, orderID)
+	if err != nil || paid.Checkout == nil {
+		t.Fatalf("pay: %v %+v", err, paid)
+	}
+	c := paid.Checkout
+	if c.Provider != "stripe" || c.AmountCents != 1000 || c.Currency != "USD" || !strings.HasPrefix(c.URL, "https://checkout.stripe.test/cs_test_apr_") || c.PublicKey != "" {
+		t.Fatalf("the checkout: %+v", c)
+	}
+	if n := stub.sessionCount(); n != 1 {
+		t.Fatalf("%d sessions after one pay", n)
+	}
+
+	// Nothing is paid yet: the verify call says so and hands nothing over.
+	if got, err := e.s.VerifyPayment(ctx, customer, orderID, c.Reference); err != nil || got != "pending" {
+		t.Fatalf("verify before payment: %q %v", got, err)
+	}
+	if n := len(e.outbox(t, kafka.EventPaymentsProviderEvent)); n != 0 {
+		t.Fatalf("%d provider events before payment", n)
+	}
+
+	stub.pay(c.Reference)
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE payment_attempt SET last_verification_at = NULL WHERE reference = $1`, c.Reference)
+		return err
+	})
+	if got, err := e.s.VerifyPayment(ctx, customer, orderID, c.Reference); err != nil || got != "verification_started" {
+		t.Fatalf("verify after payment: %q %v", got, err)
+	}
+	// The webhook for the same session arrives after the verify: stored once.
+	session := "cs_test_" + c.Reference
+	event := fmt.Sprintf(`{"id":"evt_1","type":"checkout.session.completed","data":{"object":{"id":%q,"status":"complete","payment_status":"paid","amount_total":1000,"currency":"usd","client_reference_id":%q,"payment_intent":"pi_%s","livemode":false}}}`, session, c.Reference, session)
+	if err := e.s.ReceiveStripeWebhook(ctx, []byte(event), stripeSignature([]byte(event), stripeWebhookSecret, time.Now())); err != nil {
+		t.Fatal(err)
+	}
+	events := e.outbox(t, kafka.EventPaymentsProviderEvent)
+	if len(events) != 1 || events[0]["provider"] != "stripe" {
+		t.Fatalf("a verified payment and its webhook reached commerce %d times", len(events))
+	}
+	order, _ := events[0]["order"].(map[string]any)
+	payment, _ := order["payment"].(map[string]any)
+	payload, _ := events[0]["payload"].(map[string]any)
+	if order["request_id"] != orderID || order["reference"] != c.Reference || payment["amount"] != float64(1000) ||
+		payload["provider_ref"] != "pi_"+session || payload["amount"] != float64(1000) || payload["status"] != "success" {
+		t.Fatalf("what commerce is handed: %v", events[0])
+	}
+
+	// commerce's decision settles the order; a later transition names Stripe
+	// as the provider, so a refund goes back the same way.
+	e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": uuid.NewString(), "kind": "charge_settled", "request_id": orderID,
+		"provider_event_id": events[0]["provider_event_id"], "reference": c.Reference, "provider_ref": "pi_" + session,
+		"amount": map[string]any{"amount": 1000, "currency": "USD"}, "fee": map[string]any{"amount": 100, "currency": "USD"},
+		"ledger": []map[string]any{{"account": "escrow", "amount": 1000}, {"account": "customer_funds", "amount": -1000}}}, e.s.OnPaymentOutcome)
+	if _, err := e.s.SetStatus(ctx, designer, orderID, "in_progress", nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	var moved map[string]any
+	for _, m := range e.outbox(t, kafka.EventOrdersTransition) {
+		if m["to"] == "in_progress" {
+			moved = m
+		}
+	}
+	pay, _ := moved["payment"].(map[string]any)
+	if pay["provider"] != "stripe" || pay["provider_transaction_id"] != "pi_"+session {
+		t.Fatalf("the transition names %v", moved)
+	}
+}
+
 func TestOrderStripeWebhookSettlesWithoutAVerify(t *testing.T) {
 	e, _ := stripeOrders(t)
 	ctx := context.Background()

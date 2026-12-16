@@ -73,7 +73,7 @@ all additive and sent only after common accepts them: `media.uploaded` and
 carry `video` instead of `images`), `payments.outcome` takes the `ad_*` kinds,
 and `payments.provider_event` takes `provider: stripe` (L22) and an `ad_charge`
 lookup beside `order`. Social-set money uses `money_any` (any ISO 4217 code,
-C37); `money` stays NGN-only for the order events until L22.
+C37); `money` takes any ISO 4217 code for the order events too.
 
 There are no compacted topics (X-11): the measurement template travels inside
 `capture.ready`, and the ledger slice to reconcile inside

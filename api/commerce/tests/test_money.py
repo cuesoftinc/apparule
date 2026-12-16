@@ -210,6 +210,36 @@ async def test_a_payout_to_an_account_paystack_rejects_names_the_account(contrac
     assert out["kind"] == "payout_failed" and out["reason"] == "provider_refused"
 
 
+def _usd(msg: dict) -> dict:
+    for part in ("quote", "shipping", "insurance"):
+        if part in msg:
+            msg[part]["currency"] = "USD"
+    msg["payment"]["amount"]["currency"] = "USD"
+    return msg
+
+
+async def test_a_dollar_order_is_never_paid_out_through_a_naira_recipient(contract):
+    fake = FakePaystack({("POST", "/transfer"): ok({"transfer_code": "TRF_1", "status": "pending"})})
+    out = await Movements(fake.client(), FEE).on_transition(_usd(_delivered()))
+    contract.validate_data(topics.PAYMENTS_OUTCOME, out)
+    assert out["kind"] == "payout_failed" and out["reason"] == "currency_mismatch" and fake.calls == []
+
+
+async def test_a_dollar_order_settles_and_its_refund_keeps_the_currency(contract):
+    msg = _event()
+    for part in ("quote", "payment", "shipping", "insurance"):
+        if part in msg["order"]:
+            msg["order"][part]["currency"] = "USD"
+    msg["payload"]["currency"] = "USD"
+    out = settle.decide(msg, FEE)
+    contract.validate_data(topics.PAYMENTS_OUTCOME, out)
+    assert out["kind"] == "charge_settled" and out["amount"]["currency"] == "USD"
+    fake = FakePaystack({("POST", "/refund"): ok({"id": 991})})
+    refund = await Movements(fake.client(), FEE).on_transition(_usd(_delivered()) | {"to": "refunded", "from": "paid"})
+    contract.validate_data(topics.PAYMENTS_OUTCOME, refund)
+    assert refund["kind"] == "refund_issued" and refund["amount"]["currency"] == "USD"
+
+
 async def test_a_repeated_payout_is_not_paid_twice(contract):
     fake = FakePaystack({("POST", "/transfer"): (400, {"status": False, "message": "Duplicate Transfer Reference"})})
     out = await Movements(fake.client(), FEE).on_transition(_delivered())
