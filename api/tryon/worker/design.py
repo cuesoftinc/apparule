@@ -144,7 +144,7 @@ def build_prompt(schema: dict[str, dict], wearer_hint: str | None, title: str | 
         'shirt.length for a dress cut as one top>" for a hem that reaches the floor (gowns, maxi and floor-length dresses, floor-length trousers), or null for any other hem, '
         '"hem_gap": cm above the floor (default 2), '
         '"hem_cut": true when the picture ends before the garment\'s hem (the hem is out of frame or hidden), else false, '
-        '"people": the number of people in the picture (count everyone, even a person only partly in frame), '
+        '"people": the number of people in the foreground (everyone whose clothes could be read, even a person partly in frame; not small figures far behind), '
         '"wearer_box": [ymin, xmin, ymax, xmax] on a 0-1000 scale, the whole of the one person whose garment you read, head to the lowest point in frame '
         "(when several people wear the item, read the one most fully in view, the most central when alike; for a set sold for two people, the one cut for the wearer you name)}\n"
         'If the picture shows no garment, answer {"garment": false}.'
