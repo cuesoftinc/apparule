@@ -14,9 +14,9 @@ from datetime import UTC, datetime, timedelta
 from payments import money, outcome_id, settled_amount
 from paystack import Paystack
 
-# A transfer that is not `success` this long after the ledger booked it is stuck (Paystack's pending and
-# received finish within minutes); one waiting for an OTP is stuck at once.
-TRANSFER_GRACE = timedelta(hours=1)
+# A transfer that is not `success` this long after the ledger booked it is stuck. Live payouts are automatic but
+# land the next working day, so 72 hours (a weekend) is normal; one waiting for an OTP, or failed, is flagged at once.
+TRANSFER_GRACE = timedelta(hours=72)
 
 
 def _transfer_problem(status: object, at: datetime | None) -> str | None:

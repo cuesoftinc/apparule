@@ -316,7 +316,7 @@ func TestAnUnpaidDeliveryIsRetriedWithoutRefundingAgain(t *testing.T) {
 		"ledger": []map[string]any{{"account": "escrow", "amount": -30_000}, {"account": "refund", "amount": 30_000}}})
 	r.outcome(t, map[string]any{"kind": "payout_failed", "reason": "no_recipient"})
 	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `UPDATE request SET terminal_at = now() - interval '7 hours' WHERE id = $1`, r.id)
+		_, err := tx.Exec(ctx, `UPDATE request SET terminal_at = now() - interval '73 hours' WHERE id = $1`, r.id)
 		return err
 	})
 	if got := due(); len(got) != 1 || got[0] != r.id {
@@ -530,6 +530,35 @@ func TestATransferWaitingForAnOTPIsPendingAndRaisedAtOnce(t *testing.T) {
 	}
 }
 
+func TestAnAcceptedTransferIsSentAndInTheBalanceWhileAnOTPOneIsNot(t *testing.T) {
+	entry := func(r heldRig) (state string) {
+		earn, err := r.e.s.Earnings(context.Background(), r.designer)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range earn.Transactions {
+			if e.Kind == "payout" {
+				state = e.State
+			}
+		}
+		return state
+	}
+	sent := heldOrder(t, "sent1", "delivered")
+	sent.sendPayout(t, "pending")
+	if bal, pend, _ := sent.earnings(t); bal != 90_000 || pend != 0 || entry(sent) != "sent" {
+		t.Fatalf("an accepted transfer lands the next working day: balance %d pending %d state %q", bal, pend, entry(sent))
+	}
+	held := heldOrder(t, "sent2", "delivered")
+	held.sendPayout(t, "otp")
+	if bal, pend, _ := held.earnings(t); bal != 0 || pend != 90_000 || entry(held) != "pending" {
+		t.Fatalf("a transfer held for an OTP is not sent: balance %d pending %d state %q", bal, pend, entry(held))
+	}
+	held.confirm(t)
+	if bal, _, _ := held.earnings(t); bal != 90_000 || entry(held) != "" {
+		t.Fatalf("paid is plain: %d %q", bal, entry(held))
+	}
+}
+
 func TestAPendingTransferIsFlaggedOnlyAfterTheWaitAndASuccessStaysPaid(t *testing.T) {
 	r := heldOrder(t, "pend1", "delivered")
 	r.sendPayout(t, "pending")
@@ -541,7 +570,14 @@ func TestAPendingTransferIsFlaggedOnlyAfterTheWaitAndASuccessStaysPaid(t *testin
 		if n != 0 {
 			t.Fatalf("not stale yet: %d", n)
 		}
-		if _, err := tx.Exec(ctx, `UPDATE payout SET updated_at = now() - interval '7 hours' WHERE request_id = $1`, r.id); err != nil {
+		// Live payouts land the next working day: a weekend later is still normal.
+		if _, err := tx.Exec(ctx, `UPDATE payout SET updated_at = now() - interval '71 hours' WHERE request_id = $1`, r.id); err != nil {
+			return err
+		}
+		if n, err = r.e.s.FlagStalePayouts(ctx, tx); err != nil || n != 0 {
+			t.Fatalf("pending for 71 hours is not stale: %d %v", n, err)
+		}
+		if _, err := tx.Exec(ctx, `UPDATE payout SET updated_at = now() - interval '73 hours' WHERE request_id = $1`, r.id); err != nil {
 			return err
 		}
 		if n, err = r.e.s.FlagStalePayouts(ctx, tx); n != 1 {

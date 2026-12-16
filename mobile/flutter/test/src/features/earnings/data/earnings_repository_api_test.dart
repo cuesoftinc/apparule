@@ -93,7 +93,7 @@ void main() {
               {
                 'id': 't-4',
                 'kind': 'payout',
-                'state': 'pending',
+                'state': 'sent',
                 'amount_cents': 100000,
                 'currency': 'NGN',
                 'created_at': '2026-12-02T11:00:00Z',
@@ -402,8 +402,10 @@ void main() {
       EarningsEntryKind.feeLine,
     ]);
     expect(earnings.transactions[1].held, isTrue);
-    // A payout the provider has not finished is on its way, not paid.
-    expect(earnings.transactions[2].held, isTrue);
+    // An accepted transfer is paid out and lands the next working day; only
+    // one held for an OTP (state pending) is `held`.
+    expect(earnings.transactions[2].sent, isTrue);
+    expect(earnings.transactions[2].held, isFalse);
     expect(earnings.transactions[0].held, isFalse);
     expect(earnings.transactions[0].orderNumber, 'APR-1');
   });

@@ -1593,7 +1593,7 @@ const reasonTransferNeedsCode = "transfer_otp_required"
 // payoutInFlight records a payout whose transfer is not final: pending, not paid. A transfer waiting for an OTP
 // never finishes without a person, so it is raised at once as money that needs attention.
 func (s *Services) payoutInFlight(ctx context.Context, tx pgx.Tx, o *repository.OrderRow, m outcomeMsg, status string) error {
-	if err := repository.UpsertPendingPayout(ctx, tx, o.ID, o.Designer.ID, m.Amount.Currency, m.Amount.Amount, m.ProviderRef); err != nil {
+	if err := repository.UpsertPendingPayout(ctx, tx, o.ID, o.Designer.ID, m.Amount.Currency, status, m.Amount.Amount, m.ProviderRef); err != nil {
 		return err
 	}
 	if status != "otp" {

@@ -69,10 +69,12 @@ from serial ghosting without permanent bans.
   auto-refund countdowns — the escrow clock made visible).
 - Order detail: snapshot values (this order only), thread, status actions
   (`in_progress`, `shipped` + optional tracking), decline/quote forms.
-- Earnings (pages.md B6): balance = payouts Paystack has finished; pending = held escrow on
-  own orders plus payouts sent to the bank and not finished there (shown as
-  Processing); payout history with provider refs; fee line (10%) itemized per
-  order.
+- Earnings (pages.md B6): balance = payouts Paystack has accepted (they are
+  automatic and land the next working day; the row reads "Sent, arrives next
+  working day" until Paystack confirms); pending = held escrow on own orders
+  plus a payout held for an OTP, which is not sent (shown as Processing); payout
+  history with provider refs; fee line (10%) itemized per order. A transfer
+  still pending after 72 hours, or waiting for an OTP, is flagged for staff.
 
 ## 5. Instrumentation & acceptance
 

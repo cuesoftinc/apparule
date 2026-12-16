@@ -314,19 +314,19 @@ func UpsertPayout(ctx context.Context, tx pgx.Tx, requestID, designerID, currenc
 
 // UpsertPendingPayout records a payout whose transfer the provider accepted but has not finished. It never
 // moves a paid payout back: a transfer.success that arrives before the send outcome stands.
-func UpsertPendingPayout(ctx context.Context, tx pgx.Tx, requestID, designerID, currency string, amount int64, transferRef *string) error {
-	_, err := tx.Exec(ctx, `INSERT INTO payout (request_id, designer_id, amount_cents, currency, state, provider_transfer_ref)
-		VALUES ($1, $2, $3, $4, 'pending', $5)
-		ON CONFLICT (request_id) DO UPDATE SET state = 'pending', amount_cents = EXCLUDED.amount_cents,
+func UpsertPendingPayout(ctx context.Context, tx pgx.Tx, requestID, designerID, currency, transferStatus string, amount int64, transferRef *string) error {
+	_, err := tx.Exec(ctx, `INSERT INTO payout (request_id, designer_id, amount_cents, currency, state, provider_transfer_ref, transfer_status)
+		VALUES ($1, $2, $3, $4, 'pending', $5, $6)
+		ON CONFLICT (request_id) DO UPDATE SET state = 'pending', amount_cents = EXCLUDED.amount_cents, transfer_status = EXCLUDED.transfer_status,
 			provider_transfer_ref = coalesce(EXCLUDED.provider_transfer_ref, payout.provider_transfer_ref), updated_at = now()
-		WHERE payout.state <> 'paid'`, requestID, designerID, amount, currency, transferRef)
+		WHERE payout.state <> 'paid'`, requestID, designerID, amount, currency, transferRef, transferStatus)
 	return err
 }
 
 // ConfirmPayout moves a pending payout to paid when the provider finishes the transfer, and returns it. It
 // reports false when no payout was pending (already paid or failed, or not recorded yet).
 func ConfirmPayout(ctx context.Context, tx pgx.Tx, requestID string, transferRef *string) (amount int64, currency string, ok bool, err error) {
-	err = tx.QueryRow(ctx, `UPDATE payout SET state = 'paid', provider_transfer_ref = coalesce($2, provider_transfer_ref), updated_at = now()
+	err = tx.QueryRow(ctx, `UPDATE payout SET state = 'paid', transfer_status = 'success', provider_transfer_ref = coalesce($2, provider_transfer_ref), updated_at = now()
 		WHERE request_id = $1 AND state = 'pending' RETURNING amount_cents, currency`, requestID, transferRef).Scan(&amount, &currency)
 	if err == pgx.ErrNoRows {
 		return 0, "", false, nil
@@ -535,6 +535,7 @@ func Earnings(ctx context.Context, tx pgx.Tx, designerID string, releaseAfter ti
 	e := &model.Earnings{Transactions: []model.EarningsEntry{}}
 	rows, err := tx.Query(ctx, `SELECT r.id, r.order_number, p.state, p.currency, p.amount_cents - p.shipping_cents, p.platform_fee_cents,
 			po.provider_transfer_ref, po.state,
+			coalesce(po.transfer_status = 'otp', false),
 			coalesce((SELECT max(created_at) FROM order_event ev WHERE ev.request_id = r.id AND ev.kind = 'paid'), p.created_at),
 			coalesce(po.updated_at, p.updated_at), r.status, coalesce(r.carrier_delivered_at, r.shipped_at), r.refund_cents, p.refunded_cents, p.chargeback
 		FROM payment p JOIN request r ON r.id = p.request_id LEFT JOIN payout po ON po.request_id = r.id
@@ -545,6 +546,7 @@ func Earnings(ctx context.Context, tx pgx.Tx, designerID string, releaseAfter ti
 	defer rows.Close()
 	type line struct {
 		id, number, state, currency, status, chargeback, payoutState string
+		otpHeld                                                      bool
 		amount, net, fee, refunded                                   int64
 		transferRef                                                  *string
 		paidAt, releasedAt                                           time.Time
@@ -556,7 +558,7 @@ func Earnings(ctx context.Context, tx pgx.Tx, designerID string, releaseAfter ti
 		var payoutState *string
 		var agreed int64
 		var chargebackState *string
-		if err := rows.Scan(&l.id, &l.number, &l.state, &l.currency, &l.amount, &l.fee, &l.transferRef, &payoutState, &l.paidAt, &l.releasedAt,
+		if err := rows.Scan(&l.id, &l.number, &l.state, &l.currency, &l.amount, &l.fee, &l.transferRef, &payoutState, &l.otpHeld, &l.paidAt, &l.releasedAt,
 			&l.status, &l.shippedAt, &agreed, &l.refunded, &chargebackState); err != nil {
 			return nil, err
 		}
@@ -612,10 +614,12 @@ func Earnings(ctx context.Context, tx pgx.Tx, designerID string, releaseAfter ti
 			e.Transactions = append(e.Transactions, entry)
 			continue
 		}
-		// A payout the provider has accepted but not finished is on its way, not in the balance.
-		inTransit := l.payoutState == "pending"
+		// Paid out once the provider accepts the transfer (live payouts land the next working day): the money is
+		// in the balance and the entry says it was sent. Only a transfer held for an OTP is not sent: it stays
+		// pending, and reads Processing, until a person finishes it.
+		held := l.payoutState == "pending" && l.otpHeld
 		if l.currency == e.Currency {
-			if inTransit {
+			if held {
 				e.PendingCents += l.net
 			} else {
 				e.BalanceCents += l.net
@@ -623,8 +627,11 @@ func Earnings(ctx context.Context, tx pgx.Tx, designerID string, releaseAfter ti
 		}
 		payout := model.EarningsEntry{ID: "txn-payout-" + l.id, Kind: "payout", AmountCents: l.net, Currency: l.currency, OrderNumber: ref,
 			ProviderRef: l.transferRef, CreatedAt: l.releasedAt}
-		if inTransit {
+		switch {
+		case held:
 			payout.State = "pending"
+		case l.payoutState == "pending":
+			payout.State = "sent"
 		}
 		e.Transactions = append(e.Transactions, payout,
 			model.EarningsEntry{ID: "txn-fee-" + l.id, Kind: "fee_line", AmountCents: -l.fee, Currency: l.currency, OrderNumber: ref,

@@ -1968,6 +1968,10 @@
   "@earningsProcessing": {
     "description": "Ledger meta for a just-requested payout — pending until the provider settles."
   },
+  "earningsSentNextWorkingDay": "Sent, arrives next working day",
+  "@earningsSentNextWorkingDay": {
+    "description": "Ledger meta for a payout Paystack accepted: it is paid out and lands the next working day."
+  },
   "earningsRequestPayoutTitle": "Request Payout",
   "earningsRequestPayoutBody": "Move {amount} to your bank account now? Standard payouts release automatically when deliveries confirm.",
   "@earningsRequestPayoutBody": {

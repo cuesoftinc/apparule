@@ -19,15 +19,23 @@ describe("EarningsSummary + TransactionRow (§8.2b)", () => {
     expect(screen.getByText("−₦6,200")).toBeInTheDocument();
   });
 
-  it("a payout the provider has not finished reads Processing, not a date", () => {
-    const entry = {
+  it("an accepted transfer reads Sent, arriving next working day; one held for an OTP reads Processing", () => {
+    const sent = { ...fixtureEarnings.transactions[0], state: "sent" as const };
+    const { unmount } = render(<TransactionRow entry={sent} />);
+    expect(screen.getByTestId("payout-sent")).toHaveTextContent(
+      "Sent, arrives next working day",
+    );
+    expect(screen.queryByTestId("payout-processing")).toBeNull();
+    unmount();
+    const held = {
       ...fixtureEarnings.transactions[0],
       state: "pending" as const,
     };
-    render(<TransactionRow entry={entry} />);
+    render(<TransactionRow entry={held} />);
     expect(screen.getByTestId("payout-processing")).toHaveTextContent(
       "Processing",
     );
+    expect(screen.queryByTestId("payout-sent")).toBeNull();
     expect(document.querySelector("time")).toBeNull();
   });
 

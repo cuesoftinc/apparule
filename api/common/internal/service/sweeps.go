@@ -191,7 +191,9 @@ const (
 	PayoutRetryAfter = 6 * time.Hour
 	PayoutRetries    = 5
 	// PayoutPendingAfter is how long a transfer the provider accepted may stay unfinished before a human is told.
-	PayoutPendingAfter = 6 * time.Hour
+	// Live Paystack payouts are automatic but land the next working day, so a pending transfer is normal for a
+	// weekend; 72 hours covers it. A transfer waiting for an OTP, or failed, is raised at once instead.
+	PayoutPendingAfter = 72 * time.Hour
 )
 
 // FlagStalePayouts raises, once each, the payouts whose transfer is still not final after PayoutPendingAfter.

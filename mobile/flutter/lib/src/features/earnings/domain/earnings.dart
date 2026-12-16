@@ -22,6 +22,10 @@ abstract class EarningsEntry with _$EarningsEntry {
     String? providerRef,
     @Default(false) bool held,
 
+    /// On a payout Paystack accepted: it is paid out and lands the next
+    /// working day. A payout held for an OTP is `held`, not `sent`.
+    @Default(false) bool sent,
+
     /// On a held payment of a shipped order: when it releases if the
     /// shopper does nothing.
     DateTime? releaseAt,

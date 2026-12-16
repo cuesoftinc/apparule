@@ -848,6 +848,7 @@
   "earningsNoAccount": "Ainda sem conta de pagamento — os pedidos ficam bloqueados até uma ser verificada.",
   "earningsPayoutsUnavailable": "Os pagamentos não estão disponíveis nesta conta, por isso os teus looks não aceitam pedidos.",
   "earningsProcessing": "A processar",
+  "earningsSentNextWorkingDay": "Enviado, chega no próximo dia útil",
   "earningsRequestPayoutTitle": "Pedir pagamento",
   "earningsRequestPayoutBody": "Transferir {amount} para a tua conta bancária agora? Os pagamentos normais são libertados automaticamente quando as entregas são confirmadas.",
   "earningsRequestPayoutConfirm": "Pedir pagamento",
