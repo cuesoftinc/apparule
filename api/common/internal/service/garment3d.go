@@ -82,7 +82,7 @@ func garmentRequestFor(jobID, postID, caption string, keys []string, category *s
 // queueGarment3D queues a published photo post for conversion to 3D, once:
 // a post that already has a garment row is left alone. It runs inside the
 // transaction that publishes (or backfills) the post.
-func queueGarment3D(ctx context.Context, tx pgx.Tx, postID, caption string, keys []string) error {
+func queueGarment3D(ctx context.Context, tx pgx.Tx, postID, caption string, keys []string, bulk bool) error {
 	if len(keys) == 0 {
 		return nil
 	}
@@ -105,6 +105,15 @@ func queueGarment3D(ctx context.Context, tx pgx.Tx, postID, caption string, keys
 	if err := withGarmentLength(ctx, tx, postID, req); err != nil {
 		return err
 	}
+	return enqueueGarment(ctx, tx, jobID, req, bulk)
+}
+
+// enqueueGarment sends a garment request. A request a person caused (a listing published, a length changed) goes out at once and first; one of a
+// bulk job (the backfill and its redraws) is marked, and the publisher holds it behind them and releases it a few at a time.
+func enqueueGarment(ctx context.Context, tx pgx.Tx, jobID string, req map[string]any, bulk bool) error {
+	if bulk {
+		return repository.EnqueueBulkRequest(ctx, tx, kafka.EventTryOnGarmentRequested, jobID, jobID, req)
+	}
 	return repository.EnqueueRequest(ctx, tx, kafka.EventTryOnGarmentRequested, jobID, jobID, req)
 }
 
@@ -120,7 +129,7 @@ func withGarmentLength(ctx context.Context, tx pgx.Tx, postID string, req map[st
 }
 
 // requeueGarment3D gives a post whose garment request was never answered a new job and sends the request again.
-func requeueGarment3D(ctx context.Context, tx pgx.Tx, postID, caption string, keys, statuses []string) (bool, error) {
+func requeueGarment3D(ctx context.Context, tx pgx.Tx, postID, caption string, keys, statuses []string, bulk bool) (bool, error) {
 	if len(keys) == 0 {
 		return false, nil
 	}
@@ -143,7 +152,7 @@ func requeueGarment3D(ctx context.Context, tx pgx.Tx, postID, caption string, ke
 	if err := withGarmentLength(ctx, tx, postID, req); err != nil {
 		return false, err
 	}
-	return true, repository.EnqueueRequest(ctx, tx, kafka.EventTryOnGarmentRequested, jobID, jobID, req)
+	return true, enqueueGarment(ctx, tx, jobID, req, bulk)
 }
 
 // garmentRedrawsPerHour is how many length edits a post takes an hour.
@@ -171,10 +180,10 @@ func (s *Services) redrawForLength(ctx context.Context, tx pgx.Tx, postID string
 		if err != nil {
 			return err
 		}
-		return queueGarment3D(ctx, tx, postID, caption, keys)
+		return queueGarment3D(ctx, tx, postID, caption, keys, false)
 	}
 	// A garment whose job is still queued or processing is left alone: the seller's length is stored, and the next redraw carries it.
-	_, err = requeueGarment3D(ctx, tx, postID, caption, keys, []string{"ready", "failed"})
+	_, err = requeueGarment3D(ctx, tx, postID, caption, keys, []string{"ready", "failed"}, false)
 	return err
 }
 
@@ -201,7 +210,7 @@ func (s *Services) Garment3DBackfill(ctx context.Context) error {
 				if err != nil {
 					return err
 				}
-				if err := queueGarment3D(ctx, tx, p.ID, p.Caption, keys); err != nil {
+				if err := queueGarment3D(ctx, tx, p.ID, p.Caption, keys, true); err != nil {
 					return err
 				}
 				n++
@@ -239,7 +248,7 @@ func (s *Services) Garment3DBackfill(ctx context.Context) error {
 					if err != nil {
 						return err
 					}
-					again, err := requeueGarment3D(ctx, tx, p.ID, p.Caption, keys, statuses)
+					again, err := requeueGarment3D(ctx, tx, p.ID, p.Caption, keys, statuses, true)
 					if err != nil {
 						return err
 					}
