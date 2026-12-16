@@ -40,6 +40,7 @@ jobs:
       mobile: ${{ steps.scope.outputs.mobile }}
       terraform: ${{ steps.scope.outputs.terraform }}
       never_log: ${{ steps.scope.outputs.never_log }}
+      env_reads: ${{ steps.scope.outputs.env_reads }}
       audit_go: ${{ steps.scope.outputs.audit_go }}
       audit_python: ${{ steps.scope.outputs.audit_python }}
       audit_node: ${{ steps.scope.outputs.audit_node }}
@@ -170,6 +171,12 @@ jobs:
               - 'api/uploads/package*.json'
               - 'api/realtime/package*.json'
             # The gate reads every log call under api and web/src, so a change to either reruns it.
+            # The scan reads every service's code under api, so a change there reruns it.
+            env_reads:
+              - *workflow
+              - 'scripts/check-env-reads.py'
+              - 'deploy/service-env-reads.json'
+              - 'api/**'
             never_log:
               - *workflow
               - 'scripts/check-never-log.py'
@@ -193,7 +200,7 @@ jobs:
             echo "::notice::Changed-file count is '$CHANGED_FILES'; running every job"
             all=true
           fi
-          for name in common uploads realtime segmentation body3d moderation commerce media tryon web web_e2e compose_journey mobile terraform never_log audit_go audit_python audit_node helm; do
+          for name in common uploads realtime segmentation body3d moderation commerce media tryon web web_e2e compose_journey mobile terraform never_log env_reads audit_go audit_python audit_node helm; do
             if [ "$all" = true ] && ! { [ "$EVENT" = push ] && [ "$name" = web_e2e ]; }; then
               value=true
             else
@@ -367,6 +374,22 @@ jobs:
 
       - name: Plant a never-log line in each language and require the check to fail
         run: make test-never-log-check
+
+  env-reads:
+    name: env · every env name a service reads is listed for Doppler
+    needs: changes
+    if: needs.changes.outputs.env_reads == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Check no service reads an env name missing from deploy/service-env-reads.json
+        run: make check-env-reads
+
+      - name: Plant an env read and require the check to fail
+        run: make test-env-reads-check
 
   audit-go:
     name: audit · govulncheck (api/common)
@@ -1333,7 +1356,7 @@ jobs:
   # The one required check: every job above passed or was skipped for want of a change.
   ci-done:
     name: CI done
-    needs: [changes, image-plan, images, release-identity, credential-scripts, public-host, never-log, audit-go, audit-python, audit-node, common, uploads, realtime, uploads-video-sandbox, segmentation, body3d, moderation, moderation-decode-memory, commerce, media, tryon, web, web-e2e, compose-journey, web-e2e-open-source, mobile, mobile-ios, terraform, helm, web-e2e-glyph]
+    needs: [changes, image-plan, images, release-identity, credential-scripts, public-host, never-log, env-reads, audit-go, audit-python, audit-node, common, uploads, realtime, uploads-video-sandbox, segmentation, body3d, moderation, moderation-decode-memory, commerce, media, tryon, web, web-e2e, compose-journey, web-e2e-open-source, mobile, mobile-ios, terraform, helm, web-e2e-glyph]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
