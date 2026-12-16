@@ -724,3 +724,144 @@ func TestAPayoutBookedPaidBeforeConfirmationsExistCanStillBeFailedByReconcile(t 
 		t.Fatalf("an unconfirmed legacy payout fails on a dead transfer: %q", r.payoutRow(t))
 	}
 }
+
+func (r heldRig) account(t *testing.T, account string) (n int64) {
+	t.Helper()
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT coalesce(sum(amount), 0) FROM ledger_entry WHERE request_id = $1 AND account = $2`, r.id, account).Scan(&n)
+	})
+	return n
+}
+
+func (r heldRig) paymentState(t *testing.T) (state string) {
+	t.Helper()
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT state FROM payment WHERE request_id = $1`, r.id).Scan(&state)
+	})
+	return state
+}
+
+func (r heldRig) sendPayoutAs(t *testing.T, reference, status string) {
+	t.Helper()
+	r.e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": uuid.NewString(), "request_id": r.id, "kind": "payout_released",
+		"reference": reference, "provider_ref": "TRF_" + reference, "amount": money(90_000), "fee": money(10_000), "transfer_status": status,
+		"ledger": []map[string]any{{"account": "escrow", "amount": -100_000}, {"account": "designer_payable", "amount": 90_000}, {"account": "platform_fee", "amount": 10_000}}},
+		r.e.s.OnPaymentOutcome)
+}
+
+// failedPayout books a payout whose transfer then died, and returns the id of the staff item that says so.
+func (r heldRig) failedPayout(t *testing.T) string {
+	t.Helper()
+	r.sendPayout(t, "otp")
+	item := uuid.NewString()
+	r.e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": item, "request_id": r.id, "kind": "mismatch",
+		"reference": "po_x", "amount": money(90_000), "reason": "transfer_failed"}, r.e.s.OnPaymentOutcome)
+	return item
+}
+
+func TestResendingAFailedPayoutNetsTheLedgerToExactlyOnePayout(t *testing.T) {
+	r := heldOrder(t, "resend1", "delivered")
+	item := r.failedPayout(t)
+	if r.payoutRow(t) != "failed" || r.account(t, "designer_payable") != 90_000 || r.paymentState(t) != "released" {
+		t.Fatalf("the failed attempt is booked: %q %d %q", r.payoutRow(t), r.account(t, "designer_payable"), r.paymentState(t))
+	}
+	if _, err := r.e.s.ResendPayout(context.Background(), r.designer, item); err == nil {
+		t.Fatalf("only staff resend a payout")
+	}
+	before := r.ledgerLines(t)
+	res, err := r.e.s.ResendPayout(context.Background(), r.staff, item)
+	if err != nil || res.Attempt != 1 || !strings.HasSuffix(res.Reference, "_1") {
+		t.Fatalf("staff resend it as attempt 1 under a new reference: %+v %v", res, err)
+	}
+	// The failed attempt is reversed by new entries; nothing is rewritten.
+	if r.ledgerLines(t) != before+3 {
+		t.Fatalf("append-only: %d lines became %d", before, r.ledgerLines(t))
+	}
+	if r.account(t, "escrow") != 0 || r.account(t, "designer_payable") != 0 || r.account(t, "platform_fee") != 0 || r.paymentState(t) != "held" {
+		t.Fatalf("reversed, and back to held: escrow %d payable %d fee %d state %q", r.account(t, "escrow"), r.account(t, "designer_payable"),
+			r.account(t, "platform_fee"), r.paymentState(t))
+	}
+	if r.payoutRow(t) != "pending" {
+		t.Fatalf("the payout is on its next attempt: %q", r.payoutRow(t))
+	}
+	// Commerce is asked to pay again, naming the attempt.
+	sent := r.transitions(t)
+	if len(sent) != 1 || sent[0]["payout_attempt"] != float64(1) || sent[0]["to"] != "delivered" {
+		t.Fatalf("one request to pay again, naming attempt 1: %+v", sent)
+	}
+	if got := r.openItems(t); got != 0 {
+		t.Fatalf("the dead attempt's queue items close: %d", got)
+	}
+	// A double click does nothing: no second reversal, no second request.
+	if _, err := r.e.s.ResendPayout(context.Background(), r.staff, item); code(err) != "payout_not_failed" {
+		t.Fatalf("a second click is refused: %v", err)
+	}
+	if r.ledgerLines(t) != before+3 || len(r.transitions(t)) != 0 {
+		t.Fatalf("a second click moves nothing")
+	}
+	// The resent transfer books the payout once: the ledger nets to exactly one payout.
+	r.sendPayoutAs(t, res.Reference, "pending")
+	if r.account(t, "escrow") != -100_000 || r.account(t, "designer_payable") != 90_000 || r.account(t, "platform_fee") != 10_000 || r.paymentState(t) != "released" {
+		t.Fatalf("exactly one payout after fail then resend: escrow %d payable %d fee %d state %q", r.account(t, "escrow"),
+			r.account(t, "designer_payable"), r.account(t, "platform_fee"), r.paymentState(t))
+	}
+	// A late result for the dead attempt cannot touch the new one; the new one's own success pays it.
+	r.e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": uuid.NewString(), "request_id": r.id, "kind": "payout_confirmed",
+		"provider_event_id": uuid.NewString(), "reference": "po_x", "provider_ref": "TRF_old"}, r.e.s.OnPaymentOutcome)
+	if r.payoutRow(t) != "pending" {
+		t.Fatalf("an old attempt's success does not pay the new one: %q", r.payoutRow(t))
+	}
+	r.e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": uuid.NewString(), "request_id": r.id, "kind": "payout_confirmed",
+		"provider_event_id": uuid.NewString(), "reference": res.Reference, "provider_ref": "TRF_new"}, r.e.s.OnPaymentOutcome)
+	if r.payoutRow(t) != "paid" {
+		t.Fatalf("the new attempt's success pays it: %q", r.payoutRow(t))
+	}
+}
+
+func TestAPayoutThatFailedBeforeItWasBookedIsResentWithoutAReversal(t *testing.T) {
+	r := heldOrder(t, "resend2", "delivered")
+	item := uuid.NewString()
+	r.e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": item, "request_id": r.id, "kind": "payout_failed", "reason": "provider_refused"},
+		r.e.s.OnPaymentOutcome)
+	if r.payoutRow(t) != "failed" || r.paymentState(t) != "held" {
+		t.Fatalf("refused at send: %q %q", r.payoutRow(t), r.paymentState(t))
+	}
+	if _, err := r.e.s.ResendPayout(context.Background(), r.staff, item); err != nil {
+		t.Fatal(err)
+	}
+	if r.ledgerLines(t) != 0 || r.paymentState(t) != "held" {
+		t.Fatalf("nothing was booked, so nothing is reversed: %d %q", r.ledgerLines(t), r.paymentState(t))
+	}
+	if sent := r.transitions(t); len(sent) != 1 || sent[0]["payout_attempt"] != float64(1) {
+		t.Fatalf("paid again under attempt 1: %+v", sent)
+	}
+}
+
+func TestOnlyAFailedPayoutCanBeResent(t *testing.T) {
+	r := heldOrder(t, "resend3", "delivered")
+	r.sendPayout(t, "pending")
+	var outcome string
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT outcome_id::text FROM payment_outcome WHERE request_id = $1 AND kind = 'payout_released'`, r.id).Scan(&outcome)
+	})
+	if _, err := r.e.s.ResendPayout(context.Background(), r.staff, outcome); code(err) != "payout_not_failed" {
+		t.Fatalf("a payout on its way is not resent: %v", err)
+	}
+	if r.ledgerLines(t) != 3 || r.paymentState(t) != "released" {
+		t.Fatalf("nothing moved")
+	}
+}
+
+func (r heldRig) openItems(t *testing.T) (n int) {
+	t.Helper()
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		list, err := repository.UnresolvedMoney(ctx, tx, 0, 100)
+		for _, m := range list {
+			if m.OrderID != nil && *m.OrderID == r.id {
+				n++
+			}
+		}
+		return err
+	})
+	return n
+}

@@ -18,8 +18,11 @@ from stripe import Stripe, StripeError, StripeUnavailable
 log = logging.getLogger(__name__)
 
 
-def payout_reference(request_id: str) -> str:
-    return "po_" + request_id.replace("-", "")
+def payout_reference(request_id: str, attempt: int = 0) -> str:
+    """po_<request id hex> for the first transfer, po_<request id hex>_<n> for the nth staff resend of a failed payout
+    (Paystack refuses a reused reference, and reads a duplicate as already sent)."""
+    ref = "po_" + request_id.replace("-", "")
+    return f"{ref}_{attempt}" if attempt else ref
 
 
 _ACCOUNT_REFUSED = ("invalid", "not found", "could not", "cannot find", "closed", "inactive", "deactivated", "does not exist")
@@ -158,6 +161,7 @@ class Movements:
         """Pays out `amount` less the fee on it: the whole charge, or what is
         left of it after a partial refund."""
         request_id, source = msg["request_id"], msg["transition_id"]
+        attempt = int(msg.get("payout_attempt") or 0)
         currency = msg["payment"]["amount"]["currency"]
         shipping = _shipping(msg, currency)
         insurance = _insurance(msg, currency, shipping)
@@ -182,12 +186,12 @@ class Movements:
             # dollar order's cents through it would pay the wrong amount. A human pays it.
             return failed("currency_mismatch")
         try:
-            transfer = await self._paystack.transfer(payout, recipient["recipient_code"], payout_reference(request_id), "Apparule payout")
+            transfer = await self._paystack.transfer(payout, recipient["recipient_code"], payout_reference(request_id, attempt), "Apparule payout")
         except PaystackError as exc:
             # A duplicate reference means this payout already went out; ask Paystack where it stands.
             if "duplicate" not in str(exc).lower():
                 return failed("account_invalid" if _account_refused(str(exc)) else "provider_refused")
-            transfer = await self._known_transfer(payout_reference(request_id))
+            transfer = await self._known_transfer(payout_reference(request_id, attempt))
         except PaystackUnavailable:
             return failed("provider_error")
         status = _transfer_status(transfer)
@@ -196,7 +200,7 @@ class Movements:
             "kind": "payout_released",
             "request_id": request_id,
             "transition_id": source,
-            "reference": payout_reference(request_id),
+            "reference": payout_reference(request_id, attempt),
             "provider_ref": str(transfer.get("transfer_code", "")),
             "amount": money(payout, currency),
             "fee": money(fee, currency),
@@ -221,12 +225,13 @@ class Movements:
         """A designer in a Stripe Connect country is paid by a transfer to the
         connected account, in the currency of the charge."""
         request_id, source = msg["request_id"], msg["transition_id"]
+        attempt = int(msg.get("payout_attempt") or 0)
         if self._stripe is None:
             log.warning("payout waits for a Stripe key", extra={"request_id": request_id})
             return None
         amount = payout + fee + shipping
         try:
-            transfer = await self._stripe.transfer(payout, currency, account_id, payout_reference(request_id))
+            transfer = await self._stripe.transfer(payout, currency, account_id, payout_reference(request_id, attempt))
         except StripeError:
             return failed("provider_refused")
         except StripeUnavailable:
@@ -236,7 +241,7 @@ class Movements:
             "kind": "payout_released",
             "request_id": request_id,
             "transition_id": source,
-            "reference": payout_reference(request_id),
+            "reference": payout_reference(request_id, attempt),
             "provider_ref": str(transfer.get("id", "")),
             "amount": money(payout, currency),
             "fee": money(fee, currency),

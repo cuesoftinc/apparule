@@ -20,4 +20,6 @@ type StaffMoneyOutcome struct {
 	CreatedAt    time.Time  `json:"created_at"`
 	ResolvedAt   *time.Time `json:"resolved_at"`
 	ResolvedNote *string    `json:"resolved_note"`
+	// CanResend is true on a failed payout of a delivered order: staff may resend it (POST /moderation/money/{id}/resend-payout).
+	CanResend bool `json:"can_resend"`
 }

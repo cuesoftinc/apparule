@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
@@ -715,5 +716,85 @@ func PaymentByProviderRef(ctx context.Context, tx pgx.Tx, providerRef, reference
 // SetChargeback records where a card dispute stands on a payment.
 func SetChargeback(ctx context.Context, tx pgx.Tx, requestID, state string) error {
 	_, err := tx.Exec(ctx, `UPDATE payment SET chargeback = $2, chargeback_at = now(), updated_at = now() WHERE request_id = $1`, requestID, state)
+	return err
+}
+
+// BeginPayoutResend moves a failed payout to a new attempt in one guarded update: only a failed payout begins one, so a
+// double click begins none. It returns the attempt number n (the transfer reference is po_<request>_<n>).
+func BeginPayoutResend(ctx context.Context, tx pgx.Tx, requestID string) (attempt int, ok bool, err error) {
+	err = tx.QueryRow(ctx, `UPDATE payout SET state = 'pending', transfer_status = 'resend', resend_count = resend_count + 1,
+			transfer_reference = 'po_' || replace(request_id::text, '-', '') || '_' || (resend_count + 1), updated_at = now()
+		WHERE request_id = $1 AND state = 'failed' RETURNING resend_count`, requestID).Scan(&attempt)
+	if err == pgx.ErrNoRows {
+		return 0, false, nil
+	}
+	return attempt, err == nil, err
+}
+
+// PayoutAttempt is the attempt number of an order's payout: 0 for the first transfer, n for the nth resend.
+func PayoutAttempt(ctx context.Context, tx pgx.Tx, requestID string) (int, error) {
+	var n int
+	err := tx.QueryRow(ctx, `SELECT resend_count FROM payout WHERE request_id = $1`, requestID).Scan(&n)
+	if err == pgx.ErrNoRows {
+		return 0, nil
+	}
+	return n, err
+}
+
+// ReversePayoutLedger appends, under a payout_reversed outcome of its own, the compensating entries of the newest
+// payout_released outcome of an order (the same lines, negated), so the failed attempt nets to nothing and the ledger
+// stays append-only. The outcome id derives from the outcome it reverses, so it is stored once. It reports false when
+// there was nothing to reverse or it was reversed already.
+func ReversePayoutLedger(ctx context.Context, tx pgx.Tx, requestID, staffID string, attempt int) (bool, error) {
+	var released string
+	err := tx.QueryRow(ctx, `SELECT outcome_id::text FROM payment_outcome WHERE request_id = $1 AND kind = 'payout_released'
+		ORDER BY created_at DESC, outcome_id LIMIT 1`, requestID).Scan(&released)
+	if err == pgx.ErrNoRows {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	rows, err := tx.Query(ctx, `SELECT account, amount, currency FROM ledger_entry WHERE outcome_id = $1 ORDER BY id`, released)
+	if err != nil {
+		return false, err
+	}
+	type line struct {
+		account, currency string
+		amount            int64
+	}
+	var lines []line
+	for rows.Next() {
+		var l line
+		if err := rows.Scan(&l.account, &l.amount, &l.currency); err != nil {
+			rows.Close()
+			return false, err
+		}
+		lines = append(lines, l)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil || len(lines) == 0 {
+		return false, err
+	}
+	reversal := uuid.NewSHA1(uuid.NameSpaceURL, []byte("apparule:payout_reversed:"+released)).String()
+	payload, _ := json.Marshal(map[string]any{"request_id": requestID, "reverses": released, "staff_id": staffID, "attempt": attempt})
+	reason := "payout_resend"
+	fresh, err := RecordOutcome(ctx, tx, reversal, "payout_reversed", &requestID, nil, &reason, payload)
+	if err != nil || !fresh {
+		return false, err
+	}
+	negated := make([]LedgerLine, len(lines))
+	for i, l := range lines {
+		negated[i] = LedgerLine{Account: l.account, Amount: -l.amount}
+	}
+	return true, AppendLedger(ctx, tx, reversal, requestID, lines[0].currency, negated)
+}
+
+// CloseFailedPayoutItems closes, with a note and the staff member, the money-queue items of a payout that is being
+// resent: its failed outcomes and the flag on the attempt that died.
+func CloseFailedPayoutItems(ctx context.Context, tx pgx.Tx, requestID, staffID, note string) error {
+	_, err := tx.Exec(ctx, `UPDATE payment_outcome SET resolved_at = now(), resolved_note = $2, resolved_by = $3
+		WHERE request_id = $1 AND resolved_at IS NULL
+			AND (kind = 'payout_failed' OR (kind = 'mismatch' AND reason = 'transfer_failed') OR attention = 'transfer_pending')`, requestID, note, staffID)
 	return err
 }

@@ -5708,5 +5708,9 @@
   "webReturnViewOrders": "Voir vos commandes",
   "webText1743": "Versement envoyé",
   "webText1744": "Virement non terminé",
-  "webText1745": "Envoyé, arrive le prochain jour ouvré"
+  "webText1745": "Envoyé, arrive le prochain jour ouvré",
+  "webText1746": "Renvoyer le versement",
+  "webText1747": "Envoie un nouveau virement pour ce versement. La tentative échouée est d’abord annulée dans le grand livre.",
+  "webText1748": "Versement renvoyé.",
+  "webText1749": "Impossible de renvoyer le versement — réessayez."
 }

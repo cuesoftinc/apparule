@@ -145,8 +145,9 @@ def _charge(msg: dict, data: dict, base: dict, fee_bps: int) -> dict | None:
 
 
 def _request_from_reference(reference: str) -> str | None:
-    """Payout references are po_<request id hex>; see movements.payout_reference."""
-    if reference.startswith("po_") and len(reference) == 35:
-        h = reference[3:]
-        return f"{h[:8]}-{h[8:12]}-{h[12:16]}-{h[16:20]}-{h[20:]}"
+    """Payout references are po_<request id hex> or, for the nth staff resend, po_<request id hex>_<n>; see
+    movements.payout_reference."""
+    head, _, attempt = reference.partition("_")[2].partition("_")
+    if reference.startswith("po_") and len(head) == 32 and (not attempt or attempt.isdigit()):
+        return f"{head[:8]}-{head[8:12]}-{head[12:16]}-{head[16:20]}-{head[20:]}"
     return None

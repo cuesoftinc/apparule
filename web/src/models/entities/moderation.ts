@@ -199,4 +199,6 @@ export interface StaffMoneyOutcome {
   created_at: string;
   resolved_at: string | null;
   resolved_note: string | null;
+  /** A failed payout of a delivered order: staff may resend it (POST /moderation/money/{id}/resend-payout). */
+  can_resend: boolean;
 }

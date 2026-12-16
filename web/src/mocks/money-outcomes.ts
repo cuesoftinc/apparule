@@ -22,6 +22,7 @@ const row = (
   created_at: daysAgo(1),
   resolved_at: null,
   resolved_note: null,
+  can_resend: false,
   ...over,
 });
 
@@ -49,6 +50,17 @@ export class MoneyOutcomes {
       created_at: daysAgo(1),
     }),
     row({
+      id: "mo-4",
+      kind: "mismatch",
+      reason: "transfer_failed",
+      order_id: "req-apr-1597",
+      order_number: "APR-1597",
+      amount_cents: 1_350_000,
+      currency: "NGN",
+      created_at: daysAgo(0.1),
+      can_resend: true,
+    }),
+    row({
       id: "mo-3",
       kind: "ad_charge_rejected",
       reason: "card_declined",
@@ -74,6 +86,24 @@ export class MoneyOutcomes {
       .filter((r) => r.resolved_at === null)
       .sort((a, b) => a.created_at.localeCompare(b.created_at))
       .map((r) => ({ ...r }));
+  }
+
+  /** Sends a failed payout again: the item leaves the list. 409 when it is not a failed payout. */
+  resend(id: string, username: string) {
+    this.requireStaff(username);
+    const found = this.rows.find((r) => r.id === id);
+    if (!found) throw new MockApiError("not_found", "Not found", 404);
+    if (!found.can_resend || found.resolved_at !== null) {
+      throw new MockApiError(
+        "payout_not_failed",
+        "This payout is not failed, or was already resent",
+        409,
+      );
+    }
+    found.resolved_at = new Date().toISOString();
+    found.resolved_note = "payout resent as attempt 1";
+    found.can_resend = false;
+    return { order_id: found.order_id, attempt: 1, reference: "po_mock_1" };
   }
 
   resolve(id: string, username: string, note: string): StaffMoneyOutcome {

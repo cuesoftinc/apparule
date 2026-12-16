@@ -421,6 +421,12 @@ func (s *Services) publishTransition(ctx context.Context, tx pgx.Tx, o *reposito
 		return repository.QueuePayout(ctx, tx, o.ID)
 	}
 	if to == "delivered" {
+		// A payout that was resent goes out under its own reference, whoever asks for it again (the retry sweep too).
+		if attempt, err := repository.PayoutAttempt(ctx, tx, o.ID); err != nil {
+			return err
+		} else if attempt > 0 {
+			msg["payout_attempt"] = attempt
+		}
 		if rec := payoutRecipient(o); rec != nil {
 			msg["payout_recipient"] = rec
 		}
