@@ -16,6 +16,7 @@ import type { ModelSummary } from "@/models/entities/modelling";
 import { modelTagsRepo } from "@/models/repositories/models-repo";
 import { profilesRepo } from "@/models/repositories/profiles-repo";
 import { postsRepo } from "@/models/repositories/posts-repo";
+import { liveRepo } from "@/models/repositories/live-repo";
 import { setFollow, followStore, useStoreItems } from "@/lib/optimistic";
 import {
   UnfollowConfirmSheet,
@@ -89,6 +90,8 @@ export function PostOptionsSheet({
   const [tagPost, setTagPost] = useState<Post | null>(null);
   const [deletePost, setDeletePost] = useState<Post | null>(null);
   const [editPost, setEditPost] = useState<Post | null>(null);
+  // The host's Hide Replay, kept here until the page reads the post again.
+  const [hiddenNow, setHiddenNow] = useState<Record<string, boolean>>({});
 
   const [unfollowTarget, setUnfollowTarget] = useState<UnfollowTarget | null>(
     null,
@@ -204,6 +207,33 @@ export function PostOptionsSheet({
                 ),
             });
             onOpenChange(false);
+          }}
+        />
+      ) : null}
+      {canDelete && post?.kind === "replay" ? (
+        <MenuItem
+          label={
+            (hiddenNow[post.id] ?? post.host_hidden)
+              ? t("Show Replay")
+              : t("Hide Replay")
+          }
+          onSelect={() => {
+            const hidden = !(hiddenNow[post.id] ?? post.host_hidden ?? false);
+            onOpenChange(false);
+            liveRepo.setReplayHidden(post.id, hidden).then(
+              () => {
+                setHiddenNow((s) => ({ ...s, [post.id]: hidden }));
+                showToast({
+                  kind: "success",
+                  message: hidden ? N_("Replay hidden") : N_("Replay shown"),
+                });
+              },
+              () =>
+                showToast({
+                  kind: "error",
+                  message: N_("Couldn't change the replay"),
+                }),
+            );
           }}
         />
       ) : null}
