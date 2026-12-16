@@ -351,7 +351,7 @@ class _PaymentCta {
 bool paystackTakes(String? currency) =>
     currency != null && _paystackCurrencies.contains(currency.toUpperCase());
 
-final List<String> _paystackCurrencies = 'NGN GHS KES ZAR XOF USD'.split(' ');
+final List<String> _paystackCurrencies = 'NGN,GHS,KES,ZAR,XOF,USD'.split(',');
 
 /// The Figma `Payment Box` State axis for an ad budget (285:3363).
 enum CheckoutState { checkout, paying, paid, error }
