@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Try On keeps a printed garment's print even where it shares skin hues, and checks colour only on plain items, so a dark jacket stays dark (#837).
+- Try On no longer takes a garment's shape from a single caption word: a dress, a set or an outfit, or the word short, leaves the shape to the photo, so a short kente dress and a wax shirt-and-dress set draw as dresses again. A caption names a shape only when it holds exactly one garment word; 65 captions in the app's languages are tested (#842).
 - Order payments in any currency now settle: a dollar order paid with Stripe used to take the customer's money and never settle; every currency an order can carry now settles, escrows and refunds in the currency charged, and a naira Paystack payout for an order in another currency stops for a person to review instead of paying cents as kobo.
 - Money requests are stricter and no longer leave an order stuck: a quote that names a different currency than the order is refused, requests with fields they never read are refused, a checkout that could not be created frees the order at once (instead of holding it for 30 minutes), and walking away from a hosted Stripe payment page frees the order too.
 - When Paystack's account refuses a currency, checkout for orders, ads and tickets moves to Stripe instead of failing.
@@ -37,6 +39,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Releases hold a write lock on each project's Cloud Run services while they deploy, so an infrastructure sync can no longer overwrite a release halfway through; each project uses its own lock, and the lock checker fails the build if a workflow checks out code after signing in to Google (#825, #844, #845).
+- The repository's list of the settings each service reads is checked against the infrastructure repository's copy, and a test fails the build if the two differ (#841, #843).
 - Order payments, profiles and the signed-in session check are quicker: they make far fewer database trips (creating a request 29 down to 12, paying 17 down to 8, a signed-in profile 8 down to 5), and a test fails the build if one goes over its budget.
 - Settling a payment is quicker when many happen at once: simultaneous settles now share one pass over the message queue instead of waiting in turn.
 - Uploads start sooner: a new instance shares one Kafka connection, retries after 2 seconds and is no longer sent traffic before it is ready.
