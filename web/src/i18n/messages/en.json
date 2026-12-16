@@ -2482,6 +2482,7 @@
   "capabilityOffBodyViewsBody": "Your measurements work as usual.",
   "payBoxQuoteHeadline": "Quote · {price}",
   "payBoxQuotedFeeBody": "Includes 10% platform fee · {fee}",
+  "payBoxPaystackFeeNote": "Paystack's processing fee is added at checkout and isn't refundable.",
   "payBoxPay": "Pay {price}",
   "payBoxQuoteSentHeadline": "Quote sent · {price}",
   "payBoxQuoteSentBody": "You receive {net} after the 10% platform fee",
@@ -5684,5 +5685,13 @@
   "webConsentReplacedWithdrawnLine": "The shop has been told. Anything recorded under this agreement was removed.",
   "webConsentNeedsAgreementLabel": "Needs a new agreement",
   "webConsentNeedsAgreementLine": "{name} needs to agree again before you measure or send. Ask them for consent.",
-  "webConsentAskAfter": "You can ask again after {date}."
+  "webConsentAskAfter": "You can ask again after {date}.",
+  "webReturnPaidTitle": "Payment received",
+  "webReturnCancelledTitle": "Payment cancelled",
+  "webReturnAdPaidLine": "Your ad payment went through. It can take a minute to show on your campaign.",
+  "webReturnOrderPaidLine": "Your order payment went through. It can take a minute to show on your order.",
+  "webReturnAdCancelledLine": "You were not charged. Your ad is saved, so you can pay when you are ready.",
+  "webReturnOrderCancelledLine": "You were not charged. Your order is still waiting for payment.",
+  "webReturnViewAds": "View your ads",
+  "webReturnViewOrders": "View your orders"
 }

@@ -65,6 +65,16 @@ type note struct {
 	NewRequest bool
 }
 
+// withFeeNote ends a refund note for a Paystack payment with the rule that the
+// customer's processing fee is not refunded (owner, 15 Dec 2026): a refund
+// returns the item price only.
+func withFeeNote(msg func(string) string, provider string) func(string) string {
+	if provider != "paystack" {
+		return msg
+	}
+	return func(lang string) string { return msg(lang) + ". " + i18n.T(lang, "n.paystack_fee_not_refunded") }
+}
+
 // say is a note's text from the catalog: key and the name and value pairs its placeholders take.
 func say(key string, args ...string) func(string) string {
 	return func(lang string) string { return i18n.T(lang, key, args...) }
@@ -173,4 +183,12 @@ func (s *Services) SetDevice(ctx context.Context, p *Principal, token, platform 
 
 func (s *Services) RemoveDevice(ctx context.Context, p *Principal, token string) error {
 	return s.as(ctx, p, func(tx pgx.Tx) error { return repository.DeleteDeviceToken(ctx, tx, p.AccountID, token) })
+}
+
+// paidProvider is the provider that took an order's payment, "" when none is recorded.
+func paidProvider(o *repository.OrderRow) string {
+	if o == nil || o.Payment == nil {
+		return ""
+	}
+	return o.Payment.Provider
 }

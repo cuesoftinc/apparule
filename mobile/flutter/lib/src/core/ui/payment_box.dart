@@ -230,7 +230,10 @@ class PaymentBox extends StatelessWidget {
         return customer
             ? _PaymentShape(
                 headline: l10n.payBoxQuoteHeadline(price),
-                body: l10n.payBoxQuotedFeeBody(fee),
+                body: paystackTakes(currency)
+                    ? '${l10n.payBoxQuotedFeeBody(fee)}\n'
+                          '${l10n.payBoxPaystackFeeNote}'
+                    : l10n.payBoxQuotedFeeBody(fee),
                 cta: _PaymentCta(l10n.payBoxPay(price), ButtonKind.primary),
               )
             : _PaymentShape(
@@ -341,6 +344,15 @@ class _PaymentCta {
   final bool loading;
 }
 
+/// Whether Paystack settles [currency]: the same list as the API's
+/// PAYSTACK_CURRENCIES default. Paystack's processing fee is the customer's,
+/// added at checkout and not refunded (owner, 15 Dec 2026), so a checkout in
+/// one of these shows that line beside its total.
+bool paystackTakes(String? currency) =>
+    currency != null && _paystackCurrencies.contains(currency.toUpperCase());
+
+final List<String> _paystackCurrencies = 'NGN,GHS,KES,ZAR,XOF,USD'.split(',');
+
 /// The Figma `Payment Box` State axis for an ad budget (285:3363).
 enum CheckoutState { checkout, paying, paid, error }
 
@@ -356,10 +368,15 @@ class CheckoutPaymentBox extends StatelessWidget {
     required this.actionLabel,
     required this.onAction,
     this.message,
+    this.currency,
     super.key,
   });
 
   final CheckoutState state;
+
+  /// The checkout's currency, when a card (not Apple or credit) pays it: a
+  /// Paystack currency adds the processing-fee line under the amount.
+  final String? currency;
   final String amount;
   final String title;
   final String actionLabel;
@@ -394,6 +411,13 @@ class CheckoutPaymentBox extends StatelessWidget {
               fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
             ),
           ),
+          if (!paid && paystackTakes(currency)) ...<Widget>[
+            const SizedBox(height: AppSpaceTokens.s8),
+            Text(
+              context.l10n.payBoxPaystackFeeNote,
+              style: type.caption.copyWith(color: colors.textSecondary),
+            ),
+          ],
           if (message != null) ...<Widget>[
             const SizedBox(height: AppSpaceTokens.s8),
             Text(

@@ -89,6 +89,10 @@ const PUBLIC_PAGES: Record<string, string[]> = {
 
 const EXEMPT: Record<string, string> = {
   "signin/page.tsx": "the sign-in screen itself",
+  "ads/paid/page.tsx": "a checkout return card, wordmark only",
+  "ads/cancelled/page.tsx": "a checkout return card, wordmark only",
+  "orders/paid/page.tsx": "a checkout return card, wordmark only",
+  "orders/cancelled/page.tsx": "a checkout return card, wordmark only",
   "auth/callback/page.tsx": "a redirect handoff with no visible page",
   "parent-consent/page.tsx": "a one-purpose consent link, wordmark only",
   "client-copy/page.tsx": "a one-purpose measurement link, wordmark only",

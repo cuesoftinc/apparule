@@ -302,7 +302,10 @@ func paystackChargeback(eventType string, data json.RawMessage) (chargeback, boo
 		Transaction  struct {
 			ID        json.Number `json:"id"`
 			Reference string      `json:"reference"`
-			Amount    int64       `json:"amount"`
+			Amount    json.Number `json:"amount"`
+			// A charge whose fees the customer bore states what was requested.
+			Requested json.Number `json:"requested_amount"`
+			Fees      json.Number `json:"fees"`
 			Currency  string      `json:"currency"`
 		} `json:"transaction"`
 	}
@@ -310,7 +313,7 @@ func paystackChargeback(eventType string, data json.RawMessage) (chargeback, boo
 		return chargeback{}, false
 	}
 	c := chargeback{Provider: "paystack", DisputeID: d.ID.String(), ProviderRef: d.Transaction.ID.String(), Reference: d.Transaction.Reference,
-		Currency: strings.ToUpper(d.Currency), TransactionCurrency: strings.ToUpper(d.Transaction.Currency), ChargeCents: d.Transaction.Amount}
+		Currency: strings.ToUpper(d.Currency), TransactionCurrency: strings.ToUpper(d.Transaction.Currency), ChargeCents: chargedCents(d.Transaction.Amount, d.Transaction.Requested, d.Transaction.Fees)}
 	switch eventType {
 	case "charge.dispute.create":
 		c.Kind = "opened"
@@ -329,4 +332,13 @@ func paystackChargeback(eventType string, data json.RawMessage) (chargeback, boo
 		return chargeback{}, false
 	}
 	return c, true
+}
+
+// chargedCents is the transaction amount a dispute carries as the amount we
+// charged: 0 when it has none, -1 when it does not fit its requested amount and fees.
+func chargedCents(amount, requested, fees json.Number) int64 {
+	if amount == "" {
+		return 0
+	}
+	return paystackSettledAmount(amount, requested, fees)
 }

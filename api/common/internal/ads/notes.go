@@ -51,6 +51,10 @@ func StoreText(kind, text string) string {
 			}
 		}
 	case "ad_ended":
+		// A Paystack refund ends with the fee rule; the name is what precedes it.
+		for _, lang := range i18n.Languages {
+			text = strings.TrimSuffix(text, ". "+i18n.T(lang, "n.paystack_fee_not_refunded"))
+		}
 		for _, lang := range i18n.Languages {
 			if _, name, ok := strings.Cut(text, i18n.T(lang, "ads.refunded_for")); ok {
 				return i18n.T(lang, "n.ad_refunded_store", "name", name)

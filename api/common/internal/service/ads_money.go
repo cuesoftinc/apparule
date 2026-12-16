@@ -443,6 +443,7 @@ func (s *Services) settleAdRefund(ctx context.Context, tx pgx.Tx, m outcomeMsg) 
 		return err
 	}
 	left := m.AdAmount.Amount
+	provider := ""
 	for _, ch := range charges {
 		if left <= 0 {
 			break
@@ -463,10 +464,11 @@ func (s *Services) settleAdRefund(ctx context.Context, tx pgx.Tx, m outcomeMsg) 
 			return err
 		}
 		left -= take
+		provider = ch.Provider
 	}
 	shown := adMoney(m.AdAmount.Amount+vatOf(m.AdVat), m.AdAmount.Currency)
 	return notify(ctx, tx, note{To: c.AccountID, Kind: "ad_ended", PayloadRef: c.ID, RefKind: "campaign", Money: m.AdAmount,
-		Msg: func(lang string) string { return ads.RefundedIn(lang, shown, c.Name) }, Email: true})
+		Msg: withFeeNote(func(lang string) string { return ads.RefundedIn(lang, shown, c.Name) }, provider), Email: true})
 }
 
 // ── commerce's word on a campaign (ads.campaign_state) ──────────────────

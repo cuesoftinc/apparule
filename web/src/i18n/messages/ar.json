@@ -2482,6 +2482,7 @@
   "capabilityOffBodyViewsBody": "قياساتك تعمل كالمعتاد.",
   "payBoxQuoteHeadline": "عرض السعر · {price}",
   "payBoxQuotedFeeBody": "يشمل رسوم المنصة 10% · {fee}",
+  "payBoxPaystackFeeNote": "تُضاف رسوم معالجة Paystack عند الدفع وهي غير قابلة للاسترداد.",
   "payBoxPay": "ادفع {price}",
   "payBoxQuoteSentHeadline": "تم إرسال العرض · {price}",
   "payBoxQuoteSentBody": "تستلم {net} بعد خصم رسوم المنصة 10%",
@@ -5684,5 +5685,13 @@
   "webConsentReplacedWithdrawnLine": "تم إبلاغ المتجر. أُزيل كل ما سُجّل بموجب هذه الموافقة.",
   "webConsentNeedsAgreementLabel": "يحتاج إلى موافقة جديدة",
   "webConsentNeedsAgreementLine": "يحتاج {name} إلى الموافقة مرة أخرى قبل أن تقيس أو ترسل. اطلب موافقته.",
-  "webConsentAskAfter": "يمكنك الطلب مرة أخرى بعد {date}."
+  "webConsentAskAfter": "يمكنك الطلب مرة أخرى بعد {date}.",
+  "webReturnPaidTitle": "تم استلام الدفعة",
+  "webReturnCancelledTitle": "تم إلغاء الدفعة",
+  "webReturnAdPaidLine": "تمت دفعة إعلانك بنجاح. قد يستغرق ظهورها في حملتك دقيقة.",
+  "webReturnOrderPaidLine": "تمت دفعة طلبك بنجاح. قد يستغرق ظهورها في طلبك دقيقة.",
+  "webReturnAdCancelledLine": "لم يتم خصم أي مبلغ. إعلانك محفوظ، يمكنك الدفع عندما تكون جاهزاً.",
+  "webReturnOrderCancelledLine": "لم يتم خصم أي مبلغ. لا يزال طلبك بانتظار الدفع.",
+  "webReturnViewAds": "عرض إعلاناتك",
+  "webReturnViewOrders": "عرض طلباتك"
 }

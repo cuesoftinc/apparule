@@ -105,7 +105,7 @@ const EVIDENCE: Record<string, [string, RegExp][]> = {
     // Payment records name no one: provider events keep the money fields only.
     [
       "api/common/internal/repository/money.go",
-      /var ProviderEventFields = \[\]string\{"amount", "currency", "domain", "id", "provider_ref", "reference", "status", "transfer_code"\}/,
+      /var ProviderEventFields = \[\]string\{"amount", "currency", "domain", "fees", "id", "provider_ref", "reference", "requested_amount", "status", "transfer_code"\}/,
     ],
     [
       "api/common/internal/sweep/sweep.go",

@@ -2482,6 +2482,7 @@
   "capabilityOffBodyViewsBody": "Suas medidas funcionam como de costume.",
   "payBoxQuoteHeadline": "Orçamento · {price}",
   "payBoxQuotedFeeBody": "Inclui 10% de taxa da plataforma · {fee}",
+  "payBoxPaystackFeeNote": "A taxa de processamento da Paystack é adicionada no pagamento e não é reembolsável.",
   "payBoxPay": "Pagar {price}",
   "payBoxQuoteSentHeadline": "Orçamento enviado · {price}",
   "payBoxQuoteSentBody": "Você recebe {net} após a taxa de 10% da plataforma",
@@ -5684,5 +5685,13 @@
   "webConsentReplacedWithdrawnLine": "A loja foi avisada. Tudo o que foi registrado sob este acordo foi removido.",
   "webConsentNeedsAgreementLabel": "Precisa de um novo acordo",
   "webConsentNeedsAgreementLine": "{name} precisa concordar novamente antes de você medir ou enviar. Peça o consentimento.",
-  "webConsentAskAfter": "Você poderá pedir novamente depois de {date}."
+  "webConsentAskAfter": "Você poderá pedir novamente depois de {date}.",
+  "webReturnPaidTitle": "Pagamento recebido",
+  "webReturnCancelledTitle": "Pagamento cancelado",
+  "webReturnAdPaidLine": "O pagamento do seu anúncio foi concluído. Pode levar um minuto para aparecer na sua campanha.",
+  "webReturnOrderPaidLine": "O pagamento do seu pedido foi concluído. Pode levar um minuto para aparecer no seu pedido.",
+  "webReturnAdCancelledLine": "Você não foi cobrado. Seu anúncio está salvo, então você pode pagar quando quiser.",
+  "webReturnOrderCancelledLine": "Você não foi cobrado. Seu pedido ainda aguarda o pagamento.",
+  "webReturnViewAds": "Ver seus anúncios",
+  "webReturnViewOrders": "Ver seus pedidos"
 }

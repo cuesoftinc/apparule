@@ -2483,6 +2483,7 @@
   "capabilityOffBodyViewsBody": "Suas medidas funcionam como de costume.",
   "payBoxQuoteHeadline": "Orçamento · {price}",
   "payBoxQuotedFeeBody": "Inclui 10% de taxa da plataforma · {fee}",
+  "payBoxPaystackFeeNote": "A taxa de processamento da Paystack é adicionada no pagamento e não é reembolsável.",
   "payBoxPay": "Pagar {price}",
   "payBoxQuoteSentHeadline": "Orçamento enviado · {price}",
   "payBoxQuoteSentBody": "Você recebe {net} após a taxa de 10% da plataforma",

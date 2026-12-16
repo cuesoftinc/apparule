@@ -3,7 +3,10 @@ order, what a payout is, and executing transfers and refunds. Every
 decision goes back to common as an apparule.payments.outcome with the
 ledger lines to append; common stores it as made."""
 
+import logging
 import uuid
+
+log = logging.getLogger(__name__)
 
 # Outcome ids are uuid5 of the decision's source, so the same decision made
 # twice (a redelivered message) carries the same id and is stored once.
@@ -21,3 +24,29 @@ def money(amount: int, currency: str) -> dict:
 def platform_fee(quote: int, bps: int) -> int:
     """A-1: the fee is a share of the quote, rounded to the kobo."""
     return (quote * bps + 5_000) // 10_000
+
+
+def settled_amount(data: dict) -> int | None:
+    """The amount a Paystack charge settles, to compare with what its checkout
+    was started for: `requested_amount` when Paystack states it (a customer who
+    bears the fees is charged requested_amount + fees), else `amount`. None when
+    the charge does not fit: not a whole number, for less than was requested, or
+    for more than requested plus the fees. The fee is for the books and is logged;
+    it is Paystack's, so it never enters escrow."""
+
+    def whole(v) -> bool:
+        return isinstance(v, int) and not isinstance(v, bool)
+
+    charged = data.get("amount")
+    if not whole(charged):
+        return None
+    requested = data.get("requested_amount")
+    if requested is None:
+        return charged
+    fees = data.get("fees")
+    fees = 0 if fees is None else fees
+    if not whole(requested) or not whole(fees) or requested <= 0 or fees < 0 or not requested <= charged <= requested + fees:
+        return None
+    if charged > requested:
+        log.info("paystack fees borne by the customer", extra={"reference": str(data.get("reference", "")), "requested_amount": requested, "fees": fees, "amount": charged})
+    return requested

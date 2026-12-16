@@ -549,3 +549,10 @@ gateway answers `503` with `Retry-After` while the bus is away.
     offline, and the disk-cache lifetime of pictures is the package's default,
     not set here. Whether the vault should read offline (the other option in
     §15 Q3) is not decided by this entry. ☑
+
+## Customer bears Paystack fees (owner, 15 Dec 2026)
+
+- **Rule**: the Paystack account makes the customer pay the processing fee. A charge is `requested_amount + fees`, and `amount` on `charge.success` and verify-transaction is that total.
+- **Settlement**: a charge settles against `requested_amount` (`amount` when Paystack states no `requested_amount`), for ads, orders and tickets alike, and in the chargeback and reconcile checks. A charge for less than requested, or for more than requested plus `fees`, is rejected or flagged (`amount_mismatch`, `payment_amount_mismatch`). Currency must still match.
+- **Escrow and payout**: both rest on the requested amount, so the seller's escrow, the platform fee and the payout never include the customer's fee. The ledger records no processor-fee line (provider fees are absorbed elsewhere, D76); the fee is logged by commerce ("paystack fees borne by the customer") with the reference, requested amount, fees and charged amount.
+- **Refunds (owner, 15 Dec 2026: item price only)**: a refund returns the item price (the requested amount). The customer's Paystack processing fee is non-refundable; Paystack itself does not return its fee. Refund logic is unchanged. The rule is shown to the customer: "Paystack's processing fee is added at checkout and isn't refunded." beside the total before a Paystack payment (web ad and order pay, app ad and order pay), and the refund email and notification for a Paystack payment end with "Paystack's processing fee isn't refunded." beside the refunded amount. Copy is in all five languages.

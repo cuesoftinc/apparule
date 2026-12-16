@@ -2483,6 +2483,7 @@
   "capabilityOffBodyViewsBody": "قياساتك تعمل كالمعتاد.",
   "payBoxQuoteHeadline": "عرض السعر · {price}",
   "payBoxQuotedFeeBody": "يشمل رسوم المنصة 10% · {fee}",
+  "payBoxPaystackFeeNote": "تُضاف رسوم معالجة Paystack عند الدفع وهي غير قابلة للاسترداد.",
   "payBoxPay": "ادفع {price}",
   "payBoxQuoteSentHeadline": "تم إرسال العرض · {price}",
   "payBoxQuoteSentBody": "تستلم {net} بعد خصم رسوم المنصة 10%",

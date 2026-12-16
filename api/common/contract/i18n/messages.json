@@ -1657,5 +1657,12 @@
     "pt": "{designer} pede para guardar as tuas medidas corporais na Apparule para fazer as tuas peças. Vê o que é guardado e aceita ou recusa: {link} (válido até {date}, sem conta).",
     "sw": "{designer} anaomba kuhifadhi vipimo vya mwili wako kwenye Apparule ili kushona mavazi yako. Ona kinachohifadhiwa, kisha kubali au kataa: {link} (unafanya kazi hadi {date}, bila akaunti).",
     "ar": "يطلب {designer} حفظ قياسات جسمك على Apparule لصنع ملابسك. اطّلع على ما يُحفظ ثم وافق أو ارفض: {link} (صالح حتى {date}، دون حساب)."
+  },
+  "n.paystack_fee_not_refunded": {
+    "en": "Paystack's processing fee isn't refunded.",
+    "fr": "Les frais de traitement de Paystack ne sont pas remboursés.",
+    "pt": "A taxa de processamento da Paystack não é reembolsada.",
+    "sw": "Ada ya usindikaji ya Paystack hairejeshwi.",
+    "ar": "رسوم المعالجة الخاصة بـ Paystack غير قابلة للاسترداد."
   }
 }
