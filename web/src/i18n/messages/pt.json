@@ -5712,5 +5712,6 @@
   "webText1746": "Reenviar o pagamento",
   "webText1747": "Envia uma nova transferência para este pagamento. A tentativa falhada é primeiro revertida no livro-razão.",
   "webText1748": "Pagamento reenviado.",
-  "webText1749": "Não foi possível reenviar o pagamento — tente novamente."
+  "webText1749": "Não foi possível reenviar o pagamento — tente novamente.",
+  "webText1750": "Verificar primeiro no fornecedor"
 }

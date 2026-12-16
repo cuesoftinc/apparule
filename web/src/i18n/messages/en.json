@@ -5712,5 +5712,6 @@
   "webText1746": "Resend payout",
   "webText1747": "Sends a new transfer for this payout. The failed attempt is reversed in the ledger first.",
   "webText1748": "Payout resent.",
-  "webText1749": "Couldn’t resend the payout — try again."
+  "webText1749": "Couldn’t resend the payout — try again.",
+  "webText1750": "Check at the provider first"
 }

@@ -232,6 +232,11 @@ function MoneyRow({
             {t(flag)}
           </PillBadge>
         ) : null}
+        {outcome.check_provider_first ? (
+          <PillBadge tone="warn" className="mt-1">
+            {t("Check at the provider first")}
+          </PillBadge>
+        ) : null}
         {outcome.reason ? (
           <span className="block text-caption text-text-2">
             {outcome.reason}

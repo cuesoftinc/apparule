@@ -17176,5 +17176,12 @@
     "pt": "Não foi possível reenviar o pagamento — tente novamente.",
     "sw": "Imeshindwa kutuma malipo tena — jaribu tena.",
     "ar": "تعذّرت إعادة إرسال الدفعة — حاول مرة أخرى."
+  },
+  "webText1750": {
+    "en": "Check at the provider first",
+    "fr": "Vérifier d’abord chez le prestataire",
+    "pt": "Verificar primeiro no fornecedor",
+    "sw": "Angalia kwa mtoa huduma kwanza",
+    "ar": "تحقق لدى المزوّد أولاً"
   }
 }

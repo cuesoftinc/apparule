@@ -5712,5 +5712,6 @@
   "webText1746": "Renvoyer le versement",
   "webText1747": "Envoie un nouveau virement pour ce versement. La tentative échouée est d’abord annulée dans le grand livre.",
   "webText1748": "Versement renvoyé.",
-  "webText1749": "Impossible de renvoyer le versement — réessayez."
+  "webText1749": "Impossible de renvoyer le versement — réessayez.",
+  "webText1750": "Vérifier d’abord chez le prestataire"
 }

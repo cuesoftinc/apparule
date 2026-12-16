@@ -78,12 +78,38 @@ func (s *Services) ResendPayout(ctx context.Context, p *Principal, id string) (*
 	if !validID(id) {
 		return nil, repository.ErrNotFound
 	}
-	var out *ResendPayoutResult
-	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
-		requestID, err := repository.OutcomeRequest(ctx, tx, id)
-		if err != nil {
+	// First read, then ask the provider, then act: a transfer that may have gone out must never be paid twice.
+	var requestID string
+	var o *repository.OrderRow
+	var failure string
+	var attempt int
+	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) (err error) {
+		if requestID, err = repository.OutcomeRequest(ctx, tx, id); err != nil {
 			return err
 		}
+		if o, err = repository.GetOrder(ctx, tx, requestID); err != nil {
+			return err
+		}
+		var resends int
+		var state string
+		state, failure, resends, err = repository.PayoutFailure(ctx, tx, requestID)
+		if state != "failed" {
+			return conflict("payout_not_failed", "This payout is not failed, or was already resent")
+		}
+		attempt = resends + 1
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	if !repository.IsDefinitiveFailure(failure) {
+		return nil, conflict("payout_check_provider_first", "This payout may have gone out: check the transfer at the provider before anything is sent again")
+	}
+	if err := s.requireNoLiveTransfer(ctx, o, attempt); err != nil {
+		return nil, err
+	}
+	var out *ResendPayoutResult
+	err = s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
 		o, err := repository.LockOrder(ctx, tx, requestID)
 		if err != nil {
 			return err
@@ -92,7 +118,7 @@ func (s *Services) ResendPayout(ctx context.Context, p *Principal, id string) (*
 			o.Payment.Chargeback == "open" || o.Payment.Chargeback == "lost" {
 			return conflict("payout_not_resendable", "This order's payout cannot be resent")
 		}
-		attempt, ok, err := repository.BeginPayoutResend(ctx, tx, o.ID)
+		attempt, previous, ok, err := repository.BeginPayoutResend(ctx, tx, o.ID)
 		if err != nil {
 			return err
 		}
@@ -100,8 +126,14 @@ func (s *Services) ResendPayout(ctx context.Context, p *Principal, id string) (*
 			return conflict("payout_not_failed", "This payout is not failed, or was already resent")
 		}
 		if o.Payment.State == "released" {
-			if _, err := repository.ReversePayoutLedger(ctx, tx, o.ID, p.AccountID, attempt); err != nil {
+			// The failed attempt was booked: its entries are reversed or the resend is abandoned (the transaction rolls
+			// back), never sent on top of a payout the ledger still holds.
+			reversed, err := repository.ReversePayoutLedger(ctx, tx, o.ID, previous, p.AccountID, attempt)
+			if err != nil {
 				return err
+			}
+			if !reversed {
+				return conflict("payout_not_resendable", "The failed attempt's ledger entries could not be found to reverse")
 			}
 			if err := repository.SetPaymentState(ctx, tx, o.ID, "held", nil, nil); err != nil {
 				return err
@@ -126,6 +158,41 @@ func (s *Services) ResendPayout(ctx context.Context, p *Principal, id string) (*
 		return nil
 	})
 	return out, err
+}
+
+// requireNoLiveTransfer asks the provider about every earlier attempt's reference and refuses unless each is absent
+// or final and sent no money: a transfer that exists and is pending, waiting for an OTP, received or successful may
+// still pay the designer. When the provider cannot be asked the answer is no.
+func (s *Services) requireNoLiveTransfer(ctx context.Context, o *repository.OrderRow, attempt int) error {
+	stripe := payoutRecipient(o)["provider"] == "stripe"
+	for k := 0; k < attempt; k++ {
+		ref := payoutReference(o.ID, k)
+		var status string
+		var found bool
+		var err error
+		if stripe {
+			status, found, err = s.stripeTransferStatus(ctx, ref)
+		} else {
+			status, found, err = s.paystackTransferStatus(ctx, ref)
+		}
+		if err != nil {
+			slog.Warn("payout resend: provider lookup failed", "step", "staff.resend_payout", "request_id", o.ID, "reference", ref, "error", err)
+			return newErr(http.StatusBadGateway, "provider_check_failed", "Couldn't check the earlier transfer at the provider; try again")
+		}
+		if found && !finalNotSent(status) {
+			return conflict("previous_transfer_live", "The earlier transfer exists at the provider ("+status+") and may still pay; settle it there first")
+		}
+	}
+	return nil
+}
+
+// finalNotSent says a transfer's status at the provider is final and sent no money.
+func finalNotSent(status string) bool {
+	switch strings.ToLower(status) {
+	case "failed", "reversed", "abandoned", "rejected", "blocked":
+		return true
+	}
+	return false
 }
 
 // payoutReference is commerce's transfer reference for an attempt: po_<request id hex>, then _<n> from the first resend.

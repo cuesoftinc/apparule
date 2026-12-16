@@ -3,6 +3,8 @@ package service_test
 import (
 	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -759,8 +761,33 @@ func (r heldRig) failedPayout(t *testing.T) string {
 	return item
 }
 
+// paystackTransfers stands in for Paystack's transfer lookup: the status every reference answers with, "" for not found,
+// "error" for a failing provider.
+func (r heldRig) paystackTransfers(t *testing.T, status string) {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if !strings.HasPrefix(req.URL.Path, "/transfer/verify/") {
+			http.NotFound(w, req)
+			return
+		}
+		switch status {
+		case "":
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"status":false,"message":"Transfer not found"}`))
+		case "error":
+			w.WriteHeader(http.StatusBadGateway)
+		default:
+			_, _ = w.Write([]byte(`{"status":true,"data":{"status":"` + status + `","transfer_code":"TRF_x"}}`))
+		}
+	}))
+	t.Cleanup(srv.Close)
+	r.e.s.PaystackBaseURL = srv.URL
+	r.e.s.PaystackHTTPClient = srv.Client()
+}
+
 func TestResendingAFailedPayoutNetsTheLedgerToExactlyOnePayout(t *testing.T) {
 	r := heldOrder(t, "resend1", "delivered")
+	r.paystackTransfers(t, "abandoned")
 	item := r.failedPayout(t)
 	if r.payoutRow(t) != "failed" || r.account(t, "designer_payable") != 90_000 || r.paymentState(t) != "released" {
 		t.Fatalf("the failed attempt is booked: %q %d %q", r.payoutRow(t), r.account(t, "designer_payable"), r.paymentState(t))
@@ -820,6 +847,7 @@ func TestResendingAFailedPayoutNetsTheLedgerToExactlyOnePayout(t *testing.T) {
 
 func TestAPayoutThatFailedBeforeItWasBookedIsResentWithoutAReversal(t *testing.T) {
 	r := heldOrder(t, "resend2", "delivered")
+	r.paystackTransfers(t, "")
 	item := uuid.NewString()
 	r.e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": item, "request_id": r.id, "kind": "payout_failed", "reason": "provider_refused"},
 		r.e.s.OnPaymentOutcome)
@@ -839,6 +867,7 @@ func TestAPayoutThatFailedBeforeItWasBookedIsResentWithoutAReversal(t *testing.T
 
 func TestOnlyAFailedPayoutCanBeResent(t *testing.T) {
 	r := heldOrder(t, "resend3", "delivered")
+	r.paystackTransfers(t, "")
 	r.sendPayout(t, "pending")
 	var outcome string
 	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
@@ -864,4 +893,102 @@ func (r heldRig) openItems(t *testing.T) (n int) {
 		return err
 	})
 	return n
+}
+
+func TestAnAmbiguousFailureIsNeverResent(t *testing.T) {
+	// A timeout or a provider error may have gone out: staff check at the provider first, and there is no button.
+	r := heldOrder(t, "ambig1", "delivered")
+	r.paystackTransfers(t, "")
+	r.sendPayout(t, "pending")
+	item := uuid.NewString()
+	r.e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": item, "request_id": r.id, "kind": "payout_failed", "reason": "provider_error"},
+		r.e.s.OnPaymentOutcome)
+	if r.payoutRow(t) != "failed" {
+		t.Fatalf("failed: %q", r.payoutRow(t))
+	}
+	var can, check bool
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		list, err := repository.UnresolvedMoney(ctx, tx, 0, 100)
+		for _, m := range list {
+			if m.ID == item {
+				can, check = m.CanResend, m.CheckProviderFirst
+			}
+		}
+		return err
+	})
+	if can || !check {
+		t.Fatalf("no resend button, a check-at-the-provider note: can %v check %v", can, check)
+	}
+	lines := r.ledgerLines(t)
+	if _, err := r.e.s.ResendPayout(context.Background(), r.staff, item); code(err) != "payout_check_provider_first" {
+		t.Fatalf("an ambiguous failure is refused: %v", err)
+	}
+	if r.payoutRow(t) != "failed" || r.ledgerLines(t) != lines || r.paymentState(t) != "released" || len(r.transitions(t)) != 0 {
+		t.Fatalf("nothing moved")
+	}
+	// The same payout, once the provider reports the transfer dead, becomes resendable.
+	r.e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": uuid.NewString(), "request_id": r.id, "kind": "mismatch",
+		"reference": "po_x", "amount": money(90_000), "reason": "transfer_failed"}, r.e.s.OnPaymentOutcome)
+	if _, err := r.e.s.ResendPayout(context.Background(), r.staff, item); err != nil {
+		t.Fatalf("a transfer final at the provider can be resent: %v", err)
+	}
+}
+
+func TestAResendIsRefusedWhileTheEarlierTransferIsLiveAtTheProvider(t *testing.T) {
+	for _, status := range []string{"success", "pending", "otp", "received", "error"} {
+		r := heldOrder(t, "live"+status, "delivered")
+		item := r.failedPayout(t)      // reconcile says it is dead ...
+		r.paystackTransfers(t, status) // ... but the provider is asked again before anything is sent
+		lines := r.ledgerLines(t)
+		_, err := r.e.s.ResendPayout(context.Background(), r.staff, item)
+		want := "previous_transfer_live"
+		if status == "error" {
+			want = "provider_check_failed"
+		}
+		if code(err) != want {
+			t.Fatalf("%s: refused as %s: %v", status, want, err)
+		}
+		if r.payoutRow(t) != "failed" || r.ledgerLines(t) != lines || r.paymentState(t) != "released" || len(r.transitions(t)) != 0 {
+			t.Fatalf("%s: nothing moved", status)
+		}
+	}
+}
+
+func TestAResendWithNothingToReverseRollsBack(t *testing.T) {
+	r := heldOrder(t, "norev1", "delivered")
+	r.paystackTransfers(t, "")
+	item := r.failedPayout(t)
+	// The failed attempt's booking cannot be found by its reference.
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE payout SET transfer_reference = 'po_other' WHERE request_id = $1`, r.id)
+		return err
+	})
+	lines := r.ledgerLines(t)
+	if _, err := r.e.s.ResendPayout(context.Background(), r.staff, item); code(err) != "payout_not_resendable" {
+		t.Fatalf("a payment that is released with nothing to reverse is not resent: %v", err)
+	}
+	if r.payoutRow(t) != "failed" || r.ledgerLines(t) != lines || r.paymentState(t) != "released" || len(r.transitions(t)) != 0 {
+		t.Fatalf("the whole resend rolled back: %q %d %q", r.payoutRow(t), r.ledgerLines(t), r.paymentState(t))
+	}
+}
+
+func TestTheReversalFindsTheFailedAttemptNotTheNewestBooking(t *testing.T) {
+	// Attempt 0 failed and was resent; attempt 1 was booked and failed too. Only attempt 1's lines are reversed.
+	r := heldOrder(t, "which1", "delivered")
+	r.paystackTransfers(t, "failed")
+	item := r.failedPayout(t)
+	res, err := r.e.s.ResendPayout(context.Background(), r.staff, item)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.sendPayoutAs(t, res.Reference, "otp")
+	second := uuid.NewString()
+	r.e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": second, "request_id": r.id, "kind": "mismatch",
+		"reference": res.Reference, "amount": money(90_000), "reason": "transfer_failed"}, r.e.s.OnPaymentOutcome)
+	if _, err := r.e.s.ResendPayout(context.Background(), r.staff, second); err != nil {
+		t.Fatal(err)
+	}
+	if r.account(t, "escrow") != 0 || r.account(t, "designer_payable") != 0 || r.paymentState(t) != "held" {
+		t.Fatalf("both attempts net to nothing: %d %d %q", r.account(t, "escrow"), r.account(t, "designer_payable"), r.paymentState(t))
+	}
 }

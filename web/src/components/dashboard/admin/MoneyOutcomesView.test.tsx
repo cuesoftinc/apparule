@@ -35,6 +35,7 @@ const outcome = (over: Partial<StaffMoneyOutcome> = {}): StaffMoneyOutcome => ({
   resolved_at: null,
   resolved_note: null,
   can_resend: false,
+  check_provider_first: false,
   ...over,
 });
 
@@ -199,5 +200,15 @@ describe("MoneyOutcomesView", () => {
     await waitFor(() =>
       expect(screen.getAllByTestId("money-row")).toHaveLength(1),
     );
+  });
+
+  it("says to check at the provider first on an ambiguous failure, with no resend button", async () => {
+    repo.moneyOutcomes.mockResolvedValue(
+      page([outcome({ check_provider_first: true, reason: "provider_error" })]),
+    );
+    render(<MoneyOutcomesView />);
+    const row = await screen.findByTestId("money-row");
+    expect(within(row).getByText("Check at the provider first")).toBeTruthy();
+    expect(within(row).queryByText("Resend payout")).toBeNull();
   });
 });

@@ -19,7 +19,11 @@ const moneyOutcomeCols = `o.outcome_id, o.kind, o.attention, o.reason, o.request
 	coalesce(o.payload->'amount'->>'currency', o.payload->'ad_amount'->>'currency', p.currency, r.currency),
 	o.created_at, o.resolved_at, o.resolved_note,
 	(o.resolved_at IS NULL AND (o.kind = 'payout_failed' OR (o.kind = 'mismatch' AND o.reason = 'transfer_failed'))
-		AND EXISTS (SELECT 1 FROM payout y JOIN request q ON q.id = y.request_id WHERE y.request_id = o.request_id AND y.state = 'failed' AND q.status = 'delivered'))`
+		AND EXISTS (SELECT 1 FROM payout y JOIN request q ON q.id = y.request_id WHERE y.request_id = o.request_id AND y.state = 'failed'
+			AND y.failure_reason IN ` + definitiveFailures + ` AND q.status = 'delivered')),
+	(o.resolved_at IS NULL AND (o.kind = 'payout_failed' OR (o.kind = 'mismatch' AND o.reason = 'transfer_failed'))
+		AND EXISTS (SELECT 1 FROM payout y JOIN request q ON q.id = y.request_id WHERE y.request_id = o.request_id AND y.state = 'failed'
+			AND coalesce(y.failure_reason, '') NOT IN ` + definitiveFailures + ` AND q.status = 'delivered'))`
 
 const moneyOutcomeFrom = ` FROM payment_outcome o LEFT JOIN request r ON r.id = o.request_id LEFT JOIN payment p ON p.request_id = o.request_id`
 
@@ -28,7 +32,7 @@ const moneyNeedsAHuman = ` (o.kind = ANY($1) OR o.attention IS NOT NULL)`
 func scanMoneyOutcome(r pgx.Row) (*model.StaffMoneyOutcome, error) {
 	var m model.StaffMoneyOutcome
 	err := r.Scan(&m.ID, &m.Kind, &m.Attention, &m.Reason, &m.OrderID, &m.OrderNumber, &m.CampaignID,
-		&m.AmountCents, &m.Currency, &m.CreatedAt, &m.ResolvedAt, &m.ResolvedNote, &m.CanResend)
+		&m.AmountCents, &m.Currency, &m.CreatedAt, &m.ResolvedAt, &m.ResolvedNote, &m.CanResend, &m.CheckProviderFirst)
 	return &m, err
 }
 

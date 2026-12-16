@@ -1417,7 +1417,13 @@ func (s *Services) OnPaymentOutcome(ctx context.Context, raw json.RawMessage) er
 					return err
 				}
 				// A result for another attempt, or for a payout the provider confirmed, changes nothing.
-				changed, err := repository.FailPayoutFromEvent(ctx, tx, o.ID, o.Designer.ID, o.Currency, m.Reference, m.ProviderRef)
+				// A transfer.failed or transfer.reversed webhook says no money left; a refusal says so by its reason;
+				// anything else (a timeout, a provider error) may have gone out and is kept as it was said.
+				failure := deref(m.Reason)
+				if m.ProviderEventID != nil {
+					failure = "transfer_failed"
+				}
+				changed, err := repository.FailPayoutFromEvent(ctx, tx, o.ID, o.Designer.ID, o.Currency, failure, m.Reference, m.ProviderRef)
 				if err != nil {
 					return err
 				}

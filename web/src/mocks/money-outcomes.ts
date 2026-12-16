@@ -23,6 +23,7 @@ const row = (
   resolved_at: null,
   resolved_note: null,
   can_resend: false,
+  check_provider_first: false,
   ...over,
 });
 
