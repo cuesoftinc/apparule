@@ -26,6 +26,9 @@ abstract class EarningsEntry with _$EarningsEntry {
     /// working day. A payout held for an OTP is `held`, not `sent`.
     @Default(false) bool sent,
 
+    /// On a payout whose transfer died at the provider: no money left.
+    @Default(false) bool failed,
+
     /// On a held payment of a shipped order: when it releases if the
     /// shopper does nothing.
     DateTime? releaseAt,

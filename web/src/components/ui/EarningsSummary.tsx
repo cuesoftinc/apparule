@@ -104,6 +104,8 @@ export function TransactionRow({
             <span data-testid="payout-sent">
               {N_("Sent, arrives next working day")}
             </span>
+          ) : entry.state === "failed" ? (
+            <span data-testid="payout-failed">{N_("Payout failed")}</span>
           ) : entry.state === "pending" ? (
             <span data-testid="payout-processing">{N_("Processing")}</span>
           ) : (

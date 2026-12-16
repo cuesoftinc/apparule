@@ -61,9 +61,9 @@ export interface EarningsEntry {
   provider_ref: string | null;
   /**
    * On a payout the provider has not finished: "sent" when Paystack accepted the transfer and it lands the next
-   * working day (it is in the balance), "pending" when it is held for an OTP and not sent.
+   * working day (it is in the balance), "pending" when it is held for an OTP and not sent, "failed" when the transfer died and no money left.
    */
-  state?: "sent" | "pending";
+  state?: "sent" | "pending" | "failed";
   /** On a held payment of a shipped order: when it releases if the shopper does nothing. */
   release_at?: string | null;
   created_at: string;

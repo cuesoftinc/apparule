@@ -1972,6 +1972,10 @@
   "@earningsSentNextWorkingDay": {
     "description": "Ledger meta for a payout Paystack accepted: it is paid out and lands the next working day."
   },
+  "earningsPayoutFailed": "Payout failed",
+  "@earningsPayoutFailed": {
+    "description": "Ledger meta for a payout whose transfer died at the provider: no money left, staff resend it."
+  },
   "earningsRequestPayoutTitle": "Request Payout",
   "earningsRequestPayoutBody": "Move {amount} to your bank account now? Standard payouts release automatically when deliveries confirm.",
   "@earningsRequestPayoutBody": {

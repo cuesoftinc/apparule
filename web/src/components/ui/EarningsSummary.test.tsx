@@ -39,6 +39,18 @@ describe("EarningsSummary + TransactionRow (§8.2b)", () => {
     expect(document.querySelector("time")).toBeNull();
   });
 
+  it("a payout whose transfer died reads Payout failed, never Processing", () => {
+    const entry = {
+      ...fixtureEarnings.transactions[0],
+      state: "failed" as const,
+    };
+    render(<TransactionRow entry={entry} />);
+    expect(screen.getByTestId("payout-failed")).toHaveTextContent(
+      "Payout failed",
+    );
+    expect(screen.queryByTestId("payout-processing")).toBeNull();
+  });
+
   it("old payout dates read the UTC calendar day — SSR/client-stable (review P2)", () => {
     // 23:30Z on Jan 15: a host in Lagos (+01:00) would locally render
     // "16 Jan" while a UTC server said "15 Jan" — a hydration mismatch

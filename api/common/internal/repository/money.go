@@ -344,11 +344,20 @@ func PayoutState(ctx context.Context, tx pgx.Tx, requestID string) (string, erro
 	return state, err
 }
 
-// CloseTransferFlag closes the staff item raised for a transfer that waited, once the transfer is paid.
-func CloseTransferFlag(ctx context.Context, tx pgx.Tx, requestID string) error {
-	_, err := tx.Exec(ctx, `UPDATE payment_outcome SET resolved_at = now(), resolved_note = 'transfer finished at the provider'
-		WHERE request_id = $1 AND kind = 'payout_released' AND attention = 'transfer_pending' AND resolved_at IS NULL`, requestID)
+// CloseTransferFlag closes the staff item raised for a transfer that waited, once the transfer is final.
+func CloseTransferFlag(ctx context.Context, tx pgx.Tx, requestID, note string) error {
+	_, err := tx.Exec(ctx, `UPDATE payment_outcome SET resolved_at = now(), resolved_note = $2
+		WHERE request_id = $1 AND kind = 'payout_released' AND attention = 'transfer_pending' AND resolved_at IS NULL`, requestID, note)
 	return err
+}
+
+// FailPayout marks a payout failed when the provider says its transfer is dead (failed, reversed, abandoned), as the
+// transfer.failed webhook leaves it, keeping its amount. A payout not recorded is left alone.
+func FailPayout(ctx context.Context, tx pgx.Tx, requestID string) error {
+	if _, err := tx.Exec(ctx, `UPDATE payout SET state = 'failed', updated_at = now() WHERE request_id = $1 AND state <> 'failed'`, requestID); err != nil {
+		return err
+	}
+	return CloseTransferFlag(ctx, tx, requestID, "transfer is final at the provider and sent no money")
 }
 
 // FlagStalePayouts flags, for a human, each payout still pending after the wait, once; it returns the orders.
@@ -618,7 +627,8 @@ func Earnings(ctx context.Context, tx pgx.Tx, designerID string, releaseAfter ti
 		// in the balance and the entry says it was sent. Only a transfer held for an OTP is not sent: it stays
 		// pending, and reads Processing, until a person finishes it.
 		held := l.payoutState == "pending" && l.otpHeld
-		if l.currency == e.Currency {
+		failed := l.payoutState == "failed"
+		if l.currency == e.Currency && !failed {
 			if held {
 				e.PendingCents += l.net
 			} else {
@@ -630,6 +640,9 @@ func Earnings(ctx context.Context, tx pgx.Tx, designerID string, releaseAfter ti
 		switch {
 		case held:
 			payout.State = "pending"
+		case failed:
+			// No money left: it is not in the balance, and staff resend it.
+			payout.State = "failed"
 		case l.payoutState == "pending":
 			payout.State = "sent"
 		}

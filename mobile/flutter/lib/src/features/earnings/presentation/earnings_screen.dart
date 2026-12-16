@@ -350,6 +350,8 @@ class _EarningsBody extends ConsumerWidget {
                             providerRef: entry.providerRef,
                             dateLabel: entry.sent
                                 ? l10n.earningsSentNextWorkingDay
+                                : entry.failed
+                                ? l10n.earningsPayoutFailed
                                 : (entry.kind == EarningsEntryKind.payout &&
                                           entry.held) ||
                                       now.difference(entry.createdAt).inDays < 1

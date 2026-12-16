@@ -16,6 +16,9 @@ from paystack import Paystack
 
 # A transfer that is not `success` this long after the ledger booked it is stuck. Live payouts are automatic but
 # land the next working day, so 72 hours (a weekend) is normal; one waiting for an OTP, or failed, is flagged at once.
+# Paystack's final statuses of a transfer that sent no money. `abandoned` is a transfer held for an OTP that no one
+# entered before the window expired: it is dead, not waiting.
+FINAL_NOT_SENT = ("failed", "reversed", "abandoned", "rejected", "blocked")
 TRANSFER_GRACE = timedelta(hours=72)
 
 
@@ -24,10 +27,9 @@ def _transfer_problem(status: object, at: datetime | None) -> str | None:
     if not status or str(status).lower() == "success":
         return None
     status = str(status).lower()
-    if status in ("otp", "abandoned"):
-        # Paystack turns a transfer whose OTP was never entered into `abandoned` after a while; it never pays.
+    if status == "otp":
         return "transfer_otp_required"
-    if status in ("failed", "reversed"):
+    if status in FINAL_NOT_SENT:
         return "transfer_failed"
     if at is None or datetime.now(UTC) - at >= TRANSFER_GRACE:
         return "transfer_not_final"

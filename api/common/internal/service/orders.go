@@ -1399,6 +1399,11 @@ func (s *Services) OnPaymentOutcome(ctx context.Context, raw json.RawMessage) er
 			// A human resolves these (§6.4); commerce never fixes the ledger.
 			slog.Error("money needs attention", "step", "payments.outcome", "kind", m.Kind, "outcome_id", m.OutcomeID,
 				"request_id", deref(m.RequestID), "reason", deref(m.Reason))
+			if m.Kind == "mismatch" && deref(m.Reason) == "transfer_failed" && m.RequestID != nil {
+				// Reconciliation found the transfer dead at the provider (failed, reversed, abandoned): the
+				// payout fails as the transfer.failed webhook leaves it, so it never reads Processing for ever.
+				return repository.FailPayout(ctx, tx, *m.RequestID)
+			}
 			if m.Kind == "payout_failed" && m.RequestID != nil {
 				o, err := repository.GetOrder(ctx, tx, *m.RequestID)
 				if err != nil {
@@ -1631,7 +1636,7 @@ func (s *Services) confirmPayout(ctx context.Context, tx pgx.Tx, m outcomeMsg) e
 		}
 		return nil
 	}
-	if err := repository.CloseTransferFlag(ctx, tx, o.ID); err != nil {
+	if err := repository.CloseTransferFlag(ctx, tx, o.ID, "transfer finished at the provider"); err != nil {
 		return err
 	}
 	return notify(ctx, tx, note{To: o.DesignerAccountID, Kind: "payout", PayloadRef: o.ID, RefKind: "request",

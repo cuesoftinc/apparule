@@ -297,8 +297,9 @@ async def test_reconcile_flags_a_transfer_that_never_finalised(contract):
     assert await _reconcile("received", (datetime.now(UTC) - timedelta(hours=73)).isoformat(), contract) == ["transfer_not_final"]
     assert await _reconcile("otp", (datetime.now(UTC) - timedelta(minutes=1)).isoformat(), contract) == ["transfer_otp_required"]
     assert await _reconcile("reversed", old, contract) == ["transfer_failed"]
-    # Seen on staging: a transfer held for an OTP that no one entered reads `abandoned` later, and never pays.
-    assert await _reconcile("abandoned", datetime.now(UTC).isoformat(), contract) == ["transfer_otp_required"]
+    # Seen on staging: a transfer held for an OTP that no one entered reads `abandoned` later. It is final: it never pays.
+    for status in ("abandoned", "failed", "rejected", "blocked"):
+        assert await _reconcile(status, datetime.now(UTC).isoformat(), contract) == ["transfer_failed"]
 
 
 async def test_a_payout_to_an_account_paystack_rejects_names_the_account(contract):

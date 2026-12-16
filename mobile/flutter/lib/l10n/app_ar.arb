@@ -849,6 +849,7 @@
   "earningsPayoutsUnavailable": "الدفعات غير متاحة لهذا الحساب، لذا لا تقبل إطلالاته طلبات.",
   "earningsProcessing": "قيد المعالجة",
   "earningsSentNextWorkingDay": "تم الإرسال، يصل في يوم العمل التالي",
+  "earningsPayoutFailed": "فشل الدفع للمصمم",
   "earningsRequestPayoutTitle": "طلب دفعة",
   "earningsRequestPayoutBody": "هل تريد تحويل {amount} إلى حسابك المصرفي الآن؟ تُحرَّر الدفعات العادية تلقائيًا عند تأكيد عمليات التسليم.",
   "earningsRequestPayoutConfirm": "طلب دفعة",

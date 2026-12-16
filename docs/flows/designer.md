@@ -74,7 +74,9 @@ from serial ghosting without permanent bans.
   working day" until Paystack confirms); pending = held escrow on own orders
   plus a payout held for an OTP, which is not sent (shown as Processing); payout
   history with provider refs; fee line (10%) itemized per order. A transfer
-  still pending after 72 hours, or waiting for an OTP, is flagged for staff.
+  still pending after 72 hours, or waiting for an OTP, is flagged for staff. A
+  transfer that died at Paystack (failed, reversed, abandoned) fails the payout:
+  it leaves the balance and the row reads "Payout failed".
 
 ## 5. Instrumentation & acceptance
 

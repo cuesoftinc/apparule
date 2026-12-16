@@ -301,6 +301,7 @@ class EarningsRepositoryApi implements EarningsRepository {
                 (entry['kind'] == 'payout' && entry['state'] == 'pending'),
             // An accepted transfer is paid out and lands the next working day.
             sent: entry['kind'] == 'payout' && entry['state'] == 'sent',
+            failed: entry['kind'] == 'payout' && entry['state'] == 'failed',
             releaseAt: switch (entry['release_at']) {
               final String at => DateTime.parse(at),
               _ => null,

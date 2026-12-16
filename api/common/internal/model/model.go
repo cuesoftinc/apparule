@@ -1,5 +1,6 @@
 // State is on a payout the provider has not finished: "sent" when Paystack accepted the transfer and it lands the
-// next working day (it is in the balance), "pending" when it is held for an OTP and not sent (it is not).
+// next working day (it is in the balance), "pending" when it is held for an OTP and not sent, and "failed" when the
+// transfer is dead and no money left (neither is in the balance).
 // Omitted on every other entry.
 // Package model holds the JSON shapes of the HTTP API. They mirror the web
 // models (web/src/models/entities), which with the mock server are the

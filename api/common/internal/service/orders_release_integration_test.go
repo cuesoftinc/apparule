@@ -625,3 +625,41 @@ func TestAPayoutWithNoTransferStatusIsStillPaid(t *testing.T) {
 		t.Fatalf("balance %d", bal)
 	}
 }
+
+func TestATransferThatDiedAtTheProviderFailsThePayoutAndLeavesTheQueue(t *testing.T) {
+	// Seen on staging: a transfer held for an OTP no one entered turns `abandoned` and never pays. Reconciliation
+	// reports it as transfer_failed; the payout fails as the transfer.failed webhook leaves it.
+	r := heldOrder(t, "dead1", "delivered")
+	r.sendPayout(t, "otp")
+	r.e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": uuid.NewString(), "request_id": r.id, "kind": "mismatch",
+		"reference": "po_x", "amount": money(90_000), "reason": "transfer_failed"}, r.e.s.OnPaymentOutcome)
+	if st := r.payoutRow(t); st != "failed" {
+		t.Fatalf("a dead transfer fails the payout, it does not read Processing for ever: %q", st)
+	}
+	earn, err := r.e.s.Earnings(context.Background(), r.designer)
+	if err != nil || earn.BalanceCents != 0 || earn.PendingCents != 0 {
+		t.Fatalf("no money left: %+v %v", earn, err)
+	}
+	for _, e := range earn.Transactions {
+		if e.Kind == "payout" && (e.State != "failed" || e.AmountCents != 90_000) {
+			t.Fatalf("the payout entry says failed and keeps its amount: %+v", e)
+		}
+	}
+	got := r.transferFlags(t)
+	if len(got) != 0 {
+		t.Fatalf("the otp flag closes: the mismatch is the item now: %v", got)
+	}
+	var open int
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		list, err := repository.UnresolvedMoney(ctx, tx, 0, 50)
+		for _, m := range list {
+			if m.OrderID != nil && *m.OrderID == r.id && m.Kind == "mismatch" && deref(m.Reason) == "transfer_failed" {
+				open++
+			}
+		}
+		return err
+	})
+	if open != 1 {
+		t.Fatalf("staff see the transfer_failed mismatch: %d", open)
+	}
+}

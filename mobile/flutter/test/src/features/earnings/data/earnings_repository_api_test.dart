@@ -99,6 +99,14 @@ void main() {
                 'created_at': '2026-12-02T11:00:00Z',
               },
               {
+                'id': 't-5',
+                'kind': 'payout',
+                'state': 'failed',
+                'amount_cents': 50000,
+                'currency': 'NGN',
+                'created_at': '2026-12-02T12:00:00Z',
+              },
+              {
                 'id': 't-3',
                 'kind': 'fee_line',
                 'amount_cents': -30000,
@@ -399,8 +407,12 @@ void main() {
       EarningsEntryKind.payout,
       EarningsEntryKind.escrowHeld,
       EarningsEntryKind.payout,
+      EarningsEntryKind.payout,
       EarningsEntryKind.feeLine,
     ]);
+    // A payout whose transfer died is failed, never held or sent.
+    expect(earnings.transactions[3].failed, isTrue);
+    expect(earnings.transactions[3].held, isFalse);
     expect(earnings.transactions[1].held, isTrue);
     // An accepted transfer is paid out and lands the next working day; only
     // one held for an OTP (state pending) is `held`.
@@ -415,6 +427,7 @@ void main() {
     expect(earnings.currency, 'NGN');
     // Each entry keeps the currency the server names for it.
     expect(earnings.transactions.map((t) => t.currency), [
+      'NGN',
       'NGN',
       'NGN',
       'NGN',
