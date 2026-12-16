@@ -129,6 +129,9 @@ services:
       # The store review sign-up, off unless .env sets both (flows/auth.md).
       REVIEW_SIGNUP_EMAIL: ${REVIEW_SIGNUP_EMAIL:-}
       REVIEW_SIGNUP_CODE: ${REVIEW_SIGNUP_CODE:-}
+      # The staging test designer sign-in, off unless .env sets both; never on in production (flows/auth.md).
+      TEST_DESIGNER_SIGNIN_EMAIL: ${TEST_DESIGNER_SIGNIN_EMAIL:-}
+      TEST_DESIGNER_SIGNIN_CODE: ${TEST_DESIGNER_SIGNIN_CODE:-}
       WEB_URL: ${WEB_URL:-http://localhost:3000}
       WEB_ORIGINS: ${WEB_ORIGINS:-}
       # Proxies in front of common, so the sign-in limits read the real caller.

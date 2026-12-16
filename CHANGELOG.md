@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- A staging-only test designer sign-in (fixed code, its own settings) so the escrow release and Paystack payout can be proven with a real designer; production refuses it.
+
 ## [1.2.20] - 2026-12-16
 
 ### Fixed

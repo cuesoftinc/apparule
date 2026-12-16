@@ -559,6 +559,30 @@ the emailed-code screen with a fixed code.
   `linked`, `designer` or `payout`) and `auth.review_signup.signed_in` (with
   the account).
 
+### Test designer sign-in
+
+The escrow release leg (buyer confirms, Paystack pays the designer) cannot run
+with the store review designer: the database refuses it any payout row
+(`payout_review_never`, migration 0138). One more address may therefore sign in
+on the emailed-code screen with a fixed code and be a real designer. It is not
+part of App Review.
+
+- `TEST_DESIGNER_SIGNIN_EMAIL` and `TEST_DESIGNER_SIGNIN_CODE` on common (and the
+  live provider), both or neither, held to the same rules as the review sign-in
+  and to an address that is neither `REVIEW_SIGNIN_EMAIL` nor
+  `REVIEW_SIGNUP_EMAIL`. The values live only in Doppler `apparule`: staging
+  holds them, production holds both names empty (the settings guard needs every
+  staging name in production) and the service refuses to start in production
+  with either set. The feature is also off whenever the environment is production.
+- The code request and verify go as for the review sign-up: a stored code
+  nobody holds, nothing sent, the answer paced like a send, the same expiry,
+  attempt caps and lockout. A right code signs in as any first sign-in does: it
+  creates the account, or opens the one at the address. Staff, the review
+  account and an account linked to Google or Apple are refused. Unlike the
+  review sign-up account, it may become a designer and hold payout details.
+- One audit line per use: `auth.test_designer.requested`, `.signed_in`, `.failed`
+  and `.refused`, never the code or the address.
+
 ### Account deletion
 
 - `POST /api/v1/me/deletion` is the in-app delete, in one transaction: refuse
