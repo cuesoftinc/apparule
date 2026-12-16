@@ -272,8 +272,9 @@ func tryOnUnavailable() *Error { return CapabilityUnavailable(capability.TryOn3D
 
 // fitVersion names how the fitted body is composed; a new one leaves every
 // fit made before it behind. 1 is the Measure body (its sculpted head, skin and
-// hair); before it the fitted body was flat with no face.
-const fitVersion = "own-body-1"
+// hair); before it the fitted body was flat with no face. 2 wears the Measure
+// base tee and shorts where the garment leaves the body bare, and the item as pictured.
+const fitVersion = "own-body-2"
 
 // measuresHash names a set of measurements, the garment, the wearer and the
 // hair and skin tone the body wears: a changed body, garment, wearer, hairstyle or skin tone is a new fit.

@@ -913,6 +913,7 @@
   "tryOnTightAt": "Apertado em {region}",
   "tryOnRegionDetail": "{region} · {value}",
   "tryOnFabric": "Tecido",
+  "tryOnFabricAsPictured": "Como na foto",
   "tryOnColour": "Cor",
   "tryOnReadyIn": "Pronto em {days, plural, one{{days} dia} other{{days} dias}}",
   "tryOnOrder": "Encomendar por medida",

@@ -193,6 +193,17 @@ def test_a_body_written_for_try_on_has_the_head_texture_no_underwear_and_the_cal
     assert image_widths(doc, binary)["skin_head_albedo"] >= 512
 
 
+def test_try_on_wears_only_the_base_pieces_the_garment_leaves_bare(tmp_path):
+    """Try On names the base pieces to wear ("tee", "shorts"): a top alone keeps the shorts, close to the skin; the tee ends at the waist under trousers."""
+    names = {}
+    for label, pieces, waist in (("top", {"shorts"}, False), ("bottom", {"tee"}, True), ("dress", set(), False)):
+        path = tmp_path / f"{label}.glb"
+        build_glb(replace(PRESETS["f1"], hair=None), path, height_cm=172.0, texture_size=256, clothes=frozenset(pieces), snug_clothes=True, tee_to_waist=waist)
+        doc, _ = read_glb(path)
+        names[label] = {n["name"] for n in doc["nodes"]} & {"tee", "shorts"}
+    assert names == {"top": {"shorts"}, "bottom": {"tee"}, "dress": set()}
+
+
 def test_conforming_a_body_moves_its_eyes_and_bones_with_it():
     """Try On drapes on a body a little off the rest pose: the eyes, the rest of the full mesh and the bones go with the skin they sit on."""
     from body3d.body import conform_to

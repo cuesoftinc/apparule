@@ -7,6 +7,7 @@ body, the phenotype fit from measures, the glb, and the job runner.
 
 from __future__ import annotations
 
+import base64
 import io
 import json
 from collections.abc import Callable
@@ -284,24 +285,39 @@ def refit(cloth_npz: Path, new_body_v: np.ndarray, new_body_f: np.ndarray, base_
     return write_glb(out, v, f, new_body_v, new_body_f, base_colour, {"refit": True})
 
 
-def garment_nodes(garment_v: np.ndarray, garment_f: np.ndarray, floor: float, base_colour: str, meta: dict) -> Callable:
+def planar_uv(gv: np.ndarray, normals: np.ndarray, tile_m: float) -> np.ndarray:
+    """UVs that lay a tile of `tile_m` metres flat on the cloth: front to back through x and y, turning to z and y where the cloth faces sideways (a sleeve's side).
+
+    The blend is continuous, so no triangle jumps across a seam; the print stretches a little where the cloth turns."""
+    side = np.clip((np.abs(normals[:, 0]) - 0.5) / 0.4, 0.0, 1.0)
+    across = (1.0 - side) * gv[:, 0] + side * np.sign(gv[:, 0] + 1e-9) * gv[:, 2]
+    return np.stack([across / tile_m, -gv[:, 1] / tile_m], axis=1).astype(np.float32)
+
+
+def garment_nodes(garment_v: np.ndarray, garment_f: np.ndarray, floor: float, base_colour: str, meta: dict, material: dict | None = None) -> Callable:
     """The `extra` of body3d's build_glb that adds the garment (a mesh and a material both named "garment", the name the apps retint) to the body's scene.
 
-    `floor` is the GarmentCode-frame height (cm) of the body's floor. The material is the one `write_glb` writes; the apps retint it by name."""
+    `floor` is the GarmentCode-frame height (cm) of the body's floor. The material is the one `write_glb` writes; the apps retint it by name.
+    `material` (tryon.fabric.derive_material) is the item as pictured: its colour or printed swatch and its fabric's roughness, sheen and weave strength, so the
+    glb itself carries the real item and the viewers' "As Pictured" leaves the material alone."""
+    mat = material or {}
 
     def add(gltf) -> list[int]:
-        rgb = srgb_to_linear([int(base_colour[i : i + 2], 16) / 255 for i in (1, 3, 5)])
-        material = gltf.add_material(
-            {
-                "name": GARMENT_MATERIAL,
-                "doubleSided": True,
-                "pbrMetallicRoughness": {"baseColorFactor": [*rgb, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.8},
-            }
-        )
+        colour = mat.get("colour") or base_colour
+        rgb = srgb_to_linear([int(colour[i : i + 2], 16) / 255 for i in (1, 3, 5)])
+        pbr: dict = {"baseColorFactor": [*rgb, 1.0], "metallicFactor": 0.0, "roughnessFactor": float(mat.get("roughness", 0.8))}
         gv = _frame(garment_v, floor)
-        attributes = {"POSITION": gv.astype(np.float32), "NORMAL": vertex_normals(gv, garment_f).astype(np.float32)}
-        mesh = gltf.add_mesh(GARMENT_MATERIAL, [{"attributes": attributes, "indices": garment_f.astype(np.uint32), "material": material}])
-        gltf.asset_extras["meta"] = json.dumps(meta)
+        normals = vertex_normals(gv, garment_f).astype(np.float32)
+        attributes = {"POSITION": gv.astype(np.float32), "NORMAL": normals}
+        spec: dict = {"name": GARMENT_MATERIAL, "doubleSided": True, "pbrMetallicRoughness": pbr}
+        if mat.get("swatch"):
+            pbr["baseColorTexture"] = {"index": gltf.add_texture(gltf.add_image(base64.b64decode(mat["swatch"]), "image/jpeg", "garment_print"))}
+            pbr["baseColorFactor"] = [1.0, 1.0, 1.0, 1.0]  # white: the apps' retint multiplies the print
+            attributes["TEXCOORD_0"] = planar_uv(gv, normals, float(mat.get("tile_cm", 36.0)) / 100.0)
+        if mat.get("sheen", 0) > 0:
+            spec["extensions"] = {"KHR_materials_sheen": {"sheenColorFactor": [float(mat["sheen"])] * 3, "sheenRoughnessFactor": float(mat.get("sheen_roughness", 0.5))}}
+        mesh = gltf.add_mesh(GARMENT_MATERIAL, [{"attributes": attributes, "indices": garment_f.astype(np.uint32), "material": gltf.add_material(spec)}])
+        gltf.asset_extras["meta"] = json.dumps({**meta, **({"fabric": mat["fabric"], "printed": mat["printed"]} if mat else {})})
         return [gltf.add_node(GARMENT_MATERIAL, mesh=mesh)]
 
     return add

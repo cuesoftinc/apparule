@@ -220,27 +220,31 @@ void main() {
     }
   }
 
-  testWidgets('the app offers six fabrics and nine colours, Original first', (
-    tester,
-  ) async {
-    await _pump(tester);
-    expect(_swatches(tester, colour: false), kTryOnLoadingFabrics);
-    expect(_swatches(tester, colour: true), kTryOnLoadingColours);
-    for (final name in <String>[
-      'Plain Cotton',
-      'Satin',
-      'Velvet',
-      'Lace',
-      'Linen',
-      'Ankara-Style Matte',
-    ]) {
-      expect(find.text(name), findsOneWidget, reason: name);
-    }
-    expect(
-      tester.widgetList<AppSwatch>(find.byType(AppSwatch)).last.semanticLabel,
-      'Lavender Mist',
-    );
-  });
+  testWidgets(
+    'the app offers As Pictured and six fabrics, and nine colours, Original first',
+    (
+      tester,
+    ) async {
+      await _pump(tester);
+      expect(_swatches(tester, colour: false), kTryOnLoadingFabrics);
+      expect(_swatches(tester, colour: true), kTryOnLoadingColours);
+      for (final name in <String>[
+        'As Pictured',
+        'Plain Cotton',
+        'Satin',
+        'Velvet',
+        'Lace',
+        'Linen',
+        'Ankara-Style Matte',
+      ]) {
+        expect(find.text(name), findsOneWidget, reason: name);
+      }
+      expect(
+        tester.widgetList<AppSwatch>(find.byType(AppSwatch)).last.semanticLabel,
+        'Lavender Mist',
+      );
+    },
+  );
 
   testWidgets('a fabric and a colour re-material the garment in place', (
     tester,
@@ -285,7 +289,10 @@ void main() {
   ) async {
     final repo = _Look(designerOptions: true);
     await _pump(tester, tryOn: repo);
-    expect(_swatches(tester, colour: false), 3);
+    expect(
+      _swatches(tester, colour: false),
+      4,
+    ); // As Pictured plus the designer's three
     // Original plus the designer's four colours.
     expect(_swatches(tester, colour: true), 5);
     expect(find.text('Ankara'), findsOneWidget);

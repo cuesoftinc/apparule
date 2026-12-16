@@ -12,11 +12,12 @@ export const GARMENT_MATERIAL = "garment";
 export interface GarmentLook {
   /** '#rrggbb'; null keeps the colour the glb carries. */
   colour: string | null;
-  roughness: number;
-  sheen: number;
-  sheenRoughness: number;
+  /** Each surface number is null to keep the glb's own ("As Pictured"). */
+  roughness: number | null;
+  sheen: number | null;
+  sheenRoughness: number | null;
   /** Scales the glb's own normal map; 0 to 2. */
-  normalScale: number;
+  normalScale: number | null;
 }
 
 interface Remembered {
@@ -61,10 +62,11 @@ export function applyGarmentLook(root: Object3D, look: GarmentLook): number {
     }
     const original = bag[REMEMBER] as Remembered;
     m.color.copy(look.colour ? new Color(look.colour) : original.colour);
-    m.roughness = look.roughness;
-    m.sheen = look.sheen;
-    m.sheenRoughness = look.sheenRoughness;
-    m.normalScale?.set(look.normalScale, look.normalScale);
+    m.roughness = look.roughness ?? original.roughness;
+    m.sheen = look.sheen ?? original.sheen;
+    m.sheenRoughness = look.sheenRoughness ?? original.sheenRoughness;
+    const normal = look.normalScale ?? original.normalScale;
+    m.normalScale?.set(normal, normal);
     m.needsUpdate = true;
   }
   return materials.length;

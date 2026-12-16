@@ -134,13 +134,17 @@ def build_glb(
     geometry: BodyGeometry | None = None,
     skin: SkinMaps | None = None,
     ao_image: str | Path | None = None,
-    clothes: bool = True,
+    clothes: bool | frozenset[str] = True,
+    snug_clothes: bool = False,
+    tee_to_waist: bool = False,
     hold_body: bool = False,
     extra: Callable[[GltfBuilder], list[int]] | None = None,
 ) -> dict[str, Any]:
     """Write the body to `path` and return its metadata (measurements, sizes, params).
 
-    `clothes=False` leaves out the grey jersey top and shorts (a head wrap or hijab is still worn): Try On puts the shopper's own garment on the body.
+    `clothes=False` leaves out the grey jersey top and shorts (a head wrap or hijab is still worn). A set of names ("tee", "shorts") wears only those:
+    Try On puts the shopper's own garment on the body and keeps the base piece the garment does not cover (`snug_clothes` lies it close to the skin so the garment
+    draws over it; `tee_to_waist` ends the tee at the waist).
     `hold_body=True` keeps the body from the neck's base down exactly as `geometry` has it (the character's neck and head are still its own): the garment Try On
     drapes on that body then lies on the skin it was fitted to.
     `extra` adds nodes of its own to the scene (it is handed the builder and returns the node ids): Try On adds the garment mesh this way, so the body
@@ -238,7 +242,7 @@ def build_glb(
                     "doubleSided": True,
                 }
             )
-        cloth_pieces = build_garments(geom, ring_map, params) if clothes else []
+        cloth_pieces = build_garments(geom, ring_map, params, only=None if clothes is True else frozenset(clothes), snug=snug_clothes, tee_to_waist=tee_to_waist) if clothes else []
         if params.hair in WRAPS:
             wrap = build_wrap(geom, params.hair, params.hair_colour)
             head_images = [

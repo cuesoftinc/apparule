@@ -58,6 +58,7 @@ void main() {
     test('a look with none offers the app presets and soft palette', () {
       final options = TryOnOptions.of(_bare(baseColour: '#8E9AB5'));
       expect(options.fabrics.map((f) => f.name), <String>[
+        'As Pictured',
         'Plain Cotton',
         'Satin',
         'Velvet',
@@ -65,6 +66,7 @@ void main() {
         'Linen',
         'Ankara-Style Matte',
       ]);
+      expect(options.fabrics.first.isAsPictured, isTrue);
       expect(options.fabrics.every((f) => !f.offeredByDesigner), isTrue);
       expect(options.colours, hasLength(9));
       expect(options.colours.first.name, 'Original');
@@ -87,13 +89,16 @@ void main() {
     test("the designer's own fabrics and colours replace the presets", () {
       final options = TryOnOptions.of(TryOnRepositoryFake.figmaLook('p'));
       expect(options.fabrics.map((f) => f.id), <String>[
+        'as-pictured',
         'ankara',
         'aso-oke',
         'lace',
       ]);
-      expect(options.fabrics.every((f) => f.offeredByDesigner), isTrue);
-      expect(options.fabrics.last.preset.id, 'lace');
-      expect(options.fabrics.first.preset.id, 'ankara-style');
+      expect(options.fabrics.first.isAsPictured, isTrue);
+      expect(options.fabrics.first.preset, isNull);
+      expect(options.fabrics.skip(1).every((f) => f.offeredByDesigner), isTrue);
+      expect(options.fabrics.last.preset!.id, 'lace');
+      expect(options.fabrics[1].preset!.id, 'ankara-style');
       expect(options.colours.map((c) => c.id), <String>[
         'original',
         'indigo',

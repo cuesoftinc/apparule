@@ -48,7 +48,7 @@ const double kTryOnStageHeight = 440;
 
 /// The fabric pills and colour dots the loading layout holds: the app's own
 /// presets, which every look without options of its own offers.
-const int kTryOnLoadingFabrics = 6;
+const int kTryOnLoadingFabrics = 7;
 const int kTryOnLoadingColours = 9;
 
 /// Try On: the shopper's own 3D body wearing the post's 3D garment. They turn
@@ -103,7 +103,9 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen> {
 
   /// The ids the request carries: the designer's own, or the preset's.
   void _order(TryOnState state) {
-    final fabric = state.fabric?.id;
+    final fabric = (state.fabric?.isAsPictured ?? true)
+        ? null
+        : state.fabric?.id;
     final colour = state.colour?.isOriginal ?? true ? null : state.colour?.id;
     if (widget.onOrder != null) return widget.onOrder!(fabric, colour);
     whenMeasured(
@@ -1139,7 +1141,9 @@ class _FabricAndColour extends StatelessWidget {
             items: <Widget>[
               for (final fabric in options.fabrics)
                 AppSwatch.fabric(
-                  label: fabric.name,
+                  label: fabric.isAsPictured
+                      ? l10n.tryOnFabricAsPictured
+                      : fabric.name,
                   selected: fabric.id == fabricId,
                   onPressed: () => onFabric(fabric.id),
                 ),

@@ -2124,6 +2124,7 @@
     }
   },
   "tryOnFabric": "Fabric",
+  "tryOnFabricAsPictured": "As Pictured",
   "tryOnColour": "Colour",
   "tryOnReadyIn": "Ready in {days, plural, one{{days} day} other{{days} days}}",
   "@tryOnReadyIn": {

@@ -912,6 +912,7 @@
   "tryOnTightAt": "Kubana kwenye {region}",
   "tryOnRegionDetail": "{region} · {value}",
   "tryOnFabric": "Kitambaa",
+  "tryOnFabricAsPictured": "Kama inavyoonekana kwenye picha",
   "tryOnColour": "Rangi",
   "tryOnReadyIn": "Tayari ndani ya {days, plural, one{siku moja} other{siku {days}}}",
   "tryOnOrder": "Agiza kwa vipimo",

@@ -164,9 +164,11 @@ export function useTryOn(postId: string) {
   };
   const garmentLook = fabric && colour ? garmentLookFor(fabric, colour) : null;
   const orderChoice: OrderChoice = {
-    fabric: fabric
-      ? { id: fabric.fromLook ? fabric.id : null, name: fabric.name }
-      : null,
+    // "As Pictured" is the item itself, not a fabric the shopper chose: orders do not record it
+    fabric:
+      fabric && fabric.surface
+        ? { id: fabric.fromLook ? fabric.id : null, name: fabric.name }
+        : null,
     colour: colour
       ? {
           id: colour.fromLook ? colour.id : null,

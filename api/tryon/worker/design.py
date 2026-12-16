@@ -12,6 +12,8 @@ import re
 from collections.abc import Callable
 from pathlib import Path
 
+from tryon.fabric import FABRICS, fabric_word, material_from_files
+
 from .config import VisionConfig
 from .llm import GeminiThenClaude, GeminiVertex, RejectedAnswer
 
@@ -98,6 +100,10 @@ def build_prompt(schema: dict[str, dict], wearer_hint: str | None, title: str | 
         f"{rows}\n\n{GUIDE}\n\n"
         "Answer with one JSON object and nothing else:\n"
         '{"garment": true, "wearer": "female" or "male", "base_colour": "#rrggbb" (the main fabric colour of the item sold), "summary": "one plain sentence", '
+        '"fabric": the cloth of the item sold, one of '
+        + ", ".join(FABRICS)
+        + " (read it from the caption in any language first, then the picture: a nylon coach jacket is nylon, a wax print is wax), "
+        '"printed": true when the cloth carries a print, pattern or stripes, false when it is plain, '
         '"sells": "top" (the item sold is one top, jacket or coat), "bottom" (one pair of trousers or one skirt) '
         'or "outfit" (a dress, a jumpsuit, a set sold together, or no caption), '
         '"settings": {"meta.upper": ..., ...} (one garment), or '
@@ -319,7 +325,16 @@ def parse_reading(text: str, schema: dict[str, dict], wearer_hint: str | None = 
     colour = str(answer.get("base_colour", ""))
     if not COLOUR.match(colour):
         raise DesignError("Could not read the garment's colour.")
-    return {"design": design, "wearer": wearer, "base_colour": colour.lower(), "summary": " ".join(str(answer.get("summary", "")).split())[:200]}
+    printed = answer.get("printed")
+    return {
+        "design": design,
+        "wearer": wearer,
+        "base_colour": colour.lower(),
+        "summary": " ".join(str(answer.get("summary", "")).split())[:200],
+        "fabric": fabric_word(answer.get("fabric")),
+        "printed": printed if isinstance(printed, bool) else None,
+        "sells": answer.get("sells") if answer.get("sells") in ("top", "bottom") else "outfit",
+    }
 
 
 def _media_type(path: Path, data: bytes) -> str:
@@ -347,8 +362,12 @@ class DesignReader:
             pictures.append((_media_type(path, data), data))
         prompt = build_prompt(self._schema, wearer_hint, title)
         if isinstance(self._vision, GeminiThenClaude):
-            return parse_reading(self._vision(prompt, pictures, accept=self._usable(wearer_hint)), self._schema, wearer_hint)
-        return parse_reading(self._vision(prompt, pictures), self._schema, wearer_hint)
+            reading = parse_reading(self._vision(prompt, pictures, accept=self._usable(wearer_hint)), self._schema, wearer_hint)
+        else:
+            reading = parse_reading(self._vision(prompt, pictures), self._schema, wearer_hint)
+        role = {"top": "top", "bottom": "bottom"}.get(reading.get("sells"), "outfit")
+        material = material_from_files(images, reading.get("fabric"), reading.get("printed"), role, reading["base_colour"])
+        return {**reading, "material": material} if material else reading
 
     def _usable(self, wearer_hint: str | None):
         """What decides Gemini's text is good enough to keep: it reads into a design (or says there is no garment); anything else goes to Claude."""

@@ -913,6 +913,7 @@
   "tryOnTightAt": "ضيق عند {region}",
   "tryOnRegionDetail": "{region} · {value}",
   "tryOnFabric": "القماش",
+  "tryOnFabricAsPictured": "كما في الصورة",
   "tryOnColour": "اللون",
   "tryOnReadyIn": "جاهز خلال {days, plural, one{يوم واحد} two{يومان} few{{days} أيام} many{{days} يومًا} other{{days} يوم}}",
   "tryOnOrder": "اطلب حسب المقاس",

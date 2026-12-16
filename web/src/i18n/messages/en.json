@@ -984,6 +984,7 @@
   "tryOnTightAt": "Tight at {region}",
   "tryOnRegionDetail": "{region} · {value}",
   "tryOnFabric": "Fabric",
+  "tryOnFabricAsPictured": "As Pictured",
   "tryOnColour": "Colour",
   "tryOnReadyIn": "Ready in {days, plural, one{{days} day} other{{days} days}}",
   "tryOnOrder": "Order This",
