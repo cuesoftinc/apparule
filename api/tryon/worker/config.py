@@ -71,6 +71,7 @@ class VisionConfig:
     gemini_location: str = "global"  # VISION_GEMINI_LOCATION: `global` serves the 3.x models
     gemini_project: str = ""  # VISION_GEMINI_PROJECT: empty = the project of the runtime service account
     gemini_thinking: str = "minimal"  # VISION_GEMINI_THINKING: minimal | low | medium | high
+    isolate_model: str = "gemini-3.1-flash-image"  # VISION_ISOLATE_MODEL: cuts one wearer out of a picture of several (worker/isolate.py); empty = off
 
 
 @dataclass(frozen=True)
@@ -235,5 +236,6 @@ class Config:
                 gemini_location=get("VISION_GEMINI_LOCATION", VisionConfig.gemini_location),
                 gemini_project=get("VISION_GEMINI_PROJECT"),
                 gemini_thinking=get("VISION_GEMINI_THINKING", VisionConfig.gemini_thinking),
+                isolate_model=env.get("VISION_ISOLATE_MODEL", VisionConfig.isolate_model).strip(),
             ),
         )

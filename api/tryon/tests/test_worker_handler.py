@@ -121,6 +121,27 @@ def test_the_glb_is_uploaded_last_and_the_cloth_goes_with_it(rig):
     assert list((rig.local / ".work").iterdir()) == []
 
 
+def test_a_group_photos_one_wearer_is_stored_beside_the_glb_and_not_inside_the_design(contract, tmp_path):
+    rig = Rig(contract, tmp_path, FakeProcessor("group"))
+    message = rig.request()
+    data = message["data"]
+    rig.deliver(message)
+    base = f"{PREFIX}/media/garment3d/{data['post_id']}/{data['job_id']}"
+    assert rig.store.objects[f"{base}.garment.jpg"] == FakeProcessor.ALONE and rig.store.types[f"{base}.garment.jpg"] == "image/jpeg"
+    design = json.loads(rig.store.objects[f"{base}.design.json"])
+    assert "garment_picture" not in design and design["isolated"] is True and design["people"] == 5
+    puts = [key for op, key in rig.store.calls if op == "put" and "/media/garment3d/" in key]
+    assert puts[0].endswith(".garment.jpg") and puts[-1].endswith(".glb")  # in the store before the glb says the garment is there
+    [(_, _, result)] = rig.results()
+    assert result["status"] == "ready"
+
+
+def test_a_garment_of_one_wearer_stores_no_garment_picture(rig):
+    message = rig.request()
+    rig.deliver(message)
+    assert not [k for k in rig.store.objects if k.endswith(".garment.jpg")]
+
+
 def test_a_retry_does_not_write_a_part_the_bucket_already_holds(rig):
     message = rig.request()
     job = message["data"]["job_id"]

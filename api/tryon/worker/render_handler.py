@@ -22,7 +22,7 @@ from pathlib import Path
 
 from .bounded import JobTimeout, run_bounded
 from .config import Config, ConfigError
-from .handler import MAX_PICTURE_BYTES, JobRefused, media_prefix
+from .handler import GARMENT_PICTURE, MAX_PICTURE_BYTES, JobRefused, media_prefix
 from .keys import is_under
 from .ports import ObjectMissing, ObjectStore, ObjectTooLarge, Producer
 from .results import looks_transient
@@ -276,7 +276,7 @@ class RenderHandler:
             cleaned = None
         else:
             garment = await self._read(data["garment_image_key"])
-            cleaned = await asyncio.to_thread(self._cleaned_picture, data.get("garment_glb_key"))
+            cleaned = await self._garment_picture(data.get("garment_glb_key"), prefix)
         if garment is None:
             return MISSING if data["purpose"] != "portrait" else GENERIC
         deadline = started + self._timeout
@@ -316,13 +316,12 @@ class RenderHandler:
             return None
         return path.read_bytes()
 
-    def _cleaned_picture(self, glb_key: str | None) -> bytes | None:
-        """The cleaned garment picture the draping kept, `<store>/<garment job>.garment.jpg`, when there is one."""
-        if not glb_key:
+    async def _garment_picture(self, glb_key: str | None, prefix: str) -> bytes | None:
+        """The one wearer's picture the garment job cut out of a group photo, `<glb key without .glb>.garment.jpg` in the store beside the glb, when
+        there is one (worker/isolate.py). A garment drawn from a picture of one person has none, and the post photo is used as it is."""
+        if not glb_key or not glb_key.endswith(".glb") or not is_under(glb_key, prefix) or not SAFE_STEM.match(Path(glb_key).name.removesuffix(".glb")):
             return None
-        stem = Path(glb_key).name.removesuffix(".glb")
-        path = self._local / f"{stem}.garment.jpg"
-        return path.read_bytes() if SAFE_STEM.match(stem) and path.is_file() else None
+        return await self._read(f"{glb_key.removesuffix('.glb')}.{GARMENT_PICTURE}")
 
     async def _attempt(self, data: dict, person: bytes | None, garment: bytes, cleaned: bytes | None, deadline: float) -> tuple[bytes | None, str | None]:
         return await run_bounded(self._render_once, (data, person, garment, cleaned), deadline - time.monotonic(), None, self._cancel_grace)

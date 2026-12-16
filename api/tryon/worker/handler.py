@@ -34,6 +34,7 @@ log = logging.getLogger("tryon.worker")
 WEARERS = ("female", "male")
 COLOUR = re.compile(r"^#[0-9a-fA-F]{6}$")
 OUTPUTS = ("glb", "preview.png", "design.json", "cloth.npz")  # the cloth is moved last: it marks a job as built
+GARMENT_PICTURE = "garment.jpg"  # beside them when the reading cut one wearer out of a picture of several (the reading's `garment_picture`)
 QUOTA_WAIT = (30.0, 60.0, 120.0, 300.0)  # seconds between tries while a job's quota is taken; the last repeats
 TOO_LONG = "The garment took too long to build."
 GAVE_UP = "The 3D service could not finish this garment; try again later."
@@ -51,6 +52,7 @@ class Keys:
     preview: str
     design: str
     cloth: str  # the draped cloth `tryon.service.fit` reads, beside the glb
+    garment: str  # the one wearer's picture cut out of a group photo, the try-on provider's garment (worker/isolate.py); only some garments have one
 
 
 def media_prefix(images: list[str], environment: str = "") -> str:
@@ -67,7 +69,7 @@ def media_prefix(images: list[str], environment: str = "") -> str:
 
 def output_keys(prefix: str, target: str, job_id: str) -> Keys:
     base = f"{prefix}/media/garment3d/{target}/{job_id}"
-    return Keys(glb=f"{base}.glb", preview=f"{base}.preview.png", design=f"{base}.design.json", cloth=f"{base}.cloth.npz")
+    return Keys(glb=f"{base}.glb", preview=f"{base}.preview.png", design=f"{base}.design.json", cloth=f"{base}.cloth.npz", garment=f"{base}.{GARMENT_PICTURE}")
 
 
 def _extension(key: str) -> str:
@@ -208,6 +210,7 @@ class GarmentHandler:
                 return INCOMPLETE
             for suffix in OUTPUTS:
                 os.replace(out / f"{job_id}.{suffix}", self._path(job_id, suffix))
+            split_garment_picture(self._path(job_id, "design.json"), self._path(job_id, GARMENT_PICTURE))
             log.info("garment built", extra={"job_id": job_id, "request_id": request_id, "seconds": round(time.monotonic() - started)})
             return None
         finally:
@@ -242,7 +245,10 @@ class GarmentHandler:
     async def _publish(self, data: dict, request_id: str | None, keys: Keys) -> None:
         job_id = data["job_id"]
         reading = json.loads(self._path(job_id, "design.json").read_text())
+        split_garment_picture(self._path(job_id, "design.json"), self._path(job_id, GARMENT_PICTURE))  # a build kept from before this split
+        picture = self._path(job_id, GARMENT_PICTURE)
         files = (
+            *(((keys.garment, picture, "image/jpeg"),) if picture.is_file() else ()),
             (keys.cloth, self._path(job_id, "cloth.npz"), "application/octet-stream"),
             (keys.preview, self._path(job_id, "preview.png"), "image/png"),
             (keys.design, self._path(job_id, "design.json"), "application/json"),
@@ -255,6 +261,21 @@ class GarmentHandler:
             ready_result(data, keys.glb, keys.preview, keys.design, reading["wearer"], reading["base_colour"], reading.get("sells"), reading.get("hem_cut") is True), request_id
         )
         log.info("garment ready", extra={"job_id": job_id, "request_id": request_id})
+
+
+def split_garment_picture(design: Path, picture: Path) -> None:
+    """Moves the reading's `garment_picture` (base64 JPEG) out of design.json into its own file, leaving `"isolated": true`; nothing without one."""
+    import base64
+
+    try:
+        reading = json.loads(design.read_text())
+    except (OSError, ValueError):
+        return
+    data = reading.pop("garment_picture", None) if isinstance(reading, dict) else None
+    if not isinstance(data, str) or not data:
+        return
+    picture.write_bytes(base64.b64decode(data))
+    design.write_text(json.dumps({**reading, "isolated": True}))
 
 
 def _uuid(value: object) -> str | None:

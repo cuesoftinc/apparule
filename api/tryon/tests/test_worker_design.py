@@ -4,6 +4,7 @@ Needs numpy, scipy, Pillow and pygltflib (the tryon venv): the checks are `tryon
 
 from __future__ import annotations
 
+import base64
 import json
 
 import pytest
@@ -61,6 +62,8 @@ def test_a_good_answer_becomes_a_reading_as_run_job_takes_it():
         "details": [],
         "sells": "outfit",
         "hem_cut": False,
+        "people": 1,
+        "wearer_box": None,
     }
 
 
@@ -601,3 +604,74 @@ def _write(data: bytes):
     f = Path(tempfile.mkdtemp()) / "a.jpg"
     f.write_bytes(data)
     return f
+
+
+def _solid(rgb: tuple[int, int, int], size: tuple[int, int] = (300, 400)) -> bytes:
+    import io
+
+    from PIL import Image
+
+    out = io.BytesIO()
+    Image.new("RGB", size, rgb).save(out, "JPEG", quality=95)
+    return out.getvalue()
+
+
+GROUP = _solid((90, 60, 40))  # the group photo: shadow and skin
+ALONE = _solid((110, 130, 140))  # the one wearer cut out: the dusty blue-grey cloth
+
+
+def test_a_picture_of_several_people_is_read_off_the_one_wearer_cut_out_of_it():
+    # Kemi Aso-Ebi House: five bridesmaids in five cuts of one lace. Read whole, the reading mixed the cuts and the colour came from shadow and skin.
+    seen, cut = [], []
+
+    def vision(prompt, pictures):
+        seen.append(pictures[0][1])
+        first = pictures[0][1] == GROUP
+        return answer(people=5 if first else 1, wearer_box=[207, 360, 1000, 629] if first else [0, 0, 1000, 1000], summary="Lace gown")
+
+    def isolate(photo, box, summary):
+        cut.append((photo, box, summary))
+        return ALONE
+
+    reading = DesignReader(vision, SCHEMA, isolate=isolate)([_write(GROUP)], None)
+    assert cut == [(GROUP, [207, 360, 1000, 629], "Lace gown")]
+    assert seen == [GROUP, ALONE]  # read again off the one wearer
+    assert reading["people"] == 5 and reading["wearer_box"] == [207, 360, 1000, 629]
+    assert base64.b64decode(reading["garment_picture"]) == ALONE  # stored beside the glb, the try-on provider's garment
+    colour = [int(reading["material"]["colour"][i : i + 2], 16) for i in (1, 3, 5)]
+    assert abs(colour[0] - 110) < 12 and abs(colour[2] - 140) < 12  # the cut-out's cloth, not the group's shadow
+
+
+def test_a_picture_of_one_person_is_read_once_and_never_redrawn():
+    seen, cut = [], []
+
+    def vision(prompt, pictures):
+        seen.append(pictures[0][1])
+        return answer(people=1, wearer_box=[0, 100, 1000, 900])
+
+    reading = DesignReader(vision, SCHEMA, isolate=lambda *a: cut.append(a) or ALONE)([_write(GROUP)], None)
+    assert cut == [] and seen == [GROUP] and "garment_picture" not in reading and reading["people"] == 1
+
+
+def test_a_group_photo_that_cannot_be_cut_out_fails_and_never_answers_the_mixed_reading():
+    from worker.isolate import IsolateError
+
+    def vision(prompt, pictures):
+        return answer(people=2, wearer_box=[150, 520, 1000, 856])
+
+    def broken(photo, box, summary):
+        raise IsolateError("The one garment could not be cut out of a picture of several people; try again later.")
+
+    with pytest.raises(DesignError, match="could not be cut out"):
+        DesignReader(vision, SCHEMA, isolate=broken)([_write(GROUP)], None)
+    with pytest.raises(DesignError, match="could not be told apart"):  # several people and no box: no wearer to cut out
+        DesignReader(lambda p, pics: answer(people=3), SCHEMA, isolate=lambda *a: ALONE)([_write(GROUP)], None)
+
+
+def test_the_people_and_the_wearer_box_are_read_or_left_safe():
+    assert "wearer_box" in build_prompt(SCHEMA, None) and '"people"' in build_prompt(SCHEMA, None)
+    read = parse_reading(answer(people=5, wearer_box=[207.4, 360, 1000, 629]), SCHEMA)
+    assert read["people"] == 5 and read["wearer_box"] == [207, 360, 1000, 629]
+    for people, box in ((0, [0, 0, 10, 10]), ("two", [0, 0]), (True, "box"), (None, [1200, -5, 1400, 1000])):
+        bad = parse_reading(answer(people=people, wearer_box=box), SCHEMA)
+        assert bad["people"] == 1 and bad["wearer_box"] is None
