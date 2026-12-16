@@ -23,6 +23,9 @@ type providerStub struct {
 	// refuseCurrency is Paystack's answer when its account lacks the currency: a 400 whose
 	// error code is unsupported_currency (the message text may be anything).
 	refuseCurrency bool
+	// probe runs at the start of every provider call, as the object store's does: a test points it at the pool to
+	// prove no connection is held while the provider is awaited.
+	probe func(*http.Request)
 }
 
 type stripeStubSession struct {
@@ -39,6 +42,9 @@ func respond(r *http.Request, status int, body string) (*http.Response, error) {
 }
 
 func (p *providerStub) RoundTrip(r *http.Request) (*http.Response, error) {
+	if p.probe != nil {
+		p.probe(r)
+	}
 	path := r.URL.EscapedPath()
 	switch {
 	case r.Method == http.MethodPost && strings.HasSuffix(path, "/transaction/initialize") && p.refuseCurrency:
