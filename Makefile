@@ -94,14 +94,14 @@ local-env: ## Write .env from .env.example with generated session secrets and pl
 		for k in GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET; do awk -v k=$$k 'BEGIN{FS=OFS="="} $$1==k && $$2==""{$$2="local-not-set"} {print}' .env > .env.tmp && mv .env.tmp .env; done; \
 		echo "wrote .env: secrets generated; set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to a Google OAuth web client to sign in with Google"; fi
 
-mint-session: ## Print a signed-in session for a local test account: make mint-session EMAIL=ada@example.test [DESIGNER=1] (local stack only)
+mint-session: ## Print a signed-in session for a local test account: make mint-session EMAIL=ada@example.test [DESIGNER=1 [COUNTRY=US]] (local stack only; a designer is in NG unless COUNTRY says)
 	@test -n "$(EMAIL)" || { echo "mint-session: set EMAIL=<address>" >&2; exit 2; }
-	@cd api/common && MINT_SESSION_CONFIRM=local-test DATABASE_URL="$$SEED_DATABASE_URL" JWT_SECRET="$$JWT_SECRET" go run ./cmd/mintsession -email '$(EMAIL)' $(if $(DESIGNER),-designer)
+	@cd api/common && MINT_SESSION_CONFIRM=local-test DATABASE_URL="$$SEED_DATABASE_URL" JWT_SECRET="$$JWT_SECRET" go run ./cmd/mintsession -email '$(EMAIL)' $(if $(DESIGNER),-designer $(if $(COUNTRY),-country $(COUNTRY)))
 
 test-compose: ## Run the compose journey (mock against the stack) on a running stack with the Stripe emulator; needs JWT_SECRET in the environment
 	@env | grep -q '^JWT_SECRET=.' || { echo "test-compose: export JWT_SECRET (the stack's)" >&2; exit 2; }
 	CUSTOMER_TOKEN=$$($(MAKE) -s --no-print-directory mint-session EMAIL=journey-customer@apparule.test | jq -r .access_token) \
-	DESIGNER_TOKEN=$$($(MAKE) -s --no-print-directory mint-session EMAIL=journey-designer@apparule.test DESIGNER=1 | jq -r .access_token) \
+	DESIGNER_TOKEN=$$($(MAKE) -s --no-print-directory mint-session EMAIL=journey-designer@apparule.test DESIGNER=1 COUNTRY=US | jq -r .access_token) \
 	sh -c 'cd web && npx playwright test -c playwright.compose.config.ts'
 
 seed-local: ## Fill the running local stack with the international synthetic seed: designers, shoppers, posts, orders (local only; safe to rerun)

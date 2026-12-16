@@ -104,7 +104,7 @@ and listed in the output. Phones load images from presigned URLs, so set
 `STORAGE_ENDPOINT=<this machine's LAN address>:8333` in `.env` first (the
 target warns when it is not).
 
-`make mint-session EMAIL=ada@apparule.test [DESIGNER=1]` prints a signed-in
+`make mint-session EMAIL=ada@apparule.test [DESIGNER=1 [COUNTRY=US]]` prints a signed-in
 session (`access_token`) for a test account of the local stack, so a script
 or browser starts signed in without Google or the emailed code. It needs
 `JWT_SECRET` (the stack's) in the environment, takes the database from
