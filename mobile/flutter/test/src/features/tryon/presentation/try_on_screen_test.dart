@@ -221,7 +221,7 @@ void main() {
   }
 
   testWidgets(
-    'the app offers As Pictured and six fabrics, and nine colours, Original first',
+    'As Pictured and six fabrics, nine colours, Original first',
     (
       tester,
     ) async {
