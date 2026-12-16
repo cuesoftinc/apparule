@@ -58,6 +58,8 @@ SWATCH_PX = 256
 TILE_CM = 36.0  # the mirrored 2 x 2 swatch covers this much cloth
 PRINT_SHARE = 0.12  # a second colour on this share of the garment, well apart from the first, is a print
 PRINT_GAP = 60.0  # RGB distance between the two colours
+SMOOTH_PX = 9  # the window (pixels) over which a pixel's surroundings are measured
+SMOOTH_SPREAD = 7.0  # grey levels: skin-range pixels with less variation than this around them are skin
 COLOUR_AGREE = 80.0  # a plain item's photo colour may sit this far (RGB) from the reading's before the reading's is kept
 
 
@@ -78,6 +80,17 @@ def _skin(rgb: np.ndarray) -> np.ndarray:
     cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b
     cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b
     return (cb > 77) & (cb < 127) & (cr > 133) & (cr < 173) & (r > 60)
+
+
+def _skin_of(rgb: np.ndarray, body: np.ndarray) -> np.ndarray:
+    """The skin in the picture: pixels in the skin range that are also smooth. A print in skin hues (a kente's tan and mauve) has a pattern, so its pixels vary
+    from their neighbours; a limb's do not. (A plain cloth in skin hues is read as skin, and the region falls back to the whole figure.)"""
+    from scipy.ndimage import uniform_filter
+
+    grey = rgb.astype(np.float32).mean(axis=-1)
+    mean = uniform_filter(grey, SMOOTH_PX)
+    spread = np.sqrt(np.maximum(uniform_filter(grey * grey, SMOOTH_PX) - mean * mean, 0.0))
+    return _skin(rgb) & (spread < SMOOTH_SPREAD)
 
 
 def _person(image: Image.Image) -> np.ndarray | None:
@@ -121,7 +134,7 @@ def garment_region(image: Image.Image, role: str) -> tuple[np.ndarray, np.ndarra
     band = {"top": (0.18, 0.62), "bottom": (0.5, 0.95)}.get(role, (0.18, 0.9)) if person is not None else (0.0, 1.0)
     y = np.arange(body.shape[0])[:, None]
     inside = (y >= top + band[0] * span) & (y <= top + band[1] * span)
-    cloth = _erode(body & inside & ~_skin(rgb), 3)
+    cloth = _erode(body & inside & ~_skin_of(rgb, body), 3)
     if cloth.mean() < 0.01:  # nothing left after the skin range: the whole region, edge trimmed
         cloth = _erode(body & inside, 3)
     return rgb, cloth if cloth.any() else np.ones(body.shape, bool)
@@ -161,7 +174,7 @@ def _swatch(rgb: np.ndarray, cloth: np.ndarray) -> bytes:
     """A seamless tile cut from the printed cloth: its densest window, skin and backdrop pixels painted over with the cloth's mean, mirrored 2 x 2."""
     y0, y1, x0, x1 = _window(cloth)
     crop = rgb[y0:y1, x0:x1].copy()
-    keep = cloth[y0:y1, x0:x1] & ~_skin(crop)
+    keep = cloth[y0:y1, x0:x1]
     if keep.any():
         crop[~keep] = crop[keep].mean(axis=0).astype(np.uint8)
     img = Image.fromarray(crop).resize((SWATCH_PX, SWATCH_PX), Image.LANCZOS)
@@ -174,10 +187,11 @@ def _swatch(rgb: np.ndarray, cloth: np.ndarray) -> bytes:
 
 def _agree(centres: np.ndarray, share: np.ndarray, main: np.ndarray, reading_colour: str) -> np.ndarray:
     """The photo colour of a plain item, held to the reading's own: a backdrop or skin left in the sample can win the clustering (a flat-lay's wood table, a pink
-    tan for dark grey wool). The cluster nearest the reading's colour (with a tenth of the sample) is taken if close enough; if none is, the reading's colour is."""
+    tan for dark grey wool). Only a sample in skin tones is doubted:
+    the cluster nearest the reading's colour (with a tenth of the sample) is taken if close enough; if none is, the reading's colour is."""
     want = np.array([int(reading_colour[i : i + 2], 16) for i in (1, 3, 5)], dtype=np.float32)
-    if float(np.linalg.norm(main - want)) <= COLOUR_AGREE:
-        return main
+    if float(np.linalg.norm(main - want)) <= COLOUR_AGREE or not bool(_skin(main.reshape(1, 1, 3))[0, 0]):
+        return main  # near the reading's, or not a skin or table tone: the photo's colour stands (a dark jacket's lit grey is not for the reading's guess to lift)
     near = [i for i in range(len(centres)) if share[i] >= 0.1 and float(np.linalg.norm(centres[i] - want)) <= COLOUR_AGREE]
     if near:
         return centres[min(near, key=lambda i: float(np.linalg.norm(centres[i] - want)))]
@@ -198,12 +212,12 @@ def derive_material(image: Image.Image, fabric: object = None, printed: bool | N
         centres, share = _kmeans(px)
         order = np.argsort(-share)
         main = centres[order[0]]
-        if not printed and fallback_colour and fallback_colour.startswith("#") and len(fallback_colour) == 7:
-            main = _agree(centres, share, main, fallback_colour)
-        colour = "#" + "".join(f"{min(255, max(0, int(round(c)))):02x}" for c in main)
         seen = len(order) > 1 and share[order[1]] >= PRINT_SHARE and float(np.linalg.norm(centres[order[1]] - main)) > PRINT_GAP
         if (bool(printed) or (printed is None and seen)) and cloth.sum() > 400:
             swatch = base64.b64encode(_swatch(rgb, cloth)).decode()
+        elif fallback_colour and fallback_colour.startswith("#") and len(fallback_colour) == 7:
+            main = _agree(centres, share, main, fallback_colour)  # only a plain item is held to the reading's colour: a print's own colours are the photo's
+        colour = "#" + "".join(f"{min(255, max(0, int(round(c)))):02x}" for c in main)
     return {
         "colour": colour,
         "fabric": word,
