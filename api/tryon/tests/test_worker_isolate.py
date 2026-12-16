@@ -40,13 +40,13 @@ def _isolate(replies: list, waits=(0.0, 0.0, 0.0)):
 
 def test_the_wearer_comes_back_as_a_jpeg_and_the_model_is_told_the_box_and_the_garment():
     iso, calls, _ = _isolate([(200, _answer(_jpeg()))])
-    out = iso(_jpeg((1350, 1688), (90, 60, 40)), [207, 360, 1000, 629], "Lace gown.")
+    out = iso(_jpeg((1350, 1688), (90, 60, 40)), [207, 360, 1000, 629], "the second woman from the left")
     assert out[:3] == b"\xff\xd8\xff" and Image.open(io.BytesIO(out)).size == (600, 900)
     url, body = calls[0]
     assert url.endswith("/projects/p/locations/global/publishers/google/models/gemini-3.1-flash-image:generateContent")
     assert body["generationConfig"]["responseModalities"] == ["IMAGE"]
     text = body["contents"][0]["parts"][1]["text"]
-    assert "[207, 360, 1000, 629]" in text and "(Lace gown)" in text and "Do not change" in text
+    assert "[207, 360, 1000, 629]" in text and "(the second woman from the left)" in text and "Lace" not in text and "Do not change" in text
     sent = Image.open(io.BytesIO(base64.b64decode(body["contents"][0]["parts"][0]["inlineData"]["data"])))
     assert max(sent.size) <= 1536
 

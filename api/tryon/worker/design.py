@@ -374,15 +374,25 @@ def parse_reading(text: str, schema: dict[str, dict], wearer_hint: str | None = 
 
 
 def people_prompt(summary: str, title: str | None = None) -> str:
-    """The second, small question asked of every picture: how many people, and where the one wearing the garment read is. The reading's own prompt is left
-    as it was, so the seeded reading of a picture of one person does not change."""
+    """The second, small question asked of every picture: how many people, where the one wearing the garment read is, and whether the picture cuts the garment
+    off at its hem. The reading's own prompt is left as it was, so the seeded reading of a picture of one person does not move; this question is the reader's
+    own check of the frame, and its answer can only raise `hem_cut`.
+
+    The summary and the caption are here to pick the wearer (this is a reading, not a drawing). Nothing from them goes on to the image model."""
     caption = " ".join((title or "").split())[:300]
     sold = f"The post's caption: {caption!r}. " if caption else ""
     return (
         f"{sold}The garment read off this picture: {summary.rstrip('.') or 'the item the caption sells'}.\n"
         "How many people are in the foreground (everyone whose clothes could be read, even a person partly in frame; not small figures far behind)? "
-        "Which one person wears that garment (when several do, the one most fully in view, the most central when alike)?\n"
-        'Answer with one JSON object and nothing else: {"people": n, "wearer_box": [ymin, xmin, ymax, xmax] on a 0-1000 scale, that whole person, head to lowest point}'
+        "Which one person wears that garment (when several do, the one most fully in view, the most central when alike)? "
+        "Where does that person stand, in a few plain words that name no clothing, cloth or colour of the garment (for example 'the second woman from the left' or "
+        "'the man at the back, facing away')?\n"
+        "Is the garment's lower hem in the picture? Look at the picture's edges: when the bottom edge (or a side edge) cuts through the garment, so that the hem of the "
+        "dress, skirt, trousers, top or jacket runs off the frame, or the hem is hidden behind something, hem_cut is true. It is false only when the whole lower "
+        "edge of the garment is in view above the picture's bottom edge. A long gown or skirt photographed from the waist or the knees up is cut; so is a garment "
+        "whose hem touches the very bottom of the picture.\n"
+        'Answer with one JSON object and nothing else: {"people": n, "wearer_box": [ymin, xmin, ymax, xmax] on a 0-1000 scale, that whole person, head to lowest point, '
+        '"wearer_where": "...", "hem_cut": true or false}'
     )
 
 
@@ -393,6 +403,16 @@ def parse_people(text: str) -> tuple[int, list[int] | None]:
     except DesignError:
         return 1, None
     return _people(answer.get("people")), _box(answer.get("wearer_box"))
+
+
+def parse_frame(text: str) -> tuple[str, bool]:
+    """(where the wearer stands, whether the picture cuts the hem off) from the answer to `people_prompt`; ("", False) for an answer that cannot be read."""
+    try:
+        answer = _json_object(text)
+    except DesignError:
+        return "", False
+    where = answer.get("wearer_where")
+    return (" ".join(where.split())[:120] if isinstance(where, str) else ""), answer.get("hem_cut") is True
 
 
 def _people(value: object) -> int:
@@ -418,8 +438,35 @@ def _media_type(path: Path, data: bytes) -> str:
     return MEDIA_TYPES.get(path.suffix.lower(), "image/jpeg")
 
 
-Isolate = Callable[[bytes, list[int], str], bytes]  # (the photo, the wearer's box, the reading's summary) -> a JPEG of that wearer alone
+Isolate = Callable[[bytes, list[int], str], bytes]  # (the photo, the wearer's box, where the wearer stands) -> a JPEG of that wearer alone
+TWO_PICTURES = (
+    "Two pictures are attached. The first is a crop of the seller's own photo around the wearer (parts of other people may show at its edges): it is the authority "
+    "for the garment's shape. The second is the same wearer redrawn alone on white by an image model, for the cloth and the whole garment in view; it can differ "
+    "in small details. Where the two differ in the neckline, straps, sleeves, closure, hem or length, follow the first picture. hem_cut is true when the first "
+    "picture ends before the hem.\n"
+)
+CROP_MARGIN = 0.06  # of the picture's side, round the wearer's box
 SEVERAL = "The picture shows several people and the garment's wearer could not be told apart."
+
+
+def crop_wearer(photo: bytes, box: list[int]) -> bytes:
+    """The seller's own pixels around the wearer's box (a JPEG), with a margin; the photo itself when it cannot be cut."""
+    import io
+
+    from PIL import Image
+
+    try:
+        with Image.open(io.BytesIO(photo)) as im:
+            im = im.convert("RGB")
+            w, h = im.size
+            y0, x0, y1, x1 = box
+            mx, my = w * CROP_MARGIN, h * CROP_MARGIN
+            part = im.crop((max(0, int(w * x0 / 1000 - mx)), max(0, int(h * y0 / 1000 - my)), min(w, int(w * x1 / 1000 + mx)), min(h, int(h * y1 / 1000 + my))))
+            out = io.BytesIO()
+            part.save(out, "JPEG", quality=92)
+            return out.getvalue()
+    except Exception:  # noqa: BLE001  a photo that cannot be cut is sent whole
+        return photo
 
 
 class DesignReader:
@@ -447,14 +494,18 @@ class DesignReader:
         prompt = build_prompt(self._schema, wearer_hint, title, named, garment_length_cm)
         reading = self._read(prompt, pictures, wearer_hint, named)
         role = {"top": "top", "bottom": "bottom"}.get(reading.get("sells"), "outfit")
-        if self._isolate is not None and pictures:
+        if pictures:
             try:
-                people, box = parse_people(self._vision(people_prompt(reading.get("summary", ""), title), pictures[:1]))
+                answer = self._vision(people_prompt(reading.get("summary", ""), title), pictures[:1])
+                people, box = parse_people(answer)
+                where, cut = parse_frame(answer)
             except Exception as exc:  # noqa: BLE001  no answer to the count: the picture is read as one person's, as before this question existed
                 log.warning("people count failed", extra={"error": type(exc).__name__})
-                people, box = 1, None
-            if people > 1:
-                return self._one_wearer(reading, people, box, prompt, pictures[0][1], wearer_hint, named)
+                people, box, where, cut = 1, None, "", False
+            if cut:  # the frame check is a second opinion that only ever raises the flag: a cropped hem missed on the first pass still asks the seller for the length
+                reading = {**reading, "hem_cut": True}
+            if people > 1 and self._isolate is not None:
+                return self._one_wearer(reading, people, box, where, prompt, pictures[0][1], wearer_hint, named)
         material = material_from_files(images, reading.get("fabric"), reading.get("printed"), role, reading["base_colour"])
         return {**reading, "material": material} if material else reading
 
@@ -463,7 +514,7 @@ class DesignReader:
             return parse_reading(self._vision(prompt, pictures, accept=self._usable(wearer_hint, named)), self._schema, wearer_hint, named)
         return parse_reading(self._vision(prompt, pictures), self._schema, wearer_hint, named)
 
-    def _one_wearer(self, first: dict, people: int, box: list[int] | None, prompt: str, photo: bytes, wearer_hint: str | None, named: str | None) -> dict:
+    def _one_wearer(self, first: dict, people: int, box: list[int] | None, where: str, prompt: str, photo: bytes, wearer_hint: str | None, named: str | None) -> dict:
         """The garment of the one wearer the first reading chose, read off a picture of that wearer alone; raises DesignError when it cannot be made,
         never answering the group photo's reading (that is the mixed garment)."""
         import io
@@ -477,10 +528,14 @@ class DesignReader:
         if box is None:
             raise DesignError(SEVERAL)
         try:
-            alone = self._isolate(photo, box, first.get("summary", ""))  # type: ignore[misc]
+            alone = self._isolate(photo, box, where)  # type: ignore[misc]
         except IsolateError as exc:
             raise DesignError(str(exc)) from None
-        reading = self._read(prompt, [("image/jpeg", alone)], wearer_hint, named)
+        # The cut-out is redrawn by an image model and can bend a shape (a round neckline came back square) or finish a hem the photo cuts off. So the reading
+        # takes the seller's own pixels around the wearer first, as the authority for shapes, and the cut-out second, for the cloth.
+        both = prompt.replace("Answer with one JSON object and nothing else:", TWO_PICTURES + "Answer with one JSON object and nothing else:", 1)
+        reading = self._read(both, [("image/jpeg", crop_wearer(photo, box)), ("image/jpeg", alone)], wearer_hint, named)
+        reading = {**reading, "hem_cut": reading["hem_cut"] or first.get("hem_cut") is True}
         role = {"top": "top", "bottom": "bottom"}.get(reading.get("sells"), "outfit")
         try:
             with Image.open(io.BytesIO(alone)) as img:

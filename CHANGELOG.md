@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Try On shows the garment exactly as the seller photographed it. When a photo has several people, the picture cut out for one of them is no longer told the caption, so it stops drawing details the photo never had (such as a patch on a plain jacket); the garment's shape is read from the seller's own photo as well, so a round neckline stays round; and a photo that cuts off the hem is now flagged on the first read, so the seller is asked for the garment length.
 - A new listing's 3D garment no longer waits behind a bulk redraw: a listing published or a length edited is sent to the drawing worker first, and a backfill or redraw of many posts goes out one garment at a time, so a shopper's listing starts within about a minute instead of after the whole batch.
 
 ## [1.2.22] - 2026-12-16
