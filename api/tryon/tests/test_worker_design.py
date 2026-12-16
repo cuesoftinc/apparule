@@ -13,7 +13,7 @@ pytest.importorskip("numpy")
 pytest.importorskip("scipy")
 pytest.importorskip("pygltflib")
 
-from worker.design import NO_GARMENT, UNREADABLE, DesignError, DesignReader, build_prompt, category_in, flat_schema, parse_people, parse_reading, people_prompt  # noqa: E402
+from worker.design import NO_GARMENT, UNREADABLE, DesignError, DesignReader, build_prompt, category_in, flat_schema, parse_frame, parse_people, parse_reading, people_prompt  # noqa: E402
 
 TREE = {
     "meta": {
@@ -113,6 +113,8 @@ def test_the_reader_sends_the_pictures_with_their_media_types(tmp_path):
     seen = {}
 
     def vision(prompt, pictures):
+        if "How many people" in prompt:  # the frame question, not the reading
+            return "{}"
         seen.update(prompt=prompt, pictures=pictures)
         return answer()
 
@@ -527,6 +529,8 @@ def test_the_reader_is_given_the_length_and_reports_a_cut_hem():
     seen = []
 
     def vision(prompt, pictures):
+        if "How many people" in prompt:  # the frame question, not the reading
+            return "{}"
         seen.append(prompt)
         return answer(hem_cut=True)
 
@@ -582,6 +586,8 @@ def test_a_redraw_of_an_unchanged_post_keeps_its_category_and_a_changed_one_read
     seen = []
 
     def vision(prompt, pictures):
+        if "How many people" in prompt:  # the frame question, not the reading
+            return "{}"
         seen.append(prompt)
         return answer(settings=both, sells="top", floor_param="pencil-skirt.length")
 
@@ -641,8 +647,8 @@ def test_a_picture_of_several_people_is_read_off_the_one_wearer_cut_out_of_it():
         return ALONE
 
     reading = DesignReader(_counting(5, [207, 360, 1000, 629], seen), SCHEMA, isolate=isolate)([_write(GROUP)], None, title="Aso-ebi season in Houston")
-    assert cut == [(GROUP, [207, 360, 1000, 629], "Lace gown")]
-    assert seen == [("read", GROUP), ("count", GROUP), ("read", ALONE)]  # read again off the one wearer
+    assert cut == [(GROUP, [207, 360, 1000, 629], "")]  # the box and where she stands; never the summary or the caption
+    assert [kind for kind, _ in seen] == ["read", "count", "read"]  # read again off the one wearer, from the seller's crop and the cut-out
     assert reading["people"] == 5 and reading["wearer_box"] == [207, 360, 1000, 629]
     assert base64.b64decode(reading["garment_picture"]) == ALONE  # stored beside the glb, the try-on provider's garment
     colour = [int(reading["material"]["colour"][i : i + 2], 16) for i in (1, 3, 5)]
@@ -688,3 +694,85 @@ def test_the_people_answer_is_read_or_left_safe():
     assert parse_people("no idea") == (1, None)
     text = people_prompt("Lace gown.", "Aso-ebi season")
     assert "Lace gown" in text and "Aso-ebi season" in text and "wearer_box" in text
+
+
+def test_the_cut_out_is_never_told_the_caption_or_the_summary():
+    # Staging 9b0ce421: the caption's "one adire offcut" reached the image model through the summary and was drawn as a patch on plain denim.
+    told = []
+    summary = "Patchwork denim jacket with one adire offcut"
+
+    def vision(prompt, pictures):
+        if "How many people" in prompt:
+            return json.dumps({"people": 3, "wearer_box": [100, 200, 900, 700], "wearer_where": "the man in front, back to the camera"})
+        return answer(summary=summary)
+
+    DesignReader(vision, SCHEMA, isolate=lambda photo, box, where: told.append((box, where)) or ALONE)([_write(GROUP)], None, title="Patchwork denim with an adire offcut")
+    assert told == [([100, 200, 900, 700], "the man in front, back to the camera")]
+    from worker.isolate import prompt as isolate_prompt
+
+    text = isolate_prompt(*told[0])
+    assert "adire" not in text and "denim" not in text and "Patchwork" not in text
+    assert "Draw nothing that is not visible in the photo" in text and "the man in front" in text
+
+
+def test_the_wearer_is_read_off_the_sellers_crop_first_and_the_cut_out_second():
+    # Staging 3418d664: the cut-out came back with a squared neckline and the reading of it said SquareNeckHalf where the photo's is round.
+    import io
+
+    from PIL import Image
+
+    sent = []
+
+    def vision(prompt, pictures):
+        if "How many people" in prompt:
+            return json.dumps({"people": 2, "wearer_box": [300, 400, 1000, 700], "wearer_where": "the woman on the right"})
+        sent.append((prompt, pictures))
+        return answer()
+
+    DesignReader(vision, SCHEMA, isolate=lambda *a: ALONE)([_write(GROUP)], None)
+    prompt, pictures = sent[-1]
+    assert len(pictures) == 2 and pictures[1][1] == ALONE
+    crop = Image.open(io.BytesIO(pictures[0][1]))
+    assert crop.size[0] < 300 and crop.size[1] <= 400  # the seller's pixels around the box (400-700 of 1000 wide, plus a margin), not the whole photo
+    assert "authority for the garment's shape" in prompt and "follow the first picture" in prompt
+    assert prompt.index("Two pictures are attached") < prompt.index("Answer with one JSON object")
+    assert "Two pictures are attached" not in sent[0][0]  # the first reading, and so its seed, is as it was
+
+
+@pytest.mark.parametrize("flag", [True, False])
+def test_the_frame_check_flags_a_cropped_hem_the_first_reading_missed(flag):
+    # Staging 8c8b01b5: a hem-cropped kitenge photo was read hem_cut=false, so the seller was never asked for the length.
+    def vision(prompt, pictures):
+        if "How many people" in prompt:
+            return json.dumps({"people": 1, "wearer_box": [0, 100, 1000, 900], "hem_cut": flag})
+        return answer(hem_cut=False)
+
+    reading = DesignReader(vision, SCHEMA)([_write(GROUP)], None, title="Kitenge dress")
+    assert reading["hem_cut"] is flag
+
+
+def test_the_frame_check_never_lowers_a_flag_the_reading_raised_and_a_bad_answer_changes_nothing():
+    reading = DesignReader(lambda p, pics: answer(hem_cut=True), SCHEMA)([_write(GROUP)], None)
+    assert reading["hem_cut"] is True  # the frame question got a design back: no count, so the first answer stands
+    assert parse_frame('{"people": 1, "hem_cut": "yes"}') == ("", False)
+    assert parse_frame("no idea") == ("", False)
+    assert parse_frame('{"wearer_where": "  the woman\\n on the left ", "hem_cut": true}') == ("the woman on the left", True)
+
+
+def test_the_frame_question_teaches_the_picture_edge_and_asks_no_garment_detail_for_the_cut_out():
+    text = people_prompt("Kitenge dress.", "Kitenge dress")
+    assert "hem_cut" in text and "runs off the frame" in text and "bottom edge" in text
+    assert "wearer_where" in text and "name no clothing" in text
+
+
+def test_a_garment_is_never_cut_out_with_a_prompt_that_takes_a_caption():
+    # The class: every module that asks an image model to draw gets no caption and no reading; only the box and where the person stands.
+    import inspect
+    from pathlib import Path
+
+    import worker.isolate as isolate
+
+    assert list(inspect.signature(isolate.prompt).parameters) == ["box", "where"]
+    assert list(inspect.signature(isolate.GeminiIsolate.__call__).parameters) == ["self", "picture", "box", "where"]
+    drawing = [p.name for p in Path(isolate.__file__).parent.glob("*.py") if "responseModalities" in p.read_text()]
+    assert drawing == ["isolate.py"]  # a second drawing module must be added to this check on purpose

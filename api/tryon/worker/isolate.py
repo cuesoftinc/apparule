@@ -33,12 +33,17 @@ class IsolateError(RuntimeError):
     """The wearer could not be cut out; the text is plain words."""
 
 
-def prompt(box: list[int], summary: str = "") -> str:
-    what = f" ({summary.rstrip('.')})" if summary else ""
+def prompt(box: list[int], where: str = "") -> str:
+    """What the image model is told: which person to keep (the box and, when the reader gave one, where they stand), and to draw nothing the photo does not show.
+
+    No garment detail goes in: not the caption, not the reader's summary. A caption's words ("one adire offcut") were drawn as a patch the photo never had."""
+    who = f" ({where.strip().rstrip('.')})" if where.strip() else ""
     return (
-        f"Edit this photo: keep only the one person whose garment is in the box {box} ([ymin, xmin, ymax, xmax], 0-1000 coordinates){what} and that garment "
-        "exactly as it is: the same cloth, print, lace, colour, neckline, straps, sleeves and length. Remove every other person and object and put the person "
-        "on a plain white studio background, standing, the whole garment in the frame. Do not change, restyle or redraw the garment."
+        f"Edit this photo: keep only the one person in the box {box} ([ymin, xmin, ymax, xmax], 0-1000 coordinates){who} and the clothes that person wears "
+        "exactly as the photo shows them: the same cloth, print, colour, neckline, straps, sleeves, hem and length. Remove every other person and object and put the person "
+        "on a plain white studio background, standing, the whole garment in the frame. Draw nothing that is not visible in the photo: no patch, pattern, trim, "
+        "fraying, pocket, button or other detail the photo does not show, and no change to the neckline or any other shape. A part the photo hides, such as the front "
+        "of a person photographed from behind, stays plain cloth of the colour that is visible, or stays hidden. Do not change, restyle or redraw the garment."
     )
 
 
@@ -57,7 +62,7 @@ def _jpeg(data: bytes) -> bytes:
 
 @dataclass
 class GeminiIsolate:
-    """`(picture bytes, box, summary) -> JPEG bytes of the one wearer`: Gemini's image model on Vertex AI with the runtime's own service account."""
+    """`(picture bytes, box, where the person stands) -> JPEG bytes of the one wearer`: Gemini's image model on Vertex AI with the runtime's own service account."""
 
     model: str = DEFAULT_MODEL
     location: str = DEFAULT_LOCATION
@@ -68,7 +73,7 @@ class GeminiIsolate:
     sleep: Callable[[float], None] = time.sleep
     waits: tuple[float, ...] = WAITS
 
-    def __call__(self, picture: bytes, box: list[int], summary: str = "") -> bytes:
+    def __call__(self, picture: bytes, box: list[int], where: str = "") -> bytes:
         try:
             adc_project, token = self.credentials()
             project = self.project or adc_project
@@ -77,7 +82,7 @@ class GeminiIsolate:
         if not project:
             raise IsolateError("The picture could not be prepared: no model project.")
         sent = {"inlineData": {"mimeType": "image/jpeg", "data": base64.b64encode(_sent(picture)).decode()}}
-        body = {"contents": [{"role": "user", "parts": [sent, {"text": prompt(box, summary)}]}], "generationConfig": {"responseModalities": ["IMAGE"], "seed": SEED}}
+        body = {"contents": [{"role": "user", "parts": [sent, {"text": prompt(box, where)}]}], "generationConfig": {"responseModalities": ["IMAGE"], "seed": SEED}}
         url = endpoint(project, self.location, self.model)
         for attempt in range(len(self.waits) + 1):
             try:
