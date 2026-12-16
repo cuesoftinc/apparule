@@ -1587,8 +1587,8 @@ func (s *Services) storeRecipient(ctx context.Context, tx pgx.Tx, m outcomeMsg) 
 	return s.releaseQueuedPayouts(ctx, tx, *m.DesignerID)
 }
 
-// reasonTransferOTP is commerce's reason for a transfer that waits for a code no one enters.
-const reasonTransferOTP = "transfer_otp_required"
+// reasonTransferNeedsCode is commerce's reason (transfer_otp_required) for a transfer that waits for a code no one enters.
+const reasonTransferNeedsCode = "transfer_otp_required"
 
 // payoutInFlight records a payout whose transfer is not final: pending, not paid. A transfer waiting for an OTP
 // never finishes without a person, so it is raised at once as money that needs attention.
@@ -1600,8 +1600,8 @@ func (s *Services) payoutInFlight(ctx context.Context, tx pgx.Tx, o *repository.
 		return nil // the transfer.success event pays it; a sweep flags one that never finishes
 	}
 	slog.Error("money needs attention", "step", "payments.outcome", "kind", m.Kind, "outcome_id", m.OutcomeID,
-		"request_id", o.ID, "reason", reasonTransferOTP, "transfer_status", status)
-	return repository.FlagOutcomeAs(ctx, tx, m.OutcomeID, "transfer_pending", reasonTransferOTP)
+		"request_id", o.ID, "reason", reasonTransferNeedsCode, "transfer_status", status)
+	return repository.FlagOutcomeAs(ctx, tx, m.OutcomeID, "transfer_pending", reasonTransferNeedsCode)
 }
 
 // confirmPayout is Paystack's transfer.success: the pending payout is paid, and the designer hears of it now.
