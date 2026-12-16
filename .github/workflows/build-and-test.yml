@@ -313,6 +313,9 @@ jobs:
       - name: Check deploy images
         run: make check-deploy-registry
 
+      - name: Check deploy jobs hold the Cloud Run write lock
+        run: python3 .github/scripts/check-deploy-lock.py
+
       - name: Test deploy scripts
         run: make test-deploy-scripts
 

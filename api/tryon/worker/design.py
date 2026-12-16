@@ -14,6 +14,7 @@ from pathlib import Path
 
 from tryon.fabric import FABRICS, fabric_word, material_from_files
 
+from .category import category_in
 from .config import VisionConfig
 from .llm import GeminiThenClaude, GeminiVertex, RejectedAnswer
 
@@ -89,68 +90,6 @@ GUIDE = """How the settings read a garment (measured on GarmentCode's own body, 
 - A ribbed or elasticated hem band, drawstring or patch pocket is not drafted either; name it in `details` and keep the length and width the picture shows.
 - Trousers or a skirt that reach the shoe or cover it are floor length: set floor_param. Trousers that stop at the ankle bone are pants.length 0.8 with floor_param null. Wide-leg trousers are Pants with pants.width 1.3 to 1.5 and pants.flare 1.0 to 1.2, and they are floor length (floor_param pants.length) unless the photo shows the ankle; cargo or loose trousers pants.width 1.3. Hijabs, scarves, bags and headwraps are not part of the garment.
 - A wrap or draped bodice has no GarmentCode part: use the nearest neckline (VNeckHalf with a deep fc_depth) and say so in the summary."""  # noqa: E501
-
-
-BOTTOM_WORDS = (
-    "trouser",
-    "trousers",
-    "pants",
-    "jeans",
-    "chino",
-    "chinos",
-    "skirt",
-    "shorts",
-    "leggings",
-    "pantalon",
-    "pantalons",
-    "jupe",
-    "short",
-    "pantaloni",
-    "gonna",
-    "calça",
-    "calças",
-    "saia",
-    "suruali",
-    "sketi",
-    "سروال",
-    "تنورة",
-)
-TOP_WORDS = (
-    "jacket",
-    "blazer",
-    "shirt",
-    "blouse",
-    "coat",
-    "hoodie",
-    "sweater",
-    "cardigan",
-    "veste",
-    "chemise",
-    "manteau",
-    "camicia",
-    "giacca",
-    "camisa",
-    "jaqueta",
-    "koti",
-    "shati",
-    "قميص",
-    "جاكيت",
-)
-
-
-BOTTOM_SCRIPT = ("바지", "팬츠", "치마", "스커트", "سروال", "تنورة", "ズボン", "パンツ", "スカート", "裤", "裙")  # written without spaces, so found inside the words
-TOP_SCRIPT = ("재킷", "자켓", "셔츠", "코트", "후드", "قميص", "جاكيت", "ジャケット", "シャツ", "コート", "外套", "衬衫")
-
-
-def category_in(text: str | None) -> str | None:
-    """ "top" or "bottom" when the post's words name exactly one of the two (a jacket, trousers); None when they name neither or both (a dress, a set, a workbench).
-
-    This is the post's own say and the vision reading may not overrule it: the same photo must not be a top on one draw and trousers on the next."""
-    low = (text or "").lower()
-    words = set(re.findall(r"[^\W\d_]+", low))
-    top = bool(words & set(TOP_WORDS)) or any(w in low for w in TOP_SCRIPT)  # scripts written without spaces are found inside the words
-    bottom = bool(words & set(BOTTOM_WORDS)) or any(w in low for w in BOTTOM_SCRIPT)
-    return "top" if top and not bottom else "bottom" if bottom and not top else None
 
 
 LENGTH_MIN_CM, LENGTH_MAX_CM = 20, 300  # what the listing accepts

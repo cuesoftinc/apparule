@@ -120,7 +120,7 @@ steps_of() {
         f = f "G"
         if (run !~ /^        run: \.github\/scripts\/assert-production-(release|target)\.sh( "\$[A-Z_]+")*$/) f = f "W"
       }
-      else if (text ~ /\.github\/scripts\/[a-z-]+\.sh/) f = f "X"
+      else if (text ~ /\.github\/scripts\/[a-z-]+\.sh/ && text !~ /deploy-lock\.sh/) f = f "X"
       if (text ~ /app-hosting-release\.sh preflight/) f = f "P"
       if (text ~ /app-hosting-release\.sh rollout/) f = f "R"
       if (text ~ /app-hosting-release\.sh verify/) f = f "V"
@@ -197,7 +197,7 @@ upload_at=$(awk -F'\t' '$1 == "deploy" && $4 ~ /^Upload the digests staging runs
 ready_at=$(awk -F'\t' '$1 == "deploy" && $3 ~ /A/ { print $2; exit }' <<<"$staging_steps")
 [ -n "$record_at" ] && [ -n "$upload_at" ] && [ -n "$ready_at" ] && [ "$ready_at" -lt "$record_at" ] && [ "$record_at" -lt "$upload_at" ] ||
   problem_in "$staging" "does not record and upload the digests it runs after its revisions are Ready"
-{ grep -qF 'record-staging-digests.sh' "$staging" && grep -qE '^          name: staging-digests$' "$staging"; } ||
+{ grep -qE 'record-(staging|release)-digests.sh' "$staging" && grep -qE '^          name: staging-digests$' "$staging"; } ||
   problem_in "$staging" "does not upload record-staging-digests.sh's lines as the artifact staging-digests"
 
 # Staging runs media (the Transcoder), so its deploy fails when the stack lacks the service rather than recording it as unstaged.
