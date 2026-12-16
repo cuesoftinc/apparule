@@ -201,3 +201,15 @@ async def connect_with_retry(
                 raise
             log.warning("kafka not reachable yet", extra={"client": name, "error": type(exc).__name__})
             await asyncio.sleep(interval)
+
+
+async def connect_all(
+    starts: Sequence[tuple[str, Callable[[], Awaitable[None]]]],
+    deadline: float,
+    interval: float = RETRY_SECONDS,
+    ready: Callable[[float], Awaitable[bool]] | None = None,
+) -> None:
+    """connect_with_retry for every (name, start) at once. A cold instance connects its producer and its consumer in the
+    time of the slower one, not the sum: each is a SASL login and, for the consumer, a group join, and nothing is served
+    until both have landed (the app yields after this returns, so /ready and the port wait for it)."""
+    await asyncio.gather(*(connect_with_retry(name, start, deadline, interval, ready) for name, start in starts))
