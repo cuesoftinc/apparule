@@ -1399,15 +1399,32 @@ func (s *Services) OnPaymentOutcome(ctx context.Context, raw json.RawMessage) er
 			// A human resolves these (§6.4); commerce never fixes the ledger.
 			slog.Error("money needs attention", "step", "payments.outcome", "kind", m.Kind, "outcome_id", m.OutcomeID,
 				"request_id", deref(m.RequestID), "reason", deref(m.Reason))
+			if m.Kind == "mismatch" && deref(m.Reason) == "transfer_failed" && m.RequestID != nil {
+				// Reconciliation found the transfer dead at the provider (failed, reversed, abandoned): the
+				// payout fails as the transfer.failed webhook leaves it, so it never reads Processing for ever.
+				_, err := repository.FailPayout(ctx, tx, *m.RequestID, m.Reference)
+				return err
+			}
 			if m.Kind == "payout_failed" && m.RequestID != nil {
 				o, err := repository.GetOrder(ctx, tx, *m.RequestID)
 				if err != nil {
 					return err
 				}
-				if err := repository.UpsertPayout(ctx, tx, o.ID, o.Designer.ID, o.Currency, "failed", 0, m.ProviderRef); err != nil {
+				// A result for another attempt, or for a payout the provider confirmed, changes nothing.
+				changed, err := repository.FailPayoutFromEvent(ctx, tx, o.ID, o.Designer.ID, o.Currency, m.Reference, m.ProviderRef)
+				if err != nil {
 					return err
 				}
-				if deref(m.Reason) == reasonAccountInvalid {
+				if !changed {
+					// Already failed (a redelivery) still follows the rejection below; a confirmed payout or another
+					// attempt's result is left alone entirely.
+					state, err := repository.PayoutState(ctx, tx, o.ID)
+					if err != nil {
+						return err
+					}
+					changed = state == "failed"
+				}
+				if changed && deref(m.Reason) == reasonAccountInvalid {
 					return s.lapsePayoutAccount(ctx, tx, o, m.OutcomeID)
 				}
 			}
@@ -1442,7 +1459,7 @@ func (s *Services) OnPaymentOutcome(ctx context.Context, raw json.RawMessage) er
 				// Paystack took the transfer but has not finished it: the ledger has moved, the payout is not paid yet.
 				return s.payoutInFlight(ctx, tx, o, m, status)
 			}
-			if err := repository.UpsertPayout(ctx, tx, o.ID, o.Designer.ID, m.Amount.Currency, "paid", m.Amount.Amount, m.ProviderRef); err != nil {
+			if err := repository.UpsertPaidPayout(ctx, tx, o.ID, o.Designer.ID, m.Amount.Currency, m.Amount.Amount, m.ProviderRef, m.Reference); err != nil {
 				return err
 			}
 			return notify(ctx, tx, note{To: o.DesignerAccountID, Kind: "payout", PayloadRef: o.ID, RefKind: "request",
@@ -1593,7 +1610,7 @@ const reasonTransferNeedsCode = "transfer_otp_required"
 // payoutInFlight records a payout whose transfer is not final: pending, not paid. A transfer waiting for an OTP
 // never finishes without a person, so it is raised at once as money that needs attention.
 func (s *Services) payoutInFlight(ctx context.Context, tx pgx.Tx, o *repository.OrderRow, m outcomeMsg, status string) error {
-	if err := repository.UpsertPendingPayout(ctx, tx, o.ID, o.Designer.ID, m.Amount.Currency, m.Amount.Amount, m.ProviderRef); err != nil {
+	if err := repository.UpsertPendingPayout(ctx, tx, o.ID, o.Designer.ID, m.Amount.Currency, status, m.Amount.Amount, m.ProviderRef, m.Reference); err != nil {
 		return err
 	}
 	if status != "otp" {
@@ -1613,7 +1630,7 @@ func (s *Services) confirmPayout(ctx context.Context, tx pgx.Tx, m outcomeMsg) e
 	if err != nil {
 		return err
 	}
-	amount, currency, ok, err := repository.ConfirmPayout(ctx, tx, o.ID, m.ProviderRef)
+	amount, currency, ok, err := repository.ConfirmPayout(ctx, tx, o.ID, m.Reference, m.ProviderRef)
 	if err != nil {
 		return err
 	}
@@ -1631,7 +1648,7 @@ func (s *Services) confirmPayout(ctx context.Context, tx pgx.Tx, m outcomeMsg) e
 		}
 		return nil
 	}
-	if err := repository.CloseTransferFlag(ctx, tx, o.ID); err != nil {
+	if err := repository.CloseTransferFlag(ctx, tx, o.ID, "transfer finished at the provider"); err != nil {
 		return err
 	}
 	return notify(ctx, tx, note{To: o.DesignerAccountID, Kind: "payout", PayloadRef: o.ID, RefKind: "request",

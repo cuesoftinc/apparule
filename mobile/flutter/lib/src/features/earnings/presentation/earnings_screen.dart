@@ -348,10 +348,13 @@ class _EarningsBody extends ConsumerWidget {
                             label: entry.label,
                             orderNumber: entry.orderNumber,
                             providerRef: entry.providerRef,
-                            dateLabel:
-                                (entry.kind == EarningsEntryKind.payout &&
-                                        entry.held) ||
-                                    now.difference(entry.createdAt).inDays < 1
+                            dateLabel: entry.sent
+                                ? l10n.earningsSentNextWorkingDay
+                                : entry.failed
+                                ? l10n.earningsPayoutFailed
+                                : (entry.kind == EarningsEntryKind.payout &&
+                                          entry.held) ||
+                                      now.difference(entry.createdAt).inDays < 1
                                 ? l10n.earningsProcessing
                                 : formatMonthDay(entry.createdAt),
                             showDivider:

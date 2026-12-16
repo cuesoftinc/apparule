@@ -316,7 +316,7 @@ func TestAnUnpaidDeliveryIsRetriedWithoutRefundingAgain(t *testing.T) {
 		"ledger": []map[string]any{{"account": "escrow", "amount": -30_000}, {"account": "refund", "amount": 30_000}}})
 	r.outcome(t, map[string]any{"kind": "payout_failed", "reason": "no_recipient"})
 	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `UPDATE request SET terminal_at = now() - interval '7 hours' WHERE id = $1`, r.id)
+		_, err := tx.Exec(ctx, `UPDATE request SET terminal_at = now() - interval '73 hours' WHERE id = $1`, r.id)
 		return err
 	})
 	if got := due(); len(got) != 1 || got[0] != r.id {
@@ -530,6 +530,35 @@ func TestATransferWaitingForAnOTPIsPendingAndRaisedAtOnce(t *testing.T) {
 	}
 }
 
+func TestAnAcceptedTransferIsSentAndInTheBalanceWhileAnOTPOneIsNot(t *testing.T) {
+	entry := func(r heldRig) (state string) {
+		earn, err := r.e.s.Earnings(context.Background(), r.designer)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range earn.Transactions {
+			if e.Kind == "payout" {
+				state = e.State
+			}
+		}
+		return state
+	}
+	sent := heldOrder(t, "sent1", "delivered")
+	sent.sendPayout(t, "pending")
+	if bal, pend, _ := sent.earnings(t); bal != 90_000 || pend != 0 || entry(sent) != "sent" {
+		t.Fatalf("an accepted transfer lands the next working day: balance %d pending %d state %q", bal, pend, entry(sent))
+	}
+	held := heldOrder(t, "sent2", "delivered")
+	held.sendPayout(t, "otp")
+	if bal, pend, _ := held.earnings(t); bal != 0 || pend != 90_000 || entry(held) != "pending" {
+		t.Fatalf("a transfer held for an OTP is not sent: balance %d pending %d state %q", bal, pend, entry(held))
+	}
+	held.confirm(t)
+	if bal, _, _ := held.earnings(t); bal != 90_000 || entry(held) != "" {
+		t.Fatalf("paid is plain: %d %q", bal, entry(held))
+	}
+}
+
 func TestAPendingTransferIsFlaggedOnlyAfterTheWaitAndASuccessStaysPaid(t *testing.T) {
 	r := heldOrder(t, "pend1", "delivered")
 	r.sendPayout(t, "pending")
@@ -541,7 +570,14 @@ func TestAPendingTransferIsFlaggedOnlyAfterTheWaitAndASuccessStaysPaid(t *testin
 		if n != 0 {
 			t.Fatalf("not stale yet: %d", n)
 		}
-		if _, err := tx.Exec(ctx, `UPDATE payout SET updated_at = now() - interval '7 hours' WHERE request_id = $1`, r.id); err != nil {
+		// Live payouts land the next working day: a weekend later is still normal.
+		if _, err := tx.Exec(ctx, `UPDATE payout SET updated_at = now() - interval '71 hours' WHERE request_id = $1`, r.id); err != nil {
+			return err
+		}
+		if n, err = r.e.s.FlagStalePayouts(ctx, tx); err != nil || n != 0 {
+			t.Fatalf("pending for 71 hours is not stale: %d %v", n, err)
+		}
+		if _, err := tx.Exec(ctx, `UPDATE payout SET updated_at = now() - interval '73 hours' WHERE request_id = $1`, r.id); err != nil {
 			return err
 		}
 		if n, err = r.e.s.FlagStalePayouts(ctx, tx); n != 1 {
@@ -587,5 +623,104 @@ func TestAPayoutWithNoTransferStatusIsStillPaid(t *testing.T) {
 	}
 	if bal, _, _ := r.earnings(t); bal != 90_000 {
 		t.Fatalf("balance %d", bal)
+	}
+}
+
+func TestATransferThatDiedAtTheProviderFailsThePayoutAndLeavesTheQueue(t *testing.T) {
+	// Seen on staging: a transfer held for an OTP no one entered turns `abandoned` and never pays. Reconciliation
+	// reports it as transfer_failed; the payout fails as the transfer.failed webhook leaves it.
+	r := heldOrder(t, "dead1", "delivered")
+	r.sendPayout(t, "otp")
+	r.e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": uuid.NewString(), "request_id": r.id, "kind": "mismatch",
+		"reference": "po_x", "amount": money(90_000), "reason": "transfer_failed"}, r.e.s.OnPaymentOutcome)
+	if st := r.payoutRow(t); st != "failed" {
+		t.Fatalf("a dead transfer fails the payout, it does not read Processing for ever: %q", st)
+	}
+	earn, err := r.e.s.Earnings(context.Background(), r.designer)
+	if err != nil || earn.BalanceCents != 0 || earn.PendingCents != 0 {
+		t.Fatalf("no money left: %+v %v", earn, err)
+	}
+	for _, e := range earn.Transactions {
+		if e.Kind == "payout" && (e.State != "failed" || e.AmountCents != 90_000) {
+			t.Fatalf("the payout entry says failed and keeps its amount: %+v", e)
+		}
+	}
+	got := r.transferFlags(t)
+	if len(got) != 0 {
+		t.Fatalf("the otp flag closes: the mismatch is the item now: %v", got)
+	}
+	var open int
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		list, err := repository.UnresolvedMoney(ctx, tx, 0, 50)
+		for _, m := range list {
+			if m.OrderID != nil && *m.OrderID == r.id && m.Kind == "mismatch" && deref(m.Reason) == "transfer_failed" {
+				open++
+			}
+		}
+		return err
+	})
+	if open != 1 {
+		t.Fatalf("staff see the transfer_failed mismatch: %d", open)
+	}
+}
+
+func (r heldRig) staleFailure(t *testing.T, reference string) {
+	t.Helper()
+	r.e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": uuid.NewString(), "request_id": r.id, "kind": "mismatch",
+		"reference": reference, "amount": money(90_000), "reason": "transfer_failed"}, r.e.s.OnPaymentOutcome)
+}
+
+func TestAStaleFailureNeverUndoesAConfirmedPayout(t *testing.T) {
+	// A payout paid by the transfer.success webhook, then a reconcile result that was computed before it said the
+	// transfer was dead: the payout stays paid and the staff flag is left as it was. With a resend button an undone
+	// payout would be paid twice.
+	r := heldOrder(t, "stale1", "delivered")
+	r.sendPayout(t, "otp")
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE payout SET state = 'paid', transfer_status = 'success' WHERE request_id = $1`, r.id)
+		return err
+	})
+	r.staleFailure(t, "po_x")
+	if r.payoutRow(t) != "paid" {
+		t.Fatalf("a confirmed payout is final: %q", r.payoutRow(t))
+	}
+	if got := r.transferFlags(t); len(got) != 1 {
+		t.Fatalf("the flag is not closed by a result that changed nothing: %v", got)
+	}
+	// The transfer.failed webhook is held to the same rule, and keeps the amount.
+	r.e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": uuid.NewString(), "request_id": r.id, "kind": "payout_failed",
+		"reference": "po_x", "reason": "provider_error"}, r.e.s.OnPaymentOutcome)
+	if bal, _, _ := r.earnings(t); r.payoutRow(t) != "paid" || bal != 90_000 {
+		t.Fatalf("a late transfer.failed does not undo a confirmed payout: %q %d", r.payoutRow(t), bal)
+	}
+}
+
+func TestAResultForAnotherAttemptTouchesNothing(t *testing.T) {
+	r := heldOrder(t, "attempt1", "delivered")
+	r.sendPayout(t, "pending") // reference po_x
+	r.staleFailure(t, "po_x_1")
+	r.e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": uuid.NewString(), "request_id": r.id, "kind": "payout_confirmed",
+		"provider_event_id": uuid.NewString(), "reference": "po_x_1", "provider_ref": "TRF_9"}, r.e.s.OnPaymentOutcome)
+	if r.payoutRow(t) != "pending" {
+		t.Fatalf("a result naming another attempt changes nothing: %q", r.payoutRow(t))
+	}
+	r.staleFailure(t, "po_x")
+	if r.payoutRow(t) != "failed" {
+		t.Fatalf("a result naming this attempt does: %q", r.payoutRow(t))
+	}
+}
+
+func TestAPayoutBookedPaidBeforeConfirmationsExistCanStillBeFailedByReconcile(t *testing.T) {
+	// Rows written before payouts recorded their transfer status (APR-1597 on staging) are paid with no status and no
+	// reference: the first attempt, po_<request id hex>.
+	r := heldOrder(t, "legacy1", "delivered")
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `INSERT INTO payout (request_id, designer_id, amount_cents, currency, state)
+			SELECT id, designer_id, 90000, 'NGN', 'paid' FROM request WHERE id = $1`, r.id)
+		return err
+	})
+	r.staleFailure(t, "po_"+strings.ReplaceAll(r.id, "-", ""))
+	if r.payoutRow(t) != "failed" {
+		t.Fatalf("an unconfirmed legacy payout fails on a dead transfer: %q", r.payoutRow(t))
 	}
 }

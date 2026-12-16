@@ -847,6 +847,8 @@
   "earningsNoAccount": "Bado hakuna akaunti ya malipo — maombi yanabaki yamefungwa hadi moja ithibitishwe.",
   "earningsPayoutsUnavailable": "Malipo hayapatikani kwenye akaunti hii, kwa hiyo mavazi yake hayapokei maombi.",
   "earningsProcessing": "Inachakata",
+  "earningsSentNextWorkingDay": "Imetumwa, itafika siku ya kazi inayofuata",
+  "earningsPayoutFailed": "Malipo kwa mbunifu yameshindwa",
   "earningsRequestPayoutTitle": "Omba malipo",
   "earningsRequestPayoutBody": "Hamisha {amount} kwenda kwenye akaunti yako ya benki sasa? Malipo ya kawaida hutolewa kiotomatiki uwasilishaji unapothibitishwa.",
   "earningsRequestPayoutConfirm": "Omba malipo",
@@ -5705,5 +5707,6 @@
   "webReturnViewAds": "Tazama matangazo yako",
   "webReturnViewOrders": "Tazama oda zako",
   "webText1743": "Malipo yametumwa",
-  "webText1744": "Uhamisho haujakamilika"
+  "webText1744": "Uhamisho haujakamilika",
+  "webText1745": "Imetumwa, itafika siku ya kazi inayofuata"
 }

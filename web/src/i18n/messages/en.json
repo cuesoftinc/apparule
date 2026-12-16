@@ -919,6 +919,8 @@
   "earningsNoAccount": "No payout account yet — requests stay locked until one is verified.",
   "earningsPayoutsUnavailable": "Payouts aren’t available on this account, so its looks don’t take requests.",
   "earningsProcessing": "Processing",
+  "earningsSentNextWorkingDay": "Sent, arrives next working day",
+  "earningsPayoutFailed": "Payout failed",
   "earningsRequestPayoutTitle": "Request Payout",
   "earningsRequestPayoutBody": "Move {amount} to your bank account now? Standard payouts release automatically when deliveries confirm.",
   "earningsRequestPayoutConfirm": "Request Payout",
@@ -5705,5 +5707,6 @@
   "webReturnViewAds": "View your ads",
   "webReturnViewOrders": "View your orders",
   "webText1743": "Payout sent",
-  "webText1744": "Transfer not finished"
+  "webText1744": "Transfer not finished",
+  "webText1745": "Sent, arrives next working day"
 }

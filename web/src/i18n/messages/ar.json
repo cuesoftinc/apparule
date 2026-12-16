@@ -847,6 +847,8 @@
   "earningsNoAccount": "لا يوجد حساب دفعات بعد — تبقى الطلبات مقفلة حتى يُتحقق من حساب.",
   "earningsPayoutsUnavailable": "الدفعات غير متاحة لهذا الحساب، لذا لا تقبل إطلالاته طلبات.",
   "earningsProcessing": "قيد المعالجة",
+  "earningsSentNextWorkingDay": "تم الإرسال، يصل في يوم العمل التالي",
+  "earningsPayoutFailed": "فشل الدفع للمصمم",
   "earningsRequestPayoutTitle": "طلب دفعة",
   "earningsRequestPayoutBody": "هل تريد تحويل {amount} إلى حسابك المصرفي الآن؟ تُحرَّر الدفعات العادية تلقائيًا عند تأكيد عمليات التسليم.",
   "earningsRequestPayoutConfirm": "طلب دفعة",
@@ -5705,5 +5707,6 @@
   "webReturnViewAds": "عرض إعلاناتك",
   "webReturnViewOrders": "عرض طلباتك",
   "webText1743": "تم إرسال الدفعة",
-  "webText1744": "التحويل لم يكتمل"
+  "webText1744": "التحويل لم يكتمل",
+  "webText1745": "تم الإرسال، يصل في يوم العمل التالي"
 }

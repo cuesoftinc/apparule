@@ -847,6 +847,8 @@
   "earningsNoAccount": "Ainda sem conta de pagamento — os pedidos ficam bloqueados até uma ser verificada.",
   "earningsPayoutsUnavailable": "Os pagamentos não estão disponíveis nesta conta, por isso os teus looks não aceitam pedidos.",
   "earningsProcessing": "A processar",
+  "earningsSentNextWorkingDay": "Enviado, chega no próximo dia útil",
+  "earningsPayoutFailed": "Pagamento falhou",
   "earningsRequestPayoutTitle": "Pedir pagamento",
   "earningsRequestPayoutBody": "Transferir {amount} para a tua conta bancária agora? Os pagamentos normais são libertados automaticamente quando as entregas são confirmadas.",
   "earningsRequestPayoutConfirm": "Pedir pagamento",
@@ -5705,5 +5707,6 @@
   "webReturnViewAds": "Ver seus anúncios",
   "webReturnViewOrders": "Ver seus pedidos",
   "webText1743": "Pagamento enviado",
-  "webText1744": "Transferência não concluída"
+  "webText1744": "Transferência não concluída",
+  "webText1745": "Enviado, chega no próximo dia útil"
 }

@@ -1,3 +1,7 @@
+// State is on a payout the provider has not finished: "sent" when Paystack accepted the transfer and it lands the
+// next working day (it is in the balance), "pending" when it is held for an OTP and not sent, and "failed" when the
+// transfer is dead and no money left (neither is in the balance).
+// Omitted on every other entry.
 // Package model holds the JSON shapes of the HTTP API. They mirror the web
 // models (web/src/models/entities), which with the mock server are the
 // contract this service implements (system-design.md §7.3).
@@ -684,7 +688,7 @@ type EarningsEntry struct {
 
 // Earnings is what a designer can take out and what is on its way: balance is
 // released and paid out, pending is held until the shopper receives the order
-// (or sent to the bank and not finished there), and frozen is held on an order under dispute until staff decide.
+// (or a payout held for an OTP and not sent), and frozen is held on an order under dispute until staff decide.
 type Earnings struct {
 	BalanceCents int64           `json:"balance_cents"`
 	PendingCents int64           `json:"pending_cents"`

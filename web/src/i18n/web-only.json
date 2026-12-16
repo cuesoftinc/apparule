@@ -17141,5 +17141,12 @@
     "pt": "Transferência não concluída",
     "sw": "Uhamisho haujakamilika",
     "ar": "التحويل لم يكتمل"
+  },
+  "webText1745": {
+    "en": "Sent, arrives next working day",
+    "fr": "Envoyé, arrive le prochain jour ouvré",
+    "pt": "Enviado, chega no próximo dia útil",
+    "sw": "Imetumwa, itafika siku ya kazi inayofuata",
+    "ar": "تم الإرسال، يصل في يوم العمل التالي"
   }
 }

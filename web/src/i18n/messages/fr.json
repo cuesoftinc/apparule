@@ -847,6 +847,8 @@
   "earningsNoAccount": "Pas encore de compte de versement — les demandes restent verrouillées tant qu’il n’est pas vérifié.",
   "earningsPayoutsUnavailable": "Les versements ne sont pas disponibles sur ce compte, donc ses tenues n’acceptent pas de demandes.",
   "earningsProcessing": "Traitement",
+  "earningsSentNextWorkingDay": "Envoyé, arrive le prochain jour ouvré",
+  "earningsPayoutFailed": "Versement échoué",
   "earningsRequestPayoutTitle": "Demander un versement",
   "earningsRequestPayoutBody": "Transférer {amount} vers votre compte bancaire maintenant ? Les versements standard sont libérés automatiquement à la confirmation des livraisons.",
   "earningsRequestPayoutConfirm": "Demander un versement",
@@ -5705,5 +5707,6 @@
   "webReturnViewAds": "Voir vos publicités",
   "webReturnViewOrders": "Voir vos commandes",
   "webText1743": "Versement envoyé",
-  "webText1744": "Virement non terminé"
+  "webText1744": "Virement non terminé",
+  "webText1745": "Envoyé, arrive le prochain jour ouvré"
 }

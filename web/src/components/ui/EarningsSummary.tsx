@@ -100,7 +100,13 @@ export function TransactionRow({
               reads the render-time clock (PostCard convention); the ≥30d
               absolute fallback is UTC-derived, so the server and every
               client agree on the payout's calendar day. */}
-          {entry.state === "pending" ? (
+          {entry.state === "sent" ? (
+            <span data-testid="payout-sent">
+              {N_("Sent, arrives next working day")}
+            </span>
+          ) : entry.state === "failed" ? (
+            <span data-testid="payout-failed">{N_("Payout failed")}</span>
+          ) : entry.state === "pending" ? (
             <span data-testid="payout-processing">{N_("Processing")}</span>
           ) : (
             <time dateTime={entry.created_at} suppressHydrationWarning>
