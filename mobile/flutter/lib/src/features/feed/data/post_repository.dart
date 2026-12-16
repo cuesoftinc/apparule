@@ -179,7 +179,14 @@ abstract class PostRepository {
     required List<PostMedia> media,
     String? snapshotSessionId,
     List<String> styleTags,
+    double? garmentLengthCm,
   });
+
+  /// Sets the garment length of the viewer's own post (`PATCH /posts/{id}`
+  /// with `garment_length_cm`, 20 to 300): the 3D garment is drawn again with
+  /// it, and the post no longer asks for it. Throws a no-access error on
+  /// someone else's post.
+  Future<Post> setGarmentLength(String id, double cm);
 
   /// F3-2: deletes the viewer's own post (`DELETE /posts/{id}`); it leaves
   /// the feed, explore and every profile grid. Throws a no-access

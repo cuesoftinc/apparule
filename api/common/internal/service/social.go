@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -146,7 +147,9 @@ type PostInput struct {
 	Tagged         []string `json:"tagged"`
 	BasePriceCents *int64   `json:"base_price_cents"`
 	TurnaroundDays *int     `json:"turnaround_days"`
-	Media          []struct {
+	// GarmentLengthCM is the garment's length in cm (optional, 20 to 300), given to the 3D garment reader.
+	GarmentLengthCM *float64 `json:"garment_length_cm"`
+	Media           []struct {
 		MediaID string `json:"media_id"`
 		URL     string `json:"url"`
 		AltText string `json:"alt_text"`
@@ -193,6 +196,9 @@ func (s *Services) CreatePost(ctx context.Context, p *Principal, in PostInput) (
 			return nil, err
 		}
 		in.BasePriceCents, priceCurrency = amount, code
+	}
+	if err := checkGarmentLength(in.GarmentLengthCM); err != nil {
+		return nil, err
 	}
 	tags := cleanTags(in.StyleTags)
 	ids := make([]string, len(in.Media))
@@ -278,7 +284,7 @@ func (s *Services) CreatePost(ctx context.Context, p *Principal, in PostInput) (
 		needTags := s.wantsTags(tags, keys)
 		if _, err := repository.InsertPost(ctx, tx, repository.NewPost{
 			ID: postID, DesignerID: designerID, Caption: in.Caption, StyleTags: tags, BasePriceCents: in.BasePriceCents, Currency: priceCurrency, TurnaroundDays: turnaround,
-			TagRequested: needTags,
+			TagRequested: needTags, GarmentLengthCM: roundLength(in.GarmentLengthCM),
 		}, items); err != nil {
 			return err
 		}
@@ -314,6 +320,28 @@ func (s *Services) CreatePost(ctx context.Context, p *Principal, in PostInput) (
 	return s.Post(ctx, p, postID)
 }
 
+// Garment length bounds in cm: a bib or a hat band to a floor-length train.
+const (
+	minGarmentLengthCM = 20
+	maxGarmentLengthCM = 300
+)
+
+func checkGarmentLength(cm *float64) error {
+	if cm != nil && !(*cm >= minGarmentLengthCM && *cm <= maxGarmentLengthCM) {
+		return invalid("garment_length_cm must be 20-300")
+	}
+	return nil
+}
+
+// roundLength is the length to one decimal, as the column holds it.
+func roundLength(cm *float64) *float64 {
+	if cm == nil {
+		return nil
+	}
+	v := math.Round(*cm*10) / 10
+	return &v
+}
+
 // mediaIDFromURL accepts .../media/{id} as the mock's composer returns it.
 func mediaIDFromURL(u string) string {
 	u = strings.TrimRight(u, "/")
@@ -326,6 +354,9 @@ type PostPatch struct {
 	Price          *PriceInput `json:"price"`
 	ClearPrice     bool        `json:"clear_price"`
 	TurnaroundDays *int        `json:"turnaround_days"`
+	// GarmentLengthCM sets the garment length; ClearGarmentLength removes it. Either one gives the 3D garment a new reading.
+	GarmentLengthCM    *float64 `json:"garment_length_cm"`
+	ClearGarmentLength bool     `json:"clear_garment_length"`
 }
 
 // UpdatePost lets a post's author change its caption, price and turnaround.
@@ -351,6 +382,20 @@ func (s *Services) UpdatePost(ctx context.Context, p *Principal, id string, in P
 		}
 		edit.BasePriceCents, edit.Currency = amount, code
 	}
+	if in.ClearGarmentLength && in.GarmentLengthCM != nil {
+		return nil, invalid("Send garment_length_cm or clear_garment_length, not both")
+	}
+	if err := checkGarmentLength(in.GarmentLengthCM); err != nil {
+		return nil, err
+	}
+	edit.GarmentLengthCM, edit.ClearGarmentLength = roundLength(in.GarmentLengthCM), in.ClearGarmentLength
+	if edit.GarmentLengthCM != nil || edit.ClearGarmentLength {
+		// Each length edit can start a new garment job: a post takes a few an hour, so looping edits cannot flood the worker.
+		rule := ratelimit.Rule{Name: "garment_redraw", Max: garmentRedrawsPerHour, Window: time.Hour}
+		if ok, wait := s.Limiter.Take(ctx, "garment_redraw:"+p.AccountID+":"+id, 1, rule); !ok {
+			return nil, rateLimited(wait, "This garment was changed too often; try again later")
+		}
+	}
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		designerID, _, err := repository.PostOwner(ctx, tx, id)
 		if err != nil {
@@ -359,7 +404,17 @@ func (s *Services) UpdatePost(ctx context.Context, p *Principal, id string, in P
 		if p.DesignerID == nil || *p.DesignerID != designerID {
 			return newErr(403, "forbidden", "Only the author can edit")
 		}
-		return repository.UpdatePost(ctx, tx, id, edit)
+		before, err := repository.PostGarmentLength(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if err := repository.UpdatePost(ctx, tx, id, edit); err != nil {
+			return err
+		}
+		if edit.GarmentLengthCM == nil && !edit.ClearGarmentLength {
+			return nil
+		}
+		return s.redrawForLength(ctx, tx, id, before)
 	})
 	if err != nil {
 		return nil, err

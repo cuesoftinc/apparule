@@ -53,6 +53,10 @@ export interface Post {
   fits_you?: boolean;
   /** The post's 3D garment is ready: Try On shows (R10, R16). */
   try_on_ready?: boolean;
+  /** The garment length in cm the seller gave (20 to 300); null when not given. */
+  garment_length_cm?: number | null;
+  /** The 3D garment's reader saw the photo cut off the hem and no length is given: the author is asked for it. */
+  garment_length_wanted?: boolean;
   /** Following tab: reposted by a followed account (api.md §2.3, C43). */
   reposted_by?: {
     account: { username: string; display_name: string };

@@ -151,6 +151,7 @@ class EngagementActions extends _$EngagementActions {
     required List<PostMedia> media,
     String? snapshotSessionId,
     List<String> styleTags = const <String>[],
+    double? garmentLengthCm,
   }) async {
     final post = await ref
         .read(postRepositoryProvider)
@@ -159,6 +160,7 @@ class EngagementActions extends _$EngagementActions {
           media: media,
           snapshotSessionId: snapshotSessionId,
           styleTags: styleTags,
+          garmentLengthCm: garmentLengthCm,
         );
     ref
       ..invalidate(homeFeedListProvider)

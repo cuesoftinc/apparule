@@ -86,6 +86,9 @@ func queueGarment3D(ctx context.Context, tx pgx.Tx, postID, caption string, keys
 	if len(keys) == 0 {
 		return nil
 	}
+	if _, ok, err := repository.GarmentEligiblePost(ctx, tx, postID); err != nil || !ok {
+		return err
+	}
 	if len(keys) > garmentImages {
 		keys = keys[:garmentImages]
 	}
@@ -98,14 +101,31 @@ func queueGarment3D(ctx context.Context, tx pgx.Tx, postID, caption string, keys
 	if err != nil || !first {
 		return err
 	}
-	return repository.EnqueueRequest(ctx, tx, kafka.EventTryOnGarmentRequested, jobID, jobID,
-		garmentRequestFor(jobID, postID, caption, keys, nil, tags, alts))
+	req := garmentRequestFor(jobID, postID, caption, keys, nil, tags, alts)
+	if err := withGarmentLength(ctx, tx, postID, req); err != nil {
+		return err
+	}
+	return repository.EnqueueRequest(ctx, tx, kafka.EventTryOnGarmentRequested, jobID, jobID, req)
+}
+
+// withGarmentLength adds the length the post's seller gave (null when none) to a post's request, so every job for the post, first, redraw
+// or backfill, tells the reader the same length.
+func withGarmentLength(ctx context.Context, tx pgx.Tx, postID string, req map[string]any) error {
+	length, err := repository.PostGarmentLength(ctx, tx, postID)
+	if err != nil {
+		return err
+	}
+	req["garment_length_cm"] = length
+	return nil
 }
 
 // requeueGarment3D gives a post whose garment request was never answered a new job and sends the request again.
 func requeueGarment3D(ctx context.Context, tx pgx.Tx, postID, caption string, keys, statuses []string) (bool, error) {
 	if len(keys) == 0 {
 		return false, nil
+	}
+	if _, ok, err := repository.GarmentEligiblePost(ctx, tx, postID); err != nil || !ok {
+		return false, err
 	}
 	if len(keys) > garmentImages {
 		keys = keys[:garmentImages]
@@ -119,8 +139,43 @@ func requeueGarment3D(ctx context.Context, tx pgx.Tx, postID, caption string, ke
 	if err != nil || !again {
 		return false, err
 	}
-	return true, repository.EnqueueRequest(ctx, tx, kafka.EventTryOnGarmentRequested, jobID, jobID,
-		garmentRequestFor(jobID, postID, caption, keys, kept, tags, alts))
+	req := garmentRequestFor(jobID, postID, caption, keys, kept, tags, alts)
+	if err := withGarmentLength(ctx, tx, postID, req); err != nil {
+		return false, err
+	}
+	return true, repository.EnqueueRequest(ctx, tx, kafka.EventTryOnGarmentRequested, jobID, jobID, req)
+}
+
+// garmentRedrawsPerHour is how many length edits a post takes an hour.
+const garmentRedrawsPerHour = 3
+
+// redrawForLength gives a post's 3D garment a new reading when its seller's length changed from before: a post with no garment row is
+// queued, one with a row (ready, failed or still open) gets a new job that carries the length.
+func (s *Services) redrawForLength(ctx context.Context, tx pgx.Tx, postID string, before *float64) error {
+	after, err := repository.PostGarmentLength(ctx, tx, postID)
+	if err != nil {
+		return err
+	}
+	if (before == nil) == (after == nil) && (before == nil || *before == *after) {
+		return nil
+	}
+	caption, ok, err := repository.GarmentEligiblePost(ctx, tx, postID)
+	if err != nil || !ok {
+		return err
+	}
+	keys, err := repository.PostImageKeys(ctx, tx, postID, garmentImages)
+	if err != nil {
+		return err
+	}
+	if row, err := repository.GetGarment3D(ctx, tx, postID); err != nil || row == nil {
+		if err != nil {
+			return err
+		}
+		return queueGarment3D(ctx, tx, postID, caption, keys)
+	}
+	// A garment whose job is still queued or processing is left alone: the seller's length is stored, and the next redraw carries it.
+	_, err = requeueGarment3D(ctx, tx, postID, caption, keys, []string{"ready", "failed"})
+	return err
 }
 
 // Garment3DBackfill queues every published photo post that has no garment
@@ -227,8 +282,10 @@ type garmentResultMsg struct {
 	DesignKey  *string `json:"design_key"`
 	Wearer     *string `json:"wearer"`
 	BaseColour *string `json:"base_colour"`
-	Category   *string `json:"category"`
-	Reason     *string `json:"reason"`
+	// HemCut is true when the reader saw the photo cut off the hem (absent on older results).
+	HemCut   bool    `json:"hem_cut"`
+	Category *string `json:"category"`
+	Reason   *string `json:"reason"`
 }
 
 // OnGarmentResult applies the worker's verdict (tryon.garment_result): the
@@ -258,8 +315,10 @@ func (s *Services) OnGarmentResult(ctx context.Context, raw json.RawMessage) err
 		}
 		switch {
 		case msg.PostID != nil:
-			_, err := repository.FinishGarment3D(ctx, tx, msg.JobID, *msg.PostID, ready, msg.GLBKey, msg.PreviewKey, msg.Wearer, msg.BaseColour, reason, validCategory(msg.Category))
-			return err
+			if _, err := repository.FinishGarment3D(ctx, tx, msg.JobID, *msg.PostID, ready, msg.GLBKey, msg.PreviewKey, msg.Wearer, msg.BaseColour, reason, validCategory(msg.Category)); err != nil {
+				return err
+			}
+			return repository.SetGarment3DHemCut(ctx, tx, msg.JobID, *msg.PostID, ready && msg.HemCut)
 		case msg.SketchID != nil:
 			_, err := repository.FinishSketch(ctx, tx, msg.JobID, *msg.SketchID, ready, msg.GLBKey, msg.PreviewKey, msg.Wearer, msg.BaseColour, reason)
 			return err

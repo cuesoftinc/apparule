@@ -58,7 +58,7 @@ def failed_result(job: dict, reason: object) -> dict:
     }
 
 
-def ready_result(job: dict, glb_key: str, preview_key: str, design_key: str, wearer: str, base_colour: str, category: str | None = None) -> dict:
+def ready_result(job: dict, glb_key: str, preview_key: str, design_key: str, wearer: str, base_colour: str, category: str | None = None, hem_cut: bool = False) -> dict:
     return {
         "job_id": job["job_id"],
         "post_id": job.get("post_id"),
@@ -70,5 +70,6 @@ def ready_result(job: dict, glb_key: str, preview_key: str, design_key: str, wea
         "wearer": wearer,
         "base_colour": base_colour,
         "category": category if category in ("top", "bottom", "outfit") else None,
+        "hem_cut": hem_cut,
         "reason": None,
     }

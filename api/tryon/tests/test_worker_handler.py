@@ -101,6 +101,7 @@ def test_a_post_becomes_a_ready_result_under_the_environment_prefix(rig):
         "wearer": "female",
         "base_colour": "#3b4f7a",
         "category": None,
+        "hem_cut": False,
         "reason": None,
     }
     assert rig.store.objects[f"{base}.glb"].startswith(b"glTF-")

@@ -181,7 +181,8 @@ const postCols = `p.id, d.id, a.username, d.display_name, a.avatar_url, d.verifi
 	p.base_price_cents, coalesce(p.currency, ''), p.turnaround_days, p.like_count, p.comment_count, p.save_count, p.share_count,
 	EXISTS (SELECT 1 FROM post_like l WHERE l.post_id = p.id AND l.account_id = $1),
 	EXISTS (SELECT 1 FROM post_save s WHERE s.post_id = p.id AND s.account_id = $1),
-	p.created_at, ` + tryOnReadyCol
+	p.created_at, ` + tryOnReadyCol + `, p.garment_length_cm,
+	p.garment_length_cm IS NULL AND EXISTS (SELECT 1 FROM post_garment3d h WHERE h.post_id = p.id AND h.source = 'post' AND h.hem_cut)`
 
 const postFrom = ` FROM post p JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id`
 
@@ -240,7 +241,7 @@ func scanPostRows(rows pgx.Rows) ([]model.Post, error) {
 		var p model.Post
 		d := &p.Designer
 		return &p, r.Scan(&p.ID, &d.ID, &d.Username, &d.DisplayName, &d.AvatarURL, &d.Verified, &p.Caption, &p.StyleTags,
-			&p.BasePriceCents, &p.Currency, &p.TurnaroundDays, &p.LikeCount, &p.CommentCount, &p.SaveCount, &p.ShareCount, &p.Liked, &p.Saved, &p.CreatedAt, &p.TryOnReady)
+			&p.BasePriceCents, &p.Currency, &p.TurnaroundDays, &p.LikeCount, &p.CommentCount, &p.SaveCount, &p.ShareCount, &p.Liked, &p.Saved, &p.CreatedAt, &p.TryOnReady, &p.GarmentLengthCM, &p.GarmentLengthWanted)
 	})
 	for i := range posts {
 		posts[i].Media = []model.PostMedia{}
@@ -455,6 +456,8 @@ type NewPost struct {
 	BasePriceCents *int64
 	Currency       string // empty: none (the post has no price)
 	TurnaroundDays int
+	// GarmentLengthCM is the seller's garment length, nil when not given.
+	GarmentLengthCM *float64
 	// TagRequested is set when the post's tagging is queued in the same transaction.
 	TagRequested bool
 }
@@ -474,9 +477,9 @@ func InsertPost(ctx context.Context, tx pgx.Tx, p NewPost, media []NewPostMedia)
 	if p.StyleTags == nil {
 		p.StyleTags = []string{}
 	}
-	err := tx.QueryRow(ctx, `INSERT INTO post (id, designer_id, caption, style_tags, base_price_cents, turnaround_days, currency, tag_requested_at)
-		VALUES (coalesce(nullif($6, '')::uuid, gen_random_uuid()), $1, $2, $3, $4, $5, nullif($7, ''), CASE WHEN $8 THEN now() END) RETURNING id`,
-		p.DesignerID, p.Caption, p.StyleTags, p.BasePriceCents, p.TurnaroundDays, p.ID, p.Currency, p.TagRequested).Scan(&id)
+	err := tx.QueryRow(ctx, `INSERT INTO post (id, designer_id, caption, style_tags, base_price_cents, turnaround_days, currency, tag_requested_at, garment_length_cm)
+		VALUES (coalesce(nullif($6, '')::uuid, gen_random_uuid()), $1, $2, $3, $4, $5, nullif($7, ''), CASE WHEN $8 THEN now() END, $9) RETURNING id`,
+		p.DesignerID, p.Caption, p.StyleTags, p.BasePriceCents, p.TurnaroundDays, p.ID, p.Currency, p.TagRequested, p.GarmentLengthCM).Scan(&id)
 	if err != nil {
 		return "", err
 	}
@@ -497,6 +500,9 @@ type PostEdit struct {
 	Currency       string
 	ClearPrice     bool
 	TurnaroundDays *int
+	// GarmentLengthCM sets the garment length; ClearGarmentLength removes it.
+	GarmentLengthCM    *float64
+	ClearGarmentLength bool
 }
 
 // UpdatePost changes the editable fields of a post.
@@ -508,8 +514,9 @@ func UpdatePost(ctx context.Context, tx pgx.Tx, postID string, e PostEdit) error
 		caption = coalesce($2, caption),
 		turnaround_days = coalesce($3, turnaround_days),
 		base_price_cents = CASE WHEN $6 THEN NULL WHEN $4::bigint IS NOT NULL THEN $4 ELSE base_price_cents END,
-		currency = CASE WHEN $6 THEN NULL WHEN $4::bigint IS NOT NULL THEN $5 ELSE currency END
-		WHERE id = $1`, postID, e.Caption, e.TurnaroundDays, e.BasePriceCents, e.Currency, e.ClearPrice)
+		currency = CASE WHEN $6 THEN NULL WHEN $4::bigint IS NOT NULL THEN $5 ELSE currency END,
+		garment_length_cm = CASE WHEN $8 THEN NULL WHEN $7::numeric IS NOT NULL THEN $7 ELSE garment_length_cm END
+		WHERE id = $1`, postID, e.Caption, e.TurnaroundDays, e.BasePriceCents, e.Currency, e.ClearPrice, e.GarmentLengthCM, e.ClearGarmentLength)
 	return translate(err)
 }
 

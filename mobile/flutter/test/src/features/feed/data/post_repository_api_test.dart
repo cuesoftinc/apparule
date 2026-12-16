@@ -572,6 +572,27 @@ void main() {
     ]);
   });
 
+  test('setGarmentLength PATCHes the post with garment_length_cm and reads '
+      'the post back', () async {
+    arrange(
+      (options, _) => _json(200, {
+        ..._post(),
+        'id': 'post-new',
+        'garment_length_cm': 138.5,
+        'garment_length_wanted': false,
+      }),
+    );
+
+    final post = await repository.setGarmentLength('post-new', 138.5);
+
+    final sent = adapter.requests.last;
+    expect(sent.options.method, 'PATCH');
+    expect(sent.options.path, '/api/v1/posts/post-new');
+    expect(jsonDecode(sent.body), {'garment_length_cm': 138.5});
+    expect(post.garmentLengthCm, 138.5);
+    expect(post.garmentLengthWanted, isFalse);
+  });
+
   group('createPost (C15)', () {
     late List<PostMedia> media;
 
@@ -856,6 +877,7 @@ void main() {
         caption: 'Fresh agbada drop',
         media: media,
         styleTags: const <String>['men', 'agbada'],
+        garmentLengthCm: 142.5,
       );
 
       // No second ticket, upload or poll: the publish used the same ids.
@@ -865,6 +887,7 @@ void main() {
       final body =
           jsonDecode(adapter.requests.last.body) as Map<String, dynamic>;
       expect(body['style_tags'], <String>['men', 'agbada']);
+      expect(body['garment_length_cm'], 142.5);
       expect(body['media'], [
         {'media_id': 'm-front', 'alt_text': 'Outfit by Maison Adaora'},
         {'media_id': 'm-back', 'alt_text': 'Outfit by Maison Adaora'},

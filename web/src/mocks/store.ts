@@ -1521,6 +1521,7 @@ export class MockStore {
        */
       currency?: string;
       turnaround_days: number;
+      garment_length_cm?: number;
       media: { url: string; alt_text: string }[];
     },
   ): Post {
@@ -1580,6 +1581,8 @@ export class MockStore {
       base_price_cents: input.base_price_cents,
       currency: input.base_price_cents === null ? "" : currency,
       turnaround_days: input.turnaround_days,
+      garment_length_cm: input.garment_length_cm ?? null,
+      garment_length_wanted: false,
       media: input.media.map((m, i) => ({
         id: `${postId}-m${i}`,
         post_id: postId,
@@ -1620,6 +1623,8 @@ export class MockStore {
       price?: { amount_minor: number; currency: string };
       clear_price?: boolean;
       turnaround_days?: number;
+      garment_length_cm?: number;
+      clear_garment_length?: boolean;
     },
   ): Post {
     const post = this.posts.find((p) => p.id === postId);
@@ -1640,6 +1645,19 @@ export class MockStore {
     }
     if (patch.turnaround_days !== undefined) {
       post.turnaround_days = patch.turnaround_days;
+    }
+    if (patch.clear_garment_length) {
+      post.garment_length_cm = null;
+    } else if (patch.garment_length_cm !== undefined) {
+      if (patch.garment_length_cm < 20 || patch.garment_length_cm > 300) {
+        throw new MockApiError(
+          "validation_failed",
+          "garment_length_cm must be 20-300",
+          422,
+        );
+      }
+      post.garment_length_cm = patch.garment_length_cm;
+      post.garment_length_wanted = false;
     }
     if (patch.clear_price) {
       post.base_price_cents = null;

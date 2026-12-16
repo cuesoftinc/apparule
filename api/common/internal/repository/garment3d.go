@@ -63,6 +63,34 @@ func FinishGarment3D(ctx context.Context, tx pgx.Tx, jobID, postID string, ready
 	return tag.RowsAffected() == 1, err
 }
 
+// GarmentEligiblePost is the one rule for a post that may have a 3D garment made: a published photo post, not hidden, its pictures ready.
+// It returns the caption the request carries; ok is false for any other post. Every path that queues a garment job asks it, and
+// PostsWithoutGarment3D and PostsWithOpenGarment3D select by the same rule.
+func GarmentEligiblePost(ctx context.Context, tx pgx.Tx, postID string) (caption string, ok bool, err error) {
+	err = tx.QueryRow(ctx, `SELECT p.caption FROM post p WHERE p.id = $1 AND p.kind = 'image' AND p.hidden_at IS NULL AND p.playback_state = 'ready'`,
+		postID).Scan(&caption)
+	if err == pgx.ErrNoRows {
+		return "", false, nil
+	}
+	return caption, err == nil, err
+}
+
+// PostGarmentLength is the garment length (cm) the post's seller gave, nil when none.
+func PostGarmentLength(ctx context.Context, tx pgx.Tx, postID string) (*float64, error) {
+	var cm *float64
+	err := tx.QueryRow(ctx, `SELECT garment_length_cm FROM post WHERE id = $1`, postID).Scan(&cm)
+	if err == pgx.ErrNoRows {
+		return nil, nil
+	}
+	return cm, err
+}
+
+// SetGarment3DHemCut records whether the reader saw the hem cut off by the photo, for the job that is still open on the row.
+func SetGarment3DHemCut(ctx context.Context, tx pgx.Tx, jobID, postID string, hemCut bool) error {
+	_, err := tx.Exec(ctx, `UPDATE post_garment3d SET hem_cut = $3 WHERE post_id = $2 AND job_id = $1 AND source = 'post'`, jobID, postID, hemCut)
+	return err
+}
+
 // AttachSketchGarment makes a ready sketch the post's garment.
 func AttachSketchGarment(ctx context.Context, tx pgx.Tx, postID string, s *SketchRow) error {
 	_, err := tx.Exec(ctx, `INSERT INTO post_garment3d (post_id, source, status, job_id, glb_key, preview_key, wearer, base_colour, ready_at)

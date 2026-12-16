@@ -3339,5 +3339,14 @@
   "measureSheetGrabber": "Feuille des mesures",
   "measureRingLabel": "{name} {value}",
   "measureEmptyTitle": "Aucune mesure pour l'instant",
-  "measureEmptyBody": "Deux photos donnent les mesures de votre corps pour votre tailleur."
+  "measureEmptyBody": "Deux photos donnent les mesures de votre corps pour votre tailleur.",
+  "garmentLengthLabel": "Longueur du vêtement (cm)",
+  "garmentLengthHelper": "Facultatif. Du point le plus haut à l'ourlet. Il fixe la longueur du vêtement 3D quand une photo coupe l'ourlet.",
+  "garmentLengthInvalid": "La longueur du vêtement doit être de 20 à 300 cm.",
+  "garmentLengthWanted": "Votre photo coupe l'ourlet. Ajoutez la longueur du vêtement pour que son vêtement 3D ait la bonne longueur.",
+  "garmentLengthOptional": "Facultatif. Du point le plus haut à l'ourlet.",
+  "garmentLengthAdd": "Ajouter la longueur",
+  "garmentLengthSave": "Enregistrer la longueur",
+  "garmentLengthSavedToast": "Longueur enregistrée. Le vêtement 3D est redessiné.",
+  "garmentLengthSaveFailed": "Impossible d'enregistrer la longueur. Réessayez."
 }
