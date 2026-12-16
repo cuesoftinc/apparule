@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import base64
 import json
+import logging
 import re
 from collections.abc import Callable
 from pathlib import Path
@@ -19,6 +20,7 @@ from .config import VisionConfig
 from .llm import GeminiThenClaude, GeminiVertex, RejectedAnswer
 
 Vision = Callable[[str, list[tuple[str, bytes]]], str]
+log = logging.getLogger("worker.design")
 
 DETAILS = ("zip", "buttons", "placket", "hem_band", "drawstring", "pockets", "embroidery", "hood_cord")  # what a reading may report the pattern leaves out
 COLOUR = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -80,7 +82,7 @@ GUIDE = """How the settings read a garment (measured on GarmentCode's own body, 
 - sleeve.length is the share of the arm: 0.3 a short sleeve, 0.5 the elbow, 0.75 three-quarter, 1.0 the wrist. A fitted long sleeve to the wrist is sleeve.length 1.08 with sleeve.end_width 0.3 (the cuff then fits the wrist); sleeve.end_width 1.0 and above opens the cuff like a bell or a wide kaftan sleeve.
 - FittedShirt is a bodice that always ends at the waist: use it only sewn to a skirt (a dress). A top worn alone, fitted or not (a t-shirt, a blouse, a fitted top), is
   meta.upper Shirt, with shirt.width 1.0 when it is fitted.
-- A one-piece dress is meta.upper (FittedShirt for a fitted bodice) with shirt.length 1.0 and a skirt in meta.bottom; the skirt carries the dress's length, to the knee, mid-calf or floor, so always set the length of the skirt you chose (skirt.length for Skirt2, pencil-skirt.length for PencilSkirt, flare-skirt.length for SkirtCircle): the length of another skirt is ignored and the dress is drafted at its skirt's short default. A slip dress is FittedShirt with sleeve.sleeveless true and a skirt. Straps of any width (spaghetti, slip, tank) are not strapless: shirt.strapless is true only when nothing goes over the shoulders. An A-line skirt (widening from the hip to a wide hem) is Skirt2 with skirt.flare 16 (clearly A-line) to 20 (8 is slight); the hem widens with it; a straight skirt is Skirt2 with skirt.flare 0 or PencilSkirt, and a pencil-skirt.flare of 1.0 keeps its hem as wide as the hip. Without a flare a long skirt hugs the legs and splits open at the sides when they spread. A long top alone (a tunic, kaftan, abaya) is meta.upper with a long shirt.length and no meta.bottom.
+- A one-piece dress is meta.upper (FittedShirt for a fitted bodice) with shirt.length 1.0 and a skirt in meta.bottom; the skirt carries the dress's length, to the knee, mid-calf or floor, so always set the length of the skirt you chose (skirt.length for Skirt2, pencil-skirt.length for PencilSkirt, flare-skirt.length for SkirtCircle): the length of another skirt is ignored and the dress is drafted at its skirt's short default. A slip dress is FittedShirt with sleeve.sleeveless true and a skirt. An A-line skirt (widening from the hip to a wide hem) is Skirt2 with skirt.flare 16 (clearly A-line) to 20 (8 is slight); the hem widens with it; a straight skirt is Skirt2 with skirt.flare 0 or PencilSkirt, and a pencil-skirt.flare of 1.0 keeps its hem as wide as the hip. Without a flare a long skirt hugs the legs and splits open at the sides when they spread. A long top alone (a tunic, kaftan, abaya) is meta.upper with a long shirt.length and no meta.bottom.
 - When the picture shows a top and a bottom that are separate garments (a blazer or jacket over trousers, a tunic over trousers, a shirt with a skirt, a two-piece set), answer `pieces` and leave `settings` out. A single `settings` object with both meta.upper and meta.bottom is sewn into one jumpsuit or dress.
 - A caption names what the post sells. Read only that item: a jacket sold on a model who also wears trousers and a hoodie is the jacket alone, a top with no meta.bottom. Say which in `sells`.
 - A coach jacket, bomber, parka or coat is meta.upper Shirt, shirt.length 1.4 to 1.5 (mid-thigh at most), shirt.width 1.2 to 1.3 when oversized, sleeve.sleeveless false and sleeve.length 1.0; no meta.bottom when it is sold alone.
@@ -143,10 +145,7 @@ def build_prompt(schema: dict[str, dict], wearer_hint: str | None, title: str | 
         "skirt.length for Skirt2, pencil-skirt.length for PencilSkirt, levels-skirt.length for SkirtLevels, pants.length for Pants, "
         'shirt.length for a dress cut as one top>" for a hem that reaches the floor (gowns, maxi and floor-length dresses, floor-length trousers), or null for any other hem, '
         '"hem_gap": cm above the floor (default 2), '
-        '"hem_cut": true when the picture ends before the garment\'s hem (the hem is out of frame or hidden), else false, '
-        '"people": the number of people in the foreground (everyone whose clothes could be read, even a person partly in frame; not small figures far behind), '
-        '"wearer_box": [ymin, xmin, ymax, xmax] on a 0-1000 scale, the whole of the one person whose garment you read, head to the lowest point in frame '
-        "(when several people wear the item, read the one most fully in view, the most central when alike; for a set sold for two people, the one cut for the wearer you name)}\n"
+        '"hem_cut": true when the picture ends before the garment\'s hem (the hem is out of frame or hidden), else false}\n'
         'If the picture shows no garment, answer {"garment": false}.'
     )
 
@@ -371,13 +370,33 @@ def parse_reading(text: str, schema: dict[str, dict], wearer_hint: str | None = 
         "details": [d for d in answer.get("details", []) if d in DETAILS] if isinstance(answer.get("details"), list) else [],
         "sells": sells if sells in ("top", "bottom") else "outfit",
         "hem_cut": answer.get("hem_cut") is True,
-        "people": _people(answer.get("people")),
-        "wearer_box": _box(answer.get("wearer_box")),
     }
 
 
+def people_prompt(summary: str, title: str | None = None) -> str:
+    """The second, small question asked of every picture: how many people, and where the one wearing the garment read is. The reading's own prompt is left
+    as it was, so the seeded reading of a picture of one person does not change."""
+    caption = " ".join((title or "").split())[:300]
+    sold = f"The post's caption: {caption!r}. " if caption else ""
+    return (
+        f"{sold}The garment read off this picture: {summary.rstrip('.') or 'the item the caption sells'}.\n"
+        "How many people are in the foreground (everyone whose clothes could be read, even a person partly in frame; not small figures far behind)? "
+        "Which one person wears that garment (when several do, the one most fully in view, the most central when alike)?\n"
+        'Answer with one JSON object and nothing else: {"people": n, "wearer_box": [ymin, xmin, ymax, xmax] on a 0-1000 scale, that whole person, head to lowest point}'
+    )
+
+
+def parse_people(text: str) -> tuple[int, list[int] | None]:
+    """(people, wearer box) from the answer to `people_prompt`; (1, None) for an answer that cannot be read."""
+    try:
+        answer = _json_object(text)
+    except DesignError:
+        return 1, None
+    return _people(answer.get("people")), _box(answer.get("wearer_box"))
+
+
 def _people(value: object) -> int:
-    """The number of people the reading saw; 1 when it gave none or nonsense."""
+    """The number of people in the picture; 1 when the answer gave none or nonsense."""
     return value if isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= 50 else 1
 
 
@@ -406,10 +425,10 @@ SEVERAL = "The picture shows several people and the garment's wearer could not b
 class DesignReader:
     """The `read_design` adapter of `post3d.Adapters`.
 
-    A picture of several people (a bridal party, a couple in a matching set) is read once for the people in it and the box of the one wearer read; that
-    wearer is cut out (`isolate`, worker/isolate.py), and the cut-out is read again and gives the material, so the reading, the colour and the try-on
-    picture are one person's garment. The cut-out rides in the reading as `garment_picture` (base64 JPEG) and the garment handler stores it beside the
-    glb as `<job>.garment.jpg`. A picture of one person is read once, as it always was."""
+    After the reading, a second small question (`people_prompt`) counts the people in the first picture and boxes the one wearing the garment read. In a
+    picture of several (a bridal party, a couple in a matching set) that wearer is cut out (`isolate`, worker/isolate.py), and the cut-out is read again
+    and gives the material, so the reading, the colour and the try-on picture are one person's garment. The cut-out rides in the reading as
+    `garment_picture` (base64 JPEG) and the garment handler stores it beside the glb as `<job>.garment.jpg`. A picture of one person keeps its reading."""
 
     def __init__(self, vision: Vision, schema: dict[str, dict], max_images: int = 4, isolate: Isolate | None = None):
         self._vision = vision
@@ -428,8 +447,14 @@ class DesignReader:
         prompt = build_prompt(self._schema, wearer_hint, title, named, garment_length_cm)
         reading = self._read(prompt, pictures, wearer_hint, named)
         role = {"top": "top", "bottom": "bottom"}.get(reading.get("sells"), "outfit")
-        if reading["people"] > 1 and self._isolate is not None and pictures:
-            return self._one_wearer(reading, prompt, pictures[0][1], wearer_hint, named)
+        if self._isolate is not None and pictures:
+            try:
+                people, box = parse_people(self._vision(people_prompt(reading.get("summary", ""), title), pictures[:1]))
+            except Exception as exc:  # noqa: BLE001  no answer to the count: the picture is read as one person's, as before this question existed
+                log.warning("people count failed", extra={"error": type(exc).__name__})
+                people, box = 1, None
+            if people > 1:
+                return self._one_wearer(reading, people, box, prompt, pictures[0][1], wearer_hint, named)
         material = material_from_files(images, reading.get("fabric"), reading.get("printed"), role, reading["base_colour"])
         return {**reading, "material": material} if material else reading
 
@@ -438,7 +463,7 @@ class DesignReader:
             return parse_reading(self._vision(prompt, pictures, accept=self._usable(wearer_hint, named)), self._schema, wearer_hint, named)
         return parse_reading(self._vision(prompt, pictures), self._schema, wearer_hint, named)
 
-    def _one_wearer(self, first: dict, prompt: str, photo: bytes, wearer_hint: str | None, named: str | None) -> dict:
+    def _one_wearer(self, first: dict, people: int, box: list[int] | None, prompt: str, photo: bytes, wearer_hint: str | None, named: str | None) -> dict:
         """The garment of the one wearer the first reading chose, read off a picture of that wearer alone; raises DesignError when it cannot be made,
         never answering the group photo's reading (that is the mixed garment)."""
         import io
@@ -449,7 +474,6 @@ class DesignReader:
 
         from .isolate import IsolateError
 
-        box = first.get("wearer_box")
         if box is None:
             raise DesignError(SEVERAL)
         try:
@@ -463,7 +487,7 @@ class DesignReader:
                 material = derive_material(img, reading.get("fabric"), reading.get("printed"), role, reading["base_colour"])
         except Exception:  # noqa: BLE001  a material that cannot be read leaves the reading's colour, as for a photo
             material = None
-        out = {**reading, "people": first["people"], "wearer_box": box, "garment_picture": base64.b64encode(alone).decode()}
+        out = {**reading, "people": people, "wearer_box": box, "garment_picture": base64.b64encode(alone).decode()}
         return {**out, "material": material} if material else out
 
     def _usable(self, wearer_hint: str | None, named: str | None = None):
