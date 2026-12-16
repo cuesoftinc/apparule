@@ -7,12 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.21] - 2026-12-16
+
+v1.2.20 never reached production (its deploy stopped before changing anything; see the release fix below), so everything listed under 1.2.20 ships to production in this release.
+
+### Fixed
+
+- Production releases no longer stop when the newest staging run rebuilt no images: every successful staging release now redeploys and records the images staging runs, a final check fails any staging run that ends without that record, and a build check stops either from being removed (#847).
+
 ### Changed
 
+- Commerce and media start sooner: they connect to the message queue's producer and consumer together instead of one after the other (#835).
+- A Try On garment keeps its shape across redraws: the post's tags and picture descriptions are read with its caption, the reading is stored per post and reused while the post is unchanged, and the reading is seeded so it is steady (#838).
 - Under a Paystack test key the payout bank list includes Paystack's test bank (001), which takes any ten-digit test account without spending the test mode's three live bank resolves a day; a live key never lists it and refuses it.
 
 ### Added
 
+- A seller can give a garment's length in centimetres when listing it, on the web and the app; Try On uses it when the photo cuts off the hem, and the seller is asked for it on the post when the reading finds the hem cut off. Length edits redraw at most three times an hour per post, and only for posts that can be redrawn (#840).
 - A staging-only test designer sign-in (fixed code, its own settings) so the escrow release and Paystack payout can be proven with a real designer; production refuses it.
 
 ## [1.2.20] - 2026-12-16
