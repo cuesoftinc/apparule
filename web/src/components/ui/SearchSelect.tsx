@@ -57,7 +57,8 @@ export function SearchSelect({
       setBelow(box ? window.innerHeight - box.bottom >= MIN_ROOM_BELOW : false);
       setQuery("");
       const at = options.findIndex((option) => option.value === value);
-      setActive(Math.max(at, 0));
+      // Nothing is highlighted until a value is already chosen or the person moves: Enter never picks an option they did not reach.
+      setActive(at);
     }
   };
 
@@ -68,6 +69,7 @@ export function SearchSelect({
 
   useEffect(() => {
     if (!open) return;
+    if (active < 0) return;
     listRef.current
       ?.querySelector(`[id="${optionId(active)}"]`)
       ?.scrollIntoView({ block: "nearest" });
@@ -93,7 +95,7 @@ export function SearchSelect({
     } else if (event.key === "Enter" || (event.key === " " && query === "")) {
       // A space only picks while nothing is typed; after that it is part of the name.
       event.preventDefault();
-      const option = shown[active];
+      const option = active >= 0 ? shown[active] : undefined;
       if (option) pick(option.value);
     }
   };
@@ -146,7 +148,9 @@ export function SearchSelect({
                 aria-label={searchLabel ?? t("Search")}
                 aria-controls={listId}
                 aria-activedescendant={
-                  shown.length > 0 ? optionId(active) : undefined
+                  active >= 0 && active < shown.length
+                    ? optionId(active)
+                    : undefined
                 }
                 aria-autocomplete="list"
                 autoComplete="off"

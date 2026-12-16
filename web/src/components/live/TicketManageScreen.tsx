@@ -108,6 +108,11 @@ function TierForm({
   const [busy, setBusy] = useState(false);
 
   const submit = async () => {
+    // No currency is assumed: with none known yet, the choice opens first.
+    if (!draft.currency) {
+      setPicking(true);
+      return;
+    }
     const priceMinor = parsePriceMinor(draft.price, draft.currency);
     const quantity = /^\d+$/.test(draft.quantity.trim())
       ? Number(draft.quantity)
@@ -268,9 +273,7 @@ export function TicketManageScreen({ eventId }: { eventId: string }) {
 
   const tiers = editor.state.status === "ready" ? editor.state.data : [];
   // A new tier takes the currency the event already sells in, else the viewer's.
-  const NEW_DRAFT = newDraft(
-    tiers[0]?.currency ?? viewerCurrency ?? CURRENCIES[0] ?? "",
-  );
+  const NEW_DRAFT = newDraft(tiers[0]?.currency ?? viewerCurrency ?? "");
   const loading = editor.state.status === "loading";
   const save = async (d: Draft) => {
     const priceMinor = parsePriceMinor(d.price, d.currency) ?? 0;
